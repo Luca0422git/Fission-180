@@ -280,7 +280,7 @@ def click_rim():
         return
     weight = p.number_fields["weight"]
     h.check("Tangency Weight shows 0.5", st.near(weight.value(), 0.5), weight.value())
-    h.check("and is greyed", not weight.widget.isEnabled())
+    h.check("hidden while Connected (it needs a slope)", not weight.widget.isVisible())
     h.check("Group Edges on by default", p.rows["group_edges"][0].isChecked())
     h.check("Reverse Normal off", not p.rows["reverse"][0].isChecked())
     h.check("clicked a top edge of the walls", h.click_edge(V(70, 0, 10)))

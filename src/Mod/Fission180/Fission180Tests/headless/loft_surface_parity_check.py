@@ -379,7 +379,145 @@ def surface_lofts():
     d.close()
 
 
+# -- Patch: Tangency Weight -------------------------------------------------------------------------
+def dome(weight, r=10.0, slope=1.0):
+    """The volume under the patch on a round rim of radius r whose wall leans in with `slope`:
+    at x = the share of the radius its slope is slope * c x / sqrt(1 + (c^2 - 1) x^2), c = 2 w."""
+    c = 2.0 * weight
+
+    def tilt(x):
+        return slope * c * x / math.sqrt(1 + (c * c - 1) * x * x)
+
+    # volume = the sum over x of pi (r x)^2 * (how much height is lost at x) = pi r^3 int x^2 tilt
+    return math.pi * r**3 * simpson(lambda x: x * x * tilt(x), 0, 1, 4000)
+
+
+def cone_wall(d):
+    """A cone's side from radius 15 at z 0 to radius 10 at z 5 (45 degrees), a surface."""
+    d("sf_curves", id="s", plane="XZ", curves=[{"line": [15, 0, 10, 5]}])
+    return d("sf_surface", id="w", kind="revolve", refs=[{"sketch": "s", "at": [12.5, 2.5]}],
+             refs2=[{"axis": "Z"}], options={"type": "full", "angle": 360})
+
+
+def rim(shape, z):
+    return [
+        "Edge%d" % (i + 1)
+        for i, e in enumerate(shape.Edges)
+        if all(abs(p.z - z) < 1e-6 for p in e.discretize(5))
+    ]
+
+
+def patch_weight():
+    from fission180 import bodies, surface
+    from fission180 import surface_geom as geom
+
+    frustum = math.pi * 5 / 3.0 * (225 + 150 + 100)
+    disc = Part.Face(Part.Wire(Part.makeCircle(15)))
+    d = Design("Weight")
+    wall = cone_wall(d)
+    refs = {"refs": [(wall, n) for n in rim(wall.Shape, 5)]}
+    step = None
+    for weight in (0.5, 0.25, 0.1, 1.0, 2.0):
+        options = {"continuity": "tangent", "weight": weight}
+        step = surface.build("patch", refs, options, step)
+        d.doc.recompute()
+        _print(step.Shape.isValid() and "Invalid" not in step.State, "weight %g: valid" % weight)
+        solid, _open = geom.stitch([step.Shape, wall.Shape, disc], 0.01)
+        _print(len(solid.Solids) == 1 and solid.isValid(), "weight %g: Stitch closes it" % weight)
+        if weight > 0.1:  # (OpenCASCADE measures the sharp turn at 0.1 0.3 % wrong; heights below)
+            near(solid.Volume, frustum + dome(weight), 5e-5, "weight %g: the dome's volume" % weight)
+        c = 2 * weight
+        worst = 0.0
+        for x in (0.0, 0.3, 0.6, 0.9, 0.95, 0.98, 0.995):
+            line = Part.makeLine(V(10 * x, 0, 4.9), V(10 * x, 0, 40))
+            top = max(v.Z for v in line.section(step.Shape).Vertexes)
+            want = 5 + 10 * simpson(lambda y: c * y / math.sqrt(1 + (c * c - 1) * y * y), x, 1, 400)
+            worst = max(worst, abs(top - want))
+        _print(worst < 1e-3, "weight %g: its height all the way (%.6f mm off)" % (weight, worst))
+    # saved, opened, a parameter in the box
+    step.setExpression("Weight", "0.5 * 2")
+    path = os.path.join(tempfile.mkdtemp(), "weight.FCStd")
+    d.doc.recompute()
+    d.doc.saveAs(path)
+    d.close()
+    doc = App.openDocument(path)
+    step = [o for o in doc.Objects if surface.kind_of(o) == "patch"][0]
+    step.touch()
+    doc.recompute()
+    top = max(v.Z for v in Part.makeLine(V(0, 0, 0), V(0, 0, 40)).section(step.Shape).Vertexes)
+    near(top, 5 + 10 * 2 / 3.0, 1e-4, "weight: a formula, after save and open")
+    # a design from before: its greyed weight did nothing, and still does
+    step.setExpression("Weight", None)
+    meta = bodies.load_meta(step, surface.META)
+    options = dict(meta["options"])
+    options.pop("weighted")
+    bodies.save_meta(step, surface.META, dict(meta, options=options))
+    step.Weight = 1.5
+    step.touch()
+    doc.recompute()
+    top = max(v.Z for v in Part.makeLine(V(0, 0, 0), V(0, 0, 40)).section(step.Shape).Vertexes)
+    near(top, 10, 1e-4, "weight: a patch from before keeps its shape")
+    App.closeDocument(doc.Name)
+
+
+def patch_weight_per_edge():
+    from fission180 import surface
+
+    # four walls leaning in 30 degrees round a 20 x 20 opening
+    d = Design("WeightEdges")
+    out = 10 + 5 * math.sqrt(3)
+    d("sf_curves", id="lo", plane="XY", curves=[{"polyline": [[out, out], [-out, out], [-out, -out], [out, -out], [out, out]]}])
+    d("sf_curves", id="hi", plane="XY", offset=5, curves=[SQUARE])
+    wall = d("sf_surface", id="w", kind="loft",
+             refs=[{"sketch": "lo", "at": [out, 0]}, {"sketch": "hi", "at": [10, 0]}])
+    names = rim(wall.Shape, 5)
+    refs = {"refs": [(wall, n) for n in names]}
+    base = {"continuity": "tangent", "group_edges": False, "edge_continuity": ["tangent"] * 4}
+
+    def height(step, x, y):
+        return max(v.Z for v in Part.makeLine(V(x, y, 0), V(x, y, 40)).section(step.Shape).Vertexes)
+
+    step = surface.build("patch", refs, dict(base, edge_weight=[0.5] * 4))
+    d.doc.recompute()
+    even = {p: height(step, *p) for p in ((6, 0), (-6, 0), (0, 6), (0, -6), (0, 0))}
+    k = [i for i, n in enumerate(names) if wall.Shape.getElement(n).CenterOfMass.x > 9][0]
+    weights = [0.5] * 4
+    weights[k] = 2.0
+    step = surface.build("patch", refs, dict(base, edge_weight=weights), step)
+    d.doc.recompute()
+    got = {p: height(step, *p) for p in even}
+    rise = {p: got[p] - even[p] for p in even}
+    _print(step.Shape.isValid(), "weight per edge: valid")
+    _print(rise[(6, 0)] > 3 * max(abs(rise[(-6, 0)]), 1e-3) and rise[(6, 0)] > 0.05,
+           "weight per edge: fuller beside the edge with weight 2 (%.3f), not across (%.3f)"
+           % (rise[(6, 0)], rise[(-6, 0)]))
+    near(rise[(0, 6)], rise[(0, -6)], 1e-2, "weight per edge: the same on the two sides beside")
+    _kind, _refs, options = surface.read(step)
+    _print(options["edge_weight"] == weights, "weight per edge: read back")
+    d.close()
+
+
+def patch_weight_refused():
+    from fission180 import surface
+    from fission180 import surface_core as core
+
+    d = Design("WeightBad")
+    wall = cone_wall(d)
+    refs = {"refs": [(wall, n) for n in rim(wall.Shape, 5)]}
+    for weight in (0, 0.05, 2.5, -1):
+        why = ""
+        try:
+            surface.build("patch", refs, {"continuity": "tangent", "weight": weight})
+        except core.SurfaceError as exc:
+            why = str(exc)
+        _print("0.1 to 2.0" in why, "weight %g is refused: %s" % (weight, why))
+    d.close()
+
+
 CASES = (
+    patch_weight,
+    patch_weight_per_edge,
+    patch_weight_refused,
     three_rails,
     rails_edit_and_reopen,
     rails_refused,

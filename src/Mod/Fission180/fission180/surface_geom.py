@@ -1621,16 +1621,18 @@ def _anchored(curves, wire, faces, vs):
 
 
 # -- CREATE: Patch ---------------------------------------------------------------------------------
-def patch(boundary, continuity="connected", interior=(), points=(), reverse=False):
+def patch(boundary, continuity="connected", interior=(), points=(), reverse=False, weight=0.5):
     """Fusion's Patch: a surface filling closed boundary loops.
 
-    boundary: [(edge, support face or None[, order])]; a support face (the face of a body
+    boundary: [(edge, support face or None[, order[, weight]])]; a support face (the face of a body
     the edge bounds) carries the continuity (Connected G0, Tangent G1, Curvature G2); sketch
     curves have none (Fusion ignores the continuity for them too). An order per edge (0, 1,
     2: Group Edges off) replaces `continuity` for that edge. interior: curves the patch
-    must pass through; points: Part.Vertex / App.Vector it must pass through. reverse:
+    must pass through; points: Part.Vertex / App.Vector it must pass through. weight: Fusion's
+    Tangency Weight (surface_patch_weight.py), a weight per edge replaces it. reverse:
     Fusion's Reverse Normal in the Patch dialog (the patch faces the other way)."""
     group = core.CONTINUITY[continuity]
+    weights = [float(weight) if len(b) < 4 or b[3] is None else float(b[3]) for b in boundary]
     boundary = [(b[0], b[1], group if len(b) < 3 or b[2] is None else int(b[2])) for b in boundary]
     order = max([o for _e, f, o in boundary if f is not None] or [0])
     edges = [e for e, _f, _o in boundary]
@@ -1655,7 +1657,8 @@ def patch(boundary, continuity="connected", interior=(), points=(), reverse=Fals
     if result is None:
         faces = []
         for wire in wires:
-            faces.append(_fill(wire, boundary, order, interior, points))
+            face = _fill(wire, boundary, order, interior, points)
+            faces.append(_weighed(face, wire, boundary, weights, interior or points))
         result = compound(faces)
     if reverse:
         result = result.copy()
@@ -1746,6 +1749,50 @@ def _fill(wire, boundary, order, interior, points):
                 "Connected, or patch an opening whose walls slope less." % math.degrees(off)
             )
     return face
+
+
+def _weighed(face, wire, boundary, weights, held):
+    """The patch with the Tangency Weight of its edges (surface_patch_weight.py). held: it goes
+    through interior rails or points, which a weight would lift it off."""
+    from . import surface_patch_weight
+
+    own, smooth = [], []
+    for (edge, support, order), weight in zip(boundary, weights):
+        if support is None or order < 1:
+            continue
+        if any(e.isSame(edge) or _same_place_edge([e], edge) is not None for e in wire.Edges):
+            own.append((edge, weight))
+            smooth.append((edge, support, order))
+    if all(abs(w - surface_patch_weight.START) < 1e-9 for _e, w in own):
+        return face
+    if held:
+        raise SurfaceError(
+            "Tangency Weight and Interior Rails / Points do not go together in Fission 180: the "
+            "weight would lift the patch off them. Set the weight to 0.5, or take them away."
+        )
+    flat = plane_of([wire])
+    base, normal = None, None
+    if flat is None:
+        base = _fill(wire, [(e, None, 0) for e, _f, _o in boundary], 0, (), ())
+        points = [e.valueAt(e.FirstParameter) for e in wire.OrderedEdges]
+        points = wire.discretize(64) if len(points) < 64 else points
+        normal = App.Vector()
+        for a, b in zip(points[1:], points[2:]):
+            normal += (a - points[0]).cross(b - points[0])
+    try:
+        made = surface_patch_weight.weighted(
+            face, flat, base, own, flat[1] if flat else normal, any(o > 1 for _e, _f, o in smooth)
+        )
+        off = _tangency_off(made, [(e, f) for e, f, _o in smooth])
+        fine = made.isValid() and off <= max(TANGENCY_TOLERANCE, 1.5 * _tangency_off(
+            face, [(e, f) for e, f, _o in smooth]))
+    except Exception:
+        fine = False
+    if not fine:
+        raise SurfaceError(
+            "The patch cannot take this Tangency Weight here. Use a weight nearer to 0.5."
+        )
+    return made
 
 
 def _tangency_off(face, boundary):

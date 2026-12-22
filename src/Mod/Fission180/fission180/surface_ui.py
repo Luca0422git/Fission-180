@@ -2177,6 +2177,12 @@ def loft_ends_labels(kind):
 
 
 # -- CREATE: Patch ---------------------------------------------------------------------------------
+WEIGHT_TIP = (
+    "How far the patch goes on the way the faces round it lean before it turns over: 0.1 (flat) "
+    "to 2 (full); 0.5 to start with. For Tangent and Curvature."
+)
+
+
 class PatchPanel(SurfacePanel):
     kind = "patch"
     boxes = (
@@ -2192,7 +2198,7 @@ class PatchPanel(SurfacePanel):
         self.add_check(
             "group_edges",
             "Group Edges",
-            "On: one Continuity for every edge. Off: a Continuity for each edge",
+            "On: one Continuity and one Tangency Weight for every edge. Off: each edge has its own",
         )
         self.add_combo(
             "continuity",
@@ -2207,12 +2213,9 @@ class PatchPanel(SurfacePanel):
         self.layout.addRow(caption, self.edge_rows)
         self.rows["edge_rows"] = (self.edge_rows, caption)
         self.edge_combos = []
+        self.edge_weights = []
         weight = self.add_number("weight", "Tangency Weight", "")
-        weight.widget.setEnabled(False)
-        weight.widget.setToolTip(
-            "OpenCASCADE's patch has no tangency weight (its plate surface only matches the "
-            "faces' direction), so the weight cannot change the shape in Fission 180."
-        )
+        weight.widget.setToolTip(WEIGHT_TIP)
         self.add_check("reverse", "Reverse Normal", "The patch faces the other way")
         flip = QtWidgets.QPushButton("Flip")
         flip.setObjectName("Fission180Surface_flip")
@@ -2235,39 +2238,78 @@ class PatchPanel(SurfacePanel):
         group = self.options.get("continuity", "connected")
         return [stored[i] if i < len(stored) else group for i in range(len(picks))]
 
+    def per_weight(self):
+        """Each boundary pick's Tangency Weight (Group Edges off)."""
+        picks = self.picks.get("boundary") or []
+        stored = list(self.options.get("edge_weight") or [])
+        group = float(self.options.get("weight", core.PATCH_WEIGHT))
+        return [float(stored[i]) if i < len(stored) else group for i in range(len(picks))]
+
     def _refill_edges(self):
         while self.edge_form.rowCount():
             self.edge_form.removeRow(0)
         self.edge_combos = []
+        self.edge_weights = []
         pairs = _pairs(core.CONTINUITY_LABELS, ("connected", "tangent", "curvature"))
         values = self.per_edge()
+        weights = self.per_weight()
         self.options["edge_continuity"] = values
+        self.options["edge_weight"] = weights
         for index, (obj, sub) in enumerate(self.picks.get("boundary") or []):
             box = curve_pick.combo(pairs, values[index])
             box.setObjectName("Fission180Surface_edge_%d" % (index + 1))
             box.currentIndexChanged.connect(
                 lambda *_a, i=index: self._guarded(lambda: self._edge_chosen(i))
             )
+            weight = QtWidgets.QDoubleSpinBox()
+            weight.setObjectName("Fission180Surface_edge_weight_%d" % (index + 1))
+            weight.setToolTip(WEIGHT_TIP)
+            weight.setRange(*core.WEIGHT_RANGE)
+            weight.setSingleStep(0.1)
+            weight.setDecimals(3)
+            weight.setKeyboardTracking(False)
+            weight.setValue(weights[index])
+            weight.setEnabled(values[index] != "connected" and not curves.is_sketch(obj))
+            weight.valueChanged.connect(
+                lambda *_a, i=index: self._guarded(lambda: self._weight_chosen(i))
+            )
+            row = QtWidgets.QWidget()
+            both = QtWidgets.QHBoxLayout(row)
+            both.setContentsMargins(0, 0, 0, 0)
+            both.addWidget(box, 1)
+            both.addWidget(weight)
             noun = "Curve" if curves.is_sketch(obj) else "Edge"
-            self.edge_form.addRow(QtWidgets.QLabel("%s %d" % (noun, index + 1)), box)
+            self.edge_form.addRow(QtWidgets.QLabel("%s %d" % (noun, index + 1)), row)
             self.edge_combos.append(box)
+            self.edge_weights.append(weight)
 
     def _edge_chosen(self, index):
         values = self.per_edge()
         values[index] = self.edge_combos[index].currentData()
         self.options["edge_continuity"] = values
+        self.edge_weights[index].setEnabled(
+            values[index] != "connected"
+            and not curves.is_sketch(self.picks["boundary"][index][0])
+        )
+        self.changed()
+
+    def _weight_chosen(self, index):
+        values = self.per_weight()
+        values[index] = round(float(self.edge_weights[index].value()), 3)
+        self.options["edge_weight"] = values
         self.changed()
 
     def option_changed(self, key):
         if key == "group_edges" and not self.options["group_edges"]:
-            self.options["edge_continuity"] = [self.options["continuity"]] * len(
-                self.picks.get("boundary") or []
-            )
+            count = len(self.picks.get("boundary") or [])
+            self.options["edge_continuity"] = [self.options["continuity"]] * count
+            self.options["edge_weight"] = [float(self.options["weight"])] * count
             self._refill_edges()
 
     def update_visibility(self):
         group = bool(self.options.get("group_edges", True))
         self.show_option("continuity", group)
+        self.show_option("weight", group and self.options.get("continuity") != "connected")
         self.show_option("edge_rows", not group)
 
     def picks_changed(self, name):
@@ -2278,6 +2320,7 @@ class PatchPanel(SurfacePanel):
     def build_options(self):
         options = super().build_options()
         options["edge_continuity"] = self.per_edge()
+        options["edge_weight"] = self.per_weight()
         return options
 
     def missing(self):

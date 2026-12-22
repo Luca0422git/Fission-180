@@ -323,6 +323,8 @@ def options_of(obj):
             options[option] = float(getattr(value, "Value", value))
         except Exception:
             pass
+    if kind == "patch" and not options.get("weighted"):
+        options.update(weight=core.PATCH_WEIGHT, weighted=True)  # (from when it did nothing)
     return options
 
 
@@ -758,24 +760,29 @@ def _c_patch(obj, leader, o, refs):
         raise NeedsPick("Select the boundary: edges of a body or sketch curves.")
     boundary = []
     per_edge = list(o.get("edge_continuity") or [])
+    weights = list(o.get("edge_weight") or [])
     for index, ref in enumerate(refs[0]):
         target, sub = ref
-        order = None  # Group Edges: the one Continuity for all
-        if not o.get("group_edges", True) and index < len(per_edge):
-            order = core.CONTINUITY.get(per_edge[index], 0)
+        order = weight = None  # Group Edges: the one Continuity and Tangency Weight for all
+        if not o.get("group_edges", True):
+            weight = weights[index] if index < len(weights) else core.PATCH_WEIGHT
+            if index < len(per_edge):
+                order = core.CONTINUITY.get(per_edge[index], 0)
         if sub.startswith("Edge") and not curves.is_sketch(target):
             edge, faces, _shape = _edge_faces(target, sub)
-            boundary.append((edge, faces[0] if faces else None, order))
+            boundary.append((edge, faces[0] if faces else None, order, weight))
         else:
             for edge in edges_of([ref]):
-                boundary.append((edge, None, order))
+                boundary.append((edge, None, order, weight))
     interior, points = [], []
     for ref in refs[1]:
         if ref[1].startswith("Vertex"):
             points.append(element_of(*ref))
         else:
             interior.extend(edges_of([ref]))
-    return g.patch(boundary, o["continuity"], interior, points, bool(o.get("reverse")))
+    return g.patch(
+        boundary, o["continuity"], interior, points, bool(o.get("reverse")), o["weight"]
+    )
 
 
 def _c_ruled(obj, leader, o, refs):
