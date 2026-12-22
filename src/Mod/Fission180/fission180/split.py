@@ -334,10 +334,7 @@ class SplitFeature:
         tools = [tool_shape(ref, bool(obj.Extend), shape) for ref in refs]
         pieces, untouched = split_parts(shape, tools)
         if len(pieces) < 2:
-            raise SplitError(
-                "The splitting tool does not cut the body in two. Pick a tool that crosses the "
-                "body, or turn on Extend Splitting Tool."
-            )
+            raise SplitError(not_in_two(obj.Extend))
         meta = bodies.load_meta(obj, META)
         pieces = order(pieces, meta.get("centers"))
         refine = bool(obj.Refine) and bool(shape.Solids)  # surface pieces keep their faces
@@ -382,6 +379,9 @@ class SplitPiece:
         body = piece_body(obj)
         piece = others[obj.Index - 1]
         obj.Shape = bodies.to_local(piece, body) if body is not None else piece.copy()
+        from . import sheetmetal
+
+        sheetmetal.follow_copied(body, bodies.body_of(split))
 
     def dumps(self):
         return None
@@ -410,6 +410,22 @@ def feature_tools(obj):
 
 
 # -- reading and building -----------------------------------------------------------------------
+def all_on_one_side(shape, name, tol=1e-5):
+    """True for a flat face of `shape` with the whole shape on one side of its plane: cut along
+    that plane the shape stays in one piece."""
+    face = shape.getElement(name)
+    if not flat_faces.flat(face):
+        return False
+    u0, u1, v0, v1 = face.ParameterRange
+    normal = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+    turned = shape.copy()
+    turned.Placement = App.Placement(App.Vector(), App.Rotation(normal, App.Vector(0, 0, 1))).multiply(
+        App.Placement(face.CenterOfMass * -1, App.Rotation())
+    ).multiply(shape.Placement)
+    box = turned.optimalBoundingBox(False, False)
+    return box.ZMax <= tol or box.ZMin >= -tol
+
+
 def check(options):
     options = with_defaults(options)
     body, tools = options["body"], options["tools"]
@@ -450,6 +466,13 @@ def tool_link(tool):
     return (obj, sub)
 
 
+def not_in_two(extend):
+    """Why nothing was split (the tick is only named while it is off)."""
+    return "The splitting tool does not cut the body in two. Pick a tool that crosses the body" + (
+        "." if extend else ", or turn on Extend Splitting Tool."
+    )
+
+
 def preview_pieces(options, feature=None):
     """The pieces the split makes now, in order (design coordinates)."""
     options = with_defaults(options)
@@ -459,10 +482,7 @@ def preview_pieces(options, feature=None):
     tools = [tool_shape(tool_link(t), bool(options["extend"]), shape) for t in options["tools"]]
     pieces, _untouched = split_parts(shape, tools)
     if len(pieces) < 2:
-        raise SplitError(
-            "The splitting tool does not cut the body in two. Pick a tool that crosses the "
-            "body, or turn on Extend Splitting Tool."
-        )
+        raise SplitError(not_in_two(options["extend"]))
     meta = bodies.load_meta(feature, META) if feature is not None else {}
     return order(pieces, meta.get("centers"))
 

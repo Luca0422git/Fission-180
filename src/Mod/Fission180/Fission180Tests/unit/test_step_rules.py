@@ -140,8 +140,8 @@ class Rules8PathsGoRoundCorners(unittest.TestCase):
     """Rules 8: a sweep's or pipe's path given as one curve of a sketch chains round sharp corners
     (built in FreeCAD by Fission180Tests/headless/path_corners_check.py)."""
 
-    def test_rules_8_is_the_newest(self):
-        self.assertEqual(step_rules.RULES, 8)
+    def test_rules_8_are_there(self):
+        self.assertGreaterEqual(step_rules.RULES, step_rules.CORNERS)
         self.assertEqual(step_rules.CORNERS, 8)
         self.assertTrue(step_rules.chains_corners({"rules": 8}))
         for step in ({"rules": 7}, {"rules": 1}, {}):
@@ -171,6 +171,16 @@ class GoldenModelsKeepTheirRules(unittest.TestCase):
                 schema.validate(dict(model, rules=bad))
         step = dict(model["steps"][0], rules=2)
         schema.validate(dict(model, steps=[step] + model["steps"][1:]))
+
+
+class Rules9ClosedLoftsAreSmooth(unittest.TestCase):
+    def test_from_rules_9_on(self):
+        self.assertFalse(step_rules.closes_smoothly({"op": "sf_loft"}))
+        self.assertFalse(step_rules.closes_smoothly({"op": "sf_loft", "rules": 8}))
+        self.assertTrue(step_rules.closes_smoothly({"op": "sf_loft", "rules": 9}))
+
+    def test_rules_9_is_the_newest(self):
+        self.assertEqual(step_rules.RULES, 9)
 
 
 if __name__ == "__main__":

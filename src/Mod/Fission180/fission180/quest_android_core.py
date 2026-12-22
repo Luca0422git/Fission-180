@@ -32,7 +32,6 @@ PACKAGE = "org.fission180.Fission180"
 DESIGNS_FOLDER = "Fission 180 Designs"  # (the same name as on the PC: Documents/Fission 180 Designs)
 SHARED_DOCUMENTS_DEFAULT = "/storage/emulated/0/Documents"
 GRANT_IN_SETTINGS = "Settings > Apps > Fission 180 > All files access"
-GRANT_WITH_ADB = "adb shell appops set --uid %s MANAGE_EXTERNAL_STORAGE allow" % PACKAGE
 STATUS_FILE = "status-screen.txt"  # in F180_RESULTS_DIR: what the status screen shows (adb pull)
 STATUS_AFTER_FAILURES = 3  # on a VR headset: failed VR starts in a row before the screen appears
 
@@ -92,8 +91,8 @@ def fallback_notice(shared, why):
     """What the person is told when designs go to the app's own folder instead of the shared one."""
     return ("Designs are saved in Fission's own folder on this device, not in %s (%s). Android deletes "
             "that folder when Fission 180 is uninstalled. To keep designs in the shared Documents "
-            "folder: %s, then start Fission 180 again (or from a PC: %s)."
-            % (shared, why, GRANT_IN_SETTINGS, GRANT_WITH_ADB))
+            "folder, turn on %s, then start Fission 180 again."
+            % (shared, why, GRANT_IN_SETTINGS))
 
 
 def designs_left_behind(app_folder, names):

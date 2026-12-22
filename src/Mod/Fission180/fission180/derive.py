@@ -35,7 +35,7 @@ import FreeCAD as App
 
 from . import bodies, log, warn
 from . import derive_core as core
-from . import parameters_core
+from . import parameters_core, parameters_text, text_core
 
 TYPE = "Derive"
 SOLID_TYPE = "DerivedSolid"
@@ -52,6 +52,7 @@ DATUM_TYPES = {
     "Part::DatumPoint": "PartDesign::Point",
 }
 PARAM_TYPES = {
+    parameters_text.PROPERTY: "text",
     "App::PropertyLength": "mm",
     "App::PropertyDistance": "mm",
     "App::PropertyAngle": "deg",
@@ -86,6 +87,11 @@ def _container_place(obj):
 def _component_label(obj):
     _place, part = _container_place(obj)
     return part.Label if part is not None else None
+
+
+def _component_key(obj):
+    _place, part = _container_place(obj)
+    return core.item_key("component", part.Name) if part is not None else None
 
 
 def _placements(obj):
@@ -226,6 +232,7 @@ def read_doc(doc):
             internal = [c for c in obj.Constraints if c.Type == "InternalAlignment"]
             items[key] = {
                 "label": obj.Label,
+                "in": _component_key(obj),
                 "geometry": geos,
                 "facades": facades,
                 "internal": internal,
@@ -249,6 +256,7 @@ def read_doc(doc):
             )
             items[key] = {
                 "label": obj.Label,
+                "in": _component_key(obj),
                 "type": DATUM_TYPES[obj.TypeId],
                 "global": glob,
                 "local": local,
@@ -281,17 +289,22 @@ def _parameter_rows(doc):
     found = []
     for name in container.PropertiesList:
         group = container.getGroupOfProperty(name)
-        if group not in ("Parameters", PARAM_GROUP):
+        if group not in ("Parameters", PARAM_GROUP, parameters_text.TEXT_GROUP):
             continue
         type_id = container.getTypeIdOfProperty(name)
         if type_id not in PARAM_TYPES:
             continue
+        shown = parameters_core.display_name(name)
+        value = getattr(container, name)
+        if type_id == parameters_text.PROPERTY:  # (what it says there, in this design's quotes)
+            value = text_core.literal(parameters_text.value(doc, shown))
         found.append(
             {
                 "name": name,
                 "type_id": type_id,
                 "unit": PARAM_TYPES[type_id],
-                "value": getattr(container, name),
+                "shown_in": parameters.unit_of_parameter(doc, shown),
+                "value": value,
                 "comment": parameters.comment_of(container, name),
             }
         )
@@ -323,14 +336,14 @@ class _Copy:
         folder = os.path.dirname(os.path.abspath(self.path))
         self.copy = core.copy_name(folder, token)
         try:
-            shutil.copyfile(self.path, self.copy)
+            self._write(self.copy)
         except OSError:
             import tempfile
 
             # A folder that cannot be written (a read-only share): a temporary folder.
             self.folder = tempfile.mkdtemp(prefix="fission180-derive-")
             self.copy = core.copy_name(self.folder, token)
-            shutil.copyfile(self.path, self.copy)
+            self._write(self.copy)
         try:
             self.doc = App.openDocument(self.copy, True)  # hidden: no tab of its own
         except Exception as exc:
@@ -339,6 +352,10 @@ class _Copy:
                 "%s could not be read: %s" % (core.design_name(self.path), exc)
             ) from exc
         return self.doc
+
+    def _write(self, target):
+        """The copy itself (configurations.py: of a design as it is in memory)."""
+        shutil.copyfile(self.path, target)
 
     def __exit__(self, *exc):
         try:
@@ -644,6 +661,31 @@ def _set_facades(sketch, facades):
         return False
 
 
+def _put_steps(master, items, made):
+    """The derived sketches and planes where they belong once the components are placed: with
+    their own component derived too, where they are in it (they counted from the design's origin
+    although the body that holds them had moved with its component, 2026-12-22)."""
+    doc = master.Document
+    for key, name in made.items():
+        kind, _name = core.parse_item(key)
+        item = items.get(key)
+        obj = doc.getObject(name) if kind in ("sketch", "construction") else None
+        if item is None or obj is None:
+            continue
+        body = obj.getParentGeoFeatureGroup()
+        part = doc.getObject(made.get(item.get("in") or "", ""))
+        if part is not None:
+            place = part.getGlobalPlacement().multiply(item["local"])
+        elif body is not None and _in_derived_component(master, body):
+            place = _place_for(item, master.PlaceAtOrigin)
+        else:
+            obj.Placement = _place_for(item, master.PlaceAtOrigin)
+            continue
+        if body is not None:
+            place = body.getGlobalPlacement().inverse().multiply(place)
+        obj.Placement = place
+
+
 def _build_sketch(master, data, body):
     sketch = body.newObject("Sketcher::SketchObject", "Sketch")
     sketch.Label = data["label"]
@@ -691,7 +733,20 @@ def _build_parameter(master, data):
         container.setPropertyStatus(name, ["ReadOnly"])
     except Exception:
         pass
+    _show_in(doc, name, data)
     return name
+
+
+def _show_in(doc, name, data):
+    """A parameter in inches there is one in inches here."""
+    from . import parameters
+
+    unit, name = data.get("shown_in"), parameters_core.display_name(name)
+    if parameters_core.PARAMETER_UNITS.get(unit) and parameters.unit_of_parameter(doc, name) != unit:
+        held = getattr(parameters.container(doc), parameters.UNITS_PROP, None) or {}
+        parameters._remember(
+            doc, parameters.UNITS_PROP, "App::PropertyMap", dict(held, **{name: unit})
+        )
 
 
 def _target_body(doc, made_bodies, target_body, component):
@@ -787,6 +842,7 @@ def build(master, data, keys, target_body=None, component=None):
     results = core.result_map(master.Results)
     results.update(made)
     master.Results = core.result_entries(results)
+    _put_steps(master, data["items"], results)
     current = list(master.Items)
     master.Items = current + [k for k in keys if k not in current]
     master.ItemLabels = sorted(set(labels))
@@ -948,18 +1004,15 @@ def update(master, data=None):
         elif kind == "sketch":
             sketch = doc.getObject(name)
             if sketch is not None:
-                sketch.Placement = _place_for(item, master.PlaceAtOrigin)
                 _fill_sketch(sketch, item)
-        elif kind == "construction":
-            datum = doc.getObject(name)
-            if datum is not None:
-                datum.Placement = _place_for(item, master.PlaceAtOrigin)
         elif kind == "parameter" and container is not None:
             try:
                 if getattr(container, name) != item["value"]:
                     setattr(container, name, item["value"])
+                _show_in(doc, name, item)
             except Exception as exc:
                 warn("derive: parameter %s: %s" % (name, exc))
+    _put_steps(master, data["items"], made)
     master.SourceStamp = data["stamp"]
     _add_version(master)
     master.SourceVersion = int(data.get("version", 0) or 0)
@@ -1014,8 +1067,7 @@ def set_place_at_origin(master, on, data):
             holder = _solid_holder(obj)
             if holder is not None:
                 holder.Shape = _solid_shape(item, master.PlaceAtOrigin)
-        else:
-            obj.Placement = _place_for(item, master.PlaceAtOrigin)
+    _put_steps(master, data["items"], results(master))
 
 
 def remove_items(master, keys):
@@ -1105,6 +1157,9 @@ def _remove_parameters(doc, names):
             except Exception:
                 pass
             try:
+                from . import parameters, parameters_core
+
+                parameters.keep_values_without(doc, parameters_core.display_name(name))
                 container.removeProperty(name)
             except Exception as exc:
                 warn("derive: parameter %s stays: %s" % (name, exc))
@@ -1132,7 +1187,8 @@ def break_link(master):
         except Exception:
             pass
         try:
-            container.setGroupOfProperty(name, "Parameters")
+            texts = container.getTypeIdOfProperty(name) == parameters_text.PROPERTY
+            container.setGroupOfProperty(name, parameters_text.TEXT_GROUP if texts else "Parameters")
         except Exception as exc:
             warn("derive: parameter %s: %s" % (name, exc))
     master.LinkBroken = True

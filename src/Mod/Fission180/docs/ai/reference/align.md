@@ -50,7 +50,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Align. Its id is 'Align'. Bodies now: Body1: 4000 mm3, 20 x 20 x 10 mm; Body2: 6000 mm3, 20 x 20 x 15 mm.
+Done: AI: Align. Its id is 'Align'. Bodies now: Body1: 4000 mm3, 20 x 20 x 10 mm from (0, 0, 0); Body2: 6000 mm3, 20 x 20 x 15 mm from (0, 0, 10).
 ```
 
 ## More argument examples

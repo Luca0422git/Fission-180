@@ -6,21 +6,23 @@ Fusion: SIMULATION > SETUP > LOADS > Structural Loads. Category: Simulation. Cha
 
 ## What it does
 
-Push on part of the model in a study (Fusion's structural loads). kind: force (N; direction normal pushes into each picked face, Fusion's default; vector gives [x, y, z]; several picks share the force by area unless per_entity gives each one the whole force), pressure (MPa, always into the faces; negative pulls), moment (N mm about the first face's normal or about vector, spread over the faces as a twist that keeps them deformable; per_entity: each face gets the whole moment), bearing (N, round faces: a pin or shaft pressing along vector, most in the middle of the loaded half and never pulling), remote_force (N along vector acting from point [x, y, z] mm, carried to the faces with its lever arm). flip reverses it. on: where it acts, a list of picks: {"face": selector}, {"edge": selector} or {"vertex": {"at": ...}} on a body, with "of": the body (or a step in it; default the active body). Every face / edge / corner a selector picks is used (give count). study: the study's id or name (create_study answers it; default the newest study). Gravity is in study_settings.
+Push on part of the model in a study (Fusion's structural loads). kind: force (N; direction normal pushes into each picked face, Fusion's default; vector gives [x, y, z]; several picks share the force by area unless per_entity gives each one the whole force), pressure (MPa, always into the faces; negative pulls), moment (N mm about the first face's normal or about vector, spread over the faces as a twist that keeps them deformable; per_entity: each face gets the whole moment), bearing (N, round faces: a pin or shaft pressing along vector, most in the middle of the loaded half and never pulling), remote_force (N along vector acting from point [x, y, z] mm, carried to the faces with its lever arm), remote_moment (N mm about vector, carried to the faces), hydrostatic (a fluid against the faces: magnitude is its density in kg/m3, water 1000; point is any point of its surface, vector the way down; the pressure grows with depth and is nothing above the surface). limit (mm): a force along vector only on the circle of that radius about point on one face (Fusion's Limit Target: a foot, a washer). flip reverses it. on: where it acts, a list of picks: {"face": selector}, {"edge": selector} or {"vertex": {"at": ...}} on a body, with "of": the body (or a step in it; default the active body). Every face / edge / corner a selector picks is used (give count). study: the study's id or name (create_study answers it; default the newest study). Gravity is in study_settings. By mass, needing densities: linear_global (magnitude mm/s2 along vector, on every body), angular_global (options velocity rad/s, acceleration rad/s2; axis through point along vector, or on = a round face), point_mass (options mass kg, at point, carried by on), point_mass_auto (on: the {body} it replaces and the faces that carry it).
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
-| `load_case` | string |  |  |  | the load case it belongs to (name; default: the study's active one) |
-| `kind` (required) | `force` \| `pressure` \| `moment` \| `bearing` \| `remote_force` |  |  |  | the kind of load |
-| `on` (required) | array of objects |  |  | at least 1 item(s) | where it pushes |
-| `magnitude` (required) | number or string |  |  |  | N (force, bearing, remote_force), MPa (pressure) or N mm (moment) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `load_case` | string |  |  |  | its load case (name; default: the active one) |
+| `kind` (required) | `force` \| `pressure` \| `moment` \| `bearing` \| `remote_force` \| `remote_moment` \| `hydrostatic` \| `linear_global` \| `angular_global` \| `point_mass` \| `point_mass_auto` |  |  |  | the kind of load |
+| `on` | array of objects |  |  | at least 1 item(s) | where it pushes |
+| `magnitude` | number or string |  |  |  | N (force, bearing, remote_force), MPa (pressure), N mm (moment, remote_moment) or kg/m3 (hydrostatic) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `direction` | `normal` \| `vector` |  | `"normal"` |  | force / moment: along the face's normal or along vector |
 | `vector` | array of 3 numbers |  |  |  | the direction [x, y, z] (design axes) |
-| `point` | array of 3 numbers | mm |  |  | remote_force: where the force acts from (mm) |
+| `point` | array of 3 numbers | mm |  |  | remote_force: where it acts from; hydrostatic: a point of the fluid's surface; with limit: the middle of the circle (mm) |
+| `limit` | number or string |  |  | > 0 | force: only on a circle of this radius about point (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `per_entity` | boolean |  | `false` |  | force / moment: every pick gets the whole value |
+| `options` | object |  |  |  | mass loads: their options |
 | `flip` | boolean |  | `false` |  | reverse the direction |
 | `label` | string |  |  |  | its name (default: Force 1, Pressure 1...) |
 
@@ -31,7 +33,7 @@ A plain sentence. The example below shows a real one.
 ## Errors
 
 - Without an open design: `No design is open: call new_design or open_design first (or create_sketch, which starts a new design).`
-- Called without arguments, the arguments are refused before anything runs: `Not done: kind is missing; on is missing; magnitude is missing.`
+- Called without arguments, the arguments are refused before anything runs: `Not done: kind is missing.`
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
 
@@ -73,6 +75,8 @@ Done: Force 2000 N 'Force 1' (id 'SimItem001') in Study 1 - Static Stress, on Bo
   `{"kind": "bearing", "on": [{"face": {"type": "cylinder", "count": 1}}], "magnitude": 1000, "vector": [0, 0, 1]}`
 - 100 N hanging 50 mm beyond the end face:
   `{"kind": "remote_force", "on": [{"face": {"normal": [1, 0, 0], "count": 1}}], "magnitude": 100, "vector": [0, 0, -1], "point": [150, 5, 5]}`
+- 50 N on an 8 mm wide spot of the top face:
+  `{"kind": "force", "on": [{"face": {"normal": [0, 0, 1], "count": 1}}], "magnitude": 50, "vector": [0, 0, -1], "limit": 4, "point": [20, 10, 10]}`
 
 ## See also
 

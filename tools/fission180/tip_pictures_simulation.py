@@ -449,6 +449,24 @@ def auto_contacts():
         leave()
 
 
+@tp.picture("sim_manual_contacts.png")
+def manual_contacts():
+    from fission180 import bodies, simulation, simulation_contact_ui
+
+    body, study = bracket(extra=two_bodies)
+    enter()
+    try:
+        panel = simulation_contact_ui.open_manual(study)
+        panel.kind.setCurrentIndex(panel.kind.findData("sliding"))
+        pair = [b for b in simulation.study_bodies(study) if bodies.has_solid(b)][:2]
+        panel.picks_changed([(b, "Face1", None) for b in pair[:1]], [])
+        panel.picks_changed([(b, "Face1", None) for b in pair[1:]], [])
+        tp.settle()
+        return tp.dialog_picture(ws.trim_panel(tp.grab(tp.wait_for_panel())))
+    finally:
+        leave()
+
+
 @tp.picture("sim_contact_manager.png")
 def contact_manager():
     from fission180 import simulation_dialogs

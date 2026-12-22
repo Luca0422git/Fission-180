@@ -816,9 +816,17 @@ def _glued_next(doc):
 
 
 def _merge_recompute_step(doc, undo):
-    if _merging["busy"]:
+    from . import undo_groups
+
+    if _merging["busy"] or undo_groups.busy():
         return
     try:
+        # (what an AI built in one call goes in one Ctrl+Z, however many steps it is)
+        more = undo_groups.rest(doc, undo)
+        if more:
+            name = doc.Name
+            QtCore.QTimer.singleShot(0, lambda: _rest_of_group(name, undo, more))
+            return
         if undo:
             # the step just undone is first in the redo list
             go_on = _glued_next(doc) and bool(doc.UndoNames)
@@ -831,6 +839,15 @@ def _merge_recompute_step(doc, undo):
     if go_on:
         name = doc.Name
         QtCore.QTimer.singleShot(0, lambda: _one_more_step(name, undo))
+
+
+def _rest_of_group(doc_name, undo, more):
+    from . import undo_groups
+
+    try:
+        undo_groups.run_rest(App.getDocument(doc_name), undo, more)
+    except Exception as exc:
+        warn("undo: %s" % exc)
 
 
 def _one_more_step(doc_name, undo):
@@ -1733,7 +1750,8 @@ class SketchSession:
         (sketch_draw_helpers.py): a spline's helper constraints are not drawn, a fit point
         spline's control circles neither; an ellipse loses its two focus points, and one
         drawn level or upright is held so (Fusion infers it while drawing: the book's
-        ellipse is fully defined by its dimensions). In a step glued to the shape's own
+        ellipse is fully defined by its dimensions). Sizes of circles round one centre are
+        written apart (sketch_dimension_spread.py). In a step glued to the shape's own
         (one Ctrl+Z). From a timer after FreeCAD's commit."""
         if self.closed:
             return
@@ -1763,7 +1781,11 @@ class SketchSession:
                 splines = [i for i in new if geometry[i].TypeId == helpers.BSPLINE]
             if ELLIPSE_STEP in steps:
                 ellipses = [i for i in new if geometry[i].TypeId == helpers.ELLIPSE]
-            if not splines and not ellipses and not centerlines:
+            from . import sketch_dimension_spread
+
+            # (a size typed for a circle round another one's centre: not written over its size)
+            moves = sketch_dimension_spread.crowded(sketch, set(new))
+            if not splines and not ellipses and not centerlines and not moves:
                 return
             from . import recent
 
@@ -1792,6 +1814,7 @@ class SketchSession:
                     from . import sketch_centerline
 
                     sketch_centerline.set_centerline(sketch, centerlines, True)
+                sketch_dimension_spread.spread(sketch, moves)
                 sketch.solve()
             except Exception:
                 transactions.close(doc, abort=True)
@@ -2813,6 +2836,7 @@ class SketchSession:
             return True
         if not self._enter_follow and self.names.settle(field, event):
             return True  # ("1 1/2", "2 in", "7 5": read here, or refused with the reason)
+        self.names.sides_next(field, event)  # (a polygon: Tab goes on to the number of sides)
         if key in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
             if self._enter_follow or event.modifiers() & QtCore.Qt.ControlModifier:
                 return False
@@ -4899,6 +4923,29 @@ _TOOL_PANEL = {"widget": None}  # FreeCAD's tool panel (TaskSketcherTool) found 
 
 def polygon_tool_active():
     """True while FreeCAD's polygon tool is running (its "Sides" field is shown)."""
+    return _sides_label() is not None
+
+
+def sides_spin():
+    """The "Sides" field of FreeCAD's running polygon tool, or None."""
+    try:
+        label = _sides_label()
+        if label is None:
+            return None
+        if isinstance(label.buddy(), QtWidgets.QAbstractSpinBox):
+            return label.buddy()
+        spins = [
+            s
+            for s in label.parentWidget().findChildren(QtWidgets.QAbstractSpinBox)
+            if s.isVisible()
+        ]
+        return min(spins, key=lambda s: abs(s.y() - label.y())) if spins else None
+    except Exception as exc:
+        warn("polygon sides: %s" % exc)
+        return None
+
+
+def _sides_label():
     try:
         # The tool panel is kept once found and looked for again only when Qt has deleted
         # it: going through every widget of the main window 33 times a second cost more than
@@ -4912,14 +4959,14 @@ def polygon_tool_active():
                     break
             _TOOL_PANEL["widget"] = widget
         if widget is None or not widget.isVisible():
-            return False
+            return None
         for label in widget.findChildren(QtWidgets.QLabel):
             if label.isVisible() and label.text().strip().startswith("Sides"):
-                return True
-        return False
+                return label
+        return None
     except Exception:
         pass
-    return False
+    return None
 
 
 def finish_sketch():

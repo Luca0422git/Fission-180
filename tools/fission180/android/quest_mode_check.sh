@@ -69,6 +69,7 @@ run() {
     # (as the app's activity says on Android: the shared Documents folder, all-files access given)
     FREECAD_USER_HOME="${profile}" FISSION180_TEST_QUEST_MODE="${mode}" FISSION180_SMOKE_OUT="${dir}" \
         F180_SHARED_DOCUMENTS="${profile}/shared/Documents" F180_ALL_FILES_ACCESS=1 \
+        XDG_CONFIG_HOME="$(own_documents "${profile}")" \
         timeout 600 xvfb-run -a -s "${FISSION180_XVFB_ARGS}" "${APPRUN}" freecad "${gui}" > "${dir}/${result}.log" 2>&1
     rc=$?
     grep -aoE "\[Fission 180\] ${result} (FAIL|note).*" "${dir}/${result}.log" | cut -c1-400

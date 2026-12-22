@@ -7,6 +7,7 @@ SIMULATION workspace's rows use):
 
     Storyboards    one row each; the one shown is marked. Double-click shows it; right-click:
                    Activate, Rename, Duplicate, Reverse, Delete, New Storyboard.
+    Configurations a configured design's; double-click activates one: its storyboards show.
     Components     the design's components as a tree. A click selects the component (for
                    Transform Components, Auto Explode, Show/Hide, Restore Home); the eye is
                    Show/Hide at the playhead: in the scratch zone the storyboard starts that
@@ -14,13 +15,15 @@ SIMULATION workspace's rows use):
                    own visibility.
 """
 
-from . import animation, animation_ui as ui, commands, components, ui_icon, warn
+from . import animation, animation_ui as ui, animation_view, commands, components, ui_icon, warn
 from . import animation_core as core
 from .compat import QtCore, QtWidgets
 
 DOCUMENT = "sim_anim_document"
 STORYBOARDS = "sim_anim_storyboards"
 STORYBOARD = "sim_anim_storyboard"
+CONFIGURATIONS = "sim_anim_configurations"
+CONFIGURATION = "sim_anim_configuration"
 COMPONENTS = "sim_anim_components"
 COMPONENT = "sim_anim_component"
 
@@ -35,6 +38,50 @@ def _later(fn, *args):
             warn("animation browser: %s" % exc)
 
     QtCore.QTimer.singleShot(0, run)
+
+
+def _configurations(doc, node):
+    """The design's configurations, as Fusion's browser lists them: each has storyboards of its
+    own. [] when it has none."""
+    from . import configurations
+
+    table = configurations.stored(doc)
+    if table is None:
+        return []
+    found = []
+    for item in table["rows"]:
+        row = node(
+            "%s:%s" % (CONFIGURATION, item["id"]),
+            item["name"],
+            "configuration_table",
+            CONFIGURATION,
+            None,
+            None,
+            configuration=item["id"],
+            tip="Double-click to make the design this configuration: each has its own storyboards",
+        )
+        row["active"] = item["id"] == table["active"]
+        found.append(row)
+    folder = node(
+        CONFIGURATIONS, "Configurations", "folder", CONFIGURATIONS, children=found
+    )
+    return [folder]
+
+
+def _activate_configuration(doc, row_id):
+    from . import configurations
+
+    if not commands.finish_open_dialog():
+        return
+    ui.pause()
+    animation_view.restore(doc)  # (the design is changed as it is, not as the storyboard has it)
+    try:
+        broken = configurations.activate(doc, row_id)
+    except configurations.Error as exc:
+        broken = str(exc)
+    ui.refresh(camera=True)
+    if broken:
+        commands.tell(broken)
 
 
 def tree(doc):
@@ -127,6 +174,9 @@ def tree(doc):
         children=[
             settings,
             node("views", "Named Views", "folder", "folder", children=named),
+        ]
+        + _configurations(doc, node)
+        + [
             node(STORYBOARDS, "Storyboards", "folder", STORYBOARDS, children=boards),
             node(COMPONENTS, "Components", "folder", COMPONENTS, children=rows(None)),
         ],
@@ -134,7 +184,7 @@ def tree(doc):
 
 
 def starts_open(key):
-    return key in (DOCUMENT, STORYBOARDS, COMPONENTS) or key.startswith(COMPONENT + ":")
+    return key in (DOCUMENT, CONFIGURATIONS, STORYBOARDS, COMPONENTS) or key.startswith(COMPONENT + ":")
 
 
 def _component(doc, node):
@@ -172,6 +222,8 @@ def double_clicked(widget, node):
         _later(ui.set_current, node.get("storyboard"))
     elif node.get("kind") == STORYBOARDS:
         _later(ui.new_storyboard_command)
+    elif node.get("kind") == CONFIGURATION:
+        _later(_activate_configuration, widget._doc, node.get("configuration"))
 
 
 def rename(widget, node, text):
@@ -221,6 +273,9 @@ def build_menu(widget, item, node):
         name = node.get("storyboard")
         add("Activate", lambda: ui.set_current(name))
         add("Rename", lambda key=node["key"]: widget._rename_key(key))
+        add("Copy", lambda: animation_timeline_ui.copy_storyboard(name))
+        if animation.can_paste(doc, "storyboard"):
+            add("Paste", animation_timeline_ui.paste_storyboard)
         add("Duplicate", lambda: panel._duplicate(name))
         add("Reverse", lambda: panel._reverse(name))
         menu.addSeparator()
@@ -229,9 +284,13 @@ def build_menu(widget, item, node):
         add("New Storyboard", ui.new_storyboard_command)
     elif kind in (STORYBOARDS, DOCUMENT):
         add("New Storyboard", ui.new_storyboard_command)
+        if animation.can_paste(doc, "storyboard"):
+            add("Paste", animation_timeline_ui.paste_storyboard)
         if kind == DOCUMENT:
             add("Auto Explode: One Level", lambda: ui.explode_command("one"))
             add("Auto Explode: All Levels", lambda: ui.explode_command("all"))
+    elif kind == CONFIGURATION:
+        add("Activate", lambda: _activate_configuration(doc, node.get("configuration")))
     elif kind == COMPONENT:
         comp = _component(doc, node)
         if comp is None:
@@ -239,6 +298,10 @@ def build_menu(widget, item, node):
         add("Transform Components", ui.transform_command)
         add("Show/Hide", lambda: ui.show_hide(doc, [comp], None))
         add("Restore Home", ui.restore_home_command)
+        if animation.can_paste(doc, "actions"):
+            menu.addSeparator()
+            for text, backwards in (("Paste Actions", False), ("Paste Actions Reversed", True)):
+                add(text, lambda b=backwards: animation_timeline_ui.paste_actions(b, comp.Name))
         if components.components_in(doc, comp):
             menu.addSeparator()
             add("Auto Explode: One Level", lambda: ui.explode_command("one"))

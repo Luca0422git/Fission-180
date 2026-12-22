@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The unit tests, several files at a time (tools/fission180/run_tests.sh --only unit).
+
+    python3 tools/fission180/unit_parallel.py [--jobs N] [--log FILE] [PATTERN...]
+
+Every test file runs in a Python of its own, as many at once as the machine has processors: one
+after the other they took 40 of the release's 60 minutes (2026-12-22, 0.1.0-beta.4.5.3 was cut off).
+A file whose checks measure time, or that needs something only one program can have, says
+ALONE = True: those run at the end, one by one. PATTERN: only files with it in their name.
+
+The last lines say what failed, as unittest does. A file that runs no test at all counts as failed
+(before Python 3.12 unittest calls that OK). The exit code is 0 only when every file passed.
+"""
+
+import argparse
+import concurrent.futures
+import glob
+import os
+import re
+import subprocess
+import sys
+import time
+
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+MODULE = os.path.join(ROOT, "src", "Mod", "Fission180")
+UNIT = os.path.join(MODULE, "Fission180Tests", "unit")
+LIMIT = 1800  # seconds one file may take
+_ALONE = re.compile(r"^ALONE = True\b", re.M)
+_RAN = re.compile(r"^Ran (\d+) tests? in", re.M)
+_SKIPPED = re.compile(r"^(?:OK|FAILED) \(.*?skipped=(\d+)", re.M)
+
+
+def alone(path):
+    with open(path, "r", encoding="utf-8") as handle:
+        return bool(_ALONE.search(handle.read()))
+
+
+def order(paths):
+    """The slow ones first (FreeCAD runs in them), so that none is left over at the end."""
+    return sorted(paths, key=lambda p: ("freecad" not in os.path.basename(p), -os.path.getsize(p), p))
+
+
+def run(path):
+    """(file, passed, output, tests, skipped, seconds)"""
+    began = time.monotonic()
+    command = [sys.executable, "-m", "unittest", "discover", "-v", "-s", "Fission180Tests/unit"]
+    command += ["-p", os.path.basename(path)]
+    try:
+        done = subprocess.run(
+            command, cwd=MODULE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=LIMIT,
+            stdin=subprocess.DEVNULL,
+        )
+        text, code = done.stdout.decode("utf-8", "replace"), done.returncode
+    except subprocess.TimeoutExpired as exc:
+        text = (exc.stdout or b"").decode("utf-8", "replace")
+        text += "\n" + "=" * 70 + "\nFAIL: %s took more than %d s\n" % (os.path.basename(path), LIMIT)
+        code = 1
+    ran, skipped = _RAN.search(text), _SKIPPED.search(text)
+    tests = int(ran.group(1)) if ran else 0
+    if not tests and code == 0 or code == 5:
+        text += "\n" + "=" * 70 + "\nFAIL: %s ran no test\n" % os.path.basename(path)
+        code = 1
+    left = int(skipped.group(1)) if skipped else 0
+    return os.path.basename(path), code == 0, text, tests, left, time.monotonic() - began
+
+
+def failures(text):
+    """What unittest says about the tests that failed, without the list of those that ran."""
+    at = text.find("\n" + "=" * 70)
+    if at < 0:
+        return text[-3000:].strip()  # (it ended before it could say: a crash)
+    return re.split(r"\n-{70}\nRan \d+ tests? in", text[at + 1 :])[0].strip()
+
+
+def main(argv):
+    parse = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parse.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    parse.add_argument("--log", default="")
+    parse.add_argument("patterns", nargs="*")
+    args = parse.parse_args(argv)
+    paths = sorted(glob.glob(os.path.join(UNIT, "test_*.py")))
+    if args.patterns:
+        paths = [p for p in paths if any(w in os.path.basename(p) for w in args.patterns)]
+    if not paths:
+        print("[Fission 180] no unit test file is called that")
+        return 2
+    began, results = time.monotonic(), []
+    log = open(args.log, "w", encoding="utf-8") if args.log else None
+    apart = [p for p in paths if alone(p)]
+
+    def keep(result):
+        results.append(result)
+        if log:
+            log.write("%s\n== %s (%.0f s)\n%s\n" % ("=" * 8, result[0], result[5], result[2]))
+            log.flush()
+
+    with concurrent.futures.ThreadPoolExecutor(max(args.jobs, 1)) as pool:
+        waiting = [pool.submit(run, p) for p in order(p for p in paths if p not in apart)]
+        for one in concurrent.futures.as_completed(waiting):
+            keep(one.result())
+    for path in apart:
+        keep(run(path))
+    if log:
+        log.close()
+    bad = sorted(r for r in results if not r[1])
+    for name, _ok, text, _tests, _left, _took in bad:
+        print("=" * 70 + "\n== " + name)
+        print("\n".join(failures(text).splitlines()[:120]))
+    slow = sorted(results, key=lambda r: -r[5])[:5]
+    print("the longest: " + ", ".join("%s %.0f s" % (r[0][5:-3], r[5]) for r in slow))
+    print("-" * 70)
+    print("Ran %d tests in %.0f s (%d files, %d at a time)" % (
+        sum(r[3] for r in results), time.monotonic() - began, len(results), args.jobs))
+    left = sum(r[4] for r in results)
+    print(("FAILED: " + ", ".join(r[0] for r in bad) if bad else "OK") + " (skipped=%d)" % left)
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

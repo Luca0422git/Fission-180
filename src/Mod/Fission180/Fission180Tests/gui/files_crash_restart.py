@@ -4,11 +4,13 @@ killed the first Fission 180, files_crash_child.py, with SIGKILL, then starts th
 the same profile). Only real input. Its result (files_crash_restart-result.json) is read by
 files_crash_recover.
 
-  - "Recover unsaved work?" comes up by itself, listing Lost Work and Bracket, both ticked;
+  - "Recover unsaved work?" comes up by itself, listing the three designs, all ticked;
     Home shows its banner about unsaved work.
   - Open (Recover) opens both: Lost Work exactly as it was (its objects, volume, faces), never
     saved; Bracket under its own file, shown as changed, with the change made after its save
     (50 long) while the file on disk is as it was saved (40 long: the same bytes).
+    Half Sketch, killed while its sketch was open: the three lines drawn since are in it, and
+    the sketch opens for editing.
 Not a scenario of its own (it needs the crash before it)."""
 
 import json
@@ -31,6 +33,7 @@ def facts(doc):
         "volume": sum(b.Shape.Volume for b in bodies),
         "faces": sum(len(b.Shape.Faces) for b in bodies),
         "objects": sorted(o.Label for o in doc.Objects),
+        "lines": sum(o.GeometryCount for o in doc.Objects if o.TypeId == "Sketcher::SketchObject"),
     }
 
 
@@ -54,7 +57,7 @@ def offered():
     d = vi.recover_dialog()
     h.check("'Recover unsaved work?' comes up by itself", d is not None)
     entries = vi.recover_entries()
-    for label in ("Lost Work", "Bracket"):
+    for label in ("Lost Work", "Bracket", "Half Sketch"):
         h.check("it lists %s" % label, any(e.startswith(label) for e in entries), entries)
     lst = vi.child(d, "Fission180RecoverList") if d is not None else None
     from PySide import QtCore
@@ -62,7 +65,7 @@ def offered():
     ticked = lst is not None and all(
         lst.item(i).checkState() == QtCore.Qt.Checked for i in range(lst.count())
     )
-    h.check("both ticked", ticked)
+    h.check("all ticked", ticked)
     from fission180 import home_ui
 
     view = home_ui.view()
@@ -75,9 +78,12 @@ def offered():
 def recovered():
     want = s["facts"]
     lost, bracket = by_label("Lost Work"), by_label("Bracket")
+    half = by_label("Half Sketch")
+    h.check("Half Sketch is open again", half is not None, list(App.listDocuments()))
+    h.check("its sketch was open when it was killed", want["sketch_open"])
     h.check("Lost Work is open again", lost is not None, list(App.listDocuments()))
     h.check("Bracket is open again", bracket is not None, list(App.listDocuments()))
-    for doc, key in ((lost, "lost"), (bracket, "bracket")):
+    for doc, key in ((lost, "lost"), (bracket, "bracket"), (half, "half")):
         if doc is None:
             continue
         got, exp = facts(doc), want[key]
@@ -88,6 +94,7 @@ def recovered():
             (got["volume"], exp["volume"]),
         )
         h.check("%s: the same faces" % exp["label"], got["faces"] == exp["faces"], got["faces"])
+        h.check("%s: the sketch lines" % exp["label"], got["lines"] == exp["lines"], got["lines"])
         h.check("%s: shown as changed (to be saved)" % exp["label"], Gui.getDocument(doc.Name).Modified)
     if lost is not None:
         h.check("Lost Work: still never saved (no file)", lost.FileName == "", lost.FileName)
@@ -104,6 +111,22 @@ def recovered():
         same = versions.file_sha1(want["bracket"]["file"]) == os.environ.get("FISSION180_CRASH_FILE_SHA")
         h.check("the file on disk is as it was saved (recovering does not write it)", same)
     h.shot("recovered")
+    if half is not None:
+        h.check("Half Sketch: the three lines", facts(half)["lines"] == 3, facts(half)["lines"])
+        App.setActiveDocument(half.Name)
+        s["half"] = Gui.getDocument(half.Name)
+        h.check("no sketch is open by itself", s["half"].getInEdit() is None)
+        s["half"].setEdit(half.getObject("Sketch").Name)
 
 
-h.run("files_crash_restart", [wait_offer, offered, recovered], paced_by="state")
+recovered.done = lambda: s.get("half") is None or s["half"].getInEdit() is not None
+recovered.done_what = "the half drawn sketch to open"
+
+
+def sketch_open():
+    if s.get("half") is not None:
+        h.shot("half-sketch")
+        s["half"].resetEdit()
+
+
+h.run("files_crash_restart", [wait_offer, offered, recovered, sketch_open], paced_by="state")

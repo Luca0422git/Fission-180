@@ -212,18 +212,7 @@ LATER = {
             "Not in Fission 180 yet: hold the faces themselves (Fixed, Pin or Frictionless).",
         ),
     ),
-    "load": (
-        (
-            "Remote Moment",
-            "remote_moment",
-            "Not in Fission 180 yet: a Moment on the faces, or a Remote Force at a point.",
-        ),
-        (
-            "Hydrostatic Pressure",
-            "hydrostatic",
-            "Not in Fission 180 yet: a Pressure is the same everywhere on its faces.",
-        ),
-    ),
+    "load": (),
 }
 
 TITLES = {
@@ -283,6 +272,11 @@ KIND_NOTES = {
     "moment": "Turns the picked faces about the axis (right-hand rule).",
     "bearing": "Pushes on the round face like a shaft in a hole, only on the side it presses.",
     "remote_force": "A force acting at a point away from the model, carried to the faces.",
+    "remote_moment": "A moment away from the model, carried to the faces. A pure moment turns the "
+    "same wherever its axis stands, so there is no point to give.",
+    "hydrostatic": "A fluid against the faces: the pressure grows with the depth below the "
+    "surface and is nothing above it. The surface point starts at the top of the picked faces; "
+    "Down is the way the fluid pulls.",
     "local": "Smaller (or larger) elements on the picked faces, edges or bodies, blending into "
     "the study's size. The mesh is made again by Generate Mesh or the next solve.",
 }
@@ -534,7 +528,8 @@ class ItemPanel(pickpanel.PickPanel):
         opts = self.opts
         kind = self.kind
         form = self.options_layout
-        unit_family = {"pressure": "pressure", "moment": "moment"}.get(kind, "force")
+        unit_family = score.MAGNITUDE_FAMILY.get(kind, "force")
+        fluid = kind == "hydrostatic"
         if self.category == "constraint":
             toggles = [k for k in ("x", "y", "z", "radial", "axial", "tangential") if k in opts]
             if kind == "displacement":
@@ -613,11 +608,11 @@ class ItemPanel(pickpanel.PickPanel):
                     "magnitude",
                     opts.get("magnitude", 0.0),
                     unit_family,
-                    "The size of the load",
+                    "How heavy the fluid is: water 1000 kg/m^3" if fluid else "The size of the load",
                     self.units.get(unit_family),
                 )
                 field.editingFinished.connect(self._value_typed)
-                self._row(form, "magnitude", "Magnitude", field)
+                self._row(form, "magnitude", "Fluid Density" if fluid else "Magnitude", field)
             if "direction" in opts:
                 # Fusion's Angle direction type: the face's normal turned about X, then Y, Z
                 for axis, value in zip("xyz", self.angles or (0.0, 0.0, 0.0)):
@@ -650,17 +645,24 @@ class ItemPanel(pickpanel.PickPanel):
                     self._row(
                         form,
                         "v" + axis,
-                        ("Axis %s" if kind == "moment" else "Direction %s") % axis.upper(),
+                        {"moment": "Axis %s", "remote_moment": "Axis %s", "hydrostatic": "Down %s"}.get(
+                            kind, "Direction %s"
+                        )
+                        % axis.upper(),
                         field,
                     )
             self._show_direction_rows()
-            if "point" in opts:
+            if "limit" in opts:
+                self._limit_rows(form, opts)
+            elif "point" in opts:
                 for axis, value in zip(("x", "y", "z"), opts.get("point") or [0, 0, 0]):
                     field = _number_field(
                         "p" + axis, value, "length", shown=self.units.get("length")
                     )
                     field.editingFinished.connect(self._value_typed)
-                    form.addRow("Point %s" % axis.upper(), field)
+                    form.addRow(
+                        ("Surface Point %s" if fluid else "Point %s") % axis.upper(), field
+                    )
                     self.fields["p" + axis] = field
             if "flip" in opts:
                 flip = _toggle(
@@ -688,6 +690,66 @@ class ItemPanel(pickpanel.PickPanel):
             label.setStyleSheet(HINT_STYLE)
             form.addRow(label)
         self._update_text()
+
+    def _limit_rows(self, form, opts):
+        """Fusion's Limit Target: a tick, then the circle's radius and its middle on the face
+        (for a force with a direction: Angle or Vector)."""
+        on = float(opts.get("limit") or 0.0) > 0
+        tick = QtWidgets.QCheckBox("Limit Target")
+        tick.setObjectName("Fission180Sim_limit_on")
+        tick.setChecked(on)
+        tick.setToolTip(
+            "Push only on a circle of the picked face (Direction Type Angle or Vector)"
+        )
+        form.addRow(tick)
+        self.fields["limit_on"] = tick
+        length = self.units.get("length")
+        rows = [("limit", "Radius", opts.get("limit") or 5.0)]
+        rows += [
+            ("p" + a, "Centre %s" % a.upper(), value)
+            for a, value in zip("xyz", opts.get("point") or [0, 0, 0])
+        ]
+        for key, text, value in rows:
+            field = _number_field(key, value, "length", shown=length)
+            field.editingFinished.connect(self._value_typed)
+            self._row(form, key, text, field)
+        tick.toggled.connect(self._limit_toggled)
+        self._show_direction_rows()
+
+    def _limit_toggled(self, on):
+        try:
+            if on:
+                self._put_point(_glyphs()._centroid(self.picks) if self.picks else None)
+            self._show_direction_rows()
+            self.schedule()
+        except Exception as exc:
+            warn("%s: %s" % (self.title, exc))
+
+    def _put_point(self, point):
+        if point is not None:
+            for axis, value in zip("xyz", point):
+                _put(self.fields["p" + axis], value)
+
+    def _surface_point(self):
+        """A new Hydrostatic Pressure: the fluid stands at the highest point of the picked
+        faces until a surface point is typed."""
+        if self.kind != "hydrostatic" or not self.picks or self.editing or self._point_typed():
+            return
+        import FreeCAD as App
+
+        down = App.Vector(*core.unit_vector([_value(self.fields["v" + a]) for a in "xyz"]))
+        corners = []
+        for obj, sub in self.picks:
+            face = bodies.global_shape(obj, copy=False).getElement(sub.split(".")[-1])
+            corners += [v.Point for v in face.Vertexes] + [face.CenterOfMass]
+        self._auto_point = tuple(min(corners, key=lambda p: p.dot(down)))
+        self._put_point(self._auto_point)
+
+    def _point_typed(self):
+        """Whether the point in the fields is one the person gave."""
+        now = [_value(self.fields["p" + a]) for a in "xyz"]
+        auto = getattr(self, "_auto_point", None) or (0.0, 0.0, 0.0)
+        return any(abs(a - b) > 1e-6 for a, b in zip(now, auto))
 
     def _slider_moved(self, value, field):
         try:
@@ -719,6 +781,11 @@ class ItemPanel(pickpanel.PickPanel):
     def _show_direction_rows(self):
         mode = self._vector_mode()
         components = all(k in self.rows for k in ("fx", "fy", "fz"))
+        limit = self.fields.get("limit_on")
+        if limit is not None:
+            # (Fusion offers it for a direction only; ticked in an older design, it stays to be
+            # unticked, and OK says what is wrong)
+            limit.setVisible(mode != "normal" or limit.isChecked())
         for key, holder in getattr(self, "rows", {}).items():
             if key == "magnitude":
                 holder.setVisible(not (components and mode == "vector"))
@@ -728,6 +795,8 @@ class ItemPanel(pickpanel.PickPanel):
                 holder.setVisible(mode not in ("normal", "angle"))
             elif key in ("ax", "ay", "az"):
                 holder.setVisible(mode == "angle")
+            elif key in ("limit", "px", "py", "pz") and "limit_on" in self.fields:
+                holder.setVisible(limit.isChecked())
 
     def _angle_base(self):
         """Where the Angle direction starts: square to the first picked face (into it for a
@@ -835,7 +904,12 @@ class ItemPanel(pickpanel.PickPanel):
                         "(or choose Normal or Vector)."
                     )
                 opts["vector"] = score.turned(base, self._angles())
-            if all(("p" + a) in self.fields for a in "xyz"):
+            limit = self.fields.get("limit_on")
+            if limit is not None:
+                opts["limit"] = _value(self.fields["limit"]) if limit.isChecked() else 0.0
+            if all(("p" + a) in self.fields for a in "xyz") and (
+                limit is None or limit.isChecked()
+            ):
                 opts["point"] = [_value(self.fields["p" + a]) for a in "xyz"]
             if "flip" in self.fields:
                 opts["flip"] = bool(self.fields["flip"].isChecked())
@@ -899,6 +973,10 @@ class ItemPanel(pickpanel.PickPanel):
 
     def _preview(self):
         across = self._bearing_across()
+        try:
+            self._surface_point()
+        except Exception as exc:  # (a number half typed: read_options says so)
+            log("Hydrostatic Pressure: %s" % exc)
         opts, problem = self.read_options(lenient=True)
         count = _glyphs().preview(self.doc, self.category, self.kind, opts, self.picks)
         if problem or across:
@@ -1016,7 +1094,7 @@ def _flush_picks(panel):
 # Direction Type Angle: the engine keeps the direction it gives (a vector); the turns typed
 # are kept beside it, with that vector, so that Edit shows Angle again (and does not when the
 # vector was changed another way since: Undo, a script, the AI).
-ANGLES_PROP = "SimDirectionAngles"
+ANGLES_PROP = "SimDirectionAngles"  # (simulation.ANGLES_PROP)
 
 
 def keep_angles(item, angles):
@@ -1031,14 +1109,7 @@ def keep_angles(item, angles):
 
 def stored_angles(item, opts):
     """The turns (degrees) of an item made with Direction Type Angle, or None."""
-    meta = bodies.load_meta(item, ANGLES_PROP)
-    angles, vector = meta.get("angles"), meta.get("vector")
-    if opts.get("direction") != "vector" or not angles or not vector:
-        return None
-    now = opts.get("vector") or []
-    if len(now) != 3 or any(abs(float(a) - float(b)) > 1e-9 for a, b in zip(vector, now)):
-        return None
-    return [float(a) for a in angles]
+    return _sim().direction_angles(item, opts)
 
 
 def copy_angles(source, target):

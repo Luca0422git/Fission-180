@@ -660,6 +660,13 @@ def fully_constrained(sketch):
     """True when nothing in the sketch can move and nothing is wrong with it (Fusion's
     padlock): read from what the solver last found, no solve."""
     try:
+        from . import sketch3d_constrain
+
+        in_space = sketch3d_constrain.freedom_of(sketch)  # (its 3D curves: None without any)
+        if in_space:
+            return False
+        if in_space == 0 and not sketch.GeometryCount:
+            return not _broken(sketch)
         return core.is_fully_constrained(
             sketch.GeometryCount,
             sketch.FullyConstrained,

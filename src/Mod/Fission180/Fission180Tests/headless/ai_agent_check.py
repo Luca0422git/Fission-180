@@ -351,7 +351,9 @@ def case_names():
     _print("Tile: 162 mm3" in text, "the body made has its name, also in the answer: %s" % text)
     do("create_sketch", {"plane": "XY", "geometry": [{"rect": [2, 2, 4, 4]}], "name": "Stud"})
     text = do("extrude", {"profile": "Stud", "distance": 5, "operation": "join", "name": "Peg"})
-    _print("'Peg' was not used" in text, "a name for no new body is said: %s" % text[-120:])
+    _print("shown as 'Peg'" in text, "a name for no new body is the step's: %s" % text[-120:])
+    text = do("extrude", {"profile": "Stud", "distance": 6, "operation": "join", "name": "Tile"})
+    _print("'Tile' was not used" in text, "... but not a name a body has: %s" % text[-120:])
     # the rule for real AIs: what the call needed (an empty body) is owed once it is a part
     from fission180.ai import naming
 
@@ -413,7 +415,8 @@ def case_answers():
 
     do("new_design", {"name": "Free"})
     corners = [[0, 0], [60, 0], [60, 5], [5, 5], [5, 50], [0, 50]]
-    do("create_sketch", {"plane": "XY", "geometry": [{"polyline": corners}], "name": "L"})
+    loose = {"plane": "XY", "geometry": [{"polyline": corners}], "name": "L", "dimensions": "none"}
+    do("create_sketch", loose)
     left = []
     for curve, size in ((1, 5), (4, 5), (0, 60), (5, 50)):
         one = {"sketch": "L", "kind": "distance", "items": [{"curve": curve}], "value": size}
@@ -445,7 +448,43 @@ def case_answers():
     text, error = call("get_help", {"topic": "selector"})
     _print(error and "did you mean selectors?" in text, "a topic nearly right: %s" % text[:120])
     text, error = call("plan_approach", {"goal": "a box"})
-    _print(error and "did you mean request?" in text, "the one missing argument: %s" % text)
+    _print(not error and "(Read goal as request.)" in text, "the one missing argument: %s" % text)
+
+
+def _exact_measuring(mass_exact):
+    """How often solids are cut to measure them exactly: once when FreeCAD's own number was
+    right (it was twice), and only the free-form faces of a solid with few of them."""
+    import FreeCAD as App
+    import Part
+
+    cuts = []
+    real = mass_exact._split
+
+    def split(shape, count):
+        cuts.append((shape.ShapeType, count))
+        return real(shape, count)
+
+    mass_exact._split = split
+    try:
+        gear = [o for o in App.ActiveDocument.Objects if o.Label == "Gear"][0].Shape
+        exact = mass_exact.volume(gear)
+        _print(cuts == [("Solid", 4)], "a gear is cut once to measure it: %s" % cuts)
+        _print(abs(exact - gear.Volume) < 1e-6 * exact, "the gear's volume: %.9g" % exact)
+        del cuts[:]
+        # (a spring: its wire is one long spline face, its ends are flat)
+        helix = Part.makeHelix(4, 16, 8)
+        ring = Part.Wire(Part.makeCircle(1, App.Vector(8, 0, 0), App.Vector(0, 1, 0)))
+        spring = Part.Wire(helix).makePipeShell([ring], True, True).Solids[0]
+        exact = mass_exact.volume(spring)
+        faces = [c for c in cuts if c[0] == "Face"]
+        _print(cuts and faces == cuts, "only a spring's free-form faces are cut: %s" % cuts)
+        # (a round wire of 1 mm radius, 4 turns of 8 mm radius: section x way, Pappus)
+        wire = math.pi * 4 * 2 * math.pi * 8
+        _print(abs(exact - wire) < 1e-6 * wire, "the spring's volume: %.9g, %.9g" % (exact, wire))
+        area = mass_exact.area(spring)
+        _print(abs(area - 2 * wire - 2 * math.pi) < 5e-3 * area, "the spring's area: %.9g" % area)
+    finally:
+        mass_exact._split = real
 
 
 def case_speed():
@@ -470,6 +509,18 @@ def case_speed():
     finally:
         mass_exact._converged = real
     _print(not counted, "a key beside a gear: the gear is not measured again (%d)" % len(counted))
+    from fission180 import timeline_ops
+
+    reads = []
+    snapshot = timeline_ops.snapshot
+    timeline_ops.snapshot = lambda *args, **kwargs: reads.append(1) or snapshot(*args, **kwargs)
+    try:
+        rect = [{"rect": [100, 20, 110, 30]}]
+        do("create_sketch", {"plane": "XY", "geometry": rect, "name": "Pin outline"})
+    finally:
+        timeline_ops.snapshot = snapshot
+    _print(len(reads) <= 5, "one sketch reads the timeline %d times (7 before)" % len(reads))
+    _exact_measuring(mass_exact)
     do("activate", {"target": "Gear"})
     text, error = call("chamfer", {"edges": TOP_ROUND, "distance": 1})
     _print(error and " more. Narrow it" in text and len(text) < 700, "a short refusal: %s" % text)

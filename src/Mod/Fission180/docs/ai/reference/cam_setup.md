@@ -7,7 +7,7 @@ It builds the design step(s) `cam_setup` (the golden models' step language).
 
 ## What it does
 
-Make a manufacturing setup (Fusion's New Setup): how the part sits on the milling machine and what stock it is cut from. Every operation belongs to a setup; a part machined from two sides has two. bodies: the bodies to machine (default: every solid body). stock: {"mode": "relative" (the model's box plus offsets; offset_mode none | sides_top_bottom with side / top / bottom (mm) | all_sides with all {xn, xp, yn, yp, zn, zp}; round_up) | "fixed" (width, depth, height along X, Y, Z of the setup; x_position / y_position / z_position min | center | max with x_offset / y_offset / z_offset) | "solid" (stock_body: the id of the body that is the stock) | "rel_cylinder" (round stock round the model: side / top / bottom; axis z | x | y) | "fix_cylinder" (diameter, height, <axis>_position / _offset, axis) | "fix_tube" (fix_cylinder with inner_diameter) | "preceding" (what the setup before this one leaves: its stock, for the second side of a part)}. wcs (the work coordinate system): {"orientation": "model" (the design's Z is up, default) | "z_x" | "z_y" | "x_y" with picks z / x ({"face": selector} whose normal, or {"edge": selector} whose direction is the axis; "of": the body), flip_z, flip_x; "origin": "stock_point" (default) | "model_point" with box_point [x, y, z] each -1 | 0 | 1 (the box's low side, middle, high side: [-1, -1, 1] is the top corner at low X and Y, [0, 0, 1] the top centre) | "model_origin" | "selected" with point {"vertex": [x, y, z]}}. post: {program: its name or number, comment, wcs_offset: 1 = G54 ... 6 = G59}. Defaults: a relative stock 1 mm larger on the sides and the top, the origin at the stock's top centre, Z up as in the design. Answers the setup's id, and its stock and model boxes in the setup's own coordinates (origin and axes of the work coordinate system: toolpath numbers are in these). The design's bodies are never changed by anything in MANUFACTURE.
+Make a manufacturing setup (Fusion's New Setup): how the part sits on the milling machine and what stock it is cut from. Every operation belongs to a setup; a part machined from two sides has two. bodies: the bodies to machine (default: every solid body). stock: {"mode": "relative" (the model's box plus offsets; offset_mode none | sides_top_bottom with side / top / bottom (mm) | all_sides with all {xn, xp, yn, yp, zn, zp}; round_up) | "fixed" (width, depth, height along X, Y, Z of the setup; x_position / y_position / z_position min | center | max with x_offset / y_offset / z_offset) | "solid" (stock_body: the id of the body that is the stock) | "rel_cylinder" (round stock round the model: side / top / bottom; axis z | x | y) | "fix_cylinder" (diameter, height, <axis>_position / _offset, axis) | "fix_tube" (fix_cylinder with inner_diameter) | "preceding" (what the setup before this one leaves: its stock, for the second side of a part)}. wcs (the work coordinate system): {"orientation": "model" (the design's Z is up, default) | "z_x" | "z_y" | "x_y" with picks z / x ({"face": selector} whose normal, or {"edge": selector} whose direction is the axis; "of": the body), flip_z, flip_x; "origin": "stock_point" (default) | "model_point" with box_point [x, y, z] each -1 | 0 | 1 (the box's low side, middle, high side: [-1, -1, 1] is the top corner at low X and Y, [0, 0, 1] the top centre) | "model_origin" | "selected" with point {"vertex": [x, y, z]}}. post: {program: its name or number, comment, wcs_offset: 1 = G54 ... 6 = G59}. machine: {kind: engraver | router | spindle_router | mill | vmc, and over its usual limits min_spindle, max_spindle (rpm), max_feed (mm/min)}: the speeds of its tools stay in its reach. Defaults: a relative stock 1 mm larger on the sides and the top, the origin at the stock's top centre, Z up as in the design. Answers the setup's id, and its stock and model boxes in the setup's own coordinates (origin and axes of the work coordinate system: toolpath numbers are in these). The design's bodies are never changed by anything in MANUFACTURE.
 
 ## Arguments
 
@@ -17,6 +17,7 @@ Make a manufacturing setup (Fusion's New Setup): how the part sits on the millin
 | `stock` | object |  |  |  | the stock (see the description) |
 | `wcs` | object |  |  |  | the work coordinate system (see the description) |
 | `post` | object |  |  |  | program name / number, comment, wcs_offset |
+| `machine` | object |  |  |  | what the machine can do (see the description) |
 | `label` | string |  |  |  | its name (default "Setup1", "Setup2"...) |
 
 ## Answer
@@ -52,16 +53,7 @@ The answer:
 
 ```text
 Done: new setup 'Setup1' (id 'CamSetup'): stock 104 x 64 x 11 mm around a model of 100 x 60 x 10 mm; the origin is at [-2.0, -2.0, 11.0] in the design. Next: cam_operation (cam_tools lists the tool libraries).
-{
- "id": "CamSetup",
- "name": "Setup1",
- "stock_box": [0.0, 0.0, -11.0, 104.0, 64.0, 0.0],
- "model_box": [2.0, 2.0, -11.0, 102.0, 62.0, -1.0],
- "origin_in_design": [-2.0, -2.0, 11.0],
- "z_axis_in_design": [0.0, 0.0, 1.0],
- "bodies": ["Body"],
- "operations": []
-}
+{"id":"CamSetup","name":"Setup1","stock_box":[0,0,-11,104,64,0],"model_box":[2,2,-11,102,62,-1],"origin_in_design":[-2,-2,11],"z_axis_in_design":[0,0,1],"bodies":["Body"],"operations":[]}
 ```
 
 ## More argument examples

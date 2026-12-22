@@ -348,8 +348,10 @@ _MODIFY_KEYS = {
         "shape_preservation",
         "preserve_sharp_edges",
         "preserve_boundaries",
+        "groups",
+        "faces",
     ),
-    "reduce": ("target", "tolerance", "proportion", "face_count", "reduce_type"),
+    "reduce": ("target", "tolerance", "proportion", "face_count", "reduce_type", "groups", "faces"),
     "plane_cut": ("plane", "distance", "angle_x", "angle_y", "cut_type", "fill", "flip"),
     "shell": ("thickness",),
     "smooth": ("smoothness", "groups", "faces"),
@@ -399,8 +401,8 @@ def _extra_modify(args, problems):
             if not isinstance(edit, dict):
                 problems.append("%s must be an object" % where)
                 continue
-            if edit.get("op") == "move" and "distance" not in edit:
-                problems.append("%s: move needs distance (mm)" % where)
+            if edit.get("op") == "move" and "distance" not in edit and "angle" not in edit:
+                problems.append("%s: move needs distance (mm) or angle (degrees)" % where)
             problems += pick_problems(edit.get("faces"), where + ".faces")
 
 
@@ -410,6 +412,7 @@ _EDIT = obj(
         "faces": {"type": "object", "description": "the faces (a face pick, see faces)"},
         "direction": enum(("normal", "x", "y", "z"), "move: along the faces' normal or an axis"),
         "distance": number("move: mm"),
+        "angle": number("move: degrees turned about the direction, through the faces' middle"),
         "smoothness": number("smooth: 0..1", minimum=0, maximum=1),
         "fill": enum(("uniform", "minimal"), "erase_fill: how the gap is closed"),
         "density": number("erase_fill uniform: 0 coarse .. 1 fine", minimum=0, maximum=1),
@@ -432,8 +435,8 @@ define(
     "smooth (scans: it rounds a CAD part's edges); combine (tools; join | cut | intersect | "
     "merge; exact at any size, touching or not; bodies must be closed); separate; "
     "reverse_normal; erase_and_fill / delete_faces (faces); direct_edit (edits: delete, "
-    "erase_fill, group, reverse, move, smooth). groups / faces limit smooth, reverse_normal, "
-    "separate. Answers triangles, closed or not, time.",
+    "erase_fill, group, reverse, move, smooth). groups / faces limit remesh, reduce, smooth, "
+    "reverse_normal, separate. Answers triangles, closed or not, time.",
     schema(
         {
             "kind": enum(MODIFY_KINDS),
@@ -474,7 +477,7 @@ define(
             ),
             "keep_body": boolean("separate: keep the original body too", default=False),
             "groups": array(
-                integer(minimum=0), "smooth / reverse_normal / separate: face groups", 1
+                integer(minimum=0), "remesh / reduce / smooth / reverse_normal / separate: face groups", 1
             ),
             "faces": _faces("the faces (erase_and_fill, delete_faces; or the groups they are in)"),
             "edits": array(_EDIT, "direct_edit: the edits, in order", 1),
