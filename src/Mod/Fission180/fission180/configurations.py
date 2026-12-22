@@ -13,7 +13,10 @@ They are written down when another configuration becomes active, and when the de
 """
 
 import json
+import os
 import re
+import shutil
+import tempfile
 
 import FreeCAD as App
 
@@ -758,6 +761,115 @@ def rename_theme(doc, theme_id, name):
 
 def delete_theme_row(doc, theme_id, row_id):
     _edit(doc, "Delete Theme", lambda t: core.delete_theme_row(t, theme_id, row_id))
+
+
+# -- another configuration than the active one, the design left alone ---------------------------
+class Variants:
+    """A hidden copy of a design that can be switched to any of its configurations: for a
+    linked component, an export and a drawing of one that is not active. The design itself
+    (open or not, in its own tab) is not touched. Use with `with`; `path` a saved design, or
+    `doc` an open one as it is now (saved or not)."""
+
+    def __init__(self, path=None, doc=None):
+        self.path = path or (doc.FileName if doc is not None else "")
+        self.source = doc if path is None else None
+        self.doc = None
+        self._copy = None
+
+    def __enter__(self):
+        from . import derive
+
+        try:
+            copy = _open_copy(self.source) if self.source is not None else derive._Copy(self.path)
+            self._copy = copy
+            self.doc = self._copy.__enter__()
+        except derive.DeriveError as exc:
+            raise Error(str(exc))
+        if not is_configured(self.doc):
+            self.__exit__(None, None, None)
+            raise Error("This design has no configurations.")
+        return self
+
+    def __exit__(self, *exc):
+        copy, self._copy = self._copy, None
+        if copy is not None:
+            copy.__exit__(*exc)
+        return False
+
+    def use(self, row_id):
+        """The copy becomes configuration `row_id`. Returns "" or what is broken in it."""
+        return activate(self.doc, row_id)
+
+    def table(self):
+        return load(self.doc)
+
+    def parts(self, row_id):
+        """[{"name", "label", "shape", "look", "material"}] of the bodies configuration
+        `row_id` has: those with a solid that its table does not hide. In the design's own
+        coordinates."""
+        from . import design_insert
+
+        self.use(row_id)
+        off = hidden_by_table(self.doc)
+        found = []
+        for body in design_insert.source_bodies(self.doc):
+            if body.Name in off or bodies.in_suppressed_component(body):
+                continue
+            found.append(
+                {
+                    "name": body.Name,
+                    "label": body.Label,
+                    "shape": bodies.global_shape(body).copy(),
+                    "look": getattr(body, appearance.PROP, ""),
+                    "material": material.key_of(body),
+                }
+            )
+        return found
+
+
+def _open_copy(doc):
+    """derive._Copy of a design that is open: a copy of what is in memory now, saved or not."""
+    from . import derive
+
+    class OpenCopy(derive._Copy):
+        def __enter__(self):
+            self.saved = tempfile.mkdtemp(prefix="fission180-configurations-")
+            self.path = os.path.join(self.saved, "design.FCStd")
+            try:
+                doc.saveCopy(self.path)
+                return super().__enter__()
+            except BaseException:
+                shutil.rmtree(self.saved, ignore_errors=True)
+                raise
+
+        def __exit__(self, *exc):
+            try:
+                return super().__exit__(*exc)
+            finally:
+                shutil.rmtree(self.saved, ignore_errors=True)
+
+    return OpenCopy("")
+
+
+def hidden_by_table(doc):
+    """{names} of the bodies the active configuration's Visibility columns hide, on their own
+    or with a component around them."""
+    table = load(doc)
+    if table is None:
+        return set()
+    values = core.resolve(table, table["active"])
+    off = [
+        doc.getObject(c["object"])
+        for _theme, c in core.places(table)
+        if c["kind"] == "visible" and values.get(c["id"]) is False
+    ]
+    found = set()
+    for obj in off:
+        if bodies.is_body(obj):
+            found.add(obj.Name)
+        elif obj is not None:
+            found |= {b.Name for b in bodies.list_bodies(doc) if components.is_inside(b, obj)}
+    return found
 
 
 # -- the rest of the program tells the table ---------------------------------------------------

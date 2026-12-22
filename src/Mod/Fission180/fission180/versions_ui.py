@@ -3097,11 +3097,13 @@ def panel_visible():
 
 
 # -- Insert Design (a link to another design, by relative path) ----
-def insert_design(path=None):
+def insert_design(path=None, configuration=None):
     """Insert another design into the active one as a component linked to its file (Fusion's
     Insert into Current Design; FreeCAD stores the link by its path relative to this design,
     so a project folder moved as a whole keeps working), then place it (Fusion's Initial
-    Position: the Move dialog). The design must be saved first. design_insert does it."""
+    Position: the Move dialog). The design must be saved first. design_insert does it.
+    A configured design asks which configuration first (Select Configuration), unless
+    `configuration` (the id of its table's row) says it."""
     doc = _active_doc()
     if doc is None:
         doc = App.newDocument("Design")
@@ -3110,7 +3112,7 @@ def insert_design(path=None):
         return
     if not doc.FileName:
         commands.tell("Save the design first: a linked design is stored relative to this file.")
-        save_design(doc, after=lambda: insert_design(path))
+        save_design(doc, after=lambda: insert_design(path, configuration))
         return
     if path is None:
         try:
@@ -3128,6 +3130,7 @@ def insert_design(path=None):
     if not os.path.isfile(path):
         commands.tell("The design %s was not found." % path)
         return
+    opened = ""
     try:
         other = None
         for name in App.listDocuments():
@@ -3139,13 +3142,30 @@ def insert_design(path=None):
             # design links, is read whole)
             other = App.openDocument(path, True)
             _restore_active(doc.Name)
+            opened = other.Name
+        from . import configurations
+
+        table = configurations.load(other)
+        if table is not None and configuration is None:
+            from . import configurations_ui
+
+            configurations_ui.select_configuration(
+                other,
+                lambda row_id: insert_design(path, row_id),
+                cancelled=lambda: _close_hidden(opened, doc.Name) if opened else None,
+            )
+            return None
         # Fusion inserts the design as one linked component (help "Insert designs"), then
         # its Initial Position dialog places it.
         from . import components, design_insert, exchange_ui
 
         doc.openTransaction("Insert Design")
         try:
-            made = [design_insert.insert_linked(doc, other, components.active_component(doc))]
+            made = [
+                design_insert.insert_linked(
+                    doc, other, components.active_component(doc), configuration=configuration
+                )
+            ]
         except ValueError as exc:
             from . import transactions
 

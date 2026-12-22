@@ -727,6 +727,7 @@ MENUS = {
         "Save As Mesh",
         "Open",
         "Get Latest",
+        "Switch Configuration",  # (a configuration of a configured design)
         "Break Link",
         "-",
         "Configure",  # (a configured design: configurations_ui)

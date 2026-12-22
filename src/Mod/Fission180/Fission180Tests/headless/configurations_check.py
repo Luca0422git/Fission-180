@@ -22,7 +22,7 @@ import Sketcher
 from fission180 import appearance, bodies, body_visibility, components
 from fission180 import configurations as conf
 from fission180 import configurations_core as core
-from fission180 import material, parameters, timeline_ops
+from fission180 import design_insert, material, parameters, timeline_ops
 
 _count = [0]
 V = App.Vector
@@ -387,8 +387,136 @@ def themes():
     check(len(conf.load(doc)["themes"]) == 1, "Undo brings the theme table back")
 
 
+def _volumes(comp):
+    return sorted(round(b.Shape.Volume, 6) for b in components.bodies_in(comp.Document, comp))
+
+
+def _source(folder):
+    """Bracket.FCStd, saved with Bracket active: Bracket (920 and 500 mm3), Wide (width 30, in PLA:
+    2170 and 500), Single (no hole, Second off: 1000)."""
+    doc, block, second = design()
+    conf.create(doc)
+    ids = conf.add_columns(
+        doc,
+        [
+            conf.aspect_for(doc, "parameter", name="width"),
+            conf.aspect_for(doc, "suppress", doc.getObject("Pocket")),
+            conf.aspect_for(doc, "visible", second),
+            conf.aspect_for(doc, "material", block),
+        ],
+    )
+    wide, single = conf.add_rows(doc, 2)
+    conf.rename_row(doc, wide, "Wide")
+    conf.rename_row(doc, single, "Single")
+    theme = conf.load(doc)["themes"][0]["id"]
+    pla = conf.add_theme_row(doc, theme)
+    head = core.theme_column(conf.load(doc), theme)["id"]
+    conf.set_cells(
+        doc,
+        [
+            (wide, ids[0], "30 mm"),
+            (pla, ids[3], "pla"),
+            (wide, head, pla),
+            (single, ids[1], True),
+            (single, ids[2], False),
+        ],
+    )
+    doc.saveAs(os.path.join(folder, "Bracket.FCStd"))
+    return doc, ids, wide, single
+
+
+def inserted():
+    folder = tempfile.mkdtemp()
+    source, ids, wide, single = _source(folder)
+    doc = App.newDocument("Frame")
+    doc.UndoMode = 1
+    doc.saveAs(os.path.join(folder, "Frame.FCStd"))
+    one = design_insert.insert_linked(doc, source, configuration=wide)
+    two = design_insert.insert_linked(doc, source)
+    doc.recompute()
+    check(one.Label == "Bracket - Wide" and two.Label == "Bracket", "names", (one.Label, two.Label))
+    check(_volumes(one) == [500, 2170], "Wide came in", _volumes(one))
+    check(_volumes(two) == [500, 920], "and the active one beside it", _volumes(two))
+    near(components.bodies_in(source, None)[0].Shape.Volume, 920, "the source is left alone")
+    check(conf.load(source)["active"] != wide, "and its active configuration")
+    held = [b for b in components.bodies_in(doc, one) if b.Shape.Volume > 1000][0]
+    check(material.key_of(held) == "pla", "in PLA", material.key_of(held))
+    check(len(App.listDocuments()) == 2, "no copy left open", list(App.listDocuments()))
+    check(sorted(os.listdir(folder)) == ["Bracket.FCStd", "Frame.FCStd"], "nor left in the folder")
+
+    doc.clearUndos()
+    one.Placement = App.Placement(V(0, 0, 100), App.Rotation())
+    doc.recompute()
+    design_insert.switch_configuration(one, single)
+    check(_volumes(one) == [1000], "Switch Configuration: Single has one body", _volumes(one))
+    check(one.Label == "Bracket - Single", "its name follows", one.Label)
+    near(one.Placement.Base.z, 100, "it stays in its place")
+    check(_volumes(two) == [500, 920], "the other one stays", _volumes(two))
+    check(len(doc.UndoNames) == 1, "one undo step", doc.UndoNames)
+    doc.undo()
+    doc.recompute()
+    check(_volumes(one) == [500, 2170], "Undo: Wide again", _volumes(one))
+    check(design_insert.configuration_of(one) == (wide, "Wide"), "and it says so")
+
+    # another configuration made active in the source, and a changed one: Get Latest
+    conf.activate(source, single)
+    conf.rename_row(source, wide, "Broad")
+    conf.set_cell(source, wide, ids[0], "40 mm")
+    source.save()
+    design_insert.refresh(doc)
+    doc.recompute()
+    check(_volumes(two) == [500, 920], "the source's active one is not taken over", _volumes(two))
+    check(design_insert.out_of_date(one), "out of date")
+    check(design_insert.get_latest(one), "Get Latest changes it")
+    check(_volumes(one) == [500, 40 * 20 * 5 - 80], "40 x 20 x 5 less the hole", _volumes(one))
+    check(design_insert.configuration_of(one)[1] == "Broad", "with its new name")
+    check(_volumes(two) == [500, 920], "the original is what it was", _volumes(two))
+    check(not design_insert.out_of_date(one), "up to date")
+
+    # opened again without the source's help
+    doc.save()
+    path = doc.FileName
+    for name in list(App.listDocuments()):
+        App.closeDocument(name)
+    doc = App.openDocument(path)
+    doc.recompute()
+    one = [c for c in components.list_components(doc) if c.Label.startswith("Bracket - ")][0]
+    check(_volumes(one) == [500, 3920], "after opening", _volumes(one))
+
+    # Break Link brings the steps of that configuration
+    design_insert.break_link(one)
+    check(not design_insert.is_linked(one), "no longer linked")
+    check(design_insert.configuration_of(one) is None, "nor a configuration")
+    check(_volumes(one) == [500, 3920], "the same solids", _volumes(one))
+    pads = [o for o in doc.Objects if o.TypeId == "PartDesign::Pad"]
+    check(len(pads) == 2, "with their steps", [o.Name for o in pads])
+
+    # the row it shows is deleted in the source
+    three = [c for c in components.list_components(doc) if design_insert.is_linked(c)][0]
+    source = App.openDocument(os.path.join(folder, "Bracket.FCStd"))
+    design_insert.switch_configuration(three, wide)
+    conf.delete_rows(source, [wide])
+    source.save()
+    App.setActiveDocument(doc.Name)
+    refused(lambda: design_insert.get_latest(three), "Switch Configuration", "its row is gone")
+    check(_volumes(three) == [500, 3920], "it stays as it was", _volumes(three))
+
+
+def linked_material():
+    """A plain linked design (no configurations) in PLA weighs what PLA weighs."""
+    folder = tempfile.mkdtemp()
+    source, block, _second = design()
+    material.assign(block, "pla")
+    source.saveAs(os.path.join(folder, "Part.FCStd"))
+    doc = App.newDocument("Holder")
+    doc.saveAs(os.path.join(folder, "Holder.FCStd"))
+    comp = design_insert.insert_linked(doc, source)
+    held = [b for b in components.bodies_in(doc, comp) if b.Shape.Volume > 600][0]
+    near(material.mass(held), material.mass(block), "a linked body weighs what its source does")
+
+
 def main():
-    for part in (table_and_sizes, suppression, looks, themes):
+    for part in (table_and_sizes, suppression, looks, themes, inserted, linked_material):
         try:
             part()
         except Exception as exc:

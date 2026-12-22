@@ -16,7 +16,7 @@ from . import appearance, commands, components, doc_epoch, layout_items, materia
 from . import configurations as conf
 from . import configurations_core as core
 from . import parameters_complete, ui_icon, ui_icon_path, warn
-from .compat import QtCore, QtGui, QtWidgets
+from .compat import QtCore, QtWidgets
 from .parameters_ui import ERROR_STYLE
 
 ROW = QtCore.Qt.UserRole  # the row's id
@@ -24,7 +24,7 @@ COLUMN = QtCore.Qt.UserRole + 1  # the column's id ("" for the name)
 VALUE = QtCore.Qt.UserRole + 2  # what the cell holds (its text may be a label)
 CHOICES = QtCore.Qt.UserRole + 3  # [(value, label)] of a cell picked from a list
 ACTIVE_MARK = "●"
-_open = {"dialog": None, "configure": None}
+_open = {"dialog": None, "configure": None, "select": None}
 
 
 def _finish_open_command():
@@ -712,6 +712,141 @@ def offers_configure(obj):
         )
     except Exception:
         return False
+
+
+# -- Select Configuration ----------------------------------------------------------------------
+class SelectDialog(QtWidgets.QDialog):
+    """Which configuration of a configured design: its table to read, with a search over the
+    names and values (Fusion: "Search for a configuration name, key parameter value")."""
+
+    def __init__(self, other, chosen, current=None, title="Select Configuration", many=False):
+        super().__init__(Gui.getMainWindow())
+        self.chosen = chosen
+        self.many = many
+        self.setObjectName("Fission180SelectConfiguration")
+        self.setWindowTitle(title)
+        self.setWindowIcon(ui_icon("configuration_table"))
+        self.setModal(True)
+        self.resize(560, 340)
+        layout = QtWidgets.QVBoxLayout(self)
+        self.search = QtWidgets.QLineEdit()
+        self.search.setObjectName("Fission180SelectConfigurationSearch")
+        self.search.setPlaceholderText("Search names and values")
+        self.search.setClearButtonEnabled(True)
+        self.search.textChanged.connect(self._search)
+        layout.addWidget(self.search)
+        self.list = QtWidgets.QTreeWidget()
+        self.list.setObjectName("Fission180SelectConfigurationList")
+        self.list.setRootIsDecorated(False)
+        layout.addWidget(self.list, 1)
+        self.message = QtWidgets.QLabel("")
+        self.message.setWordWrap(True)
+        self.message.setStyleSheet(ERROR_STYLE)
+        layout.addWidget(self.message)
+        self.buttons = QtWidgets.QDialogButtonBox(
+            QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
+        )
+        self.buttons.accepted.connect(self.accept)
+        self.buttons.rejected.connect(self.reject)
+        layout.addWidget(self.buttons)
+        table = conf.load(other)
+        columns = [c for _theme, c in core.places(table)]
+        self.list.setHeaderLabels(
+            ["Configuration"] + [conf.column_label(other, c) for c in columns]
+        )
+        current = current or table["active"]
+        for item in table["rows"]:
+            values = core.resolve(table, item["id"])
+            words = [conf.value_words(other, c, values[c["id"]]) for c in columns]
+            row = QtWidgets.QTreeWidgetItem(self.list, [item["name"]] + words)
+            row.setData(0, ROW, item["id"])
+            if many:
+                row.setCheckState(0, QtCore.Qt.Checked)
+            if item["id"] == current:
+                self.list.setCurrentItem(row)
+        for c in range(self.list.columnCount()):
+            self.list.resizeColumnToContents(c)
+        self.list.itemDoubleClicked.connect(lambda *_: None if many else self.accept())
+        self.list.currentItemChanged.connect(lambda *_: self._state())
+        self.list.itemChanged.connect(lambda *_: self._state())
+        self._state()
+
+    def rows(self):
+        return [self.list.topLevelItem(i) for i in range(self.list.topLevelItemCount())]
+
+    def _search(self, *_):
+        needle = self.search.text().strip().lower()
+        shown = []
+        for row in self.rows():
+            texts = [row.text(c).lower() for c in range(self.list.columnCount())]
+            row.setHidden(not any(needle in t for t in texts))
+            if not row.isHidden():
+                shown.append(row)
+        now = self.list.currentItem()
+        if not self.many and shown and (now is None or now.isHidden()):
+            self.list.setCurrentItem(shown[0])
+        self._state()
+
+    def picked(self):
+        if self.many:
+            return [r.data(0, ROW) for r in self.rows() if r.checkState(0) == QtCore.Qt.Checked]
+        now = self.list.currentItem()
+        return [now.data(0, ROW)] if now is not None and not now.isHidden() else []
+
+    def _state(self):
+        self.buttons.button(QtWidgets.QDialogButtonBox.Ok).setEnabled(bool(self.picked()))
+
+    def accept(self):
+        picked = self.picked()
+        if not picked:
+            return
+        super().accept()
+        # (a moment later: this window is closed before the next one opens)
+        QtCore.QTimer.singleShot(0, lambda: self.chosen(picked if self.many else picked[0]))
+
+
+def select_configuration(other, chosen, current=None, cancelled=None):
+    """Select Configuration for the configured design `other`: chosen(row id) on OK."""
+    dialog = _open["select"] = SelectDialog(other, chosen, current)
+    if cancelled is not None:
+        dialog.rejected.connect(lambda: QtCore.QTimer.singleShot(0, cancelled))
+    dialog.open()
+    return dialog
+
+
+def switch_configuration(component):
+    """Right-click a component that shows a configuration > Switch Configuration."""
+    from . import design_insert
+
+    try:
+        if not _finish_open_command():
+            return None
+        now = design_insert.configuration_of(component)
+        path = design_insert.source_path(component)
+        if now is None:
+            commands.tell("%s is not a configuration of another design." % component.Label)
+            return None
+        other = design_insert.whole_source(path)
+
+        def switch(row_id):
+            try:
+                design_insert.switch_configuration(component, row_id)
+            except ValueError as exc:
+                commands.tell(str(exc))
+            except Exception as exc:
+                warn("Switch Configuration: %s" % exc)
+                commands.tell("The configuration could not be switched: %s" % exc)
+
+        if not conf.is_configured(other):
+            commands.tell("%s has no configurations any more." % design_insert.design_name(path))
+            return None
+        return select_configuration(other, switch, now[0])
+    except ValueError as exc:
+        commands.tell(str(exc))
+    except Exception as exc:
+        warn("Switch Configuration: %s" % exc)
+        commands.tell("The configurations could not be read: %s" % exc)
+    return None
 
 
 def show_table(doc=None):

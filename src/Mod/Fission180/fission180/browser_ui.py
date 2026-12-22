@@ -255,6 +255,21 @@ def _configure(obj):
     configurations_ui.configure_object(obj)
 
 
+def _shows_configuration(obj):
+    try:
+        from . import design_insert
+
+        return design_insert.configuration_of(obj) is not None
+    except Exception:
+        return False
+
+
+def _switch_configuration(obj):
+    from . import configurations_ui
+
+    configurations_ui.switch_configuration(obj)
+
+
 def _is_linked(obj):
     try:
         from . import design_insert
@@ -2750,6 +2765,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Animate Joint Relationships": lambda: _joint_action("animate_relationships", obj),
             "Suppress": lambda: self._toggle_suppress(obj),
             "Configure": lambda: _configure(obj),
+            "Switch Configuration": lambda: _switch_configuration(obj),
             "Open Drawing": lambda: _open_drawing(obj),
             "Copy": lambda: _clipboard_action("copy", node, obj, selected_nodes, self),
             "Paste": lambda: _clipboard_action("paste", node, obj, selected_nodes, self),
@@ -2816,6 +2832,8 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 continue  # (the Properties dialog is the appearance work's)
             if entry == "Cycle Component Color" and not _cycle_color_offered():
                 continue  # (library-2: only while component colours show, as in Fusion)
+            if entry == "Switch Configuration" and not _shows_configuration(obj):
+                continue
             if entry == "Configure" and not _can_configure(obj):
                 continue  # only in a design with a configuration table
             if entry in ("Paste", "Paste New") and not _can_paste(doc, entry == "Paste New"):

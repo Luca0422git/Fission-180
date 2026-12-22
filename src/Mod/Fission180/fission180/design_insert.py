@@ -34,6 +34,12 @@ from . import bodies, components, log, warn
 LINKED_FILE = "Fission180LinkedFile"
 LINKED_STAMP = "Fission180LinkedStamp"  # a digest of the other design's file when last taken
 COPY_TYPE = "LinkedCopy"
+# a component that shows one configuration of a configured design (configurations.py): the id
+# and the name of the row of that design's table. Its copies then hold that configuration's
+# solids themselves (the design's own bodies are whatever configuration is active in it).
+LINKED_CONFIGURATION = "Fission180LinkedConfiguration"
+LINKED_CONFIGURATION_NAME = "Fission180LinkedConfigurationName"
+CHOSEN = "ChosenConfiguration"  # on a copy: its solid was put there (_take_configuration)
 
 
 class LinkedCopy:
@@ -55,6 +61,8 @@ class LinkedCopy:
         self.ensure_properties(obj)
 
     def execute(self, obj):
+        if getattr(obj, CHOSEN, False):
+            return  # one configuration of the other design: only Get Latest and a switch change it
         source = obj.Source
         if source is None or not bodies.alive(source):
             return  # the other design is not there: the copy keeps its last shape
@@ -120,13 +128,33 @@ def design_name(path):
 
 
 # -- inserting ---------------------------------------------------------------------------------
-def insert_linked(doc, other, parent=None, label=None):
+def insert_linked(doc, other, parent=None, label=None, configuration=None):
     """The design `other` (an open document, saved) as a linked component in `parent`
-    (None: the root). No undo step of its own. Returns the component."""
-    sources = source_bodies(other)
+    (None: the root). `configuration`: the id of the row of its configuration table to show
+    (a configured design without one: its active configuration), read from the saved file. No
+    undo step of its own. Returns the component."""
+    from . import configurations
+
+    table = configurations.stored(other)
+    if table is not None and configuration is None:
+        configuration = table["active"]
+    parts = None
+    if configuration is not None:
+        parts = configuration_parts(other.FileName, configuration)
+        row_name = configuration_name(other, configuration)
+        sources = [other.getObject(p["name"]) for p in parts]
+        if any(s is None for s in sources):
+            raise ValueError(
+                "%s is open with changes not saved: save it first (its saved configurations "
+                "are inserted)." % design_name(other.FileName)
+            )
+    else:
+        sources = source_bodies(other)
     if not sources:
         raise ValueError("%s has no bodies to insert." % design_name(other.FileName))
     name = label or design_name(other.FileName)
+    if parts is not None and not label:
+        name = _configured_label(name, row_name)
     taken = {c.Label for c in components.list_components(doc)}
     unique, n = name, 1
     while unique in taken:  # a second insert of the same design: "Wheel (2)"
@@ -138,9 +166,157 @@ def insert_linked(doc, other, parent=None, label=None):
     _set_stamp(comp, stamp(other.FileName))
     for source in sources:
         _add_copy(doc, comp, source)
+    if parts is not None:
+        _set_configuration(comp, configuration, row_name)
+        _take_parts(comp, other, parts)
     doc.recompute()
     log("inserted %s as a linked component (%d bodies)" % (name, len(sources)))
     return comp
+
+
+# -- one configuration of a configured design --------------------------------------------------
+def configuration_of(component):
+    """(row id, name) of the configuration a linked component shows, or None."""
+    row_id = getattr(component, LINKED_CONFIGURATION, "") if is_linked(component) else ""
+    return (row_id, getattr(component, LINKED_CONFIGURATION_NAME, "")) if row_id else None
+
+
+_PARTS = {}  # (design file, its digest, row id) -> its parts: the last few, for more inserts
+PARTS_KEPT = 8
+
+
+def configuration_parts(path, row_id):
+    """The bodies of configuration `row_id` of the saved design `path` (configurations.Variants
+    .parts). Raises ValueError with the reason."""
+    from . import configurations
+
+    key = (os.path.abspath(path), stamp(path), row_id)
+    if key not in _PARTS:
+        with configurations.Variants(path) as variants:
+            found = variants.parts(row_id)
+        if not found:
+            raise ValueError(
+                "That configuration of %s has no bodies to insert." % design_name(path)
+            )
+        _PARTS[key] = found
+        while len(_PARTS) > PARTS_KEPT:
+            _PARTS.pop(next(iter(_PARTS)))
+    return [dict(part, shape=part["shape"].copy()) for part in _PARTS[key]]
+
+
+def configuration_name(other, row_id):
+    from . import configurations, configurations_core
+
+    table = configurations.stored(other)
+    if table is None:
+        raise ValueError("%s has no configurations any more." % design_name(other.FileName))
+    for item in table["rows"]:
+        if item["id"] == row_id:
+            return item["name"]
+    raise configurations_core.ConfigurationError(
+        "%s has no such configuration any more: right-click its component > Switch "
+        "Configuration and pick another one." % design_name(other.FileName)
+    )
+
+
+def _configured_label(design, row_name):
+    return design if design == row_name else "%s - %s" % (design, row_name)
+
+
+def _set_configuration(comp, row_id, name):
+    for prop, value in ((LINKED_CONFIGURATION, row_id), (LINKED_CONFIGURATION_NAME, name)):
+        bodies.add_prop(comp, "App::PropertyString", prop, "Fission180", "", True)
+        if getattr(comp, prop) != value:
+            setattr(comp, prop, value)
+
+
+def _take_parts(comp, other, parts):
+    """The component's copies hold `parts`: a body the configuration has not goes (its joints
+    with it), one it has more comes in."""
+    doc = comp.Document
+    wanted = {p["name"]: p for p in parts}
+    for feature in copy_features(comp):
+        name = getattr(feature, "SourceName", "") or (feature.Source.Name if feature.Source else "")
+        if name not in wanted:
+            old = copy_body(feature)
+            if old is not None:
+                bodies.remove_body(old)
+            doc.removeObject(feature.Name)
+    have = {}
+    for feature in copy_features(comp):
+        name = getattr(feature, "SourceName", "") or feature.Source.Name
+        have[name] = feature
+    from . import appearance, material
+
+    for part in parts:
+        feature = have.get(part["name"])
+        if feature is None:
+            _add_copy(doc, comp, other.getObject(part["name"]))
+            feature = [f for f in copy_features(comp) if f.Source is not None][-1]
+        bodies.add_prop(feature, "App::PropertyString", "SourceName", "Linked", "", True)
+        bodies.add_prop(feature, "App::PropertyBool", CHOSEN, "Linked", "", True)
+        feature.SourceName = part["name"]
+        setattr(feature, CHOSEN, True)
+        feature.Shape = part["shape"]
+        body = copy_body(feature)
+        if body is None:
+            continue
+        if part["material"]:
+            material.assign(body, part["material"])
+        if appearance.PROP in body.PropertiesList or part["look"]:
+            bodies.add_prop(body, "App::PropertyString", appearance.PROP, "Base", "", True)
+            setattr(body, appearance.PROP, part["look"])
+        for step in body.Group:
+            step.touch()
+
+
+def switch_configuration(component, row_id):
+    """Fusion's Switch Configuration: the linked component shows another configuration of its
+    design. One undo step. Its place, its joints (on bodies both have) and its name stay, a name
+    Fission 180 gave it follows. Raises ValueError with the reason."""
+    if configuration_of(component) is None:
+        raise ValueError("%s is not a configuration of another design." % component.Label)
+    path = source_path(component)
+    doc = component.Document
+    other = whole_source(path)
+    name = configuration_name(other, row_id)
+    parts = configuration_parts(path, row_id)
+
+    def change():
+        design, old = design_name(path), configuration_of(component)[1]
+        _set_configuration(component, row_id, name)
+        _take_parts(component, other, parts)
+        if component.Label.startswith(_configured_label(design, old)):
+            tail = component.Label[len(_configured_label(design, old)) :]
+            component.Label = _configured_label(design, name) + tail
+        doc.recompute()
+        _set_stamp(component, stamp(path))
+
+    from . import transactions
+
+    transactions.step(doc, "Switch Configuration", change)
+    log("%s shows the configuration %s" % (component.Label, name))
+
+
+def whole_source(path):
+    """The other design as an open document with all its objects, not read again. Raises
+    ValueError when its file is gone."""
+    from . import versions
+
+    if not path or not os.path.isfile(path):
+        raise ValueError(
+            "%s is not found: put it back in the project folder first." % design_name(path)
+        )
+
+    active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
+    for name in App.listDocuments():
+        doc = App.getDocument(name)
+        if versions.same_path(doc.FileName, path) and not getattr(doc, "Partial", False):
+            return doc
+    try:
+        return App.openDocument(path, True)
+    finally:
+        keep_active(active)
 
 
 # -- the other design's file: up to date or not (Fusion: an out-of-date external component,
@@ -331,16 +507,32 @@ def get_latest(component, undo=True):
         keep_active(active)  # (reading the other design again makes it the active one)
     taking = same_source(component)
 
+    lost = []
+
     def follow():
         for comp in taking:
+            chosen = configuration_of(comp)
+            if chosen is not None:
+                try:
+                    name = configuration_name(other, chosen[0])
+                    _take_parts(comp, other, configuration_parts(path, chosen[0]))
+                    _set_configuration(comp, chosen[0], name)
+                except ValueError as exc:  # (its row was deleted there: it stays as it was)
+                    lost.append((comp, exc))
+                continue
             for feature in copy_features(comp):
                 if feature.Source is None or not bodies.alive(feature.Source):
                     _relink(doc, comp, feature)
+                if feature.Source is not None and copy_body(feature) is not None:
+                    _same_material(feature.Source, copy_body(feature))
                 feature.touch()
             sync_bodies(comp, other)
         doc.recompute()
         for comp in taking:
-            _set_stamp(comp, stamp(path))
+            if comp not in [c for c, _why in lost]:
+                _set_stamp(comp, stamp(path))
+        if lost and lost[0][0] is component:
+            raise lost[0][1]
 
     if undo:
         from . import transactions
@@ -439,6 +631,7 @@ def _add_copy(doc, comp, source):
     for obj in body.Group:
         if obj.TypeId == "PartDesign::FeatureBase":
             bodies.hide_from_timeline(obj)
+    _same_material(source, body)
     try:
         from . import appearance
 
@@ -453,12 +646,33 @@ def _add_copy(doc, comp, source):
     return body
 
 
+def _same_material(source, body):
+    """The copy is of the material its source is (2026-12-22: a linked part in PLA weighed
+    what steel weighs, 7.27 g for 1.14 g)."""
+    from . import material
+
+    try:
+        for obj in [body] + list(body.Group):
+            if "ShapeMaterial" not in obj.PropertiesList:
+                continue
+            if obj.ShapeMaterial.UUID != source.ShapeMaterial.UUID:
+                obj.ShapeMaterial = source.ShapeMaterial
+        kept = getattr(source, material.USER_PROP, "")
+        if kept or material.USER_PROP in body.PropertiesList:
+            bodies.add_prop(body, "App::PropertyString", material.USER_PROP, "Base", "", True)
+            setattr(body, material.USER_PROP, kept)
+    except Exception as exc:
+        warn("linked %s: its material did not come along: %s" % (body.Label, exc))
+
+
 def refresh(doc):
     """Recompute the linked copies whose design changed since they were computed (the
     other design was saved again): True when something changed."""
     changed = False
     for comp in linked_components(doc):
         for feature in copy_features(comp):
+            if getattr(feature, CHOSEN, False):
+                continue  # (Get Latest brings its configuration up to date)
             source = feature.Source
             if source is None or not bodies.alive(source):
                 try:
@@ -626,9 +840,31 @@ def break_link(component):
     step of its own. Returns the new bodies."""
     if not is_linked(component):
         raise ValueError("%s is not linked to another design." % component.Label)
+    chosen = configuration_of(component)
+    if chosen is not None:
+        return _break_configured(component, chosen[0])
+    return _break_link(component, [f.Source for f in copy_features(component)])
+
+
+def _break_configured(component, row_id):
+    """The features come from a copy of the other design switched to the configuration."""
+    from . import configurations
+
+    path = source_path(component)
+    if not path or not os.path.isfile(path):
+        return _break_link(component, [])
+    with configurations.Variants(path) as variants:
+        variants.use(row_id)
+        names = [f.SourceName for f in copy_features(component)]
+        made = _break_link(component, [variants.doc.getObject(n) for n in names])
+    for prop in (LINKED_CONFIGURATION, LINKED_CONFIGURATION_NAME):
+        component.removeProperty(prop)
+    return made
+
+
+def _break_link(component, sources):
     doc = component.Document
     features = copy_features(component)
-    sources = [f.Source for f in features]
     if not sources or any(s is None or not bodies.alive(s) for s in sources):
         raise ValueError(
             "The design %s is not found, so its features cannot be copied in. Put it back "
