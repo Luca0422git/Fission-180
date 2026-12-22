@@ -3385,6 +3385,21 @@ def _nested_solver_parts(doc):
     return sorted(found.values(), key=_depth)
 
 
+def riders(doc):
+    """[(component, part, [parts])] of the groups of jointed parts that nothing grounds and that
+    hang (by `part`) on nothing but the component they sit in."""
+    held = {g.ObjectToGround.Name for g in grounds(doc) if g.ObjectToGround is not None}
+    found = []
+    for members, links in clusters(doc):
+        if not links or held & {m.Name for m in members}:
+            continue
+        anchor = _group_anchor(members, links)
+        home = container_of(anchor)
+        if home is not None and not any(m is home or part_within(home, m) for m in members):
+            found.append((home, anchor, members))
+    return found
+
+
 def _riding_groups(doc):
     """[(component, where it stands, [parts])] of the free groups held for this solve (see
     _hold_free_groups) by a part that sits inside a component: a nut on a screw, both in a

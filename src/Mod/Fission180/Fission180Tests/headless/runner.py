@@ -640,9 +640,9 @@ SESSION = [
         "tool": "sketch_constraint",
         "expect": "error",
         "args": {"sketch": "$s_edit", "kind": "concentric", "items": [{"curve": 1}, {"curve": 2}]},
-        # both centres are already pinned to (30, 0): FreeCAD flags the old dimensions as the
-        # redundant ones, and the refusal names them (sketch_explain.check_new)
-        "contains": ["Concentric: not added", "already make it so"],
+        # both centres are already pinned to one place: the refusal names what does it
+        # (sketch_explain.check_new)
+        "contains": ["Concentric: not added", "it so (constraint"],
     },
     {
         "tool": "add_to_sketch",
