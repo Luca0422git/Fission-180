@@ -808,6 +808,19 @@ def _being_rebuilt(doc):
         return {}
 
 
+def _first_bad_step(body):
+    """The first step of an invalid body whose own result is invalid ("" when none is): the
+    one to edit. (Read only for a body that is wrong: each step's solid is checked.)"""
+    for obj in body.Group:
+        try:
+            if obj.isDerivedFrom("PartDesign::Feature") and not obj.Shape.isNull():
+                if not obj.Shape.isValid():
+                    return obj.Label
+        except Exception:
+            continue
+    return ""
+
+
 @action("check_design")
 def check_design(ctx, args):
     from ... import analysis, bodies
@@ -836,6 +849,9 @@ def check_design(ctx, args):
                 bop_check(bodies.global_shape(body))
             except Exception as exc:
                 detail = ": " + (str(exc).strip().splitlines() or [""])[0][:200]
+            first = _first_bad_step(body)
+            if first:
+                detail = " since step %s" % first + detail
             problems.append("%s is not a valid solid%s." % (name, detail))
         if row.get("closed") is False:
             problems.append("%s is not closed (it has holes in its skin)." % name)

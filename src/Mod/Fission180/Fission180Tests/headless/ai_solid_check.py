@@ -966,6 +966,15 @@ def case_red_steps():
     _saved_again("loft")
     _print("section High is empty" in _red().get("Loft1", ""), "the loft's end: %s" % _red())
 
+    # a shell thicker than the part: nothing is red, the solid is wrong
+    plate(80, 50, 20)
+    up = {"normal": [0, 0, 1], "count": 1}
+    do("shell", {"faces": up, "thickness": 3})
+    obj("Shell1").Value = 45
+    App.ActiveDocument.recompute()
+    said = " ".join(data("check_design", {})["problems"])
+    _print("not a valid solid since step Shell1" in said, "which step spoiled it: %s" % said)
+
     # a formula that names a parameter that is gone
     do("new_design", {"name": "Formula"})
     do("set_parameter", {"name": "thick", "value": 12})

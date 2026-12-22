@@ -1219,9 +1219,9 @@ def _lost_picks(obj):
             return ""
         what = kind.lower() + "s" * (count > 1)
         if count == 1:
-            return "Its %s is gone, last at %s. Edit it and pick again." % (what, _place(*lost[0]))
+            return "Its %s is gone, last at %s. Edit it and pick it again." % (what, _place(*lost[0]))
         where = " and ".join(_place(*c) for c in lost[:3])
-        return "%d of its %d %s %s gone, last at %s. Edit it and pick again." % (
+        return "%d of its %d %s %s gone, last at %s. Edit it and pick them again." % (
             len(lost), count, what, "is" if len(lost) == 1 else "are", where,
         )  # fmt: skip
     except Exception:
