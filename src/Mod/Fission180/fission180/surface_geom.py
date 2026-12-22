@@ -533,14 +533,13 @@ def _nearest_hit(shape, foot, n, size):
 
 def _extrude_from_face(wires, n, origin, start, o, target, through):
     """Start From Object on a slanted plane or a curved face: every line of the extrusion
-    starts where it meets the object nearest the profile."""
-    if abs(float(o["taper"])) > 1e-9 or (
-        o["direction"] == "two_sides" and abs(float(o["taper2"])) > 1e-9
-    ):
-        raise SurfaceError(
-            "A taper needs a start parallel to the profile (Profile Plane, Offset, or a plane, "
-            "flat face or point parallel to it). Set the taper to 0."
-        )
+    starts where it meets the object nearest the profile (with a taper: surface_taper.py)."""
+    from . import surface_taper
+
+    tapers = [float(o["taper"])] * 2  # (against n, along n)
+    if o["direction"] == "two_sides":
+        tapers[0] = float(o["taper2"])
+    tapered = max(abs(t) for t in tapers) > 1e-9 and o["extent"] != "to_object"
     shapes = [start] + list(wires) + ([target[1]] if target and target[0] == "shape" else [])
     size = reach(shapes + list(through or []), 0.0)
     for p in _samples(wires):
@@ -555,6 +554,10 @@ def _extrude_from_face(wires, n, origin, start, o, target, through):
 
     if o["extent"] == "distance":
         lo, hi = core.extrude_range(o["direction"], o["distance"], o["distance2"], o["measurement"])
+        if tapered:
+            return surface_result(
+                sew(surface_taper.extrude(wires, n, start, (max(0.0, -lo), max(0.0, hi)), tapers))
+            )
         cutters = [start]
         for amount in (lo, hi):
             if abs(amount) > 1e-9:
@@ -587,6 +590,11 @@ def _extrude_from_face(wires, n, origin, start, o, target, through):
     room_up = max(top - h for h in heights)
     room_down = max(h - bottom for h in heights)
     room_up, room_down = core.all_lengths(o["direction"], o.get("flip"), room_up, room_down)
+    if tapered:
+        stops = (plane_face(origin + n * bottom, n, size), plane_face(origin + n * top, n, size))
+        return surface_result(
+            sew(surface_taper.extrude(wires, n, start, (room_down, room_up), tapers, stops))
+        )
     cutters = [start]
     if room_up > 1e-7:
         cutters.append(plane_face(origin + n * top, n, size))

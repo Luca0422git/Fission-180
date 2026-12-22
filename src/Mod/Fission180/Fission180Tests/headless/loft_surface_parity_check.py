@@ -514,7 +514,281 @@ def patch_weight_refused():
     d.close()
 
 
+# -- Extrude: a taper from a slanted or curved start ------------------------------------------------
+def on_plane(point, normal):
+    return ("plane", V(*point), V(*normal))
+
+
+def _angles(shape, n=V(0, 0, 1)):
+    """The angles (degrees) of the shape's faces to the direction n, at 5 x 5 places on each."""
+    found = []
+    for face in shape.Faces:
+        u0, u1, v0, v1 = face.ParameterRange
+        for i in range(5):
+            for j in range(5):
+                u, v = u0 + (u1 - u0) * (0.1 + 0.2 * i), v0 + (v1 - v0) * (0.1 + 0.2 * j)
+                if face.isPartOfDomain(u, v):
+                    found.append(math.degrees(math.asin(min(1.0, abs(face.normalAt(u, v).dot(n))))))
+    return found
+
+
+def _tapered(edges, start, **options):
+    from fission180 import surface_core as core
+    from fission180 import surface_geom as geom
+
+    o = dict({"start": "object", "distance": 10.0, "taper": 20.0}, **options)
+    return geom.extrude_curves(edges, V(0, 0, 1), core.with_defaults("extrude", o), start=start)
+
+
+def taper_from_slanted_start():
+    t = math.tan(math.radians(20))
+    line = Part.LineSegment(V(0, 0, 0), V(20, 0, 0)).toShape()
+    # a line along x, a start sloping across it (z = 5 + y / 2): the start stays level along the
+    # line, at z 5; the wall leans to the left (+y) and ends on z = 15 + y / 2:
+    got = _tapered([line], on_plane((0, 0, 5), (0, -0.5, 1)))
+    rise = 10.0 / (1 - t / 2)  # z - 5 = 10 + y / 2 with y = (z - 5) t
+    near(got.Area, 20 * rise / math.cos(math.radians(20)), 1e-9, "taper, start sloping across a line")
+    _print(abs(got.BoundBox.YMax - rise * t) < 1e-6 and len(got.Faces) == 1, "taper: it leans to the left")
+    # a start sloping along the line, z = 5 + x / 2: the wall holds the slanted line
+    # and stands at 20 degrees to z; its ends run along the wall's steepest lines
+    got = _tapered([line], on_plane((0, 0, 5), (-0.5, 0, 1)))
+    angles = _angles(got)
+    _print(max(abs(a - 20) for a in angles) < 1e-6, "taper, start sloping along a line: 20 degrees")
+    points = [v.Point for v in got.Vertexes]
+    ends = sorted(abs(p.z - 5 - p.x / 2) for p in points)
+    _print(max(abs(e) for e in ends[:2]) < 1e-9 and max(abs(e - 10) for e in ends[2:]) < 1e-9,
+           "taper: from the start plane to 10 above it (%s)" % ends)
+    # a square on a sloping start: four flat walls that meet in four corner edges
+    square = Part.makePolygon([V(10, 10, 0), V(-10, 10, 0), V(-10, -10, 0), V(10, -10, 0), V(10, 10, 0)])
+    for taper, what in ((15.0, "out"), (-15.0, "in")):
+        got = _tapered(square.Edges, on_plane((0, 0, 5), (-0.3, 0, 1)), taper=taper)
+        angles = _angles(got)
+        _print(got.isValid() and len(got.Faces) == 4, "taper %s: four walls" % what)
+        _print(max(abs(a - 15) for a in angles) < 1e-6, "taper %s: 15 degrees all round" % what)
+        rims = Part.sortEdges([e for e in got.Edges if len(got.ancestorsOfType(e, Part.Face)) == 1])
+        _print(len(rims) == 2 and all(Part.Wire(r).isClosed() for r in rims),
+               "taper %s: two closed rims" % what)
+        solid = _capped(got, rims)
+        near(solid.Volume, _leaning_prism(15.0 if taper > 0 else -15.0), 1e-6, "taper %s: the volume" % what)
+        solid = None
+    # both ways, a taper each
+    got = _tapered([line], on_plane((0, 0, 5), (0, -0.5, 1)), direction="two_sides", distance2=4.0,
+                   taper2=10.0)
+    _print(len(got.Faces) == 2 and got.isValid(), "taper, Two Sides: two walls")
+    angles = sorted(_angles(got))
+    _print(abs(angles[0] - 10) < 1e-6 and abs(angles[-1] - 20) < 1e-6, "taper, Two Sides: 10 and 20")
+
+
+def _capped(shell, rims):
+    faces = list(shell.Faces) + [Part.Face(Part.Wire(r)) for r in rims]
+    made = Part.makeCompound(faces)
+    made.sewShape(1e-6)
+    solid = Part.makeSolid(made.Shells[0])
+    if solid.Volume < 0:
+        solid.reverse()
+    return solid
+
+
+def _leaning_prism(taper):
+    """The 20 x 20 square's walls from z = 5 + 0.3 x to 10 above it, summed over x and y: every
+    wall is a plane through its slanted (or level) start line at `taper` to z."""
+    s = math.sin(math.radians(taper))
+    planes = []  # (point, outward normal)
+    level = [(V(10, 0, 8), V(1, 0, 0), V(0, 1, 0)), (V(-10, 0, 2), V(-1, 0, 0), V(0, 1, 0))]
+    slope = V(1, 0, 0.3)
+    slope.normalize()
+    level += [(V(0, 10, 5), V(0, 1, 0), slope), (V(0, -10, 5), V(0, -1, 0), slope)]
+    for point, out, along in level:
+        up = V(0, 0, 1) - along * along.z
+        m = out * math.sqrt(1 - (s / up.Length) ** 2) - up * (s / up.Length**2)
+        planes.append((point, m))
+    # the body between the four planes, over z = 5 + 0.3 x and under 10 above it: a box cut
+    box = Part.makeBox(80, 80, 80, V(-40, -40, -30))
+    for point, m in planes + [(V(0, 0, 5), V(0.3, 0, -1)), (V(0, 0, 15), V(-0.3, 0, 1))]:
+        beyond = Part.makeBox(600, 600, 300, V(-300, -300, 0))
+        beyond.Placement = App.Placement(point, App.Rotation(V(0, 0, 1), m))
+        box = box.cut(beyond)
+    return box.Volume
+
+
+def taper_from_curved_start():
+    # a line along the axis of a cylinder of radius 30 lying on y: the start is level, at z 30
+    # above the axis; the wall leans 20 degrees and ends on the cylinder moved up by 10
+    tube = Part.makeCylinder(30, 80, V(0, -40, -30), V(0, 1, 0))
+    side = [f for f in tube.Faces if f.Surface.TypeId == "Part::GeomCylinder"][0]
+    line = Part.LineSegment(V(0, -10, 5), V(0, 10, 5)).toShape()
+    got = _tapered([line], ("shape", side))
+    a = math.radians(20)
+    # the ray from (0, 0) (z over the start) at the angle a meets the circle of radius 30 about (0, -20)
+    far = -20 * math.cos(a) + math.sqrt((20 * math.cos(a)) ** 2 + 500)
+    near(got.Area, 20 * far, 1e-6, "taper, a line along a cylinder")
+    # a line across it: every place of the wall leans 20 degrees
+    line = Part.LineSegment(V(-10, 0, 5), V(10, 0, 5)).toShape()
+    got = _tapered([line], ("shape", side))
+    angles = _angles(got)
+    _print(max(abs(x - 20) for x in angles) < 0.02, "taper, a line across a cylinder: 20 degrees (%.4f .. %.4f)" % (min(angles), max(angles)))
+    # a circle on it, out and in: one smooth wall
+    circle = Part.makeCircle(8, V(0, 0, 5))
+    for taper in (12.0, -12.0):
+        got = _tapered([circle], ("shape", side), taper=taper)
+        angles = _angles(got)
+        _print(got.isValid() and max(abs(x - 12) for x in angles) < 0.05,
+               "taper %g, a circle on a cylinder: 12 degrees (%.4f .. %.4f)" % (taper, min(angles), max(angles)))
+        rims = Part.sortEdges([e for e in got.Edges if len(got.ancestorsOfType(e, Part.Face)) == 1 and not e.isSeam(got.Faces[0])])
+        _print(len(rims) == 2, "taper %g, a circle: two rims" % taper)
+    # a rectangle on it: walls that meet at corners, two flat and two bent
+    box = Part.makePolygon([V(8, 6, 5), V(-8, 6, 5), V(-8, -6, 5), V(8, -6, 5), V(8, 6, 5)])
+    for taper in (10.0, -10.0):
+        got = _tapered(box.Edges, ("shape", side), taper=taper)
+        loose = [e for e in got.Edges if len(got.ancestorsOfType(e, Part.Face)) == 1]
+        rims = Part.sortEdges(loose)
+        _print(got.isValid() and len(rims) == 2 and all(Part.Wire(r).isClosed() for r in rims),
+               "taper %g, a rectangle on a cylinder: two closed rims (%d)" % (taper, len(rims)))
+        angles = _angles(got)
+        _print(max(abs(x - 10) for x in angles) < 0.05, "taper %g, a rectangle: 10 degrees (%.4f .. %.4f)" % (taper, min(angles), max(angles)))
+
+
+def taper_refused():
+    for what, taper, distance in (("in too far", -60.0, 30.0), ("too steep", 80.0, 5.0)):
+        square = Part.makePolygon([V(10, 10, 0), V(-10, 10, 0), V(-10, -10, 0), V(10, -10, 0), V(10, 10, 0)])
+        why = ""
+        try:
+            _tapered(square.Edges, on_plane((0, 0, 5), (-0.5, 0, 1)), taper=taper, distance=distance)
+        except Exception as exc:
+            why = str(exc)
+        _print("smaller angle" in why, "taper %s: refused (%s)" % (what, why[:70]))
+
+
+# -- Extrude, All: the bodies follow the timeline ---------------------------------------------------
+def all_follows():
+    from fission180 import bodies, surface, timeline_ops
+
+    d = Design("All")
+    d("sf_curves", id="s", plane="XY", curves=[{"line": [0, 0, 30, 0]}])
+    d("sf_primitive", id="box1", kind="box", center=[0, 0], length=20, width=20, height=20, operation="new_body")
+    step = d("sf_surface", id="w", kind="extrude", refs=[{"sketch": "s", "at": [15, 0]}], options={"extent": "all"})
+    near(step.Shape.Area, 30 * 20, 1e-9, "All: up to the box, 20 high (no bodies given: the visible ones)")
+    # a body made after it in the timeline does not count (Fusion works from left to right)
+    d("sf_primitive", id="box2", kind="box", center=[60, 0], length=10, width=10, height=50, operation="new_body")
+    d.doc.recompute()
+    near(step.Shape.Area, 30 * 20, 1e-9, "All: a body after it in the timeline does not count")
+    # dragged before it, it does
+    order = timeline_ops.step_order(d.doc)
+    body2 = bodies.body_of(d.builder.objects["box2"])
+    _print(order.index(body2.Tip.Name) > order.index(step.Name), "All: the second box stands after it")
+    timeline_ops.move(d.doc, step.Name, len(order))
+    d.doc.recompute()
+    near(step.Shape.Area, 30 * 50, 1e-9, "All: with the body before it in the timeline: 50 high")
+    # a body put in before it, with the history marker rolled back
+    d("roll", before="w")
+    d("sf_primitive", id="box3", kind="box", center=[90, 0], length=5, width=5, height=70, operation="new_body")
+    d("roll", end=True)
+    timeline_ops.recompute(d.doc)
+    near(step.Shape.Area, 30 * 70, 1e-9, "All: a body put in before it, rolled back: 70 high")
+    path = os.path.join(tempfile.mkdtemp(), "all.FCStd")
+    d.doc.saveAs(path)
+    d.close()
+    doc = App.openDocument(path)
+    step = [o for o in doc.Objects if surface.kind_of(o) == "extrude"][0]
+    step.touch()
+    doc.recompute()
+    near(step.Shape.Area, 30 * 70, 1e-9, "All: the same after save and open")
+    App.closeDocument(doc.Name)
+
+
+def new_body_beside_a_surface():
+    """A New Body made while a surface body is the one worked in leaves the surface alone (it
+    became the surface body's next step: 0 surfaces left)."""
+    from fission180 import bodies, surface
+
+    circle = {"circle": [50, 0, 5]}
+
+    def box(d):
+        d("sf_primitive", id="b", kind="box", center=[60, 0], length=10, width=10, height=5, operation="new_body")
+        return 500.0
+
+    def sketches(d):
+        d("sf_curves", id="p", plane="XY", curves=[circle])
+        d("sf_curves", id="q", plane="XY", offset=20, curves=[circle])
+        d("sf_curves", id="c", plane="XZ", curves=[{"line": [50, 0, 50, 20]}])
+
+    def extrude(d):
+        sketches(d)
+        d("extrude", id="e", profile="p", distance=20, operation="new_body")
+        return math.pi * 500
+
+    def loft(d):
+        sketches(d)
+        d("sf_loft", id="e", profiles=[{"profile": "p"}, {"profile": "q"}])
+        return math.pi * 500
+
+    def sweep(d):
+        sketches(d)
+        d("sf_sweep", id="e", profile="p", path="c")
+        return math.pi * 500
+
+    for case in (box, extrude, loft, sweep):
+        d = Design("Beside")
+        d("sf_curves", id="s", plane="XY", curves=[{"line": [0, 0, 30, 0]}])
+        step = d("sf_surface", id="w", kind="extrude", refs=[{"sketch": "s", "at": [15, 0]}], options={"distance": 10})
+        want = case(d)
+        d.doc.recompute()
+        surfaces = surface.surface_bodies(d.doc)
+        solids = bodies.solid_bodies(d.doc)
+        _print(len(surfaces) == 1 and abs(surfaces[0].Shape.Area - 300) < 1e-6,
+               "%s beside a surface body: the surface is still there" % case.__name__)
+        _print(len(solids) == 1 and abs(solids[0].Shape.Volume - want) < 1e-3 * want,
+               "%s beside a surface body: a body of its own" % case.__name__)
+        _print(bodies.body_of(step) not in solids, "%s: not in the surface's body" % case.__name__)
+        d.close()
+
+
+def lofts_in_a_moved_body():
+    from fission180 import loft
+
+    # the body (and the sketches in it) turned and moved: the loft goes with it
+    d = Design("Moved")
+    rails = barrel(d, 4)
+    step = d("sf_loft", id="l", profiles=[{"profile": "a"}, {"profile": "b"}], rails=rails)
+    body = loft.owner_body(step)
+    body.Placement = App.Placement(V(100, -50, 7), App.Rotation(V(1, 1, 0), 40))
+    step.touch()
+    d.doc.recompute()
+    want = simpson(lambda z: math.pi * bulge(z) ** 2, 0, 40)
+    near(step.Shape.Volume, want, 1e-5, "moved body: 4 rails, the same barrel")
+    points = [body.Placement.multVec(p) for p in bulge_points(4)]
+    off = farthest(body.Shape, points)
+    _print(off < 1e-3, "moved body: the rails moved with it lie on it (%.6f mm off)" % off)
+    d.close()
+    d = Design("MovedStart")
+    step = d("sf_loft", id="l", profiles=squares(d), start_points=[[10, 10], [-10, 10]])
+    loft.owner_body(step).Placement = App.Placement(V(5, 6, 7), App.Rotation(V(0, 1, 1), 70))
+    step.touch()
+    d.doc.recompute()
+    near(step.Shape.Volume, TWISTED, 1e-6, "moved body: the start points hold")
+    d.close()
+
+
+def lofts_that_cut():
+    # the barrel cut out of a block 40 x 40 x 40
+    d = Design("CutBarrel")
+    d("sf_primitive", id="box", kind="box", center=[0, 0], length=40, width=40, height=40, operation="new_body")
+    rails = barrel(d, 4)
+    step = d("sf_loft", id="l", profiles=[{"profile": "a"}, {"profile": "b"}], rails=rails, operation="cut")
+    want = 64000 - simpson(lambda z: math.pi * bulge(z) ** 2, 0, 40)
+    near(step.Shape.Volume, want, 1e-5, "Cut with 4 rails: the block less the barrel")
+    _print(step.Shape.isValid() and len(step.Shape.Solids) == 1, "Cut with 4 rails: valid")
+    d.close()
+
+
 CASES = (
+    lofts_in_a_moved_body,
+    lofts_that_cut,
+    new_body_beside_a_surface,
+    taper_from_slanted_start,
+    taper_from_curved_start,
+    taper_refused,
+    all_follows,
     patch_weight,
     patch_weight_per_edge,
     patch_weight_refused,

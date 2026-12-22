@@ -1455,21 +1455,11 @@ class ExtrudePanel(_HeldNumber, SurfacePanel):
         return refs
 
     def through_bodies(self):
-        """Extent All: the visible bodies (not the one this dialog makes)."""
-        mine = None
-        if self.step is not None and _alive(self.step):
-            mine = surface.created_body(self.step)
-        found = []
-        for body in bodies.list_bodies(self.doc):
-            if body is mine or not bodies.is_shown(body):
-                continue
-            try:
-                if body.Shape.isNull() or not body.Shape.Faces:
-                    continue
-            except Exception:
-                continue
-            found.append((body, ""))
-        return found
+        """Extent All: the visible bodies before this step (not the one this dialog makes)."""
+        from . import surface_through_all
+
+        step = self.step if self.step is not None and _alive(self.step) else None
+        return surface_through_all.visible(self.doc, step)
 
     def check(self, options):
         if options["extent"] == "all" and not self.through_bodies():
@@ -2267,7 +2257,6 @@ class PatchPanel(SurfacePanel):
             weight.setRange(*core.WEIGHT_RANGE)
             weight.setSingleStep(0.1)
             weight.setDecimals(3)
-            weight.setKeyboardTracking(False)
             weight.setValue(weights[index])
             weight.setEnabled(values[index] != "connected" and not curves.is_sketch(obj))
             weight.valueChanged.connect(

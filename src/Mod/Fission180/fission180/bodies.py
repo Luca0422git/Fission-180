@@ -278,6 +278,20 @@ def has_solid(body):
         return False
 
 
+def has_result(body, before=None):
+    """True when `body` holds a solid or a surface where a new step goes (before: just before
+    that step). A New Body never goes into such a body: a surface body has no solid, and was
+    taken for an empty one (a box, an extrusion or a loft made as a new body while a surface
+    body was the one worked in became its next step, and the surface was gone)."""
+    try:
+        tip = before.BaseFeature if before is not None else body.Tip
+        if tip is None or not tip.isDerivedFrom("PartDesign::Feature") or tip.Shape.isNull():
+            return False
+        return bool(tip.Shape.Solids or tip.Shape.Faces)
+    except Exception:
+        return False
+
+
 def is_empty(body):
     """True for a body with no step that makes a shape yet: only its origin, sketches and
     construction (the body Create Sketch makes for a new design's first sketch). Fusion has

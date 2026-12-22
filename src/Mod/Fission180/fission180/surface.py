@@ -1283,6 +1283,15 @@ def _hint(kind):
     }.get(kind, "Select what to work on.")
 
 
+def _all_bodies(refs, options, doc, feature):
+    """Extrude, Extent All with no bodies given (a script, the AI): every visible one."""
+    from . import surface_through_all
+
+    if options.get("extent") != "all" or refs.get("refs2"):
+        return refs
+    return dict(refs, refs2=surface_through_all.visible(doc, feature))
+
+
 def build(kind, refs, options, feature=None, name=None):
     """Create a surface step, or update `feature` (a different object when the change
     needs another body: an operation switched between New Body and Join, other picks).
@@ -1296,6 +1305,8 @@ def build(kind, refs, options, feature=None, name=None):
         return _build_trim(refs, options, feature, name)
     if kind == "reverse_normal":
         return _build_reverse(options, feature, name)
+    if kind == "extrude":
+        refs = _all_bodies(refs, options, doc, feature)
     body, new = _host_for(kind, refs, options, doc)
     if feature is not None and bodies.alive(feature):
         if not _same_host(feature, body, new, options):
@@ -1325,6 +1336,14 @@ def build(kind, refs, options, feature=None, name=None):
     extra = {}
     if kind == "loft":
         extra["groups"] = list(options.get("groups") or [])
+    if kind == "extrude":
+        from . import surface_through_all
+
+        extra[surface_through_all.LEFT_OUT] = (
+            surface_through_all.left_out(doc, feature, _flat(refs.get("refs2")))
+            if options["extent"] == "all"
+            else None
+        )
     if kind == "boundary_fill":
         extra["cells"] = [list(map(float, p)) for p in options.get("cells") or []]
     _save(feature, kind, options, extra)
@@ -1622,3 +1641,4 @@ def log_built(step):
 
 def dumps_options(options):
     return json.dumps(options, sort_keys=True, default=str)
+

@@ -54,7 +54,7 @@ def height():
     body = s.get("patch")
     if body is None or not body.Shape.Faces:
         return None
-    found = Part.makeLine(V(0, 0, -5), V(0, 0, 40)).section(body.Shape).Vertexes
+    found = Part.makeLine(V(0, 0, 4.9), V(0, 0, 40)).section(body.Shape).Vertexes
     return max(v.Z for v in found) - 5 if found else None
 
 

@@ -47,6 +47,7 @@ import FreeCAD as App
 
 from . import curves, extrude
 from . import merge_faces
+from .bodies import has_result
 
 TYPES = ("single", "rail", "surface")
 ORIENTATIONS = ("perpendicular", "parallel")
@@ -1456,9 +1457,9 @@ def _target(feature, profiles, options, participants=None):
             return created, src
         if options["operation"] == "new_component":
             return None, src  # always a new component with a new body in it
-        if feature is not None and owner_body(feature) is src and not _has_solid(src, feature):
+        if feature is not None and owner_body(feature) is src and not has_result(src, feature):
             return src, src
-        if feature is None and not _has_solid(src):
+        if feature is None and not has_result(src):
             return src, src
         return None, src
     if participants:
