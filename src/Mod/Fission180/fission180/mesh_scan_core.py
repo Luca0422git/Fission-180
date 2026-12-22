@@ -374,12 +374,12 @@ def _most(m, facets, seeds, beside, f, g, tol, tick=None):
     inside[facets] = True
     some = facets[:: max(1, len(facets) // SAMPLE)]  # (tried on these; the winner on all)
 
-    def held(model, on, sense=None):
-        way = (model.normal(m.centroid[on]) * m.normal[on]).sum(axis=1)
-        if sense is None:
-            sense = 1.0 if way.sum() >= 0 else -1.0
+    def held(model, on):
         # (within the tolerance for most of a noisy face, and facing its way)
-        return (np.abs(model.distance(m.centroid[on])) <= 0.7 * tol) & (sense * way > 0.92)
+        near = np.abs(model.distance(m.centroid[on])) <= 0.7 * tol
+        way = (model.normal(m.centroid[on]) * m.normal[on]).sum(axis=1)
+        sense = 1.0 if way[near].sum() >= 0 else -1.0
+        return near & (sense * way > 0.92)
 
     def fitted(kind, on):
         X = _points(m, on)

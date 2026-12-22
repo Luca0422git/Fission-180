@@ -779,6 +779,8 @@ def _solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     original = mesh
     if fit is None:
         fit = method in ("Prismatic", "Organic")
+    from . import mesh_fit
+
     first = None
     tried = fit and method == "Prismatic" and mesh.CountFacets >= FIT_FIRST and mesh.countComponents() == 1
     if tried:
@@ -802,7 +804,9 @@ def _solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
             # folds; mesh_fit keeps a solid only when it is valid and of the mesh's volume)
             log("Convert Mesh: the crossings are only folds of the noise; fitting the mesh as it came")
             fitted = _fitted_solid(original, method == "Organic")
-        if fitted is None and not (tried and mesh is original):
+        # (a noisy scan that made no solid makes none with its folds cut apart either)
+        scan = tried and bool((mesh_fit.STATE.get("last") or {}).get("noise"))
+        if fitted is None and not (tried and mesh is original) and not scan:
             fitted = _fitted_solid(mesh, method == "Organic")
         if fitted is not None:
             return fitted
