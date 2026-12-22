@@ -22,7 +22,7 @@ without a window. Run by Fission180Tests/unit/test_sketch3d_constrain_freecad.py
 10 Saved and opened: everything there and still driven.
 11 In a component that is moved and turned.
 12 A design without 3D constraints gets no new property.
-13 The AI tool sketch_3d: a path drawn, held, rounded and dimensioned in one call and one undo
+13 The AI tool sketch_in_space: a path drawn, held, rounded and dimensioned in one call and one undo
   step, swept (path by the sketch's id and by a point in space), a value changed, a
   constraint on a face of the part, refusals that change nothing, and get_sketch's listing.
 """
@@ -426,7 +426,7 @@ def thirteen():
     rename_last("Pipe path")
     sketch = [o for o in doc.Objects if o.TypeId == "Sketcher::SketchObject"][-1]
     steps = len(doc.UndoNames)
-    answer = str(headless.call("sketch_3d", {
+    answer = str(headless.call("sketch_in_space", {
         "sketch": sketch.Name,
         "curves": [{"line": [[0, 0, 0], [0, 0, 28], [21, 0, 28]]}],
         "constraints": [{"kind": "parallel", "items": ["l0", "Z"]},
@@ -437,7 +437,7 @@ def thirteen():
     check("13 drawn and held", obj is not None and near(pts(sketch)[2], (20, 0, 30)), answer)
     check("13 the answer names the edges", "l0: Edge1" in answer and "0 way(s)" in answer, answer)
     check("13 one undo step", len(doc.UndoNames) == steps + 1, doc.UndoNames[:3])
-    answer = str(headless.call("sketch_3d", {
+    answer = str(headless.call("sketch_in_space", {
         "sketch": sketch.Name, "fillets": [{"at": [0, 0, 30], "radius": 6}]}))
     length = 38 + 3 * math.pi
     check("13 rounded", abs(obj.Shape.Length - length) < 1e-6, answer)
@@ -450,9 +450,9 @@ def thirteen():
         volume = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"][-1].Shape.Volume
         check("13 swept along %s" % (path,), abs(volume - math.pi * 4 * length) < 0.05, (volume, answer))
         headless.call("undo", {})
-    headless.call("sketch_3d", {"sketch": sketch.Name, "values": {"Length1": 40}})
+    headless.call("sketch_in_space", {"sketch": sketch.Name, "values": {"Length1": 40}})
     check("13 a value changed", abs(obj.Shape.Length - length - 10) < 1e-6, obj.Shape.Length)
-    answer = str(headless.call("sketch_3d", {
+    answer = str(headless.call("sketch_in_space", {
         "sketch": sketch.Name,
         "curves": [{"line": [[32, 3, 20], [44, 9, 25]]}],
         "constraints": [{"kind": "coincident", "items": ["p%d" % len(obj.Points), {
@@ -467,7 +467,7 @@ def thirteen():
         ({"move": [{"point": "p0", "to": [1, 1, 1]}], "delete": ["l9"]}, "l9"),
     ):
         try:
-            answer = str(headless.call("sketch_3d", dict(args, sketch=sketch.Name)))
+            answer = str(headless.call("sketch_in_space", dict(args, sketch=sketch.Name)))
         except Exception as exc:
             answer = str(exc)
         check("13 refused: %s" % word, word in answer and "Done" not in answer, answer)

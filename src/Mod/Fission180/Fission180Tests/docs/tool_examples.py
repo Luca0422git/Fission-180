@@ -2013,7 +2013,7 @@ EXAMPLES += [
         "note": "one projected edge of the plate's outline becomes the sketch's own line",
     },
     {
-        "tool": "sketch_3d",
+        "tool": "sketch_in_space",
         "setup": "sketch_lines",
         "args": {
             "sketch": "Sketch1",

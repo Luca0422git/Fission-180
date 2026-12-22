@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""The AI tool sketch_3d: draw, hold, round, dimension, move and delete a sketch's 3D curves
+"""The AI tool sketch_in_space: draw, hold, round, dimension, move and delete a sketch's 3D curves
 (sketch3d.py, sketch3d_constrain.py), and their listing in get_sketch."""
 
 from ... import sketch3d, sketch3d_constrain as constrain
@@ -90,7 +90,7 @@ def _number(obj, name, letters, what):
     if text[:1] in letters and text[1:].isdigit() and int(text[1:]) < counts[text[0]]:
         return text[0], int(text[1:])
     raise UserError(
-        "sketch_3d: there is no %s %r (get_sketch lists the 3D points and curves in curves_3d)."
+        "sketch_in_space: there is no %s %r (get_sketch lists the 3D points and curves in curves_3d)."
         % (what, name)
     )
 
@@ -108,13 +108,13 @@ def _ref(ctx, sketch, obj, item):
 
     kinds = [k for k in ("face", "edge") if isinstance(item, dict) and k in item]
     if len(kinds) != 1:
-        raise UserError('sketch_3d: an item is a name ("l0") or {"face" / "edge": selector}.')
+        raise UserError('sketch_in_space: an item is a name ("l0") or {"face" / "edge": selector}.')
     args = {kinds[0] + "s": item[kinds[0]]}
     if item.get("of"):
         args["of"] = item["of"]
     picks, _body = _model_picks(ctx, sketch, args)
     if len(picks) != 1:
-        raise UserError("sketch_3d: the %s selector must pick one, it picks %d." % (kinds[0], len(picks)))
+        raise UserError("sketch_in_space: the %s selector must pick one, it picks %d." % (kinds[0], len(picks)))
     return constrain.reference(obj, *picks[0])
 
 
@@ -147,7 +147,7 @@ def _tangent(obj, sketch, refs):
                     "h%d" % constrain.add_handle(obj, *r) if isinstance(r, tuple) else r for r in (a, b)
                 ]
     if "s" in (refs[0][0], refs[1][0]):
-        raise UserError("sketch_3d: a spline can be tangent where it starts or ends on the curve.")
+        raise UserError("sketch_in_space: a spline can be tangent where it starts or ends on the curve.")
     return refs
 
 
@@ -158,7 +158,7 @@ def _dimension(obj, sketch, refs, along):
             closed = core.is_closed(getattr(obj, sketch3d.ARCS)[int(ref[1:])])
             return solver.Constraint(solver.DIAMETER if closed else solver.RADIUS, [ref])
         if ref[0] not in "lh":
-            raise UserError("sketch_3d: a dimension of one thing takes a line, an arc or a handle.")
+            raise UserError("sketch_in_space: a dimension of one thing takes a line, an arc or a handle.")
         refs = _ends(obj, ref)
     m = constrain.model(obj, sketch, sketch3d.resolved_points(obj, sketch))
     m.outside.update(constrain._outside(obj, sketch, [solver.Constraint("length", refs)]))
@@ -194,7 +194,7 @@ def _curves(ctx, sketch, items):
             pts = [place(p) for p in item["line"]]
             for (a, ta), (b, tb) in zip(pts, pts[1:]):
                 if core.length(core.sub(a, b)) <= 1e-9:
-                    raise UserError("sketch_3d: a line needs two different points.")
+                    raise UserError("sketch_in_space: a line needs two different points.")
                 sketch3d.add_line(sketch, a, b, ta, tb)
                 made += 1
             continue
@@ -206,14 +206,14 @@ def _curves(ctx, sketch, items):
             add(sketch, points, ties)
         else:
             if solver.circle(*points) is None:
-                raise UserError("sketch_3d: the three points of an %s are on one line." % kind)
+                raise UserError("sketch_in_space: the three points of an %s are on one line." % kind)
             sketch3d.add_arc(sketch, *points, closed=kind == "circle", ties=ties)
         made += 1
     return made
 
 
-@action("sketch_3d")
-def sketch_3d(ctx, args):
+@action("sketch_in_space")
+def sketch_in_space(ctx, args):
     from ... import parameters
     from .sketch_actions import _broken, _sketch
 
@@ -226,13 +226,13 @@ def sketch_3d(ctx, args):
             said.append("%d curve(s) drawn" % _curves(ctx, sketch, args["curves"]))
         obj = sketch3d.curves_of(sketch)
         if obj is None:
-            raise UserError("sketch_3d: %s has no 3D curves yet: give curves." % sketch.Name)
+            raise UserError("sketch_in_space: %s has no 3D curves yet: give curves." % sketch.Name)
         for item in args.get("fillets") or []:
             points = sketch3d.resolved_points(obj, sketch)
             at = tuple(float(v) for v in item["at"])
             near = min(range(len(points)), key=lambda i: core.length(core.sub(points[i], at)))
             if core.length(core.sub(points[near], at)) > 1e-4:
-                raise UserError("sketch_3d: there is no 3D corner at %s." % list(at))
+                raise UserError("sketch_in_space: there is no 3D corner at %s." % list(at))
             got = parameters.read(doc, _typed(item["radius"]), "length")
             constrain.fillet(obj, near, got.value, None if got.plain else got.freecad)
             said.append("corner rounded")
@@ -244,7 +244,7 @@ def sketch_3d(ctx, args):
                 if n in core.parse_spline(t)
             ]
             if not found:
-                raise UserError("sketch_3d: %s is no fit point of a spline." % item["point"])
+                raise UserError("sketch_in_space: %s is no fit point of a spline." % item["point"])
             handle = constrain.add_handle(obj, *found[0])
             if "end" in item:
                 end = constrain.handles(obj)[handle][2]
@@ -254,7 +254,7 @@ def sketch_3d(ctx, args):
             refs = [_ref(ctx, sketch, obj, i) for i in item["items"]]
             kind = item["kind"]
             if len(refs) != (1 if kind == "fix" else 2):
-                raise UserError("sketch_3d: %s takes %s." % (kind, "one thing" if kind == "fix" else "two things"))
+                raise UserError("sketch_in_space: %s takes %s." % (kind, "one thing" if kind == "fix" else "two things"))
             if kind == "tangent":
                 refs = _tangent(obj, sketch, refs)
             elif kind == "concentric":
@@ -276,20 +276,20 @@ def sketch_3d(ctx, args):
             if note:
                 notes.append(note)
                 if "value" in item:
-                    raise UserError("sketch_3d: %s" % note)
+                    raise UserError("sketch_in_space: %s" % note)
             elif "value" in item:
                 constrain.set_value(obj, n, _typed(item["value"]))
             said.append(constrain.describe(obj, constrain.constraints(obj)[n]))
         for name, value in (args.get("values") or {}).items():
             found = [n for n, c in enumerate(constrain.constraints(obj)) if c and c.name == name]
             if not found:
-                raise UserError("sketch_3d: there is no dimension %r (get_sketch lists them)." % name)
+                raise UserError("sketch_in_space: there is no dimension %r (get_sketch lists them)." % name)
             constrain.set_value(obj, found[0], _typed(value))
             said.append(constrain.describe(obj, constrain.constraints(obj)[found[0]]))
         for item in args.get("move") or []:
             _p, n = _number(obj, item["point"], "p", "3D point")
             if not sketch3d.move_point(obj, n, tuple(float(v) for v in item["to"])):
-                raise UserError("sketch_3d: the constraints hold %s where it is." % item["point"])
+                raise UserError("sketch_in_space: the constraints hold %s where it is." % item["point"])
             said.append("%s moved" % item["point"])
         _delete(obj, args.get("delete") or [], said)
         doc.recompute()
@@ -312,7 +312,7 @@ def sketch_3d(ctx, args):
     except ValueError as exc:
         if isinstance(exc, UserError):
             raise
-        raise UserError("sketch_3d: %s" % exc)
+        raise UserError("sketch_in_space: %s" % exc)
     now = listing(sketch)
     names = " ".join(
         "%s: %s." % (c["name"], c["edge"]) for c in (now or {}).get("curves", []) if c["edge"]
@@ -336,7 +336,7 @@ def _delete(obj, names, said):
     for name in names:
         if isinstance(name, int):
             if not 0 <= name < len(constrain.texts(obj)):
-                raise UserError("sketch_3d: there is no 3D constraint %d." % name)
+                raise UserError("sketch_in_space: there is no 3D constraint %d." % name)
             numbers.append(name)
             continue
         letter, n = _number(obj, name, "lsah", "3D curve or handle")

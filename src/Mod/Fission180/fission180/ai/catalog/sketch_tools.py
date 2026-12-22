@@ -458,7 +458,7 @@ SKETCH_3D_KEYS = ("curves", "fillets", "handles", "constraints", "dimensions", "
                   "delete")
 
 
-def _extra_sketch_3d(args, problems):
+def _extra_in_space(args, problems):
     if not any(args.get(k) for k in SKETCH_3D_KEYS):
         problems.append("give at least one of %s" % ", ".join(SKETCH_3D_KEYS))
     for i, item in enumerate(args.get("curves") or []):
@@ -472,7 +472,7 @@ def _extra_sketch_3d(args, problems):
 
 
 define(
-    "sketch_3d",
+    "sketch_in_space",
     "3D Sketch",
     "sketch",
     "SKETCH PALETTE > 3D Sketch, then Line, 3-Point Arc, Spline, Fillet, the constraints and "
@@ -548,7 +548,7 @@ define(
         },
         ["sketch"],
     ),
-    extra=_extra_sketch_3d,
+    extra=_extra_in_space,
     own_id=False,
     examples=[
         example(

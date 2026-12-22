@@ -137,7 +137,7 @@ def curves_of(builder, spec, where, corners=False):
         sketch = _sketch(builder, spec, where)
         in_space = sketch3d.curves_of(sketch)
         if in_space is not None and not sketch.Shape.Edges:
-            sketch = in_space  # (a sketch of 3D curves only: sketch_3d)
+            sketch = in_space  # (a sketch of 3D curves only: sketch_in_space)
         return curves.normalize([(sketch, "")])
     if "edge" in spec:
         tip = builder._tip()
@@ -152,7 +152,7 @@ def curves_of(builder, spec, where, corners=False):
         probe = Part.Vertex(point)
         hit = None
         owner = sketch
-        if len(at) == 3:  # one of the sketch's 3D curves (sketch_3d)
+        if len(at) == 3:  # one of the sketch's 3D curves (sketch_in_space)
             owner = sketch3d.curves_of(sketch)
             if owner is None:
                 raise BuildError("%s: %s has no 3D curves" % (where, spec["sketch"]))

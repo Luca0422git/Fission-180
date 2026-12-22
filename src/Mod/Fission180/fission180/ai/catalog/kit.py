@@ -144,7 +144,7 @@ CURVES_HELP = (
     'Curves (paths, rails, rib curves) are given as "<sketch id>" (every curve of that sketch), '
     '{"sketch": id, "at": [x, y]} (the curve through that sketch point and the curves joined '
     'smoothly to it, like Fusion\'s chain selection; "chain": false for that curve alone; "at" '
-    'may also be a list of points; [x, y, z] picks one of the sketch\'s 3D curves, sketch_3d) '
+    'may also be a list of points; [x, y, z] picks one of the sketch\'s 3D curves, sketch_in_space) '
     'or {"edge": edge selector} (edges of the part as it is now).'
 )
 
