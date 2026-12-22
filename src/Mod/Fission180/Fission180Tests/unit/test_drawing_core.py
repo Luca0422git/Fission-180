@@ -629,8 +629,25 @@ class DxfTests(unittest.TestCase):
         # ($MEASUREMENT and $INSUNITS came with AC1015: not in an R12 file)
         self.assertNotIn("$MEASUREMENT", header)
         self.assertNotIn("$INSUNITS", header)
-        self.assertTrue(text.startswith("999\n%s\n" % core.DxfWriter.UNITS_COMMENT))
-        self.assertIn("millimetres", core.DxfWriter.UNITS_COMMENT)
+        self.assertTrue(text.startswith("999\nFission 180 DXF: units millimetres"))
+
+    def test_an_inch_drawing_is_written_in_inches(self):
+        """Everything is given in mm; the file of an inch drawing says inches and holds them
+        (Fusion: ASME = inch scaling). It was millimetres: a shop read 2 in as 50.8 in."""
+        dxf = core.DxfWriter(limits=(431.8, 279.4), unit="in")
+        dxf.line(25.4, 0, 76.2, 12.7)
+        dxf.circle(50.8, 25.4, 3.175)
+        dxf.arc(0, 0, 25.4, 0, 90)
+        dxf.text(25.4, 25.4, 3.048, "A", rotation=90.0)
+        text = dxf.to_text()
+        self.assertTrue(text.startswith("999\nFission 180 DXF: units inches"))
+        self.assertIn("$EXTMAX\n 10\n3\n 20\n1.125\n", text)
+        self.assertIn("$LIMMAX\n 10\n17\n 20\n11\n", text)
+        line, circle, arc, words = core.read_dxf_entities(text)
+        self.assertEqual([line[1][c][0] for c in (10, 20, 11, 21)], ["1", "0", "3", "0.5"])
+        self.assertEqual([circle[1][c][0] for c in (10, 20, 40)], ["2", "1", "0.125"])
+        self.assertEqual([arc[1][c][0] for c in (40, 50, 51)], ["1", "0", "90"])
+        self.assertEqual([words[1][c][0] for c in (10, 40, 50)], ["1", "0.12", "90"])
 
     def test_arc_extents_across_zero_degrees(self):
         dxf = core.DxfWriter()

@@ -356,7 +356,7 @@ def _page_sources(page):
 # -- CREATE: the drawing --------------------------------------------------------------------------
 @action("create_drawing")
 def create_drawing(ctx, args):
-    from ... import drawing, drawing_exploded
+    from ... import design_units, drawing, drawing_core, drawing_exploded
 
     doc = ctx.need_doc()
     contents = ""
@@ -393,12 +393,21 @@ def create_drawing(ctx, args):
 
         chosen = _row(doc, args["configuration"])
 
+    # as the Create Drawing dialog: an inch design is drawn in inches, to ASME (an AI's drawing
+    # of one came out in millimetres on an ISO sheet, 2026-12-22)
+    units = args.get("units") or ("in" if design_units.design_is_inch(doc) else "mm")
+    standard = args.get("standard")
+    if standard is None:
+        sheet = str(args.get("sheet") or "").upper()
+        of_sheet = [s for s in ("ISO", "ASME") if sheet in drawing_core.sheet_names(s)]
+        standard = of_sheet[0] if of_sheet else drawing_core.default_standard(units)
+
     def work():
         page = drawing.create_drawing(
             doc,
             sources,
-            standard=args.get("standard", "ISO"),
-            units=args.get("units", "mm"),
+            standard=standard,
+            units=units,
             sheet=args.get("sheet"),
             title_block=args.get("title_block", True),
             label=args.get("label"),
@@ -2599,7 +2608,7 @@ def sheet_picture(page, width=1200):
     folder = tempfile.mkdtemp(prefix="fission180-picture-")
     path = os.path.join(folder, "sheet.dxf")
     try:
-        drawing.export_dxf(page, path)
+        drawing.export_dxf(page, path, "mm")
         with open(path, encoding="utf-8") as handle:
             text = handle.read()
     finally:

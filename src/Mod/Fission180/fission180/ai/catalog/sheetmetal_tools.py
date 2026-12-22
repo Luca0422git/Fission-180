@@ -971,7 +971,7 @@ define(
     "FLAT PATTERN > EXPORT > Export DXF",
     "Write a flat pattern as DXF for a laser or water-jet cutter (Fusion's Export DXF on the "
     "FLAT PATTERN tab): the outline and holes on their layers, the bend centre lines (up / "
-    "down) and extent lines on theirs, with notes. path: a full path (.dxf added); "
+    "down) and extent lines on theirs, with notes, in the design's units. path: a full path (.dxf added); "
     "flat_pattern: its id (default: the active body's, or the design's only one); "
     "center_lines / extent_lines (default true); splines_to_polylines with tolerance (mm, "
     "default 0.1). A file that exists is not replaced unless the person agrees.",

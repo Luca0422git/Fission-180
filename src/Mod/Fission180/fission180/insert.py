@@ -133,10 +133,14 @@ def dxf_file_unit(path):
     match = re.search(r"\$INSUNITS\s*\n\s*70\s*\n\s*(\d+)", head)
     if not match:
         # Fission 180's own drawing and flat pattern DXFs are R12, which has no unit
-        # variable: a comment at the top says millimetres (an exported drawing inserted in
-        # an inch design came in 25.4 times too big)
-        if re.search(r"^\s*999\s*\n\s*Fission 180 DXF: units millimetres", head, re.M):
-            return 1.0
+        # variable: a comment at the top says which (an exported drawing inserted in an inch
+        # design came in 25.4 times too big)
+        from .drawing_core import DxfWriter
+
+        said = re.search(r"^\s*999\s*\n\s*Fission 180 DXF: units (\w+)", head, re.M)
+        for words, per_unit in DxfWriter.UNITS.values():
+            if said and said.group(1) == words:
+                return per_unit
         # an older file that only says English or metric (AutoCAD R14)
         match = re.search(r"\$MEASUREMENT\s*\n\s*70\s*\n\s*(\d+)", head)
         if match:

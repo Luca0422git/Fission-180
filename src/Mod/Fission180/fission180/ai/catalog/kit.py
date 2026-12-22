@@ -879,6 +879,29 @@ def is_length(schema_obj, name=None):
     return name in LENGTH_NAMES or bool(_MM_WORD.search(schema_obj.get("description") or ""))
 
 
+# Lists of coordinates (mm) whose description does not say so
+POINT_NAMES = frozenset(
+    (
+        "center", "ellipse", "circle", "spline_loop", "at", "near", "vertex", "point", "points",
+        "corner", "about", "pivot", "inside", "start_points", "align_point", "stationary",
+    )
+)
+
+
+def item_schema(schema_obj, name=None):
+    """The schema of an array's items. Those of a point ([x, y, z] in mm) are lengths, so a
+    point may be given as texts too (["1 1/2", "3/4", "0"] in an inch design); the schema
+    itself does not say it for each (it would grow every tool's description)."""
+    items = schema_obj["items"]
+    kinds = items.get("type")
+    if kinds not in ("number", ["number"], ["number", "null"]) or is_length(items):
+        return items
+    said = schema_obj.get("description") or ""
+    if (name in POINT_NAMES or _MM_WORD.search(said)) and not _ANGLE_WORD.search(said):
+        return dict(items, description="mm")
+    return items
+
+
 def lengths_take_text(schema_obj, name=None):
     """Every length of a tool's schema also takes a text with its unit (in place)."""
     if not isinstance(schema_obj, dict):
@@ -961,10 +984,12 @@ def lengths_from_text(
     if isinstance(value, list) and isinstance(schema_obj, dict) and isinstance(
         schema_obj.get("items"), dict
     ):
+        sub = item_schema(schema_obj, name)
+        inner = name if sub.get("type") == "array" else None  # (points: a list of points)
         return [
-            lengths_from_text(
-                schema_obj["items"], item, read, "%s[%d]" % (path, i), problems, None, given, other
-            )[0]
+            lengths_from_text(sub, item, read, "%s[%d]" % (path, i), problems, inner, given, other)[
+                0
+            ]
             for i, item in enumerate(value)
         ], problems
     return value, problems

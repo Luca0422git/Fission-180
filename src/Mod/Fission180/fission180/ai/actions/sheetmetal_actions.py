@@ -266,7 +266,7 @@ def _flat_of(ctx, doc, ident):
 
 @action("export_flat_pattern")
 def export_flat_pattern(ctx, args):
-    from ... import flatpattern
+    from ... import design_units, flatpattern
     from .document_actions import _check_overwrite
 
     doc = ctx.need_doc()
@@ -287,7 +287,7 @@ def export_flat_pattern(ctx, args):
     facts = flat_facts(fp)
     return bridge_core.result(
         "Exported %s: the flat pattern of %s, %s x %s mm, %s, %d opening%s cut through (outline "
-        "and openings, bend lines on their own layers, in mm).%s"
+        "and openings, bend lines on their own layers, in %s).%s"
         % (
             written,
             fp.Body.Label if fp.Body is not None else fp.Label,
@@ -296,6 +296,7 @@ def export_flat_pattern(ctx, args):
             _bends_words(facts),
             facts["openings"]["cut_through"],
             "" if facts["openings"]["cut_through"] == 1 else "s",
+            design_units.length_unit(doc),
             _worked_words(facts),
         )
     )
