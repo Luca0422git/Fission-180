@@ -117,23 +117,25 @@ def end_frame(shape, edge_name, thickness):
     }
 
 
-def _corner_point(fd, fs, thickness):
-    """Where the two flanges' middle planes meet, near the picked edges (3D), and the corner
-    line's direction."""
+def _corner_point(fd, fs, thickness, shape=None):
+    """Where the two flanges' middle planes meet (3D), and the corner line's direction. With
+    `shape` the point is the corner line's at the bends the two flanges start with."""
     line = fd["normal"].cross(fs["normal"])
     if line.Length < 1e-6:
         raise sb.SheetMetalError("The two flanges are parallel: there is no corner to close.")
     dl = sb.unit(line)
     md = fd["start"] - fd["normal"] * (thickness / 2.0)
     ms = fs["start"] - fs["normal"] * (thickness / 2.0)
-    e1 = fd["out"]
+    # both flanges run out to the corner line: md + s out_d and ms + t out_s, seen along it.
+    # (The edges' starts can lie at different heights, the inside edge of one end and the
+    # outside edge of the other: on walls that lean the corner then came out in the wrong
+    # place unless the look is along the corner line itself.)
+    e1 = sb.unit(fd["out"] - dl * fd["out"].dot(dl))
     e2 = dl.cross(e1)
-    pd = (0.0, 0.0)
-    ud = (1.0, 0.0)
+    ud = (fd["out"].dot(e1), 0.0)
     rel = ms - md
-    ps = (rel.dot(e1), rel.dot(e2))
     us = (fs["out"].dot(e1), fs["out"].dot(e2))
-    meet = core.line_intersection(pd, ud, ps, us)
+    meet = core.line_intersection((0.0, 0.0), ud, (rel.dot(e1), rel.dot(e2)), us)
     if meet is None:
         raise sb.SheetMetalError("The two flanges are parallel: there is no corner to close.")
     s, t = meet
@@ -141,7 +143,51 @@ def _corner_point(fd, fs, thickness):
         raise sb.SheetMetalError(
             "Pick the edges at the corner, on the ends of the two flanges that face each other."
         )
-    return md + e1 * s, dl
+    corner = md + fd["out"] * s
+    return (corner if shape is None else _at_the_bends(shape, corner, dl, fd, fs)), dl
+
+
+def _at_the_bends(shape, corner, line, fd, fs):
+    """The point of the corner line (corner, line) beside the two bends that start from one
+    flat sheet: the reliefs are cut in the bends nearest the corner, and a picked edge starts
+    at either of its ends, so the bends of two hems along the walls' tops could be nearer."""
+    import Part
+
+    planes = {}  # (0 or 1, axis point, axis) of each flange's bends -> the flat faces beside it
+    for face in shape.Faces:
+        if not isinstance(face.Surface, Part.Cylinder):
+            continue
+        axis = sb.unit(face.Surface.Axis)
+        for k, frame in enumerate((fd, fs)):
+            if abs(abs(axis.dot(frame["out"])) - 1.0) > 1e-6:
+                continue
+            across = line.cross(axis)
+            if across.Length < 1e-6:
+                continue
+            off = abs((face.Surface.Center - corner).dot(across)) / across.Length
+            for edge in face.Edges:
+                for other in shape.ancestorsOfType(edge, Part.Face):
+                    if sb.is_plane(other):
+                        planes.setdefault(k, []).append((off, other, face.Surface.Center, axis))
+    best = None
+    for off_d, plate_d, centre, axis in planes.get(0, []):
+        for off_s, plate_s, _centre, _axis in planes.get(1, []):
+            if (best is None or off_d + off_s < best[0] - 1e-6) and plate_d.isSame(plate_s):
+                best = (off_d + off_s, centre, axis)
+    if best is None:
+        return corner
+    # the point of the corner line nearest the bend's axis
+    _off, centre, axis = best
+    rel, along = centre - corner, line.dot(axis)
+    return corner + line * ((rel.dot(line) - rel.dot(axis) * along) / (1.0 - along * along))
+
+
+def _outside(own, other, thickness):
+    """(point, normal) of the outside face of the flange `own` at the corner: of its two faces
+    the one the other flange runs out through. The same for either edge of its end picked."""
+    if own["normal"].dot(other["out"]) >= 0.0:
+        return own["start"], own["normal"]
+    return own["start"] - own["normal"] * thickness, own["normal"] * -1.0
 
 
 def _end_prism(face, way, big, along_flange=True):
@@ -207,7 +253,7 @@ def closure_shape(
     alignment = options.get("alignment", "symmetric")
     if options.get("flip_overlap") and alignment == "overlap":
         fd, fs = fs, fd
-    corner, _dl = _corner_point(fd, fs, thickness)
+    corner, _dl = _corner_point(fd, fs, thickness, shape)
     aligned = bool(options.get("extend_aligned", True))
     # the way each end is taken: in line with its flange (Extend Aligned), or square to the
     # other flange (straight toward it, across its face)
@@ -222,7 +268,9 @@ def closure_shape(
     pieces = []
     if alignment == "symmetric":
         reach = core.closure_reach("symmetric", gap, thickness)
-        m = sb.unit(fs["out"] - fd["out"])
+        # the plane halving the corner: it holds the corner line, also where the two walls
+        # lean at different angles
+        m = sb.unit(_outside(fd, fs, thickness)[1] - _outside(fs, fd, thickness)[1])
         for fr, sign in ((fd, 1.0), (fs, -1.0)):
             prism = _end_prism(fr["side"], way[id(fr)], big, aligned)
             normal = m * sign
@@ -244,31 +292,21 @@ def closure_shape(
             pieces.append(prism.common(keep))
     elif alignment == "overlap":
         overlap = float(options.get("overlap", 1.0))
-        # the dominant runs to the other's outside face (less (1 - overlap) T), the
-        # submissive stops the gap short of the dominant's inside face: planes across each
-        # flange's way, measured along its "out"
-        far = max(
-            fs["start"].dot(fd["out"]), (fs["start"] - fs["normal"] * thickness).dot(fd["out"])
-        ) - core.closure_reach("overlap", gap, thickness, overlap, True)
-        near = (
-            min(
-                fd["start"].dot(fs["out"]),
-                (fd["start"] - fd["normal"] * thickness).dot(fs["out"]),
-            )
-            - gap
-        )
-        for fr, limit in ((fd, far), (fs, near)):
+        # the dominant runs to the other's outside face (less (1 - overlap) T), the submissive
+        # stops the gap short of the dominant's inside face: both follow the other flange's
+        # own faces, so the corner closes over its whole height on walls that lean too
+        for fr, other, short in (
+            (fd, fs, core.closure_reach("overlap", gap, thickness, overlap, True)),
+            (fs, fd, core.closure_reach("overlap", gap, thickness, overlap, False)),
+        ):
             prism = _end_prism(fr["side"], way[id(fr)], big, aligned)
-            ydir = sb.unit(fr["normal"]) if abs(fr["normal"].dot(fr["out"])) < 0.99 else None
-            if ydir is None:
-                continue
-            zdir = fr["out"].cross(ydir)
-            origin = fr["out"] * limit
+            point, normal = _outside(other, fr, thickness)
+            ydir = sb.unit(normal.cross(_dl))
             keep = sb.frame_box(
-                origin, fr["out"], ydir, sb.unit(zdir), -big, 0.0, -big, big, -big, big
+                point - normal * short, normal, ydir, normal.cross(ydir),
+                -big, 0.0, -big, big, -big, big,
             )
             piece = prism.common(keep)
-            other = fs if fr is fd else fd
             pieces.append(_without_floor(shape, piece, fr, other, corner, thickness, big))
     else:
         raise sb.SheetMetalError("Alignment must be Symmetric Gap or Overlap.")
@@ -360,7 +398,7 @@ def _bend_wedge(shape, frame, corner, thickness, along=None):
     radius and as far (or `along`) along the axis either side of the corner."""
     import Part
 
-    best = None
+    found = []
     for face in shape.Faces:
         surf = face.Surface
         if not isinstance(surf, Part.Cylinder):
@@ -369,14 +407,18 @@ def _bend_wedge(shape, frame, corner, thickness, along=None):
         if abs(abs(axis.dot(frame["out"])) - 1.0) > 1e-6:
             continue
         rel = corner - surf.Center
-        dist = (rel - axis * rel.dot(axis)).Length
-        if best is None or dist < best[0]:
-            best = (dist, face)
-    if best is None:
+        found.append(((rel - axis * rel.dot(axis)).Length, face))
+    if not found:
         raise sb.SheetMetalError(
             "No bend was found at the end of a flange at this corner: nothing to trim to."
         )
-    face = best[1]
+    # the bend's whole face: a strip of it an end piece left beside the corner is as near, and
+    # turns only part of the way (the corner was then not trimmed, by the luck of the rounding)
+    nearest = min(dist for dist, _face in found)
+    face = max(
+        (f for dist, f in found if dist < nearest + 1e-4),
+        key=lambda f: f.ParameterRange[1] - f.ParameterRange[0],
+    )
     surf = face.Surface
     axis = sb.unit(surf.Axis)
     u0, u1, v0, _v1 = face.ParameterRange
@@ -816,7 +858,7 @@ def _without_flange_reliefs(obj, body, shape, d, s, thickness):
     try:
         fd = end_frame(shape, d[1][0], thickness)
         fs = end_frame(shape, s[1][0], thickness)
-        corner, line = _corner_point(fd, fs, thickness)
+        corner, line = _corner_point(fd, fs, thickness, shape)
     except Exception:
         return shape, d, s  # closure_shape says what is wrong with the picks
     try:
