@@ -1270,7 +1270,7 @@ def list_parameters(ctx, args):
         "user": [
             {k: _round(v) if k == "value" else v for k, v in row.items()}
             for row in parameters.user_parameters(doc)
-        ]
+        ],
     }
     texts = parameters.text_parameters(doc)
     if texts:

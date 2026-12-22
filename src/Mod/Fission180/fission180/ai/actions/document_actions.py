@@ -285,7 +285,7 @@ def design_units_of(ctx, args):
         ctx.host.after_change(doc)
     return bridge_core.result(
         "%s is %sin %s: the person reads and types that, and a length you give as a text without "
-        "a unit (\"1 1/2\") is read in it. A number stays mm. No size changed."
+        'a unit ("1 1/2") is read in it. A number stays mm. No size changed.'
         % (doc.Label, "" if units != was else "already ", _UNIT_WORDS[units])
     )
 
