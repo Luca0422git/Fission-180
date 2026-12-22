@@ -543,12 +543,27 @@ def _endless(e1, e2):
 # the rim instead). Each cone's side is tried again: a grid of points on it against points of the
 # other shape, and from the nearest pairs back and forth between the two (the nearest point on
 # the other shape, the nearest on this one...), which only ever gets shorter.
+# The same for a free-form face against a curve (an ellipse, a circle, a spline): about one pair in
+# sixty read up to 0.6 mm too long (2026-12-22).
 MAX_CONES = 24
 MAX_POINTS = 3000
 
 
+FREE_FORM = ("BSplineSurface", "BezierSurface", "SurfaceOfRevolution", "SurfaceOfExtrusion")
+
+
 def _cone_faces(shape):
     return [f for f in shape.Faces if _surface_name(f) == "Cone"]
+
+
+def _faces_to_search(shape, other):
+    """The faces of `shape` whose distance to `other` is looked for again."""
+    found = _cone_faces(shape)
+    if not other.Faces and any(not edge_kind.is_straight(e) for e in other.Edges):
+        found += [
+            f for f in shape.Faces if _surface_name(f) in FREE_FORM and not flat_faces.flat(f)
+        ]
+    return found
 
 
 def _grid(face, around=24, along=8):
@@ -599,9 +614,9 @@ def _walk(face, other, start, steps=400):
 
 
 def _nearer(s1, s2, dist, pts):
-    """(dist, pts) of distToShape, or a shorter one found on a cone's side."""
+    """(dist, pts) of distToShape, or a shorter one found on a cone's side or a free-form face."""
     for face_side, other, swap in ((s1, s2, False), (s2, s1, True)):
-        cones = _cone_faces(face_side)
+        cones = _faces_to_search(face_side, other)
         if not cones or len(cones) > MAX_CONES:
             continue
         spread = _points_of(other)

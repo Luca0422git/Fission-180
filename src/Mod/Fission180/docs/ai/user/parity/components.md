@@ -190,6 +190,8 @@ Create Copy of a component makes a linked instance; the dimmed transparency (75 
 | Ctrl+C / Ctrl+V on a component (also the browser's Copy / Paste) | A linked instance "Name:2" in the active component (or in the component whose row was right-clicked; never inside itself). The browser then names the original "Name:1". It is no timeline step. Move/Copy opens on it; Esc leaves it on the original |
 | Editing one occurrence changes all | The instance's bodies are copies of the original's (`InstanceCopy`): every change to the original (an extrude made longer, a fillet, a new body in it) shows in every instance. Activating an instance (its ring) activates the original, with a note; renaming one renames the component (all occurrences) |
 | Deleting one occurrence keeps the component while another occurrence remains | Same for the occurrences: Delete on the original (or on a component around it) hands over to its first occurrence that stays (`instances.hand_over`; beta 3 VEX QA): it takes the original's name, place and file (Insert STEP of that file is another occurrence of it), the other occurrences repeat it, it can be copied, duplicated and edited again. One undo step. **(0.1.0-beta.4.5.1)** It takes the **whole definition** (`handover.py`): the original's bodies with every step, sketch and Hardware step, its nested components, the joints between parts inside it (a hinge in a subassembly), base shapes and datums move into it where its copies stood (a nested part moved on its own in it keeps that move; sketches attached to the original's origin planes take its own), its description, part number, look and file; what was tied to its copies (its joints, ground, rigid groups, a nut put onto a copied screw) is tied to the moved bodies; the joints that tied the deleted occurrence to the rest go. A Hardware part's own record follows (its further places first: the next place becomes the first). Browser and timeline Delete, the AI's delete_step and Remove all do it. **(0.1.0-beta.4.5.1, second pass)** A pattern of components that repeated the original keeps working: it repeats the occurrence that took over, placed as the original stood (`component_pattern.reseed`: its copies stay where they are and follow the component's changes and the pattern's own), and with no other occurrence left a pattern's copy takes the component over and leaves its pattern (its place is left out, as Suppress does; a mirrored copy never takes over); links to the original's own origin planes and axes (a pattern's Direction along the component's X axis, a circular pattern about its Z axis, a mirror across its YZ plane) go to an origin at exactly the same place (the design's, a root body's), else to a hidden stand-in axis, plane or point made exactly there (`handover.stand_in`: a construction step just before the pattern, owned by it, deleted with it), so the copies never move; the pattern's dialog afterwards draws its arrows, dots and path start where the original stood, as the step builds it (`pattern_ui._objects_center`); drawing views and pages that showed the original or the copy that took over show the moved-in bodies; decals go with their bodies. Until then it kept only frozen solids, the features went with the original and the pattern's copies froze |
+| Copy a part inside a copied subassembly | One more occurrence of the original part, standing on the one copied (`instances.repeated`) |
+| A component that has an occurrence of X in it, or takes a shape from it, moved or pasted into X | Refused with the reason (`components.made_from`): the design would depend on itself |
 | Paste New | An independent component "Name (1)" with copies of every feature (its steps join the timeline, the component step first); Move opens on it |
 | Ctrl+C / Ctrl+V on a body | Move/Copy opens on the body with Create Copy ticked (a copy body) |
 | Pattern Type Components | Rectangular, Circular and Pattern on Path (`parity/patterns.md`): one pattern step; its copies are instances "Name:2" ... placed by the pattern, following edits of the component; Quantity, Distance, Angle, Suppression; edited from the timeline; deleting the step (or undo) takes the copies with it; the marker before it hides them |
@@ -520,6 +522,29 @@ Tests: scenarios `component_timeline_owner` (49 checks), `component_copy_part_mo
 `book_components2_structure` (a pattern copy's part is still refused); unit test
 `test_step_owner_freecad.py` (headless `step_owner_check.py`, 28 checks).
 
+## Part 6: paste between designs (G-16, 2026-12-22)
+
+Copy (Ctrl+C) in one open design, Paste (Ctrl+V) or Paste New in another (`design_paste.py`,
+`clipboard_ui.py`). Sources, read as search excerpts: Autodesk help *Copy and reuse components*
+(copy, open the destination design, right-click the parent component, Paste New); Autodesk blog
+*Copy and paste in Fusion* (Paste New into another file brings the component "along with its full
+timeline and feature tree"; pasting a body is blocked while history is captured).
+
+| Fusion | Fission 180 |
+|---|---|
+| Paste New in another design: an independent component with its features | Same; the steps join the timeline, Move opens on it, one undo step, Esc takes the paste away |
+| Paste in another design | The same independent copy, and it says so (guess: Autodesk's page names only Paste New for this) |
+| A body: blocked with history on | Comes in with its features (more than Fusion allows, on purpose); Move opens on it |
+| User parameters | Only the ones used come in, with their formulas. The same name with the same value is shared; with another value the copy's becomes "Width_1" (guess): the part keeps its size |
+| What hung on something outside the component | An occurrence of a component outside it becomes that component; a reference to a face of another component keeps its shape |
+
+Not carried: joints between the components inside (Paste New in one design does not either:
+they stand where they stood); a mirrored copy is refused (copy the original, mirror it there);
+nothing can be pasted once the design it was copied in is closed (it says so).
+Break Link and a design dragged from the Data Panel use the same copy: they no longer leave
+a second, hidden set of parameters behind.
+Checks: `Fission180Tests/headless/component_parity_check.py`, scenario `components_between_designs`.
+
 ## Known gaps (honest list)
 
 - Wave 7: snapping and inference to another component's geometry while drawing, and a
@@ -597,5 +622,4 @@ Tests: scenarios `component_timeline_owner` (49 checks), `component_copy_part_mo
 - No "New Body" command (Fusion has none: bodies come from features).
 - STEP files open and insert as components (exchange-2, parity/insert-export.md Part 2): a
   repeated part is an instance; another Fission 180 design inserts as one linked component
-  (Break Link copies its features in); both bring nested components of an inserted design
-  in flat only where noted there.
+  (Break Link copies its features in) with its own components inside it.

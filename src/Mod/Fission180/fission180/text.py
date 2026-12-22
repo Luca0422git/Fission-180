@@ -1015,7 +1015,7 @@ class TextFeature:
         if sketch is None:
             raise TextError("%s has lost its sketch." % obj.Label)
         spec = spec_of(obj)
-        lookup = parameter_lookup(obj.Document)
+        lookup = parameter_lookup(obj.Document, getattr(obj, "Parameters", None))
         text = core.evaluate(spec["text"], lookup)
         result = plan(spec, sketch, text=text)
         shape = result.shape()
@@ -1191,13 +1191,14 @@ def _link_parameters(obj, expr):
         obj.Parameters = holder
 
 
-def parameter_lookup(doc):
-    """lookup(name) for text expressions: the design's user parameters by name."""
+def parameter_lookup(doc, linked=None):
+    """lookup(name) for text expressions: the design's user parameters by name (`linked`: the
+    object a text already takes them from)."""
 
     def lookup(name):
         from . import parameters
 
-        holder = parameters.container(doc)
+        holder = linked if linked is not None else parameters.container(doc)
         if holder is None:
             raise KeyError(name)
         short = name.split(".", 1)[1] if name.startswith("Parameters.") else name

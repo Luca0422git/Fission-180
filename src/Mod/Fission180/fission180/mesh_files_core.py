@@ -290,5 +290,76 @@ def cut_face(points, corners):
     return [tuple(corners[k] for k in t) for t in core.triangulate_polygon_2d(flat)]
 
 
+def cut_polygons(points, counts, corners):
+    """The triangles of many faces (FBX, USD): `counts` corners each, their numbers one after
+    the other in `corners`. Triangles and convex four-cornered faces at once, the others one by
+    one (cut_face)."""
+    points = np.asarray(points, dtype=float).reshape(-1, 3)
+    counts = np.asarray(counts, dtype=np.int64)
+    corners = np.asarray(corners, dtype=np.int64)
+    if not len(counts):
+        return np.zeros((0, 3), dtype=np.int64)
+    if counts.min() < 0 or counts.sum() != len(corners):
+        raise FileError("its faces do not add up to its list of corners")
+    if len(corners) and (corners.min() < 0 or corners.max() >= len(points)):
+        raise FileError("its faces name points that are not in it")
+    start = np.concatenate([[0], np.cumsum(counts)[:-1]])
+    order, found = [], []
+    three = np.nonzero(counts == 3)[0]
+    if len(three):
+        order.append(three)
+        found.append(corners[start[three][:, None] + np.arange(3)])
+    slow = [np.nonzero(counts > 4)[0]]
+    four = np.nonzero(counts == 4)[0]
+    if len(four):
+        quad = corners[start[four][:, None] + np.arange(4)]
+        p = points[quad]
+        n1 = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+        n2 = np.cross(p[:, 2] - p[:, 0], p[:, 3] - p[:, 0])
+        fine = np.einsum("ij,ij->i", n1, n2) > 0
+        for pick in ([0, 1, 2], [0, 2, 3]):
+            order.append(four[fine])
+            found.append(quad[fine][:, pick])
+        slow.append(four[~fine])
+    late, late_order = [], []
+    listed = points.tolist() if sum(len(s) for s in slow) else None
+    for face in np.concatenate(slow).tolist():
+        names = corners[start[face] : start[face] + counts[face]].tolist()
+        for triangle in cut_face(listed, names):
+            late.append(triangle)
+            late_order.append(face)
+    if late:
+        order.append(np.array(late_order, dtype=np.int64))
+        found.append(np.array(late, dtype=np.int64))
+    if not found:
+        return np.zeros((0, 3), dtype=np.int64)
+    return np.concatenate(found)[np.argsort(np.concatenate(order), kind="stable")]
+
+
+def moved(points, facets, matrix):
+    """Points (n, 3) through a 4 x 4 matrix (columns on the right, as numpy multiplies), the
+    triangles turned round when it mirrors, so that they keep facing out."""
+    points = np.asarray(points, dtype=float) @ matrix[:3, :3].T + matrix[:3, 3]
+    if np.linalg.det(matrix[:3, :3]) < 0:
+        facets = facets[:, ::-1]
+    return points, facets
+
+
+# the units Insert Mesh knows, in metres
+METRES = {"Millimeter": 0.001, "Centimeter": 0.01, "Meter": 1.0, "Inch": 0.0254, "Foot": 0.3048}
+
+
+def unit_named(metres):
+    """(Unit Type, factor) of a file that says how long its unit is: the factor turns its numbers
+    into that Unit Type (1 for a unit Insert Mesh has; another one becomes millimetres)."""
+    metres = float(metres)
+    if not 0 < metres < float("inf"):
+        raise FileError("it says its unit is %r metres long" % metres)
+    for name, size in METRES.items():
+        if abs(metres / size - 1.0) < 1e-6:
+            return name, 1.0
+    return "Millimeter", metres / 0.001
+
+
 def is_3mf(path):
     return os.path.splitext(path or "")[1].lower() == ".3mf"

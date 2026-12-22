@@ -17,7 +17,8 @@
                   volume by hand (at height z the prism is 10 + z tan(a) wide)
   turned far      Luca's triangular prism on its D-shaped base, the YZ square as the fixed plane
                   (the pull along X, 63 deg off the prism's slanted sides), its front and right
-                  sides (OpenCASCADE builds a wedge many times the part there): refused with why (it says how far the sides would have to turn and to
+                  sides. Angle Mode Relative (the default): 1 deg from how they stand, built. Absolute
+                  (OpenCASCADE builds a wedge many times the part there): refused with why (it says how far the sides would have to turn and to
                   pick a plane they cross), not "try a smaller angle", the angle not held
   mended          a prism in a 3 mm base drafted out 12 deg about XY by FreeCAD's Draft; the
                   base's Extrude edited from the timeline to 5 mm (the prism's foot now past
@@ -391,6 +392,20 @@ turn_right.done = previewed
 turn_right.done_what = "the Draft preview is built"
 
 
+def turn_absolute():
+    """In Relative the sides turn 1 deg from how they stand; then Absolute is picked."""
+    p = panel()
+    h.check("the front and right sides picked", len(p.names()) == 2, p.names())
+    h.check("Relative: no red text", not p.error and r.red(p) == "", (p.error, r.red(p)))
+    part, got = p.base.Shape.Volume, h.solid_volume()
+    h.check("Relative: a small change", 0 < abs(got - part) < 0.1 * part, (got, part))
+    h.check("Absolute picked", sd.choose(p.angle_mode, "Absolute"))
+
+
+turn_absolute.done = previewed
+turn_absolute.done_what = "the preview in Absolute"
+
+
 def turn_refused():
     """The front and right sides: OpenCASCADE builds this one, the right side turned 62 deg
     about where its plane meets YZ and its neighbours stretched to meet it, a wedge many times
@@ -722,6 +737,7 @@ h.run(
         turn_yz,
         turn_front,
         turn_right,
+        turn_absolute,
         turn_refused,
         turn_ok_waits,
         mend_build,

@@ -268,15 +268,18 @@ def ledge_z(options):
 def loop_boxes(options, reach=None):
     """(frame box, opening box) of a Hook and Loop's loop, each (x0, x1, y0, y1, z0, z1).
     The frame stands in front of the catch side (x from clearance to clearance + loop
-    thickness) and runs from above the ledge down to `reach` (where it meets the loop body;
-    at least past the beam's end)."""
+    thickness) and runs from above the ledge down to `reach`, a little into the loop body's
+    floor (a floor right under the beam's end closes the opening itself: the frame's own
+    bottom bar came out through a thin one)."""
     o = options
     c = o["clearance"]
     t = o["loop_thickness"]
     w = o["width"] / 2.0 + c
     z_open0 = ledge_z(o)
     z_open1 = o["length"] + c
-    z_end = max(z_open1 + t, reach if reach is not None else 0.0)
+    z_end = z_open1 + t
+    if reach is not None and reach > z_open0:
+        z_end = reach
     frame = (c, c + t, -(w + t), w + t, z_open0 - t, z_end)
     opening = (c - 1.0, c + t + 1.0, -w, w, z_open0, z_open1)
     return frame, opening

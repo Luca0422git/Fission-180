@@ -228,7 +228,7 @@ class DuplicateWithJointsCommand:
                     "(ASSEMBLE > Joint)."
                 )
                 return
-            joints_ui._start(DuplicatePanel)
+            commands.start_after_positions(joints_ui._start, DuplicatePanel)
             log("Duplicate With Joints started")
         except Exception as exc:
             warn("Duplicate With Joints could not start: %s" % exc)

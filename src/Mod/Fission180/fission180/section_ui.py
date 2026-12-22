@@ -238,6 +238,12 @@ def refresh(doc):
         proxy = getattr(analysis.ViewObject, "Proxy", None) if analysis.ViewObject else None
         if isinstance(proxy, ViewProviderSection):
             proxy.redraw(analysis, shown)
+    try:
+        from . import display_ui
+
+        display_ui.schedule(doc)  # hidden edges and shadows of what the cut leaves
+    except Exception as exc:
+        warn("section: %s" % exc)
 
 
 def _placed(obj):

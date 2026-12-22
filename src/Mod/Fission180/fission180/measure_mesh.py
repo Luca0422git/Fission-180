@@ -27,8 +27,9 @@ class TooMany(ValueError):
 def placed(mesh, placement):
     """(corners (n, 3), faces (m, 3)) of a Mesh.Mesh put at `placement`, in full precision (a
     Mesh moves its corners in single precision: a cube of 1000 mm3 measured 1000.002)."""
-    points, facets = mesh.Topology
-    corners = np.array([(p.x, p.y, p.z) for p in points], dtype=float).reshape(-1, 3)
+    from .mesh import _arrays
+
+    corners, facets = _arrays(mesh)
     m = placement.toMatrix()
     turn = np.array([[m.A11, m.A12, m.A13], [m.A21, m.A22, m.A23], [m.A31, m.A32, m.A33]])
     corners = corners @ turn.T + np.array([m.A14, m.A24, m.A34])

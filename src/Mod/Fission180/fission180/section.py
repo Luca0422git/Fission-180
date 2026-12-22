@@ -99,7 +99,10 @@ def clipped_objects(doc):
             if obj.TypeId == "PartDesign::Body":
                 found.append(obj)
                 continue
-            if obj.getParentGeoFeatureGroup() is not None:
+            # a loose solid in a component (an imported part) is cut like one at the root; a
+            # step of a body is cut with its body
+            parent = obj.getParentGeoFeatureGroup()
+            if parent is not None and parent.TypeId != "App::Part":
                 continue
             if getattr(obj, "Fission180Type", ""):
                 continue
@@ -114,27 +117,14 @@ def clipped_objects(doc):
 
 
 def cut_objects(doc):
-    """What a section cuts on the screen: clipped_objects, the loose solids standing in a
-    component, and the mesh bodies (Fusion cuts those too)."""
+    """What a section cuts on the screen: clipped_objects and the mesh bodies (Fusion cuts
+    those too)."""
     from . import mesh
 
     found = clipped_objects(doc)
-    known = {o.Name for o in found}
     for obj in doc.Objects:
-        try:
-            if obj.Name in known:
-                continue
-            parent = obj.getParentGeoFeatureGroup()
-            if parent is not None and parent.TypeId != "App::Part":
-                continue
-            if mesh.is_mesh(obj):
-                if not mesh.rolled_back(obj):
-                    found.append(obj)
-            elif parent is not None and not getattr(obj, "Fission180Type", ""):
-                if obj.isDerivedFrom("Part::Feature") and obj.Shape.Solids:
-                    found.append(obj)
-        except Exception:
-            continue
+        if mesh.is_mesh(obj) and not mesh.rolled_back(obj):
+            found.append(obj)
     return found
 
 

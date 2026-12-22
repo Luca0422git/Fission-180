@@ -15,7 +15,7 @@ is each sheet's own (its first base view).
 import os
 
 
-from . import drawing
+from . import drawing, drawing_settings
 from . import log, warn
 
 SHEET_TYPE = "DrawingSheet"
@@ -129,6 +129,7 @@ def add_sheet(page, index=None):
         label=page_label(main, name),
         contents=drawing._get(main, "Fission180Contents", ""),
         layout=drawing.layout_of(page),
+        settings=drawing_settings.settings(page),
     )
     drawing._mark(new, SHEET_TYPE)
     drawing._add(new, "App::PropertyString", "Fission180DrawingOf", main.Name)
@@ -174,13 +175,15 @@ def set_sheet_settings(page, standard=None, sheet=None):
     title_block = bool(drawing._get(page, "Fission180TitleBlock", True))
     if template is not None:
         template.Template = drawing.template_file(
-            standard, sheet, title_block, drawing.layout_of(page)
+            standard,
+            sheet,
+            title_block,
+            drawing.layout_of(page),
+            drawing_settings.projection_for(page, standard),
         )
     page.Fission180Standard = standard
     page.Fission180Sheet = sheet
-    if page.ProjectionType != drawing.core.projection_of(standard):
-        page.ProjectionType = drawing.core.projection_of(standard)
-        _swap_projected(page)
+    set_projection(page, drawing_settings.projection_for(page, standard), False)
     if texts:
         drawing.set_title(page, texts, by_hand=False)
     drawing.refresh_title(page)
@@ -231,6 +234,29 @@ def _keep_in_corner(page, old, new):
     corner = list(drawing._get(table, "Fission180Corner", []) or [])
     if len(corner) == 2 and abs(corner[0] - old[0]) < 1e-6 and abs(corner[1] - old[1]) < 1e-6:
         drawing_revisions.move_corner(table, new[0] - old[0], new[1] - old[1])
+
+
+def set_projection(page, projection, template=True):
+    """First or third angle for one sheet: its symbol in the title block, and each projected
+    view on its side. True when it changed."""
+    if page.ProjectionType == projection:
+        return False
+    page.ProjectionType = projection
+    holder = drawing._get(page, "Template", None)
+    if template and holder is not None:
+        texts = drawing.title(page)
+        holder.Template = drawing.template_file(
+            drawing.standard_of(page),
+            drawing.sheet_of(page),
+            bool(drawing._get(page, "Fission180TitleBlock", True)),
+            drawing.layout_of(page),
+            projection,
+        )
+        if texts:
+            drawing.set_title(page, texts, by_hand=False)
+        drawing.refresh_title(page)
+    _swap_projected(page)
+    return True
 
 
 def _swap_projected(page):
@@ -286,6 +312,9 @@ def _promote(new_main, old_main):
     drawing._add(new_main, "App::PropertyString", "Fission180DrawingOf", "")
     drawing._add(new_main, "App::PropertyStringList", "Fission180TitleEdits", edits)
     drawing._add(new_main, "App::PropertyString", "Fission180Contents", contents)
+    if drawing._get(old_main, drawing_settings.PROP, ""):
+        shared = getattr(old_main, drawing_settings.PROP)
+        drawing._add(new_main, "App::PropertyString", drawing_settings.PROP, shared)
     for page in order:
         if page is not new_main:
             drawing._add(page, "App::PropertyString", "Fission180DrawingOf", new_main.Name)
@@ -335,6 +364,20 @@ def set_title_everywhere(page, values):
     """Typed title block fields are the drawing's: every sheet shows them."""
     for sheet in sheets(page):
         drawing.set_title(sheet, values, by_hand=True)
+
+
+def set_logo(page, logo):
+    """The drawing's logo (drawing_core.logo_of; None: none) in every sheet's title block. A block
+    that has no field for one gets it on its left (Title Block Layout moves it)."""
+    for sheet in sheets(page):
+        if not drawing._get(sheet, "Fission180TitleBlock", True):
+            continue
+        try:
+            layout = drawing.core.with_logo(drawing.layout_of(sheet), logo)
+        except ValueError as exc:
+            raise SheetError(str(exc))
+        plain = layout == drawing.core.clean_layout(drawing.core.default_layout())
+        drawing.set_layout(sheet, None if plain else layout)
 
 
 # ------------------------------------------------------------------ export

@@ -189,6 +189,7 @@ JOINT_TYPES = {
     "Joint": "joint",
     "AsBuiltJoint": "joint",
     "RigidGroup": "rigid_group",
+    "Tangent": "tangent",
     "MotionLink": "motion_link",  # in the Joints folder (Fusion)
 }
 JOINT_ICONS = {
@@ -227,6 +228,7 @@ def _folders(objects, active_body, component):
     selection_sets = []  # Fusion's Selection Sets folder (the design's own, at the top)
     drawings = []
     flat_patterns = []  # sheet metal Flat Pattern nodes (one per component, like Fusion)
+    features = []  # what a body without history was made with (direct_features.py)
     sketch_curves = []  # (owner sketch, node): a sketch's Projected Curves and 3D curves
     body_names = {o["name"] for o in objects if o["type_id"] in BODY_TYPES}
     if component is None:
@@ -261,6 +263,8 @@ def _folders(objects, active_body, component):
             icon = "ground" if grounded else ("surface_body" if obj.get("surface") else "box")
             if not grounded and obj.get("sheet_metal"):
                 icon = "sheet_metal_body"
+            if obj.get("pinned"):
+                icon = "pinned"
             node = _item(
                 "body:",
                 obj,
@@ -268,6 +272,7 @@ def _folders(objects, active_body, component):
                 "body",
                 active=obj["name"] == active_body,
                 grounded=grounded,
+                pinned=bool(obj.get("pinned")),
                 unselectable=obj.get("selectable") is False,
             )
             if node["active"]:
@@ -276,11 +281,23 @@ def _folders(objects, active_body, component):
                 node["tip"] = (node["tip"] + "; " if node["tip"] else "") + (
                     "Sheet metal, rule: %s" % obj["sheet_metal"]
                 )
-            if grounded:
+            if grounded or obj.get("pinned"):
                 node["tip"] = (
                     node["tip"] + "; " if node["tip"] else ""
-                ) + "Grounded: it cannot move"
+                ) + "%s: it cannot move" % ("Pinned" if obj.get("pinned") else "Grounded")
             bodies.append(node)
+            for one in obj.get("features") or []:
+                row = _node(
+                    "direct_feature:%s:%d" % (obj["name"], one["id"]),
+                    one["title"],
+                    one["icon"],
+                    "direct_feature",
+                    obj["name"],
+                    feature=one["id"],
+                    editable=one["editable"],
+                )
+                row["tip"] = "In %s. A click picks its faces" % node["label"]
+                features.append(row)
         elif type_id in MESH_TYPES:
             if obj.get("empty"):
                 continue  # a half or part its step does not make now
@@ -296,7 +313,11 @@ def _folders(objects, active_body, component):
         elif type_id in CANVAS_TYPES:
             canvases.append(_item("canvas:", obj, "canvas", "canvas"))
         elif fission180_type == "Decal":  # a picture on a face (decal.py), under its component
-            decals.append(_item("decal:", obj, "decal", "decal"))
+            node = _item("decal:", obj, "decal", "decal")
+            if obj.get("copy_in"):  # the same decal, listed in a copy of its component
+                node["key"] += "@" + obj["copy_in"]
+                node["tip"] = node["tip"] or obj.get("describe") or ""
+            decals.append(node)
         elif fission180_type in ("DrawingSheet", "DrawingProfile", "DrawingDepth"):
             pass  # a further sheet of a drawing, a section's cut line or depth (drawing.py)
         elif type_id in DRAWING_TYPES:
@@ -309,11 +330,22 @@ def _folders(objects, active_body, component):
             icon = (
                 kind
                 if kind in ("rigid_group", "motion_link")
+                else "tangent_relationship"
+                if kind == "tangent"
                 else JOINT_ICONS.get(obj.get("joint_type"), "joint")
             )
             if fission180_type == "AsBuiltJoint":
                 icon = "joint_asbuilt"
-            node = _item("joint:", obj, icon, kind, joint_type=obj.get("joint_type"))
+            if obj.get("locked"):
+                icon = "joint_locked"
+            node = _item(
+                "joint:",
+                obj,
+                icon,
+                kind,
+                joint_type=obj.get("joint_type"),
+                locked=bool(obj.get("locked")),
+            )
             if obj.get("describe"):
                 node["tip"] = node["tip"] or obj["describe"]
             joints.append(node)
@@ -388,6 +420,8 @@ def _folders(objects, active_body, component):
         folders.append(_folder("origin" + suffix, "Origin", origin))
     if bodies:
         folders.append(_folder("bodies" + suffix, "Bodies", bodies))
+    if features:
+        folders.append(_folder("features" + suffix, "Features", features))
     if joints:
         folders.append(_folder("joints" + suffix, "Joints", joints))
     if joint_origins:
@@ -423,6 +457,8 @@ def _component_nodes(by_component, parent, active_body, active_component, seen):
         if obj.get("linked"):
             # an external component (Fusion's link icon): inserted from another design
             icon = "update_available" if obj.get("out_of_date") else "insert_component"
+        if obj.get("pinned"):
+            icon = "pinned"
         node = _item(
             "component:",
             obj,
@@ -432,13 +468,18 @@ def _component_nodes(by_component, parent, active_body, active_component, seen):
             active=name == active_component,
             children=children,
             grounded=bool(obj.get("grounded")),  # the menu then offers Unground
+            pinned=bool(obj.get("pinned")),
             unselectable=obj.get("selectable") is False,
         )
         if node["active"]:
             node["tip"] = node["tip"] or "Active component: new sketches and bodies go here"
+        if obj.get("pinned"):
+            node["tip"] = (node["tip"] + "; " if node["tip"] else "") + "Pinned: it cannot move"
         if obj.get("linked"):
             note = "Linked to %s" % obj["linked"]
-            if obj.get("out_of_date"):
+            if obj.get("in_place"):
+                note += ": edited in place (Finish Edit In Place over the view saves it there)"
+            elif obj.get("out_of_date"):
                 note += ": out of date (right-click > Get Latest)"
             node["tip"] = (node["tip"] + "; " if node["tip"] else "") + note
         nodes.append(node)
@@ -644,9 +685,12 @@ WHILE_COMMAND = (
     "Selectable/Unselectable",
     "Opacity Control",
     "Find in Window",
+    "Show All Components",
     "Show All Bodies",
     "Show All Sketches",
     "Hide All Sketches",
+    "Show Profile",
+    "Show Dimensions",
 )
 
 
@@ -673,6 +717,7 @@ MENUS = {
         "Paste",
         "Paste New",
         "-",
+        "Show All Components",
         "Show All Bodies",
         "Show All Sketches",
         "Hide All Sketches",
@@ -680,6 +725,11 @@ MENUS = {
         # (replay-g) Fusion: "Select any component in the browser, right-click it, and select
         # Create Drawing"; the design's own row is its top component: the whole assembly.
         "Create Drawing",
+        "-",
+        # (on every body of the design; Properties: of the whole design)
+        "Physical Material",
+        "Appearance",
+        "Properties",
         "-",
         "Rename",
         "-",
@@ -695,15 +745,20 @@ MENUS = {
     "view": ["Go to View"],
     "saved_view": ["Go to View", "-", "Rename", "Delete"],
     "folder": ["Show/Hide"],
+    # a design without history: fillets, chamfers and holes can be edited (direct_features.py)
+    "direct_feature": ["Edit Feature", "-", "Rename", "Dissolve", "Delete"],
     "origin": ["Show/Hide", "-", "Create Sketch"],
     "component": [
         "Activate",
         "New Component",
         "-",
-        "Ground",
+        "Ground to Parent",  # (Fusion's name since 2024; "Unground From Parent" when it is)
+        "Pin",  # (the old Ground: fixed in the design itself; "Unpin" when it is)
+        "Rigid Group",  # (starts with the selected components)
         "-",
         "Move/Copy",  # (wave 7: Fusion's component menu has it; Move opens on the component)
         "Copy",
+        "Cut",  # (Paste then moves it into the component pasted into)
         "Paste",
         "Paste New",
         "-",
@@ -725,10 +780,15 @@ MENUS = {
         "Remove Appearance Override",
         "Texture Map Controls",  # (on its first body with a pattern)
         "Save As Mesh",
+        "Save Copy As",  # (the component as a design of its own: save_copy_ui)
+        "Edit In Place",
+        "Finish Edit In Place",
         "Open",
         "Get Latest",
+        "Switch Configuration",  # (a configuration of a configured design)
         "Break Link",
         "-",
+        "Configure",  # (a configured design: configurations_ui)
         "Move to Component",
         "Rename",
         "Remove",
@@ -739,10 +799,12 @@ MENUS = {
         "Create Components from Bodies",
         "Rebuild with Timeline (AI)...",  # (beta 3, at-tools: rebuild_ui)
         "-",
-        "Ground",
+        "Ground to Parent",  # (Fusion's name since 2024; "Unground From Parent" when it is)
+        "Pin",
         "-",
         "Move/Copy",  # (as on a component's row: Move opens on the body)
         "Copy",
+        "Cut",  # (Paste then moves it into the component pasted into)
         "Paste",
         "-",
         "Show/Hide",
@@ -761,6 +823,7 @@ MENUS = {
         "Save As Mesh",
         "Properties",  # (wave 7, looks: Fission180_Properties on this body)
         "-",
+        "Configure",  # (a configured design: configurations_ui)
         "Move to Component",
         "Rename",
         "Remove",
@@ -770,6 +833,7 @@ MENUS = {
         "Edit Joint",
         "Edit Joint Limits",
         "Drive Joints",
+        "Lock",  # (Unlock while it is locked)
         "Animate Joint",
         "Animate Joint Relationships",
         "-",
@@ -782,6 +846,15 @@ MENUS = {
     ],
     "rigid_group": [
         "Edit Rigid Group",
+        "-",
+        "Suppress",
+        "Find in Timeline",
+        "-",
+        "Rename",
+        "Delete",
+    ],
+    "tangent": [
+        "Edit Tangent Relationship",
         "-",
         "Suppress",
         "Find in Timeline",
@@ -823,9 +896,12 @@ MENUS = {
     ],
     "sketch": [
         "Edit Sketch",
+        "Redefine Sketch Plane",
         "-",
         "Save As DXF",
         "-",
+        "Show Profile",  # (ticked while on: sketch_show)
+        "Show Dimensions",
         "Show/Hide",
         "Look At",
         "Find in Window",
@@ -834,7 +910,7 @@ MENUS = {
         "Rename",
         "Delete",
     ],
-    "sketch_curves": ["Show/Hide", "Find in Window", "-", "Delete"],
+    "sketch_curves": ["Edit Feature", "-", "Show/Hide", "Find in Window", "-", "Delete"],
     "construction": [
         "Edit Feature",
         "-",
@@ -882,7 +958,7 @@ MENUS = {
         "Rename",
         "Delete",
     ],
-    "drawing": ["Open Drawing", "-", "Rename", "Delete"],
+    "drawing": ["Open Drawing", "Document Settings", "-", "Rename", "Delete"],
     "flat_pattern": [
         "Edit Flat Pattern",
         "Export DXF",
@@ -901,6 +977,8 @@ def menu_for(node):
     entries = list(MENUS.get(node["kind"], []))
     if node["kind"] == "folder" and node["visible"] is None:
         entries = []
+    if node["kind"] == "direct_feature" and not node.get("editable"):
+        entries = entries[2:]
     if not DRAWINGS:  # (the Quest: no Create Drawing)
         from . import quest_shell_core
 

@@ -24,6 +24,10 @@ def _columns_of(table):
         return [(key, caption) for key, caption, _width in core.PARTS_COLUMNS]
     if drawing.kind(table) == "RevisionTable":
         return [(key, caption) for key, caption, _width in core.REVISION_COLUMNS]
+    if drawing.kind(table) == "ConfigurationTable":
+        from . import drawing_configtable
+
+        return [(key, caption) for key, caption, _w in drawing_configtable.columns_of(table)]
     if drawing.kind(table) == "HoleTable":
         return [(key, caption) for key, caption, _width in core.HOLE_COLUMNS]
     try:
@@ -132,7 +136,7 @@ def export_dwg(page, path, which="all"):
         path += ".dwg"
     import tempfile
 
-    import importDWG
+    from . import dwg
 
     written = []
     for sheet, target in drawing_sheets.dxf_paths(page, path, which):
@@ -140,9 +144,9 @@ def export_dwg(page, path, which="all"):
         dxf = os.path.join(folder, os.path.splitext(os.path.basename(target))[0] + ".dxf")
         try:
             drawing.export_dxf(sheet, dxf)
-            if os.path.isfile(target):
-                os.remove(target)  # (a converter that fails must not leave the old file)
-            importDWG.convertToDwg(dxf, target)
+            dwg.write(dxf, target)
+        except dwg.DwgError as exc:
+            raise drawing.DrawingError("%s Export DXF instead." % exc)
         finally:
             try:
                 if os.path.isfile(dxf):
@@ -150,12 +154,6 @@ def export_dwg(page, path, which="all"):
                 os.rmdir(folder)
             except OSError:
                 pass
-        if not os.path.isfile(target) or os.path.getsize(target) == 0:
-            raise drawing.DrawingError(
-                "The DWG converter (%s) did not write %s. Export DXF instead, or check the "
-                "converter (FreeCAD's Preferences > Import-Export > DWG)."
-                % (os.path.basename(dwg_converter() or "?"), target)
-            )
         written.append(target)
     log("DWG written: %s" % ", ".join(written))
     return written

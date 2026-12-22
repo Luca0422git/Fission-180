@@ -137,6 +137,7 @@ def classify_region(region, side):
     found = (
         _cylinder(region, volume, side)
         or _faceted_cylinder(region, volume, dims, side)
+        or _rim_chamfer(region, volume, side)
         or _fillet(region, volume, side)
         or _chamfer(region, volume, dims, side)
         or _block(region, volume, dims, side)
@@ -364,6 +365,43 @@ def _fillet(region, volume, side):
             about(r),
             many,
         )
+    return out
+
+
+def _rim_chamfer(region, volume, side):
+    """A chamfered round edge (a hole's or a pin's rim): a ring with a triangle section, one
+    cylinder, one cone and a flat face. (Before 2026-12-22 a bore's 1 mm bevel was "a rounded
+    edge, radius about 13", with the fillet call ready.)"""
+    rounds = _curved(region, ("cylinder",))
+    cones = _curved(region, ("cone",))
+    if not rounds or not cones or _curved(region, ("torus", "sphere")):
+        return None
+    r = rounds[0].get("radius")
+    if not r or any(not _close(f.get("radius", 0.0), r, 1e-4) for f in rounds):
+        return None
+    axis = axis_name(rounds[0].get("axis"))
+    if any(axis_name(f.get("axis")) != axis for f in cones):
+        return None
+    if any("r_min" not in f or "r_max" not in f for f in cones):
+        return None
+    height = max(f.get("length", 0.0) for f in rounds)
+    ends = (min(f["r_min"] for f in cones), max(f["r_max"] for f in cones))
+    far = max(ends, key=lambda v: abs(v - r))
+    if height <= 0 or abs(far - r) < 1e-9 or not _close(min(ends, key=lambda v: abs(v - r)), r, 1e-3):
+        return None
+    across = abs(far - r)
+    middle = r + (far - r) / 3.0  # (Pappus: the triangle's centroid goes round the axis)
+    if not _close(volume, math.pi * across * height * middle, 0.03):
+        return None
+    out = {
+        "kind": "chamfer",
+        "distances": [round(across, 9), round(height, 9)],
+        "length": round(2 * math.pi * r, 9),
+    }
+    size = about(across) if _close(across, height, 0.02) else "%s x %s" % (about(across), about(height))
+    out["looks_like"] = "a chamfered round edge, about %s, on a %s mm circle" % (size, about(2 * r))
+    if side == "missing":
+        out["looks_like"] = "a filled round inside corner (a ring with a triangle section), about %s" % size
     return out
 
 
@@ -649,8 +687,16 @@ def verdict(result, limit=3):
         )
     if result.get("done"):
         return (
-            "Done: the rebuilt part matches the original (match %s, all %d faces matched). "
-            "Call finish_rebuild." % (num(match, 6), total)
+            "Done: the rebuilt part matches the original (match %s, %s). "
+            "Call finish_rebuild."
+            % (
+                num(match, 6),
+                (
+                    "all %d faces matched" % total
+                    if faces.get("matched", total) >= total and not left_over
+                    else "the same solid, some of its faces made differently"
+                ),
+            )
         )
     head = "Match %s (1 is identical); %d of %d faces of the original matched." % (
         num(match, 4),

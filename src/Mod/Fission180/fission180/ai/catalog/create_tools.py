@@ -644,15 +644,15 @@ define(
 # -- Patterns -----------------------------------------------------------------------------------
 _WHAT = {
     "features": step_ids("Pattern Type Features: the steps to repeat"),
-    "faces": kit.selector("Pattern Type Faces: faces of the part to repeat"),
-    "body": boolean("Pattern Type Bodies: the whole current body (the copies are new bodies)"),
+    "faces": kit.selector("Pattern Type Faces: the faces to repeat"),
+    "body": boolean("Pattern Type Bodies: the whole body (copies: new bodies)"),
     "bodies": step_ids(
         "Pattern Type Bodies of several bodies at once: a step id in each body (one step, "
         "every body copied; Mirror join: each body joined with its own mirror image)"
     ),
     "expressions": _EXPRESSIONS,
     "suppressed": array(
-        integer(minimum=1), "copies left out, by their number among the " "copies (Suppression)"
+        integer(minimum=1), "Suppression: numbers of the copies left out"
     ),
     "compute": enum(["optimized", "identical", "adjust"], "Compute Option"),
 }
@@ -726,8 +726,19 @@ define(
 def _extra_circ(args, problems):
     _check_what(args, problems)
     kit.check_axis_or_pick(args.get("axis"), "axis", problems)
-    if args.get("type", "full") == "full" and "angle" in args:
+    if args.get("type") == "full" and "angle" in args and abs(args["angle"]) != 360:
         problems.append("a full circular pattern takes no angle (type angle or symmetric)")
+
+
+def _steps_circ(a, step_id):
+    """An angle with no type means that angle (refused before: a full pattern takes none)."""
+    step = dict(copy.deepcopy(a), op="circular_pattern", id=step_id)
+    if "angle" in a and a.get("type", "full") == "full":
+        if abs(a["angle"]) == 360:
+            step.pop("angle")
+        else:
+            step["type"] = "angle"
+    return [step]
 
 
 define(
@@ -737,7 +748,8 @@ define(
     "SOLID > CREATE > Pattern > Circular Pattern",
     "Fusion's Circular Pattern dialog: repeat features, faces or the whole body around an "
     'axis: X | Y | Z, {"edge": selector} (a straight edge) or {"face": selector} (a round '
-    "face's axis). quantity; type full (360 degrees) | angle (the total angle) | symmetric. "
+    "face's axis). quantity; type full (360 degrees; the default without an angle) | "
+    "angle (the total angle) | symmetric. "
     + EXPRESSION_HELP,
     schema(
         dict(
@@ -749,7 +761,8 @@ define(
         ),
         ["axis"],
     ),
-    op="circular_pattern",
+    ops=["circular_pattern"],
+    steps=_steps_circ,
     extra=_extra_circ,
     needs=("solid",),
     id_base="Pattern",

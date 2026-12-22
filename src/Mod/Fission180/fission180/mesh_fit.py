@@ -61,6 +61,9 @@ class _Window:
         dialog.setCancelButtonText("Cancel")
         dialog.setValue(0)
         self.dialog = dialog
+        from .mesh_progress import Stops
+
+        self.stops = Stops(dialog)  # Esc and Cancel come here, not to FreeCAD's own question
         STATE["windows"] += 1
         STATE["window"] = self
 
@@ -74,6 +77,7 @@ class _Window:
 
     def close(self):
         STATE["window"] = None
+        self.stops.remove()
         try:
             self.dialog.reset()
             self.dialog.close()

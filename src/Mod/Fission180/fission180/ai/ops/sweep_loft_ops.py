@@ -58,7 +58,7 @@ import FreeCAD as App
 import Part
 
 from . import selectors, step_rules
-from .core import _PLANE_ROLE, Builder, BuildError
+from .core import _PLANE_ROLE, Builder, BuildError, not_a_sketch
 
 SWEEP_KEYS = (
     "type",
@@ -72,13 +72,14 @@ SWEEP_KEYS = (
 )
 
 
-def draw_curves(sketch, curves, where="curves", construction=False):
+def draw_curves(sketch, curves, where="curves", construction=False, full=None):
     """Add open curves and points ({"line": [x1, y1, x2, y2]}, {"arc": [cx, cy, r, a0, a1]},
     {"circle": [cx, cy, r]}, {"point": [x, y]}, {"polyline": [[x, y], ...]}) to a sketch;
     the "sf_curves" step and the AI tool that draws in an existing sketch use it. Curves whose
     ends meet are joined, level and upright lines kept so (core.join_curves)."""
     first = len(sketch.Geometry)
-    for item in curves:
+    pieces = []
+    for number, item in enumerate(curves):
         if "line" in item:
             x1, y1, x2, y2 = item["line"]
             geometry = [Part.LineSegment(App.Vector(x1, y1, 0), App.Vector(x2, y2, 0))]
@@ -100,8 +101,12 @@ def draw_curves(sketch, curves, where="curves", construction=False):
             ]
         else:
             raise BuildError("%s: unknown curve %r" % (where, item))
+        pieces.append((len(sketch.Geometry), len(geometry), number))
         for geo in geometry:
             sketch.addGeometry(geo, construction)
+    if full is not None:  # (outlines.Full: joined, held and dimensioned once all is drawn)
+        full.curves(pieces)
+        return
     from . import core
 
     core.join_curves(sketch, first)
@@ -114,7 +119,9 @@ def op_sf_curves(self, step):
     if step.get("offset"):  # (rules 6: a plus on XZ goes to +Y: step_rules.offset_along)
         offset = step_rules.offset_along(step, step["plane"], step["offset"])
         sketch.AttachmentOffset = App.Placement(App.Vector(0, 0, offset), App.Rotation())
-    draw_curves(sketch, step["curves"], "sf_curves %r" % step["id"])
+    full = self._full(step)
+    draw_curves(sketch, step["curves"], "sf_curves %r" % step["id"], full=full)
+    self._finish_full(sketch, step, full)
     self.objects[step["id"]] = sketch
     self.ops[step["id"]] = "sf_curves"
     self.doc.recompute()
@@ -126,17 +133,21 @@ def op_sf_curves(self, step):
 def _sketch(builder, name, where):
     sketch = builder.objects.get(name)
     if sketch is None or builder.ops.get(name) not in ("sketch", "sf_curves"):
-        raise BuildError("%s: %r is not a sketch step" % (where, name))
+        raise not_a_sketch(name, sketch is not None, where)
     return sketch
 
 
 def curves_of(builder, spec, where, corners=False):
     """Curve references for a path / rail / rib spec (see the module text). corners: a chain
     goes round a sketch's sharp corners too (step rules 8: a sweep's path and rail)."""
-    from fission180 import curves
+    from fission180 import curves, sketch3d
 
     if isinstance(spec, str):
-        return curves.normalize([(_sketch(builder, spec, where), "")])
+        sketch = _sketch(builder, spec, where)
+        in_space = sketch3d.curves_of(sketch)
+        if in_space is not None and not sketch.Shape.Edges:
+            sketch = in_space  # (a sketch of 3D curves only: sketch_in_space)
+        return curves.normalize([(sketch, "")])
     if "edge" in spec:
         tip = builder._tip()
         names = selectors.select(tip.Shape, spec["edge"], "edges")
@@ -146,19 +157,24 @@ def curves_of(builder, spec, where, corners=False):
     sketch = _sketch(builder, spec["sketch"], where)
     found = []
     for at in spec["at"] if isinstance(spec["at"][0], list) else [spec["at"]]:
-        point = sketch.getGlobalPlacement().multVec(App.Vector(at[0], at[1], 0))
+        point = sketch.getGlobalPlacement().multVec(App.Vector(at[0], at[1], *(at[2:] or [0])))
         probe = Part.Vertex(point)
         hit = None
-        for i, edge in enumerate(sketch.Shape.Edges, start=1):
-            if edge.distToShape(probe)[0] < 1e-6:
+        owner = sketch
+        if len(at) == 3:  # one of the sketch's 3D curves (sketch_in_space)
+            owner = sketch3d.curves_of(sketch)
+            if owner is None:
+                raise BuildError("%s: %s has no 3D curves" % (where, spec["sketch"]))
+        for i in range(1, len(owner.Shape.Edges) + 1):
+            if curves.edge_of(owner, "Edge%d" % i).distToShape(probe)[0] < 1e-6:
                 hit = "Edge%d" % i
                 break
         if hit is None:
             raise BuildError("%s: no curve of %s through %s" % (where, spec["sketch"], at))
         names = [hit]
         if spec.get("chain", True):
-            names = curves.path_chain(sketch, hit) if corners else curves.chain(sketch, hit)
-        found += [(sketch, n) for n in names]
+            names = curves.path_chain(owner, hit) if corners else curves.chain(owner, hit)
+        found += [(owner, n) for n in names]
     return curves.normalize(found)
 
 

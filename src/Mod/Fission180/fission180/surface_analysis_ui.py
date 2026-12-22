@@ -530,7 +530,7 @@ def _color_inputs(obj, kind, owner, frame):
     """Everything _colors reads but the mesh, as plain values."""
     vector = obj.PullVector if "PullVector" in obj.PropertiesList else None
     pull = None if vector is None else (vector.x, vector.y, vector.z)
-    size = owner.Shape.BoundBox.DiagonalLength if kind == sa.CURVATURE_MAP else None
+    size = sa.bound_box(owner).DiagonalLength if kind == sa.CURVATURE_MAP else None
     options = []
     for name in COLOR_OPTIONS:
         value = getattr(obj, name, None)
@@ -847,7 +847,7 @@ class ViewProviderSurfaceAnalysis:
             pull = _rel(frame.Rotation, _vec(vector))
             return sa.draft_colors(obj, m.normals, pull)
         if kind == sa.CURVATURE_MAP:
-            size = max(1e-6, owner.Shape.BoundBox.DiagonalLength)
+            size = max(1e-6, sa.bound_box(owner).DiagonalLength)
             return sa.map_colors(obj, m, size)
         if kind == sa.MIN_RADIUS:
             return sa.radius_colors(obj, m)
@@ -1485,7 +1485,7 @@ class AnalysisPanel(bodypick.Tones, pickpanel.PickPanel):
 
     def _fits_target(self, obj, short):
         if sa.is_mesh_owner(obj):
-            # a mesh body: whole, and only for the analyses Fusion offers on meshes (Zebra)
+            # a mesh body: whole, and only for the analyses Fusion offers on meshes
             return self.what == "bodies" and sa.takes_meshes(self.kind) and sa.owner_of(obj) is obj
         if not _solid_feature(obj):
             return False
