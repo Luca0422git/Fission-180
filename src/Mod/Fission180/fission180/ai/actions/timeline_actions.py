@@ -30,7 +30,7 @@ def _values_of(doc):
     found = {}
     try:
         for row in parameters.model_parameters(doc):
-            if _joint_value_off(doc, row):
+            if _joint_value_off(doc, row) or _whole_thread(doc, row):
                 continue
             entry = found.setdefault(row["object"], {})
             value = _round(row["size"])
@@ -40,6 +40,13 @@ def _values_of(doc):
     except Exception:
         pass
     return found
+
+
+def _whole_thread(doc, row):
+    """True for the offset and length of a thread on its whole face: they do nothing ("Offset 0"
+    beside a thread whose faces were moved said the wrong thing: blind round 3)."""
+    obj = doc.getObject(row["object"])
+    return bool(getattr(obj, "Fission180Type", "") == "Thread" and getattr(obj, "FullLength", 0))
 
 
 def _joint_value_off(doc, row):
@@ -59,7 +66,8 @@ def _joint_value_off(doc, row):
 
 @action("get_timeline")
 def get_timeline(ctx, args):
-    from ... import timeline_ops
+    from ... import joints, timeline_ops
+    from .. import assembly_facts
 
     doc = ctx.need_doc()
     tl = timeline_ops.timeline(doc)
@@ -88,7 +96,9 @@ def get_timeline(ctx, args):
         if item.group:
             row["group"] = item.group
             row["group_name"] = item.group_name
-        if item.name in values:
+        if obj is not None and joints.is_joint(obj):
+            row["values"] = assembly_facts.step_line(obj)  # (from where to where it moves)
+        elif item.name in values:
             row["values"], cut = reply.few(values[item.name], args.get("values", reply.VALUES))
             if cut:
                 row["more_values"] = cut  # (get_step has them all)
@@ -522,6 +532,47 @@ def _norm(key):
     return str(key).strip().lower().replace(" ", "_").replace("-", "_")
 
 
+# The tool whose words an option of a kind of step takes (join | cut ...)
+_WORDS_OF = {
+    "extrude": "extrude", "hole": "hole", "thread": "thread", "emboss": "emboss",
+    "sf_shell": "shell", "sf_coil": "coil", "sf_pipe": "pipe", "sf_sweep": "sweep",
+    "sf_loft": "loft", "sf_rib": "rib", "sf_revolve": "revolve", "sf_gear": "gear",
+    "combine": "combine",
+}  # fmt: skip
+
+
+def _check_words(obj, kind, changes):
+    """Refuse a word an option does not know ("loosest" for a thread's class was stored with
+    "Done": blind round 3)."""
+    from .. import catalog
+    from ..ops.core import BuildError
+    from ..ops.hole_ops import check_class
+
+    now = _flat(_read(obj, kind) if any(isinstance(v, str) for v in changes.values()) else {})
+    if changes.get("thread_class") and "thread_class" in now:
+        given = {"thread_class": changes["thread_class"]}
+        given["standard"] = changes.get("standard", now.get("standard"))
+        try:
+            check_class(given, obj.Label)
+        except BuildError as exc:
+            raise UserError("%s. Nothing was changed." % exc)
+    entry = catalog.tool(_WORDS_OF.get(kind, "")) or {}
+    known = (entry.get("input_schema") or {}).get("properties") or {}
+    for key, value in changes.items():
+        words = known.get(key, {}).get("enum") or ()
+        if isinstance(value, str) and now.get(key) in words and value not in words:
+            raise UserError(
+                "%s: %s is one of %s, not %r. Nothing was changed."
+                % (obj.Label, key, ", ".join(str(w) for w in words), value)
+            )
+
+
+def _flat(read):
+    """The options of a step in one dict (its reader keeps them in "options" for some)."""
+    read = read if isinstance(read, dict) else {}
+    return dict(read, **(read["options"] if isinstance(read.get("options"), dict) else {}))
+
+
 def _checked_changes(obj, kind, changes):
     """set with the option names as the step has them: "Radius" / "Length" (get_step's
     values spellings) become radius / length, a shell's thickness becomes its inside or
@@ -778,6 +829,7 @@ def _edit_plan(ctx, args, obj):
     if (args.get("add_edges") or args.get("add_faces")) and kind != "blend":
         raise UserError("add_edges / add_faces only apply to a fillet or chamfer.")
     changes = _checked_changes(obj, kind, changes)
+    _check_words(obj, kind, changes)
     if kind in _TAKES_BODIES and isinstance(changes.get("bodies"), (list, tuple)):
         changes["bodies"] = [_body_named(ctx, name) for name in changes["bodies"]]
     try:

@@ -5,6 +5,7 @@ the ASSEMBLE tools (ai/actions/assemble_actions.py), inspect_design, get_design 
 interference answers."""
 
 import math
+import time
 
 import FreeCAD as App
 
@@ -493,6 +494,59 @@ def split_pairs(pairs):
     for pair in pairs:
         (touch if pair[2] > 0.0 and only_touch(pair[2], pair[3]) else real).append(pair)
     return real, touch
+
+
+NEAR = 2.0  # mm: bodies this near each other have their gap told
+GAP_TIME = 2.0  # s for all the gaps of one answer
+GAP_FACES = 20000  # faces of one times faces of the other: more takes seconds
+
+
+def gaps(named, overlapping=()):
+    """[(label, label, gap in mm, where)] of the bodies nearest each other that do not overlap, the
+    smallest gap first; 0: they touch. named: [(label, solid in design coordinates)]. Fits had to
+    be measured pair by pair, three calls (blind round 3)."""
+    from . import overlap_facts
+
+    began, out = time.monotonic(), []
+    held = {frozenset(pair[:2]) for pair in overlapping}
+    boxes = [shape.BoundBox for _label, shape in named]
+    slow = [overlap_facts.has_thread_faces(shape) for _label, shape in named]
+    for i, (one, a) in enumerate(named):
+        for j in range(i + 1, len(named)):
+            other, b = named[j]
+            near = App.BoundBox(boxes[i])
+            near.enlarge(NEAR)
+            if frozenset((one, other)) in held or not near.intersect(boxes[j]):
+                continue
+            if slow[i] or slow[j] or len(a.Faces) * len(b.Faces) > GAP_FACES:
+                continue
+            if time.monotonic() - began > GAP_TIME:
+                return sorted(out, key=lambda row: row[2])
+            try:
+                apart, points = a.distToShape(b)[:2]
+            except Exception:
+                continue
+            if apart <= NEAR:
+                out.append((one, other, apart if apart > 1e-5 else 0.0, points[0][0]))
+    return sorted(out, key=lambda row: row[2])
+
+
+def gaps_text(rows, most=6):
+    """ " Smallest gaps: Lid and Box 0.2 mm (at 10, 0, 30); Pin and Box touch." """
+    from .where_words import point
+
+    if not rows:
+        return ""
+    apart = ["%s and %s %.4g mm (at %s)" % (a, b, gap, point(at)) for a, b, gap, at in rows if gap]
+    touch = ["%s and %s" % (a, b) for a, b, gap, _at in rows if not gap]
+    text = ""
+    if apart:
+        text += " Smallest gap: %s" % "; ".join(apart[:most])
+        text += "; and %d more." % (len(apart) - most) if len(apart) > most else "."
+    if touch:
+        text += " Touching: %s" % "; ".join(touch[:most])
+        text += "; and %d more." % (len(touch) - most) if len(touch) > most else "."
+    return text
 
 
 def overlaps(doc, among=None):

@@ -18,6 +18,7 @@ import FreeCAD as App
 from . import person_units, step_words
 from .change_notes import _num
 
+CUT_SPLIT = 80  # faces up to which a list of steps works out what a cut really took
 SPLIT = 200  # faces beyond which a shape's quick box is used, not the exact one
 BIGGER = 1.01  # another face counts as bigger from here
 INCH_LONGEST = 24.0  # mm: a part no longer than this, no thicker than INCH_THIN, and with a
@@ -651,6 +652,11 @@ def _spot(obj):
 
         if obj.TypeId == "Sketcher::SketchObject":
             return ". ".join(filter(None, (level(obj), minus_words(obj))))
+        if getattr(obj, "Fission180Type", "") == "Thread":
+            moved = obj.FaceOffset.Value
+            said = "%s %s, %s" % (
+                obj.Designation, obj.ThreadClass, "cut" if obj.Modeled else "drawn only")  # fmt: skip
+            return said + (", its faces moved %s" % _with_unit(moved) if moved else "")
         if obj.isDerivedFrom("PartDesign::DressUp"):
             said = facts(obj)  # ("4 edges, radius 2 mm, at x 0 to 86, y 0 to 64, z 7")
             return said.replace(", at ", ", ") if step_words.picked_edges(obj)[1] else said
@@ -664,6 +670,11 @@ def _spot(obj):
         if pattern.is_subtractive(obj) and base is not None and not base.Shape.isNull():
             cut = box.intersected(base.Shape.BoundBox)
             box = cut if cut.isValid() else box
+            if len(base.Shape.Faces) <= CUT_SPLIT and len(tool.Faces) <= CUT_SPLIT:
+                # (what it really takes, as its own answer said: a hole through a bracket's wall
+                # was "x 0 to 150" in the list and "0 to 2" there, blind round 3)
+                taken = tool.common(base.Shape)
+                box = _box(taken) if taken.Solids else box
         rounds, axis = _rounds(tool)
         if not rounds:
             return ranges(box)

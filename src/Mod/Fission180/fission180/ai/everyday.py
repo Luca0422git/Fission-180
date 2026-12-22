@@ -282,8 +282,8 @@ def know(text, change_id=""):
         _TWO_PARTS.search(text) or re.search(r"\b(?:snap|slide|fit)\w*\b", text)
     ):
         out.append(
-            "Parts that come apart are bodies of their own (new_body), 0.2 mm of room on each "
-            "side where they slide into each other."
+            "Parts that come apart are bodies of their own (new_body; a component each when they "
+            "move), 0.2 mm of room on each side where they slide into each other."
         )
     return out[:3]
 

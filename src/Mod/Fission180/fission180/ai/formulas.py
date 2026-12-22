@@ -104,7 +104,10 @@ def bind_tied(sketch, tied, left):
         if path not in left:
             continue
         if index is not None:
-            parameters._set(sketch, ".Constraints[%d]" % index, left[path][0], names)
+            text = left[path][0]
+            if sketch.Constraints[index].Type == "Diameter":  # (given as a radius)
+                text = "2 * (%s)" % text
+            parameters._set(sketch, ".Constraints[%d]" % index, text, names)
         left.pop(path)
 
 
@@ -180,6 +183,7 @@ def bind_steps(doc, objects, left):
 
     _bind_moves(objects, left)
     _bind_copies(objects, left)
+    _bind_thread_faces(objects, left)
     if "start_offset" in left:
         _bind_start(objects, left)
     if left:
@@ -229,6 +233,24 @@ def bind_steps(doc, objects, left):
             taken.add((row["object"], row["path"]))
             left.pop(path)
             break
+
+
+def _bind_thread_faces(objects, left):
+    """press_pull on a modeled thread's faces changes the Thread step's FaceOffset (thread_pull),
+    which no list of parameters has: "-play" was worked out once (blind round 3)."""
+    from .. import parameters
+
+    if "distance" not in left:
+        return
+    formula, value = left["distance"]
+    for obj in objects:
+        if not hasattr(obj, "FaceOffset"):
+            continue
+        before = float(obj.FaceOffset.Value) - value  # (how far the faces were moved already)
+        text = formula if abs(before) <= TOLERANCE else "%r mm + (%s)" % (before, formula)
+        parameters._set(obj, "FaceOffset", text, parameters.user_names(obj.Document))
+        left.pop("distance")
+        return
 
 
 def _bind_start(objects, left):

@@ -761,11 +761,134 @@ def in_inches():
     _print("Distance 3/8 in -> 7/16 in" in text, "a step's old and new", text)
 
 
+def formulas_everywhere():
+    """A value given as a formula is taken and followed wherever a number is: an arc, a circle of a
+    curve sketch, every corner of an outline, a thread's faces, an extrude's start."""
+    new()
+    do("set_parameter", parameters={"r": 10, "h": 30, "play": 0.1})
+    text = do("run_steps", steps=[{"tool": "create_sketch", "args": {"plane": "XY", "geometry": [
+        {"polyline": [["r", "r"], ["r * 3", "r"], ["r * 3", "h"], ["r", "h"]]}]}}])  # fmt: skip
+    _print("g0.x1 10 (= r)" in text, "an outline with a formula for every coordinate", text)
+    text = do("create_sketch", plane="YZ", geometry=[{"segments": [
+        {"line": ["-r", 0, "r", 0]}, {"line": ["r", 0, "r", "h"]}, {"arc": [0, "h", "r", 0, 180]},
+        {"line": ["-r", "h", "-r", 0]}]}])  # fmt: skip
+    _print("NOT following" not in text and "(= h)" in text, "an arch by formulas", text)
+    text = do("create_curve_sketch", plane="XY", curves=[{"circle": [0, 0, "r / 2"]}])
+    _print("diameter 10 (= 2 * (r / 2))" in text, "a circle of a curve sketch", text)
+    arch, curve = App.ActiveDocument.Sketch2, App.ActiveDocument.Sketch3
+    do("set_parameter", name="r", value=12)
+    got = arch.Geometry[1].StartPoint.x, arch.Geometry[2].Radius, curve.Geometry[0].Radius
+    _print(max(abs(a - b) for a, b in zip(got, (12, 12, 6))) < 1e-6, "all of them follow", got)
+    text = do("extrude", profile="Sketch2", distance=5, start_offset="r / 2")
+    body = App.ActiveDocument.findObjects("PartDesign::Body")[0]
+    low = body.Shape.BoundBox.XMin
+    _print(abs(low - 6) < 1e-6, "start_offset alone starts there", (low, text))
+    do("set_parameter", name="r", value=14)
+    low = body.Shape.BoundBox.XMin
+    _print(abs(low - 7) < 1e-6 and "start_offset = r / 2" in text, "and follows", (low, text))
+    new()
+    do("set_parameter", name="play", value=0.1)
+    do("create_sketch", plane="XY", geometry=[{"circle": [0, 0, 5]}])
+    do("extrude", profile="Sketch1", distance=6)
+    do("thread", faces={"type": "cylinder", "count": 1}, designation="M10x1.5", modeled=True)
+    text = do("press_pull", faces={"type": "bspline"}, distance="-play")
+    do("set_parameter", name="play", value=0.15)
+    moved = App.ActiveDocument.Thread1.FaceOffset.Value
+    _print(abs(moved + 0.15) < 1e-6 and "NOT" not in text, "a thread's faces", (moved, text))
+    ok, text = call("edit_step", step="Thread1", set={"thread_class": "loosest"})
+    _print(not ok and "6g" in text and "6H" in text, "a class there is not: refused", text)
+    ok, text = call("edit_step", step="Extrude1", set={"operation": "glue"})
+    _print(not ok and "new_body" in text, "a word an option does not know: refused", text)
+    row = [r for r in data(do("get_timeline"))["steps"] if r["id"] == "Thread1"][0]
+    said = str(row)
+    _print("faces moved -0.15 mm" in said and "Offset" not in said, "a thread in the list", said)
+    text = do("check_print")
+    _print("upright thread need none" in text and "needs support" not in text, "its print", text)
+    _print("no wall under 0.8 mm" in text, "walls that are thick enough are said", text)
+
+
+def gaps_and_saving():
+    """The play between parts, what is not saved, a hole's real place, two faces measured."""
+    new()
+    for name, rect in (("A", [0, 0, 40, 30]), ("B", [40.2, 0, 60, 30]), ("C", [0, 30, 40, 50])):
+        do("create_sketch", plane="XY", name=name + "s", geometry=[{"rect": rect}])
+        do("extrude", profile=name + "s", distance=20, operation="new_body", name=name)
+    for tool in ("interference", "check_design"):
+        text = do(tool)
+        _print("0.2 mm (at" in text and "Touching: " in text, "%s: the gaps" % tool, text[:400])
+    _print("Not saved yet: save {" in text and "Untitled.FCStd" in text, "not saved", text[:400])
+    new()
+    do("create_sketch", plane="XY", geometry=[{"polyline": [
+        [0, 0], [150, 0], [150, 2], [2, 2], [2, 60], [0, 60]]}])  # fmt: skip
+    do("extrude", profile="Sketch1", distance=100)
+    wall = {"normal": [1, 0, 0], "at": {"axis": "x", "value": 2}, "count": 1}
+    do("hole", face=wall, at=[2, 30, 50], diameter=5, through_all=True)
+    where = data(do("get_timeline"))["steps"][-1]["where"]
+    _print("x 0 to 2" in where, "a hole through one wall, in the list", where)
+    text = do("measure", a={"face": {"normal": [1, 0, 0], "count": 2}})
+    _print("distance 148 mm" in text, "two faces of one selector", text)
+    ok, text = call("measure", a={"face": {"normal": [1, 0, 0]}}, b={"plane": "XY"})
+    _print(not ok and "it picks 2: x " in text, "one that must be one says which", text)
+    text = do("query_geometry", select={"type": "plane", "along": [1, 0, 0]}, refs=False)
+    _print("They run along [1, 0, 0]; those that face it: normal" in text, "along", text[:200])
+    new()
+    for label in ("Box", "Lid"):
+        do("new_component", label=label)
+        do("create_sketch", plane="XY", name=label + " s", geometry=[{"rect": [0, 0, 40, 30]}])
+        do("flange", kind="base", profile=label + " s", name=label)
+        do("flat_pattern", face={"normal": [0, 0, 1], "count": 1})
+    names = [o.Label for o in App.ActiveDocument.Objects if o.Label.startswith("Flat Pattern")]
+    _print("Flat Pattern of Lid" in names, "the second flat pattern says whose it is", names)
+
+
+def joints_say():
+    """A hinge from a file: its parts and round faces at once, where the joint belongs, which way
+    it was driven, how the person moves it."""
+    new()
+    parts = (
+        ("Leaf A", [{"rect": [-4, -4, 30, 4]}, {"circle": [0, 0, 3]}], 0, 25),
+        ("Leaf B", [{"rect": [-30, -4, 4, 4]}, {"circle": [0, 0, 3]}], 26, 25),
+        ("Pin", [{"circle": [0, 0, 2.9]}], 0, 51),
+    )
+    for label, shapes, start, long in parts:
+        do("new_component", label=label)
+        do("create_sketch", plane="XZ", offset=start, name=label + " s", geometry=shapes)
+        do("extrude", profile=label + " s", distance=long, operation="new_body", name=label)
+    path = os.path.join(App.getTempPath(), "fission180-hinge-%d.step" % os.getpid())
+    do("export", path=path, format="step", overwrite=True)
+    do("new_design")
+    text = do("import_file", path=path)
+    os.remove(path)
+    _print("1 hole 6 mm across along Y" in text and "1 pin 5.8 mm" in text, "a file's parts", text)
+    ids = dict(re.findall(r"(Leaf A|Leaf B|Pin) \(id '(\w+)'", text))
+    _print(len(ids) == 3, "and their ids", text)
+    do("ground", component=ids["Leaf A"])
+    pin = {"component": ids["Pin"], "face": {"type": "cylinder", "count": 1}}
+    both = {"type": "revolute", "limits": {"angle": {"min": 0, "max": 180}}}
+    both["components"] = [ids["Leaf B"], ids["Leaf A"]]
+    ok, text = call("as_built_joint", position=pin, **both)
+    fix = re.search(r"position (\{.*\})\.", text)
+    _print(not ok and fix, "a position on the pin names the bore about the same axis", text)
+    text = do("as_built_joint", position=json.loads(fix.group(1)), **both)
+    _print("can drag Leaf B in the view; it stops at its limits" in text, "how to move it", text)
+    axis = re.search(r"Its axis is along (\[[^]]*\])", text).group(1)
+    _print("turns Leaf B about %s:" % axis in text, "right hand round the axis it gives", text)
+    there = do("drive_joint", joint="Joint", angle=180)
+    back = do("drive_joint", joint="Joint", angle=0)
+    _print("(was 0)" in there and "turned 180 degrees" in there, "there", there)
+    _print("(was 180)" in back and "turned -180 degrees" in back, "and back again", back)
+    got = data(do("query_geometry", of=ids["Leaf B"], refs=False))
+    _print("is moved" not in got["note"], "back at 0 it is not moved", got["note"])
+    row = [r for r in data(do("get_timeline"))["steps"] if r["id"] == "Joint"][0]
+    _print("limits 0 to 180 degrees" in str(row.get("values")), "a joint in the list", row)
+
+
 CASES = (
     out_of_date, new_sketch, used_up_body, steps_together, where_files_go, bought_part,
     open_lid, as_built_flip, on_the_way, takes_what_it_offers, start_offset, cut_through_two,
     moved_inside, current_step, answers_say, short_answers, offset_follows, one_flip,
     copies_follow, corner_kept, edits_say, in_inches,
+    formulas_everywhere, gaps_and_saving, joints_say,
 )  # fmt: skip
 
 
