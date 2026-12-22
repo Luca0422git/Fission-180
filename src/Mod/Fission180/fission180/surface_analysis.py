@@ -450,7 +450,7 @@ def owner_of(obj):
         try:
             if obj.isDerivedFrom("Part::Feature") and not getattr(obj, "Fission180Type", ""):
                 shape = obj.Shape
-                if not shape.isNull() and (shape.Solids or shape.Faces):
+                if not shape.isNull() and shape.countElement("Face"):  # (a solid has faces)
                     return obj
         except Exception:
             return None

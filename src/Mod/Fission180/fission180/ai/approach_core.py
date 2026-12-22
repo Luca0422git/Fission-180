@@ -294,6 +294,8 @@ GOALS = (
     ("export STEP, STL, 3MF, IGES, DXF file", ("export",)),
     ("import a file, insert STEP, STL, DXF, SVG", ("import_file",)),
     ("picture, screenshot, render, look at the part", ("render", "screenshot", "set_view")),
+    ("visual style, wireframe, hidden edges, environment, light, shadow, reflection, display",
+     ("display_settings", "render")),
     ("show a workspace, switch workspace, simulation, manufacture, animation, drawing tab",
      ("show_workspace",)),
     ("construction plane, offset plane, axis, point", ("construct_plane", "construct_axis",

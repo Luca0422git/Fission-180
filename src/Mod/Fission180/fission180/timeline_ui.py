@@ -948,7 +948,7 @@ class TimelineWidget(QtWidgets.QWidget):
         try:
             if doc_epoch.busy():
                 return  # a long recompute runs the timers from inside it: read it once done
-            key = doc_epoch.key()
+            key = doc_epoch.key(eyes=False)
             if self._resting:
                 if key is None or self._gate.ready(key):
                     self._rest_read(key)
@@ -967,9 +967,9 @@ class TimelineWidget(QtWidgets.QWidget):
         if self._busy or self._drag is not None or self._editor is not None or held:
             return  # never pull the widgets from under the mouse or the keyboard
         if self._resting:
-            self._rest_read(doc_epoch.key(), force)
+            self._rest_read(doc_epoch.key(eyes=False), force)
             return
-        key = doc_epoch.key()  # (before reading: a change during the read is read again)
+        key = doc_epoch.key(eyes=False)  # (before reading: a change during the read is read again)
         self._follow_history_mode()
         try:
             doc = _doc()
@@ -1117,6 +1117,24 @@ class TimelineWidget(QtWidgets.QWidget):
                 self._drop(widget)
 
     def _build_row(self):
+        """The row's widgets, laid out once at the end. (Qt shows the widgets of a layout one by
+        one, and each one shown moved all the others: 125,000 moves for the 525 steps of a big
+        assembly, a second and a half while it opened, and four times that for twice the
+        steps.)"""
+        self._row.setEnabled(False)
+        try:
+            self._fill_row()
+            # (through the row's own children: itemAt() leaves Python objects behind, layout_items)
+            for widget in self._row.parentWidget().findChildren(
+                QtWidgets.QWidget, options=QtCore.Qt.FindDirectChildrenOnly
+            ):
+                if widget.isHidden() and self._row.indexOf(widget) >= 0:
+                    widget.show()
+        finally:
+            self._row.setEnabled(True)
+            self._row.activate()
+
+    def _fill_row(self):
         self._buttons = []
         if self._doc_name is None or not self._items:
             text = (

@@ -38,38 +38,44 @@ _STATE = {
 COUNTS = {"applied": 0, "lines_hidden": 0, "later": 0, "swapped": 0}  # (tests, diagnostics)
 
 
-def _type_name(node):
+_KIND = {}  # Coin's type of the edge set
+
+
+def _name(node):
     try:
-        return node.getTypeId().getName().getString()
+        return node.getName().getString()
     except Exception:
         return ""
 
 
 def line_set(vobj):
     """The line set FreeCAD draws the object's edges with (the SoBrepEdgeSet in its "Edge"
-    group), or None. Coin finds the group itself: asking for every node of the display from
-    Python took 2 ms an object, 5 s of opening an assembly of 500 components."""
+    group), or None. A body's display holds its steps' too: its own is the one nearest the
+    top. (Found by Coin itself: a walk node by node from Python took 2 ms for each part, half
+    of the first picture of an assembly of 500.)"""
     try:
         from pivy import coin
 
-        root = vobj.RootNode
+        kind = _KIND.get("edges")
+        if kind is None or kind.isBad():  # (FreeCAD's Part display is loaded later)
+            kind = _KIND["edges"] = coin.SoType.fromName(coin.SbName(EDGE_SET))
+        if kind.isBad():
+            return None
         search = coin.SoSearchAction()
-        search.setName("Edge")
-        search.setSearchingAll(True)
+        search.setType(kind)
         search.setInterest(coin.SoSearchAction.ALL)
-        search.apply(root)
+        search.setSearchingAll(True)
+        search.apply(vobj.RootNode)
         paths = search.getPaths()
-        groups = [paths[i] for i in range(paths.getLength())]
-        # the group nearest the top first, as they are drawn
-        for path in sorted(groups, key=lambda p: p.getLength()):
-            node = path.getTail()
-            for i in range(node.getNumChildren() if hasattr(node, "getNumChildren") else 0):
-                child = node.getChild(i)
-                if _type_name(child) == EDGE_SET:
-                    return child
+        best = None
+        for i in range(paths.getLength()):
+            path = paths[i]
+            size = path.getLength()
+            if (best is None or size < best[0]) and _name(path.getNodeFromTail(1)) == "Edge":
+                best = size, path.getTail()
+        return best[1] if best is not None else None
     except Exception:
         return None
-    return None
 
 
 def _wanted(obj):
@@ -108,7 +114,7 @@ def apply(obj, node=None, now=False):
         if not now and edges > BIG and not seam_edges.known(obj, shape):
             later(obj)
             return 0
-        hidden = seam_edges.hidden_of(obj, shape)
+        hidden = seam_edges.hidden_of(obj, shape, index)
         if not hidden:
             return 0
         if seam_edges.count_lines(index) != edges:
@@ -181,7 +187,7 @@ def _later_fired():
 
 
 # -- sensors ---------------------------------------------------------------------------------------
-def _changed(key, _sensor):
+def _changed(key, sensor):
     """FreeCAD wrote an object's lines anew: cut its seams out again (before the redraw)."""
     try:
         if not _STATE["on"]:
@@ -195,7 +201,11 @@ def _changed(key, _sensor):
         obj = App.getDocument(key[0]).getObject(key[1])
         if obj is None:
             return
-        apply(obj)
+        try:
+            node = sensor.getAttachedField().getContainer()  # (the line set itself)
+        except Exception:
+            node = None
+        apply(obj, node)
     except Exception as exc:
         warn("seam lines: %s" % exc)
 

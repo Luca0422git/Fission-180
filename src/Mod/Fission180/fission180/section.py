@@ -109,7 +109,7 @@ def clipped_objects(doc):
             if not obj.isDerivedFrom("Part::Feature"):
                 continue
             shape = obj.Shape
-            if not shape.isNull() and shape.Solids:
+            if not shape.isNull() and shape.countElement("Solid"):
                 found.append(obj)
         except Exception:
             continue
@@ -127,10 +127,27 @@ def _big_face(place, box):
     return Part.makePlane(2 * size, 2 * size, corner, n, x)
 
 
+def misses(box, place):
+    """Whether the cut plane passes well clear of `box`: every corner lies on one side, by
+    more than a hundredth of the box's size (the box of a shape on the screen is its display
+    mesh's, a little short of a round face)."""
+    n = normal_of(place)
+    apart = [
+        (V(x, y, z) - place.Base).dot(n)
+        for x in (box.XMin, box.XMax)
+        for y in (box.YMin, box.YMax)
+        for z in (box.ZMin, box.ZMax)
+    ]
+    clear = 0.01 * box.DiagonalLength
+    return min(apart) > clear or max(apart) < -clear
+
+
 def cap_faces(shape, place):
     """The faces where the cut plane passes through `shape` (global), [] if it misses."""
-    if shape is None or shape.isNull() or not shape.Solids:
+    if shape is None or shape.isNull() or not shape.countElement("Solid"):
         return []
+    if misses(shape.BoundBox, place):
+        return []  # (no boolean for a part far from the cut: most parts of an assembly)
     try:
         common = shape.common(_big_face(place, shape.BoundBox))
     except Exception:

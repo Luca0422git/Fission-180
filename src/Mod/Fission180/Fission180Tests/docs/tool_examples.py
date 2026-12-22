@@ -1149,6 +1149,13 @@ EXAMPLES = [
         "gui": True,
     },
     {
+        "tool": "display_settings",
+        "setup": "plate",
+        "args": {"visual_style": "Shaded with Hidden Edges"},
+        "note": "hidden edges dashed (needs the Fission 180 window)",
+        "gui": True,
+    },
+    {
         "tool": "get_view",
         "setup": "plate",
         "args": {},

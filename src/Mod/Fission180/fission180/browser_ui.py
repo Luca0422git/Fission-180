@@ -1681,10 +1681,20 @@ class BrowserWidget(QtWidgets.QTreeWidget):
 
             class Observer:
                 """3D view selection -> browser (deferred: no work inside FreeCAD's
-                selection handling)."""
+                selection handling; once for all that is selected in one go: a box round 100
+                parts takes 1900 faces and edges, and the browser read the whole selection
+                again after each, 3 s)."""
+
+                waiting = False
 
                 def _later(self, *args):
-                    QtCore.QTimer.singleShot(30, widget._sync_selection)
+                    if not self.waiting:
+                        self.waiting = True
+                        QtCore.QTimer.singleShot(30, self._now)
+
+                def _now(self):
+                    self.waiting = False
+                    widget._sync_selection()
 
                 def _hover(self, *args):
                     widget._hover_soon()

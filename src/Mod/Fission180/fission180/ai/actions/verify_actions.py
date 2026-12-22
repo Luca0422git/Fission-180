@@ -1407,7 +1407,7 @@ def _window(ctx, doc, args, marked):
         right, up, forward = _axes(doc, args)
     except render_core.RenderError as exc:
         raise UserError(str(exc))
-    from .view_actions import still_camera
+    from .view_actions import still_camera, with_look
 
     saved = ctx.host.push_highlight(doc, marked)
     try:
@@ -1417,7 +1417,8 @@ def _window(ctx, doc, args, marked):
             if args.get("fit", True):
                 view.fitAll()
                 _frame(view, _corners(doc, marked), right, up, width, height)
-            data = ctx.host.screenshot(doc, width, height)
+            with with_look(doc, args.get("look")):
+                data = ctx.host.screenshot(doc, width, height)
     finally:
         drawn = ctx.host.pop_highlight(doc, saved)
         if camera is not None:
@@ -1529,6 +1530,11 @@ def render(ctx, args):
     if args.get("of") or args.get("section"):
         renderer = "software"  # (one thing alone: the person's window is left as it is)
     use_window = renderer == "window" or (renderer == "auto" and ctx.host.view(doc) is not None)
+    if args.get("look") and not use_window:
+        raise UserError(
+            "look needs the Fission 180 window's own picture (renderer window or auto); leave it out "
+            "for the software renderer."
+        )
     if use_window:
         data, info = _window(ctx, doc, args, marked)
         info["renderer"] = "window"
