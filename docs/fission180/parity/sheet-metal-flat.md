@@ -103,7 +103,7 @@ m-p/12566467); SolidWorks' help (an analogue) says fillets become bends.
 | Fusion | Fission 180 | Src |
 |---|---|---|
 | Pick a wide flat face; thickness measured there, read only | Same: "Thickness 1.000 mm" is a label | A[R8], A[R9] |
-| Template Rule (new rule from the thickness) or a rule of the design / library, duplicated with the thickness set | Template Rule = "Converted <T> mm" (the default rule's K-factor, gap and relief; bend radius from the bends found); a chosen rule whose thickness matches is used as it is, otherwise copied as "<rule> <T> mm" | A[R8] |
+| Template Rule (new rule from the thickness) or a rule of the design / library, duplicated with the thickness set | Template Rule = "Converted <T> mm" (the default rule's K-factor, gap and relief; bend radius from the bends found; "(2)" when the design has one of another radius); a chosen rule whose thickness matches is used as it is, otherwise copied as "<rule> <T> mm" | A[R8] |
 | Show rules with matching thickness only | Same (on by default, G) | A[R8] |
 | The Standard parent component becomes Sheet Metal (one way); in a Sheet Metal component its active rule is used | Same (sm-forming's `sheetmetal_component`); a component rule of another thickness is refused | A[R34], A[R9] |
 | Cylindrical faces of constant thickness become bends, planar pairs flanges | Same (the unfolder's walk) | G |
@@ -236,11 +236,36 @@ m-p/12566467); SolidWorks' help (an analogue) says fillets become bends.
 - **Left open by the QA pass** (G, not fixed): the Unfold step keeps its stationary face and
   bends by face name only (the Flat Pattern also remembers where its face is), so an edit
   before it that renumbers faces can make it take another face; Tangent placement is
-  also applied to Square corner reliefs (the research has it for Round only); a second
-  converted body with the same thickness but another bend radius replaces the first one's
-  "Converted <T> mm" template rule; a bend added to the part after its Bend Table was made
+  also applied to Square corner reliefs (the research has it for Round only); a bend added to the part after its Bend Table was made
   gets a table row but no identifier balloon, and a bend removed keeps its old balloon (the
   refresh runs from a timer outside an undo step, so it only moves what exists).
+
+## Hunt pass (2026-12-22, `next/sheet-metal`)
+
+Fixed, each with a case in `Fission180Tests/headless/sheet_metal_tab_check.py` (by hand-worked
+numbers, run by `unit/test_sheet_metal_tab_freecad.py`):
+
+- **Pockets, counterbores, countersinks, engraved text** (`sheetmetal_pockets.py`): a pocket
+  0.5 mm deep was a full hole in the flat pattern and its DXF when it lay in the stationary
+  face, and gone when it lay in the other one; counterbored sheets were refused. The flat
+  pattern now has them as deep as the part, and the DXF puts their outlines on layers of their
+  own: `FEATURE_PROFILES` (cut from the shown face) and `FEATURE_PROFILES_DOWN` (from behind).
+  OUTER_PROFILES and INTERIOR_PROFILES hold only what is cut straight through. The two layer
+  names are Fission 180's own choice: how Fusion exports them is not confirmed.
+- **A flange beside sheet that stays** (on an edge ending at an L's inside corner, at the bottom
+  of a notch): the rule's bend relief is cut there (sheet-metal.md), and where two pieces that
+  no bend joins touch in the flat, a 0.05 mm slit (`sheetmetal_unfold._cut_apart`) shows the
+  cut. Before, the flange and the sheet beside it were one piece with no line between them.
+- **Reasons**: walls of two thicknesses name both, a boss or rib standing on the sheet, a
+  rounded sheet edge, a body in several pieces (a letter O cut through) each say so. Most said
+  "sharp corner" before.
+- **Convert to Sheet Metal**: a second part of the same thickness with another bend radius gets
+  a rule of its own ("Converted 1 mm (2)"); it used to change the first part's rule.
+- **Speed**: the preview, the check and the flat pattern unfold a part once instead of three
+  times (`flatpattern.laid_flat`): 62 s to 22 s for a plate with 460 holes.
+
+Still open: a groove across the whole sheet is refused (uneven thickness); a boss smaller than
+the volume tolerance disappears from the flat without a word.
 
 ## Journey pass (2026-10-23, `sf/journey-sm`)
 
