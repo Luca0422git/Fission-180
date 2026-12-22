@@ -1092,10 +1092,21 @@ class TimelineWidget(QtWidgets.QWidget):
         """The row made again from self._items. A step whose look did not change keeps its
         button: making and styling a button per step after every change took 140 ms on a
         design of 120 steps (Fission 180 speed with big designs, 2026-10-21)."""
-        self._clear(keep_steps=True)
+        # The row is laid out once, when all of it is there: Qt shows the new buttons one by one
+        # later, and each show laid out and moved every button before it (400 steps: 110,000
+        # events, 1.2 s after activating the design of an assembly).
+        self._row.setEnabled(False)
         try:
+            self._clear(keep_steps=True)
             self._build_row()
+            for index in range(self._row.count()):
+                widget = self._row.itemAt(index).widget()
+                if widget is not None:
+                    widget.show()
         finally:
+            self._row.setEnabled(True)
+            self._row.invalidate()
+            self._row.activate()
             spare, self._spare = self._spare, {}
             for widget in spare.values():
                 self._drop(widget)
