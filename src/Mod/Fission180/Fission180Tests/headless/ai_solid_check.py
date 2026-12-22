@@ -119,6 +119,9 @@ def main():
         case_curve_picks,
         case_thread_rows,
         case_ring_corners,
+        case_check_print,
+        case_end_of_a_run,
+        case_gears_mesh,
     ):
         if only and only not in case.__name__:
             continue
@@ -1463,3 +1466,79 @@ def case_ring_corners():
     do("extrude", {"profile": "Rim", "distance": 5, "name": "Rim"})
     corners = {"type": "line", "parallel": [0, 0, 1], "count": 8}
     _print("8 edges" in do("fillet", {"edges": corners, "radius": 1.8}), "all of them rounded")
+
+
+def case_check_print():
+    """check_print sees what a printer has to hold up, and the way up that needs none."""
+    do("new_design", {"name": "Hook"})
+    foot = {"kind": "box", "length": 30, "width": 30, "height": 5, "x": -15, "y": -15}
+    do("primitive", dict(foot, name="Hook"))
+    do(
+        "create_sketch",
+        {"plane": "XY", "offset": 5, "name": "Stem", "geometry": [{"circle": [0, 0, 5]}]},
+    )
+    do("extrude", {"profile": "Stem", "distance": 35})
+    do(
+        "create_sketch",
+        {"plane": "XY", "offset": 40, "name": "Head", "geometry": [{"circle": [0, 0, 16]}]},
+    )
+    do("extrude", {"profile": "Head", "distance": 5})
+    row = data("check_print")["bodies"][0]
+    under = math.pi * (16**2 - 5**2)
+    _print(abs(row["supports_mm2"] - under) < 10, "the ledge under the head: %s" % row)
+    face = {"normal": [0, 0, 1], "at": {"axis": "z", "value": 5}, "count": 1}
+    hole = {"face": face, "at": [11, 11, 5], "diameter": 4, "through_all": True}
+    do("hole", hole)
+    turned = data("check_print", {"up": [1, 0, 0]})["bodies"][0]
+    holes = [r for r in turned.get("overhangs", []) if "'radius': 2" in str(r)]
+    _print(not holes, "a small hole on its side needs none: %s" % holes)
+    # a lid lies on its flat side: turned over it needs nothing
+    do("new_design", {"name": "Lid"})
+    lid = {"kind": "box", "length": 40, "width": 40, "height": 6, "name": "Lid"}
+    do("primitive", lid)
+    do("shell", {"faces": {"normal": [0, 0, -1], "count": 1}, "thickness": 0.6})
+    row = data("check_print")["bodies"][0]
+    ok = (
+        row["better"] == {"up": "-Z", "supports_mm2": 0}
+        and abs(row["thin_wall"]["mm"] - 0.6) < 0.01
+    )
+    _print(ok, "a lid is printed upside down, and its wall is thin: %s" % row)
+
+
+def case_end_of_a_run():
+    """What a run of steps did to other steps is told once, as things stand at its end."""
+    do("new_design", {"name": "Foot"})
+    do("primitive", {"kind": "box", "length": 60, "width": 40, "height": 10, "name": "Foot"})
+    block = {"plane": "XY", "offset": 10, "name": "Block", "geometry": [{"rect": [20, 10, 45, 30]}]}
+    do("create_sketch", block)
+    do("extrude", {"profile": "Block", "distance": 20})
+    pocket = {"plane": "XY", "offset": 30, "name": "Bore", "geometry": [{"circle": [32, 20, 6]}]}
+    do("create_sketch", pocket)
+    do("extrude", {"profile": "Bore", "distance": 12, "operation": "cut", "flip": True})
+    steps = [
+        {"tool": "edit_step", "args": {"step": "Extrude1", "set": {"distance": 8}}},
+        {"tool": "edit_step", "args": {"step": "Primitive1", "set": {"height": 5}}},
+    ]
+    text = do("run_steps", {"steps": steps})
+    first = text.split("\n")[0]
+    ok = (
+        "fell into 2 pieces" in first and "cuts nothing now" in first and "went through" not in text
+    )
+    _print(ok, "a block left in the air, a pocket left beside it: %s" % first)
+    listed = data("inspect_design")["timeline"]
+    where = {row["id"]: row.get("where", "") for row in listed}
+    _print("fixed 10 mm off XY" in where["Sketch1"], "the sketch says why: %s" % where)
+    do("create_sketch", {"plane": "XY", "name": "Left", "geometry": [{"circle": [-7, 3, 1]}]})
+    text = do("set_model_parameter", {"step": "Left", "label": "g0.x", "value": 9})
+    _print("at -9" in text, "a size measured to the minus side says so: %s" % text[:120])
+
+
+def case_gears_mesh():
+    do("new_design", {"name": "Gears"})
+    do("gear", {"module": 1.5, "teeth": 20, "thickness": 8, "hole": 5, "name": "Drive"})
+    second = {"module": 1.5, "teeth": 40, "thickness": 8, "hole": 5, "x": 45, "name": "Driven"}
+    text = do("gear", second)
+    _print("45 mm apart" in text and "4.5 degrees" in text, "how two gears mesh: %s" % text[-160:])
+    turn = {"bodies": ["Driven"], "move_type": "rotate", "axis": "Z", "angle": 4.5}
+    do("move_copy", dict(turn, pivot=[45, 0, 0]))
+    _print("No bodies overlap" in do("interference"), "and turned like that they do")

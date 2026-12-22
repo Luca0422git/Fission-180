@@ -147,6 +147,32 @@ define(
 )
 
 
+define(
+    "check_print",
+    "Check for 3D printing",
+    "inspect",
+    "Fission 180's own check (Fusion shows overhangs when it slices)",
+    "Can the bodies be 3D printed as they stand: which faces need support (they look down and "
+    "lie flatter than angle from upright), which way up needs the least, how much stands on the "
+    "bed, walls thinner than min_wall, separate pieces and closed hollows. up: the direction "
+    "that points up on the printer. Small round holes on their side print by themselves and are "
+    "not counted. Changes nothing.",
+    schema(
+        {
+            "bodies": step_ids("only these bodies (default: all)"),
+            "up": kit.vector3("what points up on the printer (default [0, 0, 1])"),
+            "angle": kit.number(
+                "degrees from upright that print without support", default=45, minimum=0, maximum=80
+            ),
+            "min_wall": kit.positive("mm", default=0.8),
+        }
+    ),
+    changes=False,
+    needs=("solid",),
+    examples=[example({}, "what needs support, and which way up is best")],
+)
+
+
 def _extra_render(args, problems):
     if "view" in args and "direction" in args:
         problems.append("give view or direction, not both")

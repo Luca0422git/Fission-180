@@ -282,6 +282,8 @@ BRIEF = {
     "check_design": "Is the design sound? Invalid or open solids, bodies in several pieces, "
     "closed voids, failed or suppressed steps, sketch conflicts, overlapping bodies. Call it "
     "at the end, before saving or exporting.",
+    "check_print": "Can it be 3D printed as it stands: faces that need support, the best way up, "
+    "thin walls, loose pieces, closed hollows.",
     "render": "A picture of the design (works without the window). highlight marks what a "
     "selector picks in orange. Numbers from inspect_design and query_geometry are more "
     "exact.",
