@@ -7,6 +7,8 @@ core.Builder when the package is imported.
    "references": [{"edge": <edge selector>, "distance": 3}, ...], <hole options>}
       Single Hole: click `face` at `at` (body coordinates); up to two straight edges of the
       part measure the hole's centre (they follow the edges when the part changes).
+      "concentric": <edge selector> instead of references: a round edge of the part, level
+      with the face; the hole sits at its centre and stays there when it moves or grows.
 
   {"op": "hole_points", "id": "h1", "sketch": "s2", <hole options>}
       From Sketch: a hole at every point and circle centre of the sketch step; the holes go
@@ -19,7 +21,7 @@ core.Builder when the package is imported.
       "drill_point": "flat" | "angle", "drill_angle",
       "tap_type": "simple" | "clearance" | "tapped" | "taper", "standard": "iso" | "ansi",
       "size", "designation" (e.g. "M6x1", "1/4-20 UNC"), "fit": "close" | "normal" | "loose",
-      "fastener" (clearance: "socket_head" | "hex_head" | "countersunk"), "fastener_head"
+      "fastener" (clearance: a key of hole_tables.FASTENERS: "socket_head"...), "fastener_head"
       (true: the counterbore / countersink sized for that fastener's head, as the dialog
       fills it in), "taper_kind": "npt" | "bspt", "taper_size" (e.g. "1/8"),
       "thread_class", "direction": "right" | "left", "modeled", "full_tap", "tap_depth", "flip"
@@ -198,8 +200,8 @@ def _on_the_face(face, step):
     if selectors.face_type(face) == "plane":
         normal = App.Vector(*selectors.face_normal(face))
         at = at - normal * (at - face.CenterOfMass).dot(normal)
-        # (the wire itself: one made of its list of edges leaves out those not in line, and a
-        # hole in the middle of a bent sheet's wall was refused as 32 mm beside it, 2026-12-22)
+        # (the wire itself: a new one from its Edges, which come in no order, lost a side and
+        # called the middle of the face "beside it")
         loose, whole = 0.01, Part.Face(face.OuterWire)
     gap, points = whole.distToShape(Part.Vertex(at))[:2]
     if gap <= loose:
@@ -233,6 +235,16 @@ def op_hole_at(self, step):
         if len(edges) != 1:
             raise BuildError("hole_at %r: each reference must select one edge" % step["id"])
         refs.append(((base, edges[0]), ref["distance"]))
+    centre = None
+    if step.get("concentric"):
+        # (one circle may be drawn in several pieces: any of them names it)
+        edges = selectors.select(base.Shape, step["concentric"], "edges")
+        if refs or not edges or not hole.is_round_edge((base, edges[0])):
+            raise BuildError(
+                "hole_at %r: 'concentric' must select one round edge, without references"
+                % step["id"]
+            )
+        centre = (base, edges[0])
     try:
         feature = hole.make_single(
             self.body,
@@ -242,6 +254,7 @@ def op_hole_at(self, step):
             _hole_options(self, step),
             step["id"],
             refs,
+            centre,
         )
     except hole.HoleError as exc:
         raise BuildError("hole_at %r: %s" % (step["id"], exc))

@@ -546,7 +546,8 @@ define(
     "view",
     "BROWSER > Named Views (New Named View, go to, delete)",
     "Named views kept in the design (Fusion's Named Views): action save (the current camera "
-    "under name), go (turn the view to it), delete, list.",
+    "under name), go (turn the view to it), delete, list. save as front, top or home: this view "
+    "is the design's from now (pictures, drawings and the ViewCube follow); delete: as before.",
     schema(
         {
             "action": enum(["save", "go", "delete", "list"]),
@@ -557,7 +558,10 @@ define(
     extra=_extra_named_view,
     own_id=False,
     title_fn=lambda a: "AI: Named view %s" % a.get("name", ""),
-    examples=[example({"action": "save", "name": "Assembly view"}, "remember this camera")],
+    examples=[
+        example({"action": "save", "name": "Assembly view"}, "remember this camera"),
+        example({"action": "save", "name": "front"}, "what is seen now is the front"),
+    ],
 )
 define(
     "show_hide",

@@ -25,6 +25,7 @@ from . import (
     commands,
     components,
     design_insert,
+    direct_ui,
     log,
     theme,
     transactions,
@@ -118,7 +119,7 @@ def save_to_design(component):
     doc = component.Document
     doc.openTransaction("Save to %s" % component.Label)
     try:
-        design_insert.write_back(component, _save_version)
+        both = design_insert.write_back(component, _save_version)
     except ValueError as exc:
         transactions.close(doc, abort=True)
         commands.tell(str(exc))
@@ -129,7 +130,17 @@ def save_to_design(component):
         commands.tell("%s could not be saved to its design: %s" % (component.Label, exc))
         return False
     transactions.close(doc)
+    if both:
+        commands.tell(_said_both(component, both))
     return True
+
+
+def _said_both(component, both):
+    """What to say when the other design was changed too, in the same place."""
+    return (
+        "%s was also changed in its own design meanwhile (%s): the change made here was kept, "
+        "the other one is in its earlier version." % (component.Label, ", ".join(both))
+    )
 
 
 def finish(component=None, keep=True):
@@ -144,11 +155,11 @@ def finish(component=None, keep=True):
         return False
     for comp in found:
         d = comp.Document
-        written = keep and design_insert.in_place_changed(comp)
+        written, both = keep and design_insert.in_place_changed(comp), []
         d.openTransaction("Finish Edit In Place" if keep else "Discard Changes")
         try:
             if written:
-                design_insert.write_back(comp, _save_version)
+                both = design_insert.write_back(comp, _save_version)
             design_insert.end_in_place(comp)
         except ValueError as exc:
             transactions.close(d, abort=True)
@@ -166,6 +177,8 @@ def finish(component=None, keep=True):
             pass
         if not keep:
             said = "Edit In Place of %s ended: its design stays as it was." % comp.Label
+        elif both:
+            said = _said_both(comp, both)
         elif written:
             said = "%s saved to its design: every copy of it here shows the change." % comp.Label
         else:
@@ -212,11 +225,7 @@ class EditInPlaceBar(theme.OwnBackground, QtWidgets.QFrame):
     def __init__(self, parent):
         super().__init__(parent)
         self.setObjectName("Fission180EditInPlaceBar")
-        self.setStyleSheet(
-            "#Fission180EditInPlaceBar { background: rgba(40, 44, 52, 230); border: 1px solid "
-            "#63b3ff; border-radius: 4px; } QLabel { color: #dfe6ee; } QPushButton { "
-            "padding: 3px 10px; }"
-        )
+        self.setStyleSheet(direct_ui.BAR_STYLE.replace("BaseFeatureBar", "EditInPlaceBar"))
         row = QtWidgets.QHBoxLayout(self)
         row.setContentsMargins(10, 4, 6, 4)
         row.setSpacing(10)

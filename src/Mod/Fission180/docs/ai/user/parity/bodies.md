@@ -160,7 +160,7 @@ Visibility preference (inactive components shown see-through automatically).
 | Fusion behaviour | Why not (yet) |
 |---|---|
 | Set Pivot turning the manipulator | Set Pivot only re-places the pivot; Fusion's manipulator can also be turned while setting it (its axes then follow): Fission 180's axes stay the design's X / Y / Z |
-| Move Object Faces of several bodies at once | the faces of one body per Move (the dialog says so when a face of another body is clicked) |
+| Move Object Faces of several bodies at once | Built (G-48, 2026-12-22): faces of any number of bodies in one Move; each body gets a Move Face step, kept together (either opens the dialog with all the faces, a value set on one is set on all), as a Move of several bodies. Fusion's one timeline entry for them is two here |
 | The timeline's and the browser's own Delete re-route dependants like Fission 180's Delete | they belong to the timeline/browser module; they delete the bodies a Split Body or a copy made (bodies_gui.Watch), and flag what breaks |
 | Rolling the timeline marker back before a Create Copy hides the copy | the copy's step sits outside the bodies, so the marker does not hide it (a body copy inside a component sits in that component since components-2, so it is placed right in a moved component) |
 | Physical material shown in the browser | the browser module shows no material; the Physical Material dialog lists them ("In This Design") with each body's mass |

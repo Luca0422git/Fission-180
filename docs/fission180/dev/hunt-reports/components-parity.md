@@ -2,8 +2,17 @@
 
 ## Next
 
-Nothing left of this list, nothing half done. **For the merge: run `tools/fission180/make_ai_docs.py`** (two unit
-checks fail until then; the brief forbids committing its files here).
+The first list is done and merged by the parent (in `next/integration`). Second list, 2026-12-22 08:35:
+
+1. [ ] a. joints between the parts inside a pasted component come along
+   [ ] b. a mirrored copy pasted into another design, as a real mirrored component there
+   [ ] c. designs inserted with a link before get their component tree on Get Latest, keeping joints and places
+2. [ ] A stranger's test of assemblies, own report `assembly-workflows.md`: gripper (12 linked files), desk
+   lamp (top-down), drawer unit (patterns, hardware), machine frame (60 parts, nested)
+3. [ ] Speed at 60, 200, 500 components: activate, move, open, save (not the drawing of the view)
+
+**For the merge: run `tools/fission180/make_ai_docs.py`** (generated files are not committed here). Edit In Place,
+Cut, Lock and Save Copy As are another helper's: only reported.
 
 ## Built
 

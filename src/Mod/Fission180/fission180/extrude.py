@@ -349,7 +349,10 @@ def taken_by_itself(sketch):
         drawn = sketch_regions.drawn_regions(sketch, local) if len(local) == len(named) else []
         if drawn:
             return [named[i][0] for i in drawn]
-        named = profile_regions(sketch)
+        # (a hole of the face is a profile to click, never one taken without a click)
+        own = set(sketch_regions.face_areas(sketch, local, holes=True)) if local else set()
+        left = {"InternalFace%d" % (i + 1) for i in own}
+        named = [r for r in profile_regions(sketch) if r[0] not in left]
     return [named[0][0]] if len(named) == 1 else []
 
 
