@@ -34,9 +34,10 @@ DEFAULT_FILTER = "Faces"
 # 0.5 % to 50 % of the body's size, 5 % at first (the Erase and Fill brush).
 BRUSH_FRACTION = 0.05
 BRUSH_RANGE = (0.005, 0.5)
-# Move: along the picked faces' mean normal or a design axis (Fusion moves faces with its
-# Move/Copy triad; Fission 180's arrow drags along the chosen direction).
-MOVE_DIRECTIONS = ["Normal", "X", "Y", "Z"]
+# Move: Fusion's Move/Copy triad (three arrows, three turn handles) on the picked faces, or one
+# arrow along the faces' mean normal (Fission 180's own) or a design axis.
+FREE_MOVE = "Free Move"
+MOVE_DIRECTIONS = [FREE_MOVE, "Normal", "X", "Y", "Z"]
 DEFAULT_SMOOTHNESS = core.DEFAULT_SMOOTHNESS  # Fusion's Smooth: 0 .. 1, 0.02
 
 OPS = ("delete", "erase_fill", "group", "reverse", "move", "smooth")
@@ -109,6 +110,11 @@ def make_edit(op, picks, **params):
     edit = {"op": op, "picks": [_rounded(p) for p in picks]}
     if op == "move":
         edit["vector"] = _rounded(params.get("vector", (0.0, 0.0, 0.0)))
+        turn = params.get("turn") or (0.0, 0.0, 0.0)
+        if core.length(turn) > 1e-9:
+            # turned about the axis `turn` through `centre`, as many degrees as it is long,
+            # then moved by the vector
+            edit["turn"], edit["centre"] = _rounded(turn), _rounded(params["centre"])
     elif op == "smooth":
         edit["smoothness"] = float(params.get("smoothness", DEFAULT_SMOOTHNESS))
     elif op == "erase_fill":
@@ -144,7 +150,32 @@ def moved(edit, point, vector):
     edit = dict(edit, picks=[point(p) for p in edit.get("picks") or []])
     if "vector" in edit:
         edit["vector"] = list(vector(edit["vector"]))
+    if "turn" in edit:
+        edit["turn"] = list(vector(edit["turn"]))
+        edit["centre"] = list(point(edit["centre"]))
     return edit
+
+
+def one_turn(x, y, z):
+    """The turns about X, then Y, then Z (degrees; Move/Copy's three angles) as one turn: its
+    axis, as long as its degrees."""
+    q = (1.0, 0.0, 0.0, 0.0)
+    for axis, degrees in enumerate((x, y, z)):
+        half = math.radians(float(degrees)) / 2.0
+        r = [math.cos(half), 0.0, 0.0, 0.0]
+        r[axis + 1] = math.sin(half)
+        q = (
+            r[0] * q[0] - r[1] * q[1] - r[2] * q[2] - r[3] * q[3],
+            r[0] * q[1] + r[1] * q[0] + r[2] * q[3] - r[3] * q[2],
+            r[0] * q[2] - r[1] * q[3] + r[2] * q[0] + r[3] * q[1],
+            r[0] * q[3] + r[1] * q[2] - r[2] * q[1] + r[3] * q[0],
+        )
+    if q[0] < 0:
+        q = tuple(-c for c in q)
+    size = math.sqrt(q[1] ** 2 + q[2] ** 2 + q[3] ** 2)
+    if size < 1e-12:
+        return (0.0, 0.0, 0.0)
+    return core.scale(q[1:], math.degrees(2.0 * math.atan2(size, q[0])) / size)
 
 
 def describe(edit):
@@ -158,6 +189,8 @@ def describe(edit):
     if edit["op"] == "move":
         x, y, z = edit.get("vector", (0.0, 0.0, 0.0))
         text += ", %s mm" % ", ".join(_short(v) for v in (x, y, z))
+        if "turn" in edit:
+            text += ", turned %s deg" % _short(core.length(edit["turn"]))
     elif edit["op"] == "smooth":
         text += ", smoothness %s" % _short(edit.get("smoothness", DEFAULT_SMOOTHNESS))
     elif edit["op"] == "erase_fill":
@@ -187,7 +220,8 @@ def apply(state, edit):
     elif op == "group":
         new_group(state, which)
     elif op == "move":
-        move_facets(state, which, tuple(edit.get("vector") or (0.0, 0.0, 0.0)))
+        move_facets(state, which, tuple(edit.get("vector") or (0.0, 0.0, 0.0)),
+                    edit.get("turn"), edit.get("centre"))
     elif op == "smooth":
         smooth_facets(state, which, float(edit.get("smoothness", DEFAULT_SMOOTHNESS)))
     elif op == "erase_fill":
@@ -245,13 +279,19 @@ def points_of(facets, which):
     return found
 
 
-def move_facets(state, which, vector):
-    """Move: the corners of the picked faces move by `vector`; the faces around them
-    stretch, so the body stays joined."""
-    if core.length(vector) < 1e-12:
+def move_facets(state, which, vector, turn=None, centre=None):
+    """Move: the corners of the picked faces turn (about the axis `turn` through `centre`, as
+    many degrees as it is long) and move by `vector`; the faces around them stretch, so the
+    body stays joined."""
+    degrees = core.length(turn) if turn else 0.0
+    if core.length(vector) < 1e-12 and degrees < 1e-9:
         return
     moved = points_of(state.facets, which)
     points = state.points
+    if degrees >= 1e-9 and centre:
+        axis = core.unit(turn)
+        for i in moved:
+            points[i] = core.add(centre, core.rotate(core.sub(points[i], centre), axis, degrees))
     for i in moved:
         points[i] = core.add(points[i], vector)
 

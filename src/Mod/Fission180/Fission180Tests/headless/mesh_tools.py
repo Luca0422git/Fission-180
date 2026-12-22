@@ -404,6 +404,38 @@ SESSION = [
         "args": {"kind": "reverse_normal", "groups": [0]},
         "contains": ["closed (watertight)"],
     },
+    # parity round 2026-12-22: Remesh and Reduce on face groups, a turn in Direct Edit, how a
+    # mesh body bends
+    {
+        "tool": "mesh_modify",
+        "args": {"kind": "remesh", "remesh_type": "uniform", "density": 0.3, "groups": [0]},
+        "contains": ["in the picked face groups", "closed (watertight)", "1000 mm3"],
+    },
+    {
+        "tool": "mesh_modify",
+        "args": {"kind": "reduce", "tolerance": 0.05, "groups": [0]},
+        "contains": ["in the picked face groups", "closed (watertight)", "1000 mm3"],
+    },
+    {
+        "tool": "mesh_modify",
+        "args": {"kind": "reduce", "groups": [77]},
+        "expect": "error",
+        "contains": ["no face group 77"],
+    },
+    {"tool": "analysis", "args": {"kind": "curvature_map"}, "contains": ["tightest bend"]},
+    {"tool": "analysis", "args": {"kind": "zebra"}, "contains": ["Not measured", "curvature_map"]},
+    {"tool": "undo", "args": {}, "contains": ["Reduce"]},
+    {"tool": "undo", "args": {}, "contains": ["Remesh"]},
+    {
+        "tool": "mesh_modify",
+        "args": {
+            "kind": "direct_edit",
+            "edits": [{"op": "move", "faces": {"points": [[10, 5, 5]]}, "direction": "x",
+                       "angle": 5}],
+        },
+        "contains": ["Mesh Base Feature"],
+    },
+    {"tool": "undo", "args": {}},
     {
         "tool": "mesh_modify",
         "args": {"kind": "remesh", "density": 0.3},

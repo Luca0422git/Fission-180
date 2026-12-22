@@ -142,6 +142,32 @@ class OperationTests(unittest.TestCase):
         self.assertTrue(closed(state.facets))
         self.assertAlmostEqual(mc.signed_volume(state.points, state.facets), 20 * 10 * 7)
 
+    def test_move_turns_too(self):
+        # the top of a 20 x 10 x 5 box turned 180 degrees about its middle upwards: the same
+        # corners, each now above the opposite one; turned 90 about Z: x and y swapped about it
+        pts, facets = box()
+        top = top_facets(pts, facets, 5.0)
+        centre = ec.centre_of(pts, facets, top)
+        state = ec.EditState(pts, facets)
+        edit = ec.make_edit("move", state.centres(top), vector=(0, 0, 2), turn=(0, 0, 90),
+                            centre=centre)
+        self.assertEqual(ec.apply(state, ec.decode(ec.encode(edit))), 0)
+        high = sorted((round(x, 6), round(y, 6)) for x, y, z in state.points if abs(z - 7) < 1e-9)
+        self.assertEqual(high, [(5.0, -5.0), (5.0, 15.0), (15.0, -5.0), (15.0, 15.0)])
+        self.assertIn("turned 90 deg", ec.describe(edit))
+        # its component moved: turned a quarter about X and 1 mm along
+        there = ec.moved(edit, lambda p: (p[0] + 1, -p[2], p[1]), lambda v: (v[0], -v[2], v[1]))
+        self.assertEqual([round(c, 9) for c in there["turn"]], [0, -90, 0])
+        self.assertEqual([round(c, 9) for c in there["centre"]], [11, -5, 5])
+
+    def test_three_turns_as_one(self):
+        self.assertEqual(ec.one_turn(0, 0, 0), (0.0, 0.0, 0.0))
+        for given, want in (((0, 0, 40), (0, 0, 40)), ((-25, 0, 0), (-25, 0, 0)),
+                            # a quarter about X then a quarter about Z: 120 about (1, 1, 1)
+                            ((90, 0, 90), tuple(120 / 3 ** 0.5 for _ in range(3)))):
+            for a, b in zip(ec.one_turn(*given), want):
+                self.assertAlmostEqual(a, b, places=9)
+
     def test_smooth_region_keeps_its_rim(self):
         pts, facets = grid(8)
         bumped = list(pts)

@@ -437,7 +437,7 @@ class Catalogue(unittest.TestCase):
             v("mesh_modify", {"kind": "smooth", "groups": [0], "faces": {"all": True}}),
         )
         self.assertIn(
-            "edits[0]: move needs distance (mm)",
+            "edits[0]: move needs distance (mm) or angle (degrees)",
             v(
                 "mesh_modify",
                 {"kind": "direct_edit", "edits": [{"op": "move", "faces": {"all": True}}]},

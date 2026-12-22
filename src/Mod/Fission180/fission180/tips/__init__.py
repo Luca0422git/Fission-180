@@ -58,6 +58,7 @@ TAB_MODULES = {
     "solid": "solid",
     "surface": "surface",
     "mesh": "mesh",
+    "mesh_direct": "mesh",
     "sheet_metal": "sheet_metal",
     "flat_pattern": "sheet_metal",
     "plastic": "plastic",

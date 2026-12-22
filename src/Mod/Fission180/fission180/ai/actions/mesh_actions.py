@@ -785,7 +785,12 @@ def _direct_edits(source, edits):
             ]
             normal = edit_core.mean_normal(state.points, state.facets, which)
             try:
-                params["vector"] = edit_core.move_vector(direction, spec["distance"], normal)
+                params["vector"] = edit_core.move_vector(
+                    direction, spec.get("distance", 0.0), normal
+                )
+                if spec.get("angle"):
+                    params["turn"] = edit_core.move_vector(direction, spec["angle"], normal)
+                    params["centre"] = edit_core.centre_of(state.points, state.facets, which)
             except mesh_core.MeshError as exc:
                 raise UserError("Not done: %s: %s" % (where, exc))
         elif op == "smooth":
