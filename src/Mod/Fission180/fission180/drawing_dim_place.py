@@ -29,6 +29,8 @@ def middle_of(dim):
     view, _name = dim.References2D[0]
     if dim.Type in drawing.core.LINEAR_TYPES:
         p, q = dim.getLinearPoints()  # (y down)
+        if (p - q).Length < 1e-9:
+            return None  # (just opened: drawn, not measured yet; its number was carried off)
         return (p.x + q.x) / 2.0, -(p.y + q.y) / 2.0
     names = [n for _v, subs in dim.References2D for n in ([subs] if isinstance(subs, str) else subs)]
     infos = [drawing.edge_info(view, n) for n in names]
@@ -73,6 +75,12 @@ def follow(dim):
             moved = True
     _LAST[key] = (middle, text, free)
     return moved
+
+
+def forget(doc_name):
+    """A design was closed: another of its name starts without its places."""
+    for key in [k for k in _LAST if k[0] == doc_name]:
+        del _LAST[key]
 
 
 def _near(a, b):
