@@ -49,7 +49,7 @@ The call:
 The answer:
 
 ```text
-Done: deleted 1 curve(s) and 2 constraint(s) of Sketch1. Indexes have moved: call get_sketch again. No solid body yet.
+Done: deleted 1 curve(s) and 4 constraint(s) of Sketch1. Indexes have moved: call get_sketch again. No solid body yet.
 ```
 
 ## More argument examples
