@@ -25,7 +25,7 @@ changed. Never lets an exception out.
 
 import ctypes
 
-from . import log, mesh_fast_core as core, warn
+from . import log, memory_back, mesh_fast_core as core, warn
 
 FROM = 20000  # triangles: smaller bodies are left alone
 LEAF = None  # triangles in a piece (None: by the body's size)
@@ -310,6 +310,7 @@ class _Drawing:
         self.fast, self.order, self.count = top, order, size
         self.stale, self.seen_colours = False, None
         COUNTS["built"] += 1
+        memory_back.soon()
         return True
 
     # a colour for each face .................................................................
