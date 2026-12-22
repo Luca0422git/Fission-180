@@ -116,7 +116,8 @@ def _boss_said(steps, options):
         owners.append(body)
         s = plastic_boss.resolved_options(feature, body)["side%d" % side]
         hole = s.get("hole", "simple")
-        text = "%s side in %s (step %s): " % ("Head" if side == 1 else "Thread", body.Label, feature.Name)
+        which = "Head" if side == 1 else "Thread"
+        text = "%s side in %s (step %s): " % (which, body.Label, feature.Name)
         if s.get("shape") == "constant_diameter":
             text += "%s mm across, " % _mm(s["diameter"])
         elif s.get("shape") == "constant_thickness":
@@ -133,7 +134,7 @@ def _boss_said(steps, options):
         said.append(text + ".")
         notes = plastic_boss.notes_of(feature)
         if notes:
-            said.append("%s: %s." % (body.Label, "; ".join(notes) if isinstance(notes, (list, tuple)) else str(notes).rstrip(".")))
+            said.append("%s: %s." % (body.Label, "; ".join(n.rstrip(".") for n in notes)))
     if len(steps) == 1:
         said.append("The other side found no body behind the points: only this one was made.")
     return said, owners

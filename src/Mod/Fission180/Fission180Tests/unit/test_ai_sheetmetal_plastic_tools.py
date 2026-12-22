@@ -320,9 +320,7 @@ class PlasticSteps(unittest.TestCase):
         lip = _steps(
             "lip", {"edges": {"type": "circle", "count": 1}, "type": "groove", "of": "e1"}
         )[0]
-        self.assertEqual(
-            _steps("lip", {"rim": "inner", "of": "e1"})[0]["rim"], "inner"
-        )
+        self.assertEqual(_steps("lip", {"rim": "inner", "of": "e1"})[0]["rim"], "inner")
         for given in ({}, {"rim": "inner", "edges": {"type": "circle", "count": 1}}):
             self.assertIn(
                 "give edges (the rim's edges) or rim (inner or outer), one of them",

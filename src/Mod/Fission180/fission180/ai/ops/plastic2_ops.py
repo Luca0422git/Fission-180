@@ -156,7 +156,7 @@ def _warned(feature):
 
 
 def op_sf_snap_fit(self, step):
-    from fission180 import bodies, plastic_snap
+    from fission180 import plastic_snap
 
     was = self.body
     sketch = _point_sketch(self, step)
@@ -211,9 +211,7 @@ def _lip_said(self, feature):
                 % (own.Label, first, second.split(" ")[0])
             )
         else:
-            self.notes.append(
-                "On %s: %s; on %s: %s (mm)." % (own.Label, first, mate.Label, second)
-            )
+            self.notes.append("On %s: %s; on %s: %s (mm)." % (own.Label, first, mate.Label, second))
     else:
         self.notes.append("On %s: %s (mm)." % (own.Label, lip if o["type"] == "lip" else groove))
     self.notes.extend(_warned(feature))

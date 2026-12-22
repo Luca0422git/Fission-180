@@ -85,9 +85,12 @@ def _bends_said(self, feature, most=12):
         "%d) from %s-%s to %s-%s" % ((i,) + tuple(pt(p) for p in bend["start"] + bend["end"]))
         for i, bend in enumerate(bends[:most], 1)
     ]
-    return "Laid flat, the bends lie between these pairs of lines (design coordinates, mm): %s%s." % (
-        "; ".join(rows),
-        "; and %d more" % (len(bends) - most) if len(bends) > most else "",
+    return (
+        "Laid flat, the bends lie between these pairs of lines (design coordinates, mm): %s%s."
+        % (
+            "; ".join(rows),
+            "; and %d more" % (len(bends) - most) if len(bends) > most else "",
+        )
     )
 
 

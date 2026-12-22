@@ -77,7 +77,9 @@ def call(tool, args=None, fails=False):
         _HOST.append(headless.HeadlessHost(True))
     answer = headless.call(tool, args or {}, _HOST[0])
     if bool(answer["is_error"]) != fails:
-        _print(False, "%s %s: %s" % (tool, "is refused" if fails else "works", answer["text"][:300]))
+        _print(
+            False, "%s %s: %s" % (tool, "is refused" if fails else "works", answer["text"][:300])
+        )
     return answer["text"]
 
 
@@ -87,9 +89,7 @@ def data(text):
 
 def body(label):
     found = [
-        o
-        for o in App.ActiveDocument.Objects
-        if o.TypeId == "PartDesign::Body" and o.Label == label
+        o for o in App.ActiveDocument.Objects if o.TypeId == "PartDesign::Body" and o.Label == label
     ]
     return found[0]
 
@@ -125,7 +125,11 @@ def _spoke(thick, z0, z1):
 
     def simpson(fn, a, b, n=20):
         h = (b - a) / n
-        return h / 3 * sum((1 if i in (0, n) else 4 if i % 2 else 2) * fn(a + i * h) for i in range(n + 1))
+        return (
+            h
+            / 3
+            * sum((1 if i in (0, n) else 4 if i % 2 else 2) * fn(a + i * h) for i in range(n + 1))
+        )
 
     return simpson(lambda z: simpson(lambda y: length(z, y), -thick / 2, thick / 2), z0, z1)
 
@@ -219,7 +223,9 @@ def case_countersink_flat():
     cone = math.pi * 1.5 / 3 * (3.5**2 + 3.5 * 2 + 2**2)
     want = _flat_area(t) * t - cone - math.pi * 4 * 0.5
     _near(facts["volume_mm3"], want, 0.01, "the flat keeps the countersink")
-    _print(facts["openings"]["cut_through"] == 1, "one opening goes through: %s" % facts["openings"])
+    _print(
+        facts["openings"]["cut_through"] == 1, "one opening goes through: %s" % facts["openings"]
+    )
     said, circles = _dxf()
     _print(circles.get("INTERIOR_PROFILES") == [2.0], "the laser cuts 4 mm, not 7: %s" % circles)
     _print(circles.get("FEATURE_PROFILES_UP") == [3.5], "the mouth has its own layer: %s" % circles)
@@ -236,7 +242,8 @@ def case_pocket_flat():
     _near(facts["volume_mm3"], _flat_area(t) * t - math.pi * 25, 0.01, "a recess below stays one")
     _said, circles = _dxf()
     _print(
-        circles == {"FEATURE_PROFILES_DOWN": [5.0]}, "a recess is not on a cutting layer: %s" % circles
+        circles == {"FEATURE_PROFILES_DOWN": [5.0]},
+        "a recess is not on a cutting layer: %s" % circles,
     )
 
 
@@ -297,7 +304,10 @@ def case_countersunk_screw():
     # the cone is deep (2.23): radius 4.48 at the front, 2.98 at the back
     want = math.pi * 1.5 / 3 * (4.48**2 + 4.48 * 2.98 + 2.98**2)
     _near(before - volume("Bracket"), want, 1e-3, "a countersunk screw's hole is countersunk")
-    _print("to 5.96 mm on the far side" in said, "a cone deeper than the sheet is said: %s" % said[-230:])
+    _print(
+        "to 5.96 mm on the far side" in said,
+        "a cone deeper than the sheet is said: %s" % said[-230:],
+    )
 
 
 def case_unfold_says_where():
@@ -379,10 +389,15 @@ def case_lip():
     around = 2 * (52 + 28) + 2 * math.pi * 2
     _near(volume("Box") - box, around + math.pi, 1e-3, "rim inner: a lip all round the inside")
     _print("On Box: lip 1 wide x 1 high; on Lid: groove" in said, "who got what: %s" % said[-160:])
-    call("create_sketch", {"plane": "XY", "offset": 27, "geometry": [{"circle": [30, 18, 2]}], "name": "LED"})
+    call(
+        "create_sketch",
+        {"plane": "XY", "offset": 27, "geometry": [{"circle": [30, 18, 2]}], "name": "LED"},
+    )
     sketch = [o for o in App.ActiveDocument.Objects if o.Label == "LED"][0]
     owner = bodies.body_of(sketch)
-    _print(owner is body("Lid"), "the next sketch goes into the lid, still active: %s" % owner.Label)
+    _print(
+        owner is body("Lid"), "the next sketch goes into the lid, still active: %s" % owner.Label
+    )
     call("undo")
     call("undo")
     _near(volume("Box"), box, 1e-6, "undo takes the lip away")
@@ -400,7 +415,9 @@ def case_snap_fit():
     said = call("snap_fit", args)
     found = data(call("interference"))
     _print(not found["pairs"], "the hooks stand clear of the box: %s" % found["pairs"])
-    _print("2 hooks on Lid" in said and "2 grooves in Box" in said, "who got what: %s" % said[-330:])
+    _print(
+        "2 hooks on Lid" in said and "2 grooves in Box" in said, "who got what: %s" % said[-330:]
+    )
     # and the lid is all there: the fillet is still on the hooks' other sides
     call("edit_step", {"step": "SnapFit1", "set": {"fillet": 0}})
     plain = volume("Lid")
@@ -411,7 +428,10 @@ def case_snap_fit():
 def case_boss_and_rules():
     _halves(8)
     said = call("boss", {"points": [[10, 18]], "plane": "XY", "offset": 19, "name": "Screw"})
-    _print("Head side in Lid" in said and "Thread side in Box" in said, "the boss's sides: %s" % said[-420:-200])
+    _print(
+        "Head side in Lid" in said and "Thread side in Box" in said,
+        "the boss's sides: %s" % said[-420:-200],
+    )
     _print("Lid is in a component without a plastic rule" in said, "and that the lid has no rule")
     said = call("design_advice", {"limit": 1})
     _print(said.startswith("NOT checked: Lid"), "advice names the body it left out: %s" % said[:90])

@@ -328,7 +328,9 @@ def plastic_rule(ctx, args):
         targets = [None]
     elif given:
         found = ctx.resolve(given, "component")
-        if not components.is_component(found):  # (a body or a step in it: rules go to its component)
+        if not components.is_component(
+            found
+        ):  # (a body or a step in it: rules go to its component)
             found = components.container_of(found)
         targets = [found]
     else:
@@ -354,7 +356,7 @@ def plastic_rule(ctx, args):
             bare.append(_component_title(component))
     more = ""
     if bare:
-        more = " Without a plastic rule still: %s (component: \"all\" gives every one it)." % (
+        more = ' Without a plastic rule still: %s (component: "all" gives every one it).' % (
             ", ".join(bare)
         )
     data = {
@@ -539,11 +541,30 @@ _FLANGE_UNUSED = (  # what a choice leaves without a meaning: not shown
     (lambda o: o["kind"] == "contour" and o["direction"] != "two_sides", ("distance2",)),
     (
         lambda o: o["kind"] != "edge",
-        ("extent", "height", "datum", "position", "angle", "width_type", "width", "distance1",
-         "width2", "target_offset", "relief_shape", "relief_width", "relief_depth",
-         "relief_remnant", "corner_shape", "corner_placement", "corner_size", "corner3_shape",
-         "corner3_radius", "override_bend_relief", "override_corner_relief",
-         "override_corner3_relief"),
+        (
+            "extent",
+            "height",
+            "datum",
+            "position",
+            "angle",
+            "width_type",
+            "width",
+            "distance1",
+            "width2",
+            "target_offset",
+            "relief_shape",
+            "relief_width",
+            "relief_depth",
+            "relief_remnant",
+            "corner_shape",
+            "corner_placement",
+            "corner_size",
+            "corner3_shape",
+            "corner3_radius",
+            "override_bend_relief",
+            "override_corner_relief",
+            "override_corner3_relief",
+        ),
     ),
     (lambda o: o["kind"] == "base", ("bend_radius", "override_bend_radius", "flip")),
     (lambda o: o["width_type"] != "symmetric", ("width",)),
