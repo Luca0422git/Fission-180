@@ -86,10 +86,10 @@ def values(obj, cons=None):
     return out
 
 
-def _model_ref(sketch, linked, sub):
+def _model_ref(obj, sketch, linked, sub):
     """("point" | "line" | "plane" | "surface", ...) of an element of the model in sketch
     coordinates, or None."""
-    from . import sketch_include3d
+    from . import sketch_include3d, sketch_places
 
     if linked is None or sub.startswith("?"):
         return None
@@ -99,6 +99,9 @@ def _model_ref(sketch, linked, sub):
         if getattr(linked, "TypeId", "") in sketch_include3d.PLANE_TYPES:
             base, normal = construct.plane_of((linked, ""))[:2]
             inverse = sketch.getGlobalPlacement().inverse()
+            moved = sketch_places.correction(obj, linked, sub)
+            if moved is not None:
+                inverse = inverse.multiply(moved)
             return (
                 "plane",
                 _tuple(inverse.multVec(App.Vector(base))),
@@ -107,7 +110,7 @@ def _model_ref(sketch, linked, sub):
     except Exception as exc:
         warn("3D Sketch: %s" % exc)
         return None
-    shape = sketch_include3d.element(linked, sub)
+    shape = sketch_places.element(obj, linked, sub)
     if shape is None:
         return None
     shape.transformShape(sketch.getGlobalPlacement().inverse().toMatrix())
@@ -161,7 +164,7 @@ def _outside(obj, sketch, cons):
         try:
             if ref[0] == "m":
                 n = int(ref[1:])
-                found = _model_ref(sketch, *linked[n]) if n < len(linked) else None
+                found = _model_ref(obj, sketch, *linked[n]) if n < len(linked) else None
             else:
                 gid, _colon, pos = ref[1:].partition(":")
                 if indexes is None:
@@ -490,7 +493,7 @@ def reference(obj, linked, sub):
     for n, (o, s) in enumerate(now):
         if o is linked and s == sub:
             return "m%d" % n
-    if _model_ref(sketch, linked, sub) is None:
+    if _model_ref(obj, sketch, linked, sub) is None:
         raise ValueError("a constraint takes flat or round faces, straight edges, planes and corners.")
     _property(
         obj, "App::PropertyLinkSubListGlobal", REFS, "Faces and edges its constraints name"

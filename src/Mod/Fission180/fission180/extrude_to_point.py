@@ -31,7 +31,7 @@ class PointLevel:
     def execute(self, obj):
         import Part
 
-        from . import curves, extrude
+        from . import curves, extrude, sketch_places
 
         if any(sub.startswith("?") for _o, subs in obj.Point for sub in subs):
             curves.refind(obj, ("Point",))
@@ -40,6 +40,9 @@ class PointLevel:
         if obj.Point:
             linked, subs = obj.Point[0]
             point = where(linked, subs[0]) if subs else None
+            moved = sketch_places.correction(obj, linked, subs[0]) if point is not None else None
+            if moved is not None:
+                point = moved.multVec(point)  # (its part was moved since it was picked)
         if point is None or not profiles:
             raise extrude.ExtrudeError(
                 "The point the extrusion ends on is gone. Edit the extrude and pick one."
@@ -91,7 +94,7 @@ def is_level(obj):
 
 def level(body, feature, ref, profiles, existing=None):
     """The helper for an extrude `feature` that ends on point `ref` (made, or `existing`)."""
-    from . import extrude
+    from . import extrude, sketch_places
 
     obj, sub = ref
     if obj is feature or feature in obj.OutListRecursive:
@@ -120,6 +123,7 @@ def level(body, feature, ref, profiles, existing=None):
             order.append(o.Name)
         if s:
             links[o.Name][1].append(s)
+    sketch_places.picked(helper, obj, sub)
     helper.Profiles = [(links[n][0], links[n][1] or [""]) for n in order]
     helper.recompute()
     if "Invalid" in helper.State:
