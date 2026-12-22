@@ -105,7 +105,8 @@ under a constraint, a moved component, save and open, an old design left as it w
 - Headless: `headless summary: 1104 calls, 0 failed, 225 tools called, 0 missing`; `docs summary: 260 items,
   0 failed`; `agent summary: 81 checks, 0 failed`; `recognize summary: 71 parts, 0 failed`; `all passed`.
 - Window: all 150 `sketch*`, `book_sketch*` and `fixsketch*` scenarios pass; the four new ones pass 3 of 3 on
-  a slowed machine (`--stress --repeat 3`); NEARLINE
+  a slowed machine (`--stress --repeat 3`); 67 more that touch it (sweep, pipe, parameters, browser,
+  timeline, marking menu, ribbon, search, and the ones that click through every menu command) pass. No failures.
 - `check_waits.py`: fixed waits 0, timer paced 0.
 
 One older check was changed because the behaviour changed on purpose: `sketch3d_follow` looked for the first
