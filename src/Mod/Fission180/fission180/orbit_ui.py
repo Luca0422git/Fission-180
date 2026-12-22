@@ -584,6 +584,12 @@ class _ViewFilter(QtCore.QObject):
         if button == LEFT and _state["arming"] and not double:
             self.left = QtCore.QPointF(event.position())
             return True  # the click is for the orbit centre, not a selection
+        if button == LEFT and double:
+            from . import view_edit_ui  # (the step that made what is under the mouse)
+
+            return obj.metaObject().className() == "QOpenGLWidget" and view_edit_ui.pressed(
+                obj, event
+            )
         return False
 
     def _moved(self, obj, event):
@@ -691,6 +697,10 @@ class _ViewFilter(QtCore.QObject):
 
                     commands.tell("Nothing under the mouse: the orbit centre was not changed")
             return True
+        if button == LEFT:
+            from . import view_edit_ui
+
+            return view_edit_ui.released()
         return False
 
     def _pivot_at(self, obj, pos):

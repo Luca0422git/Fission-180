@@ -30,9 +30,8 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 
 | Rank | ID | Area | Gap | Impact | Effort |
 |---:|---|---|---|---|---|
-| 1 | G-01 | timeline | No golden model of "a part edited at step 2 after 20 more steps" (outline 2.3 asks for it); the longest edit chains tested are about five steps (`edit_width_after_fillet_and_hole`, `fillet_qa_part` path 8). Build one from the Pi 5 case | High | S |
 | 2 | G-02 | sketch | Projected curves cannot be dimensioned and have no Break Link; FreeCAD loses some projections when the source edge moves (re-project by hand) | High | M |
-| 3 | G-04 | timeline | After a big change to an early step a later step attached to a face or edge can lose it; the timeline names the step to re-pick (known-issues.md). Fusion keeps more of them | High | L |
+| 3 | G-04 | timeline | Narrowed 2026-12-22: later steps keep their face or edge after 60 big edits of an early step (12 lost something before: `edits_kept_check.py`). Left: a sketch on a face that is really gone turns red (Fusion warns and keeps it where it was); parts whose faces do not come from a sketch (imports) are still found by place and size only | Medium | M |
 | 4 | G-05 | joints | A drag pulls one joint at a time: no whole-mechanism drag solver | High | L |
 | 5 | G-09 | sketch | No Centerline line type | Medium | S |
 | 6 | G-10 | insert-export | Bodies inside a component come back as Body1, Body2 after a STEP round trip | Medium | S |
@@ -48,11 +47,8 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 16 | G-20 | drawings | No Arrange Dimensions | Medium | M |
 | 18 | G-22 | insert-export | An inserted design's own components come in flat | Medium | M |
 | 19 | G-23 | browser | Right-click menus of bodies and components lack Create Selection Set and Cut (Physical Material, Appearance, Remove Appearance Override, Properties, Opacity Control, Selectable/Unselectable, Move/Copy and Texture Map Controls are there since 0.1.0-beta.4.5.x); a sketch lacks Redefine Sketch Plane (parity-checklist.md, BROWSER) | Medium | M |
-| 20 | G-07 | timeline | An edit opened by a double-click in the 3D view does not roll the design back to the step (the view providers' `doubleClicked` opens the dialog directly, not through `taskui.edit_object`); it nearly always opens the last step, where nothing is rolled away. Edits from the timeline and the browser roll back, patterns included (narrowed 2026-10-22, `gaps_edit_rollback.py`) | Low | S |
 | 22 | G-25 | fillet | Radius points (variable fillet) take plain numbers, no formulas | Low | S |
 | 23 | G-26 | hole-thread | Three screw types in the fastener clearance tables | Low | S |
-| 24 | G-27 | patterns | Delete on one copy deletes only that copy (Fusion deletes the whole pattern) | Low | S |
-| 25 | G-28 | patterns | Undo of a marker roll before a step outside the bodies leaves the marker after it | Low | S |
 | 26 | G-29 | components | No "position pending" question | Low | S |
 | 27 | G-30 | shell-draft-scale | No non-uniform scale of a sketch | Low | S |
 | 28 | G-31 | surface | Surface Extrude All counts the bodies visible when the step was made | Low | S |
@@ -60,7 +56,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 30 | G-33 | insert-export | The decal's scale arrow has no value box | Low | S |
 | 31 | G-34 | inspect | Analyses other than Zebra refuse mesh bodies (only Zebra is documented for meshes) | Low | S |
 | 32 | G-35 | ui-shell | File menu: no Upload, New Design from File, Save As Latest, New Drawing Template, View submenu (show / hide panels, Reset to Default Layout); ViewCube: no Set Current View as Front / Reset Front | Low | S |
-| 34 | G-37 | timeline-browser | Groups cannot nest; no New Body command | Low | S |
 | 35 | G-38 | versions | No Move / Copy of whole folders; Get Latest updates every out-of-date reference at once; FreeCAD's Close All Documents still asks FreeCAD's question | Low | S |
 | 36 | G-88 | selection | Selection Tools: no Select by Size, no Select Boundary; Selection Filters: no Decals | Low | S |
 | 37 | G-90 | ui-shell | The marking menu's overflow list has no Find in Browser, Find in Window or Select Other; the sketch marking menu's has no Fix/Unfix | Low | S |
@@ -70,7 +65,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 44 | G-44 | sketch | Suppressing a Move also suppresses a sketch on its face | Low | M |
 | 45 | G-45 | fillet | Full Round only on a straight rib between parallel walls | Low | M |
 | 46 | G-46 | hole-thread | Taper threads (NPT / BSPT) are cosmetic only | Low | M |
-| 47 | G-47 | patterns | Compute Option Adjust only re-runs extrudes | Low | M |
 | 48 | G-48 | bodies | Move Object Faces: faces of one body per Move | Low | M |
 | 49 | G-49 | primitives | No snapping to edge midpoints or to points off the plane | Low | M |
 | 50 | G-50 | shell-draft-scale | Components are not scaled | Low | M |
@@ -189,3 +183,9 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   model with lamps by numbers; Ground Reflection, Object Shadow, Ambient Occlusion and a live
   Anti-Aliasing switch: `view_effects.py`; what still needs C++ is in `parity/ui-shell.md`), G-36 was
   closed already (browser right-click > Cycle Component Color), G-92 narrowed to Enter Full Screen.
+- **timeline, patterns** (2026-12-22, parity/timeline): G-01 (`deep_edit_pi5_case`, `deep_edit_flange`,
+  `deep_edit_motor_bracket`), G-04 narrowed (`lineage.py`, `some_picks.py`), G-07
+  (`view_edit_ui.py`, `gaps_double_click_view.py`), G-27, G-28 (was closed on 2026-12-18; now
+  checked: `timeline_parity_check.py`), G-47 (`pattern_adjust_*` models). G-37 was no gap: in Fusion "a
+  group cannot contain another group" (its API help for `TimelineGroups.add`, as quoted on
+  Autodesk's forum) and it has no New Body command (bodies come from Create's tools).
