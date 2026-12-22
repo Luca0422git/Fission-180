@@ -18,7 +18,7 @@ with a line from (10, 10) to (30, 10).
 8 Included curves: the same all along; picked again after the move: where the part is now.
 9 A sketch in the component itself: its curves move with it, and are the same for the part.
 10 Along Vector along a picked line, which is turned later; a corner gives no direction.
-11 Intersection Curve (sketch_cross.py): with a face, with a line of another sketch; everything it
+11 Intersection Curve (sketch_intersection.py): with a face, with a line of another sketch; everything it
    is made from changed; what cannot be; one curve deleted; saved and opened.
 12 A 3D line held on the plate by a constraint: the same rule.
 """
@@ -239,7 +239,7 @@ def crossing():
     """11 Intersection Curve."""
     from math import pi
 
-    from fission180 import extrude, sketch_cross, sketch_companions, sketch_surface_curves as ssc
+    from fission180 import extrude, sketch_intersection, sketch_companions, sketch_surface_curves as ssc
 
     doc, comp, _body, _base, plate, above = design()
     length = lambda o: sum(e.Length for e in o.Shape.Edges)
@@ -250,21 +250,16 @@ def crossing():
     flat = doc.addObject("Sketcher::SketchObject", "Flat")
     flat.addGeometry(Part.Circle(V(20, 20), V(0, 0, 1), 8))
     doc.recompute()
-    try:
-        sketch_cross.make(above, [(above, "Edge1")], [(front, "Edge1")])
-        check("11 refused: a sketch made later", False)
-    except ValueError as exc:
-        check("11 refused: a sketch made later", "made after this sketch" in str(exc), exc)
     above = doc.addObject("Sketcher::SketchObject", "Over")
     above.Placement.Base = V(0, 0, 30)
     above.addGeometry(Part.LineSegment(V(10, 10), V(30, 10)))
     above.addGeometry(Part.Circle(V(20, 20), V(0, 0, 1), 5))
     doc.recompute()
-    on_face = sketch_cross.make(above, [(above, "Edge2")], [(plate, top)])
+    on_face = sketch_intersection.make(above, [(above, "Edge2")], [(plate, top)])
     check("11 a circle on the plate's top", at(on_face, 15) and abs(length(on_face) - 10 * pi) < 1e-5,
           (heights(on_face), length(on_face)))
     check("11 it belongs to the sketch", sketch_companions.owner(on_face) is above)
-    both = sketch_cross.make(above, [(above, "Edge2")], [(front, "Edge1")])
+    both = sketch_intersection.make(above, [(above, "Edge2")], [(front, "Edge1")])
     check("11 a circle and a line of another sketch", at(both, 20) and abs(length(both) - 10 * pi) < 1e-5,
           (heights(both), length(both)))
     comp.Placement.Base = V(0, 0, 9)
@@ -275,21 +270,30 @@ def crossing():
     low, high = heights(both)
     check("11 the line made slanted", abs(low - 35) < 1e-3 and abs(high - 45) < 1e-3, (low, high))
     for what, curves, targets, words in (
-        ("both of one sketch", [(above, "Edge1")], [(above, "Edge2")], "same sketch"),
-        ("nothing there", [(front, "Edge1")], [(plate, top_face(plate.Shape, 0))], "do not meet"),
+        ("both of one sketch", [(above, "Edge1")], [(above, "Edge2")], "both curves are in"),
+        ("nothing there", [(front, "Edge1")], [(plate, top_face(plate.Shape, 0))], "do not cross"),
     ):
         before = len(doc.Objects)
         try:
-            sketch_cross.make(above, curves, targets)
+            sketch_intersection.make(above, curves, targets)
             check("11 refused: " + what, False)
         except ValueError as exc:
             check("11 refused: " + what, words in str(exc) and len(doc.Objects) == before, exc)
     try:
-        sketch_cross.make(above, [(above, "Edge2")], [(flat, "Edge1")])
+        sketch_intersection.make(above, [(above, "Edge2")], [(flat, "Edge1")])
         check("11 refused: parallel planes", False)
     except ValueError as exc:
-        check("11 refused: parallel planes", "parallel planes" in str(exc), exc)
-    two = sketch_cross.make(above, [(above, "Edge1"), (above, "Edge2")], [(front, "Edge1")])
+        check("11 refused: parallel planes", "face the same way" in str(exc), exc)
+    tilted = doc.addObject("Part::DatumPlane", "Tilted")
+    tilted.Placement = App.Placement(V(20, 0, 40), App.Rotation(V(0, 1, 0), 45))
+    doc.recompute()
+    on_plane = sketch_intersection.make(above, [(above, "Edge2")], [(tilted, "Plane")])
+    low, high = heights(on_plane)
+    check("11 a circle on a tilted plane", abs(low - 35) < 1e-3 and abs(high - 45) < 1e-3, (low, high))
+    tilted.Placement.Base = V(20, 0, 50)
+    doc.recompute()
+    check("11 the plane moved up", abs(heights(on_plane)[0] - 45) < 1e-3, (heights(on_plane), on_plane.State))
+    two = sketch_intersection.make(above, [(above, "Edge1"), (above, "Edge2")], [(front, "Edge1")])
     ssc.remove(above, two, [0])
     check("11 one of two deleted", len(two.Shape.Edges) == 1 and two.isValid(), len(two.Shape.Edges))
     path = os.path.join(tempfile.mkdtemp(), "cross.FCStd")

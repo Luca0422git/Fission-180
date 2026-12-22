@@ -6,6 +6,8 @@ Orthographic, Perspective, Set Current View as Home, Reset Home), Orthographic t
 not the marking menu of the 3D view; a right click on a see-through corner of the cube's
 square is the view's (marking menu). Perspective: the camera is a perspective one (ticked
 in the menu next time); Orthographic: back. From FRONT, Go Home: the isometric view.
+RIGHT, Set Current View as Front: the AI's front and top views and its picture, Named Views, the
+panes of Multiple Views and a drawing's base view all take that front; Reset Front.
 Ctrl+Alt+V hides the cube, again shows it. Switching to the Part Design workbench (Fission 180
 off): no Fission 180 cube, FreeCAD's own NaviCube is back; back to Fission 180: the other way."""
 
@@ -26,6 +28,9 @@ ENTRIES = [
     "Perspective with Ortho Faces",
     "Set Current View as Home",
     "Reset Home",
+    "Set Current View as Front",
+    "Set Current View as Top",
+    "Reset Front",
 ]
 
 
@@ -120,6 +125,48 @@ def go_home_done():
     h.check("Go Home turns to the isometric view", vc.turned(ISO) < 0.01, vc.describe())
 
 
+def right():
+    vc.click("right")
+
+
+def other_front():
+    h.check("at RIGHT", vc.looks_along((-1, 0, 0)), vc.describe())
+    result = vc.choose(["Set Current View as Front"], on="right")
+    h.check("Set Current View as Front chosen", result["ok"], result)
+
+
+def _ai(tool, args):
+    from fission180.ai import bridge
+
+    answer = bridge.call(tool, args, from_chat=True)
+    h.check("AI %s %s" % (tool, args), not answer.get("is_error"), str(answer)[:300])
+    return answer
+
+
+def ai_front():
+    """(In this order: each view starts from another one.)"""
+    from fission180 import drawing, viewcube_ui, viewports_ui
+
+    for name, way in (("top", (0, 0, -1)), ("left", (0, 1, 0)), ("front", (-1, 0, 0))):
+        _ai("set_view", {"orientation": name})
+        h.check("AI's %s is the cube's" % name, vc.looks_along(way), vc.describe())
+    _ai("set_view", {"orientation": "top"})
+    _ai("screenshot", {"view": "front", "width": 64, "height": 64})
+    h.check("AI's screenshot from the front", vc.looks_along((-1, 0, 0)), vc.describe())
+    _ai("set_view", {"orientation": "home"})
+    home = App.Rotation(*viewcube_ui.home_of(App.ActiveDocument)["rotation"])
+    h.check("AI's home is the cube's Home", vc.turned(home) < 0.01, vc.describe())
+    viewports_ui._turn(h.view(), "front")
+    h.check("Multiple Views: the front pane", vc.looks_along((-1, 0, 0)), vc.describe())
+    body = next(o for o in App.ActiveDocument.Objects if o.TypeId == "PartDesign::Body")
+    way, across = drawing.orientation_axes("Front", [body])
+    h.check("a drawing's base view", max(map(abs, map(float.__sub__, way, (1.0, 0.0, 0.0)))) < 1e-9, way)
+    h.check("...upright", abs(across[1] - 1) < 1e-9, across)
+    _ai("named_view", {"action": "delete", "name": "front"})
+    _ai("set_view", {"orientation": "front"})
+    h.check("front is the old one again", vc.looks_along((0, 1, 0)), vc.describe())
+
+
 def hide():
     from fission180 import shortcuts
 
@@ -173,6 +220,9 @@ h.run(
         orthographic_done,
         go_home,
         go_home_done,
+        right,
+        other_front,
+        ai_front,
         hide,
         hidden,
         shown,

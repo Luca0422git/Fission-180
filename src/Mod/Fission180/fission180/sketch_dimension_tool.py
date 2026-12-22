@@ -488,8 +488,10 @@ class Dimension(draw.DrawTool):
         if core.parallel(d1, d2):
             # the distance between them: from an end of the sketch's own line to the other
             line, other = (g1, g2) if g1 >= 0 else (g2, g1)
-            if line < 0:
-                return "both lines are fixed (axes or projected): pick a sketch line."
+            if line in (-1, -2):  # (a projected line to an axis: measured from the line's end)
+                line, other = other, line
+            if line in (-1, -2):
+                return "both lines are axes: pick a sketch line or a projected edge."
             centerlines = self._centerlines()
             if line in centerlines and other >= 0 and other not in centerlines:
                 line, other = other, line  # (the diameter: measured from the other line)

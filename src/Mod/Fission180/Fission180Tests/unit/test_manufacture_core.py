@@ -227,7 +227,7 @@ class Operations(unittest.TestCase):
 
     def env(self, parts=None, bottom=-6.0):
         heights = {"clearance": 15.0, "retract": 5.0, "feed": 5.0, "top": 0.0, "bottom": bottom}
-        return {"heights": heights, "parts": parts or [{"base": [[0, ["Face1"]]]}]}
+        return {"heights": heights, "parts": parts or [{"base": [[0, ["Face1"]]], "diameter": 8.5}]}
 
     def test_every_operation_has_defaults_and_a_plan(self):
         for kind, info in core.OPERATIONS.items():
@@ -277,7 +277,10 @@ class Operations(unittest.TestCase):
             "contour2d", linking={"ramp": "profile", "lead_in": False, "lead_out": False}
         )
         plain_ramp = core.engine_plan("contour2d", no_leads, self.env(parts[:1]))
-        self.assertEqual([d["module"] for d in plain_ramp[0]["dressups"]], ["RampEntry"])
+        # (Fission 180's own ramp: FreeCAD's dress-up takes the angle from the vertical)
+        self.assertEqual(plain_ramp[0]["dressups"], [])
+        self.assertEqual(plain_ramp[0]["ramps"]["kind"], "profile")
+        self.assertEqual(plain_ramp[0]["ramps"]["angle"], 2.0)
         self.assertNotIn("leads", plain_ramp[0])
         # going straight down Fission 180 makes the leads itself (manufacture_leads), tabs or
         # not: no FreeCAD lead dress-up, the leads' sizes on the part
@@ -502,10 +505,9 @@ class FieldsThatReachTheToolpath(unittest.TestCase):
 
     def test_the_feeds_reach_the_plan(self):
         ramped = self.options("pocket2d")  # (its default Ramp Type is Helix)
-        ramp = core.engine_plan("pocket2d", ramped, self.env())[0]["dressups"][0]
-        self.assertEqual(ramp["module"], "RampEntry")
-        self.assertEqual(ramp["props"]["RampFeedRate"], "Custom")
-        self.assertEqual(ramp["props"]["CustomFeedRate"], "90.000000 mm/min")
+        ramp = core.engine_plan("pocket2d", ramped, self.env())[0]
+        self.assertEqual(ramp["dressups"], [])
+        self.assertEqual((ramp["ramps"]["kind"], ramp["ramps"]["feed"]), ("helix", 90.0))
         contour = core.engine_plan("contour2d", self.options("contour2d"), self.env())[0]
         self.assertEqual(contour["leads"]["lead_feed"], 150.0)
         self.assertNotIn("ramp_feed", contour)

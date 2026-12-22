@@ -6,7 +6,7 @@ Fusion: SIMULATION > RESULTS (DEFORMATION, DISPLAY, Legend Min/Max, Slice Plane,
 
 ## What it does
 
-Show a solved study's results in the window as the RESULTS tab does, so the person (and render / screenshot) sees them; the part is fitted when this opens them. result: the legend's result; deformation (adjusted: Fusion's default, the largest movement drawn at 5 % of the model); mesh, undeformed_model (a ghost), loads, min_max: true / false; legend_range [min, max] or null (not for safety); slice {axis | normal, offset | point, flip, style clip | slice} or null; iso_surface: a value, true (half way) or null; animate true / false; compare: studies side by side on one scale; view: a standard view, fitted; finish true: Finish Results. Needs the window and refuses while the person has a dialog open; study_probe has the numbers without it. study: the study's id or name (create_study answers it; default the newest study).
+Show a solved study's results in the window as the RESULTS tab does, so the person (and render / screenshot) sees them; the part is fitted when this opens them. result: the legend's result; deformation (adjusted: Fusion's default, the largest movement drawn at 5 % of the model); mesh, wireframe, undeformed_model (a ghost), loads, min_max: true / false; legend_range [min, max] or null (not for safety); slice {axis | normal, offset | point, flip, style clip | slice} or null; iso_surface: a value, true (half way) or null; animate true / false; compare: studies side by side on one scale; view: a standard view, fitted; finish true: Finish Results. Needs the window and refuses while the person has a dialog open; study_probe has the numbers without it. study: the study's id or name (create_study answers it; default the newest study).
 
 ## Arguments
 
@@ -16,6 +16,7 @@ Show a solved study's results in the window as the RESULTS tab does, so the pers
 | `result` | `safety` \| `von_mises` \| `principal_1` \| `principal_3` \| `sxx` \| `syy` \| `szz` \| `sxy` \| `syz` \| `szx` \| `displacement` \| `dx` \| `dy` \| `dz` \| `strain` \| `strain_1` \| `strain_3` \| `exx` \| `eyy` \| `ezz` \| `contact_pressure` |  |  |  | the result the legend shows |
 | `deformation` | `undeformed` \| `actual` \| `adjusted_half` \| `adjusted` \| `adjusted_2` \| `adjusted_5` |  |  |  | how much the bend is drawn |
 | `mesh` | boolean |  |  |  | the element edges drawn |
+| `wireframe` | boolean |  |  |  | the result as coloured lines, no faces |
 | `undeformed_model` | boolean |  |  |  | the unloaded part drawn as a ghost |
 | `loads` | boolean |  |  |  | the loads and constraints drawn |
 | `min_max` | boolean |  |  |  | the min / max tags |

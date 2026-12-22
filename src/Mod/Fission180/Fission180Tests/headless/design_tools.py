@@ -1398,6 +1398,81 @@ SKETCH = [
     },
     {
         "tool": "create_curve_sketch",
+        "save": "auto",
+        "args": {
+            "plane": "XY",
+            "curves": [
+                {"line": [5, 5, 45, 5]},
+                {"line": [45, 5, 45, 25]},
+                {"line": [45, 25, 5, 25]},
+                {"line": [5, 25, 5, 5]},
+            ],
+        },
+    },
+    {
+        "tool": "sketch_autoconstrain",
+        "args": {"sketch": "$auto", "preview": True},
+        "contains": ["nothing is changed", "datum:"],
+    },
+    {
+        "tool": "sketch_autoconstrain",
+        "args": {"sketch": "$auto", "result": "symmetric"},
+        "expect": "error",
+        "contains": ["no symmetric result"],
+    },
+    {
+        "tool": "sketch_autoconstrain",
+        "args": {"sketch": "$auto", "result": "datum"},
+        "contains": ["Fully constrained"],
+    },
+    {
+        "tool": "sketch_autoconstrain",
+        "args": {"sketch": "$auto"},
+        "expect": "error",
+        "contains": ["fully constrained already"],
+    },
+    {
+        "tool": "create_curve_sketch",
+        "save": "side",
+        "args": {"plane": "XZ", "curves": [{"line": [0, 0, 20, 10]}]},
+    },
+    {
+        "tool": "create_curve_sketch",
+        "save": "above",
+        "args": {"plane": "XY", "curves": [{"line": [0, 0, 20, 20]}]},
+    },
+    {
+        "tool": "create_curve_sketch",
+        "save": "wire",
+        "args": {"plane": "YZ", "curves": [{"point": [0, 0]}]},
+    },
+    {
+        "tool": "sketch_project",
+        "args": {
+            "sketch": "$wire",
+            "kind": "intersection_curve",
+            "from_sketch": "$side",
+            "curves": [0],
+            "with_sketch": "$above",
+            "with_curves": [0],
+        },
+        "contains": ["1 3D curve"],
+    },
+    {
+        "tool": "sketch_project",
+        "args": {
+            "sketch": "$wire",
+            "kind": "intersection_curve",
+            "from_sketch": "$side",
+            "curves": [0],
+            "with_sketch": "$side",
+            "with_curves": [0],
+        },
+        "expect": "error",
+        "contains": ["another sketch"],
+    },
+    {
+        "tool": "create_curve_sketch",
         "save": "k6",
         "args": {"plane": "YZ", "offset": 10, "curves": [{"point": [0, 0]}]},
     },

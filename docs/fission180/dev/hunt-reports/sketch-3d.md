@@ -4,7 +4,7 @@
 
 Both lists are built. Open: "Not done, not confirmed" below. After merging, run
 `tools/fission180/make_ai_docs.py`: until then the checks of the AI's generated pages say they are out of
-date (`sketch_project` has two new kinds, `sketch_in_space` two new constraints, extrude's `to` takes a point).
+date (`sketch_project` has a new kind, `sketch_in_space` two new constraints, extrude's `to` takes a point).
 
 VR sketching has its own report: `vr-sketching.md`.
 
@@ -17,10 +17,10 @@ VR sketching has its own report: `vr-sketching.md`.
 | Symmetry between 3D curves | 3D Sketch on, CONSTRAINTS > Symmetry: two points (lines, arcs), then the plane's coloured square or a line | scenario `sketch3d_mirror` A |
 | Curvature at a 3D spline's end | CONSTRAINTS > Curvature: the spline, then the line it joins | `sketch3d_mirror` B; the finished edges' curvature measured in `sketch3d_constrain_check` 14 |
 | Extrude To Object on a point follows | Extrude, Extent To Object, click a 3D line's end or any corner; change it later | `extrude_point_check` (19), `sketch3d_mirror` C-D |
-| Intersection Curve (new) | CREATE > Project / Include: a circle here, Next, a slanted line of another sketch or a face | scenario `sketch_cross_spun` A-C, F; `surface_curves_follow_check` 11 |
-| Spun Profile (new) | CREATE > Project / Include: a block, Next, one of the sketch's axes; Finish, Revolve or Extrude its area | `sketch_cross_spun` D, F, G; `spun_profile_check` (24); `test_sketch_spun_core` |
-| Project to Surface shows its result before OK and takes a direction | Along Vector, Direction, click an edge | `sketch_cross_spun` E; `surface_curves_follow_check` 10 |
-| The AI connector does all of these | `sketch_project` kinds `intersection_curve`, `spun_profile`; `sketch_in_space` `symmetric`, `curvature`; extrude `to` `{"point": ..., "of": ...}` | the headless tool run |
+| Intersection Curve: a plane as what it meets | CREATE > Project / Include: a circle, Next, a construction plane | `surface_curves_follow_check` 11 |
+| Spun Profile (new) | CREATE > Project / Include: a block, Next, one of the sketch's axes; Finish, Revolve or Extrude its area | scenario `sketch_spun_profile`; `spun_profile_check` (24); `test_sketch_spun_core` |
+| Project to Surface shows its result before OK and takes a direction | Along Vector, Direction, click an edge | `sketch_spun_profile` E; `surface_curves_follow_check` 10 |
+| The AI connector does all of these | `sketch_project` kind `spun_profile`; `sketch_in_space` `symmetric`, `curvature`; extrude `to` `{"point": ..., "of": ...}` | the headless tool run |
 
 ### Fixed
 
@@ -36,6 +36,8 @@ VR sketching has its own report: `vr-sketching.md`.
 
 ### Closed already
 
+- Intersection Curve was built here and on `parity/sketch` at the same time. When merging `develop` the other one was
+  kept (it can be edited again, and designs may use it already); this branch's was taken out, its two extras moved over.
 - Include 3D Geometry and Isoparametric Curve have what Fusion's have, apart from the fixes above.
 - Offset of a curve on a face, or of 3D curves: Fusion has neither (Autodesk's help: flat sketch curves only).
 
@@ -164,7 +166,7 @@ tied 3D point, which is now the one on the origin; it skips that one.
 - The AI connector can draw and dimension 3D curves.
 - Symmetry and Curvature work between 3D curves.
 - Extrude To Object: a corner or the end of a line is followed when it moves.
-- New: Intersection Curve, the curve in space that two flat sketches describe.
+- Intersection Curve also takes a plane.
 - New: Spun Profile, the outline a part sweeps when it turns.
 - Project to Surface shows its result before OK, and Along Vector takes a direction you click.
 - Projected, included and isoparametric curves stay on the part when it changes, also in components that were moved.

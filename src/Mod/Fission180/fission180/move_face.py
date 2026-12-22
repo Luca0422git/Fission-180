@@ -13,7 +13,9 @@ Move step). Fission 180 does the same in two ways:
 Other faces (a fillet's round alone, a free-form face) are refused with the reason.
 
 Options are move.py's (move_type, dx/dy/dz, rx/ry/rz, pivot, axis, points...) plus
-  faces   (feature, ["FaceN", ...]): the faces, on the body's current end
+  faces       (feature, ["FaceN", ...]): the faces, on the body's current end
+  more_faces  [(feature, ["FaceN", ...]), ...]: faces of other bodies moved with them: each body
+              gets a Move step, kept together by MoveId as a Move of several bodies is (build_all)
 The step: "Move" in the timeline (Fission180Type "MoveFace", MoveFaceFeature), at the history
 marker of the faces' body; the movement is stored as a placement in design coordinates,
 like Fusion's Move feature. A value typed as a parameter or formula follows it, as for a
@@ -294,6 +296,65 @@ def _global_face(obj, name):
         if not place.isIdentity():
             face.transformShape(place.toMatrix(), True)
     return face
+
+
+def groups(options):
+    """[(source, names)] of the picked faces, one per body."""
+    found = [options.get("faces")] + list(options.get("more_faces") or [])
+    return [(g[0], list(g[1])) for g in found if g and g[1]]
+
+
+def with_groups(options, found):
+    """Put the picked faces [(source, names)] into the options."""
+    options["faces"] = found[0] if found else None
+    options["more_faces"] = list(found[1:])
+    return options
+
+
+def steps_of(step):
+    """Every step of a Move of faces (one per body), as they were made."""
+    same = getattr(step, "MoveId", "")
+    if not same:
+        return [step]
+    found = [
+        o for o in step.Document.Objects if is_move_face(o) and getattr(o, "MoveId", "") == same
+    ]
+    return sorted(found, key=lambda o: o.ID) or [step]
+
+
+def build_all(options, steps=None, name="Move"):
+    """The steps of a Move of faces of one or more bodies: made, or `steps` brought up to date
+    (a body added gets a step, one dropped loses its own). Returns them."""
+    options = move.with_defaults(options)
+    check(options)
+    alive = [s for s in steps or [] if bodies.alive(s)]
+    have = {bodies.body_of(s).Name: s for s in alive if bodies.body_of(s) is not None}
+    result = []
+    for source, names in groups(options):
+        body = bodies.body_of(source)
+        if body is None:
+            raise MoveFaceError("The faces must be faces of a body.")
+        one = dict(options, faces=(source, names), more_faces=[])
+        result.append(build(one, have.pop(body.Name, None), name))
+    for step in have.values():
+        remove(step)
+    same = next((s.MoveId for s in result if getattr(s, "MoveId", "")), "")
+    if len(result) > 1:
+        same = same or move.new_id()
+        for step in result:
+            if "MoveId" not in step.PropertiesList:
+                step.addProperty("App::PropertyString", "MoveId", "Move", "The Move it is part of", 4)
+            if step.MoveId != same:
+                step.MoveId = same
+    return result
+
+
+def read_all(feature):
+    """(options, steps) of a Move of faces, whichever of its steps is given."""
+    steps = steps_of(feature)
+    options = read(feature)
+    found = [read(step)["faces"] for step in steps]
+    return with_groups(options, [g for g in found if g]), steps
 
 
 def check(options):

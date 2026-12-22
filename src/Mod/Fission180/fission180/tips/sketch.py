@@ -526,23 +526,6 @@ TIPS = {
         ],
         "picture": "sketch_project_surface.png",
     },
-    "Fission180_SketchIntersectionCurve": {
-        "summary": "Make the one curve in space that two flat sketch curves describe, or that a "
-        "sketch curve cuts into faces.",
-        "what": "A sketch curve stands for the wall it makes square to its sketch. Where that wall "
-        "meets the faces, the plane or the wall of a curve in another sketch, the curve is made. "
-        "Draw a handle from the front and from above and get its path in space.",
-        "steps": [
-            "Click a curve of this sketch or another one, then Next (or Enter).",
-            "Click the faces, a plane, or a curve of a sketch that stands across the first.",
-            "OK (or Enter).",
-        ],
-        "tips": [
-            "Two curves of the same sketch, or of sketches that lie parallel, give no curve.",
-            "It follows when a curve or a face changes. Use it as the path of a Pipe or a Sweep.",
-        ],
-        "picture": "sketch_intersection_curve.png",
-    },
     "Fission180_SketchSpunProfile": {
         "summary": "Draw the outline a body sweeps when it is spun about an axis.",
         "what": "Works out how far the body reaches from the axis at every height and brings that "
@@ -573,6 +556,23 @@ TIPS = {
             "A click on another face moves the curves there.",
         ],
         "picture": "sketch_isocurve.png",
+    },
+    "Fission180_SketchIntersectionCurve": {
+        "summary": "Make the 3D curve where two sketch curves, or a sketch curve and a face, meet.",
+        "what": "Stretches a sketch curve straight out of its sketch and keeps the curve where it meets "
+        "a curve of another sketch, stretched the same way, or a face. A side view and a top view "
+        "of a bent wire give the wire: a path for Sweep or Pipe.",
+        "steps": [
+            "Draw the two views in two sketches on planes at an angle, then open a third sketch.",
+            "Click the curves of the first sketch, then Next (or Enter).",
+            "Click the curves of the other sketch, faces or a plane.",
+            "Click OK or press Enter.",
+        ],
+        "tips": [
+            "The curve follows both sketches when they change.",
+            "Double-click Intersection Curves in the browser to change what was picked.",
+        ],
+        "picture": "sketch_intersection_curve.png",
     },
     "Fission180_SketchDimension": {
         "summary": "Set a size: click a line, circle or two things, place it, type the value.",
@@ -849,7 +849,37 @@ TIPS = {
         "tips": [],
         "picture": "sketch_symmetry.png",
     },
+    "Fission180_SketchAutoConstrain": {
+        "summary": "Find the constraints and dimensions a sketch still misses, and add them in one go.",
+        "what": "Looks at what you drew (corners, level lines, smooth joints, rows of holes) and offers "
+        "one or more results that pin the sketch down. Each says how many constraints and "
+        "dimensions it adds; the lit one is drawn, and nothing changes until OK.",
+        "steps": [
+            "Draw the shape, then click AutoConstrain in the CONSTRAINTS menu.",
+            "Click a result to see its sizes on the sketch.",
+            "Click a point of the sketch to measure from it (the datum), or keep the origin.",
+            "Click OK or press Enter; then change any size you like.",
+        ],
+        "tips": [
+            "Lines not quite level? Tick Modify Geometry and set how far they may move.",
+            "A spline stays free: give it a size, or use Fix.",
+        ],
+        "picture": "sketch_autoconstrain.png",
+    },
     # ------------------------------------------------------------------ FINISH SKETCH
+    "Fission180_FinishAutoConstrain": {
+        "summary": "Give the sketch what it still misses, then close it.",
+        "what": "Runs AutoConstrain, and closes the sketch with its OK. Use it when a drawing is ready "
+        "and you want its sizes to stay put before you extrude it.",
+        "steps": [
+            "Click the result you want.",
+            "Click OK or press Enter: it is added and the sketch closes.",
+        ],
+        "tips": [
+            "When nothing is missing it is the same as Finish Sketch.",
+        ],
+        "picture": "sketch_autoconstrain.png",
+    },
     "Fission180_FinishSketch": {
         "summary": "Close the sketch and go back to the 3D model.",
         "what": "Ends the sketch, also with a tool still running, and turns the view back. "

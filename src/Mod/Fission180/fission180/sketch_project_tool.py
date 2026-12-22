@@ -4,8 +4,8 @@ projection type, OK (the result: sketch_project.ProjectedCurves). The curves sho
 both are picked. Along Vector goes along the sketch's normal, or along what is picked with the
 panel's Direction button: an edge, a line of a sketch, an axis, a flat face or a plane.
 
-Intersection Curve and Spun Profile (sketch_cross_tools.py) are the same two steps with
-other picks: they build on this class and its panel.
+Intersection Curve (sketch_intersection_ui.py) and Spun Profile (sketch_spun_ui.py) are the same
+two steps with other picks: they build on this class.
 
 The picking runs on Fission 180's sketch handler (sketch_draw.DrawTool): a click on a face
 of a body adds it (again: removes it); after Next (or Enter) a click on a curve of the

@@ -109,6 +109,7 @@ KINDS = {
     "rigid_group": ("Rigid Group", "rigid_group"),
     "position": ("Position", "position"),
     "motion_link": ("Motion Link", "motion_link"),
+    "tangent": ("Tangent Relationship", "tangent_relationship"),
     "other": ("Feature", "workspace_design"),
 }
 
@@ -217,11 +218,13 @@ KIND_BY_FISSION180_TYPE = {
     "RigidGroup": "rigid_group",
     "Position": "position",
     "MotionLink": "motion_link",
+    "Tangent": "tangent",
     "BaseFeature": "base",
     "Remove": "remove",
     "Align": "align",
     "SilhouetteSplit": "silhouette_split",
     "MoveFace": "move",  # Move/Copy of faces (modify-2, move_face.py)
+    "MirroredPart": "mirror",  # a mirrored component pasted into another design (mirrored_part.py)
     "SketchScale": "scale",  # Scale of sketches (modify-2, scale.py)
 }
 
@@ -249,6 +252,7 @@ NON_SOLID_KINDS = {
     "rigid_group",
     "position",
     "motion_link",
+    "tangent",
     "component_move",
 }
 

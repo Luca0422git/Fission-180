@@ -29,6 +29,10 @@ WHAT = {
     "plane": "the plane",
     "curved": "the curved face",
     "sloped": "the sloped face",
+    "edge": "the edge",
+    "middle": "the middle of the edge",
+    "sketch point": "the sketch point",
+    "sketch line": "the sketch line",
 }
 
 

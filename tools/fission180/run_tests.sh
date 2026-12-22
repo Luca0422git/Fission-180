@@ -15,7 +15,7 @@
 #                               [--only unit|golden|headless|sim|recognize|speed|gui|gui-base|scenarios|base]
 #                               [--scenario NAME[,NAME...]]   (files of Fission180Tests/gui/
 #                                                   scenarios, each in a fresh profile)
-#                               [--shard K/N]       (every N-th scenario, from the K-th)
+#                               [--shard K/N]       (the K-th of N shares of the scenarios)
 #                               [--repeat N]        (the scenarios N times each)
 #                               [--stress]          (on a slow machine on purpose)
 #
@@ -27,8 +27,8 @@
 #            gui-base = the smoke test, the journey and the restart only;
 #            speed = the AI tools timed on three big designs (not in base: about 15 minutes;
 #            FISSION180_SPEED_DESIGNS=relic,brep,assembly picks some)
-# --shard    splits the scenarios over N runs (CI runs them side by side): 1/4 runs the
-#            1st, 5th, 9th... scenario in name order, 2/4 the 2nd, 6th... (N runs cover all)
+# --shard    splits the scenarios over N runs that take about the same time (CI runs them side
+#            by side; scenario_shares.py says which scenario is in which; N runs cover all)
 # --repeat   runs each scenario N times in a row (a fresh profile each time) and prints how
 #            often each passed: a race shows up as a scenario that passes only sometimes
 # --stress   the GUI tests on a slow machine on purpose: FreeCAD and its X server pinned to
@@ -39,7 +39,7 @@
 #
 # FreeCAD runs with a throw-away user profile, so your own FreeCAD settings are untouched.
 set -uo pipefail
-LC_COLLATE=C  # the same scenario order everywhere (--shard relies on it)
+LC_COLLATE=C  # the same scenario order everywhere
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 FREECAD_DIR="${REPO}/.fission180-cache/freecad"
@@ -160,14 +160,9 @@ fi
 
 run_unit() {
     echo "== [Fission 180] unit tests"
-    (cd "${MODULE}" && python3 -m unittest discover -s Fission180Tests/unit -v) > "${OUT}/unit.log" 2>&1
-    local rc=$?
-    tail -3 "${OUT}/unit.log"
-    if [ $rc -ne 0 ]; then
-        # The failures themselves, so a CI log says which test failed and why
-        sed -n '/^======/,/^Ran [0-9]* tests/p' "${OUT}/unit.log" | head -200
-        FAILED+=("unit")
-    fi
+    # several files at a time; it prints the failures themselves, so a CI log says which test
+    # failed and why (unit.log has everything)
+    python3 "${REPO}/tools/fission180/unit_parallel.py" --log "${OUT}/unit.log" || FAILED+=("unit")
 }
 
 need_freecad() {
@@ -468,13 +463,21 @@ stop_stress() {
 run_scenarios() {
     echo "== [Fission 180] GUI scenarios"
     need_freecad scenarios || return
-    local dir="${MODULE}/Fission180Tests/gui/scenarios" file name index=0 round rc
+    local dir="${MODULE}/Fission180Tests/gui/scenarios" file name round rc share=""
     local -a chosen=()
+    if [ "${SHARD_COUNT}" -gt 1 ]; then
+        # shares that take about the same time (no share: a broken split must not pass)
+        share="$(python3 "${REPO}/tools/fission180/scenario_shares.py" "${SHARD_INDEX}/${SHARD_COUNT}")"
+        if [ -z "${share}" ]; then
+            echo "== [Fission 180] the scenarios could not be divided (scenario_shares.py)"
+            FAILED+=("scenarios (not divided)")
+            return
+        fi
+    fi
     for file in "${dir}"/*.py; do
         name="$(basename "${file}" .py)"
         [ "${name}" = "__init__" ] && continue
-        index=$((index + 1))
-        [ $(((index - 1) % SHARD_COUNT + 1)) -ne "${SHARD_INDEX}" ] && continue
+        [ -n "${share}" ] && ! grep -qxF "${name}" <<< "${share}" && continue
         # --scenario a,b,c: those, in name order
         [ -n "${SCENARIO:-}" ] && [[ ",${SCENARIO}," != *",${name},"* ]] && continue
         chosen+=("${file}")
