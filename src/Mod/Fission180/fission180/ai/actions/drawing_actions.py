@@ -374,7 +374,7 @@ def _material_note(bodies):
 def _table_corner(page, layout, side):
     """The top left corner of a table placed without `at`: on empty paper, near the top left
     or right; the notes and dimensions count as covered too."""
-    from ... import drawing, drawing_check
+    from ... import drawing_check
 
     tw, th = layout["width"], layout["height"]
     x0, _y0, x1, y1 = _area(page)
