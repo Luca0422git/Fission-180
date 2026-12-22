@@ -42,7 +42,7 @@ IGES_EXTENSIONS = (".iges", ".igs")
 CAD_EXTENSIONS = STEP_EXTENSIONS + IGES_EXTENSIONS
 # File > Open (and Home's Open) of a mesh file: a new design holding it as a mesh body (Fusion
 # opens an uploaded STL or OBJ as a design; insert / export hunt, 2026-12-18: they were refused)
-MESH_EXTENSIONS = (".stl", ".obj", ".3mf")
+MESH_EXTENSIONS = (".stl", ".obj", ".3mf", ".ply")
 DESIGN_EXTENSION = ".fcstd"
 NOT_READ = {
     ".sat": "SAT (ACIS) files need Autodesk's or Spatial's kernel; FreeCAD cannot read them. "
@@ -88,7 +88,7 @@ def file_kind(path):
         raise ExchangeError(NOT_READ[ext])
     raise ExchangeError(
         "Fission 180 opens designs (.FCStd), STEP (.step, .stp), IGES (.iges, .igs) and mesh "
-        "(.stl, .obj, .3mf) files%s." % ((", not %s" % ext) if ext else "")
+        "(.stl, .obj, .3mf, .ply) files%s." % ((", not %s" % ext) if ext else "")
     )
 
 

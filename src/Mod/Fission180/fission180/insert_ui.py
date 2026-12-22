@@ -28,7 +28,7 @@ FILE_PICKER = None
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 
 FILTERS = {
-    "mesh": "Mesh files (*.stl *.obj *.3mf *.STL *.OBJ *.3MF);;All files (*)",
+    "mesh": "Mesh files (*.stl *.obj *.3mf *.ply *.STL *.OBJ *.3MF *.PLY);;All files (*)",
     "step": "STEP and IGES files (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS);;"
     "All files (*)",
     "svg": "SVG files (*.svg *.SVG);;All files (*)",
@@ -1922,7 +1922,7 @@ class _Command:
 
 class InsertMeshCommand(_Command):
     text = "Insert Mesh"
-    tip = "An STL, OBJ or 3MF file as a mesh body"
+    tip = "An STL, OBJ, 3MF or PLY file as a mesh body"
     icon = "insert_mesh"
 
     def run(self):

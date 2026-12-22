@@ -523,7 +523,7 @@ def import_file(ctx, args):
                     os.path.basename(path),
                 ),
             ), (made.top.Name if made.top is not None else None)
-        if ext in (".stl", ".obj", ".3mf"):
+        if ext in insert.MESH_EXTENSIONS:
             mesh = insert.read_mesh(path)
             # a 3MF names its unit and comes in at it (unit, often "mm" by habit, would make
             # a 3MF in inches 25.4 times too small); STL / OBJ count in unit
@@ -531,8 +531,8 @@ def import_file(ctx, args):
             obj = insert.make_mesh_body(doc, mesh, path, unit, label=label)
             reports.append(lambda: _mesh_notes(path, mesh, unit))
             return (
-                "Inserted %s as a mesh body (%d triangles)."
-                % (os.path.basename(path), mesh.CountFacets),
+                "Inserted %s as a mesh body (%d triangles).%s"
+                % (os.path.basename(path), mesh.CountFacets, insert.where_it_is(obj)),
                 obj.Name,
             )
         if ext == ".dxf":

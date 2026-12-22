@@ -1577,7 +1577,7 @@ TIPS = {
         "picture": "solid_insert_dxf.png",
     },
     "Fission180_InsertMesh": {
-        "summary": "Brings an STL, OBJ or 3MF file in as a mesh body.",
+        "summary": "Brings an STL, OBJ, 3MF or PLY file in as a mesh body.",
         "what": "Set the Unit Type the file was made in, place it (Center, Move to Ground, the "
         "arrows), then OK. A mesh is triangles: use Convert Mesh (MESH tab) to make it a solid "
         "you can model on.",

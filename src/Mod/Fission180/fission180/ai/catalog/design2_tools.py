@@ -877,7 +877,7 @@ COVERAGE = {
         "Canvas": "canvas",
         "Insert SVG": "insert_svg",
         "Insert DXF": "import_file (.dxf) / insert_svg (.dxf, placed)",
-        "Insert Mesh": "import_file (.stl / .obj / .3mf)",
+        "Insert Mesh": "import_file (.stl / .obj / .3mf / .ply)",
         "Insert Component": "import_file (.FCStd: a linked component)",
         "Insert Derive": "derive (source)",
         "Insert STEP": "import_file (.step / .iges)",

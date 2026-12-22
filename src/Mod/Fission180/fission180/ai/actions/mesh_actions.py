@@ -61,7 +61,7 @@ def mesh_body(ctx, ident):
             return found[0]
         if not found:
             raise UserError(
-                "This design has no mesh body: import_file an STL, OBJ or 3MF file, or "
+                "This design has no mesh body: import_file an STL, OBJ, 3MF or PLY file, or "
                 "tessellate a solid body, first."
             )
         raise UserError(

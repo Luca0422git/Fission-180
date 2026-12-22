@@ -42,7 +42,7 @@ TYPE_CONVERT = "ConvertMesh"
 TYPE_STEP = "InsertSTEP"
 TYPE_CANVAS = "Canvas"
 
-MESH_EXTENSIONS = (".stl", ".obj", ".3mf")
+MESH_EXTENSIONS = (".stl", ".obj", ".3mf", ".ply")  # (Fusion takes no PLY; 3D scanners write it)
 STEP_EXTENSIONS = (".step", ".stp")
 IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff")
 
@@ -188,7 +188,7 @@ READ_NOTE = {"text": "", "path": None}
 
 
 def read_mesh(path):
-    """The triangles of an STL / OBJ / 3MF file, in the file's own numbers. Triangles with a
+    """The triangles of an STL / OBJ / 3MF / PLY file, in the file's own numbers. Triangles with a
     corner that is no number are left out, and a binary STL that stops early (a download that
     broke off) gives the whole triangles in it: READ_NOTE says so."""
     import Mesh
@@ -198,7 +198,7 @@ def read_mesh(path):
         raise InsertError("The file was not found: %s" % (path or "(no file)"))
     ext = os.path.splitext(path)[1].lower()
     if ext not in MESH_EXTENSIONS:
-        raise InsertError("Choose an STL, OBJ or 3MF file (%s is not one)." % (ext or "no ending"))
+        raise InsertError("Choose an STL, OBJ, 3MF or PLY file (%s is not one)." % (ext or "no ending"))
     mesh, failed = _read_here(path, ext), None
     if mesh is None:
         try:
@@ -224,7 +224,7 @@ def read_mesh(path):
 
 
 def _read_here(path, ext):
-    """A 3MF, or an OBJ with what FreeCAD's reader leaves out (mesh_files_core), as a mesh; None:
+    """A 3MF, a PLY, or an OBJ with what FreeCAD's reader leaves out (mesh_files_core), as a mesh; None:
     FreeCAD reads it (also a file this reader cannot make sense of)."""
     if ext == ".stl":
         return None
@@ -237,6 +237,8 @@ def _read_here(path, ext):
         if ext == ".3mf":
             points, facets, facts = mesh_files_core.read_3mf(path)
             _FACTS_3MF.update(key=_file_key(path), facts=facts)
+        elif ext == ".ply":
+            points, facets = mesh_files_core.read_ply(path)
         else:
             with open(path, "rb") as handle:
                 if not mesh_files_core.obj_needs_care(handle.read()):
@@ -251,6 +253,8 @@ def _read_here(path, ext):
         corners = points[facets].reshape(-1, 3).tolist()
         return Mesh.Mesh(corners)
     except Exception as exc:
+        if ext == ".ply" and isinstance(exc, mesh_files_core.FileError):
+            raise InsertError("The PLY file could not be read: %s." % exc)
         log("Insert Mesh: %s is read by FreeCAD instead (%s)" % (os.path.basename(path), exc))
         return None
 
@@ -426,6 +430,22 @@ def size_hint(size):
     if longest > ODD_SIZES[1]:
         return "That is very big: if it should be smaller, choose another Unit Type."
     return ""
+
+
+def where_it_is(obj):
+    """" It is 60 x 40 x 35 mm." for the AI's import answer, with size_hint's words and how far
+    from the origin a scan sits (scanners count from their own zero)."""
+    lo, hi = placed_bounds(obj)
+    size = [b - a for a, b in zip(lo, hi)]
+    text = " It is %s mm." % " x ".join("%.4g" % s for s in size)
+    if size_hint(size):
+        text += " " + size_hint(size).replace("choose another Unit Type", "import it with another unit")
+    away = max(max(abs(a), abs(b)) for a, b in zip(lo, hi))
+    if away > 10.0 * max(size):
+        text += " It sits far from the origin, about (%s): move_copy brings it back." % ", ".join(
+            "%.5g" % ((a + b) / 2.0) for a, b in zip(lo, hi)
+        )
+    return text
 
 
 def transformed_mesh(mesh, scale=1.0, flip=False):

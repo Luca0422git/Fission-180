@@ -283,7 +283,7 @@ INSERT = group(
             "Insert Mesh",
             "Fission180_InsertMesh",
             "insert_mesh",
-            note="An STL, OBJ or 3MF file as a mesh body.",
+            note="An STL, OBJ, 3MF or PLY file as a mesh body.",
         ),
         SEP,
         item(

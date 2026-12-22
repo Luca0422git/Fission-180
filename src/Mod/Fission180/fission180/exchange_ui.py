@@ -19,9 +19,9 @@ OPEN_PICKER = None
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 OPEN_FILTER = (
     "Designs, CAD and mesh files (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES "
-    "*.IGS *.stl *.STL *.obj *.OBJ *.3mf *.3MF);;Designs (*.FCStd *.fcstd);;STEP files (*.step "
+    "*.IGS *.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY);;Designs (*.FCStd *.fcstd);;STEP files (*.step "
     "*.stp *.STEP *.STP);;IGES files (*.iges *.igs *.IGES *.IGS);;Mesh files (*.stl *.STL *.obj "
-    "*.OBJ *.3mf *.3MF);;All files (*)"
+    "*.OBJ *.3mf *.3MF *.ply *.PLY);;All files (*)"
 )
 
 
@@ -127,7 +127,7 @@ def open_file(path):
 
 
 def _open_mesh(path):
-    """An STL / OBJ / 3MF file as a new, unsaved design named after it: one mesh body, made as
+    """An STL / OBJ / 3MF / PLY file as a new, unsaved design named after it: one mesh body, made as
     Insert Mesh makes it (a 3MF at the unit it names, an STL / OBJ at the design's unit), so
     it is one "Insert Mesh" step in the timeline whose dialog (double-click) changes its Unit
     Type, Flip Up Direction and place."""
@@ -202,7 +202,7 @@ class OpenCommand:
         return {
             "MenuText": "Open",
             "ToolTip": "Open a design, a STEP / IGES file as a new design with its components, or "
-            "an STL / OBJ / 3MF file as a new design with a mesh body",
+            "an STL / OBJ / 3MF / PLY file as a new design with a mesh body",
             "Pixmap": ui_icon_path("qa_open"),
         }
 
