@@ -710,6 +710,7 @@ def while_command(entries):
 
 
 MENUS = {
+    "form_body": ["Rename", "Delete", "-", "Show/Hide", "Find in Window"],  # form_browser_ui
     "selection_set": ["Update Selection Set", "-", "Rename", "Delete"],
     "document": [
         "Activate",

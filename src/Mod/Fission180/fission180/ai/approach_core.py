@@ -69,6 +69,7 @@ CATEGORY_WORKSPACE = {
     "create": "design",
     "modify": "design",
     "surface": "design",
+    "form": "design",
     "mesh": "design",
     "sheet_metal": "design",
     "plastic": "design",
@@ -240,6 +241,8 @@ GOALS = (
     ("a round part, turned part, knob, shaft, revolve around an axis", ("revolve",)),
     ("a shape along a path, sweep", ("sweep",)),
     ("blend between shapes, loft, transition", ("loft",)),
+    ("a free, organic, sculpted, ergonomic shape, T-spline, form, push and pull like clay, computer mouse",
+     ("create_form", "edit_form", "get_form")),
     ("ribs, webs, stiffeners", ("rib", "web")),
     ("sketch, draw a profile, outline", ("create_sketch", "add_to_sketch", "create_curve_sketch")),
     ("extrude a sketch, give it thickness, pocket, cut through", ("extrude", "press_pull")),
@@ -1037,7 +1040,9 @@ _SHAPE_HINTS = (
      "a hollow part: a solid block, then shell"),
     (("swept", "sweep", "along a path", "along an arc*", "along a curve*"), "sweep",
      "one profile along a path"),
-    (("handle", "organic", "ergonomic", "smooth", "transition", "loft*"), "loft",
+    (("t spline*", "tspline*", "sculpt*", "organic", "form workspace", "free ?form", "like clay",
+      "computer mouse", "pebble"), "create_form", "a free shape: a form, pushed and pulled from few faces"),
+    (("handle", "ergonomic", "smooth", "transition", "loft*"), "loft",
      "a smooth shape: loft between profiles or sweep along a path"),
     (("shelled", "shell"), "shell", "hollow: shell, after the shape is whole"),
     (("thread", "threaded", "tapped"), "thread", "real threads"),
@@ -2053,8 +2058,6 @@ UNAVAILABLE = (
       "(?! (?:cover|case|box|holder|mount|housing|enclosure|bracket|stand|tray))"),
      "Fission 180 has no electronics "
      "workspace: model the board's outline as a part."),
-    (("t spline*", "tspline*", "sculpt*", "form workspace"), "Fission 180 has no T-spline FORM "
-     "workspace: loft, sweep and surface tools make smooth shapes."),
     ((".f3d", "f3d file", "fusion file"), "Fusion's .f3d files cannot be opened (a closed "
      "format): export STEP from Fusion and import_file it."),
 )  # fmt: skip

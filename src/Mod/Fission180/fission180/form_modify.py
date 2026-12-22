@@ -1,0 +1,446 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Form > MODIFY: all its tools under one name, and their entries of the FORM tab (no Qt; FreeCAD only
+where a tool looks at a body of the design).
+
+Each is `tool(cage, picks, numbers) -> (Cage, {"points": [...], "edges": [...], "faces": [...]})`:
+the new cage and what is picked after it; the cage it got stays as it was. What cannot be done
+raises FormError with a sentence for the person. How Fusion does each:
+docs/fission180/parity/form-modify.md."""
+
+import numpy as np
+
+from . import form_cage as fc, form_tools as ft
+from .form_modify_base import picked
+from .form_modify_edges import (
+    bevel_edge, crease, freeze, slide_edge, thicken, uncrease, unfreeze)  # fmt: skip
+from .form_modify_join import (
+    bridge, delete, erase_and_fill, fill_hole, merge_edge, unweld_edges, weld_vertices)  # fmt: skip
+from .form_modify_lines import insert_edge, insert_point, subdivide
+from .form_modify_shape import (
+    Triangles, cylindrify, flatten, interpolate, match, pull, smooth, straighten)  # fmt: skip
+
+__all__ = [
+    "Triangles", "bevel_edge", "bridge", "crease", "cylindrify", "delete", "erase_and_fill",
+    "fill_hole", "flatten", "freeze", "insert_edge", "insert_point", "interpolate", "match",
+    "merge_edge", "pull", "slide_edge", "smooth", "straighten", "subdivide", "thicken", "uncrease",
+    "unfreeze", "unweld_edges", "weld_vertices"]  # fmt: skip
+
+MODES = ("Simple", "Exact")
+KINDS = ("Control Points", "Surface Points")
+FILLS = ("Reduced Star", "Fill Star", "Collapse")
+
+
+def _kind(values):
+    return "surface" if values["kind"] == KINDS[1] else "control"
+
+
+def _still_alike(given):
+    """After a tool with several boxes: symmetries the form no longer has are dropped."""
+    cage, after = given
+    if cage.symmetry:
+        from . import form_symmetry
+
+        cage = form_symmetry.kept(cage)
+    return cage, after
+
+
+def _tool(key, needs, options, run, **more):
+    ft.TOOLS[key] = ft.Tool(ft.TITLES[key], needs, options, run, **more)
+
+
+# -------------------------------------------------------------------- lines and faces
+_tool("InsertEdge", ["edges"], [
+    ft.choice("mode", "Insertion Mode", MODES),
+    ft.choice("side", "Insertion Side", ("Single", "Both")),
+    ft.number("at", "Insertion Location", 0.5, unit="", low=-1, high=1,
+              tip="A part of the way to the neighbouring edge; below 0: on the other side"),
+], lambda c, p, v, _x: insert_edge(c, p["edges"], v["at"], v["side"].lower(), v["mode"].lower()))  # fmt: skip
+
+_tool("Subdivide", ["faces"], [
+    ft.choice("mode", "Insert Mode", MODES),
+    ft.count("length", "Length Faces", 2, high=20),
+    ft.count("width", "Width Faces", 2, high=20),
+], lambda c, p, v, _x: subdivide(c, p["faces"], v["length"], v["width"], v["mode"].lower()))  # fmt: skip
+
+
+def places_in_order(cage, picks, places=()):
+    """insert_point's places from picked edges and points: where each edge was clicked (places: the
+    clicks in their order, ("edges", edge, at) or ("points", point, 0)), else its middle. Without the
+    order, the next one is always one that shares a face with the last."""
+    todo = [("edges", fc.edge(*e), 0.5) for e in picks["edges"]] + [("points", p, 0) for p in picks["points"]]
+    names = [t[:2] for t in todo]
+    clicked = [tuple(t) for t in places if tuple(t)[:2] in names]
+    if sorted(map(repr, names)) == sorted(repr(t[:2]) for t in clicked):
+        todo = clicked
+    elif len(todo) > 2 and picks["points"] and picks["edges"]:
+        at, edges = cage.around(), cage.edges()
+        faces = [set(edges.get(t[1], ())) if t[0] == "edges" else set(at[t[1]]) for t in todo]
+        order = [min(range(len(todo)), key=lambda i: sum(bool(faces[i] & f) for f in faces))]
+        while len(order) < len(todo):
+            left = [i for i in range(len(todo)) if i not in order]
+            order.append(next((i for i in left if faces[i] & faces[order[-1]]), left[0]))
+        todo = [todo[i] for i in order]
+    ends = {}
+    for e in cage.edges():
+        for p in e:
+            ends.setdefault(p, e)
+    return [(t[1], t[2]) if t[0] == "edges" else (ends[t[1]], float(ends[t[1]][1] == t[1])) for t in todo]
+
+
+class Clicks:
+    """Insert Point's clicks: remembers the ray of each and, once the dialog has the edge it met,
+    where along the edge that was (its middle takes hold, as in Fusion)."""
+
+    def __init__(self, panel):
+        self.panel, self.ray, self.places = panel, None, []
+
+    def clicked(self, origin, way):
+        self.ray = np.array(origin, dtype=float).reshape(3), np.array(way, dtype=float).reshape(3)
+        return False  # (the click picks the edge)
+
+    def moved(self, _origin, _way):
+        return False
+
+    def update(self):
+        picks = self.panel.picks()
+        now = [("edges", e) for e in picks["edges"]] + [("points", p) for p in picks["points"]]
+        places = [t for t in self.places if t[:2] in now]
+        for kind, one in now:
+            if (kind, one) not in [t[:2] for t in places]:
+                places.append((kind, one, self._along(one) if kind == "edges" else 0))
+        if places != self.places:
+            self.places = places
+            self.panel.values["places"] = tuple(places)
+            self.panel.schedule()
+
+    def _along(self, e):
+        look = self.panel.session.base.look
+        if self.ray is None or look is None or e not in look.chain_of:
+            return 0.5
+        origin, way = self.ray
+        line = look.points[look.chain_of[e]]
+        fine = np.linspace(0, len(line) - 1, 40 * (len(line) - 1) + 1)
+        spots = np.stack([np.interp(fine, np.arange(len(line)), line[:, d]) for d in range(3)], axis=1)
+        off = np.linalg.norm(np.cross(spots - origin, way / np.linalg.norm(way)), axis=1)
+        at = float(fine[int(np.argmin(off))]) / (len(line) - 1)
+        return 0.5 if abs(at - 0.5) < 0.06 else min(max(at, 0.02), 0.98)
+
+    def remove(self):
+        pass
+
+
+_tool("InsertPoint", [ft.Need(("edges", "points"), least=2, prompt="Click places on edges, one after another")], [
+    ft.choice("mode", "Insertion Mode", MODES),
+    ft.Option("places", "", "check", False, shown=lambda _values: False),
+], lambda c, p, v, _x: insert_point(c, places_in_order(c, p, v["places"] or ()), v["mode"].lower()),
+    handles=Clicks, symmetric=False)  # fmt: skip
+
+
+# -------------------------------------------------------------------- joining and opening
+_tool("MergeEdge", [ft.Need("edges", "Edge Group One", "group one"),
+                    ft.Need("edges", "Edge Group Two", "group two")], [
+    ft.check("creases", "Maintain Crease Edges"),
+], lambda c, p, v, _x: _still_alike(merge_edge(c, p["group one"]["edges"], p["group two"]["edges"],
+                                               v["creases"])))  # fmt: skip
+
+
+def _side(picks):
+    return {k: picks[k] for k in ("faces", "edges") if picks[k]}
+
+
+def _bridge(cage, picks, values, _context):
+    curve = np.array(line_through(picks["curves"])[0]) if picks["curves"] else None
+    return _still_alike(bridge(cage, _side(picks["side one"]), _side(picks["side two"]), values["faces"],
+                               values["twists"], curve, values["shift"], values["creases"]))  # fmt: skip
+
+
+_tool("Bridge", [ft.Need(("faces", "edges"), "Side One", "side one"),
+                 ft.Need(("faces", "edges"), "Side Two", "side two"),
+                 ft.Need("curves", "Follow Curve", "follow", least=0, prompt="Select a curve (optional)")], [
+    ft.count("faces", "Faces", 1, high=200, tip="How many faces lie between the two sides"),
+    ft.count("twists", "Twists", 0, low=-20, high=20, tip="Whole turns on the way"),
+    ft.count("shift", "Start Edge", 0, low=-1000, high=1000,
+             tip="Turns which edge of one side meets which of the other"),
+    ft.check("creases", "Maintain Crease Edges", True),
+], _bridge)  # fmt: skip
+
+_FILL = [
+    ft.choice("mode", "Fill Hole Mode", FILLS),
+    ft.check("weld", "Weld Center Vertices", True, shown=lambda v: v["mode"] == "Collapse"),
+    ft.check("creases", "Maintain Crease Edges"),
+]
+_FILL_NAMES = dict(zip(FILLS, ("reduced", "star", "collapse")))
+
+
+def _fill_hole(cage, picks, values, _context):
+    """Each picked edge's hole, one after the other."""
+    new, left = [], [fc.edge(*e) for e in picks["edges"]]
+    while left:
+        cage, after = fill_hole(cage, left.pop(0), _FILL_NAMES[values["mode"]], values["creases"], values["weld"])
+        new += after["faces"]
+        rim = set(cage.rim())
+        left = [e for e in left if e in rim]
+    return cage, picked(faces=new)
+
+
+_tool("FillHole", [ft.Need("edges", prompt="Select an edge of the hole")], _FILL, _fill_hole)
+_tool("EraseFill", ["faces"], _FILL, lambda c, p, v, _x: erase_and_fill(
+    c, p["faces"], _FILL_NAMES[v["mode"]], v["creases"], v["weld"]))  # fmt: skip
+
+_WELDS = {"Vertex To Vertex": "vertex", "Vertex To Midpoint": "midpoint", "Weld To Tolerance": "tolerance"}
+_tool("WeldVertices", [ft.Need("points", least=2)], [
+    ft.choice("mode", "Weld Mode", tuple(_WELDS)),
+    ft.number("tolerance", "Tolerance", 0.1, low=0, shown=lambda v: v["mode"] == "Weld To Tolerance"),
+], lambda c, p, v, _x: weld_vertices(c, p["points"], _WELDS[v["mode"]], v["tolerance"]))  # fmt: skip
+_tool("UnweldEdges", ["edges"], [], lambda c, p, _v, _x: unweld_edges(c, p["edges"]))
+_tool("Delete", [ft.Need(("faces", "edges", "points"))], [],
+      lambda c, p, _v, _x: delete(c, p["faces"], p["edges"], p["points"]))  # fmt: skip
+
+
+# -------------------------------------------------------------------- edges
+def _same_picks(tool):
+    """The tool on edges and points, which stay picked as they were."""
+    return lambda c, p, _v, _x: (tool(c, p["edges"], p["points"])[0],
+                                 {"edges": p["edges"], "points": p["points"]})  # fmt: skip
+
+
+_tool("Crease", [ft.Need(("edges", "points"), prompt="Select edges")], [], _same_picks(crease))
+_tool("UnCrease", [ft.Need(("edges", "points"), prompt="Select edges")], [], _same_picks(uncrease))
+_tool("BevelEdge", ["edges"], [
+    ft.number("at", "Bevel Location", 0.5, unit="", low=0.001, high=0.999,
+              tip="A part of the way to the neighbouring edges"),
+    ft.count("segments", "Segments", 1, high=50),
+], lambda c, p, v, _x: bevel_edge(c, p["edges"], v["at"], v["segments"]))  # fmt: skip
+
+
+def _slide(cage, picks, values, _context):
+    if values["at"] == 0:  # (nothing moved yet)
+        return cage, picked(edges=[fc.edge(*e) for e in picks["edges"]])
+    return slide_edge(cage, picks["edges"], values["at"])
+
+
+_tool("SlideEdge", ["edges"], [
+    ft.number("at", "Slide Location", 0, unit="", low=-1, high=1,
+              tip="A part of the way to the neighbouring edge; below 0: to the other side"),
+], _slide)  # fmt: skip
+
+
+# -------------------------------------------------------------------- moving points
+_tool("Smooth", ["faces"], [
+    ft.number("rate", "Smoothing Rate", 0.5, unit="", low=0, high=1),
+], lambda c, p, v, _x: smooth(c, p["faces"], v["rate"]))  # fmt: skip
+_tool("Cylindrify", ["faces"], [
+    ft.check("auto", "Auto Feature Selection", True, tip="Takes all faces round the strut or hole"),
+], lambda c, p, v, _x: cylindrify(c, p["faces"], v["auto"]))  # fmt: skip
+
+
+class BodyTarget:
+    """A solid's, surface's or mesh's own surface as a target of Pull and Match: closest(places). Its
+    triangles say which face is nearest, that face itself where."""
+
+    def __init__(self, shape):
+        if hasattr(shape, "Topology"):  # a mesh
+            points, sides = shape.Topology
+            self.faces, self.of = None, None
+        else:
+            points, sides, self.of, self.faces = [], [], [], list(shape.Faces)
+            size = max(shape.BoundBox.DiagonalLength, 1e-6)
+            for n, face in enumerate(self.faces):
+                some, corners = face.tessellate(size / 500)
+                sides += [tuple(i + len(points) for i in c) for c in corners]
+                self.of += [n] * len(corners)
+                points += some
+        if not sides:
+            raise fc.FormError("The picked body has no surface.")
+        self.triangles = Triangles([tuple(p) for p in points], sides, self.of)
+
+    def closest(self, places):
+        spots, ways = self.triangles.closest(places)
+        if self.faces is None:
+            return spots, ways
+        import FreeCAD as App
+        import Part
+
+        for i, (x, n) in enumerate(zip(np.asarray(places, dtype=float), self.triangles.found)):
+            face, here = self.faces[n], App.Vector(*x)
+            near = face.distToShape(Part.Vertex(here))[1][0][0]
+            spots[i] = tuple(near)
+            ways[i] = tuple(face.normalAt(*face.Surface.parameter(near)))
+        return spots, ways
+
+
+def _pull(cage, picks, values, _context):
+    return pull(cage, picks["points"], [BodyTarget(o.shape) for o in picks["models"]], _kind(values))
+
+
+_tool("Pull", [ft.Need("points"), ft.Need("models", "Target", "target", prompt="Select bodies")], [
+    ft.choice("kind", "Pull Type", KINDS, KINDS[1]),
+], lambda *a: _still_alike(_pull(*a)))  # fmt: skip
+
+_FLAT = {"Fit": "fit", "Select Plane": "plane", "Select Parallel Plane": "parallel"}
+
+
+def _flatten(cage, picks, values, _context):
+    plane = None
+    if picks["plane"]:
+        frame = np.asarray(picks["plane"][0].frame)
+        plane = frame[:, 0], frame[:, 3]
+    return _still_alike(flatten(cage, picks["points"], _FLAT[values["direction"]], plane, _kind(values)))
+
+
+_tool("Flatten", [ft.Need("points"),
+                  ft.Need("plane", "Plane", "plane", least=0, most=1, prompt="For Select Plane")], [
+    ft.choice("direction", "Direction", tuple(_FLAT)),
+    ft.choice("kind", "Flatten Type", KINDS),
+], _flatten)  # fmt: skip
+
+_STRAIGHT = {"Fit": "fit", "Select Line": "line", "Select Parallel Line": "parallel",
+             "Select Two Points": "points"}  # fmt: skip
+
+
+def _straighten(cage, picks, values, _context):
+    way, line = _STRAIGHT[values["direction"]], None
+    if way == "points":
+        two = picks["two points"]["points"]
+        if len(two) != 2:
+            raise fc.FormError("Select the two points the line runs through.")
+        line = cage.points[two[0]], cage.points[two[1]]
+    elif picks["axis"]:
+        frame = np.asarray(picks["axis"][0].frame)
+        line = frame[:, 0], frame[:, 3]
+    return _still_alike(straighten(cage, picks["to straighten"]["points"], way, line, _kind(values)))
+
+
+_tool("Straighten", [ft.Need("points", "Points", "to straighten"),
+                     ft.Need("axis", "Line", "line", least=0, most=1, prompt="For Select Line"),
+                     ft.Need("points", "Two Points", "two points", least=0, most=2,
+                             prompt="For Select Two Points")], [
+    ft.choice("direction", "Direction", tuple(_STRAIGHT)),
+    ft.choice("kind", "Straighten Type", KINDS),
+], _straighten)  # fmt: skip
+
+
+def line_through(curves):
+    """(places, closed) of picked curves joined end to end; a closed one ends where it began."""
+    rows = [np.asarray(c.points, dtype=float) for c in curves]
+    if len(rows) == 1:
+        closed = bool(curves[0].closed)
+        return (np.vstack([rows[0], rows[0][:1]]) if closed else rows[0]), closed
+    if any(c.closed for c in curves):
+        raise fc.FormError("One of these curves is closed by itself: pick that one alone.")
+    line, left = rows.pop(0), rows
+    size = max(float(np.ptp(np.vstack([line, *left]), axis=0).max()), 1e-9)
+    while left:
+        ways = [(np.linalg.norm(a[0] - b[0]), i, flip, end) for i, row in enumerate(left)
+                for end in (False, True) for flip in (False, True)
+                for a in [line[::-1] if end else line] for b in [row[::-1] if flip else row]]  # fmt: skip
+        gap, i, flip, end = min(ways)
+        if gap > 1e-4 * size:
+            raise fc.FormError("The curves do not hang together end to end.")
+        row = left.pop(i)
+        row = row[::-1] if flip else row
+        line = np.vstack([line if end else line[::-1], row[1:]])
+    closed = bool(np.linalg.norm(line[0] - line[-1]) < 1e-4 * size)
+    if closed:
+        line[-1] = line[0]
+    return line, closed
+
+
+def faces_beside(curves, doc):
+    """The faces of bodies the picked edges belong to, as targets in the form's coordinates: for each
+    edge up to two; [] for a sketch's curve."""
+    from . import surface
+
+    out = []
+    for curve in curves:
+        obj = doc.getObject(curve.name) if doc is not None and curve.name else None
+        if obj is None or obj.isDerivedFrom("Sketcher::SketchObject") or not curve.sub.startswith("Edge"):
+            continue
+        into = curve.shape.Placement.multiply(surface.element_of(obj, curve.sub).Placement.inverse())
+        edge = obj.Shape.getElement(curve.sub)
+        for n, face in enumerate(obj.Shape.Faces, 1):
+            if any(edge.isSame(e) for e in face.Edges):
+                face = surface.element_of(obj, "Face%d" % n)
+                face.Placement = into.multiply(face.Placement)
+                out.append(BodyTarget(face))
+    return out
+
+
+_GAPS = {"Connected (G0)": "G0", "Tangent (G1)": "G1", "Curvature (G2)": "G2"}
+
+
+def _match(cage, picks, values, context):
+    places, _closed = line_through(picks["curves"])
+    how = _GAPS[values["continuity"]]
+    more = (values["uniform"], values["weight"], values["flip"], values["alternate"])
+    if how == "G0":
+        return _still_alike(match(cage, picks["edges"], places, how, None, *more))
+    best, why = None, None
+    for face in faces_beside(picks["curves"], context.doc) or [None]:
+        try:  # (of the two faces at an edge the one the form leaves with the least change)
+            made = match(cage, picks["edges"], places, how, face, *more)
+        except fc.FormError as err:
+            why = why or err
+            continue
+        change = float(abs(made[0].points - cage.points).sum())
+        if best is None or change < best[0]:
+            best = change, made
+    if best is None:
+        raise why
+    return _still_alike(best[1])
+
+
+_LATER = {"shown": lambda v: v["continuity"] != "Connected (G0)"}
+_tool("Match", [ft.Need("edges", "T-Spline Edges", "rim"),
+                ft.Need("curves", "Match Edges", "match", prompt="Select a sketch curve or an edge")], [
+    ft.choice("continuity", "Continuity", tuple(_GAPS)),
+    ft.number("weight", "Tangency Weight", 1, unit="", low=0.01, high=100, **_LATER),
+    ft.check("alternate", "Alternate Tangent", **_LATER),
+    ft.check("uniform", "Uniform Spacing", True),
+    ft.check("flip", "Flip"),
+], _match)  # fmt: skip
+
+
+# -------------------------------------------------------------------- whole bodies
+def _faces_of(bodies):
+    return sorted({n for body in bodies for n in body})
+
+
+def _interpolate(cage, picks, values, _context):
+    return interpolate(cage, _kind(values), {p for n in _faces_of(picks["bodies"]) for p in cage.faces[n]})
+
+
+_tool("Interpolate", ["bodies"], [ft.choice("kind", "Interpolate Type", KINDS)], _interpolate)
+
+_THICK = {"Sharp": "sharp", "Soft": "soft", "No Edge": "none"}
+
+
+def _thicken(cage, picks, values, _context):
+    direction = None
+    if values["direction"] == "Axis":
+        if not picks["axis"]:
+            raise fc.FormError("Select the axis to thicken along.")
+        direction = np.asarray(picks["axis"][0].frame)[:, 3]
+    return _still_alike(thicken(cage, values["thickness"], _THICK[values["kind"]], direction,
+                                _faces_of(picks["bodies"])))  # fmt: skip
+
+
+_tool("Thicken", [ft.Need("bodies", "T-Spline Body"),
+                  ft.Need("axis", "Axis", "axis", least=0, most=1, prompt="For Direction: Axis")], [
+    ft.number("thickness", "Thickness", 2, handle="arrow"),
+    ft.choice("kind", "Thicken Type", tuple(_THICK)),
+    ft.choice("direction", "Direction", ("Normal", "Axis")),
+], _thicken)  # fmt: skip
+
+
+# -------------------------------------------------------------------- Freeze
+_tool("Freeze", [ft.Need(("faces", "edges"))], [], lambda c, p, _v, _x: freeze(c, (), p["edges"], p["faces"]))
+
+
+def _unfreeze(cage, picks, _values, _context):
+    everything = not (picks["edges"] or picks["faces"])
+    return unfreeze(cage, (), picks["edges"], picks["faces"], everything)
+
+
+_tool("UnFreeze", [ft.Need(("faces", "edges"), least=0, prompt="Select faces or edges (none: all)")], [],
+      _unfreeze)  # fmt: skip
