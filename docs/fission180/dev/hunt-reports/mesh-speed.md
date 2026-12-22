@@ -4,7 +4,7 @@ Two lists: drawing and picking (merged as 5a5322a649), then the mesh tools, Conv
 
 All numbers are **processor time of the window's thread in ms, before -> after**, unless they say otherwise: 4 cores shared
 with six other helpers, a software renderer, so elapsed times wobble. "Before" of the second list is 5a5322a649. The mesh is a
-ring with waves in it. Nothing here was measured on a real graphics card or on Windows.
+ball with waves and noise, like a scan. Nothing here was measured on a real graphics card or on Windows.
 
 ## Where the code is
 
@@ -114,6 +114,17 @@ Suppress, save and open differ by less than the runs do from each other.
 - **Unstitch refused OK** with "This cut would remove the whole body" (since ca5256d382): a surface body left counted as nothing left.
 - Unstitch, and the other SURFACE dialogs, meshed each picked face again from a copy: 14 s -> 2 s to open on a plate with 200 holes.
 
+- **Reduce to a Face Count or a Proportion missed it on a big rough mesh**, and what it left was damaged: FreeCAD's decimation gives up.
+  It takes the first nine tenths now, our own reducer the rest (`mesh._to_count`; the hidden `ReduceVersion` 2 of new steps).
+
+  | Asked for 20,000 | Before | After |
+  |---|---|---|
+  | 1M | 21,742 faces, over 1.6 mm off, 4 % smaller, 18 s | 20,000, within 0.1 mm, 8 s |
+  | 4M | 77,174, 32 s | 20,004, within 0.1 mm, 33 s |
+- **Erase and Fill with Uniform made slivers, 10 to 20 times too many**: at 1M a patch of 157,755 faces is now 4,535 even ones (5.5 s,
+  was 3.1), one of 1,282,870 is 16,642 (19 s, was 9). `FillVersion` 2 of new steps, `even` of new Direct Edit edits.
+- A step or an edit saved before has none of these marks and rebuilds exactly as it did.
+
 ## 6. Memory
 
 - After closing that design: 2104 -> 900 MB (660 is the empty program). Six rounds of open and close do not grow: there was no
@@ -129,7 +140,7 @@ Suppress, save and open differ by less than the runs do from each other.
 |---|---|---|
 | `test_mesh_fast_core`, scenario `mesh_big_view` | pieces a pick looks into, nothing rebuilt by a new colour | yes (each part switched off in turn) |
 | `test_mesh_near_core`, `test_mesh_direct_paint_work`, scenario `mesh_big_pick` | faces looked at per move; the mesh read once | yes: 51 readings instead of 1 without the kept one |
-| `test_mesh_big_work_freecad` (44 checks) | steps worked out on Undo/Redo, searches in Combine, faces made in Convert, Cancel in each part, a scan's parts, the AI's Direct Edit | yes: 14 checks fail or stop on 5a5322a649; Erase and Fill's two with its thread taken out |
+| `test_mesh_big_work_freecad` (52 checks) | steps worked out on Undo/Redo, searches in Combine, faces made in Convert, Cancel in each part, a scan's parts, the AI's Direct Edit | yes: 14 checks fail or stop on 5a5322a649; Erase and Fill's two with its thread taken out |
 | `test_mesh_boolean_core` `Portions` | pairs of faces looked at in one go | the portions are new code |
 | `test_mesh_core` `Flaps` | which faces Reduce takes off | new code |
 | scenario `mesh_big_steps` | a real Esc in Convert Mesh's window | the window over it all is new |
@@ -141,8 +152,4 @@ Suppress, save and open differ by less than the runs do from each other.
 - **The old code at 4M**, for the mesh tools: at 1M it was already minutes per window, and its Combine took 9.5 GB and was killed.
 - Create Face Group inside Direct Edit at 4M went over 5.7 GB and was stopped by the bench's own limit: it may need 6 GB or more.
 - Remesh, Repair, Smooth and Combine at 4M.
-- **Erase and Fill with Uniform makes 10 to 20 times more faces than its Density asks** (3,791 erased at 1M: 190,000 new ones). It
-  did so before. A fix changes what saved designs rebuild to, so it needs a version of the step.
-- **Reduce to a Face Count does not reach it on a big mesh**: 20,000 asked at 4M gives 77,000 (FreeCAD's decimation gives up). The same
-  reason for not changing it here.
 - Memory given back on Windows: nothing is done there, on the belief that it returns such blocks by itself.
