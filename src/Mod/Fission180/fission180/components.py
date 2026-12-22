@@ -1546,6 +1546,16 @@ def why_not_into(component, moving=()):
     """Why ``moving`` cannot go into ``component`` (None: the design itself; "" when it can)."""
     from . import design_insert, instances
 
+    into = component if component is not None and design_insert.in_place(component) else (
+        design_insert.edited_around(component)
+    )
+    for obj in moving:
+        home = design_insert.edited_around(obj)
+        if home is not into:
+            return (
+                "%s is edited in place: what is in it belongs to its own design, so %s cannot "
+                "go in or out." % ((home or into).Label, obj.Label)
+            )
     if component is None:
         return ""
     why = design_insert.locked_reason(component)
@@ -1559,7 +1569,24 @@ def why_not_into(component, moving=()):
     for obj in moving:
         if obj is component or is_inside(component, obj):
             return "%s cannot go into itself: pick another component." % obj.Label
+        if made_from(obj, component):
+            return MADE_FROM % (obj.Label, component.Label)
     return ""
+
+
+MADE_FROM = "%s has a copy of %s in it, or takes a shape from it, so it cannot go into it."
+
+
+def made_from(obj, component):
+    """True when `obj` (or something in it) is worked out from `component`: inside it, the
+    design would depend on itself and nothing in it could be worked out any more."""
+    if component is None or obj is None:
+        return False
+    try:
+        return any(o is component for o in obj.OutListRecursive)
+    except Exception as exc:
+        warn("components: what %s is made from: %s" % (obj.Label, exc))
+        return False
 
 
 def move_targets(doc, moving):

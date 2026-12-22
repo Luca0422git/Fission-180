@@ -714,6 +714,67 @@ def front_everywhere():
     App.closeDocument(doc.Name)
 
 
+def into_what_it_is_made_of():
+    """A copied subassembly's part, copied again; a component into one it has a copy of."""
+    from fission180 import clipboard_ui, components, instances
+
+    doc = new_doc("MadeOf")
+    arm = part(doc, "Arm")
+    arm.Placement.Base = V(100, 0, 0)
+    hand = part(doc, "Hand", arm)
+    hand.Placement.Base = V(0, 0, 20)
+    block(doc, "Finger", hand, size=(5, 5), height=20)
+    gear = part(doc, "Gear")
+    block(doc, "Cog", gear)
+    doc.recompute()
+    doc.UndoMode = 1
+
+    def whole():
+        """Nothing in the design depends on itself, and all of it can be worked out."""
+        return doc.recompute(None, True) >= 0 and all(
+            o not in o.OutListRecursive and o.isValid() for o in doc.Objects
+        )
+
+    second = instances.make_instance(arm, None, App.Placement(V(0, 80, 0), App.Rotation()))
+    doc.recompute()
+    inner = [o for o in second.Group if instances.is_nested_holder(o)][0]
+    at = inner.getGlobalPlacement().Base
+    clipboard_ui.copy([inner])
+    made = clipboard_ui.paste(into=hand)
+    check("copy of a copy's part: one more of the original", len(made) == 1, said())
+    check("copy of a copy's part: ...its source is Hand", instances.source_of(made[0]) is hand)
+    check("copy of a copy's part: ...it stands on the one copied",
+          close(made[0].getGlobalPlacement().Base, at), (made[0].getGlobalPlacement(), at))
+    check("copy of a copy's part: ...never inside Hand", not components.is_inside(made[0], hand))
+    check("copy of a copy's part: the design is whole", whole())
+    doc.undo()
+    doc.recompute()
+
+    held = instances.make_instance(hand, gear)
+    doc.recompute()
+    said()
+    steps = doc.UndoCount
+    clipboard_ui.cut([gear])
+    clipboard_ui.paste(into=hand)
+    text = said()
+    check("made of: Gear has a copy of Hand, so it does not go into Hand",
+          components.container_of(gear) is None and "copy of Hand" in text, text)
+    clipboard_ui.forget()
+    clipboard_ui.copy([gear])
+    clipboard_ui.paste(into=hand)
+    text = said()
+    check("made of: ...nor does a copy of Gear", "copy of Hand" in text, text)
+    clipboard_ui.paste(into=hand, new=True)
+    text = said()
+    check("made of: ...nor a Paste New of it", "copy of Hand" in text, text)
+    check("made of: ...no undo step, no leftover",
+          doc.UndoCount == steps and instances.instances_of(hand) == [held]
+          and not instances.instances_of(gear), doc.UndoNames[:3])
+    check("made of: the design is whole", whole())
+    clipboard_ui.forget()
+    App.closeDocument(doc.Name)
+
+
 def ai_find_and_move():
     """The AI finds the small bodies of a design and puts them into a component."""
     import json
@@ -773,7 +834,7 @@ def ai_caller():
     return call
 
 
-CASES = [cut_and_paste, redefine_plane, redefine_across, redefine_by_ai, selection_tools, save_copy, save_copy_joints, lock_joint, pin_component, sketch_labels, front_everywhere, ai_find_and_move]
+CASES = [cut_and_paste, redefine_plane, redefine_across, redefine_by_ai, selection_tools, save_copy, save_copy_joints, lock_joint, pin_component, sketch_labels, front_everywhere, ai_find_and_move, into_what_it_is_made_of]
 
 
 def main(only=None):

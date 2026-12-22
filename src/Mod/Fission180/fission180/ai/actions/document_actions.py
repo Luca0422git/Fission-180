@@ -136,10 +136,10 @@ def _save_component(ctx, args):
     except ValueError as exc:
         raise UserError(str(exc))
     try:
+        save_copy_ui.aim_links(new, path)
         ctx.host.save(new, path)
     finally:
-        if new.Name in App.listDocuments():
-            App.closeDocument(new.Name)
+        save_copy_ui.drop(new)
     if not os.path.isfile(path):
         raise UserError("The copy could not be saved to %s." % path)
     text = "Saved %s as the design %s; the open design is unchanged." % (comp.Label, path)
