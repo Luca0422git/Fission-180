@@ -350,7 +350,7 @@ def case_habits():
     ok = "z 30, facing +Z" in text and "not the biggest one" in text and "z 10" in text
     _print(ok, "which top the sketch is on: %s" % text)
     text = do("fillet", {"edges": {"at": {"axis": "z", "value": "max"}}, "radius": 1})
-    _print("4 edges, at x 0 to 10, y 0 to 40, z 30." in text, "which top edges: %s" % text)
+    _print("4 edges." in text and "At x 0 to 10, y 0 to 40, z 30." in text, "which top edges: %s" % text)
 
     # sides and ways on Front, Right and a face
     for plane, words in (
@@ -962,8 +962,9 @@ def case_red_steps():
     for i in range(5):
         sketch.addConstraint(Sketcher.Constraint("Coincident", i, 2, (i + 1) % 5, 1))
     _saved_again("corner")
-    said = _red().get("Fillet1", "")
-    _print("1 of its 4 edges is gone, last at (0, 50, 5)" in said, "which edge: %s" % said)
+    rows = data("inspect_design", {})["timeline"]
+    said = next(r.get("message", "") for r in rows if r["id"] == "Fillet1")
+    _print("1 of its 4 edges is no longer there (last at (0, 50, 5))" in said, "which edge: %s" % said)
     do("edit_step", {"step": "Fillet1", "add_edges": dict(upright, count=5)})
     _print(not _red(), "picked again: %s" % _red())
 

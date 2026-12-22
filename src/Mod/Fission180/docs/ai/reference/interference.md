@@ -6,7 +6,7 @@ Fusion: INSPECT > Interference. Category: Inspect and measure. Read-only. Needs 
 
 ## What it does
 
-Find where bodies overlap (Fusion's Interference): every pair that overlaps with the overlapping volume (mm3). bodies: step ids (default every body); include_coincident: count bodies that only touch.
+Find where bodies overlap (Fusion's Interference): every pair that overlaps with the overlapping volume (mm3) and where: places, the biggest first, each with its box (design coordinates), its thinnest side (about how far to move) and the faces of either body that bound it. bodies: step ids (default every body); include_coincident: count bodies that only touch.
 
 ## Arguments
 
@@ -48,15 +48,7 @@ The answer:
 
 ```text
 1 pair(s) overlap, 4000 mm3 in all.
-{
- "pairs": [
-  {
-   "body1": "Body1",
-   "body2": "Body2",
-   "volume_mm3": 4000.0
-  }
- ]
-}
+{"pairs":[{"body1":"Body1","body2":"Body2","volume_mm3":4000}]}
 ```
 
 ## More argument examples

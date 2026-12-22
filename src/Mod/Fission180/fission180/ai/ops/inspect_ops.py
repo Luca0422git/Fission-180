@@ -10,7 +10,7 @@ A pick ("ref") is one of:
   {"face": selector}  {"edge": selector}                                 the part now
   {"vertex": [x, y, z]}                                                  a corner of it
   {"construct": "p1"}                                                    an earlier construction
-  {"sketch": "s1", "curve": 0}  {"sketch": "s1", "at": [x, y]}           a sketch's line, a point of it
+  {"sketch": "s1", "curve": 0}  {"sketch": "s1", "at": [x, y]}           a curve or point of a sketch
 
   {"op": "construct", "id": "p1", "preset": "OffsetPlane", "refs": [ref, ...],
    "values": {"distance": 5, "angle": 30, "fraction": 0.5, "distance_type": "physical"},
@@ -25,34 +25,17 @@ A pick ("ref") is one of:
 """
 
 import FreeCAD as App
+import Part
 
 from . import selectors, step_rules
-from .core import Builder, BuildError, _circle
+from .core import Builder, BuildError, _circle, not_a_sketch, sketch_edge
 
 V = App.Vector
 _PLANE_ROLE = {"XY": "XY_Plane", "XZ": "XZ_Plane", "YZ": "YZ_Plane"}
 _AXIS_ROLE = {"X": "X_Axis", "Y": "Y_Axis", "Z": "Z_Axis"}
 
 
-def _sketch_ref(builder, spec, what):
-    sketch = builder.objects.get(spec["sketch"])
-    if sketch is None or builder.ops.get(spec["sketch"]) != "sketch":
-        raise BuildError("%s: there is no sketch %r" % (what, spec["sketch"]))
-    put = sketch.getGlobalPlacement()
-    if "at" in spec:
-        want = put.multVec(V(spec["at"][0], spec["at"][1], 0))
-        for i, vertex in enumerate(sketch.Shape.Vertexes, start=1):
-            if vertex.Point.distanceToPoint(want) < 1e-4:
-                return (sketch, "Vertex%d" % i)
-        raise BuildError("%s: no curve of %s ends at %s" % (what, sketch.Label, spec["at"]))
-    from .core import sketch_edge
-
-    return (sketch, sketch_edge(sketch, spec, what))
-
-
 def _ref(builder, spec, what):
-    if "sketch" in spec:
-        return _sketch_ref(builder, spec, what)
     if "plane" in spec:
         return (builder._origin(_PLANE_ROLE[spec["plane"]]), "")
     if "axis" in spec:
@@ -62,8 +45,12 @@ def _ref(builder, spec, what):
     if "construct" in spec:
         obj = builder.objects.get(spec["construct"])
         if obj is None:
-            raise BuildError("%s: no construction %r" % (what, spec["construct"]))
+            exc = BuildError("%s: no construction %r" % (what, spec["construct"]))
+            exc.missing = spec["construct"]  # (a name: the executor looks its id up)
+            raise exc
         return (obj, "")
+    if "sketch" in spec:
+        return _sketch_ref(builder, spec, what)
     tip = builder._tip()
     if "face" in spec or "edge" in spec:
         kind = "faces" if "face" in spec else "edges"
@@ -78,6 +65,41 @@ def _ref(builder, spec, what):
                 return (tip, "Vertex%d" % i)
         raise BuildError("%s: no corner at %s" % (what, spec["vertex"]))
     raise BuildError("%s: unknown pick %r" % (what, spec))
+
+
+def _sketch_ref(builder, spec, what):
+    """What a pick on a sketch means: the curve with that index (get_sketch's); at [x, y] the
+    corner, end or point there, else the curve through it; neither: its one curve."""
+    sketch = builder.objects.get(spec["sketch"])
+    if sketch is None or builder.ops.get(spec["sketch"]) not in ("sketch", "sf_curves"):
+        raise not_a_sketch(spec["sketch"], sketch is not None, what)
+    if "curve" in spec:
+        return (sketch, sketch_edge(sketch, spec, what))
+    shape = sketch.Shape
+    if "at" not in spec:
+        if len(shape.Edges) != 1:
+            raise BuildError(
+                "%s: %s has %d curves: give curve (get_sketch's index) or at [x, y], a point on "
+                "the one meant" % (what, spec["sketch"], len(shape.Edges))
+            )
+        return (sketch, "Edge1")
+    probe = Part.Vertex(sketch.getGlobalPlacement().multVec(V(spec["at"][0], spec["at"][1], 0)))
+    for i, vertex in enumerate(shape.Vertexes, start=1):
+        if vertex.distToShape(probe)[0] < 1e-4:
+            return (sketch, "Vertex%d" % i)
+    near = sorted((edge.distToShape(probe)[0], i) for i, edge in enumerate(shape.Edges, start=1))
+    if not near or near[0][0] > 1e-3:
+        raise BuildError(
+            "%s: no curve of %s ends at or goes through [%.6g, %.6g]%s"
+            % (
+                what,
+                spec["sketch"],
+                spec["at"][0],
+                spec["at"][1],
+                ": the nearest is %.4g mm away" % near[0][0] if near else "",
+            )
+        )
+    return (sketch, "Edge%d" % near[0][1])
 
 
 def op_construct(self, step):

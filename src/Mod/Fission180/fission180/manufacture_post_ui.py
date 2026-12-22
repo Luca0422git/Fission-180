@@ -61,10 +61,50 @@ def _open_file(path):
         warn("could not open %s: %s" % (path, exc))
 
 
+class Checked:
+    """Post Process and NC Program compare the toolpaths with the part before they write (the
+    AI's answers and Simulate did, the window's program was written without a word). What is
+    wrong is shown and nothing is written; the button then reads Post Anyway, for the one
+    who means it. The same toolpaths are asked about once."""
+
+    warned = None  # the sentences Post Anyway was offered for
+    told = ()  # what is only worth knowing
+
+    def _safe(self, groups):
+        from . import manufacture_check
+
+        wrong, self.told = manufacture_check.before_posting(groups)
+        if not wrong:
+            self.warned = None
+            self.go.setText("Post")
+            return True
+        if self.warned == wrong:
+            return True  # (Post Anyway)
+        self.warned = wrong
+        self.go.setText("Post Anyway")
+        self._say(
+            " ".join(wrong) + " Nothing was written. Change the operation, or press Post Anyway "
+            "if this is what you want.",
+            error=True,
+        )
+        return False
+
+    def _found(self, check):
+        """What is said of the written program: (text, is it wrong)."""
+        problems = (self.warned or []) + list(check["problems"])
+        if self.warned:
+            self.warned = None
+            self.go.setText("Post")
+        if problems:
+            return " Checked: " + " ".join(problems), True
+        notes = list(check["notes"]) + list(self.told)
+        return " Checked: nothing found." + "".join(" " + n for n in notes), False
+
+
 STEP = "NC Program"  # the NC Program dialog's undo step
 
 
-class PostDialog(FocusBack, QtWidgets.QDialog):
+class PostDialog(Checked, FocusBack, QtWidgets.QDialog):
     def __init__(self, doc, setup, ops=None, sheet=False):
         super().__init__(Gui.getMainWindow())
         self.setObjectName("Fission180CamPost")
@@ -223,6 +263,8 @@ class PostDialog(FocusBack, QtWidgets.QDialog):
             prefs.SetString("Post", self.post.currentData())
             prefs.SetString("Units", self.units.currentData())
             self._keep_program()
+            if not self._safe([(self.setup, cam.postable(self.setup, self.ops))]):
+                return None
             posted = cam.post_process(
                 self.setup,
                 self.post.currentData(),
@@ -249,11 +291,8 @@ class PostDialog(FocusBack, QtWidgets.QDialog):
             check["lines"],
             core.post_title(posted["post"]),
         )
-        if check["problems"]:
-            self._say(text + " Checked: " + " ".join(check["problems"]), error=True)
-        else:
-            notes = (" " + " ".join(check["notes"])) if check["notes"] else ""
-            self._say(text + " Checked: nothing found." + notes)
+        found, bad = self._found(check)
+        self._say(text + found, error=bad)
         if self.open_after.isChecked():
             _open_file(posted["file"])
         return posted
@@ -302,7 +341,7 @@ def setup_sheet(doc, setup=None):
     return open_post(doc, setup, None, sheet=True)
 
 
-class NCProgramDialog(FocusBack, QtWidgets.QDialog):
+class NCProgramDialog(Checked, FocusBack, QtWidgets.QDialog):
     """Fusion's NC Program: Settings (name / number, comment, post, unit, output folder, file
     name) and Operations (the operations of one or more setups, ticked). OK keeps it (a new
     one is made then), Post keeps it and writes its file; the dialog says what was found."""
@@ -544,6 +583,8 @@ class NCProgramDialog(FocusBack, QtWidgets.QDialog):
                         error=True,
                     )
                     return None
+            if not self._safe(cam.nc_groups(obj)):
+                return None
             posted = cam.post_nc_program(obj, background=True)
         except core.CamError as exc:
             self._say(str(exc), error=True)
@@ -561,11 +602,8 @@ class NCProgramDialog(FocusBack, QtWidgets.QDialog):
             check["lines"],
             core.post_title(posted["post"]),
         )
-        if check["problems"]:
-            self._say(text + " Checked: " + " ".join(check["problems"]), error=True)
-        else:
-            notes = (" " + " ".join(check["notes"])) if check["notes"] else ""
-            self._say(text + " Checked: nothing found." + notes)
+        found, bad = self._found(check)
+        self._say(text + found, error=bad)
         return posted
 
 

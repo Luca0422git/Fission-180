@@ -9,6 +9,7 @@ tests compare them with the golden models). Pure Python.
 """
 
 import copy
+import re
 
 from . import kit
 from .kit import (
@@ -31,6 +32,21 @@ from .kit import (
     string,
 )
 from .registry import define, example, mm
+
+# fission180/hole_tables.FASTENER_KEYS, typed again: the catalogue ships without the tables in the
+# Claude extension (a unit test keeps the two alike)
+FASTENER_KEYS = (
+    "socket_head",
+    "hex_head",
+    "button_head",
+    "low_head",
+    "pan_head",
+    "slotted_pan_head",
+    "cheese_head",
+    "hex_flange",
+    "countersunk",
+    "countersunk_machine",
+)
 
 _NUMBER = {"type": "number"}
 _POINT2 = numbers(2)
@@ -206,11 +222,8 @@ def check_geometry(geometry, problems, path="geometry"):
             if not kit.apart(value[:2], value[2:4]):
                 problems.append("%s.slot needs two different centre points" % where)
         if kind == "ellipse" and len(value) == 4:
-            if value[3] <= kit.TINY or value[2] < value[3]:
-                problems.append(
-                    "%s.ellipse: the minor radius must be above 0 and the major radius (along "
-                    "x) the larger" % where
-                )
+            if min(value[2:]) <= kit.TINY:  # (taller than wide is fine: ops/core.py turns it)
+                problems.append("%s.ellipse: both radii must be above 0" % where)
 
 
 def _check_segment(seg, where, problems):
@@ -502,6 +515,10 @@ def _extra_hole(args, problems):
         problems.append("give sketch (a sketch with the hole centres) or face + at")
     if "references" in args and not placed:
         problems.append("references go with a single hole (face + at)")
+    if "concentric" in args:
+        if not placed or args.get("references"):
+            problems.append("concentric goes with a single hole (face + at), without references")
+        kit.check_selector(args["concentric"], "concentric", "edges", problems)
     for i, ref in enumerate(args.get("references") or []):
         if isinstance(ref, dict) and "edge" in ref:
             kit.check_selector(ref["edge"], "references[%d].edge" % i, "edges", problems)
@@ -591,6 +608,20 @@ def _extra_shell(args, problems):
 
 
 def _extra_set_parameter(args, problems):
+    many = args.get("parameters")
+    if many is None:
+        problems.extend("%s is missing" % key for key in ("name", "value") if key not in args)
+    elif isinstance(many, dict):
+        if not many or any(k in args for k in ("name", "value", "unit", "comment")):
+            problems.append("give name and value for one, or parameters {name: value} for several")
+        for name, value in many.items():
+            if not kit.NAME.match(name):
+                problems.append(
+                    "parameters.%s: a name must start with a letter and use only letters, digits "
+                    "and _" % name
+                )
+            if not (is_type(value, "number") or (isinstance(value, str) and value.strip())):
+                problems.append("parameters.%s must be a number or a formula" % name)
     name = args.get("name")
     if isinstance(name, str) and not kit.NAME.match(name):
         problems.append("name must start with a letter and use only letters, digits and _")
@@ -612,8 +643,13 @@ EXPORT_EXTENSIONS = {
     "stl_ascii": (".stl",),
     "3mf": (".3mf",),
     "obj": (".obj",),
+    "fbx": (".fbx",),
+    "usdz": (".usdz",),
+    "usda": (".usda",),
+    "sat": (".sat",),
     "brep": (".brep", ".brp"),
     "dxf": (".dxf",),
+    "dwg": (".dwg",),
 }
 
 
@@ -626,16 +662,16 @@ def _extra_export(args, problems):
             problems.append(
                 "path must end in %s for format %s" % (" or ".join(EXPORT_EXTENSIONS[fmt]), fmt)
             )
-    if fmt == "dxf":
+    if fmt in ("dxf", "dwg"):
         if "sketch" not in args and "face" not in args:
-            problems.append("format dxf writes one sketch or one flat face: give sketch or face")
+            problems.append("format %s writes one sketch or one flat face: give sketch or face" % fmt)
     elif "sketch" in args or "face" in args:
-        problems.append("sketch / face are only used with format dxf")
+        problems.append("sketch / face are only used with format dxf or dwg")
     if "sketch" in args and "face" in args:
         problems.append("give sketch or face, not both")
     if "face" in args:
         kit.check_selector(args["face"], "face", "faces", problems)
-    if fmt not in ("stl", "stl_ascii", "3mf", "obj"):
+    if fmt not in ("stl", "stl_ascii", "3mf", "obj", "fbx", "usdz", "usda"):
         for key in ("refinement", "unit", "one_file_per_body"):
             if key in args:
                 problems.append("%s is only used with mesh formats (stl, 3mf, obj)" % key)
@@ -808,6 +844,8 @@ def _steps_hole(a, step_id):
         step["at"] = list(a["at"])
         if "references" in a:
             step["references"] = copy.deepcopy(a["references"])
+        if "concentric" in a:
+            step["concentric"] = copy.deepcopy(a["concentric"])
         step.update(_fusion_hole_options(a))
         return [step]
     if any(k in a for k in HOLE_FUSION):  # From Sketch with the dialog's options
@@ -892,7 +930,25 @@ def _steps_shell(a, step_id):
     return [step]
 
 
+def _parameter_order(values):
+    """The names in an order where a formula comes after the parameters it uses."""
+    left, out = list(values), []
+    while left:
+        words = {n: set(re.findall(r"[A-Za-z_]\w*", str(values[n]))) - {n} for n in left}
+        ready = [n for n in left if not words[n] & set(left)] or left[:1]
+        out.append(ready[0])
+        left.remove(ready[0])
+    return out
+
+
 def _steps_set_parameter(a, step_id):
+    if "parameters" in a:
+        names = _parameter_order(a["parameters"])
+        steps = [{"op": "parameter", "name": n, "value": a["parameters"][n]} for n in names]
+        for step in steps[:-1]:
+            step["several"] = "more"  # (the design is computed once, after the last)
+        steps[-1]["several"] = "last"
+        return steps
     step = {"op": "parameter", "name": a["name"], "value": a["value"]}
     if "unit" in a:
         step["unit"] = a["unit"]
@@ -929,6 +985,9 @@ def _title_pattern(a):
 def _title_parameter(a):
     if "name" in a and "value" in a:
         return "AI: Parameter %s = %s" % (a["name"], a["value"])
+    if isinstance(a.get("parameters"), dict):
+        rows = ["%s = %s" % item for item in a["parameters"].items()]
+        return "AI: Parameters " + ", ".join(rows[:4]) + (", ..." if len(rows) > 4 else "")
     return "AI: Parameter"
 
 
@@ -945,7 +1004,7 @@ define(
     "Describe the open Fission 180 design: its bodies (volume in mm3, "
     "bounding box in mm), the timeline steps with their ids (use these ids in profile, "
     "sketch and features arguments), the user parameters and the sketches with their "
-    "areas. Call it before changing a design and after each change to check the result. " + UNITS,
+    "areas. inspect_design tells more. " + UNITS,
     schema({}),
     changes=False,
     needs=(),
@@ -971,14 +1030,14 @@ define(
                 "type": "integer",
                 "minimum": 64,
                 "maximum": 4096,
-                "default": 1024,
+                "default": 800,
                 "description": "picture width in pixels",
             },
             "height": {
                 "type": "integer",
                 "minimum": 64,
                 "maximum": 4096,
-                "default": 768,
+                "default": 600,
                 "description": "picture height in pixels",
             },
         }
@@ -986,7 +1045,7 @@ define(
     changes=False,
     needs=("design", "gui"),
     core=True,
-    examples=[example({"view": "top", "width": 800, "height": 600}, "a top view, 800 x 600")],
+    examples=[example({"view": "top", "width": 1200, "height": 900}, "a top view, bigger")],
 )
 define(
     "measure",
@@ -1299,11 +1358,12 @@ define(
     "depth or through_all. Optional counterbore {diameter, depth} or countersink {diameter, angle} (angle in degrees, default 90). "
     "Single Hole instead of a sketch: face (the flat face clicked) and at ([x, y, z] on it), "
     "with up to two references [{edge: edge selector, distance}] that place the centre from "
-    "straight edges. All of Fusion's Hole dialog: hole_type simple | counterbore | countersink "
+    "straight edges, or concentric (a round edge: the hole sits at its centre and stays there). "
+    "All of Fusion's Hole dialog: hole_type simple | counterbore | countersink "
     "(cbore_diameter, cbore_depth, csink_diameter, csink_angle), extent distance | all | to "
     "(to: a plane or face), drill_point flat | angle (drill_angle), tap_type simple | "
     "clearance | tapped | taper, standard iso | ansi, size / designation (e.g. M6x1, 1/4-20 "
-    "UNC), fit close | normal | loose, fastener socket_head | hex_head | countersunk, "
+    "UNC), fit close | normal | loose, fastener (its head: see the field), "
     "fastener_head (head pocket sized for it), taper_kind npt | bspt with taper_size, "
     "thread_class, thread_direction right | left, modeled (real thread), full_tap, "
     "tap_depth, flip. " + UNITS,
@@ -1341,6 +1401,10 @@ define(
                 "Single Hole: up to two edges that place the centre",
                 max_items=2,
             ),
+            "concentric": kit.selector(
+                "Single Hole: a round edge level with the face; the hole goes to its centre",
+                "edges",
+            ),
             "hole_type": enum(["simple", "counterbore", "countersink"], default="simple"),
             "cbore_diameter": positive("counterbore diameter (mm)"),
             "cbore_depth": positive("counterbore depth (mm)"),
@@ -1356,8 +1420,9 @@ define(
             "designation": string("thread designation, e.g. M6x1 or 1/4-20 UNC"),
             "fit": enum(["close", "normal", "loose"], "clearance hole fit", default="normal"),
             "fastener": enum(
-                ["socket_head", "hex_head", "countersunk"],
-                "clearance: the " "fastener the hole is for",
+                list(FASTENER_KEYS),
+                "clearance: the fastener the hole is for (countersunk and countersunk_machine for "
+                "a countersink, the others for a counterbore; hex_flange and cheese_head: iso)",
             ),
             "fastener_head": boolean("size the counterbore / countersink for that fastener"),
             "taper_kind": enum(["npt", "bspt"]),
@@ -1507,8 +1572,8 @@ define(
             "unit": {"type": "string", "default": "mm"},
             "comment": string("a note shown in Change Parameters"),
             "keep_through": boolean("holes and cuts that went through still do", default=False),
+            "parameters": kit.free_object('several at once: {"width": 80, "gap": "width / 4"}'),
         },
-        ["name", "value"],
     ),
     ops=["parameter"],
     steps=_steps_set_parameter,
@@ -1519,7 +1584,8 @@ define(
     core=True,
     own_id=False,
     examples=[
-        example({"name": "width", "value": "depth * 2", "unit": "mm"}, "width follows depth")
+        example({"name": "width", "value": "depth * 2", "unit": "mm"}, "width follows depth"),
+        example({"parameters": {"wall": 3, "gap": "wall / 4"}}, "several in one Undo step"),
     ],
 )
 define(
@@ -1569,8 +1635,10 @@ define(
     "Export the design's bodies to a file: format step (.step / .stp), stl "
     "or 3mf (for 3D printing). path is a full path; a file that is already there is "
     "replaced only with overwrite true (else refused, naming it; nobody is asked). Also: "
-    "iges (.igs), stl_ascii, obj, brep, and dxf "
-    "(one sketch, or one flat face, as 2D curves: give sketch or face). bodies: step ids of "
+    "iges (.igs), stl_ascii, obj, brep, fbx, usdz and usda (meshes with names and colours), "
+    "sat (bodies with flat faces only, else refused), and dxf or dwg "
+    "(one sketch, or one flat face, as 2D curves: give sketch or face; dwg only with a free "
+    "converter installed, else refused in words). bodies: step ids of "
     "the bodies to write (default every visible body); mesh formats take refinement Low | "
     "Medium | High (Fusion's presets), unit (Millimeter, Centimeter, Meter, Inch, Foot) and "
     "one_file_per_body. STEP keeps the components (and the colours when Fission 180's window "
@@ -1583,7 +1651,10 @@ define(
         {
             "format": {
                 "type": "string",
-                "enum": ["step", "stl", "3mf", "iges", "stl_ascii", "obj", "brep", "dxf"],
+                "enum": [
+                    "step", "stl", "3mf", "iges", "stl_ascii", "obj", "brep", "dxf", "fbx",
+                    "usdz", "usda", "sat", "dwg",
+                ],  # fmt: skip
             },
             "path": {"type": "string"},
             "bodies": kit.step_ids("the bodies to write (default: every visible body)"),

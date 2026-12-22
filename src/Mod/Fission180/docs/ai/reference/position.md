@@ -56,7 +56,7 @@ The call:
 The answer:
 
 ```text
-Done: captured the positions as 'Position 1' (id 'Position') in the timeline. Components: Base at [0, 0, 0]; Arm at [0, 0, 0]; Stop at [0, 0, 0]. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm; Body1: 2608.63 mm3, 55 x 10 x 5 mm; Body1: 500 mm3, 10 x 10 x 5 mm.
+Done: captured the positions as 'Position 1' (id 'Position') in the timeline. Components: Base at [0, 0, 0]; Arm at [0, 0, 0]; Stop at [0, 0, 0]. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm from (-40, -40, 0); Body1: 2608.63 mm3, 55.1 x 28.21 x 5 mm from (-6.409, -6.409, 10); Body1: 500 mm3, 10 x 10 x 5 mm from (20, -20, 10).
 ```
 
 ## More argument examples

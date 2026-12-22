@@ -69,8 +69,8 @@ and puts a balloon on each, outside the view, nearest its part. `get_drawing` re
   {"tool": "add_drawing_annotation", "args": {"kind": "parts_list", "view": "BaseView001"},
    "expect": {"contains": ["3 rows (1 Base x1, 2 Wheel x1, 3 Pin x1) and 3 balloons"]}},
   {"tool": "get_drawing", "args": {},
-   "expect": {"contains": ["\"storyboard\": \"Explode\"", "\"kind\": \"parts_list\"",
-     "\"PartNumber\": \"Pin\""]}}
+   "expect": {"contains": ["\"storyboard\":\"Explode\"", "\"kind\":\"parts_list\"",
+     "\"PartNumber\":\"Pin\""]}}
 ]
 ```
 

@@ -12,8 +12,8 @@ on:
         description: "Id of the Fission 180 build run whose Linux AppImage to use"
         default: "39490600523"
       shard:
-        description: "A shard like 1/9 (what a build's shard runs), or none to run the scenarios below"
-        default: "1/9"
+        description: "A shard like 1/11 (what a build's shard runs), or none to run the scenarios below"
+        default: "1/11"
       scenarios:
         description: "Scenario names, comma separated"
         default: "version_label"
@@ -136,7 +136,7 @@ jobs:
       - name: Run the scenarios and show their logs
         env:
           SCENARIOS: ${{ inputs.scenarios || 'version_label,home_screen' }}
-          SHARD: ${{ inputs.shard || '1/9' }}
+          SHARD: ${{ inputs.shard || '1/11' }}
           REPEAT: ${{ inputs.repeat || '1' }}
         run: |
           tools/fission180/gui_env.sh --install

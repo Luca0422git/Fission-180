@@ -35,7 +35,7 @@ from . import primitives
 from . import profile_pick, taskui, ui_icon_path, value_limits, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .primitives import PrimitiveError
-from .primitives_core import nearest_snap, nice_floor, round_to
+from .primitives_core import nearest_snap, nearest_to_ray, nice_floor, round_to
 from .taskui import BoxCarrier, DistanceField, Panel, ValueBoxes
 from .neon_scene_core import Live
 from . import pointer
@@ -551,12 +551,16 @@ class Placer:
 
     POLL_MS = 25
 
-    def __init__(self, view, frame, outline, on_click, on_move=None, blocked=None, snaps=None):
+    def __init__(
+        self, view, frame, outline, on_click, on_move=None, blocked=None, snaps=None, off=None
+    ):
         from pivy import coin
 
         self.view = view
         self.frame = frame  # global Placement of the plane
         self.snaps = list(snaps or [(0.0, 0.0)])  # (x, y) on the plane a click lands on
+        self.off = [(p.x, p.y, p.z) for p in off or []]  # points off the plane (global)
+        self.over = None  # the one the mouse is over: its foot on the plane is taken
         self.outline = outline
         self.on_click = on_click
         self.on_move = on_move
@@ -613,11 +617,43 @@ class Placer:
                 pixel = max(pixel, (other - point).Length / 3.0)
         if pixel <= 0.0:
             pixel = view_scale(self.view, point)
+        self.over = None
         snap = nearest_snap(local.x, local.y, self.snaps, SNAP_PIXELS * pixel)
         if snap is not None:
             return snap
+        self.over = self._off_plane(position)
+        if self.over is not None:
+            foot = self.frame.inverse().multVec(self.over)
+            return (round(foot.x, 9), round(foot.y, 9))
         step = nice_floor(6.0 * pixel)
         return (round_to(local.x, step), round_to(local.y, step))
+
+    def _off_plane(self, position):
+        """The corner, line end, middle or centre off the plane drawn within SNAP_PIXELS of the
+        mouse with nothing in front of it, or None. The shape goes straight under (or over) it."""
+        if not self.off:
+            return None
+        start, ray = profile_pick.mouse_ray(self.view, tuple(position))
+        ray = App.Vector(ray).normalize()
+        best = None
+        for i in nearest_to_ray(self.off, tuple(start), tuple(ray)):
+            point = App.Vector(*self.off[i])
+            x, y = self.view.getPointOnViewport(point)
+            gap = math.hypot(x - position[0], y - position[1])
+            if gap <= SNAP_PIXELS and (best is None or gap < best[0]) and self._seen(x, y, point, ray):
+                best = (gap, point)
+        return None if best is None else best[1]
+
+    def _seen(self, x, y, point, ray):
+        """True when the part does not hide `point` (drawn at pixel x, y)."""
+        try:
+            info = self.view.getObjectInfo((int(round(x)), int(round(y))))
+        except Exception:
+            return True
+        if not info or "x" not in info:
+            return True
+        front = (point - App.Vector(info["x"], info["y"], info["z"])).dot(ray)
+        return front <= 12.0 * view_scale(self.view, point)  # (a corner's own faces: a pixel off)
 
     def _button(self, info):
         try:
@@ -673,6 +709,10 @@ class Placer:
                 p = self.frame.multVec(App.Vector(x, y, 0))
                 points.append((p.x, p.y, p.z))
             counts.append(len(line))
+        if self.over is not None and self.mouse:  # from the point off the plane to its foot
+            foot = self.frame.multVec(App.Vector(self.mouse[0], self.mouse[1], 0))
+            points += [tuple(self.over), tuple(foot)]
+            counts.append(2)
         key = (tuple(points), tuple(counts))
         if key == self._drawn:
             return
@@ -1268,10 +1308,10 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         try:
             frame = primitives.global_frame(self.ref, self.options)
             try:
-                snaps = primitives.snap_points(self.doc, frame)
+                snaps, off = primitives.placing_points(self.doc, frame)
             except Exception as exc:
                 warn("%s snap points unavailable: %s" % (self.title, exc))
-                snaps = None
+                snaps = off = None
             self.placer = Placer(
                 Gui.ActiveDocument.ActiveView,
                 frame,
@@ -1280,6 +1320,7 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
                 on_move=self._mouse_moved,
                 blocked=self._handle_at,
                 snaps=snaps,
+                off=off,
             )
         except Exception as exc:
             warn("%s placing unavailable: %s" % (self.title, exc))

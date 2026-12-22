@@ -23,6 +23,14 @@ unit tests `test_inspect_core.py`. Wave 5: `meshinspect2_inspect.py` (Create Bod
 volume checked, undo / redo, the Component filter between two components and its refusal,
 Include Sharp Curves, Zebra on a mesh body).
 
+## Analyses on mesh bodies (2026-12-22)
+
+| Fusion | Fission 180 | Source |
+|---|---|---|
+| Zebra and Curvature Map take mesh bodies | same (Curvature Map from 2026-12-22, `mesh_curvature_core.py`: the bending worked out on the body's own triangles) | Autodesk (API reference, October 2026: the input entities of ZebraAnalysis and CurvatureMapAnalysis name mesh bodies; read through search excerpts) |
+| Accessibility and Minimum Radius do not | refused, with the two that work named | Autodesk (same pages: solid, surface and T-Spline bodies) |
+| Draft, Environmental Map, Isocurve, Curvature Comb | refused | not stated in what could be read; Isocurve and Comb need faces and edges |
+
 ## Wave 5 (branch `sf/mesh-inspect-2`, 2026-10-16): behaviour spec and sources
 
 Sources (search excerpts; help.autodesk.com and forums.autodesk.com are not reachable from

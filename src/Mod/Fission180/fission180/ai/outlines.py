@@ -357,7 +357,7 @@ def _centre(curve, cx, cy, name):
 
 def ellipse(sketch, curve, cx, cy, major, minor, name):
     """An ellipse just drawn: its axes shown (construction), <name>.major and .minor (its
-    radii), .x and .y."""
+    radii along X and Y, as they were given), .x and .y."""
     import Part
     import Sketcher
 
@@ -372,10 +372,12 @@ def ellipse(sketch, curve, cx, cy, major, minor, name):
         return False
     lines.sort(key=lambda i: -sketch.Geometry[i].length())
     name = free_name(sketch, name)
+    tall = minor > major  # (the longer axis, lines[0], is then the one along Y)
+    along_x, along_y = (lines[1], lines[0]) if tall else (lines[0], lines[1])
     pairs = [
-        (Sketcher.Constraint("Horizontal", lines[0]), None),
-        (Sketcher.Constraint("Distance", curve, 3, lines[0], 2, major), name + ".major"),
-        (Sketcher.Constraint("Distance", curve, 3, lines[1], 2, minor), name + ".minor"),
+        (Sketcher.Constraint("Horizontal", along_x), None),
+        (Sketcher.Constraint("Distance", curve, 3, along_x, 2, major), name + ".major"),
+        (Sketcher.Constraint("Distance", curve, 3, along_y, 2, minor), name + ".minor"),
     ]
     if _put(sketch, pairs + _centre(curve, cx, cy, name)) is None:
         return False

@@ -1034,11 +1034,77 @@ def adopt(doc):
     return count
 
 
+def _misses(obj, sketch=None):
+    """True when a link of `obj` to areas (of `sketch`) is one FreeCAD lost ("?InternalFace1")."""
+    for pairs in area_links(obj).values():
+        for _i, _j, target, _name, missing in _area_subs(pairs):
+            if missing and (sketch is None or target is sketch):
+                return True
+    return False
+
+
+def heal(doc):
+    """A design opened: links to sketch areas that FreeCAD lost while it read the file are
+    written again. FreeCAD saves its internal name of an area with the link; after an edit of the
+    sketch that name can be one it does not make again from the file. The part looked right, the
+    step was marked "Lost a reference to InternalFace1", and the first change of it failed with
+    "Sub shape not found" (a crank arm made longer, saved and opened, 2026-12-22). The areas are
+    as they were saved: found by what bounds them (follow). The design stays unchanged: nothing
+    to compute, nothing to save (unless something changed it already). Returns the labels of the
+    steps put right. FreeCAD marks the links only after it said that the design is open: this
+    runs a moment after that (doc_opened calls twice), and without a window at the first
+    changes."""
+    healed = []
+    try:
+        if getattr(doc, "Restoring", False):
+            return healed
+        sketches = [o for o in doc.Objects if is_sketch(o)]
+    except Exception:
+        return healed
+    # (the marking itself counts as a change for FreeCAD: an untouched design has no undo steps)
+    fresh = App.GuiUp and doc.UndoCount == 0
+    for sketch in sketches:
+        try:
+            lost = [o for o in _users(sketch) if _misses(o, sketch)]
+            if not lost:
+                continue
+            follow(sketch)
+            for obj in lost:
+                if not _misses(obj):
+                    if fresh:  # (a change made meanwhile must still be computed)
+                        obj.purgeTouched()
+                    healed.append(obj.Label)
+        except Exception as exc:
+            from . import warn
+
+            warn("sketch areas of %s after opening: %s" % (sketch.Label, exc))
+    if healed:
+        from . import log
+
+        if fresh:
+            _saved(doc)
+        log("sketch areas found again after opening: %s" % ", ".join(healed))
+    return healed
+
+
+def _saved(doc):
+    """The design has nothing to save (its tab shows no star)."""
+    try:
+        import FreeCADGui as Gui
+
+        Gui.getDocument(doc.Name).Modified = False
+    except Exception:
+        pass
+
+
 _ADOPTED = set()  # names of the documents whose steps were given their notes
+_LOOKS = {}  # without a window: how often a design's links were looked at (heal)
+LOOKS = 10
 
 
 def forget(doc_name):
     _ADOPTED.discard(doc_name)
+    _LOOKS.pop(doc_name, None)
     for key in [k for k in _MEMORY if k[0] == doc_name]:
         _MEMORY.pop(key, None)
     for key in [k for k in _CACHE if k[0] == doc_name]:
@@ -1152,6 +1218,13 @@ class Follower:
             return
         if name not in _ADOPTED:
             self._adopt(doc, name)
+        elif not App.GuiUp and _LOOKS.get(name, 0) < LOOKS:
+            # (without a window no timer runs after the opening, see heal; FreeCAD itself changes
+            # a few properties before it marks the links, so the first look can be too early)
+            looks = _LOOKS.get(name, 0)
+            _LOOKS[name] = LOOKS  # (heal's own changes come through here too)
+            if not heal(doc):
+                _LOOKS[name] = looks + 1
         if prop == "Shape" and is_sketch(obj):
             from . import sketch_profile_keep
 
@@ -1191,3 +1264,7 @@ def install():
     if _follower["observer"] is None:
         _follower["observer"] = Follower()
         App.addDocumentObserver(_follower["observer"])
+        if App.GuiUp:  # (its timer needs a window's event loop: FreeCAD crashed as it ended)
+            from . import doc_opened
+
+            doc_opened.on_opened(heal)

@@ -51,7 +51,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Split body. Its id is 'SplitBody'. Bodies now: Body1: 3141.59 mm3, 10 x 20 x 20 mm; Body2: 3141.59 mm3, 10 x 20 x 20 mm.
+Done: AI: Split body. Its id is 'SplitBody'. Bodies now: Body1: 3141.59 mm3, 10 x 20 x 20 mm from (-10, -10, 0); Body2: 3141.59 mm3, 10 x 20 x 20 mm from (0, -10, 0).
 ```
 
 ## More argument examples

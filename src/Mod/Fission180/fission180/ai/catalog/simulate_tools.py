@@ -10,8 +10,10 @@ from . import kit
 from .kit import array, boolean, enum, free_object, number, positive, schema, step_ids, string
 from .registry import define, example
 
-CONSTRAINT_KINDS = ("fixed", "pin", "frictionless", "displacement")
-LOAD_KINDS = ("force", "pressure", "moment", "bearing", "remote_force")
+CONNECTORS = ("rigid_connector", "bolt_connector")
+CONSTRAINT_KINDS = ("fixed", "pin", "frictionless", "displacement") + CONNECTORS
+MASS_LOADS = ("linear_global", "angular_global", "point_mass", "point_mass_auto")
+LOAD_KINDS = ("force", "pressure", "moment", "bearing", "remote_force") + MASS_LOADS
 RESULT_KEYS = (
     "safety",
     "von_mises",
@@ -44,16 +46,40 @@ def _study():
 
 
 def _load_case():
-    return string("the load case it belongs to (name; default: the study's active one)")
+    return string("its load case (name; default: the active one)")
 
 
 def _picks(description):
     return array(free_object("a pick on a body (see the tool's description)"), description, 1)
 
 
+def _extra_family(args, problems, category, needed=()):
+    """The connectors and mass loads: their options and what each pick is for ("as")."""
+    from ... import simulation_core as core
+
+    kind = args["kind"]
+    info = core.kind_info(category, kind)
+    unknown = sorted(set(args.get("options") or {}) - set(info["options"]))
+    if unknown:
+        problems.append(
+            "options of a %s: %s; not %s"
+            % (kind, ", ".join(info["options"]) or "none", ", ".join(unknown))
+        )
+    roles = info.get("roles")
+    for i, pick in enumerate(args.get("on") or []):
+        if roles and isinstance(pick, dict):
+            role = pick.get("as", "body" if "body" in pick else "to")
+            if role not in roles:
+                problems.append("on[%d]: as is one of %s" % (i, ", ".join(roles)))
+    if not args.get("on") and not info.get("optional"):
+        problems.append("on is missing: what the %s is on" % kind)
+
+
 def _extra_picks(args, problems, bodies_too=False):
     for i, pick in enumerate(args.get("on") or []):
         path = "on[%d]" % i
+        if isinstance(pick, dict):
+            pick = {k: v for k, v in pick.items() if k != "as"}
         if not isinstance(pick, dict):
             problems.append("%s must be a pick object: {face|edge|vertex: ..., of: body}" % path)
             continue
@@ -68,6 +94,10 @@ def _extra_picks(args, problems, bodies_too=False):
 def _extra_constraint(args, problems):
     _extra_picks(args, problems)
     kind = args.get("kind")
+    if kind in CONNECTORS:
+        return _extra_family(args, problems, "constraint")
+    if not args.get("on"):
+        problems.append("on is missing: what the constraint holds")
     for axis in ("x", "y", "z"):
         if axis not in args:
             continue
@@ -90,8 +120,13 @@ def _extra_constraint(args, problems):
 
 
 def _extra_load(args, problems):
-    _extra_picks(args, problems)
     kind = args.get("kind")
+    _extra_picks(args, problems, bodies_too=kind == "point_mass_auto")
+    if kind in MASS_LOADS:
+        return _extra_family(args, problems, "load")
+    for key in ("on", "magnitude"):  # (0 is a magnitude)
+        if args.get(key) in (None, [], ""):
+            problems.append("%s is missing" % key)
     if kind == "remote_force" and "point" not in args:
         problems.append("a remote force needs point: where it acts from [x, y, z] (mm)")
     if kind != "remote_force" and "point" in args:
@@ -166,7 +201,10 @@ define(
     + " "
     + STUDY_HELP
     + " A model must be held so it cannot move or spin freely (six directions in all), or "
-    "the solve fails with that reason.",
+    "the solve fails with that reason. rigid_connector (as: anchor | to; options subtype "
+    "rigid | interpolation) and bolt_connector (as: head = the hole's edge, nut; options "
+    "subtype nut | threaded, diameter, preload none | axial | torque with force N or torque "
+    "N mm) join parts and hold nothing.",
     schema(
         {
             "study": _study(),
@@ -188,9 +226,10 @@ define(
             "radial": boolean("pin: the hole keeps its size and place", default=True),
             "axial": boolean("pin: no sliding along the pin", default=True),
             "tangential": boolean("pin: no turning about the pin", default=False),
+            "options": free_object("connectors: their options"),
             "label": string("its name (default: Fixed 1, Pin 1...)"),
         },
-        required=("kind", "on"),
+        required=("kind",),
     ),
     extra=_extra_constraint,
     id_base="Constraint",
@@ -241,7 +280,11 @@ define(
     + PICKS_HELP
     + " "
     + STUDY_HELP
-    + " Gravity is in study_settings.",
+    + " Gravity is in study_settings. By mass, needing densities: linear_global (magnitude "
+    "mm/s2 along vector, on every body), angular_global (options velocity rad/s, acceleration "
+    "rad/s2; axis through point along vector, or on = a round face), point_mass (options mass "
+    "kg, at point, carried by on), point_mass_auto (on: the {body} it replaces and the faces "
+    "that carry it).",
     schema(
         {
             "study": _study(),
@@ -259,10 +302,11 @@ define(
             "vector": dict(kit.vector3("the direction [x, y, z] (design axes)")),
             "point": dict(kit.point3("remote_force: where the force acts from (mm)")),
             "per_entity": boolean("force / moment: every pick gets the whole value", default=False),
+            "options": free_object("mass loads: their options"),
             "flip": boolean("reverse the direction", default=False),
             "label": string("its name (default: Force 1, Pressure 1...)"),
         },
-        required=("kind", "on", "magnitude"),
+        required=("kind",),
     ),
     extra=_extra_load,
     id_base="Load",
@@ -411,6 +455,12 @@ define(
             "mesh_size_mm": number("average element size in mm (0: use mesh_size)", minimum=0),
             "element_order": enum(("parabolic", "linear"), "element order"),
             "curved_elements": boolean("parabolic elements follow curved faces"),
+            "simplify": {
+                "type": "array",
+                "items": {"type": "object"},
+                "description": "SIMPLIFY: what this study does without (the design keeps it): "
+                '[{"step": id}, {"face": selector, "of": body}]; [] = nothing',
+            },
             "gravity": boolean("switch gravity on or off"),
             "gravity_direction": dict(kit.vector3("which way gravity pulls [x, y, z]")),
             "remove_rigid_body_modes": boolean("hold free pieces whose loads balance"),
@@ -862,7 +912,7 @@ define(
     "Show a solved study's results in the window as the RESULTS tab does, so the person (and "
     "render / screenshot) sees them; the part is fitted when this opens them. result: the "
     "legend's result; deformation (adjusted: Fusion's default, the largest movement drawn at "
-    "5 % of the model); mesh, undeformed_model (a ghost), loads, min_max: true / false; "
+    "5 % of the model); mesh, wireframe, undeformed_model (a ghost), loads, min_max: true / false; "
     "legend_range [min, max] or null (not for safety); slice {axis | normal, offset | point, "
     "flip, style clip | slice} or null; iso_surface: a value, true (half way) or null; animate "
     "true / false; compare: studies side by side on one scale; view: a standard view, fitted; "
@@ -874,6 +924,7 @@ define(
             "result": enum(PROBE_KEYS, "the result the legend shows"),
             "deformation": enum(DEFORMATIONS, "how much the bend is drawn"),
             "mesh": boolean("the element edges drawn"),
+            "wireframe": boolean("the result as coloured lines, no faces"),
             "undeformed_model": boolean("the unloaded part drawn as a ghost"),
             "loads": boolean("the loads and constraints drawn"),
             "min_max": boolean("the min / max tags"),

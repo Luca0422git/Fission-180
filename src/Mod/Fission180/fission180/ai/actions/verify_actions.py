@@ -14,7 +14,9 @@ import base64
 import copy
 import time
 
-from .. import bridge_core, geometry_facts, progress, where_words
+from .. import (
+    bridge_core, geometry_facts, overlap_facts, progress, reply, where_words,
+)
 from ..executor import UserError, json_result
 from . import action
 
@@ -343,6 +345,53 @@ def _assembly(doc, info):
         info["drawings"] = [{"id": p.Name, "label": p.Label} for p in pages]
 
 
+# -- the short form of the lists (reply.py says why) -------------------------------------------
+def short_bodies(info, rows, drop=(), named=False):
+    """info["bodies"]: the first bodies without what is usual (shown, closed, one skin for each
+    solid), the others by name. named: the call named these bodies, so all of them."""
+    shown, left = reply.page(rows, len(rows) if named else reply.BODIES)
+    out = []
+    for row in shown:
+        row = reply.usual(row, shown=True, closed=True, shells=row.get("solids"))
+        if row.get("faces"):
+            row.pop("vertices", None)
+        out.append({k: v for k, v in row.items() if k not in drop})
+    info["bodies"] = out
+    if left:
+        info["more_bodies"] = reply.more(
+            left, "inspect_design with bodies tells about them. " + reply.names(rows[len(shown) :])
+        )
+
+
+def short_steps(info, steps):
+    """info["timeline"]: the first steps, their first values, their state when it is not the
+    usual one."""
+    shown, left = reply.page(steps, reply.STEPS)
+    out = []
+    for row in shown:
+        row = reply.usual(row, state="done", status="ok", body=None)
+        row = {k: v for k, v in row.items() if k not in ("index", "type") and v is not None}
+        if row.get("values"):
+            row["values"], cut = reply.few(row["values"])
+            if cut:
+                row["more_values"] = cut
+        out.append(row)
+    info["timeline"] = out
+    if left:
+        info["more_steps"] = reply.more(left, "get_timeline with start: %d" % len(shown))
+
+
+def short_sketches(info):
+    """info["sketches"]: the first sketches; the freedom of those that can still move."""
+    rows = info["sketches"]
+    shown, left = reply.page(rows, reply.STEPS)
+    info["sketches"] = [reply.usual(row, degrees_of_freedom=0) for row in shown]
+    if left:
+        info["more_sketches"] = reply.more(
+            left, "get_sketch reads one. " + reply.names(rows[len(shown) :])
+        )
+
+
 # -- snapshots --------------------------------------------------------------------------------
 def record(doc, numbers=None):
     """A small record of the design for diff_design (cheap: the bodies' solids are kept and
@@ -511,13 +560,18 @@ def inspect_design(ctx, args):
     }
     numbers = {}  # (each body's numbers for the snapshot: it keeps no solid of them)
     rows = [body_row(b, numbers=numbers) for b in _chosen(ctx, args, doc)]
-    info["bodies"] = rows
     steps, marker = _steps(doc, detail)
-    info["timeline"] = steps
+    if detail == "full":
+        info["bodies"], info["timeline"] = rows, steps
+    else:
+        short_bodies(info, rows, named=bool(args.get("bodies")))
+        short_steps(info, steps)
     if marker is not None:
         info["history_marker"] = marker
     info["parameters"] = _parameters(doc)
     info["sketches"] = _sketches(doc)
+    if detail != "full":
+        short_sketches(info)
     _assembly(doc, info)
     from .approach_actions import shown_workspace  # (wave 8, ai-behaviour: what the window shows)
 
@@ -614,7 +668,7 @@ def query_geometry(ctx, args):
             names = selectors.select(shape, spec, element)
     except (selectors.SelectionError, KeyError, ValueError) as exc:
         raise UserError("The selector does not fit %s: %s." % (words, exc))
-    limit = int(args.get("limit", 60))
+    limit = int(args.get("limit", 40))
     shown = names[:limit]
     from ... import bodies
 
@@ -631,24 +685,25 @@ def query_geometry(ctx, args):
     for name in shown:
         sub = shape.getElement(name)
         row = {"name": name}
-        row.update(gf.facts(sub, element))
-        if element != "vertices":
-            row["ref"] = refs.get(name) if args.get("refs", True) else None
-        pick = gf.pick_of(name, element, row.get("ref"), sub)
-        if pick is not None:
-            row["pick"] = pick
+        row.update(reply.usual(gf.facts(sub, element), closed=False))
+        if element == "vertices":
+            row["pick"] = gf.pick_of(name, element, None, sub)
+        elif args.get("refs", True):
+            row["ref"] = refs.get(name)
         rows.append(row)
     out = {
         "of": obj.Name,
         "shape_of": source.Name,
         "element": element,
         "count": len(names),
-        "shown": len(rows),
         "elements": rows,
-        "note": "name (Face3...) is FreeCAD's number for the element now and changes when "
-        "the model changes; ref is a selector that picks the same element by its geometry: "
-        "use ref (or pick) in other tools. Coordinates are in mm, in %s's own coordinates."
-        % obj.Name,
+        "note": (
+            "use ref in other tools: a selector that finds the element again (as a pick: "
+            '{"%s": ref}); names like Face3 change with the model. mm, in %s\'s own coordinates.'
+            % ("face" if element == "faces" else "edge", obj.Name)
+            if element != "vertices"
+            else "mm, in %s's own coordinates." % obj.Name
+        ),
     }
     try:
         active = ctx.host.find_body(ctx.doc)
@@ -821,6 +876,47 @@ def _first_bad_step(body):
     return ""
 
 
+def _threads_biting(doc, solid, pairs):
+    """[(screw's label, other's label)] of the overlaps that are only a screw's thread in the
+    wall of its hole: a ring as wide as the screw outside and wider than its core inside. One
+    without a hole overlaps with its whole body and stays a problem."""
+    from ... import components, hardware, hardware_core
+
+    wide = {}  # label -> the nominal diameters of the hardware bodies of that name
+    for step in hardware.steps(doc):
+        try:
+            screws, options = [hardware.body_of(step)], hardware.load_meta(step).get("options", {})
+            for part in hardware.occurrences(step)[1:]:  # (its further places: linked copies)
+                screws += components.bodies_in(doc, part)
+            across = hardware_core.thread_diameter(options.get("standard"), options.get("size"))
+        except Exception:
+            continue
+        for body in screws:
+            if body in solid and across:
+                wide.setdefault(body.Label, set()).add(round(float(across), 6))
+    found = []
+    for first, second, _volume, common in pairs:
+        for screw, other in ((first, second), (second, first)):
+            if len(wide.get(screw, ())) != 1 or other in wide:
+                continue
+            radius = next(iter(wide[screw])) / 2.0
+            radii = [f.Surface.Radius for f in common.Faces if _is_cylinder(f)]
+            solids = common.Solids or [common]
+            ring = all(any(_inner(f, radius) for f in s.Faces) for s in solids)
+            if radii and ring and max(radii) <= radius * 1.02:
+                found.append((screw, other))
+    return found
+
+
+def _is_cylinder(face):
+    return face.Surface.TypeId == "Part::GeomCylinder"
+
+
+def _inner(face, radius):
+    """A hole's wall between a thread's core and its outside."""
+    return _is_cylinder(face) and 0.7 * radius <= face.Surface.Radius < 0.999 * radius
+
+
 @action("check_design")
 def check_design(ctx, args):
     from ... import analysis, bodies
@@ -894,7 +990,7 @@ def check_design(ctx, args):
                     "Sketch %s has %s constraints (numbers %s)."
                     % (sk["id"], key, ", ".join(str(n) for n in sk[key + "_constraints"]))
                 )
-    overlap = []
+    overlap, notes = [], []
     if args.get("interference", True):
         solid = [b for b in chosen if bodies.has_solid(b)]
         # (beta 3 QA) the original of a rebuild going on lies under its rebuild on purpose
@@ -911,14 +1007,35 @@ def check_design(ctx, args):
         if len(solid) >= 2:
             progress.step("looking for bodies that overlap (%d bodies)" % len(solid))
             try:
-                pairs = analysis.interference([(b.Label, bodies.global_shape(b)) for b in solid])
-                overlap = [{"body1": a, "body2": b, "volume_mm3": _r(v)} for a, b, v, _s in pairs]
+                shapes = [bodies.global_shape(b) for b in solid]
+                pairs = analysis.interference(list(zip([b.Label for b in solid], shapes)))
+                overlap = overlap_facts.add(pairs, solid, shapes)
+                biting = _threads_biting(doc, solid, pairs)
             except Exception as exc:
+                biting = []
                 warnings.append("Interference could not be checked: %s" % exc)
+            if biting:  # (as it should be: the screw cuts its thread in the hole's wall)
+                notes.append(
+                    "Screws overlap the wall of the smaller hole they screw into by the depth of "
+                    "their thread, as they should: %s."
+                    % ", ".join("%s in %s" % pair for pair in biting)
+                )
+                for pair in overlap:
+                    if (pair["body1"], pair["body2"]) in biting:
+                        pair["thread"] = True
+                    elif (pair["body2"], pair["body1"]) in biting:
+                        pair["thread"] = True
             for pair in overlap:
+                if pair.get("thread"):
+                    continue
                 problems.append(
-                    "Bodies %s and %s overlap by %.6g mm3."
-                    % (pair["body1"], pair["body2"], pair["volume_mm3"])
+                    "Bodies %s and %s overlap by %.6g mm3%s."
+                    % (
+                        pair["body1"],
+                        pair["body2"],
+                        pair["volume_mm3"],
+                        overlap_facts.words(pair),
+                    )
                 )
     others = []
     for obj in doc.Objects:
@@ -936,20 +1053,29 @@ def check_design(ctx, args):
         "ok": not problems,
         "problems": problems,
         "warnings": warnings,
-        "bodies": rows,
         "failed_steps": [
             {"id": s["id"], "name": s["name"], "message": s.get("message", "")} for s in failed
         ],
         "interference": overlap if args.get("interference", True) else None,
-        "sketches": [
-            {
-                k: v
-                for k, v in s.items()
-                if k in ("id", "fully_constrained", "degrees_of_freedom", "closed_areas")
-            }
-            for s in sketches
+    }
+    short_bodies(
+        out,
+        rows,
+        drop=("area_mm2", "center_of_mass_mm", "tip", "material", "mass_g"),
+        named=bool(args.get("bodies")),
+    )
+    own = {t["id"] for t in steps}  # (not a hole's own sketch, inside its step)
+    sketches = [s for s in sketches if s["id"] in own]
+    loose = [s for s in sketches if s.get("fully_constrained") is False]
+    out["sketches"] = {
+        "fully_constrained": len(sketches) - len(loose),
+        "others": [
+            {k: s.get(k) for k in ("id", "degrees_of_freedom", "closed_areas")}
+            for s in loose[: reply.STEPS]
         ],
     }
+    if notes:
+        out["notes"] = notes
     text = "Design check: %s, %d problem%s, %d warning%s." % (
         "OK" if not problems else "NOT OK",
         len(problems),
@@ -1220,6 +1346,17 @@ def _sketch_shown(sketch):
     return not any(o.TypeId not in ("PartDesign::Body", "App::Part") for o in sketch.InList)
 
 
+def _axes(doc, args):
+    """render_core.camera for the call's direction, or its named view of the design (its Front is
+    the one the ViewCube shows: front.py)."""
+    from ... import front
+    from .. import render_core
+
+    if args.get("direction"):
+        return render_core.camera(direction=args["direction"])
+    return render_core.camera("iso", *front.eye(doc, args.get("view") or "iso"))
+
+
 def _software(ctx, doc, args, marked):
     from .. import render_core
 
@@ -1247,10 +1384,11 @@ def _software(ctx, doc, args, marked):
         png, info = render_core.render(
             meshes,
             lines,
-            int(args.get("width", 800)),
-            int(args.get("height", 600)),
+            int(args.get("width", 640)),
+            int(args.get("height", 480)),
             args.get("view", "iso"),
             args.get("direction"),
+            axes=_axes(doc, args),
         )
     except render_core.RenderError as exc:
         raise UserError(str(exc))
@@ -1271,9 +1409,9 @@ def _window(ctx, doc, args, marked):
         camera = view.getCamera()
     except Exception:
         camera = None
-    width, height = int(args.get("width", 800)), int(args.get("height", 600))
+    width, height = int(args.get("width", 640)), int(args.get("height", 480))
     try:
-        right, up, forward = render_core.camera(args.get("view", "iso"), args.get("direction"))
+        right, up, forward = _axes(doc, args)
     except render_core.RenderError as exc:
         raise UserError(str(exc))
     from .view_actions import still_camera

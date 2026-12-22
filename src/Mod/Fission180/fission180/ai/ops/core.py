@@ -50,6 +50,23 @@ def _red_before(obj):
     return False
 
 
+def unknown_step(name, where=""):
+    """The error for a step the builder does not know: `missing` tells the executor which
+    name it was, so a step or body called by its label ("Lid") is found and tried again."""
+    exc = BuildError("%sunknown step %r" % (where, name))
+    exc.missing = name
+    return exc
+
+
+def not_a_sketch(name, known, where):
+    """The error for a name that is no sketch; one nothing has (`known` False) is looked up by
+    the executor, as unknown_step's."""
+    exc = BuildError("%s: %r is not a sketch step" % (where, name))
+    if not known:
+        exc.missing = name
+    return exc
+
+
 class BuildError(RuntimeError):
     """A step could not be built. The message names the step and the reason."""
 
@@ -221,6 +238,25 @@ class Builder:
                     self.objects[key] = obj
                     if type_id == "Sketcher::SketchObject":
                         self.ops[key] = "sketch"
+        self._names_as_they_are()
+
+    def _names_as_they_are(self):
+        """A label is the object's that has it now (one renamed since it was learnt is not),
+        and one that two objects have is nobody's: the step is refused with both ids (AI
+        executor.resolve) instead of taking the first (2026-12-22)."""
+        by_label = {}
+        for obj in self.doc.Objects:
+            by_label.setdefault(obj.Label, []).append(obj)
+        for label, objs in by_label.items():
+            if self.doc.getObject(label) is not None:
+                continue  # (it is an object's own id)
+            if len(objs) == 1:
+                self.objects[label] = objs[0]
+                if objs[0].TypeId == "Sketcher::SketchObject":
+                    self.ops[label] = "sketch"
+            else:
+                self.objects.pop(label, None)
+                self.ops.pop(label, None)
 
     # -- helpers --------------------------------------------------------
     def _origin(self, role):
@@ -841,6 +877,8 @@ class Builder:
                 self.doc, name, "mm" if unit is None else unit, text, step.get("comment", "")
             )
         self.ops[name] = "parameter"
+        if step.get("several") == "more":  # (one call: the design is computed once, at the end)
+            return
         self.doc.recompute()
         if old and not parameters.users_of(self.doc, name):
             self.notes.append(
@@ -851,7 +889,9 @@ class Builder:
         now = parameters.unit_of_parameter(self.doc, name)
         words = {"deg": "in degrees", "rad": "in radians", "": "a plain number (no unit)"}
         words.update({"in": "in inches", "ft": "in feet", "m": "in metres"})
-        if not old or now != "mm" or step.get("unit") is not None:
+        if now == "mm" and step.get("several"):
+            pass
+        elif not old or now != "mm" or step.get("unit") is not None:
             self.notes.append("%s is %s." % (name, words.get(now, "in " + now)))
         if now not in ("deg", "rad") and _ANGLE_NAME.search(name):
             self.notes.append(
@@ -1111,7 +1151,11 @@ def draw(sketch, geometry, first_index=0, notes=None, full=None):
                 full.line(curve, name, i)
         elif "ellipse" in item:  # [cx, cy, major radius (along X), minor radius]
             cx, cy, major, minor = item["ellipse"]
-            curve = sketch.addGeometry(Part.Ellipse(_v(cx, cy), major, minor))
+            if minor > major:  # (taller than wide: its long axis is along Y)
+                shape = Part.Ellipse(_v(cx, cy + minor), _v(cx + major, cy), _v(cx, cy))
+            else:
+                shape = Part.Ellipse(_v(cx, cy), major, minor)
+            curve = sketch.addGeometry(shape)
             if full is not None:
                 full.others.append(("ellipse", (curve, cx, cy, major, minor, name)))
         elif "spline_loop" in item:  # a closed smooth B-spline through the points

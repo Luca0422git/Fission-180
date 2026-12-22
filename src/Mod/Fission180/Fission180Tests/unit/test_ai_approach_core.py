@@ -6,6 +6,7 @@ a drawing...), the questions it asks and the ones it does not, the cost of big p
 list_tools' search by goal, the guard against the same small step again and again, and the
 question form for AI apps that can show one. Pure Python: no FreeCAD."""
 
+import json
 import os
 import sys
 import unittest
@@ -285,7 +286,73 @@ class Design(unittest.TestCase):
         self.assertEqual(goals(r), ["assembly"])
         steps = route(r)
         self.assertEqual(steps[0], "new_component")
-        self.assertLess(steps.index("extrude"), steps.index("joint"))
+        self.assertLess(steps.index("extrude"), steps.index("as_built_joint"))
+
+    # -- the six jobs of 2026-12-22, as an AI app asked for them ---------------------------------
+    def test_a_new_thing_is_new_with_another_design_open(self):
+        for request, goal, tools in (
+            (
+                "Make a parametric L bracket: base 80 x 60 x 8 mm, an upright wall 50 mm high, "
+                "four M6 counterbored bolt holes, a 6 mm fillet inside the corner. I will change "
+                "the sizes later.",
+                "new_part",
+                ["set_parameter", "create_sketch", "extrude", "hole", "fillet"],
+            ),
+            (
+                "Design a two-part plastic enclosure 100 x 70 x 40 mm with a lid, four screw "
+                "bosses, a lip and groove, and M3 screws from the hardware library.",
+                "plastic",
+                ["create_sketch", "extrude", "shell", "lip", "boss", "insert_hardware"],
+            ),
+            (
+                "A sheet metal box 120 x 80 x 30 mm open on top, 1.5 mm aluminium, two 5 mm "
+                "mounting holes in the base, and export the flat pattern as DXF.",
+                "sheet",
+                ["sheet_metal_rule", "create_sketch", "flange", "hole", "export_flat_pattern"],
+            ),
+            (
+                "A door hinge: two leaves 60 x 30 x 3 mm around a 6 mm pin, a revolute joint "
+                "between them with limits from 0 to 180 degrees.",
+                "assembly",
+                ["new_component", "create_sketch", "extrude", "as_built_joint", "interference"],
+            ),
+            (
+                "A hollow drawer handle: a profile 16 x 10 mm swept along an arched path 120 mm "
+                "long, lofted feet at both ends, shelled to 2 mm wall.",
+                "new_part",
+                ["create_curve_sketch", "create_sketch", "sweep", "loft", "shell"],
+            ),
+        ):
+            for facts in (NONE, PLATE_FACTS):
+                r = plan(request, facts)
+                self.assertEqual(goals(r), [goal], request)
+                always = [row["tool"] for row in r["route"] if not row.get("when")]
+                self.assertEqual([t for t in always if t in tools], tools, request)
+                self.assertNotIn("convert_to_sheet_metal", route(r))
+                self.assertEqual("new_design" in route(r), facts is PLATE_FACTS, request)
+
+    def test_changes_of_the_open_design_edit_its_steps(self):
+        r = plan(
+            "In this case move the mounting hole 2 mm to the left, make the walls 3 mm thick and "
+            "suppress the ventilation slots.",
+            PLATE_FACTS,
+        )
+        self.assertEqual(goals(r), ["edit"])
+        self.assertEqual(route(r)[0], "get_timeline")
+        for tool in ("set_sketch_dimension", "edit_step", "suppress_step"):
+            self.assertIn(tool, route(r))
+        for request in ("Move the hole 5 mm to the right", "make the box 10 mm longer"):
+            self.assertEqual(goals(plan(request, PLATE_FACTS)), ["edit"], request)
+        for request in ("make a 5 mm hole in the lid", "round the top edges 2 mm"):
+            self.assertEqual(goals(plan(request, PLATE_FACTS)), ["single"], request)
+
+    def test_an_answer_says_nothing_twice(self):
+        r = plan("A sheet metal box 120 x 80 x 30 mm", NONE)
+        short = A.brief(r)
+        self.assertNotIn("request", short)
+        self.assertEqual([row["tool"] for row in short["route"]], route(r))
+        self.assertTrue(all(row["why"] for row in short["route"]))
+        self.assertLess(len(json.dumps(short)), 0.75 * len(json.dumps(r)))
 
     def test_fix_a_failed_step(self):
         r = plan("fix the broken fillet", PLATE_FACTS)
@@ -325,6 +392,17 @@ class Design(unittest.TestCase):
         self.assertEqual(r["workspaces"][0]["tab"], "plastic")
 
 
+    def test_two_halves_get_one_rule(self):
+        r = plan("a plastic box 60 x 36 x 21 mm and a lid that clicks on with snap hooks", EMPTY)
+        self.assertEqual(goals(r), ["plastic"])
+        steps = route(r)
+        self.assertLess(steps.index("new_component"), steps.index("plastic_rule"))
+        rule = [s for s in r["route"] if s["tool"] == "plastic_rule"][0]
+        self.assertEqual(rule["args"], {"component": "all"})
+        self.assertNotIn("when", [s for s in r["route"] if s["tool"] == "snap_fit"][0])
+        self.assertNotIn("new_component", route(plan("a molded cover, 2 mm walls", NONE)))
+
+
 class SheetMetal(unittest.TestCase):
     def test_a_bracket_for_the_laser_from_nothing(self):
         r = plan("I want to laser cut a bracket from 2 mm steel", EMPTY)
@@ -339,6 +417,36 @@ class SheetMetal(unittest.TestCase):
         r = plan("flat pattern DXF for the laser", dict(PLATE_FACTS, solids=[SHEET]))
         self.assertEqual(route(r), ["flat_pattern", "export_flat_pattern"])
         self.assertNotIn("cutter_file", asked(r))  # ("DXF")
+
+    def _always(self, r):
+        return [s["tool"] for s in r["route"] if not s.get("when")]
+
+    def test_a_channel_cut_across_its_bends(self):
+        # (it was "one change: bend")
+        text = "a U-channel of 2 mm aluminium, 200 long, with cut-outs that run across the bends"
+        steps = self._always(plan(text, NONE))
+        self.assertEqual(goals(plan(text, NONE)), ["sheet"])
+        self.assertEqual(steps[2:6], ["flange", "unfold", "extrude", "refold"])
+        self.assertNotIn("sheet", goals(plan("a bracket milled from 5 mm steel, no bends", NONE)))
+
+    def test_a_chassis_with_its_lid_while_another_part_is_open(self):
+        # (its "flat patterns as DXF" made it the open part's flat pattern)
+        text = (
+            "an electronics chassis of 1 mm steel, 160 x 100 x 40 mm, screw tabs, a separate lid, "
+            "vents, and both flat patterns as DXF"
+        )
+        r = plan(text, dict(PLATE_FACTS, solids=[SHEET]))
+        self.assertEqual(route(r)[:2], ["new_design", "sheet_metal_rule"])
+        steps = self._always(r)
+        self.assertLess(steps.index("new_component"), steps.index("flat_pattern"))
+        self.assertIn("hole", steps)
+        self.assertNotIn("new_design", self._always(plan(text, NONE)))
+
+    def test_hems_and_holes_are_named(self):
+        r = plan("a sheet metal bracket, 1.5 mm steel, hems on the edges, two M4 holes", NONE)
+        self.assertIn("hem", self._always(r))
+        self.assertIn("hole", self._always(r))
+        self.assertNotIn("new_component", route(r))
 
     def test_a_flat_plate_is_converted(self):
         r = plan("laser cut this plate", dict(PLATE_FACTS, solids=[THIN]), THIN)

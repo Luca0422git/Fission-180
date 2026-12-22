@@ -29,7 +29,9 @@ define(
     "get_step shows them); user parameters; components and joints; construction geometry; "
     "sketches (closed areas, fully constrained); drawings; and what is selected in Fission 180 "
     "(window only). The answer has a snapshot id: diff_design since it shows what changed "
-    "later. bodies: only these (step ids).",
+    "later. bodies: only these (step ids). The summary leaves out what is as usual (a body that "
+    "is shown and closed, a step that is done and ok); a "
+    "big design answers its first 30 bodies and 60 steps, and says how to get the others.",
     schema(
         {
             "detail": enum(
@@ -82,14 +84,15 @@ define(
     "facts about each: type (plane, cylinder... / line, circle...), area mm2 or length mm, "
     "centre, normal of flat faces, axis and radius of round ones, start / end and direction "
     "of edges, bounding box. Each comes with ref: a selector that picks exactly that one "
-    "element by its geometry (stable when FreeCAD renumbers faces), and pick: the same ready "
-    "for measure, create_sketch face, construct_plane... Pass ref straight to fillet, chamfer, "
+    "element by its geometry (stable when FreeCAD renumbers faces). Where a tool takes a pick "
+    '(measure, construct_plane...), it is {"face": ref} or {"edge": ref}; a corner comes '
+    "with its pick. Pass ref straight to fillet, chamfer, "
     "shell, draft (edges / faces) to change exactly that element; ref names its body "
     '("body"), and those tools work on the active body, so activate that body first (a '
     "tool working on another body refuses the ref). of: a body or step id "
     "(default the body being worked on; a step: the solid as it was after that step). "
     "element: faces (default), edges or vertices. select: a selector (default all; for "
-    "vertices only at / all / count). limit: at most this many (default 60). Edges: "
+    "vertices only at / all / count). limit: at most this many (default 40). Edges: "
     "degenerated ones (points with no length, at a pole or a cone's tip) are left out and "
     "listed under skipped with why; an edge whose curve FreeCAD cannot name has a note and "
     "its type from points along it.",
@@ -102,7 +105,7 @@ define(
                 "description": "a selector (see get_help topic selectors); vertices take only "
                 "at / all / count. Default: all",
             },
-            "limit": integer("at most this many elements", default=60, minimum=1, maximum=500),
+            "limit": integer("at most this many elements", default=40, minimum=1, maximum=500),
             "refs": boolean("give each element its stable reference", default=True),
         }
     ),
@@ -130,7 +133,8 @@ define(
     "marker, suppressed steps, sketches with conflicting constraints, and bodies that overlap "
     "(Fusion's Interference; interference: false skips it, it takes longest). Answers ok "
     "(true when there are no problems), the problems and warnings in plain sentences, and "
-    "the facts behind them. bodies: only these (step ids).",
+    "the facts behind them (sketches: how many are fully constrained, and the others). bodies: "
+    "only these (step ids).",
     schema(
         {
             "interference": boolean("look for bodies that overlap", default=True),
@@ -172,8 +176,8 @@ define(
         {
             "view": enum(VIEWS, default="iso"),
             "direction": dict(kit.vector3("where the camera looks from")),
-            "width": integer("picture width in pixels", default=800, minimum=64, maximum=2048),
-            "height": integer("picture height in pixels", default=600, minimum=64, maximum=2048),
+            "width": integer("picture width in pixels", default=640, minimum=64, maximum=2048),
+            "height": integer("picture height in pixels", default=480, minimum=64, maximum=2048),
             "fit": boolean("frame the whole design", default=True),
             "highlight": obj(
                 {
@@ -200,7 +204,7 @@ define(
     needs=("design",),
     extra=_extra_render,
     examples=[
-        example({}, "an iso picture of the whole design, 800 x 600"),
+        example({}, "an iso picture of the whole design, 640 x 480"),
         example(
             {"view": "top", "highlight": {"faces": {"type": "cylinder"}}},
             "from the top, the round faces (holes) in orange",

@@ -6,22 +6,23 @@ Fusion: SIMULATION > SETUP > CONSTRAINTS > Structural Constraints. Category: Sim
 
 ## What it does
 
-Hold part of the model in a study (Fusion's structural constraints). kind: fixed (no movement; x / y / z false frees that design axis, a roller), pin (round faces only: radial keeps the hole's size and place, axial stops sliding along it, tangential stops turning about it; default radial and axial, so it can turn like a hinge), frictionless (faces: no movement across the face, free to slide along it: a symmetry plane or a smooth support), displacement (a prescribed displacement: x / y / z in mm, null = free). on: where it acts, a list of picks: {"face": selector}, {"edge": selector} or {"vertex": {"at": ...}} on a body, with "of": the body (or a step in it; default the active body). Every face / edge / corner a selector picks is used (give count). study: the study's id or name (create_study answers it; default the newest study). A model must be held so it cannot move or spin freely (six directions in all), or the solve fails with that reason.
+Hold part of the model in a study (Fusion's structural constraints). kind: fixed (no movement; x / y / z false frees that design axis, a roller), pin (round faces only: radial keeps the hole's size and place, axial stops sliding along it, tangential stops turning about it; default radial and axial, so it can turn like a hinge), frictionless (faces: no movement across the face, free to slide along it: a symmetry plane or a smooth support), displacement (a prescribed displacement: x / y / z in mm, null = free). on: where it acts, a list of picks: {"face": selector}, {"edge": selector} or {"vertex": {"at": ...}} on a body, with "of": the body (or a step in it; default the active body). Every face / edge / corner a selector picks is used (give count). study: the study's id or name (create_study answers it; default the newest study). A model must be held so it cannot move or spin freely (six directions in all), or the solve fails with that reason. rigid_connector (as: anchor | to; options subtype rigid | interpolation) and bolt_connector (as: head = the hole's edge, nut; options subtype nut | threaded, diameter, preload none | axial | torque with force N or torque N mm) join parts and hold nothing.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
-| `load_case` | string |  |  |  | the load case it belongs to (name; default: the study's active one) |
-| `kind` (required) | `fixed` \| `pin` \| `frictionless` \| `displacement` |  |  |  | the kind of constraint |
-| `on` (required) | array of objects |  |  | at least 1 item(s) | where it holds |
+| `load_case` | string |  |  |  | its load case (name; default: the active one) |
+| `kind` (required) | `fixed` \| `pin` \| `frictionless` \| `displacement` \| `rigid_connector` \| `bolt_connector` |  |  |  | the kind of constraint |
+| `on` | array of objects |  |  | at least 1 item(s) | where it holds |
 | `x` | boolean or number or null or string |  |  |  | fixed: held along X (default true); displacement: mm or null A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `y` | boolean or number or null or string |  |  |  | fixed: held along Y (default true); displacement: mm or null A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `z` | boolean or number or null or string |  |  |  | fixed: held along Z (default true); displacement: mm or null A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `radial` | boolean |  | `true` |  | pin: the hole keeps its size and place |
 | `axial` | boolean |  | `true` |  | pin: no sliding along the pin |
 | `tangential` | boolean |  | `false` |  | pin: no turning about the pin |
+| `options` | object |  |  |  | connectors: their options |
 | `label` | string |  |  |  | its name (default: Fixed 1, Pin 1...) |
 
 ## Answer
@@ -31,7 +32,7 @@ A plain sentence. The example below shows a real one.
 ## Errors
 
 - Without an open design: `No design is open: call new_design or open_design first (or create_sketch, which starts a new design).`
-- Called without arguments, the arguments are refused before anything runs: `Not done: kind is missing; on is missing.`
+- Called without arguments, the arguments are refused before anything runs: `Not done: kind is missing.`
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
 

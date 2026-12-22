@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """What an AI's change did that its bare "Done" does not say, in words for the answer
-(ai-solid, 2026-12-22): the size a standard hole really got, how far apart a pattern's copies
-stand, a cut that went through the part and now stops inside it, the parts of a sketch that
-moved along with a dimension. Each was a wrong part reported as fine. Never raises: a note that
+(ai-solid, 2026-12-22): how far apart a pattern's copies stand, a cut that went through the
+part and now stops inside it, the parts of a sketch that moved along with a dimension (what a
+step is, the size a standard hole really got: step_words.py). Each was a wrong part reported as fine. Never raises: a note that
 cannot be worked out is left out."""
 
 import math
@@ -18,35 +18,6 @@ STEP = 0.01  # mm past a cut's end that is asked: material there means it stops 
 
 def _num(value):
     return "%.6g" % round(float(value), 4)
-
-
-def hole_words(feature):
-    """ " Hole1 is a clearance hole for M5x0.8 (normal fit), 5.5 mm across." or ""."""
-    try:
-        if feature.TypeId != "PartDesign::Hole":
-            return ""
-        from .. import hole
-
-        o = hole.read(feature)
-        across = _num(feature.Diameter.Value)
-        tap = o["tap_type"]
-        if tap == "clearance":
-            text = "a clearance hole for %s (%s fit), %s mm across" % (
-                _thread_name(o),
-                o["fit"],
-                across,
-            )
-        elif tap == "tapped":
-            text = "a tapped %s hole, drilled %s mm" % (_thread_name(o), across)
-        else:
-            return ""
-        return " %s is %s." % (feature.Label, text)
-    except Exception:
-        return ""
-
-
-def _thread_name(o):
-    return str(o["designation"] or o["size"])
 
 
 def pattern_words(feature):

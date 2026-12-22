@@ -161,7 +161,16 @@ define(
     "they make profiles); one with 3D curves that follow the model (Include 3D Geometry's, "
     "Project to Surface's, Isoparametric) lists them under kept_curves by name "
     '("IncludedCurves.Edge2"). sketch_delete and sketch_break_link take both.',
-    schema({"sketch": kit.step_id("the sketch to read")}, ["sketch"]),
+    schema(
+        {
+            "sketch": kit.step_id("the sketch to read"),
+            "start": kit.integer(
+                "of a big sketch: begin at this curve and constraint", default=0, minimum=0
+            ),
+            "limit": kit.integer("at most this many of each", default=80, minimum=1),
+        },
+        ["sketch"],
+    ),
     changes=False,
     examples=[example({"sketch": "Sketch1"}, "curves, constraints and areas of Sketch1")],
 )
@@ -263,6 +272,40 @@ define(
     ],
 )
 
+define(
+    "sketch_autoconstrain",
+    "AutoConstrain",
+    "sketch",
+    "SKETCH > CONSTRAINTS > AutoConstrain",
+    "Find the constraints and dimensions a sketch still misses and add them in one step: ends "
+    "that meet are joined, level and upright lines, smooth joints, equal circles and rows of holes are "
+    "kept, then the sizes and places that are left get dimensions, until nothing can move. "
+    "What the sketch has stays, no curve moves (unless tolerance is given). result picks how it "
+    "is measured: best (default: the fewest dimensions), sizes (lengths, then places), datum "
+    "(every place from the datum), symmetric (halves held alike; only when the drawing is). "
+    "datum: the point places are measured from (default the sketch origin). tolerance: Modify "
+    "Geometry, how far (mm) curves may move so that nearly level lines become level and ends "
+    "that nearly meet are joined. preview true lists the results and changes nothing. A spline "
+    "stays free: the answer names what can still move. Use it on a sketch drawn with "
+    "add_to_sketch or taken from an SVG / DXF, before extruding.",
+    schema(
+        {
+            "sketch": kit.step_id("the sketch"),
+            "result": enum(["best", "sizes", "datum", "symmetric"], "which result", default="best"),
+            "datum": _POINT_REF,
+            "tolerance": number("Modify Geometry's tolerance in mm (0: no curve moves)", minimum=0, maximum=5),
+            "preview": boolean("list the results, change nothing", default=False),
+        },
+        ["sketch"],
+    ),
+    own_id=False,
+    title_fn=lambda a: "AI: AutoConstrain",
+    examples=[
+        example({"sketch": "Sketch1", "preview": True}, "what AutoConstrain would add to Sketch1"),
+        example({"sketch": "Sketch1"}, "constrain and dimension Sketch1 fully"),
+    ],
+)
+
 DIMENSION_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$")
 DIMENSIONS = ("distance", "distance_x", "distance_y", "radius", "diameter", "angle")
 
@@ -338,10 +381,26 @@ define(
 
 
 def _extra_set_dimension(args, problems):
-    if ("constraint" in args) == ("index" in args):
-        problems.append("give constraint (its name) or index, one of them")
-    if ("value" in args) == ("expression" in args):
-        problems.append("give value (a number) or expression (a formula), one of them")
+    if "set" in args:
+        if any(k in args for k in ("constraint", "index", "value", "expression")):
+            problems.append("give set (several dimensions) or one dimension, not both")
+        rows = args["set"] if isinstance(args["set"], list) else []
+        rows = [("set[%d]: " % i, row) for i, row in enumerate(rows) if isinstance(row, dict)]
+    else:
+        rows = [("", args)]
+    for where, row in rows:
+        if ("constraint" in row) == ("index" in row):
+            problems.append(where + "give constraint (its name) or index, one of them")
+        if ("value" in row) == ("expression" in row):
+            problems.append(where + "give value (a number) or expression (a formula), one of them")
+
+
+_ONE_DIMENSION = {
+    "constraint": string("the dimension's name, e.g. base.width or d7"),
+    "index": integer("the constraint's index (get_sketch)", minimum=0),
+    "value": number("mm or degrees"),
+    "expression": string("a formula, e.g. width * 2"),
+}
 
 
 define(
@@ -354,27 +413,41 @@ define(
     "<name>.x, <name>.y; any dimension also by the name Change Parameters gives it, d7, "
     "get_sketch's parameter) or by its index (get_sketch). value in mm / degrees, or expression "
     "(a formula with parameters; an empty expression removes the formula). Everything built "
-    "from the sketch updates; steps that break are named in the answer.",
+    "from the sketch updates; steps that break are named in the answer. set: several "
+    "dimensions of the sketch at once, [{constraint or index, value or expression}, ...]: one "
+    "call, one rebuild, one undo step.",
     schema(
-        {
-            "sketch": kit.step_id("the sketch"),
-            "constraint": string("the dimension's name, e.g. base.width or d7"),
-            "index": integer("the constraint's index (get_sketch)", minimum=0),
-            "value": number("mm or degrees"),
-            "expression": string("a formula, e.g. width * 2"),
-            "keep_through": boolean("holes and cuts that went through still do", default=False),
-        },
+        dict(
+            _ONE_DIMENSION,
+            sketch=kit.step_id("the sketch"),
+            keep_through=boolean("holes and cuts that went through still do", default=False),
+            set=array(obj(dict(_ONE_DIMENSION)), "several dimensions at once", 1),
+        ),
         ["sketch"],
     ),
     ops=["edit"],
     extra=_extra_set_dimension,
     own_id=False,
     title_fn=lambda a: "AI: %s = %s"
-    % (a.get("constraint", "dimension"), a.get("value", a.get("expression", ""))),
+    % (
+        ("%d dimensions" % len(a["set"]), a.get("sketch", ""))
+        if isinstance(a.get("set"), list)
+        else (a.get("constraint", "dimension"), a.get("value", a.get("expression", "")))
+    ),
     examples=[
         example(
             {"sketch": "Sketch1", "constraint": "base.width", "value": 60},
             "make the rectangle 60 mm wide",
+        ),
+        example(
+            {
+                "sketch": "Sketch1",
+                "set": [
+                    {"constraint": "base.width", "value": 60},
+                    {"constraint": "base.height", "value": 35},
+                ],
+            },
+            "both sizes in one rebuild",
         ),
     ],
 )
@@ -455,6 +528,126 @@ define(
         )
     ],
 )
+
+
+_XYZ = kit.lengths(3, "[x, y, z] in the sketch's coordinates: x, y on its plane, z off it")
+CURVES_3D = ("line", "arc", "circle", "spline")
+KINDS_3D = (
+    "coincident", "midpoint", "fix", "parallel", "perpendicular", "collinear", "tangent",
+    "equal", "concentric",
+)
+SKETCH_3D_KEYS = ("curves", "fillets", "handles", "constraints", "dimensions", "values", "move",
+                  "delete")
+
+
+def _extra_in_space(args, problems):
+    if not any(args.get(k) for k in SKETCH_3D_KEYS):
+        problems.append("give at least one of %s" % ", ".join(SKETCH_3D_KEYS))
+    for i, item in enumerate(args.get("curves") or []):
+        found = [k for k in CURVES_3D if isinstance(item, dict) and k in item]
+        if len(found) != 1:
+            problems.append("curves[%d] must have exactly one of %s" % (i, ", ".join(CURVES_3D)))
+            continue
+        n = len(item[found[0]]) if isinstance(item[found[0]], list) else 0
+        if found[0] in ("arc", "circle") and n != 3:
+            problems.append("curves[%d].%s takes three points" % (i, found[0]))
+
+
+define(
+    "sketch_in_space",
+    "3D Sketch",
+    "sketch",
+    "SKETCH PALETTE > 3D Sketch, then Line, 3-Point Arc, Spline, Fillet, the constraints and "
+    "Sketch Dimension",
+    "Draw and hold curves of a sketch that leave its plane: paths for sweep and pipe, rails for "
+    "loft (a new sketch for them: create_curve_sketch with one point). Everything given is done in this order as one undo step: curves (a line is joined "
+    "end to end through all its points), fillets (round the corner two lines make at a point), "
+    "handles (a spline's tangent handle at a fit point), constraints, dimensions (value: mm, "
+    "degrees, a parameter or a formula), values (change a dimension by its name), move "
+    "(points; what is constrained follows), delete. Things are named as the answer and "
+    "get_sketch (curves_3d) list them: p0 a point, l0 a line, a0 an arc, c0 its centre, h0 a "
+    "handle, s0 a spline; also O the origin, X Y Z the sketch's axes, XY YZ ZX its planes, and "
+    "{\"face\" / \"edge\": selector, \"of\": body} of the model. New things get the next numbers. A dimension of "
+    "two points is their distance (along: one axis only), of a line its length, of a point and "
+    "a line, plane or face the distance, of two lines or a line and a plane the angle, of an "
+    "arc its radius. What cannot be met is refused, naming what is in the way. Use the "
+    "result as a path with the sketch's id, or {\"sketch\": id, \"at\": [x, y, z]}.",
+    schema(
+        {
+            "sketch": kit.step_id("the sketch"),
+            "curves": array(
+                obj(
+                    {
+                        "line": array(_XYZ, "the points, joined end to end", 2),
+                        "arc": array(_XYZ, "start, a point on it, end", 3, 3),
+                        "circle": array(_XYZ, "three points on it", 3, 3),
+                        "spline": array(_XYZ, "the points it goes through", 2),
+                        "closed": boolean("spline: it closes on itself", default=False),
+                    }
+                ),
+                "curves to draw",
+            ),
+            "fillets": array(
+                obj(
+                    {"at": _XYZ, "radius": {"type": ["number", "string"], "description": "mm"}},
+                    ["at", "radius"],
+                ),
+                "corners to round",
+            ),
+            "handles": array(
+                obj({"point": string("the fit point, p3"), "end": _XYZ}, ["point"]),
+                "tangent handles; end: where the handle ends (its direction and length)",
+            ),
+            "constraints": array(
+                obj(
+                    {
+                        "kind": enum(KINDS_3D),
+                        "items": array({"type": ["string", "object"]}, "what it is on", 1, 2),
+                    },
+                    ["kind", "items"],
+                ),
+                "parallel / perpendicular also take a plane or flat face; coincident a face",
+            ),
+            "dimensions": array(
+                obj(
+                    {
+                        "items": array({"type": ["string", "object"]}, "what is measured", 1, 2),
+                        "value": {
+                            "type": ["number", "string"],
+                            "description": "default: the size it has",
+                        },
+                        "along": enum(["X", "Y", "Z"], "two points: measured along this axis"),
+                    },
+                    ["items"],
+                )
+            ),
+            "values": kit.free_object("{dimension name: new value}, for example {\"Length1\": 30}"),
+            "move": array(obj({"point": string(), "to": _XYZ}, ["point", "to"]), "points to move"),
+            "delete": array(
+                {"type": ["string", "integer"]},
+                "curves (l0, a0, s0), handles (h0) or constraints by their index",
+            ),
+        },
+        ["sketch"],
+    ),
+    extra=_extra_in_space,
+    own_id=False,
+    examples=[
+        example(
+            {
+                "sketch": "Sketch1",
+                "curves": [{"line": [[0, 0, 0], [0, 0, 30], [20, 0, 30]]}],
+                "constraints": [
+                    {"kind": "parallel", "items": ["l0", "Z"]},
+                    {"kind": "parallel", "items": ["l1", "X"]},
+                ],
+                "dimensions": [{"items": ["l0"]}, {"items": ["l1"], "value": 25}],
+            },
+            "a pipe path: 30 up, 25 across, held by its two lengths",
+        )
+    ],
+)
+
 
 def _extra_polygon(args, problems):
     center, point = args.get("center"), args.get("point")
@@ -815,6 +1008,7 @@ KIND_TITLES = {  # the SKETCH tab's names of sketch_modify / sketch_pattern / sk
     "intersect": "Intersect",
     "project_to_surface": "Project to Surface",
     "isoparametric": "Isoparametric Curve",
+    "intersection_curve": "Intersection Curve",
 }
 
 
@@ -1013,7 +1207,14 @@ define(
     ],
 )
 
-PROJECT_KINDS = ("project", "include_3d", "intersect", "project_to_surface", "isoparametric")
+PROJECT_KINDS = (
+    "project",
+    "include_3d",
+    "intersect",
+    "project_to_surface",
+    "isoparametric",
+    "intersection_curve",
+)
 
 
 PROJECT_USES = {
@@ -1022,6 +1223,14 @@ PROJECT_USES = {
     "intersect": ("faces", "edges", "body", "of"),
     "project_to_surface": ("faces", "curves", "of", "along"),
     "isoparametric": ("faces", "of", "direction", "fraction", "count"),
+    "intersection_curve": (
+        "curves",
+        "from_sketch",
+        "with_sketch",
+        "with_curves",
+        "faces",
+        "of",
+    ),
 }
 
 
@@ -1048,6 +1257,13 @@ def _extra_project(args, problems):
         problems.append("project_to_surface needs faces (to land on) and curves (indexes)")
     if kind == "isoparametric" and "faces" not in args:
         problems.append("isoparametric needs faces (one face)")
+    if kind == "intersection_curve":
+        if "curves" not in args:
+            problems.append("intersection_curve needs curves (indexes, of from_sketch)")
+        if ("with_curves" in args) != ("with_sketch" in args):
+            problems.append("with_curves (indexes) and with_sketch go together")
+        if not ({"with_curves", "faces"} & set(args)):
+            problems.append("intersection_curve needs with_sketch and with_curves, or faces")
 
 
 define(
@@ -1055,7 +1271,7 @@ define(
     "Project / Include",
     "sketch",
     "SKETCH > CREATE > Project / Include (Project, Intersect, Include 3D Geometry, Project to "
-    "Surface, Isoparametric Curve)",
+    "Surface, Isoparametric Curve, Intersection Curve)",
     "Bring model geometry into a sketch; it follows the model. project: edges / faces (their "
     "outline) / body (every edge) of body of (default: the sketch's body; another body or "
     "component works too) flattened onto the sketch (purple, they make profiles); "
@@ -1066,7 +1282,11 @@ define(
     "at the sketch (later steps do not exist there yet); intersect: where the sketch "
     "plane cuts faces / edges / body; project_to_surface: the sketch's curves (indexes) "
     "landed on faces as 3D curves (along closest | normal); isoparametric: U or V curves "
-    "of one face (direction, fraction 0..1 or count spread evenly). Answers what came in.",
+    "of one face (direction, fraction 0..1 or count spread evenly); intersection_curve: the "
+    "3D curve where curves of one sketch (curves, of from_sketch, default this one) meet curves of "
+    "another sketch at an angle to it (with_sketch, with_curves) or faces, each stretched along its "
+    "sketch's normal: a side view and a top view give the path for sweep or pipe. Answers "
+    "what came in.",
     schema(
         {
             "sketch": kit.step_id("the sketch"),
@@ -1084,7 +1304,14 @@ define(
                 "not follow the model (Fusion's Projection Link off)",
                 default=True,
             ),
-            "curves": array(integer(minimum=0), "project_to_surface: sketch curve indexes", 1),
+            "curves": array(
+                integer(minimum=0), "project_to_surface, intersection_curve: sketch curve indexes", 1
+            ),
+            "from_sketch": kit.step_id("intersection_curve: the sketch curves are in (default: sketch)"),
+            "with_sketch": kit.step_id("intersection_curve: the other sketch"),
+            "with_curves": array(
+                integer(minimum=0), "intersection_curve: curve indexes of with_sketch", 1
+            ),
             "along": enum(["closest", "normal"], "project_to_surface", default="closest"),
             "direction": enum(["U", "V"], "isoparametric", default="U"),
             "fraction": number("isoparametric: 0..1 across the face", minimum=0, maximum=1),

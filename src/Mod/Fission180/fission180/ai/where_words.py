@@ -208,7 +208,8 @@ def words(tool, made):
     if tool in ("extrude", "hole"):
         return reach_words(made) + inch_words(made)
     if tool in ("fillet", "chamfer"):
-        return edge_words(made)
+        said = edge_words(made)  # (how many is said with its id: step_words)
+        return " At" + said.split(", at", 1)[1] if ", at" in said else ""
     if tool == "revolve":
         return inch_words(made)
     if tool == "thread" and not getattr(made, "Modeled", True):

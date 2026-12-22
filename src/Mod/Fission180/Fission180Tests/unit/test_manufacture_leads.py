@@ -376,6 +376,124 @@ class Ramps(unittest.TestCase):
         self.assertGreaterEqual(nearest, RT - CHORD)
 
 
+class FaceFromOutside(unittest.TestCase):
+    """A face mill goes down beside the stock (84 x 54, so 42 and 27 from the middle)."""
+
+    BOX = [-42.0, -27.0, -20.0, 42.0, 27.0, 0.0]
+
+    def _path(self, *lines):
+        text = leads.from_outside("\n".join(("G0 Z5", "G0 X42 Y3") + lines), self.BOX, 27.0)
+        return [m for m in leads.read(text) if isinstance(m, leads.Move)]
+
+    def test_down_beside_the_nearest_side_then_in(self):
+        moves = self._path("G1 F2 X42 Y3 Z-4", "G1 F7 X42 Y27 Z-4")
+        self.assertEqual(
+            [(m.cmd, m.end, m.feed) for m in moves[:3]],
+            [
+                ("G0", (69.0, 3.0, 5.0), None),
+                ("G1", (69.0, 3.0, -4.0), 2.0),
+                ("G1", (42.0, 3.0, -4.0), 7.0),
+            ],
+        )
+
+    def test_the_next_level_goes_out_at_the_cutting_feed(self):
+        """Down again at the end of the first level: at Z -2 it is fed out, not at rapid speed."""
+        moves = self._path(
+            "G1 F2 X42 Y3 Z-2", "G1 F7 X-42 Y3 Z-2", "G1 F2 X-42 Y3 Z-4", "G1 F7 X42 Y3 Z-4"
+        )
+        level = [(m.cmd, m.end, m.feed) for m in moves[4:7]]
+        self.assertEqual(
+            level,
+            [
+                ("G1", (-69.0, 3.0, -2.0), 7.0),
+                ("G1", (-69.0, 3.0, -4.0), 2.0),
+                ("G1", (-42.0, 3.0, -4.0), 7.0),
+            ],
+        )
+
+    def test_already_outside_stays(self):
+        text = "G0 Z5\nG0 X70 Y3\nG1 F2 X70 Y3 Z-4\nG1 F7 X-70 Y3 Z-4"
+        self.assertEqual(len(leads.read(leads.from_outside(text, self.BOX, 27.0))), 4)
+
+
+class RampsOfPockets(unittest.TestCase):
+    """The ramp of a pocket's rings, on the engine's finished path. A square ring of 20 (80 mm
+    round), 2 mm steps, 3 degrees from the horizontal: tan 3 = 0.05241."""
+
+    RING = [(20, 0), (20, 20), (0, 20), (0, 0)]
+
+    def _path(self, levels, rings=1):
+        lines = ["G0 Z5"]
+        for z in levels:
+            for k in range(rings):
+                at = [(x + (1.6 if x else -1.6) * k, y + (1.6 if y else -1.6) * k) for x, y in self.RING]
+                lines += ["G0 X%s Y%s" % at[-1], "G1 F5 X%s Y%s Z%s" % (at[-1] + (z,))]
+                lines += ["G1 F17 X%s Y%s Z%s" % (p + (z,)) for p in at]
+                lines += ["G0 Z5"]
+        return "\n".join(lines)
+
+    def _ramped(self, text, kind="profile", angle=3.0):
+        spec = {"kind": kind, "angle": angle, "feed": 8.0, "top": 0.0, "size": 6.0, "near": 2.56}
+        return [m for m in leads.read(leads.ramp_rings(text, spec)) if isinstance(m, leads.Move)]
+
+    def _slopes(self, moves):
+        return [
+            math.degrees(math.atan2(m.start[2] - m.end[2], m.length()))
+            for m in moves
+            if m.cmd != "G0" and m.xy_moves() and m.end[2] < m.start[2] - 1e-9
+        ]
+
+    def test_never_steeper_than_the_angle_and_a_flat_lap_at_every_level(self):
+        for kind in ("profile", "helix", "zigzag"):
+            moves = self._ramped(self._path([-2, -4]), kind)
+            self.assertLessEqual(max(self._slopes(moves)), 3.0 + 1e-4, kind)
+            for z in (-2.0, -4.0):
+                flat = sum(m.length() for m in moves if m.cmd != "G0" and m.start[2] == m.end[2] == z)
+                self.assertGreaterEqual(flat, 80.0 - 1e-6, kind)
+
+    def test_straight_down_only_through_air(self):
+        """To half a millimetre over the material: Z 0.5 first, then Z -1.5 (the level before)."""
+        moves = self._ramped(self._path([-2, -4]))
+        downs = [m.end[2] for m in moves if leads._is_plunge(m)]
+        self.assertEqual(downs, [0.5, -1.5])
+
+    def test_the_way_down_is_as_long_as_the_angle_asks(self):
+        moves = self._ramped(self._path([-2]))
+        down = sum(m.length() for m in moves if m.end[2] < m.start[2] and m.xy_moves())
+        self.assertAlmostEqual(down, 2.5 / math.tan(math.radians(3.0)), places=3)  # 47.70 mm
+
+    def test_the_next_ring_comes_in_from_the_one_cut_before(self):
+        moves = self._ramped(self._path([-2], rings=2))
+        self.assertAlmostEqual(
+            sum(m.start[2] - m.end[2] for m in moves if m.xy_moves() and m.end[2] < m.start[2]),
+            2.5,
+            places=6,
+        )  # (one ramp for the level, not one for each ring)
+        last_down = [i for i, m in enumerate(moves) if leads._is_plunge(m)][-1]
+        self.assertEqual(moves[last_down].end[2], -2.0)
+        x, y = moves[last_down].end[:2]
+        self.assertAlmostEqual(min(abs(x), abs(y)), 0.0, places=6)  # (on the first ring)
+        self.assertEqual(moves[last_down + 1].end, (-1.6, -1.6, -2.0))
+
+    def test_an_open_path_goes_back_and_forth(self):
+        text = "G0 Z5\nG0 X0 Y0\nG1 F5 X0 Y0 Z-2\nG1 F17 X30 Y0 Z-2\nG0 Z5"
+        moves = self._ramped(text)
+        self.assertLessEqual(max(self._slopes(moves)), 3.0 + 1e-4)
+        self.assertEqual(moves[-2].end, (30.0, 0.0, -2.0))
+        self.assertEqual(max(m.end[0] for m in moves), 30.0)
+
+    def test_an_arc_ring(self):
+        text = (
+            "G0 Z5\nG0 X10 Y0\nG1 F5 X10 Y0 Z-2\nG3 F17 I-10 J0 X-10 Y0 Z-2\n"
+            "G3 F17 I10 J0 X10 Y0 Z-2\nG0 Z5"
+        )
+        moves = self._ramped(text)
+        self.assertLessEqual(max(self._slopes(moves)), 3.0 + 1e-4)
+        for m in moves:
+            if m.is_arc():
+                self.assertAlmostEqual(math.hypot(*m.end[:2]), 10.0, places=6)
+
+
 class EntryPositions(unittest.TestCase):
     """Before: the contour started where FreeCAD's engine began it."""
 

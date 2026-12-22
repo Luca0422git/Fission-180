@@ -9,7 +9,9 @@ later steps keep their faces and edges (follow.py)."""
 import time
 
 from ... import warn
-from .. import bridge_core, change_notes, executor, value_fit, where_words
+from .. import (
+    bridge_core, change_notes, executor, reply, step_words, value_fit, where_words,
+)
 from ..executor import UserError, _broken, json_result, jsonable, summary
 from . import action
 
@@ -46,7 +48,9 @@ def get_timeline(ctx, args):
     tl = timeline_ops.timeline(doc)
     values = _values_of(doc)
     rows = []
-    for item in tl.items:
+    start = int(args.get("start", 0))
+    shown, _left = reply.page(tl.items, args.get("limit", reply.STEPS), start)
+    for item in shown:
         obj = doc.getObject(item.name)
         row = {
             "index": item.index,
@@ -68,18 +72,26 @@ def get_timeline(ctx, args):
             row["group"] = item.group
             row["group_name"] = item.group_name
         if item.name in values:
-            row["values"] = values[item.name]
+            row["values"], cut = reply.few(values[item.name], args.get("values", reply.VALUES))
+            if cut:
+                row["more_values"] = cut  # (get_step has them all)
+        if row["kind"]:
+            row = reply.usual(row, state="done", type=row["type"])
         where = where_words.spot(obj) if obj is not None else ""
         if where:
             row["where"] = where
         rows.append(row)
     after = tl.items[tl.marker - 1].name if 0 < tl.marker <= len(tl.items) else None
-    return json_result(
-        {
-            "steps": rows,
-            "history_marker": {"after_step": after, "slot": tl.marker, "at_end": tl.at_end},
-        }
-    )
+    out = {
+        "steps": rows,
+        "history_marker": {"after_step": after, "slot": tl.marker, "at_end": tl.at_end},
+    }
+    later = len(tl.items) - start - len(rows)
+    if len(rows) < len(tl.items):
+        out["count"] = len(tl.items)
+    if later > 0:
+        out["more_steps"] = reply.more(later, "start: %d" % (start + len(rows)))
+    return json_result(out)
 
 
 # -- what kind of step --------------------------------------------------------------------------
@@ -270,7 +282,7 @@ def _read(obj, kind):
 
 @action("get_step")
 def get_step(ctx, args):
-    from ... import timeline_ops
+    from ... import joints, timeline_ops
 
     obj = ctx.resolve(args["step"])
     doc = obj.Document
@@ -290,7 +302,12 @@ def get_step(ctx, args):
         info["uses"] = sorted(timeline_ops.uses(obj))
     except Exception:
         pass
-    if kind == "sketch":
+    if joints.is_joint(obj):
+        from .assemble_actions import joint_facts
+
+        info.update(kind="joint", definition=joint_facts(obj))
+        info["note"] = "edit_step changes its limits, offset, angle, flip; drive_joint moves it."
+    elif kind == "sketch":
         info["note"] = "A sketch: read it with get_sketch."
     else:
         try:
@@ -574,15 +591,49 @@ class _Unchanged(UserError):
     """An edit that left the step exactly as it was (taken back: no Undo step)."""
 
 
+def _redefine_sketch_plane(ctx, sketch, plane):
+    """Right-click a sketch > Redefine Sketch Plane: what was made from it follows."""
+    from ... import sketch_plane, timeline_ops
+
+    plane = str(plane)
+    roles = {"XY": "XY_Plane", "XZ": "XZ_Plane", "YZ": "YZ_Plane"}
+    if plane.upper() in roles:
+        role, body = roles[plane.upper()], timeline_ops.body_of(sketch)
+        found = [f for f in body.Origin.OriginFeatures if f.Role == role] if body else []
+        if not found:
+            raise UserError("%s is in no body, so its plane cannot be changed." % sketch.Label)
+        target = (found[0], "")
+    else:
+        name, _dot, face = plane.partition(".")
+        target = (ctx.resolve(name), face)
+        if not face and target[0].TypeId not in ("PartDesign::Plane", "App::Plane"):
+            raise UserError('%s is no plane: name one of its flat faces ("%s.Face1").' % (name, name))
+    doc = sketch.Document
+    before = _broken(doc)
+    try:
+        ctx.change(lambda: sketch_plane.place(sketch, target))
+    except sketch_plane.PlaneRefused as exc:
+        raise UserError("%s Nothing was changed." % exc)
+    return ctx.done("Done: %s." % ctx.title, doc, before)
+
+
 @action("edit_step")
 def edit_step(ctx, args):
+    from ... import joints
+    from .assemble_actions import edit_joint
+
     obj = ctx.resolve(args["step"])
     doc = obj.Document
-    edits = [_edit_plan(ctx, args, obj)]
-    for name in dict.fromkeys(args.get("also") or []):
-        other = ctx.resolve(name)
-        if other is not obj:
-            edits.append(_edit_plan(ctx, args, other))
+    others = [ctx.resolve(name) for name in dict.fromkeys(args.get("also") or [])]
+    others = [o for o in others if o is not obj]
+    changes = dict(args.get("set") or {})
+    if others and any(joints.is_joint(o) or step_kind(o) == "sketch" for o in [obj, *others]):
+        raise UserError("also takes no joint and no sketch: change those one at a time.")
+    if joints.is_joint(obj):
+        return edit_joint(ctx, obj, changes)
+    if step_kind(obj) == "sketch" and set(changes) == {"plane"}:
+        return _redefine_sketch_plane(ctx, obj, changes["plane"])
+    edits = [_edit_plan(ctx, args, o) for o in [obj, *others]]
     before = _broken(doc)
     if len(edits) == 1:
         return _edit_one(ctx, doc, edits[0], before)
@@ -590,10 +641,15 @@ def edit_step(ctx, args):
     def work():
         for _obj, _kind, _changes, one, _builder in edits:
             one()
-        if all(_edit_state(doc, e[0], e[1]) == was for e, was in zip(edits, states)):
-            raise _Unchanged(obj.Label)
+        now = [e[4].objects.get(name) for e, name in zip(edits, names)]  # (a Shell is made anew)
+        if all(
+            o is not None and executor._alive(o) and _edit_state(doc, o, e[1]) == was
+            for o, e, was in zip(now, edits, states)
+        ):
+            raise _Unchanged(names[0])
 
     states = [_edit_state(doc, e[0], e[1]) for e in edits]
+    names = [e[0].Name for e in edits]
     try:
         ctx.change(work)
     except _Unchanged:
@@ -614,7 +670,8 @@ def _edit_plan(ctx, args, obj):
     if kind == "sketch":
         raise UserError(
             "A sketch is changed with add_to_sketch, set_sketch_dimension, "
-            "sketch_constraint and sketch_delete."
+            "sketch_constraint and sketch_delete; edit_step takes only its plane "
+            '({"plane": "XZ"}, a construction plane\'s id, or a flat face as "Extrude1.Face6").'
         )
     if kind == "fillet_sets":
         raise UserError(
@@ -704,6 +761,7 @@ def _edit_plan(ctx, args, obj):
 def _edit_one(ctx, doc, edit, before):
     obj, kind, changes, work, builder = edit
     state = _edit_state(doc, obj, kind)
+    name = obj.Name
 
     def checked_work():
         work()
@@ -730,9 +788,14 @@ def _edit_one(ctx, doc, edit, before):
         raise UserError(
             "Not done (%s): %s%s%s" % (ctx.title, text, "" if text.endswith(".") else ".", extra)
         )
-    words = change_notes.hole_words(obj) if kind == "hole" else ""
-    if kind == "fusion_pattern":
-        words = change_notes.pattern_words(builder.objects.get(obj.Name) or obj)
+    made = builder.objects.get(name)  # (some edits make the step anew: a Shell's)
+    words = ""
+    if made is not None and executor._alive(made):
+        obj = made
+        if made.Name != name:
+            words = " The step was made anew: its id is now %r." % made.Name
+    facts = step_words.words(obj) if executor._alive(obj) else ""
+    words += (" It is now: %s." % facts if facts else "") + change_notes.pattern_words(obj)
     return ctx.done("Done: %s.%s" % (ctx.title, words), doc, before)
 
 
@@ -1169,21 +1232,37 @@ def list_parameters(ctx, args):
     derived = parameters.derived_parameters(doc)
     if derived:
         out["derived"] = derived
-    if args.get("model", True):
+    if args.get("model", True) or args.get("step"):
+        found = parameters.model_parameters(doc)
+        if args.get("step"):
+            step = ctx.resolve(args["step"], "step").Name
+            found = [row for row in found if row["object"] == step]
         rows = []
-        for row in parameters.model_parameters(doc):
-            rows.append(
-                {
-                    "step": row["object"],
-                    "step_label": row["owner"],
-                    "label": row["label"],
-                    "name": row.get("name", ""),
-                    "value": _round(row["size"]),
-                    "unit": row["unit"],
-                    "expression": row["typed"],
-                }
-            )
+        start = int(args.get("start", 0))
+        shown, _left = reply.page(found, args.get("limit", reply.PARAMETERS), start)
+        labels = {}
+        for row in shown:
+            line = {"step": row["object"], "label": row["label"]}
+            if row.get("name") and row["name"] != row["label"]:
+                line["name"] = row["name"]
+            line["value"] = _round(row["size"])
+            if row["unit"] != "mm":
+                line["unit"] = row["unit"]
+            if row["typed"]:
+                line["expression"] = row["typed"]
+            rows.append(line)
+            if row["owner"] != row["object"]:
+                labels[row["object"]] = row["owner"]
         out["model"] = rows
+        if labels:
+            out["steps"] = labels
+        later = len(found) - start - len(rows)
+        if len(rows) < len(found):
+            out["count"] = len(found)
+        if later > 0:
+            out["more"] = reply.more(
+                later, "start: %d, or step for one step's" % (start + len(rows))
+            )
     return json_result(out)
 
 
