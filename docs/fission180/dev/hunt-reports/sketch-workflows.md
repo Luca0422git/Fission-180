@@ -57,6 +57,9 @@ Clicks, keys and seconds are those of the test (it waits for the program, it doe
   first Ctrl+Z takes the click, the second the rectangle, and all its other checks are the same.
 - **A typed circle size** is written beside the circle, not across its middle.
 - **A point under a dimension's line** can be picked and dragged (`sketch_point_first.py`).
+- **Texts in a sketch opened on a busy computer** could not be dragged until it was opened again:
+  their handles looked for the sketch once, 50 ms after it opened. (A scenario that failed once in
+  seven runs; it now makes that delay itself.)
 - **Areas:** curves drawn twice count once; ends a hair too long are not called open.
 - **A sketch on the face a Press Pull moved** stays when that step is suppressed.
 - **AutoConstrain, splines:** a box, "Fix splines in place", holds them where they are.

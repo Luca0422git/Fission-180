@@ -228,17 +228,22 @@ def _on_segment(point, a, b):
     return a + along * max(0.0, min(1.0, (point - a).dot(along) / square))
 
 
-def _beside(edge, at_start, length):
-    """The piece of `edge` of that length at its start or its end; the whole edge when it is
-    short. Two whole outlines of a lofted board, splines of hundreds of pieces, took seconds to
+def _beside(edge, end, length):
+    """The piece of `edge` of that length at `end`, one of its two ends; the whole edge when it
+    is short. Two whole outlines of a lofted board, splines of hundreds of pieces, took seconds to
     measure against each other, for each loose end, at every click (replay_03_surfboard)."""
     try:
         if edge.Length <= 2.0 * length:
             return edge
         first, last = edge.ParameterRange
-        if at_start:
-            return edge.Curve.toShape(first, edge.getParameterByLength(length))
-        return edge.Curve.toShape(edge.getParameterByLength(edge.Length - length), last)
+        curve = edge.Curve
+        if (curve.value(first) - end).Length < (curve.value(last) - end).Length:
+            piece = curve.toShape(first, curve.parameterAtDistance(length, first))
+        else:
+            piece = curve.toShape(curve.parameterAtDistance(-length, last), last)
+        # (a curve moved by its shape's placement is somewhere else: measured whole)
+        near = min((v.Point - end).Length for v in piece.Vertexes)
+        return piece if near <= TOLERANCE else edge
     except Exception:
         return edge
 
@@ -316,10 +321,6 @@ class _Ends:
             return False
         return not self.on_curves(k, self.tolerance)
 
-    def _first_end(self, k):
-        """The number of the first of the two ends of end k's curve (_ends: two by two)."""
-        return k - k % 2
-
     def _crossed(self, k, other, distance):
         """True when end k's curve already crosses `other` right beside the end (it was
         drawn a hair too long, not too short): there is no gap."""
@@ -328,7 +329,7 @@ class _Ends:
             return False  # (its own other end: an arc that is almost a full circle)
         try:
             reach = 10.0 * distance
-            own = _beside(self.edges[index], k == self._first_end(k), 2.0 * reach)
+            own = _beside(self.edges[index], point, 2.0 * reach)
             apart, pairs, _info = own.distToShape(self.edges[other])
             return apart <= self.tolerance and any(
                 (pair[0] - point).Length <= reach for pair in pairs
