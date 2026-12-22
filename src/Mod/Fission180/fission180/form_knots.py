@@ -846,8 +846,8 @@ def plain(cage):
 
 # -------------------------------------------------------------------- Insert Edge, Exact
 def insert(cage, edges, at=0.5):
-    """A new line beside the picked edges, `at` of the way to the edges across the faces beside them
-    (below 0: on the other side; two numbers: both), the surface as it was: the points near the line
+    """A new line beside the picked edges, `at` of the way to the edges across the faces on their left (a
+    line runs from the smaller point of its first edge; below 0: on their right; two numbers: both), the surface as it was: the points near the line
     move. A line that ends inside the body ends in T points, where that keeps the surface; else (two
     lines that meet near their ends) it goes on as far as it must. -> (Cage, {"edges": the new edges}).
     Raises FormError where the lines near by do not allow it."""
@@ -1003,22 +1003,28 @@ def _go_on(mesh, point, star=None):
 
 
 def _one_way(cage, edges):
-    """The edges as (a, b) pairs so that those joined end to end run the same way."""
-    left = list(dict.fromkeys(fc.edge(int(a), int(b)) for a, b in edges))
+    """The edges as (from, to), those of each line one after the other: a line ends where not exactly two
+    of the edges meet, and its first edge runs from its smaller point (as form_modify_base.directed)."""
+    edges = list(dict.fromkeys(fc.edge(int(a), int(b)) for a, b in edges))
     there = cage.edges()
-    if any(e not in there for e in left):
+    if any(e not in there for e in edges):
         raise fc.FormError("Some of the picked edges are not there any more. Pick them again.")
-    out = []
-    while left:
-        chain = [left.pop(0)]
-        for end in (1, 0):
-            while True:
-                tip = chain[-1][1] if end else chain[0][0]
-                found = next((e for e in left if tip in e), None)
-                if found is None:
+    at = {}
+    for e in edges:
+        for p in e:
+            at.setdefault(p, []).append(e)
+    out = {}
+    for start in sorted(edges):
+        if start in out:
+            continue
+        out[start] = start
+        for forward in (True, False):
+            now = start
+            while len(at[p := out[now][1 if forward else 0]]) == 2:
+                other = at[p][0] if at[p][1] == now else at[p][1]
+                if other in out:
                     break
-                left.remove(found)
-                other = found[0] if found[1] == tip else found[1]
-                chain.insert(len(chain) if end else 0, (tip, other) if end else (other, tip))
-        out += chain
-    return out
+                far = other[0] if other[1] == p else other[1]
+                out[other] = (p, far) if forward else (far, p)
+                now = other
+    return list(out.values())
