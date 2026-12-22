@@ -17,6 +17,11 @@ Fusion's way.
   then       Move/Copy opens on what was pasted (Fusion's manipulator), to put it in place;
              Cancel leaves it where it was pasted (right on the original)
 
+Copied in one open design and pasted in another (G-16, design_paste.py): the component comes
+in as an independent copy with its own features and the parameters they use, for Paste and
+Paste New alike (a linked occurrence needs its original in the same design), a body with its
+features too; Move/Copy then opens on it.
+
 In a sketch the keys copy and paste sketch curves (sketch_mode). Each paste is one undo
 step; the move after it is its own.
 """
@@ -122,12 +127,27 @@ def clipboard(doc=None):
     return [o for o in found if o is not None]
 
 
+def source_design(doc=None):
+    """The other open design what was copied is in (None: this one, or it was closed)."""
+    doc = doc or App.ActiveDocument
+    name = _CLIP["doc"]
+    if doc is None or not name or name == doc.Name or name not in App.listDocuments():
+        return None
+    return App.getDocument(name)
+
+
+def _available(doc=None):
+    """What Paste would paste into `doc`: copied in it, or in another open design."""
+    other = source_design(doc)
+    return clipboard(other if other is not None else doc)
+
+
 def has_components(doc=None):
-    return any(components.is_component(o) for o in clipboard(doc))
+    return any(components.is_component(o) for o in _available(doc))
 
 
 def has_anything(doc=None):
-    return bool(clipboard(doc))
+    return bool(_available(doc))
 
 
 def _target(doc, source, into):
@@ -145,14 +165,29 @@ def paste(into=None, new=False):
     if doc is None:
         commands.tell("Open or start a design first.")
         return []
-    found = clipboard(doc)
+    found = _available(doc)
+    if not found and _CLIP["doc"] and _CLIP["doc"] not in App.listDocuments():
+        commands.tell(
+            "Nothing to paste: the design it was copied in is closed. Open it, copy again, then "
+            "paste here."
+        )
+        return []
     if not found:
         commands.tell("Nothing to paste: select a component or a body and press Ctrl+C first.")
         return []
     if not commands.finish_open_dialog():
         return []
+    other = source_design(doc)
+    if _CLIP["cut"] and other is not None:  # (the cut stays: its own design can still take it)
+        commands.tell(
+            "Cut moves things inside one design. To bring %s here, press Ctrl+C in %s, then paste."
+            % (", ".join(o.Label for o in found), other.Label)
+        )
+        return []
     if _CLIP["cut"]:
         return _paste_cut(doc, found, into)
+    if other is not None:
+        return _paste_between(doc, found, into, new)
     parts = [o for o in found if components.is_component(o)]
     others = [o for o in found if not components.is_component(o)]
     made = []
@@ -231,6 +266,70 @@ def _joined_now(doc):
         return [j.Name for j in joints.joints(doc) if not getattr(j, "Suppressed", False)]
     except Exception:
         return []
+
+
+def _paste_between(doc, found, into, new):
+    """Paste into another design than the one it was copied in: one undo step, then Move."""
+    from . import design_paste
+
+    step = "Paste New" if new else "Paste"
+    parts = [o for o in found if components.is_component(o)]
+    if new and parts:
+        found = parts  # (Paste New is of components)
+    where = into if into is not None else components.active_component(doc)
+    reason = _locked(where)
+    if reason:
+        commands.tell(reason)
+        return []
+    doc.openTransaction(step)
+    try:
+        made = design_paste.paste(doc, found, where)
+        doc.recompute()
+    except Exception as exc:
+        transactions.close(doc, abort=True)
+        doc.recompute()
+        commands.tell("Could not paste: %s" % exc)
+        if not isinstance(exc, ValueError):
+            warn("paste between designs: %s" % exc)
+        return []
+    transactions.close(doc)
+    _refresh_browser()
+    commands.tell(
+        "Pasted from %s: %s, an independent copy with its own features."
+        % (found[0].Document.Label, ", ".join(p.Label for p in made))
+    )
+    names = [p.Name for p in made if components.is_component(p)]
+    others = [p.Name for p in made if not components.is_component(p)]
+    if names:
+        QtCore.QTimer.singleShot(0, lambda: _move_after(doc.Name, names, step))
+    elif others:
+        QtCore.QTimer.singleShot(0, lambda: _move_bodies(doc.Name, others))
+    return made
+
+
+def _locked(component):
+    """Why nothing can be pasted into `component` ("" when it can)."""
+    if component is None:
+        return ""
+    from . import design_insert
+
+    return design_insert.locked_reason(component)
+
+
+def _move_bodies(doc_name, names):
+    """Move/Copy on bodies pasted from another design (moved themselves: no Create Copy)."""
+    try:
+        if doc_name not in App.listDocuments():
+            return
+        doc = App.getDocument(doc_name)
+        found = [b for b in (doc.getObject(n) for n in names) if b is not None]
+        from . import move_ui
+        from .bodies_panel import start
+
+        if found:
+            start(move_ui.MovePanel, picks=found)
+    except Exception as exc:
+        warn("paste: the move could not start: %s" % exc)
 
 
 def _move_after(doc_name, names, step=None):
@@ -331,7 +430,8 @@ class PasteCommand:
     text = "Paste"
     tip = (
         "Paste the copied component as a linked instance (editing one changes both), or a "
-        "copy of the copied body (Ctrl+V)"
+        "copy of the copied body (Ctrl+V). Copied in another open design: an independent copy "
+        "with its features"
     )
 
     def GetResources(self):

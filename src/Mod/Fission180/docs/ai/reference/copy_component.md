@@ -7,13 +7,14 @@ It builds the design step(s) `component_paste` (the golden models' step language
 
 ## What it does
 
-Copy a component and paste it: new false (default) makes a linked instance (it changes with the original, Fusion's Paste), new true an independent copy (Paste New); moved by dx / dy / dz (mm).
+Copy a component and paste it: new false (default) makes a linked instance (it changes with the original, Fusion's Paste), new true an independent copy (Paste New); moved by dx / dy / dz (mm). from_design: the component is in that other open design; it comes into this one as an independent copy with its features and the parameters they use.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `component` (required) | string |  |  |  | the component |
+| `from_design` | string |  |  |  | another open design's id or name (list_designs) |
 | `new` | boolean |  | `false` |  | Paste New: an independent copy |
 | `dx` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `dy` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |

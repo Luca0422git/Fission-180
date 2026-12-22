@@ -146,15 +146,28 @@ def plan(tops, mode, file_label):
     return level
 
 
-def body_labels(count, at_root=False, part_name=None):
-    """Names of the bodies a part's solids become: Body1, Body2 ... in a component (Fusion
-    numbers bodies per component); a single solid opened at the design's root keeps the
-    part's name (else the file's names would be gone)."""
+def body_labels(count, at_root=False, part_name=None, names=()):
+    """Names of the bodies a part's solids become: the ones the file gives them (`names`, "" for
+    a solid without; step_names.py), else Body1, Body2 ... in a component (Fusion numbers
+    bodies per component); a single solid opened at the design's root keeps the part's name
+    (else the file's names would be gone). A name used twice in a part counts once."""
     if count <= 0:
         return []
     if at_root and count == 1 and part_name:
         return [part_name]
-    return ["Body%d" % (i + 1) for i in range(count)]
+    names = [str(n or "").strip() for n in list(names)[:count]]
+    names += [""] * (count - len(names))
+    names = [n if n not in names[:i] else "" for i, n in enumerate(names)]
+    taken = set(names)
+    out = []
+    for i, name in enumerate(names):
+        n = i + 1
+        while not name and "Body%d" % n in taken:
+            n += 1
+        name = name or "Body%d" % n
+        taken.add(name)
+        out.append(name)
+    return out
 
 
 def describe(comps, instances, solids, name):

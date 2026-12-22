@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Scale with Fusion's dialog: scale bodies or sketches about a point.
+"""Scale with Fusion's dialog: scale components, bodies or sketches about a point.
 
 Pressing Scale with nothing selected opens the dialog, which waits for the entities: click
 the part (any face, edge or corner of it) or its row in the browser, or a sketch (its row in
-the browser, or one of its curves). A body or sketch selected before pressing Scale is taken
+the browser, or one of its curves). A component's row in the browser takes every body in it,
+the nested components' too: the assembly grows as it stands (Uniform only, as in Fusion; the
+original for a linked copy). A component, body or sketch selected before pressing Scale is taken
 at once. The Point box then takes the clicks: it starts at the origin; click a corner of the
 part (or a point in the browser) to scale about that instead, click it again to go back to
 the origin. Click the Entities box again to add more bodies or sketches (one Scale step
@@ -21,14 +23,14 @@ back). Double-click the step in the timeline to edit it.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, hole_common, log, modify_bodies, pickpanel, preview, scale
+from . import bodies, commands, components, hole_common, log, modify_bodies, pickpanel, preview, scale
 from . import ui_icon_path, warn
 from .compat import QtWidgets
 from .taskui import DistanceField, ValueBoxes
 
 ENTITY_HELP = (
-    "Click the bodies to scale (any face of them) or a sketch (its curves, or its row in the "
-    "browser). Click a picked one again to drop it."
+    "Click the bodies to scale (any face of them), a component (its row in the browser: "
+    "everything in it) or a sketch (its curves or its row). Click a picked one again to drop it."
 )
 POINT_HELP = "Scaled about the origin. Click a corner of the part to scale about it."
 ARROW_LENGTH = 2.2  # the arrow's length in units of the handle size (ball, shaft, head)
@@ -95,15 +97,17 @@ class ScalePanel(pickpanel.PickPanel):
     icon = "scale"
     last = None  # the most recent panel (tests and diagnostics)
 
-    def __init__(self, doc, feature=None, body=None, sketches=None, others=None):
+    def __init__(self, doc, feature=None, body=None, sketches=None, others=None, parts=None):
         super().__init__(doc, "Scale" if feature is None else "Edit Scale")
         ScalePanel.last = self
         self.target = None
         self.record = None  # the Scale step of the sketches (scale.SketchScaleFeature)
         self.sketches = []
+        self.parts = []  # the components picked: [(component, its bodies)]
         self.editing = feature is not None
         self.point_ref = None  # None: the origin
         self.active = "entities"
+        self.refused = ""  # why the component just clicked was not taken
         self.options = scale.default_options()
         self.formulas = {"factor": "", "x": "", "y": "", "z": ""}
         self.formula_errors = {}
@@ -142,6 +146,9 @@ class ScalePanel(pickpanel.PickPanel):
         try:
             self._start()
             self._take_others(others or [])
+            took = [self._toggle_component(part) for part in parts or []]
+            if any(took):
+                self._picks_updated()
         except Exception as exc:  # never leave a half-open dialog without a reason
             self.say("⚠ %s" % exc)
             warn("Scale could not start picking: %s" % exc)
@@ -253,6 +260,7 @@ class ScalePanel(pickpanel.PickPanel):
         for member in list(self.members):
             self.drop_member(member.body)
         self.sketches = []
+        self.parts = []
         self._sync()
         self._picks_updated()
 
@@ -290,6 +298,8 @@ class ScalePanel(pickpanel.PickPanel):
                 return not self.editing or self.record is not None
             if self.editing and self.record is not None:
                 return False
+            if components.is_component(obj):
+                return not self.editing and not short
             body = self._body_of(obj)
             if body is None:
                 return False
@@ -318,6 +328,7 @@ class ScalePanel(pickpanel.PickPanel):
 
     def picks_changed(self, added, dropped):
         changed = False
+        self.refused = ""
         for obj, short, _point in dropped:
             if self.point_ref is not None and obj is self.point_ref[0]:
                 if short == (self.point_ref[1] or ""):
@@ -334,6 +345,12 @@ class ScalePanel(pickpanel.PickPanel):
         many = len(added) > 1
         seen = []
         for obj, short, _point in added:
+            if entities and components.is_component(obj):
+                if not any(obj is s for s in seen):
+                    seen.append(obj)
+                    if not (many and self._part(obj) is not None):
+                        changed = self._toggle_component(obj) or changed
+                continue
             if entities:
                 sketch = _sketch_of(obj)
                 body = None if sketch is not None else self._body_of(obj)
@@ -365,6 +382,52 @@ class ScalePanel(pickpanel.PickPanel):
             if self.base is None and not self.members:
                 self._activate("point")
         return True
+
+    # -- components (G-50) ---------------------------------------------------------------------
+    def _part(self, component):
+        """(component, its bodies) when it is picked, else None."""
+        return next((p for p in self.parts if p[0] is component), None)
+
+    def _toggle_component(self, component):
+        """A component's row clicked: every body in it is scaled; clicked again, none."""
+        picked = self._part(component)
+        if picked is not None:
+            self.parts.remove(picked)
+            kept = [b for _part, found in self.parts for b in found]
+            for body in reversed(picked[1]):
+                if self._holds(body) and not any(body is k for k in kept):
+                    self._drop_one(body)
+            return True
+        real = scale.definition_of(component)
+        if real is not component:
+            if self._part(real) is not None:
+                return False
+            commands.tell(
+                "%s is a linked copy: its original, %s, is scaled and every copy with it."
+                % (component.Label, real.Label)
+            )
+            component = real
+        held = ([self.body] if self.base is not None else []) + [m.body for m in self.members]
+        try:
+            found = scale.bodies_of_component(component, held)
+        except scale.ScaleError as exc:
+            self.refused = str(exc)
+            self.say("⚠ %s" % exc)
+            return False
+        self.refused = ""
+        self.parts.append((component, found))
+        for body in found:
+            if not self._holds(body):
+                self._pick_body(body)
+        return True
+
+    def _drop_one(self, body):
+        if self.member(body) is not None:
+            self.drop_member(body)
+        elif self.members:
+            self._promote()
+        else:
+            self._drop_body()
 
     def _pick_body(self, body):
         base = scale_base(body)
@@ -428,10 +491,10 @@ class ScalePanel(pickpanel.PickPanel):
         return True
 
     def _picks_updated(self, schedule=True):
-        names = []
-        if self.base is not None:
-            names.append(self.body.Label)
-        names += [m.body.Label for m in self.members]
+        names = [part.Label for part, _found in self.parts]
+        inside = [b for _part, found in self.parts for b in found]
+        picked = ([self.body] if self.base is not None else []) + [m.body for m in self.members]
+        names += [b.Label for b in picked if not any(b is i for i in inside)]
         names += [s.Label for s in self.sketches]
         if len(names) > 2:
             text = "%d selected" % len(names)
@@ -641,6 +704,10 @@ class ScalePanel(pickpanel.PickPanel):
             self.error = SKETCH_UNIFORM
             self.show_status()
             return
+        if not self.options["uniform"] and (self.parts or self._holds_copies()):
+            self.error = scale.COMPONENT_UNIFORM
+            self.show_status()
+            return
         if self.base is not None:
             try:
                 scale.trial(self.base.Shape, self._point_for_trial(), self.options)
@@ -662,15 +729,26 @@ class ScalePanel(pickpanel.PickPanel):
             self.show_preview(True)
         self.show_status()
 
+    def show_member(self, member):
+        """A linked copy scaled with its original already shows the original's new size before its
+        own step moves it: that solid is no picture of the part before the Scale."""
+        super().show_member(member)
+        try:
+            kind = getattr(member.target, "Proxy", None)
+            if self._ghost and isinstance(kind, modify_bodies.ScaleCopyFollower):
+                member.base.ViewObject.makeTemporaryVisible(False)
+        except Exception as exc:
+            warn("Scale: %s" % exc)
+
+    def _holds_copies(self):
+        """True when a linked copy is scaled together with its original."""
+        chosen = [self.body] + [m.body for m in self.members]
+        return any(scale.copied_from(b, chosen) is not None for b in chosen if b is not None)
+
     def _sync_members(self):
         try:
-            followers = modify_bodies.sync(
-                self.target,
-                [(m.body, None) for m in self.members],
-                modify_bodies.ScaleFollower,
-                "Scale",
-            )
-        except modify_bodies.FollowerError as exc:
+            followers = scale.sync_bodies(self.target, [m.body for m in self.members])
+        except ValueError as exc:  # (modify_bodies.FollowerError, or a linked design's body)
             self.error = str(exc)
             return
         for member, follower in zip(self.members, followers):
@@ -711,6 +789,9 @@ class ScalePanel(pickpanel.PickPanel):
             return
         if self.error:
             self.say("⚠ " + self.error)
+            return
+        if self.refused:
+            self.say("⚠ " + self.refused)
             return
         if self.target is None:
             self.say("")
@@ -788,7 +869,7 @@ class ScaleCommand:
     def GetResources(self):
         return {
             "MenuText": "Scale",
-            "ToolTip": "Make bodies or sketches bigger or smaller about a point: one factor, or "
+            "ToolTip": "Make components, bodies or sketches bigger or smaller about a point: one factor, or "
             "one per direction, with a live preview",
             "Pixmap": ui_icon_path("scale"),
         }
@@ -813,6 +894,15 @@ def _selected_bodies():
 
     objects = [obj for obj, _short, _point in hole_common.picks()]
     return body_hover.unique_bodies(objects, body_of)
+
+
+def _selected_components():
+    """The components selected before Scale (their browser rows)."""
+    found = []
+    for obj, short, _point in hole_common.picks():
+        if components.is_component(obj) and not short and obj not in found:
+            found.append(obj)
+    return found
 
 
 def _mesh_selected():
@@ -843,6 +933,9 @@ def start():
     picked_body = pickpanel.selected_body()
     others = _selected_bodies()
     sketches = _selected_sketches()
+    parts = _selected_components()
+    if parts and not others:
+        picked_body = None  # (the active body, which nobody picked)
     if sketches:
         picked_body = None
         others = []
@@ -870,7 +963,7 @@ def start():
         pickpanel.activate(body)
     panel = None
     try:
-        panel = ScalePanel(doc, body=body, sketches=sketches, others=others)
+        panel = ScalePanel(doc, body=body, sketches=sketches, others=others, parts=parts)
         Gui.Control.showDialog(panel)
     except Exception:
         if panel is not None and not panel._closed:
