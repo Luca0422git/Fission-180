@@ -275,7 +275,8 @@ def box(length, width, height, faces=(2, 2, 2), direction="one_side", symmetry=N
     faces = [_count(n + " Faces", f, 1) for n, f in zip(("Length", "Width", "Height"), faces)]
     cage = fc.box(*sizes, faces)
     low, high = size_of(cage)
-    cage = cage.copy(cage.points * (np.array(sizes) / (high - low)))
+    if min(faces) < 2:  # (else it touches its cage: the numbers stay as typed)
+        cage = cage.copy(cage.points * (np.array(sizes) / (high - low)))
     middle = _starts(sizes[2], direction) + sizes[2] / 2.0
     middle = [0.0, 0.0, -middle if down else middle]
     return _symmetry(cage.copy(cage.points + middle), symmetry, middle, None)

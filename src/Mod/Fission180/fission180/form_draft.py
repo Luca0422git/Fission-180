@@ -196,7 +196,9 @@ def cancel(draft):
 
 def next_name(draft):
     """A function giving the next free body name (Body1, Body2... as the component counts them)."""
-    first = components.body_label_in(draft.Document, component_of(draft))
+    spare = form.spare_body(draft.Document, component_of(draft))
+    first = spare.Label if spare is not None else components.body_label_in(
+        draft.Document, component_of(draft))  # fmt: skip
     word = first.rstrip("0123456789") or "Body"
     start_at = int(first[len(word):] or 1)
 

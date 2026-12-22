@@ -45,6 +45,7 @@ def a_tab():
 
 
 def a_box():
+    f.field("direction").setCurrentText("Symmetric")
     for side in ("length", "width", "height"):
         f.type_in(side, "50")
         f.type_in(side, "40")
@@ -213,6 +214,6 @@ def e_end():
 
 
 h.run("form_first",
-      [i.new_design("FormFirst"), a_open, a_tab, a_box, a_shown, b_face, b_click, b_loop, c_crease,
+      [i.new_design("FormFirst"), a_open, a_tab, f.top_plane, a_box, a_shown, b_face, b_click, b_loop, c_crease,
        c_pick, c_more, c_cancel, c_again, c_ok, c_undo, c_redo, d_key, d_finish, d_done, e_back, e_edit,
        e_uncrease, e_ok, e_finish, e_changed, e_cancel, e_end], paced_by="state")  # fmt: skip
