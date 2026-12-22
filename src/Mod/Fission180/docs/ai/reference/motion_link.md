@@ -62,7 +62,7 @@ The call:
 The answer:
 
 ```text
-Done: motion link 'Motion Link 1' (id 'MotionLink'): when Revolute 1 moves 1 degree (angle), Slider 1 moves 0.1 mm (slide). Next: drive_joint Joint and check that Joint001 follows. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm; Body1: 2608.63 mm3, 55 x 10 x 5 mm; Body1: 500 mm3, 10 x 10 x 5 mm; Body1: 1000 mm3, 10 x 10 x 10 mm.
+Done: motion link 'Motion Link 1' (id 'MotionLink'): when Revolute 1 moves 1 degree (angle), Slider 1 moves 0.1 mm (slide). Next: drive_joint Joint and check that Joint001 follows.
 ```
 
 ## More argument examples

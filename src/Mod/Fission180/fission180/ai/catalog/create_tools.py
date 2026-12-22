@@ -43,8 +43,9 @@ _EXPRESSIONS = kit.free_object(
     "{field: formula}: a parameter or formula typed in a field (it keeps driving it)"
 )
 _PLANE_OR_FACE = either(
-    '"XY" | "XZ" | "YZ" (an origin plane of the current body) or '
-    '{"face": selector} (a flat face of the part, as clicked)'
+    '"XY" | "XZ" | "YZ" (an origin plane of the current body), '
+    '{"face": selector} (a flat face of the part, as clicked) or {"construct": id} (a '
+    "construction plane)"
 )
 _PROFILE_DOC = (
     "profile: a sketch id (its one area; a sketch with several areas is taken whole), with "
@@ -126,6 +127,12 @@ define(
             "twist": angle("twist angle", default=0),
             "orientation": enum(["perpendicular", "parallel"], default="perpendicular"),
             "scaling": enum(["scale", "stretch", "none"], "type rail", default="scale"),
+            "rail_extent": enum(
+                ["perpendicular", "full"],
+                "type rail, a rail shorter than the path: perpendicular ends square to the path "
+                "where the rail ends, full goes on to the path's end",
+                default="perpendicular",
+            ),
             "operation": _OPERATION_AUTO,
             "bodies": _BODIES,
             "expressions": _EXPRESSIONS,
@@ -189,8 +196,11 @@ define(
     'Loft through profiles in order (Fusion\'s Loft). Each profile is {"profile": sketch id} '
     '(its one area, else the whole sketch), {"profile": id, "region": [x, y]} (one area), '
     '{"face": selector} or {"point": {"sketch": id, "at": [x, y]}} (a sketch point, first or '
-    "last only). rails: guide rails (each a curves spec), or centerline: one centre line. "
-    "closed: the loft comes back to the first profile. start_* / end_*: Fusion's end "
+    "last only). rails: any number of guide rails (each a curves spec, touching every "
+    "profile), or centerline: one centre line. closed: the loft comes back smoothly to the "
+    "first profile (3 profiles or more; its rails or centerline are closed curves). "
+    "start_points: against a twist, one place per profile that loft to each other: [x, y] in "
+    "its sketch (a face: [x, y, z]) or null. start_* / end_*: Fusion's end "
     "conditions of the first / last profile (free, direction, tangent, curvature, "
     "point_tangent) with weight 0.1..2 and angle. merge: merge tangent edges. operation, "
     "bodies. " + kit.CURVES_HELP,
@@ -202,6 +212,15 @@ define(
             "guide": enum(["rails", "centerline"], default="rails"),
             "closed": boolean(default=False),
             "merge": boolean("merge tangent edges", default=False),
+            "start_points": array(
+                {
+                    "type": ["array", "null"],
+                    "items": {"type": "number"},
+                    "description": "[x, y], [x, y, z] or null",
+                },
+                "one per profile",
+                2,
+            ),
             "start_condition": _END,
             "start_weight": number(
                 "how strongly the start condition pulls (0.1..2)", default=1, minimum=0.1, maximum=2
@@ -338,16 +357,25 @@ define(
     "SOLID > CREATE > Thread",
     "Put a thread on round faces (Fusion's Thread). faces: cylinder faces (a shaft or a "
     "hole). The size comes from the face unless designation (e.g. M6x1, 1/4-20 UNC) or size "
-    "is given; standard iso | ansi; thread_class; direction right | left. modeled: true cuts "
+    "is given; standard iso | ansi; direction right | left. modeled: true cuts "
     "the real ISO 68-1 groove (false: cosmetic, nothing changes in the solid). full_length, "
-    "or length (mm) with offset (mm from the start) and from_end.",
+    "or length (mm) with offset (mm from the start) and from_end. PRINTED threads need a "
+    "looser fit: clearance 0.1 on bolt and nut both, or 0.2 on one of them (0.4 mm nozzle; "
+    "the classes leave only hundredths). The answer gives the diameters cut and the play on "
+    "the flanks. The rim can be chamfered after the thread; interference of the two bodies "
+    "says whether they screw together, and at which angle.",
     schema(
         {
             "faces": kit.selector("the cylinder faces"),
             "standard": enum(["iso", "ansi"], default="iso"),
             "size": string("nominal size"),
             "designation": string("e.g. M6x1"),
-            "thread_class": string("e.g. 6g"),
+            "thread_class": string("metal fits: 6g / 6H, 2A / 2B usual; loosest 8g / 8G, 1A / 1B"),
+            "clearance": number(
+                "mm of room for 3D printing (play, looser fit): moves all the thread's faces "
+                "away from the other part; modeled only",
+                minimum=0,
+            ),
             "direction": enum(["right", "left"], default="right"),
             "modeled": boolean("cut the real thread", default=False),
             "full_length": boolean(default=True),
@@ -371,7 +399,15 @@ define(
                 "length": 8,
             },
             "an 8 mm modeled thread on the 6 mm shaft",
-        )
+        ),
+        example(
+            {
+                "faces": {"type": "cylinder", "radius": 3, "count": 1},
+                "modeled": True,
+                "clearance": 0.2,
+            },
+            "a thread for 3D printing: a looser fit, 0.2 mm of play on every face",
+        ),
     ],
 )
 
@@ -402,7 +438,7 @@ def _extra_primitive(args, problems):
         if key not in allowed:
             problems.append("%s is not a field of a %s" % (key, kind))
     if "plane" in args:
-        kit.check_plane_or_face(args["plane"], "plane", problems)
+        kit.check_plane_or_face(args["plane"], "plane", problems, allow_construct=True)
     for key in ("sx", "sy"):
         if key in args and args[key] not in (1, -1):
             problems.append("%s must be 1 or -1 (the side the box goes to)" % key)
@@ -413,8 +449,9 @@ define(
     "Box / Cylinder / Sphere / Torus",
     "create",
     "SOLID > CREATE > Box, Cylinder, Sphere, Torus",
-    "Make a box, cylinder, sphere or torus (Fusion's primitives) on an origin plane or a flat "
-    "face, in that plane's own x / y frame. box: x, y (first corner), length, width, height "
+    "Make a box, cylinder, sphere or torus (Fusion's primitives) on an origin plane, a flat "
+    "face or a construction plane, in that plane's own x / y frame; offset starts it that far "
+    "above (a minus: below) the plane. box: x, y (first corner), length, width, height "
     "(signed: a negative height goes below the plane), sx / sy (+1 / -1: the side the box "
     "goes to); cylinder: x, y (centre), diameter, height; sphere: x, y, diameter; torus: x, "
     "y, inner_diameter, torus_diameter, position inside | center | outside. operation auto "
@@ -428,6 +465,7 @@ define(
             "plane": _PLANE_OR_FACE,
             "x": length("x in the plane", default=0),
             "y": length("y in the plane", default=0),
+            "offset": length("starts this far above the plane, below it with a minus", default=0),
             "sx": integer("+1 / -1", default=1),
             "sy": integer("+1 / -1", default=1),
             "length": length("box length (x)"),
@@ -465,13 +503,17 @@ define(
             },
             "a boss on the top face",
         ),
+        example(
+            {"kind": "box", "offset": 30, "length": 20, "width": 20, "height": 5},
+            "a 5 mm plate, 30 mm above the ground plane",
+        ),
     ],
 )
 
 
 def _extra_coil(args, problems):
     if "plane" in args:
-        kit.check_plane_or_face(args["plane"], "plane", problems)
+        kit.check_plane_or_face(args["plane"], "plane", problems, allow_construct=True)
 
 
 define(
@@ -577,7 +619,7 @@ define(
 
 def _extra_gear(args, problems):
     if "plane" in args:
-        kit.check_plane_or_face(args["plane"], "plane", problems)
+        kit.check_plane_or_face(args["plane"], "plane", problems, allow_construct=True)
 
 
 define(
@@ -589,7 +631,9 @@ define(
     "inside: rim) | rack (rack_size teeth or length with rack_length, rack_height); standard "
     "metric (module, mm) | english (diametral_pitch, teeth per inch); teeth, pressure_angle "
     "(14.5, 20 or 25 degrees), backlash, fillet (root fillet, mm), thickness, symmetric "
-    "(both sides of the plane), hole (bore diameter, 0 none), plane, x / y. operation join | "
+    "(both sides of the plane), hole (bore diameter, 0 none), plane, x / y (its centre), offset "
+    "(mm along its axis), rotation (degrees about it; 0: a tooth points along its plane's +X, "
+    "180 / teeth: a gap does; meshing gears need a tooth facing a gap). operation join | "
     "cut | new_body (default) | new_component. " + EXPRESSION_HELP + " " + UNITS,
     schema(
         {
@@ -611,6 +655,8 @@ define(
             "rack_size": enum(["teeth", "length"], default="teeth"),
             "rack_length": positive("mm", default=100),
             "rack_height": positive("mm", default=5),
+            "offset": length("mm from the plane along the axis", default=0),
+            "rotation": number("degrees about its axis", default=0),
             "operation": enum(["join", "cut", "new_body", "new_component"], default="new_body"),
             "expressions": _EXPRESSIONS,
         },
@@ -632,15 +678,15 @@ define(
 # -- Patterns -----------------------------------------------------------------------------------
 _WHAT = {
     "features": step_ids("Pattern Type Features: the steps to repeat"),
-    "faces": kit.selector("Pattern Type Faces: faces of the part to repeat"),
-    "body": boolean("Pattern Type Bodies: the whole current body (the copies are new bodies)"),
+    "faces": kit.selector("Pattern Type Faces: the faces to repeat"),
+    "body": boolean("Pattern Type Bodies: the whole body (copies: new bodies)"),
     "bodies": step_ids(
         "Pattern Type Bodies of several bodies at once: a step id in each body (one step, "
         "every body copied; Mirror join: each body joined with its own mirror image)"
     ),
     "expressions": _EXPRESSIONS,
     "suppressed": array(
-        integer(minimum=1), "copies left out, by their number among the " "copies (Suppression)"
+        integer(minimum=1), "Suppression: numbers of the copies left out"
     ),
     "compute": enum(["optimized", "identical", "adjust"], "Compute Option"),
 }
@@ -714,8 +760,19 @@ define(
 def _extra_circ(args, problems):
     _check_what(args, problems)
     kit.check_axis_or_pick(args.get("axis"), "axis", problems)
-    if args.get("type", "full") == "full" and "angle" in args:
+    if args.get("type") == "full" and "angle" in args and abs(args["angle"]) != 360:
         problems.append("a full circular pattern takes no angle (type angle or symmetric)")
+
+
+def _steps_circ(a, step_id):
+    """An angle with no type means that angle (refused before: a full pattern takes none)."""
+    step = dict(copy.deepcopy(a), op="circular_pattern", id=step_id)
+    if "angle" in a and a.get("type", "full") == "full":
+        if abs(a["angle"]) == 360:
+            step.pop("angle")
+        else:
+            step["type"] = "angle"
+    return [step]
 
 
 define(
@@ -725,7 +782,8 @@ define(
     "SOLID > CREATE > Pattern > Circular Pattern",
     "Fusion's Circular Pattern dialog: repeat features, faces or the whole body around an "
     'axis: X | Y | Z, {"edge": selector} (a straight edge) or {"face": selector} (a round '
-    "face's axis). quantity; type full (360 degrees) | angle (the total angle) | symmetric. "
+    "face's axis). quantity; type full (360 degrees; the default without an angle) | "
+    "angle (the total angle) | symmetric. "
     + EXPRESSION_HELP,
     schema(
         dict(
@@ -737,7 +795,8 @@ define(
         ),
         ["axis"],
     ),
-    op="circular_pattern",
+    ops=["circular_pattern"],
+    steps=_steps_circ,
     extra=_extra_circ,
     needs=("solid",),
     id_base="Pattern",

@@ -24,9 +24,10 @@ imports it).
 """
 
 import copy
+import re
 
 from .. import approach_core
-from . import kit, registry
+from . import kit, registry, spellings  # noqa: F401  (spellings: arguments as they are meant)
 from . import core_tools  # noqa: F401  (the first sixteen first: tools/list keeps their order)
 
 # wave 8, ai-behaviour: how an AI decides, asks and shows its work (right after the sixteen:
@@ -47,6 +48,7 @@ from . import rebuild_tools  # noqa: F401  (Auto Timeline: rebuild with a timeli
 from . import sheetmetal_tools  # noqa: F401  (the SHEET METAL tab)
 from . import plastic_tools  # noqa: F401  (the PLASTIC tab)
 from . import manufacture_tools  # noqa: F401  (the MANUFACTURE workspace, wave 7)
+from . import wire  # noqa: F401  (what is sent of a tool: the short copy)
 from . import animation_tools  # noqa: F401  (the ANIMATION workspace, wave 7)
 
 # wave 8, ai-workspaces
@@ -57,6 +59,9 @@ from . import design2_tools  # noqa: F401,E402
 # wave 8, ai-mesh: the MESH tab (inspect_mesh, convert_mesh, mesh_prepare, mesh_modify,
 # tessellate, mesh_section_sketch); its own category "mesh" is entered by the module
 from . import mesh_tools  # noqa: F401,E402
+# gap G-66: the CONFIGURE panel (list / edit / export_configurations)
+from . import configuration_tools  # noqa: F401,E402
+from . import batch_tools  # noqa: F401,E402  (run_steps: several calls in one)
 from .kit import (  # noqa: F401  (the shared texts, re-exported)
     BODY_PICK_HELP,
     CURVES_HELP,
@@ -105,12 +110,12 @@ def _add_name_argument():
         props = entry["input_schema"].setdefault("properties", {})
         if "name" in props:
             continue
-        what = "the new sketch" if name in SKETCH_TOOLS else "the new body (several: numbered)"
+        what = "the new sketch" if name in SKETCH_TOOLS else "the new body (several: numbered; no new body: the step)"
         what = NAME_WHAT.get(name, what)
         props["name"] = {
             "type": "string",
-            "description": 'a descriptive name for %s, e.g. "Base plate" (required in effect: '
-            "unnamed bodies and sketches must be renamed before the next change)" % what,
+            "description": "a descriptive name for %s: an unnamed body or sketch must be renamed "
+            "before the next change" % what,
         }
 
 
@@ -181,7 +186,7 @@ AI_TOOLS_TO_COME = ()
 
 def tool(name):
     """The tool's entry for this name, or None."""
-    return registry.BY_NAME.get(name)
+    return registry.BY_NAME.get(registry.bare(name))
 
 
 def is_read_only(name):
@@ -226,28 +231,29 @@ def catalogue():
 ALWAYS_LOAD = ("plan_approach", "ask_person", "list_tools", "get_help", "inspect_design")
 
 
-def mcp_tools():
-    """The tools in MCP "tools/list" shape."""
-    result = []
-    for item in TOOLS:
-        read_only = registry.is_read_only(item)
-        row = {
-            "name": item["name"],
-            "title": item["title"],
-            "description": item["description"],
-            "inputSchema": copy.deepcopy(item["input_schema"]),
-            "annotations": {
-                "title": item["title"],
-                "readOnlyHint": read_only,
-                "destructiveHint": bool(item["destructive"]),
-                "idempotentHint": read_only,
-                "openWorldHint": False,
-            },
-        }
-        if item["name"] in ALWAYS_LOAD:
-            row["_meta"] = {"anthropic/alwaysLoad": True}
-        result.append(row)
-    return result
+def mcp_tool(item):
+    """One tool in MCP "tools/list" shape: the short texts of catalog/wire.py. (A client takes
+    a missing hint as its default: not read-only, destructive, open world. A tool that only reads
+    needs no more than that said.)"""
+    if registry.is_read_only(item):
+        hints = {"readOnlyHint": True}
+    else:
+        hints = {"destructiveHint": bool(item["destructive"]), "openWorldHint": False}
+    row = {
+        "name": item["name"],
+        "title": item["title"],
+        "description": wire.short(item),
+        "inputSchema": wire.schema(item),
+        "annotations": hints,
+    }
+    if item["name"] in ALWAYS_LOAD:
+        row["_meta"] = {"anthropic/alwaysLoad": True}
+    return row
+
+
+def mcp_tools(names=None):
+    """The tools in MCP "tools/list" shape: all of them, or these (in catalogue order)."""
+    return [mcp_tool(item) for item in TOOLS if names is None or item["name"] in names]
 
 
 # After the first sixteen, the tools an AI app that takes only some tools gets first (the
@@ -490,7 +496,8 @@ APPROACH_HELP = (
     "shows them as a form where the AI app can; otherwise ask in your reply), and wait. Never "
     "ask what you can measure or read (sizes, units, what the design has: inspect_design, "
     "measure). 3. Before a step that takes minutes (a big study, a big mesh), say how long it "
-    "will take. Then build one step at a time."
+    "will take. Then build: run_steps takes the steps you already know in one call (one undo "
+    "step; it says which one failed)."
 )
 CHEAPEST_HELP = (
     "Pick the cheapest tool that does the job: a mesh becomes a solid with convert_mesh in one "
@@ -498,8 +505,7 @@ CHEAPEST_HELP = (
     "sketch and made in one call, or made once and patterned; holes with hole, threads with "
     "thread, screws with insert_hardware; change what exists with edit_step or "
     "set_model_parameter instead of building it again; name the key sizes with set_parameter. "
-    "On big parts (thousands of faces) each check takes seconds: read the numbers every answer "
-    "gives before calling another check."
+    "On big parts each check takes seconds: read the numbers an answer gives first."
 )
 WORKSPACES_HELP = (
     "Workspaces, as in Fusion: DESIGN (the SOLID, SURFACE, MESH, SHEET METAL, PLASTIC and "
@@ -529,6 +535,23 @@ WORKFLOW = (
     "edit_step and set_model_parameter change what exists; get_timeline shows the history "
     "and roll_timeline / suppress_step / move_step / delete_step change it. 5. undo takes "
     "back the last change. 6. save / save_as / export / export_drawing write files."
+)
+ASSEMBLY_HELP = (
+    "Assemblies. All numbers are design coordinates (mm, degrees), also inside a component that "
+    "stands elsewhere. 1. Every part that moves is a component of its own: new_component, then "
+    "its sketch and steps (it is the active one), or operation new_component; "
+    "components_from_bodies for bodies that are there. 2. ground the part that stays still. 3. "
+    "as_built_joint where the parts stand in place already, joint to bring two together (faces "
+    "against each other; flip turns the first over); limits as {angle: {min, max, rest}, slide: "
+    "{...}}, a number or a parameter's name. edit_joint changes limits, offset, angle or flip "
+    "later. A joint that cannot hold says which joints it fights with. 4. motion_link ties two "
+    "joints (gears: the teeth the other way round, reversed; a rack: pi x module x teeth a turn; a "
+    "screw: its pitch). 5. drive_joint moves it and answers what else moved; with interference, "
+    "or motion_study with interference, what touches on the way. get_design lists each joint "
+    "with its limits and where it stands. Gears: centres half the sum of the teeth x module apart; "
+    "rotation turns one so that a tooth faces a gap (180 / teeth when both have a tooth on the "
+    "line between them), offset puts it along its axis. A drawing: drawing_sheet with bodies (one "
+    "part to a sheet) and dimensions, and one of the whole with a parts list."
 )
 CHECKING_HELP = (
     "Check your work with numbers before trusting a picture. inspect_design: every body "
@@ -566,6 +589,7 @@ HELP = {
     "geometry": GEOMETRY_HELP + " " + MORE_GEOMETRY_HELP,
     "curves": CURVES_HELP,
     "steps": STEP_HELP,
+    "assemblies": ASSEMBLY_HELP,
     "expressions": EXPRESSION_HELP
     + " User parameters are made with set_parameter; formulas use their names with + - * / "
     "( ) and mm / deg units.",
@@ -622,11 +646,19 @@ def tool_help(name):
     args = entry["input_schema"].get("properties") or {}
     needed = entry["input_schema"].get("required") or []
     lines = ["%s (%s): %s" % (name, entry["ribbon"], entry["description"]), "", "Arguments:"]
+    lengths = any(kit.LENGTH_TEXT in str(s.get("description")) for s in args.values())
+    if lengths and kit.UNITS not in entry["description"]:
+        lines[0] += " " + kit.UNITS
+    told = {}
     for key, spec in args.items():
         kind = spec.get("type", "")
         kind = " or ".join(kind) if isinstance(kind, list) else kind
+        kind = "length" if kind == "number or string" else kind
         if "enum" in spec:
             kind = " | ".join(str(v) for v in spec["enum"])
+        words = kit.without_unit_text(spec.get("description"))
+        if len(words) > 60:  # (extrude's to, to2 and start_from took 430 characters each)
+            words = "as %s" % told[words] if words in told else told.setdefault(words, key) and words
         lines.append(
             "  %s%s: %s%s%s"
             % (
@@ -634,55 +666,104 @@ def tool_help(name):
                 " (required)" if key in needed else "",
                 kind,
                 ", default %s" % json.dumps(spec["default"]) if "default" in spec else "",
-                ". " + spec["description"] if spec.get("description") else "",
+                ". " + words if words else "",
             )
         )
     if entry["examples"]:
         lines += ["", "Examples:"]
         lines += ["  %s  (%s)" % (json.dumps(e["arguments"]), e["note"]) for e in entry["examples"]]
+    page = "\n".join(lines).replace(kit.LENGTH_TEXT, "")
+    for block in (kit.GEOMETRY_HELP, kit.MORE_GEOMETRY_HELP):  # (its pieces are no sentences)
+        first, found, rest = page.partition(block)
+        page = first + found + rest.replace(block, "The shapes are described above.")
+    for long, short in _PAGE_SHORT:
+        page = page.replace(long, short)
+    return _said_once(page)
+
+
+# what a tool's page says shorter than its documentation: the topics have the full rules
+_PAGE_SHORT = (
+    (kit.UNITS, kit.UNITS_SHORT),
+    (kit.FULL_SELECTOR_SUMMARY, kit.SELECTOR_SHORT),
+    (
+        kit.CURVES_HELP,
+        'Curves: "<sketch id>" (all of it), {"sketch": id, "at": [x, y]} (that curve and the ones '
+        'joined smoothly to it) or {"edge": edge selector} (more: get_help curves)',
+    ),
+    (
+        ": an unnamed body or sketch must be renamed before the next change",
+        " (needed before the next change)",
+    ),
+)
+_SENTENCE = re.compile(r"(?<=[.])[ ]+(?=[A-Z\[])")
+
+
+def _said_once(page):
+    """The page without the sentences it has said before: the units on every argument, the
+    shapes of a sketch in its description and again at geometry (blind round 2)."""
+    seen, lines = set(), []
+    for line in page.split("\n"):
+        kept, dropped = [], 0
+        for sentence in _SENTENCE.split(line):
+            known = sentence.strip()
+            if len(known) >= 12 and known in seen:
+                dropped += len(known)
+                if not kept or kept[-1] != "(as above)":
+                    kept.append("(as above)")
+                continue
+            seen.add(known)
+            kept.append(sentence)
+        # (an example stays whole; so does a short text, "[x, y, z] in design coordinates (mm)")
+        lines.append(" ".join(kept) if dropped >= 60 and not line.startswith("  {") else line)
     return "\n".join(lines)
 
 
 # What every AI app reads first (MCP "instructions"). Claude Code cuts a server's instructions
 # after 4,096 characters (code.claude.com/docs/en/mcp, "Tool search for MCP server authors"):
 # the essentials come first and fit in ESSENTIAL_LIMIT (a unit test holds it); the full rules
-# follow for the apps that read them all, and are in get_help's topics for those that do not.
+# for picking faces and for sketch planes follow for the apps that read them all, and are in
+# get_help's topics for those that do not. What the tools share is said here, once, and not in
+# every tool (catalog/wire.py).
 ESSENTIAL_LIMIT = 4000
+SHARED_HELP = (
+    "What every tool shares. Lengths are mm, angles degrees; a length may also be a text with "
+    'its unit ("1 1/2 in") or a parameter\'s name or formula ("width / 2"). Steps, '
+    "sketches, bodies and components go by the ids the answers give (Sketch1, Extrude2) or "
+    "the name you gave them; a body also by any step in it. A face or edge selector picks by geometry, never by names "
+    'like "Edge7": {"type", "normal", "parallel", "along", "radius", "on_faces", '
+    '"at": {"axis": "z", "value": "max"}, "near": [x, y, z], "count"}, always with count; query_geometry gives '
+    "one (ref) for each face or edge. Origin planes: XY (Top, plus is +Z), XZ (Front, sketch "
+    "x / y are X / Z, plus is +Y), YZ (Right, Y / Z, plus is +X). Left out: the body is the active one, bodies are all shown "
+    "ones, a study, setup, storyboard or drawing is the newest; operation auto is what the "
+    "dialog would pick. Files take a full path: the folder the person named, else beside "
+    "the design or their Documents; an existing one is refused unless overwrite is true."
+)
 ESSENTIALS = (
-    "Fission 180 is a parametric CAD program (built on FreeCAD) that works like Autodesk "
-    "Fusion. These tools work on the design open in Fission 180 with the same code as its own "
-    "dialogs: each change is one undo step and a timeline step the person can edit. All "
-    "lengths are mm, all angles degrees. "
+    "Fission 180 is a parametric CAD program that works like Autodesk Fusion. These tools "
+    "change the design open in it with the code of its own dialogs: each change is one undo "
+    "step and an editable timeline step. "
     + APPROACH_HELP
     + " "
     + CHEAPEST_HELP
-    + " "
-    + WORKSPACES_HELP
-    + " Work and check: inspect_design first; after each change read the numbers the answer "
-    "gives (volumes, sizes); diff_design since last_change says what a change did; "
-    "query_geometry shows what a selector picks before you fillet, chamfer or shell; "
-    "check_design at the end; render for a picture. Every body and sketch you make must get a "
-    "descriptive name (the name argument, or rename right after); the next change is refused "
-    "until they are named. Errors are plain sentences: fix the arguments and call again. "
-    'Selectors pick faces and edges by geometry, never by names like "Edge7": {"type", '
-    '"normal", "parallel", "along", "radius", "on_faces", "at": {"axis": "z", "value": '
-    '"max"}, "count"}, always with count. Origin planes: XY (Top, plus is +Z), XZ (Front, plus is '
-    "+Y), YZ (Right, plus is +X). The full rules: get_help topics selectors, picks, sketches, "
-    "curves, "
-    "expressions; the documentation: docs_search, docs_read, examples_search (tested recipes)."
+    + " Finding tools: Fission 180 has over 200 (sketch, solid, surface, mesh, sheet metal, "
+    "plastic, assembly and joints, parameters, drawings, stress simulation, milling, "
+    "animation, import and export): list_tools with goal in plain words, or search them by "
+    "Fusion's command name. The list's texts are short: get_help with a tool's name as topic "
+    "has its every rule, argument and examples. Every tool works from any workspace; "
+    "show_workspace only shows one to the person. "
+    + SHARED_HELP
+    + " Checking: a change's answer has the new volumes and sizes, so read it instead of the "
+    "design again; diff_design since last_change says what a change did; check_design at the "
+    "end; render for a picture. Every body and sketch you make must get a descriptive name "
+    "(the name argument, or rename right after); the next change is refused until they are "
+    "named. An error says what to correct. More rules: get_help "
+    "topics selectors, picks, sketches, geometry, curves, expressions; documentation and "
+    "tested recipes: docs_search, docs_read, examples_search."
 )
 INSTRUCTIONS = (
     ESSENTIALS
-    + "\n\nThe full rules (also in get_help). Selectors: "
+    + "\n\nThe full rules (cut off? get_help selectors, get_help sketches). Selectors: "
     + SELECTOR_HELP.replace("\n", " ")
-    + " Picks: "
-    + PICK_HELP
     + " Sketches: "
     + SKETCH_HELP
-    + " Curves: "
-    + CURVES_HELP
-    + " Checking: "
-    + CHECKING_HELP
-    + " Documentation: "
-    + DOCS_HELP
 )

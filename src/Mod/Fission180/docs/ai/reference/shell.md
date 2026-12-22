@@ -11,20 +11,22 @@ Hollow the current body out with a wall thickness (Fission 180's Shell). faces: 
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `faces` | object |  |  |  | The faces to remove. A selector picks faces or edges by their geometry, never by names like "Edge7": type, normal [x, y, z], parallel [x, y, z], along [x, y, z], radius, on_faces / not_on_faces (a face selector), at {"axis": "x"\|"y"\|"z", "value": "max"\|"min"\|mm} (or a list), all, any_of [selectors], count (always give it: the tool refuses a different number). Example: the 4 top edges of a box {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}. The full rules: the server's instructions (Selectors) or get_help topic selectors. |
-| `thickness` | number or string |  |  | > 0 | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `faces` | object |  |  |  | The faces to remove. A selector picks faces or edges by their geometry, never by names like "Edge7": type, normal [x, y, z], parallel [x, y, z], along [x, y, z], radius, on_faces / not_on_faces (a face selector), at {"axis": "x"\|"y"\|"z", "value": "max"\|"min"\|mm} (or a list), loop outer \| inner (with on_faces), near [x, y, z] (the nearest one), all, any_of [selectors], count (always give it: the tool refuses a different number). Example: the 4 top edges of a box {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}. The full rules: the server's instructions (Selectors) or get_help topic selectors. |
+| `thickness` | number or string |  |  | > 0 |  |
 | `direction` | `inside` \| `outside` \| `both` |  | `"inside"` |  |  |
 | `body` | boolean |  |  |  | hollow the whole body, closed (no face removed) |
-| `inside` | number or string |  |  | > 0 | inside thickness (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `outside` | number or string |  |  | > 0 | outside thickness (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `inside` | number or string |  |  | > 0 | inside thickness (mm) |
+| `outside` | number or string |  |  | > 0 | outside thickness (mm) |
 | `shell_type` | `sharp` \| `rounded` |  | `"sharp"` |  |  |
 | `bodies` | array of objects |  |  | at least 1 item(s) | several bodies in one Shell |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -55,7 +57,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Shell 2 mm. Its id is 'Shell1'. Bodies now: Body1: 7872 mm3, 60 x 40 x 10 mm.
+Done: AI: Shell 2 mm. Its id is 'Shell1'. Bodies now: Body1: 7872 mm3, 60 x 40 x 10 mm from (0, 0, 0).
 ```
 
 ## More argument examples
@@ -66,6 +68,9 @@ Done: AI: Shell 2 mm. Its id is 'Shell1'. Bodies now: Body1: 7872 mm3, 60 x 40 x
 ## See also
 
 - Recipe: [enclosure with a lid](fission180://docs/recipes/enclosure-with-lid.md)
+- Recipe: [a real hinge (knuckles, pin, play), on a lid that swings open](fission180://docs/recipes/hinge-with-pin.md)
+- Recipe: [one-part cover with screw posts](fission180://docs/recipes/one-part-cover.md)
+- Recipe: [pen cup for the 3D printer](fission180://docs/recipes/pen-cup.md)
 - Recipe: [a plastic enclosure with bosses, a lip and a snap fit (PLASTIC)](fission180://docs/recipes/plastic-enclosure.md)
-- Golden models built with its steps (read one with docs_read golden/<id>): `edit_extrude_then_shell`, `plastic2_groove_only`, `plastic2_lip_and_groove`, `plastic2_lip_drafted`, `plastic2_lip_open_chain`, `plastic2_lip_root_radius`, `plastic2_lip_suppress`, `plastic2_lip_swap`, `plastic2_snap_distance`, `plastic2_snap_edit_taper`, `plastic2_snap_loop`, `plastic2_snap_parallel` and 38 more
+- Golden models built with its steps (read one with docs_read golden/<id>): `edit_extrude_then_shell`, `plastic2_groove_only`, `plastic2_lip_and_groove`, `plastic2_lip_drafted`, `plastic2_lip_open_chain`, `plastic2_lip_root_radius`, `plastic2_lip_suppress`, `plastic2_lip_swap`, `plastic2_snap_distance`, `plastic2_snap_edit_taper`, `plastic2_snap_loop`, `plastic2_snap_parallel` and 39 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

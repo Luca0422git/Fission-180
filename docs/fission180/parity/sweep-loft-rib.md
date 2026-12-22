@@ -14,6 +14,30 @@ last good preview: nothing goes to the Report view and no pop-up appears. Cancel
 Ctrl+Z leave the part as it was, and OK is one undo step. Double-click the step in the
 timeline to edit it again.
 
+## Loft: any number of rails, closed lofts with guides, start points (2026-12-22)
+
+Sources: **Autodesk** (search excerpts; the pages themselves could not be opened from the build
+machine): "You can add any number of rails to refine the shape of a loft", "Rails must intersect
+each section, and must terminate on or beyond the first and last sections"; API
+`LoftFeatureInput.isClosed`: "the first section is also used as the last section and the
+connection is smooth"; API `addCenterLine`: one centerline, it replaces rails. **Forum**
+([loft twisting](https://forums.autodesk.com/t5/fusion-360-design-validate/loft-twisting/td-p/10265670)):
+a twist is a point-mapping problem; "drag the white points around" to untangle it. **Forum**
+([closed loop guide rails](https://forums.autodesk.com/t5/fusion-support-forum/loft-along-closed-loop-guide-rails/td-p/13664030)):
+Closed works with more than two profiles.
+
+| Fusion (source) | Fission 180 |
+|---|---|
+| Rails to a point (a dome, a horn) | Same: the first or the last profile can be a point the rails run into |
+| Any number of rails (Autodesk) | Same: one and two rails as before; three and more with Fission 180's own skin (`loft_skin.py`): each section is stretched so that it touches every rail. Rails that cross between the profiles, or one that misses a profile, are refused with the reason |
+| Closed joins the last profile to the first smoothly (Autodesk) | Same (before, OpenCASCADE's loft turned a corner there: 28 degrees on a ring of four circles). A closed loft of an older design keeps its corner until Closed is ticked again |
+| Closed with rails or a centerline (**G**: closed curves through every profile) | Same: a ring of circles along a circle is a torus within 0.001 %. An open rail or centerline is refused with the reason |
+| Points on the profiles, dragged to change which places loft to each other (Forum) | A blue ball on every closed profile while the Profiles box takes the clicks; the balls loft to each other. Drag one along the outline: it rests on corners and the middles of sides. Reset Start Points. With rails the balls are one more line of the loft beside them |
+
+Tests: scenarios `loft_start_points`, `loft_many_rails`; headless `loft_surface_parity_check`
+(volumes against formulas, the rails' distance, save / open, a moved body, a cut); unit tests
+`test_loft_skin_core`. The AI's `loft` takes `start_points` and any number of `rails`.
+
 ## Wave 7: Loft to a point (branch `sf/book-extrude`, 2026-11-11)
 
 The book's surfboard lofts its last section to the origin: "clicking the Workspace ORIGIN as
@@ -112,7 +136,7 @@ parameter or a formula. **Guess** where marked.
 | End conditions on a closed loft (Guess: the loop has no last end) | The Last Profile row goes away; Direction on the first profile sets how the loop passes through it (both sides the same, so the loop is smooth there). Tangent or Curvature on a closed loft's first profile (an edge of a body) is refused with the reason: the loop runs through it, it cannot end on faces there |
 | Rails that are edges of bodies (Autodesk: "rails are 2D or 3D curves", edges included) | Same: a click on an edge of another body in the Rails box takes it as a rail (it used to be read as a body for Objects To Cut); Chain Selection takes the edges joined smoothly to it |
 | A click on a face right beside an edge, in the Rails or Centerline box | **Guess** (a rail is always a curve): the edge of that face within 6 px of the click is taken. An edge lying on another body's face (a prism's edge touching a slot's round end) is drawn at the same depth as that face, and the face took clicks on the edge itself |
-| Rails between profiles in planes that are not parallel (a turn) (Autodesk) | Same (it was refused): the sections are fitted to the rails as they turn, stretched toward the rails at 8 places between each pair of profiles. Within 1 % of the true shape (see the gaps) |
+| Rails between profiles in planes that are not parallel (a turn) (Autodesk) | Same (it was refused): the sections are fitted to the rails as they turn, stretched toward the rails at 8 places between each pair of profiles. Exact since 2026-12-23 (Fission 180's own skin); lofts made before keep theirs, within 1 % |
 | A centerline that runs on past the profiles (Guess: the loft ends at the profiles) | The loft runs between the first and the last profile; the rest of the line is not used |
 | Takeoff Weight, Takeoff Angle and Tangency Weight take a parameter or formula (Autodesk) | Same: a parameter or a formula with parameters ("w", "w * 2") goes on the loft as an expression and is read back when the loft is edited; a plain number or sum ("0.5 * 2") is a value, as in every Fission 180 dialog |
 
@@ -136,7 +160,8 @@ volume), `sf_loft_rails_ends`, `sf_loft_centerline_ends`, `sf_loft_closed_direct
 | Orientation Perpendicular / Parallel | Same |
 | Taper Angle | Same. A side of the profile at distance R from the path tilts by the angle, so the end section is scaled by 1 + L·tan(angle)/R |
 | Twist Angle | Same. A straight path uses an exact helix guide. A curved path uses a guide built from rotation-minimizing frames. Twist is greyed under Parallel |
-| Guide Rail with Profile Scaling Scale / Stretch / None | Same: the profile grows evenly with the rail, only towards the rail, or not at all (the rail only turns it) |
+| Guide Rail with Profile Scaling Scale / Stretch / None | Same: the profile grows evenly with the rail, only towards the rail, or not at all (the rail only turns it). It meets the rail in its own plane, square to the path, and the sweep stops where the shorter of path and rail ends (2026-12-22; `parity/surface.md`, "Unusual shapes") |
+| Guide Rail: Extent, Perpendicular to Path / Full Extents | The row is there with a guide rail (2026-12-22). Perpendicular to Path, the default: with a rail shorter than the path the sweep ends square to the path where the rail ends, and the blue ball sits there (it sat at the path's end). Full Extents: the sweep goes to the path's end. Autodesk names the two choices; what Full Extents does with a rail longer than the path was not found |
 | Operation Join / Cut / Intersect / New Body / New Component | Same. A new sweep that runs mostly into material starts as Cut, and the first solid is a New Body. Every shown body counts, of any component (2026-12-17; only the profile's own body did, so a sweep pushed into another body stayed New Body or Join): mostly inside shown bodies -> Cut, those bodies under Bodies to Cut; touching a body of the active component -> Join; else New Body (`extrude_bodies_core.operation_into`). A Cut or Intersect that misses the part is explained. New Component: `parity/components.md` |
 | Edit from the timeline | Same |
 
@@ -161,9 +186,9 @@ A path lying in the profile's own plane is refused with the reason.
 |---|---|
 | Profiles: click sketch areas, flat faces or points, in loft order | Same. A point may be the first or the last profile (a cone or a dome) |
 | The profile list: reorder, remove | Same: a list with up, down and remove buttons |
-| Guide Type Rails / Centerline | Same. Rails (sketch curves or edges of any body): each section is moved (one rail), or moved and scaled (two rails), so it touches the rails. Centerline: the profiles stay square to the line |
+| Guide Type Rails / Centerline | Same. Rails (sketch curves or edges of any body): each section is moved (one rail), or moved and scaled (two rails; more: stretched), so it touches the rails. Centerline: the profiles stay square to the line |
 | Chain Selection for rails and centerline | Same |
-| Closed (the last profile lofts back to the first) | Same. With only two profiles the dialog says why it cannot close |
+| Closed (the last profile lofts back to the first) | Same, smoothly (2026-12-22), also with rails or a centerline. With only two profiles the dialog says why it cannot close |
 | Tangent Edges Merge | Same since wave 5, off by default; see the gaps below |
 | End conditions of the first and the last profile: a sketch profile Connected / Direction (Takeoff Weight, Takeoff Angle), an edge or face of a body Connected (G0) / Tangent (G1) / Curvature (G2) (Tangency Weight), a point Sharp / Point Tangent (a dome; Tangency Weight) | Same choices (rows First Profile / Last Profile under the list; Fusion puts them in the list), also with rails, a centerline or Closed since wave 5 (a closed loft: the first profile only). See "End conditions" below |
 | Operation Join / Cut / Intersect / New Body / New Component | Same, with the automatic choice (every shown body counts, as for Sweep) and the miss check used by Sweep |
@@ -248,14 +273,13 @@ formula is in the model's note.
   1 % wrong (a cylinder lofted between two spline circles: +0.9 %; its mesh is right). A
   plain loft between circles stays exact (OpenCASCADE makes a cone); with end conditions the
   sides are splines, so Inspect's volume of such a loft can be off by that much.
-- **Loft rails.** No holes or points among the profiles. A rail loft is close to Fusion's but
+- **Loft rails.** No holes in the profiles. A rail loft is close to Fusion's but
   not exact: the sections are fitted to the rails at 8 places between each pair of profiles
   (golden tolerance 2e-3 between parallel profiles; a quarter turn round two arc rails comes
   within 1 %: 3889 against 3927 mm³, `sf_loft_rails_turning`). Between parallel profiles two
   rails scale a section evenly; between turning profiles (and in the surface loft) they
   stretch it only toward the rails, Fusion's Profile Scaling being unknown for a loft. With
-  more than two rails the solid loft follows the first two (the surface loft refuses them).
-  A closed loft cannot follow rails or a centerline (refused with the reason).
+  three rails and more, and on closed lofts, Fission 180's own skin fits them within 0.001 %.
 - **Twist** works with Orientation Perpendicular only (it is greyed under Parallel).
 - **Objects To Cut** (Sweep, Loft): as for Revolve, editing an older step does not roll the
   timeline back, so a body a later Join merged away cannot be clicked in the row.

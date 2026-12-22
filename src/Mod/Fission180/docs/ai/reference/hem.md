@@ -7,27 +7,29 @@ It builds the design step(s) `sf_sm_hem` (the golden models' step language).
 
 ## What it does
 
-Fusion's Hem: fold sheet edges of the active sheet metal body back on themselves (safe edges, stiffening). edges: the sheet edges (a flange's top edge, say). type flat | open (default) | rolled | teardrop | rope | double, and the values each type uses: flat: length; open: length, gap; rolled: radius, angle (degrees); teardrop: radius, length, gap; rope: length, gap, radius; double: gap, length, setback (mm; defaults from the thickness T: length 4 T, gap T / 2, radius 2 T, angle 270). position inside | outside | adjacent | tangent, flip (curl to the other side), miter (default true: two hems meeting at a corner are mitred), bend_radius (overrides the rule's). A sheet edge is a straight edge where the sheet's top or bottom face meets a side face as thick as the sheet (on a 1 mm plate on XY, the top face's four edges at z = 1).
+Fusion's Hem: fold sheet edges of the active sheet metal body back on themselves (safe edges, stiffening). edges: the sheet edges (a flange's top edge, say). type flat | open (default) | rolled | teardrop | rope | double, and the values each type uses: flat: length; open: length, gap; rolled: radius, angle (degrees); teardrop: radius, length, gap; rope: length, gap, radius; double: gap, length, setback (mm; defaults from the thickness T: length 4 T, gap T / 2, radius 2 T, angle 270). position inside | outside | adjacent | tangent, miter (default true: two hems meeting at a corner are mitred). It curls over the side of the sheet the picked edge is on (pick the bottom face's edge to curl under); flip: the other side. bend_radius: rope only, its second bend (instead of the rule's). A sheet edge is a straight edge where the sheet's top or bottom face meets a side face as thick as the sheet (on a 1 mm plate on XY, the top face's four edges at z = 1).
 
 ## Arguments
+
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `edges` (required) | object or array |  |  |  | the sheet edges: an edge selector (get_help topic selectors; give count) or a list of points [x, y, z] (mm, design coordinates), one on each edge (query_geometry's center_mm of a straight edge lies on it) |
 | `type` | `flat` \| `open` \| `rolled` \| `teardrop` \| `rope` \| `double` |  | `"open"` |  |  |
-| `length` | number or string |  |  | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `gap` | number or string |  |  | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `radius` | number or string |  |  | > 0 | the hem's radius (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `length` | number or string |  |  | > 0 | mm |
+| `gap` | number or string |  |  | > 0 | mm |
+| `radius` | number or string |  |  | > 0 | the hem's radius (mm) |
 | `angle` | number | deg |  |  | rolled: how far it rolls (degrees) |
-| `setback` | number or string |  |  | >= 0 | double: mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `setback` | number or string |  |  | >= 0 | double: mm |
 | `position` | `inside` \| `outside` \| `adjacent` \| `tangent` |  | `"inside"` |  |  |
 | `flip` | boolean |  | `false` |  |  |
 | `miter` | boolean |  | `true` |  |  |
-| `bend_radius` | number or string |  |  | >= 0 | override: the bend's inside radius (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `bend_radius` | number or string |  |  | >= 0 | rope: its second bend's inside radius (mm) |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -58,7 +60,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Hem (open). Its id is 'Hem1'. Bodies now: Body1: 2196.37 mm3, 51.5 x 30 x 21 mm.
+Done: AI: Hem (open). Its id is 'Hem1'. Bodies now: Body1: 2196.37 mm3, 51.5 x 30 x 21 mm from (0, 0, 0). The hem curls over the side of the sheet with the picked edges. Bend position: inside.
 ```
 
 ## More argument examples

@@ -44,31 +44,18 @@ The answer:
 
 ```text
 Done: #12 - 3.175 mm flat end mill added to local:Local.
-{
- "library": "local:Local",
- "tool": {
-  "id": "8c63f3ac-048a-45ed-bc3e-6b768bd46d46",
-  "name": "3.175 mm flat end mill",
-  "number": 12,
-  "type": "flat",
-  "title": "Flat end mill",
-  "diameter": 3.175,
-  "flutes": 1,
-  "flute_length": 9.525,
-  "overall_length": 38.0,
-  "unit": "mm",
-  "cutting": {
-   "spindle_speed": 20050.0,
-   "cutting_feed": 510.0,
-   "leadin_feed": 510.0,
-   "plunge_feed": 170.0,
-   "ramp_feed": 260.0,
-   "stepdown": 1.587,
-   "stepover": 1.27,
-   "coolant": "disabled"
-  }
- }
-}
+{"library":"local:Local",
+"tool":{"id":"9af43c66-0888-454a-9fc6-45bf0e9106de",
+"name":"3.175 mm flat end mill",
+"number":12,
+"type":"flat",
+"title":"Flat end mill",
+"diameter":3.175,
+"flutes":1,
+"flute_length":9.525,
+"overall_length":38,
+"unit":"mm",
+"cutting":{"spindle_speed":20050,"cutting_feed":510,"leadin_feed":510,"plunge_feed":170,"ramp_feed":260,"stepdown":1.587,"stepover":1.27,"coolant":"disabled"}}}
 ```
 
 ## More argument examples

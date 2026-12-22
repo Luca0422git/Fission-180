@@ -65,6 +65,12 @@ def _vec(t):
     return App.Vector(t[0], t[1], t[2])
 
 
+# How the drawn triangles were cut out of the face. 1 (no number saved): until 2026-12-21, a round
+# face could show a stripe of the picture on its far side.
+MESH_RULE = "MeshRule"
+RULE = 2
+
+
 class DecalFeature:
     def __init__(self, obj):
         obj.Proxy = self
@@ -109,6 +115,7 @@ class DecalFeature:
         add("App::PropertyVectorList", "MeshUV", "Picture coordinates", True, True)
         add("App::PropertyVectorList", "MeshNormals", "Normals", True, True)
         add("App::PropertyIntegerList", "MeshTriangles", "Triangles", True, True)
+        add("App::PropertyInteger", MESH_RULE, "How what is drawn was cut", True, True)
         add("App::PropertyString", RECORD, "The face at the last compute (followed)", True, True)
         add("App::PropertyPlacement", "BodyPlace", "The body's placement then", True, True)
         bodies.mark(obj, TYPE)
@@ -224,6 +231,52 @@ def _shown(obj):
     return True
 
 
+def on_original(body, face_name, point):
+    """A face clicked on a copy of a component is its original's face: the decal belongs to the
+    component, so every copy shows it (as every change in Fusion's component does). (body, face
+    name, point) of the original; as given when `body` is no copy."""
+    from . import instances
+
+    for _step in range(20):
+        source = instances.source_body(body)
+        if source is None or not bodies.alive(source):
+            break
+        try:
+            here = body_shape(body).getElement(face_name)
+            there = body_shape(source).getElement(face_name)
+            if abs(here.Area - there.Area) > 1e-6 * max(1.0, there.Area):
+                break
+            uv = here.Surface.parameter(App.Vector(point))
+            back = _surface_frame(there, uv).multiply(_surface_frame(here, uv).inverse())
+            moved = back.multVec(App.Vector(point))
+            if there.distToShape(_point_shape(moved))[0] > _tolerance(there):
+                break
+        except Exception:
+            break
+        body, point = source, moved
+    return body, face_name, point
+
+
+def copies_of(obj):
+    """The components that show this decal because they are copies of its own (the browser lists
+    it under each)."""
+    from . import components, instances
+
+    body = obj.Body
+    found = []
+    if body is None or not bodies.alive(body):
+        return found
+    for feature in body.InList:
+        try:
+            if instances.is_copy_feature(feature) and feature.Source is body:
+                owner = components.container_of(instances.copy_body(feature))
+                if owner is not None and owner not in found:
+                    found.append(owner)
+        except Exception:
+            continue
+    return found
+
+
 def drawn_place_in_home(obj):
     """How the decal's coordinates lie in its body's component's: the way the body moved
     by its own placement since the decal was computed."""
@@ -241,6 +294,25 @@ def global_place(obj):
     own = components.container_of(obj)
     start = own.getGlobalPlacement() if own is not None else App.Placement()
     return start.multiply(drawn_place(obj))
+
+
+def at_point(body, point):
+    """The shown decal whose picture lies on `body` at `point` (its component's coordinates), the
+    last one laid first, or None. (The picture itself is never picked in the 3D view: it lies on
+    a face.)"""
+    for obj in reversed(decals(body.Document)):
+        try:
+            if obj.Body is not body or not obj.ViewObject.Visibility or not obj.MeshPoints:
+                continue
+            here = drawn_place_in_home(obj).inverse().multVec(App.Vector(point))
+            corners, flat = obj.MeshPoints, obj.MeshTriangles
+            reach = max(0.05, 1e-3 * body_shape(body).BoundBox.DiagonalLength)
+            for i in range(0, len(flat), 3):
+                if core.in_triangle(here, [corners[n] for n in flat[i : i + 3]], reach):
+                    return obj
+        except Exception:
+            continue
+    return None
 
 
 def _normal_at(face, point):
@@ -268,34 +340,34 @@ MESH_ANGLE = 0.5
 _MESHES = []  # [(face key, face, tolerance, (vertices, triangles))], newest last
 
 
-def face_mesh(face, tolerance):
+def face_mesh(face, tolerance, angle=MESH_ANGLE):
     """(vertices [App.Vector], triangles [(a, b, c)]) of `face`, `tolerance` mm from it and
-    MESH_ANGLE. Kept for the last few faces: each change in the decal's dialog rebuilds it
+    `angle` radians. Kept for the last few faces: each change in the decal's dialog rebuilds it
     on the same face (the kept face cannot be reused meanwhile, so the same hash code and
     isSame are the same face, as in _mass). The triangulation also stays on the face
     (OpenCASCADE stores it in the shape), so the 3D view takes it as it is."""
     try:
-        key = (face.hashCode(), round(float(tolerance), 9))
+        key = (face.hashCode(), round(float(tolerance), 9), round(float(angle), 9))
         for k, kept, _tol, found in _MESHES:
             if k == key and kept.isSame(face):
                 return list(found[0]), list(found[1])
     except Exception:
         key = None
-    found = _face_mesh(face, tolerance)
+    found = _face_mesh(face, tolerance, angle)
     if key is not None:
         _MESHES.append((key, face, tolerance, found))
         del _MESHES[:-8]
     return list(found[0]), list(found[1])
 
 
-def _face_mesh(face, tolerance):
+def _face_mesh(face, tolerance, angle):
     try:
         import MeshPart
 
         mesh = MeshPart.meshFromShape(
             Shape=face,
             LinearDeflection=float(tolerance),
-            AngularDeflection=MESH_ANGLE,
+            AngularDeflection=float(angle),
             Relative=False,
         )
         points, facets = mesh.Topology
@@ -490,6 +562,8 @@ def face_record(face, point, shape=None):
     corners = [_v(p.Point) for p in face.Vertexes]
     rec = {
         "v": 1,
+        "mapped": _mapped_name(shape, face),
+        "faces": _build_of(shape),
         "kind": surface_kind(face),
         "uv": [uv[0], uv[1]],
         "frame": _plc_list(_surface_frame(face, uv)),
@@ -540,6 +614,121 @@ def _weigh(shape):
         return total, middle
     except Exception:
         return None
+
+
+def _mapped_name(shape, face):
+    """FreeCAD's name of the face in the design's history (it stays when the step that made the
+    face changes), "" when it has none (a single primitive)."""
+    if shape is None:
+        return ""
+    try:
+        for i, other in enumerate(shape.Faces):
+            if other.isSame(face):
+                return _mapped_at(shape, "Face%d" % (i + 1))
+    except Exception:
+        pass
+    return ""
+
+
+def _mapped_at(shape, name):
+    try:
+        mapped = shape.getElementMappedName(name)
+        if isinstance(mapped, (tuple, list)):
+            mapped = mapped[0]
+        # ("?Face6": a step that lost the names, a Move; it says no more than the number)
+        return mapped if mapped and mapped != name and not mapped.startswith("?") else ""
+    except Exception:
+        return ""
+
+
+def _build_of(shape):
+    """How the body is put together (each face's kind and number of corners, in order): while
+    this stays, a face without a name of its own keeps its number."""
+    import zlib
+
+    if shape is None:
+        return ""
+    parts = ["%s%d" % (surface_kind(f)[:1], len(f.Vertexes)) for f in shape.Faces]
+    return "%d:%08x" % (len(parts), zlib.crc32(" ".join(parts).encode("ascii")))
+
+
+def _same_by_history(obj, rec, shape):
+    """The remembered face by its name in the design's history: the step that made it may have
+    moved it and changed its shape at once (a sketch edited, a box made longer and put
+    elsewhere). (name, face) or (None, None)."""
+    if "mapped" not in rec:
+        return None, None  # (saved before this was remembered)
+    faces = _named_faces(shape)
+    if rec["mapped"]:
+        for name, face in faces:
+            if _mapped_at(shape, name) == rec["mapped"] and surface_kind(face) == rec["kind"]:
+                return name, face
+        return None, None
+    # a primitive's faces have no names of their own: they keep their numbers
+    if rec.get("faces") == _build_of(shape) and not any(_mapped_at(shape, n) for n, _f in faces):
+        for name, face in faces:
+            if name == obj.FaceName and surface_kind(face) == rec["kind"]:
+                return name, face
+    return None, None
+
+
+def _reshaped(obj, rec, face):
+    """Where the decal goes on its face when that moved and changed shape in one step: the way
+    the face's middle moved (a picture in the middle stays in the middle), turned as its surface
+    turned; on a cylinder at the same angle, its new radius. ("reshaped", (placement of the
+    move, the new middle of the decal, cylinder or None)), or None."""
+    try:
+        turned = _surface_frame(face, rec["uv"]).Rotation.multiply(
+            _plc(rec["frame"]).Rotation.inverted()
+        )
+        was = _vec(rec["normal"])
+        surface = face.Surface
+        base = App.Vector(obj.Anchor.Base)
+        offset = base - _vec(rec["com"])
+        middle = App.Vector(face.CenterOfMass)
+        if rec["kind"] == "Plane":
+            now = _normal_at(face, middle)
+            if now.dot(was) > 0.999999:  # (not turned: the surface's own X may start elsewhere)
+                turned = App.Rotation()
+            elif turned.multVec(was).dot(now) < 0.9999:
+                turned = App.Rotation(was, now)
+        elif rec["kind"] == "Cylinder":
+            axis = App.Vector(surface.Axis).normalize()
+            old = App.Vector(obj.AxisDirection).normalize()
+            if abs(axis.dot(old)) > 0.999999:
+                turned = App.Rotation()
+            along = turned.multVec(old).normalize()
+            radial = base - obj.AxisPoint
+            height = offset.dot(old)
+            radial = turned.multVec(radial - old * radial.dot(old)).normalize()
+            foot = App.Vector(surface.Center)
+            foot = foot + along * ((middle - foot).dot(along) + height)
+            point = foot + radial * surface.Radius
+            if face.distToShape(_point_shape(point))[0] > 1e-3 + _slack(obj):
+                foot = foot - along * height
+                point = foot + radial * surface.Radius
+            return "reshaped", (turned, _onto(face, point), (foot, along, surface.Radius))
+        return "reshaped", (turned, _onto(face, middle + turned.multVec(offset)), None)
+    except Exception:
+        return None
+
+
+def _onto(face, point):
+    """The point, or the nearest one on the face when it is beside it."""
+    found = face.distToShape(_point_shape(point))
+    return App.Vector(point) if found[0] <= 1e-7 else App.Vector(found[1][0][0])
+
+
+def _by_history(obj, rec, shape):
+    """follow()'s answer for the face found by its name in the history: under the decal still
+    (cut or grown in place, pushed along its normal, thicker), else moved and changed at once."""
+    name, face = _same_by_history(obj, rec, shape)
+    if face is None:
+        return None, None, None
+    _n, same, how = _in_place(obj, face)
+    if same is None:
+        how = _reshaped(obj, rec, face)
+    return (name, face, how) if how is not None else (None, None, None)
 
 
 def _record(obj):
@@ -627,6 +816,7 @@ def follow(obj, shape):
                                    pushed out unchanged): the decal moves the same way
       ("plane", point)             a flat face pushed or pulled along its normal (changed)
       ("cylinder", (point, r))     a cylinder made thicker or thinner
+      ("reshaped", (turn, point, cylinder or None))  it moved and changed shape in one step
     or (None, None, None) when the face is gone."""
     rec = _record(obj)
     tol = _tolerance(shape)
@@ -651,8 +841,13 @@ def follow(obj, shape):
             # Turned, though the body did not move as a whole: a face rebuilt by a later
             # step whose surface starts elsewhere (a pushed face does not turn). Where the
             # decal sits is trusted first; the turn only when nothing else fits.
-            found = _in_place(obj, shape)
+            found = _by_history(obj, rec, shape)
+            if found[1] is None:
+                found = _in_place(obj, shape)
             return found if found[1] is not None else (name, face, ("moved", place))
+        found = _by_history(obj, rec, shape)
+        if found[1] is not None:
+            return found
     return _in_place(obj, shape)
 
 
@@ -693,6 +888,11 @@ def _take(obj, how):
         point, radius = data
         obj.Anchor = App.Placement(point, anchor.Rotation)
         obj.Radius = float(radius)
+    elif kind == "reshaped":
+        turned, point, cylinder = data
+        obj.Anchor = App.Placement(point, turned.multiply(anchor.Rotation))
+        if cylinder is not None:
+            obj.AxisPoint, obj.AxisDirection, obj.Radius = cylinder
 
 
 def stale(obj):
@@ -904,11 +1104,14 @@ def mesh(obj, shape=None):
     uvs_of = round_function(obj) if _on_cylinder(obj) else None
     looks = facing_function(obj)
     size = max(obj.BaseWidth * obj.ScaleX, obj.BaseHeight * obj.ScaleY, 1.0)
+    from . import display_detail
+
     tolerance = max(0.002, size / 1000.0)
+    tolerance, angle = display_detail.mesh_as(obj.Body, tolerance, MESH_ANGLE)
     points, uvs, normals, tris = [], [], [], []
     for f in faces:
         try:
-            verts, triangles = face_mesh(f, tolerance)
+            verts, triangles = face_mesh(f, tolerance, angle)
         except Exception:
             continue
         if not triangles:
@@ -951,12 +1154,36 @@ def build(obj):
         obj.BodyPlace = App.Placement(obj.Body.Placement)  # the mesh is where the body is now
 
 
+def renew(doc):
+    """The pictures of a design saved with an older way of cutting them, cut again as it is
+    opened (they kept their fault until their body was computed again). Returns how many."""
+    count = 0
+    for obj in decals(doc):
+        if getattr(obj, MESH_RULE, RULE) >= RULE or not obj.MeshPoints:
+            continue
+        try:
+            found = mesh(obj)
+        except Exception as exc:
+            log("decal %s: its picture stays as it was saved: %s" % (obj.Label, exc))
+            continue
+        waiting = "Touched" in obj.State
+        _set_mesh(obj, *found[:4])
+        if not obj.BodyPlace.isSame(obj.Body.Placement, 1e-12):
+            obj.BodyPlace = App.Placement(obj.Body.Placement)  # (cut where the body is now)
+        if not waiting:
+            obj.purgeTouched()
+        count += 1
+    return count
+
+
 def _set_mesh(obj, points, uvs, normals, tris):
     flat = []
     for tri in tris:
         flat += list(tri)
     if not points and not obj.MeshPoints:
         return  # nothing drawn already: no change (an undo step stays clean)
+    if getattr(obj, MESH_RULE, RULE) != RULE:
+        setattr(obj, MESH_RULE, RULE)
     obj.MeshPoints = [_vec(p) for p in points]
     obj.MeshUV = [App.Vector(u, v, 0) for u, v in uvs]
     obj.MeshNormals = [_vec(n) for n in normals]

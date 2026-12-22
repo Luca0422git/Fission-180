@@ -32,7 +32,7 @@ along a face, so it joins it into one solid: 3200 + 43 x 8 = 3544 mm3.
     {"polyline": [[18, 4], [20, 4], [20, 20], [21.5, 20], [20, 24], [18, 24]]}]}},
   {"tool": "extrude", "args": {"profile": "Sketch2", "distance": 8, "direction": "symmetric"},
    "expect": {"contains": ["Its id is 'Extrude2'", "3544 mm3", "40 x 20 x 24 mm"]}},
-  {"tool": "inspect_design", "args": {}, "expect": {"json": {"bodies.0.solids": 1}}}
+  {"tool": "inspect_design", "args": {}, "expect": {"json": {"bodies.#": 1, "bodies.0.solids": null}}}
 ]
 ```
 

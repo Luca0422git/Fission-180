@@ -1,0 +1,541 @@
+{
+  "id": "deep_edit_pi5_case",
+  "title": "A Raspberry Pi 5 case: its height, then its width, changed 20 steps later",
+  "tags": [
+    "reference-stability",
+    "edit",
+    "case"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            93,
+            64
+          ],
+          "name": "base"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 20,
+      "operation": "new_body"
+    },
+    {
+      "op": "blend_fillet",
+      "id": "f1",
+      "edges": {
+        "type": "line",
+        "parallel": [
+          0,
+          0,
+          1
+        ],
+        "count": 4
+      },
+      "radius": 4
+    },
+    {
+      "op": "sf_shell",
+      "id": "sh",
+      "faces": {
+        "type": "plane",
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "z",
+            "value": 20
+          }
+        ]
+      },
+      "inside": 2
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "XY",
+      "geometry": [
+        {
+          "circle": [
+            7.5,
+            7.5,
+            3
+          ]
+        },
+        {
+          "circle": [
+            65.5,
+            7.5,
+            3
+          ]
+        },
+        {
+          "circle": [
+            7.5,
+            56.5,
+            3
+          ]
+        },
+        {
+          "circle": [
+            65.5,
+            56.5,
+            3
+          ]
+        }
+      ],
+      "offset": 2,
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "z",
+            "value": 2
+          }
+        ]
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "e2",
+      "profile": "s2",
+      "distance": 4,
+      "operation": "join"
+    },
+    {
+      "op": "blend_chamfer",
+      "id": "c1",
+      "edges": {
+        "type": "circle",
+        "radius": 3,
+        "count": 4,
+        "at": [
+          {
+            "axis": "z",
+            "value": 6
+          }
+        ]
+      },
+      "distance": 0.5
+    },
+    {
+      "op": "sketch",
+      "id": "s3",
+      "plane": "XY",
+      "geometry": [
+        {
+          "circle": [
+            7.5,
+            7.5,
+            1.35
+          ]
+        },
+        {
+          "circle": [
+            65.5,
+            7.5,
+            1.35
+          ]
+        },
+        {
+          "circle": [
+            7.5,
+            56.5,
+            1.35
+          ]
+        },
+        {
+          "circle": [
+            65.5,
+            56.5,
+            1.35
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e3",
+      "profile": "s3",
+      "distance": 6,
+      "operation": "cut"
+    },
+    {
+      "op": "sketch",
+      "id": "s4",
+      "plane": "XZ",
+      "geometry": [
+        {
+          "rect": [
+            11,
+            7,
+            20,
+            10.5
+          ]
+        },
+        {
+          "rect": [
+            27,
+            7,
+            34,
+            10.5
+          ]
+        },
+        {
+          "rect": [
+            40,
+            7,
+            47,
+            10.5
+          ]
+        }
+      ],
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          -1,
+          0
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "y",
+            "value": 0
+          }
+        ]
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "e4",
+      "profile": "s4",
+      "distance": 2,
+      "operation": "cut",
+      "flip": true
+    },
+    {
+      "op": "sketch",
+      "id": "s5",
+      "plane": "YZ",
+      "geometry": [
+        {
+          "rect": [
+            8,
+            5,
+            22,
+            17
+          ]
+        },
+        {
+          "rect": [
+            25,
+            5,
+            39,
+            17
+          ]
+        },
+        {
+          "rect": [
+            42,
+            5,
+            58,
+            17
+          ]
+        }
+      ],
+      "offset": 93,
+      "face": {
+        "type": "plane",
+        "normal": [
+          1,
+          0,
+          0
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "x",
+            "value": 93
+          }
+        ]
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "e5",
+      "profile": "s5",
+      "distance": 2,
+      "operation": "cut",
+      "flip": true
+    },
+    {
+      "op": "sketch",
+      "id": "s6",
+      "plane": "XZ",
+      "geometry": [
+        {
+          "rect": [
+            12,
+            6,
+            15,
+            14
+          ]
+        }
+      ],
+      "offset": -64,
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          1,
+          0
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "y",
+            "value": 64
+          }
+        ]
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "e6",
+      "profile": "s6",
+      "distance": 2,
+      "operation": "cut"
+    },
+    {
+      "op": "rectangular_pattern",
+      "id": "p1",
+      "features": [
+        "e6"
+      ],
+      "direction": "X",
+      "quantity": 8,
+      "distance": 8,
+      "distribution": "spacing"
+    },
+    {
+      "op": "sketch",
+      "id": "s7",
+      "plane": "YZ",
+      "geometry": [
+        {
+          "rect": [
+            26,
+            3,
+            38,
+            5
+          ]
+        }
+      ],
+      "face": {
+        "type": "plane",
+        "normal": [
+          -1,
+          0,
+          0
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "x",
+            "value": 0
+          }
+        ]
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "e7",
+      "profile": "s7",
+      "distance": 2,
+      "operation": "cut"
+    },
+    {
+      "op": "sketch",
+      "id": "s8",
+      "plane": "XY",
+      "geometry": [
+        {
+          "circle": [
+            20,
+            10,
+            4
+          ]
+        },
+        {
+          "circle": [
+            20,
+            54,
+            4
+          ]
+        },
+        {
+          "circle": [
+            73,
+            10,
+            4
+          ]
+        },
+        {
+          "circle": [
+            73,
+            54,
+            4
+          ]
+        }
+      ],
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          0,
+          -1
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "z",
+            "value": 0
+          }
+        ]
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "e8",
+      "profile": "s8",
+      "distance": 2,
+      "operation": "join",
+      "flip": true
+    },
+    {
+      "op": "sketch",
+      "id": "s9",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            32,
+            27,
+            62,
+            37
+          ]
+        }
+      ],
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          0,
+          -1
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "z",
+            "value": 0
+          }
+        ]
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "e9",
+      "profile": "s9",
+      "distance": 0.5,
+      "operation": "cut"
+    },
+    {
+      "op": "blend_chamfer",
+      "id": "c2",
+      "edges": {
+        "type": "line",
+        "parallel": [
+          1,
+          0,
+          0
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "y",
+            "value": 0
+          },
+          {
+            "axis": "z",
+            "value": 20
+          }
+        ]
+      },
+      "distance": 1
+    },
+    {
+      "op": "check",
+      "expect": {
+        "volume": 21463.79456495032,
+        "solids": 1,
+        "source": "analytic"
+      }
+    },
+    {
+      "op": "edit",
+      "target": "e1",
+      "set": {
+        "distance": 34
+      }
+    },
+    {
+      "op": "check",
+      "expect": {
+        "volume": 29887.582130753417,
+        "solids": 1,
+        "source": "analytic"
+      }
+    },
+    {
+      "op": "edit",
+      "target": "s1",
+      "constraint": "base.width",
+      "value": 120
+    }
+  ],
+  "expect": {
+    "volume": 36772.58213075341,
+    "bbox": [
+      0,
+      0,
+      -2,
+      120,
+      64,
+      34
+    ],
+    "solids": 1,
+    "source": "analytic",
+    "note": "Outline 2.3: a part edited at step 2 after 21 more steps (G-01). Hand: outer block with four 4 mm corners less the cavity (2 mm walls, corners 2), plus four bevelled posts, less four screw holes through post and floor, the wall openings (area x 2), eight vents 3 x 8, plus four feet, less the 0.5 mm label recess and the 1 mm bevel of the rim. Height 20, then 34; then the first sketch 93 wide, then 120: every opening stays in its wall, the network side moves with it, the rim keeps its bevel."
+  }
+}

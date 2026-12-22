@@ -20,6 +20,7 @@ from . import simulation_setup_core as score
 from .compat import QtCore, QtWidgets
 from . import layout_items
 from .taskui import Panel
+from .number_box import NumberBox
 
 OPEN = {"new_study": None, "dialogs": []}  # the open windows (tests, and to keep them alive)
 NOTE_STYLE = "color: #9aa4b2;"
@@ -356,6 +357,9 @@ class NewStudyDialog(FocusBack, QtWidgets.QDialog):
             log("new study: %s" % self.study.Label)
             self.accept()
             _ui().set_active_study(self.study)
+            from . import simulation_panels
+
+            simulation_panels.say_next(self.study)
         except core.SimulationError as exc:
             self.message.setText(str(exc))
         except Exception as exc:
@@ -397,7 +401,7 @@ def new_study_dialog():
 
 # -- Study Settings -----------------------------------------------------------------------------
 def _spin(name, low, high, value, decimals=1, suffix="", step=1.0, tip=""):
-    box = QtWidgets.QDoubleSpinBox()
+    box = NumberBox()
     box.setObjectName(name)
     box.setRange(low, high)
     box.setDecimals(decimals)
@@ -417,7 +421,7 @@ def design_units(doc):
     return simulation_panels.doc_units(doc)
 
 
-class LengthSpin(QtWidgets.QDoubleSpinBox):
+class LengthSpin(NumberBox):
     """A length in the design's unit (the engine keeps mm); left untouched it gives back the
     exact value it was given (no rounding through the unit)."""
 
@@ -893,7 +897,7 @@ def _props_text(name, props, basis, units=None):
         else:
             text = "%s: %s" % (label, core.fmt(value))
         if key in filled:
-            text += "  (FreeCAD's card has none: Fission 180 filled in a typical value)"
+            text += "  (a typical value: this material came without one)"
         lines.append(text)
     if core.strength(props, basis) is None:
         lines.append(
@@ -918,6 +922,18 @@ def body_title(body):
     return body.Label
 
 
+def _basis_combo(name):
+    box = QtWidgets.QComboBox()
+    box.setObjectName(name)
+    box.addItem("Yield Strength", "yield")
+    box.addItem("Ultimate Tensile Strength", "ultimate")
+    box.setToolTip(
+        "Yield strength / von Mises stress (Fusion's default), or ultimate tensile strength / "
+        "1st principal stress"
+    )
+    return box
+
+
 class MaterialsPanel(_SimPanel):
     """Fusion's Study Materials (research 3.3): one row per body, the study material
     "(Same as Model)" by default (the body's own physical material) or another one for this
@@ -936,15 +952,16 @@ class MaterialsPanel(_SimPanel):
         self.bodies = bodies.solid_bodies(doc)
         chosen = {b.Name for b in sim.study_bodies(study)}
         self.choices = _material_rows()
-        self.table = QtWidgets.QTableWidget(len(self.bodies), 4)
+        self.table = QtWidgets.QTableWidget(len(self.bodies), 5)
         self.table.setObjectName("Fission180SimMaterialsTable")
         self.table.setHorizontalHeaderLabels(
-            ["Body", "In Study", "Model Material", "Study Material"]
+            ["Body", "In Study", "Model Material", "Study Material", "Safety Factor"]
         )
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
         self.combos = []
+        self.bases = []
         self.ticks = []
         data = sim.study_data(study)
         for row, body in enumerate(self.bodies):
@@ -964,6 +981,9 @@ class MaterialsPanel(_SimPanel):
             self.table.setItem(row, 2, model)
             combo = QtWidgets.QComboBox()
             combo.setObjectName("Fission180SimStudyMaterial_%s" % body.Name)
+            # (as wide as its longest material it ran out of the panel)
+            combo.setSizeAdjustPolicy(QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            combo.setMinimumContentsLength(14)
             combo.addItem(SAME, None)
             for label, key in self.choices:
                 combo.addItem(label, key)
@@ -973,23 +993,26 @@ class MaterialsPanel(_SimPanel):
             combo.currentIndexChanged.connect(lambda _i, r=row: self._row_changed(r))
             self.table.setCellWidget(row, 3, combo)
             self.combos.append(combo)
+            basis = _basis_combo("Fission180SimSafetyBasis_%s" % body.Name)
+            basis.setCurrentIndex(basis.findData(sim.body_basis(study, body, data)))
+            basis.currentIndexChanged.connect(lambda _i, r=row: self._basis_changed(r))
+            self.table.setCellWidget(row, 4, basis)
+            self.bases.append(basis)
+        alone = len(self.bodies) == 1
+        if alone:  # (it cannot be left out, and the box under the table is its safety factor)
+            self.table.setColumnHidden(1, True)
+            self.table.setColumnHidden(4, True)
         self.table.resizeColumnsToContents()
         self.table.horizontalHeader().setStretchLastSection(True)  # (no blank header end)
         self.table.setMinimumHeight(60 + 28 * min(len(self.bodies), 6))
         self.table.currentCellChanged.connect(lambda r, *_a: self._show_props(r))
         self.table.cellDoubleClicked.connect(lambda r, *_a: self._show_props(r))
         self.layout.addRow(self.table)
-        self.basis = QtWidgets.QComboBox()
-        self.basis.setObjectName("Fission180SimSafetyBasis")
-        self.basis.addItem("Yield Strength", "yield")
-        self.basis.addItem("Ultimate Tensile Strength", "ultimate")
-        self.basis.setCurrentIndex(0 if data["settings"]["safety_basis"] == "yield" else 1)
-        self.basis.setToolTip(
-            "Yield strength / von Mises stress (Fusion's default), or ultimate tensile strength / "
-            "1st principal stress"
-        )
-        self.basis.currentIndexChanged.connect(lambda *_a: self._show_props(self._row()))
-        self.layout.addRow("Safety Factor", self.basis)
+        # every row at once (a body's own choice is in its row)
+        self.basis = _basis_combo("Fission180SimSafetyBasis")
+        self._show_shared_basis(data["settings"]["safety_basis"])
+        self.basis.currentIndexChanged.connect(lambda *_a: self._basis_for_all())
+        self.layout.addRow("Safety Factor" if alone else "Safety Factor, All", self.basis)
         self.props = QtWidgets.QLabel()
         self.props.setObjectName("Fission180SimMaterialProps")
         self.props.setWordWrap(True)
@@ -1019,6 +1042,26 @@ class MaterialsPanel(_SimPanel):
         self.table.selectRow(row)
         self._show_props(row)
 
+    def _show_shared_basis(self, default="yield"):
+        """The box for every row: the basis they share, blank when they differ."""
+        found = {b.currentData() for b in self.bases} or {default}
+        blocked = self.basis.blockSignals(True)
+        self.basis.setCurrentIndex(self.basis.findData(found.pop()) if len(found) == 1 else -1)
+        self.basis.blockSignals(blocked)
+
+    def _basis_changed(self, row):
+        self._show_shared_basis()
+        self._row_changed(row)
+
+    def _basis_for_all(self):
+        if self.basis.currentIndex() < 0:
+            return
+        for box in self.bases:
+            blocked = box.blockSignals(True)
+            box.setCurrentIndex(self.basis.currentIndex())
+            box.blockSignals(blocked)
+        self._show_props(self._row())
+
     def _show_props(self, row):
         try:
             if row is None or row < 0 or row >= len(self.bodies):
@@ -1033,7 +1076,10 @@ class MaterialsPanel(_SimPanel):
             else:
                 name, props = sim.model_material(body)
             text = _props_text(
-                sim.material_label(name), props, self.basis.currentData(), design_units(self.doc)
+                sim.material_label(name),
+                props,
+                self.bases[row].currentData(),
+                design_units(self.doc),
             )
             if not self.ticks[row].isChecked():
                 text = "%s is left out of this study.\n" % body_title(body) + text
@@ -1051,14 +1097,19 @@ class MaterialsPanel(_SimPanel):
         sim = _sim()
         for body, combo in zip(self.bodies, self.combos):
             sim.set_study_material(self.study, body, combo.currentData())
-        shown = {b.Name for b in bodies.solid_bodies(self.doc, visible_only=True)}
+        every = {b.Name for b in sim.design_bodies(self.doc)}
         names = {b.Name for b in ticked}
         current = list(getattr(self.study, "SimBodies", None) or [])
-        if not current and names == shown:
-            pass  # every body shown: the study keeps following the design (empty list)
+        if not current and names == every:
+            pass  # every body, shown or hidden: the study keeps following the design (empty list)
         elif [b.Name for b in current] != [b.Name for b in ticked]:
             self.study.SimBodies = ticked
-        sim.set_settings(self.study, {"safety_basis": self.basis.currentData()})
+        chosen = {b.currentData() for b in self.bases}
+        if len(chosen) == 1:
+            sim.set_settings(self.study, {"safety_basis": chosen.pop()})
+        else:
+            for body, box in zip(self.bodies, self.bases):
+                sim.set_body_basis(self.study, body, box.currentData())
         log("study materials of %s changed" % self.study.Label)
         return None
 
@@ -1341,7 +1392,7 @@ class ContactManager(FocusBack, QtWidgets.QDialog):
                             "These bodies do not touch (a gap): only Offset Bonded acts "
                             "across it."
                         )
-            friction = QtWidgets.QDoubleSpinBox()
+            friction = NumberBox()
             friction.setObjectName("Fission180SimContactManagerFriction%d" % row)
             friction.setRange(0.0, 10.0)
             friction.setDecimals(2)
@@ -1463,12 +1514,13 @@ def open_contact_manager(study):
 # -- Load Case Attributes ------------------------------------------------------------------------
 def _where(item):
     sim = _sim()
+    data = sim.item_data(item)
+    if core.kind_info(data["category"], data["kind"]).get("family") == "global":
+        return "Every body"
     counts = {}
     for obj, sub in sim._picks(item.References):
         name = sub.split(".")[-1]
-        kind = (
-            "face" if name.startswith("Face") else ("edge" if name.startswith("Edge") else "corner")
-        )
+        kind = {"Face": "face", "Edge": "edge", "Vert": "corner"}.get(name[:4], "whole body")
         key = (obj.Label, kind)
         counts[key] = counts.get(key, 0) + 1
     parts = []
@@ -1478,9 +1530,29 @@ def _where(item):
 
 
 def _direction_text(data, item=None):
-    opts = core.options(data["category"], data["kind"], data["options"])
-    if data["category"] != "load":
+    kept = core.options(data["category"], data["kind"], data["options"])
+    try:
+        opts = kept if item is None else _sim().current_options(item)
+    except core.SimulationError as exc:
+        return str(exc)
+    if data["category"] != "load" or core.kind_info("load", data["kind"]).get("roles"):
         return ""
+    if data["kind"] == "point_mass":
+        return "At (%s) mm" % ", ".join(core.fmt(c) for c in opts["point"])
+    if core.kind_info("load", data["kind"]).get("family") == "global" and item is not None:
+        try:
+            from . import simulation_extras
+
+            point, d = simulation_extras.reference(item)
+            text = "(%s)" % ", ".join(core.fmt(c, 3) for c in d)
+            if data["kind"] == "angular_global":
+                text = "About %s through (%s) mm" % (
+                    text,
+                    ", ".join(core.fmt(c) for c in point),
+                )
+            return text
+        except core.SimulationError as exc:
+            return str(exc)
     if opts.get("direction") == "normal":
         return "Normal to the faces" + (" (flipped)" if opts.get("flip") else "")
     vector = opts.get("vector")
@@ -1492,9 +1564,9 @@ def _direction_text(data, item=None):
             text = "(%s)" % ", ".join(core.fmt(c, 3) for c in v)
             angles = None
             if item is not None:
-                from . import simulation_panels
-
-                angles = simulation_panels.stored_angles(item, opts)
+                angles = _sim().direction_angles(item, kept)
+                if _sim().direction_reference(item, kept) is not None:
+                    text = "Along the picked face or edge: %s" % text
             if angles:
                 turns = ", ".join(
                     "%s %s deg" % (a, core.fmt(d, 4)) for a, d in zip("XYZ", angles) if d

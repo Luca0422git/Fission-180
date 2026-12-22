@@ -14,9 +14,12 @@ Objects made here (all found again by their Fission180Type):
   Canvas       an Image::ImagePlane with the image kept inside the design file.
 """
 
+import contextlib
 import math
 import os
 import re
+import shutil
+import tempfile
 
 from . import log, warn
 from . import merge_faces
@@ -42,7 +45,9 @@ TYPE_CONVERT = "ConvertMesh"
 TYPE_STEP = "InsertSTEP"
 TYPE_CANVAS = "Canvas"
 
-MESH_EXTENSIONS = (".stl", ".obj", ".3mf")
+MESH_EXTENSIONS = (".stl", ".obj", ".3mf", ".ply", ".fbx", ".usdz", ".usda", ".usdc", ".usd")
+# (Fusion takes no PLY; 3D scanners write it)
+OWN_READERS = (".3mf", ".fbx", ".usdz", ".usda", ".usdc", ".usd")  # their files name their unit
 STEP_EXTENSIONS = (".step", ".stp")
 IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff")
 
@@ -57,8 +62,10 @@ UNITS = [
 UNIT_NAMES = [name for name, _ in UNITS]
 UNIT_BY_SHORT = {"mm": "Millimeter", "cm": "Centimeter", "m": "Meter", "in": "Inch", "ft": "Foot"}
 
-# DXF $INSUNITS codes -> mm (the file says what its numbers mean).
-DXF_UNITS = {1: 25.4, 2: 304.8, 4: 1.0, 5: 10.0, 6: 1000.0, 8: 0.0254, 9: 0.0254 * 1000}
+# DXF $INSUNITS codes -> mm (the file says what its numbers mean; 8 microinches, 9 mils: they
+# counted a thousand times too big until 2026-12-22).
+DXF_UNITS = {1: 25.4, 2: 304.8, 3: 1609344.0, 4: 1.0, 5: 10.0, 6: 1000.0, 7: 1e6, 8: 2.54e-5}
+DXF_UNITS.update({9: 0.0254, 10: 914.4, 11: 1e-7, 12: 1e-6, 13: 1e-3, 14: 100.0, 15: 1e4, 16: 1e5})
 
 METHODS = ["Faceted", "Prismatic", "Organic"]
 OPERATIONS = ["Parametric", "Base Feature"]
@@ -97,22 +104,58 @@ def design_unit(doc):
     return UNIT_BY_SHORT.get(short or "mm", "Millimeter")
 
 
-def dxf_file_unit(path):
-    """mm per unit the DXF file declares ($INSUNITS), or None when it says nothing."""
+def _dxf_of(path):
+    """A DWG's drawing as a DXF (dwg.as_dxf); any other file as it is. InsertError: why not."""
+    from . import dwg
+
     try:
-        with open(path, "r", errors="replace") as handle:
+        return dwg.as_dxf(path)
+    except dwg.DwgError as exc:
+        raise InsertError(str(exc))
+
+
+def dxf_file_unit(path):
+    """mm per unit the DXF (or DWG) file declares ($INSUNITS), or None when it says nothing."""
+    try:
+        path = _dxf_of(path)
+        with open(path, "rb") as handle:
             head = handle.read(200000)
     except OSError:
         return None
+    from . import dxf_read_core
+
+    if head.startswith(dxf_read_core.BINARY):
+        try:
+            with open(path, "rb") as handle:
+                return _dxf_unit_of(dxf_read_core.read(handle.read()))
+        except dxf_read_core.DxfError:
+            return None
+    head = head.decode("latin-1").replace("\r", "")
     match = re.search(r"\$INSUNITS\s*\n\s*70\s*\n\s*(\d+)", head)
     if not match:
         # Fission 180's own drawing and flat pattern DXFs are R12, which has no unit
-        # variable: a comment at the top says millimetres (an exported drawing inserted in
-        # an inch design came in 25.4 times too big)
-        if re.search(r"^\s*999\s*\n\s*Fission 180 DXF: units millimetres", head, re.M):
-            return 1.0
+        # variable: a comment at the top says which (an exported drawing inserted in an inch
+        # design came in 25.4 times too big)
+        from .drawing_core import DxfWriter
+
+        said = re.search(r"^\s*999\s*\n\s*Fission 180 DXF: units (\w+)", head, re.M)
+        for words, per_unit in DxfWriter.UNITS.values():
+            if said and said.group(1) == words:
+                return per_unit
+        # an older file that only says English or metric (AutoCAD R14)
+        match = re.search(r"\$MEASUREMENT\s*\n\s*70\s*\n\s*(\d+)", head)
+        if match:
+            return 1.0 if int(match.group(1)) else 25.4
         return None
     return DXF_UNITS.get(int(match.group(1)))
+
+
+def _dxf_unit_of(drawing):
+    code = drawing.unit_code()
+    if code is not None:
+        return DXF_UNITS.get(code)
+    measurement = str(drawing.header.get("$MEASUREMENT", "")).strip()
+    return {"0": 25.4, "1": 1.0}.get(measurement)
 
 
 def dxf_unit_factor(file_unit, chosen=None, design=1.0):
@@ -188,7 +231,7 @@ READ_NOTE = {"text": "", "path": None}
 
 
 def read_mesh(path):
-    """The triangles of an STL / OBJ / 3MF file, in the file's own numbers. Triangles with a
+    """The triangles of an STL / OBJ / 3MF / PLY / FBX / USD file, in the file's own numbers. Triangles with a
     corner that is no number are left out, and a binary STL that stops early (a download that
     broke off) gives the whole triangles in it: READ_NOTE says so."""
     import Mesh
@@ -198,13 +241,20 @@ def read_mesh(path):
         raise InsertError("The file was not found: %s" % (path or "(no file)"))
     ext = os.path.splitext(path)[1].lower()
     if ext not in MESH_EXTENSIONS:
-        raise InsertError("Choose an STL, OBJ or 3MF file (%s is not one)." % (ext or "no ending"))
-    mesh, failed = _read_here(path, ext), None
-    if mesh is None:
-        try:
-            mesh = Mesh.Mesh(path)
-        except Exception as exc:
-            mesh, failed = Mesh.Mesh(), exc
+        raise InsertError(
+            "Choose an STL, OBJ, 3MF, PLY, FBX or USD file (%s is not one)." % (ext or "no ending")
+        )
+    window = _reading_window(path)
+    try:
+        mesh, failed = _read_here(path, ext), None
+        if mesh is None:
+            try:
+                mesh = Mesh.Mesh(path)
+            except Exception as exc:
+                mesh, failed = Mesh.Mesh(), exc
+    finally:
+        if window is not None:
+            window.close()
     if mesh.CountFacets == 0 and ext == ".stl":
         mesh = _whole_triangles(path) or mesh
     if mesh.CountFacets == 0:
@@ -223,40 +273,103 @@ def read_mesh(path):
     return mesh
 
 
+READING_FROM = 40 << 20  # bytes: a file this big (800,000 triangles as STL) says it is read
+
+
+def _reading_window(path):
+    """The window that says a big file is being read (5 s for 4 million triangles; it was a
+    frozen window). FreeCAD's reader cannot be stopped half-way, so it has no Cancel."""
+    import FreeCAD as App
+
+    try:
+        size = os.path.getsize(path)
+        if not App.GuiUp or size < READING_FROM:
+            return None
+        from .progress_window import ProgressWindow
+
+        window = ProgressWindow(
+            "Reading %s (%d MB)..." % (os.path.basename(path), size >> 20),
+            cancel=None,
+            name="Fission180ReadingMesh",
+        )
+        window.pump()
+        return window
+    except Exception as exc:
+        log("Insert Mesh: no window while reading (%s)" % exc)
+        return None
+
+
 def _read_here(path, ext):
-    """A 3MF, or an OBJ with what FreeCAD's reader leaves out (mesh_files_core), as a mesh; None:
-    FreeCAD reads it (also a file this reader cannot make sense of)."""
+    """A 3MF, PLY, FBX or USD, or an OBJ with what FreeCAD's reader leaves out (mesh_files_core), as a
+    mesh; None: FreeCAD reads it (also a file this reader cannot make sense of; FreeCAD does not
+    know FBX and USD: InsertError says what is wrong with one)."""
     if ext == ".stl":
         return None
-    import FreeCAD as App
     import Mesh
 
+    from . import mesh as mesh_steps
     from . import mesh_files_core
 
     try:
         if ext == ".3mf":
             points, facets, facts = mesh_files_core.read_3mf(path)
             _FACTS_3MF.update(key=_file_key(path), facts=facts)
+        elif ext == ".ply":
+            points, facets = mesh_files_core.read_ply(path)
+        elif ext in OWN_READERS:
+            points, facets = _read_scene(path, ext)
         else:
             with open(path, "rb") as handle:
                 if not mesh_files_core.obj_needs_care(handle.read()):
                     return None
             points, facets = mesh_files_core.read_obj(path)
         if not len(facets):
+            if ext in OWN_READERS[1:]:
+                raise InsertError("The file holds no meshes. %s" % READ_NOTE["text"])
             return None
-        mesh = Mesh.Mesh(([App.Vector(*p) for p in points.tolist()],
-                          list(map(tuple, facets.tolist()))))
+        mesh = mesh_steps.from_topology(points, facets)
         if mesh.CountFacets == len(facets):
             return mesh
         # (a list of points and facets drops the facets at an edge more than two share)
         corners = points[facets].reshape(-1, 3).tolist()
         return Mesh.Mesh(corners)
+    except InsertError:
+        raise
     except Exception as exc:
+        if ext == ".ply" and isinstance(exc, mesh_files_core.FileError):
+            raise InsertError("The PLY file could not be read: %s." % exc)
+        if ext in OWN_READERS[1:]:
+            raise InsertError("The file could not be read: %s." % str(exc).rstrip("."))
         log("Insert Mesh: %s is read by FreeCAD instead (%s)" % (os.path.basename(path), exc))
         return None
 
 
-# the last 3MF read: which file, and what mesh_files_core.read_3mf said of it (reading a big one
+def _read_scene(path, ext):
+    """(points, facets) of an FBX or USD file, Z up; what of it does not come in is said."""
+    if ext == ".fbx":
+        from . import fbx_core
+
+        points, facets, facts = fbx_core.read_fbx(path)
+    else:
+        from . import usd_core
+
+        points, facets, facts = usd_core.read_usd(path)
+        if facts["left_out"]:
+            kinds = sorted(facts["left_out"].items())
+            _read_note(
+                "Left out, because they are no meshes: %s."
+                % ", ".join("%d %s" % (count, kind) for kind, count in kinds)
+            )
+        if facts["missing"]:
+            _read_note(
+                "Parts of it are in other files that were not found: %s."
+                % ", ".join(str(m) for m in facts["missing"][:5])
+            )
+    _FACTS_3MF.update(key=_file_key(path), facts=facts)
+    return points, facets
+
+
+# the last 3MF, FBX or USD read: which file, and what mesh_files_core.read_3mf said of it (reading a big one
 # again for its unit, and again for the import report, took longer than reading its mesh)
 _FACTS_3MF = {"key": None, "facts": None}
 
@@ -270,14 +383,17 @@ def _file_key(path):
 
 
 def facts_of_3mf(path):
-    """{objects, colours, file_unit} of a 3MF read just now (read_mesh), or None."""
+    """{objects, colours, file_unit} of a 3MF, FBX or USD read just now (read_mesh), or None."""
     key = _file_key(path)
     if key is None or key != _FACTS_3MF["key"]:
         return None
     from . import export_report_core
 
     facts = _FACTS_3MF["facts"]
-    return dict(facts, file_unit=export_report_core.unit_of_3mf(facts["unit"]))
+    unit = facts["unit"]  # (FBX and USD: a Unit Type already)
+    if unit not in UNIT_NAMES:
+        unit = export_report_core.unit_of_3mf(unit)
+    return dict(facts, file_unit=unit)
 
 
 def _read_note(text):
@@ -349,14 +465,18 @@ def _without_broken_corners(mesh):
 
 
 def mesh_file_unit(path):
-    """The Unit Type a mesh file names itself, or None. A 3MF says its unit (`<model
+    """The Unit Type a mesh file names itself, or None. FBX and USD say it. A 3MF says its unit (`<model
     unit="inch">`, millimetre when it says none); STL and OBJ say nothing. FreeCAD reads the
     numbers as they are, so Insert Mesh starts at the unit the file names: a 3MF exported in
     inches came back 25.4 times too small (files bug hunt, 2026-12-18)."""
-    if os.path.splitext(path or "")[1].lower() != ".3mf":
+    ext = os.path.splitext(path or "")[1].lower()
+    if ext not in OWN_READERS:
         return None
     try:
         known = facts_of_3mf(path)
+        if known is None and ext != ".3mf":
+            _read_scene(path, ext)
+            known = facts_of_3mf(path)
         if known is not None:
             return known["file_unit"] if known["file_unit"] in UNIT_NAMES else None
         import zipfile
@@ -403,13 +523,20 @@ def placed_bounds(obj, rotation_only=False):
     return mesh_bounds(mesh)
 
 
-def mesh_info(mesh):
-    """What the dialog says about a mesh: triangles, points, watertight, size."""
+def mesh_info(mesh, obj=None, then=None):
+    """What the dialog says about a mesh: triangles, points, watertight, size. Of a big mesh
+    body `obj` the watertight part is None until it is known; `then` is called when it is."""
+    from . import mesh as mesh_mod
+
     (x0, y0, z0), (x1, y1, z1) = mesh_bounds(mesh)
+    if obj is not None and mesh.CountFacets >= mesh_mod.NOTE_BIG:
+        solid = mesh_mod.watertight(obj, then)
+    else:
+        solid = bool(mesh.isSolid())
     return {
         "facets": mesh.CountFacets,
         "points": mesh.CountPoints,
-        "solid": bool(mesh.isSolid()),
+        "solid": solid,
         "size": (x1 - x0, y1 - y0, z1 - z0),
     }
 
@@ -427,6 +554,22 @@ def size_hint(size):
     if longest > ODD_SIZES[1]:
         return "That is very big: if it should be smaller, choose another Unit Type."
     return ""
+
+
+def where_it_is(obj):
+    """" It is 60 x 40 x 35 mm." for the AI's import answer, with size_hint's words and how far
+    from the origin a scan sits (scanners count from their own zero)."""
+    lo, hi = placed_bounds(obj)
+    size = [b - a for a, b in zip(lo, hi)]
+    text = " It is %s mm." % " x ".join("%.4g" % s for s in size)
+    if size_hint(size):
+        text += " " + size_hint(size).replace("choose another Unit Type", "import it with another unit")
+    away = max(max(abs(a), abs(b)) for a, b in zip(lo, hi))
+    if away > 10.0 * max(size):
+        text += " It sits far from the origin, about (%s): mesh_modify kind move with center: true brings it back." % ", ".join(
+            "%.5g" % ((a + b) / 2.0) for a, b in zip(lo, hi)
+        )
+    return text
 
 
 def transformed_mesh(mesh, scale=1.0, flip=False):
@@ -521,12 +664,98 @@ def mesh_bodies(doc):
 
 
 # -- Convert Mesh ----------------------------------------------------------------------------
+class ConvertStopped(InsertError):
+    """The person pressed Cancel or Esc in Convert Mesh's progress window."""
+
+    def __init__(self):
+        super().__init__(
+            "Stopped: nothing was converted. Method Faceted is the quickest, or make the mesh "
+            "smaller first (MESH > MODIFY > Reduce)."
+        )
+
+
+_RUN = [None]  # what the running conversion tells how far it is (0..1); returns False to stop
+
+
+def _tick(fraction):
+    if _RUN[0] is not None and _RUN[0](fraction) is False:
+        raise ConvertStopped()
+
+
+def _part(work, start, end, here=False):
+    """work(report) of one part of the conversion, which is `start` to `end` of the whole.
+    report(0..1) says how far the part is and raises ConvertStopped after Cancel. Plain numbers
+    are worked out beside the window, so it keeps answering (mesh_fit.beside); `here`: on the
+    window's own thread, for what makes shapes."""
+    if _RUN[0] is None:
+        return work(lambda _fraction: None)
+    from . import mesh_fit, mesh_fit_core
+
+    share = mesh_fit.Share(_RUN[0], start, end)
+
+    def told(report):
+        def tell(fraction):
+            if report(fraction) is False:
+                raise ConvertStopped()
+
+        tell(0.0)
+        return work(tell)
+
+    try:
+        return told(share) if here else mesh_fit.beside(told, share)
+    except mesh_fit_core.Cancelled:
+        raise ConvertStopped()
+
+
+@contextlib.contextmanager
+def _within(start, end):
+    """What is converted in here is `start` to `end` of the whole."""
+    from . import mesh_fit
+
+    whole = _RUN[0]
+    if whole is not None:
+        _RUN[0] = mesh_fit.Share(whole, start, end)
+    try:
+        yield
+    finally:
+        _RUN[0] = whole
+
+
 def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
+    """_solid_from_mesh, with one progress window over the whole of it for a big mesh. Cancel
+    stops it (ConvertStopped): before, it only stopped the fitting and one flat face per
+    triangle was built all the same, which on a big mesh takes as long again."""
+    from . import mesh_fit
+
+    if _RUN[0] is not None or mesh is None:
+        return _solid_from_mesh(mesh, method, tolerance, fit)
+    window = None
+    mesh_fit.STATE["cancelled"] = False
+    mesh_fit.STATE["last"] = None
+    try:
+        if mesh_fit.PROGRESS is None:
+            window = mesh_fit.window_for(int(mesh.CountFacets))
+        _RUN[0] = mesh_fit.PROGRESS or window
+        solid = _solid_from_mesh(mesh, method, tolerance, fit)
+        _tick(1.0)  # (pressed during FreeCAD's last step, which cannot be stopped)
+        return solid
+    except ConvertStopped:
+        mesh_fit.STATE["cancelled"] = True
+        log("Convert Mesh: stopped, nothing converted")
+        raise
+    finally:
+        _RUN[0] = None
+        if window is not None:
+            window.close()
+
+
+def _solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     """A solid from a watertight mesh (a compound of solids when the mesh is several separate
     parts: _solid_of_parts). Faceted keeps one flat face per triangle; Prismatic
     merges the triangles that lie in one plane into one face and, like Fusion's Prismatic,
     fits true surfaces where the mesh is round (mesh_fit: a hole becomes one cylindrical
     face, a countersink a cone, a dome a sphere, a round fillet a torus; patch 0.1.0-beta.4.5.1).
+    fit="only": InsertError at once when a big mesh's faces cannot be fitted.
     fit=False keeps the round areas as thin flat faces (the reading of a mesh for a rebuild,
     recognize_mesh, works on those); None: fit for Prismatic. Organic (Fusion's is a T-spline
     fit, an extension) does what Prismatic does and then fits smooth B-spline surfaces to the
@@ -535,39 +764,65 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     The flat faces are built from the mesh's own edges (mesh_convert_core, wave 8: 76,000
     triangles in about 11 s instead of 4 min 40 s of sewing); a mesh that way does not close
     into a solid of its volume is sewn as before (_sewn_solid). When the fitting finds no
-    round area, cannot make a right solid of it, or is cancelled, the flat faces are built."""
+    round area or cannot make a right solid of it, the flat faces are built."""
     if mesh is None or mesh.CountFacets == 0:
         raise InsertError("The mesh body has no triangles.")
-    if not mesh.isSolid():
-        raise InsertError(NOT_WATERTIGHT)
+    if mesh.CountFacets > MOST_TRIANGLES:  # (said at once, not after the memory is full)
+        raise _TooManyFaces(TOO_MANY_TRIANGLES % format(mesh.CountFacets, ","))
+    if method == "Faceted":
+        _not_too_many(mesh.CountFacets)
     from . import mesh as mesh_steps
 
+    if not mesh_steps.is_closed(mesh):
+        raise InsertError(NOT_WATERTIGHT)
     if tolerance is None:
         tolerance = max(1e-4, 1e-5 * mesh.BoundBox.DiagonalLength)
     mesh = mesh_steps.outward(mesh)
     if mesh_steps.volume(mesh) <= 1e-9 * mesh_steps.size_of(mesh) ** 3:
         raise InsertError("The mesh encloses no space (it is a flat sheet), so it is no solid.")
     original = mesh
-    mesh, clean = _untangled(mesh)
     if fit is None:
         fit = method in ("Prismatic", "Organic")
+    from . import mesh_fit
+
+    first, hopeless = None, False
+    tried = fit and method == "Prismatic" and mesh.CountFacets >= FIT_FIRST and mesh.countComponents() == 1
+    if tried:
+        first = _fitted_solid(mesh)
+        # (next to nothing round in it, or a noisy scan that made no solid: cut apart where it
+        # crosses itself it makes none either)
+        last = mesh_fit.STATE["last"] or {}
+        hopeless = first is None and bool(last.get("hardly_round") or last.get("noise"))
+        if first is not None and _crosses_nowhere(first):
+            return first
+        if first is None and fit == "only":
+            raise InsertError("Its faces could not be fitted.")
+    mesh, clean = _untangled(mesh)
+    mesh = _without_crumbs(original, mesh)
     parted = original if _only_folds(original, mesh) else mesh
+    if first is not None and (mesh is original or parted is original):
+        return first  # (the mesh cuts itself nowhere, or only where its noise folds over)
     if parted.countComponents() > 1:
         return _solid_of_parts(parted, method, tolerance, fit)
     if fit:
         fitted = None
-        if _only_folds(original, mesh):
+        if not tried and _only_folds(original, mesh):
             # (a noisy scan's "crossings" are folds of its noise: cut apart they leave
             # slivers the fitting cannot close round, while the fitted faces replace the
             # folds; mesh_fit keeps a solid only when it is valid and of the mesh's volume)
             log("Convert Mesh: the crossings are only folds of the noise; fitting the mesh as it came")
             fitted = _fitted_solid(original, method == "Organic")
-        if fitted is None:
+        if fitted is None and not hopeless and not (tried and mesh is original):
             fitted = _fitted_solid(mesh, method == "Organic")
         if fitted is not None:
             return fitted
+        last = mesh_fit.STATE.get("last") or {}
+        if last.pop("rounded", None) is not None:  # (fitted, but its faces cut each other)
+            last["why"] = "the fitted faces cut each other"
     try:
-        solid = _solid_from_regions(mesh, method != "Faceted", tolerance)
+        solid = _solid_from_regions(mesh, method != "Faceted", tolerance, 0.9 if fit else 0.1)
+    except (ConvertStopped, _TooManyFaces):
+        raise
     except Exception as exc:  # (never a wrong body: the old way instead, said in the log)
         solid = None
         clean = False
@@ -584,6 +839,65 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     return solid
 
 
+# triangles: from here a mesh in one piece is fitted before it is searched for places where it cuts
+# itself (fitted 2 s, searched 35 s for 16,780 long thin triangles; 10 s for a scan of 170,000)
+FIT_FIRST = 3000
+FEW_FACES = 300
+
+
+def _crosses_nowhere(solid):
+    """Whether a fitted solid is known not to cut itself: OpenCASCADE's own check of its faces
+    against each other, on one of few faces (else False: the mesh is searched as before)."""
+    from .bop_check import bop_check
+
+    if len(solid.Faces) > FEW_FACES:
+        return False
+    try:
+        bop_check(solid)
+        return True
+    except Exception as exc:
+        log("Convert Mesh: the fitted solid is checked again (%s)" % str(exc).strip()[:120])
+        return False
+
+
+def scan_note():
+    """What Prismatic did with the noisy scan it converted last, or ""."""
+    from . import mesh_fit
+
+    if (mesh_fit.STATE.get("last") or {}).get("rounded") is None:
+        return ""
+    return convert_note()
+
+
+def convert_note():
+    """What to say after Prismatic made something else than expected: of a noisy scan its
+    faces with sharp edges; of a free-form body (nothing in it flat or round) facets."""
+    from . import mesh_fit
+
+    last = mesh_fit.STATE.get("last") or {}
+    rounded = last.get("rounded")
+    if rounded is not None:
+        text = "The scan's noise (about %.2g mm) was cleaned off." % (last.get("noise") or 0.0)
+        if rounded.get("radius"):
+            text += (
+                " Its small rounded edges (radius about %.2g mm, %.0f mm of them in all) were left "
+                "sharp: put them back with Fillet."
+                % (rounded["radius"], rounded["length"])
+            )
+        return text
+    if last.get("noise") and last.get("why"):
+        return (
+            "This noisy scan is not made of flat and round faces alone, so the solid has one flat "
+            "face per triangle. Method Organic makes smooth faces."
+        )
+    if (last.get("free_form") or 0.0) < 0.5:
+        return ""
+    return (
+        "This is mostly a free-form body: where nothing flat or round fits, Prismatic makes one "
+        "flat face per triangle. Method Organic makes smooth faces."
+    )
+
+
 NOT_WATERTIGHT = (
     "The mesh is not watertight (it has holes or loose triangles), so it cannot become a "
     "solid. Repair the mesh first (MESH tab > Repair)."
@@ -598,9 +912,12 @@ def _solid_of_parts(mesh, method, tolerance, fit):
 
     from . import mesh as mesh_steps
 
-    solids = []
+    solids, done = [], 0
     for outer, hollows in mesh_steps.lumps(mesh):
-        solid = _solid_with_hollows(outer, hollows, method, tolerance, fit)
+        before = done / mesh.CountFacets
+        done += outer.CountFacets + sum(hollow.CountFacets for hollow in hollows)
+        with _within(before, min(1.0, done / mesh.CountFacets)):
+            solid = _solid_with_hollows(outer, hollows, method, tolerance, fit)
         want = mesh_steps.volume(outer) - sum(mesh_steps.volume(h) for h in hollows)
         if fit and hollows and abs(solid.Volume - want) > 0.01 * want:
             # (one wall fitted round and the other left flat: a thin wall could be cut through)
@@ -631,15 +948,35 @@ def _solid_with_hollows(outer, hollows, method, tolerance, fit):
     return solid.cut(inner)
 
 
+def _without_crumbs(original, untangled):
+    """The untangled mesh without the specks its untangling cut off a mesh in one piece (blisters
+    where a scan's noise folds over: a dome came out as itself and 5 specks of 4 faces)."""
+    try:
+        if untangled is original or original.countComponents() != 1 or untangled.countComponents() < 2:
+            return untangled
+        parts = sorted(untangled.getSeparateComponents(), key=lambda p: -abs(float(p.Volume)))
+        least = 1e-4 * abs(float(parts[0].Volume))
+        kept = parts[0]
+        for part in parts[1:]:
+            if abs(float(part.Volume)) >= least:
+                kept.addMesh(part)
+        return kept if kept.isSolid() else untangled
+    except Exception as exc:
+        log("Convert Mesh: specks were not looked for (%s)" % exc)
+        return untangled
+
+
 def _only_folds(original, untangled):
     """Whether untangling changed the mesh only a little (folds of a scan's noise, not two
-    bodies pushed into each other): under 1 % of its triangles and 0.1 % of its volume."""
+    bodies pushed into each other): under 0.1 % of its volume and 1 % of its triangles (10 % of
+    a mesh in one piece: a fine noisy scan of 12,600 triangles had 2.4 %)."""
     if untangled is original:
         return False
     try:
         before, after = int(original.CountFacets), int(untangled.CountFacets)
         volume = abs(float(original.Volume))
-        return abs(after - before) <= 0.01 * before and abs(abs(float(untangled.Volume)) - volume) <= 1e-3 * volume
+        share = 0.1 if original.countComponents() == 1 else 0.01
+        return abs(after - before) <= share * before and abs(abs(float(untangled.Volume)) - volume) <= 1e-3 * volume
     except Exception:
         return False
 
@@ -649,22 +986,22 @@ def _untangled(mesh):
     pushed into each other often is) as the one body it encloses, by the exact mesh
     booleans; the mesh itself when it does not, or when that cannot be worked out. (As a
     solid, crossing faces make an invalid shape.) Returns (mesh, known not to cut itself)."""
-    import Mesh
-
+    from . import mesh as mesh_steps
     from . import mesh_boolean_core
 
     try:
-        points, facets = mesh.Topology
-        found = mesh_boolean_core.untangle([(p.x, p.y, p.z) for p in points], facets)
+        points, facets = mesh_steps._arrays(mesh)
+        found = _part(
+            lambda report: mesh_boolean_core.untangle(points, facets, report), 0.0, 0.1
+        )
+    except ConvertStopped:
+        raise
     except Exception as exc:
         log("Convert Mesh: crossings not looked for (%s)" % exc)
         return mesh, False
     if found is None:
         return mesh, True
-    import FreeCAD as App
-
-    fixed = Mesh.Mesh(([App.Vector(*p) for p in found[0].tolist()],
-                       [tuple(f) for f in found[1].tolist()]))
+    fixed = mesh_steps.from_topology(*found)
     log(
         "Convert Mesh: the mesh cuts itself; converted as the body it encloses "
         "(%d -> %d triangles)" % (mesh.CountFacets, fixed.CountFacets)
@@ -678,11 +1015,10 @@ def _fitted_solid(mesh, organic=False):
     from . import mesh_fit, mesh_fit_core
 
     try:
-        solid, stats = mesh_fit.solid(mesh, organic=organic)
+        progress = mesh_fit.Share(_RUN[0], 0.1, 0.9) if _RUN[0] is not None else None
+        solid, stats = mesh_fit.solid(mesh, progress=progress, organic=organic)
     except mesh_fit_core.Cancelled:
-        mesh_fit.STATE["cancelled"] = True
-        log("Convert Mesh: fitting the round areas was cancelled; flat faces built instead")
-        return None
+        raise ConvertStopped()
     except Exception as exc:  # (never a wrong body: the flat faces instead, said in the log)
         log("Convert Mesh: the round areas could not be fitted (%s); flat faces built" % exc)
         return None
@@ -700,65 +1036,108 @@ class _NotFlat(ValueError):
         self.facets = facets
 
 
-def _solid_from_regions(mesh, prismatic, tolerance):
-    """_solid_from_faces; regions that are flat within the tolerance but not flat enough for
-    OpenCASCADE stay triangles. (One such region of a fine ball sent the whole mesh to the
-    sewing: 26 s for 19,800 triangles.)"""
-    apart = set()
-    for _ in range(4):
+MOST_TRIANGLES = 1000000  # of a mesh: this many take 2 GB and minutes before a face is made
+TOO_MANY_TRIANGLES = (
+    "The mesh has %s triangles, too many to convert. Give it fewer first (MESH tab > Reduce or "
+    "Remesh), then convert it."
+)
+MOST_FLAT = 150000  # flat faces of one solid: 100,000 take 4 GB of memory and minutes to show
+TOO_MANY_FACES = (
+    "The solid would have %s flat faces, too many to work with. Give the mesh fewer faces first "
+    "(MESH tab > Reduce or Remesh), then convert it."
+)
+
+
+def _not_too_many(count):
+    if count > MOST_FLAT:
+        raise _TooManyFaces(TOO_MANY_FACES % format(count, ","))
+
+
+class _TooManyFaces(InsertError):
+    pass
+
+
+def _solid_from_regions(mesh, prismatic, tolerance, start=0.1):
+    """The solid of mesh_convert_core.faces: one OpenCASCADE vertex per mesh point and one
+    edge per outline edge, shared by the two faces on it, so the shell is closed as built.
+    Raises when it is not (the caller sews instead). Regions that are flat within the tolerance
+    but not flat enough for OpenCASCADE stay triangles (one such region of a fine ball sent the
+    whole mesh to the sewing: 26 s for 19,800 triangles); the faces already made are used again
+    then (three rounds of 100,000: 113 s). `start`: how far the conversion is by now."""
+    from . import mesh as mesh_steps
+    from . import mesh_convert_core
+
+    points, facets = mesh_steps._arrays(mesh)
+    if not mesh_convert_core.closed_two_manifold(facets):
+        raise ValueError("the mesh is not a closed two-manifold")
+    points = list(map(tuple, points.tolist()))
+    facets = list(map(tuple, facets.tolist()))
+    apart, made = set(), _Made(points)
+    middle = start + 0.25 * (0.98 - start)  # finding the flat faces | making them
+    for _ in range(8):
+        found, stats = _part(
+            lambda _report: mesh_convert_core.faces(points, facets, prismatic, tolerance, apart),
+            start,
+            middle,
+        )
+        _not_too_many(len(found))
         try:
-            return _solid_from_faces(mesh, prismatic, tolerance, apart)
+            return _part(
+                lambda report: _solid_of_faces(mesh, made, found, stats, report),
+                middle,
+                0.98,
+                here=True,
+            )
         except _NotFlat as exc:
             apart |= exc.facets
     raise ValueError("the regions are not flat enough")
 
 
-def _solid_from_faces(mesh, prismatic, tolerance, apart):
-    """The solid of mesh_convert_core.faces: one OpenCASCADE vertex per mesh point and one
-    edge per outline edge, shared by the two faces on it, so the shell is closed as built.
-    Raises when it is not (the caller sews instead)."""
-    import FreeCAD as App
-    import Part
+REPORT_EVERY = 250  # faces built between two looks at the progress window
 
-    from . import mesh_convert_core
 
-    points_v, facets_t = mesh.Topology
-    points = [(p.x, p.y, p.z) for p in points_v]
-    facets = [tuple(f) for f in facets_t]
-    if not mesh_convert_core.closed_two_manifold(facets):
-        raise ValueError("the mesh is not a closed two-manifold")
-    found, stats = mesh_convert_core.faces(points, facets, prismatic, tolerance, apart)
-    vertices = {}
-    edges = {}
+class _Made:
+    """The OpenCASCADE vertices, edges and flat faces made so far, each once."""
 
-    def vertex(i):
-        v = vertices.get(i)
+    def __init__(self, points):
+        self.points = points
+        self.vertices, self.edges, self.faces = {}, {}, {}
+
+    def vertex(self, i):
+        import FreeCAD as App
+        import Part
+
+        v = self.vertices.get(i)
         if v is None:
-            v = vertices[i] = Part.Vertex(App.Vector(*points[i]))
+            v = self.vertices[i] = Part.Vertex(App.Vector(*self.points[i]))
         return v
 
-    def edge(a, b):
+    def edge(self, a, b):
         """The edge from point a to point b: made once, run the other way by the other face."""
+        import Part
+
         key = (a, b) if a < b else (b, a)
-        e = edges.get(key)
+        e = self.edges.get(key)
         if e is None:
-            e = edges[key] = Part.Edge(vertex(key[0]), vertex(key[1]))
+            e = self.edges[key] = Part.Edge(self.vertex(key[0]), self.vertex(key[1]))
         return e if a < b else e.reversed()
 
-    made = []
-    not_flat = set()
-    for (loops, normal), members in zip(found, stats["members"]):
+    def face(self, loops, normal):
+        """The flat face inside the first of `loops`, the others its holes. Raises when they are
+        not flat enough."""
+        import FreeCAD as App
+        import Part
+
+        key = tuple(map(tuple, loops))
+        face = self.faces.get(key)
+        if face is not None:
+            return face
         wires = [
-            Part.Wire([edge(a, b) for a, b in zip(loop, loop[1:] + loop[:1])]) for loop in loops
+            Part.Wire([self.edge(a, b) for a, b in zip(loop, loop[1:] + loop[:1])])
+            for loop in loops
         ]
         if len(wires) == 1:
-            try:
-                face = Part.Face(wires[0])
-            except Exception:
-                if len(members) < 2:
-                    raise
-                not_flat.update(members)
-                continue
+            face = Part.Face(wires[0])
             u0, u1, v0, v1 = face.ParameterRange
             if face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0).dot(App.Vector(*normal)) < 0:
                 face.reverse()
@@ -766,12 +1145,31 @@ def _solid_from_faces(mesh, prismatic, tolerance, apart):
             # one flat region: its outer loop and the holes in it, wound as seen from outside
             # (outer counter-clockwise about the outward normal, holes clockwise), on a plane
             # facing out: no search for which loop lies in which (a face maker's is slow)
-            plane = Part.Plane(App.Vector(*points[loops[0][0]]), App.Vector(*normal))
+            plane = Part.Plane(App.Vector(*self.points[loops[0][0]]), App.Vector(*normal))
             face = Part.Face(plane, wires[0])
             face = face.cutHoles(wires[1:]) or face
-        made.append(face)
+        self.faces[key] = face
+        return face
+
+
+def _solid_of_faces(mesh, kept, found, stats, report):
+    """_solid_from_regions' OpenCASCADE part."""
+    import Part
+
+    made = []
+    not_flat = set()
+    for n, ((loops, normal), members) in enumerate(zip(found, stats["members"])):
+        if n % REPORT_EVERY == 0:
+            report(n / len(found))
+        try:
+            made.append(kept.face(loops, normal))
+        except Exception:
+            if len(loops) > 1 or len(members) < 2:
+                raise
+            not_flat.update(members)
     if not_flat:
         raise _NotFlat(not_flat)
+    report(1.0)  # (from here on OpenCASCADE works on the whole solid at once: no Cancel)
     if all(len(loops) == 1 for loops, _normal in found):
         shells = [Part.Shell(made)]
     else:
@@ -783,10 +1181,10 @@ def _solid_from_faces(mesh, prismatic, tolerance, apart):
         shells = joined.Shells
     if len(shells) != 1 or not shells[0].isClosed() or len(shells[0].Faces) != len(made):
         raise ValueError("the faces do not close into one shell")
+    from . import mesh as mesh_steps
     from .shell_solid import solid_of
 
     solid = solid_of(shells[0])
-    from . import mesh as mesh_steps
 
     volume = mesh_steps.volume(mesh)  # (right far from the origin too)
     if volume > 0 and abs(solid.Volume - volume) > 0.005 * volume + 1e-9:
@@ -798,6 +1196,7 @@ def _sewn_solid(mesh, method, tolerance):
     """The way before wave 8: a face per triangle, sewn, merged (Prismatic)."""
     import Part
 
+    _not_too_many(mesh.CountFacets)
     shape = Part.Shape()
     shape.makeShapeFromMesh(mesh.Topology, tolerance, True)
     if shape.isNull() or not shape.Faces:
@@ -889,7 +1288,11 @@ class ConvertMeshFeature:
 
         solid.Placement = mesh_steps.global_placement(source).multiply(solid.Placement)
         body = bodies.body_of(obj)
-        obj.Shape = bodies.to_local(solid, body) if body is not None else solid
+        if body is not None and not (
+            solid.Placement.isIdentity() and body.getGlobalPlacement().isIdentity()
+        ):  # (else as it is: the copy of 100,000 faces took 13 s)
+            solid = bodies.to_local(solid, body)
+        obj.Shape = solid
 
     def dumps(self):
         return None
@@ -1182,18 +1585,141 @@ def _layer_of(obj, layers):
     return None
 
 
+_SVG_ROOT = re.compile(rb"<(?:[\w-]+:)?svg\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>")
+_SVG_SIZE = re.compile(rb"\s(width|height)\s*=\s*(\"[^\"]*\"|'[^']*')")
+
+
+def _svg_without_percent(path):
+    """The bytes of an SVG whose width or height is "100%" (most made for the web) without the
+    two: its numbers are pixels then, 96 to the inch. FreeCAD took a percent for 100 mm, and a
+    30 mm logo came in 9 metres wide. None: nothing to change."""
+    with open(path, "rb") as handle:
+        data = handle.read()
+    root = _SVG_ROOT.search(data)
+    if root is None:
+        return None
+    sizes = [v[1:-1].strip() for _name, v in _SVG_SIZE.findall(root.group(0))]
+    if not any(v.endswith(b"%") for v in sizes):
+        return None
+    return data[: root.start()] + _SVG_SIZE.sub(b"", root.group(0)) + data[root.end() :]
+
+
+def _svg_ready(path):
+    """The bytes to read instead of the file at `path` (svg_tidy: what FreeCAD's reader gets
+    wrong put right), None when it is fine as it is."""
+    from . import svg_tidy
+
+    fixed = _svg_without_percent(path)
+    try:
+        if fixed is None:
+            with open(path, "rb") as handle:
+                data = handle.read()
+        else:
+            data = fixed
+        return svg_tidy.tidy(data) or fixed
+    except Exception as exc:  # (a damaged file: the reader says so, or reads what it can)
+        warn("Insert SVG: read as it is (%s)" % exc)
+        return fixed
+
+
+class _svg_centimetres:
+    """FreeCAD's SVG reader counts a length in cm (a rectangle's width="2cm") a hundred times too
+    small: it is given in mm while the file is read."""
+
+    def __init__(self, module):
+        self.module = module
+        self.was = getattr(module, "getsize", None)
+
+    def __enter__(self):
+        was = self.was
+        if was is None:
+            return self
+
+        def getsize(length, mode="discard", base=1):
+            if isinstance(length, str) and mode.startswith("css"):
+                match = re.fullmatch(r"\s*([-+0-9.eE]+)\s*cm\s*", length)
+                if match:
+                    length = "%rmm" % (float(match.group(1)) * 10.0)
+            return was(length, mode, base)
+
+        self.module.getsize = getsize
+        return self
+
+    def __exit__(self, *exc):
+        if self.was is not None:
+            self.module.getsize = self.was
+        return False
+
+
 def _read_curves_file(path, ext, doc):
     """FreeCAD's importer on the file (a DXF's facts, None for an SVG)."""
     if ext == ".svg":
         import importSVG
 
-        with _svg_question_off(importSVG):
-            importSVG.insert(path, doc.Name)
+        folder = None
+        try:
+            fixed = _svg_ready(path)
+            if fixed is not None:
+                folder = tempfile.mkdtemp(prefix="fission180-svg-")
+                path = os.path.join(folder, "drawing.svg")
+                with open(path, "wb") as handle:
+                    handle.write(fixed)
+            with _svg_question_off(importSVG), _svg_centimetres(importSVG):
+                importSVG.insert(path, doc.Name)
+        finally:
+            if folder is not None:
+                shutil.rmtree(folder, ignore_errors=True)
         return None
     import importDXF
 
-    with _dxf_dialog_off():
-        return _insert_dxf(importDXF, path, doc.Name)
+    with _dxf_dialog_off(), _tidied(path) as ready:
+        return _insert_dxf(importDXF, ready, doc.Name)
+
+
+@contextlib.contextmanager
+def _tidied(path):
+    """The file to read: `path`, or a copy with what FreeCAD's reader gets wrong put right
+    (dxf_tidy: parts of ellipses, mirrored arcs, blocks), removed again afterwards."""
+    from . import dxf_tidy
+
+    copy = None
+    try:
+        # (latin-1: every byte comes back as it was, whatever letters the file is in)
+        with open(path, "r", encoding="latin-1") as handle:
+            text = dxf_tidy.tidy(handle.read())
+        if text is not None:
+            number, copy = tempfile.mkstemp(suffix=".dxf")
+            with os.fdopen(number, "w", encoding="latin-1") as handle:
+                handle.write(text)
+    except Exception as exc:
+        warn("Insert DXF: read as it is (%s)" % exc)
+        if copy is not None:
+            _forget_file(copy)
+            copy = None
+    try:
+        yield copy or path
+    finally:
+        if copy is not None:
+            _forget_file(copy)
+
+
+def _forget_file(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
+def _block_definitions(doc):
+    """The names of the objects that only say what a DXF's blocks look like. FreeCAD keeps them
+    in a hidden group; they came in as curves of their own, twice, beside the blocks placed."""
+    names = set()
+    for group in doc.Objects:
+        if group.Name.startswith("_BlockDefinitions"):
+            for block in group.Group:
+                names.add(block.Name)
+                names.update(o.Name for o in block.OutListRecursive)
+    return names
 
 
 def read_curves(path, notes=None):
@@ -1204,9 +1730,14 @@ def read_curves(path, notes=None):
     FreeCAD cannot read, texts and dimensions, points, pictures, curves not flat)."""
     if not path or not os.path.isfile(path):
         raise InsertError("The file was not found: %s" % (path or "(no file)"))
+    path = _dxf_of(path)
     ext = os.path.splitext(path)[1].lower()
     if ext not in (".svg", ".dxf"):
-        raise InsertError("Choose an SVG or DXF file.")
+        raise InsertError("Choose an SVG, DXF or DWG file.")
+    if ext == ".dxf":
+        found = _read_dxf(path, notes)
+        if found is not None:
+            return found
     doc, active = _temp_document()
     try:
         try:
@@ -1238,7 +1769,10 @@ def read_curves(path, notes=None):
                     layers[obj.Label] = members
         found = {}
         order = []
+        blocks = _block_definitions(doc) if ext == ".dxf" else ()
         for obj in doc.Objects:
+            if obj.Name in blocks:
+                continue
             shape = getattr(obj, "Shape", None)
             if shape is None or shape.isNull() or not shape.Edges:
                 continue
@@ -1257,6 +1791,94 @@ def read_curves(path, notes=None):
         return [(layer, found[layer]) for layer in order if found[layer]]
     finally:
         _close_temp(doc, active)
+
+
+def _read_dxf(path, notes=None):
+    """read_curves() of a DXF by Fission 180's own reader (dxf_read_core says why); None when it
+    cannot make sense of the file: FreeCAD's reader tries."""
+    from . import dxf_read_core as core
+    from . import export_report_core
+
+    try:
+        with open(path, "rb") as handle:
+            drawing = core.read(handle.read())
+        scale = dxf_file_unit(path) or 1.0
+        found, flattened = {}, 0
+        for layer, curve in drawing.curves:
+            edge = _dxf_edge(curve, scale)
+            if edge is None:
+                continue
+            found.setdefault(layer, []).append(edge)
+            if edge.BoundBox.ZLength > 1e-6:
+                flattened += 1
+    except Exception as exc:
+        log("Insert DXF: %s is read by FreeCAD instead (%s)" % (os.path.basename(path), exc))
+        return None
+    if notes is not None:
+        stats = {"entityCounts": drawing.counts}
+        stats["unsupportedFeatures"] = {"'%s'" % k: n for k, n in drawing.unsupported.items()}
+        notes.update(export_report_core.dxf_facts(stats))
+        if flattened:
+            notes["flattened"] = flattened
+    return list(found.items())
+
+
+def _dxf_edge(curve, scale):
+    """A curve of dxf_read_core as an edge in mm; None for one without a length."""
+    import FreeCAD as App
+    import Part
+
+    from . import dxf_read_core as core
+
+    def vec(p):
+        return App.Vector(*p) * scale
+
+    kind = curve[0]
+    if kind == "line":
+        a, b = vec(curve[1]), vec(curve[2])
+        return Part.makeLine(a, b) if (a - b).Length > 1e-7 else None
+    if kind == "conic":
+        _k, centre, u, v, t0, t1 = curve
+        long, short, shift = core.main_axes(u, v)
+        c, a, b = vec(centre), vec(long), vec(short)
+        if b.Length < 1e-7:
+            return None
+        whole = abs(t1 - t0) >= core.FULL - 1e-9
+        if abs(a.Length - b.Length) <= 1e-9 * a.Length:
+            u, v = vec(u), vec(v)
+            if whole:
+                return Part.Circle(c, u.cross(v), a.Length).toShape()
+            on = [c + u * math.cos(t) + v * math.sin(t) for t in (t0, (t0 + t1) / 2.0, t1)]
+            return Part.Arc(*on).toShape() if (on[0] - on[2]).Length > 1e-7 else None
+        ellipse = Part.Ellipse(c + a, c + b, c)
+        return (
+            ellipse.toShape()
+            if whole
+            else Part.ArcOfEllipse(ellipse, t0 - shift, t1 - shift).toShape()
+        )
+    spline = Part.BSplineCurve()
+    if kind == "through":
+        points = [vec(p) for p in curve[1]]
+        points = [p for i, p in enumerate(points) if not i or (p - points[i - 1]).Length > 1e-7]
+        if len(points) < 2:
+            return None
+        if (points[0] - points[-1]).Length <= 1e-7 and len(points) > 3:
+            spline.interpolate(points[:-1], PeriodicFlag=True)
+        else:
+            spline.interpolate(points)
+        return spline.toShape()
+    _k, degree, knots, poles, weights = curve
+    values, times = [], []
+    for knot in knots:
+        if values and knot - values[-1] <= 1e-9 * max(1.0, abs(knots[-1] - knots[0])):
+            times[-1] += 1
+        else:
+            values.append(knot)
+            times.append(1)
+    points = [vec(p) for p in poles]
+    spline.buildFromPolesMultsKnots(points, times, values, False, degree, weights or [1.0] * len(points))
+    # (knots that are not doubled at the ends: the curve is only what lies between these two)
+    return spline.toShape(knots[degree], knots[-degree - 1])
 
 
 def _insert_dxf(importDXF, path, doc_name):
@@ -1289,7 +1911,12 @@ def curves_bounds(edges):
     """((xmin, ymin), (xmax, ymax)) of edges in the XY plane, or None when there are none."""
     box = None
     for edge in edges:
-        b = edge.BoundBox
+        try:
+            # (a spline's plain box goes round its control points: a circle of an SVG counted
+            # 10 % too wide, and the picture's middle was not on the sketch's origin)
+            b = edge.optimalBoundingBox(False, False)
+        except Exception:
+            b = edge.BoundBox
         if box is None:
             box = [b.XMin, b.YMin, b.XMax, b.YMax]
         else:
@@ -1357,9 +1984,12 @@ def sketch_geometry(edge):
             return _arc(edge, circle, first, last)
         if kind == "Part::GeomEllipse":
             ellipse = Part.Ellipse(_flat(curve.Center), curve.MajorRadius, curve.MinorRadius)
-            ellipse.AngleXU = curve.AngleXU
+            along = curve.value(0.0) - curve.Center  # (its long axis)
+            ellipse.AngleXU = math.atan2(along.y, along.x)
             if closed:
                 return ellipse
+            if curve.Axis.z < 0:  # (a mirrored file: it runs the other way round)
+                first, last = -last, -first
             return Part.ArcOfEllipse(ellipse, first, last)
         if kind == "Part::GeomBSplineCurve":
             spline = curve.copy()
@@ -1398,8 +2028,14 @@ def _flat_spline(spline):
 
     poles = [App.Vector(p.x, p.y, 0.0) for p in spline.getPoles()]
     if any(abs(p.z) > 1e-9 for p in spline.getPoles()):
+        # (with its weights: without them a circle drawn as a spline came in 27 % too long)
         spline.buildFromPolesMultsKnots(
-            poles, spline.getMultiplicities(), spline.getKnots(), spline.isPeriodic(), spline.Degree
+            poles,
+            spline.getMultiplicities(),
+            spline.getKnots(),
+            spline.isPeriodic(),
+            spline.Degree,
+            spline.getWeights() if spline.isRational() else None,
         )
     return spline
 
@@ -1612,10 +2248,12 @@ def plane_frame(target):
             face.transformShape(parent.getGlobalPlacement().toMatrix(), True)
     except Exception as exc:
         warn("canvas: the face's component was not taken into account (%s)" % exc)
-    surface = face.Surface
-    rotation = surface.Rotation
     u0, u1, v0, v1 = face.ParameterRange
     normal = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+    from . import flat_faces
+
+    # (the wall of a loft or a tapered extrude can be a spline surface, flat as it is: its plane)
+    rotation = flat_faces.surface(face).Rotation
     if rotation.multVec(App.Vector(0, 0, 1)).dot(normal) < 0:
         rotation = rotation.multiply(App.Rotation(App.Vector(1, 0, 0), 180))
     return App.Placement(face.CenterOfMass, rotation)

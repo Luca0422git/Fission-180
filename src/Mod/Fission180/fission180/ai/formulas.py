@@ -43,6 +43,7 @@ LABELS = {
     "count": ("quantity",),
     "h": ("horizontaldistance",),
     "v": ("verticaldistance",),
+    "clearance": ("faceoffset",),
 }  # fmt: skip
 
 
@@ -92,6 +93,23 @@ def into_arguments(entry, args, found):
 
 # -- a sketch's shapes ----------------------------------------------------------------------------
 _ITEM = re.compile(r"^geometry\[(\d+)\]\.(\w+)(?:\.(\w+))?(?:\[(\d+)\])?$")
+
+
+def bind_tied(sketch, tied, left):
+    """Tie the dimensions outlines.Full made for coordinates given as a formula: {path:
+    constraint index, None when another one holds that place}."""
+    from .. import parameters
+
+    names = parameters.user_names(sketch.Document)
+    for path, index in tied.items():
+        if path not in left:
+            continue
+        if index is not None:
+            text = left[path][0]
+            if sketch.Constraints[index].Type == "Diameter":  # (given as a radius)
+                text = "2 * (%s)" % text
+            parameters._set(sketch, ".Constraints[%d]" % index, text, names)
+        left.pop(path)
 
 
 def bind_geometry(sketch, geometry, left, first_index=0):
@@ -151,8 +169,9 @@ def _dimensions(item, formulas):
         if kind in item:
             for i in formulas:
                 text = formulas[i][1]
-                if dimensions[i] == "diameter":
-                    text = "2 * (%s)" % text  # (a circle is drawn by its radius)
+                if dimensions[i] == "diameter":  # (a circle is drawn by its radius)
+                    half = re.match(r"^\s*([A-Za-z_]\w*|\([^()]*\))\s*/\s*2(?:\.0)?\s*$", text)
+                    text = half.group(1) if half else "2 * (%s)" % text
                 out[dimensions[i]] = (text, paths(i))
     return out
 
@@ -164,6 +183,11 @@ def bind_steps(doc, objects, left):
     from .. import parameters
 
     _bind_moves(objects, left)
+    _bind_copies(objects, left)
+    if "distance" in left:
+        _bind_thread(objects, left)
+    if "start_offset" in left:
+        _bind_start(objects, left)
     if left:
         for path in _kept_by_step(objects):
             left.pop(path, None)
@@ -213,14 +237,53 @@ def bind_steps(doc, objects, left):
             break
 
 
+def _bind_start(objects, left):
+    """An extrude's Start: Offset keeps its formula as its dialog does (it is no size in the
+    list of parameters: the answer said "NOT following ... To tie it: set_model_parameter", which
+    knows no such size: blind round 2)."""
+    from .. import extrude
+
+    for obj in objects:
+        if not extrude.is_extrude(obj):
+            continue
+        profiles, options = extrude.read(obj)
+        if options["start"] != "offset":
+            continue
+        options["expressions"] = dict(options["expressions"], start_offset=left["start_offset"][0])
+        extrude.update(obj, profiles, options)
+        if extrude.read(obj)[1]["expressions"].get("start_offset"):
+            left.pop("start_offset")
+            return
+
+
+def _bind_thread(objects, left):
+    """Press Pull on a thread's faces is a change of the Thread step: its distance follows there
+    (it was "NOT following its parameter", 2026-12-22)."""
+    from .. import parameters, thread, thread_pull
+
+    for obj in objects:
+        if thread.is_thread(obj) and thread_pull.LAST.get("step") == obj.Name:
+            got = parameters.read(obj.Document, left["distance"][0], "length")
+            if thread_pull.follow(obj, got.freecad):
+                left.pop("distance")
+                return
+
+
 def _bind_moves(objects, left):
     """A Move keeps its formulas with its options, as its dialog does."""
-    from .. import move
+    from .. import component_move, move
     from .actions.timeline_actions import step_kind
     from .ops.bodies_ops import MOVE_KEYS
 
     wanted = {k: left[k][0] for k in left if k in MOVE_KEYS}
     for obj in objects if wanted else ():
+        if component_move.is_step(obj):  # (a component's, captured)
+            options, steps = component_move.read(obj)
+            held = dict(options.get("expressions") or {}, **wanted)
+            component_move.record(dict(options, expressions=held), {}, steps)
+            for key in wanted:
+                left.pop(key, None)
+            return
         if step_kind(obj) != "move_bodies":
             continue
         options, steps = move.read(obj)
@@ -231,12 +294,41 @@ def _bind_moves(objects, left):
             left.pop(key, None)
 
 
+def _bind_copies(objects, left):
+    """A component pasted a parameter away: its move becomes a captured Move step with the
+    formulas, as Fusion's Move with a parameter (worked out once, the second upright of a winch
+    stayed where it was when the width changed: blind round 3)."""
+    import FreeCAD as App
+
+    from .. import component_move, components, move
+
+    keys = [k for k in ("dx", "dy", "dz") if k in left]
+    for part in objects if keys else ():
+        if not components.is_component(part):
+            continue
+        values = {k: float(left[k][1]) for k in keys}
+        options = move.with_defaults(dict(values, move_type="translate"))
+        options.update(components=[part], expressions={k: left[k][0] for k in keys})
+        back = App.Placement(App.Vector(*(-values.get(k, 0.0) for k in ("dx", "dy", "dz"))),
+                             App.Rotation())  # fmt: skip
+        component_move.record(options, {part.Name: component_move.moved(part, part.Placement, back)})
+        for key in keys:
+            left.pop(key)
+
+
 def _bind_offset(sketch, left):
     """A sketch's distance from its plane (its sign: rules 6, the Front plane)."""
     from .. import parameters
 
     formula, value = left["offset"]
     held = float(sketch.AttachmentOffset.Base.z)
+    support = sketch.AttachmentSupport
+    if support and str(support[0][1][0] if support[0][1] else "").startswith("Face"):
+        if abs(held) <= 1e-6 < abs(value):
+            # (plane, offset and face: the offset said which face; the sketch follows that face,
+            # and the answer said it did "NOT follow its parameter": blind round 1)
+            left.pop("offset")
+            return
     if abs(abs(held) - abs(value)) > TOLERANCE:
         return
     text = formula if abs(held - value) <= TOLERANCE else "-(%s)" % formula
@@ -324,6 +416,24 @@ def let_go(obj, keys):
 
 
 # -- the answer -----------------------------------------------------------------------------------
+def tied_text(tool, given, left):
+    """ " It follows: thickness = Wall." for a step's sizes ("Shell 2 mm" said nothing of the
+    parameter it was given: blind round 2). A sketch's dimensions say theirs one by one, and
+    set_parameter and the like are told by themselves."""
+    from . import catalog
+
+    if tool in ("create_sketch", "add_to_sketch", "create_curve_sketch"):
+        return ""
+    if not (catalog.tool(tool) or {}).get("own_id") and tool != "edit_step":
+        return ""
+    parts = [
+        "%s = %s" % (path.rsplit(".", 1)[-1] if path.startswith("set.") else path, formula)
+        for path, (formula, _value) in given.items()
+        if path not in left
+    ]
+    return " It follows: %s." % ", ".join(parts[:6]) if parts else ""
+
+
 def left_text(left):
     """The sentence for values that were worked out once and do not follow ("" for none)."""
     if not left:
@@ -331,6 +441,6 @@ def left_text(left):
     parts = ["%s (%s, now %.6g)" % (path, formula, value) for path, (formula, value) in left.items()]
     return (
         " NOT following its parameter: %s was worked out once and stays that number when the "
-        "parameter changes. To tie it: set_model_parameter or set_sketch_dimension with "
-        "expression (list_parameters with model: true lists the sizes)." % "; ".join(parts)
+        "parameter changes. If list_parameters (model: true) lists that size, set_model_parameter "
+        "or set_sketch_dimension with expression ties it." % "; ".join(parts)
     )

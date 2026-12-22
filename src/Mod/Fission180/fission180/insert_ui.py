@@ -19,20 +19,24 @@ from . import (
     ui_icon_path,
     warn,
 )
-from .compat import QtCore, QtGui, QtWidgets
+from .compat import QtCore, QtGui, QtWidgets, allow_big_pictures
 from .neon_scene_core import Live
 from . import pointer
+from .number_box import NumberBox, WholeBox
+from . import typed_number
 
 # Tests put a function(kind) -> path here instead of the file dialog.
 FILE_PICKER = None
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 
 FILTERS = {
-    "mesh": "Mesh files (*.stl *.obj *.3mf *.STL *.OBJ *.3MF);;All files (*)",
-    "step": "STEP and IGES files (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS);;"
+    "mesh": "Mesh files (*.stl *.obj *.3mf *.ply *.fbx *.usdz *.usda *.usdc *.usd *.STL *.OBJ *.3MF "
+    "*.PLY *.FBX *.USDZ *.USDA *.USDC *.USD);;All files (*)",
+    "step": "STEP, IGES and SAT files (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat "
+    "*.SAT);;"
     "All files (*)",
     "svg": "SVG files (*.svg *.SVG);;All files (*)",
-    "dxf": "DXF files (*.dxf *.DXF);;All files (*)",
+    "dxf": "DXF and DWG files (*.dxf *.DXF *.dwg *.DWG);;All files (*)",
     "image": "Images (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff);;All files (*)",
 }
 TITLES = {
@@ -233,7 +237,7 @@ class _InsertPanel(taskui.Panel):
         return field
 
     def spin(self, label, value, lo, hi, on_change, decimals=3, step=0.1):
-        box = QtWidgets.QDoubleSpinBox()
+        box = NumberBox()
         box.setDecimals(decimals)
         box.setRange(lo, hi)
         box.setSingleStep(step)
@@ -513,9 +517,12 @@ class _PlaneHandles:
 
     def _typed_scale(self, text):
         try:
-            value = float(str(text).replace(",", ".").strip().split()[0])
-        except (ValueError, IndexError):
-            self.message.setText("⚠ The scale is a number, like 2 or 0.5.")
+            value = typed_number.plain(text)
+        except ValueError as exc:
+            doubtful = "can mean" in str(exc)
+            self.message.setText(
+                "⚠ %s" % (exc if doubtful else "The scale is a number, like 2 or 0.5.")
+            )
             return
         if value <= 0:
             self.message.setText("⚠ The scale must be more than 0.")
@@ -677,14 +684,14 @@ class InsertMeshPanel(_InsertPanel):
 
     def _describe(self):
         try:
-            info = insert.mesh_info(insert.kernel_copy(self.obj))
+            info = insert.mesh_info(insert.kernel_copy(self.obj), self.obj, self._checked)
             size = info["size"]
             text = "%d triangles, %s x %s x %s%s" % (
                 info["facets"],
                 _length(size[0]),  # (wave 7: in the design's units)
                 _length(size[1]),
                 _length(size[2]),
-                "" if info["solid"] else "; the mesh is not watertight (open edges)",
+                "; the mesh is not watertight (open edges)" if info["solid"] is False else "",
             )
             for more in (self.read_note, insert.size_hint(size)):
                 if more:
@@ -692,6 +699,11 @@ class InsertMeshPanel(_InsertPanel):
             self.say(text)
         except Exception:
             pass
+
+    def _checked(self):
+        """The background check of a big mesh is done: its answer goes into the text."""
+        if not getattr(self, "_closed", False) and bodies.alive(self.obj):
+            self._describe()
 
     def _apply(self):
         if not bodies.alive(self.obj):
@@ -860,7 +872,7 @@ class InsertMeshPanel(_InsertPanel):
             return False
         _refresh_browser()
         if self.source is not None:
-            report_mesh_import(self.source[0], self.source[1], unit)
+            report_mesh_import(self.source[0], self.source[1], unit, self.obj)
         return True
 
     def reject(self):
@@ -889,14 +901,21 @@ class InsertMeshPanel(_InsertPanel):
         super().cleanup()
 
 
-def report_mesh_import(path, mesh, unit):
+def report_mesh_import(path, mesh, unit, body=None):
     """Say what is wrong with or was left out of an inserted mesh file (export_report:
-    open edges, colours, a 3MF's own unit...). Never raises."""
+    open edges, colours, a 3MF's own unit...). Of a big mesh `body` as soon as its background
+    check is done. Never raises."""
     try:
         from . import export_report, export_report_ui
+        from . import mesh as mesh_mod
 
+        found = None
+        if body is not None and mesh.CountFacets >= mesh_mod.NOTE_BIG and bodies.alive(body):
+            found = mesh_mod.checked(body, lambda: report_mesh_import(path, mesh, unit, body))
+            if mesh_mod.checking(body):
+                return
         export_report_ui.report_import(
-            os.path.basename(path or ""), export_report.mesh_import_items(path, mesh, unit)
+            os.path.basename(path or ""), export_report.mesh_import_items(path, mesh, unit, found)
         )
     except Exception as exc:
         warn("Insert Mesh report: %s" % exc)
@@ -1011,13 +1030,7 @@ class ConvertMeshPanel(_InsertPanel):
     def _set_mesh(self, mesh_obj):
         self.mesh_obj = mesh_obj
         self.field.set_text(mesh_obj.Label)
-        info = insert.mesh_info(insert.kernel_copy(mesh_obj))
-        note = "%d triangles" % info["facets"]
-        if info["facets"] > insert.FACET_WARNING:
-            note += ": a big mesh, the conversion can take a while"
-        if not info["solid"]:
-            note += "; not watertight: repair the mesh first (MESH tab > Repair)"
-        self.say(note)
+        self._describe()
         if self.step is None:
             self.body, self.step = insert.convert_mesh(
                 mesh_obj, self.method.currentText(), self.operation.currentText() == "Parametric"
@@ -1028,6 +1041,27 @@ class ConvertMeshPanel(_InsertPanel):
         self.target = self.step
         self._hide_mesh(mesh_obj)
         self.schedule()
+
+    def _describe(self):
+        """What the dialog says about the mesh body (whether a big one has open edges is looked
+        at in the background: _checked)."""
+        info = insert.mesh_info(self.mesh_obj.Mesh, self.mesh_obj, self._checked)
+        note = "%d triangles" % info["facets"]
+        if info["facets"] > insert.FACET_WARNING:
+            note += ": a big mesh, the conversion can take a while"
+        if info["solid"] is False:
+            note += "; not watertight: repair the mesh first (MESH tab > Repair)"
+        self.say(note)
+
+    def _checked(self):
+        """The background check of a big mesh is done. (Closed: what the dialog says stays; it may
+        say by now that the conversion was stopped.)"""
+        if getattr(self, "_closed", False) or not bodies.alive(self.mesh_obj):
+            return
+        from . import mesh
+
+        if mesh.watertight(self.mesh_obj) is False:
+            self._describe()
 
     def _hide_mesh(self, mesh_obj):
         try:
@@ -1086,11 +1120,10 @@ class ConvertMeshPanel(_InsertPanel):
                 bodies.show_tip(self.body)
             except Exception:
                 pass
-            if mesh_fit.STATE.get("cancelled"):
-                self.say(
-                    "Fitting the round faces was cancelled: they stay many flat faces. OK "
-                    "keeps that; convert again to fit them."
-                )
+            if self.step.Method == "Prismatic" and not mesh_fit.STATE.get("cancelled"):
+                note = insert.convert_note()
+                if note:
+                    self.say(note)
 
     # -- finishing ----------------------------------------------------------------------
     def accept(self):
@@ -1431,6 +1464,7 @@ def _edited_sketch():
 
 # ============================================================================ Canvas
 def image_pixels(path):
+    allow_big_pictures()
     image = QtGui.QImage(path)
     if image.isNull():
         raise insert.InsertError("The image could not be read: %s" % os.path.basename(path))
@@ -1537,7 +1571,7 @@ class CanvasPanel(_PlaneHandles, _InsertPanel):
         self.plane_label = QtWidgets.QLabel("")
         if feature is None:
             self.layout.addRow(QtWidgets.QLabel("Face"), self.plane_label)
-        self.opacity = QtWidgets.QSpinBox()
+        self.opacity = WholeBox()
         self.opacity.setRange(0, 100)
         self.opacity.setSuffix(" %")
         self.opacity.setValue(options["opacity"])
@@ -1922,7 +1956,7 @@ class _Command:
 
 class InsertMeshCommand(_Command):
     text = "Insert Mesh"
-    tip = "An STL, OBJ or 3MF file as a mesh body"
+    tip = "An STL, OBJ, 3MF or PLY file as a mesh body"
     icon = "insert_mesh"
 
     def run(self):
@@ -1996,6 +2030,18 @@ def insert_step_files(paths):
         raise insert.InsertError(str(exc))
 
 
+def insert_curves_file(kind, path, sketch=None):
+    """The Insert SVG / DXF dialog of a file. A DWG with no program to read it: what it needs, and
+    the dialog once that is there."""
+    if path.lower().endswith(".dwg"):
+        from . import dwg, dwg_ui
+
+        if dwg.converter("dxf") is None:
+            dwg_ui.ask(lambda: insert_curves_file(kind, path, sketch))
+            return None
+    return _open(InsertCurvesPanel, kind, path, sketch)
+
+
 class InsertSVGCommand(_Command):
     text = "Insert SVG"
     tip = "The curves of an SVG file into a sketch"
@@ -2010,12 +2056,12 @@ class InsertSVGCommand(_Command):
             return
         path = pick_file(self.kind)
         if path:
-            _open(InsertCurvesPanel, self.kind, path, sketch)
+            insert_curves_file(self.kind, path, sketch)
 
 
 class InsertDXFCommand(InsertSVGCommand):
     text = "Insert DXF"
-    tip = "The curves of a DXF file into a sketch (layers kept apart if you like)"
+    tip = "The curves of a DXF or DWG file into a sketch (layers kept apart if you like)"
     icon = "insert_dxf"
     kind = "dxf"
 

@@ -21,7 +21,7 @@ from Fission180Tests.gui import widget_input as w
 
 s = sweep.s
 report = []
-SUBMENUS = ("Move to Component", "Opacity Control")
+SUBMENUS = ("Move to Component", "Opacity Control", "Display Detail Control")
 # entries that open a file window of the system or a workspace of its own (drawing_new,
 # exchange2_*, cloud_* try those)
 LEFT_OUT = ("Create Drawing", "Rebuild with Timeline (AI)...")

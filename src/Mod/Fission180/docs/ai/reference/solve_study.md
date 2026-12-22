@@ -49,7 +49,7 @@ The call:
 The answer:
 
 ```text
-Done: Study 1 - Static Stress solved (1137 nodes, 528 elements; took 0.3 s). Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. Largest von Mises stress 163.2 MPa, largest displacement 0.212 mm. study_results has every number, study_probe the values at points, on faces and on a section.
+Done: Study 1 - Static Stress solved (1137 nodes, 528 elements; took 0.4 s). Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. Largest von Mises stress 163.2 MPa, largest displacement 0.212 mm. study_results has every number, study_probe the values at points, on faces and on a section. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.
 ```
 
 ## More argument examples

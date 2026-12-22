@@ -250,5 +250,43 @@ class ClosedCurves(unittest.TestCase):
             core.renumber("2,9", {2: 0})
 
 
+
+class EdgeOn(unittest.TestCase):
+    def test_a_plane_seen_from_its_side_is_not_drawn_on(self):
+        eye = (30.0, -160.0, 220.0)
+        # a laser from x 30 to (30.01, 0, 40): along the YZ plane through x 30, all but
+        along = core.sub((30.01, 0.0, 40.0), eye)
+        self.assertTrue(core.edge_on(along, "YZ"))
+        self.assertIsNone(core.ray_plane(eye, along, (30.0, 0.0, 0.0), "YZ"))
+        hit = core.ray_plane(eye, along, (30.0, 0.0, 0.0), "ZX")
+        self.assertAlmostEqual(hit[2], 40.0)
+        # 6 degrees is enough
+        self.assertFalse(core.edge_on((0.1, 1.0, 0.0), "YZ"))
+
+
+class TurnedPlane(unittest.TestCase):
+    def near(self, a, b):
+        for x, y in zip(a, b):
+            self.assertAlmostEqual(x, y, places=9)
+
+    def test_in_and_out_again(self):
+        frame = core.turn_frame(core.turn_frame(None, "X", 0.5), "Z", -1.2)
+        v = (3.0, -4.0, 5.0)
+        self.near(core.into_frame(core.out_of_frame(v, frame), frame), v)
+        self.assertEqual(core.out_of_frame(v, None), v)
+
+    def test_turned_about_x(self):
+        frame = core.turn_frame(None, "X", math.pi / 2)
+        self.near(core.out_of_frame((0.0, 1.0, 0.0), frame), (0.0, 0.0, 1.0))
+        self.assertIsNone(core.turn_frame(frame, "X", -math.pi / 2))
+
+    def test_the_pointer_about_an_axis(self):
+        frame = core.turn_frame(None, "X", 0.3)
+        # (seen along the X axis the pointer at Y is at -0.3 from the turned Y)
+        got = core.angle_about((9.0, 6.0, 2.0), (-1.0, 0.0, 0.0), (1.0, 1.0, 2.0), "X", frame)
+        self.assertAlmostEqual(got, -0.3)
+        self.assertIsNone(core.angle_about((0, 0, 5), (1.0, 0.0, 0.0), (0, 0, 0), "Z", None))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -153,6 +153,7 @@ def startup():
         _connect()
         # a design closed under one of its dialogs leaves no undo step open (undo_leftover)
         _safely(lambda: __import__("fission180.undo_leftover").undo_leftover.install())
+        _safely(lambda: __import__("fission180.recompute_keys").recompute_keys.install())
         # an AI app set up for SciForge (the old name) is set up for Fission 180 (legacy.py)
         _safely(lambda: __import__("fission180.legacy").legacy.repoint_ai_apps())
         # the title says "Fission 180", not FreeCAD's version (window_title.py)
@@ -353,6 +354,7 @@ def _enable():
     navbar_ui.show()
     _safely(lambda: __import__("fission180.viewcube_ui").viewcube_ui.enable())
     _safely(lambda: __import__("fission180.marking_menu").marking_menu.enable())
+    _safely(lambda: __import__("fission180.file_drop").file_drop.enable())
     _safely(lambda: __import__("fission180.orbit_ui").orbit_ui.enable())
     # Touchpad: two fingers pan, a pinch zooms (touchpad_ui; Preferences > Touchpad).
     _safely(lambda: __import__("fission180.touchpad_ui").touchpad_ui.enable())
@@ -361,6 +363,10 @@ def _enable():
     _safely(lambda: __import__("fission180.selection_ui").selection_ui.enable())
     # No seam lines on round faces (Fusion has none): not drawn, so not picked (seam_view).
     _safely(lambda: __import__("fission180.seam_view").seam_view.enable())
+    # Big assemblies: the graphics card keeps each solid body's picture (draw_cache).
+    _safely(lambda: __import__("fission180.draw_cache").draw_cache.enable())
+    # A mesh body of many triangles orbits and is picked without waiting (mesh_fast).
+    _safely(lambda: __import__("fission180.mesh_fast").mesh_fast.enable())
     # A finished sketch's lines seen on the dark view, not FreeCAD's near-black.
     _safely(lambda: __import__("fission180.sketch_line_look").sketch_line_look.enable())
     _safely(_sketch_mode_on)
@@ -412,11 +418,14 @@ def _disable():
         lambda: __import__("fission180.versions_ui").versions_ui.disable(),
         lambda: __import__("fission180.selection_ui").selection_ui.disable(),
         lambda: __import__("fission180.seam_view").seam_view.disable(),
+        lambda: __import__("fission180.draw_cache").draw_cache.disable(),
+        lambda: __import__("fission180.mesh_fast").mesh_fast.disable(),
         lambda: __import__("fission180.sketch_line_look").sketch_line_look.disable(),
         lambda: __import__("fission180.touchpad_ui").touchpad_ui.disable(),
         lambda: __import__("fission180.touch_ui").touch_ui.disable(),
         lambda: __import__("fission180.orbit_ui").orbit_ui.disable(),
         lambda: __import__("fission180.marking_menu").marking_menu.disable(),
+        lambda: __import__("fission180.file_drop").file_drop.disable(),
         shortcuts.restore,
         timeline_ui.hide,
         navbar_ui.hide,
@@ -869,7 +878,12 @@ def empty_panel_lets_mouse_through():
         forward = _state.get("panel_forward")
         if forward is None:
             forward = _state["panel_forward"] = _PanelForward()
-        forward.watch(_empty_parts(overlay))
+        parts = _empty_parts(overlay)
+        forward.watch(parts)
+        if dialog:  # (its title drags it: dialog_place.py)
+            from . import dialog_place
+
+            dialog_place.watch(overlay, [t for part in parts for t in dialog_place.titles_in(part)])
     except Exception as exc:
         warn("interface: the Tasks panel: %s" % exc)
 
@@ -898,6 +912,9 @@ def _empty_panel_off():
     if forward is not None:
         forward.release()
     try:
+        from . import dialog_place
+
+        dialog_place.release()
         overlay = _right_overlay()
         if overlay is not None:
             overlay.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents, False)
@@ -947,6 +964,13 @@ class _OverlayTitleWatcher(QtCore.QObject):
                     and child.metaObject().className() == "Gui::OverlayTitleBar"
                 ):
                     self.flatten(child)
+            elif event.type() == QtCore.QEvent.Show and obj is _state.get("right_overlay"):
+                # FreeCAD shows its panel again when it likes: not over Home, nor a sketch's
+                # palette over another design
+                from . import behind
+
+                if behind._state["panel"]:
+                    QtCore.QTimer.singleShot(0, behind.follow)
         except Exception as exc:
             warn("interface: %s" % exc)
         return False

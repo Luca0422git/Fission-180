@@ -28,13 +28,14 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import handle_look, log, warn
+from . import design_units, handle_look, log, warn
 from . import transactions
 from . import sketch3d
 from . import sketch3d_core as core
 from . import sketch_draw as draw
 from .compat import QtCore, QtWidgets
 from . import pointer
+from . import typed_number
 
 COLOURS = {"XY": (0.30, 0.55, 1.0), "YZ": (1.0, 0.35, 0.35), "ZX": (0.35, 0.85, 0.40)}
 AXIS_COLOURS = {"X": (1.0, 0.35, 0.35), "Y": (0.35, 0.85, 0.40), "Z": (0.30, 0.55, 1.0)}
@@ -90,7 +91,15 @@ class View3D:
 
     def facing(self, local):
         """(right, up, mm per pixel): the screen's directions at sketch point `local`, in
-        sketch coordinates (a snap dot faces the viewer)."""
+        sketch coordinates (a snap dot faces the viewer). In the headset: its own (the 3D
+        view's camera is the laser's, or one nobody sees)."""
+        world = self.place.multVec(_vec(local))
+        axes = pointer.drawn_axes(self.view, world)
+        size = pointer.drawn_pixel_mm(self.view, world)
+        if axes and size:
+            inv = self.inverse.Rotation
+            right, up = (_tuple(inv.multVec(App.Vector(*axis))) for axis in axes)
+            return right, up, size
         try:
             rot = self.view.getCameraOrientation()
             inv = self.inverse.Rotation
@@ -101,9 +110,20 @@ class View3D:
         a = self.screen(local)
         b = self.screen(core.add(local, right))
         d = math.hypot(a[0] - b[0], a[1] - b[1])
-        return right, up, (1.0 / d if d > 1e-9 else self.mm_per_px(local))
+        return right, up, (1.0 / d if d > 1e-9 else self._camera_mm(local))
+
+    def pixel_share(self, local):
+        """How many of the view's pixels one pixel of what is drawn at `local` covers: 1 on the
+        desktop; in the headset things have the headset's size, the laser its own camera."""
+        drawn = pointer.drawn_pixel_mm(self.view, self.place.multVec(_vec(local)))
+        return drawn / self._camera_mm(local) if drawn else 1.0
 
     def mm_per_px(self, local):
+        """Millimetres a pixel covers at `local`, for what is drawn that many pixels big."""
+        drawn = pointer.drawn_pixel_mm(self.view, self.place.multVec(_vec(local)))
+        return drawn or self._camera_mm(local)
+
+    def _camera_mm(self, local):
         a = self.screen(local)
         b = self.screen(core.add(local, (1.0, 0.0, 0.0)))
         c = self.screen(core.add(local, (0.0, 1.0, 0.0)))
@@ -164,10 +184,15 @@ class Layer(QtCore.QObject):
         self.session = session
         self.on = False
         self.plane = "XY"
+        self.turn = None  # the drawing plane turned with the manipulator (core.turn_frame)
         self.triad = None  # Triad while a 3D point is picked
         self.picked = None  # ("line" | "spline", its number) while a 3D curve is picked
         self._picked_poly = None  # where it was when picked (an undo since: not deleted)
         self._shown_pick = None  # its highlight (a coin node over the part)
+        from .sketch3d_marks import Marks
+
+        self.marks = Marks(session)  # the dimensions, constraint signs and tangent handles
+        QtCore.QTimer.singleShot(0, self.marks.update)
         self._watching = []
         for widget in (session.gl, session.viewer):
             if widget is not None:
@@ -195,9 +220,10 @@ class Layer(QtCore.QObject):
         from . import commands
 
         commands.tell(
-            "3D Sketch: Line and Fit Point Spline now draw in 3D (click the manipulator's "
-            "planes to draw on another plane; click a 3D point to move it with the arrows; "
-            "click a 3D curve or point and press Delete to delete it)."
+            "3D Sketch: Line, Fit Point Spline and 3-Point Arc now draw in 3D (click the "
+            "manipulator's planes to draw on another plane; click a 3D point to move it with "
+            "the arrows; Sketch Dimension, the constraints and Fillet work on 3D curves; "
+            "Delete deletes what is picked)."
             if on
             else "3D Sketch off: the sketch tools draw on the sketch plane."
         )
@@ -205,6 +231,12 @@ class Layer(QtCore.QObject):
     # -- the 3D points ---------------------------------------------------------------------
     def curves(self):
         return sketch3d.curves_of(self.session.sketch)
+
+    def changed(self):
+        """The 3D curves changed: the triad, the pick and the marks are drawn again."""
+        self.marks.update()
+        if self.triad is not None:
+            self.undone()
 
     def point_at(self, pos):
         """(index, sketch point) of a 3D point under the pointer, or None."""
@@ -225,6 +257,7 @@ class Layer(QtCore.QObject):
         where the undone move had put them, also when the point itself was gone); it stays
         only on a point that is still there. From a Qt timer: nothing gets out."""
         try:
+            self.marks.update()
             triad = self.triad
             if triad is None:
                 return
@@ -243,14 +276,30 @@ class Layer(QtCore.QObject):
         triad, self.triad = self.triad, None
         if triad is not None:
             triad.remove()
+            self.marks.show_near(None)
+
+    def pick_point(self, index):
+        """Show the triad on a 3D point (and, on a spline, the handle it has or could have)."""
+        self.drop_triad()
+        self.drop_pick()
+        self.triad = Triad(self, index)
+        obj = self.curves()
+        for n, text in enumerate(obj.Splines):
+            idx = core.parse_spline(text)
+            if index in idx:
+                self.marks.show_near((n, idx.index(index)))
+        log("3D Sketch: point %d picked (drag an arrow, or type a distance)" % index)
 
     # -- picking a whole curve (Fusion: click a 3D line or spline, Delete) ---------------------
     def curve_polylines(self):
-        """[(("line" | "spline", number), [sketch points along it])] of the 3D curves."""
+        """[(("line" | "spline" | "arc", number), [sketch points along it])] of the 3D curves."""
         obj = self.curves()
         if obj is None:
             return []
         pts = sketch3d.resolved_points(obj, self.session.sketch)
+        from . import sketch3d_constrain as constrain
+        from .sketch3d_tools import _arc_line
+
         out = []
         for k, (a, b) in enumerate(core.pairs(list(obj.Lines))):
             if a < len(pts) and b < len(pts):
@@ -258,7 +307,17 @@ class Layer(QtCore.QObject):
         for k, text in enumerate(obj.Splines):
             idx = [i for i in core.parse_spline(text) if i < len(pts)]
             if len(idx) >= 2:
-                out.append((("spline", k), _spline_points([pts[i] for i in idx])))
+                try:
+                    curve = constrain.spline_curve(obj, pts, k)
+                    poly = [_tuple(p) for p in curve.discretize(48)]
+                except Exception:
+                    poly = _spline_points([pts[i] for i in idx])
+                out.append((("spline", k), poly))
+        for k, text in enumerate(getattr(obj, sketch3d.ARCS, []) or []):
+            idx = [i for i in core.parse_spline(text) if i < len(pts)]
+            if len(idx) == 3:
+                three = [pts[i] for i in idx]
+                out.append((("arc", k), _arc_line(*three, closed=core.is_closed(text))))
         return out
 
     def curve_at(self, pos):
@@ -277,6 +336,8 @@ class Layer(QtCore.QObject):
     def pick_curve(self, key):
         self.drop_pick()
         self.picked = key
+        if key[0] == "spline":
+            self.marks.show_near((key[1], None))
         try:
             self._show_pick()
         except Exception as exc:
@@ -313,7 +374,10 @@ class Layer(QtCore.QObject):
         self._shown_pick = root
 
     def drop_pick(self):
+        if self.picked is not None and self.picked[0] == "spline":
+            self.marks.show_near(None)
         self.picked = None
+        self.marks.pick(None)
         root, self._shown_pick = self._shown_pick, None
         if root is not None:
             try:
@@ -332,32 +396,74 @@ class Layer(QtCore.QObject):
     def _delete_picked(self):
         obj = self.curves()
         picked, triad = self.picked, self.triad
+        mark = self.marks.picked
+        handle = self._handle_of(triad.index) if triad is not None and obj is not None else None
         if picked is not None and dict(self.curve_polylines()).get(picked) != self._picked_poly:
             picked = None  # the curves changed since the pick (an undo): delete nothing
             triad = None
         self.drop_pick()
         self.drop_triad()
-        if obj is None or (picked is None and triad is None):
+        if obj is None or (picked is None and triad is None and mark is None):
             return
+        from . import sketch3d_constrain as constrain
+
         doc = self.session.doc
-        if picked is not None:
-            kind, number = picked
-            title = "Delete 3D Line" if kind == "line" else "Delete 3D Spline"
-            args = {"lines": [number]} if kind == "line" else {"splines": [number]}
+        if mark is not None:
+            dimension = constrain.constraints(obj)[mark].is_dimension
+            title = "Delete Dimension" if dimension else "Delete Constraint"
+        elif picked is not None:
+            title = "Delete 3D %s" % picked[0].capitalize()
         else:
-            title, args = "Delete 3D Point", {"point": triad.index}
+            title = "Delete Tangent Handle" if handle is not None else "Delete 3D Point"
         doc.openTransaction(title)
         try:
-            sketch3d.delete_curves(obj, **args)
+            if mark is not None:
+                constrain.remove(obj, [mark])
+            elif picked is not None:
+                sketch3d.remove_curves(obj, [picked], keep_empty=True)
+            elif handle is not None:
+                constrain.remove_handle(obj, handle)
+            else:
+                sketch3d.delete_curves(obj, point=triad.index)
         except Exception as exc:
             transactions.close(doc, abort=True)
             warn("3D Sketch: %s" % exc)
             return
         transactions.close(doc)
+        self.marks.update()
         try:
             self.session.view.redraw()
         except Exception:
             pass
+
+    def _handle_of(self, index):
+        """The number of the tangent handle whose end is 3D point `index`, or None."""
+        from . import sketch3d_constrain as constrain
+
+        for n, (_s, _at, p) in enumerate(constrain.handles(self.curves())):
+            if p == index:
+                return n
+        return None
+
+    def grab_handle(self, dot, pos):
+        """A press on a tangent handle's dot: the handle is made when it only could be, its end
+        is picked, and a drag turns and stretches it (one undo step)."""
+        from . import sketch3d_constrain as constrain
+
+        spline, place, end, _at = dot
+        made = end is None
+        if made:
+            self.session.doc.openTransaction("Tangent Handle")
+            try:
+                n = constrain.add_handle(self.curves(), spline, place)
+                end = constrain.handles(self.curves())[n][2]
+            except Exception as exc:
+                transactions.close(self.session.doc, abort=True)
+                warn("3D Sketch: %s" % exc)
+                return
+        self.pick_point(end)
+        self.triad.grab(pos, stepped=made)
+        self.marks.update()
 
     # -- events ------------------------------------------------------------------------------
     def _idle(self):
@@ -379,7 +485,11 @@ class Layer(QtCore.QObject):
             kind = event.type()
             if kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.ShortcutOverride):
                 typing = self.triad is not None and self.triad.typing is not None
-                picked = self.picked is not None or (self.triad is not None and not typing)
+                picked = (
+                    self.picked is not None
+                    or self.marks.picked is not None
+                    or (self.triad is not None and not typing)
+                )
                 if picked and self._idle() and _is_delete(event):
                     # Fusion: Delete deletes the picked 3D curve (or point and its curves);
                     # the key is ours, not FreeCAD's Delete (which sees no selection here)
@@ -388,7 +498,7 @@ class Layer(QtCore.QObject):
                         QtCore.QTimer.singleShot(0, self.delete_picked)
                     return True
                 if (
-                    self.picked is not None
+                    (self.picked is not None or self.marks.picked is not None)
                     and kind == QtCore.QEvent.KeyPress
                     and event.key() == QtCore.Qt.Key_Escape
                 ):
@@ -400,13 +510,13 @@ class Layer(QtCore.QObject):
                 return False
             if self.triad is not None and self.triad.mouse(event):
                 return True
+            if self._marks_mouse(event, kind):
+                return True
             if kind == QtCore.QEvent.MouseButtonPress and event.button() == QtCore.Qt.LeftButton:
                 found = self.point_at(event.position())
                 if found is not None:
-                    self.drop_triad()
-                    self.drop_pick()
-                    self.triad = Triad(self, found[0])
-                    log("3D Sketch: point %d picked (drag an arrow, or type a distance)" % found[0])
+                    self.pick_point(found[0])
+                    self.triad.grab(event.position())
                     return True
                 if self.triad is not None:
                     self.drop_triad()
@@ -420,7 +530,82 @@ class Layer(QtCore.QObject):
             warn("3D Sketch: %s" % exc)
         return False
 
+    def _marks_mouse(self, event, kind):
+        """A click, drag or double-click on a dimension's text, a constraint's sign or a tangent
+        handle's dot. True when it was one."""
+        marks = self.marks
+        if kind == QtCore.QEvent.MouseMove and marks.drag is not None:
+            if not event.buttons() & QtCore.Qt.LeftButton:
+                if not pointer.buttons() & QtCore.Qt.LeftButton:
+                    marks.let_go()
+                return True
+            return marks.drag_to(event.position())
+        if kind == QtCore.QEvent.MouseButtonRelease and marks.drag is not None:
+            marks.let_go()
+            return True
+        if event.type() not in (
+            QtCore.QEvent.MouseButtonPress,
+            QtCore.QEvent.MouseButtonDblClick,
+        ) or event.button() != QtCore.Qt.LeftButton:
+            return False
+        dot = marks.dot_at(event.position())
+        if dot is not None and kind == QtCore.QEvent.MouseButtonPress:
+            self.grab_handle(dot, event.position())
+            return True
+        found = marks.at(event.position())
+        if found is None:
+            if marks.picked is not None:
+                marks.pick(None)
+            return False
+        number, what = found
+        if self.session.editor is not None:
+            self.session.close_editor(commit=True)
+        self.drop_triad()
+        self.drop_pick()
+        marks.pick(number)
+        if kind == QtCore.QEvent.MouseButtonDblClick:
+            marks.let_go()
+            if what == "text":
+                QtCore.QTimer.singleShot(0, lambda: self.edit_value(number))
+            return True
+        marks.press(number, event.position())
+        return True
+
+    def dimension_at_hand(self, remember=False):
+        """The number of the 3D dimension that is picked, or (remember: the right-click menu
+        opens) under the pointer now, which is picked then; None when there is none."""
+        from . import sketch3d_constrain as constrain
+
+        obj = self.curves()
+        if obj is None or not self._idle():
+            return None
+        if remember:
+            found = self.marks.at(QtCore.QPointF(self.session.gl.mapFromGlobal(pointer.global_pos())))
+            if found is not None:
+                self.marks.pick(found[0])
+        cons = constrain.constraints(obj)
+        number = self.marks.picked
+        if number is None or number >= len(cons) or not cons[number].is_dimension:
+            return None
+        return number
+
+    def edit_value(self, number):
+        """The value box of a dimension (from a Qt timer: nothing gets out)."""
+        try:
+            from . import commands, sketch3d_marks
+            from . import sketch3d_constrain as constrain
+
+            if constrain.constraints(self.curves())[number].driven:
+                commands.tell(
+                    "A driven dimension only shows the size: change the dimensions that set it."
+                )
+                return
+            sketch3d_marks.open_editor(self.session, number)
+        except Exception as exc:
+            warn("3D Sketch: %s" % exc)
+
     def remove(self):
+        self.marks.remove()
         self.drop_triad()
         self.drop_pick()
         for widget in self._watching:
@@ -436,8 +621,11 @@ BOX_STYLE = draw.BOX_STYLE
 
 
 class Triad:
-    """Three arrows on a 3D point: drag one to move the point along it; or type a
-    distance (it goes along the arrow used last, Z at first) and press Enter."""
+    """Three arrows and three small planes on a 3D point: drag an arrow to move the point along
+    it, a plane to move it in that plane, the point itself to move it as seen; or type a
+    distance (it goes along the arrow used last, Z at first; Tab goes to the next one) and
+    press Enter. What is constrained to the point follows it; where the constraints hold it, it
+    says so."""
 
     def __init__(self, layer_, index):
         from pivy import coin
@@ -480,6 +668,7 @@ class Triad:
         self.box.setReadOnly(True)
         self.box.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents, True)
         self.box.setStyleSheet(BOX_STYLE)
+        self.planes = Manipulator(self.session)
         self.draw()
 
     def point(self):
@@ -504,13 +693,14 @@ class Triad:
         p = self.point()
         self.at.translation.setValue(*p)
         self.pixels.update(v.view, v.place.multVec(App.Vector(*p)))
+        self.planes.show(p, self.drag["plane"] if self.drag is not None else None)
         self._box(v)
 
     def _box(self, v):
         moved = core.dot(core.sub(self.point(), self.start), core.AXIS_DIRECTIONS[self.axis])
         text = "%s %s" % (
             self.axis,
-            self.typing if self.typing is not None else "%s mm" % _num(moved),
+            self.typing if self.typing is not None else draw._length_text(moved),
         )
         if self.box.text() != text:
             self.box.setText(text)
@@ -540,11 +730,58 @@ class Triad:
         return core.closest_on_axis(origin, direction, base, core.AXIS_DIRECTIONS[axis])
 
     # -- the mouse ------------------------------------------------------------------------
+    def grab(self, pos, plane=None, stepped=False):
+        """A press on the point itself (or on one of its planes): a drag moves it in the plane
+        that faces the viewer (or in that one). stepped: its undo step is open already (a
+        tangent handle made by this press)."""
+        v = View3D(self.session)
+        base = self.point()
+        normal = core.NORMALS[plane] if plane else v.ray(pos)[1]
+        self.drag = {
+            "axis": None,
+            "plane": plane,
+            "normal": normal,
+            "base": base,
+            "from": QtCore.QPointF(pos),
+            "at": self._in_plane(v, pos, base, normal),
+            "moved": stepped,
+        }
+        self.draw()
+
+    @staticmethod
+    def _in_plane(v, pos, base, normal):
+        origin, d = v.ray(pos)
+        den = core.dot(d, normal)
+        if abs(den) <= 1e-9:
+            return None
+        return core.add(origin, core.mul(d, core.dot(core.sub(base, origin), normal) / den))
+
+    def _drag_in_plane(self, pos):
+        drag = self.drag
+        if not drag["moved"] and (pos - drag["from"]).manhattanLength() <= 4:
+            return
+        v = View3D(self.session)
+        at = self._in_plane(v, pos, drag["base"], drag["normal"])
+        if at is None or drag["at"] is None:
+            return
+        self._open_step()
+        self._move(core.add(drag["base"], core.sub(at, drag["at"])))
+
+    def _open_step(self):
+        if not self.drag["moved"]:
+            self.session.doc.openTransaction("Move 3D Point")
+            self.drag["moved"] = True
+
     def mouse(self, event):
         kind = event.type()
         if kind == QtCore.QEvent.MouseButtonPress and event.button() == QtCore.Qt.LeftButton:
             axis = self.arrow_at(event.position())
             if axis is None:
+                plane = self.planes.plane_at(event.position())
+                if plane is not None:
+                    self.typing = None
+                    self.grab(event.position(), plane)
+                    return True
                 return False
             self.axis = axis
             self.typing = None
@@ -552,7 +789,7 @@ class Triad:
             t0 = self._t(event.position(), axis, base)
             if t0 is None:
                 return True
-            self.drag = {"axis": axis, "t0": t0, "base": base, "moved": False}
+            self.drag = {"axis": axis, "plane": None, "t0": t0, "base": base, "moved": False}
             self.draw()
             return True
         if kind == QtCore.QEvent.MouseMove and self.drag is not None:
@@ -561,12 +798,13 @@ class Triad:
                     return True  # (xvfb now and then sends a move without the held button)
                 self._end_drag()
                 return True
+            if self.drag["axis"] is None:
+                self._drag_in_plane(event.position())
+                return True
             t = self._t(event.position(), self.drag["axis"], self.drag["base"])
             if t is None:
                 return True
-            if not self.drag["moved"]:
-                self.session.doc.openTransaction("Move 3D Point")
-                self.drag["moved"] = True
+            self._open_step()
             d = core.AXIS_DIRECTIONS[self.drag["axis"]]
             self._move(core.add(self.drag["base"], core.mul(d, t - self.drag["t0"])))
             return True
@@ -579,15 +817,32 @@ class Triad:
         drag, self.drag = self.drag, None
         if drag is not None and drag["moved"]:
             transactions.close(self.session.doc)
-            log("3D Sketch: point %d moved along %s" % (self.index, drag["axis"]))
+            how = "along %s" % drag["axis"] if drag["axis"] else "in %s" % (drag["plane"] or "view")
+            log("3D Sketch: point %d moved %s" % (self.index, how))
+            if self.held:
+                self._say_held()
+        self.held = False
         self.draw()
+        self.layer.marks.update()
 
     def _move(self, point):
         obj = self.layer.curves()
         if obj is None:
             return
-        sketch3d.move_point(obj, self.index, point)
+        self.held = sketch3d.move_point(obj, self.index, point) is False
         self.draw()
+        self.layer.marks.update()
+
+    held = False  # the last move was refused: the constraints hold the point
+
+    @staticmethod
+    def _say_held():
+        from . import commands
+
+        commands.tell(
+            "3D Sketch: the constraints and dimensions hold this point where it is (delete one, "
+            "or change a dimension, to move it)."
+        )
 
     # -- typing -------------------------------------------------------------------------
     def key(self, event, kind):
@@ -610,8 +865,15 @@ class Triad:
                 self.draw()
             event.accept()
             return True
-        value_char = text and (text.isdigit() or text in ".,-+")
-        if value_char or (text and text.isalpha() and self.typing):
+        if key in (QtCore.Qt.Key_Tab, QtCore.Qt.Key_Backtab):
+            if kind == QtCore.QEvent.KeyPress:
+                axes = "XYZ" if key == QtCore.Qt.Key_Tab else "ZYX"
+                self.axis = axes[(axes.index(self.axis) + 1) % 3]
+                self.draw()
+            event.accept()
+            return True
+        value_char = text and (text.isdigit() or text in ".,-+*/()")
+        if value_char or (text and (text.isalpha() or text in " _\"'") and self.typing):
             if kind == QtCore.QEvent.KeyPress:
                 self.typing = (self.typing or "") + text
                 self.draw()
@@ -642,6 +904,11 @@ class Triad:
         try:
             d = core.AXIS_DIRECTIONS[self.axis]
             self._move(core.add(self.start, core.mul(d, value)))
+            if self.held:
+                transactions.close(doc, abort=True)
+                self.held = False
+                self._say_held()
+                return
         except Exception as exc:
             transactions.close(doc, abort=True)
             warn("3D Sketch: %s" % exc)
@@ -658,6 +925,7 @@ class Triad:
                 transactions.close(self.session.doc, abort=True)
             except Exception as exc:
                 warn("3D Sketch: %s" % exc)
+        self.planes.remove()
         try:
             self.session.view.getSceneGraph().removeChild(self.root)
         except Exception:
@@ -675,7 +943,7 @@ def _signed(field, text):
     text = (text or "").strip()
     negative = text.startswith("-")
     try:
-        if float(text.replace(",", ".")) == 0.0:
+        if typed_number.plain(text) == 0.0:
             return 0.0  # back to where it was (a field's own rule: a length is above 0)
     except ValueError:
         pass
@@ -712,6 +980,20 @@ class Manipulator:
         hints.vertexOrdering = coin.SoShapeHints.UNKNOWN_ORDERING
         self.root.addChild(hints)
         self.parts = {}
+        self.balls = {}
+        for name in "XYZ":  # (the handles that turn the planes)
+            sep = coin.SoSeparator()
+            colour = coin.SoBaseColor()
+            colour.rgb.setValue(*AXIS_COLOURS[name])
+            style = coin.SoDrawStyle()
+            style.lineWidth = 2.0
+            style.pointSize = 11.0
+            nodes = [coin.SoCoordinate3(), coin.SoLineSet(), coin.SoCoordinate3(), coin.SoPointSet()]
+            for node in [colour, style] + nodes:
+                sep.addChild(node)
+            self.root.addChild(sep)
+            self.balls[name] = nodes
+        self.handles = {}  # {axis: the ball's place} of the handles shown
         for plane in core.PLANES:
             sep = coin.SoSeparator()
             material = coin.SoMaterial()
@@ -737,14 +1019,17 @@ class Manipulator:
         self.corners = {}
         self.shown = None  # what the fields were last written for (show)
 
-    def show(self, anchor, active):
+    def show(self, anchor, active, turn=None, handles=False):
         v = View3D(self.session)
         size = MANIPULATOR_PX * v.mm_per_px(anchor)
+        self.turn = turn
         key = (tuple(v.place.Base), tuple(v.place.Rotation.Q), tuple(anchor), size, active)
+        key += (turn, handles)
         if key != self.shown:
             # written only when something changed: every mouse move wrote all its fields
             # again (about 20 Coin notifications, each asking for a redraw; S12-16)
             self._write(v, anchor, size, active)
+            self._write_handles(anchor, size, handles)
             self.shown = key
         if not self.attached:
             self.session.view.getSceneGraph().addChild(self.root)
@@ -753,7 +1038,12 @@ class Manipulator:
     def _write(self, v, anchor, size, active):
         self.transform.translation.setValue(*v.place.Base)
         self.transform.rotation.setValue(*v.place.Rotation.Q)
-        self.corners = core.squares(anchor, size)
+        self.corners = {
+            plane: [
+                core.add(anchor, core.out_of_frame(core.sub(p, anchor), self.turn)) for p in pts
+            ]
+            for plane, pts in core.squares(anchor, size).items()
+        }
         for plane, pts in self.corners.items():
             coords, lines, faces = self.parts[plane]
             coords.point.setNum(0)
@@ -764,6 +1054,32 @@ class Manipulator:
             if plane == active:
                 faces.numVertices.setValues(0, 1, [4])
 
+    def _write_handles(self, anchor, size, shown):
+        self.handles = {}
+        for name, (arc, line, ball, dot) in self.balls.items():
+            points = core.turn_handle(anchor, size, name, self.turn) if shown else []
+            line.numVertices.setNum(0)
+            ball.point.setNum(0)
+            arc.point.setNum(0)
+            dot.numPoints.setValue(0)
+            if points:
+                self.handles[name] = points[len(points) // 2]
+                arc.point.setValues(0, len(points), points)
+                line.numVertices.setValues(0, 1, [len(points)])
+                ball.point.setValues(0, 1, [self.handles[name]])
+                dot.numPoints.setValue(1)
+
+    def handle_at(self, pos):
+        """The axis whose handle's ball is under widget pixel `pos`, or None."""
+        v = View3D(self.session)
+        best = None
+        for name, place in self.handles.items():
+            x, y = v.screen(place)
+            d = math.hypot(x - pos.x(), y - pos.y())
+            if d <= ARROW_PICK_PX and (best is None or d < best[0]):
+                best = (d, name)
+        return best[1] if best else None
+
     def plane_at(self, pos):
         """The manipulator plane under widget pixel `pos`, or None. Seen from some sides the
         squares overlap on the screen: the one whose middle is nearest is meant (always
@@ -772,7 +1088,11 @@ class Manipulator:
             return None
         v = View3D(self.session)
         best = None
+        _origin, direction = v.ray(pos)
+        direction = core.into_frame(direction, self.turn)
         for plane in core.PLANES:
+            if core.edge_on(direction, plane):
+                continue  # (a line on the screen, and nothing could be drawn on it from here)
             poly = [v.screen(p) for p in self.corners[plane]]
             if core.point_in_polygon(pos.x(), pos.y(), poly):
                 x, y = (sum(c[i] for c in poly) / len(poly) for i in (0, 1))
@@ -826,11 +1146,18 @@ class Line3D(draw.DrawTool):
         self.flat = []  # geometry numbers of the sketch lines made on its plane (tests)
         self._included = None  # [(point, tie)] of the included geometry, read once
         self._curves = None  # (the Geometry they were read with, snap_curves())
+        self._pointer = None  # where the last event of the tool was (widget pixels)
+        self._turning = None  # {axis, start angle, frame before, moved} while a handle is held
 
     # -- life cycle ---------------------------------------------------------------------
     def start(self):
+        layer(self.session).turn = None  # (each command begins with straight planes)
         super().start()
         self._show_manipulator()
+
+    def _plane_name(self):
+        name = LABELS[layer(self.session).plane]
+        return "turned " + name if layer(self.session).turn is not None else name
 
     def stop(self):
         try:
@@ -840,11 +1167,11 @@ class Line3D(draw.DrawTool):
         super().stop()
 
     def prompt(self):
-        plane = LABELS[layer(self.session).plane]
+        plane = self._plane_name()
         if not self.chain:
             return (
                 "click the start point (on the %s, or a point or curve); the manipulator's planes "
-                "change the plane." % plane
+                "change the plane, its balls turn it." % plane
             )
         return "click the next point (on the %s); Enter or Esc ends." % plane
 
@@ -852,14 +1179,115 @@ class Line3D(draw.DrawTool):
         return 2
 
     def fields(self):
-        return []
+        """The next line's length, its angle in the drawing plane (from the plane's first axis)
+        and how far it rises out of that plane."""
+        if not self.chain:
+            return []
+        return [
+            draw.Field("length", draw.LENGTH),
+            draw.Field("angle", draw.ANGLE, "\u2220"),
+            draw.Field("rise", draw.ANGLE, "\u2197"),
+        ]
+
+    def typed_point(self, point):
+        """The next point with the typed values in place of the pointer's."""
+        got = {name: self.boxes.typed(name) for name in ("length", "angle", "rise")}
+        if not self.chain or all(v is None for v in got.values()):
+            return point
+        from . import sketch3d_solve_core as solver
+
+        last = self.chain[-1][0]
+        d = core.sub(point, last)
+        size = core.length(d) if got["length"] is None else got["length"]
+        if got["angle"] is not None or got["rise"] is not None:
+            plane, turn = layer(self.session).plane, layer(self.session).turn
+            angle, rise = solver.angles(plane, core.into_frame(d, turn))
+            angle = angle if got["angle"] is None else got["angle"]
+            rise = rise if got["rise"] is None else got["rise"]
+            d = core.out_of_frame(solver.direction(plane, angle, rise), turn)
+        if core.length(d) <= 1e-12:
+            return point
+        return core.add(last, core.mul(core.unit(d), size))
+
+    def _measure_next(self, point):
+        """The boxes show the line to `point`."""
+        from . import sketch3d_solve_core as solver
+
+        if not self.chain or not self.boxes.fields:
+            return
+        last = self.chain[-1][0]
+        d = core.sub(point, last)
+        inner = core.into_frame(d, layer(self.session).turn)
+        angle, rise = solver.angles(layer(self.session).plane, inner)
+        middle = core.mul(core.add(last, point), 0.5)
+        for name, value in (("length", core.length(d)), ("angle", angle), ("rise", rise)):
+            field = self.boxes.field(name)
+            if field is not None:
+                field.value, field.anchor = value, middle
+
+    def _hold_typed(self, line, a, b):
+        """The typed values hold the line just made (3D line number `line`): a length is a Length
+        dimension, a line along an axis is Parallel to it, another typed angle in the plane is
+        an Angle to the plane's first axis in that plane, a rise an Angle to the plane."""
+        from . import sketch3d_tools as tools
+        from . import sketch3d_solve_core as solver
+
+        got = {f.name: f for f in self.boxes.fields if f.typed is not None}
+        if not got:
+            return
+        obj = sketch3d.curves_of(self.sketch)
+        ref = "l%d" % line
+        ends = core.pairs(list(obj.Lines))[line]
+        d = core.unit(core.sub(b, a))
+        axis = [k for k, u in core.AXIS_DIRECTIONS.items() if core.length(core.cross(u, d)) < 1e-9]
+        plane = layer(self.session).plane
+        if axis:
+            tools.hold(obj, solver.PARALLEL, [ref, axis[0]])
+        elif layer(self.session).turn is not None:
+            pass  # (the turned plane is no part of the sketch: only the length can be a size)
+        elif "rise" in got and abs(got["rise"].typed) > 1e-9:
+            sign = "+" if got["rise"].typed > 0 else "-"
+            tools.hold(obj, solver.ANGLE, [ref, plane, sign], got["rise"].formula)
+        elif "angle" in got and abs(core.dot(d, core.NORMALS[plane])) < 1e-9:
+            tools.hold(obj, solver.PARALLEL, [ref, plane])
+            first = {"XY": "X", "YZ": "Y", "ZX": "Z"}[plane]
+            turn = got["angle"].typed
+            formula = got["angle"].formula if 0 < turn < math.pi else None
+            tools.hold(obj, solver.ANGLE, [ref, first], formula)
+        if "length" in got:
+            tools.hold(obj, solver.LENGTH, ["p%d" % i for i in ends], got["length"].formula)
+
+    def _hold_flat(self, geo):
+        """The typed length and angle hold a line that lies on the sketch plane, as the flat
+        Line's do."""
+        import Sketcher
+
+        from . import parameters
+
+        first = len(self.sketch.Constraints)
+        length, angle = self.boxes.field("length"), self.boxes.field("angle")
+        ties = []
+        if length is not None and length.typed is not None:
+            ties.append(Sketcher.Constraint("Distance", geo, length.typed))
+        if angle is not None and angle.typed is not None:
+            quarter = angle.typed / (math.pi / 2)
+            if abs(quarter - round(quarter)) > 1e-9:
+                ties.append(Sketcher.Constraint("Angle", geo, angle.typed))
+        if ties:
+            self._add_checked(ties)
+            parameters.bind_typed(self.sketch, first, self.boxes.fields)
+            self.sketch.solve()
+
+    def _click(self, snap):
+        self.place(snap)  # (Enter with typed values: the point at the pointer)
 
     def anchor(self):
         return self.chain[-1][0] if self.chain else (0.0, 0.0, 0.0)
 
     def _show_manipulator(self):
         try:
-            self.manipulator.show(self.anchor(), layer(self.session).plane)
+            now = layer(self.session)
+            self.manipulator.show(self.anchor(), now.plane, now.turn, handles=True)
         except Exception as exc:
             warn("3D Sketch: %s" % exc)
 
@@ -869,13 +1297,19 @@ class Line3D(draw.DrawTool):
 
     def snap_for(self, view, event):
         ctrl = bool(event.modifiers() & QtCore.Qt.ControlModifier)
+        self._pointer = event.position()
         return self.snap3d(view, event.position(), ctrl)
 
     def snap3d(self, v, pos, ctrl=False):
-        plane = layer(self.session).plane
+        plane, turn = layer(self.session).plane, layer(self.session).turn
         anchor = self.anchor()
         origin, direction = v.ray(pos)
-        hit = core.ray_plane(origin, direction, anchor, plane)
+        if turn is None:
+            hit = core.ray_plane(origin, direction, anchor, plane)
+        else:  # (worked out about the anchor in the straight plane, then turned)
+            inner = core.into_frame(core.sub(origin, anchor), turn)
+            inner = core.ray_plane(inner, core.into_frame(direction, turn), (0.0, 0.0, 0.0), plane)
+            hit = None if inner is None else core.add(anchor, core.out_of_frame(inner, turn))
         if ctrl:
             return Snap3D(hit if hit is not None else anchor, free=True)
         # Fusion: whatever plane the line draws on, what is under the pointer takes the point
@@ -893,7 +1327,12 @@ class Line3D(draw.DrawTool):
         if hit is not None:
             from .sketch_infer import _grid_size
 
-            grid = core.grid_snap(hit, anchor, plane, _grid_size(self.session))
+            size = _grid_size(self.session)
+            if turn is None:
+                grid = core.grid_snap(hit, anchor, plane, size)
+            else:  # (a turned plane has no grid lines of the sketch: steps from the last point)
+                inner = core.grid_snap(inner, (0.0, 0.0, 0.0), plane, size)
+                grid = core.add(anchor, core.out_of_frame(inner, turn))
         found = self._on_curve(v, pos, grid)
         if found is not None:
             return found
@@ -926,7 +1365,7 @@ class Line3D(draw.DrawTool):
         tie, key = best[2], best[3]
         if tie is _VERTEX_TIE:
             # a sketch vertex's tie, read for the one that is taken only (S12-16)
-            tie = sketch3d.ref_of(self.sketch, key[0], key[1]) if key[0] >= 0 else ""
+            tie = sketch3d.ref_of(self.sketch, key[0], key[1])
         return Snap3D(best[1], tie, "point", vertex=key)
 
     def included_spots(self):
@@ -1088,34 +1527,95 @@ class Line3D(draw.DrawTool):
         return Snap3D(_tuple(v.inverse.multVec(world)), "", on)
 
     # -- the mouse ----------------------------------------------------------------------------
+    def dragged(self, snap, view):
+        if self._turning is None:
+            super().dragged(snap, view)
+            return
+        self._turn_to(self._pointer)
+
+    def _turn_to(self, pos):
+        """The held handle follows the pointer, in steps of 5 degrees."""
+        held, now = self._turning, layer(self.session)
+        angle = core.angle_about(*View3D(self.session).ray(pos), self.anchor(), held["axis"],
+                                 held["frame"])  # fmt: skip
+        if angle is None:
+            return
+        by = math.remainder(angle - held["start"], 2.0 * math.pi)
+        by = round(by / core.TURN_STEP) * core.TURN_STEP
+        if by:
+            held["moved"] = True
+        now.turn = core.turn_frame(held["frame"], held["axis"], by)
+        self._show_manipulator()
+
+    def _grab_handle(self):
+        """The press is on one of the balls that turn the planes: True, and it is held."""
+        self._turning = None
+        axis = self.manipulator.handle_at(self.press_pos) if self.press_pos is not None else None
+        if axis is None:
+            return False
+        frame = layer(self.session).turn
+        start = core.angle_about(*View3D(self.session).ray(self.press_pos), self.anchor(), axis, frame)
+        if start is None:
+            return False
+        self._turning = {"axis": axis, "start": start, "frame": frame, "moved": False}
+        return True
+
+    def _let_go_handle(self):
+        """The ball let go. False when that was a plain click with the planes straight: it is the
+        click of a point like any other (a triangle's last corner lay under a ball)."""
+        held, self._turning = self._turning, None
+        if not held["moved"]:
+            if held["frame"] is None:
+                return False
+            layer(self.session).turn = None  # (a click: the planes are straight again)
+        log("3D Sketch: drawing on the %s" % self._plane_name())
+        self._show_manipulator()
+        self._tell()
+        return True
+
     def pressed(self, snap, view):
+        self._plane_press = self._turning = None
+        if (snap is None or snap.on != "point") and self._grab_handle():
+            return
         plane = self.manipulator.plane_at(self.press_pos) if self.press_pos is not None else None
+        last = self.chain[-1][0] if self.chain else None
+        if snap is not None and snap.on == "point" and (
+            last is None or core.length(core.sub(snap.point, last)) > 1e-9
+        ):
+            # (a point under the pointer before the square that begins there: an arc started at
+            # the end of the last line only changed the plane)
+            plane = None
         self._plane_press = plane
 
     def released(self, press_snap, snap, moved):
+        if self._turning is not None and self._let_go_handle():
+            return
         plane = getattr(self, "_plane_press", None)
         if plane is not None:
             layer(self.session).plane = plane
-            log("3D Sketch: drawing on the %s" % LABELS[plane])
+            log("3D Sketch: drawing on the %s" % self._plane_name())
             self._show_manipulator()
             self._tell()
             return
         self.place(press_snap)
 
     def moved(self, snap):
-        guides = []
         curves = []
-        points = [snap.point]
+        point = self.typed_point(snap.point)
         if self.chain:
-            curves.append([self.chain[-1][0], snap.point])
-        if snap.on != "plane" or snap.free:
-            guides = []
-        self.preview.show(curves=curves, guides=guides, points=points)
+            curves.append([self.chain[-1][0], point])
+            self._measure_next(point)
+        self.preview.show(curves=curves, points=[point])
         self._show_manipulator()
 
     def place(self, snap):
         """A click: the chain's next point."""
-        point, tie = snap.point, snap.tie
+        if not self.boxes.take():
+            return
+        point, tie = self.typed_point(snap.point), snap.tie
+        if core.length(core.sub(point, snap.point)) > 1e-9:
+            point = tuple(0.0 if abs(v) < 1e-12 else v for v in point)
+            tie = ""  # (the typed values put it elsewhere)
         if not self.chain:
             self.chain = [(point, tie)]
             self._after_point()
@@ -1129,6 +1629,7 @@ class Line3D(draw.DrawTool):
         try:
             if flat:
                 geo = self._flat_line(last, point)
+                self._hold_flat(geo)
                 # the 3D curves that start or end here follow the line's ends
                 last_tie = last_tie or sketch3d.ref_of(self.sketch, geo, 1)
                 tie = sketch3d.ref_of(self.sketch, geo, 2)
@@ -1136,6 +1637,7 @@ class Line3D(draw.DrawTool):
                 self.chain[-1] = (last, last_tie)
             else:
                 made = sketch3d.add_line(self.sketch, last, point, last_tie, tie)
+                self._hold_typed(len(made[0].Lines) // 2 - 1, last, point)
         except Exception as exc:
             transactions.close(doc, abort=True)
             warn("3D Line: %s" % exc)
@@ -1152,6 +1654,7 @@ class Line3D(draw.DrawTool):
         if len(self.chain) > 2 and core.length(core.sub(point, first)) <= 1e-9:
             self.chain = []  # closed: the next click starts a new chain
             log("3D Line: closed")
+        layer(self.session).marks.update()
         self._after_point()
 
     def _flat_line(self, a, b):
@@ -1196,6 +1699,7 @@ class Line3D(draw.DrawTool):
 
     def _after_point(self):
         self.preview.clear()
+        self.boxes.set_fields(self.fields())
         self._show_manipulator()
         self._tell()
 
@@ -1207,6 +1711,7 @@ class Line3D(draw.DrawTool):
         self.chain = []
         self._included = None
         self._curves = None
+        self.boxes.set_fields(self.fields())
         self._show_manipulator()
 
     def state(self):
@@ -1216,7 +1721,7 @@ class Line3D(draw.DrawTool):
         return out
 
 
-class Spline3D(Line3D):
+class Spline3D(Line3D):  # (its boxes: how far the next point is, as the 3D Line's)
     """A fit-point spline whose points may leave the sketch plane: click the points, Enter
     (or OK) makes it, Esc drops it."""
 
@@ -1224,13 +1729,17 @@ class Spline3D(Line3D):
     command = "Fission180_SketchFitSpline"
 
     def prompt(self):
-        plane = LABELS[layer(self.session).plane]
+        plane = self._plane_name()
         if len(self.chain) < 2:
             return "click the spline's points (on the %s, or corners); Enter makes it." % plane
         return "click more points, Enter to make the spline, Esc to drop it."
 
     def place(self, snap):
-        point = snap.point
+        if not self.boxes.take():
+            return
+        point = self.typed_point(snap.point)
+        if core.length(core.sub(point, snap.point)) > 1e-9:
+            snap = Snap3D(point)
         if self.chain and core.length(core.sub(point, self.chain[-1][0])) <= 1e-9:
             return
         self.chain.append((point, snap.tie))
@@ -1238,7 +1747,9 @@ class Spline3D(Line3D):
         self._draw_spline()
 
     def moved(self, snap):
-        self._draw_spline(snap.point)
+        point = self.typed_point(snap.point)
+        self._measure_next(point)
+        self._draw_spline(point)
         self._show_manipulator()
 
     def _draw_spline(self, pointer=None):
@@ -1247,6 +1758,7 @@ class Spline3D(Line3D):
         self.preview.show(curves=[curve] if curve else [], points=pts)
 
     def _after_point(self):
+        self.boxes.set_fields(self.fields())
         self._show_manipulator()
         self._tell()
 
@@ -1325,4 +1837,35 @@ class FitSplineCommand:
             warn("Fit Point Spline failed: %s" % exc)
 
 
-COMMANDS = {"Fission180_SketchFitSpline": FitSplineCommand}
+class ThreePointArcCommand(FitSplineCommand):
+    """SKETCH > CREATE > Arc > 3-Point Arc: FreeCAD's three-point arc, or the 3D arc while 3D
+    Sketch is on."""
+
+    def GetResources(self):
+        from . import ui_icon_path
+
+        return {
+            "MenuText": "3-Point Arc",
+            "ToolTip": "An arc through three points: click its two ends, then a point it goes "
+            "through (in 3D while 3D Sketch is on in the palette)",
+            "Pixmap": ui_icon_path("sk_arc_3pt"),
+        }
+
+    def Activated(self):
+        try:
+            from . import recent, sketch3d_tools, sketch_mode
+
+            session = sketch_mode.current()
+            if session is not None and is_on(session):
+                draw.run(sketch3d_tools.Arc3D)
+                return
+            recent.record("Sketcher_Create3PointArc", "3-Point Arc")
+            Gui.runCommand("Sketcher_Create3PointArc")
+        except Exception as exc:
+            warn("3-Point Arc failed: %s" % exc)
+
+
+COMMANDS = {
+    "Fission180_SketchFitSpline": FitSplineCommand,
+    "Fission180_SketchArc3Point": ThreePointArcCommand,
+}

@@ -6,15 +6,17 @@ Fusion: MESH > CREATE > Create Mesh Section Sketch. Category: Mesh. Changes the 
 
 ## What it does
 
-Make a sketch of where a plane cuts a mesh body (Create Mesh Section Sketch). Fixed lines in a new sketch of the active body (made if there is none), on plane XY | XZ | YZ (or a construction plane's id) moved distance mm along its normal. Use it to trace a mesh's outline for a rebuild by hand: then redraw the outline with add_to_sketch lines, arcs and circles (a few clean curves, never the section's hundreds of segments) and extrude that. Answers the section's loops and segments and their box.
+Make a sketch of where a plane cuts a mesh body (Create Mesh Section Sketch). Fixed lines in a new sketch of the active body (made if there is none), on plane XY | XZ | YZ (or a construction plane's id) moved distance mm along its normal. Use it to rebuild a mesh by hand: then fit_mesh_section puts a few clean lines, arcs and circles on the outline (never extrude the section's hundreds of segments) and extrude that. Answers the section's loops and segments and their box.
 
 ## Arguments
+
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `body` | string |  |  |  | the mesh body: its id (import_file answers it; any step of its history works) or name; default: the only mesh body of the design |
 | `plane` | string |  | `"XY"` |  | XY, XZ, YZ or the id of a construction plane |
-| `distance` | number or string |  | `0` |  | move the plane along its normal (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance` | number or string |  | `0` |  | move the plane along its normal (mm) |
 | `name` | string |  |  |  | the sketch's name (default 'Mesh Section <body>') |
 
 ## Answer
@@ -53,7 +55,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Mesh Section Sketch. The sketch 'Mesh Section plate' (id 'Sketch') on the XY plane (normal [0, 0, 1]) moved 5 mm holds the section: 2 loops (2 closed), 53 fixed segments, 60 x 40 x 0 mm. These segments trace the mesh's facets: to rebuild, draw the outline again with a few lines, arcs and circles (add_to_sketch, or create_sketch) and extrude that, not these segments. No solid body yet.
+Done: AI: Mesh Section Sketch. The sketch 'Mesh Section plate' (id 'Sketch') on the XY plane (normal [0, 0, 1]) moved 5 mm holds the section: 2 loops (2 closed), 53 fixed segments, 60 x 40 x 0 mm. These segments trace the mesh's facets: to rebuild, fit_mesh_section puts a few lines, arcs and circles on them; extrude those, not these segments. No solid body yet.
 ```
 
 ## More argument examples

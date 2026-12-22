@@ -20,8 +20,8 @@ timeline_ops.py, the layout logic by timeline_core.py."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import _remember, components, doc_epoch, hidden_helpers, opened_look
-from . import plane_resize, plane_size
+from . import _remember, components, deleted_need, doc_epoch, hidden_helpers, opened_look
+from . import picks, plane_resize, plane_size
 from . import timeline_core as core, undo_fast
 from . import timeline_ops as ops
 from . import log, neon_shell_paint as neon_paint, theme, ui_icon, warn
@@ -931,7 +931,8 @@ class TimelineWidget(QtWidgets.QWidget):
             stale = bool(undo_fast.touched(doc))
             # (undo_fast: when FreeCAD put back every shape built from the values it restored,
             # the design is already as built: no rebuild, which took 15-23 s on big designs)
-            if stale and not undo_fast.settle_without_rebuild(doc):
+            rebuild = stale and not undo_fast.settle_without_rebuild(doc)
+            if rebuild or picks.waiting(doc):
                 ops.recompute_kept(doc)
             ops.remember_references(doc)  # (nothing was rebuilt: what the next edit starts from)
             ops.show_marker_state(doc)  # sketches/planes drawn as the marker says
@@ -947,7 +948,7 @@ class TimelineWidget(QtWidgets.QWidget):
         try:
             if doc_epoch.busy():
                 return  # a long recompute runs the timers from inside it: read it once done
-            key = doc_epoch.key()
+            key = doc_epoch.key(eyes=False)
             if self._resting:
                 if key is None or self._gate.ready(key):
                     self._rest_read(key)
@@ -960,12 +961,15 @@ class TimelineWidget(QtWidgets.QWidget):
             _remember("info", "timeline poll: %s" % exc)
 
     def refresh(self, force=False):
-        if self._busy or self._drag is not None or self._editor is not None:
+        held = getattr(getattr(self, "_current_marker", None), "_guide", None) is not None and bool(
+            pointer.buttons() & QtCore.Qt.LeftButton  # (a release that never came holds nothing)
+        )
+        if self._busy or self._drag is not None or self._editor is not None or held:
             return  # never pull the widgets from under the mouse or the keyboard
         if self._resting:
-            self._rest_read(doc_epoch.key(), force)
+            self._rest_read(doc_epoch.key(eyes=False), force)
             return
-        key = doc_epoch.key()  # (before reading: a change during the read is read again)
+        key = doc_epoch.key(eyes=False)  # (before reading: a change during the read is read again)
         self._follow_history_mode()
         try:
             doc = _doc()
@@ -1092,15 +1096,45 @@ class TimelineWidget(QtWidgets.QWidget):
         """The row made again from self._items. A step whose look did not change keeps its
         button: making and styling a button per step after every change took 140 ms on a
         design of 120 steps (Fission 180 speed with big designs, 2026-10-21)."""
-        self._clear(keep_steps=True)
+        # The row is laid out once, when all of it is there: Qt shows the new buttons one by one
+        # later, and each show laid out and moved every button before it (400 steps: 110,000
+        # events, 1.2 s after activating the design of an assembly).
+        self._row.setEnabled(False)
         try:
+            self._clear(keep_steps=True)
             self._build_row()
+            for widget in self._inner.findChildren(
+                QtWidgets.QWidget, "", QtCore.Qt.FindDirectChildrenOnly
+            ):
+                if self._row.indexOf(widget) >= 0:
+                    widget.show()
         finally:
+            self._row.setEnabled(True)
+            self._row.invalidate()
+            self._row.activate()
             spare, self._spare = self._spare, {}
             for widget in spare.values():
                 self._drop(widget)
 
     def _build_row(self):
+        """The row's widgets, laid out once at the end. (Qt shows the widgets of a layout one by
+        one, and each one shown moved all the others: 125,000 moves for the 525 steps of a big
+        assembly, a second and a half while it opened, and four times that for twice the
+        steps.)"""
+        self._row.setEnabled(False)
+        try:
+            self._fill_row()
+            # (through the row's own children: itemAt() leaves Python objects behind, layout_items)
+            for widget in self._row.parentWidget().findChildren(
+                QtWidgets.QWidget, options=QtCore.Qt.FindDirectChildrenOnly
+            ):
+                if widget.isHidden() and self._row.indexOf(widget) >= 0:
+                    widget.show()
+        finally:
+            self._row.setEnabled(True)
+            self._row.activate()
+
+    def _fill_row(self):
         self._buttons = []
         if self._doc_name is None or not self._items:
             text = (
@@ -1348,9 +1382,12 @@ class TimelineWidget(QtWidgets.QWidget):
     def drop_marker(self, global_pos):
         """Roll the design to where the marker was dropped."""
         doc = _doc()
+        # (the place in the row the person sees: ending the open command can add a step, and the
+        # row, made again and scrolled, had something else under the pointer)
+        seen, slot = self._timeline, self._slot_at(global_pos)
         if doc is None or not _ready():
             return
-        tips, before = core.marker_for_slot(self._timeline, self._slot_at(global_pos))
+        tips, before = core.marker_for_slot(seen, slot)
         if ops.roll(doc, tips, "Move History Marker", before):
             self.refresh(force=True)
 
@@ -1661,7 +1698,8 @@ class TimelineWidget(QtWidgets.QWidget):
         if doc is None or not names or not _ready():
             return
         Gui.Selection.clearSelection()
-        ops.delete(doc, names)
+        with deleted_need.watch(doc):
+            ops.delete(doc, names)
         self._selected = []
         self.refresh(force=True)
 
@@ -1948,6 +1986,10 @@ class TimelineWidget(QtWidgets.QWidget):
             suppress.setToolTip(why)
             suppress.setStatusTip(why)
             menu.setToolTipsVisible(True)
+        from . import configurations_ui
+
+        if configurations_ui.offers_configure(obj):  # (only with a configuration table)
+            add("Configure", lambda: configurations_ui.configure_object(obj), not many)
         add("Roll History Marker Here", lambda: self.roll_here(item.name), not many)
         menu.addSeparator()
         add("Rename", lambda: self.rename(item.name), not many)

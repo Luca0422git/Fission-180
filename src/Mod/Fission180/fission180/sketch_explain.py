@@ -23,6 +23,7 @@ import time
 import FreeCAD as App
 
 from . import log, sketch_geometry, warn
+from . import sketch_solved
 from . import sketch_explain_core as core
 
 HIGHLIGHT_MS = 2500
@@ -245,7 +246,7 @@ def redundant_culprits(sketch, index, exclude=(), solved=False):
         return found
     candidates = _nearness(sketch, index, candidates)[:PROBE_LIMIT]
     if not solved:
-        sketch.solve()
+        sketch_solved.solve(sketch)
     _conflicting, redundant = bad_sets(sketch)
     base = len(redundant)
     if index not in redundant or not base:
@@ -271,7 +272,7 @@ def redundant_culprits(sketch, index, exclude=(), solved=False):
             sketch.setActive(j, False)
             try:
                 if not itself:
-                    sketch.solve()
+                    sketch_solved.solve(sketch)
                 _c, now = bad_sets(sketch)
                 if index not in now and len(now) < base:
                     found.append(j)
@@ -280,7 +281,7 @@ def redundant_culprits(sketch, index, exclude=(), solved=False):
             slowest = max(slowest, time.time() - began)
     finally:
         if not itself:  # (else the last setActive solved the sketch as it is)
-            sketch.solve()
+            sketch_solved.solve(sketch)
         _restore_geometry(sketch, geometry)
     if found or not complete:
         found.partial = not complete
@@ -299,7 +300,7 @@ def _restore_geometry(sketch, geometry):
             return
         if sketch_geometry.moved(sketch, geometry):
             sketch_geometry.restore(sketch, geometry)
-            sketch.solve()
+            sketch_solved.solve(sketch)
     except Exception as exc:
         warn("explain: could not compare the curves: %s" % exc)
 
@@ -315,12 +316,12 @@ def _solve_without(sketch, new):
     try:
         for i in new:
             sketch.setActive(i, False)
-        code = sketch.solve()
+        code = sketch_solved.solve(sketch)
         conflicting, redundant = bad_sets(sketch)
     finally:
         for i in new:
             sketch.setActive(i, True)
-        sketch.solve()
+        sketch_solved.solve(sketch)
         _restore_geometry(sketch, geometry)
     return code, conflicting, redundant
 
@@ -332,7 +333,7 @@ def check_new(sketch, new, probe=True):
     when the solver finds no solution at all it lists nothing (a corner pinned to the origin
     of a rectangle centred elsewhere). Then the sketch is solved once without the new ones:
     when it was fine (or better) before, they do not fit."""
-    code = sketch.solve()
+    code = sketch_solved.solve(sketch)
     conflicting, redundant = bad_sets(sketch)
     new = [i for i in new if 0 <= i < len(sketch.Constraints)]
     bad = [i for i in new if i in conflicting]
@@ -660,6 +661,13 @@ def fully_constrained(sketch):
     """True when nothing in the sketch can move and nothing is wrong with it (Fusion's
     padlock): read from what the solver last found, no solve."""
     try:
+        from . import sketch3d_constrain
+
+        in_space = sketch3d_constrain.freedom_of(sketch)  # (its 3D curves: None without any)
+        if in_space:
+            return False
+        if in_space == 0 and not sketch.GeometryCount:
+            return not _broken(sketch)
         return core.is_fully_constrained(
             sketch.GeometryCount,
             sketch.FullyConstrained,
@@ -804,7 +812,7 @@ def add_checked(sketch, constraints):
     state = {"collapsed": False, "stale": False, "code": 0}
 
     def clean():
-        state["code"] = sketch.solve()
+        state["code"] = sketch_solved.solve(sketch)
         state["collapsed"] = bool(_collapsed_among(sketch, touched) - flat_before)
         state["stale"] = False
         return state["code"] == 0 and not state["collapsed"]
@@ -846,7 +854,7 @@ def add_checked(sketch, constraints):
         def no_worse(c):
             index = sketch.addConstraint(c)
             present.append(c)
-            code = sketch.solve()
+            code = sketch_solved.solve(sketch)
             state["collapsed"] = bool(_collapsed_among(sketch, touched) - flat_before)
             state["stale"] = False
             conflicting, redundant = bad_sets(sketch)
@@ -863,7 +871,7 @@ def add_checked(sketch, constraints):
 
         kept = core.add_in_order(constraints, rank, no_worse)
     if state["stale"]:
-        sketch.solve()
+        sketch_solved.solve(sketch)
     if len(kept) < len(constraints):
         log(
             "sketch: inferred constraints that did not all fit: kept %s, left out %d"

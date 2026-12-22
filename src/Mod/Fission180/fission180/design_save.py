@@ -24,6 +24,7 @@ SaveError says in plain words what happened. No Qt here; FreeCAD only through th
 import datetime
 import errno
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -31,6 +32,8 @@ import tempfile
 import time
 import uuid
 import zipfile
+
+from . import crashlog_core
 
 SUFFIX = ".FCStd"
 STAGE_PREFIX = ".fission180-save-"
@@ -167,7 +170,18 @@ def write_copy(doc, target, design=""):
     if problem is not None:
         _remove(target)
         raise SaveError(problem)
+    settle(target)
     return target
+
+
+def settle(path):
+    """What was written is on the disk itself, not only on its way there: after a power cut a
+    file that was given its name before that can be there with nothing in it."""
+    try:
+        with open(path, "r+b") as handle:
+            os.fsync(handle.fileno())
+    except OSError:
+        pass  # (a drive that does not know it)
 
 
 def _remove(path):
@@ -340,6 +354,59 @@ def _sweep(folder, days=7, now=None):
         pass
 
 
+# -- saves a crash broke off ----------------------------------------------------------------------
+def _note(scratch, doc, design, stage, base):
+    """A line on this computer about the save now running: which design, where its stage is. It
+    goes when the save ends, whichever way; one that is still there tells of a crash."""
+    path = os.path.join(scratch, "save-%s.json" % uuid.uuid4())
+    text = {
+        "design": design,
+        "label": doc.Label,
+        "stage": stage,
+        "pid": os.getpid(),
+        "base": base,
+    }
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(text, handle)
+    return path
+
+
+def broken_off(scratch, alive):
+    """The saves that programs now gone (`alive(pid)`) did not finish: their notes, with "note"
+    (the note's own path) and "whole" (the stage is the whole design: the newest work)."""
+    found = []
+    try:
+        names = os.listdir(scratch)
+    except OSError:
+        return found
+    for name in sorted(names):
+        if not (name.startswith("save-") and name.endswith(".json")):
+            continue
+        path = os.path.join(scratch, name)
+        try:
+            with open(path, "r", encoding="utf-8") as handle:
+                entry = json.load(handle)
+            if alive(int(entry["pid"])) and not crashlog_core.started_after(
+                entry["pid"], os.path.getmtime(path)
+            ):
+                continue
+            entry = {key: entry.get(key) for key in ("design", "label", "stage", "pid", "base")}
+            entry["whole"] = bool(entry["stage"]) and whole(entry["stage"])
+        except (OSError, ValueError, KeyError, TypeError):
+            entry = {"stage": None, "whole": False}  # (the crash came while the note was written)
+        entry["note"] = path
+        found.append(entry)
+    return found
+
+
+def forget_broken_off(entry):
+    """The stage of a save that was broken off, and its note, go."""
+    stage = entry.get("stage")
+    if stage and os.path.basename(os.path.dirname(stage)).startswith(STAGE_PREFIX):
+        shutil.rmtree(os.path.dirname(stage), ignore_errors=True)
+    _remove(entry["note"])
+
+
 # -- all of it -----------------------------------------------------------------------------------
 class Saved:
     """A finished save. `source`: a file on this computer with the same bytes (the design's
@@ -367,6 +434,14 @@ def _name_it(doc, path, label):
     here, there = os.path.dirname(old), os.path.dirname(path)
     if not old or not path or _key(here) == _key(there):
         return
+    follow_from(doc, here)
+
+
+def follow_from(doc, here):
+    """The links of `doc` that led to other designs from the folder `here` lead to them from its
+    own file's folder now."""
+    path = doc.FileName
+    there = os.path.dirname(path)
     # FreeCAD works a relative path out from the design's file only when that file is there (it
     # is not yet): a file of ours stands in for it.
     handle, stand_in = tempfile.mkstemp(prefix=STAGE_PREFIX, suffix=SUFFIX, dir=there)
@@ -436,10 +511,20 @@ def _straight(work):
     return work(None, None)
 
 
-def save(doc, path=None, remote=False, direct=False, scratch=None, runner=_straight, backups=None):
+def save(
+    doc,
+    path=None,
+    remote=False,
+    direct=False,
+    scratch=None,
+    runner=_straight,
+    backups=None,
+    base=None,
+):
     """Save `doc` where it is, or as `path` (the design is that file afterwards, as with
     saveAs). remote: `path` is on a network drive; direct: files cannot be renamed there;
-    scratch: a folder on this computer for the stage of those two; runner(work): calls
+    scratch: a folder on this computer for the stage of those two and for the notes of
+    running saves (broken_off; base: the file the work began from, kept in the note); runner(work): calls
     work(report, stopped), on a worker thread if it likes. Returns a Saved (call its done()).
     Raises SaveError with the design on disk, its name and its file name as they were."""
     if saving():
@@ -453,7 +538,7 @@ def save(doc, path=None, remote=False, direct=False, scratch=None, runner=_strai
     before = (doc.FileName, doc.Label, doc.LastModifiedDate)
     renamed = design != before[0]
     STATE["saving"] = doc.Name
-    stage_folder = stage = None
+    stage_folder = stage = note = None
     beside = not remote and not direct
     try:
         os.makedirs(folder, exist_ok=True)
@@ -473,7 +558,14 @@ def save(doc, path=None, remote=False, direct=False, scratch=None, runner=_strai
         if tip is not None:
             doc.TipName = tip.Name
         doc.LastModifiedDate = _now()
-        stage = write_copy(doc, os.path.join(stage_folder, "design" + SUFFIX), design)
+        stage = os.path.join(stage_folder, "design" + SUFFIX)
+        if scratch:
+            try:
+                os.makedirs(scratch, exist_ok=True)
+                note = _note(scratch, doc, design, stage, base)
+            except OSError:
+                pass  # (this computer's own disk is full: the save itself may still go)
+        stage = write_copy(doc, stage, design)
         keep = _backups() if backups is None else backups
         digest = runner(
             lambda report, stopped: publish(stage, design, beside, direct, keep, report, stopped)
@@ -501,6 +593,8 @@ def save(doc, path=None, remote=False, direct=False, scratch=None, runner=_strai
         raise SaveError(text, left) from exc
     finally:
         STATE["saving"] = None
+        if note:
+            _remove(note)
 
 
 def drop_stage(stage):

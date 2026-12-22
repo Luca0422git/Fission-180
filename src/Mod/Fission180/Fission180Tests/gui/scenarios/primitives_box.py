@@ -16,6 +16,9 @@ pocket. Then Box, pick the top face, Cancel: nothing changes; Box, Esc: nothing 
 
 Hand-derived volumes: 40*20*20 = 16000, 40*20*10 = 8000, 40*20*12 = 9600,
 50*20*12 = 12000, pocket 12000 - 10*10*5 = 11500.
+
+Last, a box an AI started 15 mm out from the Front plane (its Offset row says 15 mm; before
+2026-12-23 the dialog had no row for it): its preview, arrow and what OK leaves stay there.
 """
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -375,6 +378,49 @@ def after_esc():
     h.shot("7-end")
 
 
+# -- a box that starts above its plane (the AI's offset) ---------------------------------------
+def raised_box():
+    from fission180.ai import executor
+
+    args = {"kind": "box", "plane": "XZ", "offset": 15, "x": 100, "name": "Raised"}
+    args.update(length=20, width=10, height=4, operation="new_body")
+    answer = executor.run("primitive", args, executor.Host())
+    h.check("a box 15 mm out from Front", not answer["is_error"], answer["text"])
+    s["raised"] = [o for o in App.ActiveDocument.Objects if o.Label == "Raised"][0]
+    h.check("... it goes away from there", raised() == [100, 15, 0, 120, 19, 10], raised())
+    h.fit()
+
+
+def raised():
+    return pi.bbox(s["raised"].Shape)
+
+
+def edit_raised():
+    title = [t for t in ui.timeline_titles() if t.startswith("Box")][-1]
+    h.check("double-click it", ui.double_click_timeline(title), title)
+
+
+def raise_height():
+    p = panel()
+    h.check("Box dialog edits it", p is not None and p.editing)
+    if p is None:
+        return
+    arrow = p.handles.get("height")
+    h.check("its arrow stands on the box", arrow is not None and arrow.origin.y > 14.9,
+            arrow and arrow.origin)
+    h.check("its Offset says 15", p.offset.widget.isVisible() and near(p.offset.value(), 15.0))
+    ui.type_into(p.height.widget, "8")
+
+
+def raised_ok():
+    h.check("the preview grows from there", raised() == [100, 15, 0, 120, 23, 10], raised())
+    h.task_button("OK")
+
+
+def after_raised():
+    h.check("... and OK keeps it", raised() == [100, 15, 0, 120, 23, 10], raised())
+
+
 h.run(
     "primitives_box",
     [
@@ -422,6 +468,11 @@ h.run(
         box_esc,
         esc_now,
         after_esc,
+        raised_box,
+        edit_raised,
+        raise_height,
+        raised_ok,
+        after_raised,
     ],
     paced_by="state",
 )

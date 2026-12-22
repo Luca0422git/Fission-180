@@ -10,10 +10,12 @@ Cut the design with a plane to look inside (Fusion's Section Analysis): plane (a
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `plane` (required) | object |  |  |  | the section plane. (rules: [picks](fission180://docs/tools.md#help-picks)) |
-| `distance` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance` | number or string |  | `0` |  | (mm) |
 | `x_angle` | number | deg | `0` |  | (degrees) |
 | `y_angle` | number | deg | `0` |  | (degrees) |
 | `flip` | boolean |  | `false` |  |  |
@@ -53,25 +55,7 @@ The answer:
 
 ```text
 Section: 23497.3 mm3 kept, 0 mm2 of cut faces.
-{
- "plane_point_mm": [
-  0.0,
-  -20.0,
-  0.0
- ],
- "plane_normal": [
-  0.0,
-  -1.0,
-  0.0
- ],
- "bodies": [
-  {
-   "body": "Body",
-   "kept_volume_mm3": 23497.345175,
-   "cut_area_mm2": 0.0
-  }
- ]
-}
+{"plane_point_mm":[0,-20,0],"plane_normal":[0,-1,0],"bodies":[{"body":"Body","kept_volume_mm3":23497.3452,"cut_area_mm2":0}]}
 ```
 
 ## More argument examples

@@ -81,10 +81,10 @@ def find_look(key):
     return appearance.find_any(key)
 
 
-def selected_bodies():
+def selected_bodies(meshes=False):
     found = []
     for sel in Gui.Selection.getSelectionEx():
-        body = bodies.body_of(sel.Object)
+        body = material.owner_of(sel.Object) if meshes else bodies.body_of(sel.Object)
         if body is not None and body not in found:
             found.append(body)
     return found
@@ -368,8 +368,8 @@ class _Tab(QtWidgets.QWidget):
             for prop, _label, unit in PHYSICAL_VALUES:
                 if (row or {}).get("own"):
                     number = material.value_of(key, prop, unit)
-                    text = "-" if number is None else ("%.4g %s" % (number, unit)).strip()
-                    self.detail_labels[prop].setText(text.replace("^3", "³"))
+                    text = "-" if number is None else material.shown_value(number, unit)
+                    self.detail_labels[prop].setText(text)
                 else:
                     self.detail_labels[prop].setText(_physical(mat, prop, unit))
             look = appearance.find(row["look"]) if row else None
@@ -400,7 +400,7 @@ class _Tab(QtWidgets.QWidget):
         if not key:
             raise material.MaterialError("Pick a material first.")
         doc = App.ActiveDocument
-        targets = selected_bodies()
+        targets = selected_bodies(meshes=self.kind == "physical")
         if doc is None or not targets:
             raise material.MaterialError(
                 "Select the bodies first (in the browser or the 3D view), then Assign."
@@ -490,7 +490,7 @@ def _physical(mat, prop, unit):
         return "-"
     try:
         if unit and hasattr(value, "getValueAs"):
-            return "%.4g %s" % (float(value.getValueAs(unit)), unit.replace("^3", "³"))
+            return material.shown_value(float(value.getValueAs(unit)), unit)
         return "%.4g" % float(value) if not hasattr(value, "Value") else str(value)
     except Exception:
         return str(value)

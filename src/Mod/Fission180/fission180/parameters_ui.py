@@ -17,10 +17,12 @@ dimension (parameters.change_checked). What cannot be done is said in red in the
 never only in the log.
 """
 
+import os
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import log, parameters, parameters_complete, parameters_core as core
+from . import log, parameters, parameters_complete, parameters_core as core, parameters_file, parameters_text
 from . import ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
@@ -37,6 +39,7 @@ UNIT_CHOICES = [
     ("deg", "deg"),
     ("rad", "rad"),
     ("", "No Units"),
+    (parameters_text.UNIT, "Text"),
 ]
 STAR_WIDTH = 20
 STAR_ON = "#f5b301"
@@ -218,13 +221,17 @@ class AddParameterDialog(QtWidgets.QDialog):
         if not name:
             return "Give the parameter a name."
         try:
-            core.check_name(name, existing=set(parameters.user_names(self.doc)))
+            taken = parameters.user_names(self.doc) + parameters.own_names(self.doc)
+            core.check_name(name, existing=set(taken))
         except core.ParameterError as exc:
             return str(exc)
         if not text:
             return "Type a value or a formula."
         try:
             unit = self.chosen_unit()
+            if unit == parameters_text.UNIT:
+                parameters_text.read(self.doc, text)
+                return ""
             parameters.read(self.doc, text, core.PARAMETER_UNITS[unit], unit=unit or None)
         except core.ParameterError as exc:
             return str(exc)
@@ -236,11 +243,17 @@ class AddParameterDialog(QtWidgets.QDialog):
         shown = ""
         if text:
             try:
+                if unit == parameters_text.UNIT:
+                    self.value.setText(parameters_text.read(self.doc, text)[1])
+                    return self._say_again()
                 got = parameters.read(self.doc, text, core.PARAMETER_UNITS[unit], unit=unit or None)
                 shown = parameters.value_text(got.value, unit)
             except Exception:
                 shown = ""
         self.value.setText(shown)
+        self._say_again()
+
+    def _say_again(self):
         if self.message.text():
             self.message.setText(self.problem())
 
@@ -265,6 +278,61 @@ class AddParameterDialog(QtWidgets.QDialog):
         super().accept()
 
 
+class ImportParametersDialog(QtWidgets.QDialog):
+    """Fusion's Import Parameters: the parameters of a file, each with a tick, and what happens
+    to a name the design has already."""
+
+    def __init__(self, owner, path, rows):
+        super().__init__(owner)
+        self.owner = owner
+        self.rows = rows
+        self.setWindowTitle("Import Parameters")
+        self.setObjectName("Fission180ImportParameters")
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.addWidget(QtWidgets.QLabel("Selected parameters of %s" % os.path.basename(path)))
+        self.table = QtWidgets.QTableWidget(len(rows), 4)
+        self.table.setObjectName("Fission180ImportList")
+        self.table.setHorizontalHeaderLabels(["Name", "Unit", "Expression", "Comment"])
+        self.table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
+        self.table.verticalHeader().setVisible(False)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        for r, row in enumerate(rows):
+            unit = "" if row["unit"] is None else unit_label(row["unit"])
+            for c, text in enumerate([row["name"], unit, row["expression"], row["comment"]]):
+                item = QtWidgets.QTableWidgetItem(text)
+                if c == 0:
+                    item.setCheckState(QtCore.Qt.Checked)
+                self.table.setItem(r, c, item)
+        self.table.resizeColumnsToContents()
+        layout.addWidget(self.table)
+        form = QtWidgets.QFormLayout()
+        self.existing = QtWidgets.QComboBox()
+        self.existing.setObjectName("Fission180ImportExisting")
+        self.existing.addItem("Make a new one (Name_1)", parameters_file.NEW)
+        self.existing.addItem("Change the one in the design", parameters_file.CHANGE)
+        form.addRow("Name already used", self.existing)
+        layout_items.add_layout(layout, form)
+        self.buttons = QtWidgets.QDialogButtonBox(
+            QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
+        )
+        self.buttons.accepted.connect(self.accept)
+        self.buttons.rejected.connect(self.reject)
+        layout.addWidget(self.buttons)
+        self.resize(560, 360)
+
+    def chosen(self):
+        return [
+            row
+            for r, row in enumerate(self.rows)
+            if self.table.item(r, 0).checkState() == QtCore.Qt.Checked
+        ]
+
+    def accept(self):
+        chosen, mode = self.chosen(), self.existing.currentData()
+        super().accept()
+        self.owner.import_rows(chosen, mode)
+
+
 class ParametersDialog(QtWidgets.QDialog):
     last = None
 
@@ -273,6 +341,7 @@ class ParametersDialog(QtWidgets.QDialog):
         ParametersDialog.last = self
         self.doc = doc
         self.adder = None
+        self.importer = None
         self.setWindowTitle("Parameters")
         self.setWindowIcon(ui_icon("parameters"))
         self.resize(820, 640)
@@ -303,8 +372,27 @@ class ParametersDialog(QtWidgets.QDialog):
         self.remove_button.setToolTip("Delete the selected user parameter")
         self.remove_button.setAutoDefault(False)
         self.remove_button.clicked.connect(lambda *_: self.remove_parameter())
+        self.import_button = QtWidgets.QPushButton("Import")
+        self.import_button.setObjectName("Fission180ImportParametersButton")
+        self.import_button.setToolTip("Import Parameters: user parameters from a CSV file")
+        self.import_button.setAutoDefault(False)
+        self.import_button.clicked.connect(lambda *_: self.ask_import())
+        self.export_button = QtWidgets.QPushButton("Export")
+        self.export_button.setObjectName("Fission180ExportParametersButton")
+        self.export_button.setToolTip("Export Parameters: the user parameters into a CSV file")
+        self.export_button.setAutoDefault(False)
+        self.export_button.clicked.connect(lambda *_: self.ask_export())
+        self.order_button = QtWidgets.QPushButton("Sort in Timeline Order")
+        self.order_button.setObjectName("Fission180ParameterOrderButton")
+        self.order_button.setToolTip("The user parameters in the order they were made again")
+        self.order_button.setAutoDefault(False)
+        self.order_button.setEnabled(False)
+        self.order_button.clicked.connect(lambda *_: self.sort_by(None))
+        head.addWidget(self.order_button)
         head.addWidget(self.add_button)
         head.addWidget(self.remove_button)
+        head.addWidget(self.import_button)
+        head.addWidget(self.export_button)
         layout_items.add_layout(layout, head)
 
         self.favorites_label = QtWidgets.QLabel("<b>Favorites</b>")
@@ -323,6 +411,11 @@ class ParametersDialog(QtWidgets.QDialog):
         self.user.setObjectName("Fission180UserParameters")
         self.user.setHorizontalHeaderLabels(USER_COLUMNS)
         self.user.horizontalHeader().setStretchLastSection(True)
+        # (as in Fusion: a click on a title sorts by it, a second one the other way round; the
+        # next time the dialog opens the list is in timeline order again)
+        self._sort = None  # (column, downwards)
+        self.user.horizontalHeader().setSectionsClickable(True)
+        self.user.horizontalHeader().sectionClicked.connect(self.sort_by)
         self.user.verticalHeader().setVisible(False)
         self.user.setItemDelegate(RowDelegate(self.user, unit_column=1))
         self.user.itemChanged.connect(self._user_changed)
@@ -375,9 +468,29 @@ class ParametersDialog(QtWidgets.QDialog):
         finally:
             self._loading = False
 
+    def sort_by(self, column):
+        """The title of `column` was clicked (None: timeline order)."""
+        try:
+            again = self._sort is not None and self._sort[0] == column and not self._sort[1]
+            self._sort = None if column is None else (column, again)
+            header = self.user.horizontalHeader()
+            header.setSortIndicatorShown(self._sort is not None)
+            if self._sort is not None:
+                header.setSortIndicator(
+                    column, QtCore.Qt.DescendingOrder if again else QtCore.Qt.AscendingOrder
+                )
+            self.order_button.setEnabled(self._sort is not None)
+            self.reload()
+        except Exception as exc:
+            warn("parameters: sorting: %s" % exc)
+
     def _fill_user(self):
         rows = parameters.user_rows(self.doc)
         derived = parameters.derived_rows(self.doc)
+        if self._sort is not None:
+            column, down = USER_COLUMNS[self._sort[0]], self._sort[1]
+            rows = parameters.core.sorted_rows(rows, column, down)
+            derived = parameters.core.sorted_rows(derived, column, down)
         self.user.setRowCount(len(rows) + len(derived))
         grey = QtGui.QBrush(QtGui.QColor("#8a94a6"))
         for r, row in enumerate(rows + derived):
@@ -482,7 +595,13 @@ class ParametersDialog(QtWidgets.QDialog):
     # -- editing -------------------------------------------------------------------------------
     def say(self, text):
         """Show why something was not done (red, in the dialog), or clear the message."""
+        self.message.setStyleSheet(ERROR_STYLE)
         self.message.setText(("⚠ " + text) if text else "")
+
+    def tell(self, text):
+        """Show what was done (not in red)."""
+        self.message.setStyleSheet("")
+        self.message.setText(text)
 
     def _apply(self, fn, checked=None):
         """Run a change. `checked`: (object, property path, "name = value") of a value change,
@@ -610,6 +729,59 @@ class ParametersDialog(QtWidgets.QDialog):
         return self._apply(
             lambda: parameters.add_user(self.doc, str(name).strip(), unit, text, comment)
         )
+
+    # -- a file of parameters -----------------------------------------------------------------
+    def _file(self):
+        """Where the file window starts: beside the design, named after it."""
+        name = "%s parameters.csv" % (self.doc.Label or "Design")
+        name = "".join("_" if ch in '<>:"/\\|?*' else ch for ch in name)
+        folder = os.path.dirname(self.doc.FileName) if self.doc.FileName else ""
+        return os.path.join(folder or os.path.expanduser("~"), name)
+
+    def ask_export(self):
+        """Export Parameters."""
+        try:
+            path, _f = QtWidgets.QFileDialog.getSaveFileName(
+                self, "Export Parameters", self._file(), "CSV (*.csv)"
+            )
+            if path:
+                path, count = parameters_file.export_file(self.doc, path)
+                self.say("")
+                self.tell("%d parameter%s saved in %s" % (count, "s" * (count != 1), path))
+        except Exception as exc:
+            self.say(str(exc))
+
+    def ask_import(self):
+        """Import Parameters: the file, then the list of what is in it."""
+        try:
+            path, _f = QtWidgets.QFileDialog.getOpenFileName(
+                self, "Import Parameters", os.path.dirname(self._file()), "CSV (*.csv *.txt)"
+            )
+            if path:
+                rows = parameters_file.read_file(path)
+                self.say("")
+                self.importer = ImportParametersDialog(self, path, rows)
+                self.importer.open()
+        except Exception as exc:
+            self.say(str(exc))
+
+    def import_rows(self, rows, mode=parameters_file.NEW):
+        """The ticked rows of a file into the design, in this dialog's undo step."""
+        found, before = {}, self._changed_any
+
+        def run():
+            found["done"], found["not"] = parameters_file.import_rows(self.doc, rows, mode)
+
+        if not rows or self._apply(run):
+            return
+        self._changed_any = before or bool(found["done"])
+        if found["not"]:
+            self.say(
+                "Not imported: %s" % "; ".join("%s (%s)" % (n, why) for n, why in found["not"])
+            )
+        else:
+            count = len(found["done"])
+            self.tell("%d parameter%s imported" % (count, "s" * (count != 1)))
 
     def selected_user(self):
         """The name of the selected user parameter, or None."""

@@ -13,6 +13,7 @@ import FreeCADGui as Gui
 
 from . import bodies, commands, export, log, os_files, slicer_core, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
+from .number_box import NumberBox
 
 # Tests replace these: the folder opener, the slicer starter, the file / folder / program
 # dialogs, and where 3D Print looks for slicers (SLICER_ENV: {"PATH": ..., "HOME": ...}).
@@ -230,12 +231,12 @@ class _RefinementRows:
             self.per_unit = float(browser_core.MM_PER_UNIT.get(self.unit, 1.0))
         except Exception:
             self.unit, self.per_unit = "mm", 1.0
-        self.surface = QtWidgets.QDoubleSpinBox()
+        self.surface = NumberBox()
         self.surface.setDecimals(4 if self.per_unit == 1.0 else 6)
         self.surface.setRange(0.0001 / self.per_unit, 100.0 / self.per_unit)
         self.surface.setSuffix(" " + self.unit)
         self.surface.setKeyboardTracking(False)
-        self.normal = QtWidgets.QDoubleSpinBox()
+        self.normal = NumberBox()
         self.normal.setDecimals(1)
         self.normal.setRange(0.1, 90.0)
         self.normal.setSuffix(" °")
@@ -334,7 +335,7 @@ class _MeshDialog(QtWidgets.QDialog):
 WHOLE = "Whole design"
 SELECTED = "Selected bodies"
 COMPONENT = "A component"
-MESH_KINDS = ("stl", "stl_ascii", "3mf", "obj", "usdz")
+MESH_KINDS = ("stl", "stl_ascii", "3mf", "obj", "usdz", "usda", "fbx")
 
 
 class ExportDialog(_MeshDialog):
@@ -425,6 +426,12 @@ class ExportDialog(_MeshDialog):
         self.note.setWordWrap(True)
         self.note.setStyleSheet(NOTE_STYLE)
         form.addRow(self.note)
+        self.get_dwg = QtWidgets.QPushButton("Get a DWG Converter...")
+        self.get_dwg.setObjectName("Fission180GetDwg")
+        self.get_dwg.setAutoDefault(False)
+        self.get_dwg.clicked.connect(lambda *_: self._get_dwg())
+        self.get_dwg.hide()
+        form.addRow(self.get_dwg)
         form.addRow(self.message)
         buttons = QtWidgets.QDialogButtonBox()
         self.export_button = buttons.addButton("Export", QtWidgets.QDialogButtonBox.AcceptRole)
@@ -528,10 +535,21 @@ class ExportDialog(_MeshDialog):
         self.use_selection.setEnabled(flat)
         kind = self.kind()
         note = ""
+        self.get_dwg.hide()
         if kind == "step":
             note = "STEP keeps the components, their names and colours."
         elif kind == "iges":
             note = "IGES keeps the solids, not the components."
+        elif kind == "sat":
+            note = (
+                "SAT keeps the solids, not the components, and takes bodies with flat faces only "
+                "(how curved ones are written is not published): for those export STEP."
+            )
+        elif kind == "fbx":
+            note = (
+                "FBX (Blender, Unity, 3ds Max...): the bodies as meshes with their names and "
+                "colours. The file says its unit and that Z is up."
+            )
         elif kind == "design":
             note = (
                 "The whole design with its timeline, sketches, parameters and hidden bodies, "
@@ -542,10 +560,16 @@ class ExportDialog(_MeshDialog):
 
             if exchange.dwg_converter() is None:
                 note = self.exchange_core.DWG_NONE
+                self.get_dwg.show()
         elif kind == "usdz":
             note = (
                 "USDZ is for AR viewers (a phone's AR view): the bodies as meshes with their "
                 "colours, in metres with Y up whatever the Unit Type."
+            )
+        elif kind == "usda":
+            note = (
+                "USDA is USD as text (Blender, Omniverse...): the bodies as meshes with their "
+                "names and colours, in metres with Y up whatever the Unit Type."
             )
         elif flat:
             note = (
@@ -554,6 +578,14 @@ class ExportDialog(_MeshDialog):
             )
         self.note.setText(note)
         self._what_changed()
+
+    def _get_dwg(self):
+        try:
+            from . import dwg_ui
+
+            dwg_ui.ask(self._type_changed)
+        except Exception as exc:
+            warn("export: %s" % exc)
 
     def _browse(self):
         folder = _folder_dialog("Export to", self.folder.text() or _home(self.doc))

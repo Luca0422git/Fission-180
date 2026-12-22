@@ -17,7 +17,7 @@ Fusion's Refold: fold the bends an unfold laid flat back up, carrying the holes 
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -52,7 +52,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Refold. Its id is 'Refold1'. Bodies now: Body1: 2283.31 mm3, 60 x 20 x 30 mm.
+Done: AI: Refold. Its id is 'Refold1'. Bodies now: Body1: 2283.31 mm3, 60 x 20 x 30 mm from (0, 0, 0).
 ```
 
 ## More argument examples

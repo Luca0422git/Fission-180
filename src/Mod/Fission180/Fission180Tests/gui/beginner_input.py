@@ -321,8 +321,14 @@ def change_size(old, new):
         return
     label = si.dimension_label(h.in_sketch(), found[0])
     bring_out(label)
-    x.double_click(h.screen_point(label))
+    spot = h.screen_point(label)
+    x.double_click(spot)
     h.settle()
+    from fission180 import sketch_mode
+
+    session = sketch_mode.current()
+    h.check("the box of the %g dimension opens" % old, session is not None and session.editor is not None,
+            (spot, h.screen_point(si.dimension_label(h.in_sketch(), found[0])), said()))
     type_text("%g\n" % new)
     h.settle()
 
@@ -526,3 +532,5 @@ def end_tool():
 def finish():
     button("Finish Sketch")
     h.settle()
+    if h.in_sketch() is not None:
+        h.check("the click on Finish Sketch closed the sketch", False, said())

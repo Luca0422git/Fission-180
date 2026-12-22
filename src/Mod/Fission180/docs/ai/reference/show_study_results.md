@@ -6,16 +6,17 @@ Fusion: SIMULATION > RESULTS (DEFORMATION, DISPLAY, Legend Min/Max, Slice Plane,
 
 ## What it does
 
-Show a solved study's results in the window as the RESULTS tab does, so the person (and render / screenshot) sees them; the part is fitted when this opens them. result: the legend's result; deformation (adjusted: Fusion's default, the largest movement drawn at 5 % of the model); mesh, undeformed_model (a ghost), loads, min_max: true / false; legend_range [min, max] or null (not for safety); slice {axis | normal, offset | point, flip, style clip | slice} or null; iso_surface: a value, true (half way) or null; animate true / false; compare: studies side by side on one scale; view: a standard view, fitted; finish true: Finish Results. Needs the window and refuses while the person has a dialog open; study_probe has the numbers without it. study: the study's id or name (create_study answers it; default the newest study).
+Show a solved study's results in the window as the RESULTS tab does, so the person (and render / screenshot) sees them; the part is fitted when this opens them. result: the legend's result; deformation (adjusted: Fusion's default, the largest movement drawn at 5 % of the model); mesh, wireframe, undeformed_model (a ghost), loads, min_max: true / false; legend_range [min, max] or null (not for safety); slice {axis | normal, offset | point, flip, style clip | slice} or null; iso_surface: a value, true (half way) or null; animate true / false; compare: studies side by side on one scale; view: a standard view, fitted; finish true: Finish Results. Needs the window and refuses while the person has a dialog open; study_probe has the numbers without it. study: the study's id or name (create_study answers it; default the newest study).
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
-| `result` | `safety` \| `von_mises` \| `principal_1` \| `principal_3` \| `sxx` \| `syy` \| `szz` \| `sxy` \| `syz` \| `szx` \| `displacement` \| `dx` \| `dy` \| `dz` \| `strain` \| `strain_1` \| `strain_3` \| `exx` \| `eyy` \| `ezz` \| `contact_pressure` |  |  |  | the result the legend shows |
+| `result` | `safety` \| `von_mises` \| `principal_1` \| `principal_3` \| `sxx` \| `syy` \| `szz` \| `sxy` \| `syz` \| `szx` \| `displacement` \| `dx` \| `dy` \| `dz` \| `strain` \| `strain_1` \| `strain_3` \| `exx` \| `eyy` \| `ezz` \| `exy` \| `eyz` \| `ezx` \| `contact_pressure` |  |  |  | the result the legend shows |
 | `deformation` | `undeformed` \| `actual` \| `adjusted_half` \| `adjusted` \| `adjusted_2` \| `adjusted_5` |  |  |  | how much the bend is drawn |
 | `mesh` | boolean |  |  |  | the element edges drawn |
+| `wireframe` | boolean |  |  |  | the result as coloured lines, no faces |
 | `undeformed_model` | boolean |  |  |  | the unloaded part drawn as a ghost |
 | `loads` | boolean |  |  |  | the loads and constraints drawn |
 | `min_max` | boolean |  |  |  | the min / max tags |
@@ -29,7 +30,7 @@ Show a solved study's results in the window as the RESULTS tab does, so the pers
 
 ## Answer
 
-A plain sentence, then JSON with: `study`, `result`, `unit`, `legend`, `deformation`, `drawn_times_true_size`, `mesh`, `undeformed_model`, `loads`, `min_max`, `slice`, `iso_surface`, `animate`. The example below shows a real one.
+A plain sentence, then JSON with: `study`, `result`, `unit`, `legend`, `deformation`, `drawn_times_true_size`, `mesh`, `wireframe`, `undeformed_model`, `loads`, `min_max`, `slice`, `iso_surface`, `animate`. The example below shows a real one.
 
 ## Errors
 
@@ -64,21 +65,20 @@ The answer:
 
 ```text
 Done: Study 1 - Static Stress shows Stress: Von Mises (MPa) in the window, Adjusted x 2. render or screenshot shows it; study_probe reads the numbers.
-{
- "study": "Study 1 - Static Stress",
- "result": "von_mises",
- "unit": "MPa",
- "legend": [0.87046, 163.21],
- "deformation": "adjusted_2",
- "drawn_times_true_size": 34.338,
- "mesh": false,
- "undeformed_model": false,
- "loads": false,
- "min_max": true,
- "slice": null,
- "iso_surface": null,
- "animate": false
-}
+{"study":"Study 1 - Static Stress",
+"result":"von_mises",
+"unit":"MPa",
+"legend":[0.87046,163.21],
+"deformation":"adjusted_2",
+"drawn_times_true_size":34.338,
+"mesh":false,
+"wireframe":false,
+"undeformed_model":false,
+"loads":false,
+"min_max":true,
+"slice":null,
+"iso_surface":null,
+"animate":false}
 ```
 
 ## More argument examples

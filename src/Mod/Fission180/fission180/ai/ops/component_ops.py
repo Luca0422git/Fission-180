@@ -87,7 +87,19 @@ def op_components_from_bodies(self, step):
 
     found = []
     for step_id in step["bodies"]:
-        body = bodies.body_of(self.objects.get(step_id))
+        obj = self.objects.get(step_id)
+        body = bodies.body_of(obj)
+        if body is None:
+            from .pattern_ops import copies_of  # (a mirror or pattern of bodies)
+
+            copies = copies_of(obj)
+            if len(copies) == 1:  # (the one body it made)
+                body = copies[0]
+            elif copies:
+                raise BuildError(
+                    "components_from_bodies: %r made %d bodies: name the ones you mean (%s)"
+                    % (step_id, len(copies), ", ".join(b.Name for b in copies))
+                )
         if body is None:
             raise BuildError("components_from_bodies: %r is not in a body" % step_id)
         alone = alone_in(self.doc, body)
@@ -101,13 +113,29 @@ def op_components_from_bodies(self, step):
                 "%s" % (body.Label, alone.Label, alone.Label, alone.Label)
             )
         found.append(body)
-    made = components.from_bodies(self.doc, found)
+    parent = components.KEEP
+    if step.get("parent") == "top":
+        parent = None
+    elif step.get("parent"):
+        parent = _part(self, step["parent"])
+    made = components.from_bodies(self.doc, found, parent=parent)
     if step.get("label") and len(made) == 1:
         made[0].Label = step["label"]
     self.doc.recompute()
     self.objects[step["id"]] = made[0]
     self.ops[step["id"]] = "component"
     _measure(self, made)
+    home = components.container_of(made[0])
+    if home is not None and getattr(self, "notes", None) is not None:
+        self.notes.append(
+            "%s inside the component %s, where %s: %s with it unless joints of %s own hold %s "
+            '(parent "top" puts %s at the top of the design).'
+            % (
+                ("It is", home.Label, "its body was", "it moves", "its", "it", "it")
+                if len(made) == 1
+                else ("They are", home.Label, "their bodies were", "they move", "their", "them", "them")
+            )
+        )
     return made[0]
 
 
@@ -147,13 +175,24 @@ def op_component_move(self, step):
 
 
 def op_component_paste(self, step):
-    from fission180 import component_move, instances
+    from fission180 import component_move, components, design_paste, instances
 
-    source = _part(self, step["component"])
-    if step.get("new"):
-        made = instances.paste_new(source)
+    if step.get("from_design"):  # (copied in another open design: always an independent copy)
+        from fission180.ai.actions.document_actions import _find_design
+        from fission180.ai.executor import resolve
+
+        other = _find_design(step["from_design"])
+        source = resolve(other, step["component"], "component")
+        if not components.is_component(source):
+            raise BuildError("%s of %s is not a component" % (step["component"], other.Label))
+        try:
+            made = design_paste.paste(self.doc, [source], components.active_component(self.doc))[0]
+        except ValueError as exc:
+            raise BuildError("component_paste %r: %s" % (step["id"], exc))
+        source = made
     else:
-        made = instances.make_instance(source)
+        source = _part(self, step["component"])
+        made = (instances.paste_new if step.get("new") else instances.make_instance)(source)
     shift = App.Placement(
         App.Vector(step.get("dx", 0.0), step.get("dy", 0.0), step.get("dz", 0.0)),
         App.Rotation(),
@@ -162,7 +201,7 @@ def op_component_paste(self, step):
     self.doc.recompute()
     self.objects[step["id"]] = made
     self.ops[step["id"]] = "component"
-    _measure(self, [source, made])
+    _measure(self, [source, made] if made is not source else [made])
     return made
 
 
@@ -230,7 +269,7 @@ def shape(self):
         part = self.doc.getObject(name)
         if part is None:
             continue
-        for body in components.bodies_in(self.doc, part, recursive=True):
+        for body in components.present_bodies_in(self.doc, part, recursive=True):
             if bodies.has_solid(body):
                 solids.extend(bodies.global_shape(body).Solids)
     if not solids:

@@ -28,6 +28,8 @@ The logic that needs no Qt or FreeCAD (stores, recovery files, summaries) is ver
 """
 
 import os
+import shutil
+import tempfile
 import time
 
 import FreeCAD as App
@@ -37,6 +39,7 @@ from . import commands, design_save, dialog_enter, log, os_files, theme, ui_icon
 from . import versions as core
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
+from .number_box import WholeBox
 
 # Tests put a function() -> path here instead of the Data Panel's Upload file dialog.
 UPLOAD_PICKER = None
@@ -207,6 +210,10 @@ def version_on_close():
 
 def user_dir():
     return App.getUserAppDataDir()
+
+
+def saving_folder():
+    return os.path.join(user_dir(), "Fission180", "saving")
 
 
 def recovery_folder():
@@ -546,10 +553,9 @@ class SaveDialog(QtWidgets.QDialog):
                     self.message.setText(refusal)
                     return
                 target = os.path.join(os.path.dirname(path), new)
-                os_files.rename_folder(path, target)
+                rename_folder(path, target)
                 item.setText(0, new)
                 item.setData(0, QtCore.Qt.UserRole, target)
-                log("renamed the folder %s to %s" % (path, target))
             finally:
                 self.tree.blockSignals(False)
             self.message.setText("")
@@ -558,6 +564,7 @@ class SaveDialog(QtWidgets.QDialog):
             if _alive(panel_):
                 panel_.refresh()
         except Exception as exc:
+            item.setText(0, os.path.basename(item.data(0, QtCore.Qt.UserRole) or ""))
             self.message.setText("The folder could not be renamed: %s" % exc)
 
     def _fill_places(self, folder):
@@ -620,7 +627,7 @@ class SaveDialog(QtWidgets.QDialog):
 
     def accept(self):
         try:
-            name = core.clean_name(self.name.text())
+            name = core.typed_name(self.name.text())
             folder = self.location.text().strip()
             if not name:
                 self.message.setText("Give the design a name.")
@@ -858,6 +865,13 @@ def save_design(doc, after=None):
     if doc is None:
         commands.tell("Nothing to save: no design is open.")
         return
+    try:  # a component edited in place: its changes go to its own design first (Fusion)
+        from . import edit_in_place_ui
+
+        if not edit_in_place_ui.save_before(doc):
+            return  # (the reason was said)
+    except Exception as exc:
+        warn("save: Edit In Place: %s" % exc)
     older = version_of(doc)
     if older:
         path, number = older
@@ -987,6 +1001,8 @@ def _write_design(doc, path=None, note=None):
         big = False
     text = "Saving %s to %s" % (core.design_name(target), folder)
     changed = is_modified(doc)
+    if os.path.isfile(target):
+        _keep_what_is_there(target, remote)
     with vr_feedback.busy(note), save_progress.Window(text, big) as window:
 
         def runner(work):
@@ -999,8 +1015,9 @@ def _write_design(doc, path=None, note=None):
                 path,
                 remote=remote,
                 direct=_folder_key(target) in _direct,
-                scratch=os.path.join(user_dir(), "Fission180", "saving"),
+                scratch=saving_folder(),
                 runner=runner,
+                base=locations_ui.base_of(doc),
             )
         except Exception:
             set_modified(doc, changed)
@@ -1014,6 +1031,24 @@ def _write_design(doc, path=None, note=None):
     _saved_by_fission180(doc, saved.path)
     set_modified(doc, meanwhile)
     return saved
+
+
+def _keep_what_is_there(target, remote):
+    """The design file about to be written over becomes a version first when it is none yet: a
+    save whose version a crash cut off, a design another program or computer saved, a design made
+    before Fission 180. Never in the way of the save itself."""
+    try:
+        if _file_key(target) in _awaiting or not design_save.whole(target):
+            return
+        store = store_of(target)
+        if store.backend == "git":
+            info = None if remote else store.keep_unrecorded()
+        else:
+            info = store.keep_unrecorded(by_size=remote)
+        if info is not None:
+            log("%s as it was on the disk kept as %s" % (core.design_name(target), info.label))
+    except Exception as exc:
+        warn("keeping what is on the disk as a version: %s" % exc)
 
 
 def _save_broke_off(doc, path):
@@ -1036,6 +1071,7 @@ def _save_broke_off(doc, path):
 
 # design file -> its finished save, until its version is recorded
 _finished = {}
+_awaiting = set()  # design files just saved whose version is recorded in a moment
 
 
 def _file_key(path):
@@ -1225,6 +1261,26 @@ def save_version_now(doc, description=""):
     return True
 
 
+def save_hidden(doc, path, description=""):
+    """A design made out of sight (a component's Save Copy As) written to `path` as its version
+    1, or as the next version of the design it replaces; recorded before this returns: it is
+    closed next. True when it was saved; else the person was told why not."""
+    name = doc.Name
+    _record_now.add(name)
+    _pending[name] = description
+    try:
+        _write_design(doc, path, "Saving %s…" % core.design_name(path))
+    except Exception as exc:
+        warn("saving %s: %s" % (path, exc))
+        commands.tell("%s could not be saved: %s" % (core.design_name(path), exc))
+        return False
+    finally:
+        _record_now.discard(name)
+        _pending.pop(name, None)
+    _record(name, core.design_name(path), path, description)
+    return True
+
+
 def _free_now(doc_name):
     """The design is a file of its own now: no longer the older version, the read-only or the
     damaged file it was opened from."""
@@ -1264,6 +1320,7 @@ class _Watch:
             description = _pending.pop(doc.Name, "")
             milestone = _pending_milestone.pop(doc.Name, False)
             name, label = doc.Name, doc.Label
+            _awaiting.add(_file_key(filename))
             QtCore.QTimer.singleShot(
                 0, lambda: _record(name, label, filename, description, milestone)
             )
@@ -1295,6 +1352,7 @@ class _Watch:
 def _record(doc_name, label, path, description, milestone=False):
     """Record the version of a design just saved to `path` (a moment after the save)."""
     saved = _finished.pop(_file_key(path), None)
+    _awaiting.discard(_file_key(path))
     try:
         if description == RECOVERED_DESCRIPTION or doc_name in _recovered:
             key = _recovered.pop(doc_name, None)
@@ -1365,17 +1423,25 @@ def _check_links(doc_name):
         doc = _document(doc_name)
         if doc is None:
             return
+        if doc.Restoring or doc.Transacting:  # (a big design is still being read)
+            QtCore.QTimer.singleShot(300, lambda: _check_links(doc_name))
+            return
+        from . import design_insert
+
+        design_insert.settle(doc)  # (one that only moved to another folder is found by itself)
         broken = []
         for obj in doc.Objects:
             if obj.TypeId == "App::Link" and getattr(obj, "LinkedObject", None) is None:
                 broken.append(obj.Label)
-        from . import design_insert
-
         broken += design_insert.broken(doc)  # linked components (Insert Design)
+        from . import find_design_ui
+
+        if _has_views(doc) and find_design_ui.offer(doc) is not None:
+            return
         if broken:
             commands.tell(
-                "%d linked design(s) were not found (%s). Keep linked designs inside the "
-                "project folder and move the folder as a whole." % (len(broken), ", ".join(broken))
+                "%d linked design(s) were not found (%s). Right-click it in the browser > Find "
+                "Design to say where it is now." % (len(broken), ", ".join(broken))
             )
     except Exception as exc:
         warn("checking links: %s" % exc)
@@ -1601,13 +1667,24 @@ def set_milestone(path, info, on=True):
         return False
 
 
+def free_to_open(folder, path, name):
+    """Where in `folder` a read-only copy `name` of the design `path` is put to be opened: a
+    folder of that design (two projects can both hold a "Bracket": the second one's version 1
+    was put over the first's, and the first was shown for it), and a name no open design has."""
+    folder = os.path.join(folder, core.path_key(path))
+    os.makedirs(folder, exist_ok=True)
+    target = os.path.join(folder, name)
+    while doc_for_file(target) is not None:
+        target = os_files.free_name(target)
+    return target
+
+
 def open_version(path, info):
     """Open version `info` of the design read-only, in its own tab (a copy in the user
     folder). Save is blocked for it; Promote makes it the newest (Fusion's out-of-date
     design)."""
     try:
         dest = os.path.join(user_dir(), "Fission180", core.OPEN_FOLDER)
-        os.makedirs(dest, exist_ok=True)
         for name, (design, number) in list(_version_docs.items()):
             if (
                 core.same_path(design, path)
@@ -1619,7 +1696,9 @@ def open_version(path, info):
                     "%s of %s is already open (read-only)." % (info.label, core.design_name(path))
                 )
                 return App.getDocument(name)
-        file = store_of(path).extract(info, dest)
+        name = "%s %s%s" % (core.design_name(path), info.label, core.DESIGN_SUFFIX)
+        file = free_to_open(dest, path, name)
+        file = store_of(path).extract(info, os.path.dirname(file), os.path.basename(file))
         doc = App.openDocument(file)
         doc.Label = "%s %s" % (core.design_name(path), info.label)
         _version_docs[doc.Name] = (path, info.number)
@@ -1707,8 +1786,6 @@ def volume_of_file(path):
         if core.same_path(open_doc.FileName, path):
             if not is_modified(open_doc):
                 return _bodies_volume(open_doc)
-            import shutil
-            import tempfile
 
             copy_folder = tempfile.mkdtemp(prefix="fission180-volume-")
             copy = os.path.join(copy_folder, os.path.basename(path))
@@ -1736,7 +1813,6 @@ def volume_of_file(path):
             pass
         _restore_active(active)
         if copy_folder is not None:
-            import shutil
 
             shutil.rmtree(copy_folder, ignore_errors=True)
 
@@ -1827,7 +1903,7 @@ class CompareDialog(QtWidgets.QDialog):
                 volume = volume_of_file(file)
                 if volume is not None:
                     summary["volume"] = volume
-            rows = core.compare(summaries[0], summaries[1])
+            rows = _compared(*summaries)
             for file in files:
                 try:
                     os.remove(file)
@@ -1881,13 +1957,24 @@ class CompareFilesDialog(CompareDialog):
                 if volume is not None:
                     summary["volume"] = volume
                 summaries.append(summary)
-            return core.compare(summaries[0], summaries[1])
+            return _compared(*summaries)
         except Exception as exc:
             warn("compare: %s" % exc)
             return [("Could not compare", str(exc), "", False)]
 
 
+def _compared(first, second):
+    """core.compare with the volume in the design's units."""
+    from . import design_units, design_units_core
+
+    unit = design_units.length_unit()
+    return core.compare(first, second, unit, design_units_core.per_unit(unit))
+
+
 # -- recovery copies ----
+RETRY_MS = 10000  # a recovery copy put off because a command runs is tried again after this
+
+
 class Recovery:
     """Writes a recovery copy of every changed design every few minutes (Fusion: the
     recovery save interval, default 5 minutes, not while a command runs), keeps track of
@@ -1898,6 +1985,10 @@ class Recovery:
         self.folder = recovery_folder()
         self.timer = QtCore.QTimer()
         self.timer.timeout.connect(self.tick)
+        self.again = QtCore.QTimer()  # (a command was running: soon again, not in 5 minutes)
+        self.again.setSingleShot(True)
+        self.again.timeout.connect(self.tick)
+        self.told = set()  # designs whose copy could not be written: said once
         self.postponed = False
         self.written = 0  # copies written this session (tests read it)
         self._copied = {}  # design name -> self._epoch() when its last copy was written
@@ -1918,6 +2009,7 @@ class Recovery:
 
     def stop(self):
         self.timer.stop()
+        self.again.stop()
 
     def busy(self):
         """Fusion does not write a recovery copy while a command runs (its dialog is open).
@@ -1942,7 +2034,8 @@ class Recovery:
 
     def tick(self):
         try:
-            self.save_all(forced=False)
+            if self.save_all(forced=False) == -1 and self.timer.isActive():
+                self.again.start(min(RETRY_MS, self.timer.interval()))
         except Exception as exc:
             warn("recovery copy: %s" % exc)
 
@@ -2030,21 +2123,37 @@ class Recovery:
                 # (nothing in a design changes while FreeCAD writes it: only its save signals)
                 self._own_moves += doc_epoch.value() - before
             os_files.replace_file(tmp, copy)
-            core.write_recovery_sidecar(self.folder, key, doc.Label, doc.FileName, self.session)
+            self._sidecar(key, doc)
             self.written += 1
             try:
                 self._copied[doc.Name] = self._epoch()
             except Exception:
                 pass
+            self.told.discard(doc.Name)
             log("recovery copy of %s written" % doc.Label)
             return True
         except Exception as exc:
             warn("recovery copy of %s failed: %s" % (doc.Label, exc))
+            if doc.Name not in self.told:
+                # (the person counts on these copies: nobody reads the log)
+                self.told.add(doc.Name)
+                why = design_save.words(exc) if isinstance(exc, OSError) else exc
+                commands.tell(
+                    "No recovery copy of %s could be kept (%s): save it yourself (Ctrl+S)."
+                    % (doc.Label, str(why).rstrip(". "))
+                )
             try:
                 os.remove(tmp)
             except OSError:
                 pass
             return False
+
+    def _sidecar(self, key, doc):
+        from . import locations_ui
+
+        core.write_recovery_sidecar(
+            self.folder, key, doc.Label, doc.FileName, self.session, locations_ui.base_of(doc)
+        )
 
     def adopt(self, doc, stage):
         """The whole copy a failed save left on this computer (design_save.SaveError.stage)
@@ -2054,7 +2163,7 @@ class Recovery:
         try:
             os.makedirs(self.folder, exist_ok=True)
             core.atomic_copy(stage, copy)
-            core.write_recovery_sidecar(self.folder, key, doc.Label, doc.FileName, self.session)
+            self._sidecar(key, doc)
             return True
         except OSError as exc:
             warn("recovery copy of %s failed: %s" % (doc.Label, exc))
@@ -2087,7 +2196,12 @@ class Recovery:
         found = core.list_recovery(self.folder, other_than_session=self.session)
         for entry in found:
             pid = entry["session"].split("-")[0]
-            entry["live"] = pid.isdigit() and crashlog_core.pid_alive(pid)
+            entry["live"] = (
+                pid.isdigit()
+                and crashlog_core.pid_alive(pid)
+                and not crashlog_core.started_after(pid, _written(entry["copy"]))
+            )
+            entry["newer"] = _saved_since(entry)
         return found
 
     def crashed(self):
@@ -2117,6 +2231,24 @@ def _interval_words(ms):
     return "%d seconds" % seconds
 
 
+def _saved_since(entry):
+    """The design of a recovery copy was saved after the work in the copy began (Fission 180
+    went down right after a save, or another window or computer saved it since): the copy is
+    not simply the newest any more. (A network drive that does not answer: not known, False.)"""
+    from . import locations_core, locations_ui
+
+    path = entry["file_name"]
+    try:
+        if not path or not locations_ui.isdir_now(os.path.dirname(path)):
+            return False
+        if entry.get("base"):
+            return locations_core.changed_since(entry["base"], path)
+        saved = time.mktime(time.strptime(entry["saved"][:19], "%Y-%m-%dT%H:%M:%S"))
+        return _mtime(path) > saved + 1.0  # (a copy of a Fission 180 before this was noted)
+    except Exception:
+        return False
+
+
 class RecoverDialog(QtWidgets.QDialog):
     """ "Recover unsaved work?": the designs a crashed session left recovery copies of.
     Recover opens the ticked ones (saving puts them back into their own file); Delete
@@ -2144,11 +2276,19 @@ class RecoverDialog(QtWidgets.QDialog):
                 where += "; open in another Fission 180 window now"
             if not entry.get("whole", True):
                 where += "; damaged, only a part can be read"
+            if entry.get("newer"):
+                where += "; the design was saved again after this copy, on %s" % time.strftime(
+                    "%Y-%m-%d %H:%M", time.localtime(_mtime(entry["file_name"]))
+                )
             item = QtWidgets.QListWidgetItem(
                 "%s    (%s, %s)" % (entry["label"], core.pretty_time(entry["saved"]), where)
             )
             item.setFlags(item.flags() | QtCore.Qt.ItemIsUserCheckable)
-            item.setCheckState(QtCore.Qt.Unchecked if entry.get("live") else QtCore.Qt.Checked)
+            item.setCheckState(
+                QtCore.Qt.Unchecked
+                if entry.get("live") or entry.get("newer")
+                else QtCore.Qt.Checked
+            )
             item.setData(QtCore.Qt.UserRole, entry["key"])
             item.setToolTip(entry.get("copy", ""))
             self.list.addItem(item)
@@ -2190,16 +2330,55 @@ class RecoverDialog(QtWidgets.QDialog):
         self.done(2)
 
 
+def _copy_to_open(copy, original):
+    """The file to open for a recovery copy of the design `original`: (copy, False), or, when it
+    inserts or derives other designs, (a file of its own, True) whose links lead to them from
+    where that file is: they are kept relative to the design's own folder, and FreeCAD looked
+    for the others beside the recovery copies."""
+    if not original:
+        return copy, False
+    folder = None
+    try:
+        xml = core.read_design_xml(copy)
+        here = os.path.dirname(original)
+        if not core.link_targets(xml, here):
+            return copy, False
+        root = os.path.join(user_dir(), "Fission180", core.OPEN_FOLDER)
+        os.makedirs(root, exist_ok=True)
+        folder = tempfile.mkdtemp(prefix="recovered-", dir=root)
+        xml, changed = core.retarget_xml(xml, here, folder)
+        if changed:
+            file = os.path.join(folder, os.path.basename(original))
+            shutil.copyfile(copy, file)
+            core.write_design_xml(file, xml)
+            return file, True
+    except Exception as exc:
+        warn("the links of the recovery copy of %s: %s" % (original, exc))
+    if folder:
+        shutil.rmtree(folder, ignore_errors=True)
+    return copy, False
+
+
+def _written(path):
+    try:
+        return os.path.getmtime(path)
+    except OSError:
+        return 0.0
+
+
 def recover_entry(entry):
     """Open a recovery copy as the design it was made from: the file name points back at
     the design's own file (a never-saved design stays unsaved), it shows as changed, and
     the next Save writes it there as the newest version."""
     try:
-        doc = App.openDocument(entry["copy"])
         original = entry.get("file_name") or ""
+        file, moved = _copy_to_open(entry["copy"], original)
+        doc = App.openDocument(file)
         if original:
             try:
                 doc.FileName = original
+                if moved:
+                    design_save.follow_from(doc, os.path.dirname(file))
             except Exception as exc:
                 warn("could not point the recovered %s at %s: %s" % (entry["label"], original, exc))
         else:
@@ -2207,9 +2386,16 @@ def recover_entry(entry):
                 doc.FileName = ""
             except Exception:
                 pass
+        if moved:
+            shutil.rmtree(os.path.dirname(file), ignore_errors=True)
         doc.Label = entry["label"] or doc.Label
         _recovered[doc.Name] = entry["key"]
         _pending[doc.Name] = RECOVERED_DESCRIPTION
+        if original:
+            from . import locations_ui
+
+            if entry.get("base") or entry.get("newer"):
+                locations_ui.recovered(doc, entry.get("base"))
         set_modified(doc, True)
         try:
             Gui.SendMsgToActiveView("ViewFit")
@@ -2227,12 +2413,46 @@ def recover_entry(entry):
         return None
 
 
+def take_broken_off_saves():
+    """Fission 180 went down in the middle of a save: when the design had been written whole (to
+    its stage) but had not reached its place, that is the newest work there is: it becomes the
+    design's recovery copy. What such saves left beside the designs goes. Returns the labels."""
+    from . import crashlog_core
+
+    taken = []
+    for entry in design_save.broken_off(saving_folder(), crashlog_core.pid_alive):
+        try:
+            if entry["whole"] and entry["design"]:
+                folder = recovery_folder()
+                key = core.recovery_key("", entry["design"])
+                pid = core.recovery_session(folder, key).split("-")[0]
+                if os.path.exists(core.recovery_paths(folder, key)[0]) and pid != str(entry["pid"]):
+                    key += "-save"  # (another session's copy stays)
+                os.makedirs(folder, exist_ok=True)
+                core.atomic_copy(entry["stage"], core.recovery_paths(folder, key)[0])
+                core.write_recovery_sidecar(
+                    folder,
+                    key,
+                    entry["label"] or core.design_name(entry["design"]),
+                    entry["design"],
+                    "%s-save" % entry["pid"],
+                    entry["base"],
+                )
+                taken.append(entry["label"])
+                log("a save of %s was broken off: its work is a recovery copy" % entry["label"])
+            design_save.forget_broken_off(entry)
+        except Exception as exc:
+            warn("a save that was broken off: %s" % exc)
+    return taken
+
+
 def startup_check():
     """Once per session, when Fission 180 comes on: offer the recovery copies another session
     left behind (a crash; a clean save or close removes them)."""
     recovery = _state["recovery"]
-    if recovery is None:
-        return False
+    if recovery is None or os.environ.get("FISSION180_AI_RESTORE"):
+        return False  # (ai/window_safe.py brings the designs back first, then asks here)
+    take_broken_off_saves()
     entries = recovery.crashed()
     if not entries:
         log("no unsaved work to recover")
@@ -2362,13 +2582,53 @@ def _has_views(doc):
         return True
 
 
+def _place_root(path):
+    """The folder of the place a design is in (the project folder, Dropbox, the NAS)."""
+    from . import locations_core, locations_ui
+
+    place = locations_core.place_of(path, locations_ui.all_places())
+    return place["root"] if place is not None else project_folder()
+
+
+def users_searched(path):
+    """The folders whose designs may use `path`: its own place, and every place on this computer
+    (a design of a NAS or Dropbox place was moved without a word to those there that use it:
+    only the project folder was searched)."""
+    from . import locations_ui
+
+    own = _place_root(path)
+    found = [own]
+    for root in [project_folder()] + list(locations_ui.roots()):
+        if root and not any(core.same_path(root, f) for f in found):
+            if not locations_ui.is_remote(root) and os.path.isdir(root):
+                found.append(root)
+    return found
+
+
+def _git_here(path):
+    from . import locations_ui
+
+    return use_git() and locations_ui.git_allowed(path)
+
+
+def _users_text(path):
+    """The designs, open or not, that use the design (or a design of the folder) `path`."""
+    names = _open_referrers(path)
+    for other in core.referrers(path, users_searched(path)):
+        name = core.design_name(other)
+        if name not in names:
+            names.append(name)
+    shown = ", ".join(names[:6])
+    return names, shown + (" and %d more" % (len(names) - 6) if len(names) > 6 else "")
+
+
 def _open_referrers(path):
-    """Open designs that link to or derive from the design `path` (they must be closed
-    before it moves: their files are pointed at its new place)."""
+    """Open designs that link to or derive from the design `path`, or from one in the folder
+    `path` (they must be closed before it moves: their files are pointed at its new place)."""
     found = []
     for name in App.listDocuments():
         doc = App.getDocument(name)
-        if doc is None or not doc.FileName or core.same_path(doc.FileName, path):
+        if doc is None or not doc.FileName or core.inside(path, doc.FileName):
             continue
         try:
             targets = core.link_targets(
@@ -2376,7 +2636,7 @@ def _open_referrers(path):
             )
         except Exception:
             continue
-        if any(core.same_path(t, path) for t in targets):
+        if any(core.inside(path, t) for t in targets):
             found.append(doc.Label)
     return found
 
@@ -2409,9 +2669,10 @@ def move_design(path, folder):
         new, updated = core.move_design(
             path,
             folder,
-            project_folder(),
-            use_git(),
+            _place_root(path),
+            _git_here(path),
             os.path.join(user_dir(), "Fission180", "versions"),
+            users_searched(path),
         )
         where = os.path.basename(os.path.normpath(folder)) or folder
         log(
@@ -2445,6 +2706,22 @@ def move_design(path, folder):
         warn("move: %s" % exc)
         commands.tell("Could not move: %s" % exc)
         return None
+
+
+def rename_design(path, new_name):
+    """The design under another name, its versions and the designs that use it following. The new
+    path; raises StoreError with the reason."""
+    loaded = doc_for_file(path)
+    if loaded is not None and not _has_views(loaded) and not is_modified(loaded):
+        App.closeDocument(loaded.Name)  # (read for a link that is gone: not in use)
+    return core.rename_design(
+        path,
+        new_name,
+        _place_root(path),
+        _git_here(path),
+        users_searched(path),
+        os.path.join(user_dir(), "Fission180", "versions"),
+    )
 
 
 def copy_design(path, folder):
@@ -2508,6 +2785,7 @@ def delete_design(path, root=None, parent=None):
         trash = os.path.join(trash_root, core.TRASH_FOLDER)
         doc = doc_for_file(path)
         users = [] if cad else _open_referrers(path)
+        using, using_text = ([], "") if cad else _users_text(path)
         shown = doc is not None and _has_views(doc)
         lines = [
             "Move %s to the trash folder?" % name,
@@ -2517,15 +2795,11 @@ def delete_design(path, root=None, parent=None):
         if shown:
             lost = " and its unsaved changes are lost" if is_modified(doc) else ""
             lines += ["", "It is open: its tab will be closed%s." % lost]
-        if users:
+        if using:
             lines += [
                 "",
                 "%s use%s it: %s link to it will be broken."
-                % (
-                    ", ".join(users),
-                    "" if len(users) > 1 else "s",
-                    "their" if len(users) > 1 else "its",
-                ),
+                % (using_text, "" if len(using) > 1 else "s", "their" if len(using) > 1 else "its"),
             ]
         if not _ask_delete(parent, name, "\n".join(lines)):
             return None
@@ -2549,41 +2823,72 @@ def delete_design(path, root=None, parent=None):
 
 
 # -- whole folders (wave 7: the Data Panel's folder menu had Open and Rename only) ----
-def _open_in_folder(folder):
-    """The labels of the open designs whose file is in the folder."""
-    found = []
-    for name in App.listDocuments():
-        doc = App.getDocument(name)
-        if doc is not None and doc.FileName and core.inside(folder, doc.FileName):
-            found.append(doc.Label)
-    return found
-
-
 def _folder_in_use(folder, verb):
-    """True (and it is said) when the folder cannot be touched now: a design of it is open,
-    or an open design uses one of its designs."""
-    from . import data_panel_core as dp
+    """True (and it is said) when the folder cannot be touched now (_folder_refusal)."""
+    why = _folder_refusal(folder, verb)
+    if why:
+        commands.tell(why)
+    return bool(why)
 
+
+def _folder_refusal(folder, verb):
+    """Why the folder cannot be touched now, or "": a design of it is open, or an open design
+    uses one of its designs."""
     name = os.path.basename(os.path.normpath(folder))
-    opened = _open_in_folder(folder)
+    opened, unseen = [], []
+    for doc_name in App.listDocuments():
+        doc = App.getDocument(doc_name)
+        if doc.FileName and core.inside(folder, doc.FileName):
+            (opened if _has_views(doc) or is_modified(doc) else unseen).append(doc)
     if opened:
-        commands.tell(
-            "Close %s first: %s in %s."
-            % (", ".join(opened), "it is" if len(opened) == 1 else "they are", name)
+        labels = [doc.Label for doc in opened]
+        return "Close %s first: %s in %s." % (
+            ", ".join(labels),
+            "it is" if len(labels) == 1 else "they are",
+            name,
         )
-        return True
-    users = []
-    for design in dp.designs_under(folder):
-        for label in _open_referrers(design):
-            if label not in users:
-                users.append(label)
+    users = _open_referrers(folder)
     if users:
-        commands.tell(
-            "Close %s first: %s designs of %s, and %s needs them where they are."
-            % (", ".join(users), "it uses" if len(users) == 1 else "they use", name, verb)
+        return "Close %s first: %s designs of %s, and %s needs them where they are." % (
+            ", ".join(users),
+            "it uses" if len(users) == 1 else "they use",
+            name,
+            verb,
         )
-        return True
-    return False
+    for doc in unseen:  # (read for the links of a design that is closed by now: not in use)
+        App.closeDocument(doc.Name)
+    return ""
+
+
+def rename_folder(folder, target):
+    """The folder gets the name `target` (a path beside it): the designs elsewhere that use one of
+    its designs find it there, and the versions follow. Raises StoreError with the reason."""
+    why = _folder_refusal(folder, "renaming")
+    if why:
+        raise core.StoreError(why)
+    _moved, updated = _move_tree(folder, target)
+    log("renamed the folder %s to %s" % (folder, target))
+    if updated:
+        commands.tell(
+            "%s: %d other design%s now point%s to it."
+            % (
+                os.path.basename(target),
+                len(updated),
+                "" if len(updated) == 1 else "s",
+                "s" if len(updated) == 1 else "",
+            )
+        )
+
+
+def _move_tree(folder, target):
+    return core.move_tree(
+        folder,
+        target,
+        users_searched(folder),
+        _place_root(folder),
+        _git_here(folder),
+        os.path.join(user_dir(), "Fission180", "versions"),
+    )
 
 
 def move_folder(folder, target_parent):
@@ -2600,31 +2905,22 @@ def move_folder(folder, target_parent):
             return None
         if _folder_in_use(folder, "moving"):
             return None
-        plan = dp.tree_plan(folder, target_parent)
-        for made in plan["folders"]:
-            os.makedirs(made, exist_ok=True)
-        fallback = os.path.join(user_dir(), "Fission180", "versions")
-        updated = []
-        for design, there in plan["designs"]:
-            _new, changed = core.move_design(design, there, project_folder(), use_git(), fallback)
-            updated += [c for c in changed if c not in updated]
-        for source, target in plan["files"]:
-            os_files.move_path(source, target)
-        _remove_empty_tree(folder)
-        log("moved the folder %s to %s" % (folder, plan["root"]))
+        target = os.path.join(os.path.abspath(target_parent), name)
+        moved, updated = _move_tree(folder, target)
+        log("moved the folder %s to %s" % (folder, target))
         where = os.path.basename(os.path.normpath(target_parent)) or target_parent
         commands.tell(
             "%s moved to %s with %d design%s%s."
             % (
                 name,
                 where,
-                len(plan["designs"]),
-                "" if len(plan["designs"]) == 1 else "s",
+                len(moved),
+                "" if len(moved) == 1 else "s",
                 (" (%d other designs now point there)" % len(updated)) if updated else "",
             )
         )
         _refresh_views()
-        return plan["root"]
+        return target
     except core.StoreError as exc:
         log("folder move refused: %s" % exc)
         commands.tell("Could not move: %s" % exc)
@@ -2633,18 +2929,6 @@ def move_folder(folder, target_parent):
         warn("folder move: %s" % exc)
         commands.tell("Could not move: %s" % exc)
         return None
-
-
-def _remove_empty_tree(folder):
-    """Remove what a moved folder left behind: the folders, once nothing but emptied
-    version folders is in them. Anything else that is still there stays (never deleted)."""
-    for here, dirs, files in os.walk(folder, topdown=False):
-        if files:
-            continue
-        try:
-            os.rmdir(here)
-        except OSError:
-            pass
 
 
 def copy_folder(folder, target_parent):
@@ -2663,7 +2947,6 @@ def copy_folder(folder, target_parent):
         plan = dp.tree_plan(folder, target_parent, new_name)
         for made in plan["folders"]:
             os.makedirs(made, exist_ok=True)
-        import shutil
 
         for design, there in plan["designs"]:
             new = core.copy_design(design, there)
@@ -2728,6 +3011,13 @@ def delete_folder(folder, root=None, parent=None):
                 count,
                 "" if count == 1 else "s",
                 "es" if count == 1 else "",
+            )
+        using, using_text = _users_text(folder)
+        if using:
+            text += "\n\n%s use%s designs of it: %s links to them will be broken." % (
+                using_text,
+                "" if len(using) > 1 else "s",
+                "their" if len(using) > 1 else "its",
             )
         text += "\n\nYou can take it back from the trash of your computer."
         if not _ask_delete(parent, name, text):
@@ -2852,21 +3142,11 @@ def open_design(path):
         existing = doc_for_file(path)
         # (one read only in part for a design that has it inserted is read whole below)
         if existing is not None and not getattr(existing, "Partial", False):
-            _to_front(existing.Name)
-            try:  # once more after the menu that asked has closed and given the keyboard
-                # back to the tab it came from (which would take the active design back)
-                from .compat import QtCore
-
-                QtCore.QTimer.singleShot(0, lambda name=existing.Name: _to_front(name))
-            except Exception:
-                pass
-            gd = gui_doc(existing)
-            if gd is not None and gd.ActiveView is not None:
-                try:
-                    gd.ActiveView.setFocus()
-                except Exception:
-                    pass
+            _to_front(existing.Name)  # (its view gets the keyboard: drawing_ui.show_design)
             return existing
+        if not os.path.isfile(path):
+            commands.tell("%s is not there any more." % os.path.basename(path or "The design"))
+            return None
         from . import save_progress
 
         try:
@@ -3097,11 +3377,13 @@ def panel_visible():
 
 
 # -- Insert Design (a link to another design, by relative path) ----
-def insert_design(path=None):
+def insert_design(path=None, configuration=None):
     """Insert another design into the active one as a component linked to its file (Fusion's
     Insert into Current Design; FreeCAD stores the link by its path relative to this design,
     so a project folder moved as a whole keeps working), then place it (Fusion's Initial
-    Position: the Move dialog). The design must be saved first. design_insert does it."""
+    Position: the Move dialog). The design must be saved first. design_insert does it.
+    A configured design asks which configuration first (Select Configuration), unless
+    `configuration` (the id of its table's row) says it."""
     doc = _active_doc()
     if doc is None:
         doc = App.newDocument("Design")
@@ -3110,7 +3392,7 @@ def insert_design(path=None):
         return
     if not doc.FileName:
         commands.tell("Save the design first: a linked design is stored relative to this file.")
-        save_design(doc, after=lambda: insert_design(path))
+        save_design(doc, after=lambda: insert_design(path, configuration))
         return
     if path is None:
         try:
@@ -3128,6 +3410,7 @@ def insert_design(path=None):
     if not os.path.isfile(path):
         commands.tell("The design %s was not found." % path)
         return
+    opened = ""
     try:
         other = None
         for name in App.listDocuments():
@@ -3139,13 +3422,30 @@ def insert_design(path=None):
             # design links, is read whole)
             other = App.openDocument(path, True)
             _restore_active(doc.Name)
+            opened = other.Name
+        from . import configurations
+
+        table = configurations.load(other)
+        if table is not None and configuration is None:
+            from . import configurations_ui
+
+            configurations_ui.select_configuration(
+                other,
+                lambda row_id: insert_design(path, row_id),
+                cancelled=lambda: _close_hidden(opened, doc.Name) if opened else None,
+            )
+            return None
         # Fusion inserts the design as one linked component (help "Insert designs"), then
         # its Initial Position dialog places it.
         from . import components, design_insert, exchange_ui
 
         doc.openTransaction("Insert Design")
         try:
-            made = [design_insert.insert_linked(doc, other, components.active_component(doc))]
+            made = [
+                design_insert.insert_linked(
+                    doc, other, components.active_component(doc), configuration=configuration
+                )
+            ]
         except ValueError as exc:
             from . import transactions
 
@@ -3174,6 +3474,72 @@ def insert_design(path=None):
         warn("insert design failed: %s" % exc)
         commands.tell("The design could not be inserted: %s" % exc)
         return None
+
+
+def insert_designs(paths):
+    """Insert into Current Design with several cards selected: each design comes in as a component
+    linked to its file, side by side, in one undo step; then the Move dialog places them all (as
+    exchange_ui.insert_cad_files does with STEP files). A configured design shows its active
+    configuration. One design: insert_design. Returns the components."""
+    paths = [p for k, p in enumerate(paths) if p and p not in paths[:k]]
+    if len(paths) < 2:
+        return insert_design(*paths) if paths else None
+    doc = _active_doc() or App.newDocument("Design")
+    if version_of(doc):
+        commands.tell("This is an older version opened read-only: nothing can be inserted here.")
+        return None
+    if not doc.FileName:
+        commands.tell("Save the design first: a linked design is stored relative to this file.")
+        save_design(doc, after=lambda: insert_designs(paths))
+        return None
+    if not commands.finish_open_dialog():
+        return None
+    from . import components, design_insert, exchange_ui, transactions
+
+    others, refused = [], []
+    for path in paths:  # (all read before the undo step: opening a design would cut it short)
+        name = core.design_name(path)
+        try:
+            if core.same_path(path, doc.FileName):
+                raise ValueError("a design cannot be inserted into itself")
+            if not os.path.isfile(path):
+                raise ValueError("its file was not found")
+            other = next(
+                (d for d in App.listDocuments().values() if core.same_path(d.FileName, path)), None
+            )
+            if other is None or getattr(other, "Partial", False):
+                other = App.openDocument(path, True)
+                _restore_active(doc.Name)
+            others.append((name, other.Name))
+        except Exception as exc:
+            refused.append("%s: %s" % (name, exc))
+    made = []
+    try:
+        doc.openTransaction("Insert Designs")
+        parent = components.active_component(doc)
+        for name, other in others:
+            try:
+                made.append(design_insert.insert_linked(doc, App.getDocument(other), parent))
+            except ValueError as exc:
+                refused.append("%s: %s" % (name, exc))
+        doc.recompute()
+        exchange_ui.lay_side_by_side(made)
+        transactions.close(doc, abort=not made)
+        doc.recompute()
+    except Exception as exc:
+        try:
+            transactions.close(doc, abort=True)
+        except Exception:
+            pass
+        warn("insert designs failed: %s" % exc)
+        commands.tell("The designs could not be inserted: %s" % exc)
+        return None
+    log("inserted %d linked designs, %d refused" % (len(made), len(refused)))
+    text = "Inserted %d designs, each linked to its file: place them, then OK." % len(made)
+    commands.tell(" ".join(([text] if made else []) + ["Not inserted: %s." % r for r in refused]))
+    if made:
+        exchange_ui.place_after(doc.Name, [c.Name for c in made])
+    return made
 
 
 # -- a copy of another design (a card dragged from the Data Panel) ----
@@ -3516,10 +3882,14 @@ def _ask_named(name):
         ask_before_close(doc)
 
 
-def _ask_in_turn(names):
-    """Quitting: ask about each changed design in turn; when none was cancelled, quit."""
+def _ask_in_turn(names, then=None):
+    """Quitting: ask about each changed design in turn; when none was cancelled, quit.
+    `then` (Close All) is run instead of quitting."""
     names = [n for n in names if _document(n) is not None and is_modified(_document(n))]
     if not names:
+        if then is not None:
+            then()
+            return
         _state["quit_asked"] = True
         try:
             _main().close()
@@ -3529,11 +3899,45 @@ def _ask_in_turn(names):
 
     def after(closed):
         if closed:
-            _ask_in_turn(names[1:])
+            _ask_in_turn(names[1:], then)
         else:
-            log("quit cancelled: %s stays open" % names[0])
+            what = "quit" if then is None else "closing the designs"
+            log("%s cancelled: %s stays open" % (what, names[0]))
 
     ask_before_close(_document(names[0]), after)
+
+
+def close_all(keep=None):
+    """Close All: every open design closes the way its own tab does: changes become a version
+    by themselves (Automatic version on close) or Fission 180 asks (CloseDialog), one design
+    after the other; Cancel stops, and what is still open stays open. `keep`: the name of a
+    design that stays (Close Others). (FreeCAD's own Close All asked its own question.)"""
+    if design_save.saving() or not commands.finish_open_dialog():
+        return
+    names = [
+        n
+        for n in App.listDocuments()
+        if n != keep and _document(n) is not None and _has_views(_document(n))
+    ]
+    if not names:
+        commands.tell("No other design is open." if keep else "No design is open.")
+        return
+    ask = [n for n in names if not closing(_document(n))]
+
+    def close():
+        for name in names:
+            doc = _document(name)
+            if doc is not None and not is_modified(doc):
+                close_without_asking(doc)
+        if keep is not None:
+            return
+        for name in list(App.listDocuments()):  # read only for the links of those just closed
+            doc = _document(name)
+            if doc is None or not doc.FileName or _has_views(doc) or is_modified(doc):
+                continue
+            App.closeDocument(name)
+
+    _ask_in_turn(ask, close)
 
 
 def _watch_closes(*_args):
@@ -3554,7 +3958,35 @@ def _watch_closes(*_args):
         warn("close watch: %s" % exc)
 
 
+def _own_close_all():
+    """FreeCAD's File > Close All runs Fission 180's while Fission 180 is on: its menu entry
+    is rewired (the command itself is FreeCAD's C++ and cannot be replaced)."""
+    if _state.get("close_all_hooked"):
+        return
+    try:
+        for action in Gui.Command.get("Std_CloseAllWindows").getAction():
+            # (this form ends FreeCAD's own C++ connection too; action.triggered.disconnect()
+            # and action.disconnect(...) do not take it)
+            if not QtCore.QObject.disconnect(action, QtCore.SIGNAL("triggered(bool)"), None, None):
+                continue
+            action.triggered.connect(lambda _=False: _close_all_entry())
+            _state["close_all_hooked"] = True
+    except Exception as exc:
+        warn("Close All: %s" % exc)
+
+
+def _close_all_entry():
+    try:
+        if _state["on"]:
+            close_all()
+        else:
+            Gui.runCommand("Std_CloseAllWindows")
+    except Exception as exc:
+        warn("Close All: %s" % exc)
+
+
 def _install_close_watch():
+    _own_close_all()
     if _state.get("close_watch") is None:
         _state["close_watch"] = _CloseWatch()
     watch = _state["close_watch"]
@@ -3705,7 +4137,7 @@ def _linked_changed(doc, named):
         from . import design_insert
 
         for comp in design_insert.linked_components(doc):
-            if not design_insert.out_of_date(comp):
+            if design_insert.in_place(comp) or not design_insert.out_of_date(comp):
                 continue
             sources = [f.Source for f in design_insert.copy_features(comp) if f.Source]
             other = getattr(sources[0], "Document", None) if sources else None
@@ -3720,14 +4152,29 @@ def _linked_changed(doc, named):
     return found
 
 
-def get_latest(doc, kinds=("link", "derive")):
-    """Fusion's Get Latest: every inserted design saved again is read again (its links in
-    the design follow), every out-of-date Derive is updated. Returns how many."""
+def _take_linked(doc, other):
+    """Bring `doc`'s linked components that take the design `other` up to date: one undo step,
+    and bodies made or deleted there come and go here, as with Get Latest on the component in
+    the browser (design_insert.get_latest). False when only plain links use it."""
+    from . import design_insert
+
+    for comp in design_insert.linked_components(doc):
+        path = design_insert.source_path(comp)
+        if path and core.same_path(path, other.FileName):
+            design_insert.get_latest(comp)
+            return True
+    return False
+
+
+def get_latest(doc, kinds=("link", "derive"), only=None):
+    """Fusion's Get All Latest: every inserted design saved again is read again (its links in
+    the design follow), every out-of-date Derive is updated. `only`: the (kind, name) of one
+    reference (out_of_date), which alone is taken. Returns how many."""
     if doc is None:
         return 0
     count = 0
     for kind, name, _words in out_of_date(doc):
-        if kind not in kinds:
+        if kind not in kinds or (only is not None and (kind, name) != tuple(only)):
             continue
         try:
             if kind == "link":
@@ -3736,9 +4183,14 @@ def get_latest(doc, kinds=("link", "derive")):
                     continue
                 from . import design_insert
 
+                if _take_linked(doc, other):
+                    _taken_again(doc, other)
+                    count += 1
+                    log("got the latest %s" % other.FileName)
+                    continue
                 active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
                 try:
-                    other.restore()  # read from its file again; the links follow it
+                    design_insert._read_again(other)  # (the links follow it)
                 finally:
                     design_insert.keep_active(active)  # (restore() made it the active one)
                 for feature in _linked_copies(doc):
@@ -3805,15 +4257,34 @@ def out_of_date_icon(size=18):
     return QtGui.QIcon(pixmap)
 
 
+def _reference_name(doc, kind, name):
+    """What the menu calls one out-of-date reference (a name's & stays)."""
+    if kind == "derive":
+        master = doc.getObject(name)
+        text = master.Label if master is not None else name
+    else:
+        other = _document(name)
+        text = core.design_name(other.FileName) if other is not None else name
+    return str(text).replace("&", "&&")
+
+
 def out_of_date_menu(menu, doc):
     """Fill the application bar's Out-of-Date menu for `doc` (ribbon_ui calls this)."""
     items = out_of_date(doc)
-    for kind, _name, words in items:
+    for _kind, _name, words in items:
         action = menu.addAction(str(words).replace("&", "&&"))  # (a name's & stays)
         action.setEnabled(False)
     menu.addSeparator()
-    if any(kind in ("link", "derive") for kind, _n, _w in items):
-        latest = menu.addAction("Get Latest")
+    takeable = [(kind, name) for kind, name, _w in items if kind in ("link", "derive")]
+    if len(takeable) > 1:  # each by itself, then all of them (Fusion's Get All Latest)
+        for kind, name in takeable:
+            one = menu.addAction("Get Latest: %s" % _reference_name(doc, kind, name))
+            one.setObjectName("Fission180GetLatestOne")
+            one.triggered.connect(
+                lambda _=False, ref=(kind, name): _safe(lambda: get_latest(doc, only=ref))()
+            )
+    if takeable:
+        latest = menu.addAction("Get All Latest" if len(takeable) > 1 else "Get Latest")
         latest.setObjectName("Fission180GetLatest")
         latest.triggered.connect(lambda: _safe(lambda: get_latest(doc))())
     if any(kind == "version" for kind, _n, _w in items):
@@ -3843,7 +4314,7 @@ class SettingsDialog(QtWidgets.QDialog):
         row.addWidget(self.folder, 1)
         row.addWidget(browse)
         form.addRow("Project folder", row)
-        self.minutes = QtWidgets.QSpinBox()
+        self.minutes = WholeBox()
         self.minutes.setObjectName("Fission180SettingsMinutes")
         self.minutes.setRange(core.MIN_AUTOSAVE_MINUTES, core.MAX_AUTOSAVE_MINUTES)
         self.minutes.setValue(autosave_minutes())
@@ -4009,6 +4480,18 @@ class _Command:
         raise NotImplementedError
 
 
+class CloseAllCommand(_Command):
+    title = "Close All"
+    tip = "Close every open design; changes are kept as versions, or you are asked"
+    icon = "document"
+
+    def IsActive(self):
+        return bool(App.listDocuments())
+
+    def run(self):
+        close_all()
+
+
 class SaveCommand(_Command):
     title = "Save"
     tip = "Save the design as the next version (Ctrl+S)"
@@ -4117,6 +4600,20 @@ class RecoverDocumentsCommand(_Command):
         recover_documents()
 
 
+class FindDesignCommand(_Command):
+    title = "Find Design"
+    tip = "Designs this one uses that are not where they were: say where they are now"
+
+    def run(self):
+        from . import find_design_ui
+
+        doc = _active_doc()
+        if doc is None:
+            commands.tell("Open a design first.")
+            return
+        find_design_ui.offer(doc, always=True)
+
+
 class DataPanelCommand(_Command):
     title = "Data Panel"
     tip = "Show or hide the project folder's designs (Ctrl+Alt+P)"
@@ -4149,9 +4646,11 @@ class FilesSettingsCommand(_Command):
 COMMANDS = {
     "Fission180_Save": SaveCommand,
     "Fission180_SaveAs": SaveAsCommand,
+    "Fission180_CloseAll": CloseAllCommand,
     "Fission180_RecoverySaveNow": RecoverySaveNowCommand,
     "Fission180_VersionHistory": VersionHistoryCommand,
     "Fission180_RecoverDocuments": RecoverDocumentsCommand,
+    "Fission180_FindDesign": FindDesignCommand,
     "Fission180_DataPanel": DataPanelCommand,
     "Fission180_InsertDesign": InsertDesignCommand,
     "Fission180_FilesSettings": FilesSettingsCommand,

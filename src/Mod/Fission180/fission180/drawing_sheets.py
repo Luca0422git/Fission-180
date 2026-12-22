@@ -14,8 +14,9 @@ is each sheet's own (its first base view).
 
 import os
 
+import FreeCAD as App
 
-from . import drawing
+from . import drawing, drawing_settings
 from . import log, warn
 
 SHEET_TYPE = "DrawingSheet"
@@ -129,6 +130,7 @@ def add_sheet(page, index=None):
         label=page_label(main, name),
         contents=drawing._get(main, "Fission180Contents", ""),
         layout=drawing.layout_of(page),
+        settings=drawing_settings.settings(page),
     )
     drawing._mark(new, SHEET_TYPE)
     drawing._add(new, "App::PropertyString", "Fission180DrawingOf", main.Name)
@@ -174,13 +176,15 @@ def set_sheet_settings(page, standard=None, sheet=None):
     title_block = bool(drawing._get(page, "Fission180TitleBlock", True))
     if template is not None:
         template.Template = drawing.template_file(
-            standard, sheet, title_block, drawing.layout_of(page)
+            standard,
+            sheet,
+            title_block,
+            drawing.layout_of(page),
+            drawing_settings.projection_for(page, standard),
         )
     page.Fission180Standard = standard
     page.Fission180Sheet = sheet
-    if page.ProjectionType != drawing.core.projection_of(standard):
-        page.ProjectionType = drawing.core.projection_of(standard)
-        _swap_projected(page)
+    set_projection(page, drawing_settings.projection_for(page, standard), False)
     if texts:
         drawing.set_title(page, texts, by_hand=False)
     drawing.refresh_title(page)
@@ -231,6 +235,29 @@ def _keep_in_corner(page, old, new):
     corner = list(drawing._get(table, "Fission180Corner", []) or [])
     if len(corner) == 2 and abs(corner[0] - old[0]) < 1e-6 and abs(corner[1] - old[1]) < 1e-6:
         drawing_revisions.move_corner(table, new[0] - old[0], new[1] - old[1])
+
+
+def set_projection(page, projection, template=True):
+    """First or third angle for one sheet: its symbol in the title block, and each projected
+    view on its side. True when it changed."""
+    if page.ProjectionType == projection:
+        return False
+    page.ProjectionType = projection
+    holder = drawing._get(page, "Template", None)
+    if template and holder is not None:
+        texts = drawing.title(page)
+        holder.Template = drawing.template_file(
+            drawing.standard_of(page),
+            drawing.sheet_of(page),
+            bool(drawing._get(page, "Fission180TitleBlock", True)),
+            drawing.layout_of(page),
+            projection,
+        )
+        if texts:
+            drawing.set_title(page, texts, by_hand=False)
+        drawing.refresh_title(page)
+    _swap_projected(page)
+    return True
 
 
 def _swap_projected(page):
@@ -286,6 +313,9 @@ def _promote(new_main, old_main):
     drawing._add(new_main, "App::PropertyString", "Fission180DrawingOf", "")
     drawing._add(new_main, "App::PropertyStringList", "Fission180TitleEdits", edits)
     drawing._add(new_main, "App::PropertyString", "Fission180Contents", contents)
+    if drawing._get(old_main, drawing_settings.PROP, ""):
+        shared = getattr(old_main, drawing_settings.PROP)
+        drawing._add(new_main, "App::PropertyString", drawing_settings.PROP, shared)
     for page in order:
         if page is not new_main:
             drawing._add(page, "App::PropertyString", "Fission180DrawingOf", new_main.Name)
@@ -337,7 +367,64 @@ def set_title_everywhere(page, values):
         drawing.set_title(sheet, values, by_hand=True)
 
 
+LOGO_PIXELS = 1200  # a bigger picture is made smaller: a logo is a few centimetres wide
+
+
+def logo_from(path):
+    """A picture file as a drawing's logo (drawing_core.logo_of): a PNG or JPEG of a fair size as
+    it is, else drawn into a PNG (a TIFF, an SVG, a photo of 6000 pixels). Raises ValueError or
+    OSError with what is wrong."""
+    with open(path, "rb") as handle:
+        raw = handle.read(40_000_000)
+    size = drawing.core.picture_size(raw)
+    if not size or max(size) > LOGO_PIXELS:
+        from PySide import QtCore, QtGui
+
+        reader = QtGui.QImageReader(path)
+        reader.setAutoTransform(True)
+        full = reader.size()
+        if full.isValid() and (max(full.width(), full.height()) > LOGO_PIXELS or not size):
+            reader.setScaledSize(full.scaled(LOGO_PIXELS, LOGO_PIXELS, QtCore.Qt.KeepAspectRatio))
+        image = reader.read()
+        if image.isNull():
+            raise ValueError("That file is not a picture that can be read: %s" % reader.errorString())
+        data = QtCore.QBuffer()
+        data.open(QtCore.QIODevice.WriteOnly)
+        image.save(data, "PNG")
+        raw = bytes(data.data())
+    return drawing.core.logo_of(raw)
+
+
+def set_logo(page, logo):
+    """The drawing's logo (drawing_core.logo_of; None: none) in every sheet's title block. A block
+    that has no field for one gets it on its left (Title Block Layout moves it)."""
+    for sheet in sheets(page):
+        if not drawing._get(sheet, "Fission180TitleBlock", True):
+            continue
+        try:
+            layout = drawing.core.with_logo(drawing.layout_of(sheet), logo)
+        except ValueError as exc:
+            raise SheetError(str(exc))
+        plain = layout == drawing.core.clean_layout(drawing.core.default_layout())
+        drawing.set_layout(sheet, None if plain else layout)
+
+
 # ------------------------------------------------------------------ export
+def caught_up(pages):
+    """Before sheets go to a file or a printer: the dimensions on the edges they measure and their
+    texts beside them (with the window that look comes up to 1.5 s after a change)."""
+    from . import drawing_track
+
+    for sheet in pages:
+        try:
+            for obj in drawing.annotations(sheet):
+                if obj.TypeId == drawing.DIMENSION and obj.References2D:
+                    obj.recompute()
+            drawing_track.follow_page(sheet)
+        except Exception as exc:
+            warn("dimensions of %s: %s" % (sheet.Label, exc))
+
+
 def export_pdf(page, path, which="all"):
     """Fusion's Export PDF: all sheets in one PDF (which="all") or the given sheet, each
     page its sheet's size, with layers, searchable text, links and metadata
@@ -345,6 +432,11 @@ def export_pdf(page, path, which="all"):
     from . import drawing_pdf_export
 
     pages = sheets(page) if which == "all" else [page]
+    caught_up(pages)
+    if not App.GuiUp:  # (TechDraw prints from its window only)
+        from . import drawing_pdf_plain
+
+        return drawing_pdf_plain.export(pages, path)
     return drawing_pdf_export.export(pages, path)
 
 
@@ -378,6 +470,7 @@ def _safe(name):
 
 def export_dxf(page, path, which="all"):
     written = []
+    caught_up(sheets(page) if which == "all" else [page])
     for sheet, target in dxf_paths(page, path, which):
         drawing.export_dxf(sheet, target)
         written.append(target)

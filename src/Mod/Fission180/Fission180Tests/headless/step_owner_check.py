@@ -19,6 +19,11 @@ step_home, timeline_ops.hidden_for):
 5 Saved and opened again: the owner is kept, the timeline lists it the same way.
 6 A step saved before (no owner) stays its body's component's; a deleted owner gives the
   step back to its body's component.
+7 Deleting the component whose timeline lists a step on another component's body deletes
+  that step too (Fusion deletes a component's features), in the same undo step.
+8 The same component with a pasted copy: the copy takes the component over, so the step stays
+  and is listed under the copy; also when the component goes with the assembly around it while
+  its copy stays outside. Deleting the last one takes the step.
 """
 
 import os
@@ -199,7 +204,98 @@ def main():
         setattr(f_b, components.OWNER, "NoSuchComponent")
         _print(_home_label(f_b) == "B", "6 an owner that is gone: its body's component",
                _home_label(f_b))
+    # 7 -- deleting the component that lists a step on another component's body
+    _deleting(doc)
+    _taken_over(doc)
     print("step owner check done %d" % _count[0], flush=True)
+
+
+def _deleting(doc):
+    """7: E (a component of its own) makes a fillet on B's block; deleting E takes the
+    fillet with it (one undo step: Undo brings both back, the fillet still E's)."""
+    doc.UndoMode = 1
+    b_body = doc.getObject("BPad").getParentGeoFeatureGroup()
+    e = components.new_component(doc, "E")
+    _block(doc, "E", e, 200)
+    doc.recompute()
+    before = b_body.Shape.Volume
+    since = components.last_id(doc)
+    doc.openTransaction("Fillet by E")
+    tip = b_body.Tip
+    f = _fillet(b_body, tip, "FilletByE")
+    f.Base = (tip, ["Edge3"])
+    doc.recompute()
+    components.claim_steps(doc, since, e)
+    doc.commitTransaction()
+    name = f.Name
+    rounded = b_body.Shape.Volume
+    _print(rounded < before - 0.01, "7 E's fillet rounds B's block", (before, rounded))
+    _print([o.Name for o in components.owned_elsewhere(doc, e)] == [name],
+           "7 E lists the fillet as its step on another body")
+    components.remove(doc, e)
+    _print(doc.getObject(name) is None, "7 deleting E takes its fillet on B's body")
+    _print(abs(b_body.Shape.Volume - before) < 1e-6, "7 B's block as before E's fillet",
+           (b_body.Shape.Volume, before))
+    _print(b_body.Tip is tip, "7 B's body ends where it did", b_body.Tip and b_body.Tip.Name)
+    doc.undo()
+    doc.recompute()
+    back = doc.getObject(name)
+    _print(back is not None and doc.getObjectsByLabel("E") != [],
+           "7 one Undo brings E and its fillet back")
+    if back is not None:
+        _print(_home_label(back) == "E", "7 still E's step", _home_label(back))
+        _print(abs(b_body.Shape.Volume - rounded) < 1e-6, "7 B's block rounded again",
+               b_body.Shape.Volume)
+
+
+def _taken_over(doc):
+    """8: who the step belongs to when the component it was made with is deleted."""
+    from fission180 import instances
+
+    b_body = doc.getObject("BPad").getParentGeoFeatureGroup()
+    plain = b_body.Shape.Volume
+
+    def step_by(part, label):
+        since = components.last_id(doc)
+        doc.openTransaction("Fillet by " + label)
+        tip = b_body.Tip
+        f = _fillet(b_body, tip, "FilletBy" + label)
+        f.Base = (tip, ["Edge3"])
+        doc.recompute()
+        components.claim_steps(doc, since, part)
+        doc.commitTransaction()
+        return f
+
+    for what, nested in (("the component", False), ("the assembly around it", True)):
+        outer = components.new_component(doc, "Around") if nested else None
+        g = components.new_component(doc, "G", parent=outer)
+        _block(doc, "G%d" % nested, g, 300)
+        doc.recompute()
+        copy = instances.make_instance(g, parent=None, placement=App.Placement(V(0, 90, 0), App.Rotation()))
+        doc.recompute()
+        f = step_by(g, "G%d" % nested)
+        name, kept = f.Name, b_body.Shape.Volume
+        components.remove(doc, outer if nested else g)
+        f = doc.getObject(name)
+        what = "8 %s deleted, its copy stays: " % what
+        _print(f is not None and abs(b_body.Shape.Volume - kept) < 1e-6, what + "the fillet too",
+               b_body.Shape.Volume)
+        _print(f is not None and components.step_home(f) is copy, what + "it is the copy's now",
+               f and _home_label(f))
+        components.remove(doc, copy)
+        _print(doc.getObject(name) is None and abs(b_body.Shape.Volume - plain) < 1e-6,
+               what + "it goes with the last one", (b_body.Shape.Volume, plain))
+        doc.undo()
+        doc.undo()
+        doc.recompute()
+        f = doc.getObject(name)
+        _print(f is not None and _home_label(f) == "G", what + "two Undos: G's again",
+               f and _home_label(f))
+        doc.redo()
+        doc.redo()
+        doc.recompute()
+        _print(doc.getObject(name) is None and abs(b_body.Shape.Volume - plain) < 1e-6,
+               what + "two Redos: gone again", (b_body.Shape.Volume, plain))
 
 
 if __name__ == "__main__":

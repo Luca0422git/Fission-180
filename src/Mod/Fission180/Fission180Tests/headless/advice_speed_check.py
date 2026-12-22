@@ -55,23 +55,23 @@ def _tray():
     return outer.cut(inner).cut(Part.makeCompound(holes))
 
 
-def _differences(a, b, path=""):
+def _differences(a, b, path="", near=1e-9):
     if isinstance(a, dict):
         if set(a) != set(b):
             return ["%s: keys %s" % (path, sorted(set(a) ^ set(b))[:4])]
         out = []
         for k in a:
-            out += _differences(a[k], b[k], path + "/" + k)
+            out += _differences(a[k], b[k], path + "/" + k, near)
         return out
     if isinstance(a, list):
         if len(a) != len(b):
             return ["%s: %d vs %d items" % (path, len(a), len(b))]
         out = []
         for i, (x, y) in enumerate(zip(a, b)):
-            out += _differences(x, y, "%s[%d]" % (path, i))
+            out += _differences(x, y, "%s[%d]" % (path, i), near)
         return out
     if isinstance(a, float) and isinstance(b, float):
-        return [] if abs(a - b) <= 1e-9 else ["%s: %r vs %r" % (path, a, b)]
+        return [] if abs(a - b) <= near else ["%s: %r vs %r" % (path, a, b)]
     return [] if a == b else ["%s: %r vs %r" % (path, a, b)]
 
 
@@ -153,6 +153,27 @@ def main():
         _print(len(calls) == 3, "a changed rule checks the body again")
         pa.measure_cached(body, moved, thin, pull, checks[:2])
         _print(len(calls) == 4, "other checks check the body again")
+        # one of several equal bodies is measured, the others take its results moved along
+        del calls[:]
+        known = {}
+        pa.measure_like(shape, rule, pull, checks, known)
+        aside = shape.copy()
+        aside.translate(App.Vector(130.7, -41.3, 12.9))
+        took = pa.measure_like(aside, rule, pull, checks, known)
+        _print(len(calls) == 1, "a body like one before it is not measured again")
+        itself = json.loads(json.dumps(real(aside, rule, pull, checks)))
+        ends = _differences(itself["faces"]["Face1"], took["faces"]["Face1"], near=1.01e-4)
+        for data in (itself, took):  # (where a big face is read hangs on its triangles, which
+            for entry in data["faces"].values():  # turn out otherwise at another place)
+                entry.pop("samples")
+        diff = ends + _differences(itself, took, near=1e-3)
+        _print(not diff, "...and has the results it would have had itself %s" % diff[:3])
+        turned = shape.copy()
+        turned.rotate(App.Vector(), App.Vector(1, 0, 0), 90)
+        pa.measure_like(turned, rule, pull, checks, known)
+        _print(len(calls) == 2, "a turned one is measured itself")
+        pa.measure_like(aside, thin, pull, checks, known)
+        _print(len(calls) == 3, "one with another rule is measured itself")
     finally:
         pa.measure_shape = real
         pa.forget(doc)

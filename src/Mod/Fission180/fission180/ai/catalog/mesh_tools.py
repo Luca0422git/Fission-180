@@ -11,13 +11,14 @@ each dialog adds; insert.py, Convert Mesh), in fission180/ai/actions/mesh_action
                           Reverse Normal, Erase and Fill, Delete Faces, Direct Edit
     tessellate            CREATE > Tessellate: a mesh body from a solid body
     mesh_section_sketch   CREATE > Create Mesh Section Sketch
+    fit_mesh_section      SKETCH > CREATE > Fit Curves to Mesh Section
 
 CREATE > Insert Mesh is import_file (history_tools). Faces of a mesh are named with a face
 pick (MESH_FACES below), never by a triangle's number. Pure Python (the MCP server imports it).
 """
 
 from . import registry
-from .kit import array, boolean, enum, integer, number, obj, positive, schema, string
+from .kit import array, boolean, enum, integer, number, numbers, obj, positive, schema, string
 from .registry import define, example
 
 # The MESH tab's own category, entered here so the shared lists stay untouched (rebuild_tools
@@ -334,6 +335,7 @@ MODIFY_KINDS = (
     "plane_cut",
     "shell",
     "smooth",
+    "move",
     "combine",
     "separate",
     "reverse_normal",
@@ -348,11 +350,14 @@ _MODIFY_KEYS = {
         "shape_preservation",
         "preserve_sharp_edges",
         "preserve_boundaries",
+        "groups",
+        "faces",
     ),
-    "reduce": ("target", "tolerance", "proportion", "face_count", "reduce_type"),
+    "reduce": ("target", "tolerance", "proportion", "face_count", "reduce_type", "groups", "faces"),
     "plane_cut": ("plane", "distance", "angle_x", "angle_y", "cut_type", "fill", "flip"),
     "shell": ("thickness",),
     "smooth": ("smoothness", "groups", "faces"),
+    "move": ("offset", "rotate", "faces", "side", "center", "ground", "keep_body"),
     "combine": ("tools", "operation", "keep_tools"),
     "separate": ("separate_type", "groups", "faces", "keep_body"),
     "reverse_normal": ("groups", "faces"),
@@ -388,6 +393,11 @@ def _extra_modify(args, problems):
     if kind == "separate" and args.get("separate_type") == "select_face_groups":
         if "groups" not in args and "faces" not in args:
             problems.append("separate select_face_groups needs groups (or faces in them)")
+    if kind == "move":
+        if not any(args.get(k) for k in ("offset", "rotate", "faces", "side", "center", "ground")):
+            problems.append("move needs offset, rotate, faces, side, center or ground")
+        if "side" in args:
+            problems += pick_problems(args["side"], "side")
     if "groups" in args and "faces" in args:
         problems.append("give groups or faces, not both")
     if kind == "direct_edit":
@@ -399,8 +409,8 @@ def _extra_modify(args, problems):
             if not isinstance(edit, dict):
                 problems.append("%s must be an object" % where)
                 continue
-            if edit.get("op") == "move" and "distance" not in edit:
-                problems.append("%s: move needs distance (mm)" % where)
+            if edit.get("op") == "move" and "distance" not in edit and "angle" not in edit:
+                problems.append("%s: move needs distance (mm) or angle (degrees)" % where)
             problems += pick_problems(edit.get("faces"), where + ".faces")
 
 
@@ -410,6 +420,7 @@ _EDIT = obj(
         "faces": {"type": "object", "description": "the faces (a face pick, see faces)"},
         "direction": enum(("normal", "x", "y", "z"), "move: along the faces' normal or an axis"),
         "distance": number("move: mm"),
+        "angle": number("move: degrees turned about the direction, through the faces' middle"),
         "smoothness": number("smooth: 0..1", minimum=0, maximum=1),
         "fill": enum(("uniform", "minimal"), "erase_fill: how the gap is closed"),
         "density": number("erase_fill uniform: 0 coarse .. 1 fine", minimum=0, maximum=1),
@@ -421,19 +432,19 @@ define(
     "mesh_modify",
     "Modify mesh",
     "mesh",
-    "MESH > MODIFY > Remesh, Reduce, Plane Cut, Shell, Smooth, Combine, Separate, Reverse "
+    "MESH > MODIFY > Remesh, Reduce, Plane Cut, Shell, Smooth, Move/Copy, Combine, Separate, Reverse "
     "Normal, Direct Edit, Erase and Fill, Delete Faces",
-    "Change a mesh body as a MODIFY dialog does (one undo and timeline step; the body keeps "
-    "its name). kind remesh (density 0..1); reduce (target tolerance mm | proportion % kept | "
+    "Change a mesh body as a MODIFY dialog does (one undo and timeline step). kind remesh (density 0..1); reduce (target tolerance mm | proportion % kept | "
     "face_count: before a slow convert); plane_cut (plane XY | XZ | YZ or a construction "
     "plane, moved distance mm, tilted angle_x / angle_y; trim removes the side its normal "
     "points to, XY +Z, XZ -Y, YZ +X, flip the other; split_body; split_faces; fill uniform "
     "| minimal | no_fill closes the cut or not); shell (thickness mm); "
-    "smooth (scans: it rounds a CAD part's edges); combine (tools; join | cut | intersect | "
-    "merge; exact at any size, touching or not; bodies must be closed); separate; "
+    "smooth (scans; rounds edges); move (a scan square: faces, a flat area, on the "
+    "ground, side to X or Y; rotate, center, ground, offset); combine (tools; join | cut | intersect | "
+    "merge; exact, touching or not; closed bodies); separate; "
     "reverse_normal; erase_and_fill / delete_faces (faces); direct_edit (edits: delete, "
-    "erase_fill, group, reverse, move, smooth). groups / faces limit smooth, reverse_normal, "
-    "separate. Answers triangles, closed or not, time.",
+    "erase_fill, group, reverse, move, smooth). groups / faces limit remesh, reduce, smooth, "
+    "reverse_normal, separate. Answers triangles, closed, time.",
     schema(
         {
             "kind": enum(MODIFY_KINDS),
@@ -464,6 +475,11 @@ define(
             "flip": boolean("plane_cut: remove the other side", default=False),
             "thickness": positive("shell: wall thickness (mm)"),
             "smoothness": number("smooth: 0..1", minimum=0, maximum=1),
+            "offset": numbers(3, "move: [x, y, z] mm"),
+            "rotate": numbers(3, "move: degrees about X, then Y, then Z"),
+            "side": {"type": "object", "description": "move: a flat side to face X or Y (a face pick)"},
+            "center": boolean("move: its middle over the origin", default=False),
+            "ground": boolean("move: its lowest point on Z 0", default=False),
             "tools": array(string(), "combine: the other mesh bodies' ids", 1),
             "operation": enum(("join", "cut", "intersect", "merge"), "combine", default="join"),
             "keep_tools": boolean("combine: keep the tool bodies", default=False),
@@ -472,11 +488,11 @@ define(
                 "separate",
                 default="mesh_shells",
             ),
-            "keep_body": boolean("separate: keep the original body too", default=False),
+            "keep_body": boolean("separate / move: keep the original body too", default=False),
             "groups": array(
-                integer(minimum=0), "smooth / reverse_normal / separate: face groups", 1
+                integer(minimum=0), "remesh / reduce / smooth / reverse_normal / separate: face groups", 1
             ),
-            "faces": _faces("the faces (erase_and_fill, delete_faces; or the groups they are in)"),
+            "faces": _faces("the faces (erase_and_fill, delete_faces, move; or the groups they are in)"),
             "edits": array(_EDIT, "direct_edit: the edits, in order", 1),
         },
         ["kind"],
@@ -489,6 +505,7 @@ define(
             "plane_cut": "Plane Cut",
             "shell": "Shell",
             "smooth": "Smooth",
+            "move": "Move",
             "combine": "Combine",
             "separate": "Separate",
             "reverse_normal": "Reverse Normal",
@@ -581,9 +598,8 @@ define(
     "Make a sketch of where a plane cuts a mesh body (Create Mesh Section Sketch). Fixed "
     "lines in a new sketch of the active body (made if there is none), on plane XY | "
     "XZ | YZ (or a construction plane's id) moved distance mm along its normal. Use it to "
-    "trace a mesh's outline for a rebuild by hand: then redraw the outline with add_to_sketch "
-    "lines, arcs and circles (a few clean curves, never the section's hundreds of segments) "
-    "and extrude that. Answers the section's loops and segments and their box.",
+    "rebuild a mesh by hand: then fit_mesh_section puts a few clean lines, arcs and circles on "
+    "the outline (never extrude the section's hundreds of segments) and extrude that. Answers the section's loops and segments and their box.",
     schema(
         {
             "body": string(MESH_BODY),
@@ -597,5 +613,41 @@ define(
     examples=[
         example({"plane": "XY", "distance": 2.5}, "the outline 2.5 mm up the only mesh body"),
         example({"body": "MeshBody", "plane": "XZ", "name": "Side section"}, "a side section"),
+    ],
+)
+
+
+# -- fit_mesh_section -------------------------------------------------------------------------
+FIT_TYPES = ("lines_and_arcs", "circle", "ellipse", "closed_spline")
+define(
+    "fit_mesh_section",
+    "Fit curves to mesh section",
+    "mesh",
+    "SKETCH > CREATE > Fit Curves to Mesh Section",
+    "Put real curves on the section lines of a sketch made by mesh_section_sketch (Fit Curves "
+    "to Mesh Section): the fewest lines, arcs and circles within tolerance, joined end to end, "
+    "or one circle, ellipse or closed spline for each line. The section lines become "
+    "construction: the sketch is ready to extrude. Answers the curves with their radii and "
+    "sizes and the largest deviation; round them to the sizes that were meant with "
+    "set_sketch_dimension or by drawing again.",
+    schema(
+        {
+            "sketch": string("the section sketch's id (default: the newest one with a section)"),
+            "type": enum(FIT_TYPES, "what to fit to every section line", default="lines_and_arcs"),
+            "tolerance": positive(
+                "how far a curve may be from the section (mm; default: a thousandth of the "
+                "section's size, more on a noisy scan)"
+            ),
+            "smallest": number(
+                "leave section lines smaller than this (mm across) out: specks of a scan",
+                default=0,
+            ),
+        }
+    ),
+    id_base="Sketch",
+    title_fn=lambda a: _title("Fit Curves to Mesh Section", a),
+    examples=[
+        example({}, "clean curves on the newest section sketch"),
+        example({"sketch": "Sketch", "type": "closed_spline", "tolerance": 0.2}, "smooth outlines"),
     ],
 )

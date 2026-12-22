@@ -1113,12 +1113,12 @@ def _history(shape):
 
 
 def _hole_threaded(step):
-    return bool(step.Threaded and step.ModelThread and not step.Tapered)
+    return bool(step.Threaded and step.ModelThread)
 
 
 def _drilled(step):
     """What a modeled tapped Hole step drills without its thread (body coordinates): the
-    tap drill's cylinder and the countersink or counterbore at each centre. The drill's
+    tap drill's cylinder (a pipe thread's cone) and the countersink or counterbore at each centre. The drill's
     point is left out: the step's whole tool is cut again after the blend."""
     import Part
 
@@ -1130,7 +1130,11 @@ def _drilled(step):
     for centre, direction in hole.centres(step):
         start = hole.to_local(body, centre)
         along = _unit_vector(hole.to_local(body, centre + direction) - start)
-        drill = Part.makeCylinder(radius, depth, start, along)
+        if step.Tapered:  # (a modeled pipe thread)
+            lean = math.tan(math.radians(step.TaperedAngle.Value))
+            drill = Part.makeCone(radius, max(radius - depth / lean, 0.0), depth, start, along)
+        else:
+            drill = Part.makeCylinder(radius, depth, start, along)
         cut, wide = str(step.HoleCutType), step.HoleCutDiameter.Value / 2.0
         if cut == "Counterbore" and wide > radius:
             head = Part.makeCylinder(wide, step.HoleCutDepth.Value, start, along)
@@ -1431,6 +1435,7 @@ def _blend_then_groove(kind, shape, blank, grooves, carried, tag, once, routes=F
         result = _cut_grooves(result, grooves)
         if result.ShapeType != "Solid" and len(result.Solids) == 1:
             result = result.Solids[0]
+        result = _crests_whole(result, shape)
     except Exception:
         return None
     pick, _STATE["pick"] = _STATE["pick"], None
@@ -1438,6 +1443,27 @@ def _blend_then_groove(kind, shape, blank, grooves, carried, tag, once, routes=F
         return result if sound(result, shape) else None
     finally:
         _STATE["pick"] = pick
+
+
+def _crests_whole(result, shape):
+    """`result` with each thread's crest one sound face again (thread.tidied). `shape`: the
+    solid the blend was asked of; its step and those before it are looked through."""
+    from . import thread
+
+    steps, seen = [], set()
+    step = _STATE["source"] or _step_of(shape) or _thread_source(shape)
+    while step is not None and step.Name not in seen:
+        seen.add(step.Name)
+        if thread.is_thread(step) and step.Modeled and not getattr(step, "Suppressed", False):
+            steps.append(step)
+        step = getattr(step, "BaseFeature", None)
+    try:
+        return thread.tidied(result, steps) if steps else result
+    except Exception as exc:
+        from . import log
+
+        log("the crest of the thread stays in pieces (%s)" % exc)
+        return result
 
 
 def _blank_with_blends(feature, shape, blank, grooves):

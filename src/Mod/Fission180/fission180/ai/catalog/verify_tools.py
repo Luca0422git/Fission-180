@@ -10,7 +10,19 @@ Properties and Interference; here they come back as JSON. Pure Python (the work 
 fission180/ai/actions/verify_actions.py)."""
 
 from . import kit
-from .kit import boolean, enum, integer, obj, schema, selector, step_id, step_ids, string
+from .kit import (
+    array,
+    boolean,
+    enum,
+    integer,
+    number,
+    obj,
+    schema,
+    selector,
+    step_id,
+    step_ids,
+    string,
+)
 from .registry import define, example
 
 VIEWS = ("iso", "front", "back", "top", "bottom", "left", "right")
@@ -29,7 +41,10 @@ define(
     "get_step shows them); user parameters; components and joints; construction geometry; "
     "sketches (closed areas, fully constrained); drawings; and what is selected in Fission 180 "
     "(window only). The answer has a snapshot id: diff_design since it shows what changed "
-    "later. bodies: only these (step ids).",
+    "later. bodies: only these (step ids). The summary leaves out what is as usual (a body of "
+    "one valid, closed solid, shown; a step that is done and ok; a name or kind its id says) "
+    "and what physical_properties tells (area, centre of mass); a "
+    "big design answers its first 30 bodies and 60 steps, and says how to get the others.",
     schema(
         {
             "detail": enum(
@@ -82,14 +97,15 @@ define(
     "facts about each: type (plane, cylinder... / line, circle...), area mm2 or length mm, "
     "centre, normal of flat faces, axis and radius of round ones, start / end and direction "
     "of edges, bounding box. Each comes with ref: a selector that picks exactly that one "
-    "element by its geometry (stable when FreeCAD renumbers faces), and pick: the same ready "
-    "for measure, create_sketch face, construct_plane... Pass ref straight to fillet, chamfer, "
+    "element by its geometry (stable when FreeCAD renumbers faces). Where a tool takes a pick "
+    '(measure, construct_plane...), it is {"face": ref} or {"edge": ref}; a corner comes '
+    "with its pick. Pass ref straight to fillet, chamfer, "
     "shell, draft (edges / faces) to change exactly that element; ref names its body "
     '("body"), and those tools work on the active body, so activate that body first (a '
     "tool working on another body refuses the ref). of: a body or step id "
     "(default the body being worked on; a step: the solid as it was after that step). "
     "element: faces (default), edges or vertices. select: a selector (default all; for "
-    "vertices only at / all / count). limit: at most this many (default 60). Edges: "
+    "vertices only at / all / count). limit: at most this many (default 40). Edges: "
     "degenerated ones (points with no length, at a pole or a cone's tip) are left out and "
     "listed under skipped with why; an edge whose curve FreeCAD cannot name has a note and "
     "its type from points along it.",
@@ -102,7 +118,7 @@ define(
                 "description": "a selector (see get_help topic selectors); vertices take only "
                 "at / all / count. Default: all",
             },
-            "limit": integer("at most this many elements", default=60, minimum=1, maximum=500),
+            "limit": integer("at most this many elements", default=40, minimum=1, maximum=500),
             "refs": boolean("give each element its stable reference", default=True),
         }
     ),
@@ -130,7 +146,8 @@ define(
     "marker, suppressed steps, sketches with conflicting constraints, and bodies that overlap "
     "(Fusion's Interference; interference: false skips it, it takes longest). Answers ok "
     "(true when there are no problems), the problems and warnings in plain sentences, and "
-    "the facts behind them. bodies: only these (step ids).",
+    "the facts behind them (sketches: how many are fully constrained, and the others). bodies: "
+    "only these (step ids).",
     schema(
         {
             "interference": boolean("look for bodies that overlap", default=True),
@@ -143,6 +160,32 @@ define(
 )
 
 
+define(
+    "check_print",
+    "Check for 3D printing",
+    "inspect",
+    "Fission 180's own check (Fusion shows overhangs when it slices)",
+    "Can the bodies be 3D printed as they stand: which faces need support (they look down and "
+    "lie flatter than angle from upright), which way up needs the least, how much stands on the "
+    "bed, walls thinner than min_wall, separate pieces and closed hollows. up: the direction "
+    "that points up on the printer. Small round holes on their side print by themselves and are "
+    "not counted. Changes nothing.",
+    schema(
+        {
+            "bodies": step_ids("only these bodies (default: all)"),
+            "up": kit.vector3("what points up on the printer (default [0, 0, 1])"),
+            "angle": kit.number(
+                "degrees from upright that print without support", default=45, minimum=0, maximum=80
+            ),
+            "min_wall": kit.positive("mm", default=0.8),
+        }
+    ),
+    changes=False,
+    needs=("solid",),
+    examples=[example({}, "what needs support, and which way up is best")],
+)
+
+
 def _extra_render(args, problems):
     if "view" in args and "direction" in args:
         problems.append("give view or direction, not both")
@@ -150,6 +193,21 @@ def _extra_render(args, problems):
     if isinstance(high, dict):
         if "faces" not in high and "edges" not in high:
             problems.append("highlight needs faces and / or edges (selectors)")
+
+
+def _extra_look(args, problems):
+    """look's names, from display_settings' own lists."""
+    from .history_tools import LOOK
+
+    look = args.get("look") or {}
+    lists = {"visual_style": LOOK["visual_style"]["enum"], "environment": LOOK["environment"]["enum"]}
+    for key, names in lists.items():
+        if look.get(key) and look[key] not in names:
+            problems.append("look.%s must be one of: %s" % (key, ", ".join(names)))
+    names = LOOK["effects"]["items"]["enum"]
+    for name in look.get("effects") or ():
+        if name not in names:
+            problems.append("look.effects takes: %s (not %s)" % (", ".join(names), name))
 
 
 define(
@@ -164,14 +222,16 @@ define(
     "selector, of: step id} marks those faces / edges in orange (check what a selector "
     "picks before using it). renderer: window (Fission 180's own 3D view, as the person sees "
     "it), software (a simple picture of the solids drawn by Fission 180 itself: works without "
-    "the window), auto (default: the window when there is one). Numbers from "
+    "the window), auto (default: the window when there is one). of: draw one body, step or "
+    "rebuild reference alone, also a hidden one. section {plane, offset}: cut the solids open "
+    "there and look inside (walls, bores, pockets). Numbers from "
     "inspect_design / query_geometry are more exact than a picture: use both.",
     schema(
         {
             "view": enum(VIEWS, default="iso"),
             "direction": dict(kit.vector3("where the camera looks from")),
-            "width": integer("picture width in pixels", default=800, minimum=64, maximum=2048),
-            "height": integer("picture height in pixels", default=600, minimum=64, maximum=2048),
+            "width": integer("pixels", default=640, minimum=64, maximum=2048),
+            "height": integer("pixels", default=480, minimum=64, maximum=2048),
             "fit": boolean("frame the whole design", default=True),
             "highlight": obj(
                 {
@@ -182,14 +242,31 @@ define(
                 description="faces / edges to mark in orange",
             ),
             "edges": boolean("draw the edges (software renderer)", default=True),
+            "section": obj(
+                {
+                    "plane": enum(("XY", "XZ", "YZ")),
+                    "offset": number("where along z / y / x (mm); default 0"),
+                },
+                ["plane"],
+                description="cut open by this plane: the half toward the camera is left out",
+            ),
+            "of": step_id("draw only this body, step or rebuild reference, hidden or not"),
             "renderer": enum(("auto", "window", "software"), default="auto"),
+            "look": obj(  # (names checked by _extra_look: their lists are in one schema only)
+                {
+                    "visual_style": string(),
+                    "environment": string(),
+                    "effects": array(string()),
+                },
+                description="as display_settings, this picture only",
+            ),
         }
     ),
     changes=False,
     needs=("design",),
-    extra=_extra_render,
+    extra=lambda args, problems: (_extra_render(args, problems), _extra_look(args, problems)),
     examples=[
-        example({}, "an iso picture of the whole design, 800 x 600"),
+        example({}, "an iso picture of the whole design, 640 x 480"),
         example(
             {"view": "top", "highlight": {"faces": {"type": "cylinder"}}},
             "from the top, the round faces (holes) in orange",

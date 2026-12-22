@@ -10,6 +10,8 @@ INSPECT's analyses as numbers (nothing is left in the design). draft: each face'
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `kind` (required) | `draft` \| `minimum_radius` \| `curvature_map` \| `accessibility` \| `zebra` \| `environment_map` \| `curvature_comb` \| `isocurve` |  |  |  |  |
@@ -20,8 +22,8 @@ INSPECT's analyses as numbers (nothing is left in the design). draft: each face'
 | `flip` | boolean |  | `false` |  | the direction the other way |
 | `draft_min` | number | deg | `1` | >= 0 | below this draft a face is flagged (degrees) |
 | `draft_ok` | number | deg | `3` | >= 0 | from this draft on a face is fine (degrees) |
-| `min_radius` | number or string |  | `1` | > 0 | minimum_radius: rounds tighter are flagged (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `tool_radius` | number or string |  | `5` | > 0 | minimum_radius: a cutter of this radius fits (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `min_radius` | number or string |  | `1` | > 0 | minimum_radius: rounds tighter are flagged (mm) |
+| `tool_radius` | number or string |  | `5` | > 0 | minimum_radius: a cutter of this radius fits (mm) |
 | `include_sharp` | boolean |  | `false` |  | minimum_radius: sharp inner edges count |
 | `access` | `direction` \| `opposite` \| `both` |  | `"direction"` |  |  |
 | `iso_count` | integer |  | `5` | >= 1, <= 50 | isocurve: lines per direction |
@@ -63,75 +65,27 @@ The answer:
 
 ```text
 Draft along [0, 0, 1]: 5 faces under 1 degree(s) (no draft), 0 between 1 and 3 degrees. Next: draft with those faces (refs) and the pull direction.
-{
- "pull": [0.0, 0.0, 1.0],
- "draft_min_deg": 1.0,
- "draft_ok_deg": 3.0,
- "classes": {
-  "along": "draft >= draft_ok along the pull (green)",
-  "against": "draft >= draft_ok against the pull: the other mould half (blue)",
-  "under_min": "|draft| < draft_min: no draft, will not release (red)",
-  "between": "draft_min <= |draft| < draft_ok (yellow)"
- },
- "bodies": [
-  {
-   "body": "Body",
-   "label": "Body1",
-   "faces_by_worst_class": {"along": 1, "against": 1, "under_min": 5, "between": 0},
-   "area_mm2_by_class": {"along": 2349.735, "against": 2349.735, "under_min": 2251.327, "between": 0.0},
-   "flagged_faces": [
-    {
-     "face": "Face1",
-     "type": "plane",
-     "area_mm2": 600.0,
-     "draft_deg": [0.0, 0.0],
-     "flag": "under_min",
-     "share_under_min": 1.0,
-     "ref": {"type": "plane", "normal": [0.0, -1.0, 0.0], "count": 1, "body": "Body"}
-    },
-    {
-     "face": "Face6",
-     "type": "plane",
-     "area_mm2": 600.0,
-     "draft_deg": [0.0, 0.0],
-     "flag": "under_min",
-     "share_under_min": 1.0,
-     "ref": {"type": "plane", "normal": [0.0, 1.0, 0.0], "count": 1, "body": "Body"}
-    },
-    {
-     "face": "Face2",
-     "type": "plane",
-     "area_mm2": 400.0,
-     "draft_deg": [0.0, 0.0],
-     "flag": "under_min",
-     "share_under_min": 1.0,
-     "ref": {"type": "plane", "normal": [-1.0, 0.0, 0.0], "count": 1, "body": "Body"}
-    },
-    {
-     "face": "Face3",
-     "type": "plane",
-     "area_mm2": 400.0,
-     "draft_deg": [0.0, 0.0],
-     "flag": "under_min",
-     "share_under_min": 1.0,
-     "ref": {"type": "plane", "normal": [1.0, 0.0, 0.0], "count": 1, "body": "Body"}
-    },
-    {
-     "face": "Face7",
-     "type": "cylinder",
-     "area_mm2": 251.327,
-     "draft_deg": [0.0, 0.0],
-     "flag": "under_min",
-     "share_under_min": 1.0,
-     "ref": {"type": "cylinder", "radius": 4.0, "count": 1, "body": "Body"}
-    }
-   ],
-   "more": 0
-  }
- ],
- "kind": "draft",
- "seconds": 0.012
-}
+{"pull":[0,0,1],
+"draft_min_deg":1,
+"draft_ok_deg":3,
+"classes":{"along":"draft >= draft_ok along the pull (green)",
+"against":"draft >= draft_ok against the pull: the other mould half (blue)",
+"under_min":"|draft| < draft_min: no draft, will not release (red)",
+"between":"draft_min <= |draft| < draft_ok (yellow)"},
+"bodies":[
+{"body":"Body",
+"label":"Body1",
+"faces_by_worst_class":{"along":1,"against":1,"under_min":5,"between":0},
+"area_mm2_by_class":{"along":2349.735,"against":2349.735,"under_min":2251.327,"between":0},
+"flagged_faces":[
+{"face":"Face1","type":"plane","area_mm2":600,"draft_deg":[0,0],"flag":"under_min","share_under_min":1,"ref":{"type":"plane","normal":[0,-1,0],"count":1,"body":"Body"}},
+{"face":"Face6","type":"plane","area_mm2":600,"draft_deg":[0,0],"flag":"under_min","share_under_min":1,"ref":{"type":"plane","normal":[0,1,0],"count":1,"body":"Body"}},
+{"face":"Face2","type":"plane","area_mm2":400,"draft_deg":[0,0],"flag":"under_min","share_under_min":1,"ref":{"type":"plane","normal":[-1,0,0],"count":1,"body":"Body"}},
+{"face":"Face3","type":"plane","area_mm2":400,"draft_deg":[0,0],"flag":"under_min","share_under_min":1,"ref":{"type":"plane","normal":[1,0,0],"count":1,"body":"Body"}},
+{"face":"Face7","type":"cylinder","area_mm2":251.327,"draft_deg":[0,0],"flag":"under_min","share_under_min":1,"ref":{"type":"cylinder","radius":4,"count":1,"body":"Body"}}],
+"more":0}],
+"kind":"draft",
+"seconds":0.012}
 ```
 
 ## More argument examples

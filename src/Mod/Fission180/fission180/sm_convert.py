@@ -9,6 +9,9 @@ thickness set to the detected value. A solid that is not one sheet of even thick
 whose walls meet at sharp corners (Fusion: "add fillets"), is refused with the reason.
 
     detect(shape, face)                  -> {"thickness", "bends", "radius"} or ConvertError
+    as_sheet(shape, face)                -> (that, the shape to go on with): a part whose faces are
+                                            all free-form surfaces (some STEP files) is built
+                                            again from its flat walls and round bends first
     rules_for(doc, thickness, matching)  -> the rule names the dialog offers
     rule_for_conversion(doc, choice, thickness, radius) -> the rule dict to use
     make(body, base, face, choice)       -> the step (the body becomes sheet metal)
@@ -29,6 +32,26 @@ class ConvertError(ValueError):
 
 
 def detect(shape, face):
+    """Thickness and bends of the solid seen from face ('FaceN'), or ConvertError."""
+    return as_sheet(shape, face)[0]
+
+
+def as_sheet(shape, face):
+    """(what detect says, the solid itself or the same solid made of real planes and cylinders
+    when it only can be converted that way: true_faces)."""
+    try:
+        return _detect(shape, face), shape
+    except ConvertError:
+        from . import true_faces
+
+        solid = true_faces.rebuilt(shape) if true_faces.has_splines(shape) else None
+        found = true_faces.same_face(shape, face, solid) if solid is not None else None
+        if found is None:
+            raise
+    return _detect(solid, found), solid
+
+
+def _detect(shape, face):
     """Thickness and bends of the solid seen from face ('FaceN'): checks that it is one
     sheet of even thickness made of flat walls and round bends. Nothing is laid flat (a
     closed tube or box is still sheet metal: it needs a Rip before a flat pattern, not
@@ -100,18 +123,36 @@ def _format(value):
     return text or "0"
 
 
+def _own_rule(doc, rule):
+    """The design's rule of that name when it is still the same rule (thickness, bend radius),
+    else `rule` under a free name. A second part converted, as thick but bent tighter, took the
+    first one's rule over: the first part's next flanges had the other's radius."""
+    name, taken = rule["name"], [r["name"] for r in sheetmetal.design_rules(doc)]
+    want = core.evaluated(rule)
+    for i in range(1, len(taken) + 2):
+        found = sheetmetal.find_rule(doc, name) if name in taken else None
+        if found is None:
+            break
+        have = core.evaluated(found)
+        if all(abs(have[key] - want[key]) < 1e-4 for key in ("thickness", "bend_radius")):
+            return dict(found)
+        name = "%s (%d)" % (rule["name"], i + 1)
+    return dict(rule, name=name)
+
+
 def rule_for_conversion(doc, choice, thickness, radius=None):
     """The rule the converted body follows (a dict, not saved yet)."""
     if not choice or choice == TEMPLATE:
-        base = core.library_rule(core.DEFAULT_RULE)
-        name = "Converted %s mm" % _format(thickness)
-        values = {"thickness": _format(thickness)}
+        base = core.library_rule(sheetmetal.default_rule_name(doc))
+        scale = core.MM_PER_UNIT[base["units"]]  # (the rule in the design's units)
+        name = "Converted %s %s" % (_format(thickness / scale), base["units"])
+        values = {"thickness": _format(thickness / scale)}
         if radius is not None:
-            values["bend_radius"] = _format(radius)
-        rule = core.make_rule(name, **values)
+            values["bend_radius"] = _format(radius / scale)
+        rule = core.make_rule(name, units=base["units"], **values)
         for key in ("k_factor", "miter_gap", "bend_relief_shape"):
             rule[key] = base[key]
-        return rule
+        return _own_rule(doc, rule)
     source, _sep, name = choice.partition("|")
     rule = sheetmetal.find_rule(doc, name) if source == "In This Design" else None
     rule = rule or core.library_rule(name)
@@ -122,8 +163,8 @@ def rule_for_conversion(doc, choice, thickness, radius=None):
     copy = dict(rule)
     scale = core.MM_PER_UNIT[rule["units"]]
     copy["thickness"] = _format(thickness / scale)
-    copy["name"] = "%s %s mm" % (name, _format(thickness))
-    return copy
+    copy["name"] = "%s %s %s" % (name, _format(thickness / scale), rule["units"])
+    return _own_rule(doc, copy)
 
 
 def _is_sheet_metal_component(component):
@@ -178,7 +219,7 @@ class ConvertFeature:
                 subs = obj.Face[1]
                 subs = [subs] if isinstance(subs, str) else subs
                 face = (subs[0] if subs else "").lstrip("?")
-            info = detect(base.Shape, face)
+            info, sheet = as_sheet(base.Shape, face)
             if abs(info["thickness"] - obj.Thickness.Value) > 1e-4:
                 raise ConvertError(
                     "the body is %.3f mm thick now, its rule says %.3f mm"
@@ -187,7 +228,7 @@ class ConvertFeature:
         except Exception:
             bodies.pass_through(obj)
             raise
-        obj.Shape = bodies.baked(base.Shape)
+        obj.Shape = bodies.baked(sheet)
 
     def dumps(self):
         return None

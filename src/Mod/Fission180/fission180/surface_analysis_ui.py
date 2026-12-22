@@ -24,11 +24,13 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import analysis_core as core
+from . import design_units
 from . import bodies, bodypick, commands, construct, hole_common, log, pickpanel, preview, warn
 from . import surface_analysis as sa
 from . import ui_icon_path
 from .compat import QtCore, QtWidgets
 from .taskui import DistanceField
+from .number_box import NumberBox, WholeBox
 
 STRIPE_TEXELS = 64
 
@@ -71,6 +73,7 @@ def refresh(doc):
     """Draw every analysis of `doc` again (what did not change comes from a cache)."""
     if not App.GuiUp or Gui.getDocument(doc.Name) is None:
         return
+    sa.follow(doc)
     for obj in sa.analyses(doc):
         proxy = _proxy(obj)
         if proxy is not None:
@@ -116,6 +119,9 @@ def _proxy(obj):
     return proxy if isinstance(proxy, ViewProviderSurfaceAnalysis) else None
 
 
+PLACES = ("App::Part", "PartDesign::Body")  # what an analysis' picture stands in
+
+
 class _DocWatch:
     """What can change an analysis' drawing: a recompute (the model changed), a body shown
     or hidden, undo / redo, an analysis or a body deleted."""
@@ -128,6 +134,11 @@ class _DocWatch:
         try:
             if prop == "Visibility" and obj.Document is not None and sa.analyses(obj.Document):
                 schedule(obj.Document)
+            elif prop == "Placement" and obj.TypeId in PLACES:
+                # a component moved without a recompute (a joint, a drag): the picture stayed
+                doc = obj.Document
+                if doc is not None and doc.Name not in _PENDING["docs"] and sa.analyses(doc):
+                    schedule(doc)
         except Exception:
             pass
 
@@ -521,7 +532,7 @@ def _color_inputs(obj, kind, owner, frame):
     """Everything _colors reads but the mesh, as plain values."""
     vector = obj.PullVector if "PullVector" in obj.PropertiesList else None
     pull = None if vector is None else (vector.x, vector.y, vector.z)
-    size = owner.Shape.BoundBox.DiagonalLength if kind == sa.CURVATURE_MAP else None
+    size = sa.bound_box(owner).DiagonalLength if kind == sa.CURVATURE_MAP else None
     options = []
     for name in COLOR_OPTIONS:
         value = getattr(obj, name, None)
@@ -838,7 +849,7 @@ class ViewProviderSurfaceAnalysis:
             pull = _rel(frame.Rotation, _vec(vector))
             return sa.draft_colors(obj, m.normals, pull)
         if kind == sa.CURVATURE_MAP:
-            size = max(1e-6, owner.Shape.BoundBox.DiagonalLength)
+            size = max(1e-6, sa.bound_box(owner).DiagonalLength)
             return sa.map_colors(obj, m, size)
         if kind == sa.MIN_RADIUS:
             return sa.radius_colors(obj, m)
@@ -1269,7 +1280,8 @@ class AnalysisPanel(bodypick.Tones, pickpanel.PickPanel):
         self.what = sa.picks(kind)
         self.entries = []  # [(owner, [names])]
         self.direction = None  # (obj, sub) or None: +Z
-        self.values = dict(DEFAULTS[kind])
+        lengths = [name for name, how, _what in FIELDS[kind] if how == "length"]
+        self.values = design_units.start_values(DEFAULTS[kind], lengths, doc)
         self.active = "targets"
         self.widgets = {}
         if analysis is not None:
@@ -1337,13 +1349,13 @@ class AnalysisPanel(bodypick.Tones, pickpanel.PickPanel):
             )
             return box
         if widget_kind == "int":
-            box = QtWidgets.QSpinBox()
+            box = WholeBox()
             box.setRange(*extra)
             box.setValue(int(value))
             box.valueChanged.connect(lambda v, p=prop: self._changed(p, int(v)))
             return box
         if widget_kind == "float":
-            box = QtWidgets.QDoubleSpinBox()
+            box = NumberBox()
             box.setRange(*extra)
             box.setDecimals(2)
             box.setSingleStep(0.1)
@@ -1476,7 +1488,7 @@ class AnalysisPanel(bodypick.Tones, pickpanel.PickPanel):
 
     def _fits_target(self, obj, short):
         if sa.is_mesh_owner(obj):
-            # a mesh body: whole, and only for the analyses Fusion offers on meshes (Zebra)
+            # a mesh body: whole, and only for the analyses Fusion offers on meshes
             return self.what == "bodies" and sa.takes_meshes(self.kind) and sa.owner_of(obj) is obj
         if not _solid_feature(obj):
             return False
@@ -1724,8 +1736,8 @@ def start(kind):
             commands.tell(sa.mesh_refusal(kind))
             return None
         picks = [p for p in picks if not sa.is_mesh_owner(p[0])]
-    if not owners:
-        commands.tell("There is no body to analyse yet: make one first.")
+    if not owners or commands.nothing_there():  # (a new design's empty body is nothing to click)
+        commands.tell("There is no body to analyse yet: make one first (Create Sketch, then Extrude).")
         return None
     panel = AnalysisPanel(App.ActiveDocument, kind, initial=picks)
     Gui.Control.showDialog(panel)

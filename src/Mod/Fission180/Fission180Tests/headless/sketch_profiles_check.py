@@ -173,6 +173,11 @@ def cases():
         [circle(0, 0, 10), line(-20, 10, 20, 10)], [100 * pi])
     found["a line from a corner outwards"] = (
         rect(0, 0, 40, 20) + [line(40, 20, 60, 40)], [800.0])
+    # an old drawing: corners that miss by a hair, two sides that meet in one drawn twice
+    # (their ends touch their own copies: no gap was seen there, the outline stayed open)
+    twice = [line(40.0004, 20, 0, 20), line(0, 19.9996, 0, 0)]
+    found["a rectangle with hair gaps and two sides drawn twice"] = (
+        [line(0, 0, 40, 0), line(40, 0, 40, 20)] + twice + twice, [800.0])
     # other curves
     found["an ellipse"] = ([ellipse(0, 0, 10, 5)], [50 * pi])
     found["an ellipse cut by a line"] = (
@@ -419,6 +424,55 @@ def says_where_open():
         _print("no closed area" in str(exc) and "open at (0, 0), (0, 0.5)." in str(exc),
                "an open outline is refused, with where it is open: %s" % exc)
     App.closeDocument(doc.Name)
+    # two sides a hair too long: they cross there, so that corner is closed
+    long = [e.toShape() for e in (line(0, 0, 40.0004, 0), line(40, -0.0004, 40, 20),
+                                  line(40, 20, 0, 20), line(0, 20, 0, 0))]
+    from fission180 import sketch_regions
+
+    points = sketch_regions.open_ends(long)
+    _print(len(sketch_regions.regions(long)) == 1 and not points,
+           "sides a hair too long are one closed area, open nowhere (%s)" % points)
+
+
+def outline_of_a_loft():
+    """A lofted board's outline as Intersect draws it (replay_03_surfboard): two splines of 1000
+    poles, their ends a millionth apart. Its loose ends took 9 s to look at, at every click."""
+    import os
+    import time
+
+    import Part
+    from fission180 import sketch_regions
+
+    shape = Part.Shape()
+    here = os.path.dirname(os.path.abspath(__file__))
+    shape.importBrep(os.path.join(os.path.dirname(here), "fixtures", "board_outline.brep"))
+    started = time.monotonic()
+    made = sketch_regions.bridges(shape.Edges)
+    took = time.monotonic() - started
+    _print(len(made) == 1 and took < 4.0,
+           "a lofted board's outline: its gap is closed, and quickly (%d, %.1f s)" % (len(made), took))
+    # the lighter copy Extrude's start test cuts the parts with (one cut took 13 s)
+    from fission180 import extrude_bodies
+
+    edge = shape.Edges[0]
+    chord = Part.LineSegment(edge.Vertexes[-1].Point, edge.Vertexes[0].Point).toShape()
+    face = Part.Face(Part.Wire([edge, chord]))
+    light = extrude_bodies._light_face(face)
+    poles = max(getattr(e.Curve, "NbPoles", 0) for e in light.Edges)
+    out = [p for p in light.OuterWire.discretize(97) if not face.isInside(p, 1e-6, True)]
+    _print(poles < 400 and 0.95 * face.Area < light.Area < face.Area and not out,
+           "Extrude's start test draws it lighter, just inside (%d poles, %.4f of the area)"
+           % (poles, light.Area / face.Area))
+    # (a half space that shares nothing with it, its side along the outline, and one with a half)
+    box = face.BoundBox
+    slab = light.extrude(V(0, 0, 0.01))
+    for start, share in ((box.XMin - 50, 0.0), (box.Center.x - 50, None)):
+        block = Part.makeBox(50, box.YLength + 20, 2, V(start, box.YMin - 10, -1))
+        got = block.common(slab).Volume / slab.Volume
+        want = block.common(face).Area / face.Area if share is None else share
+        _print(abs(got - want) < 0.01, "...and its share in a body is right (%.3f, %.3f)" % (got, want))
+    plain = Part.Face(Part.makePolygon([V(0, 0, 0), V(9, 0, 0), V(9, 9, 0), V(0, 0, 0)]))
+    _print(extrude_bodies._light_face(plain) is plain, "a plain profile is taken as it is")
 
 
 def main():
@@ -438,4 +492,5 @@ def main():
     curves_added_later()
     whole_on_the_front_plane()
     says_where_open()
+    outline_of_a_loft()
     print("profiles check done %d" % _count[0], flush=True)

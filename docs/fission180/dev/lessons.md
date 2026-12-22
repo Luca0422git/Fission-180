@@ -21,7 +21,7 @@ version (in chat), start the workflow yourself; do not send him to the Actions t
 
 - Full release (the compiled part changed): Claude publishes it too, no tag pushed by Luca. Start
   the test build on `develop`'s release commit with the Linux half on Luca's server, and when it
-  is green (both platforms, all 9 scenario parts) and Luca has said to release it, publish that
+  is green (both platforms, all 11 scenario parts) and Luca has said to release it, publish that
   build's files (the workflow makes the tag; `ref=develop` until `Release` has this mode):
 
       gh api -X POST repos/Luca0422git/Fission-180/actions/workflows/fission180-build.yml/dispatches \
@@ -853,6 +853,42 @@ test there only checks that the border is asked for.
   beside other parts keeps its scale after the first size: bring the spot into view first
   (`beginner_input.bring_out`).
 
+## The parity night (2026-12-22, 7 helpers here and 17 cloud sessions)
+
+- **The release has a time limit of its own.** 0.1.0-beta.4.5.3 was cut off after 60 minutes with every test
+  passing: the hunt had added so many tests that the release's Linux job needed 66. "cancelled" with no failed
+  step means a limit, not a fault. When a round adds hundreds of tests, compare `timeout-minutes` in all the
+  workflows with the last times (`gh api .../actions/runs/<id>/jobs`) BEFORE the release.
+- **A second try that is likely to fail needs a plan B running beside it**: the corrected commit tested on
+  another branch while the first one runs again. A release accepts a green run of that exact commit on any
+  branch.
+- **The window tests are divided by their known seconds** (`tools/fission180/scenario_shares.py`; `--plan 11`
+  says how long each part takes, `--learn LOG...` learns the seconds from a run's logs). Every ninth of them
+  made parts of 54 to 85 minutes.
+- **Never call FreeCAD's `getElementHistory()`**: with some shapes it never ends and fills the memory (13 GB).
+  `lineage.history` answers the same.
+- **Plain freecadcmd scripts must set Assembly's `SolveOnRecompute` to false**, as the app does, or components
+  inside components jump.
+- **Check a new test with its fix switched off BEFORE saying that it guards the fix.** One passed both ways.
+- **A name that moved to another module breaks only when somebody clicks** (Save Copy As, after a merge):
+  `test_module_names` looks up every name one file takes from another.
+- **After merging many branches look at `remaining-gaps.md`**: a table row that one branch closed comes back when "keep
+  both sides" settles the conflict. Compare the rows with every merged branch's own copy.
+- **A pasted or imported thing is not checked by its own round trip.** Reading FBX, DXF or SVG that this app wrote
+  showed nothing; files written by other programs showed mirrored blocks and wrong scales.
+- **Never merge in the folder a test run reads from.** `run_tests.sh` copies the module once, at its start, but a
+  merge that stops half way leaves `<<<<<<<` lines in product files, and a run started then fails with "invalid
+  syntax" in every workspace. One worktree for merging, another (detached at a commit) for the runs.
+- **Two helpers fix the same thing in two layers** (a short dimension's number: one in the plan, one on the finished
+  sheet). Each was right alone; together the numbers lay on each other, and only the merged run showed it. After a merge
+  run the checks of BOTH branches, and keep one rule.
+- **A drawing speed is computing time** (`time.thread_time()`), not the clock's: with other programs on every core the
+  same picture took 1.35 ms once and 5.1 ms the next time.
+- **conda.anaconda.org answered 503 for a moment and ended a build after 2 minutes.** The compile step asks again now
+  (three times, only when a server did not answer).
+- `shape.copy()` drops the triangles the view made; `Mesh.Mesh((points, facets))` silently drops faces on an edge that
+  four share.
+
 ## Building for the Quest (Android) (2026-12-14)
 
 The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
@@ -959,3 +995,15 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   `slotChangedObject` with `doc.Transacting` to a file (FreeCAD's own prints cut long lines).
 - **A test that watches something play watches it frame by frame on a clock of its own**
   (`Fission180Tests/gui/film.py`), not for a number of seconds: a loaded machine draws three frames in them.
+
+- **A failed `cd` before a `git merge` merges somewhere else** (2026-12-22): `git worktree add` had failed, the
+  `cd` into it failed too, and two merges ran on the local `develop` instead (taken back with
+  `git reset --keep`, nothing was pushed). In every script: `cd X || exit 1` before any git command.
+- **Recording every AI example takes about 20 minutes on a loaded machine**: a time limit of 400 s ended it
+  without a word. It is done when the log has "docs summary".
+- **Numbers hang on the processor.** numpy's OpenBLAS picks other routines for each kind of processor, so a solver can
+  take another way on Luca's PC than on GitHub's machines (Curvature in a 3D sketch, 2026-12-22: wrong on "Haswell" and
+  "Zen", which is most home PCs; right on the test machines). `OPENBLAS_CORETYPE=Haswell` in front of a test runs it as
+  such a PC would. A check should ask that what is *stored* meets the rules, not only what the next recompute finds.
+- **Our own builds have other program names** (`Fission180Cmd`, not `freecadcmd`): a test that looks for a running
+  program by name must know both (hang_check, 2026-12-22).

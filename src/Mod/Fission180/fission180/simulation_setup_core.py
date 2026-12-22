@@ -13,9 +13,11 @@ Fusion's behaviour with sources: docs/fission180/dev/research/fusion-simulation.
 """
 
 import math
+import re
 
 from . import browser_core as bcore
 from . import simulation_core as core
+from . import typed_number
 
 # -- New Study -------------------------------------------------------------------------------
 # One line per study type for the New Study dialog (Fission 180's own words; Fusion shows a
@@ -270,11 +272,20 @@ ITEM_ICONS = {
     ("constraint", "pin"): "sim_pin",
     ("constraint", "frictionless"): "sim_frictionless",
     ("constraint", "displacement"): "sim_displacement",
+    ("constraint", "remote"): "sim_fixed",
     ("load", "force"): "sim_force",
     ("load", "pressure"): "sim_pressure",
     ("load", "moment"): "sim_moment",
     ("load", "bearing"): "sim_bearing",
     ("load", "remote_force"): "sim_remote_force",
+    ("load", "remote_moment"): "sim_moment",
+    ("load", "hydrostatic"): "sim_pressure",
+    ("load", "linear_global"): "sim_global_linear",
+    ("load", "angular_global"): "sim_global_angular",
+    ("load", "point_mass_auto"): "sim_point_mass_auto",
+    ("load", "point_mass"): "sim_point_mass_manual",
+    ("constraint", "rigid_connector"): "sim_rigid_connector",
+    ("constraint", "bolt_connector"): "sim_bolt",
 }
 
 
@@ -283,7 +294,7 @@ def item_icon(category, kind):
         return ITEM_ICONS.get((category, kind), "sim_constraints")
     if category == "load":
         return ITEM_ICONS.get((category, kind), "sim_loads")
-    return "sim_local_mesh"
+    return "sim_simplify" if category == "simplify" else "sim_local_mesh"
 
 
 def _item_node(study_name, item):
@@ -428,7 +439,7 @@ def study_node(study, active):
             study=name,
             tip=study.get("materials_text", "The material of each body in this study"),
         ),
-    ] + case_nodes + [
+    ] + [_item_node(name, i) for i in study.get("simplify", [])] + case_nodes + [
         bcore._node(
             "sim_contacts:" + name,
             "Contacts",
@@ -570,7 +581,7 @@ MENUS = {
     "sim_folder": [],
     "sim_item": ["Edit", "-", "Suppress", "-", "Rename", "Delete"],
     "sim_gravity": ["Edit Gravity", "-", "Toggle Gravity Off"],
-    "sim_contacts": ["Automatic Contacts", "Contact Manager"],
+    "sim_contacts": ["Automatic Contacts", "Manual Contacts", "Contact Manager"],
     "sim_mesh": ["Generate Mesh", "Mesh Settings", "Local Mesh Control"],
     "sim_results": ["Show Results", "-", "Solve"],
     "sim_body": ["Show/Hide", "-", "Exclude from Study"],
@@ -676,7 +687,6 @@ QUANTITIES = {
         {
             "n": 1.0,
             "kn": 1000.0,
-            "mn": 0.001,
             "lbf": 4.4482216152605,
             "lb": 4.4482216152605,
             "kgf": 9.80665,
@@ -687,6 +697,8 @@ QUANTITIES = {
         {
             "mpa": 1.0,
             "n/mm2": 1.0,
+            "n/m2": 1e-6,
+            "kn/m2": 1e-3,
             "kpa": 1e-3,
             "pa": 1e-6,
             "gpa": 1000.0,
@@ -701,6 +713,7 @@ QUANTITIES = {
             "nmm": 1.0,
             "nm": 1000.0,
             "knm": 1e6,
+            "ncm": 10.0,
             "lbfin": 112.984829,
             "lbfft": 1355.81795,
             "inlbf": 112.984829,
@@ -715,7 +728,20 @@ QUANTITIES = {
         "mm/s^2",
         {"mm/s2": 1.0, "m/s2": 1000.0, "g": 9806.65, "in/s2": 25.4, "ft/s2": 304.8},
     ),
+    "density": (
+        "kg/m^3",
+        {"kg/m3": 1.0, "g/cm3": 1000.0, "kg/l": 1000.0, "lb/ft3": 16.01846337, "lb/in3": 27679.90471},
+    ),
     "angle": ("deg", {"deg": 1.0, "°": 1.0, "rad": 180.0 / math.pi}),
+    "angular velocity": (
+        "rad/s",
+        {"rad/s": 1.0, "deg/s": math.pi / 180.0, "rpm": math.pi / 30.0, "rev/s": 2.0 * math.pi},
+    ),
+    "angular acceleration": (
+        "rad/s^2",
+        {"rad/s2": 1.0, "deg/s2": math.pi / 180.0, "rev/s2": 2.0 * math.pi},
+    ),
+    "mass": ("kg", {"kg": 1.0, "g": 0.001, "t": 1000.0, "lb": 0.45359237, "lbm": 0.45359237, "oz": 0.028349523125}),
     "percent": ("%", {"%": 1.0}),
     "number": ("", {}),
 }
@@ -729,31 +755,38 @@ def _unit_key(text):
     return key
 
 
+# "5 MN" and "5 mN" differ by a billion: these are read as they are written
+_CASED = {"MN": ("force", 1e6), "mN": ("force", 1e-3), "MNm": ("moment", 1e9)}
+
+
 def parse_quantity(text, family, shown=None):
-    """A value typed in a field ("100", "100 N", "0.5 kN", "2 MPa", "10 lbf") in the unit the
+    """A value typed in a field ("100", "100 N", "0.5 kN", "2*50 N", "10 lbf") in the unit the
     engine works in for `family` (QUANTITIES). A bare number is in `shown`, the unit the field
     shows (the engine's when None). Raises SimulationError with a sentence."""
     unit, factors = QUANTITIES.get(family, ("", {}))
-    raw = str(text or "").strip().replace(",", ".")
+    raw = str(text or "").strip()
     if not raw:
         raise core.SimulationError("Type a value.")
-    number = ""
-    i = 0
-    while i < len(raw) and (raw[i].isdigit() or raw[i] in "+-.eE"):
-        if raw[i] in "eE" and not (
-            i + 1 < len(raw) and (raw[i + 1].isdigit() or raw[i + 1] in "+-")
-        ):
-            break
-        number += raw[i]
-        i += 1
-    rest = raw[i:].strip()
-    try:
-        value = float(number)
-    except ValueError:
+    found = re.match(r"(?:%s|[-+*/()\s])*" % typed_number.NUMBER.pattern, raw)
+    typed, rest = raw[: found.end()], raw[found.end() :].strip()
+    if not typed.strip():
         raise core.SimulationError("%r is not a number." % raw)
+    try:
+        value = typed_number.worked_out(typed)
+    except ValueError as exc:
+        raise core.SimulationError(str(exc))
     if not rest:
         return value * unit_factor(family, shown)
     key = _unit_key(rest)
+    cased = _CASED.get(rest.replace(" ", ""))
+    if cased is not None and cased[0] == family:
+        return value * cased[1]
+    if rest == "mPa":
+        raise core.SimulationError("mPa is a millionth of a kPa: MPa (newton per mm²) is meant.")
+    if family == "force" and key in ("kg", "g"):
+        raise core.SimulationError(
+            "kg is a mass, not a force: %s kgf is what it weighs, or type newtons." % typed.strip()
+        )
     if key in factors:
         return value * factors[key]
     if _unit_key(unit) == key:
@@ -790,6 +823,8 @@ UNIT_SETS = {
         "moment": "N mm",
         "length": "mm",
         "acceleration": "m/s^2",
+        "density": "kg/m^3",
+        "mass": "kg",
     },
     "cm": {
         "force": "N",
@@ -797,14 +832,26 @@ UNIT_SETS = {
         "moment": "N mm",
         "length": "cm",
         "acceleration": "m/s^2",
+        "density": "kg/m^3",
+        "mass": "kg",
     },
-    "m": {"force": "N", "pressure": "MPa", "moment": "N m", "length": "m", "acceleration": "m/s^2"},
+    "m": {
+        "force": "N",
+        "pressure": "MPa",
+        "moment": "N m",
+        "length": "m",
+        "acceleration": "m/s^2",
+        "density": "kg/m^3",
+        "mass": "kg",
+    },
     "in": {
         "force": "lbf",
         "pressure": "psi",
         "moment": "lbf in",
         "length": "in",
         "acceleration": "in/s^2",
+        "density": "lb/ft^3",
+        "mass": "lb",
     },
     "ft": {
         "force": "lbf",
@@ -812,9 +859,17 @@ UNIT_SETS = {
         "moment": "lbf ft",
         "length": "ft",
         "acceleration": "ft/s^2",
-    },
+        "density": "lb/ft^3",
+        "mass": "lb",
+    }
 }
-MAGNITUDE_FAMILY = {"pressure": "pressure", "moment": "moment"}  # (the other loads: force)
+MAGNITUDE_FAMILY = {  # (the other loads: force)
+    "pressure": "pressure",
+    "moment": "moment",
+    "remote_moment": "moment",
+    "linear_global": "acceleration",
+    "hydrostatic": "density",
+}
 
 
 def unit_set(doc_unit):
@@ -830,6 +885,20 @@ def describe(category, kind, opts, units=None):
     try:
         opts = core.options(category, kind, opts)
         title = core.kind_info(category, kind)["title"]
+        if category == "load" and kind == "point_mass":
+            return "%s %s" % (title, format_quantity(opts["mass"], "mass", 4, units.get("mass")))
+        if category == "load" and "magnitude" not in opts:
+            return text  # (rad/s: the same in every design)
+        if category == "constraint" and kind == "bolt_connector":
+            family = {"axial": "force", "torque": "moment"}.get(opts["preload"])
+            if family is None:
+                return title
+            value = opts["force"] if family == "force" else opts["torque"]
+            return "%s (%s %s)" % (
+                title,
+                "preload" if family == "force" else "tightened with",
+                format_quantity(value, family, 4, units.get(family)),
+            )
         if category == "load":
             family = MAGNITUDE_FAMILY.get(kind, "force")
             return "%s %s" % (

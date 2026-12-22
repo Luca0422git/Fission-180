@@ -7,21 +7,24 @@ It builds the design step(s) `component_paste` (the golden models' step language
 
 ## What it does
 
-Copy a component and paste it: new false (default) makes a linked instance (it changes with the original, Fusion's Paste), new true an independent copy (Paste New); moved by dx / dy / dz (mm).
+Copy a component and paste it: new false (default) makes a linked instance (it changes with the original, Fusion's Paste), new true an independent copy (Paste New); moved by dx / dy / dz (mm). from_design: the component is in that other open design; it comes into this one as an independent copy with its features and the parameters they use.
 
 ## Arguments
+
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `component` (required) | string |  |  |  | the component |
+| `from_design` | string |  |  |  | another open design's id or name (list_designs) |
 | `new` | boolean |  | `false` |  | Paste New: an independent copy |
-| `dx` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `dy` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `dz` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `dx` | number or string |  | `0` |  | (mm) |
+| `dy` | number or string |  | `0` |  | (mm) |
+| `dz` | number or string |  | `0` |  | (mm) |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -55,7 +58,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Paste Wheel. Its id is 'Component002' (shown as 'Wheel:2'). Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm.
+Done: AI: Paste Wheel. Its id is 'Component002' (shown as 'Wheel:2'). Bodies now: Body1 of Base: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1 of Wheel: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); Body1 of Wheel:2: 3534.29 mm3, 30 x 30 x 5 mm from (25, -15, 20).
 ```
 
 ## More argument examples

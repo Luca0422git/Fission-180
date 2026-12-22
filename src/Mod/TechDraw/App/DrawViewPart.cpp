@@ -610,6 +610,14 @@ void DrawViewPart::findFacesOld(const std::vector<BaseGeomPtr> &goEdges)
         }
     }
 
+    // FISSION180: each edge's box once, not again for every other edge: a drawing of gears took
+    // minutes (docs/fission180/core-patches.md, 35). nonZero holds no zero edges.
+    std::vector<Bnd_Box> boxes(nonZero.size());
+    for (std::size_t i = 0; i < nonZero.size(); i++) {
+        BRepBndLib::AddOptimal(nonZero[i], boxes[i]);
+        boxes[i].SetGap(0.1);
+    }
+
     //HLR algo does not provide all edge intersections for edge endpoints.
     //need to split long edges touched by Vertex of another edge
     std::vector<splitPoint> splits;
@@ -618,28 +626,20 @@ void DrawViewPart::findFacesOld(const std::vector<BaseGeomPtr> &goEdges)
     for (; itOuter != nonZero.end(); ++itOuter, iOuter++) {//*** itOuter != nonZero.end() - 1
         TopoDS_Vertex v1 = TopExp::FirstVertex((*itOuter));
         TopoDS_Vertex v2 = TopExp::LastVertex((*itOuter));
-        Bnd_Box sOuter;
-        BRepBndLib::AddOptimal(*itOuter, sOuter);
-        sOuter.SetGap(0.1);
+        const Bnd_Box& sOuter = boxes[iOuter];
         if (sOuter.IsVoid()) {
             continue;
         }
-        if (DrawUtil::isZeroEdge(*itOuter)) {
-            continue;                   //skip zero length edges. shouldn't happen ;)
-        }
+        const gp_Pnt pnt1 = BRep_Tool::Pnt(v1);
+        const gp_Pnt pnt2 = BRep_Tool::Pnt(v2);
         int iInner = 0;
         std::vector<TopoDS_Edge>::iterator itInner = nonZero.begin();//***sb itOuter + 1;
         for (; itInner != nonZero.end(); ++itInner, iInner++) {
             if (iInner == iOuter) {
                 continue;
             }
-            if (DrawUtil::isZeroEdge((*itInner))) {
-                continue;//skip zero length edges. shouldn't happen ;)
-            }
 
-            Bnd_Box sInner;
-            BRepBndLib::AddOptimal(*itInner, sInner);
-            sInner.SetGap(0.1);
+            const Bnd_Box& sInner = boxes[iInner];
             if (sInner.IsVoid()) {
                 continue;
             }
@@ -648,16 +648,14 @@ void DrawViewPart::findFacesOld(const std::vector<BaseGeomPtr> &goEdges)
             }
 
             double param = -1;
-            if (DrawProjectSplit::isOnEdge((*itInner), v1, param, false)) {
-                gp_Pnt pnt1 = BRep_Tool::Pnt(v1);
+            if (!sInner.IsOut(pnt1) && DrawProjectSplit::isOnEdge((*itInner), v1, param, false)) {
                 splitPoint s1;
                 s1.i = iInner;
                 s1.v = Base::Vector3d(pnt1.X(), pnt1.Y(), pnt1.Z());
                 s1.param = param;
                 splits.push_back(s1);
             }
-            if (DrawProjectSplit::isOnEdge((*itInner), v2, param, false)) {
-                gp_Pnt pnt2 = BRep_Tool::Pnt(v2);
+            if (!sInner.IsOut(pnt2) && DrawProjectSplit::isOnEdge((*itInner), v2, param, false)) {
                 splitPoint s2;
                 s2.i = iInner;
                 s2.v = Base::Vector3d(pnt2.X(), pnt2.Y(), pnt2.Z());

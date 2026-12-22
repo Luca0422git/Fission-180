@@ -15,7 +15,7 @@
 #                               [--only unit|golden|headless|sim|recognize|speed|gui|gui-base|scenarios|base]
 #                               [--scenario NAME[,NAME...]]   (files of Fission180Tests/gui/
 #                                                   scenarios, each in a fresh profile)
-#                               [--shard K/N]       (every N-th scenario, from the K-th)
+#                               [--shard K/N]       (the K-th of N shares of the scenarios)
 #                               [--repeat N]        (the scenarios N times each)
 #                               [--stress]          (on a slow machine on purpose)
 #
@@ -27,8 +27,8 @@
 #            gui-base = the smoke test, the journey and the restart only;
 #            speed = the AI tools timed on three big designs (not in base: about 15 minutes;
 #            FISSION180_SPEED_DESIGNS=relic,brep,assembly picks some)
-# --shard    splits the scenarios over N runs (CI runs them side by side): 1/4 runs the
-#            1st, 5th, 9th... scenario in name order, 2/4 the 2nd, 6th... (N runs cover all)
+# --shard    splits the scenarios over N runs that take about the same time (CI runs them side
+#            by side; scenario_shares.py says which scenario is in which; N runs cover all)
 # --repeat   runs each scenario N times in a row (a fresh profile each time) and prints how
 #            often each passed: a race shows up as a scenario that passes only sometimes
 # --stress   the GUI tests on a slow machine on purpose: FreeCAD and its X server pinned to
@@ -39,7 +39,7 @@
 #
 # FreeCAD runs with a throw-away user profile, so your own FreeCAD settings are untouched.
 set -uo pipefail
-LC_COLLATE=C  # the same scenario order everywhere (--shard relies on it)
+LC_COLLATE=C  # the same scenario order everywhere
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 FREECAD_DIR="${REPO}/.fission180-cache/freecad"
@@ -145,6 +145,8 @@ export FREECAD_USER_HOME="${PROFILE}"
 # The same virtual screen, fonts and Qt settings as on CI (tools/fission180/gui_env.sh)
 # shellcheck source=gui_env.sh
 source "${REPO}/tools/fission180/gui_env.sh"
+XDG_CONFIG_HOME="$(own_documents "${PROFILE}")"
+export XDG_CONFIG_HOME
 # No test goes online: the update check (fission180/update_core.py) refuses every address but
 # this computer's own (the tests' fake GitHub), and does not even start by itself.
 export FISSION180_NO_INTERNET=1
@@ -160,14 +162,9 @@ fi
 
 run_unit() {
     echo "== [Fission 180] unit tests"
-    (cd "${MODULE}" && python3 -m unittest discover -s Fission180Tests/unit -v) > "${OUT}/unit.log" 2>&1
-    local rc=$?
-    tail -3 "${OUT}/unit.log"
-    if [ $rc -ne 0 ]; then
-        # The failures themselves, so a CI log says which test failed and why
-        sed -n '/^======/,/^Ran [0-9]* tests/p' "${OUT}/unit.log" | head -200
-        FAILED+=("unit")
-    fi
+    # several files at a time; it prints the failures themselves, so a CI log says which test
+    # failed and why (unit.log has everything)
+    python3 "${REPO}/tools/fission180/unit_parallel.py" --log "${OUT}/unit.log" || FAILED+=("unit")
 }
 
 need_freecad() {
@@ -230,6 +227,19 @@ EOF3
         "${MODULE}/Fission180Tests/headless/agent_e2e.py" --out "${OUT}" \
         > "${OUT}/agent-e2e.log" 2>&1 || FAILED+=("agent e2e")
     grep -aoE "\[Fission 180\] agent (FAIL|summary).*" "${OUT}/agent-e2e.log"
+    # The ten tasks that measure how well an AI works with Fission 180 (docs/fission180/dev/
+    # ai-try.md): each one's scripted solution passes its checks, its wrong ones are caught.
+    echo "== [Fission 180] AI tasks: scripted solutions and mistakes (MCP, headless)"
+    FISSION180_FREECAD="${FREECAD_DIR}" timeout 900 python3 "${REPO}/tools/fission180/ai_try.py" \
+        prove --in "${OUT}/ai-try" > "${OUT}/ai-try.log" 2>&1 || FAILED+=("AI tasks")
+    grep -aoE "\[Fission 180\] ai_try (FAIL|prove).*" "${OUT}/ai-try.log"
+    # AI calls that hang, are stopped or break the program, through the same server
+    # (Fission180Tests/headless/hang_check.py; in the window: the scenario ai_call_hangs)
+    echo "== [Fission 180] AI calls that hang (MCP, headless)"
+    FISSION180_FREECAD="${FREECAD_DIR}" FISSION180_CLI_PROFILE="${PROFILE}" timeout 600 python3 \
+        "${MODULE}/Fission180Tests/headless/hang_check.py" \
+        > "${OUT}/hang.log" 2>&1 || FAILED+=("AI calls that hang")
+    grep -aoE "\[Fission 180\] hang (FAIL|summary).*" "${OUT}/hang.log"
     # --- at-tools (beta 3): Auto Timeline, parts without a timeline rebuilt only through the
     # AI tools, in-process and through the real MCP server (Fission180Tests/headless/rebuild_e2e.py)
     echo "== [Fission 180] Auto Timeline end to end (headless)"
@@ -401,7 +411,7 @@ run_one_scenario() {
     # leaving FreeCAD open until the timeout. The harness ends a stuck step itself (with
     # what was on screen) long before this 15-minute kill.
     FREECAD_USER_HOME="${profile}" FISSION180_SCENARIO="${name}" FISSION180_SCENARIO_FILE="${file}" \
-        FISSION180_SMOKE_OUT="${out}" \
+        FISSION180_SMOKE_OUT="${out}" XDG_CONFIG_HOME="$(own_documents "${profile}")" \
         timeout 900 "${PIN[@]}" xvfb-run -a -s "${FISSION180_XVFB_ARGS}" \
         "${FC_GUI[@]}" "${MODULE}/Fission180Tests/gui/scenario_launcher.py" \
         > "${out}/scenario-${name}.log" 2>&1
@@ -468,13 +478,21 @@ stop_stress() {
 run_scenarios() {
     echo "== [Fission 180] GUI scenarios"
     need_freecad scenarios || return
-    local dir="${MODULE}/Fission180Tests/gui/scenarios" file name index=0 round rc
+    local dir="${MODULE}/Fission180Tests/gui/scenarios" file name round rc share=""
     local -a chosen=()
+    if [ "${SHARD_COUNT}" -gt 1 ]; then
+        # shares that take about the same time (no share: a broken split must not pass)
+        share="$(python3 "${REPO}/tools/fission180/scenario_shares.py" "${SHARD_INDEX}/${SHARD_COUNT}")"
+        if [ -z "${share}" ]; then
+            echo "== [Fission 180] the scenarios could not be divided (scenario_shares.py)"
+            FAILED+=("scenarios (not divided)")
+            return
+        fi
+    fi
     for file in "${dir}"/*.py; do
         name="$(basename "${file}" .py)"
         [ "${name}" = "__init__" ] && continue
-        index=$((index + 1))
-        [ $(((index - 1) % SHARD_COUNT + 1)) -ne "${SHARD_INDEX}" ] && continue
+        [ -n "${share}" ] && ! grep -qxF "${name}" <<< "${share}" && continue
         # --scenario a,b,c: those, in name order
         [ -n "${SCENARIO:-}" ] && [[ ",${SCENARIO}," != *",${name},"* ]] && continue
         chosen+=("${file}")

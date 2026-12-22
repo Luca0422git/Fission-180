@@ -153,7 +153,8 @@ def owners(doc):
         try:
             if obj.ViewObject is None or not bodies.on_screen(obj):
                 continue
-            if obj.Shape.isNull() or not obj.Shape.Faces:
+            shape = obj.Shape
+            if shape.isNull() or not shape.countElement("Face"):
                 continue
         except Exception:
             continue
@@ -167,6 +168,11 @@ def _views(doc):
         return list(gui.mdiViewsOfType("Gui::View3DInventor")) if gui is not None else []
     except Exception:
         return []
+
+
+def node_of(doc):
+    """The Coin node the colours of `doc` are drawn with, or None (display_ui's effects)."""
+    return _STATE["nodes"].get(doc.Name) if doc is not None else None
 
 
 def _detach(doc_name):
@@ -234,6 +240,9 @@ def _cover(doc):
 
         ui.ensure_watch()
         ui.cover(doc)
+        from . import display_ui
+
+        display_ui.effects_again(doc)  # the reflection shows the colours too
         ui.redraw_views(doc)
     except Exception as exc:
         warn("component colours: %s" % exc)

@@ -32,7 +32,6 @@ import Sketcher
 from . import selectors, step_rules
 
 
-
 def _red_before(obj):
     """True when a solid step before obj in its body is red (Invalid / Error)."""
     try:
@@ -51,8 +50,60 @@ def _red_before(obj):
     return False
 
 
+def unknown_step(name, where=""):
+    """The error for a step the builder does not know: `missing` tells the executor which
+    name it was, so a step or body called by its label ("Lid") is found and tried again."""
+    exc = BuildError("%sunknown step %r" % (where, name))
+    exc.missing = name
+    return exc
+
+
+def not_a_sketch(name, known, where):
+    """The error for a name that is no sketch; one nothing has (`known` False) is looked up by
+    the executor, as unknown_step's."""
+    exc = BuildError("%s: %r is not a sketch step" % (where, name))
+    if not known:
+        exc.missing = name
+    return exc
+
+
+def step_words(step):
+    """A step in a refusal: "step 'Extrude1' (extrude)"; an edit has no id of its own, but
+    the step it changes ("step None (sf_flange_edit) failed" named nothing)."""
+    name = step.get("id") or step.get("target")
+    return "step %r (%s)" % (name, step["op"]) if name else "%s" % step["op"]
+
+
 class BuildError(RuntimeError):
     """A step could not be built. The message names the step and the reason."""
+
+
+def _one_face(shape, names, what):
+    """Refuse a selector that does not pick exactly one face, naming the ones it picks."""
+    if len(names) == 1:
+        return
+    from .. import where_words
+
+    if not names:
+        raise BuildError("%s: 'face' picked no face (query_geometry lists them)" % what)
+    raise BuildError(
+        "%s: 'face' must select one face, it picks %d: %s. Say which with at (for the first: a "
+        "place along an axis)" % (what, len(names), where_words.several_faces(shape, names))
+    )
+
+
+def _texts_for(sketches):
+    """A sketch that holds nothing but text means its text (the sketch itself has no area:
+    "Close the sketch's outline" was said of a sketch with only LEVEL 9 in it)."""
+    from fission180 import text
+
+    out = []
+    for sketch in sketches:
+        drawn = sketch.TypeId != "Sketcher::SketchObject" or any(
+            not sketch.getConstruction(i) for i in range(sketch.GeometryCount)
+        )
+        out += [sketch] if drawn else text.texts_of(sketch) or [sketch]
+    return out
 
 
 def sketch_edge(sketch, spec, what, default=""):
@@ -149,6 +200,9 @@ _EDIT_PROPS = {
 }
 
 
+MAX_SKETCH_FACES = 8  # faces a sketch's selector picked that are tried
+
+
 class Builder:
     def __init__(self, doc):
         from fission180 import picks
@@ -191,6 +245,25 @@ class Builder:
                     self.objects[key] = obj
                     if type_id == "Sketcher::SketchObject":
                         self.ops[key] = "sketch"
+        self._names_as_they_are()
+
+    def _names_as_they_are(self):
+        """A label is the object's that has it now (one renamed since it was learnt is not),
+        and one that two objects have is nobody's: the step is refused with both ids (AI
+        executor.resolve) instead of taking the first (2026-12-22)."""
+        by_label = {}
+        for obj in self.doc.Objects:
+            by_label.setdefault(obj.Label, []).append(obj)
+        for label, objs in by_label.items():
+            if self.doc.getObject(label) is not None:
+                continue  # (it is an object's own id)
+            if len(objs) == 1:
+                self.objects[label] = objs[0]
+                if objs[0].TypeId == "Sketcher::SketchObject":
+                    self.ops[label] = "sketch"
+            else:
+                self.objects.pop(label, None)
+                self.ops.pop(label, None)
 
     # -- helpers --------------------------------------------------------
     def _origin(self, role):
@@ -202,8 +275,42 @@ class Builder:
     def _tip(self):
         tip = self.body.Tip
         if tip is None or tip.Shape.isNull():
-            raise BuildError("there is no solid yet to pick edges or faces from")
+            self.work_in_the_solid("pick edges or faces from")
+            tip = self.body.Tip
         return tip
+
+    def work_in_the_solid(self, what):
+        """Go on in the body that holds the solid when the one worked in holds none: the active
+        body may be one with only a sketch in it (a Boundary Fill's, a path's), and a Shell of
+        the part beside it was refused: "there is no solid yet" (2026-12-22). Several of them:
+        the AI says which."""
+        from fission180 import bodies, rebuild
+
+        if bodies.has_solid(self.body):
+            return
+        ref = rebuild.reference_for(self.body)
+        if ref is not None and ref.TargetName == self.body.Name:
+            # (a rebuild whose base is not built yet: the hole was drilled into the original)
+            raise BuildError(
+                "there is no solid in %s to %s: build its base shape first (an extrude or a "
+                "revolve)" % (self.body.Label, what)
+            )
+        found = bodies.solid_bodies(self.doc, visible_only=True) or bodies.solid_bodies(self.doc)
+        found = [b for b in found if b.Tip is not None and not b.Tip.Shape.isNull()]
+        # (never the original of a rebuild that is going on: a hole asked for before the rebuilt
+        # body had its base was drilled into the part being copied, 2026-12-22)
+        from fission180 import rebuild
+
+        originals = {getattr(ref, "SourceName", "") for ref in rebuild.active_references(self.doc)}
+        found = [b for b in found if b.Name not in originals]
+        if not found:
+            raise BuildError("there is no solid yet to %s" % what)
+        if len(found) > 1:
+            raise BuildError(
+                "%s has no solid to %s. Say which body with the activate tool first: %s"
+                % (self.body.Label, what, ", ".join(b.Label for b in found))
+            )
+        self.body = found[0]
 
     def _recompute(self, step, obj):
         self.doc.recompute()
@@ -224,10 +331,8 @@ class Builder:
             except Exception:
                 pass
             if why and why not in ("Touched", "Valid", "Invalid", "Error"):
-                raise BuildError("step %r (%s) failed: %s" % (step.get("id"), step["op"], why))
-            raise BuildError(
-                "step %r (%s) failed to compute: %s" % (step.get("id"), step["op"], state)
-            )
+                raise BuildError("%s failed: %s" % (step_words(step), why))
+            raise BuildError("%s failed to compute: %s" % (step_words(step), state))
 
     def _add(self, step, type_id, name=None):
         obj = self.body.newObject(type_id, name or step.get("id", step["op"]))
@@ -257,8 +362,17 @@ class Builder:
 
     # A step put in with the history marker rolled back: the steps after it keep the faces and
     # edges they use (follow.py), as the window's dialogs do (pickpanel.follow_later).
-    NOT_INSERTS = ("roll", "edit", "reopen", "parameter", "use_body", "suppress", "unsuppress",
-                   "delete", "move")
+    NOT_INSERTS = (
+        "roll",
+        "edit",
+        "reopen",
+        "parameter",
+        "use_body",
+        "suppress",
+        "unsuppress",
+        "delete",
+        "move",
+    )
 
     def _later_steps(self, step):
         if step["op"] in self.NOT_INSERTS:
@@ -286,19 +400,38 @@ class Builder:
 
     def op_sketch(self, step):
         sketch = self.body.newObject("Sketcher::SketchObject", step["id"])
+        self.place_sketch(sketch, step)
+        full = self._full(step)
+        draw(sketch, step["geometry"], notes=getattr(self, "notes", None), full=full)
+        self._finish_full(sketch, step, full)
+        self.objects[step["id"]] = sketch
+        self.ops[step["id"]] = "sketch"
+        self.doc.recompute()
+        if "Invalid" in list(sketch.State):
+            raise BuildError("sketch %r is invalid (over-constrained or conflicting)" % step["id"])
+        return sketch
+
+    def construction_plane(self, step, name):
+        """The construction plane made earlier as `name` (CONSTRUCT > Offset Plane...)."""
+        plane = self.objects.get(name)
+        if plane is None or plane.TypeId not in ("PartDesign::Plane", "App::Plane"):
+            exc = BuildError("%s %r: %r is no construction plane" % (step["op"], step["id"], name))
+            if plane is None:
+                exc.missing = name  # (looked up by the executor: "Halfway", its shown name)
+            raise exc
+        return plane
+
+    def place_sketch(self, sketch, step):
+        """Puts a new sketch on the step's plane, face or construction plane (on)."""
         if "face" in step and "plane" in step:  # on the face, in the plane's axes
             self._sketch_on_face_as_plane(sketch, step)
         elif "face" in step:  # Create Sketch on a flat face of the part as it is now
             tip = self._tip()
             names = selectors.select(tip.Shape, step["face"], "faces")
-            if len(names) != 1:
-                raise BuildError("sketch %r: 'face' must select one face" % step["id"])
+            _one_face(tip.Shape, names, "sketch %r" % step["id"])
             sketch.AttachmentSupport = [(tip, names[0])]
-        elif "on" in step:  # a construction plane made earlier (CONSTRUCT > Offset Plane...)
-            plane = self.objects.get(step["on"])
-            if plane is None or plane.TypeId not in ("PartDesign::Plane", "App::Plane"):
-                raise BuildError("sketch %r: 'on' must name a construction plane" % step["id"])
-            sketch.AttachmentSupport = [(plane, "")]
+        elif "on" in step:
+            sketch.AttachmentSupport = [(self.construction_plane(step, step["on"]), "")]
         else:
             sketch.AttachmentSupport = (self._origin(_PLANE_ROLE[step["plane"]]), [""])
         if "plane" not in step or "face" not in step:
@@ -315,13 +448,21 @@ class Builder:
             # (rules 6: a plus on XZ goes to +Y, as an Offset Plane in the dialog: step_rules)
             offset = step_rules.offset_along(step, step.get("plane"), step["offset"])
             sketch.AttachmentOffset = App.Placement(App.Vector(0, 0, offset), App.Rotation())
-        draw(sketch, step["geometry"], notes=getattr(self, "notes", None))
-        self.objects[step["id"]] = sketch
-        self.ops[step["id"]] = "sketch"
-        self.doc.recompute()
-        if "Invalid" in list(sketch.State):
-            raise BuildError("sketch %r is invalid (over-constrained or conflicting)" % step["id"])
-        return sketch
+
+    def _full(self, step):
+        """What makes a sketch step's shapes fully defined (outlines.Full), or None: only a
+        step that asks for it (the AI's tools: dimensions "sizes" or "origin")."""
+        measure = step.get("dimensions")
+        if measure not in ("sizes", "origin"):
+            return None
+        from fission180.ai import outlines
+
+        return outlines.Full(measure, getattr(self, "given", None), getattr(self, "notes", None))
+
+    def _finish_full(self, sketch, step, full):
+        if full is not None:
+            full.finish(sketch)
+            self.tied = dict(getattr(self, "tied", None) or {}, **{step["id"]: full.tied})
 
     def _sketch_on_face_as_plane(self, sketch, step):
         """create_sketch with plane, offset and face: the sketch is attached to the face (so
@@ -340,22 +481,45 @@ class Builder:
                 names = selectors.select(tip.Shape, step["face"], "faces")
             except Exception:
                 names = []
-        if len(names) == 1:
+        # (several faces in one plane, four post tops: the first of them that lies in it)
+        for name in names[:MAX_SKETCH_FACES]:
             try:
-                sketch.AttachmentSupport = [(tip, names[0])]
+                sketch.AttachmentSupport = [(tip, name)]
                 sketch.MapMode = "FlatFace"
                 sketch.AttachmentOffset = App.Placement()
                 sketch.positionBySupport()
                 offset = sketch.Placement.inverse().multiply(wanted)
                 normal = offset.Rotation.multVec(App.Vector(0, 0, 1))
-                if abs(offset.Base.z) < 1e-6 and (normal - App.Vector(0, 0, 1)).Length < 1e-9:
+                # (a face that looks the other way than the plane, the wall at the back of a part
+                # seen from the front, lies in it too: the sketch is turned over on it)
+                if abs(offset.Base.z) < 1e-6 and abs(abs(normal.z) - 1.0) < 1e-9:
                     sketch.AttachmentOffset = offset
+                    if normal.z < 0 and step["plane"] == "XZ":
+                        self._counts_front(sketch)
                     return
             except Exception:
                 pass
         sketch.AttachmentSupport = (origin, [""])
         sketch.MapMode = "FlatFace"
         sketch.AttachmentOffset = App.Placement(App.Vector(0, 0, along), App.Rotation())
+        notes = getattr(self, "notes", None)
+        if notes is not None:
+            notes.append(
+                "%s stays on the %s plane at %g mm and does not follow the face: %s."
+                % (
+                    step["id"],
+                    step["plane"],
+                    step.get("offset") or 0.0,
+                    "no face it picked lies in that plane" if names else "the selector picked none",
+                )
+            )
+
+    def _counts_front(self, sketch):
+        """A sketch on a face at the back (it looks to +Y) with the Front plane's axes: plus
+        stays +Y, as on the plane itself (its own normal, -Y, points into the part)."""
+        from fission180 import extrude
+
+        extrude.mark_front(sketch)
 
     def op_extrude(self, step):
         """Fission 180's Fusion-style Extrude (fission180/extrude.py), as the E command builds it."""
@@ -419,6 +583,8 @@ class Builder:
         else:
             sketches = [self.objects[step["profile"]]]
             sketches += [self.objects[name] for name in step.get("more_profiles", [])]
+            if "regions" not in step:
+                sketches = _texts_for(sketches)
             if "regions" in step:  # Fusion: click inside sketch areas
                 profile = [self._region(step, sketches, point) for point in step["regions"]]
             elif len(sketches) > 1:
@@ -536,7 +702,27 @@ class Builder:
             if len(names) != 1:
                 raise BuildError("extrude %r: the face selector must pick one face" % step["id"])
             return (tip, names[0])
-        return (self.objects[spec["step"]], "")
+        if "point" in spec:
+            return self._corner_ref(step, spec)
+        return (self.objects[spec["construct" if "construct" in spec else "step"]], "")
+
+    def _corner_ref(self, step, spec):
+        """The corner of a step, or the point of a sketch or its 3D curves, at a place in the
+        design (Extent To Object on a point)."""
+        from fission180 import extrude_to_point, sketch3d
+
+        owner = self.objects[spec["of"]]
+        wanted = App.Vector(*(float(v) for v in spec["point"]))
+        for obj in (owner, sketch3d.curves_of(owner)):
+            if obj is None:
+                continue
+            for n in range(1, len(obj.Shape.Vertexes) + 1):
+                at = extrude_to_point.where(obj, "Vertex%d" % n)
+                if at is not None and (at - wanted).Length <= 1e-4:
+                    return (obj, "Vertex%d" % n)
+        raise BuildError(
+            "extrude %r: %s has no corner or point at %s" % (step["id"], spec["of"], spec["point"])
+        )
 
     def op_revolve(self, step):
         operation = step.get("operation", "join")
@@ -628,6 +814,30 @@ class Builder:
             )
         return feature
 
+    def _pull_thread(self, step, base, names):
+        """The faces of a modeled thread: its Thread step moves them (thread_pull.py)."""
+        from fission180 import thread_pull
+        from fission180.thread import ThreadError
+
+        try:
+            found = thread_pull.find(base, [base.Shape.getElement(name) for name in names])
+        except ThreadError as exc:
+            raise BuildError("press_pull %r: %s" % (step["id"], exc))
+        if found is None:
+            return None
+        feature = thread_pull.pull(found, step["distance"])
+        self.objects[step["id"]] = feature
+        self.ops[step["id"]] = "thread"
+        self._recompute(step, feature)
+        notes = getattr(self, "notes", None)
+        if isinstance(notes, list):
+            notes.append(
+                "%s makes its thread with %s moved %g mm (no step of its own)."
+                % (feature.Label, found.words(), feature.FaceOffset.Value)
+                + (" Its %d threads all moved." % found.threads if found.threads > 1 else "")
+            )
+        return feature
+
     def op_press_pull(self, step):
         """Fission 180's Press/Pull, exactly as the Q command builds it."""
         from fission180 import presspull, presspull_core
@@ -635,6 +845,9 @@ class Builder:
         base = self._tip()
         if "faces" in step:
             names = selectors.select(base.Shape, step["faces"], "faces")
+            pulled = self._pull_thread(step, base, names)
+            if pulled is not None:
+                return pulled
             # (wave 8) offset_face: Offset Face's step (the same code, its own name)
             kind = "OffsetFace" if step.get("offset_face") else "PressPull"
             obj = presspull.make(self.body, base, names, step["distance"], step["id"], kind)
@@ -689,10 +902,12 @@ class Builder:
 
         if not bodies.has_solid(self.body):  # (beta 3 QA: FreeCAD said "No base set, sketch
             # support is not Part::Feature", e.g. on a rebuild whose base was not read)
-            raise BuildError(
-                "hole %r: there is no solid in %s to drill into: build its base shape first "
-                "(an extrude or a revolve)" % (step["id"], self.body.Label)
-            )
+            if not bodies.solid_bodies(self.doc):
+                raise BuildError(
+                    "hole %r: there is no solid in %s to drill into: build its base shape first "
+                    "(an extrude or a revolve)" % (step["id"], self.body.Label)
+                )
+            self.work_in_the_solid("drill into")
         feature = self._add(step, "PartDesign::Hole")
         feature.Profile = self.objects[step["sketch"]]
         feature.Diameter = step["diameter"]
@@ -714,6 +929,10 @@ class Builder:
             feature.HoleCutDiameter = step["countersink"]["diameter"]
             feature.HoleCutCountersinkAngle = step["countersink"].get("angle", 90)
         self._recompute(step, feature)
+        if "bodies" in step:
+            from . import hole_ops
+
+            hole_ops.cut_bodies(self, step, feature)
         return feature
 
     def op_pattern_rect(self, step):
@@ -747,6 +966,21 @@ class Builder:
         self._recompute(step, feature)
         return feature
 
+    def _text_parameter(self, name, text, comment):
+        from fission180 import parameters
+
+        if name in parameters.own_names(self.doc):
+            parameters.set_unit(self.doc, name, "text")
+            parameters.set_user(self.doc, name, text)
+        else:
+            parameters.add_user(self.doc, name, "text", text, comment)
+        self.ops[name] = "parameter"
+        self.doc.recompute()
+        self.notes.append(
+            "%s is the text %r. Use it in a sketch text: 'Rev ' + %s."
+            % (name, parameters.parameters_text.value(self.doc, name), name)
+        )
+
     def op_parameter(self, step):
         """A user parameter (Change Parameters > +): value may be an expression."""
         from fission180 import parameters
@@ -758,6 +992,12 @@ class Builder:
         # {"name": "angle", "value": 70, "unit": "deg"} left a 70 mm "angle" and "70 deg"
         # was refused as "an angle, not a length".
         unit = step.get("unit")
+        if unit is not None and step.get("several"):
+            unit = _unit_typed(text) or unit  # (one unit for all of them, but "70 deg")
+        texts = parameters.parameters_text.names(self.doc)
+        if unit == "text" or (unit is None and name in texts):
+            self._text_parameter(name, text, step.get("comment", ""))
+            return
         if unit is None:
             unit = _unit_typed(text)
             if name in parameters.user_names(self.doc):
@@ -766,38 +1006,75 @@ class Builder:
                 lengths = parameters.core.LENGTH_UNITS
                 if unit in lengths and now in lengths:
                     unit = None
+            elif unit is None and isinstance(step["value"], str):
+                # (a text without a unit is in the design's units, as in every other tool)
+                unit = parameters.design_unit(self.doc)
         if unit is not None and unit not in core_units():
             raise BuildError(
-                "unit %r is not one Fission 180 knows: use mm, cm, m, in, ft, deg, rad or "
-                '"" (a plain number)' % unit
+                "unit %r is not one Fission 180 knows: use mm, cm, m, in, ft, deg, rad, "
+                'text or "" (a plain number)' % unit
             )
         old = name in parameters.user_names(self.doc)
         if old:
+            was = self.__dict__.setdefault("_values_were", {})
+            was.setdefault(name, _parameter_said(self.doc, name))
             if unit is not None and unit != parameters.unit_of_parameter(self.doc, name):
                 parameters.set_unit(self.doc, name, unit)
             parameters.set_user(self.doc, name, text)
+            if "comment" in step:  # (it was dropped without a word)
+                parameters.set_comment(self.doc, name, step["comment"])
         else:
             parameters.add_user(
                 self.doc, name, "mm" if unit is None else unit, text, step.get("comment", "")
             )
         self.ops[name] = "parameter"
+        if step.get("several") == "more":  # (one call: the design is computed once, at the end)
+            return
         self.doc.recompute()
+        were = self.__dict__.pop("_values_were", {})
+        said = [(n, _parameter_said(self.doc, n), was) for n, was in were.items()]
+        said = ["%s = %s (was %s)" % row for row in said if row[1] != row[2]]
+        if said:  # (what the change was: blind round 3)
+            self.notes.append(", ".join(said[:12]) + ".")
         if old and not parameters.users_of(self.doc, name):
-            self.notes.append(
-                "Nothing uses %s yet, so no size changed: give its name as a value (\"distance\": "
-                "\"%s\"), or tie a size to it with set_model_parameter or set_sketch_dimension "
-                "(expression)." % (name, name)
-            )
+            self.notes.append(unused_text([name]))
         now = parameters.unit_of_parameter(self.doc, name)
         words = {"deg": "in degrees", "rad": "in radians", "": "a plain number (no unit)"}
         words.update({"in": "in inches", "ft": "in feet", "m": "in metres"})
-        if not old or now != "mm" or step.get("unit") is not None:
+        if step.get("several"):
+            if step.get("unit") is not None:
+                self.notes.append(self._read_as(step["names"]))
+        elif now not in ("mm", "deg", "rad", ""):  # (in inches: the value read, both ways)
+            self.notes.append("%s is %s: %s" % (name, words[now], self._read_as([name])))
+        elif not old or now != "mm" or step.get("unit") is not None:
             self.notes.append("%s is %s." % (name, words.get(now, "in " + now)))
         if now not in ("deg", "rad") and _ANGLE_NAME.search(name):
             self.notes.append(
-                "Its name says an angle but it is %s: give unit \"deg\" for an angle."
+                'Its name says an angle but it is %s: give unit "deg" for an angle.'
                 % words.get(now, "in " + now)
             )
+
+    def _read_as(self, names):
+        """'width = 2 in (50.8 mm), n = 4.': what the parameters came to."""
+        from fission180.ai import person_units
+        from fission180 import parameters
+
+        rows = {row["name"]: row for row in parameters.user_parameters(self.doc)}
+        said = []
+        for name in names[:20]:
+            row = rows[name]
+            text = "%s = %s" % (
+                name,
+                person_units.shown(row.get("shown"))
+                or parameters.value_text(row["value"], row["unit"]),
+            )
+            said.append(
+                text
+                + (" (%.6g mm)" % row["value"] if row.get("shown") and row["unit"] == "mm" else "")
+            )
+        return (
+            ", ".join(said) + (" and %d more" % (len(names) - 20) if len(names) > 20 else "") + "."
+        )
 
     def _edit_shell(self, step, target):
         """A shell's thickness, changed the way the Shell dialog does it (shelling.update): the
@@ -989,32 +1266,47 @@ class Builder:
 
 
 # -- sketch geometry with Fusion-like dimensions --------------------------
-def draw(sketch, geometry, first_index=0, notes=None):
+def draw(sketch, geometry, first_index=0, notes=None, full=None):
     """Add create_sketch geometry items (rect, center_rect, circle, polyline, polygon, slot,
     line, ellipse, spline_loop, segments) to a sketch, with Fusion-style named dimensions.
     Used by the "sketch" step and by the AI tool that draws in an existing sketch. notes: a
-    list that gets what the answer should also say (a spline that swings out)."""
+    list that gets what the answer should also say (a spline that swings out). full (an
+    outlines.Full): the shapes without dimensions of their own are left to it (full.finish)."""
     # (wave 8, ai-speed) the circles' dimensions are added together, before the next item
     # (so every constraint keeps its number): FreeCAD solves the whole sketch after each
     # constraint added alone, and a sketch of 320 circles took 216 s to draw (0.2 s a solve);
     # the circles are drawn where their dimensions put them, so nothing moves without it
     pending = []
+    shared = _Middles(full, notes)
     for i, item in enumerate(geometry):
         name = item.get("name", "g%d" % (i + first_index))
         if "circle" in item:
-            pending += _circle_constraints(sketch, name, *item["circle"])
+            made = _circle_constraints(sketch, name, *item["circle"])
+            pending += shared.circle(sketch, i, name, item["circle"], made)
             continue
-        _add_named(sketch, pending)
         if "rect" in item:
             x0, y0, x1, y1 = item["rect"]
-            _rect(sketch, name, min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
-        elif "center_rect" in item:
-            cx, cy, w, h = item["center_rect"]
-            _center_rect(sketch, name, cx, cy, w, h)
-        elif "circle" in item:
+            pending += _rect_constraints(
+                sketch, name, min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)
+            )
+            continue
+        if "center_rect" in item:
+            pending += _center_rect_constraints(sketch, name, *item["center_rect"])
+            continue
+        _add_named(sketch, pending)
+        if "circle" in item:
             _circle(sketch, name, *item["circle"])
         elif "polyline" in item:
-            _polyline(sketch, item["polyline"])
+            if full is None:
+                _polyline(sketch, item["polyline"])
+            else:
+                pts = item["polyline"]
+                if len(pts) > 3 and _same_place(pts[0], pts[-1]):
+                    pts = pts[:-1]
+                start = len(sketch.Geometry)
+                for a, b in zip(pts, pts[1:] + pts[:1]):
+                    sketch.addGeometry(Part.LineSegment(_v(*a), _v(*b)))
+                full.chain(start, len(pts), name, i)
         elif "polygon" in item:
             spec = item["polygon"]
             cx, cy = spec["center"]
@@ -1029,24 +1321,38 @@ def draw(sketch, geometry, first_index=0, notes=None):
             ]
             # (its corners joined only: two of a hexagon's six sides held level stay behind as
             # construction lines when a Fillet uses them up)
-            _lines_closed(sketch, pts)
+            start = _lines_closed(sketch, pts)
+            if full is not None:
+                full.others.append(("polygon", (start, n, name)))
         elif "slot" in item:
-            _slot(sketch, name, *item["slot"])
+            _slot(sketch, name, *item["slot"], shared=shared.slot(i, name, item["slot"]))
         elif "line" in item:  # one open line (a line across a face to find its middle)
             x0, y0, x1, y1 = item["line"]
-            sketch.addGeometry(Part.LineSegment(_v(x0, y0), _v(x1, y1)))
+            curve = sketch.addGeometry(Part.LineSegment(_v(x0, y0), _v(x1, y1)))
+            if full is not None:
+                full.line(curve, name, i)
         elif "ellipse" in item:  # [cx, cy, major radius (along X), minor radius]
             cx, cy, major, minor = item["ellipse"]
-            sketch.addGeometry(Part.Ellipse(_v(cx, cy), major, minor))
+            if minor > major:  # (taller than wide: its long axis is along Y)
+                shape = Part.Ellipse(_v(cx, cy + minor), _v(cx + major, cy), _v(cx, cy))
+            else:
+                shape = Part.Ellipse(_v(cx, cy), major, minor)
+            curve = sketch.addGeometry(shape)
+            if full is not None:
+                full.others.append(("ellipse", (curve, cx, cy, major, minor, name)))
         elif "spline_loop" in item:  # a closed smooth B-spline through the points
             curve = Part.BSplineCurve()
             pts = item["spline_loop"]
             if len(pts) > 3 and _same_place(pts[0], pts[-1]):
                 pts = pts[:-1]  # (it closes by itself)
             curve.interpolate([_v(x, y) for x, y in pts], PeriodicFlag=True)
-            sketch.addGeometry(curve)
+            index = sketch.addGeometry(curve)
+            if full is not None:
+                full.others.append(("hold", (index,)))
         elif "control_spline" in item:  # a spline by its control points (spline_def)
-            sketch.addGeometry(_control_spline(item["control_spline"]))
+            index = sketch.addGeometry(_control_spline(item["control_spline"]))
+            if full is not None:
+                full.others.append(("hold", (index,)))
         elif "segments" in item:  # a closed chain of lines, arcs and open splines
             start = len(sketch.Geometry)
             pieces = [_segment(segment, notes) for segment in item["segments"]]
@@ -1056,7 +1362,10 @@ def draw(sketch, geometry, first_index=0, notes=None):
                 loose = _loose_ends(pieces)
                 if loose:
                     notes.append(loose)
-            join_curves(sketch, start)
+            if full is None:
+                join_curves(sketch, start)
+            else:
+                full.chain(start, len(pieces), name, i)
     _add_named(sketch, pending)
 
 
@@ -1074,7 +1383,8 @@ def _loose_ends(pieces):
             if (a - b).Length > 1e-4:
                 ends += [a, b]
         loose = [
-            p for i, p in enumerate(ends)
+            p
+            for i, p in enumerate(ends)
             if not any(i != j and (p - q).Length <= 1e-4 for j, q in enumerate(ends))
         ]
         if not loose:
@@ -1096,7 +1406,8 @@ def _add_named(sketch, pending):
         return
     indexes = sketch.addConstraint([c for c, _name in pending])
     for index, (_c, name) in zip(indexes, pending):
-        sketch.renameConstraint(index, name)
+        if name:
+            sketch.renameConstraint(index, name)
     del pending[:]
 
 
@@ -1131,42 +1442,43 @@ def _named(sketch, constraint, name):
     return index
 
 
-def _rect(sketch, name, x0, y0, x1, y1):
+def _rect_constraints(sketch, name, x0, y0, x1, y1):
     """Rectangle dimensioned like Fusion: <name>.width, <name>.height, and its
-    corner located from the origin by <name>.x / <name>.y."""
-    g = _lines_closed(sketch, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
-    sketch.addConstraint(
-        [
-            Sketcher.Constraint("Horizontal", g),
-            Sketcher.Constraint("Horizontal", g + 2),
-            Sketcher.Constraint("Vertical", g + 1),
-            Sketcher.Constraint("Vertical", g + 3),
-        ]
-    )
-    _named(sketch, Sketcher.Constraint("DistanceX", g, 1, g, 2, x1 - x0), name + ".width")
-    _named(sketch, Sketcher.Constraint("DistanceY", g + 1, 1, g + 1, 2, y1 - y0), name + ".height")
-    _named(sketch, Sketcher.Constraint("DistanceX", -1, 1, g, 1, x0), name + ".x")
-    _named(sketch, Sketcher.Constraint("DistanceY", -1, 1, g, 1, y0), name + ".y")
+    corner located from the origin by <name>.x / <name>.y. Drawn; what holds it is not added
+    yet: FreeCAD solves the whole sketch each time something is (49 rectangles: 25 s)."""
+    g, out = _box_drawn(sketch, x0, y0, x1, y1)
+    return out + [
+        (Sketcher.Constraint("DistanceX", g, 1, g, 2, x1 - x0), name + ".width"),
+        (Sketcher.Constraint("DistanceY", g + 1, 1, g + 1, 2, y1 - y0), name + ".height"),
+        (Sketcher.Constraint("DistanceX", -1, 1, g, 1, x0), name + ".x"),
+        (Sketcher.Constraint("DistanceY", -1, 1, g, 1, y0), name + ".y"),
+    ]
 
 
-def _center_rect(sketch, name, cx, cy, w, h):
+def _box_drawn(sketch, x0, y0, x1, y1):
+    """(its first line, [(constraint, None)] that keep it a box)"""
+    pts = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    g = sketch.GeometryCount
+    for i in range(4):
+        sketch.addGeometry(Part.LineSegment(_v(*pts[i]), _v(*pts[(i + 1) % 4])))
+    held = [Sketcher.Constraint("Coincident", g + i, 2, g + (i + 1) % 4, 1) for i in range(4)]
+    held += [Sketcher.Constraint("Horizontal", g), Sketcher.Constraint("Horizontal", g + 2)]
+    held += [Sketcher.Constraint("Vertical", g + 1), Sketcher.Constraint("Vertical", g + 3)]
+    return g, [(c, None) for c in held]
+
+
+def _center_rect_constraints(sketch, name, cx, cy, w, h):
     """Center rectangle: editing width/height keeps the centre fixed, as in Fusion."""
     x0, y0, x1, y1 = cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0
-    g = _lines_closed(sketch, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
-    sketch.addConstraint(
-        [
-            Sketcher.Constraint("Horizontal", g),
-            Sketcher.Constraint("Horizontal", g + 2),
-            Sketcher.Constraint("Vertical", g + 1),
-            Sketcher.Constraint("Vertical", g + 3),
-        ]
-    )
+    g, out = _box_drawn(sketch, x0, y0, x1, y1)
     center = sketch.addGeometry(Part.Point(_v(cx, cy)), True)
-    sketch.addConstraint(Sketcher.Constraint("Symmetric", g, 1, g + 1, 2, center, 1))
-    _named(sketch, Sketcher.Constraint("DistanceX", g, 1, g, 2, w), name + ".width")
-    _named(sketch, Sketcher.Constraint("DistanceY", g + 1, 1, g + 1, 2, h), name + ".height")
-    _named(sketch, Sketcher.Constraint("DistanceX", -1, 1, center, 1, cx), name + ".x")
-    _named(sketch, Sketcher.Constraint("DistanceY", -1, 1, center, 1, cy), name + ".y")
+    return out + [
+        (Sketcher.Constraint("Symmetric", g, 1, g + 1, 2, center, 1), None),
+        (Sketcher.Constraint("DistanceX", g, 1, g, 2, w), name + ".width"),
+        (Sketcher.Constraint("DistanceY", g + 1, 1, g + 1, 2, h), name + ".height"),
+        (Sketcher.Constraint("DistanceX", -1, 1, center, 1, cx), name + ".x"),
+        (Sketcher.Constraint("DistanceY", -1, 1, center, 1, cy), name + ".y"),
+    ]
 
 
 def _circle(sketch, name, cx, cy, r):
@@ -1343,12 +1655,13 @@ def _ends(geo):
 CHAIN_LIMIT = 80
 
 
-def join_curves(sketch, first):
+def join_curves(sketch, first, count=None):
     """The curves just drawn (from curve `first`: an outline of `segments`, a path): the ends
     that meet joined, smoothly where they run on smoothly, level and upright lines kept so, an
     end drawn on the origin held there. Without it the first dimension on a side pulled the
     outline or path open, and the extrude or pipe of it failed (hunt of 2026-12-21)."""
-    count = len(sketch.Geometry) - first
+    if count is None:
+        count = len(sketch.Geometry) - first
     if count > CHAIN_LIMIT:
         return
     lines, plain, smooth = [], [], []
@@ -1399,7 +1712,68 @@ def _runs_on(sketch, a, pos_a, b, pos_b):
     return (ways[0] + ways[1]).Length < 1e-6
 
 
-def _slot(sketch, name, x1, y1, x2, y2, width):
+class _Middles:
+    """The middles of the circles and slots of one call, for a sketch that comes fully defined:
+    a circle in the middle of a slot's end (or of another circle) is held on that middle, so one
+    pair of dimensions places both. (Each had its own: a bar made longer left its hole behind,
+    blind round 1.) Not when a middle is given as a parameter: it follows that."""
+
+    def __init__(self, full, notes):
+        self.full, self.notes, self.places = full, notes, []
+
+    def _own(self, i, kind, slots):
+        """Whether one of these numbers of the item is a formula."""
+        given = getattr(self.full, "given", None) or {}
+        return any("geometry[%d].%s[%d]" % (i, kind, n) in given for n in slots)
+
+    def _find(self, x, y):
+        return next((p for p in self.places if _same_place(p[0], (x, y))), None)
+
+    def _say(self, name, other):
+        if self.notes is not None:
+            self.notes.append("%s sits on the middle of %s: they move together." % (name, other))
+
+    def circle(self, sketch, i, name, values, made):
+        """The constraints to add for a circle just drawn (made: _circle_constraints')."""
+        if self.full is None or self._own(i, "circle", (0, 1)):
+            return made
+        curve, place = made[0][0].First, self._find(*values[:2])
+        if place is None:
+            self.places.append((tuple(values[:2]), curve, "%s (%s.x, %s.y)" % (name, name, name)))
+            return made
+        self._say(name, place[2])
+        return [made[0], (Sketcher.Constraint("Coincident", curve, 3, place[1], 3), "")]
+
+    def slot(self, i, name, values):
+        """{end (0, 1): the curve whose middle it sits on}; its own middles are kept."""
+        if self.full is None:
+            return None
+        found = {}
+        for end, n in ((0, 0), (1, 2)):
+            if self._own(i, "slot", (n, n + 1)):
+                continue
+            place = self._find(values[n], values[n + 1])
+            if place is not None:
+                found[end] = place[1]
+                self._say("%s's %s end" % (name, "first" if end == 0 else "second"), place[2])
+        return _SlotEnds(self, name, values, found, i)
+
+
+class _SlotEnds:
+    """What _slot needs to know of the middles, and tells when its ends are drawn."""
+
+    def __init__(self, middles, name, values, found, i):
+        self.middles, self.name, self.values, self.found, self.i = middles, name, values, found, i
+
+    def drawn(self, near, far):
+        for end, n, curve, tag in ((0, 0, near, ""), (1, 2, far, "2")):
+            if end in self.found or self.middles._own(self.i, "slot", (n, n + 1)):
+                continue
+            words = "%s (%s.x%s, %s.y%s)" % (self.name, self.name, tag, self.name, tag)
+            self.middles.places.append((tuple(self.values[n : n + 2]), curve, words))
+
+
+def _slot(sketch, name, x1, y1, x2, y2, width, shared=None):
     """Straight slot between two centre points, as Fusion's centre-to-centre slot: the sides
     tangent to the ends, with the dimensions <name>.width, <name>.x / .y (the first centre)
     and <name>.x2 / .y2 (the second)."""
@@ -1436,14 +1810,22 @@ def _slot(sketch, name, x1, y1, x2, y2, width):
         ],
     )
     if tied:
-        dimensions = [
-            (Sketcher.Constraint("Diameter", near, width), name + ".width"),
-            (Sketcher.Constraint("DistanceX", -1, 1, near, 3, x1), name + ".x"),
-            (Sketcher.Constraint("DistanceY", -1, 1, near, 3, y1), name + ".y"),
-            (Sketcher.Constraint("DistanceX", -1, 1, far, 3, x2), name + ".x2"),
-            (Sketcher.Constraint("DistanceY", -1, 1, far, 3, y2), name + ".y2"),
+        ends = [
+            [
+                (Sketcher.Constraint("DistanceX", -1, 1, curve, 3, x), name + ".x" + tag),
+                (Sketcher.Constraint("DistanceY", -1, 1, curve, 3, y), name + ".y" + tag),
+            ]
+            for curve, x, y, tag in ((near, x1, y1, ""), (far, x2, y2, "2"))
         ]
-        _add_named(sketch, dimensions)
+        if shared is not None:
+            for end, curve in shared.found.items():
+                own = far if end else near
+                ends[end] = [(Sketcher.Constraint("Coincident", own, 3, curve, 3), "")]
+            shared.drawn(near, far)
+        _add_named(
+            sketch,
+            [(Sketcher.Constraint("Diameter", near, width), name + ".width")] + ends[0] + ends[1],
+        )
 
 
 from . import sketch_ops  # noqa: E402,F401  (registers Builder.op_sketch_* steps)
@@ -1496,7 +1878,37 @@ def _rescue_shells(builder):
 
 
 _ANGLE_NAME = re.compile(r"(?i)(angle|tilt|taper|draft|slope|lean|incline|deg)")
-_UNIT_TYPED = re.compile(r"^\s*[-+]?[\d.]+(?:\s*[-+*/]\s*[\d.]+)*\s*(mm|cm|m|in|ft|deg|rad|°)\s*$")
+_UNIT_TYPED = re.compile(  # (also "1 1/2 in", 3/4")
+    r"^\s*[-+]?[\d.]+(?:\s+\d+/\d+)?(?:\s*[-+*/]\s*[\d.]+)*\s*(mm|cm|m|in|ft|deg|rad|°|\"|')\s*$"
+)
+
+
+UNUSED = (
+    'Nothing uses %s yet, so no size changed: give its name as a value ("distance": "%s"), '
+    "or tie a size to it with set_model_parameter or set_sketch_dimension (expression)."
+)
+_UNUSED_SAID = re.compile(
+    r" *" + re.escape(UNUSED).replace("%s", r"([^:\"]+?)", 1).replace("%s", r"[^\"]+?")
+)
+
+
+def unused_text(names):
+    """The note for parameters that were changed while nothing uses them."""
+    return UNUSED % (", ".join(names), names[0])
+
+
+def unused_once(rows, still=lambda name: True):
+    """The answers of a run of steps with that note said once, for all the parameters nothing
+    uses at the end of it (`still`): (rows, the note or "")."""
+    names = []
+
+    def take(found):
+        names.extend(n for n in found.group(1).split(", ") if n not in names)
+        return ""
+
+    rows = [_UNUSED_SAID.sub(take, row) for row in rows]
+    names = [n for n in names if still(n)]
+    return rows, unused_text(names) if names else ""
 
 
 def core_units():
@@ -1505,10 +1917,21 @@ def core_units():
     return parameters_core.PARAMETER_UNITS
 
 
+def _parameter_said(doc, name):
+    """ "34 mm", "3/8 in": the value a user parameter has now."""
+    from fission180 import parameters
+    from fission180.ai import person_units
+
+    row = next((r for r in parameters.user_parameters(doc) if r["name"] == name), None)
+    if row is None:
+        return ""
+    return person_units.shown(row.get("shown") or parameters.value_text(row["value"], row["unit"]))
+
+
 def _unit_typed(text):
     """The unit a plain value is typed in ("70 deg" -> "deg", "10 mm" -> "mm"), else None (a
     bare number or a formula of other parameters)."""
     found = _UNIT_TYPED.match(str(text))
     if not found:
         return None
-    return "deg" if found.group(1) == "°" else found.group(1)
+    return {"°": "deg", '"': "in", "'": "ft"}.get(found.group(1), found.group(1))

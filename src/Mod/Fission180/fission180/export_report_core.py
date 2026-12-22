@@ -20,7 +20,8 @@ docs/fission180/sessions/2026-10-21-export-report.md):
                  Body2 ...;
   STL            one mesh: no names, no colours, no unit (the numbers are in the unit chosen
                  but the file cannot say which); curved faces become flat triangles;
-  3MF            one object per body with its name and the unit; no colours, no components;
+  3MF            one object per body with its name, its colours (also a face's own, and how
+                 see-through; only with the window open) and the unit; no components;
   OBJ            named groups; no colours (no material file), no unit, no components;
   DXF of a sketch  curves only (lines, arcs, circles, ellipses, splines): no dimensions or
                  constraints, no construction geometry, no points, no projected curves that
@@ -52,15 +53,19 @@ FORMAT_NAMES = {
     "3mf": "3MF",
     "obj": "OBJ",
     "usdz": "USDZ",
+    "usda": "USDA",
+    "fbx": "FBX",
+    "sat": "SAT",
     "brep": "BREP",
     "dxf": "DXF",
     "dwg": "DWG",
     "drawing_pdf": "PDF",
     "drawing_dxf": "DXF",
 }
-SOLID_FORMATS = ("step", "iges", "stl", "stl_ascii", "3mf", "obj", "usdz", "brep")
-EXACT_FORMATS = ("step", "iges", "brep")  # exact solids only (no mesh bodies)
-MESH_FORMATS = ("stl", "stl_ascii", "3mf", "obj", "usdz")
+SOLID_FORMATS = ("step", "iges", "stl", "stl_ascii", "3mf", "obj", "usdz", "usda", "fbx")
+SOLID_FORMATS += ("brep", "sat")
+EXACT_FORMATS = ("step", "iges", "brep", "sat")  # exact solids only (no mesh bodies)
+MESH_FORMATS = ("stl", "stl_ascii", "3mf", "obj", "usdz", "usda", "fbx")
 FLAT_FORMATS = ("dxf", "dwg")
 DRAWING_FORMATS = ("drawing_pdf", "drawing_dxf")
 _ALIASES = {
@@ -123,6 +128,7 @@ ORDER = (
     "symbols",
     "tables",
     "curves",
+    "logo",
     "hatching",
     "fonts",
 )
@@ -340,14 +346,14 @@ def items(fmt, facts, purpose="file"):
                         "the names of %s (they come back as Body1, Body2 ...)" % _bodies(n),
                     )
                 )
-        elif fmt in ("iges", "brep") and _n(facts, "names_lost"):
+        elif fmt in ("iges", "brep", "sat") and _n(facts, "names_lost"):
             n = _n(facts, "names_lost")
             out.append(
                 _item(
                     "names",
                     n,
                     "the names of %s (%s holds unnamed shapes)" % (_bodies(n), FORMAT_NAMES[fmt])
-                    if fmt == "brep"
+                    if fmt in ("brep", "sat")
                     # the IGES file has them (other programs read them): Fission 180's reader
                     # does not bring them back
                     else "the names of %s when Fission 180 opens the file (they come back as "
@@ -355,9 +361,9 @@ def items(fmt, facts, purpose="file"):
                 )
             )
         looks = _n(facts, "looks")
-        colours_kept = fmt == "step" and bool(facts.get("colours_written"))
-        if fmt == "usdz":
-            looks = 0  # USDZ keeps each body's colour and how see-through it is
+        colours_kept = fmt in ("step", "3mf") and bool(facts.get("colours_written"))
+        if fmt in ("usdz", "usda", "fbx"):
+            looks = 0  # they keep each body's colour and how see-through it is
         if looks and not colours_kept:
             reason = (
                 "FreeCAD writes STEP colours only with the window open"
@@ -365,7 +371,7 @@ def items(fmt, facts, purpose="file"):
                 else "the file is written without colours"
             )
             out.append(_item("looks", looks, "the colours of %s (%s)" % (_bodies(looks), reason)))
-        n = _n(facts, "see_through")
+        n = _n(facts, "see_through") if fmt == "step" else 0  # (a 3MF says how see-through)
         if n and colours_kept:
             out.append(
                 _item(
@@ -496,6 +502,8 @@ def items(fmt, facts, purpose="file"):
                         % plural(n, "curved edge"),
                     )
                 )
+            if _n(facts, "logo"):
+                out.append(_item("logo", 1, "the logo in the title block (the PDF has it)"))
             n = _n(facts, "hatching")
             if n:
                 out.append(

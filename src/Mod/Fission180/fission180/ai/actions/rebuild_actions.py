@@ -103,6 +103,12 @@ def start_rebuild(ctx, args):
     rebuild = _rebuild()
     doc = ctx.need_doc()
     source = ctx.resolve(args["body"], "body or mesh body")
+    from ... import mesh
+
+    if mesh.is_mesh(source):  # (an earlier step of a mesh, say before its Repair: as it is now)
+        from .mesh_actions import mesh_body
+
+        source = mesh_body(ctx, source.Name)
 
     def work():
         return rebuild.start(doc, source, args.get("label"))
@@ -150,10 +156,11 @@ def _mesh_start_words(ref):
     """What start_rebuild adds for a mesh (wave 8, ai-mesh): what the mesh is made of, what
     describe_reference can read of it, and the quick route when a timeline is not needed."""
     shapes = _mesh_overview(ref)
-    text = (
-        "It is a mesh: describe_reference reads plates, blocks, round holes, pockets and "
-        "bosses along X, Y or Z from its facets; domes, fillets and free-form areas it cannot "
-        "fit, and then it says so."
+    from ...mesh_words import NOT_READ, READS
+
+    text = "It is a mesh: describe_reference reads %s from it; %s it cannot read, and says so." % (
+        READS,
+        NOT_READ,
     )
     if shapes is not None:
         text = "What the mesh is made of: %s %s" % (shapes["words"], text)
@@ -183,6 +190,16 @@ def _mesh_overview(ref):
         if not whole.isIdentity():
             m.transform(whole.toMatrix())
         points, facets = mesh.topology(m)
+        from ... import mesh_fit_core
+
+        if mesh_ai_core.is_scan(len(facets), mesh_fit_core.roughness(points, facets)):
+            # (its noise hides the faces from the quick look: those of its cleaned solid)
+            faces = rebuild.reference_shape(ref).Faces
+            flat = sum(1 for f in faces if f.Surface.TypeId == "Part::GeomPlane")
+            return {
+                "words": "A noisy scan, cleaned: %d flat and %d round faces."
+                % (flat, len(faces) - flat)
+            }
         return mesh_ai_core.overview(points, facets)
     except Exception as exc:
         from ... import warn
@@ -208,6 +225,7 @@ def describe_reference(ctx, args):
         data = rebuild.describe(ref, options)
     except (rebuild.RebuildError, recognize.RecognizeError) as exc:
         raise UserError(str(exc))
+    data["plan"] = _named_sketches(data.get("plan") or [])
     if detail == "plan":
         data = _without_face_lists(data)
     # (wave 8) never thousands of facets listed one by one: a list an AI then copied
@@ -261,11 +279,50 @@ def describe_reference(ctx, args):
 UNRECOGNIZED_FACES = {"plan": 8, "summary": 8, "full": 200}  # face selectors per group
 
 
+_SKETCH_WORDS = {
+    "hole": "Hole centres",
+    "revolve": "Half profile",
+    "extrude": "Outline",
+    "rib": "Rib line",
+    "thread": "Thread outline",
+}
+
+
+def _named_sketches(plan):
+    """The plan with a name for every sketch it makes: its steps are sent as they are, and a
+    sketch without a name stops the next one (every sketch an AI makes must have one)."""
+    out, counts = [], {}
+    for n, step in enumerate(plan):
+        args = step.get("args") or {}
+        if step.get("tool") in ("create_sketch", "create_curve_sketch") and not args.get("name"):
+            user = next(
+                (s for s in plan[n + 1 :] if s.get("tool") not in ("create_sketch", "create_curve_sketch")),
+                {},
+            )
+            word = _SKETCH_WORDS.get(user.get("tool"), "Sketch")
+            if user.get("tool") == "extrude":
+                if n == 0:
+                    word = "Base outline"
+                elif (user.get("args") or {}).get("operation") == "cut":
+                    word = "Cut outline"
+                else:
+                    word = "Boss outline"
+            counts[word] = counts.get(word, 0) + 1
+            name = word if counts[word] == 1 else "%s %d" % (word, counts[word])
+            args = dict(args, name=name)
+            if user.get("tool") == "revolve":  # (its sizes are radii: measured from the axis)
+                args["dimensions"] = "origin"
+            step = dict(step, args=args)
+        out.append(step)
+    return out
+
+
 def _honest_routes(ref, data, shapes, target):
     """The words describe_reference leads with when it cannot read a plan from a mesh (wave 8,
     ai-mesh; Luca's Relic: an empty plan and a list of 7,606 facets made an AI first give up,
     then copy the facets one by one): said plainly, with the two honest routes."""
     from ... import insert, mesh_ai_core
+    from ...mesh_words import NOT_READ
 
     rebuild = _rebuild()
     source = rebuild.source_of(ref)
@@ -277,22 +334,20 @@ def _honest_routes(ref, data, shapes, target):
     if data.get("plan") and base != "none":
         text = (
             "Only part of this mesh could be read (confidence %s): the plan in the answer "
-            "covers what was read (%d steps); the rest, its round or free-form areas, are "
-            "small flat facets Fission 180 does not fit to features. "
-            % (confidence, len(data["plan"]))
+            "covers what was read (%d steps); the rest is what cannot be read of a mesh: %s. "
+            % (confidence, len(data["plan"]), NOT_READ)
         )
     else:
         text = (
-            "No plan could be read from this mesh (base %s, confidence %s): its round or "
-            "free-form areas are small flat facets, which Fission 180 does not fit to "
-            "features. " % (base, confidence)
+            "No plan could be read from this mesh (base %s, confidence %s): it has what cannot "
+            "be read of one (%s). " % (base, confidence, NOT_READ)
         )
     if shapes is not None:
         text += "What it is made of: %s " % shapes["words"]
     text += (
         "Two honest routes; ask the person which they want before building: (1) a solid "
         "now, without a timeline: undo (takes back start_rebuild), then convert_mesh on %s "
-        "(%s; flat faces merged, round areas stay facets; fillet, hole, cut work on it); "
+        "(%s; flat and round areas one true face each; fillet, hole, cut work on it); "
         "(2) an editable timeline: rebuild the main shapes by hand in %r: the base first%s, "
         "then each kind of detail once (a hole for a round recess, an extrude for a round "
         "boss, a revolve for a dome)%s, compare_to_reference after each. Never one feature "

@@ -252,6 +252,24 @@ def component_of(feature):
     return components.container_of(body_of(feature))
 
 
+def catalogue_name(component):
+    """The part's own name of a component Insert Hardware made ("M6 x 20 Hex Head Screw"),
+    without the "(2)" a second insert of the same part has in the browser, or "" (not
+    hardware, or named by a person). Four screws put in one by one are one row with Qty 4 in a
+    parts list, as Fusion's Insert Fasteners has them; they were four rows with Qty 1."""
+    try:
+        for body in components.bodies_in(component.Document, component):
+            for step in body.Group:
+                if is_hardware(step):
+                    meta = load_meta(step)
+                    if component.Label != meta.get("label"):
+                        return ""
+                    return core.name(core.with_defaults(meta.get("options", {})))
+    except Exception as exc:
+        log("hardware: part number (%s)" % exc)
+    return ""
+
+
 def _named(doc, name, test=None):
     obj = doc.getObject(name) if name else None
     if obj is None or (test is not None and not test(obj)):
@@ -429,13 +447,7 @@ def fit_to_place(options, place, given=()):
     if standard != o["standard"]:
         o = core.change_standard(o, standard)
     if "size" not in given:
-        size = None
-        for diameter in (place.get("hole_diameter"), place.get("diameter")):
-            if diameter is None or size is not None:
-                continue
-            size = core.size_for_hole(
-                o["standard"], diameter, current=o["size"], is_hole=place["is_hole"]
-            )
+        size = core.size_for_place(o["standard"], place, o["size"])
         if size is not None and size != o["size"]:
             o["size"] = size
             if "thread" not in given:

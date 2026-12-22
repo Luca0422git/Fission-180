@@ -9,10 +9,16 @@ Fusion's Compute Option (Rectangular / Circular / Path Pattern, Mirror):
              feature" (Autodesk Community, Jeff Strater): an extrude To Object ends on the
              object at every copy, a cut Through All goes through the part where the copy is
 Fission 180 builds Optimized and Identical alike (the copies are the feature's tool, moved).
-Adjust runs the extrude again for every copy: its profile moved to the copy, the same extent
-(Distance, To Object, All), the object it goes to left where it is (extrude_prism.build, the
-code of Fission 180's own extrude). Features that are no extrude (holes, revolves, fillets...)
-have nothing to adjust: their copies stay identical.
+Adjust runs the feature again for every copy, the object it goes to left where it is:
+  * an extrude: its profile moved to the copy, the same extent (Distance, To Object, All)
+    (extrude_prism.build, the code of Fission 180's own extrude);
+  * a hole with Extents To: as deep as that face or plane is from where the copy starts
+    (hole_at; its head and its tip keep their size);
+  * a revolve with Type To: turned as far as that object is from where the copy starts;
+  * a plain fillet or an equal chamfer picked with one of those: put on the copy's own edges,
+    where the copy really ends (_blends).
+What ends nowhere else at another place (a hole of a set depth, one through all, a full revolve, a
+hole with a modeled or tapered thread) has nothing to adjust: its copies stay identical.
 
 A pattern of a multi-body extrude: the extrude is one step that changed several bodies
 (its hidden follower steps cut the other bodies, extrude_bodies.py). Fusion repeats that
@@ -26,6 +32,7 @@ import Part
 from . import bodies, modify_bodies
 from . import merge_faces
 
+PLANES = ("App::Plane", "PartDesign::Plane")
 COMPUTE = ("optimized", "identical", "adjust")
 COMPUTE_LABELS = {"optimized": "Optimized", "identical": "Identical", "adjust": "Adjust"}
 
@@ -39,6 +46,12 @@ def _ref_shape(obj, sub):
     """The shape an extrude goes to (a face, a plane, a body), in its body's coordinates."""
     if obj is None:
         return None
+    if obj.TypeId in PLANES:
+        # (an origin plane has no shape, a construction plane an endless one the kernel cannot
+        # cut a copy at: "Cannot create polygon...") a big square in its plane
+        place = obj.Placement
+        normal = place.Rotation.multVec(App.Vector(0, 0, 1))
+        return Part.Plane(place.Base, normal).toShape(-1e4, 1e4, -1e4, 1e4)
     if sub:
         try:
             return obj.getSubObject(sub)
@@ -180,6 +193,12 @@ def _native_spec(feature):
         spec["taper" + suffix] = getattr(feature, "TaperAngle" + suffix).Value
         spec["target" + suffix] = target
     normal = extrude._native_normal(feature)
+    if feature.SideType == "One side" and spec["type"] == "UpToFace":
+        # (FreeCAD goes to the face whatever Reversed says: the way its solid lies)
+        from . import pattern
+
+        way = pattern.add_sub_shape(feature).CenterOfGravity - faces[0].CenterOfMass
+        spec["reversed"] = way.dot(App.Vector(normal)) < 0
     how = "cut" if feature.TypeId == "PartDesign::Pocket" else "add"
     return faces, [], normal, spec, how
 
@@ -219,21 +238,267 @@ def adjusted_tool(spec_tuple, move, reach):
         raise AdjustError(str(exc) or "the geometry kernel failed")
 
 
+# -- a hole to a face, a revolve to an object ---------------------------------------------------
+def _hole_spec(feature):
+    """(tool, [(centre, direction)], depth, how far its head goes, radius, target) of a hole with
+    Extents To, in its body's coordinates (the target: the pick); None for another hole."""
+    import math
+
+    from . import hole, pattern
+
+    if not hole.is_hole(feature) or hole.goes_through(feature):
+        return None
+    options = hole.read(feature)
+    if options["extent"] != "to" or options["tap_type"] == "taper":
+        return None
+    if options["tap_type"] == "tapped" and options.get("modeled"):
+        return None  # (its thread cannot be stretched)
+    radius = feature.Diameter.Value / 2.0
+    head = 0.0
+    if options["hole_type"] == "counterbore":
+        head = options["cbore_depth"]
+    elif options["hole_type"] == "countersink":
+        wider = options["csink_diameter"] / 2.0 - radius
+        head = wider / math.tan(math.radians(options["csink_angle"] / 2.0))
+    into = hole.body_placement(feature).inverse()
+    starts = [
+        (into.multVec(point), into.Rotation.multVec(direction))
+        for point, direction in hole.centres(feature)
+    ]
+    if not starts:
+        return None
+    return pattern.add_sub_shape(feature), starts, feature.Depth.Value, head, radius, options["to"]
+
+
+def _hole_at(feature, spec, move):
+    """The hole's tool at a copy: moved there, and its straight part made longer or shorter so
+    that it ends on the face it goes to."""
+    from . import hole
+
+    tool, starts, depth, head, radius, target = spec
+    place = hole.body_placement(feature)
+    point, direction = starts[0]
+    where = _move_point(point, move)
+    way = _move_vector(direction, move)
+    try:
+        now = hole.depth_along(place.multVec(where), place.Rotation.multVec(way), target)
+    except hole.HoleError as exc:
+        raise AdjustError(str(exc))
+    longer = now - depth
+    moved = _move_shape(tool, move)
+    if abs(longer) < 1e-9:
+        return moved
+    cut = head + 0.25 * (min(depth, now) - head)  # (through the straight part, near the head)
+    if cut <= head or now - head < 1e-6:
+        raise AdjustError("The face is nearer than the hole's head is deep.")
+    size = 4.0 * (moved.BoundBox.DiagonalLength + abs(longer) + 1.0)
+
+    def below(at):
+        """Everything of the way beyond `at` along the hole."""
+        plane = Part.Plane(where + way * at, way)
+        return plane.toShape(-size, size, -size, size).extrude(way * size)
+
+    parts = [moved.cut(below(cut))]
+    tip = moved.common(below(cut if longer > 0 else cut - longer))
+    tip.translate(way * longer)
+    parts.append(tip)
+    if longer > 0:
+        for start, _way in starts:
+            parts.append(Part.makeCylinder(radius, longer, _move_point(start, move) + way * cut, way))
+    return merge_faces.refined(parts[0].fuse(parts[1:]))
+
+
+def _revolve_spec(feature):
+    """(faces, point, direction, target, how) of a revolve with Type To, the faces and the axis
+    in its body's coordinates; None for another step."""
+    from . import revolve
+
+    if not revolve.is_revolve(feature):
+        return None
+    profiles, axis, options = revolve.read(feature)
+    if options.get("type") != "to" or options.get("operation") not in ("join", "cut", "new_body"):
+        return None
+    into = _global_place(feature).inverse()
+    faces = []
+    for face in revolve.global_faces(profiles):
+        face = face.copy()
+        face.transformShape(into.toMatrix())
+        faces.append(face)
+    if not faces:
+        return None
+    point, direction = revolve.axis_line(axis)
+    how = "cut" if options["operation"] == "cut" else "add"
+    return faces, into.multVec(point), into.Rotation.multVec(direction), options["to"], how
+
+
+def _revolve_at(feature, spec, move):
+    from . import revolve
+
+    faces, point, direction, target, _how = spec
+    place = _global_place(feature)
+    moved = [_move_shape(face, move) for face in faces]
+    where, way = _move_point(point, move), _move_vector(direction, move)
+    outside = []
+    for face in moved:
+        face = face.copy()
+        face.transformShape(place.toMatrix())
+        outside.append(face)
+    try:
+        angle = revolve.stop_angle_about(
+            outside, place.multVec(where), place.Rotation.multVec(way), target
+        )
+    except revolve.RevolveError as exc:
+        raise AdjustError(str(exc))
+    solids = [face.revolve(where, way, angle) for face in moved]
+    return solids[0] if len(solids) == 1 else solids[0].fuse(solids[1:])
+
+
+def _global_place(feature):
+    from . import hole
+
+    return hole.body_placement(feature)
+
+
+def _move_point(point, move):
+    if isinstance(move, tuple):
+        _tag, on, normal = move
+        n = App.Vector(normal).normalize()
+        return point - n * (2.0 * (point - on).dot(n))
+    return move.multVec(point)
+
+
+def runner(feature):
+    """(how, tool(move, reach)) that builds `feature` again at a copy, or None when it has nothing
+    to adjust."""
+    spec = extrude_spec(feature)
+    if spec is not None:
+        return spec[4], lambda move, reach: adjusted_tool(spec, move, reach)
+    try:
+        spec = _hole_spec(feature)
+        if spec is not None:
+            return "cut", lambda move, _reach: _hole_at(feature, spec, move)
+        spec = _revolve_spec(feature)
+        if spec is not None:
+            return spec[4], lambda move, _reach: _revolve_at(feature, spec, move)
+    except AdjustError:
+        raise
+    except Exception:
+        return None
+    return None
+
+
 def adjusted_tools(feature, moves, base_shape):
     """[(solid, "add" | "cut") for each move]: `feature` built again at every copy, or None
-    when it is no extrude (its copies stay identical)."""
-    spec_tuple = extrude_spec(feature)
-    if spec_tuple is None:
+    when it has nothing to adjust (its copies stay identical)."""
+    run = runner(feature)
+    if run is None:
         return None
-    how = spec_tuple[4]
+    how, tool = run
     reach = [base_shape] if base_shape is not None and not base_shape.isNull() else []
     out = []
     for index, move in enumerate(moves, start=1):
         try:
-            out.append((adjusted_tool(spec_tuple, move, reach), how))
+            out.append((tool(move, reach), how))
         except AdjustError as exc:
             raise AdjustError("Copy %d of %s: %s" % (index, feature.Label, exc))
     return out
+
+
+# -- fillets and chamfers on the copies' own edges ----------------------------------------------
+def _plain_size(blend_step):
+    """("makeFillet" | "makeChamfer", size) of a plain one, else None."""
+    if blend_step.TypeId == "PartDesign::Fillet":
+        return "makeFillet", blend_step.Radius.Value
+    if blend_step.TypeId == "PartDesign::Chamfer" and blend_step.ChamferType == "Equal distance":
+        return "makeChamfer", blend_step.Size.Value
+    return None
+
+
+def _middle(edge):
+    return edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
+
+
+def _on(shape, point):
+    return shape.distToShape(Part.Vertex(point))[0] < 1e-5
+
+
+def blend_plan(blend_step, runs, base_shape):
+    """How to find the edges of `blend_step` on a copy: [(which run, "own" | "meet", number)]:
+    edge `number` of that feature's tool, or where its face `number` meets the part. `runs`:
+    [(feature, tool)] of the features built again. None when one of its edges is on none of
+    them (its copies stay identical)."""
+    from . import blend
+
+    if _plain_size(blend_step) is None or not blend_step.Base or not runs:
+        return None
+    before = blend_step.Base[0].Shape
+    here = [tool(App.Placement(), [base_shape]) for _feature, (_how, tool) in runs]
+    plan = []
+    for sub in blend_step.Base[1]:
+        if not sub.startswith("Edge"):
+            return None
+        edge = before.getElement(sub)
+        middle = _middle(edge)
+        found = None
+        for i, tool in enumerate(here):
+            for k, own in enumerate(tool.Edges):
+                if blend._same_curve(edge, own, 1e-5) and _on(own, middle):
+                    found = (i, "own", k)
+                    break
+            if found is None:
+                for k, face in enumerate(tool.Faces):
+                    if _on(face, middle):
+                        found = (i, "meet", k)
+                        break
+            if found is not None:
+                break
+        if found is None:
+            return None
+        plan.append(found)
+    return plan, [(len(tool.Edges), len(tool.Faces)) for tool in here]
+
+
+def blended(shape, base_shape, blend_step, plan, copies):
+    """`shape` (the part with every copy) with `blend_step` on each copy's own edges. `copies`:
+    for each run its tools, copy by copy."""
+    from . import blend
+
+    rows, counts = plan
+    edges = []
+    every = shape.Edges
+    for number in range(len(copies[0]) if copies else 0):
+        for run, kind, k in rows:
+            tool = copies[run][number]
+            if (len(tool.Edges), len(tool.Faces)) != counts[run]:
+                raise AdjustError(
+                    "Copy %d of %s: it ends another way there, so its edges cannot be told."
+                    % (number + 1, blend_step.Label)
+                )
+            if kind == "own":
+                own = tool.Edges[k]
+                found = [e for e in every if blend._same_edge(own, e, 1e-5)]
+            else:
+                face = tool.Faces[k]
+                found = [
+                    e
+                    for e in every
+                    if _on(face, _middle(e))
+                    and _on(base_shape, _middle(e))
+                    and not any(blend._same_edge(own, e, 1e-5) for own in tool.Edges)
+                ]
+            if not found:
+                raise AdjustError(
+                    "Copy %d of %s: its edge is not there." % (number + 1, blend_step.Label)
+                )
+            edges += [e for e in found if not any(e.isSame(one) for one in edges)]
+    make, size = _plain_size(blend_step)
+    try:
+        result = getattr(shape, make)(size, edges)
+    except Exception:
+        result = None
+    if result is None or result.isNull() or not result.isValid():
+        raise AdjustError("%s does not fit on every copy." % blend_step.Label)
+    return result
 
 
 def apply_adjusted(base_shape, per_copy, refine=True):

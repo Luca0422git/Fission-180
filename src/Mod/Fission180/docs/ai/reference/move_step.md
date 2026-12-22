@@ -52,7 +52,7 @@ The call:
 The answer:
 
 ```text
-Moved Fillet1 after Extrude1. Bodies now: Body1: 23328.7 mm3, 60 x 40 x 10 mm.
+Moved Fillet1 after Extrude1. The body's size and place are as before.
 ```
 
 ## More argument examples

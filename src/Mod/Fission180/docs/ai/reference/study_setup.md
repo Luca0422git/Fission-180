@@ -10,10 +10,12 @@ Read a study's whole setup (Fusion's Load Case Attributes, Contact Manager and D
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
-| `contact_tolerance` | number or string |  |  | >= 0, <= 10 | try another contact tolerance (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `contact_tolerance` | number or string |  |  | >= 0, <= 10 | try another contact tolerance (mm) |
 
 ## Answer
 
@@ -50,75 +52,24 @@ The answer:
 
 ```text
 Study 1 - Static Stress: 2 constraints and loads, 0 bonded contacts, every body is held.
-{
- "study": "Study 1 - Static Stress",
- "id": "SimStudy",
- "solved": false,
- "out_of_date": false,
- "bodies": ["Body1"],
- "materials": [
-  {
-   "material": "Steel-Generic",
-   "from": "the body",
-   "youngs_mpa": 200000.0,
-   "poisson": 0.30000001192092896,
-   "density": 7900.0,
-   "yield_mpa": 207.0,
-   "ultimate_mpa": 345.0,
-   "filled_in": ["yield_mpa", "ultimate_mpa"],
-   "body": "Body1",
-   "id": "Body"
-  }
- ],
- "items": [
-  {
-   "id": "SimItem",
-   "label": "Fixed 1",
-   "category": "constraint",
-   "kind": "fixed",
-   "what": "Fixed",
-   "on": "Body1: 1 face",
-   "options": {"x": true, "y": true, "z": true},
-   "suppressed": false,
-   "status": "ok",
-   "load_case": "Load Case 1"
-  },
-  {
-   "id": "SimItem001",
-   "label": "Force 1",
-   "category": "load",
-   "kind": "force",
-   "what": "Force 2000 N",
-   "on": "Body1: 1 face",
-   "options": {
-    "direction": "vector",
-    "flip": false,
-    "magnitude": 2000.0,
-    "per_entity": false,
-    "vector": [0.0, 0.0, -1.0]
-   },
-   "suppressed": false,
-   "status": "ok",
-   "load_case": "Load Case 1"
-  }
- ],
- "load_cases": [
-  {
-   "load_case": "Load Case 1",
-   "id": "1",
-   "active": true,
-   "constraints": ["Fixed 1"],
-   "loads": ["Force 1"]
-  }
- ],
- "gravity": {"on": false, "direction": [0.0, 0.0, -1.0]},
- "contact_tolerance_mm": 0.1,
- "contacts": [],
- "overlapping": [],
- "touching_only_at_edge_or_corner": [],
- "free_motions": [],
- "mesh": {}
-}
+{"study":"Study 1 - Static Stress",
+"id":"SimStudy",
+"solved":false,
+"out_of_date":false,
+"bodies":["Body1"],
+"materials":[
+{"material":"Steel-Generic","from":"the body","youngs_mpa":200000,"poisson":0.30000001192092896,"density":7900,"yield_mpa":207,"ultimate_mpa":345,"filled_in":["yield_mpa","ultimate_mpa"],"body":"Body1","id":"Body"}],
+"items":[
+{"id":"SimItem","label":"Fixed 1","category":"constraint","kind":"fixed","what":"Fixed","on":"Body1: 1 face","options":{"x":true,"y":true,"z":true},"suppressed":false,"status":"ok","load_case":"Load Case 1"},
+{"id":"SimItem001","label":"Force 1","category":"load","kind":"force","what":"Force 2000 N","on":"Body1: 1 face","options":{"direction":"vector","flip":false,"limit":0,"magnitude":2000,"per_entity":false,"point":[0,0,0],"vector":[0,0,-1]},"suppressed":false,"status":"ok","load_case":"Load Case 1"}],
+"load_cases":[{"load_case":"Load Case 1","id":"1","active":true,"constraints":["Fixed 1"],"loads":["Force 1"]}],
+"gravity":{"on":false,"direction":[0,0,-1]},
+"contact_tolerance_mm":0.1,
+"contacts":[],
+"overlapping":[],
+"touching_only_at_edge_or_corner":[],
+"free_motions":[],
+"mesh":{}}
 ```
 
 ## More argument examples

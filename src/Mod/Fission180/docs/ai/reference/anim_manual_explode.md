@@ -11,12 +11,14 @@ Fusion's Manual Explode: each picked component moves `distance` mm (times scale)
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `storyboard` | string |  |  |  | the storyboard's name (default: the active one) |
 | `at` (required) | number | mm |  | >= 0 | where the playhead stands (seconds; 0 = the scratch zone) |
 | `picks` (required) | array of objects |  |  | at least 1 item(s) | the components and their directions |
-| `distance` (required) | number or string |  |  | > 0 | how far each moves (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance` (required) | number or string |  |  | > 0 | how far each moves (mm) |
 | `scale` | number |  | `1.0` | > 0 | the Explosion Scale: multiplies the distance |
 | `sequential` | boolean |  | `false` |  | one after another instead of all at once |
 | `trails` | boolean |  |  |  | trail lines on (true) or off (false) for the moved components |
@@ -58,34 +60,11 @@ The answer:
 
 ```text
 Done: 1 component exploded on 'Storyboard1', 1 action ending at 2 s. The storyboard is 2 s long.
-{
- "storyboard": "Storyboard1",
- "at": 2.0,
- "actions": [
-  {
-   "id": 1,
-   "kind": "transform",
-   "what": "Move",
-   "component": "Wheel",
-   "component_id": "Component001",
-   "start": 0.0,
-   "end": 2.0,
-   "move": [0.0, 0.0, 40.0],
-   "frame": "the component's parent"
-  }
- ],
- "moves": [{"component": "Wheel", "id": "Component001", "move_in_parent": [0.0, 0.0, 40.0]}],
- "components_at": [
-  {
-   "component": "Wheel",
-   "id": "Component001",
-   "position": [0.0, 0.0, 40.0],
-   "moved_by": [0.0, 0.0, 40.0],
-   "axis": [0.0, 0.0, 1.0],
-   "angle": 0.0
-  }
- ]
-}
+{"storyboard":"Storyboard1",
+"at":2,
+"actions":[{"id":1,"kind":"transform","what":"Move","component":"Wheel","component_id":"Component001","start":0,"end":2,"move":[0,0,40],"frame":"the component's parent"}],
+"moves":[{"component":"Wheel","id":"Component001","move_in_parent":[0,0,40]}],
+"components_at":[{"component":"Wheel","id":"Component001","position":[0,0,40],"moved_by":[0,0,40],"axis":[0,0,1],"angle":0}]}
 ```
 
 ## More argument examples

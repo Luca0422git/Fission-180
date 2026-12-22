@@ -52,7 +52,10 @@ FORMATS = [
     ("OBJ", ".obj", "obj"),
     # (wave 7) for AR viewers: the bodies as meshes with their colours (export_usd.py)
     ("USDZ", ".usdz", "usdz"),
+    ("USDA", ".usda", "usda"),
+    ("FBX", ".fbx", "fbx"),
 ]
+SCENE_KINDS = ("usdz", "usda", "fbx")  # bodies with their names and looks (_export_scene)
 MESH_FORMATS = ["STL (Binary)", "STL (ASCII)", "3MF", "OBJ"]
 PRINT_FORMATS = ["3MF", "STL (Binary)", "STL (ASCII)", "OBJ"]
 STRUCTURES = ["One File", "One File Per Body"]
@@ -272,6 +275,31 @@ def shape_of(body):
     return bodies.global_shape(body)
 
 
+def coloured_mesh(body, surface=None, normal=None, level=DEFAULT_REFINEMENT):
+    """(mesh, colours, which): body_mesh's triangles, the colours the body is drawn with
+    [((r, g, b), opacity)], and for faces with colours of their own which one each triangle has
+    (None: the first for all)."""
+    import numpy as np
+
+    looks = body_looks(body)
+    colours, of_face = [], []
+    for look in looks:
+        colour = (tuple(look["color"]), look.get("opacity", 1.0))
+        if colour not in colours:
+            colours.append(colour)
+        of_face.append(colours.index(colour))
+    if len(colours) > 1 and not is_mesh_body(body):
+        shape = shape_of(body)
+        if len(shape.Faces) == len(looks):
+            mesh = mesh_of(shape, surface, normal, level, segments=True)
+            if mesh.countSegments() == len(looks):
+                which = np.zeros(mesh.CountFacets, dtype=np.int64)
+                for index, colour in enumerate(of_face):
+                    which[list(mesh.getSegment(index))] = colour
+                return mesh, colours, which
+    return body_mesh(body, surface, normal, level), colours[:1], None
+
+
 def body_mesh(body, surface=None, normal=None, level=DEFAULT_REFINEMENT):
     """The triangles a body is exported as: a solid meshed at the refinement, a mesh body's
     own triangles as they are (where it stands in the design)."""
@@ -287,8 +315,9 @@ def body_triangles(body_list, level=DEFAULT_REFINEMENT, surface=None, normal=Non
 
 
 # -- meshes --------------------------------------------------------------------------------
-def mesh_of(shape, surface=None, normal=None, level=DEFAULT_REFINEMENT):
-    """Triangles of a shape at a refinement (preset name, or Custom with the two values)."""
+def mesh_of(shape, surface=None, normal=None, level=DEFAULT_REFINEMENT, segments=False):
+    """Triangles of a shape at a refinement (preset name, or Custom with the two values).
+    segments: the same triangles, and the mesh knows which face each is on (getSegment)."""
     import MeshPart
 
     if shape is None or shape.isNull() or not shape.Solids:
@@ -301,6 +330,7 @@ def mesh_of(shape, surface=None, normal=None, level=DEFAULT_REFINEMENT):
         LinearDeflection=float(surface),
         AngularDeflection=math.radians(float(normal)),
         Relative=False,
+        **({"Segments": True} if segments else {}),
     )
     return mesh
 
@@ -350,6 +380,14 @@ def cut_off(path, triangles=None):
         return tail.splitlines()[-1].strip() != b"EOF"
     if kind == ".pdf":
         return b"%%EOF" not in tail
+    if kind == ".fbx":
+        from . import fbx_core
+
+        return not tail.endswith(fbx_core.FOOT_END.rstrip())
+    if kind == ".usda":
+        return not tail.endswith(b"}")
+    if kind == ".sat":
+        return not tail.endswith(b"-data")
     if kind == ".obj" and triangles is not None:
         with open(path, "rb") as handle:
             return sum(1 for line in handle if line[:2] == b"f ") < triangles
@@ -409,23 +447,28 @@ def _write_stl(union, path, kind):
     union.write(path, "AST" if kind == "stl_ascii" else "STL")
 
 
-def write_meshes(named_meshes, path, fmt, unit="Millimeter"):
+def write_meshes(named_meshes, path, fmt, unit="Millimeter", colours=None):
     """Write [(name, mesh)] to one file. STL holds one mesh (the union); 3MF and OBJ keep
-    one object per body with its name. Returns the number of triangles written. The file is
+    one object per body with its name, 3MF its `colours` too (coloured_mesh, one a body). Returns the number of triangles written. The file is
     written whole or not at all (_whole)."""
     if not named_meshes:
         raise ExportError("There is nothing to export.")
     triangles = sum(mesh.CountFacets for _name, mesh in named_meshes)
     with _whole(path, triangles=triangles) as part:
-        total = _write_meshes(named_meshes, part, fmt, unit)
+        total = _write_meshes(named_meshes, part, fmt, unit, colours)
     return total
 
 
-def _write_meshes(named_meshes, path, fmt, unit):
+def _write_meshes(named_meshes, path, fmt, unit, colours=None):
     import Mesh
 
     factor = unit_factor(unit)
     kind = format_entry(fmt)[2]
+    from . import export_big_core as big
+
+    many = sum(m.CountFacets for _n, m in named_meshes) >= big.BIG
+    if many and kind in ("stl", "3mf", "obj") and not (kind == "3mf" and colours):
+        return _write_big(named_meshes, path, kind, unit, 1.0 / factor)
     total = 0
     if kind in ("stl", "stl_ascii"):
         union = Mesh.Mesh()
@@ -434,7 +477,9 @@ def _write_meshes(named_meshes, path, fmt, unit):
             total += mesh.CountFacets
         _write_stl(union, path, kind)
         return total
-    # 3MF / OBJ: through Mesh features in a throw-away document, one object per body.
+    if kind == "3mf":
+        return _write_3mf(named_meshes, path, unit, colours)
+    # OBJ: through Mesh features in a throw-away document, one object per body.
     import FreeCAD as App
 
     design = App.ActiveDocument
@@ -461,11 +506,70 @@ def _write_meshes(named_meshes, path, fmt, unit):
         from . import insert
 
         insert.restore_active_document(active)
-    if kind == "3mf":
-        _name_3mf_objects(path, [name for name, _ in named_meshes], unit)
-    elif kind == "obj":
-        _utf8_obj_names(path)
+    _utf8_obj_names(path)
     return total
+
+
+def _write_3mf(named_meshes, path, unit, colours):
+    import numpy as np
+
+    from . import mesh_files_core
+
+    factor = unit_factor(unit)
+    things = []
+    for index, (name, mesh) in enumerate(named_meshes):
+        points, facets = mesh.Topology
+        thing = {
+            "name": name,
+            "points": np.array([(p.x, p.y, p.z) for p in points], dtype=float) / factor,
+            "facets": facets,
+        }
+        if colours:
+            thing["colours"], thing["facet_colours"] = colours[index]
+        things.append(thing)
+    mesh_files_core.write_3mf(path, things, unit.lower())
+    return sum(mesh.CountFacets for _name, mesh in named_meshes)
+
+
+def _write_big(named_meshes, path, kind, unit, scale):
+    """The same files for a big mesh, written in pieces with a window that says how far it is
+    and can be stopped (export_big_core, mesh_progress)."""
+    from . import export_big_core as big
+    from . import mesh as mesh_steps
+    from .mesh_boolean_core import Cancelled
+
+    bodies = [(name,) + tuple(mesh_steps._arrays(mesh)) for name, mesh in named_meshes]
+    total = sum(len(f) for _n, _p, f in bodies)
+    run = None
+    import FreeCAD as App
+
+    if App.GuiUp:
+        from . import mesh_progress
+
+        run = mesh_progress._Run()
+        run.title = "Writing {:,} triangles to the file...".format(total)
+    try:
+        if kind == "stl":
+            big.write_stl(path, bodies, scale, run)
+        elif kind == "3mf":
+            big.write_3mf(path, bodies, _UNIT_3MF.get(unit, "millimeter"), scale, run)
+        else:
+            big.write_obj(path, bodies, scale, run)
+    except Cancelled as exc:
+        raise ExportError("The export was stopped. Nothing was saved.") from exc
+    finally:
+        if run is not None:
+            run.close()
+    return total
+
+
+_UNIT_3MF = {
+    "Millimeter": "millimeter",
+    "Centimeter": "centimeter",
+    "Meter": "meter",
+    "Inch": "inch",
+    "Foot": "foot",
+}
 
 
 def _utf8_obj_names(path):
@@ -495,43 +599,6 @@ def _utf8_obj_names(path):
         warn("OBJ: body names left as FreeCAD wrote them (%s)" % exc)
 
 
-def _name_3mf_objects(path, names, unit):
-    """FreeCAD's 3MF writer leaves the objects unnamed: the bodies' names are put in, and
-    the unit is written as asked (slicers show both)."""
-    unit_word = {
-        "Millimeter": "millimeter",
-        "Centimeter": "centimeter",
-        "Meter": "meter",
-        "Inch": "inch",
-        "Foot": "foot",
-    }.get(unit, "millimeter")
-    try:
-        with zipfile.ZipFile(path) as zin:
-            entries = [(info, zin.read(info.filename)) for info in zin.infolist()]
-        changed = []
-        for info, data in entries:
-            if info.filename.endswith(".model"):
-                text = data.decode("utf-8")
-                counter = {"i": 0}
-
-                def rename(match):
-                    i = counter["i"]
-                    counter["i"] += 1
-                    name = names[i] if i < len(names) else "Body %d" % (i + 1)
-                    name = name.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
-                    return '%s name="%s"' % (match.group(1), name)
-
-                text = re.sub(r'(<object id="\d+" type="model")', rename, text)
-                text = re.sub(r'<model unit="[a-z]+"', '<model unit="%s"' % unit_word, text, 1)
-                data = text.encode("utf-8")
-            changed.append((info, data))
-        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zout:
-            for info, data in changed:
-                zout.writestr(info.filename, data)
-    except Exception as exc:
-        warn("3MF: body names not written (%s)" % exc)
-
-
 def export_mesh_files(
     doc,
     body_list,
@@ -554,14 +621,22 @@ def export_mesh_files(
     path = with_extension(path, extension)
     meshes = []
     inverse = frame.inverse().toMatrix() if frame is not None and not frame.isIdentity() else None
-    if format_entry(fmt)[2] == "usdz":
-        return _export_usdz(doc, body_list, path, level, surface, normal, per_body, inverse)
+    kind = format_entry(fmt)[2]
+    if kind in SCENE_KINDS:
+        return _export_scene(
+            doc, body_list, path, level, surface, normal, per_body, inverse, kind, unit
+        )
+    colours = [] if kind == "3mf" and has_colours(body_list) else None
     for body in body_list:
-        mesh = body_mesh(body, surface, normal, level)
+        if colours is None:
+            mesh = body_mesh(body, surface, normal, level)
+        else:
+            mesh, own, which = coloured_mesh(body, surface, normal, level)
+            colours.append((own, which))
         if inverse is not None:
             mesh = mesh.copy()
             mesh.transform(inverse)
-        if not mesh.isSolid():
+        if not _closed(mesh):
             # said in the export message too (export_report: "not closed"), so no warning
             log("%s: the mesh is not watertight (open edges); a slicer may complain" % body.Label)
         meshes.append((body.Label, mesh))
@@ -570,16 +645,46 @@ def export_mesh_files(
         folder = os.path.dirname(path)
         base = os.path.splitext(os.path.basename(path))[0]
         files = body_file_names([name for name, _ in meshes], folder, base, extension)
-        for file_path, entry in zip(files, meshes):
-            written.append((file_path, write_meshes([entry], file_path, fmt, unit)))
+        for index, (file_path, entry) in enumerate(zip(files, meshes)):
+            own = [colours[index]] if colours else None
+            written.append((file_path, write_meshes([entry], file_path, fmt, unit, own)))
     else:
-        written.append((path, write_meshes(meshes, path, fmt, unit)))
+        written.append((path, write_meshes(meshes, path, fmt, unit, colours)))
     for file_path, count in written:
         log("export: %s (%d triangles)" % (file_path, count))
     return written
 
 
-# -- USDZ (AR) --------------------------------------------------------------------------------
+def _closed(mesh):
+    """Watertight? (On a big mesh by numpy: FreeCAD's test takes a second for a million.)"""
+    from . import export_big_core as big
+
+    if mesh.CountFacets < big.BIG:
+        return mesh.isSolid()
+    from . import mesh as mesh_steps
+
+    return mesh_steps.is_closed(mesh)
+
+
+# -- USDZ (AR), USDA, FBX --------------------------------------------------------------------------------
+def has_colours(body_list):
+    """One of the bodies was given a look (the window is needed to know its colours)."""
+    import FreeCAD as App
+
+    if not App.GuiUp:
+        return False
+    try:
+        from . import appearance
+
+        for body in body_list:
+            data = appearance.get(body)
+            if any(data.get(key) for key in ("body", "material", "faces")):
+                return True
+    except Exception as exc:
+        warn("3MF: the colours could not be read (%s)" % exc)
+    return False
+
+
 DEFAULT_LOOK = {"color": (0.8, 0.8, 0.8), "opacity": 1.0}
 
 
@@ -680,9 +785,20 @@ def usd_parts(body, surface=None, normal=None, level=DEFAULT_REFINEMENT, inverse
     return [part]
 
 
-def _export_usdz(doc, body_list, path, level, surface, normal, per_body, inverse):
-    from . import export_usd
+def _export_scene(
+    doc, body_list, path, level, surface, normal, per_body, inverse, kind="usdz", unit="Millimeter"
+):
+    """USDZ, USDA (metres, Y up) or FBX (`unit`, Z up; the file says both)."""
+    from . import export_usd, fbx_core
 
+    def write(file_path, parts, label):
+        if kind == "fbx":
+            return fbx_core.write_fbx(file_path, parts, label, unit)
+        return (export_usd.write_usdz if kind == "usdz" else export_usd.write_usda)(
+            file_path, parts, label
+        )
+
+    extension = "." + kind
     name = os.path.splitext(os.path.basename(path))[0]
     per = []
     for body in body_list:
@@ -691,16 +807,17 @@ def _export_usdz(doc, body_list, path, level, surface, normal, per_body, inverse
     try:
         if per_body and len(per) > 1:
             folder = os.path.dirname(path)
-            files = body_file_names([label for label, _p in per], folder, name, ".usdz")
+            files = body_file_names([label for label, _p in per], folder, name, extension)
             for file_path, (label, parts) in zip(files, per):
-                written.append((file_path, export_usd.write_usdz(file_path, parts, label)))
+                written.append((file_path, write(file_path, parts, label)))
         else:
             parts = [part for _label, group in per for part in group]
-            written.append((path, export_usd.write_usdz(path, parts, name)))
-    except export_usd.UsdError as exc:
+            written.append((path, write(path, parts, name)))
+    except (export_usd.UsdError, fbx_core.FileError) as exc:
         raise ExportError(str(exc))
     for file_path, count in written:
-        log("export: %s (%d triangles, USDZ in metres, Y up)" % (file_path, count))
+        how = "%s, Z up" % unit if kind == "fbx" else "metres, Y up"
+        log("export: %s (%d triangles, %s)" % (file_path, count, how))
     return written
 
 

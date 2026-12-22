@@ -116,10 +116,11 @@ def face_made():
     )
     stats = cam.stats("Face1")
     # stock 102 x 62 around the plate, origin at its top centre: the 50 mm tool's centre
-    # runs out to its edge (as Fusion's), so the whole top is faced
+    # runs out to its edge (as Fusion's), so the whole top is faced; it goes down beside the
+    # stock, 25 + 2 mm outside it (51 + 27 = 78)
     h.check(
         "it covers the stock",
-        stats.get("bounds") == [-51.0, -31.0, -1.0, 51.0, 31.0, 15.0],
+        stats.get("bounds") == [-78.0, -31.0, -1.0, 51.0, 31.0, 15.0],
         stats.get("bounds"),
     )
     h.check("at the model's top", stats.get("min_cut_z") == -1.0, stats.get("min_cut_z"))
@@ -172,8 +173,8 @@ def adaptive_picked():
     )
     h.check(
         "the bottom is the pocket's floor",
-        (cam.view_counts().get("heights") or {}).get("bottom") == -6.0,
-        cam.view_counts(),
+        cam.field("z_bottom", QtWidgets.QLabel).text() == "Z -6 mm",
+        cam.field("z_bottom", QtWidgets.QLabel).text(),
     )
     h.check("ready", cam.message() == "", cam.message())
 

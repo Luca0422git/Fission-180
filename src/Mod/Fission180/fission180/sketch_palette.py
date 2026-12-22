@@ -202,6 +202,15 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
         self.look_at.clicked.connect(lambda *_: self._view_focus())
         self.keys = _PanelKeys(session)
         self.key_filtered = []
+        # a tool that starts or ends changes the view's cursor (FreeCAD's tools too): the
+        # Feature Options come and go at once. Up to 0.3 s later, by the timer, Finish Sketch
+        # moved 114 px away from under a click made right after Esc, and the sketch stayed open
+        self._tool_changes = _CursorChanges(self)
+        gl = session.gl
+        for widget in (gl, gl.parentWidget()) if gl is not None else ():
+            if widget is not None:
+                widget.installEventFilter(self._tool_changes)
+                self.key_filtered.append(widget)
 
     def _tool_button(self, icon, tip):
         button = QtWidgets.QToolButton()
@@ -231,6 +240,14 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
         from . import sketch_explain_core
 
         state = solver_state(self.session.sketch, getattr(self, "solver_label", None))
+        from . import sketch3d_constrain
+
+        in_space = sketch3d_constrain.freedom_of(self.session.sketch)
+        if in_space is not None:  # its 3D curves count too
+            state = dict(state)
+            flat = self.session.sketch.GeometryCount > 0
+            state["dof"] = (max(0, state["dof"] or 0) if flat else 0) + in_space
+            state["locked"] = in_space == 0 and (state["locked"] or not flat)
         text = sketch_explain_core.freedom_note(
             state["dof"],
             state["locked"],
@@ -307,6 +324,15 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
             self._mode_timer.stop()
             warn("sketch palette: %s" % exc)
 
+    def tool_changed(self):
+        try:
+            if not self.session.closed:
+                self.features.refresh()
+        except RuntimeError:
+            pass  # the panel went with its sketch
+        except Exception as exc:
+            warn("sketch palette: feature options: %s" % exc)
+
     def _toggled(self, key, on):
         try:
             sketch_mode.set_option(key, on)
@@ -352,6 +378,7 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
         for widget in list(self.key_filtered):
             try:
                 widget.removeEventFilter(self.keys)
+                widget.removeEventFilter(self._tool_changes)
             except Exception:
                 pass
         self.key_filtered = []
@@ -611,6 +638,22 @@ class FeatureOptions(QtWidgets.QWidget):
 
         QtCore.QTimer.singleShot(0, go)
         self.palette._view_focus()
+
+
+class _CursorChanges(QtCore.QObject):
+    """Tells the palette when the 3D view's cursor changes: a drawing tool started or ended."""
+
+    def __init__(self, palette):
+        super().__init__(palette)
+        self.palette = palette
+
+    def eventFilter(self, _obj, event):
+        try:
+            if event.type() == QtCore.QEvent.CursorChange:
+                QtCore.QTimer.singleShot(0, self.palette.tool_changed)
+        except Exception:
+            pass
+        return False
 
 
 class _PanelKeys(QtCore.QObject):

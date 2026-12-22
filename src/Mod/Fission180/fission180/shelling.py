@@ -411,6 +411,10 @@ def _thick(solid, faces, offset, join, what):
         # The same walls are cut out of the part another way where that is exact (_rim; an
         # outside sharp wall: _outside_sharp).
         rimmed = _rim(solid, faces, offset, join) or _outside_sharp(solid, faces, offset, join)
+        if rimmed is None and offset < 0:
+            from . import shell_between
+
+            rimmed = shell_between.shelled(solid, faces, -offset)
         if rimmed is None:
             rimmed = _by_splitting(solid, faces, offset, join)
         if rimmed is None:
@@ -1430,6 +1434,10 @@ def _offset(solid, offset, join, what):
             other = _inward_rerounded(solid, -offset)
         else:
             other = None
+        if other is None and offset < 0:
+            from . import shell_between
+
+            other = shell_between.inside(solid, -offset)
         if other is None:
             other = _by_splitting(solid, [], offset, join)
         if other is None:
@@ -1671,11 +1679,50 @@ def _within(result, solid, outside, solid_box=None):
     1.5 mm outside: 1.76 mm; its rim too, cut flush with an opening): with the plain box no
     tapered part got an outside wall with sharp corners, at any thickness."""
     box, around = _box(result), solid_box or _box(solid)
-    if _inside_box(box, around, outside):
+    if _inside_box(box, around, outside) or _drawn_within(result, box, around, outside):
         return True
     # (half as much again: between curved faces a corner runs on further than the faces'
     # directions at the corner itself say, a horn left by a round bite: 2.65 mm for 2.50)
     return outside > 0 and _inside_box(box, around, outside * 1.5 * _corner_reach(solid))
+
+
+DRAWN_FINE = 0.01  # mm: how close the triangles measured keep to the surfaces
+DRAWN_EXCESS = 0.1  # of the part's diagonal: a box further out than this is not looked at again
+
+
+def _drawn_within(result, box, around, outside):
+    """The box check again on points that lie on `result` itself, when its box is only a little
+    too large. A twisted wall moved in is an offset spline surface trimmed along a slanted edge,
+    and OpenCASCADE's "exact" box takes in the surface beyond that edge: a twisted vase's shell
+    reached 0.93 mm above its rim, where nothing is, and was refused at every thickness."""
+    if not _inside_box(box, around, outside + DRAWN_EXCESS * around.DiagonalLength):
+        return False
+    try:
+        return _inside_box(_drawn_box(result), around, outside + DRAWN_FINE)
+    except Exception:
+        return False
+
+
+_DRAWN = []  # [(shape, its _drawn_box)]: the last ones (one wall is asked about several times)
+DRAWN_KEPT = 4
+
+
+def _drawn_box(shape):
+    """The box round points that lie on `shape` (its triangles' corners, fine ones)."""
+    import FreeCAD as App
+
+    for known, box in _DRAWN:
+        if known.isSame(shape):
+            return box
+    box = App.BoundBox()
+    # (a copy: the triangles stay in a shape, and its BoundBox is then theirs)
+    for point in shape.copy().tessellate(DRAWN_FINE)[0]:
+        box.add(point)
+    if not box.isValid():
+        raise ValueError("nothing drawn")
+    _DRAWN.insert(0, (shape, box))
+    del _DRAWN[DRAWN_KEPT:]
+    return box
 
 
 REACH_MOST = 20.0  # (two faces that meet at under 6 degrees: no real part's foot)
@@ -1766,6 +1813,23 @@ def wall_tags(feature):
     return tags if tags[1] <= TAG_MAX else None
 
 
+_SOUND_WALLS = []  # [(part, inside, outside, volume)]: walls build() measured, newest first
+SOUND_KEPT = 4
+
+
+def known_sound(shape, inside, outside, volume):
+    """True when build() has just made and measured the wall of this volume on this part: the
+    Thickness step computed right after it is the same solid, not measured again (2.5 s on a
+    twisted vase, for every value shown)."""
+    return any(
+        part.isSame(shape)
+        and abs(ins - inside) < 1e-9
+        and abs(out - outside) < 1e-9
+        and abs(vol - volume) <= 1e-7 * max(1.0, vol)
+        for part, ins, out, vol in _SOUND_WALLS
+    )
+
+
 def build(shape, names, options, tags=None, explain=True):
     """The shelled shape of `shape` (not refined), with faces `names` taken away (none:
     hollow). Checked: raises ShellError with a plain-language reason. `tags`: see
@@ -1773,8 +1837,28 @@ def build(shape, names, options, tags=None, explain=True):
     refusal is not looked into (is it Rounded that works, does any thickness work: up to
     three more builds), for a caller that only asks whether the wall can be built. The walls
     accepted and refused are the same, only the words of a refusal differ."""
+    from . import shape_id
+
     opts = with_defaults(options)
     inside, outside = thicknesses(opts)
+    if inside > 0 and outside > 0:
+        tagged = tags  # (the walls joined carry the step's tags: _tagged)
+    else:
+        tagged = None
+    key = (shape_id.of(shape), shape.Tag, tuple(names), tuple(sorted(opts.items())), tagged)
+    if key == _BUILT.get("key"):
+        return _BUILT["walls"]
+    walls = _built(shape, names, opts, inside, outside, tags, explain)
+    _BUILT.update(key=key, walls=walls)
+    return walls
+
+
+# The shell built last: the try before the step is changed, the step's own computing and the
+# recompute after it asked for the same walls three times (2026-12-22).
+_BUILT = {}
+
+
+def _built(shape, names, opts, inside, outside, tags, explain):
     if opts["direction"] in ("inside", "both") and inside <= 0:
         raise ShellError("The inside thickness must be more than 0 mm.")
     if opts["direction"] in ("outside", "both") and outside <= 0:
@@ -1791,8 +1875,17 @@ def build(shape, names, options, tags=None, explain=True):
                 "The face %s no longer exists (an earlier step changed the part). "
                 "Pick the faces again." % name
             )
+    wound = _wound(solid, faces)
     try:
-        return _walls(shape, solid, faces, names, opts, join, tags, explain)
+        try:
+            walls = _walls(shape, solid, faces, names, opts, join, tags, explain and not wound)
+        except ShellError:
+            if wound:  # (no other try: each takes as long, and none of them can work)
+                raise ShellError(WOUND)
+            raise
+        _SOUND_WALLS.insert(0, (shape, inside, outside, walls.Volume))
+        del _SOUND_WALLS[SOUND_KEPT:]
+        return walls
     except Unshelled:
         if not explain:
             raise
@@ -1815,6 +1908,25 @@ def build(shape, names, options, tags=None, explain=True):
                 _sharp_gives_up(shape, names, opts, join)
             _no_thickness_works(shape, solid, faces, names, opts, join)
         raise
+
+
+WOUND = (
+    "Walls cannot follow the thread (or another face that winds round) of this part. Shell the "
+    "part before the thread is made: drag this step to the left of the Thread in the timeline, "
+    "or roll back to before it and shell there."
+)
+
+
+def _wound(solid, removed):
+    """Does a face that would get a wall wind round, as a modeled thread's do?"""
+    from . import kernel_limit
+
+    return any(
+        face.Surface.TypeId == "Part::GeomBSplineSurface"
+        and not any(face.isSame(f) for f in removed)
+        and kernel_limit.winds(face)
+        for face in solid.Faces
+    )
 
 
 # The thinnest wall asked of OpenCASCADE to tell "too thick" from "cannot offset this part".
@@ -2410,6 +2522,9 @@ def _replace(old, base, names, options, formulas):
     from . import modify_bodies
 
     modify_bodies.move_followers(old, new)  # its steps in other bodies (modify-2)
+    from . import configurations
+
+    configurations.step_replaced(old, new)  # (its columns in the configuration table)
     try:
         body.removeObject(old)
     except Exception:

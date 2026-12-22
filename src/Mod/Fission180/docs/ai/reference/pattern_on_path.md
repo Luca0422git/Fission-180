@@ -11,27 +11,29 @@ Fusion's Pattern on Path: repeat features, faces or the body along a sketch curv
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `features` | array of strings |  |  | at least 1 item(s) | Pattern Type Features: the steps to repeat |
-| `faces` | object |  |  |  | Pattern Type Faces: faces of the part to repeat (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
-| `body` | boolean |  |  |  | Pattern Type Bodies: the whole current body (the copies are new bodies) |
+| `faces` | object |  |  |  | Pattern Type Faces: the faces to repeat (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
+| `body` | boolean |  |  |  | Pattern Type Bodies: the whole body (copies: new bodies) |
 | `bodies` | array of strings |  |  | at least 1 item(s) | Pattern Type Bodies of several bodies at once: a step id in each body (one step, every body copied; Mirror join: each body joined with its own mirror image) |
 | `expressions` | object |  |  |  | {field: formula}: a parameter or formula typed in a field (it keeps driving it) |
-| `suppressed` | array of integers |  |  |  | copies left out, by their number among the copies (Suppression) |
+| `suppressed` | array of integers |  |  |  | Suppression: numbers of the copies left out |
 | `compute` | `optimized` \| `identical` \| `adjust` |  |  |  | Compute Option |
 | `path` (required) | object |  |  |  | {"sketch": id}, {"sketch": id, "curve": i} or {"sketch": id, "edge": n} |
 | `quantity` | integer | count | `2` | >= 1 |  |
-| `distance` | number or string |  | `20` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance` | number or string |  | `20` |  | (mm) |
 | `distribution` | `extent` \| `spacing` |  | `"extent"` |  |  |
 | `direction_type` | `one` \| `symmetric` |  | `"one"` |  |  |
 | `orientation` | `identical` \| `path` |  | `"identical"` |  |  |
 | `start_point` | number |  |  | >= 0, <= 1 | 0 (start) .. 1 (end) |
-| `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `name` | string |  |  |  | a descriptive name for the new body (several: numbered; no new body: the step): an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -64,7 +66,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Pattern on path. Its id is 'Pattern1'. Bodies now: Body1: 25178.1 mm3, 60 x 40 x 15 mm.
+Done: AI: Pattern on path. Its id is 'Pattern1'. Bodies now: Body1: 25178.1 mm3, 60 x 40 x 15 mm from (0, 0, 0).
 ```
 
 ## More argument examples

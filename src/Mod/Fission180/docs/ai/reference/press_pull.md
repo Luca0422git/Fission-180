@@ -7,22 +7,24 @@ It builds the design step(s) `press_pull`, `press_pull_type` (the golden models'
 
 ## What it does
 
-Fusion's Press Pull: push or pull faces by a distance (mm, negative pushes in), or give edges (they get a fillet of that radius), or fillet_face (a face a fillet made: that fillet's radius becomes distance). offset_type (faces): automatic (default), new (a new Press Pull step), modify (change the extrude that made the faces, no new step). offset_face: true makes it an Offset Face step (SOLID > MODIFY > Offset Face: the same move of faces, named so in the timeline).
+Fusion's Press Pull: push or pull faces by a distance (mm, negative pushes in: it takes material away, so a hole's round face with -0.5 makes the hole 1 mm wider), or give edges (they get a fillet of that radius), or fillet_face (a face a fillet made: that fillet's radius becomes distance). offset_type (faces): automatic (default), new (a new Press Pull step), modify (change the extrude that made the faces, no new step). offset_face: true makes it an Offset Face step (SOLID > MODIFY > Offset Face: the same move of faces, named so in the timeline). The faces of a modeled thread (all, or its flanks alone) are moved by its Thread step itself, no new step: the clearance of a printed thread.
 
 ## Arguments
+
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `faces` | object |  |  |  | the faces to move (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `edges` | object |  |  |  | edges to round (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `fillet_face` | object |  |  |  | a face of a fillet (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
-| `distance` (required) | number or string |  |  |  | mm (a radius for edges / fillet faces) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance` (required) | number or string |  |  |  | mm (a radius for edges / fillet faces) |
 | `offset_type` | `automatic` \| `new` \| `modify` |  | `"automatic"` |  |  |
 | `offset_face` | boolean |  | `false` |  | an Offset Face step (faces) |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -53,13 +55,15 @@ The call:
 The answer:
 
 ```text
-Done: AI: Press Pull 5 mm. Its id is 'PressPull1'. Bodies now: Body1: 36000 mm3, 60 x 40 x 15 mm.
+Done: AI: Press Pull 5 mm. Its id is 'PressPull1'. Bodies now: Body1: 36000 mm3, 60 x 40 x 15 mm from (0, 0, 0).
 ```
 
 ## More argument examples
 
 - pull the top face up 5 mm:
   `{"faces": {"normal": [0, 0, 1], "count": 1}, "distance": 5}`
+- four 4 mm holes become 5 mm:
+  `{"faces": {"type": "cylinder", "radius": 2, "count": 4}, "distance": -0.5}`
 
 ## See also
 

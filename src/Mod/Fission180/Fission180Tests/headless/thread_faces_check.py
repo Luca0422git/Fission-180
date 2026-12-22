@@ -301,10 +301,20 @@ def case_saved_before():
             obj = doc.getObject(name)
             if obj is None or obj.Shape.isNull() or not obj.Shape.Solids:
                 changed.append(name)
-            elif abs(obj.Shape.Volume - volume) > 1e-6 * max(volume, 1.0):
+            # (the saved M33 thread is itself 2.1e-6 off the exact volume, a thread made with
+            # today's helices 1.0e-6: 2e-6 of it is the faces 0.00001 mm further out)
+            elif abs(obj.Shape.Volume - volume) > 2e-6 * max(volume, 1.0):
                 changed.append("%s %.4f -> %.4f" % (name, volume, obj.Shape.Volume))
         _print(not changed, "every step keeps its volume after the rebuild (changed: %s)"
                % changed)
+        step, off = doc.getObject("Thread2"), []
+        whole = step.BaseFeature.Shape
+        for lay in thread.layouts(step):
+            radius = whole.BoundBox.YLength / 2.0
+            taken = thread_core.profile_volume(
+                lay.corners, lay.pitch, lay.internal, lay.crest, radius, lay.length)
+            off.append(abs(whole.Volume - step.Shape.Volume - taken) / whole.Volume)
+        _print(off and max(off) <= 1.5e-6, "and it is the exact one (off by %s of it)" % off)
         blends = [o for o in doc.Objects
                   if o.TypeId in ("PartDesign::Chamfer", "PartDesign::Fillet")
                   or "Chamfer" in o.Name or "Fillet" in o.Name]

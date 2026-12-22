@@ -64,14 +64,12 @@ Evidence:
 - Golden models: `fillet_top_edges`, `fillet_all_edges`, `edit_fillet_radius`,
   `revolve_washer`, the 19 `sf_revolve_*`, `sketch_nut_trap_polygon`, `param_driven_box`.
 
-Why only partly (2026-10-22: it said yes while the work list ranked G-02 High, "gets in the
+Why only partly (2026-10-22: it said yes while the work list ranked projected edges High, "gets in the
 way of a workflow"; by this page's rules a workaround in normal use is partly):
-- **Projected edges** (a sketch on a face, dimensioned to the face's edges, the everyday
-  Fusion move): projected curves cannot be dimensioned and have no Break Link, and FreeCAD
-  loses some projections when the source edge moves, so they are projected again by hand
-  (G-02).
+- Projected edges, the reason it was partly, take dimensions, have Break Link and follow their
+  edge since 2026-12-22.
 
-Also missing (Luca rarely needs them): no Centerline line type (G-09), Fillet G2 / setback /
+Also missing (Luca rarely needs them): Fillet G2 / setback /
 asymmetric need the kernel (G-80), FreeCAD's solver has no curvature constraint between a
 spline and an arc (G-83).
 
@@ -98,13 +96,10 @@ Evidence:
   dialog is open, as Fusion does (`edit_rollback.py`; 19 scenarios updated then).
 
 Why only partly:
-- **No long-history test.** The outline's benchmark "a part edited at step 2 after 20 more
-  steps" does not exist; the longest edit chain tested is about five steps (G-01).
-- **Faces can be lost on big edits** (FreeCAD's topological naming): a later step can lose
-  its face; Fission 180 names the step to re-pick (known-issues.md). Fusion keeps more (G-04).
-- An older sketch edited shows only its own body rolled back (G-12); an edit opened by a
-  double-click in the 3D view does not roll back (G-07; it nearly always opens the last
-  step). Patterns and older revolves edited from the timeline do roll back
+- **A face or edge that is really gone:** a sketch on it stays in place with a warning, as in Fusion
+  (`sketch_kept.py`, 2026-12-22). Three real parts edited at step 2 after 20 more steps
+  (`deep_edit_*`) and 60 big edits (`edits_kept_check.py`) keep everything.
+- Patterns and older revolves edited from the timeline do roll back
   (`gaps_edit_rollback.py`, 2026-10-22).
 
 ## 3. Components and joints: partly
@@ -124,14 +119,9 @@ Evidence:
 - Golden models: the 6 `comp_*` (moves, pivot, paste instance / new, component patterns),
   `pattern_bodies_in_moved_component`.
 
-Why only partly:
-- **A drag moves one joint at a time**: no whole-mechanism solver, so a linkage of several
-  joints does not move together when dragged (G-05); no contact during Animate (G-17).
-- No Mirror of components (G-13); a copy's nested components are flattened (G-14);
-  deleting the original freezes its copies (G-15); no paste between designs (G-16).
-- The Components selection filter and Component priority are still greyed (G-11); the
-  browser's component menu lacks Physical Material, Appearance, Properties, Opacity
-  Control (G-23).
+Why only partly: the two reasons given here (the Components filter and priority, the browser's
+component menu) are gone since 2026-12-22 (`selection_filters`, `selection_tools`, `browser_more`,
+`menus_by_clicks`). The verdict stays until the whole workflow has been walked again.
 
 ## 4. A drawing with dimensions, to PDF: yes
 
@@ -152,10 +142,8 @@ Evidence:
   fix/parity, the drawing is recomputed after such an Undo), `drawing_assembly.py` (parts list and balloons),
   `drawing_export.py` (Export PDF and DXF, files read back), `drawing2_sheets.py`.
 
-Missing: Arrange Dimensions (G-20), hole notes (G-21), Note and weld symbols (G-41),
-exploded views (G-62), one sheet size per drawing (G-24), DWG (G-42), Move / Rotate of a
-view are greyed (drag the view by its frame instead), hole tables and the other drawing
-entries of G-85 / G-86.
+Arrange Dimensions and Create Sketch on a sheet came on 2026-12-22 (`drawing_arrange.py`,
+`drawing_sketch.py`).
 
 ## 5. STEP round trip: yes
 
@@ -171,9 +159,8 @@ Evidence:
   same components, the copy, the positions, the colours), `pi5_case.py` (STEP export of the
   case: two solids, the design's volume), `export_formats.py` (STEP of two bodies).
 
-Missing: bodies inside a component come back named Body1, Body2 after the round trip
-(G-10); an inserted design's own components come in flat (G-22). A STEP never carries a
-timeline (Fusion's neither): imported shapes are edited with Press Pull, Move face, Offset
+Body names and an inserted design's own components come through since 2026-12-22. A STEP never
+carries a timeline (Fusion's neither): imported shapes are edited with Press Pull, Move face, Offset
 Face and new features. `.f3d` cannot be opened (closed format, MEMORY 2026-10-16).
 
 ## 6. Export for 3D printing: yes

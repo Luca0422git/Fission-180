@@ -510,6 +510,9 @@ class HomeView(QtWidgets.QWidget):
         super().__init__()
         self.setObjectName("Fission180Home")
         self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
+        # The page itself takes the keyboard when Home is shown: Qt gave it to the search box,
+        # where Ctrl+Tab and the other keys with Ctrl go nowhere (shortcuts.run_from_text_box).
+        self.setFocusPolicy(QtCore.Qt.StrongFocus)
         neon_qss_panels.style(self, QSS.format(**_colours()), "home")
         self.generation = 0  # tiles of an older listing ignore late answers
         self.tiles = {}  # tile id -> QListWidgetItem waiting for its picture
@@ -689,7 +692,7 @@ class HomeView(QtWidgets.QWidget):
         self.open_button = QtWidgets.QPushButton("Open...")
         self.open_button.setObjectName("Fission180HomeOpen")
         self.open_button.setToolTip(
-            "Open a design, a STEP / IGES file or an STL / OBJ / 3MF mesh (Ctrl+O)"
+            "Open a design, a STEP / IGES file or an STL / OBJ / 3MF / PLY mesh (Ctrl+O)"
         )
         self.open_button.clicked.connect(lambda *_: QtCore.QTimer.singleShot(0, open_file))
         top.addWidget(self.open_button)
@@ -771,6 +774,7 @@ class HomeView(QtWidgets.QWidget):
         super().hideEvent(event)
         try:
             self.banner_timer.stop()
+            self.setFocus()  # (Home shown again: the keyboard is Home's, not the search box's)
         except Exception:
             pass
 
@@ -1100,14 +1104,10 @@ class HomeView(QtWidgets.QWidget):
                 self.banner_timer.start()  # (not watched: looked at every 3 s, as before)
             entries = _leftovers()
             if entries:
+                from . import crashlog, notices_core
+
                 self.banner_text.setText(
-                    "Fission 180 did not close properly last time: %d design%s ha%s unsaved work "
-                    "that can be recovered."
-                    % (
-                        len(entries),
-                        "" if len(entries) == 1 else "s",
-                        "s" if len(entries) == 1 else "ve",
-                    )
+                    notices_core.recover_text(len(entries), bool(crashlog.pending()))
                 )
             self.banner.setVisible(bool(entries))
         except RuntimeError:
@@ -1764,6 +1764,19 @@ def theme_changed():
         sub = subwindow()
         if sub is not None:
             sub.setWindowIcon(ui_icon("qa_home"))
+            _tab_icon_now()
+
+
+def _tab_icon_now():
+    """Home's tab at the top has the new icon at once (not at the ribbon's next look round)."""
+    try:
+        from . import shell
+
+        ribbon = shell.ribbon()
+        if ribbon is not None:
+            ribbon.doc_tabs.sync()
+    except Exception as exc:
+        warn("home: the tab's icon: %s" % exc)
 
 
 def _opaque_again(page):
@@ -1829,12 +1842,13 @@ def _follow_active(*_args):
     """The navigation bar (orbit, pan, zoom...) floats over the 3D view: not over Home. The
     ribbon's commands neither (Luca: "on the home screen, lets hide the toolbar")."""
     try:
-        from . import navbar_ui, shell
+        from . import behind, drawing_ui, navbar_ui, shell
 
         ribbon = shell.ribbon()
         if ribbon is not None:
             ribbon.set_home(is_active())
         _follow_browser()
+        behind.follow()
         if shell.is_on():
             # nor the timeline (Luca, 2026-11-10: "going from the document to home keeps the
             # browser and timeline open")
@@ -1846,7 +1860,8 @@ def _follow_active(*_args):
             return
         if is_active():
             nav.hide()
-        elif shell.is_on() and nav.isHidden():
+        elif shell.is_on() and nav.isHidden() and not drawing_ui.STATE["mode"]:
+            # (a drawing has no such bar: it came back over the sheet of a drawing just made)
             nav.show()
             nav.place()
     except RuntimeError:

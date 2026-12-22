@@ -20,7 +20,8 @@ mass through bodies.mass(). The document side is material.py.
 
 import FreeCAD as App
 
-from . import bodies, bodies_gui, material, pointer, ui_icon_path, warn
+from . import bodies, bodies_gui, design_units, material, pointer, properties_core
+from . import ui_icon_path, warn
 from .bodies_panel import BodyPanel, start as _start
 from .compat import QtCore, QtWidgets
 
@@ -157,7 +158,7 @@ class MaterialPanel(BodyPanel):
         super().__init__(doc, "Physical Material")
         self.pending = []
         for obj, _s, _p in bodies_gui.selection_entries():
-            body = bodies.body_of(obj)
+            body = material.owner_of(obj)
             if obj.Document is doc and body is not None and body not in self.pending:
                 self.pending.append(body)
         bodies_gui.clear_selection()
@@ -259,7 +260,7 @@ class MaterialPanel(BodyPanel):
             rho = material.density_of(row["key"], row)  # (the row: no new scan of the list)
             label = row["label"]
             if rho is not None:
-                label += "   %.3g g/cm³" % (rho * 1e6)
+                label += "   " + material.shown_value(rho * 1e6, "g/cm^3", self.doc, 3)
             item = QtWidgets.QListWidgetItem(label)
             item.setData(QtCore.Qt.UserRole, row["key"])
             item.setToolTip(
@@ -288,7 +289,7 @@ class MaterialPanel(BodyPanel):
         self._show_masses()
 
     def _show_masses(self):
-        rows = []
+        rows, unit = [], design_units.length_unit(self.doc)
         for body in bodies.solid_bodies(self.doc, visible_only=True):
             label, rho = material.effective(body)
             # material.mass(body), with the body's volume kept (_volume)
@@ -296,7 +297,7 @@ class MaterialPanel(BodyPanel):
             if rho is not None and bodies.has_solid(body):
                 kg = self._volume(body) * rho
             if kg is not None:
-                rows.append("%s: %s (%s)" % (material.body_name(body), _mass_text(kg), label))
+                rows.append("%s: %s (%s)" % (material.body_name(body), _mass_text(kg, unit), label))
         self.masses.setText("\n".join(rows))
 
     def _volume(self, body):
@@ -377,7 +378,7 @@ class MaterialPanel(BodyPanel):
         rho = material.density_of(key)
         self.copy_density.setText("%.4g" % (rho * 1e6) if rho is not None else "")
         for prop, *_rest in material.COPY_VALUES:
-            value = material.shown_value(key, prop)
+            value = material.box_value(key, prop)
             self.copy_values[prop].setText("%.6g" % value if value is not None else "")
         self.copy_box.setVisible(True)
         self.message.setText("")
@@ -402,7 +403,7 @@ class MaterialPanel(BodyPanel):
             key = material.create_user_material(
                 self.copy_name.text(),
                 base,
-                self.copy_density.text().replace(",", "."),
+                self.copy_density.text(),
                 {prop: box.text() for prop, box in self.copy_values.items()},
             )
         except material.MaterialError as exc:
@@ -470,7 +471,7 @@ class MaterialPanel(BodyPanel):
                 self._give(body)
 
     def picked(self, obj, short, point):
-        body = bodies.body_of(obj)
+        body = material.owner_of(obj)
         if body is None:
             return
         if self.key is None:
@@ -492,7 +493,8 @@ class MaterialPanel(BodyPanel):
         try:
             from . import appearance
 
-            appearance.apply(body, force=True)
+            if bodies.is_body(body):  # (a mesh body keeps its own colour)
+                appearance.apply(body, force=True)
         except Exception as exc:
             warn("appearance: %s" % exc)
         self._fill_design()
@@ -564,7 +566,7 @@ class MaterialPanel(BodyPanel):
         if components.is_component(obj):
             targets = components.bodies_in(self.doc, obj, recursive=True)
         else:
-            body = bodies.body_of(obj)
+            body = material.owner_of(obj)
             targets = [body] if body is not None else []
         if not targets:
             self.message.setText(
@@ -596,7 +598,7 @@ class MaterialPanel(BodyPanel):
             (position.x() * ratio, (widget.height() - position.y()) * ratio)
         )
         obj = self.doc.getObject(info["Object"]) if info and info.get("Object") else None
-        body = bodies.body_of(obj)
+        body = material.owner_of(obj)
         if body is None:
             self.message.setText("⚠ Drop the material on a body: nothing was there.")
             return False
@@ -607,7 +609,10 @@ class MaterialPanel(BodyPanel):
         return True
 
 
-def _mass_text(kg):
+def _mass_text(kg, unit="mm"):
+    """As Properties writes it: pounds in an inch or foot design (it said grams here)."""
+    if unit in ("in", "ft"):
+        return properties_core.mass_text(kg, unit)
     if kg >= 1.0:
         return "%.3f kg" % kg
     return "%.2f g" % (kg * 1000.0)
@@ -638,7 +643,7 @@ COMMANDS = {"Fission180_PhysicalMaterial": MaterialCommand}
 def _material_bodies(doc):
     """The bodies whose materials the dialog lists: solids and surface bodies (a surface
     body has a material and a look too, only no mass; surface-4)."""
-    found = list(bodies.solid_bodies(doc))
+    found = list(bodies.solid_bodies(doc)) + material.meshes(doc)
     try:
         from . import surface
 

@@ -96,6 +96,11 @@ from the sandbox.
 | 15 | Units stay | `design_units.py` holds each design to its units | `book_params_units` (156 checks; fails without the guard) |
 | 16 | Thread default | `design_units.design_is_inch(doc)` for the thread builder | see the session log |
 
+Since 2026-12-22 (`dev/hunt-reports/parameters-and-speed.md`): text parameters (`parameters_text.py`), `and` / `or` / `not` / `sign`
+(`parameters_logic.py`), names with accents, and only the steps a changed parameter reaches are
+computed (`params_recompute.py`). Proof: `parameters_parity_check.py`, `params_recompute_check.py`,
+scenarios `params_text`, `params_more_boxes`.
+
 Names: W, H, T, h, t, s, g, A, N... are fine as parameter names (FreeCAD reads them as units:
 watt, henry, tesla, hour, tonne...; such a parameter is kept in a property called `F180_<name>`
 that the person never sees). mm, cm, m, in, ft, deg, rad, pi and the function names stay
@@ -119,7 +124,8 @@ reference is in the file, the names are kept with each sketch (14c), so both com
 
 A step's size (an Extrude's distance d7, a fillet's radius, a pattern's quantity...) is
 written into the formula as FreeCAD's own spelling of it (`Extrude.Length`; an offset plane's
-`DatumPlane.AttachmentOffset.Base.z`; a coil's size as the property that holds it), and shown
+`DatumPlane.AttachmentOffset.Base.z`; a coil's size as the property that holds it; a primitive's as a hidden number
+that is the one its dialog shows, `Cylinder.Fission180Diameter`, not FreeCAD's radius), and shown
 back by its name. `Extrude.Length` typed FreeCAD's way is the same formula, so it keeps working
 and shows `d7`. A coil's size outside Change Parameters is shown in FreeCAD's spelling.
 
@@ -200,7 +206,8 @@ the middle one of three dimensions took the third one's value) or leaves it brok
   "Joint Motion Limits": each change to joint limits has a parameter; Minimum and Maximum are
   expressions on FreeCAD's own limit properties, which the solver reads; a joint standing
   outside limits a parameter moved goes to the nearest one, **Guess**: Fusion keeps a joint
-  inside its limits). The dialogs list the formulas.
+  inside its limits). Change Parameters lists the limits that are switched on, by name (2026-12-22:
+  before, the seven numbers of FreeCAD's joint, most of which do nothing). The dialogs list the formulas.
 - Values that take a parameter's value once, as in Fusion: Drive Joints (a move of the
   components, no timeline step: Autodesk forum, "Component moves (whether by dragging, Align,
   Drive Joint, Animate Model, etc) do not generate timeline entries"; Capture Position keeps
@@ -209,6 +216,6 @@ the middle one of three dimensions took the third one's value) or leaves it brok
   feature and nothing says its values follow a parameter; for Luca to check in Fusion).
 - A length under 0.1 mm is written in µm by FreeCAD's value boxes (the "Standard" unit
   schema; the only schema that always writes mm would write pressure as kg/(mm*s^2)).
-- `log` is the natural logarithm (FreeCAD's); `ln` is accepted too. Fusion's `log` is base 10
-  (Inventor's is): type `log10` for that. `sin(30)` reads 30 as degrees (FreeCAD); Fusion
+- (Closed 2026-12-22.) `log` is base 10, `ln` the natural one; formulas made before show `ln`.
+  Fusion's base is likely 10, not confirmed. `sin(30)` reads 30 as degrees (FreeCAD); Fusion
   wants `30 deg`.

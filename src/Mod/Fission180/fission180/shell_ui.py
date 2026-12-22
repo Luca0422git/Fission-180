@@ -22,7 +22,8 @@ do (hollow body, Both): see shelling.py. Double-click the step in the timeline t
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, hole_common, live_shapes, log, modify_bodies, pickpanel, preview
+from . import bodies, commands, drag_snap, hole_common, live_shapes, log, modify_bodies, pickpanel, preview
+from . import design_units
 from . import shelling
 from . import ui_icon_path, value_limits, warn
 from . import plastic  # plastic rule defaults (plastic-1)
@@ -110,9 +111,11 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
         self.editing = feature is not None
         self.picked = []  # faces the user clicked, on self.base
         self.whole = False  # the body itself is picked: it becomes hollow
-        self.options = shelling.default_options()
+        walls = ("inside", "outside")
+        self.options = design_units.start_values(shelling.default_options(), walls, doc)
         self.formulas = {"inside": "", "outside": ""}
         self.formula_errors = {}
+        self.snap = None  # drag_snap.DragSnap of the arrows
         self.arrows = []  # (pickpanel.Arrow, spot, origin, direction) in global coordinates
         self.value_boxes = ValueBoxes(self, default="inside#0")  # the box next to each arrow
         self._chains = {}
@@ -498,8 +501,40 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
             self._update_arrows()  # the arrow comes back with a value it can show
         self.schedule()
 
+    def _make_snap(self):
+        """The arrows snap to what the mouse is over (drag_snap): a wall that ends level with
+        a corner, an edge, a parallel face or a sketch point. An arrow stands a little off the
+        rim (its drawing), across the way it measures, so its foot gives the wall."""
+        from . import extrude
+
+        mine = [self.body] + [m.body for m in self.members]
+        shape = extrude._to_global(self.base.Shape, self.base).copy()
+        self.snap = drag_snap.DragSnap(
+            own=lambda obj: extrude.owner_body(obj) in mine and not extrude.is_sketch(obj),
+            base=lambda: shape,
+            allow=lambda value: value >= 0.01,  # (a wall too thick is held, in _dragged)
+        )
+
+    def _drop_snap(self):
+        snap, self.snap = self.snap, None
+        if snap is not None:
+            snap.remove()
+
+    def _held_arrow(self, what):
+        """The arrow of `what` being dragged (two may show one thickness)."""
+        mine = [a for a, spot, _o, _d in self.arrows if spot["what"] == what]
+        return next((a for a in mine if a.dragging()), mine[0] if mine else None)
+
     def _dragged(self, what, distance, released=False):
-        value = max(0.01, round(distance, 2))
+        arrow = self._held_arrow(what)
+        found = None
+        if self.snap is not None and arrow is not None:
+            found = self.snap.at(arrow, distance, released)
+        value = (
+            found[0] if found is not None else max(0.01, design_units.dragged(distance, self.doc))
+        )
+        if found is not None and not released:
+            self._arrow_to(what, value)
         held = self.limit_edit(what, value, "dragged")
         if held != value:
             value = held
@@ -700,6 +735,8 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
             shape = self.base.Shape
             spots = shelling.arrow_spots(shape, self.names(), self.options, local_toward)
             size = max(2.0, min(shape.BoundBox.DiagonalLength * 0.06, 12.0))
+            self._drop_snap()
+            self._make_snap()
             for spot in spots:
                 # the ball sits where the wall ends (rim + thickness), the arrow beyond it
                 local = spot["point"] + spot["lift"] * (0.25 * size)
@@ -860,7 +897,13 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
         if broken:
             self.say("⚠ Later steps no longer work: %s" % ", ".join(broken))
             return
+        words = ""
+        if self.snap is not None:
+            for what in ("inside", "outside"):
+                words = words or self.snap.words(self.options.get(what, -1.0))
         self.say("")
+        if words:
+            self.message.setText(words)
 
     def say(self, text):
         """The dialog's message. The note of a wall held at its limit shows under it while
@@ -922,6 +965,7 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
         value_limits.busy(self, False)
         self.live_drop()
         self._remove_arrows()
+        self._drop_snap()
         self.value_boxes.discard()
         super().cleanup()
 

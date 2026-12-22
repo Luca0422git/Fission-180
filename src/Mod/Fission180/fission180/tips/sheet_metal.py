@@ -121,6 +121,7 @@ TIPS = {
         "tips": [
             "A closed shape (a tube, a box) needs a Rip first.",
             "Double-click the Flat Pattern row in the browser to open it again.",
+            "Wrong side up? Edit Flat Pattern lays it from another face.",
         ],
         "picture": "sm_flat_pattern.png",
     },
@@ -282,6 +283,24 @@ TIPS = {
             "Tick Convert Splines to Polylines for machines that do not read splines.",
         ],
         "picture": "fp_export_dxf.png",
+    },
+    "Fission180_EditFlatPattern": {
+        "summary": "Lay the open flat pattern from another face of the part.",
+        "what": (
+            "Shows the folded part again with the face the flat pattern lies on picked. Click "
+            "another wide top or bottom face: the part is shown laid flat from there. The other "
+            "side of the sheet turns the flat over, so that its bends go up instead of down."
+        ),
+        "steps": [
+            "Click Edit Flat Pattern.",
+            "Click another top or bottom face of the part (the Stationary Face).",
+            "Read the flat size in the dialog, then click OK.",
+        ],
+        "tips": [
+            "Also in the browser: right-click Flat Pattern > Edit Flat Pattern.",
+            "Drawing views and dimensions of the flat pattern are kept.",
+        ],
+        "picture": "sm_flat_pattern.png",
     },
     "Fission180_FlatPatternExportSTEP": {
         "summary": "Save the open flat pattern as a STEP solid.",

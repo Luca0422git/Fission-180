@@ -260,6 +260,7 @@ def _checks():
     _picks_gone(cam, core)
     _slot_every_edge(cam, core)
     _contour_sides(cam, core)
+    _low_heights(cam, core)
 
 
 def _contour_sides(cam, core):
@@ -443,9 +444,10 @@ def _tool_change_stop(cam, core, setup, body, floor):
         len(stops) == 1
         and lines[stops[0] - 2] == "M5"
         and "put in T2 6 mm flat end mill" in lines[stops[0] - 1]
-        and lines[stops[0] + 1].startswith("M3"),
+        and lines[stops[0] + 1].startswith("G0 Z")  # (up, before the spindle turns)
+        and lines[stops[0] + 2].startswith("M3"),
         "Grbl: the program stops for T2 and starts the spindle again",
-        lines[stops[0] - 3 : stops[0] + 2] if stops else "no M0",
+        lines[stops[0] - 3 : stops[0] + 3] if stops else "no M0",
     )
     cam.delete_operation(face)
     cam.delete_operation(pocket)
@@ -490,6 +492,92 @@ def _tool_library(core):
             os.environ.pop("FISSION180_TOOL_LIBRARY", None)
         else:
             os.environ["FISSION180_TOOL_LIBRARY"] = before
+
+
+def _low_heights(cam, core):
+    """A Feed Height 3 mm inside the stock, of every operation: the ones whose tool goes down to
+    it at rapid speed say so, and no other (Simulate counts the rapid moves into the stock). A
+    Retract and a Clearance Height in there: always said."""
+    import Part
+
+    from fission180 import manufacture_check
+
+    V = App.Vector
+    shape = Part.makeBox(60, 40, 12).cut(Part.makeBox(30, 20, 5, V(10, 10, 7)))
+    doc, body = make_doc(shape.cut(Part.makeCylinder(4, 12, V(50, 20, 0))), "HuntHeights")
+    shape = body.Shape
+    floor = faces(shape, lambda f: abs(f.CenterOfMass.z - 7) < 1e-6)
+    hole = faces(shape, lambda f: f.Surface.TypeId == "Part::GeomCylinder")
+    lines = [
+        (i, e.CenterOfMass)
+        for i, e in enumerate(shape.Edges, 1)
+        if e.Curve.TypeId == "Part::GeomLine"
+    ]
+    foot = ["Edge%d" % i for i, c in lines if abs(c.z) < 1e-6]
+    rim = ["Edge%d" % i for i, c in lines if abs(c.z - 12) < 1e-6 and 5 < c.x < 45 and 5 < c.y < 35]
+    flat, ball = core.make_tool("flat", 6), core.make_tool("ball", 6)
+    chamfer = core.make_tool("chamfer", 6)
+    setup = cam.create_setup(doc, {"stock": {"mode": "relative", "side": 3, "top": 4, "bottom": 0}})
+    low = {"top": {"from": "model_top", "offset": 0}, "feed": {"from": "top", "offset": 1}}
+    for kind, refs, tool in (
+        ("face", [], flat),
+        ("pocket2d", floor, flat),
+        ("adaptive2d", floor, flat),
+        ("contour2d", foot, flat),
+        ("slot", floor, flat),
+        ("trace", rim, flat),
+        ("engrave", rim, chamfer),
+        ("chamfer2d", rim, chamfer),
+        ("bore", hole, core.make_tool("flat", 4)),
+        ("circular", hole, core.make_tool("flat", 4)),
+        ("thread", hole, core.make_tool("thread", 4)),
+        ("pocket3d", floor, flat),
+        ("adaptive3d", [], flat),
+        ("parallel", [], ball),
+        ("contour3d", [], ball),
+        ("scallop", [], ball),
+        ("pencil", [], ball),
+        ("spiral", [], ball),
+        ("radial", [], ball),
+    ):
+        op = _made(
+            cam, setup, kind, [(body, r) for r in refs], {"tool": tool, "heights": low}, kind
+        )
+        play = cam.playback(setup, [op])
+        play.finish()
+        said = [w for w in cam.result(op).get("warnings") or [] if "inside the stock" in w]
+        _print(
+            bool(said) == bool(play.collisions),
+            "%s: a Feed Height inside the stock is said when the tool goes there fast" % kind,
+            (said, play.collisions[:1]),
+        )
+        if kind not in ("pocket2d", "parallel"):
+            cam.delete_operation(op)
+            continue
+        heights = {
+            "retract": {"from": "stock_top", "offset": -1},
+            "clearance": {"from": "stock_top", "offset": -0.5},
+        }
+        cam.update_operation(op, options=core.merge(cam.op_data(op)["options"], {"heights": heights}))
+        said = " ".join(cam.plan(op)["warnings"])
+        _print(
+            "Clearance Height (-0.5 mm)" in said and "Retract Height (-1 mm)" in said,
+            "%s: a Clearance and a Retract Height in there are said" % kind,
+            said,
+        )
+        cam.generate([op])
+        most, manufacture_check.MOST_MOVES = manufacture_check.MOST_MOVES, 0
+        try:
+            wrong, _said = manufacture_check.before_posting([(setup, [op])])
+        finally:
+            manufacture_check.MOST_MOVES = most
+        _print(
+            any("Clearance Height (-0.5 mm)" in w for w in wrong),
+            "%s: Post Process stops for them when the program is too long to play" % kind,
+            wrong,
+        )
+        cam.delete_operation(op)
+    App.closeDocument(doc.Name)
 
 
 def _preceding_after_quick_change(cam, core):

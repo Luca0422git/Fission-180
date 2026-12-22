@@ -23,6 +23,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, commands, log, pickpanel, preview, surfmod, ui_icon_path, warn
+from . import design_units
 from . import surfmod_core as core
 from .compat import QtCore, QtWidgets
 from .taskui import DistanceField, ValueBoxes
@@ -30,6 +31,7 @@ from .taskui import DistanceField, ValueBoxes
 PICKS_EDGES = ("surface_fillet", "surface_chamfer")
 # value field -> the step's property it drives (a parameter or formula typed goes on it)
 PROPS = {"radius": "Radius", "radius2": "Radius2", "distance": "Distance", "distance2": "Distance2"}
+PROPS["angle"] = "Angle"
 HINTS = {
     "surface_fillet": "Click edges of a surface body (between two of its faces) to round.",
     "surface_chamfer": "Click edges of a surface body (between two of its faces) to bevel.",
@@ -52,9 +54,10 @@ def _register():
     try:
         from . import parameters
 
-        parameters.FISSION180_PROPS.setdefault("SurfaceFillet", [("Radius", "Radius")])
+        parameters.FISSION180_PROPS.setdefault("SurfaceFillet", [("Radius", "Radius"), ("Radius2", "End Radius")])
         parameters.FISSION180_PROPS.setdefault(
-            "SurfaceChamfer", [("Distance", "Distance"), ("Distance2", "Distance 2")]
+            "SurfaceChamfer",
+            [("Distance", "Distance"), ("Distance2", "Distance 2"), ("Angle", "Angle")],
         )
         parameters.FISSION180_PROPS.setdefault("SurfacePressPull", [("Distance", "Distance")])
     except Exception as exc:
@@ -128,7 +131,8 @@ class SurfaceModifyPanel(pickpanel.PickPanel):
         self.target = feature
         self.editing = feature is not None
         self.picked = []  # element names on self.base
-        self.options = core.with_defaults(kind, {})
+        lengths = ("radius", "radius2", "distance", "distance2")
+        self.options = design_units.start_values(core.with_defaults(kind, {}), lengths, doc)
         self.arrows = []
         self.value_boxes = ValueBoxes(self, default="value")
         self.message_text = ""
@@ -192,13 +196,8 @@ class SurfaceModifyPanel(pickpanel.PickPanel):
             self.layout.addRow("Chamfer Type", self.chamfer_type)
             self._field("distance", "Distance", minimum=0.0)
             self._field("distance2", "Distance 2", minimum=0.0)
-            self.angle = QtWidgets.QDoubleSpinBox()
-            self.angle.setRange(0.1, 89.9)
-            self.angle.setSuffix(" °")
-            self.angle.setValue(float(self.options["angle"]))
-            self.angle.valueChanged.connect(lambda *_: self._changed())
-            self.angle_label = QtWidgets.QLabel("Angle")
-            self.layout.addRow(self.angle_label, self.angle)
+            self._field("angle", "Angle", minimum=0.1, unit="deg")
+            self.fields["angle"][0].widget.setProperty("maximum", 89.9)
             self.flip = QtWidgets.QCheckBox()
             self.flip.setChecked(bool(self.options["flip"]))
             self.flip.toggled.connect(lambda *_: self._changed())
@@ -250,8 +249,10 @@ class SurfaceModifyPanel(pickpanel.PickPanel):
             if prop and prop in self.target.PropertiesList:
                 preview.set_formula(self.target, prop, self.formulas.get(key, ""))
 
-    def _field(self, key, label, minimum=None):
-        field = DistanceField(float(self.options.get(key, 0.0)), on_change=lambda v: self._typed())
+    def _field(self, key, label, minimum=None, unit="mm"):
+        field = DistanceField(
+            float(self.options.get(key, 0.0)), unit, on_change=lambda v: self._typed()
+        )
         if minimum is not None:
             field.widget.setProperty("minimum", minimum)
         caption = QtWidgets.QLabel(label)
@@ -264,7 +265,8 @@ class SurfaceModifyPanel(pickpanel.PickPanel):
         field, caption = self.fields["distance2"]
         for widget in (field.widget, caption):
             widget.setVisible(kind == "two")
-        for widget in (self.angle, self.angle_label):
+        field, caption = self.fields["angle"]
+        for widget in (field.widget, caption):
             widget.setVisible(kind == "angle")
         for widget in (self.flip, self.flip_label):
             widget.setVisible(kind != "equal")
@@ -465,7 +467,6 @@ class SurfaceModifyPanel(pickpanel.PickPanel):
             self.options["radius_type"] = self.radius_type.currentData() or "constant"
         if self.kind == "surface_chamfer":
             self.options["chamfer_type"] = self.chamfer_type.currentData()
-            self.options["angle"] = self.angle.value()
             self.options["flip"] = self.flip.isChecked()
 
     def _typed(self):
@@ -484,7 +485,7 @@ class SurfaceModifyPanel(pickpanel.PickPanel):
         key = self.main_key()
         if self.kind != "surface_press_pull":
             value = max(0.01, value)
-        value = round(value, 2)
+        value = design_units.dragged(value, self.doc)
         self.fields[key][0].set_value(value)
         self.options[key] = value
         if self.formulas.pop(key, None):  # a drag gives a plain number (Fusion)

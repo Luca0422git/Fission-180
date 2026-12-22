@@ -12,9 +12,11 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, decal, insert_ui, log, preview, taskui, ui_icon_path, warn
+from . import bodies, commands, decal, design_units, insert_ui, log, preview, taskui
+from . import ui_icon_path, warn
 from . import decal_core as core
-from .compat import QtCore, QtGui, QtWidgets
+from .compat import QtCore, QtGui, QtWidgets, allow_big_pictures
+from .number_box import WholeBox
 
 # Tests put a function(kind) -> path here instead of the file dialog.
 FILE_PICKER = None
@@ -42,6 +44,7 @@ def pick_image():
 
 
 def image_pixels(path):
+    allow_big_pictures()
     image = QtGui.QImage(path)
     if image.isNull():
         raise decal.DecalError("The image could not be read: %s" % os.path.basename(path))
@@ -51,6 +54,7 @@ def image_pixels(path):
 # -- the drawing -----------------------------------------------------------------------------------
 def texture(coin, path):
     """A Coin texture of the picture (at most decal_core.MAX_TEXTURE pixels wide), or None."""
+    allow_big_pictures()
     image = QtGui.QImage(path)
     if image.isNull():
         return None
@@ -424,7 +428,7 @@ class DecalPanel(insert_ui._InsertPanel):
             box.addWidget(self.face_button)
             self.layout.addRow(QtWidgets.QLabel("Face"), row)
         self.chain = self.check("Chain Faces", values["chain"], self.apply)
-        self.opacity = QtWidgets.QSpinBox()
+        self.opacity = WholeBox()
         self.opacity.setObjectName("Fission180DecalOpacity")
         self.opacity.setRange(0, 100)
         self.opacity.setSuffix(" %")
@@ -485,6 +489,7 @@ class DecalPanel(insert_ui._InsertPanel):
         obj = self.feature()
         if obj is None:
             return
+        body, face_name, point = decal.on_original(body, face_name, point)
         decal.relay(obj, body, face_name, point)
         self._quiet = True
         try:
@@ -498,6 +503,7 @@ class DecalPanel(insert_ui._InsertPanel):
 
     def _face_picked(self, body, face_name, point):
         self.pick = None
+        body, face_name, point = decal.on_original(body, face_name, point)
         self.obj = decal.make(body, face_name, point, self.path, self.pixels)
         attach_view(self.obj)
         self.target = self.obj
@@ -511,13 +517,14 @@ class DecalPanel(insert_ui._InsertPanel):
         if obj is None:
             return
         self.say(
-            "%d x %d pixels, %.1f x %.1f mm on a %s face. Drag the arrows to move it, the "
+            "%d x %d pixels, %s on a %s face. Drag the arrows to move it, the "
             "curved handle to turn it, the right arrow to scale it."
             % (
                 obj.PixelWidth,
                 obj.PixelHeight,
-                obj.BaseWidth * obj.ScaleX,
-                obj.BaseHeight * obj.ScaleY,
+                design_units.size_text(
+                    obj.BaseWidth * obj.ScaleX, obj.BaseHeight * obj.ScaleY, 1
+                ),
                 {"Plane": "flat", "Cylinder": "cylindrical"}.get(obj.Surface, "curved"),
             )
         )
@@ -623,7 +630,32 @@ class DecalPanel(insert_ui._InsertPanel):
         boxes = self.value_boxes
         boxes.attach(move_x, "x", lambda: self.dx.widget.text(), self._typed(self.dx))
         boxes.attach(move_y, "y", lambda: self.dy.widget.text(), self._typed(self.dy))
+        # (the scale: a factor of the picture's first size)
+        boxes.attach(scale, "scale", self._scale_text, self._scale_typed)
         boxes.attach(turn, "angle", lambda: self.angle.widget.text(), self._typed(self.angle))
+
+    def _scale_text(self):
+        return ("%.4f" % self.scale_x.value()).rstrip("0").rstrip(".")
+
+    def _scale_typed(self, text):
+        """A factor typed on the scale arrow: the width takes it, the height keeps its
+        proportion to the width. Sums and the design's parameters work, as in every box."""
+        try:
+            value = self.angle.parse(text)
+            if not 0.001 <= value <= 10000.0:
+                raise ValueError("The scale has to be between 0.001 and 10000.")
+        except ValueError as exc:
+            taskui.value_refused(self.scale_x, str(exc))  # (an Enter with it is no OK)
+            return
+        taskui.value_taken(self.scale_x)
+        ratio = self.scale_y.value() / max(1e-9, self.scale_x.value())
+        self._quiet = True
+        try:
+            self.scale_x.setValue(value)
+            self.scale_y.setValue(value * ratio)
+        finally:
+            self._quiet = False
+        self.apply()
 
     def _typed(self, field):
         def commit(text):
@@ -807,6 +839,20 @@ def install_watch():
     if _WATCH["observer"] is None and App.GuiUp:
         _WATCH["observer"] = _Watch()
         App.addDocumentObserver(_WATCH["observer"])
+        from . import doc_opened
+
+        doc_opened.on_opened(_opened)
+
+
+def _opened(doc):
+    """An older design's pictures are cut anew; that alone does not make it unsaved."""
+    try:
+        gdoc = Gui.getDocument(doc.Name)
+        was = gdoc.Modified if gdoc is not None else True
+        if decal.renew(doc) and not was and gdoc.Modified:
+            gdoc.Modified = False
+    except Exception as exc:
+        warn("decals of an opened design: %s" % exc)
 
 
 # -- commands -------------------------------------------------------------------------------------

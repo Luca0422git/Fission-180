@@ -23,28 +23,35 @@ SAMPLES = 64  # points per curve for Closest Point (the curve through them is a 
 
 
 def _edges(obj, subs):
-    """The edges (and points as vertices) of a linked object and its sub-elements."""
+    """The edges (and points as vertices) of a linked object and its sub-elements (design
+    coordinates)."""
+    from . import sketch_include3d
+
     shape = obj.Shape
     if not subs:
         return list(shape.Edges) or list(shape.Vertexes)
     out = []
     for name in subs:
         try:
-            out.append(shape.getElement(name))
+            out.append(sketch_include3d.element(obj, name).copy())
         except Exception as exc:
             warn("Project to Surface: %s.%s: %s" % (obj.Label, name, exc))
     return out
 
 
-def _faces(links):
+def _faces(links, owner=None):
+    """The linked faces in design coordinates (for the curves `owner`: where their part
+    stood when they were picked, sketch_places.py)."""
+    from . import sketch_include3d, sketch_places
+
     faces = []
     for obj, subs in links:
         for name in subs or []:
-            try:
-                element = obj.Shape.getElement(name)
-            except Exception:
-                continue
-            if element.ShapeType == "Face":
+            if owner is None:
+                element = sketch_include3d.element(obj, name)
+            else:
+                element = sketch_places.element(owner, obj, name)
+            if element is not None and element.ShapeType == "Face":
                 faces.append(element)
     return faces
 
@@ -89,6 +96,8 @@ def project_each(faces, sources, kind, direction=None):
 def sources(obj):
     """[(object, sub-element name, shape or None)] of a Projected Curves' Curves, one per
     curve or point (a link with no sub-element: each edge of the object, else each point)."""
+    from . import sketch_places
+
     out = []
     for linked, subs in obj.Curves:
         if linked is None:
@@ -101,11 +110,9 @@ def sources(obj):
             else:
                 names = ["Vertex%d" % (i + 1) for i in range(len(shape.Vertexes))]
         for name in names:
-            try:
-                element = linked.Shape.getElement(name)
-            except Exception as exc:
-                warn("Project to Surface: %s.%s: %s" % (linked.Label, name, exc))
-                element = None
+            element = sketch_places.element(obj, linked, name)
+            if element is None:
+                warn("Project to Surface: %s has no %s any more" % (linked.Label, name))
             out.append((linked, name, element))
     return out
 
@@ -201,9 +208,17 @@ class ProjectedCurves:
                 "App::PropertyVector",
                 "Direction",
                 "Project to Surface",
-                "Direction for Along Vector (the sketch's normal pointing at the faces)",
+                "Direction for Along Vector (the sketch's normal pointing at the faces), as its "
+                "body or component sees it",
             )
             obj.Direction = App.Vector(0, 0, -1)
+        if "Along" not in props:
+            obj.addProperty(
+                "App::PropertyLinkSubGlobal",
+                "Along",
+                "Project to Surface",
+                "Edge, sketch line, axis, face or plane that gives the direction (none: Direction)",
+            )
         obj.setEditorMode("Placement", 2)
         from . import sketch_surface_curves
 
@@ -217,7 +232,9 @@ class ProjectedCurves:
         """The settings its curves were taken out with (sketch_surface_curves)."""
         from . import sketch_surface_curves
 
-        return sketch_surface_curves.signature_text(obj.Type, App.Vector(obj.Direction))
+        along = obj.Along
+        picked = ("%s.%s" % (along[0].Name, "".join(along[1])),) if along and along[0] else ()
+        return sketch_surface_curves.signature_text(obj.Type, App.Vector(obj.Direction), *picked)
 
     def forget(self, obj, whole):
         """Sources `whole` (numbers) leave Curves: every curve of them was taken out.
@@ -244,14 +261,21 @@ class ProjectedCurves:
     def execute(self, obj):
         import Part
 
-        from . import sketch_surface_curves
+        from . import curves, sketch_places, sketch_surface_curves
 
-        faces = _faces(obj.Faces)
+        curves.refind(obj, ("Faces", "Curves", "Along"))  # (what FreeCAD lost, found where it was)
+        faces = _faces(obj.Faces, obj)
+        if not faces:
+            raise ValueError(
+                "the faces these curves lie on are gone. Delete the curves and project again"
+            )
         found = [shape for _o, _n, shape in sources(obj)]
-        per_source = project_each(faces, found, obj.Type, obj.Direction)
+        per_source = project_each(faces, found, obj.Type, direction_now(obj))
         # (curves deleted one by one stay out: sketch_surface_curves)
         shapes = sketch_surface_curves.assemble(obj, per_source, self.signature(obj))
+        shapes = [sketch_places.for_home(obj, s) for s in shapes]
         obj.Shape = Part.makeCompound(shapes) if shapes else Part.Shape()
+        curves.remember(obj, ("Faces", "Curves", "Along"))
 
 
 class ViewProjectedCurves:
@@ -289,17 +313,88 @@ def _upgrade(obj):
         warn("Project to Surface: %s" % exc)
 
 
-def make(sketch, faces, curves, kind=TYPES[0], direction=None):
+def direction_of(obj, sub, owner=None):
+    """The direction (design coordinates) an edge, a sketch line, an axis (along it), a face or a
+    plane (square to it) gives, or None: a curved edge or face gives none. `owner`: the
+    projected curves it is for (sketch_places.py)."""
+    from . import construct, sketch_include3d, sketch_places
+
+    if getattr(obj, "TypeId", "") in sketch_include3d.PLANE_TYPES:
+        way = App.Vector(construct.plane_of((obj, ""))[1])
+        moved = sketch_places.correction(owner, obj, "") if owner is not None else None
+        return moved.Rotation.multVec(way) if moved is not None else way
+    if owner is None:
+        shape = sketch_include3d.element(obj, sub)
+    else:
+        shape = sketch_places.element(owner, obj, sub)
+    if shape is None or shape.ShapeType not in ("Edge", "Face"):
+        return None
+    if shape.ShapeType == "Edge":
+        way = shape.valueAt(shape.LastParameter) - shape.valueAt(shape.FirstParameter)
+        if way.Length < 1e-9 or abs(way.Length - shape.Length) > 1e-6 * shape.Length:
+            return None
+        return way
+    if shape.Surface.TypeId != "Part::GeomPlane":
+        return None
+    u0, u1, v0, v1 = shape.ParameterRange
+    return shape.normalAt((u0 + u1) / 2, (v0 + v1) / 2)
+
+
+def towards(way, faces, curves):
+    """`way` turned to point from the curves at the faces (an edge picked has no sense of its
+    own, and the side the curves meet first is kept)."""
+    try:
+        there = sum((f.CenterOfMass for f in faces), App.Vector()) * (1.0 / len(faces))
+        here = sum((_middle(c) for c in curves), App.Vector()) * (1.0 / len(curves))
+        return way * -1 if (there - here).dot(way) < 0 else way
+    except Exception:
+        return way
+
+
+def _middle(shape):
+    return shape.Point if shape.ShapeType == "Vertex" else shape.CenterOfMass
+
+
+def direction_now(obj):
+    """Along Vector's direction in design coordinates."""
+    from . import sketch_places
+
+    along = obj.Along
+    if along and along[0] is not None:
+        sub = along[1][0] if along[1] else ""
+        way = direction_of(along[0], sub, obj)
+        if way is None:
+            raise ValueError("what gave the projection direction is gone")
+        found = [s for _o, _n, s in sources(obj) if s is not None]
+        return towards(way, _faces(obj.Faces, obj), found)
+    home = sketch_places._standing(sketch_places.home_of(obj))
+    return home.Rotation.multVec(App.Vector(obj.Direction))
+
+
+def preview(faces, curves, kind=TYPES[0], direction=None, along=None):
+    """The curves the picks give now (design coordinates), nothing made. Raises ValueError."""
+    found = []
+    for linked, subs in curves:
+        found += _edges(linked, subs)
+    targets = _faces(faces)
+    if along is not None:
+        way = direction_of(*along)
+        if way is None:
+            raise ValueError("pick a straight edge, an axis or a flat face for the direction")
+        direction = towards(way, targets, found)
+    return project(targets, found, kind, direction)
+
+
+def make(sketch, faces, curves, kind=TYPES[0], direction=None, along=None):
     """Add a "Projected Curves" object for the open sketch: `faces` and `curves` are
-    [(object, [sub names])]. The object goes into the sketch's component. Returns it;
-    raises ValueError (nothing landed) after removing it again."""
-    from . import components
+    [(object, [sub names])]. `direction` (design coordinates) or `along` (object, sub name: an
+    edge, axis, face or plane it follows) is for Along Vector. The object goes into the
+    sketch's component. Returns it; raises ValueError (nothing landed) after removing it
+    again."""
+    from . import components, sketch_places
 
     # worked out first: a feature that fails its first recompute leaves errors behind
-    sources = []
-    for linked, subs in curves:
-        sources += _edges(linked, subs)
-    project(_faces(faces), sources, kind, direction)
+    preview(faces, curves, kind, direction, along)
     doc = sketch.Document
     obj = doc.addObject("Part::FeaturePython", "ProjectedCurves")
     ProjectedCurves(obj)
@@ -319,7 +414,10 @@ def make(sketch, faces, curves, kind=TYPES[0], direction=None):
     obj.Curves = [(o, tuple(s)) for o, s in curves]
     obj.Type = kind
     if direction is not None:
-        obj.Direction = direction
+        home = sketch_places._standing(sketch_places.home_of(obj))
+        obj.Direction = home.Rotation.inverted().multVec(App.Vector(direction))
+    if along is not None:
+        obj.Along = (along[0], [along[1]])
     try:
         component = components.container_of(sketch)
         if component is not None:
@@ -371,6 +469,8 @@ def sketch_edge_name(sketch, geo):
 
 def sketch_normal_towards(sketch, faces):
     """The sketch's normal, turned to point at the faces (Along Vector's default)."""
+    from . import sketch_include3d
+
     placement = sketch.getGlobalPlacement()
     normal = placement.Rotation.multVec(App.Vector(0, 0, 1))
     try:
@@ -378,7 +478,7 @@ def sketch_normal_towards(sketch, faces):
         n = 0
         for obj, subs in faces:
             for name in subs:
-                centre += obj.Shape.getElement(name).CenterOfMass
+                centre += sketch_include3d.element(obj, name).CenterOfMass
                 n += 1
         if n:
             centre = centre * (1.0 / n)

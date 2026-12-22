@@ -16,7 +16,8 @@ import math
 
 import FreeCADGui as Gui
 
-from . import neon_qss_panels, recent, registry, ribbon_config as cfg, taskui, theme, ui_icon, warn
+from . import neon_qss_panels, pointer, recent, registry, ribbon_config as cfg, right_click, taskui, theme
+from . import ui_icon, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .ribbon_ui import build_menu, resolve, run
 
@@ -35,14 +36,34 @@ CONTEXT_ITEMS = []
 LEAVE_OUT = None
 
 
+_state = {"asked_at": None, "asked_spot": None}
+
+
+def asked_at():
+    """Where the menu was opened (a point of the screen) while a row of its list runs, else
+    None: a command about what is under the pointer means that spot, not the row's."""
+    return _state["asked_at"]
+
+
+def asked_spot():
+    """What that spot was seen with (pointer.spot(): the headset's laser; None: the mouse). The
+    desktop's camera looks somewhere else in VR, and the row runs after the click is over."""
+    return _state["asked_spot"]
+
+
 class MarkingMenu(QtWidgets.QWidget):
-    def __init__(self, center, parent=None):
+    taken = None  # what the right click itself selected (right_click.take)
+    asked_at = asked_spot = None  # (remember_spot)
+
+    def __init__(self, center, parent=None, taken=None):
         super().__init__(parent, window_flags())
+        self.taken = taken
         self.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
         self.setObjectName("Fission180MarkingMenu")
         # before building, so buttons size themselves with it
         neon_qss_panels.style(self, STYLE, "marking")
         self.ensurePolished()
+        self.remember_spot(center)
         available = registry.available_commands()
         size = 2 * RADIUS + 200
         self.resize(size, size + 220)
@@ -77,14 +98,17 @@ class MarkingMenu(QtWidgets.QWidget):
             if not action.isEnabled():
                 row.setFlags(QtCore.Qt.NoItemFlags)
             self.list.addItem(row)
-        self.list.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
-        row_height = max(self.list.sizeHintForRow(0), 24) if self.list.count() else 24
-        self.list.setFixedHeight(self.list.count() * row_height + 8)
-        self.list.move(mid.x() - 100, mid.y() + RADIUS + 34)
+        fit_list(self, mid)
         self.list.itemClicked.connect(self._list_clicked)
         self._listing = listing
         self._shape(mid)
         _last_menu["widget"] = self
+
+    def remember_spot(self, center):
+        """Where it was opened (asked_at, asked_spot). The sketch's menu, which builds itself,
+        calls it too."""
+        self.asked_at = QtCore.QPoint(center)
+        self.asked_spot = pointer.spot()
 
     def _shape(self, mid):
         """Cut the window to the ring, the buttons and the list: no rectangle behind
@@ -144,6 +168,7 @@ class MarkingMenu(QtWidgets.QWidget):
         QtCore.QTimer.singleShot(0, lambda: taskui.press_dialog_button(role))
 
     def _run(self, resolved, label):
+        self._keep_taken(resolved[0] if resolved else "")
         self.close()
         QtCore.QTimer.singleShot(0, lambda: run(resolved, label))
 
@@ -152,15 +177,20 @@ class MarkingMenu(QtWidgets.QWidget):
         if action is None or not action.isEnabled():
             self.close()
             return
+        self._keep_taken(str(action.property("fission180Command") or ""))
         # Hidden, not closed: closing deletes the menu and the row's action with it, and
         # Qt then silently drops the delayed action.trigger (no list row ever ran).
         self.hide()
 
         def go():
+            # (Select Other: what is under that spot)
+            _state.update(asked_at=self.asked_at, asked_spot=self.asked_spot)
             try:
                 action.trigger()
             except Exception as exc:
                 warn("marking menu: %s" % exc)
+            finally:
+                _state.update(asked_at=None, asked_spot=None)
             try:
                 self.close()
             except RuntimeError:
@@ -171,7 +201,7 @@ class MarkingMenu(QtWidgets.QWidget):
     def paintEvent(self, event):
         painter = QtGui.QPainter(self)
         painter.setRenderHint(QtGui.QPainter.Antialiasing)
-        mid = QtCore.QPointF(self.width() / 2, (self.height() - 220) / 2)
+        mid = QtCore.QPointF(self.width() / 2, self.width() / 2)  # (as in __init__)
         if theme.is_neon():
             try:
                 _paint_neon_ring(painter, mid)
@@ -192,8 +222,15 @@ class MarkingMenu(QtWidgets.QWidget):
         else:
             super().keyPressEvent(event)
 
+    def _keep_taken(self, command):
+        """The row chosen works on what was right-clicked, unless it is not about a thing."""
+        if command not in right_click.NOT_ABOUT:
+            self.taken = None
+
     def hideEvent(self, event):
         _stop_outside(self)  # (an overlay: clicks outside no longer looked at)
+        taken, self.taken = self.taken, None
+        right_click.let_go(taken)
         super().hideEvent(event)
 
 
@@ -291,10 +328,12 @@ def close_open():
         warn("marking menu: %s" % exc)
 
 
-def open_at(global_pos):
+def open_at(global_pos, clicked=False):
+    """The part menu's ring at a point of the screen. clicked: by a right click there, so it is
+    about the thing under the pointer (right_click.py)."""
     close_open()
     main = Gui.getMainWindow()
-    menu = MarkingMenu(global_pos, main)
+    menu = MarkingMenu(global_pos, main, right_click.take() if clicked else None)
     keep_inside(menu, main)
     menu.show()
     menu.raise_()
@@ -342,6 +381,32 @@ def screen_rect(menu):
     if menu.isWindow():
         return menu.frameGeometry()
     return QtCore.QRect(menu.mapToGlobal(QtCore.QPoint(0, 0)), menu.size())
+
+
+def fit_list(menu, mid):
+    """The list under the ring with every row to be reached: the menu is as high as it needs (it
+    was 640 pixels whatever the list held, so a right click on a part never showed its last four
+    rows, Edit Feature among them). The ring stays where the click was: where the window has less
+    room under it, the list is as high as fits (as the 640 pixels at least) and scrolls."""
+    listing = menu.list
+    rows = listing.count()
+    row_height = max(listing.sizeHintForRow(0), 24) if rows else 24
+    top, height = mid.y() + RADIUS + 34, rows * row_height + 8
+    main = Gui.getMainWindow()
+    bottom = main.frameGeometry().bottom() if menu.isWindow() else menu.parentWidget().height()
+    least = min(menu.height(), main.height()) - top - 4
+    room = max(bottom - menu.y() - top - 4, least)
+    fits = height <= room
+    if not fits:
+        height = max(room, 3 * row_height + 8)
+    listing.setVerticalScrollBarPolicy(
+        QtCore.Qt.ScrollBarAlwaysOff if fits else QtCore.Qt.ScrollBarAsNeeded
+    )
+    listing.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+    width = max(200, min(listing.sizeHintForColumn(0) + 14, menu.width()))  # (the longest name)
+    listing.setFixedSize(width, height)
+    listing.move(mid.x() - width // 2, top)
+    menu.resize(menu.width(), max(menu.height(), top + height + 4))
 
 
 def keep_inside(menu, main):
@@ -500,7 +565,7 @@ def _open_for_state(global_pos, view_widget=None):
             return simulation_ui.open_marking_menu(global_pos)
     except Exception as exc:
         warn("marking menu: %s" % exc)
-    return open_at(global_pos)
+    return open_at(global_pos, clicked=True)
 
 
 def _type_number(kind):

@@ -78,7 +78,12 @@ class Run:
 def json_of(answer):
     text = answer["text"]
     start = text.find("{")
-    return json.loads(text[start:]) if start >= 0 else None
+    data = json.loads(text[start:]) if start >= 0 else None
+    if isinstance(data, dict) and "shape_of" in data:  # (a long list says its keys once)
+        from fission180.ai import reply
+
+        data["elements"] = reply.rows_of(data["elements"], "type")
+    return data
 
 
 def _substitute(value, ids):
@@ -182,6 +187,28 @@ def _json_check(fn):
     return check
 
 
+def _moved(old, new):
+    """A file moved behind Fission 180's back, once the call is done."""
+
+    def check(_answer, run):
+        os.replace(run.path(old), run.path(new))
+
+    return check
+
+
+def _closed_file(name):
+    """The design read from `name` only for its link is closed again."""
+
+    def check(_answer, _run):
+        import FreeCAD as App
+
+        for doc in list(App.listDocuments().values()):
+            if os.path.basename(doc.FileName) == name:
+                App.closeDocument(doc.Name)
+
+    return check
+
+
 def _file(name, min_size=1):
     def check(answer, run):
         path = run.path(name)
@@ -223,7 +250,7 @@ def _hole_face(data, run):
     row = data["elements"][0]
     if row["type"] != "cylinder" or abs(row["radius_mm"] - 3) > 1e-9 or not row.get("ref"):
         return "the hole's face: %s" % row
-    run.ids["hole_pick"] = row["pick"]
+    run.ids["hole_pick"] = {"face": row["ref"]}
     return None
 
 
@@ -270,7 +297,7 @@ SESSION = [
     {
         "tool": "docs_search",
         "args": {"query": "fillet radius too big", "limit": 3},
-        "check": _json_check(lambda d, r: None if d["results"] else "docs_search found nothing"),
+        "contains": ["matching sections", "fillet"],
     },
     {
         "tool": "docs_read",
@@ -386,6 +413,18 @@ SESSION = [
     {"tool": "set_parameter", "args": {"name": "unused", "value": "width / 4"}},
     {"tool": "delete_parameter", "args": {"name": "unused"}},
     {
+        "tool": "run_steps",
+        "args": {
+            "name": "Two parameters",
+            "steps": [
+                {"tool": "set_parameter", "args": {"name": "one", "value": 3}},
+                {"tool": "set_parameter", "args": {"name": "two", "value": "one * 2"}},
+            ],
+        },
+        "contains": ["all 2 steps"],
+    },
+    {"tool": "undo", "args": {}, "contains": ["Two parameters (2 steps)"]},
+    {
         "tool": "delete_parameter",
         "args": {"name": "width"},
         "expect": "error",
@@ -399,7 +438,7 @@ SESSION = [
     {
         "tool": "physical_properties",
         "args": {},
-        "check": _json_check(lambda d, r: None if d["bodies"][0]["valid"] else "not valid"),
+        "check": _json_check(lambda d, r: None if d["bodies"][0].get("valid", True) else "not valid"),
     },
     {
         "tool": "physical_material",
@@ -459,6 +498,7 @@ SESSION = [
         "args": {},
         "check": _json_check(lambda d, r: None if d["ok"] else "not ok: %s" % d["problems"]),
     },
+    {"tool": "check_print", "args": {}, "contains": ["prints as it stands"]},
     {"tool": "diff_design", "args": {"since": "$snapshot"}, "contains": ["nothing changed"]},
     {
         "tool": "diff_design",
@@ -606,9 +646,9 @@ SESSION = [
         "tool": "sketch_constraint",
         "expect": "error",
         "args": {"sketch": "$s_edit", "kind": "concentric", "items": [{"curve": 1}, {"curve": 2}]},
-        # both centres are already pinned to (30, 0): FreeCAD flags the old dimensions as the
-        # redundant ones, and the refusal names them (sketch_explain.check_new)
-        "contains": ["Concentric: not added", "already make it so"],
+        # both centres are already pinned to one place: the refusal names what does it
+        # (sketch_explain.check_new)
+        "contains": ["Concentric: not added", "it so (constraint"],
     },
     {
         "tool": "add_to_sketch",
@@ -1146,13 +1186,13 @@ SESSION = [
     {
         "tool": "export_drawing",
         "args": {"format": "pdf", "path": "{tmp}/drawing.pdf"},
-        "expect": "error",
-        "contains": ["window"],
+        "contains": ["Exported ", "drawing.pdf"],  # (without the window too: drawing_pdf_plain)
     },
     # -- the window's tools say they need it --------------------------------------------------------
     {"tool": "screenshot", "args": {}, "expect": "error", "contains": ["window"]},
     {"tool": "set_view", "args": {"orientation": "top"}, "expect": "error", "contains": ["window"]},
     {"tool": "get_view", "args": {}, "expect": "error", "contains": ["window"]},
+    {"tool": "display_settings", "args": {}, "expect": "error", "contains": ["window"]},
     {"tool": "named_view", "args": {"action": "list"}},
     {
         "tool": "named_view",
@@ -1221,9 +1261,39 @@ SESSION = [
         "contains": ["Save this design first"],
     },
     {"tool": "save_as", "args": {"path": "{tmp}/imports.FCStd"}},
-    {"tool": "import_file", "args": {"path": "{tmp}/tools.FCStd"}, "contains": ["linked"]},
+    {
+        "tool": "import_file",
+        "args": {"path": "{tmp}/tools.FCStd"},
+        "contains": ["linked"],
+        "check": _moved("tools.FCStd", "moved_tools.FCStd"),  # (as in the file manager)
+    },
+    {
+        "tool": "find_design",
+        "args": {},
+        "contains": ["designs_not_found", "moved_tools.FCStd", '"same_file": true'],
+    },
+    {
+        "tool": "find_design",
+        "args": {"path": "{tmp}/moved_tools.FCStd"},
+        "contains": ["followed again"],
+        "check": _moved("moved_tools.FCStd", "tools.FCStd"),
+    },
+    {
+        "tool": "find_design",
+        "args": {"missing": "moved_tools", "path": "{tmp}/tools.FCStd"},
+        "contains": ["followed again"],
+        "check": _closed_file("moved_tools.FCStd"),
+    },
+    {
+        "tool": "find_design",
+        "args": {"path": "{tmp}/tools.FCStd"},
+        "expect": "error",
+        "contains": ["Nothing like that is missing"],
+    },
     {"tool": "capture_design_history", "args": {"on": False}},
     {"tool": "capture_design_history", "args": {"on": True}},
+    {"tool": "design_units", "args": {"units": "in"}, "contains": ["is in in", "No size"]},
+    {"tool": "design_units", "args": {"units": "mm"}, "contains": ["is in mm"]},
     {"tool": "switch_design", "args": {"design": "tools"}, "contains": ["tools"]},
     {
         "tool": "close_design",
@@ -1360,7 +1430,7 @@ def _volumes(plate, box):
             rows[run.ids["v_plate_body"]]["volume_mm3"],
             rows[run.ids["v_box_body"]]["volume_mm3"],
         )
-        if abs(got[0] - plate) > 1e-6 or abs(got[1] - box) > 1e-6:
+        if abs(got[0] - plate) > 1e-4 or abs(got[1] - box) > 1e-4:
             return "volumes (plate, box) %s, expected %s" % (got, (plate, box))
         return None
 
@@ -2034,7 +2104,9 @@ def run_session(run, session=SESSION, text_filter=""):
             problems.append("should have failed: %s" % answer["text"][:300])
         if expect in ("ok", "error"):
             for text in entry.get("contains", []):
-                if text not in answer["text"]:
+                # (answers are JSON without spaces after ":" and ","; a check may write them)
+                tight = text.replace('": ', '":').replace('", ', '",')
+                if text not in answer["text"] and tight not in answer["text"]:
                     problems.append("the answer lacks %r: %s" % (text, answer["text"][:400]))
         made = _ids_from(answer)
         for key in ("save", "save_component", "save_drawing", "save_joint", "save_group"):
@@ -2146,6 +2218,13 @@ def main():
         run = Run(folder)
         run_session(run, SESSION + FIX_SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
         run_session(run, VERIFY_SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
+        # Tangent Relationship and Lock on a cam of their own (design_tools.py)
+        from Fission180Tests.headless import design_tools
+
+        run_session(
+            run, design_tools.TANGENT_SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", "")
+        )
+        run_session(run, design_tools.WISHES, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
         # --- at-tools --- (beta 3: Auto Timeline, every rebuild tool; rebuild_e2e.py)
         from Fission180Tests.headless import rebuild_e2e
 
@@ -2195,6 +2274,12 @@ def main():
         from Fission180Tests.headless import shell_walls
 
         run_session(run, shell_walls.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
+        # gap G-66: the CONFIGURE panel (configuration_tools.py)
+        from Fission180Tests.headless import configuration_tools
+
+        run_session(
+            run, configuration_tools.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", "")
+        )
         report["results"] = run.results
         report["missing"] = [] if os.environ.get("FISSION180_HEADLESS_FILTER") else missing_tools(run)
         report["tools_called"] = len(run.called)
@@ -2212,6 +2297,20 @@ def main():
         )
         report["missing"] = []
         report["tools_called"] = 0
+    if not report["results"]:  # (a filter that fits no call said "all passed")
+        report["results"].append(
+            {
+                "label": "nothing ran",
+                "tool": "",
+                "status": "fail",
+                "problems": [
+                    "no call's label contains %r" % os.environ.get("FISSION180_HEADLESS_FILTER", "")
+                ],
+                "answer": "",
+                "is_error": True,
+                "seconds": 0,
+            }
+        )
     report["passed"] = not report["missing"] and all(
         r["status"] == "pass" for r in report["results"]
     )

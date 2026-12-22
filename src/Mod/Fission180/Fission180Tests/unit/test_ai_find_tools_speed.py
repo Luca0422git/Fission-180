@@ -17,7 +17,7 @@ from fission180.ai import approach_core as A  # noqa: E402
 from test_ai_approach_core import TOOLS  # noqa: E402  (the real catalogue, as list_tools has it)
 
 
-def old_find_tools(query, tools, limit=10):  # approach_core.find_tools before S01-08
+def old_find_tools(query, tools, limit=10):  # approach_core.find_tools, no words kept
     asked = set(A._words(query))
     if not asked:
         return []
@@ -28,6 +28,8 @@ def old_find_tools(query, tools, limit=10):  # approach_core.find_tools before S
         if not hit:
             continue
         weight = 3.0 * hit / max(1.0, len(asked)) ** 0.5
+        if set(A._words(phrase.split(",")[0])[:1]) & asked:
+            weight += 1.0
         for rank, name in enumerate(names):
             if name in tools:
                 scores[name] = scores.get(name, 0.0) + weight / (1.0 + 0.25 * rank)
@@ -39,6 +41,11 @@ def old_find_tools(query, tools, limit=10):  # approach_core.find_tools before S
         score = 1.5 * len(asked & own) + 0.8 * len(asked & ribbon) + 0.4 * len(asked & about)
         if score:
             scores[name] = scores.get(name, 0.0) + score / max(1.0, len(asked)) ** 0.5
+    low = query.lower()
+    if A._A_NEW_THING.search(low) and not A._ONE_THERE.search(low) and "sheet metal" not in low:
+        top = max(scores.values()) if scores else 0.0
+        for rank, name in enumerate(n for n in A._MAKES_ONE):
+            scores[name] = max(scores.get(name, 0.0), top) + 2.0 - 0.3 * rank
     ranked = sorted(scores.items(), key=lambda item: (-item[1], item[0]))
     return [(name, round(score, 2)) for name, score in ranked[:limit] if score >= 0.5]
 
@@ -75,7 +82,11 @@ class FindToolsSpeed(unittest.TestCase):
         for limit in (3, 10):
             for query in queries:
                 want = old_find_tools(query, TOOLS, limit)
-                self.assertEqual(A.find_tools(query, TOOLS, limit), want, query)
+                got = A.find_tools(query, TOOLS, limit)
+                self.assertEqual(got, want[: len(got)], query)
+                for row in want[len(got) :]:
+                    # (since blind round 2 far worse ones than the best are left out)
+                    self.assertLess(row[1], 0.4 * want[0][1] + 0.01, (query, row))
                 hits += bool(want)
         self.assertGreater(hits, 300)
 

@@ -39,6 +39,7 @@ import traceback
 os.environ.setdefault("FISSION180_AI_NAMES", "off")
 
 SHOWN_TMP = "/home/me/fission180"  # what a temporary folder is shown as on the pages
+SHOWN_DOCUMENTS = "/home/me/Documents/"  # ...and the person's own folder
 _NUMBER = re.compile(r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
 # A date in an answer (a drawing's title block takes today's): never compared as numbers, so
 # a recorded example does not fail the day after it was recorded
@@ -68,9 +69,11 @@ def reset():
     """A fresh Fission 180: every design closed, the AI tools' memory of them dropped."""
     import FreeCAD as App
 
+    from fission180 import direct
     from fission180.ai import executor
     from fission180.ai.actions import verify_actions
 
+    direct.SESSIONS.clear()  # (an open base feature; in the window direct_ui watches the designs)
     for name in list(App.listDocuments()):
         try:
             App.closeDocument(name)
@@ -99,6 +102,10 @@ def shown(answer, folder):
     text = answer.get("text", "")
     for form in {folder, os.path.realpath(folder)}:
         text = text.replace(form, SHOWN_TMP)
+    # (where a file goes when nobody named a folder: Documents here, the home folder elsewhere)
+    from fission180.ai.actions import document_actions
+
+    text = text.replace(os.path.join(document_actions.usual_folder(), ""), SHOWN_DOCUMENTS)
     out = {"text": text, "is_error": bool(answer.get("is_error"))}
     if answer.get("image_png_base64"):
         from fission180.ai import render_core
@@ -131,6 +138,15 @@ def lookup(data, path):
     return value
 
 
+def _left_out(data, path):
+    """Only the last name of the path is missing: what holds it is there."""
+    holder, _dot, _name = path.rpartition(".")
+    try:
+        return isinstance(lookup(data, holder) if holder else data, dict)
+    except (KeyError, IndexError, ValueError, TypeError):
+        return False
+
+
 def check_expect(expect, answer):
     """Problems (sentences) of an answer against a block call's "expect"."""
     problems = []
@@ -156,6 +172,8 @@ def check_expect(expect, answer):
                 try:
                     got = lookup(data, path)
                 except (KeyError, IndexError, ValueError, TypeError):
+                    if want is None and _left_out(data, path):
+                        continue  # (null: usual, so the answer does not say it)
                     problems.append("the answer has no %s" % path)
                     continue
                 if (
@@ -243,6 +261,7 @@ def undo_problems(tool, before, after, answer):
     transaction is left open for the next change to land in."""
     import FreeCAD as App
 
+    from fission180 import undo_groups
     from fission180.ai import catalog, tool_docs
 
     problems = []
@@ -261,6 +280,8 @@ def undo_problems(tool, before, after, answer):
             "made an undo step %r although it %s"
             % (new[:1], "failed" if answer["is_error"] else "is documented as none")
         )
+    elif added > 1 and undo_groups.size(after[0], new) == added:
+        pass  # (run_steps: one Undo takes them all: undo_groups.py)
     elif added > 1 or not new or not new[0].startswith("AI:"):
         problems.append(
             "should make one undo step named 'AI: ...', the undo list is now %r" % (new[:3],)

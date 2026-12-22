@@ -43,7 +43,7 @@ is one of:
 
 from . import selectors
 from .bodies_ops import _alive, _body, _check_state, _measure, _origin
-from .core import _AXIS_ROLE, _PLANE_ROLE, Builder, BuildError
+from .core import _AXIS_ROLE, _PLANE_ROLE, Builder, BuildError, unknown_step
 
 ELEMENTS = {"face": "faces", "edge": "edges", "vertex": "vertexes"}
 
@@ -64,7 +64,7 @@ def _ref(self, spec, step_id):
         return (_body(self, spec["body"]), "")
     for key, kind in ELEMENTS.items():
         if key in spec:
-            tip = _owner(self, spec).Tip
+            tip = _owner(self, spec).Tip if "of" in spec else self._tip()
             names = _select(tip.Shape, spec[key], kind)
             if len(names) != 1:
                 raise BuildError(
@@ -94,8 +94,9 @@ def _select(shape, selector, kind):
 
 
 def _faces(self, step):
+    tip = None if "of" in step else self._tip()  # (which may go on in the body with the solid)
     body = _body(self, step["of"]) if "of" in step else self.body
-    tip = body.Tip
+    tip = tip or body.Tip
     names = selectors.select(tip.Shape, step["faces"], "faces")
     if not names:
         raise BuildError("%s: the face selector picked nothing" % step["id"])
@@ -227,7 +228,7 @@ def op_modify_edit(self, step):
     target = self.objects.get(step["target"])
     kind = self.ops.get(step["target"])
     if target is None:
-        raise BuildError("modify_edit: unknown step %r" % step["target"])
+        raise unknown_step(step["target"], "modify_edit: ")
     changes = dict(step.get("set", {}))
     refs = ("target", "tool", "direction", "from", "to")
     for key in refs:

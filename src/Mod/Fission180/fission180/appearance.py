@@ -386,6 +386,7 @@ def copy_body_appearance(source, target, in_place=False):
     painted wheel's copies lost the paint of its faces). in_place: it stands where the source
     stood (a piece, a Combine's new body)."""
     data = get(source)
+    data.pop(OWN, None)
     try:
         from . import appearance_faces
 
@@ -396,6 +397,101 @@ def copy_body_appearance(source, target, in_place=False):
     if "mapping" not in data:
         data["mapping"] = None  # (drawn as the source is: the first arithmetic)
     _put(target, data)
+
+
+# -- the copies of a component ------------------------------------------------------------------
+# In Fusion a look given to a body (or its faces) is the component's: every occurrence shows it.
+# A look given to one occurrence (its component's row) stays on that one, over the component's
+# (Autodesk API help, "Components, Occurrences, and Proxies"; Occurrence.appearance). Before
+# 2026-12-23 the copies kept the look they were made with.
+OWN = "own"  # in a copy's stored looks: given to this occurrence alone
+
+
+def siblings(body):
+    """The bodies that are this one in the other occurrences of its component (not a Mirror's:
+    those are components of their own)."""
+    from . import components, instances
+
+    def root_of(one):
+        for _depth in range(20):
+            source = instances.source_body(one)
+            if source is None or instances.is_mirrored(components.component_of(one)):
+                return one
+            one = source
+        return one
+
+    root = root_of(body)
+    if root is body and not instances.has_instances(components.component_of(body)):
+        if not any(instances.source_body(b) is body for b in bodies.list_bodies(body.Document)):
+            return []
+    return [
+        b for b in bodies.list_bodies(body.Document) if b is not body and root_of(b) is root
+    ]
+
+
+def share(body):
+    """After a look was given to `body` or its faces (or taken away): the same on its other
+    occurrences. A body with a look of its own occurrence keeps it, and shares nothing."""
+    if get(body).get(OWN):
+        return []
+    from . import instances
+
+    done = []
+    # (the original first: a copy's faces are known by the original's)
+    others = sorted(siblings(body), key=instances.is_copy_body)
+    source = body
+    for other in others:
+        mine = get(other)
+        if mine.get(OWN):
+            continue
+        if instances.is_copy_body(source):
+            _same_by_number(source, other)
+        else:
+            copy_body_appearance(source, other)
+        data = get(other)
+        if data.get("material") != mine.get("material"):
+            data["material"] = mine.get("material")  # (its own physical material's)
+            _put(other, data)
+        apply(other, force=True)
+        done.append(other)
+        if not instances.is_copy_body(other):
+            source = other
+    return done
+
+
+def _same_by_number(copy, other):
+    """The looks of a copy body on another occurrence's: a copy's solid is the original's moved,
+    so its faces have the same numbers."""
+    from . import appearance_faces
+
+    data = get(copy)
+    entries, data["faces"] = data["faces"], []
+    steps = appearance_faces.solid_steps(copy) if entries else []
+    if steps and len(copy.Tip.Shape.Faces) == len(other.Tip.Shape.Faces):
+        for entry in entries:
+            for i in sorted(appearance_faces.covered(entry, steps)[-1]):
+                data["faces"].append(face_entry(other.Tip, "Face%d" % (i + 1), entry.get("look")))
+    _put(other, data)
+
+
+def set_occurrence(body, look, keep_faces=False):
+    """A look given to one whole occurrence (its component's row): on this body alone when its
+    component has others. look None: it shows the component's again."""
+    others = siblings(body)
+    if look is None:
+        shared = [b for b in others if not get(b).get(OWN)] if get(body).get(OWN) else []
+        set_body(body, None, keep_faces)
+        data = get(body)
+        data.pop(OWN, None)
+        _put(body, data)
+        if shared:
+            _same_by_number(shared[0], body)
+        return
+    set_body(body, look, keep_faces)
+    if others:
+        data = get(body)
+        data[OWN] = True
+        _put(body, data)
 
 
 def effective(body):
@@ -1002,6 +1098,9 @@ def _write(vobj, wanted):
     _STATE["writing"] += 1
     try:
         vobj.ShapeAppearance = wanted
+        from . import draw_cache
+
+        draw_cache.look_changed(vobj.Object)  # (see-through or not any more)
     finally:
         _STATE["writing"] -= 1
     _STATE["applied"] += 1

@@ -11,16 +11,18 @@ Add the screws to an existing boss (the Boss dialog's Fastener > Create Componen
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `boss` (required) | string |  |  |  | the boss step (either side) |
 | `head` | `pan` \| `round` \| `flat` \| `hex` \| `hex_washer` |  | `"pan"` |  |  |
-| `length` | number or string |  | `0` | >= 0 | the screw's length (mm), 0 = auto A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `name` | string |  |  |  | a descriptive name for the screws' new body, e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `length` | number or string |  | `0` | >= 0 | the screw's length (mm), 0 = auto |
+| `name` | string |  |  |  | a descriptive name for the screws' new body: an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -55,7 +57,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Boss fastener. Its id is 'Fastener'. Bodies now: Body1: 13345.6 mm3, 60 x 40 x 20.85 mm; Body2: 8531.15 mm3, 60 x 40 x 10 mm; Screw: 392.306 mm3, 46 x 26 x 22.35 mm.
+Done: AI: Boss fastener. Its id is 'Fastener'. Bodies now: Body1: 13345.6 mm3, 60 x 40 x 20.85 mm from (0, 0, 0); Body2: 8531.15 mm3, 60 x 40 x 10 mm from (0, 0, 20); Screw: 392.306 mm3, 46 x 26 x 22.35 mm from (7, 7, 1.5).
 ```
 
 ## More argument examples

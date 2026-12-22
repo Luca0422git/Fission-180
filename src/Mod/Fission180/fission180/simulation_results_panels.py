@@ -12,12 +12,14 @@ import tempfile
 import FreeCAD as App
 import FreeCADGui as Gui
 
+from . import length_spin
 from . import log, simulation, taskui, ui_icon, warn
 from . import simulation_core as sim
 from . import simulation_results as results_data
 from . import simulation_results_core as core
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
+from .number_box import NumberBox
 
 
 def studies_with_results(doc):
@@ -408,10 +410,8 @@ class SlicePanel:
         self.axis_box.setCurrentIndex(max(0, self.axis_box.findData(spec["axis"])))
         self.axis_box.currentIndexChanged.connect(self._axis_changed)
         layout.addRow("Plane", self.axis_box)
-        self.offset = QtWidgets.QDoubleSpinBox()
+        self.offset = length_spin.LengthSpin(session.doc)
         self.offset.setObjectName("Fission180SimSliceOffset")
-        self.offset.setDecimals(3)
-        self.offset.setSuffix(" mm")
         self.offset.setKeyboardTracking(False)
         self.slider = QtWidgets.QSlider(QtCore.Qt.Horizontal)
         self.slider.setObjectName("Fission180SimSliceSlider")
@@ -763,21 +763,13 @@ def slice_panel(session):
 # -- Point Probes ----------------------------------------------------------------------------------
 def _length(text):
     """mm from what was typed in a coordinate cell ("12.5", "12.5 mm", "0.5 in"); None when it
-    is not a length."""
+    is empty, ValueError when it is not a length."""
     text = str(text).strip()
     if not text:
         return None
-    try:
-        return float(text)
-    except ValueError:
-        pass
-    try:
-        quantity = App.Units.Quantity(text)
-        if quantity.Unit != App.Units.Quantity("1 mm").Unit:
-            return None
-        return float(quantity.getValueAs("mm"))
-    except Exception:
-        return None
+    from . import parameters_core
+
+    return parameters_core.read(text, {}, "mm", "length").value  # (says why when it is none)
 
 
 class PointProbePanel:
@@ -1016,9 +1008,14 @@ class PointProbePanel:
             r, c = item.row(), item.column()
             if c not in (1, 2, 3) or r >= len(self.session.points):
                 return
-            value = _length(item.text())
+            why = "Type a length for %s, such as 12.5 or 0.5 in." % "XYZ"[c - 1]
+            try:
+                value = _length(item.text())
+            except ValueError as exc:
+                value = None
+                why = str(exc) if "can mean" in str(exc) else why
             if value is None:
-                self.message.setText("Type a length for %s, such as 12.5 or 0.5 in." % "XYZ"[c - 1])
+                self.message.setText(why)
                 self.refresh()
                 return
             at = list(self.session.points[r]["at"])
@@ -1138,7 +1135,7 @@ class IsoPanel:
         self.result_label = QtWidgets.QLabel("")
         self.result_label.setObjectName("Fission180SimIsoResult")
         layout.addRow("Result", self.result_label)
-        self.value = QtWidgets.QDoubleSpinBox()
+        self.value = NumberBox()
         self.value.setObjectName("Fission180SimIsoValue")
         self.value.setDecimals(4)
         self.value.setKeyboardTracking(False)
@@ -1191,10 +1188,9 @@ class IsoPanel:
         self.result_label.setText(core.result_name(self.key))
         factor = core.convert(1.0, self.unit) or 1.0
         self.value.blockSignals(True)
-        self.value.setRange(
-            min(self.low, self.high) * factor - abs(self.high - self.low) * factor,
-            max(self.low, self.high) * factor + abs(self.high - self.low) * factor,
-        )
+        # (far wider than the result: a value it does not have is taken and said to be nowhere)
+        room = 1000.0 * abs(self.high - self.low) * factor
+        self.value.setRange(self.low * factor - room, self.high * factor + room)
         self.value.setSingleStep(max(abs(self.high - self.low) * factor / 50.0, 1e-6))
         self.value.setSuffix(" " + self.unit if self.unit else "")
         self.value.setValue(core.convert(session.iso_level(self.key), self.unit))
@@ -1375,9 +1371,9 @@ class DetailsDialog(QtWidgets.QDialog):
 
         targets = QtWidgets.QHBoxLayout()
         targets.addWidget(QtWidgets.QLabel("Safety factor target:"))
-        self.lower = QtWidgets.QDoubleSpinBox()
+        self.lower = NumberBox()
         self.lower.setObjectName("Fission180SimTargetLower")
-        self.upper = QtWidgets.QDoubleSpinBox()
+        self.upper = NumberBox()
         self.upper.setObjectName("Fission180SimTargetUpper")
         for spin in (self.lower, self.upper):
             spin.setRange(0.01, sim.SAFETY_CAP)
@@ -1459,10 +1455,14 @@ class DetailsDialog(QtWidgets.QDialog):
         lower, upper = session.targets
         rows = results_data.body_rows(study)
         state, head, advice = core.verdict(
-            results_data.min_safety(study), lower, upper, results_data.weakest_body(study, rows)
+            results_data.min_safety(study),
+            lower,
+            upper,
+            results_data.weakest_body(study, rows),
+            results_data.doubt(study),
         )
         self.state = state
-        colours = {"below": "#7a2b2b", "meets": "#6b5520", "above": "#24476e", "none": "#4b5262"}
+        colours = {"doubt": "#7a2b2b", "below": "#7a2b2b", "meets": "#6b5520", "above": "#24476e", "none": "#4b5262"}
         self.headline.setText(head)
         self.headline.setStyleSheet(
             "QLabel { background: %s; color: #ffffff; padding: 8px; border-radius: 4px; "
@@ -1685,9 +1685,9 @@ class RangeDialog(QtWidgets.QDialog):
         lo, hi, _reverse = session.scale()
         layout = QtWidgets.QFormLayout(self)
         layout.addRow(QtWidgets.QLabel(core.result_name(key)))
-        self.low = QtWidgets.QDoubleSpinBox()
+        self.low = NumberBox()
         self.low.setObjectName("Fission180SimRangeMin")
-        self.high = QtWidgets.QDoubleSpinBox()
+        self.high = NumberBox()
         self.high.setObjectName("Fission180SimRangeMax")
         span = max(abs(stats.get("max") or 0.0), abs(stats.get("min") or 0.0), 1e-9) * 10.0
         for spin in (self.low, self.high):
@@ -1769,7 +1769,8 @@ def legend_range(session):
 
 # -- Reaction Force --------------------------------------------------------------------------------
 class ReactionsDialog(QtWidgets.QDialog):
-    """The force each constraint takes to hold the part (as the solve worked it out)."""
+    """The force and the moment each constraint takes to hold the part (as the solve worked
+    them out), and under them what the loads give: together they are nothing, or it says so."""
 
     def __init__(self, session, found):
         super().__init__(_main())
@@ -1777,21 +1778,57 @@ class ReactionsDialog(QtWidgets.QDialog):
         self.setObjectName("Fission180SimReactions")
         self.setWindowTitle("Reaction Force")
         box = QtWidgets.QVBoxLayout(self)
-        table = QtWidgets.QTableWidget(len(found), 5)
-        table.setObjectName("Fission180SimReactionTable")
-        table.setHorizontalHeaderLabels(["Constraint", "X (N)", "Y (N)", "Z (N)", "Total (N)"])
-        table.verticalHeader().setVisible(False)
-        table.horizontalHeader().setStretchLastSection(True)
-        table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
-        for r, (label, (fx, fy, fz)) in enumerate(sorted(found.items())):
-            total = (fx * fx + fy * fy + fz * fz) ** 0.5
-            for c, text in enumerate(
-                (label, core.fmt(fx), core.fmt(fy), core.fmt(fz), core.fmt(total))
-            ):
-                table.setItem(r, c, QtWidgets.QTableWidgetItem(text))
-        table.resizeColumnsToContents()
+        study = session.study
+        units = results_data.force_unit(study.Document), results_data.moment_unit(study.Document)
+        turns = results_data.reaction_moments(study)
+        rows = [(label, force, turns.get(label)) for label, force in sorted(found.items())]
+        table = self._table("Fission180SimReactionTable", "Constraint", rows, units)
         box.addWidget(table)
-        hint = QtWidgets.QLabel("Each constraint's total is shown on the model while this is open.")
+        self.loads = self.sums = None
+        balance = results_data.balance(study)
+        if balance:
+            rows = [
+                (row["label"], row["force"], None)  # (their moments need no place of their own)
+                for row in balance["rows"]
+            ]
+            rows.append(("All loads", balance["loads"], None))
+            rows.append(("All constraints", balance["reactions"], None))
+            box.addWidget(QtWidgets.QLabel("What the loads give"))
+            self.loads = self._table("Fission180SimLoadTable", "Load", rows, units, moments=False)
+            box.addWidget(self.loads)
+            self.sums = QtWidgets.QLabel(
+                results_data.doubt(study)
+                or "The constraints take all of it: the loads arrived as you gave them."
+            )
+            self.sums.setObjectName("Fission180SimBalance")
+            self.sums.setWordWrap(True)
+            if not balance["ok"]:
+                self.sums.setProperty("role", "warning")
+            box.addWidget(self.sums)
+        self.bolts = None
+        rows = results_data.bolts(session.study)
+        if rows:
+            bolts = QtWidgets.QTableWidget(len(rows), len(core.BOLT_COLUMNS))
+            bolts.setObjectName("Fission180SimBoltTable")
+            bolts.setHorizontalHeaderLabels(core.BOLT_COLUMNS)
+            bolts.verticalHeader().setVisible(False)
+            bolts.horizontalHeader().setStretchLastSection(True)
+            bolts.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
+            for r, (label, b) in enumerate(rows):
+                texts = [label] + [
+                    core.fmt(b[k])
+                    for k in ("diameter", "preload", "axial", "shear", "moment", "stress")
+                ]
+                for c, text in enumerate(texts):
+                    bolts.setItem(r, c, QtWidgets.QTableWidgetItem(text))
+            bolts.resizeColumnsToContents()
+            box.addWidget(QtWidgets.QLabel("What each Bolt Connector carries:"))
+            box.addWidget(bolts)
+            self.bolts = bolts
+        hint = QtWidgets.QLabel(
+            "Each constraint's total is shown on the model while this is open. A moment is about "
+            "the middle of what the constraint holds."
+        )
         hint.setWordWrap(True)
         hint.setProperty("role", "dim")
         box.addWidget(hint)
@@ -1800,7 +1837,49 @@ class ReactionsDialog(QtWidgets.QDialog):
         close.clicked.connect(self.close)
         box.addWidget(close)
         self.table = table
+        self._show_every_column()
         self._tags(True)
+
+    def _show_every_column(self):
+        """As wide as the wider table (a total or a moment past the edge is easily missed), but
+        never wider than the main window."""
+        wide = max(
+            sum(t.columnWidth(c) for c in range(t.columnCount()))
+            for t in (self.table, self.loads)
+            if t is not None
+        )
+        wide += 2 * self.table.frameWidth() + self.table.verticalScrollBar().sizeHint().width()
+        margins = self.layout().contentsMargins()
+        wide += margins.left() + margins.right()
+        parent = self.parentWidget()
+        if parent is not None:
+            wide = min(wide, int(parent.width() * 0.9))
+        self.resize(max(wide, self.sizeHint().width()), self.sizeHint().height())
+
+    def _table(self, name, title, rows, units, moments=True):
+        (force, per), (turning, per_turn) = units
+        heads = [title] + ["%s (%s)" % (c, force) for c in ("X", "Y", "Z", "Total")]
+        if moments:
+            heads += ["Moment %s (%s)" % (c, turning) for c in ("X", "Y", "Z")]
+        table = QtWidgets.QTableWidget(len(rows), len(heads))
+        table.setObjectName(name)
+        table.setHorizontalHeaderLabels(heads)
+        table.verticalHeader().setVisible(False)
+        table.horizontalHeader().setStretchLastSection(True)
+        table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
+        for r, (label, vector, turn) in enumerate(rows):
+            vector = [c / per for c in vector]
+            largest = max([abs(c) for c in vector] + [0.0])
+            vector = [0.0 if abs(c) <= 1e-6 * largest else c for c in vector]
+            total = sum(c * c for c in vector) ** 0.5
+            texts = [label] + [core.fmt(c) for c in vector + [total]]
+            if moments:
+                texts += ["-"] * 3 if turn is None else [core.fmt(c / per_turn) for c in turn]
+            for c, text in enumerate(texts):
+                table.setItem(r, c, QtWidgets.QTableWidgetItem(text))
+        table.resizeColumnsToContents()
+        _fit_rows(table, 6)
+        return table
 
     def _tags(self, on):
         try:
@@ -1838,7 +1917,7 @@ def reactions(session):
 
 # -- Animate: Save ---------------------------------------------------------------------------------
 class AnimationSaveDialog(QtWidgets.QDialog):
-    """Save the animation (Fusion saves it as a video): an animated GIF or WebP of the steps
+    """Save the animation (Fusion saves it as a video): an MP4, animated GIF or WebP of the steps
     and play mode chosen in the animation bar, at its speed, the legend drawn in each frame."""
 
     def __init__(self, session):
@@ -1940,9 +2019,9 @@ def save_animation_dialog(session):
 
 
 def save_animation(session, path, size=None):
-    """Write the animation to `path` (.gif or .webp, with Pillow, which FreeCAD bundles): one
-    picture of the 3D view per step (the camera as it is, the legend drawn in). Returns the
-    number of pictures."""
+    """Write the animation to `path` (.gif or .webp, with Pillow, which FreeCAD bundles; .mp4 with
+    Fission 180's own writer): one picture of the 3D view per step (the camera as it is, the
+    legend drawn in). Returns the number of pictures."""
     try:
         from PIL import Image
     except ImportError:
@@ -1986,7 +2065,21 @@ def save_animation(session, path, size=None):
                 pictures.append(image.convert("RGB"))
         ms = core.animation_interval_ms(session.anim["speed"], session.anim["frames"])
         once = session.anim["mode"] == "once"
-        if path.lower().endswith(".webp"):
+        if path.lower().endswith(".mp4"):
+            import numpy as np
+
+            from . import mp4_h264_core
+
+            fps, rounds = core.video_plan(len(pictures), ms, session.anim["mode"])
+            frames = [np.asarray(p)[: p.height // 2 * 2, : p.width // 2 * 2] for p in pictures]
+            video = mp4_h264_core.Mp4Writer(path, frames[0].shape[1], frames[0].shape[0], fps)
+            try:
+                for _round in range(rounds):
+                    for frame in frames:
+                        video.add(frame)
+            finally:
+                video.close()
+        elif path.lower().endswith(".webp"):
             options = {"loop": 1 if once else 0, "quality": 85}
             pictures[0].save(
                 path, "WEBP", save_all=True, append_images=pictures[1:], duration=ms, **options

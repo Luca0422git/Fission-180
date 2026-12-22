@@ -494,6 +494,7 @@ class Session:
         self.units = {}  # result kind -> unit chosen in the legend
         self.deformation = core.DEFORMATION_DEFAULT
         self.mesh = False
+        self.wire = False
         self.ghost = False
         self.loads = False
         self.minmax = True
@@ -898,7 +899,8 @@ class Session:
         )
         if not self.anim["playing"]:
             self.display.set_factor(self.factor())
-        self.display.set_mesh(self.mesh)
+        self.display.set_mesh(self.mesh and not self.wire)
+        self.display.set_wire(self.wire)
         self.display.set_ghost(self.ghost and self.factor() != 0.0)
         self._apply_slice()
         self._apply_iso()
@@ -914,7 +916,10 @@ class Session:
         info["grey"] = self._grey()
         if self.result == "safety":
             info["verdict"] = core.short_verdict(
-                results_data.min_safety(self.study), self.targets[0], self.targets[1]
+                results_data.min_safety(self.study),
+                self.targets[0],
+                self.targets[1],
+                results_data.doubt(self.study),
             )
         self.legend_info = info
         if self.legend is not None and view_mod._alive(self.legend):
@@ -1079,6 +1084,7 @@ class Session:
         if not found:
             return []
         places = results_data.reaction_places(study)
+        unit, per = results_data.force_unit(study.Document)
         out = []
         for label, (fx, fy, fz) in sorted(found.items()):
             place = places.get(label)
@@ -1091,7 +1097,7 @@ class Session:
                     "kind": "reaction",
                     "value": total,
                     "point": tuple(float(c) for c in point),
-                    "text": "%s: %s N" % (label, core.fmt(total)),
+                    "text": "%s: %s %s" % (label, core.fmt(total / per), unit),
                     "colour": (0.55, 0.78, 1.0),
                 }
             )
@@ -1906,6 +1912,7 @@ class CompareSession:
         self.units = {}
         self.deformation = core.DEFORMATION_DEFAULT
         self.mesh = False
+        self.wire = False
         self.loads = False  # (the setup's glyphs stay off, as on the results)
         self.items = []  # [{"study", "data", "display"}]
         self.active = False
@@ -2211,7 +2218,8 @@ class CompareSession:
             display.set_positions(_positions(np, values[display.nodes], lo, hi, reverse))
             display.set_texture(core.texture_rows())
             display.set_factor(factor)
-            display.set_mesh(self.mesh)
+            display.set_mesh(self.mesh and not self.wire)
+            display.set_wire(self.wire)
         info = core.legend(self.result, stats, self.unit())
         info["targets"] = core.DEFAULT_TARGETS
         self.legend_info = info
@@ -2305,8 +2313,8 @@ class CompareSession:
             self.update_tags()
 
     def set_option(self, name, on):
-        if name == "mesh":
-            self.mesh = bool(on)
+        if name in ("mesh", "wire"):
+            setattr(self, name, bool(on))
             self.apply()
 
     def _tick(self):
@@ -2385,6 +2393,11 @@ def deform_adjusted_5():
 def mesh_on():
     session = COMPARE["session"] if compare_on() else current()
     return bool(session and session.mesh)
+
+
+def wire_on():
+    session = COMPARE["session"] if compare_on() else current()
+    return bool(session and session.wire)
 
 
 def ghost_on():
@@ -2547,6 +2560,14 @@ class MeshCommand(_ToggleCommand):
     in_compare = True
 
 
+class WireframeCommand(_ToggleCommand):
+    menu = "Wireframe"
+    tip = "Draw the result as the coloured edges of its mesh, to see through the part"
+    icon = "simr_wireframe"
+    option = "wire"
+    in_compare = True
+
+
 class UndeformedCommand(_ToggleCommand):
     menu = "Undeformed Model"
     tip = "Show the part's unloaded shape, see-through, around the bent result"
@@ -2693,6 +2714,7 @@ COMMANDS = {
     "Fission180_SimResultsAdjusted2": _deform_command("adjusted_2", "simr_deform_x2"),
     "Fission180_SimResultsAdjusted5": _deform_command("adjusted_5", "simr_deform_x5"),
     "Fission180_SimResultsMesh": MeshCommand,
+    "Fission180_SimResultsWire": WireframeCommand,
     "Fission180_SimResultsGhost": UndeformedCommand,
     "Fission180_SimResultsLoads": LoadsCommand,
     "Fission180_SimResultsMinMax": MinMaxCommand,

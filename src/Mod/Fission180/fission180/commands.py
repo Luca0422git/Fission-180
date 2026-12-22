@@ -4,6 +4,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import config, icon_path, log, registry, warn
+from . import design_units
 from . import pointer
 from . import vr_beta  # (pure: its texts; FreeCAD and Qt only inside its functions)
 
@@ -84,18 +85,47 @@ def find_body():
 
 
 def nothing_to_use():
-    """True when the design has nothing a feature tool could take: no body in the active
-    component, and no sketch or body anywhere else. An empty component that is active is no
+    """True when the design has nothing a feature tool could take: no sketch, no body with
+    something in it and no other shape, in any component. An empty component that is active is no
     reason to refuse: a profile of any component in view is taken (Fusion). Revolve, Sweep, Loft
     and Pipe asked for a sketch there, with one in full view, and Extrude's dialog picked
     nothing (2026-12-21)."""
-    if find_body() is not None:
-        return False
     doc = App.ActiveDocument
-    return doc is None or not any(
-        obj.TypeId == "PartDesign::Body" or obj.isDerivedFrom("Sketcher::SketchObject")
-        for obj in doc.Objects
-    )
+    return doc is None or not any(_usable(obj) for obj in doc.Objects)
+
+
+def _usable(obj):
+    """A sketch, a body with something in it (a new design has an empty one: Extrude, Revolve,
+    Sweep... pressed first asked for clicks where there was nothing to click), a surface, an
+    inserted part. A construction plane is none of them."""
+    try:
+        if obj.isDerivedFrom("Sketcher::SketchObject"):
+            return True
+        if obj.TypeId == "PartDesign::Body":
+            return obj.BaseFeature is not None or any(
+                o.isDerivedFrom("PartDesign::Feature") for o in obj.Group
+            )
+        if obj.isDerivedFrom("App::Link"):
+            return obj.LinkedObject is not None
+        if obj.isDerivedFrom("Part::Datum") or not obj.isDerivedFrom("Part::Feature"):
+            return False
+        return not obj.Shape.isNull()
+    except Exception:
+        return False
+
+
+def nothing_there():
+    """An open design with nothing in it a person could click: no body, sketch, surface, mesh or
+    canvas."""
+    try:
+        doc = App.ActiveDocument
+        return doc is not None and nothing_to_use() and not any(
+            obj.isDerivedFrom("Mesh::Feature") or obj.isDerivedFrom("Image::ImagePlane")
+            for obj in doc.Objects
+        )
+    except Exception as exc:
+        warn("what is in the design: %s" % exc)
+        return False
 
 
 def not_made_yet(body):
@@ -134,6 +164,16 @@ def _is_surface_body(body):
         return False
 
 
+_FIRST = {"words": ""}
+
+
+def first_words():
+    """What to make before the command that is starting has anything to click ("" when there is
+    something). Its dialog opens and waits, as every tool's, and says it in its message line."""
+    words, _FIRST["words"] = _FIRST["words"], ""
+    return words if words and nothing_there() else ""
+
+
 _TOLD = {"msg": None}  # the newest tell() message (an older one is not shown again)
 
 
@@ -153,8 +193,9 @@ def tell(msg):
     """A short message next to the mouse pointer (and in the log), for when a command
     cannot start: silence made it look like the keys and buttons were broken. In VR, where no
     tooltip is seen, the same words show in VR's message line (vr_messages wraps this function
-    while VR runs)."""
+    while VR runs). Its lengths are shown in the design's units."""
     log(msg)
+    msg = design_units.in_design_units(msg)
     try:
         from .compat import QtCore, QtGui, QtWidgets
 
@@ -187,6 +228,13 @@ def leave_edit():
         return
     obj = gdoc.getInEdit().Object
     sketch = obj if obj is not None and obj.TypeId == "Sketcher::SketchObject" else None
+    from .preview import keys_wait
+
+    with keys_wait():  # (F6 pressed right after Finish Sketch was thrown away)
+        _leave(gdoc, sketch)
+
+
+def _leave(gdoc, sketch):
     if sketch is not None:
         try:
             from . import sketch_mode
@@ -212,7 +260,16 @@ def leave_edit():
 def finish_open_dialog():
     """Fusion: starting a command ends the one in progress. Fission 180 dialogs are
     finished (OK, or Cancel if OK is not possible) and a sketch being edited is
-    closed. Returns True when nothing is open any more."""
+    closed, also one of a design behind the one in front. Returns True when nothing is open
+    any more."""
+    from . import behind
+
+    done = behind.in_its_design(_finish_open_dialog)
+    behind.follow()  # (the panel, hidden with a sketch left behind, shows again)
+    return done
+
+
+def _finish_open_dialog():
     if not Gui.Control.activeDialog():
         try:  # (wave 7, components-2) a command without a dialog left a body of another
             # component as the active body: the active component's own body takes new work
@@ -248,6 +305,30 @@ def finish_open_dialog():
     return True
 
 
+def after_positions(start_it):
+    """A command whose result depends on where the components stand (Create Sketch, a
+    construction plane, Combine...): with components moved since the last captured position,
+    Fusion asks first whether to keep them there (Capture Position) or put them back;
+    `start_it()` runs then. Nothing moved, or no history kept: it runs at once."""
+    doc = App.ActiveDocument
+    try:
+        from . import joints_ui
+
+        if doc is not None and joints_ui.needs_capture(doc):
+            joints_ui.position_prompt(doc, start_it)
+            return
+    except Exception as exc:
+        warn("Capture Position: %s" % exc)
+    start_it()
+
+
+def start_after_positions(start_it, *args):
+    """after_positions for a command that opens a dialog: the open one is finished first (the
+    question is about where things stand then)."""
+    if finish_open_dialog():
+        after_positions(lambda: start_it(*args))
+
+
 def _is_sketch_command(name):
     return name.startswith("Sketcher_") or name.startswith("Fission180_Sketch")
 
@@ -278,6 +359,9 @@ KEEPS_SKETCH_TOOL = (
     "Fission180_SketchDimensionAligned",
     "Fission180_SketchDimensionHorizontal",
     "Fission180_SketchDimensionVertical",
+    "Fission180_Sketch3DDimensionX",
+    "Fission180_Sketch3DDimensionY",
+    "Fission180_Sketch3DDimensionZ",
 )
 
 
@@ -308,6 +392,19 @@ def _would_ask(name):
         return False
 
 
+def _undo_takes_click():
+    """Undo with a shape half drawn in a sketch: that shape goes, not the one before it
+    (sketch_mode.take_back_click)."""
+    try:
+        from . import sketch_mode
+
+        session = sketch_mode.current()
+        return session is not None and session.take_back_click()
+    except Exception as exc:
+        warn("undo: %s" % exc)
+        return False
+
+
 def _undo_would_leave_sketch():
     """Ctrl+Z in an open sketch with nothing of this sketch left to take back: said, and not
     run. Before, the step that made the sketch was undone and brought back at once
@@ -321,6 +418,8 @@ def _undo_would_leave_sketch():
         if session is None or session.closed or session.undo_steps > 0:
             return False
         doc = session.doc
+        if App.ActiveDocument is None or doc.Name != App.ActiveDocument.Name:
+            return False  # (another design is in front: its own steps)
         if not doc.UndoCount:
             return False
         if doc.HasPendingTransaction and tuple(doc.UndoNames) != session._undo_names:
@@ -410,6 +509,18 @@ def make_way_for(name):
         cmd = None
     if cmd is None:
         return True
+    if _on_home(cmd, name):
+        return False
+    from . import behind, recent
+
+    if behind.left_open() and name not in recent.NOT_REPEATABLE:
+        # closed before the command runs: inside it FreeCAD keeps Finish Sketch's step open,
+        # and Cancel then took it back with the command's own
+        if not finish_open_dialog():
+            return False
+    if not _in_sketch() and sketch_draws(name) and _design_in_front():
+        return _draw_in_new_sketch(name, _label_of(cmd, name))
+    _FIRST["words"] = search_core.NEEDS_FIRST.get(name, "") if nothing_there() else ""
     if name in NEEDS_BODY and not _body_for(name):
         return False
     if name == "Std_AddonMgr":
@@ -430,8 +541,13 @@ def make_way_for(name):
                 return False
         except Exception as exc:
             warn("%s with a dialog open: %s" % (name, exc))
-    if name == "Std_Undo" and _undo_would_leave_sketch():
+    if name == "Std_Undo" and (_undo_takes_click() or _undo_would_leave_sketch()):
         return False
+    if name == "Std_Undo":
+        from . import workspace_switch
+
+        if workspace_switch.undo_is_the_designs():
+            return False
     if name in NOTHING_TO and not _active(cmd):
         # (wave 7, sketch-a) Undo or Redo with nothing to take back or bring back: it never
         # ends what is open to "make way". Ctrl+Y pressed once too often inside a sketch
@@ -484,14 +600,116 @@ def make_way_for(name):
     return _cannot(cmd, name)
 
 
-def _cannot(cmd, name):
+def _label_of(cmd, name):
     try:
-        label = (cmd.getInfo().get("menuText") or name).replace("&", "")
+        return (cmd.getInfo().get("menuText") or name).replace("&", "")
     except Exception:
-        label = name
-    tell("%s cannot start here (it needs something selected or another kind of design)." % label)
+        return name
+
+
+def _on_home(cmd, name):
+    """The Home tab is in front: a command that works on a design has none to work on there. A
+    key (or the command search) reached the design open behind Home: E put Extrude's dialog over
+    Home, Ctrl+Z took back a step of a design nobody saw. Never raises."""
+    try:
+        from . import home_commands, home_ui
+
+        if not home_commands.needs_design(name) or not home_ui.is_active():
+            return False
+    except Exception as exc:
+        warn("on Home: %s" % exc)
+        return False
+    tell("%s works in a design: open one, or click New design." % _label_of(cmd, name))
+    return True
+
+
+def _cannot(cmd, name):
+    label = _label_of(cmd, name)
+    if App.ActiveDocument is None:
+        tell("%s works in a design: open one, or click New design." % label)
+    elif _is_sketch_command(name) and not _in_sketch():
+        tell("%s works inside a sketch: click Create Sketch (or edit a sketch) first." % label)
+    else:
+        from . import search_core, search_ui
+
+        tell("%s cannot start now. %s" % (label, search_core.why_greyed(name, "", search_ui._facts())))
     log("command %s is not available now" % name)
     return False
+
+
+def _design_in_front():
+    """A design's 3D view is in front, in the DESIGN workspace: a sketch can start there."""
+    try:
+        from . import workspace_switch
+
+        gdoc = Gui.ActiveDocument
+        view = gdoc.ActiveView if gdoc is not None else None
+        return hasattr(view, "getCamera") and workspace_switch.current() == "design"
+    except Exception:
+        return False
+
+
+def sketch_draws(name):
+    """True for the tools that draw a new curve (Line, the rectangles, circles, arcs...): the
+    ones Fusion starts from the design too."""
+    if not _is_sketch_command(name):
+        return False
+    from . import ribbon_config as cfg
+
+    for entry in cfg.SKETCH_CREATE["items"]:
+        if entry is cfg.SEP:
+            continue
+        inner = entry.get("submenu") or [entry]
+        for one in cfg.iter_items(inner):
+            if one["label"] in ("Text", "Mirror"):  # (Text brings its own way in)
+                return False
+            if name in cfg.command_names(one["command"]):
+                return True
+    return False
+
+
+def _draw_in_new_sketch(name, label):
+    """L, C, R... with no sketch open: Create Sketch first (a plane or face to click, or the
+    flat face that is selected), then the tool starts in the new sketch (Autodesk's blog on
+    keyboard shortcuts: a sketch key pressed in the modeling environment starts a new sketch and
+    brings up its command). Returns False: the command itself starts later."""
+    from . import sketch_ui
+
+    def then(sketch):
+        _when_sketching(sketch, lambda: _start_drawing(name, label))
+
+    if finish_open_dialog():
+        after_positions(lambda: sketch_ui.start(then))
+    return False
+
+
+def _when_sketching(sketch, run, tries=600):
+    """Run once the sketch is open and Fission 180's sketch mode has it (a moment after)."""
+    from . import sketch_mode
+    from .compat import QtCore
+
+    def look():
+        try:
+            session = sketch_mode.current()
+            if session is not None and session.sketch is sketch and _in_sketch():
+                run()
+            elif tries > 0 and sketch.Document is not None:
+                _when_sketching(sketch, run, tries - 1)
+        except ReferenceError:
+            pass  # (the design was closed meanwhile)
+        except Exception as exc:
+            warn("the drawing tool did not start: %s" % exc)
+
+    QtCore.QTimer.singleShot(30, look)
+
+
+def _start_drawing(name, label):
+    from . import recent
+
+    if not make_way_for(name):
+        return
+    recent.record(name, label)
+    Gui.runCommand(name)
 
 
 def ensure_body():
@@ -520,7 +738,11 @@ def ensure_body():
     except Exception:
         body = None
     finally:
-        _give_back_selection(held)
+        if held:
+            _give_back_selection(held)
+        else:
+            # (FreeCAD selects the body it makes: Delete in a new design took it away)
+            Gui.Selection.clearSelection()
     if body is None:
         body = doc.addObject("PartDesign::Body", "Body")
         doc.recompute()
@@ -689,7 +911,7 @@ class NewSketch(_Command):
             from . import sketch_ui
 
             if finish_open_dialog():
-                sketch_ui.start()
+                after_positions(sketch_ui.start)
         except Exception as exc:
             warn("Create Sketch failed to start: %s" % exc)
 

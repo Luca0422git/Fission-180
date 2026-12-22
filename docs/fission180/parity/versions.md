@@ -155,7 +155,7 @@ own components are not copied.
 
 | Fusion | Fission 180 |
 |---|---|
-| Insert into Current Design (Data Panel right-click, Insert menu): "the design is inserted as an external component and the Initial Position dialog displays"; "An Insert feature displays in the Timeline"; right-click > Break Link makes it "a stand-alone part" (**Autodesk** help "Insert designs", blog on Break Link). | **Insert Component** (INSERT, the application menu, the Data Panel's right-click): one component named after the other design ("Wheel", a second one "Wheel (2)") in the active component, a step in the timeline; its bodies are copies of the other design's bodies (`design_insert.LinkedCopy`, an `App::PropertyXLink` to each) that follow the other design's saved file; then the Move dialog places it (Esc leaves it at the origin). Right-click the component > **Break Link**: the other design's bodies are copied in with every feature (their steps join the timeline), one undo step. The design must be saved first (the link is stored relative to this file): an unsaved design gets the Save dialog and the insert goes on after it (exchange-2; before, each body came in as an `App::Link` at the root). |
+| Insert into Current Design (Data Panel right-click, Insert menu): "the design is inserted as an external component and the Initial Position dialog displays"; "An Insert feature displays in the Timeline"; right-click > Break Link makes it "a stand-alone part" (**Autodesk** help "Insert designs", blog on Break Link). | **Insert Component** (INSERT, the application menu, the Data Panel's right-click): one component named after the other design ("Wheel", a second one "Wheel (2)") in the active component, a step in the timeline; its bodies are copies of the other design's bodies (`design_insert.LinkedCopy`, an `App::PropertyXLink` to each) that follow the other design's saved file; then the Move dialog places it (Esc leaves it at the origin). With several cards selected all of them go in, side by side, in one undo step, and Move holds them all (2026-12-22, `versions_ui.insert_designs`; Fusion inserts one at a time: **Guess**). Right-click the component > **Break Link**: the other design's bodies are copied in with every feature (their steps join the timeline), one undo step. The design must be saved first (the link is stored relative to this file): an unsaved design gets the Save dialog and the insert goes on after it (exchange-2; before, each body came in as an `App::Link` at the root). |
 | References live in the cloud. | FreeCAD stores the linked file by its path relative to the design (`file="Wheel.FCStd"`), and resolves it from the design's folder, so the project folder can move as a whole (a NAS folder, another drive letter) and the links hold. A linked design that is not found is said in words when the design opens. |
 
 ## Known gaps and guesses (to check in real Fusion)
@@ -169,8 +169,8 @@ own components are not copied.
   moving a whole folder, Fusion's "Get Latest Version" of one reference (Get Latest takes
   all).
 - Compare is Fission 180's own addition (Fusion has none).
-- An inserted design comes in as one component (exchange-2), but its own components come
-  in flat (its bodies in that one component). Since `feat/selection-sets-external`
+- An inserted design comes in as one component (exchange-2) with its own components inside it
+  (2026-12-22; before, their bodies came in flat). Since `feat/selection-sets-external`
   (2026-12-18) the component shows when it is out of date, right-click > Get Latest brings
   it up to date, a design opened after its linked design changed is brought up to date with
   a notice, and it is not edited in place until Break Link (parity/insert-export.md Part 4).

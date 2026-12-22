@@ -24,6 +24,7 @@ TOL = 1e-6
 SAME = 1e-4  # mm: two points closer than this are one point
 SAMPLES = 32  # points per curve where a ruled / extended edge is fitted
 TANGENCY_TOLERANCE = math.radians(2.0)  # a Tangent / Curvature patch may be off by this
+BEND_TOLERANCE = 0.2  # and a Curvature one's bend by this share of the bend of the faces there
 
 
 # -- small helpers -------------------------------------------------------------------------------
@@ -533,14 +534,13 @@ def _nearest_hit(shape, foot, n, size):
 
 def _extrude_from_face(wires, n, origin, start, o, target, through):
     """Start From Object on a slanted plane or a curved face: every line of the extrusion
-    starts where it meets the object nearest the profile."""
-    if abs(float(o["taper"])) > 1e-9 or (
-        o["direction"] == "two_sides" and abs(float(o["taper2"])) > 1e-9
-    ):
-        raise SurfaceError(
-            "A taper needs a start parallel to the profile (Profile Plane, Offset, or a plane, "
-            "flat face or point parallel to it). Set the taper to 0."
-        )
+    starts where it meets the object nearest the profile (with a taper: surface_taper.py)."""
+    from . import surface_taper
+
+    tapers = [float(o["taper"])] * 2  # (against n, along n)
+    if o["direction"] == "two_sides":
+        tapers[0] = float(o["taper2"])
+    tapered = max(abs(t) for t in tapers) > 1e-9 and o["extent"] != "to_object"
     shapes = [start] + list(wires) + ([target[1]] if target and target[0] == "shape" else [])
     size = reach(shapes + list(through or []), 0.0)
     for p in _samples(wires):
@@ -555,6 +555,10 @@ def _extrude_from_face(wires, n, origin, start, o, target, through):
 
     if o["extent"] == "distance":
         lo, hi = core.extrude_range(o["direction"], o["distance"], o["distance2"], o["measurement"])
+        if tapered:
+            return surface_result(
+                sew(surface_taper.extrude(wires, n, start, (max(0.0, -lo), max(0.0, hi)), tapers))
+            )
         cutters = [start]
         for amount in (lo, hi):
             if abs(amount) > 1e-9:
@@ -587,6 +591,11 @@ def _extrude_from_face(wires, n, origin, start, o, target, through):
     room_up = max(top - h for h in heights)
     room_down = max(h - bottom for h in heights)
     room_up, room_down = core.all_lengths(o["direction"], o.get("flip"), room_up, room_down)
+    if tapered:
+        stops = (plane_face(origin + n * bottom, n, size), plane_face(origin + n * top, n, size))
+        return surface_result(
+            sew(surface_taper.extrude(wires, n, start, (room_down, room_up), tapers, stops))
+        )
     cutters = [start]
     if room_up > 1e-7:
         cutters.append(plane_face(origin + n * top, n, size))
@@ -1012,7 +1021,7 @@ def sweep_curves(profile_edges, path, options, rail=None, guide=None):
     if with_rail and rail.closed != path.closed:
         raise SurfaceError("The guide rail must be open or closed like the path.")
     if with_rail:
-        path, rail = _rail_extent(path, rail, o, at_end=s_p > 0.5 * path.length)
+        path, rail = rail_extent(path, rail, o, at_end=s_p > 0.5 * path.length)
         try:
             point = path.wire().distToShape(Part.Vertex(centre))[1][0][0]
         except Exception:
@@ -1031,21 +1040,28 @@ def sweep_curves(profile_edges, path, options, rail=None, guide=None):
     except Exception as exc:
         raise SurfaceError(str(exc))
     perpendicular = o["orientation"] == "perpendicular"
+    follow = False
+    if with_rail and o.get("rail_square", False):
+        # Full Extents runs a rail that ends past the path's end to its own end, spread out
+        level = sweep_core.level_ends(path, rail, plan.at_end)
+        follow = level or o.get("rail_extent", "perpendicular") == "perpendicular"
     faces = []
     for spine, sign in plan.side_paths():
-        aux = None
+        aux = square = None
         sections_for = None
         try:
             if with_surface:
                 size = max(1.0, bound_box(wires).DiagonalLength)
                 aux = sweep_core._surface_aux(spine, guide, size)
             elif with_rail:
-                part = sweep_core._rail_part(rail, path, plan, spine, sign)
+                part, square = sweep_core.rail_beside(rail, path, plan, spine, sign, follow)
                 aux = part.wire()
+                if square is not None:
+                    aux = sweep_core.square_guide(spine, part, square)
                 if o["scaling"] != "none":
                     count = 2 if (spine.is_straight() and part.is_straight()) else STATIONS
                     sections_for = sweep_core._rail_sections(
-                        spine, part, o["orientation"], o["scaling"], count
+                        spine, part, o["orientation"], o["scaling"], count, square
                     )
             else:
                 total = max(plan.side1 + plan.side2, 1e-9)
@@ -1068,7 +1084,7 @@ def sweep_curves(profile_edges, path, options, rail=None, guide=None):
 STATIONS = 9  # sections along a guide rail that does not keep a straight course
 
 
-def _rail_extent(path, rail, o, at_end=False):
+def rail_extent(path, rail, o, at_end=False):
     """Path + Guide Rail: the path and rail the sweep runs along. Guide Rail Distance takes
     that share of the rail (from the end the profile sits at); Perpendicular to Path stops
     square to the path where the shorter of the two ends: the rail is cut by the plane square
@@ -1076,7 +1092,7 @@ def _rail_extent(path, rail, o, at_end=False):
     end; Full Extents runs each to its own end. at_end: the
     profile sits at the path's end (the sweep runs back along it)."""
     if at_end and not path.closed:
-        back_path, back_rail = _rail_extent(path.reversed(), rail.reversed(), o)
+        back_path, back_rail = rail_extent(path.reversed(), rail.reversed(), o)
         return back_path.reversed(), back_rail.reversed()
     share = float(o.get("rail_distance", 1.0))
     if share < 1e-6:
@@ -1180,8 +1196,25 @@ def _taper_sections(spine, wires, o, aux):
 
 
 def _pipe(spine, sections, orientation, aux=None):
+    """(a second try with path and rail as splines: sweep._pipe_once)"""
+    from . import sweep as sweep_core
+
     if not isinstance(sections, (list, tuple)):
         sections = [sections]
+    try:
+        return _pipe_try(spine, sections, orientation, aux)
+    except SurfaceError:
+        if aux is None:
+            raise
+        try:
+            lines = [sweep_core.as_splines(w) for w in (spine, aux)]
+            return _pipe_try(lines[0], sections, orientation, lines[1])
+        except Exception:
+            pass
+        raise  # (the first reason)
+
+
+def _pipe_try(spine, sections, orientation, aux=None):
     try:
         mk = Part.BRepOffsetAPI.MakePipeShell(spine)
         mk.setTolerance(1e-6, 1e-4, 1e-2)
@@ -1251,12 +1284,22 @@ def loft_surface(items, options, rails=None, centerline=None, profiles=None):
     items = list(items)
     guide_rails = o["guide"] == "rails" and bool(rails)
     guide_line = o["guide"] == "centerline" and centerline is not None
-    if (guide_rails or guide_line) and closed:
-        raise SurfaceError(
-            "A closed loft cannot follow %s. Clear Closed or the %s."
-            % (("rails", "rails") if guide_rails else ("a centerline", "centerline"))
-        )
     _check_loft_items(items, closed)
+    if (
+        (guide_rails and len(rails) > 2)
+        or (guide_rails and (o.get("fine_rails") or any(s.ShapeType == "Vertex" for s in items)))
+        or any(s is not None for s in o.get("start_points") or [])
+        or (closed and (guide_rails or guide_line or o.get("smooth_close")))
+    ):
+        return surface_result(
+            _loft_skin(
+                items,
+                o,
+                rails if guide_rails else None,
+                centerline if guide_line else None,
+                profiles,
+            )
+        )
     if o.get("merge"):
         items = [s if s.ShapeType == "Vertex" else loft_ends.merged_wire(s) for s in items]
     ends = loft_ends.active(o)
@@ -1298,6 +1341,54 @@ def loft_surface(items, options, rails=None, centerline=None, profiles=None):
         return surface_result(_thru_shell(match_corners(items), closed))
     except loft_ends.EndError as exc:
         raise SurfaceError(str(exc))
+
+
+def _loft_skin(items, o, rails, centerline, profiles):
+    """Fission 180's own skin (loft_skin.py): three rails or more, a closed loft (its rails or
+    centerline too), start points."""
+    from . import curves, loft_ends, loft_skin
+
+    closed = bool(o.get("closed"))
+    ends = None
+    tips = [s.Point for s in items if s.ShapeType == "Vertex"]
+    if rails and tips:
+        rails = loft_skin.split_at_points(rails, tips)
+    try:
+        if loft_ends.active(o):
+            if profiles is None or len(profiles) != len(items):
+                raise SurfaceError("internal: the end conditions need the profiles")
+            loft_ends.check(profiles, o, closed=closed)
+            first = loft_ends._end_rule(profiles[0], profiles[1], o, "start")
+            last = first if closed else loft_ends._end_rule(profiles[-1], profiles[-2], o, "end")
+            ends = (first, last)
+        starts = list(o.get("start_points") or [])
+        if len(starts) != len(items):
+            starts = None
+        return loft_skin.loft(
+            skin_profiles(items, bool(o.get("merge"))),
+            rails,
+            centerline,
+            starts,
+            closed,
+            ends,
+            solid=False,
+        )
+    except (loft_skin.SkinError, loft_ends.EndError, curves.CurveError) as exc:
+        raise SurfaceError(str(exc))
+
+
+def skin_profiles(items, merge=False):
+    """The profiles of a surface loft as loft_skin.py takes them."""
+    from . import loft_skin
+
+    return [
+        (
+            loft_skin.Profile(point=s.Point)
+            if s.ShapeType == "Vertex"
+            else loft_skin.Profile(s, merge=merge)
+        )
+        for s in items
+    ]
 
 
 def _corners_of(wire):
@@ -1453,11 +1544,6 @@ def _rail_stations(items, rails):
 
     if any(s.ShapeType == "Vertex" for s in items):
         raise SurfaceError("Rails need curves as profiles at both ends, not points.")
-    if len(rails) > 2:
-        raise SurfaceError(
-            "Fission 180's loft follows one or two rails (%d picked). Take the others away."
-            % len(rails)
-        )
     base = _thru_shell(items, False)
     faces = list(base.Faces)
     if not faces:
@@ -1572,16 +1658,18 @@ def _anchored(curves, wire, faces, vs):
 
 
 # -- CREATE: Patch ---------------------------------------------------------------------------------
-def patch(boundary, continuity="connected", interior=(), points=(), reverse=False):
+def patch(boundary, continuity="connected", interior=(), points=(), reverse=False, weight=0.5):
     """Fusion's Patch: a surface filling closed boundary loops.
 
-    boundary: [(edge, support face or None[, order])]; a support face (the face of a body
+    boundary: [(edge, support face or None[, order[, weight]])]; a support face (the face of a body
     the edge bounds) carries the continuity (Connected G0, Tangent G1, Curvature G2); sketch
     curves have none (Fusion ignores the continuity for them too). An order per edge (0, 1,
     2: Group Edges off) replaces `continuity` for that edge. interior: curves the patch
-    must pass through; points: Part.Vertex / App.Vector it must pass through. reverse:
+    must pass through; points: Part.Vertex / App.Vector it must pass through. weight: Fusion's
+    Tangency Weight (surface_patch_weight.py), a weight per edge replaces it. reverse:
     Fusion's Reverse Normal in the Patch dialog (the patch faces the other way)."""
     group = core.CONTINUITY[continuity]
+    weights = [float(weight) if len(b) < 4 or b[3] is None else float(b[3]) for b in boundary]
     boundary = [(b[0], b[1], group if len(b) < 3 or b[2] is None else int(b[2])) for b in boundary]
     order = max([o for _e, f, o in boundary if f is not None] or [0])
     edges = [e for e, _f, _o in boundary]
@@ -1606,7 +1694,8 @@ def patch(boundary, continuity="connected", interior=(), points=(), reverse=Fals
     if result is None:
         faces = []
         for wire in wires:
-            faces.append(_fill(wire, boundary, order, interior, points))
+            face = _fill(wire, boundary, order, interior, points)
+            faces.append(_weighed(face, wire, boundary, weights, order, interior, points))
         result = compound(faces)
     if reverse:
         result = result.copy()
@@ -1637,12 +1726,37 @@ def _occ_order(order):
     return 3 if order >= 2 else order
 
 
+def _off_the_boundary(edge, wire):
+    """An inner curve of a patch, its ends taken back a hair (0.5 % of it) where they lie on
+    the boundary: OpenCASCADE's filling took a curve from rim to rim (the crown of a dome)
+    into the patch's outline and the face came out broken. The boundary holds the patch
+    there."""
+    first, last = edge.FirstParameter, edge.LastParameter
+    start, end = first, last
+    try:
+        if edge.isClosed():
+            return edge
+        back = 0.005 * edge.Length
+        for at_start in (True, False):
+            point = edge.valueAt(first if at_start else last)
+            if wire.distToShape(Part.Vertex(point))[0] > 1e-4:
+                continue
+            if at_start:
+                start = edge.getParameterByLength(back)
+            else:
+                end = edge.getParameterByLength(edge.Length - back)
+        if (start, end) == (first, last):
+            return edge
+        return edge.Curve.toShape(start, end)
+    except Exception:
+        return edge
+
+
 def _fill(wire, boundary, order, interior, points):
     if any(o >= 2 and f is not None for _e, f, o in boundary) and not g2_available():
         raise SurfaceError(
-            "Curvature continuity needs Fission 180's next full build: FreeCAD 1.1.4 passes it "
-            "to OpenCASCADE as a setting OpenCASCADE ignores (core patch #14 fixes it). Use "
-            "Continuity Tangent for now."
+            "Curvature continuity cannot be reached along these edges: this program passes it to "
+            "OpenCASCADE as a setting OpenCASCADE ignores. Use Continuity Tangent."
         )
     mk = Part.BRepOffsetAPI.MakeFilling()
     for edge in wire.OrderedEdges:
@@ -1656,7 +1770,7 @@ def _fill(wire, boundary, order, interior, points):
         else:
             mk.add(edge, 0, True)
     for edge in interior:
-        mk.add(edge, 0, False)
+        mk.add(_off_the_boundary(edge, wire), 0, False)
     for point in points:
         mk.add(vec(point.Point if hasattr(point, "Point") else point))
     try:
@@ -1672,6 +1786,11 @@ def _fill(wire, boundary, order, interior, points):
         raise SurfaceError("The boundary cannot be patched (%s)." % exc)
     face = shape.Faces[0] if shape.Faces else None
     if face is None or not face.isValid():
+        if order == 0:
+            raise SurfaceError(
+                "The patch came out broken: this boundary%s cannot be filled with one smooth "
+                "surface." % (" with its inner curves and points" if interior or points else "")
+            )
         raise SurfaceError("The patch came out broken. Try Continuity Connected.")
     if order > 0 and any(f is not None and o > 0 for _e, f, o in boundary):
         # OpenCASCADE's patch bends a flat sheet along its normal: it cannot turn to meet
@@ -1696,7 +1815,100 @@ def _fill(wire, boundary, order, interior, points):
                 "OpenCASCADE's patch cannot turn to meet walls this steep. Use Continuity "
                 "Connected, or patch an opening whose walls slope less." % math.degrees(off)
             )
+        # OpenCASCADE's filling takes Curvature and mostly does not reach it, without a word: on
+        # the opening of a ball it bulged to twice its height, bent not at all like the ball at
+        # the rim (2026-12-22, the first look with a program that has core patch #14)
+        off = _bend_off(face, [(e, f) for e, f, o in boundary if o > 1])
+        if off > BEND_TOLERANCE:
+            raise SurfaceError(
+                "Curvature continuity cannot be reached along these edges: OpenCASCADE's patch "
+                "bends there otherwise than the faces round it. Use Continuity Tangent."
+            )
     return face
+
+
+def _bend_across(surface, point, across, normal):
+    """The bend (1 / radius) of a surface at `point` in the direction `across`, above 0 towards
+    `normal`."""
+    u, v = surface.parameter(point)
+    most, least = surface.curvature(u, v, "Max"), surface.curvature(u, v, "Min")
+    if abs(most - least) > 1e-9 * max(1.0, abs(most)):
+        way = surface.curvatureDirections(u, v)[0]
+        share = way.dot(across) / max(way.Length * across.Length, 1e-12)
+        most = most * share * share + least * (1.0 - share * share)
+    return most if surface.normal(u, v).dot(normal) > 0 else -most
+
+
+def _bend_off(face, boundary):
+    """How far (a share of the larger bend) the patch bends otherwise than the faces it should
+    go on from, across their edges; a bend under 1 / 100 of the patch's size counts as none."""
+    worst = 0.0
+    least = 0.01 / max(face.BoundBox.DiagonalLength, 1e-9)
+    for edge, support in boundary:
+        if support is None:
+            continue
+        for i in range(1, 8):
+            u = edge.FirstParameter + (edge.LastParameter - edge.FirstParameter) * i / 8.0
+            try:
+                point = edge.valueAt(u)
+                normal = support.Surface.normal(*support.Surface.parameter(point))
+                across = edge.tangentAt(u).cross(normal)
+                here = _bend_across(face.Surface, point, across, normal)
+                there = _bend_across(support.Surface, point, across, normal)
+                worst = max(worst, abs(here - there) / max(abs(here), abs(there), least))
+            except Exception:
+                continue
+    return worst
+
+
+def _weighed(face, wire, boundary, weights, order, interior=(), points=()):
+    """The patch with the Tangency Weight of its edges (surface_patch_weight.py). Interior rails
+    and points hold: the patch goes through them lowered by what the weight then lifts it."""
+    from . import surface_patch_weight
+
+    own, smooth = [], []
+    for (edge, support, own_order), weight in zip(boundary, weights):
+        if support is None or own_order < 1:
+            continue
+        if any(e.isSame(edge) or _same_place_edge([e], edge) is not None for e in wire.Edges):
+            own.append((edge, weight))
+            smooth.append((edge, support, own_order))
+    if all(abs(w - surface_patch_weight.START) < 1e-9 for _e, w in own):
+        return face
+    flat = plane_of([wire])
+    base, normal = None, None
+    if flat is None:
+        base = _fill(wire, [(e, None, 0) for e, _f, _o in boundary], 0, (), ())
+        points = [e.valueAt(e.FirstParameter) for e in wire.OrderedEdges]
+        points = wire.discretize(64) if len(points) < 64 else points
+        normal = App.Vector()
+        for a, b in zip(points[1:], points[2:]):
+            normal += (a - points[0]).cross(b - points[0])
+    held = list(interior) + list(points)
+    try:
+        up = flat[1] if flat else normal
+        plain = _fill(wire, boundary, order, (), ()) if held else face
+        bent = any(o > 1 for _e, _f, o in smooth)
+        made = surface_patch_weight.weighted(plain, flat, base, own, up, bent)
+        if held:
+            lifted = surface_patch_weight.Lifted(plain, made, up)
+            rails = [lifted.lowered_edge(e) for e in interior]
+            spots = [
+                lifted.lowered(vec(p.Point if hasattr(p, "Point") else p)) for p in points
+            ]
+            face = _fill(wire, boundary, order, rails, spots)
+            made = lifted.lift(face)
+        off = _tangency_off(made, [(e, f) for e, f, _o in smooth])
+        fine = made.isValid() and off <= max(
+            TANGENCY_TOLERANCE, 1.5 * _tangency_off(face, [(e, f) for e, f, _o in smooth])
+        )
+    except Exception:
+        fine = False
+    if not fine:
+        raise SurfaceError(
+            "The patch cannot take this Tangency Weight here. Use a weight nearer to 0.5."
+        )
+    return made
 
 
 def _tangency_off(face, boundary):
@@ -1873,9 +2085,7 @@ def _corner_face(v, ra, rb, ta, tb, d, mitered):
                     return Part.Face(Part.makePolygon([v, pa, m, pb, v]))
                 # bands at an angle: each carried on to the line where they meet (one face
                 # through the four points is not flat, so the corner was left open)
-                return compound(
-                    [Part.Face(Part.makePolygon([v, q, m, v])) for q in (pa, pb)]
-                )
+                return compound([Part.Face(Part.makePolygon([v, q, m, v])) for q in (pa, pb)])
         if ra.cross(rb).Length < 1e-9:
             return None
         mid = unit(ra + rb)
@@ -2052,6 +2262,8 @@ def thicken(faces, thickness, direction="one_side", thicken_type="sharp"):
         raise NeedsPick("Drag the arrow or type a thickness.")
     solids = []
     for piece in shells_or_faces(sew(faces)):
+        if piece.ShapeType == "Face" and not free_edges(piece):
+            piece = Part.Shell([piece])  # a whole ball or ring: closed, though one face only
         depths = (t / 2.0, -t / 2.0) if direction == "symmetric" else (t,)
         for depth in depths:
             radius = folds_at(piece, depth)
@@ -2502,6 +2714,10 @@ def _natural_face(face, extend):
         a, b = u0 - du, u1 + du
         if b - a >= 2 * math.pi - 1e-9:
             a, b = 0.0, 2 * math.pi
+        if extend and _past_the_axis(surface, u0, 0.5 * (v0 + v1), (v0 - extend, v1 + extend)):
+            raise SurfaceError(
+                "The extension would run past the face's tip. Use a smaller distance."
+            )
         return surface.toShape(a, b, v0 - extend, v1 + extend)
     try:
         b = surface.bounds()
@@ -2727,6 +2943,33 @@ def _grow_by(surface, u, v, along_u, sign, d):
     return t if t > 0 and math.isfinite(t) else first
 
 
+def _past_the_axis(surface, u, v, ends):
+    """True when a cone (or a revolved curve) carried on from v to one of `ends` crosses its
+    own axis: past its tip it would open again on the other side, a second skirt."""
+    kind = surface.TypeId
+    try:
+        if kind == "Part::GeomCone":
+            origin, axis = surface.Center, surface.Axis
+        elif kind == "Part::GeomSurfaceOfRevolution":
+            origin, axis = surface.Location, surface.Direction
+        else:
+            return False
+
+        def out(at):
+            away = surface.value(u, at) - origin
+            return away - axis * (away.dot(axis) / axis.dot(axis))
+
+        here = out(v)
+        for end in ends:
+            for i in range(1, 65):
+                there = out(v + (end - v) * i / 64.0)
+                if there.dot(here) < -1e-9 * max(1.0, here.Length**2):
+                    return True
+    except Exception:
+        pass
+    return False
+
+
 def _grow_rectangle(face, picked, d):
     """Natural Extend of a face that is its surface's parameter rectangle: the rectangle
     made bigger past each picked side by about `d` mm along the surface. Analytic surfaces
@@ -2780,6 +3023,8 @@ def _grow_rectangle(face, picked, d):
         raise SurfaceError(
             "The extension would run past the sphere's pole. Use a smaller distance."
         )
+    if _past_the_axis(surface, um, vm, (c_, e)):
+        raise SurfaceError("The extension would run past the face's tip. Use a smaller distance.")
     if kind == "Part::GeomToroid" and e - c_ > 2 * math.pi + 1e-9:
         raise SurfaceError(
             "The extension would wrap the torus round onto itself. Use a smaller distance."
@@ -2847,12 +3092,56 @@ def _refit(surface, rect, _middle):
     return face
 
 
-def stitch(shapes, tolerance=core.STITCH_TOLERANCE):
+SEEN_GAP = 1e-3  # a gap wider than this is closed with a strip (narrower: the edges join)
+
+
+def _gap_strips(faces, tolerance):
+    """Narrow faces over the gaps (up to `tolerance`) between edges that face each other, or []
+    when there is none to close. OpenCASCADE's sewing only calls such edges one and leaves the
+    faces where they are: the solid had a slit, and its volume was neither of the two (6100 for
+    a box of 6000 or 6150 mm3, a gap of 0.5)."""
+    edges = free_edges(sew(faces, SEEN_GAP))
+    ends = [(e.valueAt(e.FirstParameter), e.valueAt(e.LastParameter)) for e in edges]
+    middles = [e.valueAt((e.FirstParameter + e.LastParameter) / 2.0) for e in edges]
+    strips, used = [], set()
+    for i, first in enumerate(edges):
+        if i in used:
+            continue
+        best = None
+        for j in range(i + 1, len(edges)):
+            if j in used:
+                continue
+            a, b = ends[i], ends[j]
+            straight = max((a[0] - b[0]).Length, (a[1] - b[1]).Length)
+            turned = max((a[0] - b[1]).Length, (a[1] - b[0]).Length)
+            off = max(min(straight, turned), edges[j].distToShape(Part.Vertex(middles[i]))[0])
+            if SEEN_GAP < off <= tolerance and (best is None or off < best[0]):
+                best = (off, j)
+        if best is not None:
+            used.update((i, best[1]))
+            strips.append(Part.makeRuledSurface(first, edges[best[1]]))
+    return strips
+
+
+def stitch(shapes, tolerance=core.STITCH_TOLERANCE, close_gaps=True):
     """Fusion's Stitch: the surfaces joined where their edges meet (gaps up to `tolerance`).
-    A closed result is a solid. Returns (shape, number of edges left open)."""
+    A closed result is a solid. Returns (shape, number of edges left open). close_gaps: a gap
+    one can see gets a narrow face, so that the solid is really closed (steps from before
+    2026-12-23 keep theirs open)."""
     faces = [f for s in shapes for f in s.Faces]
     if len(faces) < 2:
         raise NeedsPick("Select the surface bodies to stitch (at least two faces).")
+    if close_gaps and float(tolerance) > SEEN_GAP:
+        try:
+            strips = _gap_strips(faces, float(tolerance))
+            if strips:
+                made, still = stitch(
+                    [Part.makeCompound(faces), Part.makeCompound(strips)], SEEN_GAP, False
+                )
+                if made.Solids and not still:
+                    return made, still
+        except Exception:
+            pass  # (gaps that strips do not close: joined as they are)
     sewn = sew(faces, float(tolerance))
     pieces = []
     for piece in shells_or_faces(sewn):

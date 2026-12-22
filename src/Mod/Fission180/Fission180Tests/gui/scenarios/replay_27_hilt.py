@@ -423,6 +423,17 @@ def hole_depth():
     h.caught_up(p)
 
 
+def hole_other_bodies():
+    """The drill's tip reaches 1 mm into the Grip behind the plate, and a Hole cuts every shown body
+    in its way, as Fusion's does (hole_bodies.py, 2026-12-22): the row says so, and its x leaves
+    the Grip out."""
+    p = hs.hole_panel()
+    h.check("Hole: Bodies to Cut names the plate and the Grip", "2 bodies" in p.fields["bodies"].button.text(),
+            (p.fields["bodies"].button.text(), p.bodies_row.names.text()))
+    b.click_widget(p.fields["bodies"].clear)
+    h.caught_up(p)
+
+
 def hole_ok():
     p = hs.hole_panel()
     h.check("Hole: no error", "⚠" not in hs.message(p), hs.message(p))
@@ -441,6 +452,7 @@ def holes_made():
         r.near(r.vol("Switch"), DRILLED, 1e-6),
         (r.vol("Switch"), DRILLED),
     )
+    h.check("Hole: the Grip was not touched", r.near(r.vol("Grip"), GRIP_CHAMFERED, 1e-6), r.vol("Grip"))
     found = [x for x in t.titles() if "Hole" in x]
     h.check("Hole: ONE step for both holes", len(found) == 1, t.titles())
     r.nothing_broken("Hole")
@@ -459,7 +471,7 @@ SWITCH_STEPS = (
     + [holes_sketch_look]
     + r.points("holes", [V(0, -21, 50), V(0, -21, 70)])
     + [r.finish_sketch("holes")]
-    + [hole_start, hole_from_sketch, hole_points, hole_simple, hole_diameter, hole_depth, hole_ok]
+    + [hole_start, hole_from_sketch, hole_points, hole_simple, hole_diameter, hole_depth, hole_other_bodies, hole_ok]
     + [holes_made]
 )
 

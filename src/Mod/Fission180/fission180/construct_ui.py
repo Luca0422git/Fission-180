@@ -22,8 +22,9 @@ import re
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodypick, commands, construct, handles3d, hole_common, log, pickpanel, preview, warn
-from . import marker_core, ui_icon_path
+from . import bodypick, commands, construct, curve_pick, design_units, handles3d, hole_common
+from . import log, pickpanel, preview, warn
+from . import drag_snap, marker_core, ui_icon_path
 from .compat import QtCore, QtWidgets
 from .taskui import DistanceField, ValueBoxes
 from .neon_scene_core import Live
@@ -42,6 +43,7 @@ ICONS = {
     "AxisTwoPlanes": "axis",
     "AxisTwoPoints": "axis_two_points",
     "AxisEdge": "axis_edge",
+    "UCS": "ucs",
 }
 ORIGIN_DOT = Live((0.95, 0.85, 0.35), "marker")
 DISTANCE_TYPES = [("Proportional", "proportional"), ("Physical", "physical")]
@@ -391,7 +393,8 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
         self.inputs = self.spec["inputs"]
         self.picks = [None] * len(self.inputs)
         self.active = 0
-        self.values = construct.default_values(key)
+        start = construct.default_values(key)
+        self.values = design_units.start_values(start, ("distance",), doc)
         self.values["extent"] = "distance"  # Offset Plane's Extent (Distance / To Object)
         if datum is None:
             # (extrude-2) a new Offset Plane counts Fusion's way on the Front plane: plus is
@@ -402,6 +405,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
         self.work_body = commands.find_body()
         self.handle = None
         self.handle_key = None
+        self.snap = None  # drag_snap.DragSnap of Offset Plane's arrow
         # Fusion shows the value beside the blue handle (the offset, the angle, the place
         # along the path); typed there it is taken like the dialog's field.
         self.value_boxes = ValueBoxes(self)
@@ -414,8 +418,11 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
             info = construct.read(datum)
             if info is not None:
                 _key, refs, points, values, formulas = info
-                for i, ref in enumerate(refs[: len(self.picks)]):
-                    point = points[i] if i < len(points) else None
+                boxes = list(range(len(self.picks)))
+                if key == "UCS":  # (its axes are optional, each by itself)
+                    boxes = [0] + [{"z": 1, "x": 2}[slot] for slot in values.get("slots", "")]
+                for i, ref in zip(boxes, refs):
+                    point = points[boxes.index(i)] if boxes.index(i) < len(points) else None
                     self.picks[i] = (ref[0], ref[1], point)
                 self.values.update(values)
                 self.formulas.update(formulas)
@@ -461,6 +468,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
             self.layout.addRow(spec["name"], box.widget)
         self.distance = self.angle = self.fraction = self.path_type = None
         self.distance_stack = None
+        self.sizes = {}  # a User Coordinate System's offsets and angles
         kind = self.spec["value"]
         if kind == "distance":
             self.distance = DistanceField(self.values["distance"], on_change=self._typed_distance)
@@ -483,13 +491,9 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
             self.path_type.setObjectName("Fission180Construct_distance_type")
             self.path_type.currentIndexChanged.connect(self._type_changed)
             self.layout.addRow("Distance Type", self.path_type)
-            self.fraction = QtWidgets.QDoubleSpinBox()
+            # (a parameter or a formula too: "share / 2")
+            self.fraction = curve_pick.RatioBox(self.values["fraction"], formulas=True)
             self.fraction.setObjectName("Fission180Construct_fraction")
-            self.fraction.setRange(0.0, 1.0)
-            self.fraction.setDecimals(3)
-            self.fraction.setSingleStep(0.05)
-            self.fraction.setKeyboardTracking(False)
-            self.fraction.setValue(self.values["fraction"])
             self.fraction.valueChanged.connect(self._typed_fraction)
             self.distance = DistanceField(self.values["distance"], on_change=self._typed_distance)
             self.distance.widget.setObjectName("Fission180Construct_distance")
@@ -501,8 +505,25 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
             )
             self.distance_stack.setFixedHeight(height)
             self.layout.addRow("Distance", self.distance_stack)
-            self._formula_inputs.append(preview.FormulaInput(self, "distance", self.distance))
+            self._formula_inputs += [
+                preview.FormulaInput(self, "distance", self.distance),
+                preview.FormulaInput(self, "fraction", curve_pick.RatioField(self.fraction)),
+            ]
             self._show_path_type()
+        elif kind == "frame":
+            self.sizes = {}
+            for name, label, prop, what in construct.FRAME_VALUES:
+                unit = "deg" if what == "angle" else "mm"
+                field = self.sizes[name] = DistanceField(
+                    self.values[name],
+                    unit=unit,
+                    on_change=lambda value, name=name: self._typed_size(name, value),
+                )
+                field.widget.setObjectName("Fission180Construct_%s" % name)
+                self.layout.addRow(label, field.widget)
+                self._formula_inputs.append(preview.FormulaInput(self, name, field))
+                if self.formulas.get(name):
+                    self._show_formula(field, self.formulas[name])
         # Fusion shows a formula in its value box; FreeCAD's number box can only show the
         # value, so what follows a parameter is listed under the boxes (as in Revolve).
         self.formula_label = QtWidgets.QLabel("")
@@ -510,7 +531,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
         self.formula_label.setWordWrap(True)
         self.layout.addRow(self.formula_label)
         self._show_formulas()
-        self._enter_sum = EnterAfterSum(self, [self.distance, self.angle])
+        self._enter_sum = EnterAfterSum(self, [self.distance, self.angle, *self.sizes.values()])
         self.finish_layout()
 
     def _show_formula(self, field, text):
@@ -523,7 +544,8 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
         except Exception:
             pass
 
-    FORMULA_NAMES = {"distance": "Distance", "angle": "Angle"}
+    FORMULA_NAMES = {"distance": "Distance", "angle": "Angle", "fraction": "Distance"}
+    FORMULA_NAMES.update({name: label for name, label, _p, _k in construct.FRAME_VALUES})
 
     def _show_formulas(self):
         """List the values that follow a parameter or formula ("Distance = gap")."""
@@ -617,7 +639,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
             if spec is not None:
                 self.hint("Click %s." % spec["hint"])
             return
-        self.hint("")
+        self.hint(self.snap.words(self.values["distance"]) if self.snap is not None else "")
 
     def _complete(self):
         return all(self.picks[i] is not None for i in range(len(self.inputs)) if self._needed(i))
@@ -638,6 +660,8 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
                 continue
             refs.append((pick[0], pick[1]))
             points.append(pick[2])
+        if self.key == "UCS":
+            self.values["slots"] = "".join(s for i, s in ((1, "z"), (2, "x")) if self.picks[i])
         return construct.on_original(self.work_body, refs, points)
 
     # -- selection boxes (hole_common.SelectionField calls these) --------------------------
@@ -902,6 +926,12 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
         self.schedule()
 
     @_safe
+    def _typed_size(self, name, value):
+        self.values[name] = float(value)
+        self.formulas.pop(name, None)
+        self.schedule()
+
+    @_safe
     def _typed_angle(self, value):
         self.values["angle"] = float(value)
         self.formulas.pop("angle", None)
@@ -912,6 +942,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
     @_safe
     def _typed_fraction(self, value):
         self.values["fraction"] = float(value)
+        self.formulas.pop("fraction", None)
         self._path_moved()
         self.schedule()
 
@@ -931,8 +962,9 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
             self.fraction.setValue(self.values["fraction"])
             self.fraction.blockSignals(False)
         self.values["distance_type"] = kind
-        self.formulas.pop("distance", None)
-        self.formula_errors.pop("distance", None)
+        for key in ("distance", "fraction"):
+            self.formulas.pop(key, None)
+            self.formula_errors.pop(key, None)
         self._attach_box()  # the box now shows the field of the new Distance Type
         self._show_path_type()
         self.schedule()
@@ -947,6 +979,8 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
                 self.handle.set_angle(value)
             else:
                 self.handle.set_value(value)
+        if key == "fraction":
+            self._path_moved()
         self.schedule()
 
     def formula_cleared(self, key):
@@ -972,6 +1006,9 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
                 pass
         self.handle = None
         self.handle_key = None
+        snap, self.snap = self.snap, None
+        if snap is not None:
+            snap.remove()
 
     def _handle_size(self):
         return max(4.0, 0.2 * _size_of(self.work_body))
@@ -979,7 +1016,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
     def _update_handle(self):
         """Make (or move) the blue handle for the inputs picked now."""
         kind = self.spec["value"]
-        if kind is None or not self._complete() or self.error:
+        if kind in (None, "frame") or not self._complete() or self.error:
             self._remove_handle()
             return
         if self.values.get("extent") == "object":
@@ -1000,9 +1037,10 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
                 self.values["distance"],
                 size,
                 on_drag=self._dragged_distance,
-                on_release=self._dragged_distance,
+                on_release=self._released_distance,
             )
             self.handle_key = "distance"
+            self.snap = drag_snap.DragSnap(own=self._own)  # (its own picture is no target)
         elif kind == "angle":
             centre, axis, zero, radius = self._angle_frame(refs, points)
             self.handle = handles3d.angle_handle(
@@ -1059,16 +1097,8 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
     def _box_fraction(self, text):
         if self._closed or self.fraction is None:
             return
-        try:
-            value = float((text or "").strip().replace(",", "."))
-        except ValueError:
-            self.message.setText("⚠ '%s' is not a value. Type a fraction, for example 0.5." % text)
-            return
-        if not 0.0 <= value <= 1.0:
-            self.message.setText("⚠ Type a fraction of the path from 0 to 1, for example 0.5.")
-            return
         self.message.setText("")
-        self.fraction.setValue(value)
+        self._box_typed("fraction", text)
 
     def _angle_frame(self, refs, points):
         """(centre, axis, zero direction, radius) of the angle handle: the ball stays in the
@@ -1103,8 +1133,17 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
             return None
 
     @_safe
-    def _dragged_distance(self, value):
-        value = round(float(value), 3)
+    def _released_distance(self, value):
+        self._dragged_distance(value, True)
+
+    @_safe
+    def _dragged_distance(self, value, released=False):
+        found = self.snap.at(self.handle, value, released) if self.snap is not None else None
+        if found is not None:
+            value = found[0]  # level with what the mouse is over, exactly
+            self.handle.set_value(value)
+        else:
+            value = round(float(value), 3)
         self.values["distance"] = value
         self.formulas.pop("distance", None)
         self.formula_errors.pop("distance", None)  # the arrow gave the box a value
@@ -1134,12 +1173,14 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
             s = 0.0
         length = edge.Length
         if self.values["distance_type"] == "physical":
-            self.values["distance"] = round(s, 3)
+            self.values["distance"] = design_units.dragged(s, self.doc)
             self.distance.set_value(self.values["distance"])
             self.formulas.pop("distance", None)
             self.formula_errors.pop("distance", None)
         else:
             self.values["fraction"] = round(s / length, 4) if length > 0 else 0.0
+            self.formulas.pop("fraction", None)
+            self.formula_errors.pop("fraction", None)
             self.fraction.blockSignals(True)
             self.fraction.setValue(self.values["fraction"])
             self.fraction.blockSignals(False)
@@ -1286,6 +1327,13 @@ def start(key, picks=None):
 def edit(datum):
     """Timeline / browser double-click on a construction: its own dialog again. A datum
     Fission 180's CONSTRUCT did not make opens FreeCAD's attachment panel."""
+    from . import construct_pattern
+
+    step = construct_pattern.step_of(datum)
+    if step is not None:  # a pattern's copy: the pattern is what can be changed
+        from . import pattern_ui
+
+        return pattern_ui.edit(step)
     info = construct.read(datum)
     if info is None:
         Gui.ActiveDocument.setEdit(datum.Name)
@@ -1315,7 +1363,7 @@ def _command_class(key):
 
         def Activated(self):
             try:
-                start(key)
+                commands.after_positions(lambda: start(key))
             except Exception as exc:
                 warn("%s failed to start: %s" % (label, exc))
 
@@ -1328,4 +1376,5 @@ def command_classes():
 
 COMMANDS = command_classes()
 EDITORS = {"PartDesign::Plane": edit, "PartDesign::Line": edit, "PartDesign::Point": edit}
+EDITORS[construct.UCS_TYPE] = edit
 _install_sketch_plane_pick()

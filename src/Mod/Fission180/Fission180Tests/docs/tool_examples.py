@@ -185,6 +185,16 @@ SETUPS = {
             "create_curve_sketch",
             plane="XY",
             curves=[{"line": [0, 0, 40, 2]}, {"line": [40, 2, 40, 30]}],
+            dimensions="none",  # (what these examples add is what is still missing)
+        )
+    ],
+    "sketch_loose": EMPTY
+    + [
+        call(
+            "create_sketch",
+            plane="XY",
+            dimensions="none",
+            geometry=[{"polyline": [[0, 0], [40, 2], [40, 30]]}],
         )
     ],
     "sweep": EMPTY
@@ -252,6 +262,16 @@ SETUPS = {
         ),
     ],
     "filleted": PLATE + [call("fillet", edges=VERTICAL4, radius=5)],
+    "configured": PLATE
+    + [
+        call("edit_configurations", action="create"),
+        call(
+            "edit_configurations",
+            action="add_columns",
+            columns=[{"kind": "size", "target": "Extrude1", "size": "Distance"}],
+        ),
+        call("edit_configurations", action="add", name="Thick"),
+    ],
     "parameter": PLATE + [call("set_parameter", name="gap", value=2, unit="mm")],
     "surface_line": EMPTY
     + [call("create_curve_sketch", plane="XY", curves=[{"line": [0, 0, 30, 0]}])],
@@ -393,6 +413,12 @@ EXAMPLES = [
     },
     {"tool": "check_design", "setup": "plate_hole", "args": {}, "note": "is the design sound"},
     {
+        "tool": "check_print",
+        "setup": "plate_hole",
+        "args": {"up": [1, 0, 0]},
+        "note": "printed on its side: what needs support",
+    },
+    {
         "tool": "render",
         "setup": "plate_hole",
         "args": {"width": 400, "height": 300, "highlight": {"faces": {"type": "cylinder"}}},
@@ -438,6 +464,18 @@ EXAMPLES = [
         "setup": "sketch_lines",
         "args": {"sketch": "Sketch1", "kind": "horizontal", "items": [{"curve": 0}]},
         "note": "make the first line horizontal",
+    },
+    {
+        "tool": "sketch_autoconstrain",
+        "setup": "sketch_loose",
+        "args": {"sketch": "Sketch1", "preview": True},
+        "note": "what it would add (nothing is changed yet)",
+    },
+    {
+        "tool": "sketch_autoconstrain",
+        "setup": "sketch_loose",
+        "args": {"sketch": "Sketch1"},
+        "note": "the constraints and dimensions the lines still miss, in one step",
     },
     {
         "tool": "sketch_dimension",
@@ -881,12 +919,58 @@ EXAMPLES = [
     },
     {"tool": "ground", "setup": "components", "args": {"component": "Base"}, "note": "fix Base"},
     {
+        "tool": "find_bodies",
+        "setup": "components",
+        "args": {"max_size": 50},
+        "note": "every body smaller than 50 mm, corner to corner: the wheel, not the base",
+    },
+    {
+        "tool": "move_to_component",
+        "setup": "components",
+        "setup_extra": [
+            call("new_body", label="Pin"),
+            call("primitive", kind="cylinder", diameter=4, height=20),
+        ],
+        "args": {"targets": ["Pin"], "component": "Base"},
+        "note": "the pin was made in the wheel; it goes into the base and stays where it stands",
+    },
+    {
         "tool": "pattern_components",
         "setup": "components",
         "args": {"component": "Wheel", "kind": "circular", "axis": "Z", "quantity": 3},
         "note": "three wheels around Z",
     },
     # -- timeline, parameters -------------------------------------------------------------------
+    {
+        "tool": "run_steps",
+        "setup": "empty",
+        "args": {
+            "name": "Plate with a hole",
+            "steps": [
+                {
+                    "tool": "create_sketch",
+                    "args": {
+                        "plane": "XY",
+                        "geometry": [{"rect": [0, 0, 60, 40]}],
+                        "name": "Plate outline",
+                    },
+                },
+                {
+                    "tool": "extrude",
+                    "args": {"profile": "Plate outline", "distance": 10, "name": "Plate"},
+                },
+                {
+                    "tool": "hole",
+                    "args": {"face": TOP, "at": [30, 20, 10], "diameter": 8, "through_all": True},
+                },
+                {
+                    "tool": "fillet",
+                    "args": {"edges": {"parallel": [0, 0, 1], "count": 4}, "radius": 5},
+                },
+            ],
+        },
+        "note": "a plate, its hole and rounded corners in one call and one Undo step",
+    },
     {"tool": "get_timeline", "setup": "plate_hole", "args": {}, "note": "the steps in order"},
     {
         "tool": "get_step",
@@ -1002,10 +1086,22 @@ EXAMPLES = [
     },
     {"tool": "list_designs", "setup": "two_designs", "args": {}, "note": "the open designs"},
     {
+        "tool": "design_units",
+        "setup": "plate",
+        "args": {"units": "in"},
+        "note": "the open design in inches; no size changes",
+    },
+    {
         "tool": "switch_design",
         "setup": "two_designs",
         "args": {"design": "Example"},
         "note": "make another open design the active one",
+    },
+    {
+        "tool": "find_design",
+        "setup": "saved",
+        "args": {},
+        "note": "are inserted or derived designs missing, and where may they be",
     },
     {
         "tool": "export",
@@ -1060,7 +1156,7 @@ EXAMPLES = [
         "tool": "export_drawing",
         "setup": "drawing",
         "args": {"format": "dxf", "path": "{tmp}/plate.dxf"},
-        "note": "the drawing as DXF (PDF needs the window)",
+        "note": "the drawing as DXF",
     },
     # -- view -----------------------------------------------------------------------------------
     {
@@ -1068,6 +1164,13 @@ EXAMPLES = [
         "setup": "plate",
         "args": {"orientation": "top"},
         "note": "look from the top (needs the Fission 180 window)",
+        "gui": True,
+    },
+    {
+        "tool": "display_settings",
+        "setup": "plate",
+        "args": {"visual_style": "Shaded with Hidden Edges"},
+        "note": "hidden edges dashed (needs the Fission 180 window)",
         "gui": True,
     },
     {
@@ -1664,6 +1767,30 @@ EXAMPLES += [
         "args": {"folder": "{tmp}/plate-export"},
         "note": "STEP, STL, 3MF, OBJ and a README in one folder",
     },
+    {
+        "tool": "list_configurations",
+        "setup": "configured",
+        "args": {},
+        "note": "every configuration with its values",
+    },
+    {
+        "tool": "edit_configurations",
+        "setup": "configured",
+        "args": {"action": "add", "name": "Thin", "values": {"c2": 4}},
+        "note": "a third variant, 4 mm thick (the design does not change)",
+    },
+    {
+        "tool": "edit_configurations",
+        "setup": "configured",
+        "args": {"action": "activate", "configuration": "Thick"},
+        "note": "the design becomes a configuration",
+    },
+    {
+        "tool": "export_configurations",
+        "setup": "configured",
+        "args": {"folder": "{tmp}/plates"},
+        "note": "a STEP file of each configuration",
+    },
 ]
 
 # -- wave 8, ai-drawing: the DRAWING tools that came with it --------------------------------------
@@ -1800,6 +1927,35 @@ ASM_SLIDER = ASM_HINGED + [
         },
     ),
 ]
+# a disc turning about a point 4 mm beside its centre, and a block that slides along Y
+ASM_CAM = EMPTY + [
+    call("new_component", label="Base"),
+    call("create_sketch", plane="XY", geometry=[{"rect": [-40, -40, 40, 40]}]),
+    call("extrude", profile="Sketch1", distance=5),
+    call("ground", component="Base"),
+    call("new_component", label="Cam"),
+    call("create_sketch", plane="XY", offset=5, geometry=[{"circle": [4, 0, 10]}]),
+    call("extrude", profile="Sketch2", distance=6),
+    call("new_component", label="Follower"),
+    call("create_sketch", plane="XY", offset=5, geometry=[{"rect": [-25, 20, 25, 30]}]),
+    call("extrude", profile="Sketch3", distance=6),
+    call(
+        "as_built_joint",
+        type="revolute",
+        components=["Cam", "Base"],
+        position={"component": "Base", "face": TOP, "snap": "centre"},
+    ),
+    call(
+        "as_built_joint",
+        type="slider",
+        components=["Follower", "Base"],
+        position={
+            "component": "Base",
+            "face": {"normal": [0, 1, 0], "count": 1},
+            "snap": "centre",
+        },
+    ),
+]
 ASM_PIN = ASM_ARM + [
     call("new_component", label="Pin"),
     call("create_sketch", plane="XY", offset=10, geometry=[{"circle": [80, 30, 2]}]),
@@ -1841,15 +1997,28 @@ SETUPS.update(
         "asm_hinged": ASM_HINGED,
         "asm_moved": ASM_HINGED + [call("drive_joint", joint="Joint", angle=20)],
         "asm_slider": ASM_SLIDER,
+        "asm_cam": ASM_CAM,
         "asm_pin": ASM_PIN,
         "master_saved": MASTER_SAVED,
         "sketch_circle": SKETCH_CIRCLE,
         "plate_sketch_above": PLATE_SKETCH_ABOVE,
         "plate_projected": PLATE_SKETCH_ABOVE
         + [call("sketch_project", sketch="Sketch2", kind="project", faces=TOP)],
+        "two_views": [
+            call("new_design", name="Example"),
+            call("create_curve_sketch", plane="XZ", curves=[{"line": [0, 0, 20, 10]}]),
+            call("create_curve_sketch", plane="XY", curves=[{"line": [0, 0, 20, 20]}]),
+            call("create_curve_sketch", plane="YZ", curves=[{"point": [0, 0]}]),
+        ],
     }
 )
 EXAMPLES += [
+    {
+        "tool": "edit_joint",
+        "setup": "asm_hinged",
+        "args": {"joint": "Joint", "limits": {"angle": {"min": -90, "max": 30}}},
+        "note": "the arm turns from -90 to 30 degrees; drive_joint and drags stop there",
+    },
     {
         "tool": "as_built_joint",
         "setup": "asm_arm",
@@ -1877,6 +2046,15 @@ EXAMPLES += [
         "setup": "asm_slider",
         "args": {"joints": ["Joint", "Joint001"], "values": [360, 36]},
         "note": "a turn of the arm slides the block 36 mm",
+    },
+    {
+        "tool": "tangent_relationship",
+        "setup": "asm_cam",
+        "args": {
+            "first": {"component": "Follower", "face": {"normal": [0, -1, 0], "count": 1}},
+            "second": {"component": "Cam", "face": {"type": "cylinder", "count": 1}},
+        },
+        "note": "the follower rides on the cam: drive_joint the cam and it goes up and down",
     },
     {
         "tool": "contact",
@@ -2007,10 +2185,37 @@ EXAMPLES += [
         "note": "the plate's top outline into the sketch above it",
     },
     {
+        "tool": "sketch_project",
+        "setup": "two_views",
+        "args": {
+            "sketch": "Sketch3",
+            "kind": "intersection_curve",
+            "from_sketch": "Sketch1",
+            "curves": [0],
+            "with_sketch": "Sketch2",
+            "with_curves": [0],
+        },
+        "note": "the bent wire whose side view and top view are drawn",
+    },
+    {
         "tool": "sketch_break_link",
         "setup": "plate_projected",
         "args": {"sketch": "Sketch2", "projected": [0]},
         "note": "one projected edge of the plate's outline becomes the sketch's own line",
+    },
+    {
+        "tool": "sketch_in_space",
+        "setup": "sketch_lines",
+        "args": {
+            "sketch": "Sketch1",
+            "curves": [{"line": [[0, 0, 0], [0, 0, 30], [20, 0, 30]]}],
+            "fillets": [{"at": [0, 0, 30], "radius": 5}],
+            "constraints": [
+                {"kind": "parallel", "items": ["l0", "Z"]},
+                {"kind": "parallel", "items": ["l1", "X"]},
+            ],
+        },
+        "note": "a pipe path that goes up and turns, its corner rounded",
     },
 ]
 
@@ -2024,6 +2229,9 @@ MESH_PLATE = PLATE_HOLE + [
     call("import_file", path="{tmp}/plate.stl"),
 ]
 SETUPS.update({"mesh_plate": MESH_PLATE})
+SETUPS["mesh_plate_section"] = MESH_PLATE + [
+    {"tool": "mesh_section_sketch", "args": {"plane": "XY", "distance": 5}},
+]
 EXAMPLES += [
     {
         "tool": "inspect_mesh",
@@ -2064,5 +2272,11 @@ EXAMPLES += [
         "setup": "mesh_plate",
         "args": {"plane": "XY", "distance": 5},
         "note": "a sketch of the plate's outline and hole at 5 mm",
+    },
+    {
+        "tool": "fit_mesh_section",
+        "setup": "mesh_plate_section",
+        "args": {},
+        "note": "four lines and a circle on that section, ready to extrude",
     },
 ]

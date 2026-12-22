@@ -10,12 +10,13 @@ Combine Face Groups: click two or more face groups that share an edge; they beco
 group (Fusion's PREPARE > Combine Face Groups, a timeline feature). Groups that do not touch
 are refused with the reason.
 
-Face groups show in their own colours on the body. Spec and sources:
+Face groups show in their own colours on the body; Display Mesh Face Groups (INSPECT, Shift+F)
+switches the colours off and on. Only the display changes, and the choice is kept. Spec and sources:
 docs/fission180/parity/mesh.md."""
 
 import FreeCAD as App
 
-from . import insert_ui, mesh, mesh_pick_ui, mesh_ui
+from . import commands, insert_ui, log, mesh, mesh_near, mesh_pick_ui, mesh_ui, warn
 from . import mesh_core as core
 
 
@@ -53,12 +54,10 @@ class CombineFaceGroupsPanel(mesh_ui.MeshPanel):
         return "groups"
 
     def after_body(self):
-        groups = self._body_groups()
-        self.groups_field.widget.setEnabled(core.group_count(groups) > 1)
+        self.groups_field.widget.setEnabled(core.group_count(self._body_groups()) > 1)
 
     def _body_groups(self):
-        src = self.body
-        return list(getattr(src, "FaceGroups", []) or []) if src is not None else []
+        return mesh_near.groups_of(self.body) if self.body is not None else ()
 
     def pick_other(self, name, obj, sub, point):
         if name != "groups":
@@ -75,15 +74,15 @@ class CombineFaceGroupsPanel(mesh_ui.MeshPanel):
             )
             return
         index = mesh_ui.facet_at(self.body, point)
-        if index is None or index >= len(groups):
+        if index is None:
             return
-        group = groups[index]
+        group = int(groups[index])
         known = [g for g, _c in self.chosen]
         if group in known:
             self.chosen.pop(known.index(group))
         else:
-            points, facets = mesh.topology(mesh.global_mesh(self.body))
-            self.chosen.append((group, core.centroid(points, facets[index])))
+            centre = mesh_near.of(self.body).centres([index])[0]
+            self.chosen.append((group, tuple(centre.tolist())))
         self._show_groups()
         self.changed()
 
@@ -106,8 +105,8 @@ class CombineFaceGroupsPanel(mesh_ui.MeshPanel):
             self.chosen = []
             for pick in feature.Picks:
                 which, _lost = state.find([tuple(pick)])
-                if which:
-                    self.chosen.append((state.groups[which[0]], tuple(pick)))
+                if len(which):
+                    self.chosen.append((int(state.groups[which[0]]), tuple(pick)))
         except Exception:
             self.chosen = [(None, tuple(p)) for p in feature.Picks]
         self._show_groups()
@@ -149,6 +148,68 @@ class CombineFaceGroupsCommand(mesh_ui._MeshCommand):
     panel = CombineFaceGroupsPanel
 
 
+# ----------------------------------------------------------------- Display Mesh Face Groups
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/Mesh"
+
+
+def groups_shown():
+    return bool(mesh.COLOURS["on"])
+
+
+def show_groups(on):
+    """Display Mesh Face Groups: the colours of every open design's face groups on or off."""
+    mesh.COLOURS["on"] = bool(on)
+    App.ParamGet(PARAMS).SetBool("ShowFaceGroups", bool(on))
+    for doc in App.listDocuments().values():
+        recolour(doc)
+
+
+def recolour(doc):
+    for obj in doc.Objects:
+        if mesh.is_mesh(obj) and len(getattr(obj, "FaceGroups", []) or []):
+            mesh.apply_colours(obj)
+
+
+class DisplayFaceGroupsCommand:
+    def GetResources(self):
+        from . import ui_icon_path
+
+        return {
+            "MenuText": "Display Mesh Face Groups",
+            "ToolTip": "Show the face groups of mesh bodies in colours of their own, or not",
+            "Pixmap": ui_icon_path("mesh_face_groups"),
+        }
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        try:
+            show_groups(not groups_shown())
+            log("face group colours %s" % ("on" if groups_shown() else "off"))
+            doc = App.ActiveDocument
+            if doc is not None and not any(
+                len(getattr(o, "FaceGroups", []) or []) for o in mesh.mesh_bodies(doc)
+            ):
+                commands.tell(
+                    "Face group colours are %s. No mesh body here has face groups yet: MESH > "
+                    "PREPARE > Generate Face Groups." % ("on" if groups_shown() else "off")
+                )
+        except Exception as exc:
+            warn("Display Mesh Face Groups: %s" % exc)
+
+
+try:
+    from . import doc_opened
+
+    mesh.COLOURS["on"] = App.ParamGet(PARAMS).GetBool("ShowFaceGroups", True)
+    # a design keeps the colours as they were when it was saved: opened, it shows them as the
+    # switch stands now
+    doc_opened.on_opened(recolour)
+except Exception as _exc:  # pragma: no cover - only without FreeCAD
+    warn("face group colours: %s" % _exc)
+
+
 def _edit(panel_class):
     def edit(obj):
         return insert_ui._edit(panel_class, mesh.step_of(obj))
@@ -159,6 +220,7 @@ def _edit(panel_class):
 COMMANDS = {
     "Fission180_MeshCreateFaceGroup": CreateFaceGroupCommand,
     "Fission180_MeshCombineFaceGroups": CombineFaceGroupsCommand,
+    "Fission180_MeshShowFaceGroups": DisplayFaceGroupsCommand,
 }
 EDITORS = {
     "Fission180::MeshCreateFaceGroup": _edit(CreateFaceGroupPanel),

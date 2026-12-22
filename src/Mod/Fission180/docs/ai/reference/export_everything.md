@@ -47,24 +47,18 @@ The answer:
 
 ```text
 Exported 5 files to /home/me/fission180/plate-export (3mf, obj, readme, step, stl); no picture (needs the window).
-{
- "folder": "/home/me/fission180/plate-export",
- "files": {
-  "step": {"file": "/home/me/fission180/plate-export/Example.step", "bytes": 6805},
-  "stl": {"file": "/home/me/fission180/plate-export/Example.stl", "bytes": 684},
-  "3mf": {"file": "/home/me/fission180/plate-export/Example.3mf", "bytes": 1116},
-  "obj": {"file": "/home/me/fission180/plate-export/Example.obj", "bytes": 873},
-  "readme": {"file": "/home/me/fission180/plate-export/README.txt", "bytes": 601}
- },
- "bodies": ["Body1"],
- "leaves_out": {
-  "step": ["the timeline (2 steps): the file holds the finished shapes only", "1 sketch"],
-  "stl": ["the timeline (2 steps): the file holds the finished shapes only", "1 sketch"],
-  "3mf": ["the timeline (2 steps): the file holds the finished shapes only", "1 sketch"],
-  "obj": ["the timeline (2 steps): the file holds the finished shapes only", "1 sketch"]
- },
- "seconds": 0.0
-}
+{"folder":"/home/me/fission180/plate-export",
+"files":{"step":{"file":"/home/me/fission180/plate-export/Example.step","bytes":6805},
+"stl":{"file":"/home/me/fission180/plate-export/Example.stl","bytes":684},
+"3mf":{"file":"/home/me/fission180/plate-export/Example.3mf","bytes":1117},
+"obj":{"file":"/home/me/fission180/plate-export/Example.obj","bytes":873},
+"readme":{"file":"/home/me/fission180/plate-export/README.txt","bytes":601}},
+"bodies":["Body1"],
+"leaves_out":{"step":["the timeline (2 steps): the file holds the finished shapes only","1 sketch"],
+"stl":["the timeline (2 steps): the file holds the finished shapes only","1 sketch"],
+"3mf":["the timeline (2 steps): the file holds the finished shapes only","1 sketch"],
+"obj":["the timeline (2 steps): the file holds the finished shapes only","1 sketch"]},
+"seconds":0}
 ```
 
 ## More argument examples

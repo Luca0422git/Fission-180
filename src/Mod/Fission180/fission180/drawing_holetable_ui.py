@@ -4,7 +4,7 @@ looks straight into them), then the origin X and Y are measured from (a corner o
 or any point of the view), then where the table's top left corner goes. The tags appear on
 the view beside the holes; OK keeps it (one undo step)."""
 
-from . import drawing, drawing_annot, drawing_holetable, drawing_ui
+from . import drawing, drawing_annot, drawing_holetable, drawing_tools, drawing_ui, warn
 from .drawing_ui import DrawingPanel, pick_at, view_at
 
 
@@ -19,6 +19,7 @@ class HoleTablePanel(DrawingPanel):
         self.view = None
         self.origin = None
         self.table = None
+        self.size = None
         self.finish_layout()
         self.say("Click the view whose holes the table lists (it looks straight into them).")
 
@@ -43,6 +44,18 @@ class HoleTablePanel(DrawingPanel):
             return True
         if self.origin is None:
             view, name, local = pick_at(self.page, point, self.tolerance(), want_vertex=True)
+            corner = None
+            if not (name or "").startswith("Vertex"):  # (where a rounded corner would be)
+                s = drawing.scale_of(self.view) or 1.0
+                local_here = drawing.page_to_local(self.view, point)
+                corner = drawing_holetable.corner_anchor(
+                    self.view, local_here, 1.5 * self.tolerance() / s
+                )
+            if corner is not None:
+                self.origin = corner
+                self.message.setText("")
+                self.say("Click where the table's top left corner goes.")
+                return True
             if view is None or not drawing.same(view, self.view):
                 self.message.setText("Click a corner (or any point) of the same view.")
                 return True
@@ -51,16 +64,32 @@ class HoleTablePanel(DrawingPanel):
             self.say("Click where the table's top left corner goes.")
             return True
         try:
+            size = drawing_holetable.size_for(self.page, self.view, self.origin)
+            point = drawing_tools.corner_inside(self.page, point, size)  # (on the sheet)
             self.table = drawing_holetable.add_hole_table(self.page, self.view, self.origin, point)
         except drawing.DrawingError as exc:
             self.message.setText(str(exc))
             return True
+        self.clear_overlay()
         rows = drawing_holetable.rows_of(self.table)
         self.say(
             "Hole table with %d hole%s. OK to finish." % (len(rows), "" if len(rows) == 1 else "s")
         )
         self.schedule()
         return True
+
+    def on_move(self, point, event):
+        """The table's outline at the mouse, once it is the table's turn (as the parts list)."""
+        if self._closed or self.origin is None or self.table is not None:
+            return
+        try:
+            if self.size is None:
+                self.size = drawing_holetable.size_for(self.page, self.view, self.origin)
+            self.clear_overlay()
+            x, y = drawing_tools.corner_inside(self.page, point, self.size)
+            self.overlay_rect(x, y, x + self.size[0], y - self.size[1])
+        except Exception as exc:
+            warn("hole table preview: %s" % exc)
 
     def accept(self):
         if self.table is None:

@@ -430,9 +430,9 @@ class CompactAnswers(unittest.TestCase):
         }
         text = bridge_core.compact_json(data)
         self.assertEqual(json.loads(text), data)
-        self.assertIn('"ref": {"type": "plane", "normal": [0, 0, 1], "count": 1}', text)
-        self.assertIn('"bbox_mm": {"min": [0, 0, 0], "max": [60, 40, 10]}', text)
-        self.assertTrue(all(len(line) <= 110 for line in text.splitlines()), text)
+        self.assertIn('"ref":{"type":"plane","normal":[0,0,1],"count":1}', text)
+        self.assertIn('"bbox_mm":{"min":[0,0,0],"max":[60,40,10]}', text)
+        self.assertTrue(all(len(line) <= 200 for line in text.splitlines()), text)
         self.assertEqual(bridge_core.compact_json([]), "[]")
         self.assertEqual(bridge_core.compact_json("é"), '"é"')
 
@@ -498,6 +498,8 @@ class ClaudeExtension(unittest.TestCase):
             )
             self.assertEqual(done.returncode, 0, done.stderr)
             replies = [json.loads(line) for line in done.stdout.decode("utf-8").splitlines()]
+            replies.sort(key=lambda r: r["id"])  # (a quick answer may overtake a slow one)
+            self.assertEqual([r["id"] for r in replies], [1, 2, 3, 4])
             self.assertEqual(replies[0]["result"]["contents"][0]["text"], tool_docs.render())
             self.assertTrue(replies[1]["result"]["prompts"])
             # the documentation tools answer from the extension, with Fission 180 closed

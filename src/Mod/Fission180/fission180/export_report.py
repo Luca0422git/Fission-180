@@ -168,7 +168,7 @@ def _written(doc, key, scope, target, chosen):
     if key == "step":
         written, hidden_comps, _comps = _step_written(doc, scope, target)
         return written, hidden_comps
-    if key in ("iges", "brep"):
+    if key in ("iges", "brep", "sat"):
         return exchange._bodies_of_scope(doc, scope, target), []
     if scope == "component":
         return exchange.mesh_bodies_of(doc, target), []
@@ -261,9 +261,9 @@ def design_facts(doc, objects=None, fmt="step", unit="Millimeter", per_body=Fals
         out["names_lost"] = step_names_lost(doc, scope, target)
     elif key == "iges":
         out["names_lost"] = iges_names_lost(solids)
-    elif key == "brep":
+    elif key in ("brep", "sat"):
         out["names_lost"] = len(solids)  # one compound of solids: no names at all
-    if key == "step":
+    if key in ("step", "3mf"):  # (without the window nobody knows them)
         try:
             import FreeCAD as App
 
@@ -381,7 +381,7 @@ def _parameter_count(doc, steps=None):
         # counted by display name, a design with such a parameter came out one short
         own = [parameters.core.prop_name(name) for name in own]
         container = parameters.container(doc)
-        holder = parameters.core.CONTAINER
+        holder = container.Name if container is not None else parameters.core.CONTAINER
         reference = re.compile(
             r"(?<![A-Za-z0-9_.])(?:<<%s>>|%s)\.([A-Za-z_][A-Za-z0-9_]*)"
             % (re.escape(holder), re.escape(holder))
@@ -538,9 +538,9 @@ def iges_names_lost(solids):
 
 
 def step_names_lost(doc, scope, target):
-    """How many bodies a STEP export does not give back under their own name (opened again
-    in Fission 180 or Fusion they are Body1, Body2 ... in their component; a single body at
-    the design's root keeps its name). Follows exchange._mirror_document and
+    """How many bodies a STEP export does not give back under their own name: the file names
+    every body (step_names.py), so only a second body of the same name in a component is
+    numbered (and Fusion may show Body1, Body2 anyway: its forum). Follows exchange._mirror_document and
     exchange_core.body_labels, the code that writes and reads the file."""
     from . import exchange
     from . import exchange_core as xcore
@@ -550,7 +550,8 @@ def step_names_lost(doc, scope, target):
     lost = [0]
 
     def count(body_list, at_root, part_name):
-        labels = xcore.body_labels(len(body_list), at_root, part_name)
+        own = [body.Label for body in body_list]
+        labels = xcore.body_labels(len(body_list), at_root, part_name, own)
         lost[0] += sum(1 for body, label in zip(body_list, labels) if body.Label != label)
 
     def unit(plan, at_root, as_top_part=False):
@@ -714,6 +715,7 @@ def drawing_facts(page, which="all"):
             "tables": tables,
             "curves": curves,
             "hatching": hatched,
+            "logo": 1 if (drawing.layout_of(page) or {}).get("logo") else 0,
             "texts": texts,
         }
     )
@@ -759,9 +761,9 @@ def _hatched(view):
     from . import drawing
 
     if drawing.is_section(view):
-        return (
-            view.TypeId == drawing.SECTION and drawing._get(view, "CutSurfaceDisplay", "") != "Hide"
-        )
+        from . import drawing_cut
+
+        return drawing_cut.hatched(view)
     try:
         return bool(drawing.has_breakout(view))
     except Exception:
@@ -781,11 +783,14 @@ def _closed_and_manifold(mesh):
         return False
 
 
-def mesh_import_facts(path, mesh, unit=None):
-    """What is wrong with or left out of a mesh file brought in by Insert Mesh."""
+def mesh_import_facts(path, mesh, unit=None, checked=None):
+    """What is wrong with or left out of a mesh file brought in by Insert Mesh. `checked`: what
+    the background check of a big mesh found (mesh.checked)."""
     out = {}
     try:
-        if mesh.CountFacets <= MAX_TOPOLOGY_FACETS:
+        if checked is not None:
+            out["open_edges"], out["non_manifold"] = checked["open_edges"], checked["crowded"]
+        elif mesh.CountFacets <= MAX_TOPOLOGY_FACETS:
             if _closed_and_manifold(mesh):
                 single, many = 0, 0
             else:
@@ -805,7 +810,7 @@ def mesh_import_facts(path, mesh, unit=None):
     try:
         from . import insert
 
-        known = insert.facts_of_3mf(path) if ext == ".3mf" else None
+        known = insert.facts_of_3mf(path) if ext in insert.OWN_READERS else None
         if known is not None:  # (read by Insert Mesh just now)
             out.update({k: known[k] for k in ("objects", "colours", "file_unit")})
         elif ext == ".3mf":
@@ -828,8 +833,8 @@ def mesh_import_facts(path, mesh, unit=None):
     return out
 
 
-def mesh_import_items(path, mesh, unit=None):
-    found = core.mesh_items(mesh_import_facts(path, mesh, unit))
+def mesh_import_items(path, mesh, unit=None, checked=None):
+    found = core.mesh_items(mesh_import_facts(path, mesh, unit, checked))
     try:  # what read_mesh put right in this very file (corners that are no numbers, cut short)
         from . import insert
 
@@ -885,7 +890,7 @@ def piece_notes(pieces, notes):
     keeps the count): it is the slow part of reading a big file."""
     if notes is None:
         return
-    for shape, _colours, surface in pieces:
+    for shape, _colours, surface in (p[:3] for p in pieces):
         try:
             if surface:
                 notes["sewn"] = notes.get("sewn", 0) + 1

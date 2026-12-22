@@ -11,25 +11,27 @@ The SURFACE tab's Fillet, Chamfer, Press Pull, Delete and Merge on a surface bod
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `kind` (required) | `chamfer` \| `delete_face` \| `fillet` \| `merge` \| `press_pull` |  |  |  |  |
 | `body` | string |  |  |  | the surface body (default: the active body) |
 | `edges` | object |  |  |  | fillet / chamfer: the edges (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `faces` | object |  |  |  | press_pull / delete_face / merge: the faces (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
-| `radius` | number or string |  | `1` | > 0 | fillet: mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `radius` | number or string |  | `1` | > 0 | fillet: mm |
 | `radius_type` | `constant` \| `chord` \| `variable` |  | `"constant"` |  |  |
-| `radius2` | number or string |  |  | > 0 | fillet, variable: the end radius (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `radius2` | number or string |  |  | > 0 | fillet, variable: the end radius (mm) |
 | `tangent_chain` | boolean |  | `true` |  | take the edges tangent to them too |
 | `chamfer_type` | `equal` \| `two` \| `angle` |  | `"equal"` |  |  |
-| `distance` | number or string |  |  |  | chamfer: mm (above 0); press_pull: mm, + pulls, - pushes A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `distance2` | number or string |  |  | > 0 | chamfer two: the second distance (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance` | number or string |  |  |  | chamfer: mm (above 0); press_pull: mm, + pulls, - pushes |
+| `distance2` | number or string |  |  | > 0 | chamfer two: the second distance (mm) |
 | `angle` | number | deg |  | > 0, <= 89.999 | chamfer angle: degrees |
 | `flip` | boolean |  | `false` |  | chamfer: swap the two faces' distances |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 

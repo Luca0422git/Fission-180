@@ -146,5 +146,88 @@ class TextTests(unittest.TestCase):
         self.assertIn("H7", dc.validate({"tolerance": "Fit", "fit": "H7"}))
 
 
+
+class DocumentTests(unittest.TestCase):
+    """The drawing's own settings (drawing_settings.py) and a dimension's before them."""
+
+    def said(self, value, kind="Distance", units="mm", data=None, **document):
+        return dc.texts(value, kind, units, data or {}, document)["main"]
+
+    def test_nothing_set_is_as_before(self):
+        self.assertEqual(self.said(12.5), "12.5")
+        self.assertEqual(self.said(25.4, units="in"), "1")
+
+    def test_precision_and_zeros(self):
+        self.assertEqual(self.said(10, linear="0.123"), "10")
+        self.assertEqual(self.said(10, linear="0.123", trailing=True), "10.000")
+        self.assertEqual(self.said(12.3456, linear="0.1"), "12.3")
+        self.assertEqual(self.said(0.5, leading=False), ".5")
+        self.assertEqual(self.said(-0.5, leading=False), "-.5")
+        self.assertEqual(self.said(0, leading=False), "0")
+        self.assertEqual(self.said(100, linear="0"), "100")
+
+    def test_a_dimensions_own_go_first(self):
+        self.assertEqual(self.said(10, data={"precision": "0.12"}, linear="0"), "10.00")
+        self.assertEqual(self.said(10, data={"trailing": "Hide", "precision": "0.12"}), "10")
+        self.assertEqual(self.said(25.4, data={"alternate": "Hide"}, alternate=True), "25.4")
+        self.assertEqual(self.said(25.4, data={"alternate": "Show"}), "25.4 [1]")
+
+    def test_two_units(self):
+        self.assertEqual(self.said(12.7, units="in", alternate=True), "0.5 [12.7]")
+        self.assertEqual(self.said(12.7, alternate=True, units_shown=True), "12.7 mm [0.5 in]")
+        self.assertEqual(self.said(20, "Diameter", alternate=True), "\u230020 [\u23000.787]")
+        limits = {"tolerance": "Limits", "upper": 0.1, "lower": -0.1}
+        got = self.said(25.4, data=limits, alternate=True)
+        self.assertEqual(got, "25.5 [1.004]\n25.3 [0.996]")
+        self.assertEqual(self.said(25.4, data={"override": "SEE A"}, alternate=True), "SEE A")
+
+    def test_angles(self):
+        self.assertEqual(self.said(45, "Angle", angular="0.1", trailing=True), "45.0\u00b0")
+        self.assertEqual(self.said(45, "Angle", alternate=True, units_shown=True), "45\u00b0")
+
+
+    def test_fractions_of_an_inch(self):
+        inch = 25.4
+        for value, step, want in (
+            (1.375, "1/16", "1 3/8"),
+            (0.3125, "1/16", "5/16"),
+            (2.0, "1/64", "2"),
+            (0.0, "1/8", "0"),
+            (1.97, "1/16", "2"),  # (31.52 sixteenths: 32)
+            (1.95, "1/16", "1 15/16"),  # (31.2: 31)
+            (0.999, "1/16", "1"),
+        ):
+            self.assertEqual(dc.fraction(value * inch, step), want)
+        said = self.said(34.925, units="in", fraction="1/16", alternate=True, units_shown=True)
+        self.assertEqual(said, "1 3/8 in [34.92 mm]")
+        self.assertEqual(self.said(34.925, units="mm", fraction="1/16"), "34.92")
+        own = {"precision": "0.123"}
+        self.assertEqual(self.said(34.925, units="in", data=own, fraction="1/16"), "1.375")
+        self.assertEqual(self.said(12.7, "Radius", units="in", fraction="1/8"), "R1/2")
+
+
+class TextInItsLine(unittest.TestCase):
+    """What the PDFs showed (3.5 mm text, 3.5 mm arrows): the line is broken for the text where
+    that was readable, the text goes beside it where the line ran through it."""
+
+    def fits(self, length, along, wide, off=0.0):
+        return dc.text_fits_line(length, off, along, wide, 3.5, 3.5)
+
+    def test_level(self):
+        self.assertFalse(self.fits(16.5, (1.0, 0.0), 6.9))
+        self.assertTrue(self.fits(18.0, (1.0, 0.0), 6.9))
+        self.assertFalse(self.fits(21.0, (1.0, 0.0), 11.5))
+        self.assertTrue(self.fits(22.5, (1.0, 0.0), 11.5))
+
+    def test_upright(self):
+        self.assertFalse(self.fits(12.7, (0.0, 1.0), 6.9))
+        self.assertFalse(self.fits(16.5, (0.0, 1.0), 6.9))
+        self.assertTrue(self.fits(19.5, (0.0, -1.0), 11.5))
+
+    def test_text_moved_to_an_end(self):
+        self.assertTrue(self.fits(76.2, (1.0, 0.0), 6.9, 20.0))
+        self.assertFalse(self.fits(76.2, (1.0, 0.0), 6.9, 45.0))
+
+
 if __name__ == "__main__":
     unittest.main()

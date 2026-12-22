@@ -49,6 +49,13 @@ QUESTIONS = (
     ("two gears meshing centre distance", "recipes/gear-pair.md"),
     ("bolt circle flange holes", "recipes/flange-bolt-pattern.md"),
     ("hex bolt with a modeled thread", "recipes/threaded-fastener.md"),
+    ("3D printed thread clearance", "recipes/jar-with-screw-lid.md"),
+    ("jar with a screw lid", "recipes/jar-with-screw-lid.md"),
+    ("printed thread fit tolerance", "recipes/jar-with-screw-lid.md"),
+    ("looser fit thread printing", "recipes/jar-with-screw-lid.md"),
+    ("play between screw and nut 3D printing", "recipes/jar-with-screw-lid.md"),
+    ("hinge with knuckles and a pin", "recipes/hinge-with-pin.md"),
+    ("lid that swings open", "recipes/hinge-with-pin.md"),
     ("snap fit hook cantilever", "recipes/snap-fit.md"),
     ("sheet metal bracket bends", "recipes/sheet-like-part.md"),
     ("knob with grip grooves", "recipes/revolved-knob.md"),
@@ -165,7 +172,31 @@ class Search(unittest.TestCase):
         self.assertIn("Nothing in the documentation matches", text)
         text, failed = docs_core.tool_answer("docs_search", {"query": "fillet"}, lib=LIB)
         self.assertFalse(failed)
-        json.loads(text[text.index("{") :])
+        self.assertIn("reference/fillet.md", text)
+        self.assertLess(len(text), 3500)  # (was 5,000: each address stood there three times)
+        self.assertNotIn("<!--", text)
+
+    def test_docs_read_is_for_the_reader(self):
+        """(blind round 2) No "expect" of our tests, no column of proofs, links short, and a
+        first page of a long document under 7,000 characters (it was 13,414)."""
+        text, _bad = docs_core.tool_answer("docs_read", {"path": "recipes/bracket.md"}, lib=LIB)
+        self.assertNotIn("expect", text)
+        self.assertNotIn("](fission180://docs/", text)
+        blocks = docs_core.call_blocks(text)
+        whole = docs_core.call_blocks(LIB.doc("recipes/bracket.md").text)
+        self.assertEqual(
+            [[{"tool": c["tool"], "args": c.get("args", {})} for c in b] for _l, b in whole],
+            [[{"tool": c["tool"], "args": c.get("args", {})} for c in b] for _l, b in blocks],
+        )
+        table = "\n".join(
+            ["| # | Fusion | Proof |", "|---|---|---|", "| 1 | a \\| b | `x_check.py` |", "end"]
+        )
+        self.assertEqual(
+            docs_core.served(table), "| # | Fusion |\n|---|---|\n| 1 | a \\| b |\nend"
+        )
+        for path in ("user/parity/hole-thread.md", "recipes/reverse-engineer.md"):
+            text, _bad = docs_core.tool_answer("docs_read", {"path": path}, lib=LIB)
+            self.assertLess(len(text), 9000, path)
 
 
 class Read(unittest.TestCase):
@@ -226,6 +257,19 @@ class Examples(unittest.TestCase):
         self.assertTrue(tagged)
         ranked = docs_core.examples("flange bolt circle", limit=3, lib=LIB)["results"]
         self.assertEqual(ranked[0]["id"], "flange-bolt-pattern")
+        for asked, best in (  # (blind round 1: ten long hits, none of them the part asked for)
+            ("flat plate long wide thick needs hole every corner", "plate-corner-holes"),
+            ("something for my desk to put pens in 3D printer", "pen-cup"),
+            ("plastic cover circuit board posts screw", "one-part-cover"),
+            ("box with a lid", "enclosure-with-lid"),
+            ("bolt circle flange", "flange-bolt-pattern"),
+        ):
+            found = docs_core.examples(asked, lib=LIB)["results"]
+            self.assertEqual(found[0]["id"], best, asked)
+            text, _failed = docs_core.tool_answer("examples_search", {"query": asked}, lib=LIB)
+            self.assertLess(len(text), 1500, asked)
+            self.assertLessEqual(text.count("\n- "), 3)
+            self.assertIn("recipes/%s.md" % best, text.split("\n")[1])
         text, failed = docs_core.tool_answer("examples_search", {"query": "zzqqxx"}, lib=LIB)
         self.assertFalse(failed)
         self.assertIn("No example matches", text)
@@ -255,6 +299,16 @@ class Accuracy(unittest.TestCase):
                     problems = catalog.validate(tool, call.get("args", {}))
                     if problems and not expect.get("error"):
                         bad.append((doc.rel, line, tool, problems))
+                    if tool != "run_steps" or expect.get("error"):
+                        continue
+                    # the steps inside too: the pen cup gave fillet and shell a name, which
+                    # they do not take (blind round 2)
+                    for step in call.get("args", {}).get("steps") or []:
+                        # (as run_steps checks them: a line of a chain may have formulas)
+                        given = step.get("args", {})
+                        problems = catalog.spellings.check(step["tool"], given, catalog.validate)[1]
+                        if problems:
+                            bad.append((doc.rel, line, "run_steps: " + step["tool"], problems))
         self.assertEqual(bad, [])
         self.assertGreater(total, 250)
 
@@ -283,6 +337,8 @@ class Accuracy(unittest.TestCase):
             "gear-pair",
             "flange-bolt-pattern",
             "threaded-fastener",
+            "jar-with-screw-lid",
+            "hinge-with-pin",
             "snap-fit",
             "sheet-like-part",
             "revolved-knob",

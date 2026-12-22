@@ -144,3 +144,28 @@ def axes_meet(p, u, q, v):
     t = (b * e - c * d) / den
     s = (a * e - b * d) / den
     return tuple((p[k] + u[k] * t + q[k] + v[k] * s) / 2.0 for k in range(3))
+
+
+def fold_lines(bends, tol=1e-3):
+    """The fold line each bend lies on, numbered from 1 in the order they come: one bend that a
+    cut-out interrupts is several pieces on one line (one stroke of the press brake)."""
+    lines, numbers = [], []
+    for bend in bends:
+        a, b = [tuple(p) for p in bend["centre"]]
+        way = _unit(_sub(b, a))
+        found = None
+        for number, (first, p, u) in enumerate(lines, 1):
+            if (
+                bool(first.get("up")) == bool(bend.get("up"))
+                and abs(float(first.get("angle", 0)) - float(bend.get("angle", 0))) < 1e-3
+                and abs(float(first.get("radius", 0)) - float(bend.get("radius", 0))) < 1e-3
+                and abs(_cross(u, way)) < 1e-6
+                and abs(_cross(u, _sub(a, p))) < tol
+            ):
+                found = number
+                break
+        if found is None:
+            lines.append((bend, a, way))
+            found = len(lines)
+        numbers.append(found)
+    return numbers

@@ -28,7 +28,10 @@ SOURCES = ("analytic", "baseline-freecad-1.1.4", "fusion")
 
 # op -> (required keys, optional keys)
 STEP_KEYS = {
-    "sketch": ({"id", "geometry"}, {"plane", "face", "on", "auto_project", "offset", "comment"}),
+    "sketch": (
+        {"id", "geometry"},
+        {"plane", "face", "on", "auto_project", "offset", "dimensions", "comment"},
+    ),
     "extrude": (
         {"id"},
         {
@@ -76,7 +79,7 @@ STEP_KEYS = {
         {"id", "distance"},
         {"faces", "edges", "fillet_face", "offset_face", "comment"},  # (offset_face: wave 8)
     ),
-    "parameter": ({"name", "value"}, {"unit", "comment"}),
+    "parameter": ({"name", "value"}, {"unit", "comment", "several", "names"}),
     "edit": ({"target"}, {"set", "constraint", "value", "expressions", "comment"}),
     "check": ({"expect"}, {"comment"}),
     # SKETCH tab tools (golden/sketch_ops.py)
@@ -145,7 +148,7 @@ def _fail(where, msg):
 # The step language's rules (fission180/ai/ops/step_rules.py): a model or a step that says
 # "rules": N builds with them; one that says nothing with rules 1, as it always did. Only a
 # NEW model asks for newer rules: an existing one must keep building what it built.
-RULES_MAX = 8
+RULES_MAX = 12
 
 
 def _check_rules(where, value):
@@ -244,9 +247,13 @@ def _check_geometry(where, geometry):
 
 
 def _check_ref(where, spec):
-    """An object a Fusion field picks: {"plane": "XY"}, {"face": selector} or {"step": id}."""
-    if not isinstance(spec, dict) or len(set(spec) & {"plane", "face", "step"}) != 1:
-        _fail(where, "must be {'plane': 'XY'}, {'face': selector} or {'step': id}")
+    """An object a Fusion field picks: {"plane": "XY"}, {"face": selector}, {"construct": id}
+    or {"step": id}."""
+    keys = {"plane", "face", "construct", "step"}
+    if not isinstance(spec, dict) or len(set(spec) & keys) != 1:
+        _fail(
+            where, "must be {'plane': 'XY'}, {'face': selector}, {'construct': id} or {'step': id}"
+        )
     if "plane" in spec and spec["plane"] not in PLANES:
         _fail(where, "'plane' must be one of %s" % (PLANES,))
 
@@ -364,6 +371,8 @@ def validate(model):
                 )
             if "plane" in step and step["plane"] not in PLANES:
                 _fail(here, "'plane' must be one of %s" % (PLANES,))
+            if step.get("dimensions", "none") not in ("sizes", "origin", "none"):
+                _fail(here, "'dimensions' must be sizes, origin or none")
             if step.get("auto_project") and "face" not in step:
                 _fail(here, "'auto_project' projects the edges of the sketch's 'face'")
             _check_geometry(here, step["geometry"])
@@ -485,7 +494,7 @@ STEP_KEYS["emboss"] = (
     {"id", "sketch", "faces"},
     {"depth", "effect", "h", "v", "angle", "tangent_chain", "comment"},
 )
-STEP_KEYS["hole_at"] = ({"id", "face", "at"}, {"references"} | _HOLE_OPTION_KEYS)
+STEP_KEYS["hole_at"] = ({"id", "face", "at"}, {"references", "concentric"} | _HOLE_OPTION_KEYS)
 STEP_KEYS["hole_points"] = ({"id", "sketch"}, set(_HOLE_OPTION_KEYS))
 STEP_KEYS["thread"] = (
     {"id", "faces"},
@@ -500,6 +509,7 @@ STEP_KEYS["thread"] = (
         "length",
         "offset",
         "from_end",
+        "clearance",
         "comment",
     },
 )
@@ -638,12 +648,12 @@ STEP_KEYS["sf_shell"] = (
     {"faces", "body", "inside", "outside", "direction", "shell_type", "comment"},
 )
 STEP_KEYS["sf_shell_edit"] = ({"target", "set"}, {"comment"})
-STEP_KEYS["sf_draft"] = ({"id", "plane", "faces"}, {"angle", "flip", "comment"})
+STEP_KEYS["sf_draft"] = ({"id", "plane", "faces"}, {"angle", "angle_mode", "flip", "comment"})
 STEP_KEYS["sf_draft_edit"] = ({"target", "set"}, {"comment"})
 STEP_KEYS["sf_scale"] = ({"id"}, {"factor", "factors", "point", "comment"})
 STEP_KEYS["sf_scale_edit"] = ({"target", "set"}, {"comment"})
 SHELL_EDIT = {"inside", "outside", "direction", "shell_type"}
-DRAFT_EDIT = {"angle", "flip"}
+DRAFT_EDIT = {"angle", "angle_mode", "flip"}
 SCALE_EDIT = {"factor", "factors"}
 
 
@@ -899,9 +909,14 @@ STEP_KEYS["interference_expect"] = (
     {"include_coincident", "volume", "pairs", "comment"},
 )
 INSPECT_REF_KEYS = ("plane", "axis", "origin", "face", "edge", "vertex", "construct")
+INSPECT_SKETCH_REF = ({"sketch", "curve"}, {"sketch", "at"})  # a sketch's line, a point of it
 
 
 def _check_inspect_ref(here, spec, seen):
+    if isinstance(spec, dict) and set(spec) in INSPECT_SKETCH_REF:
+        if seen.get(spec["sketch"]) != "sketch":
+            _fail(here, "'sketch' must name an earlier sketch step")
+        return
     if not isinstance(spec, dict) or len(spec) != 1 or not set(spec) <= set(INSPECT_REF_KEYS):
         _fail(here, "a pick is one of %s" % (INSPECT_REF_KEYS,))
     if "plane" in spec and spec["plane"] not in PLANES:
@@ -992,6 +1007,7 @@ def validate(model):  # noqa: F811  (adds the CONSTRUCT / INSPECT checks)
 _PRIMITIVE_OPTIONS = {
     "x",
     "y",
+    "offset",
     "sx",
     "sy",
     "length",
@@ -1037,6 +1053,9 @@ def _check_primitive_plane(here, step):
     if isinstance(plane, str):
         if plane not in PLANES:
             _fail(here, "'plane' must be XY, XZ, YZ or {'face': selector}")
+    elif isinstance(plane, dict) and set(plane) == {"construct"}:  # (a construction plane)
+        if not isinstance(plane["construct"], str):
+            _fail(here, "'construct' is the id of a construction plane step")
     elif not isinstance(plane, dict) or set(plane) != {"face"}:
         _fail(here, "'plane' must be XY, XZ, YZ or {'face': selector}")
 
@@ -1154,7 +1173,10 @@ def validate(model):  # noqa: F811  (adds the primitive / coil / pipe checks)
 
 # -- Fusion Sweep / Loft / Rib / Web (golden/sweep_loft_ops.py; fission180/sweep.py, loft.py,
 # rib.py, the same code as their dialogs) ------------------------------------------------------
-STEP_KEYS["sf_curves"] = ({"id", "plane", "curves"}, {"offset", "comment"})
+STEP_KEYS["sf_curves"] = (
+    {"id", "curves"},
+    {"plane", "face", "on", "offset", "dimensions", "comment"},
+)
 STEP_KEYS["sf_sweep"] = (
     {"id", "path"},
     {
@@ -1170,6 +1192,7 @@ STEP_KEYS["sf_sweep"] = (
         "twist",
         "orientation",
         "scaling",
+        "rail_extent",
         "operation",
         "comment",
     },
@@ -1184,12 +1207,14 @@ SWEEP_SET = {
     "twist",
     "orientation",
     "scaling",
+    "rail_extent",
     "operation",
 }
 SWEEP_CHOICES = {
     "type": ("single", "rail", "surface"),
     "orientation": ("perpendicular", "parallel"),
     "scaling": ("scale", "stretch", "none"),
+    "rail_extent": ("perpendicular", "full"),
     "operation": ("auto", "join", "cut", "intersect", "new_body"),
 }
 CURVE_SKETCHES = ("sketch", "sf_curves")
@@ -1230,7 +1255,10 @@ def _check_sweep_loft_steps(model):
         here = "%s.steps[%d]" % (where, i)
         op = step["op"]
         if op == "sf_curves":
-            if step["plane"] not in PLANES:
+            given = {k for k in ("plane", "face", "on") if k in step}
+            if len(given) != 1 and given != {"plane", "face"}:
+                _fail(here, "sf_curves needs 'plane', 'face' or 'on', or 'plane' with 'face'")
+            if "plane" in step and step["plane"] not in PLANES:
                 _fail(here, "'plane' must be one of %s" % (PLANES,))
             if not isinstance(step["curves"], list) or not step["curves"]:
                 _fail(here, "'curves' is a non-empty list")
@@ -1302,10 +1330,11 @@ LOFT_END_KEYS = {
 }
 STEP_KEYS["sf_loft"] = (
     {"id", "profiles"},
-    {"rails", "centerline", "guide", "closed", "merge", "operation", "comment"} | LOFT_END_KEYS,
+    {"rails", "centerline", "guide", "closed", "merge", "operation", "comment", "start_points"}
+    | LOFT_END_KEYS,
 )
 STEP_KEYS["sf_loft_edit"] = ({"target", "set"}, {"comment"})
-LOFT_SET = {"guide", "closed", "merge", "operation"} | LOFT_END_KEYS
+LOFT_SET = {"guide", "closed", "merge", "operation", "start_points"} | LOFT_END_KEYS
 STEP_KEYS["sf_rib"] = (
     {"id", "curves"},
     {
@@ -1353,6 +1382,9 @@ def _check_loft_options(here, options):
         _fail(here, "'closed' is true or false")
     if "merge" in options and not isinstance(options["merge"], bool):
         _fail(here, "'merge' (Tangent Edges Merge) is true or false")
+    for spot in options.get("start_points") or []:
+        if spot is not None and (not isinstance(spot, list) or len(spot) not in (2, 3)):
+            _fail(here, "'start_points' lists [x, y], [x, y, z] or null, one per profile")
     for end in ("start", "end"):
         condition = options.get(end + "_condition", "free")
         if condition not in LOFT_CONDITIONS:
@@ -1476,6 +1508,8 @@ STEP_KEYS["extrude"][1].add("bodies")
 STEP_KEYS["extrude"][1].update({"extend", "extend2", "object_offset", "object_offset2"})
 # Objects To Cut for Revolve, Sweep and Loft ("auto" or step ids, as for Extrude)
 for _op in ("sf_revolve", "sf_sweep", "sf_loft"):
+    STEP_KEYS[_op][1].add("bodies")
+for _op in ("hole", "hole_at", "hole_points"):  # (left out: the hole's own body only)
     STEP_KEYS[_op][1].add("bodies")
 # A sweep's value fields take a parameter or a formula: {"distance": "share", ...}
 STEP_KEYS["sf_sweep"][1].add("expressions")
@@ -1772,7 +1806,7 @@ def _check_fillet2_steps(model):
 # Whole components (golden/component_ops.py; fission180/components.py, component_move.py,
 # instances.py, component_pattern.py: the same code as their dialogs). components-2.
 _COMPONENT_MOVE_KEYS = {"move_type", "dx", "dy", "dz", "rx", "ry", "rz", "pivot", "axis", "angle"}
-STEP_KEYS["components_from_bodies"] = ({"id", "bodies"}, {"label", "comment"})
+STEP_KEYS["components_from_bodies"] = ({"id", "bodies"}, {"label", "parent", "comment"})
 STEP_KEYS["component_move"] = (
     {"id", "components"},
     _COMPONENT_MOVE_KEYS | {"capture", "comment"},
@@ -1868,6 +1902,7 @@ from . import plastic_schema  # noqa: E402,F401  (PLASTIC: rules, Boss, Rest)
 from . import plastic2_schema  # noqa: E402,F401  (PLASTIC: Snap Fit, Lip)
 from . import surface3_schema  # noqa: E402,F401  (SURFACE part 3)
 from . import export_schema  # noqa: E402,F401  (export report checks; it wraps validate)
+
 # Fillet / Chamfer live picture on the exact result (live_checks.py)
 STEP_KEYS["live_blend_expect"] = ({"target"}, {"tol", "sizes", "min_points", "comment"})
 # Sketch Offset made as OK does, checked, its dimension changed (offset_checks.py)

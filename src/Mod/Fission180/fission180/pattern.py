@@ -237,7 +237,7 @@ def _line_of_datum(obj):
     if obj.TypeId == "App::Line":
         base, x, _z = _datum_frame(obj)
         return base, x
-    if obj.TypeId == "Part::DatumLine":
+    if obj.TypeId in ("PartDesign::Line", "Part::DatumLine"):
         # the line through its placement along its Z: exact (its shape is a line 1e100
         # long, whose start lost the point's place: z 7 came back as -4e84)
         base, _x, z = _datum_frame(obj)
@@ -251,8 +251,10 @@ def _line_of_datum(obj):
 
 
 def _plane_of_datum(obj):
-    if obj.TypeId in ("App::Plane", "Part::DatumPlane"):
-        base, _x, z = _datum_frame(obj)  # (a Part datum plane's shape is 1e100 wide)
+    if obj.TypeId in ("App::Plane", "PartDesign::Plane", "Part::DatumPlane"):
+        # (a construction plane's shape is 1e100 wide: the middle of one that is not square to
+        # the axes came out 1e84 off, and the mirrored part with it, 2026-12-22)
+        base, _x, z = _datum_frame(obj)
         return base, z
     faces = obj.Shape.Faces if not obj.Shape.isNull() else []
     if faces:
@@ -542,12 +544,13 @@ def quantity_formulas(options):
 
 def adjusts(options):
     """True when Compute Option Adjust has something to compute again: a pattern of
-    features with an extrude among them (other features' copies are identical anyway)."""
+    features with one among them that ends elsewhere at another place (an extrude, a hole or a
+    revolve To Object: pattern_adjust.runner; other features' copies are identical anyway)."""
     if options.get("compute") != "adjust" or options.get("pattern_type") != "features":
         return False
     from . import pattern_adjust
 
-    return any(pattern_adjust.extrude_spec(f) is not None for f in _features(options))
+    return any(pattern_adjust.runner(f) is not None for f in _features(options))
 
 
 def implementation(kind, options):
@@ -563,6 +566,8 @@ def implementation(kind, options):
     kind_type = options["pattern_type"]
     if kind_type == "faces":
         return "engine"
+    if options.get("crowded"):
+        return "engine"  # (the dialog: only Fission 180's can wait for OK, pattern_light.crowded)
     used = {"rectangular": ("direction", "direction2"), "circular": ("axis",), "mirror": ("plane",)}
     if any(not option_frame(options, key).isIdentity() for key in used.get(kind, ())):
         return "engine"  # FreeCAD's own read another body's reference as if it were this one's
@@ -671,6 +676,10 @@ def check(kind, options):
         from . import component_pattern
 
         component_pattern.check(kind, options)
+    elif ptype == "construction":  # construct_pattern.py
+        from . import construct_pattern
+
+        construct_pattern.check(kind, options)
     else:
         raise PatternError("Unknown pattern type %r." % ptype)
     core.check_total(total_instances(kind, options))
@@ -703,11 +712,7 @@ def check(kind, options):
         if int(options["quantity"]) < 1:
             raise PatternError("The quantity must be at least 1.")
         core.check_distance(options["quantity"], options["distance"])
-        start = options.get("start_point")
-        if start is not None and not (-1e-9 <= float(start) <= 1.0 + 1e-9):
-            raise PatternError(
-                "The start point is a share of the path: 0 (its start) to 1 (its end)."
-            )
+        _check_start(options.get("start_point"))
     else:
         raise PatternError("Unknown pattern %r." % kind)
     if options.get("compute", "optimized") not in ("optimized", "identical", "adjust"):
@@ -732,6 +737,13 @@ def build(kind, options, feature=None, name=None):
         from . import component_pattern
 
         return component_pattern.build(kind, options, feature, name)
+    if options["pattern_type"] == "construction":
+        from . import construct_pattern
+
+        return construct_pattern.build(kind, options, feature, name)
+    if feature is not None and _is_construction_pattern(feature):
+        remove(feature)  # the copies were planes, axes or points
+        feature = None
     if feature is not None and _is_component_pattern(feature):
         remove(feature)  # the copies were instances of a component
         feature = None
@@ -1196,6 +1208,11 @@ def remove(feature):
 
         component_pattern.remove(feature)
         return
+    if _is_construction_pattern(feature):
+        from . import construct_pattern
+
+        construct_pattern.remove(feature)
+        return
     from . import modify_bodies
 
     modify_bodies.remove_all(feature)
@@ -1437,7 +1454,8 @@ def _native_circular(obj, options):
         else:
             _signed(obj, "Reversed", formula, angle < 0)
             _set(obj, "Angle", min(abs(angle), 360.0))
-            _expr(obj, "Angle", ("abs(%s)" % formula) if formula else "")
+            # (a parameter may give more than the 360 the dialog takes: once round is the most)
+            _expr(obj, "Angle", ("min(abs(%s); 360 deg)" % formula) if formula else "")
         _expr(obj, "Offset", "")
         _expr(obj, "Spacings", "")
         _set_list(obj, "Spacings", [core.SENTINEL] * (occurrences - 1))
@@ -1449,7 +1467,8 @@ def _native_circular(obj, options):
     _expr(obj, "Angle", "")
     if quantity > 1:
         _set(obj, "Offset", step)
-        _expr(obj, "Offset", ("abs(%s) / %d" % (formula, quantity - 1)) if formula else "")
+        turn = "min(abs(%s); 360 deg) / %d" % (formula, quantity - 1)
+        _expr(obj, "Offset", turn if formula else "")
         if formula:
             _expr(obj, "Spacings", _symmetric_list_expression(quantity, "Offset"))
         else:
@@ -1633,21 +1652,30 @@ def _surface_join(obj, base):
 
 
 def _adjusted(obj, base_shape, moves):
-    """Compute Option Adjust: every extrude built again at each copy (pattern_adjust.py),
-    the other features' copies identical."""
+    """Compute Option Adjust: every feature that ends elsewhere there built again at each copy
+    (pattern_adjust.py), a fillet or chamfer of theirs put on it, the other features' copies
+    identical."""
     from . import pattern_adjust
 
-    per_copy = []
+    per_copy, runs, copies, blends = [], [], [], []
     for feature in in_timeline_order(list(obj.Originals)):
         if not alive(feature) or _suppressed(feature):
             continue
         tools = pattern_adjust.adjusted_tools(feature, moves, base_shape)
         if tools is not None:
             per_copy += tools
+            runs.append((feature, pattern_adjust.runner(feature)))
+            copies.append([tool for tool, _how in tools])
+            continue
+        plan = pattern_adjust.blend_plan(feature, runs, base_shape) if moves else None
+        if plan is not None:
+            blends.append((feature, plan))
             continue
         for tool, how in feature_tools(feature):
             per_copy += [(_moved(tool, move), how) for move in moves]
     result = pattern_adjust.apply_adjusted(base_shape, per_copy, refine=obj.Refine)
+    for feature, plan in blends:
+        result = pattern_adjust.blended(result, base_shape, feature, plan, copies)
     if result.isNull() or not result.Solids:
         raise PatternError("The pattern leaves no solid.")
     solids = result.Solids
@@ -1695,7 +1723,12 @@ def _update_engine(obj, kind, options):
     _enum_set(obj, "Orientation", options["orientation"])
     _enum_set(obj, "ComputeOption", options.get("compute", "optimized"))
     start = options.get("start_point")
+    formula = _formula(options, "start_point", obj.Document) if kind == "path" else ""
+    if not formula:
+        _expr(obj, "StartPoint", "")  # (first: a bound one puts its old value back)
     _set(obj, "StartPoint", -1.0 if start is None else float(start))
+    if formula:
+        _expr(obj, "StartPoint", formula)
     tolerance = float(options.get("stitch_tolerance", 1.0) or 1.0)
     if (
         "StitchTolerance" in obj.PropertiesList
@@ -1728,10 +1761,54 @@ def _update_engine(obj, kind, options):
     _set_suppressed(obj, options)
 
 
-def _set_suppressed(obj, options):
+def layout(kind, options):
+    """How the copies are numbered: what pattern_core.same_copies takes."""
+    quantity = max(1, int(options["quantity"]))
+    if kind == "circular":
+        both = "symmetric" if options["circular_type"] == "symmetric" else "one"
+        return (quantity, both, 1, "one")
+    second = kind == "rectangular" and options.get("direction2") is not None
+    return (
+        quantity,
+        options["direction_type"],
+        max(1, int(options["quantity2"])) if second else 1,
+        options["direction_type2"] if second else "one",
+    )
+
+
+def left_out(kind, options):
+    """The copies left out, by their numbers now: the same copies when a quantity or a
+    direction's type has changed since they were clicked. Keeps `options` up to date."""
     wanted = [int(i) for i in options.get("suppressed") or []]
+    now = layout(kind, options)
+    before = options.get("suppressed_in")
+    if wanted and before and tuple(before) != now:
+        wanted = core.same_copies(wanted, before, now)
+        options["suppressed"] = wanted
+    options["suppressed_in"] = now
+    return wanted
+
+
+def _suppressed_in(obj):
+    """The layout the step's SuppressedCopies were counted in (None: a step made before)."""
+    try:
+        kept = json.loads(getattr(obj, "SuppressedIn", "") or "null")
+        return tuple(kept) if kept else None
+    except Exception:
+        return None
+
+
+def _set_suppressed(obj, options):
+    wanted = left_out(kind_of(obj), options)
     if list(obj.SuppressedCopies) != wanted:
         obj.SuppressedCopies = wanted
+    text = json.dumps(options["suppressed_in"]) if wanted else ""
+    if getattr(obj, "SuppressedIn", "") != text:
+        if "SuppressedIn" not in obj.PropertiesList:
+            obj.addProperty(  # 4: hidden
+                "App::PropertyString", "SuppressedIn", "Pattern", "How those copies are counted", 4
+            )
+        obj.SuppressedIn = text
 
 
 _USES = {
@@ -1753,7 +1830,9 @@ def read_engine(obj):
     options["orientation"] = _enum_get(obj, "Orientation")
     options["compute"] = _enum_get(obj, "ComputeOption")
     start = float(getattr(obj, "StartPoint", -1.0))
-    options["start_point"] = start if start >= 0.0 else None
+    # (a formula that gives less than 0 is refused in words, not "nearest the objects")
+    bound = "StartPoint" in dict(obj.ExpressionEngine)
+    options["start_point"] = start if start >= 0.0 or bound else None
     for prop, key in (
         ("Direction", "direction"),
         ("Direction2", "direction2"),
@@ -1769,6 +1848,7 @@ def read_engine(obj):
     options["distance2"] = obj.Distance2.Value
     options["angle"] = obj.Angle.Value
     options["suppressed"] = list(getattr(obj, "SuppressedCopies", []) or [])
+    options["suppressed_in"] = _suppressed_in(obj)
     options["frames"] = _frames_kept(obj, options)
     if options["pattern_type"] == "faces" and obj.Faces:
         options["objects"] = [(obj.Faces[0], sub) for sub in obj.Faces[1]]
@@ -1786,7 +1866,7 @@ def placements(kind, options, tools=None, center=None):
     included, suppressed copies left out): App.Placement for moves, ("mirror", point, normal)
     for the mirror."""
     moves = all_placements(kind, options, tools, center)
-    skip = set(options.get("suppressed") or []) if kind != "mirror" else set()
+    skip = set(left_out(kind, options)) if kind != "mirror" else set()
     return [move for i, move in enumerate(moves) if i not in skip]
 
 
@@ -2379,8 +2459,14 @@ def _length_between(edge, a, b):
         return abs(b - a)
 
 
+def _check_start(start):
+    if start is not None and not (-1e-9 <= float(start) <= 1.0 + 1e-9):
+        raise PatternError("The start point is a share of the path: 0 (its start) to 1 (its end).")
+
+
 def path_placements(options, tools, center=None):
     path = _Path(option_path(options))
+    _check_start(options.get("start_point"))  # (a parameter may drive it)
     if options.get("start_point") is not None:
         start = float(options["start_point"]) * path.total
     else:
@@ -2391,6 +2477,13 @@ def path_placements(options, tools, center=None):
     offsets = core.linear_offsets(
         options["quantity"], options["distance"], options["distribution"], options["direction_type"]
     )
+    if (
+        path.closed
+        and options["distribution"] == "extent"
+        and options["direction_type"] != "symmetric"
+        and abs(abs(options["distance"]) - path.total) < 1e-4 * path.total  # (0.01 in the box)
+    ):
+        offsets = core.round_offsets(options["quantity"], options["distance"], path.total)
     point0, tangent0 = path.at(start)
     moves = []
     for offset in offsets[1:]:
@@ -2453,6 +2546,10 @@ def read(feature):
         from . import component_pattern
 
         options = component_pattern.read(feature)
+    elif _is_construction_pattern(feature):
+        from . import construct_pattern
+
+        options = construct_pattern.read(feature)
     elif is_body_pattern(feature):
         options = read_body_pattern(feature)
     elif feature.TypeId == ENGINE:
@@ -2560,6 +2657,12 @@ def objects_center(options, base=None):
     box = None
     for obj, sub in options.get("objects") or []:
         try:
+            if options.get("pattern_type") == "construction":  # (no size: its place counts)
+                import FreeCAD
+
+                found = FreeCAD.BoundBox(obj.getGlobalPlacement().Base, 1.0)
+                box = found if box is None else box.united(found)
+                continue
             if obj.TypeId == "PartDesign::Body":
                 step = base if base is not None and owner_body(base) is obj else obj.Tip
                 shape = step.Shape.copy()  # a step's shape is in body coordinates
@@ -2756,9 +2859,18 @@ def base_of(feature):
     before the pattern in the timeline)."""
     if is_body_pattern(feature):
         return source_step(feature)
-    if _is_component_pattern(feature):
+    if _is_component_pattern(feature) or _is_construction_pattern(feature):
         return None
     return getattr(feature, "BaseFeature", None)
+
+
+def _is_construction_pattern(obj):
+    try:
+        from . import construct_pattern
+
+        return construct_pattern.is_construction_pattern(obj)
+    except Exception:
+        return False
 
 
 def _is_component_pattern(obj):
@@ -3105,9 +3217,11 @@ class BodyCopyFeature:
         # design coordinates -> the new body's own (a body in a moved component: components-2)
         body = _body_of_copy(obj)
         if body is not None:
-            from . import bodies
+            from . import bodies, sheetmetal
 
             obj.Shape = bodies.to_local(copy, body)
+            sources = source_bodies(definition)
+            sheetmetal.follow_copied(body, sources[obj.Index % len(sources)])
         else:
             obj.Shape = copy
 
@@ -3142,6 +3256,7 @@ def read_body_pattern(obj):
     options["distance2"] = obj.Distance2.Value
     options["angle"] = obj.Angle.Value
     options["suppressed"] = list(getattr(obj, "SuppressedCopies", []) or [])
+    options["suppressed_in"] = _suppressed_in(obj)
     options["frames"] = _frames_kept(obj, options)
     options["objects"] = [(b, "") for b in source_bodies(obj) if b is not None]
     return options
@@ -3400,6 +3515,9 @@ def _follow_components(doc):
         from . import component_pattern
 
         changed = component_pattern.follow_counts(doc) or changed
+        from . import construct_pattern
+
+        changed = construct_pattern.follow_counts(doc) or changed
     except Exception as exc:
         App.Console.PrintLog("[Fission 180] patterns of components not matched: %s\n" % exc)
     try:
@@ -3546,6 +3664,31 @@ def _remove_body_copies(definition):
         definition.Document.removeObject(definition.Name)
     except Exception:
         pass
+
+
+def makers_of(bodies_):
+    """(pattern and mirror steps, the other bodies) of bodies picked for Delete. Fusion: Delete on
+    a body takes away the step that made it, so on one of a pattern's copies the whole pattern
+    with every copy; Remove takes just that body (Autodesk forum, "Unable to delete part of
+    pattern-generated bodies"). The copied body itself stays (it was made by its own steps)."""
+    definitions, rest = [], []
+    for body in bodies_:
+        copy = getattr(body, "BaseFeature", None)
+        definition = copy.Pattern if is_body_copy(copy) else None
+        if definition is None:
+            rest.append(body)
+        elif definition not in definitions:
+            definitions.append(definition)
+    return definitions, rest
+
+
+def say_deleted(labels):
+    from . import log
+
+    log(
+        "%s deleted with all the bodies it made (Modify > Remove takes away one body)"
+        % ", ".join(labels)
+    )
 
 
 def orphan_copies(doc):

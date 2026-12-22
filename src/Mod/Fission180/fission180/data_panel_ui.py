@@ -197,7 +197,7 @@ class _CardDelegate(QtWidgets.QStyledItemDelegate):
 
 class DataPanelList(QtWidgets.QListWidget):
     """The cards. Dragging a design starts a drag that an open design's 3D view takes (a
-    copy goes in); a folder card takes designs dropped on it (they move there); files
+    copy goes in); a folder card takes designs and folders dropped on it (they move there); files
     dropped from the computer's file manager are copied into the folder shown.
 
     The drag is started here (a press on a design card, then a move of a few pixels), not
@@ -224,7 +224,7 @@ class DataPanelList(QtWidgets.QListWidget):
             if event.button() == QtCore.Qt.LeftButton:
                 pos = event.position().toPoint()
                 item = self.itemAt(pos)
-                if item is not None and item.data(ROLE)[0] == "design":
+                if item is not None and item.data(ROLE)[0] in ("design", "folder"):
                     self._press = pos
         except Exception as exc:
             warn("data panel: %s" % exc)
@@ -259,7 +259,9 @@ class DataPanelList(QtWidgets.QListWidget):
 
     def startDrag(self, supported):
         try:
-            paths = self.panel.selected_insertables()
+            paths = self.panel.selected_insertables() + [
+                i.data(ROLE)[1] for i in self.selectedItems() if i.data(ROLE)[0] == "folder"
+            ]
             if not paths:
                 return
             if DRAG_HOOK is not None:
@@ -1838,19 +1840,13 @@ class DataPanel(QtWidgets.QWidget):
             return False
         try:
             if field.kind == "folder":
-                opened = vui._open_in_folder(path)
-                if opened:
-                    raise core.StoreError(
-                        "Close %s first: a design of this folder is open." % ", ".join(opened)
-                    )
                 target = os.path.join(parent, new)
-                os_files.rename_folder(path, target)
+                vui.rename_folder(path, target)
                 if core.inside(path, self.folder):  # (the folder shown, or one above it)
                     self.folder = os.path.normpath(
                         os.path.join(target, os.path.relpath(self.folder, path))
                     )
                     _prefs().SetString("DataPanelFolder", self.folder)
-                log("renamed the folder %s to %s" % (path, target))
             else:
                 open_doc = vui.doc_for_file(path)
                 if open_doc is not None and vui._has_views(open_doc):
@@ -1858,7 +1854,7 @@ class DataPanel(QtWidgets.QWidget):
                 users = vui._open_referrers(path)
                 if users:
                     raise core.StoreError("Close %s first: it uses %s." % (", ".join(users), old))
-                target = core.rename_design(path, new, vui.project_folder(), vui.use_git())
+                target = vui.rename_design(path, new)
                 log("renamed the design %s to %s" % (path, target))
         except Exception as exc:
             self.status.setText("Could not rename: %s" % exc)
@@ -1892,7 +1888,11 @@ class DataPanel(QtWidgets.QWidget):
         moved = []
         for path in dp.move_target(paths, folder):
             try:
-                if core.is_cad_file(path):
+                if os.path.isdir(path):
+                    new = vui.move_folder(path, folder)
+                    if new:
+                        moved.append(new)
+                elif core.is_cad_file(path):
                     target = dp.upload_target(folder, path)
                     os_files.move_path(path, target)
                     log("moved %s to %s" % (path, target))
@@ -1960,7 +1960,8 @@ class DataPanel(QtWidgets.QWidget):
                     menu.addAction("Version History", lambda: vui.show_history(path))
                     menu.addAction("Milestones", lambda: vui.show_history(path, True))
                     menu.addAction(
-                        "Insert into Current Design", lambda: vui.insert_design(path)
+                        "Insert into Current Design",
+                        lambda: vui.insert_designs([path] + self.selected_designs()),
                     ).setEnabled(has_doc)
                     menu.addAction(
                         "Insert a Copy into Current Design", lambda: vui.insert_copy(path)

@@ -53,6 +53,9 @@ LEGEND = (
             ("exx", "Normal XX"),
             ("eyy", "Normal YY"),
             ("ezz", "Normal ZZ"),
+            ("exy", "Shear XY"),
+            ("eyz", "Shear YZ"),
+            ("ezx", "Shear ZX"),
         ),
     ),
     # Fusion's Contact Pressure (a study with a contact that can open: Separation, Rough)
@@ -66,6 +69,9 @@ EXTRA_RESULTS = (
     ("exx", "Strain: Normal XX"),
     ("eyy", "Strain: Normal YY"),
     ("ezz", "Strain: Normal ZZ"),
+    ("exy", "Strain: Shear XY"),
+    ("eyz", "Strain: Shear YZ"),
+    ("ezx", "Strain: Shear ZX"),
 )
 DEFAULT_RESULT = "safety"  # Fusion opens a Static Stress study's results on Safety Factor
 
@@ -203,6 +209,17 @@ def fmt(value, digits=4):
     except TypeError:
         return str(value)
     return sim.fmt(value, digits)
+
+
+BOLT_COLUMNS = [
+    "Bolt",
+    "Diameter (mm)",
+    "Preload (N)",
+    "Axial force (N)",
+    "Shear force (N)",
+    "Bending moment (N mm)",
+    "Stress in the bolt (MPa)",
+]
 
 
 def clean_reactions(found, tol=1e-6):
@@ -426,7 +443,16 @@ def targets(lower=None, upper=None):
     return lo, hi
 
 
-def verdict(min_safety, lower, upper, where=None):
+def verdict(min_safety, lower, upper, where=None, doubt=""):
+    """_judged, unless the loads do not add up with the reactions (`doubt`:
+    simulation_balance.sentence): then that is the headline ("doubt"), never a green one."""
+    found = _judged(min_safety, lower, upper, where)
+    if not doubt:
+        return found
+    return "doubt", doubt, ["As it was solved: %s" % found[1]]
+
+
+def _judged(min_safety, lower, upper, where=None):
     """(state, headline, advice) for the lowest safety factor of a study: state "below" /
     "meets" / "above" / "none"; the headline says it in a sentence (Fission 180's words), naming
     the body it is in (`where`) when the study has several; the advice is a list of short
@@ -475,9 +501,11 @@ def verdict(min_safety, lower, upper, where=None):
     )
 
 
-def short_verdict(min_safety, lower, upper):
+def short_verdict(min_safety, lower, upper, doubt=""):
     """(state, text) for the legend: the lowest safety factor against the targets in a few
     words (Results Details has the whole sentence)."""
+    if doubt:
+        return "doubt", "Do not trust these results yet: Results Details says why"
     if min_safety is None or min_safety != min_safety:
         return "none", "No safety factor (no strength)"
     state = target_band(min_safety, lower, upper)
@@ -593,13 +621,24 @@ def animation_cycle(frames, mode):
     return up
 
 
-ANIMATION_FILES = (("gif", "Animated GIF (*.gif)"), ("webp", "Animated WebP (*.webp)"))
+ANIMATION_FILES = (
+    ("gif", "Animated GIF (*.gif)"),
+    ("mp4", "Video (*.mp4)"),
+    ("webp", "Animated WebP (*.webp)"),
+)
+VIDEO_ROUNDS = 3  # times a loop is played in a video (a player stops at its end)
+
+
+def video_plan(count, interval_ms, mode):
+    """(frames a second, how often the `count` pictures are written) of a video of an animation."""
+    fps = min(max(int(round(1000.0 / max(interval_ms, 1.0))), 1), 60)
+    return fps, 1 if mode == "once" else VIDEO_ROUNDS
 
 
 def animation_file(path):
-    """`path` with a .gif or .webp ending (.gif added when it has neither)."""
+    """`path` with a .gif, .mp4 or .webp ending (.gif added when it has none of them)."""
     path = str(path).strip()
-    if path.lower().endswith((".gif", ".webp")):
+    if path.lower().endswith((".gif", ".mp4", ".webp")):
         return path
     return path + ".gif"
 
@@ -1266,7 +1305,7 @@ def solver_rows(summary, mesh=None):
         solve.append(
             (
                 "Safety factor from",
-                "Yield strength" if basis == "yield" else "Ultimate tensile strength",
+                sim.basis_title(basis),
             )
         )
     if solve:
@@ -1466,7 +1505,7 @@ table { border-collapse: collapse; margin: 8px 0 16px 0; }
 th, td { border: 1px solid #c9ced6; padding: 4px 10px; text-align: left; font-size: 13px; }
 th { background: #eef1f5; }
 .verdict { padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
-.below { background: #fde2e1; } .meets { background: #fff3cd; } .above { background: #dbeafe; }
+.below, .doubt { background: #fde2e1; } .meets { background: #fff3cd; } .above { background: #dbeafe; }
 .none { background: #eef1f5; }
 .warning { background: #fff3cd; padding: 8px 12px; border-left: 4px solid #e8a400; }
 .limits { color: #5b6573; font-size: 12px; }
@@ -1648,8 +1687,18 @@ def _study_html(data):
     if data.get("reactions"):
         parts.append("<h3>Reaction force</h3>")
         parts.append(
-            _table(["Constraint", "X (N)", "Y (N)", "Z (N)", "Total (N)"], data["reactions"])
+            _table(
+                ["Constraint"]
+                + [
+                    "%s (%s)" % (c, data.get("reaction_unit") or "N")
+                    for c in ("X", "Y", "Z", "Total")
+                ],
+                data["reactions"],
+            )
         )
+    if data.get("bolts"):
+        parts.append("<h3>Bolts</h3>")
+        parts.append(_table(BOLT_COLUMNS, data["bolts"]))
     images = data.get("images") or []
     if images:
         parts.append("<h2>Pictures</h2>")

@@ -20,7 +20,7 @@ Fusion's Replace Face: move faces of a body onto a target (a plane or a face): f
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -50,7 +50,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Replace face. Its id is 'ReplaceFace'. Bodies now: Body1: 6000 mm3, 20 x 20 x 15 mm; Body2: 6000 mm3, 20 x 20 x 15 mm.
+Done: AI: Replace face. Its id is 'ReplaceFace'. Bodies now: Body1: 6000 mm3, 20 x 20 x 15 mm from (0, 0, 0); Body2: 6000 mm3, 20 x 20 x 15 mm from (30, 0, 0).
 ```
 
 ## More argument examples

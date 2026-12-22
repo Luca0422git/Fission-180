@@ -6,11 +6,15 @@ Fusion: TIMELINE (the bar at the bottom). Category: Timeline (history). Read-onl
 
 ## What it does
 
-List the timeline in order: every step with its id, its name as the timeline shows it ("Extrude 2"), its kind, the body / component it belongs to, whether it is before the history marker (done) or after it (rolled_back), suppressed, its status (ok, warning, error, with the reason in plain words) and its main values (distance, radius, quantity...); plus where the history marker stands.
+List the timeline in order: every step with its id, its name as the timeline shows it ("Extrude 2"), its kind, the body / component it belongs to, whether it is before the history marker (done) or after it (rolled_back), suppressed, its status (ok, warning, error, with the reason in plain words) and its main values (distance, radius, quantity...); plus where the history marker stands. A long timeline answers its first steps, and each step its first values (get_step has them all).
 
 ## Arguments
 
-No arguments.
+| Argument | Type | Unit | Default | Limits | Description |
+|---|---|---|---|---|---|
+| `start` | integer |  | `0` | >= 0 | begin at this index |
+| `limit` | integer |  | `60` | >= 1 | at most this many steps |
+| `values` | integer |  | `8` | >= 0 | at most this many values of each step |
 
 ## Answer
 
@@ -45,69 +49,12 @@ The call:
 The answer:
 
 ```text
-{
- "steps": [
-  {
-   "index": 0,
-   "id": "Sketch1",
-   "name": "Sketch 1",
-   "kind": "sketch",
-   "type": "Sketcher::SketchObject",
-   "body": "Body",
-   "state": "done",
-   "values": {
-    "base.width": 60.0,
-    "base.height": 40.0,
-    "base.x": 0.0,
-    "base.y": 0.0
-   }
-  },
-  {
-   "index": 1,
-   "id": "Extrude1",
-   "name": "Extrude 1",
-   "kind": "extrude",
-   "type": "PartDesign::Pad",
-   "body": "Body",
-   "state": "done",
-   "values": {
-    "Distance": 10.0,
-    "Taper": 0.0
-   }
-  },
-  {
-   "index": 2,
-   "id": "Sketch2",
-   "name": "Sketch 2",
-   "kind": "sketch",
-   "type": "Sketcher::SketchObject",
-   "body": "Body",
-   "state": "done",
-   "values": {
-    "g0.diameter": 8.0,
-    "g0.x": 30.0,
-    "g0.y": 20.0
-   }
-  },
-  {
-   "index": 3,
-   "id": "Hole1",
-   "name": "Hole 1",
-   "kind": "hole",
-   "type": "PartDesign::Hole",
-   "body": "Body",
-   "state": "done",
-   "values": {
-    "Diameter": 8.0
-   }
-  }
- ],
- "history_marker": {
-  "after_step": "Hole1",
-  "slot": 4,
-  "at_end": true
- }
-}
+{"steps":[
+{"index":0,"id":"Sketch1","name":"Sketch 1","kind":"sketch","body":"Body","values":{"base.width":60,"base.height":40,"base.x":0,"base.y":0}},
+{"index":1,"id":"Extrude1","name":"Extrude 1","kind":"extrude","body":"Body","values":{"Distance":10,"Taper":0},"where":"x 0 to 60, y 0 to 40, z 0 to 10"},
+{"index":2,"id":"Sketch2","name":"Sketch 2","kind":"sketch","body":"Body","values":{"g0.diameter":8,"g0.x":30,"g0.y":20},"where":"fixed 10 mm off XY (edit_step offset moves it)"},
+{"index":3,"id":"Hole1","name":"Hole 1","kind":"hole","body":"Body","values":{"Diameter":8},"where":"8 across at x 30, y 20, z 0 to 10"}],
+"history_marker":{"after_step":"Hole1","slot":4,"at_end":true}}
 ```
 
 ## More argument examples

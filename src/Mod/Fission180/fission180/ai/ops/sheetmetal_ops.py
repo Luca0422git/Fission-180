@@ -22,14 +22,15 @@ format is checked by Fission180Tests/golden/sheetmetal_schema.py.
 import FreeCAD as App
 
 from ... import edge_kind
-from .core import Builder, BuildError
+from . import step_rules
+from .core import Builder, BuildError, not_a_sketch
 from .primitive_ops import _settle
 
 
 def _sketch(builder, name, where):
     sketch = builder.objects.get(name)
     if sketch is None or sketch.TypeId != "Sketcher::SketchObject":
-        raise BuildError("%s: %r is not a sketch step" % (where, name))
+        raise not_a_sketch(name, sketch is not None, where)
     return sketch
 
 
@@ -96,20 +97,57 @@ def _profile_refs(builder, step, where):
     return [(sketch, "Edge%d" % i) for i in range(1, len(edges) + 1)]
 
 
+def _nearest_edges(builder, at, count=3):
+    """The sheet edges nearest to a point, each by a point that picks it: " The nearest sheet
+    edges: [75, 0, 2] (2 mm away), ..."; "" when there are none."""
+    import Part
+
+    from fission180 import sheetmetal
+    from fission180 import sheetmetal_form as form
+
+    shape = builder._tip().Shape
+    thickness = sheetmetal.rule_for_body(builder.body)["thickness"]
+    vertex = Part.Vertex(at)
+    near = [
+        (edge.distToShape(vertex)[0], i, edge)
+        for i, edge in enumerate(shape.Edges, 1)
+        if edge_kind.is_line(edge)
+    ]
+    said = []
+    for away, i, edge in sorted(near, key=lambda row: row[:2]):
+        try:
+            form.edge_frame(shape, "Edge%d" % i, thickness)
+        except form.FormError:
+            continue
+        middle = (edge.Vertexes[0].Point + edge.Vertexes[-1].Point) * 0.5
+        point = ", ".join(_num(v) for v in middle)
+        said.append("[%s] (%s mm away)" % (point, _num(away)))
+        if len(said) == count:
+            break
+    return " The nearest sheet edges: %s" % ", ".join(said) if said else ""
+
+
 def _edge_refs(builder, step, where):
     import Part
 
     tip = builder._tip()
     refs = []
+    edges = [(edge, edge.BoundBox) for edge in tip.Shape.Edges]
+    for _edge, box in edges:
+        box.enlarge(1e-3)
     for point in step["edges"]:
-        vertex = Part.Vertex(App.Vector(*[float(c) for c in point]))
+        at = App.Vector(*[float(c) for c in point])
+        vertex = Part.Vertex(at)
         best = None
-        for i, edge in enumerate(tip.Shape.Edges, 1):
+        for i, (edge, box) in enumerate(edges, 1):
+            if not box.isInside(at):
+                continue
             if edge.distToShape(vertex)[0] < 1e-4 and edge_kind.is_line(edge):
                 best = "Edge%d" % i
                 break
         if best is None:
-            raise BuildError("%s: no straight edge through %r" % (where, point))
+            text = "%s: no straight edge through %r." % (where, point)
+            raise BuildError(text + _nearest_edges(builder, at))
         refs.append((tip, best))
     return refs
 
@@ -149,6 +187,7 @@ def _read_length(doc):
 def op_sf_sheet_rule(self, step):
     from fission180 import sheetmetal
     from fission180 import sheetmetal_core as core
+    from fission180 import sheetmetal_formulas as formulas
     from fission180 import sheetmetal_rules as rules
 
     where = "sf_sheet_rule %r" % step["name"]
@@ -175,6 +214,9 @@ def op_sf_sheet_rule(self, step):
     try:
         for key, value in changes.items():
             if key in core.LENGTH_FIELDS:
+                formulas.forget(rule, key)
+                if isinstance(value, str) and formulas.put(self.doc, rule, key, value):
+                    continue  # (a parameter of the design: the rule follows it)
                 value = core.rule_text(value, rule["units"], _read_length(self.doc))
             rule[key] = value if isinstance(value, str) else repr(float(value))
         sheetmetal.save_rule(self.doc, rule)
@@ -184,6 +226,38 @@ def op_sf_sheet_rule(self, step):
         sheetmetal.set_active_rule(self.doc, step["name"])
     self.doc.recompute()
     return None
+
+
+def _num(value):
+    return ("%.3f" % float(value)).rstrip("0").rstrip(".")
+
+
+def _flange_said(feature, step):
+    """What the walls were made with, where it came from the rule or a default."""
+    from fission180 import curves, sheetmetal
+    from fission180 import sheetmetal_flange as flange
+
+    body = curves.owner_body(feature)
+    rule = sheetmetal.rule_for_body(body)
+    o = flange.options_of(feature)
+    name = sheetmetal.body_rule_name(body)
+    if o["kind"] == "base":
+        return "Sheet metal rule %s: %s mm thick." % (name, _num(rule["thickness"]))
+    own = o["override_bend_radius"]
+    text = "Inside bend radius %s mm (%s)" % (
+        _num(o["bend_radius"] if own else rule["bend_radius"]),
+        "given" if own else "rule %s, %s mm thick" % (name, _num(rule["thickness"])),
+    )
+    if o["kind"] == "edge" and o["extent"] == "distance" and abs(o["angle"] - 90) < 1e-9:
+        t, h = float(rule["thickness"]), o["height"]
+        over_all = {"inner": h + t, "outer": h}.get(o["datum"])
+        if over_all is not None:
+            text += "; the wall is %s mm high over the outside, %s mm inside (datum %s)" % (
+                _num(over_all),
+                _num(over_all - t),
+                o["datum"],
+            )
+    return text + "."
 
 
 def op_sf_flange(self, step):
@@ -211,10 +285,13 @@ def op_sf_flange(self, step):
             target=_target(self, step.get("target"), where),
             offset_refs=[_target(self, spec, where) for spec in step.get("offset_refs") or []],
             edge_operation=step.get("operation", "join") if kind == "edge" else "join",
+            front=step_rules.flange_front(step),
         )
     except flange.FormError as exc:
         raise BuildError("%s: %s" % (where, exc))
-    return _settle(self, step, feature, "sf_flange")
+    made = _settle(self, step, feature, "sf_flange")
+    self.notes.append(_flange_said(feature, step))
+    return made
 
 
 def op_sf_flange_edit(self, step):
@@ -224,8 +301,14 @@ def op_sf_flange_edit(self, step):
     feature = self.objects.get(step["target"])
     if feature is None or not flange.is_flange(feature):
         raise BuildError("%s: not a flange step" % where)
+    changes = dict(step["set"])
+    for flag, keys in flange.RULE_VALUES.items():
+        # a value given for an override ticks its check box, as the flange tool does (without
+        # it "bend_radius": 3 was answered with Done and changed nothing)
+        if any(k in changes for k in keys):
+            changes.setdefault(flag, True)
     try:
-        flange.update(feature, options=dict(step["set"]))
+        flange.update(feature, options=changes)
     except flange.FormError as exc:
         raise BuildError("%s: %s" % (where, exc))
     self._recompute(step, feature)
@@ -321,7 +404,14 @@ def op_sf_sm_hem(self, step):
     tip = self._tip()
     names = [_smm_edge(tip.Shape, _smm_local(self, p), where) for p in step["edges"]]
     feature = sh.make(self.body, tip, names, dict(step.get("options") or {}), name=step["id"])
-    return _settle(self, step, feature, "sf_sm_hem")
+    made = _settle(self, step, feature, "sf_sm_hem")
+    o = sh.options_of(feature)
+    self.notes.append(
+        "The hem curls over the side of the sheet %s the picked edges."
+        % ("away from" if o["flip"] else "with")
+        + " Bend position: %s." % o["position"]
+    )
+    return made
 
 
 def op_sf_sm_join_bend(self, step):
@@ -392,6 +482,9 @@ def op_sf_sm_chamfer(self, step):
     return _smm_round(self, step, "chamfer")
 
 
+RADIUS_OF_HEM = ("radius_override", "override")
+
+
 def op_sf_sm_more_edit(self, step):
     """Change a Bend / Hem / Corner Closure / Lofted Flange step's options afterwards (what
     the dialog's edit does), then recompute."""
@@ -404,13 +497,26 @@ def op_sf_sm_more_edit(self, step):
     where = "sf_sm_more_edit %r" % step["target"]
     feature = self.objects.get(step["target"])
     kind = bodies.kind(feature) if feature is not None else ""
+    changes = dict(step["set"])
+    if kind == sh.KIND:
+        from fission180.ai.catalog.sheetmetal_tools import hem_unused
+
+        unused = hem_unused(
+            changes.get("type", sh.options_of(feature)["type"]), step["set"]
+        )
+        if unused:
+            raise BuildError("%s: %s" % (feature.Label, "; ".join(unused)))
+    if "bend_radius" in changes and kind in (sb.KIND, sh.KIND):  # (the tools' own name for it)
+        value, flag = ("radius", "override_radius") if kind == sb.KIND else RADIUS_OF_HEM
+        changes.setdefault(value, changes.pop("bend_radius"))
+        changes.setdefault(flag, True)
     if kind == sb.KIND:
         base, face, point, lines, options = sb.read(feature)
-        options.update(step["set"])
+        options.update(changes)
         sb.apply(feature, base, face, point, lines, options)
     elif kind == sh.KIND:
         base, names, options = sh.read(feature)
-        options.update(step["set"])
+        options.update(changes)
         sh.apply(feature, base, names, options)
     elif kind == sc.KIND:
         base, dominant, submissive, options = sc.read(feature)

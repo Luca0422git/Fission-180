@@ -55,20 +55,24 @@ With the merge of develop:
     solve the dimension is not added and says so. No check of its own: the same random run is clean
     now, but its steps ran differently, so it does not prove the fix.
 
-## Found, not fixed
+## Open list closed 2026-12-22
 
-- **Needs a full build:** a point on a spline can print "LProp_CLProps::CurvatureNotDefined" in the
-  Report view (hidden from people). FreeCAD's drawing code works out the curvature a hair past the
-  spline's end (`EditModeGeometryCoinConverter.cpp`). Harmless; the matrix ignores this one line.
-- **Dragging a circle's rim to its centre, or a line's end onto its start,** prints FreeCAD errors in
-  the hidden Report view. The shape goes back as it was. Silencing them would hide our own warnings too.
-- **`sketch_value_new_params` is flaky** (step d_drawn2, "the next circle was drawn") when the machine
-  is busy: 1 run in 6 failed on the code before this branch and 1 in 6 on this branch. Cause not found.
-- **Change Parameters** (the parameters hunter's area) shows a leftward size as "-33 mm" and "-Rx" and
-  takes signed numbers there, while the box in the sketch shows the plain size.
-- **A parameter changed later** can still move a fixed curve that has a size following it.
-- **Two circles about one centre with a small gap:** typing a big diameter for the inner one can make it
-  the outer one (gap 0.5, diameter 24.5 to 40). The gap stays right.
+Fixed now:
+
+- Two circles about one centre keep their order when a size grows past the gap, also by a
+  parameter (`sketch_rings.py`).
+- A parameter no longer moves a fixed curve: Change Parameters refused it already, the AI's
+  `set_parameter`, `set_model_parameter` and `set_sketch_dimension` do now.
+- Gone already: Change Parameters shows a leftward size without its minus.
+
+Left:
+
+- "LProp_CLProps::CurvatureNotDefined" in the hidden Report view: FreeCAD's own drawing code
+  (`EditModeGeometryCoinConverter.cpp`), needs a full build. Harmless.
+- FreeCAD's errors there when a rim is dragged onto its middle: the shape goes back; silencing
+  them would hide our own warnings.
+- `sketch_value_new_params` failed once in 6 runs on a busy machine then. It passed both runs now, but
+  was not repeated under load, so its cause is still not known.
 
 ## Not reproduced
 

@@ -111,10 +111,10 @@ def lead_of(follower):
 # -- the kinds of steps that act on several bodies ----------------------------------------
 def lead_kind(obj):
     """Which Fission 180 step `obj` is when it can act on several bodies: "extrude", "revolve",
-    "sweep", "loft", or "" for anything else."""
+    "sweep", "loft", "hole", or "" for anything else."""
     if obj is None:
         return ""
-    from . import extrude, loft, revolve, sweep
+    from . import extrude, hole, loft, revolve, sweep
 
     try:
         if revolve.is_revolve(obj):
@@ -123,6 +123,8 @@ def lead_kind(obj):
             return "sweep"
         if loft.is_loft(obj):
             return "loft"
+        if hole.is_hole(obj):
+            return "hole"
         if extrude.is_extrude(obj):
             return "extrude"
     except Exception:
@@ -131,9 +133,9 @@ def lead_kind(obj):
 
 
 def _kind_module(obj):
-    from . import extrude, loft, revolve, sweep
+    from . import extrude, hole, loft, revolve, sweep
 
-    return {"revolve": revolve, "sweep": sweep, "loft": loft}.get(lead_kind(obj), extrude)
+    return {"revolve": revolve, "sweep": sweep, "loft": loft, "hole": hole}.get(lead_kind(obj), extrude)
 
 
 def lead_meta(lead):
@@ -151,6 +153,8 @@ def lead_operation(lead):
         from . import revolve
 
         return revolve.read(lead)[2]["operation"]
+    if kind == "hole":
+        return "cut"
     if kind in ("sweep", "loft"):
         return _kind_module(lead).read(lead)[-1]["operation"]
     return read(lead)[1]["operation"]
@@ -665,9 +669,10 @@ def _within_budget(check, fallback, *args):
 
 
 def _inside(shape, point, tol, on):
-    """shape.isInside(point, tol, on), counted."""
-    _charge("inside")
-    return shape.isInside(point, tol, on)
+    """shape.isInside(point, tol, on), counted when the kernel is asked (point_inside)."""
+    from . import point_inside
+
+    return point_inside.inside(shape, point, tol, on, lambda: _charge("inside"))
 
 
 def _in_domain(face, u, v):
@@ -685,15 +690,34 @@ def _box_overlap(a, b):
     )
 
 
+def _enters(box, other):
+    """The box reaches into the other one, more than to its skin (a flat box in it too)."""
+    return (
+        box.XMin < other.XMax - THIN
+        and box.XMax > other.XMin + THIN
+        and box.YMin < other.YMax - THIN
+        and box.YMax > other.YMin + THIN
+        and box.ZMin < other.ZMax - THIN
+        and box.ZMax > other.ZMin + THIN
+    )
+
+
 def _shared_volume(shape, tool):
     """The volume `tool` shares with `shape`; None when they are apart. Boxes that only meet
     at a face (a profile on a body's top extruded upwards) share no volume: the costly
-    boolean is skipped (it took 0.25 s on a plate with 144 holes)."""
-    gap = _box_overlap(shape.BoundBox, tool.BoundBox)
+    boolean is skipped (it took 0.25 s on a plate with 144 holes). Nor is it needed when no
+    face of the shape reaches into the tool's box (one more rib between the ribs of a bar:
+    0.8 s): the tool is then all in the material or all outside, and one point tells."""
+    from .shape_checks import face_boxes
+
+    tbox = tool.BoundBox
+    gap = _box_overlap(shape.BoundBox, tbox)
     if gap < -1e-4:
         return None
     if gap < THIN:
         return 0.0
+    if not any(_enters(box, tbox) for _face, box in face_boxes(shape)):
+        return tool.Volume if _inside(shape, tbox.Center, 1e-7, False) else 0.0
     return shape.common(tool).Volume
 
 
@@ -1118,7 +1142,16 @@ def join_shape(shape, tool, curves=()):
 
     if beside(shape, tool, curves):
         return Part.makeCompound(list(shape.Solids) + list(tool.Solids))
-    return shape.fuse(tool)
+    from . import boolean_guard
+    from .extrude import ExtrudeError
+
+    # checked: a join keeps every input (tried again, else refused)
+    try:
+        return boolean_guard.run(
+            shape, [tool], "join", what="Extrude", budget=boolean_guard.BUDGET // 2
+        )
+    except boolean_guard.BooleanRefused as exc:
+        raise ExtrudeError(str(exc))
 
 
 def joins_beside(profiles, options, body, lead=None):
@@ -1382,6 +1415,56 @@ def inside_others(profiles, options, lead=None, own=None, names=None):
         return []
 
 
+HEAVY_POLES = 100  # a curve with more is drawn lighter for start_state's slices
+LIGHT_MM = 0.01  # how far the lighter curve may lie beside it
+LIGHT_INSET = 0.05  # mm (at most 0.2 % of the profile's size): the slice's edges are pulled in
+
+
+def _light_edge(edge):
+    """The heavy curve through as few of its points as keep it within LIGHT_MM, or itself."""
+    import Part
+
+    checked = [Part.Vertex(p) for p in edge.discretize(Number=61)]
+    for number in (60, 150, 400):
+        curve = Part.BSplineCurve()
+        curve.interpolate(edge.discretize(Number=number))
+        light = curve.toShape()
+        if all(light.distToShape(v)[0] <= LIGHT_MM for v in checked):
+            return light
+    return edge
+
+
+def _light_face(face):
+    """The profile for start_state's slices: `face`, or, when it has heavy curves (a lofted
+    board's outline as Intersect draws it, a spline of 1000 points), one with lighter ones, a
+    hair smaller. start_state asks for 1 % of a slice; one cut with the outline took 13 s, at
+    every change in the dialog. A hair smaller: such a profile runs along the body's surface, and
+    a curve almost on that surface makes FreeCAD's boolean slow or wrong (it gave all of the
+    slice, and more, where they share nothing)."""
+    import Part
+
+    try:
+        if not any(getattr(e.Curve, "NbPoles", 0) > HEAVY_POLES for e in face.Edges):
+            return face
+        wires = []
+        for wire in face.Wires:
+            edges = []
+            for edge in wire.Edges:
+                if getattr(edge.Curve, "NbPoles", 0) > HEAVY_POLES and not edge.isClosed():
+                    edge = _light_edge(edge)
+                edges.append(edge)
+            wires.append(Part.Wire(Part.__sortEdges__(edges)))
+        light = Part.Face(wires)
+        inset = min(LIGHT_INSET, 0.002 * face.BoundBox.DiagonalLength)
+        light = light.makeOffset2D(-inset).Faces[0]
+        if light.isValid() and 0.9 * face.Area < light.Area < face.Area:
+            same_way = light.normalAt(0, 0).dot(face.normalAt(0, 0)) > 0
+            return light if same_way else light.reversed()
+    except Exception as exc:
+        log("extrude: the profile's curves stay as they are for the start test (%s)" % exc)
+    return face
+
+
 def start_state(profiles, options, lead=None, inside=None, on=None):
     """(starts inside, starts on) for the automatic operation (extrude_bodies_core):
 
@@ -1421,7 +1504,7 @@ def start_state(profiles, options, lead=None, inside=None, on=None):
         for sign in signs:
             pieces, points = [], []
             for face in _starts(profiles, options):
-                face = face.copy()
+                face = _light_face(face).copy()
                 if abs(offset) > TOL:
                     face.translate(normal * offset)
                 pieces.append(face.extrude(normal * (0.01 * sign)))
@@ -1472,6 +1555,10 @@ def follower_tool(lead, reach=None):
     which stopped short of a body further away. A Revolve, Sweep or Loft lead: lead_tool."""
     if lead_kind(lead) in ("revolve", "sweep", "loft"):
         return lead_tool(lead)
+    if lead_kind(lead) == "hole":
+        from . import hole_bodies
+
+        return hole_bodies.tool(lead, [reach] if reach is not None else [])
     profiles, options = read(lead)
     options = options_with_defaults(dict(options, bodies=None))
     sides = [options["extent"]]

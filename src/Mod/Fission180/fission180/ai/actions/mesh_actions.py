@@ -8,12 +8,14 @@ fission180/ai/catalog/mesh_tools.py):
   mesh_modify           the same for the MODIFY dialogs (Direct Edit: its list of edits)
   tessellate            mesh.new_step "Tessellate"
   mesh_section_sketch   mesh.section_sketch (Create Mesh Section Sketch's own code)
+  fit_mesh_section      mesh_section_fit (Fit Curves to Mesh Section's own code)
 
 Every change is one undo step (ctx.change), taken back when the step cannot be done; a
 refusal says why and what to call instead. Faces of a mesh are picked with
 mesh_ai_core.picked_facets and kept the way the dialogs keep a click: by the centres of the
 picked triangles (or their face groups)."""
 
+import math
 import time
 
 from .. import bridge_core
@@ -60,7 +62,7 @@ def mesh_body(ctx, ident):
             return found[0]
         if not found:
             raise UserError(
-                "This design has no mesh body: import_file an STL, OBJ or 3MF file, or "
+                "This design has no mesh body: import_file an STL, OBJ, 3MF or PLY file, or "
                 "tessellate a solid body, first."
             )
         raise UserError(
@@ -208,9 +210,12 @@ def inspect_mesh(ctx, args):
     if steps:
         data["mesh_steps"] = len(steps)
     points, facets = mesh.topology(m) if count <= core.BIG else (None, None)
-    if points is not None:
-        data["overview"] = core.overview(points, facets)
     rough = _roughness(points, facets)
+    if points is not None and core.is_scan(count, rough):
+        edges = sorted(math.dist(points[f[0]], points[f[1]]) for f in facets[:: max(1, len(facets) // 2000)])
+        data["overview"] = {"words": core.scan_words(data["size"], rough, edges[len(edges) // 2])}
+    elif points is not None:
+        data["overview"] = core.overview(points, facets)
     data["estimates"] = {
         "convert_prismatic_s": round(core.estimate_seconds(count, "prismatic", rough), 1),
         "convert_organic_s": round(core.estimate_seconds(count, "organic", rough), 1),
@@ -360,6 +365,7 @@ def convert_mesh(ctx, args):
     round_faces = sum(1 for k in kinds if k != "Part::GeomPlane")
     flat = sum(1 for a, k in zip(areas, kinds) if a >= 0.005 * total and k == "Part::GeomPlane")
     small = len(faces) - round_faces - flat
+    note = insert.convert_note() if method == "prismatic" else ""
     text = (
         "Done: %s. The solid body %r (id %r): %s faces from %s triangles (%s; %d big flat "
         "faces, %d round or smooth faces fitted, %d small flat facets of unfitted areas), "
@@ -388,7 +394,8 @@ def convert_mesh(ctx, args):
             " (parametric: an edit of the mesh's steps updates the solid)" if parametric else "",
         )
     )
-    text = text.rstrip() + " " + summary(doc) + broke_text(doc, before)
+    text = text.rstrip() + (" " + note if note else "") + " " + summary(doc)
+    text += broke_text(doc, before)
     return bridge_core.result(text + _took(seconds))
 
 
@@ -632,6 +639,7 @@ def mesh_modify(ctx, args):
             ),
             "PreserveSharpEdges": bool(args.get("preserve_sharp_edges", False)),
             "PreserveBoundaries": bool(args.get("preserve_boundaries", False)),
+            "Groups": _groups_of(source, args),
         }
         step_kind = "MeshRemesh"
     elif kind == "reduce":
@@ -641,6 +649,7 @@ def mesh_modify(ctx, args):
             "Proportion": float(args.get("proportion", mesh_core.DEFAULT_PROPORTION)),
             "FaceCount": int(args.get("face_count", 0)),
             "ReduceType": "Uniform" if args.get("reduce_type") == "uniform" else "Adaptive",
+            "Groups": _groups_of(source, args),
         }
         step_kind = "MeshReduce"
     elif kind == "plane_cut":
@@ -670,6 +679,9 @@ def mesh_modify(ctx, args):
             "Groups": _groups_of(source, args),
         }
         step_kind = "MeshSmooth"
+    elif kind == "move":
+        values, more = _movement(source, args)
+        step_kind = "MeshMove"
     elif kind == "combine":
         tools = []
         for ident in args["tools"]:
@@ -719,6 +731,53 @@ def mesh_modify(ctx, args):
     return _step_answer(ctx, step, seconds, before, more)
 
 
+def _movement(source, args):
+    """(the values of a MeshMove step, words): the flat area on the ground, the side square,
+    the turn, over the origin, on the ground, the offset, in that order (mesh_move_ui.stand)."""
+    import FreeCAD as App
+
+    from ... import insert, mesh_orient_core
+
+    mesh = _mesh()
+    work = mesh.global_mesh(source)
+    pivot = work.BoundBox.Center
+    move = App.Placement()
+    words = []
+    for key, name in (("faces", "flat"), ("side", "side")):
+        if not args.get(key):
+            continue
+        which, points, facets, _groups = _picked(source, args[key])
+        place, normal, area = mesh_orient_core.flat_at(points, facets, which[0])
+        try:
+            move = mesh.stand(move, pivot, name, place, normal)
+        except mesh_orient_core.OrientError as exc:
+            raise UserError("Not done: %s" % exc)
+        words.append(
+            "%s: a flat area of about %s mm2." % ("Ground" if name == "flat" else "Side", _num(area, 4))
+        )
+    if args.get("rotate"):
+        turn = insert.placement_of((0, 0, 0), [float(a) for a in args["rotate"]]).Rotation
+        centre = move.multVec(pivot)
+        move = App.Placement(centre - turn.multVec(centre), turn).multiply(move)
+    work.transform(move.toMatrix())
+    box = work.BoundBox
+    by = App.Vector()
+    if args.get("center"):
+        by += App.Vector(-box.Center.x, -box.Center.y, 0)
+    if args.get("ground"):
+        by += App.Vector(0, 0, -box.ZMin)
+    if args.get("offset"):
+        by += App.Vector(*[float(v) for v in args["offset"]])
+    move = App.Placement(move.Base + by, move.Rotation)
+    box.move(by)
+    words.append(
+        "Its box is now (%s, %s, %s) to (%s, %s, %s)."
+        % tuple(_num(v) for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax))
+    )
+    values = {"MoveBy": move, "Pivot": pivot, "KeepBody": bool(args.get("keep_body", False))}
+    return values, " ".join(words)
+
+
 def _cut_plane(ctx, plane):
     """(the plane's placement, the reference kept on the step or None, words) of plane_cut's
     plane: an origin plane name, or a construction plane's id."""
@@ -764,26 +823,32 @@ def _direct_edits(source, edits):
     out = []
     for i, spec in enumerate(edits):
         where = "edits[%d]" % i
+        points, facets, groups = state.as_lists()
         try:
             which = _core().picked_facets(
-                state.points,
-                state.facets,
+                points,
+                facets,
                 spec["faces"],
-                state.groups if len(set(state.groups)) > 1 else [],
+                groups if len(set(groups)) > 1 else [],
                 state.size(),
             )
         except mesh_core.MeshError as exc:
             raise UserError("Not done: %s.faces: %s" % (where, exc))
-        picks = [mesh_core.centroid(state.points, state.facets[k]) for k in which]
+        picks = [mesh_core.centroid(points, facets[k]) for k in which]
         op = spec["op"]
         params = {}
         if op == "move":
             direction = {"normal": "Normal", "x": "X", "y": "Y", "z": "Z"}[
                 spec.get("direction", "normal")
             ]
-            normal = edit_core.mean_normal(state.points, state.facets, which)
+            normal = edit_core.mean_normal(points, facets, which)
             try:
-                params["vector"] = edit_core.move_vector(direction, spec["distance"], normal)
+                params["vector"] = edit_core.move_vector(
+                    direction, spec.get("distance", 0.0), normal
+                )
+                if spec.get("angle"):
+                    params["turn"] = edit_core.move_vector(direction, spec["angle"], normal)
+                    params["centre"] = edit_core.centre_of(points, facets, which)
             except mesh_core.MeshError as exc:
                 raise UserError("Not done: %s: %s" % (where, exc))
         elif op == "smooth":
@@ -894,8 +959,8 @@ def mesh_section_sketch(ctx, args):
     text = (
         "Done: %s. The sketch %r (id %r) on %s moved %s mm holds the section: %d loop%s "
         "(%d closed), %s fixed segments, %s x %s x %s mm. These segments trace the mesh's "
-        "facets: to rebuild, draw the outline again with a few lines, arcs and circles "
-        "(add_to_sketch, or create_sketch) and extrude that, not these segments."
+        "facets: to rebuild, fit_mesh_section puts a few lines, arcs and circles on them; "
+        "extrude those, not these segments."
         % (
             ctx.title,
             sketch.Label,
@@ -911,4 +976,125 @@ def mesh_section_sketch(ctx, args):
             _num(box.ZLength),
         )
     )
+    return bridge_core.result(text + " " + summary(doc))
+
+
+# -- fit_mesh_section -------------------------------------------------------------------------
+_FIT_LIST = 60  # curves told one by one
+
+
+def _curve_words(curve):
+    from ... import mesh_section_fit_core as core
+
+    at = lambda p: "(%s, %s)" % (_num(p[0]), _num(p[1]))  # noqa: E731
+    kind = curve["kind"]
+    if kind == core.LINE:
+        return "line %s to %s" % (at(curve["a"]), at(curve["b"]))
+    if kind == core.ARC:
+        return "arc r %s about %s from %s to %s" % (
+            _num(curve["radius"]),
+            at(curve["center"]),
+            at(curve["a"]),
+            at(curve["b"]),
+        )
+    if kind == core.CIRCLE:
+        return "circle r %s at %s" % (_num(curve["radius"]), at(curve["center"]))
+    if kind == core.ELLIPSE:
+        return "ellipse %s x %s at %s" % (
+            _num(2 * curve["major"]),
+            _num(2 * curve["minor"]),
+            at(curve["center"]),
+        )
+    return "closed spline of %d control points" % len(curve["poles"])
+
+
+@action("fit_mesh_section")
+def fit_mesh_section(ctx, args):
+    from ... import mesh_section_fit as fit
+    from ... import mesh_section_fit_core as core
+
+    doc = ctx.need_doc()
+    if args.get("sketch"):
+        from .sketch_actions import _sketch
+
+        sketch = _sketch(ctx, args["sketch"])
+        found = fit.sections_of(sketch)
+    else:
+        sketch, found = None, []
+        for obj in reversed(doc.findObjects("Sketcher::SketchObject")):
+            found = fit.sections_of(obj)
+            if found:
+                sketch = obj
+                break
+    if not found:
+        raise UserError(
+            "Not done: %s no mesh section to fit curves to: mesh_section_sketch makes one."
+            % ("%s holds" % sketch.Label if sketch is not None else "the design has")
+        )
+    smallest = float(args.get("smallest") or 0.0)
+    specks = [s for s in found if core.size(s) < smallest]
+    found = [s for s in found if core.size(s) >= smallest]
+    if not found:
+        raise UserError(
+            "Not done: every section line of %s is smaller than %s mm across."
+            % (sketch.Label, _num(smallest))
+        )
+    kinds = {
+        "circle": fit.CIRCLE,
+        "ellipse": fit.ELLIPSE,
+        "closed_spline": fit.CLOSED_SPLINE,
+    }
+    kind = kinds.get(args.get("type"), fit.OUTLINE)
+    given = args.get("tolerance")
+    if given is not None and float(given) <= 0:
+        raise UserError("Not done: tolerance must be more than 0 mm.")
+    tolerance = float(given) if given is not None else max(map(core.usual_tolerance, found))
+    fits, used, worst, refused, rows = [], [], 0.0, [], []
+    for n, section in enumerate(found, 1):
+        try:
+            curves, joints = fit.whole(section, kind, tolerance)
+        except core.FitError as exc:
+            refused.append("line %d: %s" % (n, exc))
+            continue
+        fits.append((curves, joints))
+        used += section["ids"]
+        off = core.deviation(curves, section["points"], section["closed"])
+        worst = max(worst, off)
+        rows += [_curve_words(c) for c in curves]
+    if not fits:
+        raise UserError("Not done: %s" % " ".join(refused))
+    used += [i for s in specks for i in s["ids"]]
+
+    def work():
+        made = fit.add(sketch, fits, used, tolerance)
+        doc.recompute()
+        return made
+
+    ctx.change(work)
+    open_lines = sum(1 for s in found if not s["closed"])
+    more = len(rows) - _FIT_LIST
+    text = "Done: %s. %s now has %s on %d section line%s, within %s mm (tolerance %s mm): %s%s." % (
+        ctx.title,
+        sketch.Label,
+        fit.words([c for curves, _j in fits for c in curves]),
+        len(fits),
+        "" if len(fits) == 1 else "s",
+        _num(worst),
+        _num(tolerance),
+        "; ".join(rows[:_FIT_LIST]),
+        "; and %d more (get_sketch lists them)" % more if more > 0 else "",
+    )
+    if specks:
+        text += " %d smaller section line%s left out (construction)." % (
+            len(specks),
+            "" if len(specks) == 1 else "s",
+        )
+    if open_lines:
+        text += " %d of the section lines %s open (a hole in the mesh there): close %s with a line." % (
+            open_lines,
+            "is" if open_lines == 1 else "are",
+            "it" if open_lines == 1 else "them",
+        )
+    if refused:
+        text += " Not fitted: %s" % " ".join(refused)
     return bridge_core.result(text + " " + summary(doc))

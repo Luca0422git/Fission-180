@@ -20,7 +20,7 @@ again (restore_user_materials).
 """
 
 from . import appearance, bodies
-from . import transactions
+from . import transactions, typed_number
 
 # (key, label, FreeCAD library material, look key, group)
 LIBRARY = [
@@ -407,9 +407,9 @@ def copy_values(values):
         if text is None or str(text).strip() == "":
             continue
         try:
-            number = float(str(text).replace(",", "."))
-        except ValueError:
-            raise MaterialError("%s is a number." % label) from None
+            number = typed_number.number(str(text).strip())
+        except ValueError as exc:
+            raise MaterialError("%s: %s" % (label, exc)) from None
         if number != number or number in (float("inf"), float("-inf")):
             raise MaterialError("%s is a number." % label)
         if prop == "PoissonRatio":
@@ -439,13 +439,34 @@ def _set_values(mat, typed):
         mat.setPhysicalValue(prop, ("%r %s" % (number, unit)).strip())
 
 
-def shown_value(key, prop):
+def box_value(key, prop):
     """A value of a material as the copy's box shows it (COPY_VALUES' scale), or None."""
     for name, unit, _label, _low, _high, _model, scale in COPY_VALUES:
         if name == prop:
             value = value_of(key, prop, unit)
             return None if value is None else value * scale
     return None
+
+
+# What a design in inches shows of a material (as Properties does): unit -> (its unit, factor)
+INCH_VALUES = {
+    "g/cm^3": ("lb/in^3", 0.0361272920),
+    "GPa": ("ksi", 145.0377377),
+    "MPa": ("ksi", 0.1450377377),
+}
+
+
+def shown_value(number, unit, doc=None, digits=4):
+    """A material's value (in `unit`) as a design shows it: "7.9 g/cm³", in inches
+    "0.285 lb/in³"."""
+    from . import design_units
+
+    if unit in INCH_VALUES and design_units.design_is_inch(doc):
+        unit, factor = INCH_VALUES[unit]
+        number = number * factor
+        if number >= 1000.0:
+            return "{:,.0f} {}".format(float("%.*g" % (digits, number)), unit)
+    return ("%.*g %s" % (digits, number, unit)).strip().replace("^3", "³")
 
 
 MAX_DENSITY = 1000.0  # g/cm^3 (osmium, the densest metal, is 22.6)
@@ -455,9 +476,9 @@ def _checked_density(value):
     """A density typed (g/cm^3) as a number, or MaterialError. ("nan" and "1e400" are numbers
     to Python: a body made of such a material had no mass or an endless one.)"""
     try:
-        number = float(str(value).replace(",", "."))
-    except (TypeError, ValueError):
-        raise MaterialError("The density is a number in g/cm³.") from None
+        number = typed_number.number(str(value).strip())
+    except (TypeError, ValueError) as exc:
+        raise MaterialError("The density is a number in g/cm³ (%s)" % exc) from None
     if number != number:
         raise MaterialError("The density is a number in g/cm³.")
     if number <= 0:
@@ -536,7 +557,7 @@ def card_values(key):
     """{property: value as typed (COPY_VALUES' units)} of the values a material's card has."""
     out = {}
     for prop, *_rest in COPY_VALUES:
-        value = shown_value(key, prop)
+        value = box_value(key, prop)
         if value is not None:
             out[prop] = round(value, 9)
     return out
@@ -746,6 +767,8 @@ def density_of(key, row=None):
 
 def key_of(body):
     """The library key of the body's material ("" when it is not one of the list)."""
+    if _is_mesh(body):
+        return _mesh_key(body)
     name = bodies.material_name(body)
     try:
         uuid = body.ShapeMaterial.UUID
@@ -791,6 +814,33 @@ def default_key():
     return key if entry(key) is not None else DEFAULT_KEY
 
 
+def _rule_key(body):
+    """The material of the plastic rule the body's component follows (Fusion: the rule controls
+    the component's material). A body made after the rule was assigned was weighed as Steel."""
+    try:
+        from . import components, plastic
+
+        name = plastic.assigned_rule_name(body.Document, components.container_of(body))
+        if not name:
+            return None
+        rule = plastic.find_rule(body.Document, name) or plastic.library_rule(name)
+        key = plastic.material_key(rule)
+        return key if key and entry(key) else None
+    except Exception:
+        return None
+
+
+def _copied(body):
+    """The body a linked copy repeats (None: no copy). A screw's copies are made before the
+    screw has its material: they were listed as Steel (default)."""
+    try:
+        from . import instances
+
+        return instances.source_body(body)
+    except Exception:
+        return None
+
+
 def effective(body):
     """(label, density kg/mm^3) the body counts with: its material, or the default material
     (Steel unless the Preferences say otherwise) while it is still on FreeCAD's Default."""
@@ -803,6 +853,12 @@ def effective(body):
     except Exception:
         uuid = ""
     if uuid == FREECAD_DEFAULT_UUID or not name or name == "Default":
+        original = _copied(body)
+        if original is not None:
+            return effective(original)
+        ruled = _rule_key(body)
+        if ruled:
+            return entry(ruled)["label"], density_of(ruled)
         default = default_key()
         return entry(default)["label"] + " (default)", density_of(default)
     return name, bodies.density(body)
@@ -816,11 +872,53 @@ def mass(body):
     return body.Shape.Volume * rho
 
 
+# A mesh body's Physical Material (Autodesk help, "Mesh properties reference": a mesh body has
+# one): FreeCAD's mesh has no material property, so its library key is kept on the mesh step.
+MESH_MATERIAL = "Fission180Material"
+
+
+def _is_mesh(obj):
+    return getattr(obj, "TypeId", "").startswith("Mesh::")
+
+
+def owner_of(obj):
+    """The body a pick belongs to that can have a material: a body, or a mesh body."""
+    if _is_mesh(obj):
+        from . import surface_analysis
+
+        return surface_analysis._mesh_end(obj)
+    return bodies.body_of(obj)
+
+
+def meshes(doc):
+    """The closed mesh bodies of the design: those that weigh something."""
+    from . import mesh
+
+    return [m for m in mesh.mesh_bodies(doc) if m.Mesh.isSolid()]
+
+
+def _mesh_key(obj):
+    """The material given to a mesh body: on its newest step, or on one before it."""
+    seen = set()
+    while obj is not None and obj.Name not in seen:
+        seen.add(obj.Name)
+        key = getattr(obj, MESH_MATERIAL, "")
+        if key and entry(key):
+            return key
+        obj = getattr(obj, "Source", None)
+    return ""
+
+
 def assign(body, key):
     """Make the body of this material (and give it the material's look)."""
     row = entry(key)
     if row is None:
         raise MaterialError("Unknown material %r." % key)
+    if _is_mesh(body):
+        if MESH_MATERIAL not in body.PropertiesList:
+            body.addProperty("App::PropertyString", MESH_MATERIAL, "Base", "Physical Material", 4)
+        setattr(body, MESH_MATERIAL, key)
+        return
     mat = material_of(row)
     if mat is None:
         raise MaterialError("FreeCAD's material library has no %s." % row["freecad"])

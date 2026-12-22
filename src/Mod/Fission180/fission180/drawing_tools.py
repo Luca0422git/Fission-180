@@ -58,6 +58,10 @@ def table_rect(table):
         from . import drawing_revisions
 
         return drawing_revisions.rect_of(table)
+    if drawing.kind(table) == "ConfigurationTable":
+        from . import drawing_configtable
+
+        return drawing_configtable.rect_of(table)
     if drawing.kind(table) == "HoleTable":
         from . import drawing_holetable
 
@@ -66,11 +70,60 @@ def table_rect(table):
     try:
         from . import flatpattern_drawing
 
-        layout = core.table_layout(drawing.table_rows(table), columns=flatpattern_drawing.COLUMNS)
+        layout = flatpattern_drawing.layout_of(table)
         w, h = layout["width"] / 2.0, layout["height"] / 2.0
     except Exception:
         w, h = 40.0, 15.0
     return (x - w, y - h, x + w, y + h)
+
+
+def taken(page, skip=()):
+    """Rectangles on the sheet something already covers (views, tables, the title block)."""
+    rects = []
+    for view in drawing.all_views(page):
+        if view.Name in skip or not getattr(view, "Visibility", True):
+            continue
+        try:
+            rects.append(drawing.view_rect(view))
+        except Exception:
+            pass
+    for obj in drawing.annotations(page):
+        try:
+            if _is_table(obj) and obj.Name not in skip:
+                rects.append(table_rect(obj))
+        except Exception:
+            pass
+    if getattr(page, "Fission180TitleBlock", False):
+        rects.append(
+            core.title_block_rect(
+                drawing.standard_of(page), drawing.sheet_of(page), drawing.layout_of(page)
+            )
+        )
+    return rects
+
+
+def free_corner(page, size, skip=(), margin=10.0):
+    """Where the top left corner of a table of `size` (w, h) goes on empty paper, near the
+    sheet's top left and `margin` from anything else (10 when that has no room); that corner of
+    the sheet when nothing is free."""
+    from .ai import drawing_core_ai
+
+    area = core.drawing_area(
+        drawing.standard_of(page), drawing.sheet_of(page), 4.0, drawing.layout_of(page)
+    )
+    blocked = taken(page, skip)
+    spot = drawing_core_ai.free_spot(area, blocked, size, margin=margin)
+    if spot is None:
+        spot = drawing_core_ai.free_spot(area, blocked, size)
+    if spot is None:
+        return area[0], area[3]
+    return spot[0] - size[0] / 2.0, spot[1] + size[1] / 2.0
+
+
+def corner_inside(page, corner, size):
+    """The clicked corner of a table, moved so that the table does not hang off the sheet."""
+    frame = core.frame_rect(drawing.standard_of(page), drawing.sheet_of(page))
+    return core.corner_inside(frame, corner, size)
 
 
 def object_at(page, point):
@@ -123,7 +176,7 @@ def places_of(objects):
         if not drawing.alive(obj):
             continue
         entry = {"X": drawing._value(obj.X), "Y": drawing._value(obj.Y)}
-        if drawing.kind(obj) in ("PartsList", "RevisionTable", "HoleTable"):
+        if "Fission180Corner" in obj.PropertiesList:
             entry["corner"] = list(obj.Fission180Corner)
         out[obj.Name] = entry
     return out
@@ -196,7 +249,9 @@ def _circle_tags(view, centre, radius):
     lines where this TechDraw has none)."""
     cx, cy = centre
     try:
-        return [view.makeCosmeticCircle(V(cx, cy, 0), radius, drawing.LINE_DASHDOT, 0.18)]
+        style = drawing.LINE_DASHDOT
+        make = view.makeCosmeticCircle
+        return [drawing.cosmetic(style, make, V(cx, cy, 0), radius, style, 0.18)]
     except Exception as exc:
         log("cosmetic circle not available (%s): drawn as lines" % exc)
     tags = []
@@ -204,7 +259,8 @@ def _circle_tags(view, centre, radius):
     for i in range(steps):
         a0, a1 = 2 * math.pi * i / steps, 2 * math.pi * (i + 1) / steps
         tags.append(
-            view.makeCosmeticLine(
+            drawing.cosmetic_line(
+                view,
                 V(cx + radius * math.cos(a0), cy + radius * math.sin(a0), 0),
                 V(cx + radius * math.cos(a1), cy + radius * math.sin(a1), 0),
                 drawing.LINE_DASHDOT,
@@ -227,7 +283,8 @@ def _draw_pattern(view, points):
         length = math.hypot(bx - ax, by - ay) or 1.0
         ux, uy = (bx - ax) / length, (by - ay) / length
         tags = [
-            view.makeCosmeticLine(
+            drawing.cosmetic_line(
+                view,
                 V(ax - ux * past, ay - uy * past, 0),
                 V(bx + ux * past, by + uy * past, 0),
                 drawing.LINE_DASHDOT,
@@ -239,10 +296,12 @@ def _draw_pattern(view, points):
     tags = _circle_tags(view, (cx, cy), radius)
     reach = drawing.CENTER_EXTENSION / s
     tags += [  # the bolt circle's own centre
-        view.makeCosmeticLine(
+        drawing.cosmetic_line(
+            view,
             V(cx - reach, cy, 0), V(cx + reach, cy, 0), drawing.LINE_DASHDOT, 0.18
         ),
-        view.makeCosmeticLine(
+        drawing.cosmetic_line(
+            view,
             V(cx, cy - reach, 0), V(cx, cy + reach, 0), drawing.LINE_DASHDOT, 0.18
         ),
     ]

@@ -20,7 +20,7 @@ a revision field): this follows common drafting practice.
 import datetime
 import json
 
-from . import drawing, log
+from . import drawing, drawing_settings, log
 from . import drawing_core as core
 
 TYPE = "RevisionTable"
@@ -58,7 +58,9 @@ def rows_of(table):
 
 def layout_of(table):
     """(layout, top left corner) of a revision table on its sheet (page mm)."""
-    layout = core.table_layout(rows_of(table), columns=COLUMNS)
+    layout = core.table_layout(
+        rows_of(table), columns=COLUMNS, text=drawing_settings.table_text(table)
+    )
     right, top = list(drawing._get(table, "Fission180Corner", []) or [0.0, 0.0])[:2]
     return layout, (right - layout["width"], top)
 
@@ -75,7 +77,7 @@ def default_corner(page):
 
 
 def _draw(table, rows):
-    layout = core.table_layout(rows, columns=COLUMNS)
+    layout = core.table_layout(rows, columns=COLUMNS, text=drawing_settings.table_text(table))
     right, top = list(drawing._get(table, "Fission180Corner", []) or [0.0, 0.0])[:2]
     table.Symbol = core.table_svg(layout)
     table.X = right - layout["width"] / 2.0

@@ -25,6 +25,8 @@ from . import drag_guard, handle_look, handles3d, profile_pick, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .taskui import BoxCarrier
 from .neon_scene_core import Live
+from .number_box import NumberBox
+from . import typed_number
 
 EXACT_PIXELS = 1.5  # this close to a line is right on it (line_meant)
 
@@ -520,7 +522,7 @@ class PathHandle(BoxCarrier):
 
 
 # -- a 0..1 number box ------------------------------------------------------------------------------
-class RatioBox(QtWidgets.QDoubleSpinBox):
+class RatioBox(NumberBox):
     """Fusion's Distance box of a sweep: a share of the path from 0 to 1. A decimal comma
     or point both work (Fusion reads either); the value counts when typing is finished.
     formulas=True: a parameter or a formula can be typed too ("share", "share / 2"); the
@@ -536,7 +538,13 @@ class RatioBox(QtWidgets.QDoubleSpinBox):
         self.setLocale(QtCore.QLocale.c())
         self.setValue(float(value))
 
+    def _finished(self):
+        if not self.formulas:  # (else FormulaInput reads what was typed and says why not)
+            super()._finished()
+
     def validate(self, text, pos):
+        if not self.formulas:
+            return super().validate(text, pos)
         if self.formulas and any(c.isalpha() or c in "()*/+_=" for c in text):
             # A formula is being typed: let it be (FormulaInput reads it when typing ends;
             # the box itself keeps its last number).
@@ -545,19 +553,21 @@ class RatioBox(QtWidgets.QDoubleSpinBox):
             # "2", "-1": typed as it is and refused with the reason (RatioField.refuses). The
             # box let only some of the keys through ("5 mm" came out as "mm", "-1" as "-").
             return (QtGui.QValidator.Intermediate, text, pos)
-        return super().validate(text.replace(",", "."), pos)
+        return QtWidgets.QDoubleSpinBox.validate(self, text.replace(",", "."), pos)
 
     def _outside(self, text):
         if text.strip() == "-":
             return True
         try:
-            return not self.minimum() <= float(text.replace(",", ".")) <= self.maximum()
+            return not self.minimum() <= typed_number.plain(text) <= self.maximum()
         except ValueError:
             return False
 
     def valueFromText(self, text):
+        if not self.formulas:
+            return super().valueFromText(text)
         try:
-            return float(text.replace(",", ".").strip() or 0.0)
+            return typed_number.plain(text) if text.strip() else 0.0
         except ValueError:
             return self.value()
 
@@ -575,11 +585,14 @@ class RatioField:
         """Why the box cannot hold a number, or ''."""
         if self.widget.minimum() <= value <= self.widget.maximum():
             return ""
-        return "The distance is a share of the path: type a number from 0 to 1 (1 is all of it)."
+        return (
+            "The distance is a share of the path: type a number from %g to 1 (1 is all of it)."
+            % self.widget.minimum()
+        )
 
     def parse(self, text):
         try:
-            return float((text or "").strip().replace(",", "."))
+            return typed_number.plain(text)
         except ValueError:
             raise ValueError("'%s' is not a value. Type a number from 0 to 1." % text)
 

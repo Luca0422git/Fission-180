@@ -330,6 +330,23 @@ def _seen(box, view):
     return max(max(across) - min(across), max(up) - min(up)) >= SPECK
 
 
+def bring_into_view(objs, view=None):
+    """Something came into the design without a click in the view (a paste from another design):
+    when it stands outside the picture, the whole design is framed, the camera's direction
+    kept. Never raises."""
+    try:
+        view = _view(view)
+        total = App.BoundBox()
+        for obj in objs:
+            _add(total, object_box(obj))
+        if view is None or not total.isValid() or _seen(total, view):
+            return False
+        return fit(view)
+    except Exception as exc:
+        warn("fit: %s" % exc)
+        return False
+
+
 def after_sketch(sketch, view=None):
     """The sketch was closed. FreeCAD puts the camera back where it was before the sketch: in a
     design that shows nothing else yet that is a look at nothing, far too close to an area drawn

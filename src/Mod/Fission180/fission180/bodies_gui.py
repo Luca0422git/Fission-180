@@ -27,6 +27,7 @@ ICONS = {
     "DeleteFace": "delete",
     "RigidGroup": "rigid_group",  # joints_ui.py reuses this view provider for its steps
     "Position": "position",
+    "Tangent": "tangent_relationship",  # tangent.py
     "MotionLink": "motion_link",  # joints_motion_ui.py: Motion Link, Contact Set, Motion Study
     "ContactSet": "contact_set",
     "MotionStudy": "motion_study",
@@ -223,8 +224,9 @@ class Watch:
 
             components.forget(doc.Name)  # the body last active in each component
             components_ui.ISOLATED.pop(doc.Name, None)
-            from . import opacity, selectable
+            from . import display_detail, opacity, selectable
 
+            display_detail.forget(doc.Name)
             opacity.forget(doc.Name)
             selectable.forget(doc.Name)
             drafting = sys.modules.get(__package__ + ".drafting")  # (only when it was used)
@@ -409,6 +411,12 @@ def sync(doc):
         opacity.apply(doc)
     except Exception as exc:
         warn("opacity: %s" % exc)
+    try:
+        from . import display_detail
+
+        display_detail.apply(doc)
+    except Exception as exc:
+        warn("display detail: %s" % exc)
     try:
         from . import selectable
 

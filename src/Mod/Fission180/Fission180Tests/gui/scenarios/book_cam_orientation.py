@@ -153,10 +153,11 @@ def faced():
         cam.cam().result(cam.op("Face1")),
     )
     b = cam.stats("Face1")["bounds"]
-    # the stock is 102 x 12 seen from the side: the 12.7 mm tool's centre stays within it
+    # the stock is 102 x 12 seen from the side: the 6.35 mm tool's centre cuts within it, and goes
+    # down 3.175 + 2 mm outside one end (into the stock's edge until 2026-12-22)
     h.check(
         "its toolpath is in the setup's own coordinates",
-        b[2] == -1.0 and b[3] - b[0] <= 102.0 and b[4] - b[1] <= 12.0,
+        b[2] == -1.0 and abs(b[3] - b[0] - 107.175) < 0.01 and b[4] - b[1] <= 12.0,
         b,
     )
 
@@ -189,7 +190,12 @@ adaptive3d.done_what = "the 3D Adaptive Clearing dialog is open"
 
 def adaptive3d_tool():
     panel = cam.panel()
-    h.check("a 3D strategy has no selection box: it machines the whole model", 0 not in panel.boxes)
+    h.check(
+        "a 3D strategy asks for no faces: it machines the whole model (its box is for a "
+        "Machining Boundary by Selection)",
+        panel.value("boundary") == "none" and not panel.boxes[0].widget.isVisible(),
+        panel.value("boundary"),
+    )
     h.check(
         "a 6 mm end mill", cam.select_tool("6 mm flat end mill", "Fission 180 Samples (Metric)")
     )

@@ -4,7 +4,7 @@
 Single Hole: click a face and the hole goes where you clicked; click elsewhere to move it,
 drag its blue centre point, or type its X / Y position on the face. Click up to two
 straight edges of the part to measure the hole from them, and type the distances (Fusion's
-references). From Sketch: click the points and circles of a sketch, one hole at each.
+references), or a round edge: the hole goes to its centre and stays there. From Sketch: click the points and circles of a sketch, one hole at each.
 
 Fields as in Fusion: Placement, Extents (Distance / To / All), Hole Type (Simple /
 Counterbore / Countersink), Hole Tap Type (Simple / Clearance with Standard, Fastener Type,
@@ -21,7 +21,9 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, drag_guard, hole, log, preview, taskui, ui_icon_path, warn
+from . import commands, drag_guard, extrude_bodies, hole, hole_bodies, log, preview, taskui
+from . import design_units
+from . import ui_icon_path, warn
 from . import hole_common as common
 from . import hole_tables
 from . import thread_tables as tables
@@ -48,6 +50,7 @@ DIRECTION_LABELS = [("Right hand", "right"), ("Left hand", "left")]
 BLUE = Live((0.30, 0.62, 0.95), "arrow")
 BLUE_ACTIVE = Live((0.55, 0.80, 1.0), "arrow_hot")  # the disc while dragged
 LINE_TYPES = ("Part::GeomLine", "Part::GeomLineSegment")
+ROUND_TYPES = ("Part::GeomCircle",)
 MIN_DIAMETER = 0.1  # mm: the diameter arrow stops here
 TO_WAITING = "Click the face or plane the hole goes to (in the 3D view or the browser)."
 MISSES = "The hole misses the part. Drag it (or type X / Y) back onto a face of the part."
@@ -288,6 +291,9 @@ def _thread_start(doc):
     return {k: hole.DEFAULTS[k] for k in _THREAD_KEYS}
 
 
+LENGTHS = ("depth", "diameter", "cbore_diameter", "cbore_depth", "csink_diameter", "tap_depth")
+
+
 class HolePanel(Panel):
     title = "Hole"
     icon = "hole"
@@ -309,8 +315,13 @@ class HolePanel(Panel):
         self.body = hole.owner_body(feature) if feature is not None else commands.find_body()
         self.base = feature.BaseFeature if feature is not None else self._tip()
         self.options = dict(hole.DEFAULTS)
+        self.first_diameter = None
         if feature is None:
-            self.options.update(HolePanel.remembered)
+            self.options = design_units.start_values(
+                hole.DEFAULTS, LENGTHS, doc, HolePanel.remembered
+            )
+            first = design_units.start_values(hole.DEFAULTS, LENGTHS, doc, {})
+            self.first_diameter = first["diameter"]  # (nobody's choice: _tap_type_changed)
             self.options.update(_thread_start(doc))
             self.options["placement"] = "single"
             self.options["flip"] = False
@@ -357,6 +368,8 @@ class HolePanel(Panel):
             self.activate(self.active)
             self._refresh_fields()
             self._make_draggers()
+            self.bodies_row.measure()
+            self.bodies_row.look()
         else:
             self._start(selection)
 
@@ -394,6 +407,7 @@ class HolePanel(Panel):
             "points": common.SelectionField(self, "points", "Select sketch points"),
             "reference": common.SelectionField(self, "reference", "Select edges (optional)"),
             "to": common.SelectionField(self, "to", "Select a face or plane"),
+            "bodies": common.SelectionField(self, "bodies", "Select bodies"),
         }
         self.face_label = QtWidgets.QLabel("Face / Point")
         form.addRow(self.face_label, self.fields["face"].widget)
@@ -425,6 +439,10 @@ class HolePanel(Panel):
         self.flip.setToolTip("Drill the other way")
         self.flip_label = QtWidgets.QLabel("Direction")
         form.addRow(self.flip_label, self.flip)
+        self.bodies_row = hole_bodies.make_row(self, form, self.fields["bodies"])
+        if self.editing:
+            self.bodies_row.read(extrude_bodies.stored_bodies(self.target), self.target)
+        self.bodies_row.look()  # (none met yet: not shown)
         self.hole_type = common.combo(HOLE_TYPE_LABELS, self.options["hole_type"])
         form.addRow("Hole Type", self.hole_type)
         self.tap_type = common.combo(TAP_TYPE_LABELS, self.options["tap_type"])
@@ -633,8 +651,9 @@ class HolePanel(Panel):
         threaded = tap in ("clearance", "tapped")
         taper = tap == "taper"
         refs = hole.references(self.target) if self.target is not None and single else []
+        held = self.target is not None and single and hole.concentric(self.target) is not None
         # X / Y move the point in the face's plane: only for a hole on a flat face.
-        placed = self.target is not None and single and hole.on_flat_face(self.target)
+        placed = not held and self.target is not None and single and hole.on_flat_face(self.target)
         # Through all: the hole has no bottom, so no drill point angle.
         angled = self.drill_point.currentData() == "angle" and extent != "all"
         for widget, show in (
@@ -670,7 +689,7 @@ class HolePanel(Panel):
             (self.class_label, tap == "tapped"),
             (self.direction, tap == "tapped"),
             (self.direction_label, tap == "tapped"),
-            (self.modeled, tap == "tapped"),
+            (self.modeled, tap in ("tapped", "taper")),
             (self.full_tap, tap == "tapped"),
             (self.tap_depth.widget, tap == "tapped" and not self.full_tap.isChecked()),
             (self.tap_depth_label, tap == "tapped" and not self.full_tap.isChecked()),
@@ -740,6 +759,8 @@ class HolePanel(Panel):
     # -- what can be picked -----------------------------------------------------------------
     def allow(self, obj, name):
         """The selection gate: what lights up under the mouse while the dialog is open."""
+        if self.active == "bodies" and obj.isDerivedFrom(hole.SKETCH_TYPE):
+            return False
         if obj.isDerivedFrom(hole.SKETCH_TYPE):
             if hole.is_helper(obj):
                 return False
@@ -752,6 +773,8 @@ class HolePanel(Panel):
             if name.startswith("Edge"):
                 return hole.pick_target(obj, name) is not None
             return False
+        if self.active == "bodies":
+            return _is_solid_feature(obj)
         if obj.TypeId in hole.PLANE_TYPES:
             return self.active == "to"
         if not name or not _is_solid_feature(obj):
@@ -763,7 +786,8 @@ class HolePanel(Panel):
             if self.active == "to" or self.placement.currentData() != "single":
                 return False
             try:
-                return obj.Shape.getElement(name).Curve.TypeId in LINE_TYPES
+                # a straight edge to measure from, a round one to be concentric with
+                return obj.Shape.getElement(name).Curve.TypeId in LINE_TYPES + ROUND_TYPES
             except Exception:
                 return False
         return False
@@ -773,8 +797,12 @@ class HolePanel(Panel):
         self.active = name
         for key, field in self.fields.items():
             field.set_active(key == name)
+        self.bodies_row.look()
 
     def clear_field(self, name):
+        if name == "bodies":
+            self.bodies_row.none_but_home()
+            self._changed()
         if name == "reference":
             if self.target is not None and hole.placement_of(self.target) == "single":
                 self._set_references([])
@@ -802,7 +830,10 @@ class HolePanel(Panel):
             spot = hole.placed_face(target) if target is not None else None
             self.fields["face"].set_text(_ref_text(spot) if spot else "")
             refs = hole.references(target) if target is not None else []
-            self.fields["reference"].set_text("%d edge(s)" % len(refs) if refs else "")
+            round_edge = hole.concentric(target) if target is not None else None
+            self.fields["reference"].set_text(
+                "Concentric" if round_edge else "%d edge(s)" % len(refs) if refs else ""
+            )
             xy = hole.hole_xy(target) if target is not None else None
             self._quiet = True
             try:
@@ -819,7 +850,7 @@ class HolePanel(Panel):
         if single:
             text = (
                 "Click a face to place the hole (click again to move it, or drag the blue "
-                "dot). Click edges to measure it from them."
+                "dot). Click straight edges to measure from, or a round edge to centre it there."
             )
         else:
             text = (
@@ -928,6 +959,13 @@ class HolePanel(Panel):
             warn("hole pick: %s" % exc)
 
     def _clicked(self, obj, short, point):
+        if self.active == "bodies":
+            said = self.bodies_row.clicked(obj)
+            if said:
+                self.message.setText(said)
+            else:
+                self._changed()
+            return
         if obj.isDerivedFrom(hole.SKETCH_TYPE):
             if hole.is_helper(obj) or self.active == "to":
                 return
@@ -1037,6 +1075,9 @@ class HolePanel(Panel):
             return
         ref = hole.earliest_edge(self.base, name)  # the step that made the edge
         sketch = hole.helper_sketch(self.target)
+        if hole.is_round_edge(ref):
+            self._concentric_with(sketch, ref)
+            return
         why = hole.check_reference(sketch, ref)
         if why:
             self.message.setText(why)
@@ -1049,6 +1090,31 @@ class HolePanel(Panel):
             refs = (refs + [ref])[-2:]  # Fusion measures from two edges at most
         self._set_references(refs)
         self.activate("reference")
+
+    def _concentric_with(self, sketch, ref):
+        """Fusion: a round edge clicked after the face puts the hole at its centre, and it stays
+        there. The same edge again lets go of it."""
+        now = hole.concentric(self.target)
+        if now is not None and (now[0].Name, now[1]) == (ref[0].Name, ref[1]):
+            self._set_references([])
+            self.activate("reference")
+            return
+        why = hole.check_concentric(sketch, ref)
+        if why:
+            self.message.setText(why)
+            return
+        spot, point = hole.placed_face(self.target), hole.hole_point(self.target)
+        if spot is None or point is None:
+            return
+        self._drop_place_formulas()
+        try:
+            hole.set_position(self.target, spot[0], spot[1], point, centre=ref)
+            self.message.setText("")
+        except hole.HoleError as exc:
+            self.message.setText("⚠ %s" % exc)
+        self._refresh_fields()
+        self.activate("reference")
+        self._geometry_changed()
 
     def _set_references(self, refs):
         old = dict(((r[0].Name, r[1]), d) for r, d in hole.references(self.target))
@@ -1211,10 +1277,13 @@ class HolePanel(Panel):
                 # Start from the size nearest to the diameter the hole has now: a tapped
                 # hole keeps its diameter as the tap drill (5 mm: M6x1), a clearance hole
                 # takes the fastener of that diameter (hole_tables.size_for_drill).
-                if tap == "tapped":
-                    d = hole_tables.size_for_drill(
-                        self.standard.currentData(), self.diameter.value()
-                    )
+                # The size every first hole opens with is nobody's choice: the thread stays the
+                # one the dialog started with (0.25 in gave 5/16-18, not 1/4-20).
+                now, first = self.diameter.value(), self.first_diameter
+                if tap == "tapped" and first is not None and abs(now - first) < 1e-6:
+                    d = None
+                elif tap == "tapped":
+                    d = hole_tables.size_for_drill(self.standard.currentData(), now)
                 else:
                     d = tables.closest(self.standard.currentData(), self.diameter.value())
                 if d is not None:
@@ -1501,6 +1570,8 @@ class HolePanel(Panel):
                 self.dirty = False
                 self._apply()
             preview.recompute(self.doc)
+            if not self._closed:
+                self._other_bodies()
             if self._closed:
                 return  # finished or cancelled while the (slow) recompute ran
             self.show_status()
@@ -1514,6 +1585,19 @@ class HolePanel(Panel):
                 except RuntimeError:
                     pass  # the dialog's widgets are gone
 
+    def _other_bodies(self):
+        """The other bodies in the hole's way are cut too (hole_bodies.py)."""
+        if self.target is None or self.error:
+            return
+        try:
+            if self.bodies_row.refresh():
+                preview.recompute(self.doc)
+        except Exception as exc:
+            warn("hole through other bodies: %s" % exc)
+        if not self._closed:
+            self.bodies_row.built(self.target)
+            self.bodies_row.look()
+
     def _busy(self):
         """True while FreeCAD recomputes (a modeled thread takes a moment). OK, Cancel and
         another command's key wait for it: finishing the dialog in the middle of a recompute
@@ -1526,7 +1610,7 @@ class HolePanel(Panel):
     def _many_modeled(self, options):
         """True when the hole step would cut more than LIGHT_THREADS modeled threads."""
         try:
-            if options.get("tap_type") != "tapped" or not options.get("modeled"):
+            if options.get("tap_type") not in ("tapped", "taper") or not options.get("modeled"):
                 return False
             return len(hole.centres(self.target)) > LIGHT_THREADS
         except Exception:
@@ -1583,6 +1667,10 @@ class HolePanel(Panel):
             return text
         if self.target is not None and hole.misses(self.target):
             return MISSES
+        if self.target is not None:
+            kind, text = extrude_bodies.follower_problem(self.target)
+            if kind == "error":
+                return text
         return ""
 
     def show_status(self):
@@ -1822,6 +1910,7 @@ class HolePanel(Panel):
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
         try:
             preview.recompute(self.doc)
+            self._other_bodies()
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
         text = self.problem()
@@ -1842,6 +1931,7 @@ class HolePanel(Panel):
         }
         if self.options["extent"] != "to":
             HolePanel.remembered["extent"] = self.options["extent"]
+        HolePanel.remembered = design_units.remembering(HolePanel.remembered, self.doc)
         _THREAD_OF_UNITS[_design_standard(self.doc)] = {
             k: self.options[k] for k in _THREAD_KEYS if k in self.options
         }
@@ -1875,6 +1965,7 @@ class HolePanel(Panel):
         self.undo_guard.remove()
         self.enter.remove()
         self._remove_draggers()
+        self.bodies_row.cleanup()
         self.value_boxes.discard()
         super().cleanup()
 

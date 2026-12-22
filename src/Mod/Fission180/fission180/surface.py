@@ -323,6 +323,8 @@ def options_of(obj):
             options[option] = float(getattr(value, "Value", value))
         except Exception:
             pass
+    if kind == "patch" and not options.get("weighted"):
+        options.update(weight=core.PATCH_WEIGHT, weighted=True)  # (from when it did nothing)
     return options
 
 
@@ -388,6 +390,20 @@ def element_of(obj, sub):
             "and pick it again." % getattr(obj, "Label", "?")
         )
     return _global(obj, element)
+
+
+def element_to_draw(obj, sub):
+    """element_of for a picture: the very element moved into place, not a copy. A copy has lost
+    the triangles the 3D view made of it, and is meshed again: 4.4 s for a plate's face with 200
+    holes, twice for each pick."""
+    try:
+        element = obj.Shape.getElement(sub)
+        if not element.isNull():
+            element.Placement = curves._placement(obj).multiply(element.Placement)
+            return element
+    except Exception:
+        pass
+    return element_of(obj, sub)
 
 
 def whole_shape(obj):
@@ -649,10 +665,36 @@ def _c_loft(obj, leader, o, refs):
     if o.get("guide") == "centerline" and refs[2]:
         try:
             centerline = curves.Path(edges_of(refs[2]), start_near=near)
-            centerline = loft_ends.between_profiles(centerline, near, shapes[-1].BoundBox.Center)
+            if not o.get("closed"):  # (a closed loft goes all the way round its line)
+                centerline = loft_ends.between_profiles(
+                    centerline, near, shapes[-1].BoundBox.Center
+                )
         except curves.CurveError as exc:
             raise SurfaceError("Centerline: %s" % exc)
     return g.loft_surface(shapes, o, rails, centerline, profiles)
+
+
+def loft_start_places(groups, options):
+    """[(profile number, loft_skin.Profile, start point)] of the closed profiles of a surface
+    loft: where somebody put the start point, or where Fission 180 lofts from (the dots of the
+    Loft dialog)."""
+    from . import loft_skin
+    from . import surface_geom as g
+
+    shapes = [section_shape(group) for group in groups]
+    if len(shapes) < 2:
+        return []
+    starts = list(options.get("start_points") or [])
+    if len(starts) != len(shapes):
+        starts = [None] * len(shapes)
+    natural = loft_skin.natural_places(g.skin_profiles(shapes), bool(options.get("closed")))
+    found = []
+    for i, (shape, start, point) in enumerate(zip(g.skin_profiles(shapes), starts, natural)):
+        if not shape.closed:
+            continue
+        share = loft_skin.start_share(shape, start)
+        found.append((i, shape, shape.at(share)[0] if share is not None else point))
+    return found
 
 
 def rail_paths(edges, near=None):
@@ -732,24 +774,29 @@ def _c_patch(obj, leader, o, refs):
         raise NeedsPick("Select the boundary: edges of a body or sketch curves.")
     boundary = []
     per_edge = list(o.get("edge_continuity") or [])
+    weights = list(o.get("edge_weight") or [])
     for index, ref in enumerate(refs[0]):
         target, sub = ref
-        order = None  # Group Edges: the one Continuity for all
-        if not o.get("group_edges", True) and index < len(per_edge):
-            order = core.CONTINUITY.get(per_edge[index], 0)
+        order = weight = None  # Group Edges: the one Continuity and Tangency Weight for all
+        if not o.get("group_edges", True):
+            weight = weights[index] if index < len(weights) else core.PATCH_WEIGHT
+            if index < len(per_edge):
+                order = core.CONTINUITY.get(per_edge[index], 0)
         if sub.startswith("Edge") and not curves.is_sketch(target):
             edge, faces, _shape = _edge_faces(target, sub)
-            boundary.append((edge, faces[0] if faces else None, order))
+            boundary.append((edge, faces[0] if faces else None, order, weight))
         else:
             for edge in edges_of([ref]):
-                boundary.append((edge, None, order))
+                boundary.append((edge, None, order, weight))
     interior, points = [], []
     for ref in refs[1]:
         if ref[1].startswith("Vertex"):
             points.append(element_of(*ref))
         else:
             interior.extend(edges_of([ref]))
-    return g.patch(boundary, o["continuity"], interior, points, bool(o.get("reverse")))
+    return g.patch(
+        boundary, o["continuity"], interior, points, bool(o.get("reverse")), o["weight"]
+    )
 
 
 def _c_ruled(obj, leader, o, refs):
@@ -1017,12 +1064,12 @@ def _c_stitch(obj, leader, o, refs):
         # picked is stitched, and the closed result combined with that solid
         if not others:
             raise NeedsPick("Select the surface bodies to stitch.")
-        shape, _open = g.stitch(others, o["tolerance"])
+        shape, _open = g.stitch(others, o["tolerance"], o["close_gaps"])
         return g.stitched_operation(_base(obj, "solid"), shape, o["operation"])
     base = _base(obj)
     if not others:
         raise NeedsPick("Select the other surface bodies to stitch to this one.")
-    shape, _open = g.stitch([base] + others, o["tolerance"])
+    shape, _open = g.stitch([base] + others, o["tolerance"], o["close_gaps"])
     return shape
 
 
@@ -1250,6 +1297,15 @@ def _hint(kind):
     }.get(kind, "Select what to work on.")
 
 
+def _all_bodies(refs, options, doc, feature):
+    """Extrude, Extent All with no bodies given (a script, the AI): every visible one."""
+    from . import surface_through_all
+
+    if options.get("extent") != "all" or refs.get("refs2"):
+        return refs
+    return dict(refs, refs2=surface_through_all.visible(doc, feature))
+
+
 def build(kind, refs, options, feature=None, name=None):
     """Create a surface step, or update `feature` (a different object when the change
     needs another body: an operation switched between New Body and Join, other picks).
@@ -1263,6 +1319,8 @@ def build(kind, refs, options, feature=None, name=None):
         return _build_trim(refs, options, feature, name)
     if kind == "reverse_normal":
         return _build_reverse(options, feature, name)
+    if kind == "extrude":
+        refs = _all_bodies(refs, options, doc, feature)
     body, new = _host_for(kind, refs, options, doc)
     if feature is not None and bodies.alive(feature):
         if not _same_host(feature, body, new, options):
@@ -1292,6 +1350,14 @@ def build(kind, refs, options, feature=None, name=None):
     extra = {}
     if kind == "loft":
         extra["groups"] = list(options.get("groups") or [])
+    if kind == "extrude":
+        from . import surface_through_all
+
+        extra[surface_through_all.LEFT_OUT] = (
+            surface_through_all.left_out(doc, feature, _flat(refs.get("refs2")))
+            if options["extent"] == "all"
+            else None
+        )
     if kind == "boundary_fill":
         extra["cells"] = [list(map(float, p)) for p in options.get("cells") or []]
     _save(feature, kind, options, extra)
@@ -1589,3 +1655,4 @@ def log_built(step):
 
 def dumps_options(options):
     return json.dumps(options, sort_keys=True, default=str)
+

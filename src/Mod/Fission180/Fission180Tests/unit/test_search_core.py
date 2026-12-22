@@ -47,6 +47,14 @@ class SearchTests(unittest.TestCase):
         self.assertEqual((first["name"], first["text"]), ("Sketcher_CreateBSpline", "Control Point Spline"))
         self.assertEqual(search_core.rank("control point", entries)[0]["text"], "Control Point Spline")
 
+    def test_letters_in_order_only_when_nothing_has_the_word(self):
+        entries = [
+            {"name": "Fission180_EnvWarmLight", "text": "Warm Light with Haze Tint"},
+            {"name": "Fission180_Properties", "text": "Properties", "words": "weight, mass"},
+        ]
+        self.assertEqual([e["text"] for e in search_core.rank("weight", entries)], ["Properties"])
+        self.assertEqual([e["text"] for e in search_core.rank("whz", entries)], ["Warm Light with Haze Tint"])
+
     def test_limit(self):
         self.assertEqual(len(search_core.rank("", ENTRIES, limit=2)), 2)
 
@@ -199,3 +207,66 @@ class WhyGreyedTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FirstWordsTests(unittest.TestCase):
+    """What a command says when it cannot start, or has nothing to work on yet."""
+
+    def test_the_other_workspaces(self):
+        why = search_core.why_greyed
+        self.assertIn("New Drawing", why("Fission180_DrawingBaseView"))
+        self.assertIn("SIMULATION", why("Fission180_SimLoads"))
+        self.assertIn("Finish Results", why("Fission180_SimLoads", "", {"results": True}))
+        self.assertIn("Direct Edit", why("Fission180_MeshDirectGrow"))
+
+    def test_nothing_to_work_on_yet(self):
+        from fission180 import ribbon_config
+
+        there = {n for i in ribbon_config.all_items() if i["command"]
+                 for n in ([i["command"]] if isinstance(i["command"], str) else i["command"])}
+        self.assertEqual(sorted(set(search_core.NEEDS_FIRST) - there), [])
+        self.assertIn("Make a body first", search_core.NEEDS_FIRST["Fission180_Move"])
+
+
+class WordsTests(unittest.TestCase):
+    """What people type for what a command does (search_words)."""
+
+    def setUp(self):
+        from fission180 import ribbon_config, search_words
+
+        self.words = search_words.WORDS
+        items = [i for i in ribbon_config.all_items() if i["command"] and i["command"] != "__menu__"]
+        self.names = {n for i in items for n in ([i["command"]] if isinstance(i["command"], str) else i["command"])}
+        self.entries = search_core.once([
+            {"name": n, "text": i["label"], "ribbon": True, "words": search_words.for_command(n)}
+            for i in items
+            for n in [i["command"] if isinstance(i["command"], str) else i["command"][0]]
+        ])
+
+    def test_every_command_exists(self):
+        names = {n.replace("Fission180_", "") for n in self.names}
+        self.assertEqual(sorted(set(self.words) - names), [])
+
+    def test_a_word_for_what_it_does_finds_it(self):
+        for typed, wanted in (
+            ("round", "Fillet"), ("bevel", "Chamfer"), ("subtract", "Combine"), ("union", "Combine"),
+            ("cut", "Extrude"), ("hollow", "Shell"), ("weight", "Properties"), ("screw", "Hole"),
+            ("spring", "Coil"), ("ruler", "Measure"), ("hinge", "Joint"), ("array", "Circular Pattern"),
+            ("import", "Insert Mesh"), ("stl", "Export"), ("hexagon", "Inscribed Polygon"),
+            ("push pull", "Press Pull"), ("variables", "Change Parameters"), ("copy", "Move/Copy"),
+            ("color", "Appearance"), ("picture", "Canvas"), ("cube", "Box"), ("resize", "Scale"),
+        ):
+            found = [e["text"] for e in search_core.rank(typed, self.entries, 8)]
+            self.assertIn(wanted, found, typed)
+
+    def test_ours_before_freecads_own(self):
+        entries = self.entries + [
+            {"name": "Part_Box", "text": "Cube", "shortcut": ""},
+            {"name": "Std_NaviCube", "text": "Movable Navigation Cube", "shortcut": ""},
+        ]
+        found = [e["text"] for e in search_core.rank("cube", entries)]
+        self.assertEqual((found[0], "Cube" in found), ("Box", True), found)
+
+    def test_the_name_still_comes_first(self):
+        for typed in ("Pipe", "Text", "Delete", "Mirror", "Joint", "Save", "Move"):
+            self.assertEqual(search_core.rank(typed, self.entries)[0]["text"].split("/")[0], typed)

@@ -18,11 +18,12 @@ stepover, coolant, and Suggest: starting values from the usual formulas), Post P
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, log, ui_icon, warn
+from . import commands, design_units, log, ui_icon, warn
 from . import manufacture_core as core
 from .compat import QtCore, QtWidgets
 from . import layout_items
 from .simulation_dialogs import FocusBack
+from .number_box import NumberBox
 
 OPEN = {"library": None, "editor": None}
 COLUMNS = (
@@ -68,7 +69,9 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
         ("flute_length", "Flute Length"),
         ("corner_radius", "Corner Radius"),
         ("tip_diameter", "Tip Diameter"),
-        ("pitch", "Pitch"),  # (a tap: one turn's feed)
+        ("neck_diameter", "Neck Diameter"),  # (a thread mill's, above its teeth)
+        ("tip_width", "Tip Width"),
+        ("pitch", "Pitch"),  # (a tap: one turn's feed; a thread mill: 0 cuts any)
     )
     CUTTING = (
         ("spindle_speed", "Spindle Speed", " rpm", False),
@@ -129,7 +132,7 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
         self.fields[key] = box
 
     def _spin(self, form, key, label, value, low=0.0, high=100000.0, decimals=4, suffix=""):
-        box = QtWidgets.QDoubleSpinBox()
+        box = NumberBox()
         box.setObjectName("Fission180CamTool_" + key)
         box.setRange(low, high)
         box.setDecimals(decimals)
@@ -228,20 +231,150 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
         form = self._page("Cutting Data")
         cutting = self.tool["cutting"]
         scale = self._scale()
+        # Fusion's presets: the tool's own data, and a set of it for each material one cuts
+        self._shown_preset = core.CUSTOM_PRESET
+        self._combo(form, "preset", "Preset", [(core.CUSTOM_PRESET, "The tool's own")], "")
+        self.fields["preset"].setToolTip(
+            "The values below belong to this one. Operations pick it on their Tool tab"
+        )
+        row = QtWidgets.QHBoxLayout()
+        self.preset_buttons = {}
+        for key, label, tip, run in (
+            ("new", "New...", "Keep the values below as a preset of its own", self.new_preset),
+            ("rename", "Rename...", "Give this preset another name", self.rename_preset),
+            ("delete", "Delete", "Take this preset away", self.delete_preset),
+        ):
+            button = QtWidgets.QPushButton(label)
+            button.setObjectName("Fission180CamPreset_" + key)
+            button.setToolTip(tip)
+            button.clicked.connect(lambda _on=False, run=run: run())
+            row.addWidget(button)
+            self.preset_buttons[key] = button
+        form.addRow(row)
+        self._fill_presets()
+        self.fields["preset"].currentIndexChanged.connect(self._preset_changed)
         for key, label, suffix, length in self.CUTTING:
             value = cutting[key] / scale if length else cutting[key]
             self._spin(form, "cut_" + key, label, value, 0.0, 1000000.0, 4 if length else 0, suffix)
         self._combo(
             form, "cut_coolant", "Coolant", core.COOLANTS, cutting.get("coolant", "disabled")
         )
+        self._combo(
+            form,
+            "suggest_for",
+            "Values For",
+            [("", "Aluminum and hard woods")]
+            + [(key, row[0]) for key, row in core.STOCK_MATERIALS.items()],
+            "",
+        )
         suggest = QtWidgets.QPushButton("Suggest")
         suggest.setObjectName("Fission180CamToolSuggest")
         suggest.setToolTip(
-            "Starting values for aluminium and hard woods from the tool's size (the usual "
-            "formulas; check your tool maker's table)"
+            "Starting values for that material from the tool's size (the usual formulas; check "
+            "your tool maker's table)"
         )
         suggest.clicked.connect(self._suggest)
         form.addRow(suggest)
+
+    # -- presets of one's own ------------------------------------------------------------------
+    def _fill_presets(self, key=None):
+        box = self.fields["preset"]
+        box.blockSignals(True)
+        try:
+            box.clear()
+            box.addItem("The tool's own", core.CUSTOM_PRESET)
+            for row in self.tool["presets"]:
+                box.addItem(row["name"], core.OWN_PRESET + row["name"])
+            box.setCurrentIndex(max(0, box.findData(key if key else core.CUSTOM_PRESET)))
+        finally:
+            box.blockSignals(False)
+        self._shown_preset = box.currentData()
+        for name in ("rename", "delete"):
+            self.preset_buttons[name].setEnabled(bool(self._shown_preset))
+
+    def _shown_cutting(self):
+        """The values in the fields, in mm."""
+        scale = core.MM_PER_IN if self.fields["unit"].currentData() == "in" else 1.0
+        out = {}
+        for key, _label, _suffix, length in self.CUTTING:
+            value = self.fields["cut_" + key].value()
+            out[key] = value * scale if length else value
+        out["coolant"] = self.fields["cut_coolant"].currentData()
+        return out
+
+    def _keep_shown(self):
+        """The values in the fields go to the preset they belong to."""
+        shown = self._shown_cutting()
+        made = core.own_preset(self.tool, self._shown_preset)
+        if made is not None:
+            made["cutting"] = shown
+        elif not self._shown_preset:
+            self.tool["cutting"] = shown
+
+    def _show_cutting(self, cutting):
+        scale = core.MM_PER_IN if self.fields["unit"].currentData() == "in" else 1.0
+        for key, _label, _suffix, length in self.CUTTING:
+            self.fields["cut_" + key].setValue(cutting[key] / scale if length else cutting[key])
+        box = self.fields["cut_coolant"]
+        box.setCurrentIndex(max(0, box.findData(cutting.get("coolant", "disabled"))))
+
+    def _preset_changed(self, *_a):
+        try:
+            self._keep_shown()
+            key = self.fields["preset"].currentData()
+            self._fill_presets(key)
+            made = core.own_preset(self.tool, key)
+            self._show_cutting(made["cutting"] if made else self.tool["cutting"])
+        except Exception as exc:
+            warn("tool editor: %s" % exc)
+
+    def _ask(self, title, label, text=""):
+        name, ok = QtWidgets.QInputDialog.getText(self, title, label, text=text)
+        return name if ok else None
+
+    def new_preset(self, name=None):
+        """The values shown, kept as a new preset (`name`: tests; else it is asked)."""
+        try:
+            if name is None:
+                name = self._ask("New Preset", "Name of the preset (for example the material)")
+            if name is None:
+                return
+            if core.own_preset(self.tool, core.OWN_PRESET + str(name).strip()):
+                raise core.CamError("This tool has a preset called %s already." % name.strip())
+            shown = self._shown_cutting()
+            self.tool = core.add_preset(self.tool, name, shown)
+            self._fill_presets(core.OWN_PRESET + name.strip())
+            self.message.setText("")
+        except core.CamError as exc:
+            self.message.setText(str(exc))
+        except Exception as exc:
+            warn("tool editor: %s" % exc)
+
+    def rename_preset(self, name=None):
+        try:
+            key = self._shown_preset
+            if name is None:
+                name = self._ask("Rename Preset", "New name", str(key)[len(core.OWN_PRESET) :])
+            if name is None:
+                return
+            self._keep_shown()
+            self.tool = core.rename_preset(self.tool, key, name)
+            self._fill_presets(core.OWN_PRESET + name.strip())
+            self.message.setText("")
+        except core.CamError as exc:
+            self.message.setText(str(exc))
+        except Exception as exc:
+            warn("tool editor: %s" % exc)
+
+    def delete_preset(self):
+        try:
+            self.tool = core.delete_preset(self.tool, self._shown_preset)
+            self._fill_presets()
+            self._show_cutting(self.tool["cutting"])
+        except core.CamError as exc:
+            self.message.setText(str(exc))
+        except Exception as exc:
+            warn("tool editor: %s" % exc)
 
     def _post(self):
         form = self._page("Post Processor")
@@ -255,8 +388,10 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
         show = {
             "corner_radius": kind == "bull",
             "tip_diameter": kind == "chamfer",
-            "shoulder_length": kind in core.MILLS,
-            "pitch": kind == "tap",
+            "shoulder_length": kind in core.MILLS + ("thread",),
+            "neck_diameter": kind == "thread",
+            "tip_width": kind == "thread",
+            "pitch": kind in ("tap", "thread"),
         }
         for key, (label, box) in self.length_rows.items():
             on = show.get(key, True)
@@ -286,11 +421,12 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
             keys += ["cut_" + k for k, _l, _s, length in self.CUTTING if length]
             for key in keys:
                 self.fields[key].setValue(self.fields[key].value() * factor)
-            self.tool["unit"] = new
+            self.tool["unit"] = new  # (what is kept is in mm)
         except Exception as exc:
             warn("tool editor: %s" % exc)
 
     def read(self):
+        self._keep_shown()  # (the values belong to the preset that is shown)
         tool = core.merge(self.tool, None)
         scale = core.MM_PER_IN if self.fields["unit"].currentData() == "in" else 1.0
         for key in ("name", "vendor", "product_id", "comment"):
@@ -311,12 +447,10 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
             "diameter": self.fields["holder_diameter"].value() * scale,
             "length": self.fields["holder_length"].value() * scale,
         }
-        for key, _label, _suffix, length in self.CUTTING:
-            value = self.fields["cut_" + key].value()
-            tool["cutting"][key] = value * scale if length else value
-        tool["cutting"]["coolant"] = self.fields["cut_coolant"].currentData()
         if tool["type"] == "ball":
             tool["corner_radius"] = tool["diameter"] / 2.0
+        for key in ("preset", "own_cutting"):  # (of the operation it came from)
+            tool.pop(key, None)
         if not tool["name"]:
             tool["name"] = core.tool_size_name(tool)
         return core.tool(tool)
@@ -327,6 +461,9 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
             data = core.cutting_data(
                 tool["type"], tool["diameter"], tool["flutes"], tool["material"], tool["pitch"]
             )
+            wanted = self.fields["suggest_for"].currentData()
+            if wanted:
+                data = core.preset_data(core.merge(tool, {"cutting": data}), wanted)
             scale = core.MM_PER_IN if tool["unit"] == "in" else 1.0
             for key, _label, _suffix, length in self.CUTTING:
                 self.fields["cut_" + key].setValue(data[key] / scale if length else data[key])
@@ -352,7 +489,9 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
 
 
 class LibraryDialog(FocusBack, QtWidgets.QDialog):
-    def __init__(self, doc, on_select=None, kinds=None):
+    last = None  # the library the last tool was picked from (Fusion opens there again)
+
+    def __init__(self, doc, on_select=None, kinds=None, current=None):
         super().__init__(Gui.getMainWindow())
         self.setObjectName("Fission180CamToolLibrary")
         self.setWindowTitle("Tool Library" if on_select is None else "Select Tool")
@@ -484,6 +623,7 @@ class LibraryDialog(FocusBack, QtWidgets.QDialog):
         close.clicked.connect(self.reject)
         row.addWidget(close)
         self.fill_libraries()
+        self.fill(select_id=current)  # (the operation's tool, where it is in the list)
 
     # -- lists -----------------------------------------------------------------------------
     def fill_libraries(self, keep=None):
@@ -504,16 +644,21 @@ class LibraryDialog(FocusBack, QtWidgets.QDialog):
             self.libraries.addItem(item)
         keys = [r["key"] for r in rows]
         if keep not in keys:
-            # a design with tools opens on them, else Fission 180's metric samples
-            keep = "sample:mm"
-            try:
-                if self.doc is not None and _lib().tools("document", self.doc):
-                    keep = "document"
-            except Exception:
-                pass
+            keep = self._first_library(keys)
         self.libraries.setCurrentRow(keys.index(keep) if keep in keys else 0)
         self.libraries.blockSignals(False)
         self.fill()
+
+    def _first_library(self, keys):
+        """Where it opens: the library the last tool was picked from, else the design's own
+        tools, else Fission 180's samples in its units; never one without a tool for this operation."""
+        for key in (LibraryDialog.last if self.on_select is not None else None, "document"):
+            try:
+                if key in keys and any(self._fits(t) for t in _lib().tools(key, self.doc)):
+                    return key
+            except Exception:
+                pass
+        return "sample:in" if design_units.design_is_inch(self.doc) else "sample:mm"
 
     def library_key(self):
         item = self.libraries.currentItem()
@@ -575,13 +720,18 @@ class LibraryDialog(FocusBack, QtWidgets.QDialog):
                 self.table.setItem(r, c, item)
             if select_id and tool.get("id") == select_id:
                 self.table.selectRow(r)
+        self.table.resizeColumnsToContents()  # (the speeds in sight too)
         if key == "document" and not tools:
             self.message.setText(
                 "This design uses no tools yet: a tool comes here when an operation uses it."
             )
         elif not self.shown and tools:
             self.message.setText(
-                "No tool here fits the filter: choose All types, or another library."
+                "No tool here fits: pick another library on the left, or All types at the top."
+            )
+        elif key == "document" and self.on_select is not None:
+            self.message.setText(
+                "The tools this design uses already. More are in the libraries on the left."
             )
         else:
             self.message.setText("")
@@ -817,6 +967,7 @@ class LibraryDialog(FocusBack, QtWidgets.QDialog):
             )
             return
         callback = self.on_select
+        LibraryDialog.last = self.library_key()
         self.accept()
         try:
             callback(core.tool(tool))
@@ -824,13 +975,13 @@ class LibraryDialog(FocusBack, QtWidgets.QDialog):
             warn("tool library: %s" % exc)
 
 
-def open_library(doc=None, on_select=None, kinds=None):
+def open_library(doc=None, on_select=None, kinds=None, current=None):
     """The Tool Library window (with Select when an operation asks for a tool)."""
     doc = doc or App.ActiveDocument
     if on_select is None and not commands.finish_open_dialog():
         return None
     close()
-    dialog = LibraryDialog(doc, on_select, kinds)
+    dialog = LibraryDialog(doc, on_select, kinds, current)
     OPEN["library"] = dialog
     dialog.show()
     return dialog

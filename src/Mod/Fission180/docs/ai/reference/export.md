@@ -6,13 +6,13 @@ Fusion: File > Export. Category: Import and export. Writes files. Needs an open 
 
 ## What it does
 
-Export the design's bodies to a file: format step (.step / .stp), stl or 3mf (for 3D printing). path is a full path; a file that is already there is replaced only with overwrite true (else refused, naming it; nobody is asked). Also: iges (.igs), stl_ascii, obj, brep, and dxf (one sketch, or one flat face, as 2D curves: give sketch or face). bodies: step ids of the bodies to write (default every visible body); mesh formats take refinement Low | Medium | High (Fusion's presets), unit (Millimeter, Centimeter, Meter, Inch, Foot) and one_file_per_body. STEP keeps the components (and the colours when Fission 180's window is open); mesh files keep only the triangles. No exchange file keeps the timeline, sketches or parameters. The answer lists, after the file written, what this file does not keep of this design ("Not kept in this file:" and one line each: the timeline steps, sketches, hidden bodies, colours, names, bodies merged into one mesh...), the same facts File > Export's message shows; nothing is listed when nothing is lost.
+Export the design's bodies to a file: format step (.step / .stp), stl or 3mf (for 3D printing). path is a full path; a file that is already there is replaced only with overwrite true (else refused, naming it; nobody is asked). Also: iges (.igs), stl_ascii, obj, brep, fbx, usdz and usda (meshes with names and colours), sat (bodies with flat faces only, else refused), and dxf or dwg (one sketch, or one flat face, as 2D curves: give sketch or face; dwg only with a free converter installed, else refused in words). bodies: step ids of the bodies to write (default every visible body); mesh formats take refinement Low | Medium | High (Fusion's presets), unit (Millimeter, Centimeter, Meter, Inch, Foot) and one_file_per_body. STEP keeps the components (and the colours when Fission 180's window is open); mesh files keep only the triangles. No exchange file keeps the timeline, sketches or parameters. The answer lists, after the file written, what this file does not keep of this design ("Not kept in this file:" and one line each: the timeline steps, sketches, hidden bodies, colours, names, bodies merged into one mesh...), the same facts File > Export's message shows; nothing is listed when nothing is lost.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `format` (required) | `step` \| `stl` \| `3mf` \| `iges` \| `stl_ascii` \| `obj` \| `brep` \| `dxf` |  |  |  |  |
+| `format` (required) | `step` \| `stl` \| `3mf` \| `iges` \| `stl_ascii` \| `obj` \| `brep` \| `dxf` \| `fbx` \| `usdz` \| `usda` \| `sat` \| `dwg` |  |  |  |  |
 | `path` (required) | string |  |  |  |  |
 | `bodies` | array of strings |  |  | at least 1 item(s) | the bodies to write (default: every visible body) |
 | `sketch` | string |  |  |  | format dxf: the sketch to write |
@@ -98,6 +98,8 @@ Not kept in this file:
   `{"format": "stl", "path": "/home/me/part.stl"}`
 - Sketch1 as a DXF for a laser cutter:
   `{"format": "dxf", "path": "/home/me/outline.dxf", "sketch": "Sketch1"}`
+- a flat plate for a laser cutter: its top face:
+  `{"format": "dxf", "path": "/home/me/plate.dxf", "face": {"normal": [0, 0, 1], "count": 1}}`
 
 ## See also
 

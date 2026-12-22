@@ -44,7 +44,7 @@ The call:
 The answer:
 
 ```text
-Undo: AI: Fillet 5 mm. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.
+Undo: AI: Fillet 5 mm. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).
 ```
 
 ## More argument examples
@@ -55,4 +55,5 @@ Undo: AI: Fillet 5 mm. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.
 ## See also
 
 - Recipe: [flange with a bolt circle](fission180://docs/recipes/flange-bolt-pattern.md)
+- Recipe: [a mesh (STL, OBJ, 3MF, a scan) into a solid](fission180://docs/recipes/mesh-to-solid.md)
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

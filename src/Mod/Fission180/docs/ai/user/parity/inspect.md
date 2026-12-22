@@ -23,6 +23,14 @@ unit tests `test_inspect_core.py`. Wave 5: `meshinspect2_inspect.py` (Create Bod
 volume checked, undo / redo, the Component filter between two components and its refusal,
 Include Sharp Curves, Zebra on a mesh body).
 
+## Analyses on mesh bodies (2026-12-22)
+
+| Fusion | Fission 180 | Source |
+|---|---|---|
+| Zebra and Curvature Map take mesh bodies | same (Curvature Map from 2026-12-22, `mesh_curvature_core.py`: the bending worked out on the body's own triangles) | Autodesk (API reference, October 2026: the input entities of ZebraAnalysis and CurvatureMapAnalysis name mesh bodies; read through search excerpts) |
+| Accessibility and Minimum Radius do not | refused, with the two that work named | Autodesk (same pages: solid, surface and T-Spline bodies) |
+| Draft, Environmental Map, Isocurve, Curvature Comb | refused | not stated in what could be read; Isocurve and Comb need faces and edges |
+
 ## Wave 5 (branch `sf/mesh-inspect-2`, 2026-10-16): behaviour spec and sources
 
 Sources (search excerpts; help.autodesk.com and forums.autodesk.com are not reachable from
@@ -101,8 +109,13 @@ scenario `gaps_offset_plane_to.py`.
 | Click one or two things: face, edge, vertex, body | Same. A third click starts a new measure (Selection 1 = the new pick). |
 | Selection Filter: Face/Edge/Vertex, Body, Component | Same list; Component picks whole components (wave 5, see above). |
 | Precision list | Same steps 0 .. 0.1234567; default 0.123. |
+| Bodies and components that stand in moved components | Measured where they stand (a whole body in a moved component was measured where it was modelled until 2026-12-22). Headless `inspect_depth_check`, scenario `inspect_depth_moved`. |
+| A face's outline is called Loop Length (Autodesk, "Measure reference", search excerpt) | Same (it was called Perimeter here). |
+| Points on a mesh body can be measured (Autodesk forum, "Using the measuring tool with meshes") | A click on a mesh body takes its nearest corner; the Body filter takes the whole mesh: Volume (when closed), Area, and the distance to anything else. |
+| Two round things: the distance between the centres (**Guess**: Fusion offers centres as snap points; whether it has a row of its own is not confirmed) | Center to Center for circles, arcs, balls and a point with one of them; Axis to Axis for two parallel holes or shafts. Distance stays the shortest one. |
+| Surface bodies | Whole surface bodies can be measured: Area, no Volume. |
 | Results: Distance (minimum), Angle, Delta X / Y / Z, Area, Length, Volume, Position, Radius/Diameter | Same. Distance is the true minimum between the two (OpenCASCADE `distToShape`; endless planes and axes measured as such). Angles between lines/planes are shown 0..90 deg. |
-| A round face: a sphere's radius and diameter, a cone's half angle (Luca's list, 2026-12-18; Fusion's exact rows **Guess**) | A cylinder's and a sphere's face: Radius, Diameter; a cone's side: Half Angle and the radius at each end (Small / Large End Radius; End Radius for a cone to a point); no Perimeter for a face with no boundary (a whole ball showed "Perimeter 0.000 mm"). Scenario `measure_round_dimension_names` A, headless `inspect_construct_hunt_check` F |
+| A round face: a sphere's radius and diameter, a cone's half angle (Luca's list, 2026-12-18; Fusion's exact rows **Guess**) | A cylinder's and a sphere's face: Radius, Diameter; a cone's side: Half Angle and the radius at each end (Small / Large End Radius; End Radius for a cone to a point); no Loop Length for a face with no boundary (a whole ball showed "Perimeter 0.000 mm"). Scenario `measure_round_dimension_names` A, headless `inspect_construct_hunt_check` F |
 | Show Snap Points (start, end, middle, centre) | Same: dots on the edge/face under the mouse; clicking one measures that point. |
 | Click a value to copy it | Same (clipboard). |
 | Dimension drawn in the 3D view | A line between the closest points with the distance written next to it. |
@@ -119,6 +132,8 @@ scenario `gaps_offset_plane_to.py`.
 | Distance arrow, X Angle / Y Angle rotate handles, Flip | Same (blue arrow + two curved handles at the middle of the part). One press moves one handle. |
 | Distance / X Angle / Y Angle take parameters and formulas | Same: kept as expressions on the analysis ("-gap"), so the cut follows the parameter; listed under the boxes; a typo keeps the dialog open. |
 | A body made after the section is cut too | Same. |
+| Mesh bodies are cut too (Autodesk, "Shell a mesh body": Section Analysis shows the inside) | Same: a closed mesh gets cut faces and hatch, a hollow stays open; an open mesh is only cut. |
+| A plane in a component moves with it, and the section with the plane (Autodesk forum) | Same, also when a joint moves it. |
 | Section colour (from body / custom swatches), Show Hatch | Same: From Body or Custom, 7 swatches, hatch lines on the cut faces. |
 | Stored in the browser's Analysis folder, eye to show/hide, several at once | Same: `Section1`, `Section2` ... are document objects (`Fission180Type = "SectionAnalysis"`); hiding one removes its cut. Several sections cut together. |
 | Edit the analysis | Double-click it (or right-click Edit) in the browser, or select it and run Section Analysis: the dialog opens with its values. |
@@ -137,6 +152,7 @@ scenario `gaps_offset_plane_to.py`.
 
 | Fusion | Fission 180 |
 |---|---|
+| Select bodies or components (Autodesk, "Detect interferences and coincident faces") | Same: a component clicked in the browser stands for its visible bodies (they are compared with each other too: **Guess**); clicked again it is dropped. Center of Mass takes components the same way. |
 | Pick 2+ bodies, Compute, list of interfering pairs with volumes | Same: a table (#, Body 1, Body 2, Volume); overlaps drawn red on top of the part. |
 | Include Coincident Faces | Same: touching bodies are listed with volume 0 and their shared faces drawn orange. |
 | Stored in the Analysis folder | Same (`Interference1`), results kept and shown again when edited. |

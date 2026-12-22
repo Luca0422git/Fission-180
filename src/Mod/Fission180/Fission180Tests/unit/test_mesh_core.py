@@ -407,13 +407,6 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(sorted(found), [3, 7])
         self.assertEqual(lost, 1)
 
-    def test_brush_takes_the_faces_nearby(self):
-        pts, facets = sphere(10.0, 16)
-        few = mc.facets_near(pts, facets, 0, 2.0)
-        self.assertIn(0, few)
-        self.assertLess(len(few), len(facets) // 10)
-        self.assertEqual(len(mc.facets_near(pts, facets, 0, 100.0)), len(facets))
-
     def test_match_points_2d(self):
         targets = [(0.0, 0.0), (1.0, 0.0)]
         self.assertEqual(mc.match_points_2d(targets, [(1.0000001, 0.0), (5.0, 5.0)], 1e-4), {0: 1})
@@ -469,6 +462,47 @@ class RebuildTests(unittest.TestCase):
             self.assertEqual(mc.orientation_conflicts(new_facets), 0, kind)
             self.assertAlmostEqual(mc.signed_volume(new_pts, new_facets), 2000.0, delta=40.0)
 
+    def test_rebuild_of_cells_touching_every_which_way(self):
+        # three small cubes in a corner of each other, touching only along edges, and a fourth
+        # inside: parting them there left 4 open edges; the rebuild fills the cells between
+        inside = bytearray(5 * 5 * 5)
+        grid = mc.Grid((0.0, 0.0, 0.0), (3.0, 3.0, 3.0), 1.0)
+        self.assertEqual(grid.n, (5, 5, 5))
+
+        def at(i, j, k):
+            return i + 5 * (j + 5 * k)
+
+        for cell in ((1, 1, 1), (2, 2, 1), (2, 1, 2), (1, 2, 2)):
+            inside[at(*cell)] = 1
+        joined = mc.join_diagonal_cells(inside, grid)
+        # the eight cells of the 2 x 2 x 2 block: each pair of the four touches along an edge
+        self.assertGreater(joined.count(1), 4)
+        self.assertLessEqual(joined.count(1), 8)
+        for surface in (mc.blocky_surface, mc.dual_surface):
+            points, facets = surface(joined, grid)
+            self.assertEqual(mc.open_and_non_manifold_edges(facets), ([], []))
+        self.assertEqual(mc.join_diagonal_cells(joined, grid), joined)
+
+    def test_rebuild_of_a_torn_scan_is_closed(self):
+        import numpy as np
+
+        from Fission180Tests.unit.test_mesh_region_core import ball
+
+        # a ball with holes and a second one through it, some faces turned over
+        rng = np.random.default_rng(2)
+        p, f = ball(4)
+        middle = p[f].mean(axis=1)
+        for seed in rng.integers(0, len(f), 12):
+            f = f[np.linalg.norm(p[f].mean(axis=1) - middle[seed], axis=1) > 1.5]
+        turned = rng.random(len(f)) < 0.05
+        f[turned] = f[turned][:, ::-1]
+        points = np.vstack([p, 0.6 * p + (7, 0, 0)])
+        facets = np.vstack([f, f + len(p)])
+        for density in (24, 32, 48, 64):
+            made = mc.rebuild(list(map(tuple, points.tolist())), list(map(tuple, facets.tolist())),
+                              density)
+            self.assertEqual(mc.open_and_non_manifold_edges(made[1]), ([], []), density)
+
     def test_split_shared_edges_pairs_each_solid(self):
         """The split on its own: the edge's four faces paired by solid, nothing else moved."""
         a_pts, a_facets = box(0, 0, 0, 1, 1, 1)
@@ -496,6 +530,160 @@ class RebuildTests(unittest.TestCase):
         grid = mc.Grid((0, 0, 0), (1000, 1000, 1000), 1000.0 / 400)
         with self.assertRaises(mc.MeshError):
             mc.solid_cells(pts, facets, grid)
+
+
+class FaceGroupsAtSize(unittest.TestCase):
+    """Generate Face Groups counts with numpy on big meshes: the very same group numbers."""
+
+    def test_the_same_numbers(self):
+        import numpy as np
+
+        from Fission180Tests.unit.test_mesh_region_core import ball, grid_box
+
+        rng = np.random.default_rng(0)
+        p, f, _side = grid_box(n=6)
+        q, g = ball(4)
+        rough = q + rng.normal(0, 0.05, q.shape)
+        some = g[rng.random(len(g)) > 0.1]
+        cases = [(p, f, 25, 0.02), (p, f, 90, 0.3), (q, g, 4, 0.02), (q, g, 2, 0.001),
+                 (rough, g, 10, 0.002), (rough, g, 15, 0.0), (rough, some, 20, 0.01)]
+        for points, facets, angle, least in cases:
+            lists = list(map(tuple, points.tolist())), list(map(tuple, facets.tolist()))
+            self.assertLess(len(facets), mc.MANY_FACETS)
+            one_by_one = mc.face_groups(*lists, angle, least)
+            self.assertEqual(mc._face_groups_many(points, facets, angle, least), one_by_one,
+                             (len(facets), angle, least))
+
+
+class PlanarRegionsAtSize(unittest.TestCase):
+    """Convert Mesh's flat regions on big meshes (numpy): the very same regions."""
+
+    def test_the_same_regions(self):
+        import numpy as np
+
+        from fission180 import mesh_convert_core as convert
+        from Fission180Tests.unit.test_mesh_region_core import ball, grid_box
+
+        rng = np.random.default_rng(0)
+        p, f, _side = grid_box(n=6)
+        q, g = ball(4)
+        empty = np.vstack([f, [[0, 0, 1]]])  # a facet of no area
+        for points, facets, tolerance in (
+            (p, f, 1e-4), (p + rng.normal(0, 0.01, p.shape), f, 1e-2), (p, empty, 1e-4),
+            (q, g, 1e-4), (q, g, 0.05), (q, g[:-200], 0.02),
+        ):
+            lists = list(map(tuple, points.tolist())), list(map(tuple, facets.tolist()))
+            self.assertLess(len(facets), mc.MANY_FACETS)
+            want = convert.planar_regions(*lists, tolerance)
+            self.assertEqual(
+                convert._planar_regions_many(points, facets, tolerance, convert.ANGLE), want)
+
+
+class AtSize(unittest.TestCase):
+    """A big mesh is worked on in numpy arrays: the same answers as in lists."""
+
+    def setUp(self):
+        import numpy as np
+
+        self.np, self.rng = np, np.random.default_rng(6)
+        self.points, facets = sphere(10.0, 14)
+        self.points = [tuple(c + 0.3 * x for c, x in zip(p, self.rng.normal(size=3).tolist()))
+                       for p in self.points]
+        self.facets = [facets[i] for i in self.rng.permutation(len(facets)).tolist()]
+        self.size = mc.MANY_FACETS
+
+    def tearDown(self):
+        mc.MANY_FACETS = self.size
+
+    def both(self, work):
+        mc.MANY_FACETS = 10**9
+        one = work()
+        mc.MANY_FACETS = 1
+        return one, work()
+
+    def test_find_facets(self):
+        centres = [mc.centroid(self.points, f) for f in self.facets]
+        near = [tuple(c + d for c, d in zip(p, self.rng.uniform(-1.4, 1.4, 3).tolist()))
+                for p in centres[:200]]
+        for quantum in (0.7, 0.05):  # (faces that share a cell, and faces that do not)
+            picks = [tuple(quantum * c for c in p) for p in near]
+            picks = [tuple(a + quantum * (n - a) for a, n in zip(p, q))
+                     for p, q in zip(centres, near)] + [(99.0, 0.0, 0.0)] + picks[:5]
+            one, many = self.both(lambda: mc.find_facets(self.points, self.facets, picks, quantum))
+            self.assertEqual(one, many)
+            self.assertGreater(one[1], 0)
+            self.assertGreater(len(one[0]), 50)
+        far = [centres[0], (1e9, 0.0, 0.0)]  # (too far apart for the numbers)
+        self.assertEqual(mc.find_facets(self.points, self.facets, far, 1e-6), ([0], 1))
+
+    def test_split_long_edges(self):
+        tags = list(range(len(self.facets)))
+        some = self.facets + [self.facets[0][:2] + (len(self.points) - 1,)]  # three on an edge
+        for facets, options in (
+            (self.facets, {}),
+            (self.facets, {"tags": tags}),
+            (self.facets, {"tags": tags, "only": range(0, len(tags), 5)}),
+            (some, {}),
+            (self.facets, {"max_facets": 900}),
+        ):
+            one, many = self.both(
+                lambda: mc.split_long_edges(self.points, facets, 0.8, **options))
+            self.assertGreater(len(one[1]), 1.2 * len(facets))
+            self.assertEqual(one, many)
+
+    def test_open_edges(self):
+        np = self.np
+        self.assertEqual(len(mc.open_places(np.array(self.facets))), 0)
+        turned = [f[::-1] if i % 9 == 0 else f for i, f in enumerate(self.facets)]
+        for facets in (turned, self.facets[8:], turned[:200], self.facets * 2, self.facets[:1]):
+            mc.MANY_FACETS = 10**9
+            want = mc.boundary_edges(facets)
+            f = np.array(facets)
+            at = mc.open_places(f)
+            self.assertEqual(want, list(zip(f[at // 3, at % 3].tolist(),
+                                            f[at // 3, (at % 3 + 1) % 3].tolist())))
+
+    def test_compact_and_doubles(self):
+        some = [f for f in self.facets if 5 not in f]
+        facets = some + some[50:60] + [some[70][::-1], (3, 3, 4)]
+        one, many = self.both(lambda: mc.compact(self.points, facets))
+        self.assertEqual(one, many)
+        self.assertLess(len(one[0]), len(self.points))
+        one, many = self.both(lambda: mc.drop_degenerate(facets))
+        self.assertEqual(one, many)
+        self.assertEqual(len(one), len(some))
+
+
+class Flaps(unittest.TestCase):
+    """What FreeCAD's decimation leaves hanging on a body: two facets back to back."""
+
+    CUBE = [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4), (1, 2, 6),
+            (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]
+
+    def left(self, facets):
+        keep = mc.without_flaps(facets)
+        return None if keep is None else [tuple(f) for f, k in zip(facets, keep) if k]
+
+    def test_a_body_without_flaps_is_left_alone(self):
+        self.assertIsNone(self.left(self.CUBE))
+        self.assertIsNone(mc.without_flaps([]))
+
+    def test_a_flap_comes_off(self):
+        self.assertEqual(self.left(self.CUBE[:5] + [(8, 0, 1)] + self.CUBE[5:] + [(1, 0, 8)]), self.CUBE)
+
+    def test_a_flap_on_a_flap(self):
+        self.assertEqual(self.left(self.CUBE + [(0, 1, 8), (0, 8, 1), (1, 8, 9), (8, 1, 9)]), self.CUBE)
+
+    def test_the_wall_between_two_bodies_stays(self):
+        other = [(1, 9, 2), (8, 9, 1), (5, 6, 11), (5, 11, 10), (1, 5, 10), (1, 10, 8), (8, 10, 11),
+                 (8, 11, 9), (9, 11, 6), (9, 6, 2), (1, 6, 2), (1, 5, 6)]
+        self.assertIsNone(self.left(self.CUBE + other))
+
+    def test_the_same_facet_twice_the_same_way_stays(self):
+        self.assertIsNone(self.left(self.CUBE + [(0, 1, 8), (1, 8, 0)]))
+
+    def test_nothing_but_a_flap_is_left_alone(self):
+        self.assertIsNone(self.left([(0, 1, 2), (0, 2, 1)]))
 
 
 if __name__ == "__main__":

@@ -316,12 +316,19 @@ def d_check():
         from pivy import coin
 
         search = coin.SoSearchAction()
-        search.setType(coin.SoLineSet.getClassTypeId())
+        search.setType(coin.SoIndexedLineSet.getClassTypeId())
         search.setInterest(coin.SoSearchAction.ALL)
         search.apply(node)
         paths = search.getPaths()
         for i in range(paths.getLength()):
-            drawn.append(paths[i].getTail().numVertices.getNum())
+            # (lines that draw something: a seam in the body's own set has no length)
+            lines, line = 0, set()
+            for index in paths[i].getTail().coordIndex.getValues():
+                if index >= 0:
+                    line.add(index)
+                else:
+                    lines, line = lines + (len(line) > 1), set()
+            drawn.append(lines)
     # (counted from the geometry found in setup, not from the code under test)
     want = [
         len(body(0).Shape.Edges) - len(st["seam"]),
@@ -693,9 +700,9 @@ def k_open():
     App.closeDocument(doc.Name)
     st["k_real"], st["k_asked"] = seam_edges.hidden_of, []
 
-    def asked(obj, shape):
+    def asked(obj, *args):
         st["k_asked"].append(obj.Name)
-        return st["k_real"](obj, shape)
+        return st["k_real"](obj, *args)
 
     seam_edges.hidden_of = asked
     st["k_doc"] = versions_ui.open_design(st["k_file"]).Name

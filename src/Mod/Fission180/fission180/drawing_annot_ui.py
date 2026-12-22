@@ -11,12 +11,14 @@ import math
 
 import FreeCADGui as Gui
 
-from . import commands, drawing, drawing_annot, drawing_ui, taskui, warn
+from . import commands, drawing, drawing_annot, drawing_settings, drawing_ui, taskui, warn
 from . import drawing_annot_core as ac
 from . import drawing_dims_core as dc
 from . import drawing_fits as fits
+from . import drawing_sketch_core as sketch
 from .compat import QtCore, QtWidgets
 from .drawing_ui import DrawingPanel, _combo, _later, pick_at, view_at
+from . import typed_number
 
 LINEAR = ("DistanceX", "DistanceY", "Distance")
 STACK_SPACING = 8.0  # mm between stacked baseline dimensions (on the paper)
@@ -54,7 +56,12 @@ def annotation_at(page, point, margin=1.0):
     best = None
     for obj in drawing_annot.annotations_of(page):
         try:
-            x0, y0, x1, y1 = ac.bbox(drawing_annot.prims_of(obj))
+            prims = drawing_annot.prims_of(obj)
+            x0, y0, x1, y1 = ac.bbox(prims)
+            # (a sketch may go all round a view: only its lines are the sketch)
+            if drawing_annot.annotation_kind(obj) == "sketch":
+                if sketch.distance(prims, point) > margin + 0.5:
+                    continue
         except Exception:
             continue
         if x0 - margin <= point[0] <= x1 + margin and y0 - margin <= point[1] <= y1 + margin:
@@ -86,8 +93,13 @@ def edit_at(page, point):
         if obj.TypeId == drawing.DIMENSION and dimension_at(page, point, tol=6.0) is not None:
             target = obj
             break
-        if drawing_annot.is_annotation(obj) and annotation_at(page, point, margin=3.0) is not None:
-            target = obj
+        if drawing_annot.is_annotation(obj):
+            under = annotation_at(page, point, margin=3.0)
+            if under is None:
+                continue
+            # (a sketch round a view is selected by any click inside it: what is under counts)
+            around = drawing_annot.annotation_kind(obj) == "sketch"
+            target = under if around else obj
             break
     if target is None:
         target = dimension_at(page, point) or annotation_at(page, point)
@@ -108,6 +120,10 @@ def edit(obj):
         if obj.TypeId == drawing.DIMENSION:
             return DimensionEditPanel(page, obj).show()
         kind = drawing_annot.annotation_kind(obj)
+        if kind == "sketch":
+            from . import drawing_sketch_ui
+
+            return drawing_sketch_ui.SketchPanel(page, obj).show()
         panel = PANELS.get(kind)
         if panel is not None:
             return panel(page, obj).show()
@@ -129,7 +145,7 @@ def _line(text=""):
 
 def _float(text, default=None):
     try:
-        return float(str(text).strip().replace(",", ".").replace("±", ""))
+        return typed_number.plain(str(text).replace("±", ""))
     except (TypeError, ValueError):
         return default
 
@@ -180,7 +196,10 @@ class DimensionEditPanel(DrawingPanel):
         value = drawing.dimension_value(dim)
         self.value = value
         units = drawing.units_of(page)
-        measured = dc.texts(value, self.kind, units, {})["main"] if value is not None else "?"
+        shared = drawing_settings.settings(page)
+        measured = "?"
+        if value is not None:
+            measured = dc.texts(value, self.kind, units, {}, shared)["main"]
         self.measured = QtWidgets.QLabel(measured)
         self.measured.setObjectName("Fission180DimMeasured")
         self.layout.addRow("Measured", self.measured)
@@ -213,6 +232,32 @@ class DimensionEditPanel(DrawingPanel):
         self.precision = _combo(dc.PRECISIONS, data["precision"])
         self.precision.setObjectName("Fission180DimPrecision")
         self.layout.addRow("Precision", self.precision)
+        # Fusion's Zeros/Units and Alternate Units: as the drawing's Document Settings say, or
+        # this dimension's own
+        self.shares = {}
+        if self.kind != "Angle":
+            other = "mm" if units == "in" else "in"
+            for key, caption in (
+                ("leading", "Leading zeros"),
+                ("trailing", "Trailing zeros"),
+                ("units_shown", "Units (%s)" % units),
+                ("alternate", "Alternate units (%s)" % other),
+            ):
+                on = "shown" if shared[key] else "hidden"
+                box = QtWidgets.QComboBox()
+                box.setObjectName("Fission180Dim_" + key)
+                for choice in dc.CHOICES:
+                    said = "As the drawing (%s)" % on if choice == "Default" else choice
+                    box.addItem(said, choice)
+                box.setCurrentIndex(dc.CHOICES.index(data[key]))
+                box.currentIndexChanged.connect(self._changed)
+                self.shares[key] = box
+                self.layout.addRow(caption, box)
+            self.alt_shared = shared["alternate"]
+            self.alt_precision = _combo(dc.PRECISIONS, data["alt_precision"])
+            self.alt_precision.setObjectName("Fission180DimAltPrecision")
+            self.alt_precision.currentTextChanged.connect(self._changed)
+            self.layout.addRow("Alternate precision", self.alt_precision)
         self.tolerance = _combo(dc.TOLERANCES, data["tolerance"])
         self.tolerance.setObjectName("Fission180DimTolerance")
         self.layout.addRow("Tolerance", self.tolerance)
@@ -366,6 +411,11 @@ class DimensionEditPanel(DrawingPanel):
             self.fit_info: tol == "Fit",
             self.tol_precision: tol != "None",
         }
+        if self.shares:
+            chosen = self.shares["alternate"].currentData()
+            flags[self.alt_precision] = chosen == "Show" or (
+                chosen == "Default" and self.alt_shared
+            )
         for widget, on in flags.items():
             try:
                 self.layout.setRowVisible(widget, on)
@@ -382,6 +432,9 @@ class DimensionEditPanel(DrawingPanel):
         """The dialog's settings (drawing_dims_core.settings)."""
         upper = _float(self.upper.text(), 0.0)
         lower = _float(self.lower.text(), 0.0)
+        more = {key: box.currentData() for key, box in self.shares.items()}
+        if self.shares:
+            more["alt_precision"] = self.alt_precision.currentText()
         return dc.settings(
             {
                 "override": self.override.text(),
@@ -398,6 +451,7 @@ class DimensionEditPanel(DrawingPanel):
                 "tol_precision": self.tol_precision.currentText(),
                 "basic": self.basic.isChecked(),
                 "reference": self.reference.isChecked(),
+                **more,
             }
         )
 
@@ -1330,7 +1384,8 @@ class HoleNotePanel(AnnotationPanel):
     """Fusion's Hole and Thread Note: click a hole's edge (a circle) on a view, then where
     the note goes. The note says what the hole is (size, depth or THRU, counterbore or
     countersink, the thread, "4x" for the holes of one Hole step) and follows the hole when
-    the design changes (drawing_holenote.py)."""
+    the design changes (drawing_holenote.py). The command stays for the next hole, as Dimension
+    does: Esc or OK keeps what was placed, Cancel takes it away."""
 
     kind = "holenote"
     title = "Hole and Thread Note"
@@ -1339,6 +1394,7 @@ class HoleNotePanel(AnnotationPanel):
     place_hint = "Click where the note goes."
 
     def build(self, data):
+        self.made = 0
         self.shown = QtWidgets.QLabel("\n".join(data.get("text") or []))
         self.shown.setObjectName("Fission180HoleNoteText")
         self.shown.setWordWrap(True)
@@ -1372,16 +1428,29 @@ class HoleNotePanel(AnnotationPanel):
         from . import drawing_holenote
 
         try:
-            self.obj = drawing_holenote.add_note(self.page, view, anchor, point)
+            note = drawing_holenote.add_note(self.page, view, anchor, point)
         except drawing.DrawingError as exc:
             self.message.setText(str(exc))
             return True
-        self.view = view
+        self.made += 1
+        self.view = self.anchor = None
+        self.message.setText("")
         self.clear_overlay()
-        self.shown.setText("\n".join(drawing_annot.annotation_data(self.obj).get("text") or []))
-        self.say("The note is placed: OK, or Cancel to take it away. Drag it to move it.")
+        self.shown.setText("\n".join(drawing_annot.annotation_data(note).get("text") or []))
+        self.say("The note is placed. Click the next hole, or Enter / Esc to finish.")
         self.schedule()
         return True
+
+    def escape(self):
+        if self.made and self.anchor is None:
+            taskui.press_dialog_button("accept")
+            return
+        super().escape()
+
+    def accept(self):
+        if self.made:
+            return DrawingPanel.accept(self)
+        return super().accept()
 
 
 PANELS = {

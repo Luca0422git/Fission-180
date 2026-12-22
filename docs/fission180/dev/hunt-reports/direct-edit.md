@@ -59,25 +59,17 @@ fail (the other two, "not a number" and "infinite" as a distance, hang it for go
 Commits: e209bf15 (1-4), be3daeb3 (5-7), 8ddd8b22 (8, 9, 14-18), 590a4a6f (13, the checks),
 c56682d6 (10-12, 19), 4ac9d26d (wording and speed).
 
-## Found, not fixed
+## Left as it is (gone through again on 2026-12-22, `test-solid.md` "Second round")
 
-- **Delete Face on one wall of a closed pocket fills the whole pocket** (open question 3). I found
-  no Autodesk page or forum thread that says what Fusion does with one wall; only that Delete heals
-  in the Design workspace, and that people pick all the faces of a pocket. Left as it is. One try
-  in Fusion would settle it. The same goes for one wall of a slot and the wall of a blind hole.
-- **A countersink's floor pulled up exactly level with the top** (+4 on a 4 mm deep one) keeps a
-  step, and the dialog says so. 3.9 and 5 are right.
-- **A notch's slanted wall when the face beside it moves past the notch's end**: a step is kept, and
-  said. Rare (about 1 in 40 random parts with odd pockets and chamfers).
-- **A face beside a curved face that leans** (a round over a chamfered corner, a cone) still goes
-  the general way. Wrong healing is caught by the guard of point 6; what is left is a step with
-  its note. Turning the top of a box with rounded top edges is one of these.
-- **Split Face with a ball or a cone across the seam of a round wall**: OpenCASCADE loses half of
-  the cut-out face. Refused with a hint.
-- **Split Face, Closest Point, of a circle onto a rod's wall across its seam** is refused.
-- **A round wall split across its seam** gets one face more than Fusion would show.
-- `run_tests.sh` started twice at once prints `mv: cannot stat ... AppRun-fission180-tests.tmp`
-  (both write the same file); the runs themselves were fine.
+- **A notch's slanted wall when the face beside it moves past the notch's end**, and **a face beside a curved face
+  that leans** (a round over a chamfered corner, a cone): OpenCASCADE's general healing leaves a step, and the dialog
+  says so. Rare (1 in 40 random parts with odd pockets); a wrong solid is caught and refused.
+- **Split Face with a ball or a cone, or Closest Point of a circle, across the seam of a round wall** is refused with
+  a hint, and **a round wall split across its seam** has one face more: the seam is OpenCASCADE's own edge, moving it
+  out of the way would change the faces every later step uses.
+
+Closed: Delete Face on one wall of a pocket (`modify-parity.md`); a countersink's floor pulled level with the top is
+filled (measured: 16000 of 16000 mm3, also with a hole through it); two `run_tests.sh` at once.
 
 ## Not reproduced
 

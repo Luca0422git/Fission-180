@@ -254,6 +254,53 @@ def _():
     )
 
 
+@icon("cam_scallop")
+def _():
+    # rings the same distance apart all over a 3D shape, from its edge inwards
+    return (
+        _cam_dome()
+        + path("M13 24.4 Q24 7.4 35 24.4 Q24 30.8 13 24.4 Z", BLUE[2], 1.5)
+        + path("M16.6 22.8 Q24 11.4 31.4 22.8 Q24 27 16.6 22.8 Z", BLUE[2], 1.5)
+        + path("M20.2 21.2 Q24 15.4 27.8 21.2 Q24 23.4 20.2 21.2 Z", BLUE[2], 1.5)
+    )
+
+
+@icon("cam_pencil")
+def _():
+    # one pass along the inner corner between a wall and the floor
+    return (
+        block(0, 0, 0, 24, 24, 5, GREY, 24, 35)
+        + block(0, 0, 5, 9, 24, 11, GREY, 24, 35)
+        + path("M%.2f %.2f L%.2f %.2f" % (iso(9.8, 0.5, 5, 24, 35) + iso(9.8, 23.5, 5, 24, 35)), BLUE[2], 2.2)
+        + _cam_tool(33, 3, 20.5, 2.8, "ball")
+    )
+
+
+@icon("cam_spiral")
+def _():
+    # one spiral from the middle of a round 3D shape outwards
+    points = []
+    for i in range(0, 97):
+        a, r = i / 96.0 * 6.0 * math.pi, 0.6 + i / 96.0 * 11.4
+        points.append((24 + r * math.cos(a), 21 + 0.52 * r * math.sin(a)))
+    return (
+        _cam_plate(4)
+        + ellipse(24, 21, 14, 7.6, GREY[0], DARK, 0.7)
+        + path("M%.2f %.2f " % points[0] + " ".join("L%.2f %.2f" % p for p in points[1:]), BLUE[2], 1.5)
+    )
+
+
+@icon("cam_radial")
+def _():
+    # passes from the middle of a round 3D shape outwards, like spokes
+    spokes = ""
+    for i in range(12):
+        a = i * math.pi / 6.0
+        c, s = math.cos(a), 0.52 * math.sin(a)
+        spokes += line(24 + 3 * c, 21 + 3 * s, 24 + 12.4 * c, 21 + 12.4 * s, BLUE[2], 1.5)
+    return _cam_plate(4) + ellipse(24, 21, 14, 7.6, GREY[0], DARK, 0.7) + spokes
+
+
 @icon("cam_generate")
 def _():
     # make the toolpath again: a path and a turning arrow
@@ -359,6 +406,18 @@ def _():
         + poly([(18.5, 27), (29.5, 27), (24, 32.5)], GOLD[2], 'stroke="%s" stroke-width="0.6"' % DARK)
         + ellipse(24, 40, 9, 2.5, GREY[2])
         + poly([(20, 39.5), (28, 39.5), (24, 43)], DARK)
+    )
+
+
+@icon("cam_tool_thread")
+def _():
+    # a thread mill: the shank, a thin neck, one ring of pointed teeth
+    edge = 'stroke="%s" stroke-width="0.6"' % DARK
+    return (
+        rect(18.5, 4, 11, 12, GOLD[1], 0.6, edge)
+        + rect(21, 16, 6, 17, GOLD[2], 0.4, edge)
+        + poly([(20, 32), (28, 32), (33, 36), (28, 40), (20, 40), (15, 36)], GOLD[2], edge)
+        + line(24, 32, 24, 40, DARK, 0.8)
     )
 
 

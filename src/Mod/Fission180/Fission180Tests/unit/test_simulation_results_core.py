@@ -208,6 +208,12 @@ class TargetTests(unittest.TestCase):
         self.assertEqual(core.verdict(None, 3, 6)[0], "none")
         self.assertEqual(core.verdict(float("nan"), 3, 6)[0], "none")
 
+    def test_loads_that_do_not_add_up_come_first(self):
+        state, head, advice = core.verdict(9.0, 3, 6, doubt="Half is missing.")
+        self.assertEqual((state, head), ("doubt", "Half is missing."))
+        self.assertIn("As it was solved: Meets", advice[0])
+        self.assertEqual(core.short_verdict(9.0, 3, 6, "x")[0], "doubt")
+
     def test_verdict_names_the_weakest_body(self):
         head = core.verdict(2.0, 3, 6, "Bracket")[1]
         self.assertIn("the lowest safety factor is 2, in Bracket (target 3)", head)
@@ -257,6 +263,12 @@ class AnimationTests(unittest.TestCase):
         self.assertEqual(core.animation_file("/tmp/beam"), "/tmp/beam.gif")
         self.assertEqual(core.animation_file(" /tmp/beam.WEBP "), "/tmp/beam.WEBP")
         self.assertEqual(core.animation_file("/tmp/beam.gif"), "/tmp/beam.gif")
+        self.assertEqual(core.animation_file("/tmp/beam.mp4"), "/tmp/beam.mp4")
+
+    def test_a_video_of_a_loop_plays_it_three_times(self):
+        self.assertEqual(core.video_plan(20, 50, "loop"), (20, 3))
+        self.assertEqual(core.video_plan(20, 100, "once"), (10, 1))
+        self.assertEqual(core.video_plan(20, 5000, "once")[0], 1)
 
     def test_speed(self):
         slow = core.animation_interval_ms(0.25, 20)

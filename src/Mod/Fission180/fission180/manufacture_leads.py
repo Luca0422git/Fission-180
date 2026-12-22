@@ -258,6 +258,43 @@ def passes(items):
     return out
 
 
+def from_outside(text, box, reach):
+    """A Face toolpath that goes down beside the stock and feeds in from there, as Fusion's
+    does (FreeCAD's goes straight down with the cutter's middle on the stock's edge: half of a
+    face mill, which cannot cut downwards, into the material). `box`: the stock in the
+    setup's coordinates; `reach`: how far outside it the tool's middle must be."""
+    items = read(text)
+    out = []
+    for index, m in enumerate(items):
+        if not _is_plunge(m) or m.end[2] >= box[5] - EPS:
+            out.append(m)
+            continue
+        x, y, low = m.end
+        after = next((k for k in items[index + 1 :] if isinstance(k, Move) and k.xy_moves()), None)
+        ahead = after.tangent() if after is not None else (0.0, 0.0)
+        sides = (
+            (box[3] + reach - x, (1.0, 0.0)),
+            (x - box[0] + reach, (-1.0, 0.0)),
+            (box[4] + reach - y, (0.0, 1.0)),
+            (y - box[1] + reach, (0.0, -1.0)),
+        )
+        if min(s[0] for s in sides) <= EPS:
+            out.append(m)  # (outside already)
+            continue
+        # (the nearest side; at a corner the one the first cut comes from)
+        far, way = min(sides, key=lambda s: (round(s[0], 3), _dot(s[1], ahead)))
+        beside = _add((x, y), way, far)
+        high = m.start[2]
+        feed = after.feed if after is not None and after.feed else m.feed
+        clear = high >= box[5] - EPS
+        out.append(
+            Move("G0" if clear else "G1", m.start, beside + (high,), feed=None if clear else feed)
+        )
+        out.append(Move("G1", beside + (high,), beside + (low,), feed=m.feed))
+        out.append(Move("G1", beside + (low,), m.end, feed=feed))
+    return write(out)
+
+
 def _signed_area(loop):
     pts = []
     for m in loop:
@@ -587,7 +624,17 @@ def add_leads(gcode, spec):
         )
         if not closed:
             if writes_comp:
-                raise LeadError("the contour does not close, so it has no place for the leads")
+                raise LeadError(
+                    "the contour does not close, and compensation %s is for a closed one: use "
+                    "Compensation Type In computer (Passes tab)" % _comp_title(comp)
+                )
+            if spec.get("free") and all(isinstance(m, Move) for m in loop):
+                led, small = _open_leads(loop, spec, z)
+                here = _here(head, plunge, number, lift, path_out)
+                path_out.extend(_pass(head, here, led[0].start, z, plunge.feed, led, lift))
+                if small and small not in warnings:
+                    warnings.append(small)
+                continue
             warnings.append("A pass that does not close has no lead-in or lead-out.")
             for seq in (path_out,) + ((prog_out,) if prog_out is not None else ()):
                 seq.extend(head + [plunge] + loop)
@@ -701,6 +748,56 @@ def add_leads(gcode, spec):
     if prog_out is not None:
         prog_out.extend(tail)
     return write(path_out), (write(prog_out) if prog_out is not None else None), warnings
+
+
+def _on_free_side(moves, path, left):
+    """Is every point of `moves` on the free side of an open path (or on it)?"""
+    for q in [q for m in moves for q in m.points(0.2)]:
+        d, f, m = min(((_nearest(m, q) + (m,)) for m in path), key=lambda row: row[0])
+        if d < 1e-3:
+            continue
+        at = m.point_at(f)[:2]
+        if m.is_arc():
+            rv = _sub(at, m.centre)
+            t = _right(rv) if m.cmd == "G2" else _left(rv)
+        else:
+            t = _sub(m.end, m.start)
+        across = _cross(t, _sub(q, at))
+        if (across > 0) != left and abs(across) > 1e-6 * max(_len(t), 1.0):
+            return False
+    return True
+
+
+def _open_leads(path, spec, z):
+    """An open pass with its leads: in at its start, out at its end, both on the free side
+    (spec["free"]: "left" or "right" of the way it goes). (moves, a sentence or None)."""
+    left = spec["free"] == "left"
+    arc_cmd = "G3" if left else "G2"
+    feed_out = path[-1].feed
+    feed_in = spec.get("lead_feed")
+    feed_in = float(feed_in) if feed_in is not None else path[0].feed
+    t0, t1 = path[0].tangent(), path[-1].tangent(at_end=True)
+    side = _left if left else _right
+    out, said = list(path), None
+    for key, there in (("lead_out", False), ("lead_in", True)):
+        if not spec.get(key):
+            continue
+        radius, linear = float(spec["radius"]), float(spec["linear"])
+        for attempt in range(6):
+            p, t = (path[0].start, t0) if there else (path[-1].end, t1)
+            pair = lead_moves(
+                p[:2], t, side(t), z, radius, spec["sweep"], linear, arc_cmd, feed_in, feed_out
+            )
+            made = pair[0 if there else 1]
+            if radius > 0.05 and _on_free_side(made, path, left):
+                out = made + out if there else out + made
+                if attempt:
+                    said = "The leads were made smaller to fit beside this contour."
+                break
+            radius, linear = radius * 0.5, linear * 0.5
+        else:
+            said = "The lead-in and lead-out do not fit beside this contour: they were left out."
+    return out, said
 
 
 def _ramp_for(spec, lin, n, start, poly, free_inside, arc_cmd):

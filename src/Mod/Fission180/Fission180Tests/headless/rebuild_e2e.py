@@ -57,6 +57,12 @@ def c(tool, **args):
     return {"tool": tool, "args": args}
 
 
+def _write_scan(path):
+    from Fission180Tests.headless import scan_samples
+
+    scan_samples.bracket_scan().write(path)
+
+
 # -- the parts -------------------------------------------------------------------------------------
 # Each: id, what it is, the golden model's calls (after new_design), the file kind.
 PARTS = [
@@ -184,6 +190,16 @@ PARTS = [
             c("hole", sketch="Sketch2", diameter=8, through_all=True),
         ],
     },
+    {
+        "id": "scan",
+        "title": "a noisy scan of a bracket with a missing patch, standing askew (scan_samples)",
+        "file": "stl",
+        "make": _write_scan,
+        "prepare": [
+            dict(c("inspect_mesh"), says="a scan with about"),
+            dict(c("mesh_prepare", kind="repair", repair_type="stitch_and_remove"), says="closed"),
+        ],
+    },
 ]
 MCP_PART = "hole_grid"
 FIX_ROUNDS = 6
@@ -219,8 +235,8 @@ def _original_shown(shown):
 def _kept(answer, run):
     doc = run.doc()
     labels = sorted(o.Label for o in doc.Objects if o.TypeId == "PartDesign::Body")
-    # (Body1: the imported body's name, as the window gives it; Body001 is its id)
-    if "Body1 (original)" not in labels or "Body1" not in labels:
+    # (the imported body's name in its file, as in the window: exchange.same_names)
+    if "rebuild_tools (original)" not in labels or "rebuild_tools" not in labels:
         return "bodies after finish: %s" % labels
     return None
 
@@ -272,7 +288,7 @@ RUNNER_SESSION = [
     # undo takes the start back and shows the original again; redo hides it again
     {"tool": "undo", "args": {}, "contains": ["Start rebuild"], "check": _original_shown(True)},
     {"tool": "redo", "args": {}, "check": _original_shown(False)},
-    {"tool": "describe_reference", "args": {}, "contains": ['"plan"', "Body1"]},
+    {"tool": "describe_reference", "args": {}, "contains": ['"plan"', "rebuild_tools"]},
     {"tool": "describe_reference", "args": {"detail": "summary"}, "contains": ['"summary"']},
     {"tool": "compare_to_reference", "args": {}, "contains": ["still empty"]},
     {"tool": "finish_rebuild", "args": {}, "expect": "error", "contains": ["Not finished"]},
@@ -359,20 +375,23 @@ class Agent:
         pid = part["id"]
         out = {"id": pid, "title": part["title"], "plan": 0, "failed_steps": [], "rounds": 0}
         # the golden model, exported
-        text, error = self.call("new_design", {"name": "Golden_" + pid})
-        for call in part["calls"]:
-            text, error = self.call(call["tool"], call["args"])
-            if error:
-                self.check("%s: the golden model's %s" % (pid, call["tool"]), False, text)
-                return out
         ext = part["file"]
         path = os.path.join(self.folder, "%s.%s" % (pid, ext))
-        args = {"format": ext, "path": path}
-        if ext == "stl":
-            args["refinement"] = "High"
-        text, error = self.call("export", args)
-        if not self.check("%s: exported as %s" % (pid, ext.upper()), not error, text):
-            return out
+        if part.get("make"):  # (a file made here, not by the tools: a scan)
+            part["make"](path)
+        else:
+            text, error = self.call("new_design", {"name": "Golden_" + pid})
+            for call in part["calls"]:
+                text, error = self.call(call["tool"], call["args"])
+                if error:
+                    self.check("%s: the golden model's %s" % (pid, call["tool"]), False, text)
+                    return out
+            args = {"format": ext, "path": path}
+            if ext == "stl":
+                args["refinement"] = "High"
+            text, error = self.call("export", args)
+            if not self.check("%s: exported as %s" % (pid, ext.upper()), not error, text):
+                return out
         # into a new design: a part without a timeline
         self.call("new_design", {"name": "Rebuild_" + pid})
         text, error = self.call("import_file", {"path": path})
@@ -381,6 +400,12 @@ class Agent:
         source = self._imported_body(text, ext)
         if not self.check("%s: the imported body is found" % pid, source, text):
             return out
+        for call in part.get("prepare", ()):
+            text, error = self.call(call["tool"], call["args"])
+            if not self.check(
+                "%s: %s" % (pid, call["tool"]), not error and call.get("says", "") in text, text
+            ):
+                return out
         # 1. start
         text, error = self.call("start_rebuild", {"body": source})
         if not self.check("%s: start_rebuild" % pid, not error, text):
@@ -909,7 +934,7 @@ def run_over_mcp(command, out_dir=None):
             {
                 "protocolVersion": "2025-11-25",
                 "capabilities": {},
-                "clientInfo": {"name": "fission180-rebuild-test", "version": "1"},
+                "clientInfo": {"name": "claude-code-rebuild-test", "version": "1"},
             },
         )
         client.notify("notifications/initialized")

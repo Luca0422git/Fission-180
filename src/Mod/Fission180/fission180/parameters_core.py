@@ -17,9 +17,12 @@ import difflib
 import math
 import keyword
 import re
+import unicodedata
+
+from . import parameters_logic, typed_number
 
 CONTAINER = "Parameters"
-_IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_IDENT = re.compile(r"[^\W\d]\w*")  # (any language's letters: Gr\u00f6\u00dfe, \u00c9paisseur)
 
 # millimetres in one of each length unit, degrees in one of each angle unit
 LENGTH_UNITS = {
@@ -99,7 +102,7 @@ FUNCTIONS = {
 # the functions. (W, H, T, h, t, s, g... are fine: see FREECAD_WORDS.)
 UNIT_NAMES = {"nm", "um", "mm", "cm", "dm", "m", "km", "in", "ft", "thou", "mil", "yd", "mi"}
 UNIT_NAMES |= {"deg", "rad", "gon", "kg", "min", "Pa", "pi", "PI"}
-RESERVED = UNIT_NAMES | FUNCTIONS | {"ln", "None", "True", "true", "False", "false"}
+RESERVED = UNIT_NAMES | FUNCTIONS | set(parameters_logic.LOGIC) | {"ln", "random", "None", "True", "true", "False", "false"}
 # What the object that holds the parameters is made of itself (its own properties and methods):
 # a parameter with one of these names would hide it (2026-12-21 hunt: one called Document or
 # addProperty left the design with no parameters that could be listed or changed).
@@ -131,17 +134,40 @@ class UnknownName(ParameterError):
         self.name = name
 
 
+class DoubtfulNumber(ParameterError):
+    """A number that can be read two ways ("1,000"), or is written like none. Never handed to
+    FreeCAD's own reader: that one made 1 of it in every value box."""
+
+
 class UnknownSign(ParameterError):
     """A sign no formula has, in FreeCAD's spelling either ("w!", "5 $")."""
+
+
+def sorted_rows(rows, column, down=False):
+    """The rows of Change Parameters sorted by a column's title as its header is clicked (names as
+    a person counts: d2 before d10; values by their size, texts after the numbers)."""
+
+    def words(text):
+        found = re.split(r"(\d+)", str(text or "").casefold())
+        return [(0, int(w), "") if w.isdigit() else (1, 0, w) for w in found if w]
+
+    def key(row):
+        if column == "Value":
+            value = row["value"]
+            return (1, 0.0, words(value)) if isinstance(value, str) else (0, float(value), [])
+        said = {"Name": "name", "Unit": "unit", "Expression": "shown", "Comment": "comment"}
+        return words(row[said[column]])
+
+    return sorted(rows, key=key, reverse=down)
 
 
 def check_name(name, existing=()):
     """Raise ParameterError unless `name` can be a parameter name."""
     if not name:
         raise ParameterError("Give the parameter a name.")
-    if not _IDENT.fullmatch(name):
+    if not _IDENT.fullmatch(name) or "\u00b5" in name:
         raise ParameterError(
-            "'%s' is not a valid name: use letters, digits and _, starting with a letter." % name
+            "'%s' is not a valid name: use letters, digits and _, not a digit first." % name
         )
     if keyword.iskeyword(name) or name in RESERVED or name.startswith(MANGLE):
         raise ParameterError("'%s' is a unit or function name; pick another name." % name)
@@ -154,12 +180,21 @@ def check_name(name, existing=()):
 
 def prop_name(name):
     """The property that holds the parameter `name` (see FREECAD_WORDS)."""
-    return MANGLE + name if name in FREECAD_WORDS else name
+    if name.isascii():
+        return MANGLE + name if name in FREECAD_WORDS else name
+    # FreeCAD's property names have no accents: "Gr\u00f6\u00dfe" is kept as F180_Gr_xf6__xdf_e
+    name = unicodedata.normalize("NFC", name)
+    return MANGLE + "".join(c if c.isascii() else "_x%x_" % ord(c) for c in name)
 
 
 def display_name(prop):
     """The parameter's name as the person typed it, from its property's name."""
-    return prop[len(MANGLE) :] if prop.startswith(MANGLE) else prop
+    if not prop.startswith(MANGLE):
+        return prop
+    return _LETTER.sub(lambda m: chr(int(m.group(1), 16)), prop[len(MANGLE) :])
+
+
+_LETTER = re.compile(r"_x([0-9a-f]{2,5})_")
 
 
 def _replace(expr, fn):
@@ -214,10 +249,12 @@ def to_freecad(expr, names):
         try:
             got = read(expr, kinds, getattr(names, "unit", "mm"), None, False, spelled=spelled)
             if got.freecad:
-                return got.freecad
+                return held_by(got.freecad, names)
         except ParameterError:
             pass  # something only FreeCAD reads: names only, as before
+    holder = names
     names = set(names)
+    expr = parameters_logic.logs_plain(expr)
 
     def qualified(word):
         if word in spelled:
@@ -226,18 +263,28 @@ def to_freecad(expr, names):
 
     unit_names = [n for n in names if _is_unit(n)]
     if not unit_names:
-        return _replace(expr, qualified)
+        return held_by(_replace(expr, qualified), holder)
     # a parameter called like a unit (m, h, s): "5 m" is still five metres
     marked = re.sub(
         r"(\d\s*)(%s)(?![A-Za-z0-9_])" % "|".join(re.escape(n) for n in unit_names),
         lambda m: m.group(1) + "\x00" + m.group(2),
         expr,
     )
-    return _replace(marked, qualified).replace("\x00", "")
+    return held_by(_replace(marked, qualified).replace("\x00", ""), holder)
 
 
+def held_by(expr, names):
+    """A formula in FreeCAD's spelling with the parameters of the design being edited in place
+    (parameters.container): they are in an object of their own (Parameters001)."""
+    holder = getattr(names, "holder", None) or CONTAINER
+    if holder == CONTAINER:
+        return expr
+    return re.sub(r"(?<![A-Za-z0-9_.])%s(?=\.)" % CONTAINER, holder, expr)
+
+
+# (Parameters001: those of a design edited in place)
 _FROM = re.compile(
-    r"(?<![A-Za-z0-9_.])(?:<<%s>>|%s)\.([A-Za-z_][A-Za-z0-9_]*)" % (CONTAINER, CONTAINER)
+    r"(?<![A-Za-z0-9_.])(?:<<%s>>|%s\d*)\.([A-Za-z_][A-Za-z0-9_]*)" % (CONTAINER, CONTAINER)
 )
 _MANGLED = re.compile(r"(?<![A-Za-z0-9_.])%s([A-Za-z_][A-Za-z0-9_]*)" % MANGLE)
 
@@ -265,7 +312,12 @@ def from_freecad(expr, owner=None):
     reference ('Sketch.Constraints[4]') -> its name ('d6', 'd6 (Sketch 2)') when the design
     side told how (set_reference_namer). `owner`: the name of the object that holds the
     formula (a sketch's formula names its own dimensions 'Constraints[4]')."""
-    text = _MANGLED.sub(r"\1", _FROM.sub(lambda m: display_name(m.group(1)), expr))
+    return parameters_logic.shown(_named_from_freecad(expr, owner), lambda t: _Parser(t).parse())
+
+
+def _named_from_freecad(expr, owner=None):
+    """from_freecad() but for the functions FreeCAD spells another way."""
+    text = _MANGLED.sub(lambda m: display_name(m.group(0)), _FROM.sub(lambda m: display_name(m.group(1)), expr))
     namer = _NAMER.get("fn")
     if namer is None:
         return text
@@ -349,7 +401,7 @@ def set_reference_namer(fn):
 # sketches can share a name: then only "d6 (Sketch 2)" says which.
 _QUALIFIED = re.compile(r"(?<![A-Za-z0-9_.])([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*([^()]*?)\s*\)")
 _D_NAME = re.compile(r"(?<![A-Za-z0-9_.])d\d+(?![A-Za-z0-9_])")
-_WORD = re.compile(r"(?<![A-Za-z0-9_.])[A-Za-z_][A-Za-z0-9_]*")
+_WORD = re.compile(r"(?<![\w.])[^\W\d]\w*")
 
 
 def names_a_dimension(text, known=None):
@@ -483,8 +535,8 @@ class _Token:
 
 _NUMBER = re.compile(r"(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?")
 _NUMBER_COMMA = re.compile(r"(\d+,\d+|,\d+)([eE][-+]?\d+)?")
-# "1,000", "12,500", "1,234,567", "1,000.5": commas between groups of three digits
-_THOUSANDS = re.compile(r"[1-9]\d{0,2}(,\d{3})+(\.\d+)?(?![\d,])")
+# "1,000", "12,500": one comma before exactly three digits
+_THOUSANDS = re.compile(r"[1-9]\d{0,2},\d{3}(?![\d.,])")
 _OPS = ("==", "!=", "<=", ">=", "<", ">", "+", "-", "*", "/", "^", "%", "(", ")", ";", ",")
 _OPS += ("?", ":", ".", "[", "]")
 _UNIT_SIGNS = ("µm", "°", '"', "'")
@@ -495,32 +547,15 @@ def _is_unit(word):
     return word in FREECAD_WORDS and word not in _NOT_UNITS
 
 
-def decimal_comma():
-    """True when this computer writes two and a half as "2,5" (its language's setting)."""
-    try:
-        from .compat import QtCore
-
-        return str(QtCore.QLocale().decimalPoint()) == ","
-    except Exception:
-        return False
-
-
 def _refuse_thousands(text, i):
     """"1,000" was read as 1 without a word, a thousandth of what was meant (2026-12-21 hunt):
-    who writes decimals with a dot is asked. With a decimal comma it is 1 (and "1,000.5" or
-    "1,234,567" is no number in either)."""
+    refused in every box, whatever the computer's language (typed_number)."""
     match = _THOUSANDS.match(text, i)
-    if match is None:
-        return
-    typed = match.group(0)
-    whole = typed.replace(",", "")
-    if "." in whole or typed.count(",") > 1:
-        raise ParameterError("Type %s without the commas: %s." % (typed, whole))
-    if not decimal_comma():
-        raise ParameterError(
-            "'%s' can mean %s or %s: type it without the comma."
-            % (typed, whole, _number(float(typed.replace(",", "."))))
-        )
+    if match is not None:
+        raise DoubtfulNumber(typed_number.doubt(match.group(0)))
+    spaced = typed_number.SPACED.match(text, i)
+    if spaced is not None:
+        raise DoubtfulNumber(typed_number.spaced(spaced.group(0)))
 
 
 def _tokens(text):
@@ -551,8 +586,10 @@ def _tokens(text):
         match = None
         if not (calls and calls[-1]):
             _refuse_thousands(text, i)
-            match = _NUMBER_COMMA.match(text, i)
+            match = typed_number.GROUPED.match(text, i) or _NUMBER_COMMA.match(text, i)
         match = match or _NUMBER.match(text, i)
+        if match and not (calls and calls[-1]) and re.match(r"[.,]\d", text[match.end() :]):
+            raise DoubtfulNumber("'%s' is not a number." % text.strip())  # ("1,5,5", "1.5,5")
         if match:
             out.append(_Token("number", match.group(0), i, match.end()))
             i = match.end()
@@ -775,7 +812,7 @@ class _Parser:
                         level -= 1
                     end = part.end
                 names.append("[]")
-        if first == CONTAINER and len(names) == 2 and names[1] != "[]":
+        if first and re.fullmatch(CONTAINER + r"\d*", first) and len(names) == 2 and names[1] != "[]":
             node = _Node("name", start, end, name=display_name(names[1]))
             node.op = "qualified"  # already in FreeCAD's spelling
             return node
@@ -831,9 +868,10 @@ class _Reader:
     def _dim(self, node):
         kind = node.kind
         if kind == "number":
-            if "," in node.text:
+            plain = typed_number.dotted(node.text)
+            if plain != node.text:
                 end = node.start + len(node.text)
-                self.swaps.append((node.start, end, node.text.replace(",", ".")))
+                self.swaps.append((node.start, end, plain))
             if node.unit is None:
                 return NONE
             base = _dim_of_unit(node.unit)
@@ -954,6 +992,8 @@ class _Reader:
         if name == "ln":  # the natural logarithm, as Fusion and Inventor spell it
             self.swaps.append((node.start, node.start + 2, "log"))
             name = "log"
+        elif name == "log":  # (FreeCAD's log is the natural one: log(100) gave 4.605)
+            self.swaps.append((node.start, node.start + 3, "log10"))
         if name in _SAME_UNIT:
             want = self._same(args, "compares" if name in ("min", "max") else "combines")
             return ANGLE if name == "atan2" else want
@@ -978,7 +1018,7 @@ class _Reader:
             return (dims[0][0] * power, dims[0][1] * power)
         if name not in FUNCTIONS and self.strict:
             raise ParameterError(
-                "'%s' is not a function Fission 180 knows (min, max, abs, round, sqrt, sin...)."
+                "'%s' is not a function Fission 180 knows (if, min, max, abs, round, sqrt, sin...)."
                 % name
             )
         return None
@@ -1094,7 +1134,7 @@ def _whole_number(node):
         node = node.parts[0]
     if node.kind == "number" and node.unit is None:
         try:
-            value = float(node.text.replace(",", "."))
+            value = float(typed_number.dotted(node.text))
         except ValueError:
             return None
         return int(value) if value == int(value) else None
@@ -1122,7 +1162,7 @@ class Read:
 
 
 _DIM_KIND = {LENGTH: "length", ANGLE: "angle", NONE: "number"}
-_ASSIGN = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)\s*(.*)$", re.S)
+_ASSIGN = re.compile(r"^\s*([^\W\d]\w*)\s*=(?!=)\s*(.*)$", re.S)
 
 
 def split_assignment(text):
@@ -1160,7 +1200,7 @@ _FRACTION_SIGNS = {
 }  # fmt: skip
 _FRACTION_SIGN = re.compile(r"(?<![\w.)])(\d*)\s*([%s])(?![\w(])" % "".join(_FRACTION_SIGNS))
 _UNIT_IN_WORDS = {
-    "inch": "in", "inches": "in", "foot": "ft", "feet": "ft", "degree": "deg", "degrees": "deg",
+    "inch": "in", "inches": "in", "foot": "ft", "feet": "ft", "micron": "um", "microns": "um", "degree": "deg", "degrees": "deg",
     "millimeter": "mm", "millimeters": "mm", "millimetre": "mm", "millimetres": "mm",
     "centimeter": "cm", "centimeters": "cm", "centimetre": "cm", "centimetres": "cm",
 }  # fmt: skip
@@ -1177,7 +1217,7 @@ _FEET_INCHES = re.compile(
 def _as_typed_by_people(text):
     """The plain signs for the ones pasted from a web page or a drawing (a minus, a times, an
     inch mark, "1\u00bd"), and a unit written out after a number ("5 inches")."""
-    text = text.translate(_SIGNS)
+    text = unicodedata.normalize("NFC", text).translate(_SIGNS)
 
     def fraction(match):
         top, bottom = _FRACTION_SIGNS[match.group(2)].split("/")
@@ -1253,7 +1293,13 @@ def read(
         raise ParameterError("Type a value.")
     text = fractions(text)  # ("1 1/2", "3/4 in": numbers, as an inch design types them)
     text = _bracket_units(text)
+    text = parameters_logic.to_plain(text, lambda t: _Parser(t).parse(), ParameterError)
     tree = _Parser(text).parse()
+    if parameters_logic.if_in_condition(tree):
+        raise ParameterError(
+            "An if inside the condition of another if cannot be kept: give it a parameter of its "
+            "own, or join the conditions with and(...) or or(...)."
+        )
     reader = _Reader(text, dict(params or {}), unit, strict, resolve, angle_unit)
     reader.spelled = dict(spelled or {})
     dim = reader.dim(tree)
@@ -1289,7 +1335,7 @@ def read(
             typed_unit = reader.unit_text(dim)
         if typed_unit is None or typed_unit in LENGTH_UNITS or typed_unit in ANGLE_UNITS:
             out.plain = True
-            out.value = sign * float(number.text.replace(",", ".")) * per_unit(typed_unit)
+            out.value = sign * float(typed_number.dotted(number.text)) * per_unit(typed_unit)
             refuse_endless(text, out.value, out.kind)
     return out
 

@@ -131,6 +131,54 @@ class Forces(unittest.TestCase):
         self.assertEqual(s.turned([0, 0, -1], [180, 0, 0])[1], 0.0)
 
 
+class WhatWasMeant(unittest.TestCase):
+    """A value read as another one gives a result that looks fine: 1,000 N were 1 N, and 5 MN
+    were 5 millinewton."""
+
+    def test_a_thousand_is_not_one(self):
+        for text in ("1,000", "1,000 N", "12,500 N"):
+            with self.assertRaises(core.SimulationError) as caught:
+                s.parse_quantity(text, "force")
+            self.assertIn("can mean", str(caught.exception))
+        cases = {
+            "1,000.5 N": 1000.5,
+            "1.000,5 N": 1000.5,
+            "1,000,000 N": 1e6,
+            "1.000.000 N": 1e6,
+            "0,125 N": 0.125,
+            "2,5 kN": 2500.0,
+            "1,25": 1.25,
+            "1.000": 1.0,
+            "1000,000": 1000.0,
+        }
+        for text, value in cases.items():
+            self.assertAlmostEqual(s.parse_quantity(text, "force"), value, 6, text)
+
+    def test_mega_is_not_milli(self):
+        self.assertAlmostEqual(s.parse_quantity("5 MN", "force"), 5e6)
+        self.assertAlmostEqual(s.parse_quantity("5 mN", "force"), 0.005)
+        self.assertAlmostEqual(s.parse_quantity("5 MPa", "pressure"), 5.0)
+        self.assertAlmostEqual(s.parse_quantity("5 mpa", "pressure"), 5.0)
+        with self.assertRaises(core.SimulationError):  # (millipascal: nobody means it)
+            s.parse_quantity("5 mPa", "pressure")
+        self.assertAlmostEqual(s.parse_quantity("3 kN/m^2", "pressure"), 0.003)
+        self.assertAlmostEqual(s.parse_quantity("3 N/mm²", "pressure"), 3.0)
+
+    def test_sums(self):
+        self.assertAlmostEqual(s.parse_quantity("2*50 N", "force"), 100.0)
+        self.assertAlmostEqual(s.parse_quantity("1/2 in", "length"), 12.7)
+        self.assertAlmostEqual(s.parse_quantity("(3 + 4,5) * 2", "force", "kN"), 15000.0)
+        self.assertAlmostEqual(s.parse_quantity("-2 * 3", "force"), -6.0)
+        for text in ("1/0", "2**9", "3 +", "()", "1 2"):
+            with self.assertRaises(core.SimulationError, msg=text):
+                s.parse_quantity(text, "force")
+
+    def test_a_mass_is_not_a_force(self):
+        with self.assertRaises(core.SimulationError) as caught:
+            s.parse_quantity("5 kg", "force")
+        self.assertIn("kgf", str(caught.exception))
+
+
 class Quantities(unittest.TestCase):
     def test_plain_number_in_the_engines_unit(self):
         self.assertEqual(s.parse_quantity("100", "force"), 100.0)
@@ -209,6 +257,11 @@ class DesignUnits(unittest.TestCase):
         )
         self.assertEqual(
             s.describe("mesh", "local", {"size": 2.54}, inch), "Local Mesh Control 0.1 in"
+        )
+        pound = {"mass": 0.45359237}
+        self.assertEqual(s.describe("load", "point_mass", pound, inch), "Point Mass (Manual) 1 lb")
+        self.assertEqual(
+            s.describe("load", "point_mass", {"mass": 2.0}), "Point Mass (Manual) 2 kg"
         )
         self.assertEqual(
             s.describe("constraint", "displacement", {"x": 25.4}, inch),

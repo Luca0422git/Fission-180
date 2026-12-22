@@ -15,6 +15,7 @@ trigger / squeeze 0..1; primary / secondary / menu / stick_click; active; tracke
 seen by hand tracking instead of a controller, with pinch True / False) and holds it for its
 number of frames; what a step does not change stays as it was, also after the script ends. A
 hand with no `at` yet is not there (inactive). Grip and aim point straight ahead (-Z), level.
+shake = True: the right hand trembles, and closing its trigger turns it (vr_shake.py).
 Frames are counted as the VR app reads them, so a step of 60 frames is 60 / 72 s of the pretend
 headset's time, whatever the machine's speed: the frames the script drives carry that time
 (HZ a second), also from a real OpenXR runtime (Monado in tools/fission180/xr_check.sh), whose
@@ -22,7 +23,9 @@ frames otherwise carry the real clock's. There, at 7 pictures a second, s5_doubl
 presses 4 frames apart were 0.57 s apart: slower than Qt's double-click time, two clicks.
 """
 
-from fission180 import vr_input
+import math
+
+from fission180 import vr_input, vr_math
 
 HZ = 72.0  # the pretend headset's frames a second (fake_xr's)
 
@@ -57,6 +60,8 @@ class Hands:
         # simulated head sways by several cm; hands that followed it would move on their own)
         self.anchor = None
         self.time = None  # the pretend headset's time of the last frame (s)
+        self.shake = False  # the right hand shakes and its trigger jumps (vr_shake.py)
+        self._pulled = None  # (shaking) when the finger began to close the trigger
 
     def then(self, frames, left=None, right=None):
         for changes in (left, right):
@@ -88,6 +93,34 @@ class Hands:
             stick_click=state.get("stick_click", False), primary=state.get("primary", False),
             secondary=state.get("secondary", False), menu=state.get("menu", False))
 
+    def _shaken(self, state):
+        """The right hand's state with a real hand's shake, at this frame's time."""
+        from Fission180Tests.gui import vr_shake
+
+        out = dict(state)
+        if "at" not in state:
+            return out
+        if state.get("trigger", 0.0) <= 0.0:
+            self._pulled = None if self._pulled is None or self.time - self._pulled > 0.3 else self._pulled
+        elif not self._was_pulled:
+            self._pulled = self.time
+        self._was_pulled = state.get("trigger", 0.0) > 0.0
+        since = self.time - self._pulled if self._pulled is not None else -1.0
+        yaw, pitch = vr_shake.aim(self.time, since)
+        turn = tuple(state.get("turn") or (0.0, 0.0, 0.0, 1.0))
+        for axis, degrees in ((1, yaw), (0, pitch)):
+            half = math.radians(degrees) / 2.0
+            small = [0.0, 0.0, 0.0, math.cos(half)]
+            small[axis] = math.sin(half)
+            turn = vr_math.qmul(turn, tuple(small))
+        out["turn"] = turn
+        out["at"] = tuple(a + b for a, b in zip(state["at"], vr_shake.place(self.time)))
+        if self._was_pulled:
+            out["trigger"] = state["trigger"] * vr_shake.pull(since)
+        return out
+
+    _was_pulled = False
+
     def __call__(self, frame_dict):
         self.frames += 1
         head = frame_dict.get("head") or (0.0, 1.6, 0.0, 0.0, 0.0, 0.0, 1.0)
@@ -107,5 +140,6 @@ class Hands:
         # (the first frame keeps the runtime's time; then 1 / HZ a frame)
         self.time = float(frame_dict.get("time") or 0.0) if self.time is None else self.time + 1.0 / HZ
         out["time"] = self.time
-        out["hands"] = [self._hand(self.state[0], self.anchor), self._hand(self.state[1], self.anchor)]
+        right = self._shaken(self.state[1]) if self.shake else self.state[1]
+        out["hands"] = [self._hand(self.state[0], self.anchor), self._hand(right, self.anchor)]
         return out

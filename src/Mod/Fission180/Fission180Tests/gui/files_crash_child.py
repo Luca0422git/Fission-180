@@ -2,9 +2,10 @@
 """The Fission 180 that crashes, for the scenario files_crash_recover (which starts it with its
 own profile, then kills it with SIGKILL: a real crash, nothing gets to clean up).
 
-It makes two designs with unsaved work: "Lost Work", never saved (a 10 x 20 x 30 box), and
+It makes three designs with unsaved work: "Lost Work", never saved (a 10 x 20 x 30 box), and
 "Bracket", saved at 40 x 10 x 5 to FISSION180_CRASH_FILE and then made 50 long without
-saving. Fission 180's own recovery timer (FISSION180's AutosaveTestSeconds, 2 s, set by the
+saving, and "Half Sketch", never saved: a 20 x 20 x 5 box and a sketch still open, with three
+lines drawn since it was opened. Fission 180's own recovery timer (FISSION180's AutosaveTestSeconds, 2 s, set by the
 scenario before this starts) writes their recovery copies. Then it writes what the designs
 are (files_crash_child-facts.json in FISSION180_SMOKE_OUT) and keeps running until killed.
 Never run on its own (it is no scenario: it never ends)."""
@@ -15,6 +16,7 @@ import traceback
 
 import FreeCAD as App
 import FreeCADGui as Gui
+import Part
 from PySide import QtCore
 
 OUT = os.environ.get("FISSION180_SMOKE_OUT") or App.getUserAppDataDir()
@@ -36,6 +38,17 @@ def _box(doc, length, width, height):
     return box
 
 
+def _open_sketch(doc):
+    """A sketch in the middle of being drawn: open, three lines in it, the profile not closed."""
+    body = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"][0]
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    doc.recompute()
+    Gui.getDocument(doc.Name).setEdit(sketch.Name)
+    points = [App.Vector(x, y, 0) for x, y in ((1, 1), (15, 1), (15, 9), (4, 12))]
+    for start, end in zip(points, points[1:]):
+        sketch.addGeometry(Part.LineSegment(start, end))
+
+
 def facts(doc):
     bodies = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"]
     return {
@@ -44,6 +57,7 @@ def facts(doc):
         "volume": sum(b.Shape.Volume for b in bodies),
         "faces": sum(len(b.Shape.Faces) for b in bodies),
         "objects": sorted(o.Label for o in doc.Objects),
+        "lines": sum(o.GeometryCount for o in doc.Objects if o.TypeId == "Sketcher::SketchObject"),
     }
 
 
@@ -65,13 +79,19 @@ def tick():
             bracket.saveAs(SAVED)
             box.Length = 50  # the change after the save
             bracket.recompute()
-            state["docs"] = {"lost": lost.Name, "bracket": bracket.Name}
+            half = App.newDocument("HalfSketch")
+            half.Label = "Half Sketch"
+            _box(half, 20, 20, 5)
+            _open_sketch(half)
+            state["docs"] = {"lost": lost.Name, "bracket": bracket.Name, "half": half.Name}
             state["written"] = rec.written
-            _log("two designs with unsaved work; waiting for their recovery copies")
+            _log("three designs with unsaved work; waiting for their recovery copies")
             return
-        if state["stage"] == 1 and rec.written >= state["written"] + 2:
+        if state["stage"] == 1 and rec.written >= state["written"] + 3:
             state["stage"] = 2
             found = {key: facts(App.getDocument(name)) for key, name in state["docs"].items()}
+            edited = Gui.getDocument(state["docs"]["half"]).getInEdit()
+            found["sketch_open"] = edited is not None
             found["pid"] = os.getpid()
             found["session"] = rec.session
             with open(FACTS + ".tmp", "w", encoding="utf-8") as handle:

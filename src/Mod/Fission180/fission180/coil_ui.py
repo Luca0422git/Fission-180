@@ -17,6 +17,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import coil, primitive_bodies, primitives, warn
+from . import design_units
 from .compat import QtWidgets
 from .primitives_ui import POSITION_LABELS, PlacedPanel, combo, safe, set_combo, start
 
@@ -52,7 +53,8 @@ class CoilPanel(PlacedPanel):
     )
 
     def _defaults(self):
-        return coil.with_defaults({})
+        lengths = ("diameter", "height", "pitch", "section_size")
+        return design_units.start_values(coil.with_defaults({}), lengths, self.doc)
 
     def _read(self, feature):
         return coil.read(feature)
@@ -187,7 +189,7 @@ class CoilPanel(PlacedPanel):
         except Exception:
             turns, height, pitch = old["revolutions"], old["height"], old["pitch"]
         if new_type == "spiral":
-            pitch = max(pitch, primitives.nice(sum(coil.section_extent(old)[:2]) * 1.5))
+            pitch = max(pitch, design_units.nice(sum(coil.section_extent(old)[:2]) * 1.5))
         elif abs(height) < 1e-9:  # from a flat spiral: rise one pitch per turn
             height = float(old.get("height") or 0.0) or pitch * turns
         self.options.update(revolutions=round(turns, 4), height=height, pitch=pitch)
@@ -214,8 +216,8 @@ class CoilPanel(PlacedPanel):
     def _placed(self, points):
         (cx, cy), (px, py) = points
         diameter = 2.0 * math.hypot(px - cx, py - cy)
-        size = primitives.nice(diameter / 10.0)
-        height = primitives.nice(diameter)
+        size = design_units.nice(diameter / 10.0)
+        height = design_units.nice(diameter)
         revolutions = 5.0
         self.options.update(
             x=cx,

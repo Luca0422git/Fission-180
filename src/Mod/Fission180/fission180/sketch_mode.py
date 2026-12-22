@@ -36,7 +36,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import log, theme, warn
-from . import sketch_geometry
+from . import sketch_geometry, sketch_point_first, sketch_rings, sketch_solved
 from . import transactions
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
@@ -216,10 +216,28 @@ SPLINE_COMMANDS = (
 )
 SPLINE_STEP = "Add Sketch B-Spline"
 ELLIPSE_STEP = "Add sketch ellipse"  # FreeCAD's Ellipse tool's undo step
+SIZE_BESIDE_PX = 30  # how far beyond its circle the text of a typed size is written
 LINE_STEP = "Add sketch line"  # ...and its Line tool's
 RECTANGLE_STEP = "Add sketch box"  # ...and its rectangle tools'
 SLIVER_PIXELS = 2.5  # a rectangle thinner than this on the screen, not typed so, is none
 ARC_SLOT_STEP = "Add sketch arc slot"  # ...and its Center Point Arc Slot tool's
+# how Ctrl+Z names the half drawn shape it takes back (take_back_click), by sketch_infer's kinds
+SAME_SPOT_PX = 2  # two clicks this near are one spot
+ELLIPSE_COMMANDS = ("Sketcher_CreateEllipseByCenter", "Sketcher_CreateEllipseBy3Points")
+SHAPE_WORDS = {
+    "line": "Line",
+    "rect": "Rectangle",
+    "rect_center": "Rectangle",
+    "circle": "Circle",
+    "circle3": "Circle",
+    "arc": "Arc",
+    "arc3": "Arc",
+    "slot": "Slot",
+    "polygon": "Polygon",
+    "Sketcher_CreateEllipseByCenter": "Ellipse",
+    "Sketcher_CreateEllipseBy3Points": "Ellipse",
+    "Sketcher_CreateArcSlot": "Slot",
+}
 # FreeCAD's drawing tools an Undo or Redo starts again (SketchSession.restart_tool): the
 # polygons by Fission 180's own commands, the Line tool by its chain (sketch_infer.line_undone)
 RESTARTED = {
@@ -816,9 +834,17 @@ def _glued_next(doc):
 
 
 def _merge_recompute_step(doc, undo):
-    if _merging["busy"]:
+    from . import undo_groups
+
+    if _merging["busy"] or undo_groups.busy():
         return
     try:
+        # (what an AI built in one call goes in one Ctrl+Z, however many steps it is)
+        more = undo_groups.rest(doc, undo)
+        if more:
+            name = doc.Name
+            QtCore.QTimer.singleShot(0, lambda: _rest_of_group(name, undo, more))
+            return
         if undo:
             # the step just undone is first in the redo list
             go_on = _glued_next(doc) and bool(doc.UndoNames)
@@ -831,6 +857,15 @@ def _merge_recompute_step(doc, undo):
     if go_on:
         name = doc.Name
         QtCore.QTimer.singleShot(0, lambda: _one_more_step(name, undo))
+
+
+def _rest_of_group(doc_name, undo, more):
+    from . import undo_groups
+
+    try:
+        undo_groups.run_rest(App.getDocument(doc_name), undo, more)
+    except Exception as exc:
+        warn("undo: %s" % exc)
 
 
 def _one_more_step(doc_name, undo):
@@ -957,6 +992,14 @@ def _start(sketch):
             sketch_helpers.opened(_state["session"])  # hidden helper lines stay unseen
         except Exception as exc:
             warn("sketch helper lines: %s" % exc)
+        try:
+            from . import text_ui
+
+            # (its own look, 50 ms after the sketch opened, came too early on a busy computer:
+            # the sketch's texts could not be dragged then: sketch_text_drag_lost)
+            text_ui.ensure_layer(_state["session"])
+        except Exception as exc:
+            warn("sketch text: %s" % exc)
         # midpoints on arcs made before 0.1.0-beta.4.5.1 get today's form (one undo step),
         # once FreeCAD has finished opening the sketch
         QtCore.QTimer.singleShot(0, lambda: _upgrade_midpoints(sketch))
@@ -1296,7 +1339,10 @@ class SketchSession:
         self.drag_from = None  # the curves as a press found them (_empty_drag)
         self.editor = None
         self.palette = None
+        self.leaving = False  # Finish Sketch is closing it (finish_sketch)
         self.last_press = None
+        self._loose_clicks = []  # where the tools the guides do not know were clicked (note_click)
+        self._loose_said = ""  # ...and what to say should nothing come of the last one
         self._drawing_cursor = False  # what the view's cursor said last (drawing_cursor)
         self.undo_steps = 0  # steps of the undo list made in this sketch (_count_undo)
         self._tidy_seen = len(sketch.Geometry)  # curves already looked at by _tidy_new
@@ -1311,6 +1357,7 @@ class SketchSession:
 
         # Fusion: click inside a closed area to pick it as a profile for E / Q
         self.areas = AreaPicker(self)
+        self.point_first = sketch_point_first.PointFirst(self)
         ensure_areas(sketch)  # an older sketch: its areas can be clicked after Finish Sketch
         self.display = DisplayOptions(self)
         self.fixed = FixedColour(self)
@@ -1428,6 +1475,15 @@ class SketchSession:
     def _refreshed(self):
         if self.closed:
             return
+        if self.leaving:  # (Finish Sketch: what is drawn in the open sketch is gone in a moment)
+            from . import sketch3d, sketch_dimension_names
+
+            try:
+                sketch3d.follow_sketch(self.sketch)
+            except Exception as exc:
+                warn("3D Sketch: %s" % exc)
+            sketch_dimension_names.keep(self.sketch)
+            return
         try:
             self.shading.update()
             self.areas.refresh(self.shading.shaded)
@@ -1482,6 +1538,7 @@ class SketchSession:
         else:
             QtCore.QTimer.singleShot(0, self._uses_now)
         if kind == "commit":
+            self._loose_said = ""  # (something came of the click)
             self._typed_since_commit = False  # the next shape: nothing typed yet
             QtCore.QTimer.singleShot(0, self._empty_drag)
             QtCore.QTimer.singleShot(0, self._repair)
@@ -1503,6 +1560,93 @@ class SketchSession:
             QtCore.QTimer.singleShot(0, lambda: _tool_undone(tool))
         elif kind in ("undo", "redo"):
             QtCore.QTimer.singleShot(0, self.restart_tool)
+
+    def take_back_click(self):
+        """Ctrl+Z with a shape half drawn takes that shape's clicks back and nothing else; the
+        tool waits for its first click again. True when there was one. Before, the finished
+        shape before it lost its last step under the tool: a circle's centre clicked wrongly,
+        Ctrl+Z, and the hole drawn before it had no size any more (the stranger's gasket,
+        2026-12-22). A line's chain keeps Fusion's way: Ctrl+Z takes its last line."""
+        if self.closed:
+            return False
+        tool, picked = self.tool, False
+        if tool is not None and tool.active:
+            picked = getattr(tool, "UNDO_PICKS", False) and bool(tool.picks)
+            if not picked and not getattr(tool, "step", 0):
+                return False
+            title = tool.title
+            tool.undone()
+        else:
+            if self.infer is None or not self.drawing_cursor() or self.spline_drawn():
+                return False
+            loose = self.infer.loose  # (an ellipse, an arc slot: tools without guides)
+            if loose is not None and loose == self._loose_click():
+                kind = loose[0]
+            elif self.infer.current.get("points") and self.line.chain_start is None:
+                kind = self.infer.kind
+            else:
+                return False
+            title = SHAPE_WORDS.get(kind, "")
+            if kind == "line":
+                self.infer.line_undone(go_on=False)
+            else:
+                self.restart_tool()
+        from . import commands
+
+        what = "what you had picked is let go" if picked else "the shape you had begun is gone"
+        commands.tell("%s%s. Click where to start." % (title and title + ": ", what))
+        return True
+
+    def _loose_click(self):
+        """(tool, curves, undo steps) while one of FreeCAD's drawing tools the guides do not
+        know runs, else None. As it was at the tool's last click: nothing has been made since,
+        so a shape is half drawn (take_back_click)."""
+        from . import commands, recent, sketch_infer_core
+
+        name = recent.running_tool(commands.KEEPS_SKETCH_TOOL)
+        if name not in RESTARTED or name in sketch_infer_core.TOOLS:
+            return None
+        return name, self.sketch.GeometryCount, len(self.doc.UndoNames)
+
+    def note_click(self, position=None):
+        """A left press in the view, before FreeCAD has it."""
+        try:
+            if self.infer is None:
+                return
+            now = self._loose_click() if self.drawing_cursor() else None
+            clicks = self._loose_clicks if now is not None and now == self.infer.loose else []
+            self.infer.loose = now
+            if now is None or position is None:
+                self._loose_clicks = []
+                return
+            if clicks and (clicks[-1] - position).manhattanLength() <= SAME_SPOT_PX:
+                self._loose_clicks = clicks
+                self._loose_said = "that is the spot clicked before: click further away."
+                return
+            self._loose_clicks = clicks + [QtCore.QPointF(position)]
+            self._loose_said = ""
+            if now[0] in ELLIPSE_COMMANDS and len(self._loose_clicks) >= 3:
+                self._loose_said = (
+                    "no ellipse comes of that point: it is on the first axis or its middle. "
+                    "Click beside the axis."
+                )
+        except Exception as exc:
+            warn("sketch click: %s" % exc)
+
+    def _say_no_shape(self):
+        """After the click: nothing came of it, and FreeCAD's tool waits in silence."""
+        try:
+            said, self._loose_said = self._loose_said, ""
+            if not said or self.closed or self.infer is None or self.infer.loose is None:
+                return
+            if self._loose_click() != self.infer.loose or not self.drawing_cursor():
+                return  # (it drew something, or it is another tool's click by now)
+            from . import commands
+
+            title = SHAPE_WORDS.get(self.infer.loose[0], "Sketch")
+            commands.tell("%s: %s" % (title, said))
+        except Exception as exc:
+            warn("sketch click: %s" % exc)
 
     def restart_tool(self):
         """Undo or Redo while one of FreeCAD's drawing tools runs: the tool keeps the shape
@@ -1549,6 +1693,8 @@ class SketchSession:
             if step == RECTANGLE_STEP:
                 self._refuse_sliver(step, len(names), typed)
                 return
+            if self._drawn_twice(step, len(names), typed):
+                return
             if step not in (ARC_SLOT_STEP, ELLIPSE_STEP):
                 return
             new = self.sketch.Geometry[self._tidy_seen :]
@@ -1577,6 +1723,26 @@ class SketchSession:
         if self.infer is not None:
             self.infer.pending = []  # (nothing to make exact in a shape taken back)
         QtCore.QTimer.singleShot(0, lambda: self._no_shape(step, count, said, title))
+
+    def _drawn_twice(self, step, count, typed):
+        """One of FreeCAD's drawing tools made a shape that is there already (sketch_twice): it
+        is taken back. A click is as exact as the screen, a typed size as its number."""
+        from . import commands, recent, sketch_twice
+
+        name = recent.running_tool(commands.KEEPS_SKETCH_TOOL)
+        if step in (LINE_STEP, SPLINE_STEP) or name not in RESTARTED or step in GLUED_STEPS:
+            return False
+        if not step.startswith("Add ") or "constraint" in step.lower():
+            return False  # (the tool's own step: "Add sketch circle", "Add polygon")
+        near = 1e-6 if typed else 1.5 * self._mm_per_pixel()
+        if not sketch_twice.drawn_twice(self.sketch, self._tidy_seen, near):
+            return False
+        if self.infer is not None:
+            self.infer.pending = []
+        title = SHAPE_WORDS.get(name) or SHAPE_WORDS.get(getattr(self.infer, "kind", None))
+        said = sketch_twice.SAID
+        QtCore.QTimer.singleShot(0, lambda: self._no_shape(step, count, said, title or "Sketch"))
+        return True
 
     def _refuse_sliver(self, step, count, typed):
         """FreeCAD's rectangle a pixel or two high (the second corner level with the first, or
@@ -1733,7 +1899,8 @@ class SketchSession:
         (sketch_draw_helpers.py): a spline's helper constraints are not drawn, a fit point
         spline's control circles neither; an ellipse loses its two focus points, and one
         drawn level or upright is held so (Fusion infers it while drawing: the book's
-        ellipse is fully defined by its dimensions). In a step glued to the shape's own
+        ellipse is fully defined by its dimensions). Sizes of circles round one centre are
+        written apart (sketch_dimension_spread.py). In a step glued to the shape's own
         (one Ctrl+Z). From a timer after FreeCAD's commit."""
         if self.closed:
             return
@@ -1763,7 +1930,12 @@ class SketchSession:
                 splines = [i for i in new if geometry[i].TypeId == helpers.BSPLINE]
             if ELLIPSE_STEP in steps:
                 ellipses = [i for i in new if geometry[i].TypeId == helpers.ELLIPSE]
-            if not splines and not ellipses and not centerlines:
+            from . import sketch_dimension_spread
+
+            sizes = self._sizes_inside(new, geometry)
+            # (a size typed for a circle round another one's centre: not written over its size)
+            moves = sketch_dimension_spread.crowded(sketch, set(new))
+            if not (splines or ellipses or centerlines or sizes or moves):
                 return
             from . import recent
 
@@ -1792,7 +1964,14 @@ class SketchSession:
                     from . import sketch_centerline
 
                     sketch_centerline.set_centerline(sketch, centerlines, True)
-                sketch.solve()
+                for index, distance in sizes:
+                    sketch.setLabelDistance(index, distance)
+                    sketch.setLabelPosition(index, math.pi / 4.0)
+                if sizes:
+                    moves = sketch_dimension_spread.crowded(sketch, set(new))
+                sketch_dimension_spread.spread(sketch, moves)
+                if splines or ellipses or centerlines or moves:
+                    sketch.solve()
             except Exception:
                 transactions.close(doc, abort=True)
                 raise
@@ -1806,6 +1985,20 @@ class SketchSession:
                 infer.invalidate()
         except Exception as exc:
             warn("sketch helpers: %s" % exc)
+
+    def _sizes_inside(self, new, geometry):
+        """[(constraint, label distance)] of the sizes typed for new circles that FreeCAD wrote
+        across the circle's middle: they go beside the circle, as Fusion writes them. There the
+        text hid the middle, and a press on it took the text, not the point (the stranger's
+        cam and lattice, 2026-12-22)."""
+        circles = [i for i in new if geometry[i].TypeId == "Part::GeomCircle"]
+        if not circles or self.infer is None or not self.infer.last_px:
+            return []
+        out = []
+        for index, c in enumerate(self.sketch.Constraints):
+            if c.Type in ("Diameter", "Radius") and c.First in circles and c.LabelDistance < 0:
+                out.append((index, SIZE_BESIDE_PX * self.infer.last_px))
+        return out
 
     def _level_ellipse(self, major):
         """The major axis of an ellipse just drawn within HVDegrees of level or upright
@@ -2813,6 +3006,7 @@ class SketchSession:
             return True
         if not self._enter_follow and self.names.settle(field, event):
             return True  # ("1 1/2", "2 in", "7 5": read here, or refused with the reason)
+        self.names.sides_next(field, event)  # (a polygon: Tab goes on to the number of sides)
         if key in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
             if self._enter_follow or event.modifiers() & QtCore.Qt.ControlModifier:
                 return False
@@ -3092,6 +3286,14 @@ class _KeyFilter(QtCore.QObject):
             if tool is not None and tool.active and tool.key(obj, event):
                 return True  # Fission 180's own tool: its value boxes, Enter, its keys
             if isinstance(obj, QtWidgets.QAbstractSpinBox):
+                if _is_undo_key(event) and not session._typed_since_commit:
+                    # nothing typed yet: Ctrl+Z is for the sketch, not the box's empty text
+                    # (it did nothing at all with a circle's centre clicked)
+                    if kind == QtCore.QEvent.ShortcutOverride:
+                        event.accept()
+                    elif not event.isAutoRepeat():
+                        QtCore.QTimer.singleShot(0, _undo_key)
+                    return True
                 if kind == QtCore.QEvent.KeyPress:
                     return session.field_key(obj, event)
                 return False
@@ -3276,6 +3478,8 @@ class _ViewFilter(QtCore.QObject):
                 return True
             if kind == QtCore.QEvent.MouseButtonPress and event.button() == QtCore.Qt.LeftButton:
                 session.open_spline_step()  # (FreeCAD's spline tool: the points' undo step)
+            if kind == QtCore.QEvent.MouseMove and event.buttons() == QtCore.Qt.NoButton:
+                session.point_first.moved(obj, event)  # (a press takes what the last move lit)
             # Fusion's inference (sketch_infer.py) may hand FreeCAD a copy of the event
             # with the point moved onto a guide; the copy comes back through here.
             if session.infer is not None and session.infer.mouse(obj, event):
@@ -3302,6 +3506,7 @@ class _ViewFilter(QtCore.QObject):
                 # (a double-click whose release never came: Qt's test clicks send none)
                 session.select.swallow_release = False
                 if event.button() == QtCore.Qt.LeftButton:
+                    session.note_click(event.position())
                     session.drag_from = None
                     if not session.tool_running():  # (a drag may begin: _empty_drag)
                         session.drag_from = sketch_geometry.snapshot(session.sketch)
@@ -3318,6 +3523,8 @@ class _ViewFilter(QtCore.QObject):
                     return True
             elif kind == QtCore.QEvent.MouseButtonRelease:
                 if event.button() == QtCore.Qt.LeftButton:
+                    if session._loose_said:
+                        QtCore.QTimer.singleShot(0, session._say_no_shape)
                     if session.select.swallow_release:
                         # the release of a double-click that selected a chain: FreeCAD
                         # would toggle the clicked curve off again
@@ -3426,6 +3633,18 @@ def _swallowed_shortcut(event):
         return None
 
 
+def _is_undo_key(event):
+    mods = event.modifiers() & ~QtCore.Qt.KeypadModifier
+    return event.key() == QtCore.Qt.Key_Z and mods == QtCore.Qt.ControlModifier
+
+
+def _undo_key():
+    from . import commands
+
+    if commands.make_way_for("Std_Undo"):  # (False: a half drawn shape's clicks went, or nothing)
+        _run_shortcut("Std_Undo")
+
+
 def _run_shortcut(name):
     """What the shortcut itself does (shortcuts.py): the command, remembered for Repeat."""
     try:
@@ -3503,9 +3722,40 @@ def delete_in_sketch():
 
             commands.tell("A curve's own point goes with its curve: click the curve, then Delete.")
             return
+        if _delete_in_big():
+            return
         Gui.runCommand("Std_Delete")
     except Exception as exc:
         warn("Delete: %s" % exc)
+
+
+def _delete_in_big():
+    """Delete in a sketch of many curves as the other sketch tools work: the sketch is solved
+    once and the design waits for Finish Sketch. FreeCAD's Delete solves it twice and then
+    recomputes the whole design (6 s for one line among 1000). True when it is done."""
+    sketch = editing_sketch()
+    if sketch is None or sketch.GeometryCount < sketch_solved.BIG:
+        return False
+    names = []
+    for sel in Gui.Selection.getSelectionEx():
+        if sel.Object is not sketch:
+            return False
+        names += [n.rsplit(".", 1)[-1] for n in sel.SubElementNames]
+    if not names or any(n.startswith("External") for n in names):
+        return False
+    if _picks(sketch, names).projected:
+        return False
+    doc = sketch.Document
+    Gui.Selection.clearSelection()  # (its names stop being right as things go)
+    doc.openTransaction("Delete")
+    try:
+        _delete_rest(sketch, names)
+        sketch_solved.solve(sketch)
+    except Exception:
+        transactions.close(doc, abort=True)
+        raise
+    transactions.close(doc)
+    return True
 
 
 def _only_the_origin():
@@ -3710,7 +3960,7 @@ def _delete_rest(sketch, names):
             sketch.delConstraintOnPoint(*point)
     curves = [geo for geo in sorted(picks.curves) if geo < len(sketch.Geometry)]
     if curves:
-        sketch.delGeometries(curves)
+        sketch.delGeometries(curves, True)  # (the caller solves)
     return picks.projected
 
 
@@ -4093,7 +4343,7 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
         geometry = sketch_geometry.snapshot(sketch)
         try:
             sketch.setDatum(self.index, q)
-            if sketch.solve() != 0:
+            if sketch_solved.solve(sketch) != 0:
                 raise ValueError(CONFLICT)
         except Exception:
             if list(sketch.ConflictingConstraints):
@@ -4321,8 +4571,9 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                     parameters.set_expression(self.sketch, path, None)
                 scaled = self._scale_at_first(q)
                 self._set_number(q)
-            if self.sketch.solve() != 0:
+            if sketch_solved.solve(self.sketch) != 0:
                 raise ValueError(CONFLICT)
+            sketch_rings.keep_order(self.sketch, geometry)
             if not scaled:
                 held = ctools.fixes_moved(self.sketch, geometry)
                 if held:
@@ -4899,6 +5150,29 @@ _TOOL_PANEL = {"widget": None}  # FreeCAD's tool panel (TaskSketcherTool) found 
 
 def polygon_tool_active():
     """True while FreeCAD's polygon tool is running (its "Sides" field is shown)."""
+    return _sides_label() is not None
+
+
+def sides_spin():
+    """The "Sides" field of FreeCAD's running polygon tool, or None."""
+    try:
+        label = _sides_label()
+        if label is None:
+            return None
+        if isinstance(label.buddy(), QtWidgets.QAbstractSpinBox):
+            return label.buddy()
+        spins = [
+            s
+            for s in label.parentWidget().findChildren(QtWidgets.QAbstractSpinBox)
+            if s.isVisible()
+        ]
+        return min(spins, key=lambda s: abs(s.y() - label.y())) if spins else None
+    except Exception as exc:
+        warn("polygon sides: %s" % exc)
+        return None
+
+
+def _sides_label():
     try:
         # The tool panel is kept once found and looked for again only when Qt has deleted
         # it: going through every widget of the main window 33 times a second cost more than
@@ -4912,14 +5186,14 @@ def polygon_tool_active():
                     break
             _TOOL_PANEL["widget"] = widget
         if widget is None or not widget.isVisible():
-            return False
+            return None
         for label in widget.findChildren(QtWidgets.QLabel):
             if label.isVisible() and label.text().strip().startswith("Sides"):
-                return True
-        return False
+                return label
+        return None
     except Exception:
         pass
-    return False
+    return None
 
 
 def finish_sketch():
@@ -4955,7 +5229,15 @@ def finish_sketch():
         warn("finish sketch: %s" % exc)
     _state["polygon"] = None
     label = sketch.Label
-    commands.leave_edit()
+    if session is not None:
+        session.leaving = True
+    try:
+        commands.leave_edit()
+    finally:
+        if session is not None:
+            session.leaving = False
+            if not session.closed:
+                session._refresh.start()  # (it did not close after all: drawn again)
     try:
         Gui.Selection.clearSelection()
     except Exception:

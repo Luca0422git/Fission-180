@@ -7,7 +7,7 @@ It builds the design step(s) `sf_draft`, `sf_draft2` (the golden models' step la
 
 ## What it does
 
-Fusion's Draft: tilt faces by an angle for a mould. plane: the fixed plane (XY | XZ | YZ or {"face": selector}: a flat face, its outward side the pull direction); faces: the faces to tilt (or [{body, faces}, ...] for several bodies in one step); angle (degrees, positive narrows the part toward the pull direction); flip. draft_type fixed (default) | parting (with parting: XY / {"face": sel} / {"edges": sel} / {"sketch": id}, the parting line); sides one | two (with angle2) | symmetric.
+Fusion's Draft: tilt faces by an angle for a mould. plane: the fixed plane (XY | XZ | YZ or {"face": selector}: a flat face, its outward side the pull direction); faces: the faces to tilt (or [{body, faces}, ...] for several bodies in one step); angle (degrees, positive narrows the part toward the pull direction); flip. draft_type fixed (default) | parting (with parting: XY / {"face": sel} / {"edges": sel} / {"sketch": id}, the parting line); sides one | two (with angle2) | symmetric; angle_mode relative (added to how a face leans now) | absolute (from the pull direction).
 
 ## Arguments
 
@@ -21,10 +21,11 @@ Fusion's Draft: tilt faces by an angle for a mould. plane: the fixed plane (XY |
 | `parting` | string or object |  |  |  | parting line: a plane name, face, edges or sketch |
 | `sides` | `one` \| `two` \| `symmetric` |  | `"one"` |  |  |
 | `angle2` | number | deg |  |  | side two (degrees) |
+| `angle_mode` | `relative` \| `absolute` |  | `"relative"` |  |  |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -55,7 +56,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Draft 3 degrees. Its id is 'Draft1'. Bodies now: Body1: 23479.6 mm3, 60 x 40 x 10 mm.
+Done: AI: Draft 3 degrees. Its id is 'Draft1'. Bodies now: Body1: 23479.6 mm3, 60 x 40 x 10 mm from (0, 0, 0).
 ```
 
 ## More argument examples

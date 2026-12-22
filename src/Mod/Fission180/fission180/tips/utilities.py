@@ -28,7 +28,7 @@ TIPS = {
         "picture": "util_3d_print.png",
     },
     "Fission180_Export": {
-        "summary": "Save the design, some bodies or a component as STEP, IGES, STL, 3MF or OBJ.",
+        "summary": "Save the design, some bodies or a component as STEP, IGES, STL, 3MF, OBJ, FBX and more.",
         "what": "Writes a file other programs can open: STEP keeps exact solids and components "
         "for other CAD programs, STL, 3MF and OBJ are meshes for printing and rendering, and "
         "a sketch can be saved as DXF.",
@@ -273,6 +273,22 @@ TIPS = {
             "Later keeps the copies for next time.",
         ],
         "picture": "util_recover.png",
+    },
+    "Fission180_FindDesign": {
+        "summary": "Say where an inserted or derived design is now, when its file has moved.",
+        "what": "A design keeps the designs it uses by the place of their files. When such a file "
+        "was moved or renamed outside Fission 180, the part keeps its last shape and no longer "
+        "follows. This looks for the file and connects it again.",
+        "steps": [
+            "Click Find Design (or right-click the component or the Derive).",
+            "Check the file found for each design, or choose one.",
+            "Click Connect, then save the design.",
+        ],
+        "tips": [
+            "Move and rename designs in the Data Panel: the designs that use them follow by "
+            "themselves.",
+        ],
+        "picture": "util_find_design.png",
     },
     "Fission180_SaveAs": {
         "summary": "Save the design as a new design in another place or under another name.",

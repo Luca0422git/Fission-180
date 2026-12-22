@@ -43,6 +43,8 @@ def planar_regions(points, facets, tolerance, angle=ANGLE):
     count = len(facets)
     if count == 0:
         return []
+    if count >= core.MANY_FACETS:
+        return _planar_regions_many(points, facets, tolerance, angle)
     normals, areas = core.facet_normals_areas(points, facets)
     neighbours = [[] for _ in range(count)]
     for owners in core.edge_facets(facets).values():
@@ -80,6 +82,75 @@ def planar_regions(points, facets, tolerance, angle=ANGLE):
                     continue
                 region[g] = number
                 todo.append(g)
+        number += 1
+    return region
+
+
+def _planar_regions_many(points, facets, tolerance, angle):
+    """planar_regions with numpy: the same regions. A facet none of whose neighbours lies in its
+    plane is a region of its own when its turn comes, which is known for all of them at once: on
+    a fine round mesh nearly all are (a million faces: 29 s one by one)."""
+    import numpy as np
+
+    p = np.asarray(points, dtype=float).reshape(-1, 3)
+    f = np.asarray(facets, dtype=np.int64).reshape(-1, 3)
+    count = len(f)
+
+    def along(x, y):
+        return x[:, 0] * y[:, 0] + x[:, 1] * y[:, 1] + x[:, 2] * y[:, 2]
+
+    normal = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])
+    size = np.sqrt(along(normal, normal))
+    area = 0.5 * size
+    empty = ~(size > 1e-300)
+    normal = np.where(empty[:, None], 0.0, normal / np.where(empty, 1.0, size)[:, None])
+    limit = math.cos(math.radians(angle))
+    a, b, _u, _v = core.facet_pairs(f, len(p))
+    level = along(normal, p[f[:, 0]])
+
+    def in_plane(seed, other):
+        near = along(normal[other], normal[seed]) >= limit
+        for k in range(3):
+            near &= ~(np.abs(along(normal[seed], p[f[other, k]]) - level[seed]) > tolerance)
+        return near
+
+    grows = np.zeros(count, dtype=bool)
+    grows[a[in_plane(a, b)]] = True
+    grows[b[in_plane(b, a)]] = True
+    grows &= ~empty
+    one, other = np.concatenate([a, b]), np.concatenate([b, a])
+    order = np.argsort(one, kind="stable")
+    other = other[order].tolist()
+    begin = np.concatenate([[0], np.cumsum(np.bincount(one, minlength=count))]).tolist()
+    normals = list(map(tuple, normal.tolist()))
+    corners, places = f.tolist(), p.tolist()
+    region = [-1] * count
+    number = 0
+    grows = grows.tolist()
+    levels = level.tolist()
+    for seed in np.lexsort((np.arange(count), -area)).tolist():
+        if region[seed] >= 0:
+            continue
+        region[seed] = number
+        if grows[seed]:
+            n0, n1, n2 = normals[seed]
+            flat = levels[seed]
+            todo = [seed]
+            while todo:
+                here = todo.pop()
+                for g in other[begin[here] : begin[here + 1]]:
+                    if region[g] >= 0:
+                        continue
+                    m = normals[g]
+                    if m[0] * n0 + m[1] * n1 + m[2] * n2 < limit:
+                        continue
+                    for i in corners[g]:
+                        q = places[i]
+                        if abs(n0 * q[0] + n1 * q[1] + n2 * q[2] - flat) > tolerance:
+                            break
+                    else:
+                        region[g] = number
+                        todo.append(g)
         number += 1
     return region
 
@@ -241,6 +312,14 @@ def _loop_area(points, loop):
 def closed_two_manifold(facets):
     """True when every edge has exactly two facets running it opposite ways (a closed mesh
     the shared-edge build can make into a solid)."""
+    if len(facets) >= core.MANY_FACETS:
+        import numpy as np
+
+        f = np.asarray(facets, dtype=np.int64).reshape(-1, 3)
+        a, b = f.reshape(-1), f[:, (1, 2, 0)].reshape(-1)
+        many = int(f.max()) + 1
+        one = np.sort(a * many + b)
+        return not (one[1:] == one[:-1]).any() and bool((one == np.sort(b * many + a)).all())
     directed = set()
     for a, b, c in facets:
         for edge in ((a, b), (b, c), (c, a)):

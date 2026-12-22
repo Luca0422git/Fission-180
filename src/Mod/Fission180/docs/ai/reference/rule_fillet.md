@@ -11,9 +11,11 @@ Fusion's Rule Fillet: round every edge a rule finds, found again whenever the pa
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `radius` (required) | number or string |  |  | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `radius` (required) | number or string |  |  | > 0 | mm |
 | `rule` | `all` \| `between` |  | `"all"` |  |  |
 | `faces` | object |  |  |  | the faces (first group) (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `features` | array of strings |  |  | at least 1 item(s) | steps whose faces form the first group |
@@ -24,7 +26,7 @@ Fusion's Rule Fillet: round every edge a rule finds, found again whenever the pa
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -57,7 +59,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Rule fillet. Its id is 'Fillet1'. Bodies now: Body1: 24393.3 mm3, 60 x 40 x 15 mm.
+Done: AI: Rule fillet. Its id is 'Fillet1'. Bodies now: Body1: 24393.3 mm3, 60 x 40 x 15 mm from (0, 0, 0).
 ```
 
 ## More argument examples

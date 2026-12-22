@@ -18,7 +18,7 @@ Delete, the DXF (layer TABLE) and the PDF's searchable text take it like the par
 import json
 import math
 
-from . import drawing, log
+from . import drawing, drawing_settings, log
 from . import drawing_core as core
 
 TYPE = "HoleTable"
@@ -55,7 +55,9 @@ def rows_of(table):
 
 def layout_of(table):
     """(layout, top left corner) of a hole table on its sheet (page mm)."""
-    layout = core.table_layout(rows_of(table), columns=COLUMNS)
+    layout = core.table_layout(
+        rows_of(table), columns=COLUMNS, text=drawing_settings.table_text(table)
+    )
     corner = list(drawing._get(table, "Fission180Corner", []) or [0.0, 0.0])[:2]
     return layout, (corner[0], corner[1])
 
@@ -82,7 +84,7 @@ def holes_of(view, elems=None):
         c, r = info["center"], info["radius"]
         known = [h for h in found if math.hypot(h[0] - c[0], h[1] - c[1]) < 1e-3]
         if known:
-            if r < known[0][2]:  # (the drill's circle, not the counterbore's, for its tag)
+            if r > known[0][2]:  # (its outer circle: the tag stood on the counterbore's)
                 found[found.index(known[0])] = (known[0][0], known[0][1], r, known[0][3])
             continue
         hole, _ident = drawing_holenote.find(view, c, r, middle)
@@ -93,11 +95,63 @@ def holes_of(view, elems=None):
     return found
 
 
+def corner_anchor(view, point, reach=None, elems=None):
+    """An origin on the corner of the view's outline nearest `point` (unscaled view
+    coordinates; within `reach`, None: any): the vertex there, or, where the corner is rounded
+    or bevelled, the sharp corner its upright and its level edge would make. A person measures
+    from there, and a click on it was a loose point that did not follow the part. None when
+    the outline has no such edges."""
+    from . import drawing_annot
+
+    elems = elems if elems is not None else drawing_annot.elements(view)
+    lines = [(n, i) for n, i in elems if i.get("kind") == "line"]
+    xs = [p[0] for _n, i in lines for p in (i["p1"], i["p2"])]
+    ys = [p[1] for _n, i in lines for p in (i["p1"], i["p2"])]
+    for _n, i in elems:
+        if i.get("kind") in ("circle", "arc"):  # (an arc's box is at most this)
+            c, r = i["center"], i["radius"]
+            if i["kind"] == "circle":
+                xs += [c[0] - r, c[0] + r]
+                ys += [c[1] - r, c[1] + r]
+    if not xs:
+        return None
+    x = min((min(xs), max(xs)), key=lambda v: abs(v - point[0]))
+    y = min((min(ys), max(ys)), key=lambda v: abs(v - point[1]))
+    if reach is not None and math.hypot(x - point[0], y - point[1]) > reach:
+        return None
+    for name, info in elems:
+        if info.get("kind") == "vertex":
+            p = info["point"]
+            if math.hypot(p[0] - x, p[1] - y) < 1e-3:
+                return drawing_annot.make_anchor(view, name, p)
+
+    def edge(axis, at):
+        found = [
+            (math.hypot(i["p2"][0] - i["p1"][0], i["p2"][1] - i["p1"][1]), n, i)
+            for n, i in lines
+            if abs(i["p1"][axis] - at) < 1e-3 and abs(i["p2"][axis] - at) < 1e-3
+        ]
+        if not found:
+            return None
+        _length, name, info = max(found, key=lambda f: f[0])
+        return drawing_annot.make_anchor(view, name, info["p1"])
+
+    upright, level = edge(0, x), edge(1, y)
+    if upright is None or level is None:
+        return None
+    return {"kind": "corner", "x": upright, "y": level, "local": [x, y]}
+
+
 def _origin_point(view, anchor, elems):
     """The origin's anchor and point now: on the part's corner it was put on, also when the
     part moved (drawing_track, as the dimensions); else the most alike element."""
     from . import drawing_annot, drawing_track
 
+    if anchor.get("kind") == "corner":
+        upright, on_x = _origin_point(view, anchor["x"], elems)
+        level, on_y = _origin_point(view, anchor["y"], elems)
+        point = (on_x[0], on_y[1])
+        return dict(anchor, x=upright, y=level, local=list(point)), point
     if anchor.get("ref"):
         followed = drawing_track.follow_anchor(view, anchor, elems)
         if followed is not None:
@@ -131,7 +185,7 @@ def work_out(view, anchor, elems=None):
 
 # ------------------------------------------------------------------ on the sheet
 def _draw(table, rows):
-    layout = core.table_layout(rows, columns=COLUMNS)
+    layout = core.table_layout(rows, columns=COLUMNS, text=drawing_settings.table_text(table))
     x0, top = list(drawing._get(table, "Fission180Corner", []) or [0.0, 0.0])[:2]
     table.Symbol = core.table_svg(layout)
     table.X = x0 + layout["width"] / 2.0
@@ -179,6 +233,13 @@ def add_hole_table(page, view, origin_anchor, corner):
     tags.Label = "Hole Tags"
     log("hole table of %s: %d holes" % (view.Label, len(rows)))
     return table
+
+
+def size_for(page, view, origin_anchor):
+    """(w, h) of the table the holes of `view` would get (before it is placed)."""
+    rows = work_out(view, origin_anchor)[0]
+    layout = core.table_layout(rows, columns=COLUMNS, text=drawing_settings.table_text(page))
+    return layout["width"], layout["height"]
 
 
 def refresh(page):

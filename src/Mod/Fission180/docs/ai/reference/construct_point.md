@@ -11,11 +11,13 @@ Make a construction point (Fusion's CONSTRUCT menu) the way its dialog does; it 
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `preset` (required) | `PointVertex` \| `PointTwoEdges` \| `PointThreePlanes` \| `PointCenter` \| `PointEdgePlane` \| `PointAlongPath` |  |  |  |  |
 | `refs` (required) | array of objects |  |  | at least 1 item(s), at most 3 item(s) | what it is built on, in order |
-| `distance` | number or string |  |  |  | OffsetPlane distance (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance` | number or string |  |  |  | OffsetPlane distance (mm) |
 | `angle` | number | deg |  |  | PlaneAtAngle / TangentPlane (degrees) |
 | `fraction` | number | 0..1 |  | >= 0, <= 1 | 0..1 along a path |
 | `distance_type` | `physical` \| `proportional` |  |  |  |  |
@@ -23,7 +25,7 @@ Make a construction point (Fusion's CONSTRUCT menu) the way its dialog does; it 
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -55,7 +57,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Construction point. Its id is 'Point'. Bodies now: Body1: 23497.3 mm3, 60 x 40 x 10 mm.
+Done: AI: Construction point. Its id is 'Point'. The body's size and place are as before.
 ```
 
 ## More argument examples
@@ -65,5 +67,5 @@ Done: AI: Construction point. Its id is 'Point'. Bodies now: Body1: 23497.3 mm3,
 
 ## See also
 
-- Golden models built with its steps (read one with docs_read golden/<id>): `inspect_angle_plane_notch`, `inspect_construct_all`, `inspect_midplane_hole`, `inspect_offset_plane_boss`, `inspect_offset_plane_to_object`, `inspect_three_points_oblique_hole`
+- Golden models built with its steps (read one with docs_read golden/<id>): `inspect_angle_plane_notch`, `inspect_construct_all`, `inspect_midplane_hole`, `inspect_offset_plane_boss`, `inspect_offset_plane_to_object`, `inspect_three_points_oblique_hole`, `pattern_adjust_post_and_round`
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

@@ -17,11 +17,12 @@ Fusion's Scale: make the current body (or bodies: several step ids, one step; or
 | `factors` | array of 3 numbers |  |  |  | [x, y, z] factors |
 | `point` | string or array |  |  |  | "origin" or [x, y, z] (a corner of the part) |
 | `bodies` | array of strings |  |  | at least 1 item(s) | several bodies, by a step of each |
+| `component` | string |  |  |  | a component: everything in it, nested ones too (factor only) |
 | `sketch` | string |  |  |  | scale this sketch instead |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -51,7 +52,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Scale. Its id is 'Scale1'. Bodies now: Body1: 3000 mm3, 30 x 20 x 5 mm.
+Done: AI: Scale. Its id is 'Scale1'. Bodies now: Body1: 3000 mm3, 30 x 20 x 5 mm from (0, 0, 0).
 ```
 
 ## More argument examples

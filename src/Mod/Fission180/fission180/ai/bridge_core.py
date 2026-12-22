@@ -25,6 +25,8 @@ import secrets
 import tempfile
 import time
 
+from . import reply
+
 BRIDGE_FILE = "bridge.json"
 FOLDER = ("Fission180", "ai")  # under FreeCAD's user data folder (App.getUserAppDataDir())
 CALL_PATH = "/call"
@@ -77,6 +79,51 @@ def busy_text(tool, current, seconds, doing=""):
         "so %s was not run and nothing was changed. Wait a minute, then try again; asking "
         "again at once only adds to the wait (the person can press Stop in Fission 180)."
         % (current, duration_words(seconds), ("; now " + doing) if doing else "", tool)
+    )
+
+
+def _runs(facts):
+    """ "press_pull has been calculating for 3 min 20 s on 'Bottle' (comparing faces 3 of 9)"."""
+    text = "%s has been calculating for %s" % (facts["tool"], duration_words(facts["seconds"]))
+    if facts.get("design"):
+        text += " on '%s'" % facts["design"]
+    return text + (" (%s)" % facts["doing"] if facts.get("doing") else "")
+
+
+def person_text(facts, stops):
+    """The nurse's small window: what runs, for a person."""
+    text = "An AI's step is still being calculated: %s." % _runs(facts)
+    if stops:
+        return text + (
+            " Fission 180's window cannot answer until it is done. Stop it: Fission 180 starts "
+            "again with your designs as before this step."
+        )
+    return text + " Fission 180's window answers again when it is done."
+
+
+def calculating_text(tool, facts):
+    """(The MCP server) A call that came while another one runs: what runs, and what can be
+    done."""
+    return (
+        "%s was not done: %s, and Fission 180 does one thing at a time. Ask again later, or call "
+        "undo: it stops %s and leaves the design as it was before it."
+        % (tool, _runs(facts), facts["tool"])
+    )
+
+
+def still_text(facts):
+    """(The MCP server) The answer of a call that is not finished, before the AI app gives up."""
+    return (
+        "Not finished yet: %s, and it goes on. Call it again with the same arguments to wait for "
+        "its result (it is not done twice), or call undo to stop it: the design is then as it "
+        "was before it. Tell the person when it takes minutes." % _runs(facts)
+    )
+
+
+def not_stopped_text(facts):
+    return (
+        "%s was asked to stop but sits in one long geometry calculation inside the window: it "
+        "stops when that is over. The person can also end Fission 180 there." % facts["tool"]
     )
 
 
@@ -164,10 +211,12 @@ IN_SKETCH_TOOLS = frozenset(
         "add_to_sketch",
         "get_sketch",
         "sketch_constraint",
+        "sketch_autoconstrain",
         "sketch_dimension",
         "set_sketch_dimension",
         "sketch_delete",
         "sketch_break_link",
+        "sketch_in_space",
         "sketch_polygon",
         "sketch_trim",
         "sketch_text",
@@ -257,8 +306,9 @@ def make_key():
     return secrets.token_urlsafe(32)
 
 
-def bridge_info(port, key, pid=None):
+def bridge_info(port, key, pid=None, session=""):
     return {
+        "session": session,  # (the journal's folder: fission180/ai/window_safe.py)
         "format": FORMAT,
         "port": int(port),
         "key": key,
@@ -296,7 +346,7 @@ def write_bridge_file(path, info):
 
 
 def read_bridge_file(path):
-    """{"port", "key", "pid"} from the file, or None when it is missing or not usable.
+    """{"port", "key", "pid", "session"} from the file, or None when it is missing or not usable.
     Never raises."""
     try:
         with open(path, encoding="utf-8-sig") as stream:
@@ -312,7 +362,13 @@ def read_bridge_file(path):
         return None
     if pid is not None and (isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0):
         pid = None
-    return {"port": port, "key": key, "pid": pid}
+    session = info.get("session")
+    return {
+        "port": port,
+        "key": key,
+        "pid": pid,
+        "session": session if isinstance(session, str) else "",
+    }
 
 
 def remove_bridge_file(path, pid=None):
@@ -392,12 +448,17 @@ def decode_request(body):
     return data["tool"], args
 
 
-def result(text, image_png_base64=None, is_error=False):
-    return {
+def result(text, image_png_base64=None, is_error=False, earlier_images=None):
+    """earlier_images: the pictures before the last one (run_steps with several renders)."""
+    out = {
         "text": str(text),
         "image_png_base64": image_png_base64 or None,
         "is_error": bool(is_error),
     }
+    earlier = [i for i in earlier_images or [] if i and isinstance(i, str)]
+    if earlier:
+        out["earlier_images"] = earlier
+    return out
 
 
 def error_result(text):
@@ -408,7 +469,12 @@ def encode_result(answer):
     """Bytes for a result dict (as made by result())."""
     answer = answer if isinstance(answer, dict) else {}
     return json.dumps(
-        result(answer.get("text", ""), answer.get("image_png_base64"), answer.get("is_error"))
+        result(
+            answer.get("text", ""),
+            answer.get("image_png_base64"),
+            answer.get("is_error"),
+            answer.get("earlier_images"),
+        )
     ).encode("utf-8")
 
 
@@ -460,7 +526,13 @@ def decode_result(body):
     if not isinstance(data, dict) or "text" not in data:
         return error_result(UNREADABLE)
     image = data.get("image_png_base64")
-    return result(data.get("text"), image if isinstance(image, str) else None, data.get("is_error"))
+    earlier = data.get("earlier_images")
+    return result(
+        data.get("text"),
+        image if isinstance(image, str) else None,
+        data.get("is_error"),
+        earlier if isinstance(earlier, list) else None,
+    )
 
 
 # -- is Fission 180 still running? ---------------------------------------------------------
@@ -516,18 +588,7 @@ def _pid_alive_windows(pid):
 
 
 # -- answers ------------------------------------------------------------------------------
-def compact_json(value, level=0, width=100):
-    """JSON indented one space per level, with every list or object that fits in `width`
-    characters on one line."""
-    flat = json.dumps(value, ensure_ascii=False, separators=(", ", ": "), default=str)
-    if not isinstance(value, (dict, list)) or len(flat) + level <= width or not value:
-        return flat
-    pad = " " * (level + 1)
-    if isinstance(value, dict):
-        items = [
-            "%s%s: %s" % (pad, json.dumps(str(k), ensure_ascii=False), compact_json(v, level + 1))
-            for k, v in value.items()
-        ]
-        return "{\n" + ",\n".join(items) + "\n" + " " * level + "}"
-    items = [pad + compact_json(v, level + 1) for v in value]
-    return "[\n" + ",\n".join(items) + "\n" + " " * level + "]"
+def compact_json(value):
+    """JSON as an AI is given it: no spaces, a long list's rows on lines of their own, whole
+    numbers written whole (reply.py)."""
+    return reply.compact(reply.tidy(value))

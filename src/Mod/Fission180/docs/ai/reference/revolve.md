@@ -24,11 +24,11 @@ Revolve a sketch's areas around an axis (Fission 180's Revolve). axis: X, Y or Z
 | `direction` | `one_side` \| `two_sides` \| `symmetric` |  | `"one_side"` |  |  |
 | `angle2` | number | deg |  | > 0, <= 360 | side two's angle (degrees) |
 | `bodies` | string or array |  |  |  | "auto": every body the feature passes through is cut / joined (what the dialog lists by itself); or a list of step ids: exactly those bodies (the dialog's "Bodies to Cut" row) |
-| `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `name` | string |  |  |  | a descriptive name for the new body (several: numbered; no new body: the step): an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -57,7 +57,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Revolve 360 degrees. Its id is 'Revolve1'. Bodies now: Body1: 9424.78 mm3, 40 x 40 x 10 mm.
+Done: AI: Revolve 360 degrees. Its id is 'Revolve1'. Bodies now: Body1: 9424.78 mm3, 40 x 40 x 10 mm from (-20, -20, 0).
 ```
 
 ## More argument examples
@@ -72,5 +72,5 @@ Done: AI: Revolve 360 degrees. Its id is 'Revolve1'. Bodies now: Body1: 9424.78 
 - Recipe: [flange with a bolt circle](fission180://docs/recipes/flange-bolt-pattern.md)
 - Recipe: [revolved knob with grip grooves](fission180://docs/recipes/revolved-knob.md)
 - Recipe: [stepped shaft with a keyway](fission180://docs/recipes/shaft-with-keyway.md)
-- Golden models built with its steps (read one with docs_read golden/<id>): `modify2_replace_face_cone`, `sf_auto_cut_other_body`, `sf_revolve_cone`, `sf_revolve_construction_follows`, `sf_revolve_cut_other_body`, `sf_revolve_cut_two_bodies`, `sf_revolve_cylinder`, `sf_revolve_edit_operation`, `sf_revolve_face_edge`, `sf_revolve_face_profile_follows`, `sf_revolve_groove_auto_cut`, `sf_revolve_intersect` and 9 more
+- Golden models built with its steps (read one with docs_read golden/<id>): `modify2_replace_face_cone`, `pattern_adjust_revolve_to_plane`, `sf_auto_cut_other_body`, `sf_revolve_cone`, `sf_revolve_construction_follows`, `sf_revolve_cut_other_body`, `sf_revolve_cut_two_bodies`, `sf_revolve_cylinder`, `sf_revolve_edit_operation`, `sf_revolve_face_edge`, `sf_revolve_face_profile_follows`, `sf_revolve_groove_auto_cut` and 10 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

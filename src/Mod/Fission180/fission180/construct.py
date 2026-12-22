@@ -27,6 +27,8 @@ Values: "distance" (mm), "angle" (degrees), "distance_type" ("proportional" /
 Problems raise ConstructError with a sentence for the dialog.
 """
 
+import math
+
 try:
     import FreeCAD as App
 
@@ -38,11 +40,26 @@ from . import edge_kind, flat_faces, labels  # noqa: E402
 
 EPS = 1e-9
 TOL = 1e-6  # mm: "on", "meets", "in one plane"
+# The sine of the angle (0.0006 degree) up to which two directions are parallel. The faces of an
+# imported part are out by up to a millionth: at 1e-7 a Midplane between two such walls stood
+# where they "meet", 60 km away, and the axis through them too (2026-12-22).
+PARALLEL = 1e-5
 
 PLANE_TYPES = ("App::Plane", "PartDesign::Plane", "Part::DatumPlane")
 LINE_TYPES = ("App::Line", "PartDesign::Line", "Part::DatumLine")
 POINT_TYPES = ("App::Point", "PartDesign::Point", "Part::DatumPoint")
-DATUM_TYPES = ("PartDesign::Plane", "PartDesign::Line", "PartDesign::Point")
+UCS_TYPE = "PartDesign::CoordinateSystem"
+DATUM_TYPES = ("PartDesign::Plane", "PartDesign::Line", "PartDesign::Point", UCS_TYPE)
+# A User Coordinate System's values: how far it stands from its point along its own axes, and how
+# it is turned about them (X, then Y, then Z)
+FRAME_VALUES = (
+    ("offset_x", "Offset X", "OffsetX", "length"),
+    ("offset_y", "Offset Y", "OffsetY", "length"),
+    ("offset_z", "Offset Z", "OffsetZ", "length"),
+    ("angle_x", "X Angle", "AngleX", "angle"),
+    ("angle_y", "Y Angle", "AngleY", "angle"),
+    ("angle_z", "Z Angle", "AngleZ", "angle"),
+)
 SKETCH_TYPES = ("Sketcher::SketchObject",)
 REVOLVED = ("Cylinder", "Cone", "Toroid", "Sphere")
 
@@ -234,6 +251,18 @@ SPECS = {
         "value": "path",
         "default": 0.5,
     },
+    # Fusion: Design > Construct > User Coordinate System: a snap point, an edge or face for the Z
+    # and the X axis, X / Y / Z Angle and Offset X / Y / Z
+    "UCS": {
+        "label": "User Coordinate System",
+        "type": UCS_TYPE,
+        "inputs": [
+            _inp("Origin", {"point", "center"}, hint="a corner, a point or a round edge"),
+            _inp("Z Axis", {"line", "plane"}, optional=True, hint="a straight edge or a flat face"),
+            _inp("X Axis", {"line", "plane"}, optional=True, hint="a straight edge or a flat face"),
+        ],
+        "value": "frame",
+    },
 }
 
 # Kept for the ribbon data, the unit tests and older callers.
@@ -250,6 +279,7 @@ SHORT_NAMES = {
     "PartDesign::Plane": "Plane",
     "PartDesign::Line": "Axis",
     "PartDesign::Point": "Point",
+    UCS_TYPE: "UCS",
 }
 
 
@@ -829,13 +859,12 @@ def _c_TangentPlane(refs, points, values, spec):
 def _c_Midplane(refs, points, values, spec):
     o1, n1 = plane_of(refs[0])
     o2, n2 = plane_of(refs[1])
-    if n1.cross(n2).Length < 1e-7:
-        gap = (o2 - o1).dot(n1)
+    if n1.cross(n2).Length < PARALLEL:
+        between = _unit(n1 - n2 if n1.dot(n2) < 0 else n1 + n2)  # (n1, when truly parallel)
+        gap = (o2 - o1).dot(between)
         if abs(gap) < TOL:
             raise ConstructError("The two planes are the same plane: pick two different ones.")
-        mid = (o1 + o2) * 0.5
-        mid = mid - n1 * (mid - o1).dot(n1) + n1 * (gap / 2.0)
-        return frame(mid, n1)
+        return frame((o1 + o2) * 0.5, between)
     d = _unit(n1.cross(n2))
     point = _plane_line_point(o1, n1, o2, n2, d)
     centre = _project_on_line((o1 + o2) * 0.5, point, d)
@@ -862,7 +891,8 @@ def _c_PlaneTwoEdges(refs, points, values, spec):
         p2 = p2 + d2 * (l2 / 2.0)
     gap = p2 - p1
     n = d1.cross(d2)
-    if n.Length < 1e-7:  # parallel
+    parallel = n.Length < PARALLEL
+    if parallel:
         n = d1.cross(gap)
         if n.Length < TOL:
             raise ConstructError("The two lines lie on one line: pick two different lines.")
@@ -932,7 +962,7 @@ def _c_AxisTwoPlanes(refs, points, values, spec):
     o1, n1 = plane_of(refs[0])
     o2, n2 = plane_of(refs[1])
     raw = n1.cross(n2)
-    if raw.Length < 1e-7:
+    if raw.Length < PARALLEL:
         raise ConstructError("The two planes are parallel: they never meet in a line.")
     d = _unit(raw)
     point = _plane_line_point(o1, n1, o2, n2, d)
@@ -974,7 +1004,7 @@ def _c_PointTwoEdges(refs, points, values, spec):
     if a[0] == "line" and b[0] == "line":
         p1, d1, p2, d2 = a[1], a[2], b[1], b[2]
         w = d1.cross(d2)
-        if w.Length < 1e-7:
+        if w.Length < PARALLEL:
             raise ConstructError("The two lines are parallel: they never cross.")
         # closest points of the two (endless) lines, like Fusion's extended edges
         r = p2 - p1
@@ -1006,7 +1036,7 @@ def _c_PointThreePlanes(refs, points, values, spec):
     planes = [plane_of(r) for r in refs[:3]]
     (o1, n1), (o2, n2), (o3, n3) = planes
     det = n1.dot(n2.cross(n3))
-    if abs(det) < 1e-7:
+    if abs(det) < PARALLEL:
         raise ConstructError("These three planes do not meet in one point.")
     p = (n2.cross(n3) * o1.dot(n1) + n3.cross(n1) * o2.dot(n2) + n1.cross(n2) * o3.dot(n3)) * (
         1.0 / det
@@ -1054,6 +1084,34 @@ def _c_PointEdgePlane(refs, points, values, spec):
     return App.Placement(best.Point, App.Rotation())
 
 
+def _c_UCS(refs, points, values, spec):
+    """The frame at the picked point: Z along the edge or square to the face picked for it, X the
+    same as far as it can; without them the design's own directions."""
+    slots = values.get("slots") or "zx"[: len(refs) - 1]
+    if refs[0][1].startswith("Edge") or refs[0][1].startswith("Face"):
+        origin = _c_PointCenter(refs[:1], points, values, spec).Base
+    else:
+        origin = point_of(refs[0])
+    way = {}
+    for slot, ref in zip(slots, refs[1:]):
+        way[slot] = _unit(line_of(ref)[1] if "line" in kinds_of(*ref) else plane_of(ref)[1])
+    z, x = way.get("z"), way.get("x")
+    if z is None:
+        z = V(0, 0, 1)
+        if x is not None:  # (Z as near to the design's as X lets it)
+            z = z - x * z.dot(x) if abs(z.dot(x)) < 1 - 1e-6 else V(0, 1, 0)
+    elif x is None:
+        x = V(1, 0, 0) if abs(z.x) < 1 - 1e-6 else V(0, 1, 0)
+    elif x.cross(z).Length < PARALLEL:
+        raise ConstructError("The Z and the X axis run the same way: pick another one.")
+    place = frame(origin, z, x if x is not None else V(1, 0, 0))
+    shift = V(*(float(values.get("offset_" + a, 0.0)) for a in "xyz"))
+    turn = App.Rotation()
+    for name, axis in (("x", V(1, 0, 0)), ("y", V(0, 1, 0)), ("z", V(0, 0, 1))):
+        turn = turn.multiply(App.Rotation(axis, float(values.get("angle_" + name, 0.0))))
+    return place.multiply(App.Placement(shift, turn))
+
+
 def _c_PointAlongPath(refs, points, values, spec):
     p, _t, _edge = _path_frame(refs, values)
     return App.Placement(p, App.Rotation())
@@ -1084,7 +1142,13 @@ class ConstructionFrame:
             ("App::PropertyPlacement", "Home", "Where its body stood when it was made"),
             ("App::PropertyPlacementList", "Frames", "Where each pick's body stood then"),
             ("App::PropertyBoolList", "HasFrame", "Which picks are on another component"),
+            ("App::PropertyVector", "Seat", "The centre of the clicked round face then"),
+            ("App::PropertyBool", "HasSeat", "Seat is known"),
         ]
+        if getattr(obj, "Kind", "") == "UCS":
+            add.append(("App::PropertyString", "Slots", "Which axes were picked: z, x or zx"))
+            kinds = {"length": "App::PropertyDistance", "angle": "App::PropertyAngle"}
+            add += [(kinds[kind], prop, label) for _k, label, prop, kind in FRAME_VALUES]
         for kind, name, doc in add:
             if name not in props:
                 obj.addProperty(kind, name, "Construction", doc)
@@ -1127,6 +1191,7 @@ class ConstructionFrame:
             ):
                 raise LostReference(LOST)
             home = _frozen_world(obj, refs, body)
+            _keep_side(obj, refs)
             place = compute(obj.Kind, refs, helper_points(obj), helper_values(obj))
         except LostReference:
             report_problem(obj, LOST)
@@ -1326,6 +1391,34 @@ def helper_points(helper):
     ]
 
 
+def within_a_turn(degrees):
+    """An angle as FreeCAD's angle property takes it: 400 is 40, -400 is -40, 360 stays. (It
+    made 400 into 360, and the plane stood at 0; a formula's 400 it holds.)"""
+    degrees = float(degrees)
+    return degrees if abs(degrees) <= 360.0 else math.fmod(degrees, 360.0)
+
+
+def _keep_side(helper, refs):
+    """A point clicked on a round face goes along when the face's centre moves: the plane or axis
+    there stays on the side it was made on, as in Fusion. It stayed behind, and the Tangent
+    Plane of a boss moved 8 mm swung round it by 53 degrees (2026-12-22)."""
+    points = helper_points(helper)
+    if not refs or not points or points[0] is None or not refs[0][1].startswith("Face"):
+        return
+    if _surface_kind(element(*refs[0])) not in REVOLVED:
+        return
+    centre, axis, kind = revolution_of(refs[0])
+    if helper.HasSeat:
+        moved = centre - helper.Seat
+        if kind in ("Cylinder", "Cone"):  # (their centre is anywhere along the axis)
+            moved = moved - axis * moved.dot(axis)
+        if moved.Length <= EPS:
+            return
+        helper.Points = [points[0] + moved] + [V(p) for p in helper.Points[1:]]
+    helper.Seat = centre
+    helper.HasSeat = True
+
+
 def helper_values(helper):
     return {
         "distance": float(helper.Distance.Value),
@@ -1333,6 +1426,12 @@ def helper_values(helper):
         "fraction": float(helper.Fraction),
         "distance_type": helper.DistanceType or "proportional",
         "front": bool(getattr(helper, FRONT, False)),  # (offset_side)
+        **(
+            {key: float(getattr(helper, prop).Value) for key, _l, prop, _k in FRAME_VALUES}
+            if helper.Kind == "UCS" and "Slots" in helper.PropertiesList
+            else {}
+        ),
+        "slots": getattr(helper, "Slots", ""),
     }
 
 
@@ -1407,6 +1506,8 @@ def default_values(key):
         values["angle"] = spec.get("default", 0.0)
     elif spec["value"] == "path":
         values["fraction"] = spec.get("default", 0.5)
+    elif spec["value"] == "frame":
+        values.update({name: 0.0 for name, _label, _prop, _kind in FRAME_VALUES}, slots="")
     return values
 
 
@@ -1539,6 +1640,7 @@ def update(datum, key, refs, values=None, points=None, formulas=None):
         "PartDesign::Plane": "ObjectXY",
         "PartDesign::Line": "ObjectZ",
         "PartDesign::Point": "ObjectOrigin",
+        UCS_TYPE: "ObjectXY",
     }[datum.TypeId]
     _set_support(datum, [(helper, "")], mode)
     return datum
@@ -1623,12 +1725,24 @@ def _drop_helper(datum, helper):
         pass
 
 
+def _sizes(key):
+    """[(the helper's property, the value's name)] of a construction's sizes."""
+    found = [("Distance", "distance"), ("Angle", "angle"), ("Fraction", "fraction")]
+    if key == "UCS":
+        found += [(prop, name) for name, _label, prop, _kind in FRAME_VALUES]
+    return found
+
+
 def _fill_helper(helper, key, refs, points, values, formulas):
     _note_front(helper, values)
     if helper.Kind != key:
         helper.Kind = key
+        ConstructionFrame.ensure_properties(helper)
+    if key == "UCS" and helper.Slots != values.get("slots", ""):
+        helper.Slots = values.get("slots", "")
     if not _same_refs(expand(helper.Refs), refs) or len(helper.HasFrame) != len(refs):
         helper.Refs = _link_list(refs)
+        helper.HasSeat = False
         _FROZEN.clear()
         _freeze(helper, refs)  # (wave 7, components-2) picks on another component
     flags = [p is not None for p in points]
@@ -1639,14 +1753,17 @@ def _fill_helper(helper, key, refs, points, values, formulas):
     old = [V(p) for p in helper.Points]
     if len(old) != len(vectors) or any((a - b).Length > 1e-9 for a, b in zip(old, vectors)):
         helper.Points = vectors
-    for prop, name in (("Distance", "distance"), ("Angle", "angle"), ("Fraction", "fraction")):
+        helper.HasSeat = False  # (clicked anew: _keep_side notes the centre it has now)
+    for prop, name in _sizes(key):
         _set_expression(helper, prop, formulas.get(name))
         if formulas.get(name):
             continue
         current = getattr(helper, prop)
         current = float(getattr(current, "Value", current))
-        if abs(current - float(values[name])) > 1e-12:
-            setattr(helper, prop, float(values[name]))
+        turned = name.startswith("angle")
+        wanted = within_a_turn(values[name]) if turned else float(values[name])
+        if abs(current - wanted) > 1e-12:
+            setattr(helper, prop, wanted)
     kind = values.get("distance_type", "proportional")
     if helper.DistanceType != kind:
         helper.DistanceType = kind
@@ -1668,7 +1785,7 @@ def read(datum):
         moved = _since_made(helper)
         points = [None if p is None else moved.multVec(p) for p in helper_points(helper)]
         values.update(helper_values(helper))
-        for prop, name in (("Distance", "distance"), ("Angle", "angle"), ("Fraction", "fraction")):
+        for prop, name in _sizes(key):
             text = formula_of(helper, prop)
             if text:
                 formulas[name] = text

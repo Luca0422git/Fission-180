@@ -9,7 +9,7 @@ B  Brush 3 mm: a click on the top paints faces there; Ctrl+click takes them off;
 C  Selection Window: a box round the face that looks at you takes faces facing you only;
    Select Back Faces on takes more (the far side too); off again, the box again; Create Face
    Group: the body has two face groups, the faces stay picked.
-D  Clear; Window click on a face of the group: one face; Alt+G: the whole group; Move: the
+D  Clear; Window click on a face of the group: one face; Alt+G: the whole group; Move, Move Type Normal: the
    arrow shows, Distance 3: the body reaches 3 mm further towards you (the move is shown,
    not yet an edit); Apply Move: three edits.
 E  Shift+Up grows the pick; Smoothness 0.8, Smooth: the bump comes back towards the sphere;
@@ -98,7 +98,7 @@ def b_stroke():
     p = e.direct_panel()
     state["stroke"] = len(p.selected)
     a, z = state["stroke_ends"]
-    st = p.work()[0]
+    st = p.work()
     near_a = min((V(*c) - a).Length for c in st.centres(p.selected)) if p.selected else None
     near_z = min((V(*c) - z).Length for c in st.centres(p.selected)) if p.selected else None
     h.check(
@@ -240,6 +240,8 @@ def d_group():
     )
     state["front"] = e.front_extent(step())
     e.press_button(p, "move")
+    h.check("Move starts as Fusion's Free Move", p.direction.currentText() == "Free Move")
+    e.choose(p, "direction", "Normal")
 
 
 def d_arrow():

@@ -3,9 +3,10 @@
 code the dialogs use, registered on core.Builder when the package is imported. The step format
 is checked by Fission180Tests/golden/plastic_schema.py.
 
-  {"op": "sf_plastic_rule", "rule": "PC 2 mm", "set": {"thickness": "2.5"}}
-      Assign Plastic Rule (the root component; a library rule is copied into the design),
-      optionally editing the design's copy (Manage Plastic Rules > Edit).
+  {"op": "sf_plastic_rule", "rule": "PC 2 mm", "set": {"thickness": "2.5"}, "to": [null]}
+      Assign Plastic Rule (a library rule is copied into the design), optionally editing the
+      design's copy (Manage Plastic Rules > Edit). to: the components' names that get it (null:
+      the root, the design itself; default the root).
   {"op": "sf_boss", "id": "b1", "plane": "XY", "offset": 20, "points": [[10, 10]],
    "screw": 3, "flip": false, "position": 0, "side1": {...}, "side2": {...},
    "fastener": {"create": true, "head": "pan", "length": 0}}
@@ -46,13 +47,16 @@ def _sketch(builder, step, name):
 def _rule_value(doc, rule, key, value):
     """A field of the rule as it stores it. A length given as a number is in mm (the tool says
     so), a text with its unit in that unit, an expression in Thickness as written."""
-    from fission180 import parameters, plastic_core, sheetmetal_core
+    from fission180 import parameters, plastic_core, sheetmetal_core, sheetmetal_formulas
 
     if key not in plastic_core.LENGTH_FIELDS:
         return str(value)
     units = rule["units"]
     if not isinstance(value, str):
         return repr(round(float(value) / sheetmetal_core.MM_PER_UNIT[units], 9))
+    sheetmetal_formulas.forget(rule, key)
+    if sheetmetal_formulas.put(doc, rule, key, value):
+        return rule[key]  # (a parameter of the design: the rule follows it)
     return sheetmetal_core.rule_text(
         value, units, lambda text: parameters.read(doc, text, "length").value
     )
@@ -61,17 +65,82 @@ def _rule_value(doc, rule, key, value):
 def op_sf_plastic_rule(self, step):
     from fission180 import plastic
 
+    targets = [self.doc.getObject(name) if name else None for name in step.get("to") or [None]]
     try:
-        plastic.assign_rule(self.doc, step["rule"], None)
+        for component in targets:
+            plastic.assign_rule(self.doc, step["rule"], component)
         if step.get("set"):
             rule = plastic.find_rule(self.doc, step["rule"])
             rule.update({k: _rule_value(self.doc, rule, k, v) for k, v in step["set"].items()})
             plastic.save_rule(self.doc, rule)
-        plastic.apply_material(self.doc, None)
+        for component in targets:
+            plastic.apply_material(self.doc, component)
     except ValueError as exc:
         raise BuildError("sf_plastic_rule: %s" % exc)
     self.doc.recompute()
     return None
+
+
+def _mm(value):
+    return ("%.3f" % float(value)).rstrip("0").rstrip(".")
+
+
+def without_rule(doc, found):
+    """What to say about bodies whose component has no plastic rule in a design that has one:
+    their sizes and material are not the rule's. "" when there is nothing to say."""
+    from fission180 import components, plastic
+
+    if not plastic.plastic_components(doc):
+        return ""
+    names = []
+    for body in found:
+        if body is None:
+            continue
+        owner = components.container_of(body)
+        if not plastic.assigned_rule_name(doc, owner):
+            names.append(body.Label)
+    if not names:
+        return ""
+    return (
+        "%s %s in a component without a plastic rule (sizes from the library's default rule, "
+        "material not set): plastic_rule with component gives it one."
+        % (", ".join(names), "is" if len(names) == 1 else "are")
+    )
+
+
+def _boss_said(steps, options):
+    """The sentences an AI wants after a Boss: which body got which side, in what sizes."""
+    from fission180 import bodies, plastic_boss
+
+    said, owners = [], []
+    for feature in steps:
+        side = plastic_boss.side_of(options, 1 if feature.Toward >= 0 else -1)
+        body = bodies.body_of(feature)
+        owners.append(body)
+        s = plastic_boss.resolved_options(feature, body)["side%d" % side]
+        hole = s.get("hole", "simple")
+        which = "Head" if side == 1 else "Thread"
+        text = "%s side in %s (step %s): " % (which, body.Label, feature.Name)
+        if s.get("shape") == "constant_diameter":
+            text += "%s mm across, " % _mm(s["diameter"])
+        elif s.get("shape") == "constant_thickness":
+            text += "%s mm walls, " % _mm(s["wall"])
+        text += "hole %s mm" % _mm(s["hole_diameter"])
+        if s.get("extent") == "through":
+            text += " through"
+        elif s.get("extent") == "from_top":
+            text += ", %s mm deep" % _mm(s["hole_depth"])
+        else:
+            text += ", down to %s mm above the end" % _mm(s["hole_depth"])
+        if hole != "simple":
+            text += ", %s %s mm" % (hole, _mm(s["major_diameter"]))
+        said.append(text + ".")
+        notes = plastic_boss.notes_of(feature)
+        if notes:
+            said.append("%s: %s." % (body.Label, "; ".join(n.rstrip(".") for n in notes)))
+    if len(steps) == 1:
+        said.append("The other side found no body behind the points: only this one was made.")
+    return said, owners
 
 
 def op_sf_boss(self, step):
@@ -112,6 +181,9 @@ def op_sf_boss(self, step):
     self.doc.recompute()
     for feature in steps:
         self._recompute(step, feature)
+    said, owners = _boss_said(steps, options)
+    self.notes.extend(said)
+    self.notes.extend(filter(None, [without_rule(self.doc, owners)]))
     from fission180 import plastic_boss_fastener
 
     fastener = plastic_boss_fastener.find(self.doc, steps[0].BossGroup)

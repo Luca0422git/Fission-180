@@ -7,6 +7,8 @@ core.Builder when the package is imported.
    "references": [{"edge": <edge selector>, "distance": 3}, ...], <hole options>}
       Single Hole: click `face` at `at` (body coordinates); up to two straight edges of the
       part measure the hole's centre (they follow the edges when the part changes).
+      "concentric": <edge selector> instead of references: a round edge of the part, level
+      with the face; the hole sits at its centre and stays there when it moves or grows.
 
   {"op": "hole_points", "id": "h1", "sketch": "s2", <hole options>}
       From Sketch: a hole at every point and circle centre of the sketch step; the holes go
@@ -19,10 +21,12 @@ core.Builder when the package is imported.
       "drill_point": "flat" | "angle", "drill_angle",
       "tap_type": "simple" | "clearance" | "tapped" | "taper", "standard": "iso" | "ansi",
       "size", "designation" (e.g. "M6x1", "1/4-20 UNC"), "fit": "close" | "normal" | "loose",
-      "fastener" (clearance: "socket_head" | "hex_head" | "countersunk"), "fastener_head"
+      "fastener" (clearance: a key of hole_tables.FASTENERS: "socket_head"...), "fastener_head"
       (true: the counterbore / countersink sized for that fastener's head, as the dialog
       fills it in), "taper_kind": "npt" | "bspt", "taper_size" (e.g. "1/8"),
-      "thread_class", "direction": "right" | "left", "modeled", "full_tap", "tap_depth", "flip"
+      "thread_class", "direction": "right" | "left", "modeled", "full_tap", "tap_depth", "flip",
+      "bodies": "auto" (every shown body in its way, Fusion's Objects to Cut) or step ids (left
+      out: only the body it is on)
 
   {"op": "thread", "id": "t1", "faces": <face selector of cylinders>, "modeled": true,
    "full_length": true, "length": 8, "offset": 2, "from_end": false, "standard": "iso",
@@ -36,9 +40,10 @@ the thread does: negative makes it looser).
 """
 
 import FreeCAD as App
+import Part
 
 from . import selectors
-from .core import _EDIT_PROPS, _PLANE_ROLE, Builder, BuildError
+from .core import _one_face, _EDIT_PROPS, _PLANE_ROLE, Builder, BuildError
 
 HOLE_OPTIONS = (
     "extent",
@@ -77,6 +82,7 @@ THREAD_OPTIONS = (
     "length",
     "offset",
     "from_end",
+    "clearance",
 )
 
 _EDIT_PROPS["thread"] = {
@@ -121,12 +127,35 @@ def _size_and_designation(options, step):
     options["designation"] = found.label
 
 
+def _checked(step, given, standard, modeled):
+    from .. import thread_facts
+
+    try:
+        return thread_facts.checked(given, standard, modeled)
+    except thread_facts.NotOffered as exc:
+        raise BuildError("%s %r: %s" % (step["op"], step["id"], exc))
+
+
 def _hole_options(builder, step):
     from fission180 import hole
 
     options = {k: step[k] for k in HOLE_OPTIONS if k in step}
+    if "thread_class" in options:
+        only = {"thread_class": options["thread_class"]}
+        options.update(_checked(step, only, options.get("standard") or "iso", True))
+    if "tap_depth" in options and "full_tap" not in options:
+        options["full_tap"] = False  # (a tap depth alone was dropped without a word)
     _size_and_designation(options, step)
     if step.get("fastener_head"):
+        from fission180 import hole_tables
+
+        if "hole_type" not in options:
+            # (the head asked for says which: a countersunk screw's hole came out plain)
+            given = hole.options_with_defaults(options)
+            screw = hole_tables.fastener(given["standard"], given.get("fastener") or "")
+            cut = screw and hole_tables.head_cut(given["standard"], screw.key, given["size"])
+            if given["tap_type"] == "clearance" and cut:
+                options["hole_type"] = cut["hole_type"]
         # the dialog fills the counterbore / countersink in from the fastener's head
         options = hole.with_fastener_head(options)
     if "to" in step:
@@ -142,11 +171,82 @@ def _hole_options(builder, step):
     return options
 
 
+def _through_the_sheet(builder, feature):
+    """What to say when a countersink is deeper than the sheet it is in, or ""."""
+    import math
+
+    from fission180 import hole, sheetmetal
+
+    if not sheetmetal.is_sheet_metal_body(builder.body):
+        return ""
+    o = hole.read(feature)
+    if o.get("hole_type") != "countersink":
+        return ""
+    thickness = float(sheetmetal.rule_for_body(builder.body)["thickness"])
+    lean = math.tan(math.radians(o["csink_angle"]) / 2.0)
+    far = o["csink_diameter"] - 2.0 * thickness * lean
+    if far <= o["diameter"] + 1e-6:
+        return ""
+    return (
+        "The countersink is deeper than the %.3g mm sheet: it opens the hole to %.4g mm on the "
+        "far side instead of %.4g mm. The largest that leaves the hole its size is %.4g mm."
+        % (thickness, far, o["diameter"], o["diameter"] + 2.0 * thickness * lean)
+    )
+
+
 def _finish(builder, step, feature, op):
     builder.objects[step["id"]] = feature
     builder.ops[step["id"]] = op  # "edit" steps use the hole / thread option names
     builder._recompute(step, feature)
+    if op == "hole":
+        cut_bodies(builder, step, feature)
+        try:
+            builder.notes.extend(filter(None, [_through_the_sheet(builder, feature)]))
+        except Exception:
+            pass  # (only a remark)
     return feature
+
+
+def cut_bodies(builder, step, feature):
+    """The other bodies the hole goes through ("bodies": "auto" or step ids; left out: its own
+    body only, as every step file before 2026-12-22 means)."""
+    if "bodies" not in step:
+        return
+    from fission180 import hole_bodies
+
+    if hole_bodies.cut(feature, builder._extrude_bodies(step)):
+        builder._recompute(step, feature)
+
+
+def _on_the_face(face, step):
+    """Refuse a hole whose centre is beside the face it is asked on. hole.py takes the nearest
+    point of the face (a click is a little off), so it was drilled at the face's edge, half in the
+    air, and reported as done (2026-12-22, found twice). Inside a hole of a flat face is fine, and
+    so is a point above or under it; a curved face takes a point up to 0.5 mm off."""
+    at, loose, whole = App.Vector(*step["at"]), 0.5, face
+    if selectors.face_type(face) == "plane":
+        normal = App.Vector(*selectors.face_normal(face))
+        at = at - normal * (at - face.CenterOfMass).dot(normal)
+        # (the face maker turns the outline the right way round: a wall whose outline runs the
+        # other way was "everything outside it", and a hole in its middle was refused)
+        loose = 0.01
+        whole = Part.makeFace([face.OuterWire], "Part::FaceMakerBullseye")
+    gap, points = whole.distToShape(Part.Vertex(at))[:2]
+    if gap <= loose:
+        return
+    from .. import where_words
+
+    raise BuildError(
+        "hole_at %r: %s is not on the face picked (at %s; its nearest point is %s, %.4g mm away). "
+        "Pick the face it is on, or give a point of this one"
+        % (
+            step["id"],
+            where_words.point(at),
+            where_words.ranges(face.BoundBox),
+            where_words.point(points[0][0]),
+            gap,
+        )
+    )
 
 
 def op_hole_at(self, step):
@@ -155,14 +255,24 @@ def op_hole_at(self, step):
 
     base = self._tip()
     names = selectors.select(base.Shape, step["face"], "faces")
-    if len(names) != 1:
-        raise BuildError("hole_at %r: 'face' must select one face" % step["id"])
+    _one_face(base.Shape, names, "hole_at %r" % step["id"])
+    _on_the_face(base.Shape.getElement(names[0]), step)
     refs = []
     for ref in step.get("references", []):
         edges = selectors.select(base.Shape, ref["edge"], "edges")
         if len(edges) != 1:
             raise BuildError("hole_at %r: each reference must select one edge" % step["id"])
         refs.append(((base, edges[0]), ref["distance"]))
+    centre = None
+    if step.get("concentric"):
+        # (one circle may be drawn in several pieces: any of them names it)
+        edges = selectors.select(base.Shape, step["concentric"], "edges")
+        if refs or not edges or not hole.is_round_edge((base, edges[0])):
+            raise BuildError(
+                "hole_at %r: 'concentric' must select one round edge, without references"
+                % step["id"]
+            )
+        centre = (base, edges[0])
     try:
         feature = hole.make_single(
             self.body,
@@ -172,6 +282,7 @@ def op_hole_at(self, step):
             _hole_options(self, step),
             step["id"],
             refs,
+            centre,
         )
     except hole.HoleError as exc:
         raise BuildError("hole_at %r: %s" % (step["id"], exc))
@@ -188,6 +299,7 @@ def op_hole_points(self, step):
     if sketch is None or self.ops.get(step["sketch"]) != "sketch":
         raise BuildError("hole_points %r: 'sketch' must name an earlier sketch" % step["id"])
     self.doc.recompute()
+    self.work_in_the_solid("drill into")
     try:
         feature = hole.make_from_sketch(
             self.body, sketch, [], _hole_options(self, step), step["id"]
@@ -205,12 +317,14 @@ def op_thread(self, step):
     names = selectors.select(base.Shape, step["faces"], "faces")
     if not names:
         raise BuildError("thread %r: the face selector picked nothing" % step["id"])
+    given = {k: step[k] for k in THREAD_OPTIONS if k in step}
+    given = _checked(step, given, given.get("standard") or "iso", bool(given.get("modeled")))
     try:
         feature = thread.make(
             self.body,
             base,
             names,
-            {k: step[k] for k in THREAD_OPTIONS if k in step},
+            given,
             step["id"],
         )
     except thread.ThreadError as exc:

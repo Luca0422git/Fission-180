@@ -5,9 +5,10 @@ The sheet is drawn from the DXF Fission 180 writes for it (drawing.export_dxf: t
 title block, every view's visible, hidden and centre lines, hatching, dimensions, text,
 balloons, symbols and tables), so the picture shows exactly what the drawing's export holds,
 with or without the Fission 180 window: lines and arcs on their layers (hidden edges dashed,
-centre lines dash-dot, dimensions in blue), filled arrow heads, and the text in a plain stroke
+centre lines dash-dot, dimensions in blue), filled arrow heads, and the text in the sheet's own
+letters (osifont, `font`: drawing_pdf_font). Without that font it is written in a plain stroke
 font of Fission 180's own (capital letters, digits and the drawing symbols; other characters
-as a small box). Drawn at twice the size and averaged (anti-aliased), written as a PNG here.
+as a small box; the captions of a title block ran together in it and "mm" was "MM"). Drawn at twice the size and averaged (anti-aliased), written as a PNG here.
 
 Pure Python plus numpy (FreeCAD ships numpy). No FreeCAD, no Qt.
 """
@@ -25,6 +26,7 @@ LAYERS = {
     "HIDDEN": ((110, 110, 110), 0.3, (3.0, 1.5)),
     "CENTER": ((60, 90, 140), 0.18, (12.0, 3.0, 2.0, 3.0)),
     "HATCH": ((150, 150, 150), 0.18, None),
+    "THREAD": ((0, 0, 0), 0.18, None),
     "DIMENSIONS": ((20, 70, 170), 0.25, None),
     "TEXT": ((0, 0, 0), 0.25, None),
     "TABLE": ((0, 0, 0), 0.25, None),
@@ -128,8 +130,10 @@ GLYPHS = {
 GLYPHS["Ø"] = GLYPHS["⌀"]  # (Ø)
 GLYPHS["∅"] = GLYPHS["⌀"]  # (∅)
 _BOX = [[(0.5, 0), (3.5, 0), (3.5, 5), (0.5, 5), (0.5, 0)]]
-GLYPH_WIDTH = 0.85  # the grid's x scaled: a glyph is 3.4 units wide
-ADVANCE = 4.6  # units from one character to the next (a capital's height is 6)
+GLYPH_WIDTH = 0.7  # the grid's x scaled: a glyph is 2.8 units wide
+# units from one character to the next (a capital's height is 6): 0.62 of the height, as wide as
+# the letters on the sheet (they were wider: tables looked as if their texts ran into each other)
+ADVANCE = 3.72
 
 
 def glyph(char):
@@ -190,13 +194,38 @@ def _arc_points(cx, cy, r, a0, a1, mm_per_px):
     ]
 
 
-def shapes(entities, mm_per_px=0.25):
-    """{layer: {"lines": [polyline], "fills": [polygon]}} in page mm from DXF entities
-    (drawing_core.read_dxf_entities)."""
+def letters(text, x, y, height, align, rotation, font):
+    """The outlines of a text's letters [[closed polygon]] in page mm, one list per letter, or
+    None when the font lacks one of them."""
+    from ..drawing_core import FONT_SIZE
+
+    if not font.covers(text):
+        return None
+    face = font.font
+    k = height * FONT_SIZE / face.units
+    wide = face.width(text) / 1000.0 * height * FONT_SIZE
+    along = {"center": -wide / 2.0, "right": -wide}.get(align, 0.0)
+    c, s = math.cos(math.radians(rotation)), math.sin(math.radians(rotation))
+    out = []
+    for char in text:
+        gid = face.glyph(char)
+        outlines = []
+        for outline in face.outline(gid):
+            spots = [(along + px * k, py * k) for px, py in outline]
+            outlines.append([(x + u * c - v * s, y + u * s + v * c) for u, v in spots])
+        if outlines:
+            out.append(outlines)
+        along += face.advance(gid) / 1000.0 * height * FONT_SIZE
+    return out
+
+
+def shapes(entities, mm_per_px=0.25, font=None):
+    """{layer: {"lines": [polyline], "fills": [polygon], "letters": [[polygon]]}} in page mm from
+    DXF entities (drawing_core.read_dxf_entities)."""
     out = {}
     for kind, codes in entities:
         layer = (codes.get(8) or ["0"])[0]
-        bucket = out.setdefault(layer, {"lines": [], "fills": []})
+        bucket = out.setdefault(layer, {"lines": [], "fills": [], "letters": []})
         if kind == "LINE":
             bucket["lines"].append(
                 [(_num(codes, 10), _num(codes, 20)), (_num(codes, 11), _num(codes, 21))]
@@ -233,9 +262,12 @@ def shapes(entities, mm_per_px=0.25):
                 x, y = _num(codes, 11), _num(codes, 21)
             else:
                 x, y = _num(codes, 10), _num(codes, 20)
-            bucket["lines"] += text_strokes(
-                text, x, y, height, align or "left", _num(codes, 50, 0.0)
-            )
+            turn = _num(codes, 50, 0.0)
+            drawn = letters(text, x, y, height, align, turn, font) if font is not None else None
+            if drawn is None:
+                bucket["lines"] += text_strokes(text, x, y, height, align or "left", turn)
+            else:
+                bucket["letters"] += drawn
     return out
 
 
@@ -309,9 +341,29 @@ def _fill(np, image, polygon, to_px, color):
     region[inside] = color
 
 
-def render(entities, sheet_size, width=1200):
+def _write(np, image, outlines, to_px, color):
+    """One letter: what its outlines wind round (a letter's strokes may lie on each other)."""
+    rings = [[to_px(p) for p in ring] for ring in outlines]
+    xs, ys = [p[0] for r in rings for p in r], [p[1] for r in rings for p in r]
+    x0, x1 = max(int(min(xs)), 0), min(int(max(xs)) + 1, image.shape[1] - 1)
+    y0, y1 = max(int(min(ys)), 0), min(int(max(ys)) + 1, image.shape[0] - 1)
+    if x1 < x0 or y1 < y0:
+        return
+    gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+    turns = np.zeros(gx.shape, dtype=np.int32)
+    for ring in rings:
+        for (xa, ya), (xb, yb) in zip(ring, ring[1:] + ring[:1]):
+            if ya == yb:
+                continue
+            left = gx < (xb - xa) * (gy - ya) / (yb - ya) + xa
+            turns += (((ya <= gy) & (gy < yb)) & left).astype(np.int32)
+            turns -= (((yb <= gy) & (gy < ya)) & left).astype(np.int32)
+    image[y0 : y1 + 1, x0 : x1 + 1][turns != 0] = color
+
+
+def render(entities, sheet_size, width=1200, font=None):
     """A PNG (bytes) of a sheet `sheet_size` (w, h) mm whose DXF entities are given,
-    `width` pixels wide."""
+    `width` pixels wide. font: a drawing_pdf_font.EmbeddedFont for its texts."""
     np = _np()
     sheet_w, sheet_h = float(sheet_size[0]), float(sheet_size[1])
     if sheet_w <= 0 or sheet_h <= 0:
@@ -326,8 +378,10 @@ def render(entities, sheet_size, width=1200):
 
     image = np.empty((big_h, big_w, 3), dtype=np.uint8)
     image[:] = WHITE
-    layers = shapes(entities, 1.0 / k)
-    order = ["HATCH", "CENTER", "HIDDEN", "SHEET", "TABLE", "VISIBLE"]
+    if not getattr(font, "embedded", False):
+        font = None  # (the PDF's stand-in font has no outlines)
+    layers = shapes(entities, 1.0 / k, font)
+    order = ["HATCH", "THREAD", "CENTER", "HIDDEN", "SHEET", "TABLE", "VISIBLE"]
     order += sorted(name for name in layers if name not in order)
     for name in order:
         bucket = layers.get(name)
@@ -337,6 +391,8 @@ def render(entities, sheet_size, width=1200):
         _polylines(np, image, bucket["lines"], to_px, k, color, width_mm, dash)
         for polygon in bucket["fills"]:
             _fill(np, image, polygon, to_px, color)
+        for outlines in bucket["letters"]:
+            _write(np, image, outlines, to_px, color)
     small = image.reshape(height, SUPERSAMPLE, width, SUPERSAMPLE, 3).mean(axis=(1, 3))
     return png_bytes(np.clip(np.rint(small), 0, 255).astype(np.uint8))
 

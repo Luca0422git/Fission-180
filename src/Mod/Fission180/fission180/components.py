@@ -259,10 +259,12 @@ def bodies_in(doc, component, recursive=False):
     return sorted(found, key=lambda o: o.ID)
 
 
-def present_bodies_in(doc, component, recursive=False):
+def present_bodies_in(doc, component, recursive=False, gone=None):
     """bodies_in without the bodies a step used up (a Combine's tools, Keep Tools off) and
     those that are no body to a person (bodies.is_placeholder): what the component has now,
-    as the browser lists it (bodies.present_bodies)."""
+    as the browser lists it (bodies.present_bodies). `gone`: bodies.unlisted(doc), for a caller
+    that asks for every component of the design (each time a look at all its objects: half a
+    second for 100 components)."""
     from . import bodies
 
     off = bodies.suppressed_components(doc)
@@ -273,7 +275,8 @@ def present_bodies_in(doc, component, recursive=False):
     ]
     if not found:
         return found
-    gone = bodies.unlisted(doc)
+    if gone is None:
+        gone = bodies.unlisted(doc)
     return [b for b in found if b.Name not in gone] if gone else found
 
 
@@ -972,6 +975,8 @@ def remove(doc, component, _top=True, _leaving=None):
     leaving = component if _top else _leaving
     try:
         handed = _hand_over(component, leaving) if leaving is not None else None
+        if leaving is not None:
+            _owned_steps_go(doc, component, handed)
         for child in components_in(doc, component):
             remove(doc, child, _top=False, _leaving=leaving)
         try:  # its captured moves (timeline Move steps) go with it
@@ -1003,6 +1008,36 @@ def remove(doc, component, _top=True, _leaving=None):
         ops.recompute(doc)
         ops.end_transaction(doc)
     return True
+
+
+def owned_elsewhere(doc, component):
+    """The steps `component` made on other components' bodies (claim_steps)."""
+    return [
+        o
+        for o in doc.Objects
+        if getattr(o, OWNER, "") == component.Name
+        and not is_component(o)
+        and not is_inside(o, component)
+    ]
+
+
+def _owned_steps_go(doc, component, handed):
+    """Deleting a component takes its features with it, also those it made on other
+    components' bodies (they are listed in its timeline). When an occurrence takes the
+    component over (instances.hand_over) they are that occurrence's from now on."""
+    owned = owned_elsewhere(doc, component)
+    if not owned:
+        return
+    if handed is not None:
+        for obj in owned:
+            claim(obj, handed[0])
+        return
+    from . import timeline_ops as ops
+
+    labels = ", ".join(o.Label for o in owned)
+    with ops.inside(doc):
+        ops.delete(doc, [o.Name for o in owned])
+    log("the steps of %s on other components' bodies went with it: %s" % (component.Label, labels))
 
 
 def _hand_over(component, leaving):
@@ -1350,9 +1385,10 @@ def is_holder(obj):
     component it stands for (stands_for), never a part, a parent or a pattern's source of
     its own."""
     try:
-        from . import instances
+        from . import design_insert, instances
 
-        return instances.is_nested_holder(obj)
+        # (or that shows a component of a design inserted with a link: design_insert.LINKED_OF)
+        return instances.is_nested_holder(obj) or design_insert.is_linked_row(obj)
     except Exception:
         return False
 
@@ -1523,6 +1559,72 @@ def isolate_hidden(doc, target):
     return core.isolate_hidden(parents_map(doc), target.Name)
 
 
+def why_not_moved(obj):
+    """Why a body or component cannot go into another component ("" when it can): it is part
+    of a linked copy or of a component inserted from another design, whose own design or
+    original says what is in it."""
+    from . import design_insert, instances
+
+    around = container_of(obj)
+    if around is not None:
+        why = design_insert.locked_reason(around)
+        if why:
+            return why
+        if instances.is_instance(around) or instances.instance_around(around) is not None:
+            return (
+                "%s is a linked copy: what is in it follows the original. Do this on the "
+                "original, or use Paste New for a copy of its own." % around.Label
+            )
+    return ""
+
+
+def why_not_into(component, moving=()):
+    """Why ``moving`` cannot go into ``component`` (None: the design itself; "" when it can)."""
+    from . import design_insert, instances
+
+    into = component if component is not None and design_insert.in_place(component) else (
+        design_insert.edited_around(component)
+    )
+    for obj in moving:
+        home = design_insert.edited_around(obj)
+        if home is not into:
+            return (
+                "%s is edited in place: what is in it belongs to its own design, so %s cannot "
+                "go in or out." % ((home or into).Label, obj.Label)
+            )
+    if component is None:
+        return ""
+    why = design_insert.locked_reason(component)
+    if why:
+        return why
+    if instances.is_instance(component) or instances.instance_around(component) is not None:
+        return (
+            "%s is a linked copy: what is in it follows the original. Paste into the original."
+            % component.Label
+        )
+    for obj in moving:
+        if obj is component or is_inside(component, obj):
+            return "%s cannot go into itself: pick another component." % obj.Label
+        if made_from(obj, component):
+            return MADE_FROM % (obj.Label, component.Label)
+    return ""
+
+
+MADE_FROM = "%s has a copy of %s in it, or takes a shape from it, so it cannot go into it."
+
+
+def made_from(obj, component):
+    """True when `obj` (or something in it) is worked out from `component`: inside it, the
+    design would depend on itself and nothing in it could be worked out any more."""
+    if component is None or obj is None:
+        return False
+    try:
+        return any(o is component for o in obj.OutListRecursive)
+    except Exception as exc:
+        warn("components: what %s is made from: %s" % (obj.Label, exc))
+        return False
+
+
 def move_targets(doc, moving):
     """[(label, component or None)] the objects ``moving`` may be moved into."""
     names = core.move_targets(
@@ -1534,6 +1636,6 @@ def move_targets(doc, moving):
             found.append((doc.Label + " (root)", None))
         else:
             obj = doc.getObject(name)
-            if obj is not None:
+            if obj is not None and not why_not_into(obj):
                 found.append((obj.Label, obj))
     return found

@@ -9,11 +9,12 @@ import os
 import FreeCAD as App
 
 from ... import warn
-from .. import bridge_core, executor
+from .. import bridge_core, executor, where_words
 from ..executor import UserError, json_result, summary
 from . import action
 
 MESH_LABELS = {"stl": "STL (Binary)", "stl_ascii": "STL (ASCII)", "3mf": "3MF", "obj": "OBJ"}
+MESH_LABELS.update({"fbx": "FBX", "usdz": "USDZ", "usda": "USDA"})
 MESH_UNITS = {"mm": "Millimeter", "cm": "Centimeter", "m": "Meter", "in": "Inch", "ft": "Foot"}
 
 
@@ -60,22 +61,31 @@ def _undo_redo(ctx, which):
     names = doc.UndoNames if which == "undo" else doc.RedoNames
     if not names:
         raise UserError("There is nothing to %s." % which)
-    getattr(doc, which)()
+    from ... import undo_groups
+
+    title, count = undo_groups.step(doc, which == "undo")
     _settle_after_undo(doc)
     ctx.host.after_change(doc)
     mark_modified(doc)
-    return bridge_core.result("%s: %s. %s" % (which.capitalize(), names[0], summary(doc)))
+    if count > 1:
+        title += " (%d steps)" % count
+    return bridge_core.result("%s: %s. %s" % (which.capitalize(), title, summary(doc)))
 
 
 def _settle_after_undo(doc):
     """What the timeline does after Ctrl+Z / Ctrl+Y (timeline_ui.after_undo): no rebuild
     when FreeCAD already put back every shape built from the values it restored (undo_fast,
     whose ledger the window keeps), else the design is rebuilt the Fusion way."""
-    from ... import timeline_ops, undo_fast
+    from ... import picks, timeline_ops, undo_fast, undo_links
 
     try:
+        # (FreeCAD forgets what a formula follows on undo + redo; the window links it again
+        # from a timer, without a window nothing did: the next set_parameter changed nothing
+        # and said "Done", 2026-12-22)
+        undo_links.relink(doc)
         stale = bool(undo_fast.touched(doc))  # (the objects timeline_ui.after_undo looks at)
-        if not stale or undo_fast.settle_without_rebuild(doc):
+        settled = not stale or undo_fast.settle_without_rebuild(doc)
+        if settled and not picks.waiting(doc):
             return
         timeline_ops.recompute_kept(doc)
     except Exception as exc:
@@ -94,6 +104,21 @@ def redo(ctx, args):
 
 
 # -- saving -----------------------------------------------------------------------------------
+def usual_folder(doc=None):
+    """Where a file goes when nobody named a folder: beside the design, else the person's
+    Documents, else their home (blind round 1: no text said where to save)."""
+    if doc is not None and doc.FileName:
+        return os.path.dirname(doc.FileName)
+    home = os.path.expanduser("~")
+    documents = os.path.join(home, "Documents")
+    return documents if os.path.isdir(documents) else home
+
+
+def _file_name(label):
+    """A design's name as a file's (without what a file name cannot have)."""
+    return "".join(c for c in str(label) if c.isalnum() or c in " -_.").strip(" .")
+
+
 @action("save")
 def save(ctx, args):
     from ... import versions
@@ -103,8 +128,9 @@ def save(ctx, args):
     if not path:
         if not doc.FileName:
             raise UserError(
-                "This design has never been saved: give a path ending in .FCStd, or the person "
-                "saves it in Fission 180."
+                "This design has never been saved: give path, e.g. %s (or the person saves it in "
+                "Fission 180)."
+                % os.path.join(usual_folder(doc), "%s.FCStd" % (_file_name(doc.Label) or "Design"))
             )
         written = ctx.host.save(doc, None)
         executor.MODIFIED.discard(doc.Name)
@@ -120,8 +146,36 @@ def save(ctx, args):
     return bridge_core.result("Saved as %s." % path)
 
 
+def _save_component(ctx, args):
+    """Right-click a component > Save Copy As."""
+    from ... import components, save_copy_ui, versions
+
+    comp = ctx.resolve(args["component"])
+    if not components.is_component(comp):
+        raise UserError("%s is not a component." % args["component"])
+    path = ctx.full_path(args["path"])
+    if not versions.is_design(path):
+        raise UserError("The path must end in .FCStd.")
+    _check_overwrite(ctx, path, None)
+    try:
+        new, hidden, left = save_copy_ui.copy_to_design(comp)
+    except ValueError as exc:
+        raise UserError(str(exc))
+    try:
+        save_copy_ui.aim_links(new, path)
+        ctx.host.save(new, path)
+    finally:
+        save_copy_ui.drop(new)
+    if not os.path.isfile(path):
+        raise UserError("The copy could not be saved to %s." % path)
+    text = "Saved %s as the design %s; the open design is unchanged." % (comp.Label, path)
+    return bridge_core.result(text + save_copy_ui.notes(hidden, left))
+
+
 @action("save_as")
 def save_as(ctx, args):
+    if args.get("component"):
+        return _save_component(ctx, args)
     return save(ctx, {"path": args["path"]})
 
 
@@ -218,6 +272,25 @@ def new_design(ctx, args):
     )
 
 
+@action("design_units")
+def design_units_of(ctx, args):
+    """Document Settings > Units > Change Active Units (no Undo step, as in the browser)."""
+    from ... import design_units
+
+    doc = ctx.need_doc()
+    was, units = design_units.length_unit(doc), args["units"]
+    if units != was:
+        design_units.set_units(doc, _UNIT_SCHEMA[units])
+        mark_modified(doc)
+        ctx.host.after_change(doc)
+    return bridge_core.result(
+        "%s is %sin %s: the person reads and types that, and a length you give as a text without "
+        'a unit ("1 1/2") is read in it. A number stays mm. No size changed.'
+        % (doc.Label, "" if units != was else "already ", _UNIT_WORDS[units])
+    )
+
+
+_UNIT_WORDS = {"mm": "mm", "cm": "cm", "m": "metres", "in": "inches", "ft": "feet"}
 _UNIT_SCHEMA = {"mm": 0, "cm": 4, "m": 9, "in": 3, "ft": 7}  # (FreeCAD's unit schemas)
 
 
@@ -298,6 +371,8 @@ def close_design(ctx, args):
 
 @action("list_designs")
 def list_designs(ctx, args):
+    from ... import find_design
+
     active = App.ActiveDocument
     rows = []
     for doc in _designs():
@@ -310,7 +385,53 @@ def list_designs(ctx, args):
                 "active": active is not None and doc is active,
             }
         )
+        lost = find_design.missing(doc)
+        if lost:  # (only when there are any: the find_design tool connects them)
+            rows[-1]["designs_not_found"] = [entry["path"] for entry in lost]
     return json_result({"designs": rows})
+
+
+@action("find_design")
+def find_missing_design(ctx, args):
+    """The designs the active one inserts or derives from that are not found, and (path) the file
+    one of them is now."""
+    from ... import find_design, versions
+
+    doc = ctx.doc
+    entries = find_design.missing(doc)
+    wanted = args.get("missing")
+    if wanted:
+        entries = [
+            e
+            for e in entries
+            if wanted.lower() == e["name"].lower() or versions.same_path(wanted, e["path"])
+        ]
+    path = args.get("path")
+    if not path:
+        folders = find_design.folders(doc)
+        rows = []
+        for entry in entries:
+            found = find_design.candidates(entry, folders, doc.FileName)
+            rows.append(
+                {
+                    "missing": entry["name"],
+                    "was_at": entry["path"],
+                    "used_by": entry["links"] + entry["derives"],
+                    "may_be": [{"path": p, "same_file": same} for p, same in found[:10]],
+                }
+            )
+        return json_result({"designs_not_found": rows})
+    if len(entries) != 1:
+        raise UserError(
+            "Nothing like that is missing." if not entries else "Say which one with missing: %s."
+            % ", ".join(e["name"] for e in entries)
+        )
+    try:
+        ctx.change(lambda: find_design.connect(doc, entries[0], path, undo=False))
+    except ValueError as exc:
+        raise UserError(str(exc))
+    mark_modified(doc)
+    return ctx.done("%s is %s now, and followed again." % (entries[0]["name"], path), doc, None)
 
 
 @action("switch_design")
@@ -389,7 +510,7 @@ def export_file(ctx, args):
     doc = ctx.need_doc()
     fmt = args["format"]
     path = ctx.full_path(args["path"])
-    if fmt == "dxf":
+    if fmt in ("dxf", "dwg"):
         if "sketch" in args:
             target = (ctx.resolve(args["sketch"], "sketch"), "")
             if target[0].TypeId != "Sketcher::SketchObject":
@@ -405,11 +526,21 @@ def export_file(ctx, args):
                 )
             target = exchange.flat_target(tip, names[0])
             if target is None:
-                raise UserError("That face is not flat: DXF takes a sketch or a flat face.")
+                raise UserError(
+                    "That face is not flat: %s takes a sketch or a flat face." % fmt.upper()
+                )
         _check_overwrite(ctx, path)
-        written = exchange.export_dxf(target, path)
+        if fmt == "dwg" and exchange.dwg_converter() is None:
+            raise UserError(
+                "Not written: a DWG can only be made by a free converter program and none is "
+                "installed on this computer (the ODA File Converter, LibreDWG or QCAD; File > "
+                "Export, Type DWG helps the user to get one). Export format dxf instead: every "
+                "program that opens DWG opens DXF."
+            )
+        write = exchange.export_dxf if fmt == "dxf" else exchange.export_dwg
+        written = write(target, path)
         lost = export_losses(doc, target, "DXF", os.path.basename(written))
-        return bridge_core.result("Exported %s.%s" % (written, lost))
+        return bridge_core.result("Exported %s%s.%s" % (written, _curves_said(target), lost))
     if fmt in MESH_LABELS:
         label = MESH_LABELS[fmt]
         path = export.with_extension(path, export.extension_of(label))
@@ -433,7 +564,7 @@ def export_file(ctx, args):
             whole=not args.get("bodies"),
         )
         return bridge_core.result("Exported %s.%s" % (files, lost))
-    if fmt in ("step", "iges"):
+    if fmt in ("step", "iges", "sat"):
         _check_overwrite(ctx, path)
         if args.get("bodies"):
             chosen = _bodies_for_export(ctx, doc, args)
@@ -467,6 +598,26 @@ def export_file(ctx, args):
         )
         return bridge_core.result("Exported %s (%d solids).%s" % (path, len(solids), lost))
     raise UserError("Fission 180 cannot export %s." % fmt)
+
+
+def _curves_said(target):
+    """What a DXF of a face or sketch holds, so that it can be told from the wrong face's:
+    ": 90 x 60 mm, 1 outline and 3 openings, 1:1 in mm"."""
+    from ... import exchange
+
+    try:
+        shape = exchange.flat_edges(target)
+        box = shape.optimalBoundingBox(False)
+        word = exchange.dxf_unit(target[0].Document)
+        said = "%.6g x %.6g mm" % tuple(sorted((box.XLength, box.YLength), reverse=True))
+        if target[1]:
+            wires = len(target[0].Shape.getElement(target[1]).Wires)
+            said += ", its outline and %d opening%s" % (wires - 1, "" if wires == 2 else "s")
+        said += ", 1:1 in %s" % ("inches" if word[1] > 1.0 else "mm")
+        return " (%s)" % said
+    except Exception as exc:
+        warn("AI export: DXF size: %s" % exc)
+        return ""
 
 
 def _mesh_files(export, body_list, path, label, per_body):
@@ -509,11 +660,12 @@ def import_file(ctx, args):
 
         body = ctx.host.find_body(doc)
         parent = components.container_of(body) if body is not None else None
-        if ext in (".step", ".stp", ".igs", ".iges"):
+        if ext in exchange_core.CAD_EXTENSIONS:
             made = step_import.import_file(doc, path, exchange_core.INSERT, parent, label)
             doc.recompute()
             step_import.apply_looks(made)
             reports.append(lambda: _cad_notes(made, path, "Inserted"))
+            reports.append(lambda: where_words.imported_words(made.bodies))
             return "Inserted %s: %s." % (
                 os.path.basename(path),
                 exchange_core.describe(
@@ -523,7 +675,7 @@ def import_file(ctx, args):
                     os.path.basename(path),
                 ),
             ), (made.top.Name if made.top is not None else None)
-        if ext in (".stl", ".obj", ".3mf"):
+        if ext in insert.MESH_EXTENSIONS:
             mesh = insert.read_mesh(path)
             # a 3MF names its unit and comes in at it (unit, often "mm" by habit, would make
             # a 3MF in inches 25.4 times too small); STL / OBJ count in unit
@@ -531,16 +683,16 @@ def import_file(ctx, args):
             obj = insert.make_mesh_body(doc, mesh, path, unit, label=label)
             reports.append(lambda: _mesh_notes(path, mesh, unit))
             return (
-                "Inserted %s as a mesh body (%d triangles)."
-                % (os.path.basename(path), mesh.CountFacets),
+                "Inserted %s as a mesh body (%d triangles).%s"
+                % (os.path.basename(path), mesh.CountFacets, insert.where_it_is(obj)),
                 obj.Name,
             )
-        if ext == ".dxf":
+        if ext in (".dxf", ".dwg"):  # (a DWG through the free converter, else said)
             notes = {}
             layers = insert.read_curves(path, notes)
             edges = [e for _layer, found in layers for e in found]
             if not edges:
-                raise UserError("The DXF has no curves Fission 180 can read.")
+                raise UserError("The %s has no curves Fission 180 can read." % ext[1:].upper())
             body = ctx.host.ensure_body(doc)
             sketch = _sketch_on_plane(ctx, body, args.get("sketch_plane", "XY"), label)
             # A file that declares its unit is read in mm already: it keeps it (unit is
@@ -584,7 +736,15 @@ def import_file(ctx, args):
             if other is None:
                 other = App.openDocument(path, True)
                 App.setActiveDocument(doc.Name)
-            comp = design_insert.insert_linked(doc, other, parent, label)
+            row_id = None
+            if args.get("configuration"):
+                from .configuration_actions import _row
+
+                row_id = _row(other, args["configuration"])
+            try:
+                comp = design_insert.insert_linked(doc, other, parent, label, row_id)
+            except ValueError as exc:
+                raise UserError(str(exc))
             return (
                 "Inserted %s as the linked component %r." % (os.path.basename(path), comp.Name),
                 comp.Name,

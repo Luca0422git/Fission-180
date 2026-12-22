@@ -33,6 +33,7 @@ Midpoint constraint tool (sketch_constrain_tools.Midpoint). Never raises.
 """
 
 from . import log, warn
+from . import sketch_solved
 from . import transactions
 
 ARC = "Part::GeomArcOfCircle"
@@ -215,7 +216,7 @@ def _hold(sketch, point, arc, move):
     centre = App.Vector(g.Center.x, g.Center.y, 0)
     if (where - centre).Length < TOLERANCE:
         return []
-    code_before = sketch.solve()  # (a sketch that fails already: only ours are judged)
+    code_before = sketch_solved.solve(sketch)  # (a sketch that fails already: only ours are judged)
     first_geo = len(sketch.Geometry)
     first = len(sketch.Constraints)
     line = sketch.addGeometry(Part.LineSegment(centre, App.Vector(where.x, where.y, 0)), True)
@@ -238,7 +239,7 @@ def _hold(sketch, point, arc, move):
     wanted.append(Sketcher.Constraint("Perpendicular", line, chord))
     sketch.addConstraint(wanted)
     added = list(range(first, len(sketch.Constraints)))
-    code = sketch.solve()
+    code = sketch_solved.solve(sketch)
     bad = {i - 1 for i in getattr(sketch, "ConflictingConstraints", ())}
     bad |= {i - 1 for i in getattr(sketch, "RedundantConstraints", ())}
     unmet = any(abs(sketch.calculateConstraintError(i)) > TOLERANCE for i in added)
@@ -249,7 +250,7 @@ def _hold(sketch, point, arc, move):
                 sketch.delConstraint(i)
         if len(sketch.Geometry) > first_geo:
             sketch.delGeometries(list(range(first_geo, len(sketch.Geometry))))
-        sketch.solve()
+        sketch_solved.solve(sketch)
         log(
             "sketch: the point (curve %d) cannot be held at the middle of curve %d (solver %s)"
             % (point[0] + 1, arc + 1, code)
@@ -304,19 +305,22 @@ def delete_also(sketch, names):
 
 
 def _frames_also(sketch, names):
-    """A conic's two guide lines and a spline's tangent handles, deleted with it: FreeCAD's
+    """A conic's two guide lines, a spline's tangent handles and the hidden lines of a mirrored
+    half circle, deleted with it: FreeCAD's
     Delete takes the control points they are joined to and left the lines lying there (the
     bug hunt of 2026-12-21)."""
     try:
-        from . import sketch_build, sketch_spline_edit
+        from . import sketch_build, sketch_mirror_link, sketch_spline_edit
 
-        lines = set()
+        lines, curves = set(), set()
         for name in names:
             if name.startswith("Edge"):
                 geo = int(name[len("Edge") :]) - 1
                 if 0 <= geo < len(sketch.Geometry):
+                    curves.add(geo)
                     lines |= set(sketch_build.conic_guides(sketch, geo))
                     lines |= set(sketch_spline_edit.handle_lines(sketch, geo))
+        lines |= sketch_mirror_link.legs_of(sketch, curves)
         return [n for n in ("Edge%d" % (i + 1) for i in sorted(lines)) if n not in names]
     except Exception as exc:
         warn("sketch: a spline's own lines not looked at for Delete: %s" % exc)
@@ -414,7 +418,7 @@ def rehold(sketch, records):
         return 0
     held = 0
     try:
-        sketch.solve()
+        sketch_solved.solve(sketch)
         index = {f.Id: i for i, f in enumerate(sketch.GeometryFacadeList)}
         geometry = sketch.Geometry
         for r in records:
@@ -514,7 +518,7 @@ def upgrade(sketch):
                 continue
             if hold(sketch, (index[point_id], pos), arc, move=False):
                 done += 1
-        sketch.solve()
+        sketch_solved.solve(sketch)
     except Exception as exc:
         transactions.close(doc, abort=True)
         warn("sketch: the older midpoints were not updated: %s" % exc)

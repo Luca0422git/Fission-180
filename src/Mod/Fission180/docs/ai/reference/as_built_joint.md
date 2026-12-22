@@ -6,7 +6,7 @@ Fusion: ASSEMBLE > As-built Joint. Category: Assemble. Changes the design (one u
 
 ## What it does
 
-Join two components WHERE THEY STAND NOW (nothing moves), Fusion's As-built Joint: for parts already modelled in place. For parts that must be brought together, use joint. type rigid | revolute | slider | cylindrical | pinslot | planar | ball; components: the two (a body or step in each works); position (every type but rigid): {component, face | edge | vertex, snap, point} on one of the two, the joint's origin and axis (a revolute turns about the axis of the round face or circle picked). Answers the joint's id and whether it holds; drive_joint moves it.
+Join two components WHERE THEY STAND NOW (nothing moves), Fusion's As-built Joint: for parts already modelled in place. For parts that must be brought together, use joint. type rigid | revolute | slider | cylindrical | pinslot | planar | ball; components: the two (a body or step in each works); position (every type but rigid): {component, face | edge | vertex, snap, point} on one of the two, the joint's origin and axis (a revolute turns about the axis of the round face or circle picked). Answers the joint's id, axis, which way a positive angle turns and whether it holds; limits: how far it moves; drive_joint moves it.
 
 ## Arguments
 
@@ -14,7 +14,7 @@ Join two components WHERE THEY STAND NOW (nothing moves), Fusion's As-built Join
 |---|---|---|---|---|---|
 | `type` | `rigid` \| `revolute` \| `slider` \| `cylindrical` \| `pinslot` \| `planar` \| `ball` |  | `"rigid"` |  |  |
 | `components` (required) | array of 2 strings |  |  |  | the two components, as they stand |
-| `position` | object |  |  |  | one side of a joint: a component and an element of it with a snap point |
+| `position` | object |  |  |  | a component and an element of it with a snap point |
 | `position.component` (required) | string |  |  |  | the component or body this side is on (a step in it works) |
 | `position.face` | object |  |  |  | the face clicked (on that component) (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `position.edge` | object |  |  |  | the edge clicked (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
@@ -22,6 +22,10 @@ Join two components WHERE THEY STAND NOW (nothing moves), Fusion's As-built Join
 | `position.snap` | `centre` \| `vertex` \| `midpoint` \| `circle` \| `point` \| `origin` |  |  |  | which snap point of the element (default: the nearest to point, else its centre) |
 | `position.point` | array of 3 numbers | mm |  |  | where on the element (design coordinates) |
 | `position.joint_origin` | string |  |  |  | a joint origin (joint_origin) instead of an element |
+| `limits` | object |  |  |  | how far it may move: {"angle": {"min": 0, "max": 180}} |
+| `limits.angle` | object |  |  |  | how far it turns |
+| `limits.slide` | object |  |  |  | how far it slides |
+| `flip` | boolean |  | `false` |  | a positive angle turns by the right hand round the axis the answer gives; true: the other way |
 
 ## Answer
 
@@ -63,7 +67,7 @@ The call:
 The answer:
 
 ```text
-Done: as-built revolute joint between Arm and Base, where they stand. Its id is 'Joint'. Its origin is at [0, 0, 15]. It holds. Next: drive_joint Joint to move it. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm; Body1: 2608.63 mm3, 55 x 10 x 5 mm; Body1: 500 mm3, 10 x 10 x 5 mm.
+Done: as-built revolute joint between Arm and Base, where they stand. Its id is 'Joint'. Its origin is at [0, 0, 15]. Its axis is along [0, 0, 1]. It holds. A positive angle turns Arm about [0, 0, 1]: from here it goes towards +Y. The other way: edit_joint flip. Next: drive_joint Joint to move it. The person can drag Arm in the view.
 ```
 
 ## More argument examples
@@ -75,5 +79,6 @@ Done: as-built revolute joint between Arm and Base, where they stand. Its id is 
 
 ## See also
 
+- Recipe: [a real hinge (knuckles, pin, play), on a lid that swings open](fission180://docs/recipes/hinge-with-pin.md)
 - Recipe: [an assembly that moves (hinge, linked slider, stop)](fission180://docs/recipes/hinged-assembly.md)
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

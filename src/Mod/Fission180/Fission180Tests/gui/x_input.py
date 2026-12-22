@@ -117,8 +117,11 @@ def _reaches(widget, pos):
     """The click at widget pixel `pos` of the 3D view reaches the view: nothing that takes
     the mouse floats over it there (the Sketch Palette, a dialog). A real pointer clicks
     whatever is on top."""
-    if widget is not h.gl_widget():
-        return
+    try:
+        if widget is not h.gl_widget():
+            return
+    except IndexError:
+        return  # (Home is in front: no 3D view to cover)
     on_top = h.covered(QtCore.QPoint(int(pos.x()), int(pos.y())))
     if on_top is not None and on_top.testAttribute(QtCore.Qt.WA_TransparentForMouseEvents):
         on_top = None  # (a hint beside the pointer: clicks go through it)
@@ -186,7 +189,10 @@ def glide_to(pos, widget=None, steps=6):
     for i in range(1, steps + 1):
         x = start.x() + (pos.x() - start.x()) * i / float(steps)
         y = start.y() + (pos.y() - start.y()) * i / float(steps)
-        move_to(QtCore.QPoint(int(round(x)), int(round(y))), widget)
+        step = QtCore.QPoint(int(round(x)), int(round(y)))
+        if i < steps and not widget.rect().contains(step):
+            continue  # (still on its way in: from the timeline, a dialog)
+        move_to(step, widget)
 
 
 def button(down, number=1):
@@ -253,12 +259,12 @@ def double_click(pos, widget=None):
         h.view_drawn()
     except Exception:
         pass
-    button(True)
-    button(False)
-    _pump(60)  # input pace: the gap between the two clicks of a double-click
-    button(True)
-    button(False)
-    _pump(30)
+    # by the X server's own clock, as a hand's: sent one by one with the program read between, the
+    # second click came after the double-click time on a busy machine, and was a click
+    for down in (True, False, True, False):
+        _xtst.XTestFakeButtonEvent(_display, 1, 1 if down else 0, 40)
+    _x11.XSync(_display, 0)
+    _pump(60)
 
 
 def press_drag_release(start, end, held=(), widget=None, steps=10, rest_ms=0):

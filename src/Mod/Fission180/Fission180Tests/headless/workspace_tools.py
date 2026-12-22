@@ -97,7 +97,8 @@ def _simulated(answer, run):
         return "operations %s" % data["operations"]
     # facing 1838 (the tool's middle runs out to the stock's edge), the contour three times
     # around (3 x 338.85, Z -4, -8, -11) with its 16 mm of plunging, the two holes 2 x 15
-    if not _near(data["cut_length_mm"], 1838.0 + 3 * 338.85 + 16.0 + 30.0, 1.0):
+    # (7: the face mill feeds in from beside the stock, its radius + 2 mm)
+    if not _near(data["cut_length_mm"], 1838.0 + 7.0 + 3 * 338.85 + 16.0 + 30.0, 1.0):
         return "cut length %s" % data["cut_length_mm"]
     if data["time_s"] <= 0:
         return "no machining time"
@@ -163,8 +164,8 @@ def libraries(*expected, any_document=False):
             rows.pop("document", None)
         if tuple(rows) != expected:
             return "libraries %s, expected %s" % (list(rows), list(expected))
-        # (43 + 26 before the taps: 7 metric, 7 UNC)
-        if rows["sample:mm"] != 50 or rows["sample:in"] != 33:
+        # (43 + 26 before the taps: 7 metric, 7 UNC; 50 + 33 before the thread mills: 6 and 5)
+        if rows["sample:mm"] != 56 or rows["sample:in"] != 38:
             return "the sample libraries have %s tools" % rows
         if "document" in rows and rows["document"] != 3:
             return "the design uses %s tools, expected 3" % rows["document"]
@@ -319,7 +320,7 @@ CAM = [
         "save": "cam_face",
         "contains": ["'Face1'"],
         # (the tool's middle runs out to the 104 x 64 stock's edge: the whole top is faced)
-        "check": toolpath(bounds=[0, 0, -1, 104, 64, 15], min_z=-1),
+        "check": toolpath(bounds=[0, 0, -1, 104 + 5 + 2, 64, 15], min_z=-1),
     },
     {
         "tool": "cam_operation",
@@ -447,6 +448,17 @@ CAM = [
             "operations": ["Drill1"],
         },
         "check": _posted_inches,
+    },
+    {
+        "tool": "cam_post",
+        "args": {"path": "{tmp}", "program": "88", "split": "tool", "retract": "G53"},
+        "contains": ["88_1_T", "88_2_T", "no problem"],
+    },
+    {
+        "tool": "cam_post",
+        "args": {"path": "{tmp}", "program": "88", "split": "tool"},
+        "expect": "error",
+        "contains": ["88_1_T"],
     },
     {
         "tool": "cam_post",

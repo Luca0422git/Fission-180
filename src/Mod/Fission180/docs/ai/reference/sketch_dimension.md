@@ -10,12 +10,14 @@ Add a driving dimension to a sketch, like Fusion's Sketch Dimension: distance (b
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `sketch` (required) | string |  |  |  | the sketch |
 | `kind` (required) | `distance` \| `distance_x` \| `distance_y` \| `radius` \| `diameter` \| `angle` |  |  |  |  |
 | `items` (required) | array of objects |  |  | at least 1 item(s), at most 2 item(s) | the curves / points measured |
-| `value` | number or string |  |  |  | mm (lengths) or degrees (angles) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `value` | number or string |  |  |  | mm (lengths) or degrees (angles) |
 | `expression` | string |  |  |  | a formula instead of value, e.g. width / 2 |
 | `name` | string |  |  |  | a name, e.g. slot_width (formulas cannot use one with a dot) |
 
@@ -38,7 +40,7 @@ Starting from this design (made by these calls):
 ```json
 [
   {"tool": "new_design", "args": {"name": "Example"}},
-  {"tool": "create_curve_sketch", "args": {"plane": "XY", "curves": [{"line": [0, 0, 40, 2]}, {"line": [40, 2, 40, 30]}]}}
+  {"tool": "create_curve_sketch", "args": {"plane": "XY", "curves": [{"line": [0, 0, 40, 2]}, {"line": [40, 2, 40, 30]}], "dimensions": "none"}}
 ]
 ```
 
@@ -51,7 +53,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Distance dimension, constraint 3 of Sketch1 = 50.00 mm. Sketch1 has 2 degrees of freedom left (curves still free: 0, 1). No solid body yet.
+Done: AI: Distance dimension, constraint 3 of Sketch1 = 50.00 mm. Sketch1 has 2 degrees of freedom left (curves still free: 0, 1). Look: the sketch was free there, so more moved than this dimension: the end of curve 0 from (40, 2) to (49.9539, 2.1472); the end of curve 1 from (40, 30) to (49.9539, 30). What should stay put must be held first: undo, sketch_constraint fix on that curve (or a sketch_dimension), then this again. No solid body yet.
 ```
 
 ## More argument examples

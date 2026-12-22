@@ -481,6 +481,9 @@ def apply(feature, options):
 
 
 def set_refs(feature, base, subs):
+    from . import some_picks
+
+    some_picks.forget(feature)
     old = feature.Base
     if old and old[0] is base and list(old[1]) == list(subs):
         return
@@ -625,6 +628,25 @@ def _same_surface(a, b, tol):
         return False
 
 
+MANY_EDGES = 60  # of two faces: points tell whether they overlap, their common part takes too long
+
+
+def _overlap(face, other):
+    """A point just inside `face`, beside the middle of one of its edges (24 at most), is on
+    `other` too, a face of the same surface."""
+    edges = face.Edges
+    for edge in edges[:: max(1, len(edges) // 24)]:
+        at = (edge.FirstParameter + edge.LastParameter) / 2.0
+        point = edge.valueAt(at)
+        across = edge.tangentAt(at).cross(face.normalAt(*face.Surface.parameter(point)))
+        across = across * min(1e-3, edge.Length / 100.0)
+        for beside in (point + across, point - across):
+            if other.isPartOfDomain(*other.Surface.parameter(beside)):
+                if face.isPartOfDomain(*face.Surface.parameter(beside)):
+                    return True
+    return False
+
+
 def _same_face(old, new, tol=1e-6):
     """True if `new` is (a piece of) the same face as `old`: same surface, overlapping."""
     try:
@@ -632,6 +654,14 @@ def _same_face(old, new, tol=1e-6):
             return False
     except Exception:
         return False
+    try:
+        # (the common part of two faces with 400 holes took 51 s; a point on both, 0.05 s)
+        if _overlap(new, old) or _overlap(old, new):
+            return True
+        if len(old.Edges) + len(new.Edges) > MANY_EDGES:
+            return False
+    except Exception:
+        pass
     try:
         if old.distToShape(new)[0] > tol:
             return False

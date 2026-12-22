@@ -44,7 +44,9 @@ LEFT_OUT_TABS = ("drawing", "sim_setup", "sim_results", "cam_milling")
 LEFT_OUT_COMMANDS = frozenset((
     "Fission180_NewDrawing",  # File > New Drawing, the browser's Create Drawing
     "Fission180_NewDrawingFromAnimation",
+    "Fission180_NewDrawingTemplate",
     "Fission180_DrawingExportDWG",
+    "Fission180_DrawingPrint",  # (no printer there: Export PDF)
     "Fission180_AnimPublishVideo",  # (and the 3D view renders no frames on the Quest anyway)
     "Fission180_VR",  # VR is the only screen: it is on and cannot be ended (quest_mode)
     "Fission180_Sim",  # (the workspaces' own entry commands)
@@ -190,7 +192,8 @@ CAMERA_COMMANDS = (
     "Fission180_OrbitConstrained", "Fission180_OrbitFree", "Fission180_LookAt", "Std_AlignToSelection",
     "Fission180_Pan", "Fission180_Zoom", "Fission180_ZoomWindow", "Fission180_SetOrbitCenter",
     "Fission180_ResetOrbitCenter", "Sketcher_ViewSketch", "Fission180_ViewportSingle",
-    "Fission180_ViewportTwoHorizontal", "Fission180_ViewportTwoVertical", "Fission180_ViewportMultiple")
+    "Fission180_ViewportTwoHorizontal", "Fission180_ViewportTwoVertical", "Fission180_ViewportMultiple",
+    "Fission180_FindInWindow", "Fission180_FullScreen")
 CAMERA = LeaveOut("", commands=CAMERA_COMMANDS)
 
 # the Quest's, as this module's own functions (vr_menus.LEAVE_OUT is this module; browser_core and
@@ -211,13 +214,14 @@ export_types = QUEST.export_types
 # Measure Mesh MeshPart Part PartDesign Show Sketcher Spreadsheet TechDraw), so Simulation and
 # Manufacture cannot work there: their workspaces, their tabs and every command only their tabs
 # offer are not offered (fission180/quest_shell.py install_phone; entering either says
-# PHONE_REFUSED). Drawings stay (TechDraw is in the APK); DWG export needs a converter program on
+# PHONE_REFUSED). Drawings stay (TechDraw is in the APK), without Print (Android's Qt reaches no
+# printer: Export PDF, printed from the PDF app); DWG export needs a converter program on
 # a PC, as on the Quest. A design that has a study or a setup still opens and keeps them.
 ON_THE_PHONE = "Simulation and Manufacture are on the PC"
 PHONE_REFUSED = ("Simulation and Manufacture are on the PC: open this design there to use them "
                  "(its studies and setups are kept)")
 PHONE = LeaveOut(ON_THE_PHONE, workspaces=("simulation", "manufacture"),
-                 tabs=("sim_setup", "sim_results", "cam_milling"), commands=("Fission180_DrawingExportDWG",),
+                 tabs=("sim_setup", "sim_results", "cam_milling"), commands=("Fission180_DrawingExportDWG", "Fission180_DrawingPrint"),
                  of_tabs=True, export_types=("DWG",))
 
 

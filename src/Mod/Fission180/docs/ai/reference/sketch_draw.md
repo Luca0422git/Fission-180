@@ -10,6 +10,8 @@ The SKETCH tab's drawing tools beyond add_to_sketch's plain shapes, with the too
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `sketch` (required) | string |  |  |  | the sketch to draw in |
@@ -20,11 +22,11 @@ The SKETCH tab's drawing tools beyond add_to_sketch's plain shapes, with the too
 | `from.curve` (required) | integer |  |  | >= 0 | the line or arc it leaves |
 | `from.point` (required) | `start` \| `end` |  |  |  |  |
 | `sides` | integer | count |  | >= 3, <= 64 | edge_polygon: sides |
-| `length` | number or string |  |  | > 0 | the line's / first side's / slot's length: a dimension (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `length` | number or string |  |  | > 0 | the line's / first side's / slot's length: a dimension (mm) |
 | `angle` | number | deg |  |  | its angle to the sketch x axis: a dimension (degrees) |
-| `width` | number or string |  |  | > 0 | rectangle / slot width (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `diameter` | number or string |  |  | > 0 | circle_2point: a diameter dimension (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `radius` | number or string |  |  | > 0 | tangent circle / arc: a radius dimension (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `width` | number or string |  |  | > 0 | rectangle / slot width (mm) |
+| `diameter` | number or string |  |  | > 0 | circle_2point: a diameter dimension (mm) |
+| `radius` | number or string |  |  | > 0 | tangent circle / arc: a radius dimension (mm) |
 | `rho` | number |  |  | >= 0.01, <= 0.99 | conic: 0.01 .. 0.99 (0.5 a parabola) |
 | `construction` | boolean |  | `false` |  | construction geometry (dashed) |
 

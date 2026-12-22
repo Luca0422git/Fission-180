@@ -59,7 +59,7 @@
     }
   ],
   "expect": {
-    "volume": 2867.64005,
+    "volume": 2867.24421,
     "bbox": [
       0,
       0,
@@ -71,7 +71,7 @@
     "solids": 1,
     "abs_tol": 0.001,
     "source": "baseline-freecad-1.1.4",
-    "note": "measured with FreeCAD 1.1.4 since 2026-12-18, when the rule's 2-bend corner relief (Round, 4 mm, Intersection) began to be cut into the folded part as Fusion does (before it was on the flat pattern only). Checked through the flat: the part without the relief (2893.71834 mm3 folded) laid flat from its inside face is 2837.53325; the 4 mm circle(s) where the bends' centre lines cross take 15.75761 (four corners) of it, leaving 2821.77564; the folded part with the relief laid flat from that face: 2821.77543. The folded volume itself is not hand-worked: the circle crosses the curved seams of the mitre. Before the relief, by hand: plate 1500 - strips 2 x 60 + 2 x 100 + the four 2 x 2 corners counted twice = 1196; four flanges 2 x 30 + 2 x 50 long at 11.356 per mm; each corner cuts both its flanges as in sheetmetal_edge_flange_miter",
+    "note": "measured with FreeCAD 1.1.4 since 2026-12-18, when the rule's 2-bend corner relief (Round, 4 mm, Intersection) began to be cut into the folded part as Fusion does (before it was on the flat pattern only). Checked through the flat: the part without the relief (2893.71834 mm3 folded) laid flat from its inside face is 2837.53325; the 4 mm circle(s) where the bends' centre lines cross take 15.75761 (four corners) of it, leaving 2821.77564; the folded part with the relief laid flat from that face: 2821.77543. The folded volume itself is not hand-worked: the circle crosses the curved seams of the mitre. Before the relief, by hand: plate 1500 - strips 2 x 60 + 2 x 100 + the four 2 x 2 corners counted twice = 1196; four flanges 2 x 30 + 2 x 50 long at 11.356 per mm; each corner cuts both its flanges as in sheetmetal_edge_flange_miter. Since 2026-12-22 the relief takes the plate's whole corner between the two bends' ends, not only the circle's part of it: by hand a triangle with legs 0.70711 (half the 1 mm gap's diagonal) = 0.25 mm2, of which the circle takes 0.15104 (a = sqrt(4 - 1.13097^2) - 1.13097 = 0.51854 along each bend: a^2 / 2 + the circle's segment 0.01660): 0.09896 mm3 a corner more, was 2867.64005 (a design saved then keeps it).",
     "rel_tol": 1e-06
   }
 }

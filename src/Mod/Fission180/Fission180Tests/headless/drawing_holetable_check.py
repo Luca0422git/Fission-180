@@ -21,7 +21,8 @@ import tempfile
 import FreeCAD as App
 
 from Fission180Tests.headless import drawing_holenote_check as notes
-from fission180 import drawing, drawing_annot, drawing_core, drawing_holetable, hole
+from Fission180Tests.headless.drawing_workshop_check import _Ai
+from fission180 import drawing, drawing_annot, drawing_core, drawing_holenote, drawing_holetable, hole
 
 _count = [0]
 DIA, DEPTH, CBORE = "\u2300", "\u21a7", "\u2334"
@@ -49,6 +50,48 @@ def _corner_anchor(view):
     return None
 
 
+def _covered():
+    """4 A plate 60 x 40 x 10 with a tapped blind hole from its top, made 15 thick over a sketch
+    that stays where it is: the Top view shows no hole, so its centre mark, its thread circle, its
+    tag, its row and its note go; 10 thick again, all are back (drawing workflows 2026-12-22: they stayed)."""
+    call = _Ai()
+    call("new_design", name="Covered")
+    call("create_sketch", plane="XY", geometry=[{"rect": [0, 0, 60, 40]}])
+    call("extrude", profile="Sketch1", distance=10)
+    call("create_sketch", plane="XY", offset=10, geometry=[{"circle": [15, 20, 2]}])
+    call("hole", sketch="Sketch2", tap_type="tapped", designation="M6x1", depth=8, tap_depth=6)
+    doc = list(App.listDocuments().values())[-1]
+    page = drawing.create_drawing(doc, drawing.design_bodies(doc), label="Covered")
+    view = drawing.add_base_view(page, drawing.design_bodies(doc), 150.0, 170.0, "Top", "Visible Edges", 1.0)
+    drawing.set_auto_marks(view, {"holes": True, "cuts": True, "extrudes": False})
+    notes._refresh(doc)
+    table = drawing_holetable.add_hole_table(page, view, None, (40.0, 120.0))
+    doc.recompute()
+    name, info = [e for e in drawing_annot.elements(view) if e[1]["kind"] == "circle"][0]
+    anchor = drawing_annot.make_anchor(view, name, info["center"])
+    note = drawing_holenote.add_note(page, view, anchor, (190.0, 200.0))
+
+    def seen():
+        prims = drawing_annot.prims_of(drawing_holetable.tags_of(table))
+        return (
+            len(_rows(table)),
+            len([p for p in prims if p[0] == "text"]),
+            "A1" in drawing_holetable.tags_of(table).Symbol,
+            len(drawing.auto_marks_of(view).get("marks", [])),
+            len(drawing_holenote.thread_circles(view)),
+            bool(note.Visibility),
+        )
+
+    _print(seen() == (1, 1, True, 1, 1, True), "a hole: row, tag, mark and thread", seen())
+    pad = [o for o in doc.Objects if o.TypeId == "PartDesign::Pad"][0]
+    for thick, want in ((15.0, (0, 0, False, 0, 0, False)), (10.0, (1, 1, True, 1, 1, True))):
+        pad.Length = thick
+        notes._refresh(doc)
+        notes._refresh(doc)
+        _print(seen() == want, "%g thick" % thick, seen())
+    App.closeDocument(doc.Name)
+
+
 def main():
     doc = App.newDocument("HoleTable")
     _plate, body, (a, _b, _c, _pocket, _points) = notes._design(doc)
@@ -60,14 +103,14 @@ def main():
     _print(origin is not None, "the plate's corner is a vertex of the view")
     table = drawing_holetable.add_hole_table(page, view, origin, (40.0, 120.0))
     doc.recompute()
-    thru = DIA + "6.60 THRU"
-    tapped = "M6x1 - 6H " + DEPTH + " 8.00  " + DIA + "5.00 " + DEPTH + " 12.00"
+    thru = DIA + "6.6 THRU"
+    tapped = "M6x1 - 6H " + DEPTH + " 8  " + DIA + "5 " + DEPTH + " 12"
     want = [
-        ("A1", "10.00", "40.00", DIA + "8.00 " + DEPTH + " 5.00"),
-        ("B1", "40.00", "40.00", tapped),
-        ("C1", "60.00", "35.00", thru + "  " + CBORE + " " + DIA + "11.00 " + DEPTH + " 6.50"),
-        ("D1", "20.00", "15.00", thru),
-        ("B2", "40.00", "10.00", tapped),
+        ("A1", "10", "40", DIA + "8 " + DEPTH + " 5"),
+        ("B1", "40", "40", tapped),
+        ("C1", "60", "35", thru + "  " + CBORE + " " + DIA + "11 " + DEPTH + " 6.5"),
+        ("D1", "20", "15", thru),
+        ("B2", "40", "10", tapped),
     ]
     _print(_rows(table) == want, "one row per hole, tagged by size", _rows(table))
     tags = drawing_holetable.tags_of(table)
@@ -97,17 +140,15 @@ def main():
     a.Diameter = 9.0
     hole.move_to(a, (25.0, 20.0))
     notes._refresh(doc)
-    row = [r for r in _rows(table) if r[3].startswith(DIA + "9.00")]
-    _print(
-        row == [("D1", "25.00", "20.00", DIA + "9.00 THRU")], "A moved and made 9 mm", _rows(table)
-    )
+    row = [r for r in _rows(table) if r[3].startswith(DIA + "9")]
+    _print(row == [("D1", "25", "20", DIA + "9 THRU")], "A moved and made 9 mm", _rows(table))
     folder = tempfile.mkdtemp(prefix="fission180_holetable_")
     from fission180 import drawing_export
 
     path = drawing_export.export_csv(table, os.path.join(folder, "holes.csv"))
     with open(path, encoding="utf-8-sig") as handle:
         text = handle.read()
-    _print("TAG,X,Y,SIZE" in text and "B2,40.00,10.00" in text, "Export CSV", text[:200])
+    _print("TAG,X,Y,SIZE" in text and "B2,40,10" in text, "Export CSV", text[:200])
     dxf = os.path.join(folder, "holes.dxf")
     drawing.export_dxf(page, dxf)
     with open(dxf, encoding="utf-8", errors="replace") as handle:
@@ -140,6 +181,7 @@ def main():
         gone,
     )
     App.closeDocument(doc.Name)
+    _covered()
     print("hole table check done %d" % _count[0], flush=True)
 
 

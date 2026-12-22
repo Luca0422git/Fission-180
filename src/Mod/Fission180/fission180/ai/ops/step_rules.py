@@ -62,11 +62,23 @@ golden model asks for them with a top-level "rules" (Fission180Tests/golden/runn
      its chain follows the curves joined to it round sharp corners too, as Fusion's Chain
      Selection does (curves.path_chain; the sweep is mitred there). Rules 7 and before stop at
      the first corner: only the curves that continue smoothly.
+  9  a closed loft (sf_loft, sf_surface loft) passes smoothly through its first profile, as
+     Fusion's does and as the dialogs build it (loft.py, smooth_close). Rules 8 and before
+     turn a corner there, as OpenCASCADE's loft does.
+  10 a sweep along a guide rail (sf_sweep) shorter than its path ends square to the path where
+     the rail ends (the dialog's Extent, Perpendicular to Path) unless "rail_extent" says
+     "full". Rules 9 and before go on to the path's end.
+  11 a base or contour flange (sf_flange) of a sketch on the Front plane goes to +Y, where an
+     extrude of that sketch goes and as the Flange dialog makes it (sheetmetal_flange.FRONT).
+     Rules 10 and before went along FreeCAD's normal of XZ, -Y.
+  12 a loft along one or two rails between profiles that turn (sf_loft), and every surface loft
+     along rails, is built with Fission 180's own skin: exact, where rules 11 and before fit
+     eight sections (up to 1 % off).
 
 Needs FreeCAD only inside the functions that measure.
 """
 
-RULES = 8  # what the AI tools' calls are built with
+RULES = 12  # what the AI tools' calls are built with
 AUTO_INTO = 2  # the first rules whose automatic operation looks at every shown body
 PICKED_INTO = 3  # the first rules whose given operation acts on the body it goes into
 OWN_COMPONENT = 4  # the first rules whose steps stay in the component they work in
@@ -74,6 +86,10 @@ KEEPS_AREAS = 5  # the first rules whose whole-sketch profile is the sketch's ar
 FRONT_AWAY = 6  # the first rules that count the Front plane Fusion's way (+Y)
 TOUCHED = 7  # the first rules whose extrude acts on the bodies it reaches
 CORNERS = 8  # the first rules whose sweep and pipe paths chain round sharp corners
+SMOOTH_CLOSE = 9  # the first rules whose closed lofts have no corner at the first profile
+SQUARE_END = 10  # the first rules whose rail sweeps end square where a shorter rail ends
+FINE_RAILS = 12  # the first rules whose lofts follow one or two rails exactly where they turn
+FLANGE_AWAY = 11  # the first rules whose flanges go to +Y from the Front plane
 
 
 def of(step):
@@ -102,6 +118,21 @@ def auto_into(step):
 def chains_corners(step):
     """True when a sweep's or pipe's path chains round sharp corners (rules >= 8)."""
     return of(step) >= CORNERS
+
+
+def closes_smoothly(step):
+    """True when a closed loft goes smoothly through its first profile (rules >= 9)."""
+    return of(step) >= SMOOTH_CLOSE
+
+
+def fine_rails(step):
+    """True when a loft follows one or two rails with Fission 180's own skin (rules >= 12)."""
+    return of(step) >= FINE_RAILS
+
+
+def rail_extent(step):
+    """Where a sweep along a guide rail ends when the step does not say (rules 10)."""
+    return "perpendicular" if of(step) >= SQUARE_END else "full"
 
 
 def keeps_areas(step):
@@ -229,6 +260,11 @@ def picked_body(found, home, options, step=None):
 def front(step):
     """True when the step counts the Front plane Fusion's way (rules >= 6)."""
     return of(step) >= FRONT_AWAY
+
+
+def flange_front(step):
+    """True when a flange of a sketch on the Front plane goes to +Y (rules >= 11)."""
+    return of(step) >= FLANGE_AWAY
 
 
 def offset_along(step, plane, offset):

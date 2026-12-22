@@ -11,22 +11,24 @@ Make a pipe along a path (Fusion's Pipe): path {"sketch": id, "curve": i} (get_s
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `path` (required) | object |  |  |  | {"sketch": id, "curve": i}, {"sketch": id, "edge": n} or {"edges": selector} |
 | `chain` | boolean |  | `true` |  | follow the curves joined to it, round corners too |
 | `section` | `circular` \| `square` \| `triangular` |  | `"circular"` |  |  |
-| `section_size` | number or string |  | `2` | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `section_size` | number or string |  | `2` | > 0 | mm |
 | `hollow` | boolean |  | `false` |  |  |
-| `thickness` | number or string |  | `0.5` | > 0 | wall (mm), hollow A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `distance` | number or string |  | `1` | >= 0, <= 1 | 0..1 of the path A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `thickness` | number or string |  | `0.5` | > 0 | wall (mm), hollow |
+| `distance` | number or string |  | `1` | >= 0, <= 1 | 0..1 of the path |
 | `operation` | `auto` \| `join` \| `cut` \| `intersect` \| `new_body` |  | `"auto"` |  | auto (default: what the dialog picks by itself: cut when more than half of it goes into shown bodies of any component, which it then cuts; join when it touches a body of the active component; else new_body), join, cut, intersect or new_body |
 | `expressions` | object |  |  |  | {field: formula}: a parameter or formula typed in a field (it keeps driving it) |
-| `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `name` | string |  |  |  | a descriptive name for the new body (several: numbered; no new body: the step): an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -56,7 +58,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Pipe. Its id is 'Pipe1'. Bodies now: Body1: 502.655 mm3, 4 x 40 x 4 mm.
+Done: AI: Pipe. Its id is 'Pipe1'. Bodies now: Body1: 502.655 mm3, 4 x 40 x 4 mm from (-2, 0, -2).
 ```
 
 ## More argument examples

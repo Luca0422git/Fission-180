@@ -6,7 +6,7 @@ Fusion: Browser: right-click a body > Rebuild with Timeline (AI)... (beyond Fusi
 
 ## What it does
 
-Start rebuilding a part that has no timeline as real, editable timeline steps (Auto Timeline): an imported STEP body, any solid body, or a mesh body (made into a solid first; an open or broken mesh, or one of more than 10,000 triangles, is refused; for a mesh ask the person first: a solid without a timeline is one convert_mesh call). Fission 180 freezes the part as the reference (drawn faint; never a body or a step), hides the original and makes a new empty body '<name> (rebuilt)' at its place, active: build the rebuild there with the normal tools. Then: describe_reference (the part's features and a plan of tool calls), build the plan step by step, compare_to_reference after every feature and fix what its verdict says, finish_rebuild when it says done. The recipe: docs_read recipes/reverse-engineer.md. One undo step. body: the id of the body (or of a step in it, of the mesh body, or of the component holding one body: what import_file answers).
+Start rebuilding a part that has no timeline as real, editable timeline steps (Auto Timeline): an imported STEP body, any solid body, or a mesh body (made into a solid first; an open or broken mesh, or one of more than 10,000 triangles whose faces cannot be fitted, is refused; for a mesh ask the person first: a solid without a timeline is one convert_mesh call). Fission 180 freezes the part as the reference (drawn faint; never a body or a step), hides the original and makes a new empty body '<name> (rebuilt)' at its place, active: build the rebuild there with the normal tools. Then: describe_reference (the part's features and a plan of tool calls), build the plan step by step, compare_to_reference after every feature and fix what its verdict says, finish_rebuild when it says done. The recipe: docs_read recipes/reverse-engineer.md. One undo step. body: the id of the body (or of a step in it, of the mesh body, or of the component holding one body: what import_file answers).
 
 ## Arguments
 
@@ -52,7 +52,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Start rebuild of Body001. Body1 is the reference now (id 'RebuildReference': frozen, drawn faint; 7 faces, 23497.35 mm3, 60 x 40 x 10 mm). The new empty body 'Body1 (rebuilt)' is active: build the rebuild there. Its id is 'Body002'. Next: describe_reference (the part's features and a plan of tool calls), build the plan step by step, compare_to_reference after every feature, finish_rebuild when it says done. Bodies now: Body1: 23497.3 mm3, 60 x 40 x 10 mm.
+Done: AI: Start rebuild of Body001. plate is the reference now (id 'RebuildReference': frozen, drawn faint; 7 faces, 23497.35 mm3, 60 x 40 x 10 mm). The new empty body 'plate (rebuilt)' is active: build the rebuild there. Its id is 'Body002'. Next: describe_reference (the part's features and a plan of tool calls), build the plan step by step, compare_to_reference after every feature, finish_rebuild when it says done. The body's size and place are as before.
 ```
 
 ## More argument examples

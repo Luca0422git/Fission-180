@@ -71,7 +71,7 @@ NEED_WORDS = {
     "reference": "a rebuild going on (start_rebuild)",
 }
 # Tools that change the open designs rather than a design's history: no undo step.
-NOT_UNDO_STEPS = ("new_design", "close_design", "undo", "redo")
+NOT_UNDO_STEPS = ("new_design", "design_units", "close_design", "undo", "redo")
 # Tools that change only what is shown or which body is active: neither is recorded, so they
 # make no undo step and an `undo` after them takes back the step before.
 VIEW_STATE_ONLY = ("show_hide", "activate")
@@ -208,9 +208,11 @@ def _argument_rows(schema, base):
                 _unit(key.split(".")[-1], node),
                 default,
                 _cell(_limits(node)),
-                _cell(node.get("description", ""), base),
+                _cell(kit.without_unit_text(node.get("description")), base),
             )
         )
+    if any(kit.LENGTH_TEXT.strip() in (node.get("description") or "") for _key, node, _r in rows):
+        lines = [kit.LENGTH_ONCE, ""] + lines
     return lines if rows else ["No arguments."]
 
 
@@ -383,8 +385,9 @@ def _answer_block(answer):
 def _answer_words(entry, examples):
     if entry["kind"] == "steps":
         return [
-            "On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid "
-            "body's volume in mm3 and size in mm>.` (some steps report no id); then `These "
+            "On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each "
+            "solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no "
+            "id; `are as before` when no body changed), then where it is; `These "
             "steps now fail: ...` when the change broke later steps, and `Warning: no solid "
             "changed ...` when it changed no solid at all. On failure nothing changes and the "
             "answer is `Not done (<undo title>): <the reason>`."

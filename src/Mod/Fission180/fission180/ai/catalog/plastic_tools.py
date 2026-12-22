@@ -49,8 +49,8 @@ def _copy(args, keys, into):
 # -- Assign Plastic Rule ---------------------------------------------------------------------------
 _RULE_VALUE = {
     "type": ["number", "string"],
-    "description": "a number (mm or degrees, a percentage for thickness_variation), or an "
-    "expression in Thickness for a length",
+    "description": "a number (mm or degrees, a percentage for thickness_variation); a "
+    "length also takes an expression in Thickness or a parameter (the rule then follows it)",
 }
 _PLASTIC_FIELDS = obj(
     {
@@ -73,7 +73,7 @@ define(
     "Assign plastic rule",
     "plastic",
     "PLASTIC > SETUP > Assign Plastic Rule / Manage Plastic Rules",
-    "Assign a plastic rule to the design (Fusion's Assign Plastic Rule): the wall thickness, "
+    "Assign a plastic rule to a component (Fusion's Assign Plastic Rule): the wall thickness, "
     "draft, radii, clearance and limits that Boss, Snap Fit, Lip, Rest and Design Advice "
     "start from, and the material the bodies get. rule: a library rule (%s) or one of the "
     "design's (a library rule is copied into the design). set: change the design's copy "
@@ -81,8 +81,19 @@ define(
     "reveal_height, clearance, minimum_thickness, maximum_thickness, thickness_variation (%%), "
     "minimum_draft_angle, knife_edge_threshold; lengths in mm or text in Thickness "
     '("Thickness / 2"). Bosses, snap fits, lips and rests whose sizes follow the rule '
-    "update. Answers the rule's values." % ", ".join(LIBRARY_RULES),
-    schema({"rule": string("the rule's name"), "set": _PLASTIC_FIELDS}, ["rule"]),
+    "update. component: who gets it (default the active component; the design itself is "
+    '"design"; "all": the design and every component). A component does not take over the '
+    "rule of the design it is in: give the lid's component its own, or use all, else its "
+    "sizes come from the default rule and its material stays unset. Answers the rule's values "
+    "and which components have a rule." % ", ".join(LIBRARY_RULES),
+    schema(
+        {
+            "rule": string("the rule's name"),
+            "set": _PLASTIC_FIELDS,
+            "component": string('a component, "design" or "all" (default: the active one)'),
+        },
+        ["rule"],
+    ),
     ops=["sf_plastic_rule"],
     own_id=False,
     title_fn=lambda a: "AI: Plastic rule %s" % a.get("rule", ""),
@@ -92,6 +103,7 @@ define(
             {"rule": "ABS 2 mm", "set": {"thickness": 2.5, "clearance": 0.15}},
             "ABS with 2.5 mm walls and 0.15 mm clearance",
         ),
+        example({"rule": "ABS 2 mm", "component": "all"}, "the box and its lid, both in ABS"),
     ],
 )
 
@@ -201,7 +213,8 @@ define(
     "plastic",
     "PLASTIC > CREATE > Boss",
     "Fusion's Boss: screw bosses joining two halves of a plastic part (an enclosure and its "
-    "lid). points: [[x, y], ...] the boss centres in a sketch on plane (XY | XZ | YZ) moved "
+    "lid). Posts or standoffs in one part (a cover, a tray) are no boss: circles in one sketch, "
+    "extrude (operation join, to the wall's face), then hole. points: [[x, y], ...] the boss centres in a sketch on plane (XY | XZ | YZ) moved "
     "offset mm along its normal: put it on the parting plane between the halves. Side 1 (the "
     "head side, the screw head's counterbored hole, through) grows along the sketch's own "
     "normal (get_sketch; -Y on XZ, as in the dialog), "
@@ -339,7 +352,7 @@ def _extra_snap(args, problems):
 
 
 def _steps_snap(a, sid):
-    step = _copy(a, ("plane", "offset", "points"), {"op": "sf_snap_fit", "id": sid})
+    step = _copy(a, ("plane", "offset", "points"), {"op": "sf_snap_fit", "id": sid, "stay": True})
     if "hook_body" in a:
         step["hook"] = a["hook_body"]
     if "groove_body" in a:
@@ -435,11 +448,18 @@ _LIP_OPTIONS = (
 
 
 def _steps_lip(a, sid):
-    step = _copy(a, ("edges", "of", "mate"), {"op": "sf_lip", "id": sid})
+    step = _copy(a, ("edges", "rim", "face", "of", "mate"), {"op": "sf_lip", "id": sid, "stay": True})
     options = _copy(a, _LIP_OPTIONS, {})
     if options:
         step["options"] = options
     return [step]
+
+
+def _extra_lip(args, problems):
+    if ("edges" in args) == ("rim" in args):
+        problems.append("give edges (the rim's edges) or rim (inner or outer), one of them")
+    if "face" in args and "rim" not in args:
+        problems.append("face goes with rim (it picks the flat rim face)")
 
 
 define(
@@ -448,17 +468,22 @@ define(
     "plastic",
     "PLASTIC > CREATE > Lip",
     "Fusion's Lip (Lip, Groove or Lip And Groove): a lip on the rim of one half of a plastic "
-    "part and the matching groove in the other half, so the two locate and seal. edges: the "
-    "rim's edges (a closed or open chain of edges round the flat parting face, on the body of "
-    "of: a step id, default the active body); type lip_and_groove (default: the lip here, the "
+    "part and the matching groove in the other half, so the two locate and seal. rim: inner or "
+    "outer, the whole inside or outside outline of the rim in one go (the flat face where the "
+    "two halves meet, or the one face picks), the lip stands along it; or edges: the rim's "
+    "edges (a closed or open chain round the flat parting face). of: the body they are on (a "
+    "step id, default the active body, which stays active); type lip_and_groove (default: the lip here, the "
     "groove in the touching body, mate: a step of that body, default found) | lip | groove; "
     "swap (the groove here, the lip on the mate); guide pull (the rim face's normal, default) "
     "| face. lip_width, lip_height, groove_width, groove_depth, clearance, clearance_height, "
     "inner_draft / outer_draft (degrees), tip_radius, root_radius (mm). " + RULE_HELP,
     schema(
         {
-            "edges": kit.selector("the rim's edges", "edges"),
-            "of": step_id("the body the edges are on (a step in it)"),
+            "rim": enum(["inner", "outer"], "the rim's whole inside / outside outline"),
+            "face": kit.selector("with rim: the flat rim face (default: the one that meets "
+                                 "the other half)", "faces"),
+            "edges": kit.selector("instead of rim: the rim's edges", "edges"),
+            "of": step_id("the body the rim is on (a step in it)"),
             "mate": step_id("lip_and_groove: the touching body (a step in it)"),
             "type": enum(["lip_and_groove", "lip", "groove"], default="lip_and_groove"),
             "guide": enum(["pull", "face"], default="pull"),
@@ -474,11 +499,12 @@ define(
             "tip_radius": number("mm", minimum=0),
             "root_radius": number("mm", minimum=0),
         },
-        ["edges"],
+        [],
     ),
     ops=["sf_lip"],
     steps=_steps_lip,
-    selectors={"edges": "edges"},
+    extra=_extra_lip,
+    selectors={"edges": "edges", "face": "faces"},
     needs=("solid",),
     id_base="Lip",
     title_fn=lambda a: "AI: Lip (%s)" % a.get("type", "lip_and_groove"),
@@ -491,7 +517,11 @@ define(
                 "lip_height": 1,
             },
             "a 1 x 1 mm lip on the round top rim of a cylinder",
-        )
+        ),
+        example(
+            {"rim": "inner", "of": "Shell1", "mate": "Shell2"},
+            "a lip along the inside of the base's rim, its groove in the lid resting on it",
+        ),
     ],
 )
 
@@ -507,7 +537,8 @@ define(
     "their plastic rule and say where: walls too thin or too thick (thickness), thickness "
     "that varies too much (variation), faces with too little draft for the pull direction "
     "(draft), knife edges (knife) and undercuts (undercut). bodies: step ids (default: the "
-    "visible bodies of components with a plastic rule, else every visible solid body); "
+    "visible bodies of components with a plastic rule, else every visible solid body; the "
+    "ones left out are named); "
     "pull: [x, y, z] the mould's pull direction (default +Z), flip: the other way; checks: "
     "which checks (default all). Answers per body the rule, how many faces / edges each "
     "check found, and the issues (face or edge, with a ref selector, its centre and the "

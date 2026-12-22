@@ -23,6 +23,7 @@ An affine transform is a tuple (a, b, c, d, e, f): x' = a x + b y + e, y' = c x 
 """
 
 import math
+import re
 
 TYPE_TEXT = "text"
 TYPE_PATH = "path"
@@ -130,6 +131,7 @@ def evaluate(expr, lookup=None):
             except KeyError:
                 pass
         return expr
+    expr = _choices(expr, lookup)
     tokens = _tokens(expr)
     if not tokens:
         return ""
@@ -160,6 +162,130 @@ def evaluate(expr, lookup=None):
     if want_term:
         raise TextError("A + needs text or a parameter on both sides.")
     return "".join(parts)
+
+
+_IF = re.compile(r"if\s*\(")
+_EQUAL = re.compile(r"==|!=|<>|=")
+
+
+def _choices(expr, lookup):
+    """`expr` with each if(condition; text; text) outside quotes put as the text it gives, quoted
+    (Autodesk's API help on text parameters: if (Length < 20 mm; 'Short'; 'Long')). A condition
+    on numbers is lookup.test's (parameters_text), one with a quote compares two texts."""
+    i = 0
+    while i < len(expr):
+        if expr[i] in QUOTES:
+            i = _after_quote(expr, i)
+            continue
+        found = _IF.match(expr, i)
+        if found is None:
+            word = re.compile(r"\w+").match(expr, i)
+            i = word.end() if word else i + 1
+            continue
+        parts, end = _arguments(expr, found.end())
+        if len(parts) != 3:
+            raise TextError("if is written like this: if(Width > 30 mm; 'wide'; 'narrow').")
+        chosen = parts[1] if _holds(parts[0], lookup) else parts[2]
+        said = literal(evaluate(chosen.strip(), lookup))
+        expr = expr[:i] + said + expr[end:]
+        i += len(said)
+    return expr
+
+
+def _after_quote(expr, i):
+    i += 1
+    while i < len(expr) and expr[i] not in QUOTES:
+        i += 2 if expr[i] == "\\" else 1
+    return i + 1
+
+
+def _arguments(expr, i):
+    """([the pieces between ; from `i`], the place after the closing bracket)."""
+    parts, depth, start = [], 0, i
+    while i < len(expr):
+        ch = expr[i]
+        if ch in QUOTES:
+            i = _after_quote(expr, i)
+            continue
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            if depth == 0:
+                return parts + [expr[start:i]], i + 1
+            depth -= 1
+        elif ch == ";" and depth == 0:
+            parts.append(expr[start:i])
+            start = i + 1
+        i += 1
+    raise TextError("A bracket is not closed: if(Width > 30 mm; 'wide'; 'narrow').")
+
+
+def _holds(condition, lookup):
+    if is_expression(condition):
+        i = 0
+        while i < len(condition):
+            if condition[i] in QUOTES:
+                i = _after_quote(condition, i)
+                continue
+            sign = _EQUAL.match(condition, i)
+            if sign:
+                same = evaluate(condition[:i].strip(), lookup) == evaluate(
+                    condition[sign.end() :].strip(), lookup
+                )
+                return same if sign.group() in ("=", "==") else not same
+            i += 1
+        raise TextError("A condition compares two things, for example Material == 'Steel'.")
+    test = getattr(lookup, "test", None)
+    if test is None:
+        raise TextError("The condition '%s' cannot be worked out here." % condition.strip())
+    return test(condition.strip())
+
+
+def _name_spans(expr):
+    """[(start, end)] of the names outside quotes in the Text box form `expr`."""
+    found, i = [], 0
+    while i < len(expr):
+        ch = expr[i]
+        if ch in QUOTES:
+            i += 1
+            while i < len(expr) and expr[i] not in QUOTES:
+                i += 2 if expr[i] == "\\" else 1
+            i += 1
+        elif ch.isalpha() or ch == "_":
+            j = i
+            while j < len(expr) and (expr[j].isalnum() or expr[j] in "_."):
+                j += 1
+            if not expr[j:].lstrip().startswith("("):  # (if and the functions are no names)
+                found.append((i, j))
+            i = j
+        else:
+            i += 1
+    return found
+
+
+QUOTES = "'\u2018\u2019"
+
+
+def names_in(expr, known=None):
+    """The parameter names a Text box uses. Without a quote it is one only when the whole box is a
+    name (in `known`, when given: LUCA is a text until there is a parameter LUCA)."""
+    expr = expr or ""
+    if is_expression(expr):
+        return {expr[a:b].split("Parameters.", 1)[-1] for a, b in _name_spans(expr)}
+    name = expr.strip().split("Parameters.", 1)[-1]
+    return {name} if name and known is not None and name in known else set()
+
+
+def rename(expr, old, new):
+    """`expr` with the parameter `old` called `new`; what is in quotes stays."""
+    expr = expr or ""
+    if not is_expression(expr):
+        return new if expr.strip() == old else expr
+    for a, b in reversed(_name_spans(expr)):
+        word = expr[a:b]
+        if word.split("Parameters.", 1)[-1] == old:
+            expr = expr[:a] + word[: len(word) - len(old)] + new + expr[b:]
+    return expr
 
 
 def literal(text):

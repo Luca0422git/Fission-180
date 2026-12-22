@@ -738,6 +738,15 @@ def update_derive(master):
     return False
 
 
+def find_source(master):
+    """Right-click a Derive whose source is not found > Find Design."""
+    from . import find_design_ui
+
+    if not commands.finish_open_dialog():
+        return None
+    return find_design_ui.offer(master.Document, always=True, only=master)
+
+
 def break_derive_link(master):
     try:
         if master.LinkBroken:
@@ -999,6 +1008,11 @@ MENU_EXTRAS = {
             "Update Derive",
             update_derive,
             lambda obj: not obj.LinkBroken and derive.state(obj, refresh=False) == core.NEWER,
+        ),
+        (
+            "Find Design",
+            find_source,
+            lambda obj: not obj.LinkBroken and derive.state(obj, refresh=False) == core.MISSING,
         ),
         ("Break Link", break_derive_link, lambda obj: not obj.LinkBroken),
     ]

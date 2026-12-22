@@ -223,6 +223,8 @@ def retie(doc, todo, mapping):
     from . import joints
 
     changed = set()
+    # (a joint between the occurrence that goes and the heir went with the first: drop_ties)
+    todo = [entry for entry in todo if _alive(entry[0])]
     # (where each side's joint origin stood on the old body, before a reference changes)
     stood = [App.Placement(t[0].Placement1 if t[1] == 0 else t[0].Placement2) for t in todo]
     for entry, own in zip(todo, stood):

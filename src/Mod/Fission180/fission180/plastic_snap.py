@@ -24,7 +24,7 @@ import FreeCAD as App
 
 from . import bodies, log, modify_bodies, plastic
 from . import plastic_snap_core as core
-from . import merge_faces
+from . import merge_faces, plastic_walls
 
 V = App.Vector
 FP_TYPE = "PartDesign::FeaturePython"
@@ -232,16 +232,19 @@ def ray_hit(shape, origin, direction, far=FAR):
     return best
 
 
-def hook_solid(origin, axes, options, base_len, margin):
+def hook_solid(origin, axes, options, base_len, margin, block=None):
     """The hook of one snap fit (design coordinates): the base block from `base_len` behind
-    the parting plane (plus `margin` into the body), the beam and the catch."""
+    the parting plane (plus `margin` into the body; `block`: cut to a sloped or curved wall
+    already), the beam and the catch."""
     import Part
 
     o = options
     parts = []
     x0, x1, y0, y1 = core.base_footprint(o)
     back = base_len + margin
-    if back > 1e-6:
+    if block is not None:
+        parts.append(block)
+    elif back > 1e-6:
         parts.append(local_box(origin, axes, (x0, x1, y0, y1, -back, 0.0)))
     root, tip = core.beam_sections(o)
     wires = [Part.makePolygon([V(*p) for p in sec + [sec[0]]]) for sec in (root, tip)]
@@ -288,15 +291,86 @@ def _root_edges(shape, origin, axes, options, base_len):
     return found
 
 
-def fillet_roots(shape, hooks, options):
+def base_on_wall(shape, origin, axes, options, base_len, margin):
+    """The base block cut to the wall it runs to (To Next) where that wall is sloped or
+    curved, or None on one square to the hook (the block then ends flat in it): a flat end
+    hung in the air on one side and came out through the wall on the other."""
+    if options["extent"] != "to_next" or base_len < 1e-3 or margin < 1e-6:
+        return None
+    import Part
+
+    ex, ey, ez = axes
+    down = ez * -1.0
+    x0, x1, y0, y1 = core.base_footprint(options)
+    centre = origin + ex * (0.5 * (x0 + x1))
+
+    def build(end):
+        return local_box(origin, axes, (x0, x1, y0, y1, -end, 0.0))
+
+    def foot(end):
+        points = [
+            origin + ex * x + ey * y + down * end
+            for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))
+        ]
+        return Part.Face(Part.makePolygon(points + [points[0]]))
+
+    hit = ray_hit(shape, centre, down)
+    if hit is None:
+        return None
+    block, end = plastic_walls.grown(
+        shape,
+        build,
+        foot,
+        base_len + margin,
+        centre,
+        down,
+        (hit[0], hit[0] + hit[1]),
+        centre + down * (0.5 * min(base_len, 0.01)),
+    )
+    return block if end is not None else None
+
+
+def _wall_edges(shape, old, origin, axes, options):
+    """_root_edges on a sloped or curved wall: the edges of the hook's base on the inside of
+    the part `old` it was joined to."""
+    import Part
+
+    ex, ey, ez = axes
+    t = options["thickness"]
+    w = options["width"] / 2.0
+    tol = 1e-4 + 1e-6 * t
+    found = {"front": [], "other": []}
+    for edge in shape.Edges:
+        span = edge.LastParameter - edge.FirstParameter
+        points = [edge.valueAt(edge.FirstParameter + k * span) for k in (0.0, 0.5, 1.0)]
+        local = [((p - origin).dot(ex), (p - origin).dot(ey), (p - origin).dot(ez)) for p in points]
+        if any(z > -1e-3 for _x, _y, z in local):
+            continue
+        if any(x < -t - tol or x > tol or abs(y) > w + tol for x, y, _z in local):
+            continue
+        front = all(abs(x) < tol for x, _y, _z in local)
+        back = all(abs(x + t) < tol for x, _y, _z in local)
+        side = all(abs(abs(y) - w) < tol for _x, y, _z in local)
+        if not (front or back or side):
+            continue
+        if old.distToShape(Part.Vertex(points[1]))[0] > 1e-4:
+            continue
+        found["front" if front else "other"].append(edge)
+    return found
+
+
+def fillet_roots(shape, hooks, options, old=None):
     """The base fillet on every hook's root edges (all round; else away from the catch
     side). Returns (shape, note)."""
     r = options["fillet"]
     if r <= 1e-6:
         return shape, ""
     edges_all, edges_back = [], []
-    for origin, axes, base_len in hooks:
-        found = _root_edges(shape, origin, axes, options, base_len)
+    for origin, axes, base_len, on_wall in hooks:
+        if on_wall:
+            found = _wall_edges(shape, old, origin, axes, options)
+        else:
+            found = _root_edges(shape, origin, axes, options, base_len)
         edges_all += found["front"] + found["other"]
         edges_back += found["other"]
     for edges in (edges_all, edges_back):
@@ -318,6 +392,46 @@ def groove_tool(origin, axes, options):
 def loop_solid(origin, axes, options, reach):
     frame_box, opening = core.loop_boxes(options, reach)
     return local_box(origin, axes, frame_box).cut(local_box(origin, axes, opening))
+
+
+def loop_on_floor(shape, origin, axes, options, reach):
+    """loop_solid down to the floor under it, also where that floor is sloped or curved: the
+    loop then goes on through it, its part inside and below the floor taken off."""
+    ez = axes[2]
+    frame_box, opening = core.loop_boxes(options, reach)
+    x0, x1, y0, y1, _z0, z1 = frame_box
+    loop = loop_solid(origin, axes, options, reach)
+    if abs(z1 - reach) > 1e-6:
+        return loop  # (no floor under it that far down)
+    import Part
+
+    foot = Part.Face(
+        Part.makePolygon(
+            [
+                origin + axes[0] * x + axes[1] * y + ez * z1
+                for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0))
+            ]
+        )
+    )
+    middle = origin + axes[0] * (0.5 * (x0 + x1))
+    start_z = core.ledge_z(options) - 0.5 * options["loop_thickness"]
+    hit = ray_hit(shape, middle + ez * start_z, ez)
+    if hit is None:
+        return loop
+    hit = (start_z + hit[0], start_z + hit[0] + hit[1])
+    end = plastic_walls.deep_enough(shape, lambda s: foot_at(foot, ez, s - z1), z1, middle, ez, hit)
+    if end is None:
+        return loop
+    piece = plastic_walls.cut_to_wall(
+        shape, loop_solid(origin, axes, options, end), middle + ez * start_z
+    )
+    return piece if piece is not None else loop
+
+
+def foot_at(foot, direction, distance):
+    moved = foot.copy()
+    moved.translate(direction * distance)
+    return moved
 
 
 def loop_reach(origin, axes, options, shape):
@@ -404,9 +518,21 @@ def rule_of(body):
         return None
 
 
+def assigned_rule(body):
+    """The rule the body's component has, or None. A finished step follows only that one: with
+    none assigned it followed the default rule of whoever opened the design, and changed shape
+    when another was set as default (2026-12-22; Boss and Rest did not)."""
+    try:
+        return plastic.rule_for_body(body, fallback=False)
+    except Exception:
+        return None
+
+
 def current_options(obj):
     """The feature's options with the rule-linked values from its component's rule."""
-    return core.follow_rule(options_of(obj), rule_of(bodies.body_of(obj)))
+    options = options_of(obj)
+    rule = assigned_rule(bodies.body_of(obj))
+    return options if rule is None else core.follow_rule(options, rule)
 
 
 def _note(obj, text):
@@ -414,7 +540,9 @@ def _note(obj, text):
         if WARNING not in obj.PropertiesList:
             if not text:
                 return
-            obj.addProperty("App::PropertyString", WARNING, "Fission180", "Timeline warning", 4 | 16)
+            obj.addProperty(
+                "App::PropertyString", WARNING, "Fission180", "Timeline warning", 4 | 16
+            )
         if getattr(obj, WARNING) != text:
             setattr(obj, WARNING, text)
     except Exception:
@@ -567,8 +695,9 @@ def build_hooks(obj, options, base):
             skipped.append(k)
             first_error = first_error or exc
             continue
-        tools.append(hook_solid(origin, axes, options, base_len, margin))
-        hooks.append((origin, axes, base_len))
+        block = base_on_wall(shape, origin, axes, options, base_len, margin)
+        tools.append(hook_solid(origin, axes, options, base_len, margin, block))
+        hooks.append((origin, axes, base_len, block is not None))
     _set_skipped(obj, skipped)
     if not tools:
         raise first_error
@@ -579,7 +708,7 @@ def build_hooks(obj, options, base):
         result = merge_faces.refined(result)
     except Exception:
         pass
-    result, note = fillet_roots(result, hooks, options)
+    result, note = fillet_roots(result, hooks, options, shape)
     if not result.Solids:
         raise SnapError("The hooks could not be joined to the part.")
     if len(result.Solids) > len(shape.Solids):
@@ -688,13 +817,14 @@ def other_side(lead, options, shape):
             if reach is None:
                 missed += 1
                 continue
-            result = result.fuse(loop_solid(origin, axes, options, reach))
+            result = result.fuse(loop_on_floor(shape, origin, axes, options, reach))
         else:
             tool = groove_tool(origin, axes, options)
             if tool.common(shape).Volume < 1e-9:
                 missed += 1
                 continue
             result = result.cut(tool)
+    result = room_for_fillets(lead, placed, options, result)
     try:
         result = merge_faces.refined(result)
     except Exception:
@@ -717,6 +847,55 @@ def other_side(lead, options, shape):
 
 
 CLASH = 1e-3  # mm3: less is the two touching
+
+
+def room_for_fillets(lead, placed, options, shape):
+    """`shape` (the other body) with a round taken off its rim where a hook's base fillet
+    would stand in it, the clearance kept, as the Lip does with its Root Radius: the default
+    snap fit stood 1 mm deep in the top of the wall it runs along, so the two parts could not
+    close (2026-12-22)."""
+    if not options["hook"] or options["fillet"] <= 1e-6:
+        return shape
+    try:
+        base = bodies.global_shape(lead.BaseFeature)
+        hooks = bodies.global_shape(lead)
+    except Exception:
+        return shape
+    result = shape
+    for k, (origin, axes) in placed:
+        try:
+            base_len = hook_base(base, origin, axes, options, k)[0]
+            if base_len >= options["fillet"]:
+                continue  # (the fillet stays behind the parting plane)
+            room = fillet_room(origin, axes, options, base_len)
+            if hooks.common(room).common(result).Volume > CLASH:
+                result = result.cut(room)
+        except Exception as exc:
+            log("snap fit: no room made for a base fillet: %s" % exc)
+    return result
+
+
+def fillet_room(origin, axes, options, base_len):
+    """The room the base fillet of a hook needs round its root, a clearance bigger."""
+    r = options["fillet"]
+    c = options["clearance"]
+    x0, x1, y0, y1 = core.base_footprint(options)
+    foot = local_box(origin, axes, (x0, x1, y0, y1, -base_len - r, -base_len + 2.0 * r))
+    x0, x1, y0, y1 = x0 - c, x1 + c, y0 - c, y1 + c
+    wide = 3.0 * r + 1.0
+    plate = (x0 - wide, x1 + wide, y0 - wide, y1 + wide, -base_len - wide, -base_len)
+    column = local_box(origin, axes, (x0, x1, y0, y1, -base_len - r, -base_len + wide))
+    joined = local_box(origin, axes, plate).fuse(column)
+    ez = axes[2]
+    roots = []
+    for edge in joined.Edges:
+        if edge.Length > max(x1 - x0, y1 - y0) + 1e-6:
+            continue
+        if all(abs((v.Point - origin).dot(ez) + base_len) < 1e-6 for v in edge.Vertexes):
+            roots.append(edge)
+    rounded = joined.makeFillet(r, roots)
+    above = local_box(origin, axes, (x0, x1, y0, y1, -base_len + r, -base_len + wide + 1.0))
+    return rounded.cut([local_box(origin, axes, plate), above, foot])
 
 
 def hooks_into(placed, options, shape):

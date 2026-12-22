@@ -15,16 +15,19 @@ docs/fission180/parity/joints.md.
   ping-pong) with a speed; kept in the browser's Motion Studies folder.
 """
 
+import json
 import time
 
 import FreeCAD as App
 
-from . import commands, hole_common, joints, joints_drag, joints_ui, log, motion_core
+from . import design_units
+from . import commands, contact, hole_common, joints, joints_drag, joints_ui, log, motion_core
 from . import preview, ui_icon_path, warn
 from .bodies_panel import edit as _edit, start as _start
 from .compat import QtCore, QtWidgets
 from .joints_ui import NeedsPick, _JointsPanel, attach_views
 from .taskui import DistanceField
+from .number_box import NumberBox, WholeBox
 
 PLAY_MS = 40
 # Save Video: the file chosen (a test answers here instead of Qt's file dialog:
@@ -88,19 +91,26 @@ GRAPH_COLOURS = ("#4fa8f0", "#f0a04f", "#6fd08c", "#e06f9a", "#b08cf0", "#d8d060
 class StudyGraph(QtWidgets.QWidget):
     """Fusion's Motion Study graph: each joint's value drawn as a line over the steps 0 to
     100, a dot at each key point, the playhead as a vertical line. A click on a joint's
-    line picks that joint and that step (the dialog then takes the value typed)."""
+    line picks that joint and that step (the dialog then takes the value typed). A dot is
+    dragged to another step and value; a right-click on it deletes it.
+    `on_move(joint name, step, new step, value)` answers the step it got."""
 
     MARGIN = 10
 
-    def __init__(self, on_click):
+    def __init__(self, on_click, on_move=None, on_delete=None):
         super().__init__()
         self.setObjectName("Fission180Study_graph")
         self.setMinimumHeight(120)
         self.setToolTip(
             "Click a joint's line at a step, type its value there and press Enter (a key "
-            "point); the line shows the joint's value over the steps"
+            "point); the line shows the joint's value over the steps. Drag a point to move it, "
+            "right-click it to delete it"
         )
         self.on_click = on_click
+        self.on_move = on_move
+        self.on_delete = on_delete
+        self.held = None  # the point under the pressed button: see mousePressEvent
+        self.setMouseTracking(True)
         self.lanes = []  # [(joint name, label, [[step, value], ...])]
         self.playhead = 0.0
 
@@ -131,6 +141,19 @@ class StudyGraph(QtWidgets.QWidget):
             if event.button() != QtCore.Qt.LeftButton or not self.lanes:
                 return
             pos = event.pos()
+            point = self._point_at(pos)
+            if point is not None:  # a dot: picked now, dragged if the mouse moves
+                name, step = point
+                keys = dict((n, k) for n, _l, k in self.lanes)[name]
+                self.held = {
+                    "name": name,
+                    "step": step,
+                    "range": motion_core.graph_range(keys),  # (kept: the line must not run off)
+                    "from": pos,
+                    "moved": False,
+                }
+                self.on_click(name, int(step))
+                return
             step = motion_core.graph_step(pos.x(), self.width(), self.MARGIN)
             index = motion_core.graph_lane(
                 [keys for _n, _l, keys in self.lanes], step, pos.y(), self.height(), self.MARGIN
@@ -139,6 +162,61 @@ class StudyGraph(QtWidgets.QWidget):
                 self.on_click(self.lanes[index][0], step)
         except Exception as exc:
             warn("Motion Study graph: %s" % exc)
+
+    def _point_at(self, pos):
+        """(joint name, step) of the dot under a pixel, or None."""
+        found = motion_core.graph_point(
+            [keys for _n, _l, keys in self.lanes],
+            pos.x(),
+            pos.y(),
+            self.width(),
+            self.height(),
+            self.MARGIN,
+        )
+        return None if found is None else (self.lanes[found[0]][0], found[1])
+
+    def mouseMoveEvent(self, event):
+        try:
+            pos, held = event.pos(), self.held
+            if held is None or not event.buttons() & QtCore.Qt.LeftButton:
+                over = self._point_at(pos) is not None
+                self.setCursor(QtCore.Qt.OpenHandCursor if over else QtCore.Qt.ArrowCursor)
+                return
+            if not held["moved"] and (pos - held["from"]).manhattanLength() < 3:
+                return
+            held["moved"] = True
+            self.setCursor(QtCore.Qt.ClosedHandCursor)
+            step = motion_core.graph_step(pos.x(), self.width(), self.MARGIN)
+            low, high = held["range"]
+            # (past the edge the graph goes on: a drag there gives values beyond the range)
+            value = motion_core.graph_value(pos.y(), low, high, self.height(), self.MARGIN)
+            if self.on_move is not None:
+                held["step"] = self.on_move(held["name"], held["step"], step, value)
+        except Exception as exc:
+            warn("Motion Study graph: %s" % exc)
+
+    def mouseReleaseEvent(self, event):
+        self.held = None
+        self.update()
+
+    def contextMenuEvent(self, event):
+        try:
+            point = self._point_at(event.pos())
+            if point is None or self.on_delete is None:
+                return
+            menu = QtWidgets.QMenu(self)
+            action = menu.addAction("Delete Point")
+            action.triggered.connect(lambda *_: self.on_delete(*point))
+            menu.popup(event.globalPos())
+        except Exception as exc:
+            warn("Motion Study graph: %s" % exc)
+
+    def _range(self, name, keys):
+        """The values the graph spans for a joint: while its point is dragged, those from
+        before the drag (the scale must not run away under the mouse)."""
+        if self.held is not None and self.held["name"] == name:
+            return self.held["range"]
+        return motion_core.graph_range(keys)
 
     def paintEvent(self, _event):
         from .compat import QtGui
@@ -154,15 +232,15 @@ class StudyGraph(QtWidgets.QWidget):
                 x = int(round(motion_core.graph_x(step, w, m)))
                 painter.drawLine(x, m, x, h - m)
             painter.drawLine(m, h - m, w - m, h - m)
-            for index, (_name, label, keys) in enumerate(self.lanes):
+            for index, (name, label, keys) in enumerate(self.lanes):
                 colour = QtGui.QColor(GRAPH_COLOURS[index % len(GRAPH_COLOURS)])
-                line = motion_core.graph_line(keys, w, h, m)
+                low, high = self._range(name, keys)
+                line = motion_core.graph_line(keys, w, h, m, span=(low, high))
                 pen = QtGui.QPen(colour)
                 pen.setWidthF(2.0)
                 painter.setPen(pen)
                 for a, b in zip(line, line[1:]):
                     painter.drawLine(QtCore.QPointF(*a), QtCore.QPointF(*b))
-                low, high = motion_core.graph_range(keys)
                 painter.setBrush(colour)
                 for step, value in keys:
                     centre = QtCore.QPointF(
@@ -802,6 +880,7 @@ class MotionStudyPanel(_JointsPanel):
         self.data = joints.study_data(feature)
         self.playing = False
         self.play_started = 0.0
+        self.run = self.run_of = None  # contact.StudyRun, and the points it was made for
         super().__init__(
             doc, "Motion Study" if feature is None else "Edit Motion Study", feature is not None
         )
@@ -822,7 +901,7 @@ class MotionStudyPanel(_JointsPanel):
     def build_form(self):
         self.form_box(self.layout, "joints", "Joints", "Select")
         self.joint_box, _ = self.form_combo(self.layout, "Joint", [], None, self._joint_changed)
-        self.step = QtWidgets.QSpinBox()
+        self.step = WholeBox()
         self.step.setObjectName("Fission180Study_step")
         self.step.setRange(0, motion_core.STUDY_STEPS)
         self.layout.addRow(QtWidgets.QLabel("Step"), self.step)
@@ -849,7 +928,7 @@ class MotionStudyPanel(_JointsPanel):
         self.table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
         self.table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
         self.table.setMinimumHeight(90)
-        self.graph = StudyGraph(self._graph_clicked)
+        self.graph = StudyGraph(self._graph_clicked, self._point_moved, self._point_deleted)
         self.layout.addRow(self.graph)
         self.layout.addRow(self.table)
         self.enter_filter = _EnterSetsPoint(self)
@@ -867,7 +946,7 @@ class MotionStudyPanel(_JointsPanel):
             "once",
             self._mode_changed,
         )
-        self.speed = QtWidgets.QDoubleSpinBox()
+        self.speed = NumberBox()
         self.speed.setObjectName("Fission180Study_speed")
         self.speed.setRange(0.25, 4.0)
         self.speed.setSingleStep(0.25)
@@ -933,6 +1012,45 @@ class MotionStudyPanel(_JointsPanel):
         except Exception:
             pass
 
+    def _point_moved(self, name, step, to_step, value):
+        """A point dragged on the graph: the joint gets that value at that step, within its
+        limits, and the model shows it. Returns the step it has now."""
+        joint = self.doc.getObject(name)
+        if self._closed or joint is None:
+            return step
+        self._play(False)
+        motion = joints.default_motion(joint)
+        clamped = joints.clamp_values(
+            joint, value if motion == "angle" else None, value if motion == "slide" else None
+        )
+        value = clamped[0 if motion == "angle" else 1]
+        keys, there = motion_core.move_key(self.data["keys"].get(name, []), step, to_step, value)
+        self.data["keys"][name] = [list(k) for k in keys]
+        self._fill()
+        hole_common.set_combo(self.joint_box, name)
+        self._joint_changed()
+        self.step.setValue(int(there))
+        self.value_field.set_value(value)
+        self.changed()
+        if self.slider.value() != int(there):
+            self.slider.setValue(int(there))
+        else:
+            self._pose(there)
+        return there
+
+    def _point_deleted(self, name, step):
+        self._play(False)
+        self._drop_points([(name, step)])
+
+    def _drop_points(self, points):
+        for name, step in points:
+            self.data["keys"][name] = [
+                list(k) for k in motion_core.drop_key(self.data["keys"].get(name, []), step)
+            ]
+        self._fill()
+        self.changed()
+        self._pose(float(self.slider.value()))
+
     def _show_graph(self):
         lanes = [(jt.Name, jt.Label, self.data["keys"].get(jt.Name, [])) for jt in self._joints()]
         self.graph.set_data(lanes, self.slider.value())
@@ -958,8 +1076,9 @@ class MotionStudyPanel(_JointsPanel):
                 for step, value in sorted(self.data["keys"].get(joint.Name, [])):
                     r = self.table.rowCount()
                     self.table.insertRow(r)
-                    unit = "°" if joints.default_motion(joint) == "angle" else " mm"
-                    for c, text in enumerate(("%g" % step, joint.Label, "%g%s" % (value, unit))):
+                    turned = joints.default_motion(joint) == "angle"
+                    shown = "%g°" % value if turned else design_units.length_text(value, self.doc)
+                    for c, text in enumerate(("%g" % step, joint.Label, shown)):
                         item = QtWidgets.QTableWidgetItem(text)
                         item.setData(QtCore.Qt.UserRole, (joint.Name, step))
                         self.table.setItem(r, c, item)
@@ -1054,19 +1173,23 @@ class MotionStudyPanel(_JointsPanel):
         if not rows:
             self.refuse("Click a point in the list first.")
             return
-        for r in rows:
-            item = self.table.item(r, 0)
-            name, step = item.data(QtCore.Qt.UserRole)
-            self.data["keys"][name] = [
-                list(k) for k in motion_core.drop_key(self.data["keys"].get(name, []), step)
-            ]
-        self._fill()
-        self.changed()
+        self._drop_points([self.table.item(r, 0).data(QtCore.Qt.UserRole) for r in rows])
 
     # -- playing -----------------------------------------------------------------------------
     def _pose(self, step):
-        joints.apply_placements(self.doc, self.start_places)
-        joints.study_pose(self.doc, self.data, step)
+        key = json.dumps([self.data["joints"], self.data["keys"]], sort_keys=True)
+        if self.run is None or self.run_of != key:  # (other points: from the start again)
+            self.run = contact.StudyRun(self.doc, json.loads(json.dumps(self.data)), self.start_places)
+            self.run_of = key
+        self.run.pose(step)
+        if self.run.hit is not None:
+            self.note.setText(
+                "%s and %s touch: the motion stops there (contact is on)."
+                % (self.run.hit[0].Label, self.run.hit[1].Label)
+            )
+        elif self.run.paths:
+            said = [contact.ignored_text(path.mech.watch) for path, _names in self.run.paths]
+            self.note.setText(" ".join(t for t in said if t))
         _copies_follow(self.doc)
 
     def _scrub(self, value):

@@ -20,9 +20,12 @@ Page coordinates are millimetres with the origin at the sheet's bottom left corn
 up (TechDraw's App side); SVG coordinates have y down and are converted here.
 """
 
+import base64
 import math
 import re
 from xml.sax.saxutils import escape
+
+from . import typed_number
 
 STANDARDS = ("ASME", "ISO")
 UNITS = ("mm", "in")
@@ -175,16 +178,16 @@ def parse_scale(text):
     """A scale typed by a person: "1:2", "2:1", "1/2", "0.5", "2" -> a number > 0, or None."""
     if text is None:
         return None
-    s = str(text).strip().replace(",", ".")
+    s = str(text).strip()
     if not s:
         return None
     try:
-        match = re.match(r"^([0-9.]+)\s*[:/]\s*([0-9.]+)$", s)
+        match = re.match(r"^([0-9.,]+)\s*[:/]\s*([0-9.,]+)$", s)
         if match:
-            a, b = float(match.group(1)), float(match.group(2))
+            a, b = (typed_number.plain(part) for part in match.groups())
             value = a / b if b > 0 else None
         else:
-            value = float(s)
+            value = typed_number.plain(s)
     except (ValueError, ZeroDivisionError):
         return None
     if value is None or not (1e-6 < value < 1e6) or math.isnan(value):
@@ -283,7 +286,7 @@ AUTO_GAP = 25.0  # mm of paper between automatic views (room for dimensions and 
 AUTO_KINDS = ("Top", "Right", "FrontTopRight")  # the views Automatic adds to the base view
 
 
-def automatic_layout(base, top, right, iso, area, projection, gap=AUTO_GAP):
+def automatic_layout(base, top, right, iso, area, projection, gap=AUTO_GAP, whole=None, title=None):
     """Fusion's Automatic views: where the base view, the view from above, the view from
     the right and an isometric view go, and at which scale, so that none overlaps another
     and all stay inside `area` (x0, y0, x1, y1 in page mm). base / top / right / iso are
@@ -292,6 +295,9 @@ def automatic_layout(base, top, right, iso, area, projection, gap=AUTO_GAP):
     Third angle: base bottom left, Top above it, Right beside it, the isometric view in the
     top right corner; first angle mirrors both ways. The scale is the largest standard one
     at which the block of four fits (the smallest one when even that does not fit).
+    whole, title: the free paper down to the frame and the title block's rectangle. With them a
+    bigger scale is taken when the three views fit beside the title block and the isometric one
+    in any free place (a part stood at 1:4 on a sheet that was mostly empty).
     Returns {"scale", "views": {"Base" | "Top" | "Right" | "FrontTopRight": (x, y)},
     "rects": {the same: (x0, y0, x1, y1)}, "fits"}."""
     x0, y0, x1, y1 = area
@@ -323,11 +329,75 @@ def automatic_layout(base, top, right, iso, area, projection, gap=AUTO_GAP):
         "FrontTopRight": (xs[1], ys[1]),
     }
     sizes = {"Base": base, "Top": top, "Right": right, "FrontTopRight": iso}
+    if whole is not None:
+        for value in values:
+            if fits and value <= scale:
+                break
+            found = _roomier(sizes, value, gap, projection, whole, title)
+            if found:
+                scale, fits, views = value, True, found
+                break
     rects = {}
     for name, (x, y) in views.items():
         w, h = sizes[name][0] * scale, sizes[name][1] * scale
         rects[name] = (x - w / 2.0, y - h / 2.0, x + w / 2.0, y + h / 2.0)
     return {"scale": scale, "views": views, "rects": rects, "fits": fits}
+
+
+def _round_spot(x, y, size):
+    return x - size[0] / 2.0, y - size[1] / 2.0, x + size[0] / 2.0, y + size[1] / 2.0
+
+
+def _steps(low, high, count):
+    """Places from low to high, the middle first and then outwards."""
+    if high < low:
+        return []
+    middle, reach = (low + high) / 2.0, (high - low) / 2.0
+    out = [middle]
+    for i in range(1, count + 1):
+        out += [middle - reach * i / count, middle + reach * i / count]
+    return out
+
+
+def _roomier(sizes, scale, gap, projection, whole, title):
+    """The places of automatic_layout's four views at `scale` on the paper `whole` beside the
+    title block (rectangle or None), or None: the base, top and right views in line with each
+    other, the isometric one where there is room, as near its corner as can be."""
+    s = {k: (w * scale, h * scale) for k, (w, h) in sizes.items()}
+    base, top, right, iso = (s[k] for k in ("Base", "Top", "Right", "FrontTopRight"))
+    x0, y0, x1, y1 = whole
+    flip = -1.0 if projection == "First angle" else 1.0
+    dx = flip * (base[0] / 2.0 + gap + right[0] / 2.0)
+    dy = flip * (base[1] / 2.0 + gap + top[1] / 2.0)
+    three = [(0.0, 0.0, base), (0.0, dy, top), (dx, 0.0, right)]
+    left = min(x - z[0] / 2.0 for x, _y, z in three)
+    low = min(y - z[1] / 2.0 for _x, y, z in three)
+    far = max(x + z[0] / 2.0 for x, _y, z in three)
+    high = max(y + z[1] / 2.0 for _x, y, z in three)
+    keep_off = [title] if title else []
+    for by in _steps(y0 - low, y1 - high, 6):
+        for bx in _steps(x0 - left, x1 - far, 6):
+            rects = [_round_spot(bx + x, by + y, z) for x, y, z in three]
+            if any(rects_overlap(r, k, gap / 2.0) for r in rects for k in keep_off):
+                continue
+            want = (bx + dx, by + dy)
+            best = None
+            for iy in _steps(y0 + iso[1] / 2.0, y1 - iso[1] / 2.0, 12):
+                for ix in _steps(x0 + iso[0] / 2.0, x1 - iso[0] / 2.0, 12):
+                    spot = _round_spot(ix, iy, iso)
+                    if any(rects_overlap(spot, r, gap / 2.0) for r in rects + keep_off):
+                        continue
+                    away = math.hypot(ix - want[0], iy - want[1])
+                    if best is None or away < best[0]:
+                        best = (away, (ix, iy))
+            if best:
+                return {
+                    "Base": (bx, by),
+                    "Top": (bx, by + dy),
+                    "Right": (bx + dx, by),
+                    "FrontTopRight": best[1],
+                }
+    return None
 
 
 def rects_overlap(a, b, margin=0.0):
@@ -347,7 +417,7 @@ TITLE_W = 180.0
 TITLE_ROW = 9.0
 TITLE_H = 4 * TITLE_ROW
 TITLE_CELLS = (
-    ("Title", "TITLE", 0.0, 27.0, 120.0, 9.0, 5.0),
+    ("Title", "TITLE", 0.0, 27.0, 120.0, 9.0, 4.0),
     ("PartNumber", "PART NUMBER", 120.0, 27.0, 60.0, 9.0, 3.5),
     ("Description", "DESCRIPTION", 0.0, 18.0, 120.0, 9.0, 3.5),
     ("Material", "MATERIAL", 120.0, 18.0, 60.0, 9.0, 3.5),
@@ -368,13 +438,77 @@ AUTO_KEYS = ("Title", "PartNumber", "Scale", "Size", "Sheet", "Units", "Material
 PROJECTION_CELL = (110.0, 0.0, 30.0, 9.0)
 BRAND_CELL = (140.0, 0.0, 40.0, 9.0)
 CAPTION_SIZE = 1.8
-FONT = "sans-serif"
+# osifont, the lettering TechDraw writes dimensions in and brings along: one font on the sheet. A
+# text's size here is the height of its capitals on the paper (ISO 3098; a DXF's too); an SVG wants
+# the size of the whole letter, and osifont's capitals are 0.7373 of that (measured in the font
+# file). Until 2026-12-22 the size was given to the SVG as it is: "3.5 mm" text was 2.55 mm high.
+FONT = "osifont"
+FONT_SIZE = 1.0 / 0.7373
 # A title block layout a person edited (drawing_templates.py, the Title Block Layout dialog):
 #     {"width": mm, "height": mm, "cells": [[key, caption, x, y, w, h, size], ...]}
 # A cell keyed "@projection" holds the projection symbol, "@standard" the standard's name;
 # any other key is a field typed in the title block (the AUTO_KEYS ones follow the design).
 PROJECTION_KEY = "@projection"
 STANDARD_KEY = "@standard"
+# "@logo" holds the picture of the layout's "logo": {"data": a PNG or JPEG file in base64 as a
+# data address, "w", "h": its size in pixels}
+LOGO_KEY = "@logo"
+LOGO_W = 34.0  # mm, the field a logo gets beside the title block's own
+MOST_LOGO = 2_000_000  # letters of base64: about 1.5 MB of picture
+
+
+def picture_size(raw):
+    """(width, height) in pixels of a PNG or JPEG file's bytes, or None for any other file."""
+    if raw[:8] == b"\x89PNG\r\n\x1a\n" and len(raw) > 24:
+        return int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
+    if raw[:2] != b"\xff\xd8":
+        return None
+    i = 2
+    while i + 9 < len(raw):
+        if raw[i] != 0xFF:
+            return None
+        mark, size = raw[i + 1], int.from_bytes(raw[i + 2 : i + 4], "big")
+        if 0xC0 <= mark <= 0xCF and mark not in (0xC4, 0xC8, 0xCC):
+            return int.from_bytes(raw[i + 7 : i + 9], "big"), int.from_bytes(
+                raw[i + 5 : i + 7], "big"
+            )
+        i += 2 + size
+    return None
+
+
+def logo_of(raw):
+    """A layout's "logo" from a PNG or JPEG file's bytes. Raises ValueError."""
+    size = picture_size(raw)
+    if not size or min(size) < 1:
+        raise ValueError("A logo is a PNG or JPEG picture.")
+    data = base64.b64encode(raw).decode("ascii")
+    if len(data) > MOST_LOGO:
+        raise ValueError("That picture is too big for a title block: use one under 1.5 MB.")
+    kind = "png" if raw[:1] == b"\x89" else "jpeg"
+    return {"data": "data:image/%s;base64,%s" % (kind, data), "w": size[0], "h": size[1]}
+
+
+def with_logo(layout, logo):
+    """A layout with this logo (None: without one). A title block that has no field for it gets
+    one on its left, as high as the block; without a logo that field goes again."""
+    layout = clean_layout(layout or default_layout())
+    cells = [c for c in layout["cells"] if c[0] == LOGO_KEY]
+    if logo is None:
+        layout.pop("logo", None)
+        for cell in cells:
+            layout["cells"].remove(cell)
+            if cell[2] == 0.0 and cell[4] == LOGO_W and cell[5] == layout["height"]:
+                layout["width"] -= LOGO_W
+                for other in layout["cells"]:
+                    other[2] -= LOGO_W
+        return clean_layout(layout)
+    if not cells:
+        layout["width"] += LOGO_W
+        for other in layout["cells"]:
+            other[2] += LOGO_W
+        layout["cells"].append([LOGO_KEY, "", 0.0, 0.0, LOGO_W, layout["height"], 3.5])
+    layout["logo"] = dict(logo)
+    return clean_layout(layout)
 
 
 def default_layout():
@@ -407,7 +541,7 @@ def clean_layout(layout):
         key = str(cell[0]).strip()
         if not key:
             raise ValueError("Every field needs a name.")
-        if key not in (PROJECTION_KEY, STANDARD_KEY) and not all(
+        if key not in (PROJECTION_KEY, STANDARD_KEY, LOGO_KEY) and not all(
             c.isalnum() or c == "_" for c in key
         ):
             raise ValueError('A field\'s name has letters, digits and _ only: "%s".' % key)
@@ -425,7 +559,14 @@ def clean_layout(layout):
                 % (key, width, height)
             )
         cells.append([key, str(cell[1]), x, y, w, h, max(1.0, size)])
-    return {"width": width, "height": height, "cells": cells}
+    out = {"width": width, "height": height, "cells": cells}
+    logo = layout.get("logo")
+    if logo:
+        data = str(logo.get("data", ""))
+        if not re.fullmatch(r"data:image/(png|jpeg);base64,[A-Za-z0-9+/=]+", data):
+            raise ValueError("The logo is not a PNG or JPEG picture.")
+        out["logo"] = {"data": data, "w": float(logo["w"]), "h": float(logo["h"])}
+    return out
 
 
 def layout_keys(layout):
@@ -518,7 +659,7 @@ def _text(x, y, size, value, editable=None, anchor="start", weight="normal"):
         x,
         y,
         FONT,
-        size,
+        size * FONT_SIZE,
         weight,
     )
     if anchor != "start":
@@ -547,12 +688,16 @@ def _rect(x, y, w, h, width=0.35):
     )
 
 
-def template_primitives(standard, sheet, values=None, title_block=True, layout=None):
+def template_primitives(
+    standard, sheet, values=None, title_block=True, layout=None, projection=None
+):
     """Everything the sheet shows, as plain shapes in page mm (y up):
     [("line", x1, y1, x2, y2, width), ("text", x, y, size, text, key or None, anchor),
-     ("circle", cx, cy, r, width)]. The SVG template and the DXF export are drawn from
+     ("circle", cx, cy, r, width), ("image", x, y, width, height, data)]. projection: the
+    drawing's own (default: the standard's). The SVG template and the DXF export are drawn from
     this one list, so they always agree."""
     values = dict(values or {})
+    projection = projection or projection_of(standard)
     width, height = sheet_size(standard, sheet)
     fx0, fy0, fx1, fy1 = frame_rect(standard, sheet)
     out = []
@@ -581,17 +726,17 @@ def template_primitives(standard, sheet, values=None, title_block=True, layout=N
     for i in range(cols):
         x = fx0 + (i + 0.5) * step_x
         label = str(i + 1)
-        out.append(("text", x, fy1 + top / 2.0 - 1.2, 3.0, label, None, "middle"))
-        out.append(("text", x, fy0 - bottom / 2.0 - 1.2, 3.0, label, None, "middle"))
+        out.append(("text", x, fy1 + top / 2.0 - 1.5, 3.0, label, None, "middle"))
+        out.append(("text", x, fy0 - bottom / 2.0 - 1.5, 3.0, label, None, "middle"))
     for i in range(rows):
-        y = fy0 + (i + 0.5) * step_y - 1.2
+        y = fy0 + (i + 0.5) * step_y - 1.5
         label = LABEL_LETTERS[(rows - 1 - i) % len(LABEL_LETTERS)]
         out.append(("text", fx0 - left / 2.0, y, 3.0, label, None, "middle"))
         out.append(("text", fx1 + right / 2.0, y, 3.0, label, None, "middle"))
     if not title_block:
         return out
     if layout is not None:
-        return out + _layout_primitives(standard, sheet, values, layout)
+        return out + _layout_primitives(standard, sheet, values, layout, projection)
     tx0, ty0, tx1, ty1 = title_block_rect(standard, sheet)
     scale_x = (tx1 - tx0) / TITLE_W
     rect(tx0, ty0, tx1, ty1, 0.7)
@@ -600,12 +745,12 @@ def template_primitives(standard, sheet, values=None, title_block=True, layout=N
         cy0 = ty0 + y
         rect(cx0, cy0, cx0 + w * scale_x, cy0 + h, 0.25)
         out.append(("text", cx0 + 1.2, cy0 + h - 2.4, CAPTION_SIZE, caption, None, "start"))
-        out.append(("text", cx0 + 1.5, cy0 + 1.8, size, values.get(key, ""), key, "start"))
+        out.append(("text", cx0 + 1.5, cy0 + _foot(h, size), size, values.get(key, ""), key, "start"))
     # projection symbol (a truncated cone seen from the side and from its end)
     px, py, pw, ph = PROJECTION_CELL
     px0, py0 = tx0 + px * scale_x, ty0 + py
     rect(px0, py0, px0 + pw * scale_x, py0 + ph, 0.25)
-    out.extend(projection_symbol(projection_of(standard), px0 + pw * scale_x / 2.0, py0 + ph / 2.0))
+    out.extend(projection_symbol(projection, px0 + pw * scale_x / 2.0, py0 + ph / 2.0))
     bx, by, bw, bh = BRAND_CELL
     bx0, by0 = tx0 + bx * scale_x, ty0 + by
     rect(bx0, by0, bx0 + bw * scale_x, by0 + bh, 0.25)
@@ -616,7 +761,7 @@ def template_primitives(standard, sheet, values=None, title_block=True, layout=N
             bx0 + 1.5,
             by0 + 1.8,
             3.5,
-            "%s  %s" % (standard, "1st angle" if standard == "ISO" else "3rd angle"),
+            "%s  %s" % (standard, "1st angle" if projection == "First angle" else "3rd angle"),
             None,
             "start",
         )
@@ -624,7 +769,14 @@ def template_primitives(standard, sheet, values=None, title_block=True, layout=N
     return out
 
 
-def _layout_primitives(standard, sheet, values, layout):
+def _foot(height, size, caption=True):
+    """How high above a title block field's lower edge its text stands: 1.8 mm, less where a big
+    text would run into the field's caption."""
+    room = height - (2.4 if caption else 0.0) - 0.4 - size
+    return max(0.6, min(1.8, room))
+
+
+def _layout_primitives(standard, sheet, values, layout, projection):
     """A title block drawn from a layout a person edited (see default_layout)."""
     out = []
 
@@ -644,12 +796,24 @@ def _layout_primitives(standard, sheet, values, layout):
         if caption:
             out.append(("text", cx0 + 1.2, cy0 + h - 2.4, CAPTION_SIZE, caption, None, "start"))
         if key == PROJECTION_KEY:
-            out.extend(projection_symbol(projection_of(standard), (cx0 + cx1) / 2.0, cy0 + h / 2.0))
+            out.extend(projection_symbol(projection, (cx0 + cx1) / 2.0, cy0 + h / 2.0))
         elif key == STANDARD_KEY:
-            text = "%s  %s" % (standard, "1st angle" if standard == "ISO" else "3rd angle")
+            text = "%s  %s" % (
+                standard,
+                "1st angle" if projection == "First angle" else "3rd angle",
+            )
             out.append(("text", cx0 + 1.5, cy0 + 1.8, size, text, None, "start"))
+        elif key == LOGO_KEY:
+            logo = layout.get("logo")
+            if logo:  # (as big as its field holds, its own proportions kept, in the middle)
+                room_w, room_h = max(cx1 - cx0 - 2.0, 0.5), max(h - 2.0, 0.5)
+                k = min(room_w / logo["w"], room_h / logo["h"])
+                iw, ih = logo["w"] * k, logo["h"] * k
+                at = ((cx0 + cx1 - iw) / 2.0, cy0 + (h - ih) / 2.0)
+                out.append(("image", at[0], at[1], iw, ih, logo["data"]))
         else:
-            out.append(("text", cx0 + 1.5, cy0 + 1.8, size, values.get(key, ""), key, "start"))
+            foot = cy0 + _foot(h, size, caption)
+            out.append(("text", cx0 + 1.5, foot, size, values.get(key, ""), key, "start"))
     return out
 
 
@@ -676,12 +840,12 @@ def projection_symbol(projection, cx, cy, size=6.0):
     return out
 
 
-def template_svg(standard, sheet, values=None, title_block=True, layout=None):
+def template_svg(standard, sheet, values=None, title_block=True, layout=None, projection=None):
     """An original Fission 180 sheet as an SVG template for TechDraw: the frame, zone marks,
     the title block with editable fields (freecad:editable) and the projection symbol."""
     width, height = sheet_size(standard, sheet)
     body = []
-    for prim in template_primitives(standard, sheet, values, title_block, layout):
+    for prim in template_primitives(standard, sheet, values, title_block, layout, projection):
         if prim[0] == "line":
             _k, x1, y1, x2, y2, w = prim
             body.append(_line(x1, _svg_y(height, y1), x2, _svg_y(height, y2), w))
@@ -691,12 +855,19 @@ def template_svg(standard, sheet, values=None, title_block=True, layout=None):
                 '<circle cx="%.3f" cy="%.3f" r="%.3f" fill="none" stroke="#000000" '
                 'stroke-width="%.2f"/>' % (cx, _svg_y(height, cy), r, w)
             )
+        elif prim[0] == "image":
+            _k, x, y, w, h, data = prim
+            body.append(
+                '<image x="%.3f" y="%.3f" width="%.3f" height="%.3f" xlink:href="%s"/>'
+                % (x, _svg_y(height, y + h), w, h, data)
+            )
         else:
             _k, x, y, size, text, key, anchor = prim
             body.append(_text(x, _svg_y(height, y), size, text, key, anchor))
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<svg xmlns="http://www.w3.org/2000/svg" '
+        'xmlns:xlink="http://www.w3.org/1999/xlink" '
         'xmlns:freecad="https://www.freecad.org/wiki/index.php?title=Svg_Namespace" '
         'version="1.1" width="%smm" height="%smm" viewBox="0 0 %s %s">\n'
         "<!-- Fission 180 drawing sheet %s %s (original artwork) -->\n"
@@ -1278,33 +1449,38 @@ def next_revision(revs):
     return letters[0] + "".join(letters[d] for d in digits)
 
 
-TABLE_CHAR = 0.6  # a letter's width, as a share of the text height (the sheet's sans font)
+TABLE_CHAR = 0.66  # a letter's width, as a share of the text height (osifont: 0.62, capitals 0.72)
 
 
-def fitted_columns(rows, columns=PARTS_COLUMNS):
-    """The columns with each width grown to fit its longest text (and 1.5 mm each side)."""
+def fitted_columns(rows, columns=PARTS_COLUMNS, text=TABLE_TEXT):
+    """The columns with each width grown to fit its longest text (and 1.5 mm each side) and
+    its caption ("K-FACTOR" ran over its column)."""
     out = []
     for key, caption, width in columns:
         longest = max([len(str(row.get(key, ""))) for row in rows] + [0])
-        need = longest * TABLE_TEXT * TABLE_CHAR + 3.0
+        need = max(
+            longest * text * TABLE_CHAR + 3.0, len(caption) * text * TABLE_CHAR + 3.0
+        )
         out.append((key, caption, max(width, round(need, 1))))
     return tuple(out)
 
 
-def table_layout(rows, columns=PARTS_COLUMNS, header_at_bottom=False):
+def table_layout(rows, columns=PARTS_COLUMNS, header_at_bottom=False, text=TABLE_TEXT):
     """Lines and texts of the parts-list table, origin at its top left corner, y up
     (everything below 0). Fusion flips the header to the bottom when the table sits in
     the lower half of the sheet; the items then count upwards from the header. A column is
     as wide as its widest text needs (a hardware part's "M3 x 10 Socket Head Cap Screw" ran
-    over the DESCRIPTION column), never narrower than its standard width."""
-    columns = fitted_columns(rows, columns)
+    over the DESCRIPTION column), never narrower than its standard width. text: its height."""
+    columns = fitted_columns(rows, columns, text)
+    row_h = max(ROW_H, 2.0 * text)
+    foot = (row_h - text) / 2.0  # (the text in the middle of its row)
     width = sum(c[2] for c in columns)
     count = len(rows) + 1
-    height = count * ROW_H
+    height = count * row_h
     lines = []
     texts = []
     for i in range(count + 1):
-        y = -i * ROW_H
+        y = -i * row_h
         lines.append((0.0, y, width, y, 0.5 if i in (0, count) else 0.25))
     x = 0.0
     for _key, _caption, w in columns:
@@ -1321,18 +1497,28 @@ def table_layout(rows, columns=PARTS_COLUMNS, header_at_bottom=False):
         data_slots = list(range(1, count))
     for slot, row in zip(data_slots, rows):
         x = 0.0
-        y = -(slot + 1) * ROW_H + 2.0
+        y = -(slot + 1) * row_h + foot
         for key, _caption, w in columns:
             anchor = "middle" if key in ("Item", "Qty") else "start"
             tx = x + w / 2.0 if anchor == "middle" else x + 1.5
-            texts.append((tx, y, TABLE_TEXT, str(row.get(key, "")), anchor))
+            texts.append((tx, y, text, str(row.get(key, "")), anchor))
             x += w
     x = 0.0
-    y = -(header_slot + 1) * ROW_H + 2.0
+    y = -(header_slot + 1) * row_h + foot
     for _key, caption, w in columns:
-        texts.append((x + w / 2.0, y, TABLE_TEXT, caption, "middle"))
+        texts.append((x + w / 2.0, y, text, caption, "middle"))
         x += w
     return {"width": width, "height": height, "lines": lines, "texts": texts}
+
+
+def corner_inside(frame, corner, size):
+    """Where the top left corner of a table of `size` (w, h) clicked at `corner` goes so that
+    the table lies inside `frame` (x0, y0, x1, y1): the click, unless the table would hang
+    off the sheet there. A table bigger than the frame keeps its top left corner in sight."""
+    x0, y0, x1, y1 = frame
+    x = max(x0, min(corner[0], x1 - size[0]))
+    y = min(y1, max(corner[1], y0 + size[1]))
+    return x, y
 
 
 def table_svg(layout):
@@ -1348,7 +1534,7 @@ def table_svg(layout):
                 x,
                 -y,
                 FONT,
-                size,
+                size * FONT_SIZE,
                 ' text-anchor="middle"' if anchor == "middle" else "",
                 escape(text),
             )
@@ -1442,15 +1628,36 @@ def moved_by_hand(written, now, tol=1e-6):
     return abs(written[0] - now[0]) > tol or abs(written[1] - now[1]) > tol
 
 
-def balloon_layout(box, anchors, blocked=(), area=None, gap=BALLOON_GAP, size=BALLOON_SIZE):
+# TechDraw's leader leaves a balloon at its left or right with an elbow of 5 mm: two balloons side
+# by side need room for both, or their leaders cross there (a welded frame, 2026-12-22)
+BALLOON_ELBOW = 5.0
+BALLOON_ROUND = 6.7  # mm, a balloon's radius
+BALLOON_SIDES = ("left", "right", "bottom", "top")  # of two sides as near, the first
+
+
+def balloon_layout(
+    box,
+    anchors,
+    blocked=(),
+    area=None,
+    gap=BALLOON_GAP,
+    size=BALLOON_SIZE,
+    order=BALLOON_SIDES,
+    runs=(),
+):
     """Where the balloons of one view go so that none sits on another: a list of (x, y),
     one per anchor (page mm; `anchors` are the points the arrows start at, on the view).
 
     Each balloon goes out of the view's `box` (x0, y0, x1, y1) on the side nearest its
     anchor that has room: a side is passed over when another view (`blocked`, rectangles)
-    or the edge of `area` is nearer than a balloon needs. Along a side the balloons keep
+    or the edge of `area` is nearer than a balloon needs, or when it is full (twelve balloons of
+    a small view ran off the sheet on one side): a side reaches past the view's ends as far as
+    nothing is in the way. Along a side the balloons keep
     the order of their anchors (so the leaders do not cross) and at least `size` between
-    their middles. With no free side at all the nearest side is used all the same."""
+    their middles. With no free side at all the nearest side is used all the same. Two leaders
+    that would still cross (of different sides) change places. `runs`: for each anchor "level"
+    or "upright" when its edge runs so (else None): a leader that would lie along its edge comes
+    from further on instead (nobody saw which line it pointed at)."""
     x0, y0, x1, y1 = box
     need = gap + size / 2.0 + 1.0
     strips = {
@@ -1468,14 +1675,47 @@ def balloon_layout(box, anchors, blocked=(), area=None, gap=BALLOON_GAP, size=BA
             return False
         return not any(rects_overlap(strip, other) for other in blocked)
 
-    order = ("left", "right", "bottom", "top")
     usable = [side for side in order if free(side)] or list(order)
-    chosen = []
-    for ax, ay in anchors:
+
+    def reach(side):
+        """From where to where balloons can stand along a side: its own length and on to the
+        first thing in the way, or the area's edge."""
+        upright = side in ("left", "right")
+        k = 1 if upright else 0
+        lo, hi = box[k], box[k + 2]
+        if area is None:
+            return lo, hi
+        lane = strips[side]
+        low, high = min(area[k] + size / 2.0, lo), max(area[k + 2] - size / 2.0, hi)
+        for other in blocked:
+            across = 1 - k
+            if other[across] < lane[across + 2] and other[across + 2] > lane[across]:
+                if other[k] >= hi - 1e-9:
+                    high = max(hi, min(high, other[k] - size / 2.0))
+                elif other[k + 2] <= lo + 1e-9:
+                    low = min(lo, max(low, other[k + 2] + size / 2.0))
+        if not upright:  # (not into the corners the balloons at the left and right may take)
+            low = x0 - gap + size if "left" in usable else low
+            high = x1 + gap - size if "right" in usable else high
+        return low, high
+
+    ways = {side: reach(side) for side in order}
+    pitch = {s: size if s in ("left", "right") else size + 2.0 * BALLOON_ELBOW for s in order}
+    room = {s: int(max(0.0, ways[s][1] - ways[s][0]) / pitch[s] + 1e-6) + 1 for s in order}
+    wishes = []
+    for i, (ax, ay) in enumerate(anchors):
         distance = {"left": ax - x0, "right": x1 - ax, "bottom": ay - y0, "top": y1 - ay}
-        chosen.append(min(usable, key=lambda side: (distance[side], order.index(side))))
+        near = sorted(usable, key=lambda side: (round(distance[side], 3), order.index(side)))
+        wishes.append((round(distance[near[0]], 3), i, near))
+    if area is None:
+        room = dict.fromkeys(order, len(anchors))  # (no paper to run off)
+    chosen = [None] * len(anchors)
+    for _near, i, near in sorted(wishes):  # (the nearest of all have the first choice)
+        side = next((s for s in near if room[s] > 0), near[0])
+        chosen[i] = side
+        room[side] -= 1
     spots = [None] * len(anchors)
-    for side in order:
+    for side in sorted(order, key=lambda s: s not in ("left", "right")):
         members = [i for i in range(len(anchors)) if chosen[i] == side]
         if not members:
             continue
@@ -1483,17 +1723,102 @@ def balloon_layout(box, anchors, blocked=(), area=None, gap=BALLOON_GAP, size=BA
         along = 1 if upright else 0
         members.sort(key=lambda i: (anchors[i][along], i))
         lo, hi = (y0, y1) if upright else (x0, x1)
-        places = spread([anchors[i][along] for i in members], lo, hi, size)
+        step = size if upright else size + 2.0 * BALLOON_ELBOW
+        wanted = {i: anchors[i][along] for i in members}
+        for i in members:
+            if i < len(runs) and runs[i] == ("level" if upright else "upright"):
+                aside = size if upright else size + 2.0 * BALLOON_ELBOW
+                wanted[i] += aside if wanted[i] < (lo + hi) / 2.0 else -aside
+        members.sort(key=lambda i: (wanted[i], i))
+        line = {"left": x0 - gap, "right": x1 + gap, "bottom": y0 - gap, "top": y1 + gap}[side]
+        if (len(members) - 1) * step > hi - lo:
+            lo, hi = ways[side]
+        if not upright:  # (an upright row that reaches past the corner stands in the way there)
+            beside = [s[0] for s in spots if s and abs(s[1] - line) < size]
+            lo = max([lo] + [x + size for x in beside if x < x0])
+            hi = min([hi] + [x - size for x in beside if x > x1])
+        places = spread([wanted[i] for i in members], lo, hi, step)
+        places = _off_the_rest(places, line, upright, step, blocked, area)
         for i, value in zip(members, places):
-            if side == "left":
-                spots[i] = (x0 - gap, value)
-            elif side == "right":
-                spots[i] = (x1 + gap, value)
-            elif side == "bottom":
-                spots[i] = (value, y0 - gap)
-            else:
-                spots[i] = (value, y1 + gap)
+            spots[i] = (line, value) if upright else (value, line)
+    return _uncrossed(anchors, spots)
+
+
+def _cross(a, b, c, d):
+    """The lines a-b and c-d cross (between their ends)."""
+
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    return side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0
+
+
+def _uncrossed(anchors, spots):
+    """The same spots, given out so that no two leaders cross. Two crossing lines that swap
+    their ends get shorter together, so this comes to an end. Then the bends TechDraw draws beside
+    the balloons: a swap that leaves fewer real crossings, and none of the straight lines."""
+    spots = list(spots)
+    count = len(spots)
+    pairs = [(i, j) for i in range(count) for j in range(i + 1, count)]
+    for _ in range(count * count + 1):
+        moved = False
+        for i, j in pairs:
+            if _cross(anchors[i], spots[i], anchors[j], spots[j]):
+                spots[i], spots[j] = spots[j], spots[i]
+                moved = True
+        if not moved:
+            break
+
+    def lines(i, given):
+        side = 1.0 if anchors[i][0] >= given[i][0] else -1.0
+        bend = (given[i][0] + side * (BALLOON_ROUND + BALLOON_ELBOW), given[i][1])
+        return (anchors[i], bend), (bend, given[i])
+
+    def crossings(given):
+        bent = straight = 0
+        for i, j in pairs:
+            straight += _cross(anchors[i], given[i], anchors[j], given[j])
+            bent += any(_cross(*p, *q) for p in lines(i, given) for q in lines(j, given))
+        return bent, straight
+
+    bent, straight = crossings(spots) if count <= 20 else (0, 0)  # (more would take long)
+    while bent:
+        for i, j in pairs:
+            other = list(spots)
+            other[i], other[j] = other[j], other[i]
+            now = crossings(other)
+            if now[0] < bent and now[1] <= straight:
+                spots, bent, straight = other, now[0], now[1]
+                break
+        else:
+            break
     return spots
+
+
+def _off_the_rest(places, line, upright, size, blocked, area):
+    """A row of balloons longer than its side of the view runs on past the view's corner, there
+    onto a parts list or another view: the whole row moves along, the shortest way, to where it
+    covers nothing. (No such place: as it was.)"""
+    half = size / 2.0
+
+    def clear(shift):
+        ends = (min(places) - half + shift, max(places) + half + shift)
+        rect = (
+            (line - half, ends[0], line + half, ends[1])
+            if upright
+            else (ends[0], line - half, ends[1], line + half)
+        )
+        if area is not None and (
+            rect[0] < area[0] or rect[1] < area[1] or rect[2] > area[2] or rect[3] > area[3]
+        ):
+            return False
+        return not any(rects_overlap(rect, other) for other in blocked)
+
+    for step in range(0, 40):
+        for shift in (2.0 * step, -2.0 * step):
+            if clear(shift):
+                return [p + shift for p in places]
+    return places
 
 
 # ------------------------------------------------------------------ DXF (R12) writer
@@ -1533,7 +1858,7 @@ def dxf_words(text):
 
 class DxfWriter:
     """A small DXF writer (AutoCAD R12 / AC1009: no handles, read by every CAD program).
-    Units are millimetres."""
+    Everything is given in millimetres; the file's numbers are in `unit` ("mm", "in"...)."""
 
     LINETYPES = {
         "CONTINUOUS": ("Solid line", []),
@@ -1543,9 +1868,17 @@ class DxfWriter:
 
     # R12 has no header variable for units ($MEASUREMENT and $INSUNITS came with AutoCAD
     # 2000, AC1015): a comment says it for people and for Fission 180's own Insert DXF
-    UNITS_COMMENT = "Fission 180 DXF: units millimetres (1 drawing unit = 1 mm)"
+    UNITS_COMMENT = "Fission 180 DXF: units %s (1 drawing unit = 1 %s)"
+    UNITS = {
+        "mm": ("millimetres", 1.0),
+        "cm": ("centimetres", 10.0),
+        "m": ("metres", 1000.0),
+        "in": ("inches", 25.4),
+        "ft": ("feet", 304.8),
+    }
 
-    def __init__(self, limits=None):
+    def __init__(self, limits=None, unit="mm"):
+        self.unit = unit if unit in self.UNITS else "mm"
         self.layers = {}
         self.entities = []
         self.limits = limits  # (width, height) of the sheet: $LIMMIN / $LIMMAX
@@ -1622,8 +1955,8 @@ class DxfWriter:
         return "%3d\n%s\n" % (code, value)
 
     def extents(self):
-        """(xmin, ymin, xmax, ymax) of what the entities draw, or None when there are none
-        (a text counts by its insertion point)."""
+        """(xmin, ymin, xmax, ymax) in mm of what the entities draw, or None when there are
+        none (a text counts by its insertion point)."""
         xs, ys = [], []
         for kind, codes in self.entities:
             values = {}
@@ -1659,7 +1992,13 @@ class DxfWriter:
     def to_text(self):
         out = []
         p = out.append
-        p(self._pair(999, self.UNITS_COMMENT))
+        words, per = self.UNITS[self.unit]
+
+        def size(code, value):
+            """A length, in the file's unit."""
+            return self._pair(code, float(value) / per)
+
+        p(self._pair(999, self.UNITS_COMMENT % (words, self.unit)))
         p(self._pair(0, "SECTION") + self._pair(2, "HEADER"))
         p(self._pair(9, "$ACADVER") + self._pair(1, "AC1009"))
         p(self._pair(9, "$INSBASE"))
@@ -1667,22 +2006,22 @@ class DxfWriter:
         box = self.extents()
         if box is not None:
             p(self._pair(9, "$EXTMIN"))
-            p(self._pair(10, float(box[0])) + self._pair(20, float(box[1])) + self._pair(30, 0.0))
+            p(size(10, box[0]) + size(20, box[1]) + self._pair(30, 0.0))
             p(self._pair(9, "$EXTMAX"))
-            p(self._pair(10, float(box[2])) + self._pair(20, float(box[3])) + self._pair(30, 0.0))
+            p(size(10, box[2]) + size(20, box[3]) + self._pair(30, 0.0))
         if self.limits:
             p(self._pair(9, "$LIMMIN") + self._pair(10, 0.0) + self._pair(20, 0.0))
             p(self._pair(9, "$LIMMAX"))
-            p(self._pair(10, float(self.limits[0])) + self._pair(20, float(self.limits[1])))
+            p(size(10, self.limits[0]) + size(20, self.limits[1]))
         p(self._pair(0, "ENDSEC"))
         p(self._pair(0, "SECTION") + self._pair(2, "TABLES"))
         p(self._pair(0, "TABLE") + self._pair(2, "LTYPE") + self._pair(70, len(self.LINETYPES)))
         for name, (desc, pattern) in self.LINETYPES.items():
             p(self._pair(0, "LTYPE") + self._pair(2, name) + self._pair(70, 0))
             p(self._pair(3, desc) + self._pair(72, 65) + self._pair(73, len(pattern)))
-            p(self._pair(40, float(sum(abs(x) for x in pattern))))
+            p(size(40, sum(abs(x) for x in pattern)))
             for item in pattern:
-                p(self._pair(49, float(item)))
+                p(size(49, item))
         p(self._pair(0, "ENDTAB"))
         layers = dict(self.layers)
         layers.setdefault("0", (7, "CONTINUOUS"))
@@ -1696,7 +2035,9 @@ class DxfWriter:
         for kind, codes in self.entities:
             p(self._pair(0, kind))
             for code, value in codes:
-                p(self._pair(code, value))
+                # (10 to 39 places, 40 a radius or a text's height, but a spline's knots)
+                length = 10 <= code < 40 or (code == 40 and kind != "SPLINE")
+                p(size(code, value) if length else self._pair(code, value))
         p(self._pair(0, "ENDSEC") + self._pair(0, "EOF"))
         return "".join(out)
 

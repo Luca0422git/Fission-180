@@ -28,6 +28,15 @@ def overlaps(a, b, margin=0.0):
     )
 
 
+def segments_cross(a, b, p, q):
+    """True when the line a-b crosses p-q (touching at an end does not count)."""
+
+    def side(o, u, v):
+        return (u[0] - o[0]) * (v[1] - o[1]) - (u[1] - o[1]) * (v[0] - o[0])
+
+    return side(a, b, p) * side(a, b, q) < -1e-9 and side(p, q, a) * side(p, q, b) < -1e-9
+
+
 def free_spot(area, blocked, size, prefer=None, step=5.0, margin=FREE_MARGIN):
     """The centre of a free place for a w x h rectangle inside `area` (x0, y0, x1, y1), away
     from every `blocked` rectangle by `margin`; the free place nearest `prefer` (default the
@@ -208,6 +217,49 @@ def dimension_place(dim_type, infos, extent, scale, taken=()):
     return tuple(place)
 
 
+def dimension_spots(dim_type, infos, extent, scale, first):
+    """Where a dimension's text may go when its first place (`first`, a local point) is taken:
+    the same line further out, then the other side; round ones all round their circle."""
+    hw, hh = extent
+    gap, step = GAP / (scale or 1.0), STACK / (scale or 1.0)
+    spots = [tuple(first)]
+    if dim_type in ("DistanceX", "DistanceY"):
+        axis = 1 if dim_type == "DistanceX" else 0
+        half = hh if axis else hw
+        out = _sign(first[axis])
+        for side in (out, -out):
+            for n in range(6):
+                spot = list(first)
+                spot[axis] = side * (half + gap + n * step)
+                spots.append(tuple(spot))
+    elif dim_type in ("Diameter", "Radius"):
+        info = infos[0]
+        cx, cy = info.get("center", (0.0, 0.0))
+        r = float(info.get("radius", 0.0))
+        way = math.atan2(first[1] - cy, first[0] - cx)
+        for far in (1.0, 1.8, 2.8, 4.0):
+            for turn in (0, 20, -20, 40, -40, 65, -65, 90, -90, 120, -120, 150, -150, 180):
+                a = way + math.radians(turn)
+                spots.append((cx + math.cos(a) * (r + gap * far), cy + math.sin(a) * (r + gap * far)))
+    else:
+        for far in (1.3, 1.6, 2.0, -1.0, -1.3):
+            spots.append((first[0] * far, first[1] * far))
+    return spots
+
+
+def symbol_spots(start, first):
+    """Where a symbol or a note may go when its first place is taken: round its edge point,
+    nearest to that first place, then further out."""
+    reach = math.hypot(first[0] - start[0], first[1] - start[1]) or GAP
+    way = math.atan2(first[1] - start[1], first[0] - start[0])
+    spots = [tuple(first)]
+    for far in (1.0, 1.5, 2.1, 3.0):
+        for turn in (0, 25, -25, 50, -50, 75, -75, 105, -105, 135, -135, 165, -165):
+            a = way + math.radians(turn)
+            spots.append((start[0] + math.cos(a) * reach * far, start[1] + math.sin(a) * reach * far))
+    return spots
+
+
 def baseline_start(points, targets):
     """Which end of a base dimension Baseline measures from: the one farther from the new
     points (so each new dimension spans the old one); Chain goes on from the nearer one.
@@ -320,4 +372,122 @@ def dimension_settings(args, current):
     for key in ("basic", "reference"):
         if key in args:
             out[key] = bool(args[key])
+    for key, name in VALUE_NAMES.items():
+        if key in args:
+            on = "Show" if args[key] else "Hide"
+            out[name] = args[key] if key == "alternate_precision" else on
     return out
+
+
+# the AI's names of how a value is written -> drawing_dims_core's
+VALUE_NAMES = {
+    "leading_zeros": "leading",
+    "trailing_zeros": "trailing",
+    "show_units": "units_shown",
+    "alternate_units": "alternate",
+    "alternate_precision": "alt_precision",
+}
+DOCUMENT_NAMES = dict(
+    VALUE_NAMES,
+    text_height="text",
+    line_width="line",
+    precision="linear",
+    angular_precision="angular",
+)
+PROJECTIONS = {"first_angle": "First angle", "third_angle": "Third angle", "by_standard": ""}
+
+
+def document_settings(args):
+    """drawing_settings.py's settings from a drawing_sheet document_settings call."""
+    out = {name: args[key] for key, name in DOCUMENT_NAMES.items() if key in args}
+    if "projection" in args:
+        out["projection"] = PROJECTIONS[args["projection"]]
+    if "inch_fractions" in args:
+        out["fraction"] = "" if args["inch_fractions"] == "off" else args["inch_fractions"]
+    if "dimension_text" in args:
+        way = args["dimension_text"]
+        out["layout"] = "" if way == "by_standard" else way.capitalize()
+    return out
+
+
+# -- a view's elements in get_drawing --------------------------------------------------------------
+LISTED = 12  # from so many elements on: grouped by kind, without the word "kind" in every row
+FORM = "line [x1,y1,x2,y2]; circle, arc [x,y,radius]; pick with kind and near"
+
+
+def _on_line(point, line, tol=2e-3):
+    (x1, y1), (x2, y2) = line["p1"], line["p2"]
+    dx, dy = x2 - x1, y2 - y1
+    length = (dx * dx + dy * dy) ** 0.5
+    if length < tol:
+        return False
+    along = ((point[0] - x1) * dx + (point[1] - y1) * dy) / length
+    off = abs((point[0] - x1) * dy - (point[1] - y1) * dx) / length
+    return off <= tol and -tol <= along <= length + tol
+
+
+def _covers(big, small):
+    """Whether `small` lies on `big` (a hidden edge behind a seen one: nobody picks it, a pick
+    there takes the seen one)."""
+    if big["kind"] == "line" and small["kind"] == "line":
+        return _on_line(small["p1"], big) and _on_line(small["p2"], big)
+    if big["kind"] in ("circle", "arc") and small["kind"] in ("circle", "arc"):
+        same = abs(big["radius"] - small["radius"]) < 2e-3 and all(
+            abs(a - b) < 2e-3 for a, b in zip(big["center"], small["center"])
+        )
+        return same and big["kind"] in ("circle", small["kind"])
+    return False
+
+
+def without_repeats(elements):
+    """The elements without the hidden ones that lie on a seen one or on a longer hidden one."""
+    seen = [e for e in elements if not e.get("hidden")]
+    hidden = [e for e in elements if e.get("hidden")]
+    size = lambda e: (  # noqa: E731
+        abs(e["p1"][0] - e["p2"][0]) + abs(e["p1"][1] - e["p2"][1])
+        if e["kind"] == "line"
+        else e.get("radius", 0)
+    )
+    kept = []
+    for e in sorted(hidden, key=size, reverse=True):
+        if not any(_covers(other, e) for other in seen + kept):
+            kept.append(e)
+    names = {id(e) for e in kept}
+    return seen + [e for e in hidden if id(e) in names]
+
+
+def _grouped(elements):
+    out = {}
+    for e in elements:
+        if e["kind"] == "line":
+            out.setdefault("line", []).append(list(e["p1"]) + list(e["p2"]))
+        elif e["kind"] in ("circle", "arc"):
+            out.setdefault(e["kind"], []).append(list(e["center"]) + [e["radius"]])
+        else:
+            out["other_curves"] = out.get("other_curves", 0) + 1
+    return out
+
+
+def short_elements(elements):
+    """get_drawing's elements of one view: rows as they are while they are few, else the
+    coordinates grouped by kind, the hidden ones apart. A view of an assembly was 8,700
+    characters, 6,000 of them hidden pieces of seen lines (blind round 2)."""
+    elements = without_repeats(elements)
+    if len(elements) < LISTED:
+        return elements
+    out = _grouped([e for e in elements if not e.get("hidden")])
+    hidden = _grouped([e for e in elements if e.get("hidden")])
+    if hidden:
+        out["hidden"] = hidden
+    out["form"] = FORM
+    return out
+
+
+def other_points(points, elements):
+    """The view's points that are no end or centre of a listed element."""
+    known = set()
+    for e in elements:
+        for key in ("p1", "p2", "center"):
+            if key in e:
+                known.add(tuple(e[key]))
+    return [list(p) for p in points if tuple(p) not in known]

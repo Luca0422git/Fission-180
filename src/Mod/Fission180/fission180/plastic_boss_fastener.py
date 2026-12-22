@@ -21,7 +21,7 @@ import math
 import FreeCAD as App
 
 from . import bodies, curves, warn
-from . import merge_faces
+from . import merge_faces, plastic_walls
 
 FP_TYPE = "PartDesign::FeaturePython"
 TYPE = "BossFastener"
@@ -45,7 +45,7 @@ def options_of(options):
 
 
 def _side_info(pb, base, frame, settings, label):
-    _adds, _cuts, info = pb.side_shapes(base, frame, settings, label)
+    _adds, _cuts, info = pb.side_shapes(base, frame, settings, label, quick=True)
     return info
 
 
@@ -69,6 +69,11 @@ def screw_shapes(pb, options, head_frames, head_base, thread_frames, thread_base
             seat = tip1 + float(s1["major_depth"])
         else:
             seat = s_out1  # the countersink's mouth or the outside face
+            if hole == "simple":  # (on a sloped or curved wall: clear of its high side)
+                wide = 2.0 * d if f["head"] not in ("hex", "hex_washer") else 2.31 * d
+                seat = plastic_walls.outside(
+                    head_base, frame.a, frame.d, 0.5 * wide, frame.x, (info1["s_in"], s_out1)
+                )[1]
         # how far the shank reaches from the parting plane into the thread side
         reach = None
         if thread_frames is not None and i < len(thread_frames) and thread_base is not None:
@@ -79,7 +84,7 @@ def screw_shapes(pb, options, head_frames, head_base, thread_frames, thread_base
                 elif s2["extent"] == "from_top":
                     end = info2["tip"] + float(s2["hole_depth"])
                 else:
-                    end = info2["s_out"] - float(s2["hole_depth"])
+                    end = info2["hole_end"]
                 reach = end - 0.5
         length = f["length"] if f["length"] > 1e-9 else (seat + reach if reach else 2.5 * d)
         if length <= 1e-3:

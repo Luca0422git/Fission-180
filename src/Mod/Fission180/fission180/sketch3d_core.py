@@ -47,12 +47,21 @@ def length(a):
     return math.sqrt(dot(a, a))
 
 
+EDGE_ON = 0.05  # a plane seen under less than 3 degrees: nothing can be aimed at on it
+
+
+def edge_on(direction, plane):
+    """True when the ray runs along the plane, or all but."""
+    return abs(dot(direction, NORMALS[plane])) <= EDGE_ON * length(direction)
+
+
 def ray_plane(origin, direction, point, plane):
     """Where the ray (origin, direction) meets the plane `plane` through `point`, or None
-    when the ray runs along it."""
+    when the ray runs along it (the meeting place flies about: a VR laser in the plane put a point
+    where the hand was, 2026-12-22)."""
     n = NORMALS[plane]
     den = dot(direction, n)
-    if abs(den) <= 1e-9:
+    if edge_on(direction, plane):
         return None
     t = dot(sub(point, origin), n) / den
     return add(origin, mul(direction, t))
@@ -87,6 +96,65 @@ def closest_on_axis(ray_origin, ray_dir, axis_point, axis_dir):
     if abs(den) <= 1e-12 * max(1.0, a * c):
         return None
     return (b * e - c * d) / den
+
+
+# -- a turned drawing plane (Fusion's manipulator has handles that turn it) ----------------------
+# frame: where the sketch's X, Y and Z axes point after the turn, three unit vectors; None:
+# straight. Everything is worked out in the straight planes: a point or direction is taken into
+# the frame (into_frame), and the answer back out (out_of_frame).
+TURN_STEP = math.radians(5.0)
+HANDLE_AT = 1.75  # how far out the handles lie, in manipulator sizes (clear of the squares)
+
+
+def out_of_frame(v, frame):
+    if frame is None:
+        return v
+    return add(add(mul(frame[0], v[0]), mul(frame[1], v[1])), mul(frame[2], v[2]))
+
+
+def into_frame(v, frame):
+    return v if frame is None else (dot(v, frame[0]), dot(v, frame[1]), dot(v, frame[2]))
+
+
+def turned(v, axis, angle):
+    """`v` turned by `angle` (radians) about the unit vector `axis` through the origin."""
+    c, s = math.cos(angle), math.sin(angle)
+    along = mul(axis, dot(axis, v) * (1.0 - c))
+    return add(add(mul(v, c), mul(cross(axis, v), s)), along)
+
+
+def turn_frame(frame, name, angle):
+    """The frame turned about its own axis `name` ("X", "Y", "Z"); None when it is straight."""
+    start = frame or tuple(AXIS_DIRECTIONS[k] for k in "XYZ")
+    axis = start["XYZ".index(name)]
+    out = tuple(unit(turned(v, axis, angle)) for v in start)
+    straight = all(length(sub(v, AXIS_DIRECTIONS[k])) < 1e-9 for v, k in zip(out, "XYZ"))
+    return None if straight else out
+
+
+def turn_handle(anchor, size, name, frame=None, steps=12):
+    """The arc of the handle that turns about axis `name`: points between the two other axes,
+    its middle (the ball to drag) the one in the middle."""
+    i = "XYZ".index(name)
+    u, v = (tuple(AXIS_DIRECTIONS[k] for k in "XYZ")[(i + n) % 3] for n in (1, 2))
+    out = []
+    for k in range(steps + 1):
+        a = math.radians(25.0 + 40.0 * k / steps)
+        at = add(mul(u, math.cos(a)), mul(v, math.sin(a)))
+        out.append(add(anchor, out_of_frame(mul(at, size * HANDLE_AT), frame)))
+    return out
+
+
+def angle_about(ray_origin, ray_dir, anchor, name, frame):
+    """The pointer's angle about the frame's axis `name` through `anchor`, or None when the ray
+    runs along the plane it turns in."""
+    plane = {"X": "YZ", "Y": "ZX", "Z": "XY"}[name]
+    origin = into_frame(sub(ray_origin, anchor), frame)
+    hit = ray_plane(origin, into_frame(ray_dir, frame), (0.0, 0.0, 0.0), plane)
+    if hit is None:
+        return None
+    u, v = AXES[plane]
+    return math.atan2(dot(hit, v), dot(hit, u))
 
 
 def squares(anchor, size):
@@ -203,13 +271,14 @@ def join_index(points, point, tol=1e-9):
     return None
 
 
-def without(count, lines, splines, arcs=(), lone=(), drop=()):
+def without(count, lines, splines, arcs=(), lone=(), drop=(), keep=()):
     """The stored 3D curves after some are deleted: the one rule for every delete (a picked
     3D line, spline or point; one of the kept curves of sketch_curve_picks).
 
     count: how many points are stored; lines: the flat stored list [a0, b0, a1, b1, ...];
     splines / arcs: the stored texts ("0,3,4"; CLOSED_MARK kept); lone: the points that stand
-    alone; drop: [(kind, number)] to delete, kind "line" (0 = the first pair), "spline",
+    alone; keep: points kept though no curve goes through them (a spline's tangent handles);
+    drop: [(kind, number)] to delete, kind "line" (0 = the first pair), "spline",
     "arc" or "point" (a point that stands alone, by its place in `lone`).
     Returns (kept, lines, splines, arcs, lone): kept[i] is the new number of old point i
     (None: dropped, nothing uses it any more), the rest renumbered."""
@@ -223,6 +292,7 @@ def without(count, lines, splines, arcs=(), lone=(), drop=()):
     for text in left_splines + left_arcs:
         used.update(parse_spline(text))
     used.update(left_lone)
+    used.update(keep)
     kept, n = [], 0
     for i in range(count):
         if i in used:

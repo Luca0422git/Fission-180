@@ -16,7 +16,7 @@ Read one step's definition, the way its dialog shows it when you double-click it
 
 ## Answer
 
-A plain sentence, then JSON with: `id`, `label`, `type`, `kind`, `name`, `state`, `status`, `suppressed`, `uses`, `definition`, `values`. The example below shows a real one.
+A plain sentence, then JSON with: `id`, `label`, `type`, `kind`, `name`, `state`, `status`, `suppressed`, `uses`, `definition`, `edit_step_sets`, `values`. The example below shows a real one.
 
 ## Errors
 
@@ -48,58 +48,47 @@ The call:
 The answer:
 
 ```text
-{
- "id": "Extrude1",
- "label": "Extrude1",
- "type": "PartDesign::Pad",
- "kind": "extrude",
- "name": "Extrude 1",
- "state": "done",
- "status": "ok",
- "suppressed": false,
- "uses": [
-  "Sketch1"
- ],
- "definition": {
-  "profiles": [
-   "Sketch1"
-  ],
-  "options": {
-   "operation": "join",
-   "start": "profile",
-   "start_offset": 0.0,
-   "start_object": null,
-   "direction": "one_side",
-   "extent": "distance",
-   "distance": 10.0,
-   "extent_object": null,
-   "extend": "",
-   "object_offset": 0.0,
-   "taper": 0.0,
-   "extent2": "distance",
-   "distance2": 10.0,
-   "signed_sides": false,
-   "extent_object2": null,
-   "extend2": "",
-   "object_offset2": 0.0,
-   "taper2": 0.0,
-   "measurement": "whole",
-   "flip": false,
-   "bodies": null,
-   "thin": false,
-   "wall_location": "side1",
-   "wall_thickness": 1.0,
-   "wall_location2": "side1",
-   "wall_thickness2": 1.0,
-   "hole_taper": "fusion",
-   "expressions": {}
-  }
- },
- "values": {
-  "Distance": 10.0,
-  "Taper": 0.0
- }
-}
+{"id":"Extrude1",
+"label":"Extrude1",
+"type":"PartDesign::Pad",
+"kind":"extrude",
+"name":"Extrude 1",
+"state":"done",
+"status":"ok",
+"suppressed":false,
+"uses":["Sketch1"],
+"definition":{"profiles":["Sketch1"],
+"options":{"operation":"join",
+"start":"profile",
+"start_offset":0,
+"start_object":null,
+"direction":"one_side",
+"extent":"distance",
+"distance":10,
+"extent_object":null,
+"extend":"",
+"object_offset":0,
+"taper":0,
+"extent2":"distance",
+"distance2":10,
+"signed_sides":false,
+"extent_object2":null,
+"extend2":"",
+"object_offset2":0,
+"taper2":0,
+"measurement":"whole",
+"flip":false,
+"bodies":null,
+"thin":false,
+"wall_location":"side1",
+"wall_thickness":1,
+"wall_location2":"side1",
+"wall_thickness2":1,
+"hole_taper":"fusion",
+"expressions":{}},
+"goes":"+Z"},
+"edit_step_sets":["bodies","direction","distance","distance2","flip","measurement","object_offset","object_offset2","operation","start_offset","taper","taper2","through_all"],
+"values":{"Distance":10,"Taper":0}}
 ```
 
 ## More argument examples

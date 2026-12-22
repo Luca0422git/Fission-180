@@ -39,12 +39,14 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import blend, commands, fillet_core as core, fillet_sets, log, shape_checks, ui_icon
+from . import design_units
 from . import layout_items, ui_icon_path, value_limits, warn
 from .blend_field import SaveFinishes, ValueField
 from .compat import QtCore, QtGui, QtWidgets
 from . import taskui
 from .taskui import ArrowDragger, Panel, ValueBoxes, _end_transaction, handle_size_at
 from . import pointer
+from . import typed_number
 
 GHOST = 75  # transparency (%) of the part before the blend while the preview is shown
 MIN_DRAG = 0.1  # mm: dragging an arrow back through its edge stops here (and it shows "mm")
@@ -75,9 +77,10 @@ RULE_HELP = (
     "also edges a later change adds (Rule)."
 )
 ROUND_HELP = (
-    "Click the face to round: the top of a rib or a wall. Its two side faces are found by "
-    "themselves."
+    "Click the face to round: the top of a rib or a wall, also a curved or tapered one, or a "
+    "rim. Its two side faces are found by themselves (Side Faces picks other ones)."
 )
+SIDES_HELP = "Click the two side faces the round should touch, one on each side of the center face."
 VARIABLE_HELP = (
     "Click on a picked edge to add a radius point there (or Add Point); click another edge "
     "to add it to the set. ✕ drops the set's edges."
@@ -470,10 +473,57 @@ class _PointPanel:
         self.panel._typed(key, value)
 
     def _formula_changed(self, key):
-        self.panel.schedule()
+        self.panel._formula_changed(key)
 
     def _formula_failed(self, key, text):
         self.panel._formula_failed(key, text)
+
+
+class PlaceBox(QtWidgets.QDoubleSpinBox):
+    """The box of a radius point's position (0..1): a number, or a parameter or formula. `took`
+    is told what a person typed there once it is done ("" for a plain number)."""
+
+    def __init__(self, panel, took):
+        super().__init__()
+        self.panel = panel
+        self.took = took  # took(text of a formula or "")
+        self.failed = ""
+        self.formula = None  # what was typed last (None: nothing since it was settled)
+        self.setKeyboardTracking(False)  # a formula is read when it is done, not by the letter
+        self.editingFinished.connect(self._done)
+
+    def validate(self, text, pos):
+        return QtGui.QValidator.Acceptable, text, pos
+
+    def valueFromText(self, text):
+        try:
+            text = text.strip()
+            self.failed = ""
+            try:
+                value = typed_number.plain(text)
+                self.formula = ""
+                return value
+            except ValueError:
+                pass
+            from . import parameters
+
+            value = float(parameters.read(self.panel.doc, text, "number").value)
+            self.formula = text.lstrip("=").strip()
+            return value
+        except Exception as exc:
+            self.failed, self.formula = str(exc), None
+            return self.value()
+
+    def _done(self):
+        try:
+            formula, self.formula = self.formula, None
+            if self.failed:
+                failed, self.failed = self.failed, ""
+                self.panel._formula_failed("position", failed)
+            elif formula is not None:
+                self.took(formula)
+        except Exception as exc:
+            warn("Fillet radius point: %s" % exc)
 
 
 class BlendPanel(Panel):
@@ -498,7 +548,8 @@ class BlendPanel(Panel):
         # The selection box: one row (selection set) per entry of spec["sets"], its picks in
         # groups[row]. Rule Fillet: groups[0] and refs2 are the two boxes' faces, features /
         # features2 the steps picked in them.
-        self.spec = core.default_spec(self.kind)
+        self.spec = design_units.start_values(core.default_spec(self.kind), ("radius",), doc)
+        self.spec["sets"] = [self._new_set()]
         self.groups = [[]]
         self.active = 0
         self.refs2 = []
@@ -626,7 +677,7 @@ class BlendPanel(Panel):
             while len(self.groups) < len(spec["sets"]):
                 self.groups.append([])
             if not spec["sets"]:
-                spec["sets"].append(core.new_set(self.kind, spec.get("mode", "fillet")))
+                spec["sets"].append(self._new_set(spec.get("mode", "fillet")))
             self.refs2, self.features, self.features2 = refs2, features, features2
             for prop in feature.PropertiesList:
                 row, option = fillet_sets.prop_key(spec, prop)
@@ -842,6 +893,8 @@ class BlendPanel(Panel):
             if count != 3:
                 return "%d: click a face" % (i + 1)
             size = self._round_radius(i)
+            if size == 0.0:
+                return "%d: full round, r changes along it" % (i + 1)
             return "%d: full round" % (i + 1) + (", r %s" % self._in_units(size) if size else "")
         picks = "%d pick%s" % (count, "" if count == 1 else "s")
         if self.kind == "chamfer":
@@ -887,7 +940,8 @@ class BlendPanel(Panel):
 
     def _round_radius(self, i):
         try:
-            return fillet_sets.full_round_size(self.info.shape, self.groups[i])
+            chain = bool(self.spec["sets"][i].get("chain", False))
+            return fillet_sets.full_round_size(self.info.shape, self.groups[i], chain)
         except Exception:
             return None
 
@@ -937,6 +991,11 @@ class BlendPanel(Panel):
         self._refresh_rows()
         if rebuild:
             self._refs_changed(recompute=False)
+
+    def _new_set(self, mode="fillet"):
+        """A selection set with the sizes a new one starts with, in the design's units."""
+        lengths = ("radius", "chord", "start", "end", "distance", "distance2")
+        return design_units.start_values(core.new_set(self.kind, mode), lengths, self.doc)
 
     def _add_row(self, *_):
         """Fusion's "+": a new, empty selection set with the sizes of the current one."""
@@ -1256,6 +1315,17 @@ class BlendPanel(Panel):
             return self.info.chain(ref)
         return [ref]
 
+    def _round_chain(self, i):
+        """Full Round: the centre faces of row i (the ones joined smoothly to it too)."""
+        from . import full_round
+
+        group = self.groups[i] if i < len(self.groups) else []
+        if self.mode != "full_round" or len(group) != 3:
+            return []
+        return full_round.used_centers(
+            self.info.shape, *group, bool(self.spec["sets"][i].get("chain", False))
+        )
+
     def _display_set(self):
         names = []
         lists = [(i, g) for i, g in enumerate(self.groups)]
@@ -1266,6 +1336,8 @@ class BlendPanel(Panel):
                 for name in self._display_of(ref, self._row_chained(row)):
                     if name not in names:
                         names.append(name)
+            if self.mode == "full_round" and row is not None:
+                names += [n for n in self._round_chain(row) if n not in names]
         return names
 
     def _sync(self):
@@ -1441,9 +1513,12 @@ class BlendPanel(Panel):
     def _add(self, name):
         if not self._pickable(name):
             return False
+        if self.mode == "full_round" and self._hand is not None:
+            return self._add_side(name)
         if self.mode == "full_round":
             try:
                 side1, side2 = fillet_sets.side_faces(self.info.shape, name)
+                self.spec["sets"][self.active]["chain"] = True
             except core.SetError as exc:
                 self.help.setText(str(exc))
                 return False
@@ -1465,11 +1540,68 @@ class BlendPanel(Panel):
         self.refs.append(name)
         return True
 
+    # -- Full Round's side faces picked by hand (Fusion: for when the ones found are not meant)
+    _hand = None  # {"center", "sides": [picked so far], "found": the set as it was}
+
+    def _sides_toggled(self, on):
+        try:
+            group = self.refs
+            if on and len(group) == 3:
+                self._hand = {"center": group[1], "sides": [], "found": list(group)}
+                self.groups[self.active] = [group[1]]
+                self.help.setText(SIDES_HELP)
+            else:
+                if self._hand is not None and len(self.refs) != 3:
+                    self.groups[self.active] = self._hand["found"]  # (not finished: as before)
+                self._hand = None
+                self.help.setText(self._help_text())
+            self._sync()
+            self._show_sides()
+            self._refresh_rows()
+            self._refs_changed(recompute=self._hand is None)
+        except Exception as exc:
+            warn("side faces: %s" % exc)
+
+    def _add_side(self, name):
+        hand = self._hand
+        if name == hand["center"] or name in hand["sides"]:
+            return False
+        hand["sides"].append(name)
+        if len(hand["sides"]) < 2:
+            self.groups[self.active] = [hand["center"]] + hand["sides"]
+        else:
+            self.groups[self.active] = [hand["sides"][0], hand["center"], hand["sides"][1]]
+            self._hand = None
+            self.help.setText(self._help_text())
+        self._show_sides()
+        return True
+
+    def _show_sides(self):
+        button = getattr(self, "sides_button", None)
+        if button is None:
+            return
+        ready = len(self.refs) == 3
+        button.blockSignals(True)
+        button.setEnabled(ready or self._hand is not None)
+        button.setChecked(self._hand is not None)
+        button.blockSignals(False)
+        if self._hand is not None:
+            button.setText("%d of 2 picked" % len(self._hand["sides"]))
+        else:
+            button.setText("2 selected" if ready else "Automatic")
+
     def _drop(self, name):
+        if self._hand is not None:
+            if name not in self._hand["sides"]:
+                return False  # (the center face stays)
+            self._hand["sides"].remove(name)
+            self.groups[self.active] = [self._hand["center"]] + self._hand["sides"]
+            self._show_sides()
+            return True
         changed = False
         for i, group in enumerate(self.groups):
             if self.mode == "full_round":
-                if name in group:
+                if name in group or name in self._round_chain(i):
                     self.groups[i] = []
                     changed = True
                 continue
@@ -1534,6 +1666,7 @@ class BlendPanel(Panel):
             self._refs_changed()
 
     def _refs_changed(self, recompute=True):
+        self._show_sides()
         count = len(self.groups[0] if self.mode == "rule" else self.refs)
         if self.mode == "rule":
             count += len(self.features)
@@ -1617,8 +1750,10 @@ class BlendPanel(Panel):
         except (core.SetError, IndexError):
             radius = float(row.get("start", 1.0))
         points.append([position, radius, run] if run else [position, radius])
-        points.sort(key=lambda p: (core.point_run(p), p[0]))
-        row["points"] = points
+        order = sorted(range(len(points)), key=lambda k: (core.point_run(points[k]), points[k][0]))
+        row["points"] = [points[k] for k in order]
+        came = [k if k < len(points) - 1 else None for k in order]
+        self.row_formulas = core.moved_formulas(self.row_formulas, self._row_key(), came)
         self.help.setText(
             "Radius point added at %g (radius %s)." % (position, self._in_units(radius))
         )
@@ -2230,12 +2365,18 @@ class BlendPanel(Panel):
             for key, field in self.fields.items()
             if field.formula and field.widget.isVisibleTo(self.form)
         ]
+        here = self._row_key()
+        for k in range(len(getattr(self, "point_rows", []))):
+            for option, words in (("at", "Position"), ("pt", "Radius")):
+                formula = self.row_formulas.get((here, "%s%d" % (option, k)), "")
+                if formula:
+                    rows.append("Point %d %s = %s" % (k + 1, words, formula))
         self.formulas.setText("\n".join(rows))
         self.formulas.setVisible(bool(rows))
 
     def _formula_changed(self, what):
         self.formula_error = ""
-        field = self.fields.get(what)
+        field = self._field_for(what)
         if field is not None:
             key = (self._row_key(), what)
             if field.formula:
@@ -2262,6 +2403,8 @@ class BlendPanel(Panel):
                 row, option = fillet_sets.prop_key(self.spec, prop)
                 if option is not None:
                     preview.set_formula(target, prop, self.row_formulas.get((row, option), ""))
+                elif fillet_sets.is_size_prop(prop):
+                    preview.set_formula(target, prop, "")  # (a point taken away, another type)
             return
         row = self._native_row()
         for key in self.fields:
@@ -3547,6 +3690,14 @@ class FilletPanel(BlendPanel):
         self.round_info = QtWidgets.QLabel("")
         self.round_info.setWordWrap(True)
         self.layout.addRow("Radius", self.round_info)
+        self.sides_button = QtWidgets.QPushButton("Automatic")
+        self.sides_button.setCheckable(True)
+        self.sides_button.setToolTip(
+            "The two faces beside the center face that the round touches: found by themselves; "
+            "click here, then the two faces, to choose other ones"
+        )
+        self.sides_button.toggled.connect(self._sides_toggled)
+        self.layout.addRow("Side Faces", self.sides_button)
         self.continuity = _combo(
             [
                 ("Tangent (G1)", "g1", True, "The round meets the faces smoothly (tangent)"),
@@ -3592,6 +3743,7 @@ class FilletPanel(BlendPanel):
             self._show_row(widget, mode == "fillet" and rtype == "asymmetric")
         self._show_row(self.rule_kinds, mode == "rule")
         self._show_row(self.round_info, mode == "full_round")
+        self._show_row(self.sides_button, mode == "full_round")
         self._show_row(self.continuity, mode != "full_round")
         self._show_row(self.corner, mode != "full_round")
         self.add_row_button.setToolTip(
@@ -3625,12 +3777,15 @@ class FilletPanel(BlendPanel):
         super()._preview()
         if self.mode == "full_round" and hasattr(self, "round_info"):
             sizes = [self._round_radius(i) for i, g in enumerate(self.groups) if len(g) == 3]
+            changes = 0.0 in sizes
             sizes = [s for s in sizes if s]
             self.round_info.setText(
-                "Half the width between the side faces: %s"
+                "Touches the face and both side faces: the radius changes along the face."
+                if changes
+                else "Touches the face and its side faces: %s"
                 % ", ".join(self._in_units(s) for s in sizes)
                 if sizes
-                else "Half the width between the side faces (pick a face)."
+                else "Touches the face and its side faces (pick a face)."
             )
 
     # -- Fusion's Type and Rule ------------------------------------------------------------------
@@ -3641,8 +3796,9 @@ class FilletPanel(BlendPanel):
             mode = self.type.currentData()
             if mode == self.mode:
                 return
+            self._hand = None
             self.spec["mode"] = mode
-            self.spec["sets"] = [core.new_set(self.kind, mode)]
+            self.spec["sets"] = [self._new_set(mode)]
             self.groups = [[]]
             self.active = 0
             self.refs2, self.features, self.features2 = [], [], []
@@ -3712,6 +3868,8 @@ class FilletPanel(BlendPanel):
                 spin.setValue(float(point[0]))
                 spin.blockSignals(False)
                 field.set_value(float(point[1]))
+                k = points.index(point)
+                field.set_formula(self.row_formulas.get((self._row_key(), "pt%d" % k), ""))
                 self._show_run(label, point, runs)
             return
         for spin, field, button in self.point_rows:
@@ -3738,7 +3896,7 @@ class FilletPanel(BlendPanel):
             self._show_run(label, point, runs)
             line.addWidget(label)
             self.point_runs.append(label)
-            spin = QtWidgets.QDoubleSpinBox()
+            spin = PlaceBox(self, lambda text, k=k: self._place_formula(k, text))
             spin.setObjectName("Fission180RadiusPointPosition%d" % k)
             spin.setDecimals(3)
             spin.setRange(0.001, 0.999)
@@ -3747,6 +3905,7 @@ class FilletPanel(BlendPanel):
             spin.setToolTip("Where the point is: 0 = start of the edge, 1 = its end")
             spin.valueChanged.connect(lambda value, k=k: self._point_moved(k, value))
             field = ValueField(_PointPanel(self), "pt%d" % k, float(radius), minimum=0.0)
+            field.set_formula(self.row_formulas.get((self._row_key(), "pt%d" % k), ""))
             self._ok_follows(field)
             button = QtWidgets.QToolButton()
             button.setText("✕")
@@ -3757,6 +3916,22 @@ class FilletPanel(BlendPanel):
             line.addWidget(button)
             layout_items.insert_layout(self.points_layout, self.points_layout.count() - 1, line)
             self.point_rows.append((spin, field, button))
+        self.show_formulas()
+
+    def _place_formula(self, k, text):
+        """A radius point's position was typed: `text` is its formula, "" for a number."""
+        if self._closed:
+            return
+        self.formula_error = ""
+        key = (self._row_key(), "at%d" % k)
+        if self.row_formulas.get(key, "") == text:
+            return
+        if text:
+            self.row_formulas[key] = text
+        else:
+            self.row_formulas.pop(key, None)
+        self.show_formulas()
+        self.schedule()
 
     def _remap_points(self):
         """The radius points of each Variable row stay on the edges they were on when the
@@ -3782,14 +3957,16 @@ class FilletPanel(BlendPanel):
                 continue
             where = {name: run for name, _rev, _s0, _s1, run in edges}
             kept = []
-            for point in row["points"]:
+            for at, point in enumerate(row["points"]):
                 old = core.point_run(point)
                 if old >= len(before) or before[old] not in where:
                     continue
                 run = where[before[old]]
-                kept.append([point[0], point[1], run] if run else [point[0], point[1]])
-            kept.sort(key=lambda p: (core.point_run(p), p[0]))
-            row["points"] = kept
+                kept.append((at, [point[0], point[1], run] if run else [point[0], point[1]]))
+            kept.sort(key=lambda p: (core.point_run(p[1]), p[1][0]))
+            row["points"] = [p for _at, p in kept]
+            came = [at for at, _p in kept]
+            self.row_formulas = core.moved_formulas(self.row_formulas, i, came)
         self._anchors = found
 
     @staticmethod
@@ -3818,6 +3995,8 @@ class FilletPanel(BlendPanel):
         try:
             points = self.options.get("points", [])
             if k < len(points):
+                came = [i for i in range(len(points)) if i != k]
+                self.row_formulas = core.moved_formulas(self.row_formulas, self._row_key(), came)
                 del points[k]
                 QtCore.QTimer.singleShot(0, self._points_changed)
         except Exception as exc:

@@ -283,35 +283,6 @@ def _apply(on, tab=None):
         )
 
 
-# Keys that change the design (Fusion's design shortcuts do nothing in Simulation): Press
-# Pull, Extrude, Fillet, Hole, Move, Joint, Appearance, copy / paste, Compute All, Delete and
-# the sketch tools. Delete made a Delete Face step from a face picked in the view (or deleted
-# a body DOF View had selected); the browser takes Del itself, so a study item is still
-# deleted there.
-DESIGN_KEYS = (
-    "Del",
-    "Backspace",
-    "Q",
-    "E",
-    "F",
-    "H",
-    "M",
-    "J",
-    "A",
-    "Ctrl+C",
-    "Ctrl+V",
-    "Ctrl+B",
-    "D",
-    "L",
-    "C",
-    "R",
-    "T",
-    "X",
-    "O",
-    "P",
-)
-
-
 def _hold_design_keys(on):
     """In SIMULATION the design's keys are off (Fusion does not change the design from
     there); one rule for every workspace (workspace_switch, wave 7)."""
@@ -772,6 +743,87 @@ class LoadsCommand(_SetupCommand):
             simulation_panels.open_item(study, "load")
 
 
+class SimplifyCommand(_SetupCommand):
+    TEXT = "Simplify"
+    TIP = "Leave small features, faces or bodies out of this study: the design keeps them"
+    ICON = "sim_simplify"
+
+    def run(self):
+        from . import simulation_simplify_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_simplify_ui.open_simplify(study)
+
+
+class ReplacePrimitivesCommand(_SetupCommand):
+    TEXT = "Replace with Primitives"
+    TIP = "A box, cylinder or sphere instead of complicated bodies, in this study only"
+    ICON = "sim_primitives"
+
+    def run(self):
+        from . import simulation_primitives_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_primitives_ui.open_replace(study)
+
+
+class _ExtraCommand(_SetupCommand):
+    """A command with a dialog of its own (simulation_extras_ui)."""
+
+    WHAT = ("load", "linear_global")
+
+    def run(self):
+        from . import simulation_extras_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_extras_ui.open_extra(study, *self.WHAT)
+
+
+class LinearLoadCommand(_ExtraCommand):
+    TEXT = "Linear Global Load"
+    TIP = "The whole model speeds up in a straight line: every body is pushed by its mass"
+    ICON = "sim_global_linear"
+    WHAT = ("load", "linear_global")
+
+
+class AngularLoadCommand(_ExtraCommand):
+    TEXT = "Angular Global Load"
+    TIP = "The whole model turns about an axis: pulled outwards, and back while it speeds up"
+    ICON = "sim_global_angular"
+    WHAT = ("load", "angular_global")
+
+
+class PointMassAutoCommand(_ExtraCommand):
+    TEXT = "Point Mass (Auto)"
+    TIP = "Take a body out of the study and let its mass pull on the faces that carry it"
+    ICON = "sim_point_mass_auto"
+    WHAT = ("load", "point_mass_auto")
+
+
+class PointMassManualCommand(_ExtraCommand):
+    TEXT = "Point Mass (Manual)"
+    TIP = "The mass of a part you did not model, at a point, carried by the faces you pick"
+    ICON = "sim_point_mass_manual"
+    WHAT = ("load", "point_mass")
+
+
+class RigidConnectorCommand(_ExtraCommand):
+    TEXT = "Rigid Body Connector"
+    TIP = "Make faces, edges or corners move as one stiff piece with a point"
+    ICON = "sim_rigid_connector"
+    WHAT = ("constraint", "rigid_connector")
+
+
+class BoltConnectorCommand(_ExtraCommand):
+    TEXT = "Bolt Connector"
+    TIP = "Join parts with a bolt you did not model, tightened or not"
+    ICON = "sim_bolt"
+    WHAT = ("constraint", "bolt_connector")
+
+
 def dof_on():
     """True while DOF View is on (the menu's tick)."""
     return bool(STATE["dof"] and STATE["on"])
@@ -812,6 +864,19 @@ class AutoContactsCommand(_SetupCommand):
         study = require_study()
         if study is not None:
             simulation_dialogs.open_contacts(study)
+
+
+class ManualContactsCommand(_SetupCommand):
+    TEXT = "Manual Contacts"
+    TIP = "Click two bodies and choose how they act on each other"
+    ICON = "sim_manual_contacts"
+
+    def run(self):
+        from . import simulation_contact_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_contact_ui.open_manual(study)
 
 
 class ContactManagerCommand(_SetupCommand):
@@ -950,7 +1015,16 @@ COMMANDS = {
     "Fission180_SimConstraints": ConstraintsCommand,
     "Fission180_SimLoads": LoadsCommand,
     "Fission180_SimGravity": GravityCommand,
+    "Fission180_SimSimplify": SimplifyCommand,
+    "Fission180_SimReplacePrimitives": ReplacePrimitivesCommand,
+    "Fission180_SimLinearLoad": LinearLoadCommand,
+    "Fission180_SimAngularLoad": AngularLoadCommand,
+    "Fission180_SimPointMassAuto": PointMassAutoCommand,
+    "Fission180_SimPointMassManual": PointMassManualCommand,
+    "Fission180_SimRigidConnector": RigidConnectorCommand,
+    "Fission180_SimBoltConnector": BoltConnectorCommand,
     "Fission180_SimAutoContacts": AutoContactsCommand,
+    "Fission180_SimManualContacts": ManualContactsCommand,
     "Fission180_SimContactManager": ContactManagerCommand,
     "Fission180_SimDOFView": DOFViewCommand,
     "Fission180_SimSettings": SettingsCommand,

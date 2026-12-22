@@ -11,6 +11,8 @@ Fusion's Rip: open a closed or overlapping sheet (a tube, a box) of the active s
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `type` | `face` \| `edge` \| `points` |  | `"edge"` |  |  |
@@ -18,13 +20,13 @@ Fusion's Rip: open a closed or overlapping sheet (a tube, a box) of the active s
 | `edge` | object |  |  |  | type edge: the edge to rip along (one) (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `point1` | object |  |  |  | type points: the edge the first point is on (one) (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `point2` | object |  |  |  | type points: the edge the second point is on (one) (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
-| `offset1` | number or string |  | `0` | >= 0 | mm along point1's edge from its start A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `offset2` | number or string |  | `0` | >= 0 | mm along point2's edge from its start A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `gap` | number or string |  | `1` | > 0 | the rip's width (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `offset1` | number or string |  | `0` | >= 0 | mm along point1's edge from its start |
+| `offset2` | number or string |  | `0` | >= 0 | mm along point2's edge from its start |
+| `gap` | number or string |  | `1` | > 0 | the rip's width (mm) |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -57,7 +59,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Rip (face). Its id is 'Rip1'. Bodies now: Body1: 2621.37 mm3, 40 x 30 x 20 mm.
+Done: AI: Rip (face). Its id is 'Rip1'. Bodies now: Body1: 2621.37 mm3, 40 x 30 x 20 mm from (0, 0, 0).
 ```
 
 ## More argument examples

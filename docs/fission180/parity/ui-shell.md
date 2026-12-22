@@ -177,6 +177,28 @@ preview keeps the last good value (`extrude.check_kind`; Construct's OK waits, t
 "gap / 1 mm" (no unit) is 12 degrees.
 Fillet / Chamfer already refused it (`blend_field`). Scenario `gaps_formula_units.py`.
 
+## A design in inches, everywhere (2026-12-22)
+
+Every dialog, message and AI answer of a design in inches was looked at in one walk; the rules
+that came out of it (`design_units.py`, `design_units_core.py`):
+
+- A new step's starting lengths are round inches (`start_length`: 1 mm is 0.04 in, 2 is 0.08, 3 is
+  1/8, 5 is 1/4, 10 is 1/2, 25 is 1): **Guess**, Fusion's own numbers for each dialog in inches were
+  not found. Boxes and arrows show and step thousandths, and what is shown is what is held.
+- Messages are written in mm in the code; a dialog's labels turn them into the design's units
+  (`follow_in_labels`), `commands.tell` too. Sheets of paper keep mm.
+- A box that is no `DistanceField` is a `length_spin.LengthSpin` (a feedrate: `InchFeedBox`): mm
+  with the code, the design's unit with the person.
+- The first sheet metal and plastic rules of a design in inches are "Steel (in)", "Default (in)".
+- A flat pattern's DXF is in the design's units, a drawing's in the drawing's (**Forum**).
+- The AI's numbers are mm; its texts without a unit ("1 1/2") are the design's units, in points and
+  selectors too. Answers keep mm and add what the person reads.
+- Checks: `golden/runner.py` with inch=True (the same part in inches: volume, box, faces; saved, opened,
+  to mm and back), `headless/ai_inch_check.py` (every AI tool's example the same way), the
+  scenarios `dialogs_inch_*` (texts and starting values of every dialog) and `inch_drags`.
+- Open: FreeCAD's Hole gives clearance and tap diameters rounded to 0.1 mm (up to 0.002 in from
+  ASME's); the material editor's density stays g/cm³.
+
 ## ViewCube (2026-10-12)
 
 Fission 180 draws its own cube (`viewcube.py`: shape and camera maths, no Qt; `viewcube_ui.py`:
@@ -217,8 +239,11 @@ Unconfirmed (check in real Fusion, research report checks 4 and 5), Fission 180'
 - Go Home turns first, then fits (Fit to View) or jumps to the stored zoom and position
   (Fixed Distance); Fusion probably does it in one move.
 
-Not done yet: Set current view as Front / Reset Front; the cube is always drawn without
-perspective. The mouse wheel over the cube zooms the view;
+Set Current View as Front / Top, Reset Front (2026-12-22): the cube is turned against the
+design's axes (a rotation in the document's Meta: `front.py` is the one place that answers what is
+front); its faces, Named Views, the default Home, Constrained Orbit, the panes of Multiple Views,
+the base view of a new drawing and the AI's views and pictures follow; the design's axes and
+sketches do not, nor drawings already made. Not done yet: the cube is always drawn without perspective. The mouse wheel over the cube zooms the view;
 clicks and right-clicks on the see-through corners of the cube's square go to the 3D view
 underneath (selection, marking menu).
 
@@ -280,8 +305,9 @@ excerpts), **Forum** (Autodesk Community, tutorials), **Guess**.
 | Pan: the hand; drag with the left button moves the view; until Esc | Autodesk (Pan moves the view parallel to the screen), Guess (Esc) | Same; the model follows the pointer exactly. Esc, a right click or another command ends it. While it runs the left button picks nothing. |
 | Zoom (drop-down): Zoom, Zoom Window | Autodesk | Zoom: drag up = in (160 px halves the view), until Esc / right click. Zoom Window: drag a box, what is inside fills the view, then the command ends. |
 | Display Settings > Visual Style: Shaded, Shaded with Hidden Edges, Shaded with Visible Edges Only (default), Wireframe, Wireframe with Hidden Edges, Wireframe with Visible Edges Only | Autodesk | Same six, every 3D view. Hidden edges are drawn dashed and lighter where something is in front of them; the two hidden-line wireframe styles fill the faces with the background colour (FreeCAD's own Hidden Line draws every triangle's edges). |
-| Environment: Theme (default), Photo Booth, Dark Sky and other lit scenes | Autodesk (Theme, Photo Booth, Dark Sky), Guess (Grey Room, Infinity Pool, Tranquility Blue, Warm Light) | The background only (a gradient per scene); the model is lit as before (see gaps). |
-| Effects: Ground Shadow, Ground Plane (Ground Plane off = plain background) | Autodesk, Forum | Ground Shadow: the bodies' outline straight below the model, soft dark; Ground Plane: a light floor. Ambient Occlusion and Reflections are in the menu greyed with the reason. |
+| Environment: Theme (default), Photo Booth, River Rubicon, Dark Sky, and Infinity Pool, Grey Room, Tranquility Blue ("legacy") | Autodesk ([Navigation bar reference](https://help.autodesk.com/cloudhelp/ENU/Fusion-GetStarted/files/GS-NAVIGATION-BAR.htm), search excerpt) | Same names. Each has a background gradient and lamps of its own (`lighting_core.RIGS`: 2 to 5 lamps standing still in the design, one beside the camera), Fission 180's own numbers; Theme keeps FreeCAD's lamps. |
+| (Render workspace) Environment Library: Cool Light, Grid Light, Rim Highlights, Soft Light, Sharp Highlights, Warm Light | Autodesk ([Change environment settings](https://help.autodesk.com/cloudhelp/ENU/Fusion-Render/files/GUID-0A159555-E362-4150-AE4F-E9E1308FEF40.htm)) | In the same Environment menu (Fission 180 has no Render workspace). Not Grid Light: it is the reflection of a picture of lamps. |
+| Effects: Ground Plane, Ground Shadow (bodies' shadow on the ground), Ground Reflection, Object Shadow (bodies' shadow on other bodies), Ambient Occlusion (shading by how open a place is), Anti-Aliasing | Autodesk ([Fusion preferences reference](https://help.autodesk.com/cloudhelp/ENU/Fusion-GetStarted/files/GUID-878489CD-3A23-4303-8450-C2F4F8E410B1.htm), search excerpt) | All six, off at first. Ground Reflection switches the Ground Plane on with it and goes with it. Ground Shadow works without the plane too (in Fusion the plane carries it). On a slow graphics card Object Shadow, Ambient Occlusion, Ground Reflection and Anti-Aliasing are left out while the view turns and come back 0.2 s after it rests. |
 | Ground Plane Offset: moves the ground up / down | Autodesk | A slider under the bar: 0 = touching the model's lowest point, 100 = the model's size (its diagonal) below it. Ground Shadow and Ground Plane move with it. |
 | Object Visibility: Show All, Origins, Analysis, Joints, Joint Origins, Sketches, Construction Planes / Axes / Points, Canvases, Mesh Bodies | Autodesk (API ObjectVisibility) | Same kinds. A hidden kind is neither drawn nor clickable; the browser eyes stay as they are. Show All shows everything (or hides everything when all are shown). Not remembered (it belongs to this session). |
 | Camera: Orthographic, Perspective, Perspective with Ortho Faces | Autodesk | Same, every 3D view, and the same choice as the ViewCube's right-click menu. Perspective with Ortho Faces: orthographic while the view looks straight at a face (after a ViewCube face click, Top / Front ...), perspective otherwise. Default Orthographic (see gaps). |
@@ -295,8 +321,8 @@ excerpts), **Forum** (Autodesk Community, tutorials), **Guess**.
 
 How it maps onto FreeCAD: visual styles are FreeCAD's per-view draw styles (`setOverrideMode`:
 As Is, Flat Lines, Shaded, Wireframe) plus Fission 180's own Coin nodes (hidden edges through a
-`SoDepthBuffer` with function GREATER, background-coloured fill faces); environments are the
-view's background (`setGradientBackground` / `setBackgroundColor`); Object Visibility puts a
+`SoDepthBuffer` with function GREATER, background-coloured fill faces, both on the very points FreeCAD draws the body from); environments are
+the view's background (`setGradientBackground` / `setBackgroundColor`); Object Visibility puts a
 draw-style and pick-style override at child 0 of each hidden object's root node; the camera
 is `view.setCameraType` (a timer watches the view direction for Perspective with Ortho Faces);
 the extra panes are `Gui.Document.createView("Gui::View3DInventor")` shown frameless and tiled
@@ -304,12 +330,14 @@ in the main window's MDI area (sub-window mode), Single View closes them and put
 back; Pan / Zoom / Zoom Window edit the camera node directly from a Qt event filter.
 
 Gaps (not built, and why):
-- **Lit environments, reflections, ambient occlusion.** Fusion's environments light the
-  model from a picture all round it; FreeCAD's Coin viewer has a headlight and a background,
-  no image-based lighting, no environment maps on its materials and no screen-space effects.
-  Fission 180 gives each environment's background look only. Ambient Occlusion and Reflections
-  are greyed in the menu with that reason; Anti-aliasing is FreeCAD's preference (it only
-  applies to views opened afterwards), not in the menu.
+- **Lit by lamps, not by a picture.** Fusion's environments light the model from a picture all round
+  it, which also shows in shiny faces. Here each is a few lamps by numbers. A chrome part that mirrors its
+  surroundings, soft reflections and per-pixel highlights on big flat faces need FreeCAD's face drawing
+  (`SoBrepFaceSet`, C++) to take a shader and an environment picture: a full build.
+- **Effects** (`view_effects.py`, `view_effects_gl.py`: OpenGL steps in the view's outer scene, so VR, exports
+  and picking never meet them): no effect on arrows and handles (FreeCAD draws them after the picture is
+  done; they stay jagged under Anti-Aliasing in a view opened without it), see-through bodies cast no
+  shadow and get none, a section's cut face is missing in the reflection. Not on phones and tablets.
 - **Ground Shadow** is the bodies' outline projected straight down (a flat soft shape), not a
   light-dependent shadow.
 - **Defaults kept from FreeCAD:** the camera starts Orthographic and the Layout Grid off.
@@ -323,7 +351,7 @@ Gaps (not built, and why):
 - **Incremental Move** does not yet step Extrude's taper angle, Revolve's own angle handles,
   Primitives' arrows, Pattern's turn handle and Hole's point (each command's own handle
   class, in other areas).
-- Environment names other than Theme, Photo Booth and Dark Sky, the grid colours, the 1-2-5
+- The colours and lamps of each environment, how dark the effects are, the grid colours, the 1-2-5
   spacing steps and the increments' defaults need a look at real Fusion.
 
 ## Nothing stays held (bug hunt with real input, 2026-12-18)

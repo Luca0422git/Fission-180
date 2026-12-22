@@ -36,7 +36,7 @@ class RestError(ValueError):
 
 def default_options(rule):
     return {
-        "thickness": round(float(rule["thickness"]), 3),
+        "thickness": round(float(rule["thickness"]), 5),
         "draft": float(rule["draft_angle"]),
         "flip": False,
         "links": {"thickness": True, "draft": True},
@@ -47,7 +47,7 @@ def apply_rule(options, rule):
     out = dict(options)
     links = options.get("links") or {}
     if links.get("thickness"):
-        out["thickness"] = round(float(rule["thickness"]), 3)
+        out["thickness"] = round(float(rule["thickness"]), 5)
     if links.get("draft"):
         out["draft"] = float(rule["draft_angle"])
     return out
@@ -179,6 +179,49 @@ def inward_direction(base, origin, normal, flip=False):
     return inward
 
 
+def _near_wall(base, faces, origin, inward, reach):
+    """What the profile's shadow meets first coming from outside the part: its near wall."""
+    column = [f.translated(inward * -reach).extrude(inward * (2.0 * reach)) for f in faces]
+    met = base.common(column)
+    return _first_layer(met, origin, inward) if met.Solids else None
+
+
+def _wall_is_past(base, faces, origin, inward, reach):
+    """The wall over the profile lies wholly outside the plane (the plane is in the hollow)."""
+    wall = _near_wall(base, faces, origin, inward, reach)
+    return wall is not None and _depth_range(wall, origin, inward)[1] < 1e-6
+
+
+def _pocket_walls(base, faces, origin, inward, reach, t):
+    """Where a thin wall bulges so far past the plane that its inside skin is past the rest's
+    plate: walls `t` thick round the profile, from the plate up to that skin (without them the
+    cut left a slot into the hollow part)."""
+    walls = []
+    for face in faces:
+        try:
+            wide = face.makeOffset2D(t, 2)
+            ring = wide.cut(face)
+            near = _near_wall(base, ring.Faces, origin, inward, reach)
+            skins = _inner_skin(near, origin, inward, t - 1e-6) if near is not None else []
+            if not skins:
+                continue
+            past = near.common([f.extrude(inward * -reach) for f in ring.Faces])
+            under = _inner_skin(past, origin, inward, 1e-6) if past.Solids else []
+            if not under:
+                continue  # (the wall is nowhere past the plane)
+            columns = [
+                f.translated(inward * -reach).extrude(inward * (reach + t)) for f in ring.Faces
+            ]
+            for faces_ in (skins, under):
+                shadow = [f.extrude(inward * (2.0 * reach)) for f in faces_]
+                shadow = shadow[0].fuse(shadow[1:]) if len(shadow) > 1 else shadow[0]
+                columns = [w for c in columns for w in c.common(shadow).Solids]
+            walls += [w for w in columns if w.Volume > 1e-9]
+        except Exception as exc:
+            warn("rest: the walls of its pocket were not made: %s" % exc)
+    return walls
+
+
 def rest_shape(base, faces, origin, normal, options):
     """The body (global) with the rest made on the profile faces (global, on the plane)."""
     # removeSplitter() on a result can corrupt the shapes it was made from (FreeCAD 1.1.4,
@@ -197,6 +240,11 @@ def rest_shape(base, faces, origin, normal, options):
             "The profile does not lie over the body: draw it on a plane that cuts the part "
             "(or flip the side)."
         )
+    plate = [f.extrude(inward * t) for f in faces]
+    pocket = _pocket_walls(base, faces, origin, inward, reach, t)
+    if pocket and _wall_is_past(base, faces, origin, inward, reach):
+        # the whole wall bulges past the plane: a recess, its floor on the plane
+        return _joined(base.cut(zout), plate + pocket)
     piece = _first_layer(piece, origin, inward)
     # the old outer skin (faces looking out) and inner skin (faces looking in) under it
     outer_depth = None
@@ -211,13 +259,14 @@ def rest_shape(base, faces, origin, normal, options):
             if not _seen_from_plane(f, piece, origin, out):
                 continue
             outer_depth = hi if outer_depth is None else max(outer_depth, hi)
-        elif n.dot(inward) > 0.05:
-            inner.append((f, lo, hi))
+    # (the inner skin past the plane too, or the rest's walls ran on under it to its depth)
+    near = _near_wall(base, faces, origin, inward, reach)
+    for f in _inner_skin(near, origin, inward, float("inf")) if near is not None else []:
+        inner.append((f, *_depth_range(f, origin, inward)))
     if outer_depth is None:
         outer_depth = 0.0
     outer_depth = max(outer_depth, 0.0)
     walls = [f for f, lo, _hi in inner if lo <= outer_depth + 3.0 * t]
-    plate = [f.extrude(inward * t) for f in faces]
     cut = list(zout)
     if not walls:
         # a solid part: a solid pedestal down into it
@@ -229,13 +278,9 @@ def rest_shape(base, faces, origin, normal, options):
         if draft > 1e-9:
             # the drafted walls end wider than the profile: the skin under all of them stops
             # them (they ran on past it there, out through the lid of a box)
-            wide = [
-                f.makeOffset2D(depth * math.tan(math.radians(draft)) + 0.01, 2) for f in faces
-            ]
-            under = base.common([w.extrude(inward * reach) for w in wide])
-            walls = _inner_skin(
-                _first_layer(under, origin, inward), origin, inward, outer_depth + 3.0 * t
-            )
+            wide = [f.makeOffset2D(depth * math.tan(math.radians(draft)) + 0.01, 2) for f in faces]
+            under = _near_wall(base, wide, origin, inward, reach)
+            walls = _inner_skin(under, origin, inward, outer_depth + 3.0 * t)
         shadow = [f.extrude(inward * reach) for f in walls]
         shadow_shape = shadow[0].fuse(shadow[1:]) if len(shadow) > 1 else shadow[0]
         add = list(plate)
@@ -253,7 +298,10 @@ def rest_shape(base, faces, origin, normal, options):
             pedestal = envelope.cut(hollow)
             add.append(pedestal.cut(shadow_shape))
             cut.append(hollow.cut(shadow_shape))
-    result = base.cut(cut)
+    return _joined(base.cut(cut), add + pocket)
+
+
+def _joined(result, add):
     result = result.fuse(add)
     try:
         result = merge_faces.refined(result)

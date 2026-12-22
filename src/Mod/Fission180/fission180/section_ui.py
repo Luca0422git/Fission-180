@@ -20,7 +20,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import appearance, bodypick, commands, construct, handles3d, hole_common, log, pickpanel
-from . import body_visibility, preview, section, warn
+from . import body_visibility, mesh, preview, section, section_mesh, warn
 from . import ui_icon_path
 from .compat import QtCore, QtGui, QtWidgets
 from .taskui import DistanceField, ValueBoxes
@@ -77,7 +77,7 @@ def _run():
             warn("section display: %s" % exc)
 
 
-DRAWN_WITH = ("App::Part", "PartDesign::Body")  # what places or colours a cut face
+DRAWN_WITH = ("App::Part", "PartDesign::Body", "Mesh::Feature", "Mesh::FeaturePython")  # what places or colours a cut face
 
 
 class _DocWatch:
@@ -102,7 +102,7 @@ class _DocWatch:
 
     def slotDeletedObject(self, obj):
         try:
-            if section.is_section(obj) or obj.TypeId == "PartDesign::Body":
+            if section.is_section(obj) or obj.TypeId in DRAWN_WITH:
                 schedule(obj.Document)
         except Exception:
             pass
@@ -132,16 +132,27 @@ def _root(obj):
 
 
 def _clip_nodes(root):
-    found = []
+    """Our clip planes right in a body's display. (Coin looks: child by child from Python took
+    a third of a second for an assembly of 500, at every change of a section.)"""
     if root is None:
-        return found
-    for i in range(root.getNumChildren()):
-        child = root.getChild(i)
-        try:
-            if child.getName().getString() == CLIP_NAME:
-                found.append(child)
-        except Exception:
-            continue
+        return []
+    from pivy import coin
+
+    found = []
+    try:
+        search = coin.SoSearchAction()
+        search.setType(coin.SoClipPlane.getClassTypeId())
+        search.setInterest(coin.SoSearchAction.ALL)
+        search.setSearchingAll(True)
+        search.apply(root)
+        paths = search.getPaths()
+        for i in range(paths.getLength()):
+            if paths[i].getLength() == 2:
+                node = paths[i].getTail()
+                if node.getName().getString() == CLIP_NAME:
+                    found.append(node)
+    except Exception as exc:
+        warn("section: %s" % exc)
     return found
 
 
@@ -213,8 +224,9 @@ def refresh(doc):
     """Clip planes on every body's solid for the visible sections, cut faces drawn again."""
     if App.GuiUp is False or Gui.getDocument(doc.Name) is None:
         return
+    section.follow(doc)
     shown = visible_sections(doc)
-    for obj in section.clipped_objects(doc):
+    for obj in section.cut_objects(doc):
         own = _root(obj)
         for node in _clip_nodes(own):  # an earlier Fission 180 clipped the whole body
             own.removeChild(node)
@@ -237,6 +249,23 @@ def refresh(doc):
         proxy = getattr(analysis.ViewObject, "Proxy", None) if analysis.ViewObject else None
         if isinstance(proxy, ViewProviderSection):
             proxy.redraw(analysis, shown)
+    try:
+        from . import display_ui, draw_cache
+
+        draw_cache.schedule(doc)
+        display_ui.schedule(doc)  # hidden edges and shadows of what the cut leaves
+    except Exception as exc:
+        warn("section: %s" % exc)
+
+
+def cut_nodes(doc):
+    """What draws the cut faces of the shown sections."""
+    found = []
+    for analysis in visible_sections(doc):
+        node = getattr(getattr(analysis.ViewObject, "Proxy", None), "content", None)
+        if node is not None and node.getNumChildren():
+            found.append(node)
+    return found
 
 
 def _placed(obj):
@@ -254,12 +283,12 @@ def _placed(obj):
 def cut_shapes(doc):
     """(object, global solid shape) of what the sections cut and is shown."""
     found = []
-    for obj in section.clipped_objects(doc):
+    for obj in section.cut_objects(doc):
         try:
             # (a body on only to draw a sketch of it has its solid hidden: no cut faces)
             if obj.ViewObject is None or not body_visibility.drawn(obj):
                 continue
-            shape = _placed(obj)
+            shape = section_mesh.of(obj) if mesh.is_mesh(obj) else _placed(obj)
             if shape.isNull() or not shape.Solids:
                 continue
             found.append((obj, shape))
@@ -370,7 +399,7 @@ class ViewProviderSection:
         for other in shown:
             if other is not obj:
                 content.addChild(_clip_node(other.CutPlacement))
-        cuts = cut_shapes(doc)  # (once: it looks at every object of the design)
+        cuts = cut_shapes(doc)  # (once: they look at every object)
         size = 1.0
         for _o, shape in cuts:
             size = max(size, shape.BoundBox.DiagonalLength)

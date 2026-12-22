@@ -46,7 +46,7 @@ The call:
 The answer:
 
 ```text
-The active design is now Example. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.
+The active design is now Example. The body's size and place are as before.
 ```
 
 ## More argument examples

@@ -969,6 +969,23 @@ def picks():
     return found
 
 
+def whole_sketch(sketch):
+    """[(sketch, area)] a sketch picked as a whole (in the browser) stands for: its one area, or
+    with several the areas Extrude takes of it (a plate keeps its holes)."""
+    from . import extrude
+
+    try:
+        areas = extrude.regions(sketch)
+        if len(areas) == 1:
+            return [(sketch, areas[0][0])]
+        if areas:
+            whole = [p for p in extrude.expand_whole([(sketch, "")]) if p[1]]
+            return whole or [(sketch, name) for name, _face in areas]
+    except Exception:
+        pass
+    return []
+
+
 GLYPH_TYPES = (
     "App::Plane",
     "App::Line",

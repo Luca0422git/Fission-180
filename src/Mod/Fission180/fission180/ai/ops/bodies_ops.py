@@ -40,7 +40,7 @@ Bodies are named by a step that made them (its body): "e1" is the body of extrud
 import Part
 
 from . import selectors
-from .core import _AXIS_ROLE, _PLANE_ROLE, Builder, BuildError, sketch_edge
+from .core import _AXIS_ROLE, _PLANE_ROLE, Builder, BuildError, sketch_edge, step_words, unknown_step
 
 MOVE_KEYS = ("move_type", "dx", "dy", "dz", "rx", "ry", "rz", "angle", "px", "py", "pz", "copy")
 
@@ -50,7 +50,7 @@ def _body(builder, step_id):
 
     obj = builder.objects.get(step_id)
     if obj is None:
-        raise BuildError("unknown step %r" % step_id)
+        raise unknown_step(step_id)
     body = bodies.body_of(obj)
     if body is None:
         from fission180 import move
@@ -96,10 +96,7 @@ def _check_state(step, objects):
     for obj in objects:
         state = list(getattr(obj, "State", []))
         if "Invalid" in state or "Error" in state:
-            raise BuildError(
-                "step %r (%s) failed: %s"
-                % (step.get("id", step.get("target")), step["op"], obj.getStatusString())
-            )
+            raise BuildError("%s failed: %s" % (step_words(step), obj.getStatusString()))
 
 
 def _measure(builder, found):
@@ -267,7 +264,7 @@ def op_body_tool_edit(self, step):
     target = self.objects.get(step["target"])
     op = self.ops.get(step["target"])
     if target is None:
-        raise BuildError("body_tool_edit: unknown step %r" % step["target"])
+        raise unknown_step(step["target"], "body_tool_edit: ")
     changes = step.get("set", {})
     try:
         if op == "combine":

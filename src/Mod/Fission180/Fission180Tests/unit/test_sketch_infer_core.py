@@ -52,6 +52,43 @@ class UnderThePointer(unittest.TestCase):
         self.assertAlmostEqual(core.curve_distance((0.5, 70.0), axis), 0.5)
 
 
+class TangentPoint(unittest.TestCase):
+    def test_from_five_away_to_a_circle_of_three(self):
+        # 3-4-5: the touching points are 4 from (5, 0), at (9/5, +-12/5)
+        up = core.tangent_point((5.0, 0.0), (0.0, 0.0), 3.0, (1.0, 3.0))
+        self.assertAlmostEqual(up[0], 1.8)
+        self.assertAlmostEqual(up[1], 2.4)
+        down = core.tangent_point((5.0, 0.0), (0.0, 0.0), 3.0, (1.0, -3.0))
+        self.assertAlmostEqual(down[1], -2.4)
+
+    def test_none_from_inside(self):
+        self.assertIsNone(core.tangent_point((1.0, 0.0), (0.0, 0.0), 3.0, (0.0, 3.0)))
+
+
+class CurveBeforeGrid(unittest.TestCase):
+    """Free points just beside a curve, on a grid of 10 with a reach of 1 for curves."""
+
+    CIRCLE = (1, ("circle", (0.0, 30.0), 8.0))
+    X_AXIS = (-1, ("line", (0.0, 0.0), (1.0, 0.0)))
+
+    def test_the_curve_when_it_is_nearer_than_the_crossing(self):
+        # 1.5 outside the rim on the left; the crossing (-10, 30) is 0.5 away: the grid's
+        self.assertIsNone(core.curve_before_grid((-9.5, 30.0), [self.CIRCLE], 10.0, 1.0))
+        # straight above it, 1.5 off: the crossing (0, 40) is 0.5 away; to the lower right
+        # (6, 23.8) is 0.627 off the rim, 5.5 from the crossing (10, 20)
+        geo, point = core.curve_before_grid((6.0, 23.8), [self.CIRCLE], 10.0, 1.0)
+        self.assertEqual(geo, 1)
+        self.assertAlmostEqual(core.dist(point, (0.0, 30.0)), 8.0)
+
+    def test_not_out_of_twice_the_reach_nor_an_axis(self):
+        self.assertIsNone(core.curve_before_grid((8.0, 23.0), [self.CIRCLE], 10.0, 1.0))
+        self.assertIsNone(core.curve_before_grid((4.0, 1.5), [self.X_AXIS], 10.0, 1.0))
+
+    def test_not_the_curve_the_line_starts_on(self):
+        start = (0.0, 22.0)
+        self.assertIsNone(core.curve_before_grid((6.0, 23.8), [self.CIRCLE], 10.0, 1.0, start))
+
+
 class CurvesUnder(unittest.TestCase):
     """What a pick tool (D, the constraints) takes under the pointer: the sketch's curve
     through the origin's axes (fix-3, wave 7: the Tensegrity arm's bottom line clicked where
@@ -81,6 +118,17 @@ class CurvesUnder(unittest.TestCase):
 
     def test_an_axis_alone_is_taken(self):
         self.assertEqual(core.curves_under((-20.0, 0.2), self.hits(), 1.0), [-1])
+
+    def test_a_line_that_crosses_the_axis_just_out_of_reach_before_the_axis(self):
+        # 0.1 from the Y axis, 1.1 above the line, reach 1: the axis alone was there, and D
+        # measured the axis instead of the plate's edge (the stranger's gasket, 2026-12-22)
+        self.assertEqual(core.curves_under((0.1, 7.1), self.hits(), 1.0), [4, -3, -2])
+        # twice the reach is the end of it
+        self.assertEqual(core.curves_under((0.1, 8.1), self.hits(), 1.0), [-2])
+
+    def test_a_line_beside_the_axis_leaves_the_axis_its_clicks(self):
+        beside = (6, ("seg", (1.6, -20.0), (1.6, 20.0)))  # along the Y axis, 1.6 from it
+        self.assertEqual(core.curves_under((0.0, 3.0), [self.Y_AXIS, beside], 1.0), [-2])
 
     def test_nothing_out_of_reach(self):
         self.assertEqual(core.curves_under((-20.0, 3.0), self.hits(), 1.0), [])
@@ -1002,6 +1050,102 @@ class MovingOn(unittest.TestCase):
         self.assertTrue(core.moving_on((10.0, 0.0), (0.0, 0.0), 9.6), "the Quest journey's QT sweep")
         self.assertFalse(core.moving_on((1.0, 0.0), (0.0, 0.0), 2.0), "half the reach: still at rest")
         self.assertTrue(core.moving_on((1.01, 0.0), (0.0, 0.0), 2.0))
+
+
+class HeldGuides(unittest.TestCase):
+    """A guide, a direction and the grid line beside them hold against a trembling hand
+    (Options.held: the VR laser at rest). Without the hold a point resting at the edge of a
+    guide's reach went to and fro with every tremble (the Quest: 5 mm; 2026-12-22)."""
+
+    PX = 0.7
+    GRID = 10.0
+
+    def run_along(self, raws, start=None, acquired=(), lines=(), hold=True, reach=core.FULL):
+        """The points for the pointer at `raws`, one event after the other, as sketch_draw.snap
+        and sketch_infer._plan carry the hold from one to the next."""
+        out, held, held_grid = [], None, None
+        for raw in raws:
+            opt = core.Options(grid=self.GRID, grid_reach=reach)
+            if hold:
+                opt.held, opt.held_grid = held, held_grid
+                opt.held_margin = core.grid_hold_margin(self.GRID, reach, 8 * self.PX)
+            got = core.infer(raw, start, list(acquired), list(lines), [], [], self.PX, opt)
+            if got is None:
+                point = (core.grid_snap(raw[0], self.GRID, reach), core.grid_snap(raw[1], self.GRID, reach))
+                kept = core.grid_held(raw, opt.held_grid, self.GRID, reach, opt.held_margin)
+                point = kept.point if kept is not None else point
+                held, held_grid = None, [(a, point[a]) for a in (0, 1) if point[a] != raw[a]] or None
+            else:
+                point, held, held_grid = got.point, got, got.beside_grid
+            out.append(point)
+        return out
+
+    def changes(self, points):
+        return sum(1 for a, b in zip(points, points[1:]) if core.dist(a, b) > 1e-9)
+
+    def trembling(self, at, size=0.2, n=60):
+        return [(at[0] + size * math.sin(1.7 * i), at[1] + size * math.cos(2.3 * i)) for i in range(n)]
+
+    def test_at_the_edge_of_a_guide(self):
+        # a guide up from (-17.3, 33); its reach is 6 pixels, 4.2 mm
+        raws = self.trembling((-17.3 - 4.2, -13.0))
+        guide = [((8, 2), (-17.3, 33.0))]
+        self.assertGreater(self.changes(self.run_along(raws, acquired=guide, hold=False)), 10, "the bug")
+        points = self.run_along(raws, acquired=guide)
+        self.assertLessEqual(self.changes(points), 1)
+        self.assertEqual(points[-1][0], -17.3, "caught, it stays caught")
+
+    def test_the_grid_line_beside_a_guide_holds_too(self):
+        # on the guide, and half way between two grid lines the other way
+        raws = self.trembling((-17.0, -15.0))
+        guide = [((8, 2), (-17.3, 33.0))]
+        self.assertGreater(self.changes(self.run_along(raws, acquired=guide, hold=False)), 10)
+        self.assertEqual(self.changes(self.run_along(raws, acquired=guide)), 0)
+
+    def test_between_two_guides(self):
+        guides = [((1, 1), (20.0, 5.0)), ((2, 1), (24.0, 90.0))]
+        raws = self.trembling((22.0, 48.0))
+        self.assertGreater(self.changes(self.run_along(raws, acquired=guides, hold=False)), 10)
+        self.assertEqual(self.changes(self.run_along(raws, acquired=guides)), 0)
+
+    def test_a_guide_lets_go(self):
+        guide = [((8, 2), (-17.3, 33.0))]
+        away = [(-17.3 - 0.5 * i, -13.0) for i in range(30)]
+        xs = [p[0] for p in self.run_along(away, acquired=guide)]
+        self.assertEqual(xs[0], -17.3)
+        self.assertNotIn(-17.3, xs[int(4.2 * core.RELEASE / 0.5) + 1:], "RELEASE times its reach away: free")
+
+    def test_at_the_edge_of_level(self):
+        # a line from the origin, 60 long, trembling about 4 degrees off level
+        y = 60.0 * math.tan(math.radians(4.0))
+        raws = self.trembling((63.0, 63.0 * y / 60.0))
+        loose = self.run_along(raws, start=(0.0, 0.0), hold=False, reach=4.0)
+        self.assertGreater(self.changes(loose), 10)
+        points = self.run_along(raws, start=(0.0, 0.0), reach=4.0)
+        level = [p[1] == 0.0 for p in points]
+        self.assertLessEqual(sum(1 for a, b in zip(level, level[1:]) if a != b), 1)
+        self.assertTrue(level[-1])
+
+    def test_level_lets_go_of_a_long_line(self):
+        # 400 long: 4 degrees are 28 mm already; the hold adds a few pixels, not 22 mm more
+        opt = core.Options(held=core.Result((400.0, 0.0), kind=core.HORIZONTAL, direction=(1.0, 0.0)))
+        opt.held.start = (0.0, 0.0)
+        for off, kind in ((28.0, core.HORIZONTAL), (31.0, core.HORIZONTAL), (33.0, None)):
+            got = core.infer((400.0, off), (0.0, 0.0), [], [], [], [], self.PX, opt)
+            self.assertEqual(got.kind if got else None, kind, off)
+
+    def test_square_to_a_line_holds_while_the_line_is_there(self):
+        line = (3, (0.0, 0.0), (50.0, 20.0))
+        n = core.unit((-20.0, 50.0))
+        far = core.add(core.mul(n, 40.0), core.mul(core.unit((50.0, 20.0)), 40.0 * math.tan(math.radians(5.0))))
+        first = core.infer(core.mul(n, 40.0), (0.0, 0.0), [], [line], [], [], self.PX, core.Options())
+        self.assertEqual(first.kind, core.PERPENDICULAR)
+        self.assertIsNone(core.infer(far, (0.0, 0.0), [], [line], [], [], self.PX, core.Options()))
+        kept = core.infer(far, (0.0, 0.0), [], [line], [], [], self.PX, core.Options(held=first))
+        self.assertEqual((kept.kind, kept.other, kept.corner), (core.PERPENDICULAR, 3, first.corner))
+        self.assertIsNone(core.infer(far, (0.0, 0.0), [], [], [], [], self.PX, core.Options(held=first)), "line gone")
+        self.assertIsNone(core.infer(core.add(far, (1.0, 1.0)), (1.0, 1.0), [], [line], [], [], self.PX,
+                                     core.Options(held=first)), "another line's start")
 
 
 class GridHeld(unittest.TestCase):

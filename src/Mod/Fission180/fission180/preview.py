@@ -45,6 +45,35 @@ def quiet():
                 pass
 
 
+@contextlib.contextmanager
+def keys_wait(doc=None):
+    """Keys typed while a preview is computed wait for its end. FreeCAD looks at the keyboard
+    between the steps of a long recompute and throws the keys away (Gui/ProgressBar.cpp): of
+    "105" typed as the distance of a pattern the 0 was lost, and OK made 15. Without the
+    recompute's progress (its own setting CanAbortRecompute) nothing is read before the end.
+    With a mouse button down it stays as it is (drag_guard.py ends a drag whose release was
+    thrown away), and in a design that takes long: there Esc must be able to stop it
+    (recompute_keys.is_long). doc: the active design when left out."""
+    group = None
+    try:
+        from . import pointer, recompute_keys
+        from .compat import QtCore
+
+        slow = recompute_keys.is_long(doc or App.ActiveDocument)
+        if App.GuiUp and not slow and pointer.buttons() == QtCore.Qt.NoButton:
+            found = App.ParamGet("User parameter:BaseApp/Preferences/Document")
+            if found.GetBool("CanAbortRecompute", True):
+                found.SetBool("CanAbortRecompute", False)
+                group = found
+    except Exception:
+        pass
+    try:
+        yield
+    finally:
+        if group is not None:
+            group.RemBool("CanAbortRecompute")  # (True is what it is without)
+
+
 def end_transaction(doc, abort=False):
     """Close the dialog's undo step. FreeCAD's doc.commitTransaction()/abortTransaction()
     only close a step that holds changes; a dialog OK'd or cancelled without any change
@@ -116,7 +145,7 @@ def recompute(doc):
     "Working…": its picture stands still meanwhile (vr_feedback.busy)."""
     from . import vr_feedback
 
-    with vr_feedback.busy("Working on %s…" % doc.Label, slow_key=doc.Name), quiet():
+    with vr_feedback.busy("Working on %s…" % doc.Label, slow_key=doc.Name), quiet(), keys_wait(doc):
         names = _waiting(doc)
         if names:
             doc.recompute([o for o in doc.Objects if o.Name not in names])
@@ -270,8 +299,11 @@ class EscapeCancels:
         self.shortcut.activated.connect(self._pressed)
 
     def _pressed(self):
+        from . import behind
         from .compat import QtCore
 
+        if behind.out_of_sight():  # (Esc on Home cancelled a dialog nobody saw)
+            return
         QtCore.QTimer.singleShot(0, self._cancel)
 
     def press(self):
@@ -885,4 +917,23 @@ def failure(obj):
         except Exception:
             text = ""
         return text or "This step cannot be built with these values."
-    return ""
+    return NOTHING_LEFT if _nothing_left(obj) else ""
+
+
+NOTHING_LEFT = "This cut would remove the whole body. Make it smaller, or delete the body instead."
+
+
+def _nothing_left(obj):
+    """True when FreeCAD's own cut took the whole body away. FreeCAD calls that step up to date:
+    OK left a body with nothing in it, and an empty window (Extrude -50 from the top of a plate
+    10 high). Fission 180's own steps refuse it themselves. Faces without a solid are something
+    left: Unstitch makes a surface body of a solid (its OK was refused with this)."""
+    try:
+        if not obj.isDerivedFrom("PartDesign::Feature"):
+            return False
+        base = getattr(obj, "BaseFeature", None)
+        if base is None or obj.Shape.Faces:  # (Unstitch leaves the solid's faces as surfaces)
+            return False
+        return bool(base.Shape.Solids) and "Touched" not in obj.State
+    except Exception:
+        return False

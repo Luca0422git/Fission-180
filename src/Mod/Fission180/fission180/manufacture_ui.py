@@ -325,7 +325,9 @@ def refresh_view(force=False):
         setup = active_setup(doc)
         dialog = taskui.current()
         own = getattr(dialog, "cam_view", None) if dialog is not None else None
-        shown = [o.Name for o in shown_ops(doc)]
+        # (a new operation's dialog: the other toolpaths would lie over what is to be picked)
+        ops = [] if getattr(dialog, "hides_paths", False) else shown_ops(doc)
+        shown = [o.Name for o in ops]
         key = (
             doc.Name if doc is not None else None,
             setup.Name if setup is not None else None,
@@ -350,7 +352,7 @@ def refresh_view(force=False):
             return  # (Simulate draws its own stock)
         manufacture_view.show_setup(doc, frame, stock=not getattr(setup, "Suppressed", False))
         lists = []
-        for op in shown_ops(doc):
+        for op in ops:
             if cam.setup_of(op) is setup and cam.state(op, setup) in ("valid", "stale"):
                 lists.append(cam.segments(op))
         manufacture_view.show_paths(doc, frame, lists)
@@ -722,6 +724,7 @@ def _op_command(kind):
         "trace": "Follow curves with the tool's centre",
         "engrave": "Engrave along edges with a chamfer mill",
         "chamfer2d": "Break edges with a chamfer mill",
+        "thread": "Mill a thread into a hole or onto a boss",
         "bore": "Mill a hole to size with a helix",
         "circular": "Mill a round pocket or hole",
         "drill": "Drill holes, with pecking if wanted",
@@ -729,6 +732,10 @@ def _op_command(kind):
         "pocket3d": "Clear 3D pockets level by level",
         "parallel": "Finish a 3D shape with parallel passes",
         "contour3d": "Finish steep walls with passes at constant heights",
+        "scallop": "Finish a 3D shape with passes the same distance apart all over its surface",
+        "pencil": "Clean the inside corners of a 3D shape with a pass along each one",
+        "spiral": "Finish a round 3D shape along one spiral, without stops",
+        "radial": "Finish a round 3D shape with passes like the spokes of a wheel",
     }
 
     class OperationCommand(_Command):
@@ -813,6 +820,7 @@ COMMANDS = {
     "Fission180_CamTrace": _op_command("trace"),
     "Fission180_CamEngrave": _op_command("engrave"),
     "Fission180_CamChamfer2D": _op_command("chamfer2d"),
+    "Fission180_CamThread": _op_command("thread"),
     "Fission180_CamBore": _op_command("bore"),
     "Fission180_CamCircular": _op_command("circular"),
     "Fission180_CamDrill": _op_command("drill"),
@@ -820,6 +828,10 @@ COMMANDS = {
     "Fission180_CamPocket3D": _op_command("pocket3d"),
     "Fission180_CamParallel": _op_command("parallel"),
     "Fission180_CamContour3D": _op_command("contour3d"),
+    "Fission180_CamScallop": _op_command("scallop"),
+    "Fission180_CamPencil": _op_command("pencil"),
+    "Fission180_CamSpiral": _op_command("spiral"),
+    "Fission180_CamRadial": _op_command("radial"),
     "Fission180_CamGenerate": GenerateCommand,
     "Fission180_CamSimulate": SimulateCommand,
     "Fission180_CamPostProcess": PostProcessCommand,
@@ -836,6 +848,7 @@ KIND_COMMANDS = {
     "trace": "Fission180_CamTrace",
     "engrave": "Fission180_CamEngrave",
     "chamfer2d": "Fission180_CamChamfer2D",
+    "thread": "Fission180_CamThread",
     "bore": "Fission180_CamBore",
     "circular": "Fission180_CamCircular",
     "drill": "Fission180_CamDrill",
@@ -843,6 +856,10 @@ KIND_COMMANDS = {
     "pocket3d": "Fission180_CamPocket3D",
     "parallel": "Fission180_CamParallel",
     "contour3d": "Fission180_CamContour3D",
+    "scallop": "Fission180_CamScallop",
+    "pencil": "Fission180_CamPencil",
+    "spiral": "Fission180_CamSpiral",
+    "radial": "Fission180_CamRadial",
 }
 
 

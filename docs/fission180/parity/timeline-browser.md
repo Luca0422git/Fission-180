@@ -22,7 +22,7 @@ by Luca.**
 | Suppress also suppresses what depends on it; Unsuppress brings both back | Same | PartDesign `Suppressed` (FreeCAD 1.1). Sketches and construction planes have none: Fission 180 hides them and freezes them where they are (`Fission180Suppressed`). Steps that only fail after the suppress (edges made by the suppressed step) are suppressed too. References FreeCAD marks lost while a step is off (`?Edge2`) are put back on Unsuppress. |
 | Delete keeps later features working where possible | Same | The body re-links its history around the gap; a sketch that sat on a deleted face stays where it was (yellow, with the reason); the sketch of a deleted extrude shows again. A step that cannot work any more is red and adds nothing; the steps after it still build on what came before (FreeCAD would keep the old shape and skip them). |
 | Errors red, warnings yellow, reason on hover | Same, also in the browser (sketches, planes) | Reasons are rewritten in plain words ("Its profile is gone (deleted?). Edit it and pick a new profile."). While a design has red or suppressed steps, recomputes run with the Report view's error output muted (the timeline shows them instead). |
-| Double-click edits | `taskui.edit_object` (each feature's own dialog via `EDITORS`, else FreeCAD's) | |
+| Double-click edits | `taskui.edit_object` (each feature's own dialog via `EDITORS`, else FreeCAD's); in the 3D view too, on a face or edge: the step that made it (`view_edit_ui.py`), and Edit Feature in the right-click list | |
 | Rename | In place (Enter keeps, Esc cancels, F2) | `Label`; a renamed step shows its own name, others "Extrude 2". |
 | Groups | Create Group / Expand / Collapse / Rename / Ungroup / Suppress / Delete / Roll History Marker Here; drag a group's folder to move the whole group (2026-10-16, section below) | `Fission180Group` / `Fission180GroupName` on each member (undo works). Dragging a step out of its group takes it out; dropping it between two grouped steps puts it in. A group dragged as a whole: `timeline_core.plan_group_move`, `timeline_ops.move_group`. |
 | Undo/Redo | Every action is one undo step; after Undo/Redo the design is recomputed so no stale red steps remain | |
@@ -169,14 +169,14 @@ FreeCAD's preselection, which colours only what is drawn, so a hidden body showe
   `BaseFeature`; scenario `timeline_rolled_cut`.)
 - Fusion has no drop of a step into a group by dragging (Autodesk staff: delete the group and
   group again); Fission 180 lets a step dragged between two grouped steps join the group
-  (kept, a convenience). A group cannot go inside another group (Fission 180 has no nested
-  groups; refused with the reason).
+  (kept, a convenience). A group cannot go inside another group, as in Fusion (its API help for
+  `TimelineGroups.add`: "a group cannot contain another group"); refused with the reason.
 - Steps outside any body (plain Part features) are shown in the timeline but never rolled back.
 - Saved named views are stored in the document's `Meta`, which Undo does not cover.
 - Errors from a recompute run while the design already has red or suppressed steps are not
   printed in the Report view (by design); they are on the timeline. The first failure of a
   healthy design still prints, so the test harness still catches new bugs.
-- Bodies have no "New Body" command of their own yet; Extrude > New Body (extrude branch) and
+- Bodies have no "New Body" command of their own, as in Fusion; Extrude > New Body (extrude branch) and
   FreeCAD's PartDesign Body command (command search) create them.
 
 ## Groups dragged as a whole, the marker over a group (branch `sf/polish-2`, 2026-10-16)
@@ -370,3 +370,17 @@ and four more `HardwarePartTests`; every part fails on the code before):
 | The empty body that holds the design's Origin was in the AI's get_design ("empty_or_surface_bodies", its active body), the Properties panel's list, Animation's offer to make components from bodies; Center of Mass of every visible body stopped at it ("... has no solid") | A design has no body until the first solid feature | A bare empty body (and an emptied copy) is no body anywhere (`bodies.is_placeholder`, left out of `present_bodies` / `present_bodies_in`); get_design names no active body then; Center of Mass of all visible bodies leaves out bodies without a solid. Export, drawings, the parts list and a box selection already took only solids |
 | A step could be dragged between a Hardware part's component step and its Hardware step, and either of the two dragged away from the other | One step: nothing goes between its parts (not confirmed for a drag: **Guess**, for Luca) | The two stay together: a step dropped between them goes after the part; either of the two dragged takes the other along (refused with the reason when the part would come before what it uses) (`timeline_core.part_pair_of`, `_plan_pair_move`) |
 | Suppress Features greyed on a component's own step (round two said why) | (G) Fusion suppresses a component through the timeline entry that made it: its API's `Design.setSuppressed` takes an occurrence, and Configurations suppress components from the browser that way. A guess: only search-result snippets of Autodesk's Fusion API reference and Configurations help were read (help.autodesk.com could not be opened from here); not seen in Fusion, for Luca to check | Suppress Features on a component's step suppresses the component and every step in it (its bodies' steps, the components inside it) with what depends on them, one undo step; the component is hidden, its bodies and its occurrences' copies hold nothing and are in no list (`timeline_ops._inside_components`, `bodies.in_suppressed_component`); Unsuppress brings it all back |
+
+## A step between the part and a tool goes, moves or is suppressed (2026-12-22, `next/sheet-metal`)
+
+Checked by `Fission180Tests/headless/step_between_check.py` (95 checks) for Draft, Extrude To a face
+and of a face, a sketch on a face, Lip, Fillet, Rule Fillet, Emboss, Thread, Hole, Rib, Web, Shell,
+the plastic steps, patterns and mirrors.
+
+- A tool rests on the step that **made** the face or edge it picked, not on the last step before it
+  (`step_makers.py`, on top of `lineage.py` and `refind.py`). A hole drilled in between can be
+  suppressed, deleted or moved: the tool keeps its face. Before, a suppressed hole took the later
+  Draft, sketch, Extrude and Lip off with it, and moving was refused.
+- Before a step is deleted or moved, the picks other steps have on it are handed to the step before
+  it (`before_delete`, `before_move`), so nothing turns red, and Undo brings all of it back.
+- A face the deleted step itself made is still gone: the tool turns red and says so.

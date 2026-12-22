@@ -67,12 +67,95 @@ def _on_sight(point, direction, sight_point, sight_dir):
 
 
 # -- 1 Hole steps ---------------------------------------------------------------------------------
-def _hole_info(feature):
+def _mirror_matrix(point, normal):
+    n = V(normal).normalize()
+    k = 2.0 * n.dot(point)
+    return App.Matrix(
+        1 - 2 * n.x * n.x, -2 * n.x * n.y, -2 * n.x * n.z, k * n.x,
+        -2 * n.y * n.x, 1 - 2 * n.y * n.y, -2 * n.y * n.z, k * n.y,
+        -2 * n.z * n.x, -2 * n.z * n.y, 1 - 2 * n.z * n.z, k * n.z,
+        0, 0, 0, 1,
+    )  # fmt: skip
+
+
+def _moves_of(feature):
+    """Where a step of a body stands once its patterns and mirrors repeated it: matrices in
+    the body's coordinates, its own place (the identity) first. A pattern of a pattern and a
+    mirror of the whole body repeat the copies too."""
+    from . import pattern, pattern_copies
+
+    body = pattern.owner_body(feature)
+    every = [App.Matrix()]
+    if body is None:
+        return every
+    made = {feature.Name: list(every)}
+    history = pattern.body_history(body)
+    if feature in history:
+        rolled = history.index(body.Tip) + 1 if body.Tip in history else len(history)
+        history = history[history.index(feature) + 1 : rolled]
+    for step in history:
+        if not pattern.is_pattern(step) or pattern._suppressed(step):
+            continue
+        try:
+            kind, options = pattern.read(step)
+            if options["pattern_type"] == "bodies":
+                bases = list(every)
+            elif options["pattern_type"] == "faces":
+                continue
+            else:
+                bases = [m for o in step.Originals for m in made.get(o.Name, [])]
+            if not bases:
+                continue
+            if kind == "mirror":
+                moves = [_mirror_matrix(m[1], m[2]) for m in pattern.placements(kind, options)]
+            else:
+                copies = pattern_copies._of(step).moves
+                moves = [m.toMatrix() for name, m in copies.items() if name != (0, 0)]
+        except Exception as exc:
+            log("hole note: copies of %s: %s" % (step.Label, exc))
+            continue
+        made[step.Name] = [move.multiply(base) for move in moves for base in bases]
+        every += made[step.Name]
+    return every
+
+
+def _repeated(feature, spots):
+    """[(point, direction)] (global) of `spots` [(point, direction)] and of every copy the
+    body's patterns and mirrors made of them, the step's own first. (A patterned counterbored
+    hole's note said a plain through hole, once: parity round 2026-12-22.)"""
+    from . import pattern
+
+    body = pattern.owner_body(feature)
+    if body is None or not spots:
+        return list(spots)
+    place = body.getGlobalPlacement()
+    back = place.inverse()
+    found = []
+    for move in _moves_of(feature):
+        zero = move.multVec(V())
+        for point, direction in spots:
+            p = move.multVec(back.multVec(V(point)))
+            d = move.multVec(back.Rotation.multVec(V(direction))) - zero
+            p = place.multVec(p)
+            if any((p - q).Length < TOL for q, _d in found):
+                continue  # (a copy that fell on another one is one hole)
+            found.append((p, place.Rotation.multVec(d)))
+    return found
+
+
+def _spots(feature):
     from . import hole
 
+    return _repeated(feature, hole.centres(feature))
+
+
+def _hole_info(feature, spots=None):
+    from . import hole
+
+    spots = _spots(feature) if spots is None else spots
     o = hole.read(feature)
     info = {
-        "count": max(1, len(hole.centres(feature))),
+        "count": max(1, len(spots)),
         "diameter": float(o["diameter"]),
         "through": o["extent"] == "all",
         "depth": None if o["extent"] == "all" else float(feature.Depth.Value),
@@ -163,7 +246,34 @@ def _thread_info(step, one, record):
 
 
 # -- 3 any round hole -----------------------------------------------------------------------------
-def _round_hole(body, move, sight_point, sight_dir, radius):
+class _Rounds:
+    """The round and conical faces of a body, looked up once for many circles of a view (a plate
+    with 200 holes took a minute: every circle went through every face)."""
+
+    def __init__(self, body):
+        from . import drawing_track
+
+        self.shape = drawing_track._own_shape(body)
+        self.place = body.getGlobalPlacement()
+        self.found = []
+        for face in self.shape.Faces:
+            surface = face.Surface
+            if getattr(surface, "TypeId", "") in ("Part::GeomCylinder", "Part::GeomCone"):
+                self.found.append((face, V(surface.Center), V(surface.Axis)))
+
+    def on(self, point, direction):
+        """What stands for the body's shape where only one line of sight is asked for."""
+        return _Along(self.shape, [f for f, c, a in self.found if _on_sight(c, a, point, direction)])
+
+
+class _Along:
+    def __init__(self, shape, faces):
+        self.Faces = faces
+        self.known = []  # [(face, _round_info)]
+        self.isInside = shape.isInside
+
+
+def _round_hole(body, move, sight_point, sight_dir, radius, known=None):
     """(info, centre, axis) of an inner cylinder of `body` on the line of sight with
     `radius` (centre and axis in the body's own coordinates), or None. `move`: where an
     exploded view shows the body (the line is taken back to where the design has it)."""
@@ -171,10 +281,16 @@ def _round_hole(body, move, sight_point, sight_dir, radius):
         inverse = move.inverse()
         sight_point = inverse.multVec(sight_point)
         sight_dir = inverse.Rotation.multVec(sight_dir)
-    place = body.getGlobalPlacement()
+    # (body.Shape has the body's own placement in it, and so has getGlobalPlacement: a hole of a
+    # body that was moved itself was looked for where nothing is)
+    known = {} if known is None else known
+    if body.Name not in known:
+        known[body.Name] = _Rounds(body)
+    place = known[body.Name].place
     local_point = place.inverse().multVec(sight_point)
     local_dir = place.inverse().Rotation.multVec(sight_dir)
-    for face in body.Shape.Faces:
+    shape = known[body.Name].on(local_point, local_dir)
+    for face in shape.Faces:
         surface = face.Surface
         if getattr(surface, "TypeId", "") != "Part::GeomCylinder":
             continue
@@ -182,14 +298,103 @@ def _round_hole(body, move, sight_point, sight_dir, radius):
             continue
         if not _on_sight(surface.Center, surface.Axis, local_point, local_dir):
             continue
-        info = _round_info(body.Shape, face)
+        info = _round_info(shape, face)
         if info is not None:
-            return info, surface.Center, surface.Axis
+            return _with_steps(shape, face, info), surface.Center, surface.Axis
     return None
+
+
+def _inner_spans(shape, centre, axis):
+    """[(radius, low, high)] along an axis of the round inner faces round it."""
+    spans = {}
+    for face in shape.Faces:
+        surface = face.Surface
+        if getattr(surface, "TypeId", "") != "Part::GeomCylinder":
+            continue
+        if not _on_sight(V(surface.Center), V(surface.Axis), centre, axis):
+            continue
+        ends = []
+        for edge in face.Edges:
+            box = [edge.valueAt(edge.FirstParameter), edge.valueAt(edge.LastParameter)]
+            ends += [(p - centre).dot(axis) for p in box]
+        if not ends or _round_info(shape, face) is None:
+            continue
+        key = round(surface.Radius, 6)
+        low, high = spans.get(key, (min(ends), max(ends)))
+        spans[key] = (min(low, min(ends)), max(high, max(ends)))
+    return sorted((radius, low, high) for radius, (low, high) in spans.items())
+
+
+def _with_steps(shape, face, info):
+    """A round hole that is no Hole step (an imported part, a revolved bore, a copied body)
+    with its counterbore or countersink, when it plainly has one: a wider bore that starts
+    where it ends, or a cone that opens from it."""
+    try:
+        axis = V(face.Surface.Axis).normalize()
+        centre = V(face.Surface.Center)
+        spans = _inner_spans(shape, centre, axis)
+        if len(spans) == 2:
+            (r1, low1, high1), (r2, low2, high2) = spans
+            if abs(high1 - low2) > TOL and abs(high2 - low1) > TOL:
+                return info
+            small = [
+                f
+                for f in shape.Faces
+                if getattr(f.Surface, "TypeId", "") == "Part::GeomCylinder"
+                and abs(f.Surface.Radius - r1) < 1e-5
+                and _on_sight(V(f.Surface.Center), V(f.Surface.Axis), centre, axis)
+            ]
+            found = _round_info(shape, small[0])
+            found["hole_type"] = "counterbore"
+            found["cbore_diameter"] = 2.0 * r2
+            found["cbore_depth"] = high2 - low2
+            if not found["through"]:  # (a depth is measured from the face, as the Hole step's)
+                found["depth"] = (high1 - low1) + (high2 - low2)
+            return found
+        if len(spans) != 1:
+            return info
+        radius, low, high = spans[0]
+        for other in shape.Faces:
+            cone = other.Surface
+            if getattr(cone, "TypeId", "") != "Part::GeomCone":
+                continue
+            if not _on_sight(V(cone.Center), V(cone.Axis), centre, axis):
+                continue
+            rims = []
+            for edge in other.Edges:
+                if getattr(edge.Curve, "TypeId", "") == "Part::GeomCircle":
+                    at = (V(edge.Curve.Center) - centre).dot(axis)
+                    rims.append((edge.Curve.Radius, at))
+            rims.sort()
+            if len(rims) < 2 or abs(rims[0][0] - radius) > TOL or rims[-1][0] < radius + TOL:
+                continue
+            if min(abs(rims[0][1] - low), abs(rims[0][1] - high)) > TOL:
+                continue
+            deep = abs(rims[-1][1] - rims[0][1])
+            found = dict(info, hole_type="countersink", csink_diameter=2.0 * rims[-1][0])
+            found["csink_angle"] = 2.0 * math.degrees(math.atan2(rims[-1][0] - rims[0][0], deep))
+            if not found["through"]:
+                found["depth"] = (high - low) + deep
+            return found
+    except Exception as exc:
+        log("hole note: steps of a round hole: %s" % exc)
+    return info
 
 
 def _round_info(shape, face):
     """The info of a round hole's cylinder `face` of `shape` (None: a shaft)."""
+    if not isinstance(shape, _Along):
+        return _measured(shape, face)
+    for one, info in shape.known:  # (asking a solid what is inside is the slow part)
+        if one.isSame(face):
+            break
+    else:
+        info = _measured(shape, face)
+        shape.known.append((face, info))
+    return dict(info) if info else None
+
+
+def _measured(shape, face):
     surface = face.Surface
     axis = V(surface.Axis).normalize()
     centre = V(surface.Center)
@@ -240,11 +445,12 @@ def _hole_roles(feature, info):
     return roles
 
 
-def find(view, centre, radius, middle=None):
+def find(view, centre, radius, middle=None, known=None):
     """(info, identity) of the hole or thread a circle of a view (its centre and radius in
     the view's own unscaled coordinates) shows, or (None, None). The identity says which
     hole it is in the design (its step, which of the step's holes, which of its circles),
-    so the note finds it again however the design changes (identify_again)."""
+    so the note finds it again however the design changes (identify_again). known: a dict kept
+    by a caller that asks for many circles of one view (_Rounds)."""
     if view is None:
         return None, None
     sight_point, sight_dir = _sight(view, centre, middle)
@@ -253,10 +459,8 @@ def find(view, centre, radius, middle=None):
             continue
         for feature in _holes_of(body):
             try:
-                from . import hole
-
-                info = _hole_info(feature)
-                spots = hole.centres(feature)
+                spots = _spots(feature)
+                info = _hole_info(feature, spots)
             except Exception as exc:
                 log("hole note: %s: %s" % (feature.Label, exc))
                 continue
@@ -295,7 +499,7 @@ def find(view, centre, radius, middle=None):
             move = drawing_exploded.body_move(view, body)
         except Exception:
             move = None
-        found = _round_hole(body, move, sight_point, sight_dir, radius)
+        found = _round_hole(body, move, sight_point, sight_dir, radius, known)
         if found is not None:
             info, c, a = found
             ident = {"kind": "round", "body": body.Name, "centre": list(c), "axis": list(a)}
@@ -319,13 +523,11 @@ def identify_again(view, ident):
         return None
     kind = ident.get("kind")
     if kind == "hole":
-        from . import hole
-
         feature = doc.getObject(ident.get("feature") or "")
         if not drawing.alive(feature):
             return None
-        info = _hole_info(feature)
-        spots = hole.centres(feature)
+        spots = _spots(feature)
+        info = _hole_info(feature, spots)
         if not spots:
             return None
         point, direction = spots[min(int(ident.get("index", 0)), len(spots) - 1)]
@@ -351,8 +553,11 @@ def identify_again(view, ident):
         radius = major if ident.get("role") == "major" else float(one["radius"])
     elif kind == "round":
         centre, axis = V(*ident["centre"]), V(*ident["axis"])
-        found = None
-        for face in body.Shape.Faces:
+        found, was = None, float(ident.get("radius") or 0.0)
+        from . import drawing_track
+
+        shape = drawing_track._own_shape(body)
+        for face in shape.Faces:
             surface = face.Surface
             if getattr(surface, "TypeId", "") != "Part::GeomCylinder":
                 continue
@@ -360,10 +565,11 @@ def identify_again(view, ident):
                 continue
             if (V(surface.Center) - centre).cross(axis.normalize()).Length > TOL:
                 continue
-            info = _round_info(body.Shape, face)
+            if found is not None and abs(found[1] - was) <= abs(surface.Radius - was):
+                continue  # (a counterbore's note stays on the circle it was put on)
+            info = _round_info(shape, face)
             if info is not None:
-                found = (info, surface.Radius)
-                break
+                found = (_with_steps(shape, face, info), surface.Radius)
         if found is None:
             return None
         info, radius = found
@@ -381,6 +587,8 @@ def relocate(data, view, elems):
     from . import drawing_annot
 
     found = identify_again(view, data["hole3d"])
+    if found is None:
+        found = _moved_round(data, view, elems)
     if found is None:
         return None
     info, (u, v), radius = found
@@ -407,10 +615,37 @@ def relocate(data, view, elems):
     return info
 
 
+def _moved_round(data, view, elems):
+    """A round hole that is no Hole step is known by its place in the part: moved, it is found by
+    the edge the note's arrow is on (drawing_track, as a dimension finds it; the note vanished
+    though the dimension of the same hole followed it). As identify_again, or None."""
+    from . import drawing_track
+
+    if data["hole3d"].get("kind") != "round" or not (data.get("anchor") or {}).get("src"):
+        return None
+    if drawing_track.anchor_gone(view, data["anchor"]):
+        return None
+    new = drawing_track.follow_anchor(view, data["anchor"], elems)
+    sig = (new or {}).get("sig") or []
+    if len(sig) < 3 or new["kind"] not in ("circle", "arc"):
+        return None
+    info, ident = find(view, (sig[0], sig[1]), sig[2])
+    if info is None or ident.get("kind") != "round":
+        return None
+    data["anchor"], data["hole3d"] = new, ident
+    return info, (sig[0], sig[1]), sig[2]
+
+
 def _fmt_for(view):
     page = drawing.page_of(view)
     standard = drawing.standard_of(page) if page is not None else "ISO"
     units = drawing.units_of(page) if page is not None else "mm"
+    from . import drawing_annot, drawing_dims_core, drawing_settings
+
+    own = drawing_settings.settings(page) if page is not None else None
+    if own is not None and drawing_annot._formatted(page):
+        # (as the drawing's dimensions: 3 decimals there, 2 in its hole notes)
+        return (lambda value: drawing_dims_core.value_text(value, units, own)), standard
     return (lambda value: length_text(value, units)), standard
 
 
@@ -428,10 +663,11 @@ def lines_for(view, anchor, middle=None):
 
 
 def length_text(value_mm, units="mm"):
-    """A length as a note writes it: 2 decimals in mm, 3 in inches."""
-    if units == "in":
-        return "%.3f" % (value_mm / 25.4)
-    return "%.2f" % value_mm
+    """A length as a note writes it, as the drawing's dimensions do: up to 2 decimals in mm, 3
+    in inches, no trailing zeros ("8.00" stood beside "100" on one sheet: blind round 1)."""
+    from . import drawing_dims_core
+
+    return drawing_dims_core.number(value_mm, None, units)
 
 
 def refresh(obj, data, view, elems=None):
@@ -532,10 +768,14 @@ def thread_circles(view):
                 through = hole.goes_through(feature)
             except Exception:
                 continue
-            for spec in specs:
-                p, d = _shown(view, body, V(spec["start"]), V(spec["direction"]))
+            if not specs:
+                continue
+            for point, direction in _repeated(
+                feature, [(spec["start"], spec["direction"]) for spec in specs]
+            ):
+                p, d = _shown(view, body, point, direction)
                 if through or d.dot(toward) < -1e-6:  # (looking into the hole)
-                    add(p, d, float(spec["major"]), True)
+                    add(p, d, float(specs[0]["major"]), True)
         for step in _thread_steps(body):
             try:
                 if bool(getattr(step, "Modeled", False)):
@@ -554,34 +794,52 @@ def thread_circles(view):
                 p, d = _shown(view, body, p, d)
                 if radius > 0:
                     add(p, d, radius, internal)
-    return found
+    return drawing.seen_end_on(view, found)  # (not over a hole the design has covered)
 
 
 def sync_thread_marks(view):
     """Draw the cosmetic threads a view sees end on (ISO 6410: a thin three-quarter circle,
     its gap up and right; ASME Y14.6: a hidden circle). Before, a tapped hole that was not
     modeled showed its drill only, so its Hole and Thread Note could not stand on its thread.
-    True when the view's marks changed (it is drawn again)."""
-    if view is None or view.TypeId not in (drawing.PART_VIEW, drawing.ITEM):
-        return False
+    And its lines where it is seen from the side (drawing_threads.py), unless the view's
+    Thread Edges box is off. True when the view's marks changed (it is drawn again)."""
+    from . import drawing_threads
+
+    kinds = (drawing.PART_VIEW, drawing.ITEM, drawing.SECTION, drawing.COMPLEX)
+    if view is None or view.TypeId not in kinds or not drawing.has_geometry(view):
+        return False  # (TechDraw has not drawn it yet, and refuses lines on it: the next look)
     page = drawing.page_of(view)
     standard = drawing.standard_of(page) if page is not None else "ISO"
-    circles = thread_circles(view)
-    key = json.dumps([standard] + [[round(c, 6) for c in circle[:3]] for circle in circles])
+    circles, lines = [], []
+    if drawing_threads.shown(view):
+        circles, lines = thread_circles(view), drawing_threads.side_lines(view)
+    key = [standard, "solid"] + [[round(c, 6) for c in circle[:3]] for circle in circles]
+    if lines:
+        key.append([[round(c, 4) for c in line] for line in lines])
+    key = json.dumps(key)
     if drawing._get(view, THREAD_KEY, "") == key:
         return False
-    for tag in list(drawing._get(view, THREAD_TAGS, []) or []):
-        try:
-            view.removeCosmeticEdge(tag)
-        except Exception:
-            pass
+    if not circles and not lines and not drawing._get(view, THREAD_TAGS, None):
+        # (nothing drawn and nothing to draw: only noted. The view was drawn a second time for
+        # this, whatever it shows: half the time every new drawing took)
+        waiting = "Touched" in getattr(view, "State", [])
+        drawing._add(view, "App::PropertyString", THREAD_KEY, key)
+        if not waiting:
+            view.purgeTouched()
+        return False
+    from . import drawing_depth
+
+    gone = drawing_depth.take_off(view, list(drawing._get(view, THREAD_TAGS, []) or []))
     tags, complete = [], True
     for u, v, radius, _internal in circles:
         try:
             if standard == "ASME":
-                tag = view.makeCosmeticCircle(V(u, v, 0), radius, HIDDEN, THREAD_WEIGHT)
+                tag = drawing.cosmetic(
+                    HIDDEN, view.makeCosmeticCircle, V(u, v, 0), radius, HIDDEN, THREAD_WEIGHT
+                )
             else:
-                tag = view.makeCosmeticCircleArc(V(u, v, 0), radius, 90.0, 360.0, 1, THREAD_WEIGHT)
+                arc = (V(u, v, 0), radius, 90.0, 360.0, 1, THREAD_WEIGHT)
+                tag = drawing.cosmetic(1, view.makeCosmeticCircleArc, *arc)
         except Exception as exc:
             log("thread mark on %s: %s" % (view.Label, exc))
             tag = None
@@ -589,11 +847,18 @@ def sync_thread_marks(view):
             tags.append(str(tag))
         else:
             complete = False  # (TechDraw has not made the view ready: the next look draws it)
+    for x1, y1, x2, y2, style, weight in lines:
+        try:
+            tag = drawing.cosmetic_line(view, V(x1, y1, 0), V(x2, y2, 0), style, weight)
+        except Exception as exc:
+            log("thread edge on %s: %s" % (view.Label, exc))
+            tag = None
+        if tag:
+            tags.append(str(tag))
+        else:
+            complete = False
     if tags or THREAD_TAGS in view.PropertiesList:
         drawing._add(view, "App::PropertyStringList", THREAD_TAGS, tags)
     drawing._add(view, "App::PropertyString", THREAD_KEY, key if complete else "")
-    try:
-        view.recompute()  # (TechDraw draws a view's cosmetic lines from its last recompute)
-    except Exception as exc:
-        log("thread marks of %s: %s" % (view.Label, exc))
+    drawing_depth.draw_again(view, gone)  # (a view's added lines show from its last recompute)
     return True

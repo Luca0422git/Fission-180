@@ -19,6 +19,7 @@ tests as selectors.select on facts measured once).
 Needs FreeCAD (Part shapes); no Qt.
 """
 
+import collections
 import math
 
 from .. import edge_kind
@@ -36,7 +37,11 @@ def tight_box(shape):
     facts = shape_facts(shape)
     box = facts.get("tight_box")
     if box is None:
-        box = facts["tight_box"] = _exact_box(shape)
+        if counts(shape)["faces"] < MANY:
+            box = _exact_box(shape)
+        else:  # (kept for its twins too: a bar with 40 ribs, 0.15 s after every new sketch)
+            box = _exact(shape, "box", lambda: _exact_box(shape))
+        facts["tight_box"] = box
     import FreeCAD as App
 
     return App.BoundBox(box)
@@ -182,35 +187,42 @@ def _add_edge(box, edge):
 # the body changes), the newest first; the shapes are kept with them, so a freed shape's address
 # is never taken for another.
 KEEP = 16
-_KEPT = []  # [(shape, {facts})]
+KEEP_SMALL = 400  # and so many when they are small: a design of 60 parts read each again and again
+KEEP_FACES = 20000  # faces they may have together from there
+_KEPT = collections.OrderedDict()  # shape's hash code -> [(shape, {facts}, faces)], newest last
 
 
 def shape_facts(shape):
     """The dict of facts kept for this very shape (filled by the functions below)."""
-    for i, (kept, facts) in enumerate(_KEPT):
-        try:
-            same = kept.isSame(shape)
-        except Exception:
-            same = False
-        if same:
-            if i:
-                _KEPT.insert(0, _KEPT.pop(i))
-            return facts
+    try:
+        code = shape.hashCode()
+        for kept in _KEPT.get(code, ()):
+            if kept[0].isSame(shape):
+                _KEPT.move_to_end(code)
+                return kept[1]
+    except Exception:
+        code = None
     facts = {}
     try:  # (a wrapper of its own over the same OpenCASCADE shape: a caller that moves its
         import Part  # shape afterwards in place, transformShape, does not move the key)
 
-        key = Part.Shape(shape)
+        key, size = Part.Shape(shape), int(shape.countSubElements("Face"))
     except Exception:
-        key = shape
-    _KEPT.insert(0, (key, facts))
-    del _KEPT[KEEP:]
+        key, size = shape, KEEP_FACES
+    _KEPT.setdefault(code, []).append((key, facts, size))
+    _KEPT.move_to_end(code)
+    while len(_KEPT) > KEEP and (len(_KEPT) > KEEP_SMALL or _faces_kept() > KEEP_FACES):
+        _KEPT.popitem(last=False)
     return facts
+
+
+def _faces_kept():
+    return sum(kept[2] for same in _KEPT.values() for kept in same)
 
 
 def forget():
     """Drop every kept fact (the speed benchmark's cold calls)."""
-    del _KEPT[:]
+    _KEPT.clear()
     _EXACT.clear()
 
 
@@ -238,10 +250,12 @@ def solid_volume(shape):
 
 _EXACT = {}  # {(what, print of the shape): number}, the newest last
 EXACT_KEEP = 64
+SEEN = 3000  # edges: up to here those nobody sees are left out of the count (counts)
+MANY = 40  # faces: from here on the exact box takes longer than telling twins apart
 
 
 def _exact(shape, what, work):
-    """A number of mass_exact (a gear: 0.4 s each), kept also for the same solid under a new
+    """A number of mass_exact (a gear: 0.4 s each) or the exact box, kept also for the same solid under a new
     identity: adding a sketch to a body makes FreeCAD give the body's shape anew, copied, and
     every call after it measured the unchanged gear again. The print: FreeCAD's own volume
     and area to the last digit, the box and the counts."""
@@ -304,7 +318,9 @@ def area(shape):
 
 def counts(shape):
     """{solids, shells, faces, edges, vertices}, counted without making a Python object of
-    each (shape.Faces took 0.1 s on 3,000 faces)."""
+    each (shape.Faces took 0.1 s on 3,000 faces). edges: those a person sees and a selector
+    picks, so inspect_design and query_geometry say the same number (blind round 1: 46 and
+    44; a hole's seam is no edge to anybody); above SEEN edges all of them."""
 
     def work():
         out = {}
@@ -319,6 +335,15 @@ def counts(shape):
                 out[key] = int(shape.countSubElements(name))
             except Exception:
                 out[key] = len(getattr(shape, {"Vertex": "Vertexes"}.get(name, name + "s")))
+        if 0 < out["edges"] <= SEEN and out["faces"]:
+            try:
+                from .. import seam_edges
+
+                odd = {int(name[4:]) for name, _why in selectors.left_out(shape)}
+                seen = out["edges"] - len(odd | set(seam_edges.hidden(shape)))
+                out["edges"] = max(0, seen)  # (0: a ball, a ring)
+            except Exception:
+                pass
         return out
 
     return dict(_kept(shape, "counts", work))

@@ -68,12 +68,15 @@ define(
     "Press pull",
     "modify",
     "SOLID > MODIFY > Press Pull (Q) / Offset Face",
-    "Fusion's Press Pull: push or pull faces by a distance (mm, negative pushes in), or give "
+    "Fusion's Press Pull: push or pull faces by a distance (mm, negative pushes in: it takes "
+    "material away, so a hole's round face with -0.5 makes the hole 1 mm wider), or give "
     "edges (they get a fillet of that radius), or fillet_face (a face a fillet made: that "
     "fillet's radius becomes distance). offset_type (faces): automatic (default), new (a new "
     "Press Pull step), modify (change the extrude that made the faces, no new step). "
     "offset_face: true makes it an Offset Face step (SOLID > MODIFY > Offset Face: the "
-    "same move of faces, named so in the timeline).",
+    "same move of faces, named so in the timeline). The faces of a modeled thread (all, or its "
+    "flanks alone) are moved by its Thread step itself, no new step: the clearance of a printed "
+    "thread.",
     schema(
         {
             "faces": kit.selector("the faces to move"),
@@ -95,7 +98,13 @@ define(
         if kit.is_type(a.get("distance"), "number")
         else "AI: Press Pull"
     ),
-    examples=[example({"faces": TOP_FACE, "distance": 5}, "pull the top face up 5 mm")],
+    examples=[
+        example({"faces": TOP_FACE, "distance": 5}, "pull the top face up 5 mm"),
+        example(
+            {"faces": {"type": "cylinder", "radius": 2, "count": 4}, "distance": -0.5},
+            "four 4 mm holes become 5 mm",
+        ),
+    ],
 )
 
 
@@ -293,7 +302,8 @@ define(
     "Full round fillet",
     "modify",
     "SOLID > MODIFY > Fillet (Type: Full Round Fillet)",
-    "Fusion's Full Round Fillet: each selector picks one centre face (a rib's top, say); it "
+    "Fusion's Full Round Fillet: each selector picks one centre face (the top of a rib, also a "
+    "curved, tapered or drafted one, or a rim of one width between two flat sides); it "
     "is replaced by a round that touches both side faces.",
     schema(
         {"faces": array(kit.selector("one centre face"), "one selector per round", 1)}, ["faces"]
@@ -326,6 +336,8 @@ def _extra_draft(args, problems):
     kit.check_plane_or_face(args.get("plane"), "plane", problems)
     if args.get("draft_type") == "parting" and "parting" not in args:
         problems.append("draft_type parting needs parting (the parting line)")
+    if "angle_mode" in args and args.get("draft_type") == "parting":
+        problems.append("angle_mode is only used with draft_type fixed")
     if "angle2" in args and args.get("sides") != "two":
         problems.append("angle2 is only used with sides two")
 
@@ -334,6 +346,8 @@ def _steps_draft(a, sid):
     new = any(k in a for k in _DRAFT2) or isinstance(a.get("faces"), list)
     step = {"op": "sf_draft2" if new else "sf_draft", "id": sid}
     step.update(copy.deepcopy(a))
+    if a.get("draft_type", "fixed") == "fixed":
+        step.setdefault("angle_mode", "relative")  # (Fusion's default)
     return [step]
 
 
@@ -347,7 +361,8 @@ define(
     "faces to tilt (or [{body, faces}, ...] for several bodies in one step); angle (degrees, "
     "positive narrows the part toward the pull direction); flip. draft_type fixed (default) | "
     'parting (with parting: XY / {"face": sel} / {"edges": sel} / {"sketch": id}, the '
-    "parting line); sides one | two (with angle2) | symmetric.",
+    "parting line); sides one | two (with angle2) | symmetric; angle_mode relative (added to "
+    "how a face leans now) | absolute (from the pull direction).",
     schema(
         {
             "plane": either('XY, XZ, YZ or {"face": selector}'),
@@ -361,6 +376,7 @@ define(
             "parting": either("parting line: a plane name, face, edges or sketch"),
             "sides": enum(["one", "two", "symmetric"], default="one"),
             "angle2": angle("side two"),
+            "angle_mode": enum(["relative", "absolute"], default="relative"),
         },
         ["plane", "faces"],
     ),
@@ -386,12 +402,14 @@ define(
 # -- Scale --------------------------------------------------------------------------------------
 def _extra_scale(args, problems):
     if "sketch" in args:
-        if "factors" in args or "bodies" in args:
+        if "factors" in args or "bodies" in args or "component" in args:
             problems.append("a sketch scales uniformly: give factor, without bodies")
         if "factor" not in args:
             problems.append("factor is missing")
     elif ("factor" in args) == ("factors" in args):
         problems.append("give factor (uniform) or factors [x, y, z], one of them")
+    if "component" in args and ("bodies" in args or "factors" in args):
+        problems.append("a component scales uniformly: give factor, without bodies")
     point = args.get("point")
     if isinstance(point, str) and point != "origin":
         problems.append('point must be "origin" or [x, y, z]')
@@ -403,9 +421,10 @@ def _steps_scale(a, sid):
         if isinstance(a.get("point"), list):
             step["point"] = list(a["point"])
         return [step]
-    step = {"op": "sf_scale_bodies" if "bodies" in a else "sf_scale", "id": sid}
+    several = "bodies" in a or "component" in a
+    step = {"op": "sf_scale_bodies" if several else "sf_scale", "id": sid}
     step.update(copy.deepcopy(a))
-    if "bodies" in a and step.get("point") == "origin":
+    if several and step.get("point") == "origin":
         step.pop("point")
     return [step]
 
@@ -429,6 +448,7 @@ define(
                 "description": '"origin" or [x, y, z] (a corner of the part)',
             },
             "bodies": step_ids("several bodies, by a step of each"),
+            "component": step_id("a component: everything in it, nested ones too (factor only)"),
             "sketch": step_id("scale this sketch instead"),
         },
     ),
@@ -715,6 +735,10 @@ def _extra_move(args, problems):
         for key in ("copy", "capture", "from_point", "to_point", "px", "py", "pz"):
             if key in args:
                 problems.append("%s does not apply to faces" % key)
+        for i, item in enumerate(args.get("more_faces") or []):
+            kit.check_selector(item.get("faces"), "more_faces[%d]" % i, "faces", problems)
+    elif "more_faces" in args:
+        problems.append("more_faces goes with faces")
     if what == "components":
         for key in ("copy", "from_point", "to_point", "px", "py", "pz"):
             if key in args:
@@ -732,6 +756,8 @@ def _extra_move(args, problems):
 def _steps_move(a, sid):
     if "faces" in a:
         step = {"op": "move_face", "id": sid, "faces": copy.deepcopy(a["faces"])}
+        if a.get("more_faces"):
+            step["more_faces"] = copy.deepcopy(a["more_faces"])
         if a.get("move_type", "translate") == "rotate":
             axis = {"X": [1, 0, 0], "Y": [0, 1, 0], "Z": [0, 0, 1]}[a.get("axis", "Z")]
             step["rotate"] = {
@@ -770,6 +796,16 @@ define(
         {
             "bodies": step_ids("the bodies"),
             "faces": kit.selector("the faces"),
+            "more_faces": array(
+                obj(
+                    {
+                        "body": {"type": "string", "description": "a step id of the body"},
+                        "faces": kit.selector("its faces"),
+                    },
+                    ["body", "faces"],
+                ),
+                "with faces: faces of other bodies that move with them",
+            ),
             "components": step_ids("the components"),
             "move_type": enum(
                 ["free", "translate", "rotate", "point_to_point", "point_to_position"]

@@ -22,6 +22,7 @@ editing the rule recomputes every flange that follows it.
 import FreeCAD as App
 
 from . import bodies, curves, log, preview, sheetmetal, warn
+from . import sheetmetal_since
 from . import sheetmetal_core as core
 from . import sheetmetal_form as form
 from .sheetmetal_form import FormError
@@ -31,6 +32,10 @@ FISSION180_TYPE = "Flange"
 META = "Fission180Flange"
 KINDS = ("base", "contour", "edge")
 OPERATIONS = ("new_body", "new_component", "join")
+# A base or contour flange made from a sketch on the Front plane goes to +Y, as an extrude of that
+# sketch does (extrude.FRONT tells why). A flange made before 2026-12-22, or by an older step list,
+# has no note and keeps to FreeCAD's side, -Y.
+FRONT = "Fission180FrontSide"
 
 # option value <-> the enumeration text the property shows (Fusion's words)
 LABELS = {
@@ -175,6 +180,7 @@ class FlangeFeature:
     def __init__(self, obj):
         obj.Proxy = self
         self.ensure_properties(obj)
+        sheetmetal_since.made(obj)
 
     @staticmethod
     def ensure_properties(obj):
@@ -214,8 +220,10 @@ class FlangeFeature:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        sheetmetal_since.opened(obj)
 
     def execute(self, obj):
+        show_rule_values(obj)
         try:
             shape = compute(obj)
         except Exception:
@@ -236,6 +244,39 @@ class FlangeFeature:
 def _value(obj, key):
     prop = LENGTHS[key][0]
     return float(getattr(obj, prop).Value)
+
+
+RULE_VALUES = {  # check box -> the values it unlocks: the rule's while it is off
+    "override_bend_radius": ("bend_radius",),
+    "override_bend_relief": ("relief_shape", "relief_width", "relief_depth", "relief_remnant"),
+    "override_corner_relief": ("corner_shape", "corner_placement", "corner_size"),
+    "override_corner3_relief": ("corner3_shape", "corner3_radius"),
+}
+
+
+def show_rule_values(obj):
+    """An override that is off holds the rule's value, the one the flange is bent with (the
+    step went on saying "Bend Radius 1 mm" for a 1.5 mm bend, whatever the rule)."""
+    try:
+        body = owner_body(obj)
+        if body is None:
+            return
+        rule = defaults(rule=sheetmetal.rule_for_body(body))
+        formulas = {path.lstrip(".") for path, _text in obj.ExpressionEngine}
+        now = options_of(obj)
+        for flag, keys in RULE_VALUES.items():
+            if now[flag]:
+                continue
+            for key in keys:
+                table = LENGTHS if key in LENGTHS else ENUMS
+                prop = table[key][0]
+                same = (
+                    abs(now[key] - rule[key]) < 1e-9 if key in LENGTHS else now[key] == rule[key]
+                )
+                if prop not in formulas and not same:
+                    setattr(obj, prop, rule[key] if key in LENGTHS else LABELS[key][rule[key]])
+    except Exception as exc:
+        warn("flange %s: the rule's values were not shown (%s)" % (obj.Name, exc))
 
 
 def options_of(obj):
@@ -353,6 +394,31 @@ def _sketch_plane(sketch):
     )
 
 
+def front_side(step, sketch):
+    """-1.0 when the flange goes against its sketch's own normal (FRONT), else 1.0."""
+    from . import extrude
+
+    if getattr(step, FRONT, False) and extrude.on_front_plane(sketch):
+        return -1.0
+    return 1.0
+
+
+def _follow_front(step, kind, refs):
+    """A flange being made goes where a new extrude of its sketch would go."""
+    from . import extrude
+
+    back = False
+    if kind != "edge" and refs:
+        back = extrude.new_extrude_side(refs[0][0]) < 0
+        extrude.adopt_fusion_side(refs[0][0], lead=step)
+    if back == bool(getattr(step, FRONT, False)):
+        return
+    if FRONT not in step.PropertiesList:
+        text = "Its sketch is on the Front plane, and it goes away from the front, as in Fusion"
+        step.addProperty("App::PropertyBool", FRONT, "Flange", text, 4)
+    setattr(step, FRONT, back)
+
+
 def _profile_faces(refs):
     from . import extrude
 
@@ -446,8 +512,16 @@ def _corner_reliefs(obj, body, result, base, names, rule, opts, options):
     placement = (
         options["corner_placement"] if override else rule["corner_relief_2bend_placement"]
     )
+    tips = rule.get("corner_tips", True)
     todo = [
-        {"point": c["point"], "normal": c["up"], "shape": shape, "size": size, "placement": placement}
+        {
+            "point": c["point"],
+            "normal": c["up"],
+            "shape": shape,
+            "size": size,
+            "placement": placement,
+            "tips": tips,
+        }
         for c in corners
     ]
     try:
@@ -492,7 +566,7 @@ def compute(obj, corner_reliefs=True):
     body = owner_body(obj)
     if body is None:
         raise FormError("A flange must be in a body.")
-    rule = sheetmetal.rule_for_body(body)
+    rule = sheetmetal_since.rule_for(obj, sheetmetal.rule_for_body(body))
     options = options_of(obj)
     base_feature = obj.BaseFeature
     base = None
@@ -536,6 +610,7 @@ def compute(obj, corner_reliefs=True):
             raise FormError("Pick a sketch profile for the flange.")
         if kind == "base":
             faces, normal = _profile_faces(refs)
+            normal = normal * front_side(obj, refs[0][0])
             result = form.base_flange(faces, normal, rule["thickness"], options["orientation"])
         else:
             edges = curves.refs_edges(refs)
@@ -578,7 +653,7 @@ def compute(obj, corner_reliefs=True):
                 options["orientation"],
                 options["direction"],
                 options["distance2"],
-                options["flip"],
+                options["flip"] != (front_side(obj, refs[0][0]) < 0),
             )
         if base is not None:
             # Join: the new sheet goes beside the body's sheet, never on top of it (a doubled
@@ -805,13 +880,15 @@ def make(
     hide=True,
     offset_refs=None,
     edge_operation="join",
+    front=False,
 ):
     """Make a flange step. kind: base / contour / edge. refs: [(sketch, "InternalFaceN")]
     (base), [(sketch, "EdgeN")] (contour) or [(feature, "EdgeN")] (edge, the body's last
     step). operation (base/contour): new_body, new_component or join (into `body`, a sheet
     metal body). edge_operation (edge): join (the edge's body) or new_body (Fusion: one edge
     only; a sheet metal body of its own, with the edge's body's rule, that body left as it
-    is). Returns the step; raises FormError with the reason (nothing is left behind)."""
+    is). front: a sketch on the Front plane goes to +Y, as the dialog makes it (FRONT). Returns
+    the step; raises FormError with the reason (nothing is left behind)."""
     if kind not in KINDS:
         raise FormError("kind must be base, contour or edge")
     opts = dict(DEFAULTS)
@@ -860,6 +937,8 @@ def make(
     bodies.save_meta(step, META, {"body": made})
     try:
         _set_refs(step, kind, refs, target)
+        if front:
+            _follow_front(step, kind, refs)
         if offset_refs:
             set_offset_refs(step, offset_refs)
         apply_options(step, opts)
@@ -937,8 +1016,9 @@ def problem_of(step):
     return ""
 
 
-def update(step, refs=None, options=None, target=None, offset_refs=None):
-    """Change a flange's picks and/or options (the caller recomputes)."""
+def update(step, refs=None, options=None, target=None, offset_refs=None, front=False):
+    """Change a flange's picks and/or options (the caller recomputes). front: as for make (a
+    flange still being made; one edited later stays on its side)."""
     if offset_refs is not None:
         set_offset_refs(step, offset_refs)
     opts = options_of(step)
@@ -946,9 +1026,12 @@ def update(step, refs=None, options=None, target=None, offset_refs=None):
     kind = opts["kind"]
     if refs is not None:
         _set_refs(step, kind, refs, target)
+        if front:
+            _follow_front(step, kind, refs)
     elif target is not None:
         step.Target = (target[0], [target[1]] if target[1] else [])
     apply_options(step, opts)
+    sheetmetal_since.made(step)
 
 
 def hide_sketches(refs):

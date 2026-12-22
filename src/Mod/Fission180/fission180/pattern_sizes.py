@@ -32,6 +32,7 @@ OWN_FIELDS = {
     "Quantity2": "quantity2",
     "Distance2": "distance2",
     "Angle": "angle",
+    "StartPoint": "start_point",
 }
 
 
@@ -133,10 +134,16 @@ def _inner(text, start):
     return None
 
 
+_TURN = re.compile(r"^min\(\s*abs\((.*)\)\s*;\s*360\s*(?:deg|°)\s*\)(?:\s*/\s*\d+)?$")
+
+
 def unwrapped(expr):
     """The formula a person typed, from the one a pattern's property holds: abs(gap),
-    abs(gap) / 2 (a symmetric extent), round(n), -(gap) (patterns made before 2026-12-21)."""
+    abs(gap) / 2 (a symmetric extent), min(abs(around); 360 deg), round(n), -(gap) (patterns made before 2026-12-21)."""
     text = (expr or "").strip()
+    turn = _TURN.match(text)  # (a Total Angle's: once round is the most)
+    if turn:
+        return turn.group(1).strip()
     for lead in ("abs(", "round(", "-("):
         if text.startswith(lead):
             inner = _inner(text, len(lead) - 1)
@@ -165,7 +172,7 @@ def formulas(feature, typed):
     out = {}
     engine = dict(feature.ExpressionEngine)
     names = None
-    for key in ("distance", "distance2", "angle", "quantity", "quantity2"):
+    for key in ("distance", "distance2", "angle", "quantity", "quantity2", "start_point"):
         prop = _property(feature, key)
         if prop is None:
             continue
@@ -319,6 +326,10 @@ def quantity_changed(obj, prop):
         from . import component_pattern
 
         component_pattern.match_copies(obj)
+    elif pattern._is_construction_pattern(obj):
+        from . import construct_pattern
+
+        construct_pattern.match_copies(obj)
 
 
 def refuse_quantity(obj, prop, number):

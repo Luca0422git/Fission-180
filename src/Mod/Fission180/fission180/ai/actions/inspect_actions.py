@@ -4,7 +4,8 @@ properties, centre of mass, interference, section analysis, the material librari
 and the tool list. Built on Fission 180's own INSPECT code (measure.py, analysis.py,
 section.py, material.py)."""
 
-from .. import bridge_core, catalog, geometry_facts
+from .. import bridge_core, catalog, executor, geometry_facts, person_units, progress, reply
+from .. import step_words
 from ..executor import UserError, json_result, state
 from . import action
 
@@ -95,7 +96,8 @@ def get_design(ctx, args):
             "label": body.Label,
             "volume_mm3": round(geometry_facts.volume(shape), 6),
             "area_mm2": round(geometry_facts.area(shape), 6),
-            "bbox_mm": _bbox(geometry_facts.tight_box(shape)),
+            # (where it stands in the design, as inspect_design: also in a moved component)
+            "bbox_mm": _bbox(geometry_facts.placed_box(shape, executor._place_of(body))),
             "solids": counts["solids"],
             "faces": counts["faces"],
             "tip": body.Tip.Name if body.Tip is not None else None,
@@ -113,6 +115,14 @@ def get_design(ctx, args):
         except Exception:
             pass
         info["bodies"].append(row)
+    shown, left = reply.page(info["bodies"], reply.BODIES)
+    if left:  # (reply.py: long lists give their first rows and how to get the others)
+        info["more_bodies"] = reply.more(
+            left,
+            "inspect_design with bodies tells about them. "
+            + reply.names(info["bodies"][len(shown) :]),
+        )
+        info["bodies"] = shown
     solid_names = {b.Name for b in solid}
     # (a body a Combine used up is not in the design: solid_bodies and this leave it out)
     others = [b for b in present if b.Name not in solid_names]
@@ -126,15 +136,28 @@ def get_design(ctx, args):
         items = None
     info["timeline"] = []
     if items is not None:
-        for item in items:
+        shown, left = reply.page(items, reply.STEPS)
+        if left:
+            info["more_steps"] = reply.more(left, "get_timeline with start: %d" % len(shown))
+        for item in shown:
             obj = doc.getObject(item.name)
             row = {
                 "id": item.name,
                 "label": obj.Label if obj is not None else item.label,
-                "type": obj.TypeId if obj is not None else item.type_id,
-                "name": item.display,
-                "state": item.state,
+                "type": (obj.TypeId if obj is not None else item.type_id).split("::")[-1],
             }
+            if item.display != row["label"]:
+                row["name"] = item.display
+                if row["label"] == row["id"]:
+                    del row["label"]  # (FreeCAD's own: the name is what the person sees)
+            if item.state != "done":
+                row["state"] = item.state
+            what = step_words.row(obj) if obj is not None else ""
+            if what:
+                row["what"] = what
+            body = bodies.body_of(obj) if obj is not None and len(info["bodies"]) > 1 else None
+            if body is not None and body is not obj:
+                row["body"] = body.Label
             if item.suppressed:
                 row["suppressed"] = True
             if item.status != "ok":
@@ -155,6 +178,8 @@ def get_design(ctx, args):
                     "expression": row["expression"],
                 }
             )
+            if row.get("shown"):  # (in inches: what the person reads)
+                info["parameters"][-1]["shown"] = person_units.shown(row["shown"])
     except Exception:
         pass
     info["sketches"] = []
@@ -167,40 +192,13 @@ def get_design(ctx, args):
             except Exception:
                 areas = None
             info["sketches"].append({"id": obj.Name, "label": obj.Label, "closed_areas": areas})
-    try:
-        from ... import components
+    shown, left = reply.page(info["sketches"], reply.STEPS)
+    if left:
+        info["more_sketches"] = reply.more(left, reply.names(info["sketches"][len(shown) :]))
+        info["sketches"] = shown
+    from .verify_actions import _components_and_joints
 
-        comps = components.list_components(doc)
-        if comps:
-            info["components"] = []
-            for c in comps:
-                row = {
-                    "id": c.Name,
-                    "label": c.Label,
-                    "bodies": [b.Name for b in components.present_bodies_in(doc, c)],
-                }
-                parent = components.container_of(c)
-                if parent is not None:  # (nested: a component with no body may hold this)
-                    row["in"] = parent.Name
-                info["components"].append(row)
-    except Exception:
-        pass
-    try:
-        from ... import joints
-
-        found = joints.joints(doc)
-        if found:
-            info["joints"] = [
-                {
-                    "id": j.Name,
-                    "label": j.Label,
-                    "type": joints.fusion_type(j),
-                    "value": [_round(v) for v in joints.value(j)],
-                }
-                for j in found
-            ]
-    except Exception:
-        pass
+    _components_and_joints(doc, info)
     datums = [
         o
         for o in doc.Objects
@@ -222,22 +220,40 @@ def measure(ctx, args):
     from ..ops import inspect_ops
 
     builder = ctx.builder()
-    a = inspect_ops._ref(builder, args["a"], "measure a")
-    first = measuring.entity(*a)
+
+    def entity(spec, what):
+        if "body" not in spec:
+            return measuring.entity(*inspect_ops._ref(builder, spec, what))
+        body = ctx.body_of(spec["body"])
+        rest = {key: value for key, value in spec.items() if key != "body"}
+        if not rest:
+            return measuring.entity(body, "", whole_body=True)
+        return measuring.entity(*inspect_ops._ref(builder, rest, what, tip=body.Tip))
+
+    args = _two_of_one(ctx, args)
+    first = entity(args["a"], "measure a")
     details = {"a": _entity_info(measuring, first)}
     if "b" not in args:
         rows = details["a"]["properties"]
         words = ", ".join(
-            "%s %.6g %s" % (k.rsplit("_", 1)[0].replace("_", " "), v, k.rsplit("_", 1)[-1])
+            "%s %.6g %s%s"
+            % (
+                k.rsplit("_", 1)[0].replace("_", " "),
+                v,
+                k.rsplit("_", 1)[-1],
+                reply.person_reads(ctx.doc, v, k.rsplit("_", 1)[-1]),
+            )
             for k, v in rows.items()
         )
         return json_result(
             details, "Measured a (%s): %s." % (details["a"]["kind"], words), compact=True
         )
-    b = inspect_ops._ref(builder, args["b"], "measure b")
-    second = measuring.entity(*b)
+    second = entity(args["b"], "measure b")
     found = measuring.relation(first, second)
-    words = ["distance %.6g mm" % found["distance"]]
+    words = [
+        "distance %.6g mm%s"
+        % (found["distance"], reply.person_reads(ctx.doc, found["distance"], "mm"))
+    ]
     if found.get("angle") is not None:
         words.append("angle %.6g degrees" % found["angle"])
     details["b"] = _entity_info(measuring, second)
@@ -248,6 +264,29 @@ def measure(ctx, args):
         nearest_points_mm=[[_round(c) for c in p] for p in found["points"]],
     )
     return json_result(details, "Measured: " + ", ".join(words) + ".", compact=True)
+
+
+def _two_of_one(ctx, args):
+    """a alone that picks two faces or edges (count 2): from the one to the other (both sides of a
+    slot stopped a run of steps: blind round 3)."""
+    from .. import geometry_facts
+    from ..ops import selectors
+
+    kind = next((k for k in ("face", "edge") if k in args["a"]), None)
+    if "b" in args or kind is None or (args["a"][kind] or {}).get("count") != 2:
+        return args
+    owner = args["a"].get("body")
+    body = ctx.body_of(owner) if owner else ctx.host.find_body(ctx.need_doc())
+    try:
+        shape = body.Tip.Shape
+        names = selectors.select(shape, args["a"][kind], kind + "s")
+        refs = geometry_facts.stable_refs(shape, kind + "s", wanted=set(names))
+        if len(names) != 2 or not all(refs.get(n) for n in names):
+            return args
+    except Exception:
+        return args  # (the pick says itself what is wrong with it)
+    a, b = (dict(args["a"], **{kind: refs[name]}) for name in names)
+    return dict(args, a=a, b=b)
 
 
 _UNITS = {"length": "mm", "area": "mm2", "volume": "mm3", "angle": "deg", "coordinate": "mm"}
@@ -308,7 +347,28 @@ def physical_properties(ctx, args):
         rows.append(row)
     if not rows:
         raise UserError("The design has no body.")
-    return json_result({"bodies": rows})
+    out = {}
+    if args.get("bodies"):
+        out["bodies"] = rows
+    else:
+        shown, left = reply.page(rows, reply.BODIES)
+        out["bodies"] = shown
+        if left:
+            out["more_bodies"] = reply.more(
+                left, "give their ids in bodies. " + reply.names(rows[len(shown) :])
+            )
+            out["total"] = {
+                key: _round(sum(r.get(key) or 0.0 for r in rows))
+                for key in ("volume_mm3", "mass_g")
+            }
+    default = next((r["material"] for r in rows if str(r.get("material")).endswith(" (default)")), "")
+    if default:  # ("Steel (default)", 544 g for something to print: blind round 2)
+        return json_result(
+            out,
+            "Nobody chose a material: the mass is for %s, only the default. physical_material "
+            "gives a body its own (pla, petg, abs, aluminium_6061...)." % default[:-10],
+        )
+    return json_result(out)
 
 
 def _centre(shape):
@@ -364,19 +424,55 @@ def interference(ctx, args):
             )
     if len(found) < 2:
         raise UserError(analysis.TOO_FEW + note)
-    named = [(b.Label, bodies.global_shape(b)) for b in found]
+    shapes = [bodies.global_shape(b) for b in found]
+    from .. import assembly_facts, overlap_facts, thread_facts
+
+    # (two threads made for each other: whether they mesh, and at which angle, is worked out)
+    mates = thread_facts.pairs(found, bool(args.get("bodies")) or len(found) == 2)
+    known = {
+        (i, j): not mate.meshes
+        for i, j, mate in mates
+        if not mate.why and mate.turn is not None and mate.engaged
+    }
     try:
-        pairs = analysis.interference(named, bool(args.get("include_coincident")))
+        progress.step("comparing %d bodies" % len(found))
+        pairs, touch, near = assembly_facts.clashes(
+            found, shapes, bool(args.get("include_coincident")), known
+        )
     except analysis.AnalysisError as exc:
         raise UserError(str(exc))
-    rows = [{"body1": a, "body2": b, "volume_mm3": _round(v)} for a, b, v, _s in pairs]
+    rows = overlap_facts.add(pairs, found, shapes)
+    threads = []
+    for i, j, mate in mates:
+        rest = None
+        if known.get((i, j)):
+            progress.step("turning %s to where its thread meshes" % found[j].Label)
+            left, _touch = assembly_facts.split_pairs(
+                thread_facts.overlap_when_meshed(shapes[i], shapes[j], mate)
+            )
+            rest = sum(pair[2] for pair in left)
+        threads.append(thread_facts.row(found[i], found[j], mate, rest))
+        note += thread_facts.words(found[i], found[j], mate, rest)
     text = (
         "No bodies overlap."
         if not rows
         else "%d pair(s) overlap, %.6g mm3 in all."
         % (len(rows), sum(r["volume_mm3"] for r in rows))
     )
-    return json_result({"pairs": rows}, text + note)
+    if touch:
+        note += " (Only touching, less than %g mm deep: %s.)" % (
+            assembly_facts.THIN,
+            "; ".join("%s and %s" % (a, b) for a, b, _v, _s in touch),
+        )
+    for row in rows[:3]:
+        where = overlap_facts.words(row)
+        if where:
+            text += " %s and %s%s." % (row["body1"], row["body2"], where)
+    text += assembly_facts.gaps_text(near)
+    out = {"pairs": rows}
+    if threads:
+        out["threads"] = threads
+    return json_result(out, text + note, compact=True)
 
 
 @action("section_analysis")
@@ -469,4 +565,21 @@ def list_tools(ctx, args):
     rows = catalog.tool_list(  # (wave 8, ai-behaviour: by workspace and by goal too)
         state(ctx.host), args.get("category"), args.get("workspace"), args.get("goal")
     )
+    if not (args.get("category") or args.get("workspace") or args.get("goal")):
+        groups = {}  # (their names: a row for each of 200 tools was 12,000 tokens)
+        for row in rows:
+            groups.setdefault(row["category"], []).append(row["name"])
+        tools = {category: ", ".join(names) for category, names in groups.items()}
+        cannot = {r["name"]: r["why_not"] for r in rows if r.get("why_not")}
+        reasons = {}
+        for name, why in cannot.items():
+            reasons.setdefault(why, []).append(name)
+        out = {"count": len(rows), "tools": tools}
+        if reasons:
+            out["not_now"] = {
+                why: ", ".join(names) if len(names) <= 12 else "%d tools" % len(names)
+                for why, names in reasons.items()
+            }
+        return json_result(out, catalog.tool_list_words(args, rows))
+    rows = [reply.usual(row, available=True, read_only=False) for row in rows]
     return json_result({"tools": rows, "count": len(rows)}, catalog.tool_list_words(args, rows))

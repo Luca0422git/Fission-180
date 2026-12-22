@@ -38,8 +38,10 @@ tools/fission180/run_tests.sh --only headless / base), after the six parts:
 * stopped: a rebuild given up in a design opened again: there was no way but Undo (none
   there); Stop Rebuild shows the original again and deletes (or keeps) the rebuilt body.
 * big mesh: a 37,740-triangle STL took 160 s in start_rebuild and as long again in
-  describe_reference (FreeCAD frozen); now a mesh over 10,000 triangles is refused at once
-  with what to do, and describe reads the reference's solid instead of making it again.
+  describe_reference (FreeCAD frozen). A mesh over 10,000 triangles was then refused; now one
+  whose faces are fitted (a CAD export, a scan of a part) is taken, in seconds, and only one
+  that stays triangles is refused, with what to do. Describe reads the reference's solid
+  instead of making it again.
 * renamed: the rebuild renamed by the person while it was built lost that name at Finish
   (back to the original's name at start); the original renamed meanwhile: the rebuild took
   its old name.
@@ -1077,10 +1079,35 @@ def big_mesh(agent, folder):
     text, error = agent.call("start_rebuild", {"body": e2e.made_id(text)})
     took = work_clock.since(began)
     agent.check(
-        "big mesh: a mesh of %d triangles is refused at once, with the reason and what to do "
-        "(it took minutes: 160 s for 37,740, then describe as long again) (%.1f s)" % (count, took),
-        count > 10000 and error and "Reduce" in text and took < 10,
+        "big mesh: a plate's mesh of %d triangles is taken, with its 8 true faces (it took "
+        "minutes: 160 s for 37,740, then describe as long again) (%.1f s)" % (count, took),
+        count > 10000 and not error and "faint; 8 faces," in text and took < 10,
         (count, took, text[:300]),
+    )
+    began = work_clock.start()
+    text, error = agent.call("describe_reference", {})
+    took = work_clock.since(began)
+    plan = (e2e.json_in(text) or {}).get("plan") or []
+    agent.check(
+        "big mesh: and read into a plan of 5 steps in seconds (%.1f s)" % took,
+        len(plan) == 5 and took < 10,
+        (took, len(plan), text[:300]),
+    )
+    from Fission180Tests.headless import mesh_fit_check
+
+    path = os.path.join(folder, "qa_big_form.stl")
+    form = mesh_fit_check.sculpted(size=80)
+    form.write(path)
+    agent.call("new_design", {"name": "QaBigForm"})
+    text, error = agent.call("import_file", {"path": path})
+    began = work_clock.start()
+    text, error = agent.call("start_rebuild", {"body": e2e.made_id(text)})
+    took = work_clock.since(began)
+    agent.check(
+        "big mesh: a free form of %d triangles is refused in seconds, with the reason and what "
+        "to do (%.1f s)" % (form.CountFacets, took),
+        form.CountFacets > 10000 and error and "Reduce" in text and took < 15,
+        (form.CountFacets, took, text[:300]),
     )
     path, count = _plate_mesh(folder, "qa_small_mesh.stl", 0.2)
     agent.call("new_design", {"name": "QaSmallMesh"})

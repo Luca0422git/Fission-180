@@ -17,11 +17,11 @@ Fusion's Split Body: cut a body into pieces (new bodies). body: the body (a step
 | `tool` | string or object |  |  |  | the splitting tool |
 | `tools` | array of string or objects |  |  | at least 1 item(s) | several splitting tools |
 | `extend` | boolean |  | `true` |  |  |
-| `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `name` | string |  |  |  | a descriptive name for the new body (several: numbered; no new body: the step): an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -51,7 +51,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Split body. Its id is 'SplitBody'. Bodies now: Body1: 3141.59 mm3, 10 x 20 x 20 mm; Body2: 3141.59 mm3, 10 x 20 x 20 mm.
+Done: AI: Split body. Its id is 'SplitBody'. Bodies now: Body1: 3141.59 mm3, 10 x 20 x 20 mm from (-10, -10, 0); Body2: 3141.59 mm3, 10 x 20 x 20 mm from (0, -10, 0).
 ```
 
 ## More argument examples

@@ -99,17 +99,32 @@ def clipped_objects(doc):
             if obj.TypeId == "PartDesign::Body":
                 found.append(obj)
                 continue
-            if obj.getParentGeoFeatureGroup() is not None:
+            # a loose solid in a component (an imported part) is cut like one at the root; a
+            # step of a body is cut with its body
+            parent = obj.getParentGeoFeatureGroup()
+            if parent is not None and parent.TypeId != "App::Part":
                 continue
             if getattr(obj, "Fission180Type", ""):
                 continue
             if not obj.isDerivedFrom("Part::Feature"):
                 continue
             shape = obj.Shape
-            if not shape.isNull() and shape.Solids:
+            if not shape.isNull() and shape.countElement("Solid"):
                 found.append(obj)
         except Exception:
             continue
+    return found
+
+
+def cut_objects(doc):
+    """What a section cuts on the screen: clipped_objects and the mesh bodies (Fusion cuts
+    those too)."""
+    from . import mesh
+
+    found = clipped_objects(doc)
+    for obj in doc.Objects:
+        if mesh.is_mesh(obj) and not mesh.rolled_back(obj):
+            found.append(obj)
     return found
 
 
@@ -124,10 +139,32 @@ def _big_face(place, box):
     return Part.makePlane(2 * size, 2 * size, corner, n, x)
 
 
+def misses(box, place):
+    """Whether the cut plane passes well clear of `box`: every corner lies on one side, by
+    more than a hundredth of the box's size (the box of a shape on the screen is its display
+    mesh's, a little short of a round face)."""
+    n = normal_of(place)
+    apart = [
+        (V(x, y, z) - place.Base).dot(n)
+        for x in (box.XMin, box.XMax)
+        for y in (box.YMin, box.YMax)
+        for z in (box.ZMin, box.ZMax)
+    ]
+    clear = 0.01 * box.DiagonalLength
+    return min(apart) > clear or max(apart) < -clear
+
+
 def cap_faces(shape, place):
     """The faces where the cut plane passes through `shape` (global), [] if it misses."""
-    if shape is None or shape.isNull() or not shape.Solids:
+    if shape is None or shape.isNull():
         return []
+    solid = not hasattr(shape, "caps")  # (else a mesh body: section_mesh.MeshBody)
+    if solid and not shape.countElement("Solid"):
+        return []
+    if misses(shape.BoundBox, place):
+        return []  # (no boolean for a part far from the cut: most parts of an assembly)
+    if not solid:
+        return shape.caps(place)
     try:
         common = shape.common(_big_face(place, shape.BoundBox))
     except Exception:
@@ -268,6 +305,27 @@ def cut_of(obj):
         obj.Flip,
         (obj.PivotU, obj.PivotV),
     )
+
+
+def follow(doc):
+    """The cuts made on a plane or face of a component that has been moved since: they go
+    along, as in Fusion (a plane in a component moves with it). The section links only the
+    plane, whose own component moving changes nothing FreeCAD would work it out again for.
+    True when a cut moved."""
+    moved = False
+    for obj in sections(doc):
+        try:
+            place = cut_of(obj)
+            if obj.CutPlacement.isSame(place, 1e-9):
+                continue
+            waiting = "Touched" in obj.State
+            obj.CutPlacement = place
+            if not waiting:
+                obj.purgeTouched()
+            moved = True
+        except Exception:
+            continue  # its plane is gone: the cut stays (execute says why)
+    return moved
 
 
 def problem(obj):

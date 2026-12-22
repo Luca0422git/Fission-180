@@ -23,6 +23,14 @@ Move to Beginning = Go to beginning
 Play = Play the history
 Move to End = Go to end
 
+# File > View: ticked entries here, "Show ..." or "Hide ..." in Fusion
+FILE MENU > View > Show/Hide Data Panel = Show Data Panel
+FILE MENU > View > Show/Hide Browser = Show Browser
+FILE MENU > View > Show/Hide Text Commands = Show Text Commands
+FILE MENU > View > Show/Hide Navigation Bar = Show Navigation Bar
+FILE MENU > View > Show/Hide ViewCube = Show ViewCube
+FILE MENU > View > Show/Hide Timeline = Show Timeline
+
 # Ribbon
 # One Fission 180 entry does both of Fusion's (parity/inspect.md: a click on a face uses the
 # clicked spot, a second pick sets the point)

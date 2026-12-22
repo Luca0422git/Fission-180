@@ -48,14 +48,18 @@ def _done(ctx, doc, before, more=""):
 
 
 # -- SHEET METAL --------------------------------------------------------------------------------
-def sheet_rule_row(rule):
-    """A sheet metal rule as the AI reads it: every field as typed, the lengths in mm."""
-    from ... import sheetmetal_core as core
+def sheet_rule_row(rule, given=None):
+    """A sheet metal rule as the AI reads it: every field as typed, the lengths in mm; with
+    `given` (the fields just set) only those and what every bend counts on."""
+    from ... import sheetmetal_core as core, sheetmetal_formulas as formulas
 
-    row = {key: rule.get(key) for key in core.FIELDS}
+    typed = formulas.of(rule)
+    usual = ("name", "units", "thickness", "bend_radius", "k_factor")
+    shown = [k for k in core.FIELDS if given is None or k in usual or k in given]
+    row = {key: typed.get(key, rule.get(key)) for key in shown}
     try:
         values = core.evaluated(rule)
-        row["in_mm"] = {key: _r(values[key]) for key in core.LENGTH_FIELDS}
+        row["in_mm"] = {key: _r(values[key]) for key in core.LENGTH_FIELDS if key in shown}
     except ValueError as exc:
         row["problem"] = str(exc)
     return row
@@ -109,7 +113,11 @@ def sheet_metal_rule(ctx, args):
     else:
         _run_step(ctx, ctx.builder(doc), step)
     data = {
-        "rule": sheet_rule_row(sheetmetal.find_rule(doc, name) or {"name": name}),
+        # (every field when it is only looked at: 20 of them were in each answer)
+        "rule": sheet_rule_row(
+            sheetmetal.find_rule(doc, name) or {"name": name},
+            args.get("set") or {} if set(args) - {"rule"} else None,
+        ),
         "active_rule": sheetmetal.active_rule_name(doc),
         "design_rules": [r["name"] for r in sheetmetal.design_rules(doc)],
         "sheet_metal_bodies": [
@@ -145,23 +153,31 @@ def _delete_sheet_rule(ctx, doc, name, before):
 
 def flat_facts(fp):
     """What an AI wants to know about a flat pattern: its size, thickness and bends."""
-    from ... import flatpattern
+    from ... import flatpattern, flatpattern_core
 
     solid = flatpattern.flat_solid(fp)
     if solid is None:
         raise UserError("The flat pattern %s has no shape: it could not be computed." % fp.Label)
     box = solid.BoundBox
     bends = []
-    for bend in flatpattern.bends(fp):
+    found = flatpattern.bends(fp)
+    lines = flatpattern_core.fold_lines(found)
+    for bend, line in zip(found, lines):
+        centre = [[_r(v, 4) + 0.0 for v in p] for p in bend.get("centre") or []]
         bends.append(
             {
+                "fold_line": line,
                 "angle_deg": _r(bend.get("angle")),
                 "inside_radius_mm": _r(bend.get("radius")),
                 "direction": "up" if bend.get("up") else "down",
                 "allowance_mm": _r(bend.get("allowance")),
-                "centre_line_mm": bend.get("centre"),
+                "centre_line_mm": centre,
             }
         )
+    through, up, down = flatpattern.hole_wires(solid, float(fp.Thickness))
+    openings = {"cut_through": len(through)}
+    if up or down:
+        openings.update(only_in_top=len(up), only_in_underside=len(down))
     body = fp.Body
     return {
         "id": fp.Name,
@@ -173,8 +189,36 @@ def flat_facts(fp):
         "thickness_mm": _r(float(fp.Thickness), 4),
         "k_factor": _r(fp.KFactor, 4),
         "volume_mm3": _r(solid.Volume, 4),
+        "openings": openings,
+        "fold_lines": max(lines) if lines else 0,
         "bends": bends,
     }
+
+
+def _bends_words(facts):
+    """ "2 bends", or "5 bends on 2 fold lines" where cut-outs interrupt them."""
+    count, lines = len(facts["bends"]), facts["fold_lines"]
+    text = "%d bends" % count
+    if lines < count:
+        text += " on %d fold line%s" % (lines, "" if lines == 1 else "s")
+    return text
+
+
+def _worked_words(facts):
+    """What the DXF does with countersinks, counterbores and pockets; "" when there are none."""
+    o = facts["openings"]
+    found = []
+    if o.get("only_in_top"):
+        found.append("%d in the top (layer FEATURE_PROFILES_UP)" % o["only_in_top"])
+    if o.get("only_in_underside"):
+        found.append("%d in the underside (FEATURE_PROFILES_DOWN)" % o["only_in_underside"])
+    if not found:
+        return ""
+    return (
+        " Not cut through: %s: a countersink's or counterbore's mouth, or a pocket. The "
+        "cutting layers hold only what goes through, such a hole at its narrow size."
+        % " and ".join(found)
+    )
 
 
 @action("flat_pattern")
@@ -189,14 +233,68 @@ def flat_pattern(ctx, args):
     fp = builder.objects.get(sid)
     if fp is None:
         raise UserError("Not done (%s): no flat pattern was made." % ctx.title)
+    return _flat_answer(ctx, doc, fp, before)
+
+
+def _flat_answer(ctx, doc, fp, before):
+    """A flat pattern as it is now, after the change that made or edited it."""
+    from ... import flatpattern
+
     facts = flat_facts(fp)
-    more = " Its id is %r: flat %s x %s mm, %d bends." % (
+    more = " Its id is %r: flat %.9g x %.9g mm, %s." % (
         fp.Name,
         facts["flat_size_mm"][0],
         facts["flat_size_mm"][1],
-        len(facts["bends"]),
+        _bends_words(facts),
     )
+    wrong = flatpattern.trouble(fp)
+    if wrong:
+        facts["problem"] = wrong
+        more += " " + wrong
     return json_result(facts, _done(ctx, doc, before, more), compact=True)
+
+
+def flat_definition(fp):
+    """What get_step says of a flat pattern: its numbers, and the face it lies on as a pick."""
+    from ... import flatpattern
+    from .. import geometry_facts
+
+    facts = {k: v for k, v in flat_facts(fp).items() if k not in ("id", "label")}
+    name = facts.pop("stationary_face")
+    face = flatpattern.folded_shape(fp.Body).getElement(name)
+    memo = flatpattern.face_memo(face)
+    pick = geometry_facts.stable_refs(fp.Body.Shape, "faces", wanted=(name,)).get(name)
+    facts["face"] = {
+        "name": name,
+        "normal": [_r(v, 4) + 0.0 for v in memo["n"]],
+        "center_mm": [_r(v, 4) + 0.0 for v in face.CenterOfMass],
+        "pick": pick,
+    }
+    wrong = flatpattern.trouble(fp)
+    if wrong:
+        facts["problem"] = wrong
+    return facts
+
+
+def edit_flat(ctx, fp, changes):
+    """edit_step on a flat pattern: laid flat from another face."""
+    from ... import flatpattern
+    from ..ops import flatpattern_ops
+    from ..ops.core import BuildError
+
+    if set(changes) != {"face"} or not isinstance(changes["face"], dict):
+        raise UserError(
+            'A flat pattern takes set {"face": a face selector}: another flat face of the sheet '
+            "to lie on. Its size and bends follow the part."
+        )
+    doc, body = fp.Document, fp.Body
+    before = _broken(doc)
+    try:
+        face = flatpattern_ops.one_face(body, changes["face"])
+        ctx.change(lambda: flatpattern.set_face(fp, face))
+    except (BuildError, flatpattern.FlatPatternError) as exc:
+        raise UserError("Not done (%s): %s." % (ctx.title, _clean(_plain(exc)).rstrip(".")))
+    return _flat_answer(ctx, doc, fp, before)
 
 
 def _flat_of(ctx, doc, ident):
@@ -230,7 +328,7 @@ def _flat_of(ctx, doc, ident):
 
 @action("export_flat_pattern")
 def export_flat_pattern(ctx, args):
-    from ... import flatpattern
+    from ... import design_units, flatpattern
     from .document_actions import _check_overwrite
 
     doc = ctx.need_doc()
@@ -249,15 +347,21 @@ def export_flat_pattern(ctx, args):
     except flatpattern.FlatPatternError as exc:
         raise UserError("Not done: %s." % str(exc).rstrip("."))
     facts = flat_facts(fp)
+    wrong = flatpattern.trouble(fp)
     return bridge_core.result(
-        "Exported %s: the flat pattern of %s, %s x %s mm, %d bends (outline and holes, bend "
-        "lines on their own layers)."
+        "Exported %s: the flat pattern of %s, %.9g x %.9g mm, %s, %d opening%s cut through "
+        "(outline and openings, bend lines on their own layers, in %s).%s%s"
         % (
             written,
             fp.Body.Label if fp.Body is not None else fp.Label,
             facts["flat_size_mm"][0],
             facts["flat_size_mm"][1],
-            len(facts["bends"]),
+            _bends_words(facts),
+            facts["openings"]["cut_through"],
+            "" if facts["openings"]["cut_through"] == 1 else "s",
+            design_units.length_unit(doc),
+            _worked_words(facts),
+            (" " + wrong) if wrong else "",
         )
     )
 
@@ -265,9 +369,10 @@ def export_flat_pattern(ctx, args):
 # -- PLASTIC --------------------------------------------------------------------------------------
 def plastic_rule_row(rule):
     """A plastic rule as the AI reads it: every field as typed, the numbers worked out."""
-    from ... import plastic_core as core
+    from ... import plastic_core as core, sheetmetal_formulas as formulas
 
-    row = {key: rule.get(key) for key in core.FIELDS}
+    typed = formulas.of(rule)
+    row = {key: typed.get(key, rule.get(key)) for key in core.FIELDS}
     try:
         values = core.evaluated(rule)
         row["values"] = {key: _r(values[key]) for key in core.LENGTH_FIELDS + core.NUMBER_FIELDS}
@@ -278,21 +383,59 @@ def plastic_rule_row(rule):
 
 @action("plastic_rule")
 def plastic_rule(ctx, args):
-    from ... import plastic
+    from ... import components, plastic
 
     doc = ctx.need_doc()
     name = args["rule"].strip()
-    step = {"op": "sf_plastic_rule", "rule": name}
+    given = str(args.get("component") or "").strip()
+    if given.lower() == "all":
+        targets = [None] + list(components.list_components(doc))
+    elif given.lower() in ("design", "root"):
+        targets = [None]
+    elif given:
+        found = ctx.resolve(given, "component")
+        if not components.is_component(
+            found
+        ):  # (a body or a step in it: rules go to its component)
+            found = components.container_of(found)
+        targets = [found]
+    else:
+        active = components.active_component(doc)
+        if active is None:  # (without the window nobody chose one: where the work goes on)
+            active = components.container_of(ctx.builder(doc).body)
+        targets = [active]
+    step = {
+        "op": "sf_plastic_rule",
+        "rule": name,
+        "to": [c.Name if c is not None else None for c in targets],
+    }
     if args.get("set"):
         step["set"] = args["set"]
     before = _broken(doc)
     _run_step(ctx, ctx.builder(doc), step)
+    rules, bare = {}, []
+    for component in [None] + list(components.list_components(doc)):
+        if not components.bodies_in(doc, component):
+            continue
+        rules[_component_title(component)] = plastic.assigned_rule_name(doc, component) or None
+        if rules[_component_title(component)] is None:
+            bare.append(_component_title(component))
+    more = ""
+    if bare:
+        more = ' Without a plastic rule still: %s (component: "all" gives every one it).' % (
+            ", ".join(bare)
+        )
     data = {
         "rule": plastic_rule_row(plastic.find_rule(doc, name) or {"name": name}),
-        "assigned_to": "the design (its root component)",
+        "assigned_to": [_component_title(c) for c in targets],
+        "components": rules,
         "design_rules": [r["name"] for r in plastic.design_rules(doc)],
     }
-    return json_result(data, _done(ctx, doc, before), compact=True)
+    return json_result(data, _done(ctx, doc, before, more), compact=True)
+
+
+def _component_title(component):
+    return "the design" if component is None else component.Label
 
 
 @action("design_advice")
@@ -322,11 +465,12 @@ def design_advice(ctx, args):
     limit = int(args.get("limit", 40))
     results = {"bodies": []}
     shapes = {}
+    known = {}
     for body in owners:
         rule = plastic.rule_for_body(body)
         shape = bodies.global_shape(body)
         shapes[body.Name] = shape
-        data = advice.measure_shape(shape, rule, pull, checks)
+        data = advice.measure_like(shape, rule, pull, checks, known)
         data.update(name=body.Name, label=advice.body_title(body), rule=rule["name"])
         results["bodies"].append(data)
     counts = core.summary(results)
@@ -353,6 +497,10 @@ def design_advice(ctx, args):
                 "ref": refs[(name, kind)].get(element),
             }
         )
+    left = []
+    if not args.get("bodies"):
+        checked = {b.Name for b in owners}
+        left = [b for b in bodies.solid_bodies(doc, visible_only=True) if b.Name not in checked]
     out = {
         "pull": [_r(v) for v in (pull.x, pull.y, pull.z)],
         "checks": checks,
@@ -364,6 +512,13 @@ def design_advice(ctx, args):
         "issues": issues,
         "issues_listed": "%d of %d" % (len(issues), len(rows)),
     }
+    if left:
+        out["not_checked"] = [{"id": b.Name, "label": b.Label} for b in left]
+        text = (
+            "NOT checked: %s, in a component without a plastic rule (plastic_rule with component "
+            "gives it one, or name it in bodies)." % ", ".join(b.Label for b in left)
+        )
+        return json_result(out, text, compact=True)
     return json_result(out, compact=True)
 
 
@@ -419,6 +574,81 @@ def _more_options(obj):
     return {k: v for k, v in _more_module(obj).options_of(obj).items() if k != "lines"}
 
 
+_OWN_RADIUS = {("override_radius", "radius"), ("override", "radius_override")}  # Bend, Hem
+
+
+def _more_shown(obj):
+    """_more_options with the bend radius it is really bent with, under the tools' name."""
+    from ... import bodies, sheetmetal
+
+    out = _more_options(obj)
+    for flag, value in _OWN_RADIUS:
+        if flag in out and value in out:
+            own, given = out.pop(flag), out.pop(value)
+            rule = sheetmetal.rule_for_body(bodies.body_of(obj))
+            out["bend_radius"] = given if own else rule["bend_radius"]
+            out["bend_radius_from"] = "this step" if own else "the rule"
+    if "miter" in out and "setback" in out:  # a hem: only what its type uses
+        from ..catalog.sheetmetal_tools import hem_unused
+
+        for text in hem_unused(out["type"], out):
+            out.pop(text.split(" ")[0], None)
+        if "bend_radius" not in out:
+            out.pop("bend_radius_from", None)
+    return out
+
+
+def _more_keys(obj):
+    keys = list(_more_options(obj))
+    return keys + ["bend_radius"] if any(f in keys for f, _v in _OWN_RADIUS) else keys
+
+
+_FLANGE_UNUSED = (  # what a choice leaves without a meaning: not shown
+    (lambda o: o["kind"] != "contour", ("direction", "distance", "distance2")),
+    (lambda o: o["kind"] == "contour" and o["direction"] != "two_sides", ("distance2",)),
+    (
+        lambda o: o["kind"] != "edge",
+        (
+            "extent",
+            "height",
+            "datum",
+            "position",
+            "angle",
+            "width_type",
+            "width",
+            "distance1",
+            "width2",
+            "target_offset",
+            "relief_shape",
+            "relief_width",
+            "relief_depth",
+            "relief_remnant",
+            "corner_shape",
+            "corner_placement",
+            "corner_size",
+            "corner3_shape",
+            "corner3_radius",
+            "override_bend_relief",
+            "override_corner_relief",
+            "override_corner3_relief",
+        ),
+    ),
+    (lambda o: o["kind"] == "base", ("bend_radius", "override_bend_radius", "flip")),
+    (lambda o: o["width_type"] != "symmetric", ("width",)),
+    (lambda o: o["width_type"] not in ("two_sides", "two_offsets"), ("distance1", "width2")),
+    (lambda o: o["extent"] != "to_object", ("target_offset",)),
+    (lambda o: o["extent"] == "to_object", ("height",)),
+)
+
+
+def _flange_shown(obj):
+    from ... import sheetmetal_flange
+
+    options = sheetmetal_flange.options_of(obj)
+    unused = {k for test, keys in _FLANGE_UNUSED if test(options) for k in keys}
+    return {k: v for k, v in options.items() if k not in unused}
+
+
 def _surface_definition(obj):
     from ... import surfmod
 
@@ -426,15 +656,15 @@ def _surface_definition(obj):
 
 
 READERS = {
-    "sf_flange": _options("sheetmetal_flange", drop=()),
-    "sf_sm_more": lambda o: {"kind": _more_module(o).KIND, "options": _more_options(o)},
+    "sf_flange": _flange_shown,
+    "sf_sm_more": lambda o: {"kind": _more_module(o).KIND, "options": _more_shown(o)},
     "sf_snap_fit": _options("plastic_snap"),
     "sf_lip": _options("plastic_lip"),
     "sf_surface_modify": _surface_definition,
 }
 OPTION_KEYS = {
     "sf_flange": lambda o: [k for k in _options("sheetmetal_flange", drop=("kind",))(o)],
-    "sf_sm_more": lambda o: list(_more_options(o)),
+    "sf_sm_more": _more_keys,
     "sf_snap_fit": lambda o: list(_options("plastic_snap")(o)),
     "sf_lip": lambda o: list(_options("plastic_lip")(o)),
     "sf_surface_modify": lambda o: list(_surface_definition(o)["options"]),

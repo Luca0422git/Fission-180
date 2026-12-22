@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 from fission180 import mesh_core as mc  # noqa: E402
 from fission180 import mesh_edit_core as ec  # noqa: E402
+from fission180 import mesh_near_core as near  # noqa: E402
 from Fission180Tests.unit.test_mesh_core import box, closed, sphere  # noqa: E402
 
 
@@ -99,7 +100,7 @@ class OperationTests(unittest.TestCase):
         pts, facets = sphere(10.0, 12)
         state = ec.EditState(pts, facets)
         top = [i for i, f in enumerate(facets) if 0 in f]
-        ring = [i for i in ec.grow(facets, top) if i not in top][:6]
+        ring = [i for i in near.Near(pts, facets).grow(top).tolist() if i not in top][:6]
         ec.reverse_facets(state, ring)
         self.assertEqual(
             mc.boundary_loops([f for i, f in enumerate(state.facets) if i not in top]), []
@@ -142,6 +143,32 @@ class OperationTests(unittest.TestCase):
         self.assertTrue(closed(state.facets))
         self.assertAlmostEqual(mc.signed_volume(state.points, state.facets), 20 * 10 * 7)
 
+    def test_move_turns_too(self):
+        # the top of a 20 x 10 x 5 box turned 180 degrees about its middle upwards: the same
+        # corners, each now above the opposite one; turned 90 about Z: x and y swapped about it
+        pts, facets = box()
+        top = top_facets(pts, facets, 5.0)
+        centre = ec.centre_of(pts, facets, top)
+        state = ec.EditState(pts, facets)
+        edit = ec.make_edit("move", state.centres(top), vector=(0, 0, 2), turn=(0, 0, 90),
+                            centre=centre)
+        self.assertEqual(ec.apply(state, ec.decode(ec.encode(edit))), 0)
+        high = sorted((round(x, 6), round(y, 6)) for x, y, z in state.points if abs(z - 7) < 1e-9)
+        self.assertEqual(high, [(5.0, -5.0), (5.0, 15.0), (15.0, -5.0), (15.0, 15.0)])
+        self.assertIn("turned 90 deg", ec.describe(edit))
+        # its component moved: turned a quarter about X and 1 mm along
+        there = ec.moved(edit, lambda p: (p[0] + 1, -p[2], p[1]), lambda v: (v[0], -v[2], v[1]))
+        self.assertEqual([round(c, 9) for c in there["turn"]], [0, -90, 0])
+        self.assertEqual([round(c, 9) for c in there["centre"]], [11, -5, 5])
+
+    def test_three_turns_as_one(self):
+        self.assertEqual(ec.one_turn(0, 0, 0), (0.0, 0.0, 0.0))
+        for given, want in (((0, 0, 40), (0, 0, 40)), ((-25, 0, 0), (-25, 0, 0)),
+                            # a quarter about X then a quarter about Z: 120 about (1, 1, 1)
+                            ((90, 0, 90), tuple(120 / 3 ** 0.5 for _ in range(3)))):
+            for a, b in zip(ec.one_turn(*given), want):
+                self.assertAlmostEqual(a, b, places=9)
+
     def test_smooth_region_keeps_its_rim(self):
         pts, facets = grid(8)
         bumped = list(pts)
@@ -149,7 +176,7 @@ class OperationTests(unittest.TestCase):
         bumped[centre] = (bumped[centre][0], bumped[centre][1], 3.0)
         state = ec.EditState(bumped, facets)
         region = [i for i, f in enumerate(facets) if any(p == centre for p in f)]
-        region = ec.grow(facets, region)
+        region = near.Near(pts, facets).grow(region).tolist()
         rim = ec.boundary_points(facets, region)
         before = {i: state.points[i] for i in rim}
         moved = ec.smooth_facets(state, region, 0.5)
@@ -174,43 +201,7 @@ class OperationTests(unittest.TestCase):
         self.assertEqual(max(p[2] for p in state.points), 6.0)
 
 
-class SelectionTests(unittest.TestCase):
-    def test_grow_shrink_invert(self):
-        pts, facets = grid(6)
-        seed = [30]
-        grown = ec.grow(facets, seed)
-        self.assertGreater(len(grown), 3)
-        self.assertIn(30, grown)
-        self.assertEqual(ec.shrink(facets, grown), [30])
-        everything = list(range(len(facets)))
-        self.assertEqual(ec.shrink(facets, everything), everything)  # no face outside
-        self.assertEqual(ec.invert(5, [1, 3]), [0, 2, 4])
-
-    def test_expand_to_groups_and_connected(self):
-        pts, facets = box()
-        far = [(a + 8, b + 8, c + 8) for a, b, c in facets]
-        pts2 = pts + [(x + 30.0, y, z) for x, y, z in pts]
-        both = facets + far
-        groups = [0] * 12 + [1] * 12
-        self.assertEqual(ec.expand_to_groups(groups, [13]), list(range(12, 24)))
-        self.assertEqual(ec.expand_connected(both, [2]), list(range(12)))
-        self.assertEqual(len(pts2), 16)
-
-    def test_facing_and_polygon(self):
-        pts, facets = box()
-        look = (0.0, 0.0, -1.0)  # looking down
-        front = ec.facing(pts, facets, range(len(facets)), look)
-        self.assertEqual(sorted(front), top_facets(pts, facets, 5.0))
-        screen = [(p[0], p[1]) for p in pts]  # top view: x, y on the screen
-        square = [(-1.0, -1.0), (21.0, -1.0), (21.0, 11.0), (-1.0, 11.0)]
-        self.assertEqual(len(ec.in_polygon(screen, facets, square)), 12)
-        small = [(-1.0, -1.0), (21.0, -1.0), (21.0, 5.0), (-1.0, 5.0)]
-        window = ec.in_polygon(screen, facets, small)
-        crossing = ec.in_polygon(screen, facets, small, crossing=True)
-        self.assertLess(len(window), len(crossing))
-        screen[0] = None  # behind the camera
-        self.assertNotIn(0, [i for i in ec.in_polygon(screen, facets, square) if 0 in facets[i]])
-
+class MoveTests(unittest.TestCase):
     def test_move_vector(self):
         self.assertEqual(ec.move_vector("Z", 2.0), (0.0, 0.0, 2.0))
         self.assertEqual(ec.move_vector("X", -1.0), (-1.0, 0.0, 0.0))
@@ -223,6 +214,132 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(ec.mean_normal(pts, facets, top), (0.0, 0.0, 1.0))
         centre = ec.centre_of(pts, facets, top)
         self.assertAlmostEqual(centre[2], 5.0)
+
+
+class AtSize(unittest.TestCase):
+    """On big meshes the slow parts run in numpy: the same answers."""
+
+    def both(self, work):
+        size = mc.MANY_FACETS
+        try:
+            mc.MANY_FACETS = 10**9
+            one = work()
+            mc.MANY_FACETS = 1
+            return one, work()
+        finally:
+            mc.MANY_FACETS = size
+
+    def test_erase_and_fill(self):
+        import numpy as np
+
+        from Fission180Tests.unit.test_mesh_region_core import ball
+
+        p, f = ball(3)
+        points, facets = list(map(tuple, p.tolist())), list(map(tuple, f.tolist()))
+        groups = [0 if c > 0 else 1 for c in p[f].mean(axis=1)[:, 0].tolist()]
+        which = np.flatnonzero(p[f].mean(axis=1)[:, 2] > 8.5).tolist()
+        for fill in ("Uniform", "Minimal"):
+
+            def work():
+                state = ec.EditState(points, facets, groups)
+                ec.erase_and_fill(state, which, fill, 0.7)
+                return state
+
+            one, many = self.both(work)
+            self.assertEqual(one.facets, list(map(tuple, many.facets.tolist())))
+            self.assertEqual(one.groups, many.groups.tolist())
+            self.assertTrue(np.allclose(one.points, many.points, atol=1e-12))
+            self.assertTrue(closed(one.facets))
+
+    def test_groups_that_touch(self):
+        pts, facets = box()
+        three = facets + [(facets[0][0], facets[0][1], len(pts))]  # an edge on three faces
+        for some in (facets, three, facets[:-3]):
+            groups = [i // 2 for i in range(len(some))]
+            one, many = self.both(lambda: ec.group_adjacency(some, groups))
+            self.assertEqual(one, many)
+
+    def body(self, open_too=True):
+        """A ball of 512 faces, three of them missing, one turned over, its faces mixed."""
+        import numpy as np
+
+        from Fission180Tests.unit.test_mesh_region_core import ball
+
+        p, f = ball(3)
+        f = f[np.random.default_rng(4).permutation(len(f))]
+        if open_too:
+            f = np.vstack([f[:100], f[103:200], f[200:201][:, ::-1], f[201:]])
+        middle = p[f].mean(axis=1)
+        groups = [0 if x > 0 else 1 for x in middle[:, 0].tolist()]
+        top = np.flatnonzero(middle[:, 2] > 7.0).tolist()
+        return list(map(tuple, p.tolist())), list(map(tuple, f.tolist())), groups, top
+
+    def played(self, edits, many, open_too=True):
+        points, facets, groups, _top = self.body(open_too)
+        size = mc.MANY_FACETS
+        mc.MANY_FACETS = 1 if many else 10**9
+        try:
+            state = ec.EditState(points, facets, groups)
+            self.assertEqual(state.many(), many)
+            lost, skipped = ec.replay(state, edits)
+            return [list(map(tuple, map(list, x))) for x in (state.points, state.facets)] + [
+                state.result_groups(), lost, skipped]
+        finally:
+            mc.MANY_FACETS = size
+
+    def test_every_edit(self):
+        """In arrays and in lists: the same faces, points and groups."""
+        import numpy as np
+
+        points, facets, groups, top = self.body()
+        state = ec.EditState(points, facets, groups)
+        picks = state.centres(top)
+        away = [(50.0, 0.0, 0.0)]
+        make = ec.make_edit
+        for edits in (
+            [make("delete", picks)],
+            [make("delete", picks + away), make("reverse", state.centres([3, 9])),
+             make("group", state.centres([3, 9, 11]))],
+            [make("move", picks, vector=(0.0, 0.0, 2.0)), make("smooth", picks)],
+            [make("move", picks, vector=(1.0, 0.0, 2.0), turn=(10.0, 20.0, 5.0),
+                  centre=(0.0, 0.0, 7.0))],
+            [make("smooth", picks, smoothness=0.3)],
+            [make("smooth", picks[:1]), make("delete", state.centres(range(len(facets))))],
+            [make("erase_fill", picks)],
+            [make("erase_fill", picks, fill="Minimal"), make("group", away)],
+        ):
+            one, many = self.played(edits, False), self.played(edits, True)
+            self.assertEqual(one[1:], many[1:])
+            self.assertTrue(np.allclose(one[0], many[0], atol=1e-12), edits[0]["op"])
+
+    def test_a_copy_shares_and_an_edit_replaces(self):
+        """No edit writes into the arrays, so a copy of a big mesh costs nothing."""
+        points, facets, groups, top = self.body()
+        size = mc.MANY_FACETS
+        mc.MANY_FACETS = 1
+        try:
+            state = ec.EditState(points, facets, groups)
+            held = [getattr(state, n) for n in ("points", "facets", "groups")]
+            was = [h.copy() for h in held]
+            for op in ec.OPS:
+                twin = state.copy()
+                self.assertTrue(twin.points is state.points and twin.facets is state.facets)
+                ec.apply(twin, ec.make_edit(op, state.centres(top), vector=(0.0, 0.0, 1.0)))
+            for h, w in zip(held, was):
+                self.assertTrue((h == w).all())
+        finally:
+            mc.MANY_FACETS = size
+
+    def test_combine_and_renumber(self):
+        import numpy as np
+
+        points, facets, _groups, _top = self.body()
+        groups = [7 if x > 3 else 2 if x > -3 else 5 for x in
+                  (mc.centroid(points, f)[0] for f in facets)]
+        for work in (lambda g: ec.combine_groups(facets, g, [2, 5]), ec.renumber):
+            one, many = self.both(lambda: list(work(groups)))
+            self.assertEqual(one, many)
+            self.assertEqual(one, work(np.array(groups)).tolist())
 
 
 class FaceGroupTests(unittest.TestCase):

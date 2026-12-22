@@ -7,17 +7,21 @@ It builds the design step(s) `edit` (the golden models' step language).
 
 ## What it does
 
-Change a sketch dimension: by its name (rectangles made by create_sketch with a name have <name>.width, <name>.height, <name>.x, <name>.y; circles <name>.diameter, <name>.x, <name>.y; any dimension also by the name Change Parameters gives it, d7, get_sketch's parameter) or by its index (get_sketch). value in mm / degrees, or expression (a formula with parameters; an empty expression removes the formula). Everything built from the sketch updates; steps that break are named in the answer.
+Change a sketch dimension: by its name (rectangles made by create_sketch with a name have <name>.width, <name>.height, <name>.x, <name>.y; circles <name>.diameter, <name>.x, <name>.y; any dimension also by the name Change Parameters gives it, d7, get_sketch's parameter) or by its index (get_sketch). value in mm / degrees, or expression (a formula with parameters; an empty expression removes the formula). Everything built from the sketch updates; steps that break are named in the answer. set: several dimensions of the sketch at once, [{constraint or index, value or expression}, ...]: one call, one rebuild, one undo step.
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `sketch` (required) | string |  |  |  | the sketch |
 | `constraint` | string |  |  |  | the dimension's name, e.g. base.width or d7 |
 | `index` | integer |  |  | >= 0 | the constraint's index (get_sketch) |
-| `value` | number or string |  |  |  | mm or degrees A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `value` | number or string |  |  |  | mm or degrees |
 | `expression` | string |  |  |  | a formula, e.g. width * 2 |
+| `sketch` (required) | string |  |  |  | the sketch |
+| `keep_through` | boolean |  | `false` |  | holes and cuts that went through still do |
+| `set` | array of objects |  |  | at least 1 item(s) | several dimensions at once |
 
 ## Answer
 
@@ -52,17 +56,19 @@ The call:
 The answer:
 
 ```text
-Done: base.width = 80.00 mm. Bodies now: Body1: 32000 mm3, 80 x 40 x 10 mm.
+Done: base.width = 80.00 mm (was 60.00 mm). Bodies now: Body1: 32000 mm3, 80 x 40 x 10 mm from (0, 0, 0).
 ```
 
 ## More argument examples
 
 - make the rectangle 60 mm wide:
   `{"sketch": "Sketch1", "constraint": "base.width", "value": 60}`
+- both sizes in one rebuild:
+  `{"sketch": "Sketch1", "set": [{"constraint": "base.width", "value": 60}, {"constraint": "base.height", "value": 35}]}`
 
 ## See also
 
 - Recipe: [parametric mounting plate](fission180://docs/recipes/parametric-plate.md)
 - Recipe: [rebuild a part that has no timeline (reverse engineering)](fission180://docs/recipes/reverse-engineer.md)
-- Golden models built with its steps (read one with docs_read golden/<id>): `blend_fillet_edit_radius`, `bodies_combine_follows_tool`, `book_thread_face_offset`, `boundary_fill_box_one_cell`, `comp_paste_instance_follows`, `comp_paste_new_independent`, `edit_extrude_then_shell`, `edit_fillet_radius`, `edit_pattern_count`, `edit_width_after_fillet_and_hole`, `export_report_design`, `extrude_multi_cut_edit` and 25 more
+- Golden models built with its steps (read one with docs_read golden/<id>): `blend_fillet_edit_radius`, `bodies_combine_follows_tool`, `book_thread_face_offset`, `boundary_fill_box_one_cell`, `comp_paste_instance_follows`, `comp_paste_new_independent`, `deep_edit_flange`, `deep_edit_motor_bracket`, `deep_edit_pi5_case`, `edit_extrude_then_shell`, `edit_fillet_radius`, `edit_pattern_count` and 28 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

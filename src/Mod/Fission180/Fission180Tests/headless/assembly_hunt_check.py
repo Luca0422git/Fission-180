@@ -442,6 +442,33 @@ def rigid_group_that_fights():
     check("group: one that cannot hold is named in the message", group.Label in text, text)
 
 
+def limits_as_parameters():
+    """Change Parameters lists the limits a joint has, by name; not the numbers of FreeCAD's joint
+    that do nothing (seven rows of 0 for a hinge)."""
+    from fission180 import joints, model_names, parameters
+
+    doc, (a, b) = boxes(2)
+    joints.ground(a)
+    joint = joined(doc, "revolute", b, a)
+    joints.solve(doc)
+    doc.recompute()
+
+    def rows():
+        found = [r for r in parameters.model_parameters(doc) if r["object"] == joint.Name]
+        return [(r["name"], r["label"], r["value"]) for r in found]
+
+    check("parameters: a joint without limits has none", rows() == [], rows())
+    joints.set_limits(joint, angle={"min": -10.0, "max": 50.0, "rest": None})
+    want = [("d1", "Minimum Angle", -10.0), ("d2", "Maximum Angle", 50.0)]
+    check("parameters: its two limits", rows() == want, rows())
+    model_names.keep_all(doc)
+    joints.set_limits(joint, angle={"min": None, "max": 50.0, "rest": None})
+    check("parameters: one switched off is gone, the other keeps d2", rows() == want[1:], rows())
+    joints.set_limits(joint, angle={"min": -20.0, "max": 50.0, "rest": None})
+    want[0] = ("d1", "Minimum Angle", -20.0)
+    check("parameters: switched on again it is d1 as before", rows() == want, rows())
+
+
 def refused_links():
     from fission180 import joints
 
@@ -598,7 +625,7 @@ def hole_joint(doc, comp, base, body):
     """The linked component's square bore hinged on the base's top. Returns the joint."""
     from fission180 import components, joints
 
-    linked = components.bodies_in(doc, comp)[0]
+    linked = components.bodies_in(doc, comp, recursive=True)[0]
     for i in range(1, len(linked.Shape.Faces) + 1):
         p = joints.Pick(comp, linked, "Face%d" % i)
         loops = [s for s in joints.snap_candidates(p) if s["kind"] == "loop"]
@@ -620,7 +647,7 @@ def break_link_keeps_joints():
         joint = hole_joint(doc, comp, base, body)
         far, _far_body = component(doc, "Far", (100, 0, 0))
         group = joints.create_rigid_group(doc, [comp, far])
-        linked = components.bodies_in(doc, comp)[0]
+        linked = components.bodies_in(doc, comp, recursive=True)[0]
         ref = components.reference_binder(body, linked.Tip, ["Face3"])
     place, frame = App.Placement(comp.Placement), joints.jcs_global(joint, 0)
     ref_at, solid_at = ref.Shape.BoundBox.Center, bodies.global_shape(linked).BoundBox.Center
@@ -645,7 +672,7 @@ def break_link_keeps_joints():
         check("Break Link: ...and it turns", abs(got[0] - 33) < 1e-3, got)
         joints.drive(joint, angle=0)
     doc.recompute()
-    new = components.bodies_in(doc, comp)[0]
+    new = components.bodies_in(doc, comp, recursive=True)[0]
     check(
         "Break Link: the solid has not moved",
         (bodies.global_shape(new).BoundBox.Center - solid_at).Length < 1e-5,
@@ -674,7 +701,7 @@ def get_latest_brings_and_takes_bodies():
     doc.save()
 
     def labels():
-        return sorted(b.Label for b in components.bodies_in(doc, comp))
+        return sorted(b.Label for b in components.bodies_in(doc, comp, recursive=True))
 
     hub = labels()
     tyre = bodies.new_body(other, "Tyre")
@@ -827,6 +854,7 @@ CASES = (
     component_on_its_own_part,
     both_grounded,
     rigid_group_that_fights,
+    limits_as_parameters,
     refused_links,
     loose_bars_linkage,
     loose_solids_land_right,

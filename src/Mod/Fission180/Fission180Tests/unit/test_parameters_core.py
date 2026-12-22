@@ -3,7 +3,6 @@
 import os
 import sys
 import unittest
-from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -65,18 +64,16 @@ class InchFractionTests(unittest.TestCase):
     """An inch design types fractions (hunt-units): "1 1/2", "3/4 in", "1 3/8 in"."""
 
     def test_thousands_are_never_a_thousandth(self):
-        with mock.patch.object(core, "decimal_comma", return_value=False):
-            for text, whole in (("1,000", "1000"), ("12,500 mm", "12500"), ("5 + 1,250", "1250")):
-                with self.assertRaisesRegex(core.ParameterError, "can mean %s or" % whole):
-                    self.value(text)
-            self.assertAlmostEqual(self.value("2,5 mm"), 2.5)
-            self.assertAlmostEqual(self.value("0,125 mm"), 0.125)
-            self.assertEqual(core.read("max(100,200)", {}, "mm", "length").freecad, "max(100 mm;200 mm)")
-        with mock.patch.object(core, "decimal_comma", return_value=True):
-            self.assertAlmostEqual(self.value("1,250 mm"), 1.25)
-        for text in ("1,234,567", "1,000.5"):
-            with self.assertRaisesRegex(core.ParameterError, "without the commas"):
+        # (in every language: a comma computer read "1,250" as 1.25 until 2026-12-22)
+        for text, whole in (("1,000", "1000"), ("12,500 mm", "12500"), ("5 + 1,250", "1250")):
+            with self.assertRaisesRegex(core.ParameterError, "can mean %s or" % whole):
                 self.value(text)
+        self.assertAlmostEqual(self.value("2,5 mm"), 2.5)
+        self.assertAlmostEqual(self.value("0,125 mm"), 0.125)
+        self.assertEqual(core.read("max(100,200)", {}, "mm", "length").freecad, "max(100 mm;200 mm)")
+        # both signs, or one that comes back: only one reading
+        self.assertAlmostEqual(self.value("1,234,567 mm"), 1234567.0)
+        self.assertAlmostEqual(self.value("1,000.5 mm"), 1000.5)
 
     def test_a_unit_after_a_bracket(self):
         out = core.read("2*(3 + 4) mm", {}, "in", "length")

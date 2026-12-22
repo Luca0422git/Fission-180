@@ -8,6 +8,7 @@ deriveConstraintsForPieces, so the angles are taken off the curve first and put 
 piece that keeps its place in the list: it runs the same way as the whole line did."""
 
 from . import log, warn
+from . import sketch_solved
 
 
 def split(sketch, geo, point):
@@ -63,13 +64,13 @@ def _direction(sketch, geo):
 
 
 def _put_back(sketch, c, expr, parameters):
-    sketch.solve()
+    sketch_solved.solve(sketch)
     bad = len(sketch.ConflictingConstraints) + len(sketch.RedundantConstraints)
     index = sketch.addConstraint(c)
-    sketch.solve()
+    sketch_solved.solve(sketch)
     if len(sketch.ConflictingConstraints) + len(sketch.RedundantConstraints) > bad:
         sketch.delConstraint(index)
-        sketch.solve()
+        sketch_solved.solve(sketch)
         log("sketch: %s is said by the other constraints now" % (c.Name or "an angle"))
         return
     if expr:

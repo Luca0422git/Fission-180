@@ -7,20 +7,22 @@ It builds the design step(s) `parameter` (the golden models' step language).
 
 ## What it does
 
-Create or change a user parameter (Fission 180's Change Parameters). value is a number or an expression using other parameters, e.g. "width / 4". unit: mm (default), deg or empty for a plain number. Everything that uses the parameter updates.
+Create or change a user parameter (Fission 180's Change Parameters). value is a number or an expression using other parameters, e.g. "width / 4". unit: mm (default for a number), in, deg..., empty for a plain number or text ('Rev ' + version, for a sketch text): the value is in it and the person sees it in it. Everything that uses the parameter updates.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `name` (required) | string |  |  |  | letters, digits and _ |
-| `value` (required) | number or string |  |  |  |  |
+| `name` | string |  |  |  | letters, digits and _ |
+| `value` | number or string |  |  |  |  |
 | `unit` | string |  | `"mm"` |  |  |
 | `comment` | string |  |  |  | a note shown in Change Parameters |
+| `keep_through` | boolean |  | `false` |  | holes and cuts that went through still do |
+| `parameters` | object |  |  |  | several at once, all in unit: {"width": 80, "gap": "width / 4"} |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -49,18 +51,24 @@ The call:
 The answer:
 
 ```text
-Done: AI: Parameter thickness = 12. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm. thickness is in mm.
+Done: AI: Parameter thickness = 12. The body's size and place are as before. thickness is in mm.
 ```
 
 ## More argument examples
 
 - width follows depth:
   `{"name": "width", "value": "depth * 2", "unit": "mm"}`
+- several in one Undo step:
+  `{"parameters": {"wall": 3, "gap": "wall / 4"}}`
+- several in inches:
+  `{"parameters": {"width": 4, "depth": 2.5}, "unit": "in"}`
 
 ## See also
 
+- Recipe: [a real hinge (knuckles, pin, play), on a lid that swings open](fission180://docs/recipes/hinge-with-pin.md)
 - Recipe: [a mesh (STL, OBJ, 3MF, a scan) into a solid](fission180://docs/recipes/mesh-to-solid.md)
 - Recipe: [parametric mounting plate](fission180://docs/recipes/parametric-plate.md)
 - Recipe: [rebuild a part that has no timeline (reverse engineering)](fission180://docs/recipes/reverse-engineer.md)
+- Recipe: [a sheet metal box with a lid, and the flat pieces of both (SHEET METAL)](fission180://docs/recipes/sheet-box-with-lid.md)
 - Golden models built with its steps (read one with docs_read golden/<id>): `book_pattern_bodies_follow_quantity`, `export_report_design`, `param_driven_box`, `pattern_quantity_parameter`, `pattern_symmetric_parameter`, `sf_box_param_driven`, `sf_coil_param_driven`, `sf_coil_taper_height_pitch_param`, `sf_coil_taper_param_driven`, `sf_coil_taper_rev_pitch_param`, `sf_pipe_param_driven`, `sf_sweep_distance_parameter` and 2 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

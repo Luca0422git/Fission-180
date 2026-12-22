@@ -157,11 +157,13 @@ class SchemaShape(unittest.TestCase):
                 keys.add("_meta")
                 self.assertEqual(item["_meta"], {"anthropic/alwaysLoad": True})
             self.assertEqual(set(item), keys)
-            self.assertEqual(item["inputSchema"], source["input_schema"])
-            self.assertIsNot(item["inputSchema"], source["input_schema"])
+            self.assertEqual(item["inputSchema"], catalog.wire.schema(source))
+            self.assertEqual(
+                list(item["inputSchema"]["properties"]), list(source["input_schema"]["properties"])
+            )
             if item["name"] in VALID:  # none of the first sixteen destroys anything
-                self.assertFalse(item["annotations"]["destructiveHint"])
-        hints = {t["name"]: t["annotations"]["readOnlyHint"] for t in tools}
+                self.assertFalse(item["annotations"].get("destructiveHint", False))
+        hints = {t["name"]: t["annotations"].get("readOnlyHint", False) for t in tools}
         self.assertTrue(hints["get_design"])
         self.assertTrue(hints["screenshot"])
         self.assertFalse(hints["extrude"])
@@ -554,7 +556,8 @@ class Steps(unittest.TestCase):
                 ),
             ]
         )
-        self.assertEqual([_without_defaults(s) for s in ours][3], theirs[3])
+        # (the AI's hole drills every shown body in its way, as Fusion's; a model file's its own)
+        self.assertEqual([_without_defaults(s) for s in ours][3], dict(theirs[3], bodies="auto"))
         self.assertEqual(ours[2]["geometry"], theirs[2]["geometry"])
         flange = self._model_steps("flange_polar_holes")
         circ = tools_core.to_steps(
@@ -573,6 +576,14 @@ class Steps(unittest.TestCase):
     def test_parameter_step_has_no_id(self):
         steps = tools_core.to_steps("set_parameter", {"name": "w", "value": "d / 4"}, "x")
         self.assertEqual(steps, [{"op": "parameter", "name": "w", "value": "d / 4"}])
+
+    def test_several_parameters_in_one_unit(self):
+        """(2026-12-22) `unit` with `parameters` was refused without naming it."""
+        args = {"parameters": {"w": 2, "gap": "w / 4"}, "unit": "in"}
+        steps = tools_core.to_steps("set_parameter", args, "x")
+        self.assertEqual([(s["name"], s["unit"]) for s in steps], [("w", "in"), ("gap", "in")])
+        problems = tools_core.validate("set_parameter", {"parameters": {"w": 2}, "comment": "x"})
+        self.assertIn("comment cannot go with parameters", " ".join(problems))
 
     def test_arguments_are_copied(self):
         args = copy.deepcopy(VALID["fillet"])

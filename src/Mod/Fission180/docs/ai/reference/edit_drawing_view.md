@@ -6,9 +6,11 @@ Fusion: DRAWING > MODIFY > Edit View (or double-click a view). Category: Drawing
 
 ## What it does
 
-Change a view as its dialog does: orientation (a base view; its projected views turn with it), style, tangent_edges, scale (its projected views follow; the title block's Scale follows the first base view), label (its text) and show_label, center_marks {holes, extrudes, cuts: true | false} (automated centre marks and lines that follow the design), storyboard (a base view's Representation: a storyboard's name, or Model for the design as it is), a section's depth_mode Full | Slice | Distance with depth and hatch, a broken view's gap, a breakout's depth / through_all or remove_breakout. To move or turn a view: modify_drawing. One undo step. A new scale, orientation or storyboard draws the view and its projected views again: about 15 s a view of a 1,000-face assembly.
+Change a view as its dialog does: orientation (a base view; its projected views turn with it), style, tangent_edges, thread_edges, scale (its projected views follow; the title block's Scale follows the first base view), label (its text) and show_label, center_marks {holes, extrudes, cuts: true | false} (automated centre marks and lines that follow the design), storyboard (a base view's Representation: a storyboard's name, or Model for the design as it is), a section's depth_mode Full | Slice | Distance with depth and hatch, a broken view's gap, a breakout's depth / through_all or remove_breakout. To move or turn a view: modify_drawing. One undo step. A new scale, orientation or storyboard draws the view and its projected views again: about 15 s a view of a 1,000-face assembly.
 
 ## Arguments
+
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
@@ -16,6 +18,7 @@ Change a view as its dialog does: orientation (a base view; its projected views 
 | `orientation` | `Front` \| `Back` \| `Top` \| `Bottom` \| `Left` \| `Right` \| `Home` |  |  |  |  |
 | `style` | `Visible Edges` \| `Visible and Hidden Edges` \| `Shaded` \| `Shaded with Hidden Edges` |  |  |  |  |
 | `tangent_edges` | `Full Length` \| `Off` |  |  |  |  |
+| `thread_edges` | boolean |  |  |  | the lines of threads that are not modeled (default on) |
 | `scale` | number |  |  | > 0 | 0.5 for 1:2 |
 | `label` | string |  |  |  | the view label's text |
 | `show_label` | boolean |  |  |  | show the view label under the view |
@@ -24,11 +27,13 @@ Change a view as its dialog does: orientation (a base view; its projected views 
 | `center_marks.extrudes` | boolean |  |  |  | round extrudes |
 | `center_marks.cuts` | boolean |  |  |  | round cuts |
 | `storyboard` | string |  |  |  | a storyboard's name, or "Model" |
+| `configuration` | string |  |  |  | a configuration's name, or "" for the active one |
 | `depth_mode` | `Full` \| `Slice` \| `Distance` |  |  |  | a section's depth |
-| `depth` | number or string |  |  | > 0 | section Distance / breakout depth (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `depth` | number or string |  |  | > 0 | section Distance / breakout depth (mm) |
 | `through_all` | boolean |  |  |  | a breakout through everything |
 | `hatch` | boolean |  |  |  | a section's hatching |
-| `gap` | number or string |  |  | > 0 | a broken view's gap (mm on the sheet) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `uncut` | array of strings |  |  |  | a section's parts drawn whole (part numbers or body ids; fasteners are) |
+| `gap` | number or string |  |  | > 0 | a broken view's gap (mm on the sheet) |
 | `remove_breakout` | boolean |  |  |  | take the breakout away |
 
 ## Answer
@@ -66,7 +71,7 @@ The call:
 The answer:
 
 ```text
-Done: BaseView 'Base View' (id 'BaseView') at [265, 216.5], 60 x 10 mm on the sheet, scale 1:1.
+Done: BaseView 'Base View' (id 'BaseView') at [265, 216.5], 60 x 10 mm on the sheet, scale 1:1. The views projected from it changed with it: ProjectedView (Top View), ProjectedView001 (Right View). Edit one of them by itself to give it a style or scale of its own.
 ```
 
 ## More argument examples

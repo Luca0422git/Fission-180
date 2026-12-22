@@ -222,7 +222,7 @@ def all_moves(kind, options, source, shift=None):
 
 
 def moves(kind, options, source, shift=None):
-    skip = set(options.get("suppressed") or [])
+    skip = set(pattern.left_out(kind, options))
     return [m for i, m in enumerate(all_moves(kind, options, source, shift)) if i not in skip]
 
 
@@ -319,6 +319,7 @@ def read(obj):
     options["distance2"] = obj.Distance2.Value
     options["angle"] = obj.Angle.Value
     options["suppressed"] = list(getattr(obj, "SuppressedCopies", []) or [])
+    options["suppressed_in"] = pattern._suppressed_in(obj)
     source = source_of(obj)
     options["objects"] = [(source, "")] if source is not None else []
     meta = pattern.load_meta(obj)
@@ -340,6 +341,14 @@ def check(kind, options):
     if len(found) > 1:
         raise PatternError("Select one component: each component gets its own %s." % verb)
     source = found[0]
+    from . import design_insert
+
+    if design_insert.is_linked_row(source):
+        linked = design_insert.linked_around(source)
+        raise PatternError(
+            "%s is part of %s, which is linked to another design: %s the whole %s."
+            % (source.Label, linked.Label, verb, linked.Label)
+        )
     if components.is_holder(source):
         # (wave 7, components-2) a part inside a copy of a subassembly stands for the
         # original's part: that one is patterned (every copy then shows its copies)
@@ -459,6 +468,13 @@ def _set_props(obj, kind, options, source):
     for prop, key in (("Distance", "distance"), ("Distance2", "distance2"), ("Angle", "angle")):
         pattern._set(obj, prop, float(options[key]))
         pattern._expr(obj, prop, pattern._formula(options, key, obj.Document))
+    pattern._set_suppressed(obj, options)
+
+
+def counted_now(obj):
+    """The copies left out were numbered in the pattern as it is now (instances.py)."""
+    options = read(obj)
+    options["suppressed_in"] = None
     pattern._set_suppressed(obj, options)
 
 

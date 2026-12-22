@@ -16,7 +16,8 @@ class path "fission180.scale.ScaleFeature": keep the name and the properties sta
 
 A uniform scale keeps the exact geometry (planes stay planes, circles circles). A non
 uniform one turns every face into a NURBS surface: the shape is still exact, but FreeCAD
-then measures the volume of curved NURBS faces only approximately (to about 1 %).
+then measures the volume of curved NURBS faces only approximately (to about 1 %); Properties and the
+AI measure it with mass_exact.py.
 """
 import FreeCAD as App
 
@@ -489,6 +490,115 @@ def spec_of(lead, target=None):
     if target is not None:
         point = modify_bodies.point_between(point, lead, target)
     return point, factors
+
+
+def copied_from(body, chosen):
+    """The body in `chosen` that `body`, a linked copy, repeats; None for another body."""
+    from . import instances
+
+    source = instances.source_body(body)
+    if source is None:
+        return None
+    return source if any(source is b for b in chosen) else None
+
+
+def sync_bodies(lead, others):
+    """The hidden steps of a Scale in the `others` bodies (modify_bodies.sync, with a step of its
+    own kind for a linked copy whose original is scaled too). Returns them, in order."""
+    from . import instances, modify_bodies
+
+    home = owner_body(lead)
+    others = [b for b in others if b is not None and b is not home]
+    chosen = [home] + others
+    kinds = {}
+    for body in others:
+        copy = copied_from(body, chosen) is not None
+        kinds[body.Name] = (
+            modify_bodies.ScaleCopyFollower if copy else modify_bodies.ScaleFollower
+        )
+    for obj in modify_bodies.followers_of(lead):
+        body = owner_body(obj)
+        if body is None or type(obj.Proxy) is not kinds.get(body.Name):
+            modify_bodies.remove(obj)
+    found = []
+    for body in others:
+        kind = kinds[body.Name]
+        obj = modify_bodies.follower_in(lead, body)
+        if obj is None:
+            obj = modify_bodies.add(body, lead, kind, "Scale")
+            here = body.getGlobalPlacement().inverse().toMatrix()
+            there = home.getGlobalPlacement().toMatrix()
+            obj.Frame = here.multiply(there)
+            if kind is modify_bodies.ScaleCopyFollower:
+                obj.Carried = here.multiply(instances.carried(body).multiply(there))
+            obj.FrameSet = True
+        found.append(obj)
+    return found
+
+
+# -- components (G-50) -----------------------------------------------------------------------
+# Fusion's Scale takes components in a design without history (its help: "scale components,
+# bodies, or sketches"; its API refuses non uniform factors for them). Fission 180 takes them in
+# every design, as one step: every body in the component, the nested ones too, scaled about one
+# point, so the whole assembly grows as it stands. A component's own origin stays where it is.
+COMPONENT_UNIFORM = (
+    "Components scale the same way in every direction (Uniform), as in Fusion. For one factor "
+    "per direction pick the bodies themselves."
+)
+
+
+def definition_of(component):
+    """The component whose bodies are scaled for `component`: the original of a linked copy
+    (every copy shows it), else itself."""
+    from . import components, instances
+
+    if instances.is_mirrored(component):
+        return component
+    return components.editable(component)
+
+
+def bodies_of_component(component, also=()):
+    """The bodies a Scale of `component` takes, the originals before their linked copies.
+    `also`: bodies scaled with them. Raises ScaleError with the reason."""
+    from . import bodies, components, design_insert, instances
+
+    reason = design_insert.locked_reason(component)
+    if reason:
+        raise ScaleError(reason)
+    found = [
+        b
+        for b in components.present_bodies_in(component.Document, component, recursive=True)
+        if bodies.has_solid(b)
+    ]
+    if not found:
+        raise ScaleError("%s has no solid body to scale." % component.Label)
+    for body in found:
+        reason = design_insert.locked_reason(body)
+        if reason:
+            raise ScaleError(reason)
+        source = instances.source_body(body)
+        if source is None:
+            continue
+        if not any(source is b for b in list(found) + list(also)):
+            holder = components.component_of(body)
+            original = components.component_of(source)
+            raise ScaleError(
+                "%s in %s is a linked copy of %s, which is not in %s: a copy is as big as its "
+                "original, so pick %s before it (or the component that holds both)."
+                % (
+                    holder.Label,
+                    component.Label,
+                    original.Label if original is not None else source.Label,
+                    component.Label,
+                    original.Label if original is not None else source.Label,
+                )
+            )
+
+    def depth(body, seen=0):
+        source = instances.source_body(body)
+        return seen if source is None or seen > 20 else depth(source, seen + 1)
+
+    return sorted(found, key=depth)
 
 
 # -- sketches (Fusion scales a sketch picked in the browser) --------------------------------

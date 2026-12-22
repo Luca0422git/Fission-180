@@ -46,6 +46,8 @@ import FreeCAD as App
 from . import extrude
 from . import primitives_core as core
 from . import merge_faces
+from . import primitive_sizes
+from .bodies import has_result
 
 KINDS = core.KINDS
 OPERATIONS = core.OPERATIONS
@@ -194,8 +196,8 @@ def front_turned(ref, options):
 
 def frame(ref, options=None):
     """Placement of the plane's frame in its body's coordinates: FreeCAD's FlatFace
-    attachment (the frame a sketch on that plane gets); Fusion's frame of the Front plane
-    for a step that counts that way (front_turned)."""
+    attachment (the frame a sketch on that plane gets); with `options`, the frame that step
+    counts in (lift)."""
     import Part
 
     obj, sub = check_ref(ref)
@@ -206,9 +208,7 @@ def frame(ref, options=None):
         place = engine.calculateAttachedPlacement(App.Placement())
     except Exception as exc:
         raise PrimitiveError("Cannot put it on %s: %s" % (ref_label(ref), exc))
-    if front_turned((obj, sub), options):
-        place = place.multiply(FRONT_TURN)
-    return place
+    return place.multiply(lift((obj, sub), options))
 
 
 def body_placement(obj):
@@ -252,8 +252,16 @@ def step_name(obj):
 
 
 # -- options and shapes -----------------------------------------------------------------------
+def lift(ref, options):
+    """From FreeCAD's frame of the plane to the one the step counts in: turned round on the
+    Front plane (front_turned), and `offset` mm up the plane's plus side (a step that starts
+    above or below its plane: the dialogs' Offset)."""
+    up = App.Placement(App.Vector(0, 0, float((options or {}).get("offset") or 0.0)), App.Rotation())
+    return FRONT_TURN.multiply(up) if front_turned(ref, options) else up
+
+
 def with_defaults(kind, options):
-    out = dict(DEFAULTS[kind])
+    out = dict(DEFAULTS[kind], offset=0.0)
     out.update({k: v for k, v in (options or {}).items() if v is not None})
     out.setdefault("expressions", {})
     return out
@@ -391,13 +399,27 @@ def base_shape(body, before=None):
     return shape
 
 
+def _middle(edge, curve, verts):
+    """The point half way along an open edge, or None."""
+    import Part
+
+    try:
+        if isinstance(curve, (Part.Line, Part.LineSegment)):
+            return (verts[0].Point + verts[-1].Point) * 0.5
+        if isinstance(curve, Part.Circle):  # (its parameter runs evenly along it)
+            return edge.valueAt(sum(edge.ParameterRange) / 2.0)
+        return edge.valueAt(edge.getParameterByLength(edge.Length / 2.0))
+    except Exception:
+        return None
+
+
 _EDGE_POINTS = []  # [(a shape, its edges' points)]: of the last shapes, newest first
 EDGE_POINTS_KEPT = 6
 
 
 def _edge_points(obj):
     """For each edge of the body or sketch `obj`, the points a click snaps to: an arc's
-    centre, an open edge's ends. Remembered for the last big shapes: 0.4 s for a body of 5,000
+    centre, an open edge's ends and its middle. Remembered for the last big shapes: 0.4 s for a body of 5,000
     edges, and Box, Cylinder, Sphere... ask for it each time they open or change plane."""
     import Part
 
@@ -419,6 +441,9 @@ def _edge_points(obj):
             verts = edge.Vertexes  # (a new list each time it is read: once, S10-14)
             points.append(verts[0].Point)
             points.append(verts[-1].Point)
+            middle = _middle(edge, curve, verts)
+            if middle is not None:
+                points.append(middle)
         found.append(points)
     if len(edges) >= 200:
         _EDGE_POINTS.insert(0, (own, found))
@@ -428,23 +453,35 @@ def _edge_points(obj):
 
 def snap_points(doc, frame, limit=4000):
     """The points a click on the plane snaps to, in the plane's own (x, y): its origin
-    first, then the corners, line ends and circle centres of the visible bodies and
-    sketches that lie on the plane (Fusion snaps to them while placing a shape)."""
+    first, then the corners, line ends, edge middles and circle centres of the visible bodies
+    and sketches that lie on the plane (Fusion snaps to them while placing a shape)."""
+    return placing_points(doc, frame, limit)[0]
+
+
+def placing_points(doc, frame, limit=4000):
+    """(snap_points, the same kinds of points that lie off the plane, global): the mouse over
+    one of the second list places at the spot of the plane straight under or over it."""
     inverse = frame.inverse()
-    out = [(0.0, 0.0)]
+    on = [(0.0, 0.0)]
+    off = []
     seen = {(0.0, 0.0)}
+    seen_off = set()
 
     def add(point):
         local = inverse.multVec(point)
         if abs(local.z) > 1e-4:
+            key = (round(local.x, 6), round(local.y, 6), round(local.z, 6))
+            if key not in seen_off and len(off) < limit:
+                seen_off.add(key)
+                off.append(App.Vector(point))
             return
         key = (round(local.x, 6), round(local.y, 6))
         if key not in seen:
             seen.add(key)
-            out.append((local.x, local.y))
+            on.append((local.x, local.y))
 
     for obj in list(doc.Objects):
-        if len(out) >= limit:
+        if len(on) >= limit:
             break
         try:
             if obj.TypeId != "PartDesign::Body" and not obj.isDerivedFrom("Sketcher::SketchObject"):
@@ -454,11 +491,11 @@ def snap_points(doc, frame, limit=4000):
             for points in _edge_points(obj):
                 for point in points:
                     add(point)
-                if len(out) >= limit:
+                if len(on) >= limit:
                     break
         except Exception:
             continue
-    return out
+    return on, off
 
 
 # -- meta and helpers (shared with coil.py and pipe.py) ----------------------------------------------
@@ -678,9 +715,9 @@ def structure(feature, src, operation, prop=META):
             return created, created
         if operation == "new_component":
             return None, None  # always a new component with a new body in it
-        if feature is not None and owner_body(feature) is src and not has_solid(src, feature):
+        if feature is not None and owner_body(feature) is src and not has_result(src, feature):
             return src, None  # the first solid of a body already is a new body
-        if feature is None and not has_solid(src):
+        if feature is None and not has_result(src):
             return src, None
         return None, None
     return src, None
@@ -827,8 +864,7 @@ def local_support(body, feature, ref, helpers, old_helpers):
         )
     binder.Label = "%s plane" % feature.Label
     support = [(obj, (sub,) if sub else ())]
-    if list(binder.Support) != support:
-        binder.Support = support
+    extrude.copy_support(binder, body, support, again=True)
     hide(binder)
     binder.recompute()
     helpers.append(binder)
@@ -847,7 +883,7 @@ def attachment_offset(body, support, ref, offset, options=None):
     `ref`, the plane the user clicked: Fusion's frame of the Front plane for a step that
     counts that way) at the same place."""
     if support[0] is ref[0] and (support[1] or "") == (ref[1] or ""):
-        return FRONT_TURN.multiply(offset) if front_turned(ref, options) else offset
+        return lift(ref, options).multiply(offset)
     wanted = global_frame(ref, options).multiply(offset)
     have = body.getGlobalPlacement().multiply(frame(support))
     return have.inverse().multiply(wanted)
@@ -1109,6 +1145,8 @@ def _update(feature, body, kind, ref, options):
     if hasattr(feature, "Refine") and not feature.Refine:
         feature.Refine = True
     _apply_formulas(feature, kind, options)
+    _apply_offset_formula(feature, options, support, ref)
+    primitive_sizes.keep(feature, kind, options)
     meta.update(
         {
             "v": 1,
@@ -1236,11 +1274,49 @@ def _apply_formulas(feature, kind, options):
     set_formulas(targets)
 
 
+# The step's height over its support: what a formula on its offset drives.
+UP = "AttachmentOffset.Base.z"
+
+
+def _apply_offset_formula(feature, options, support, ref):
+    """A formula on the offset (and on a height that goes below the plane, which moves the
+    step's corner) drives how high the step sits on its support."""
+    engine = {str(k).lstrip("."): k for k, _v in feature.ExpressionEngine}
+    formulas = options.get("expressions") or {}
+    below = float(options.get("height") or 0.0) < 0
+    text = ""
+    if formulas.get("offset") or (below and formulas.get("height")):
+        flat = App.Placement()
+        body = owner_body(feature)
+        low, high = (
+            attachment_offset(body, support, ref, flat, dict(options, offset=v)).Base
+            for v in (0.0, 1.0)
+        )
+        along = high.z - low.z
+        if abs(abs(along) - 1.0) < 1e-9:  # (else its support does not lie in its plane)
+            text = term(options, "offset", feature)
+            if below:
+                text += " + " + term(options, "height", feature)
+            text = "%r mm %s (%s)" % (low.z + 0.0, "+" if along > 0 else "-", text)
+    if text:
+        from . import parameters
+
+        try:  # (it may name another step's size: d7)
+            feature.setExpression(UP, parameters.read(feature.Document, text, "length").freecad)
+            return
+        except Exception:
+            pass
+    if UP in engine:
+        feature.setExpression(engine[UP], None)
+
+
 def _formula_targets(feature, kind):
+    up = [(feature, UP), (feature, "." + UP)]
     if kind == "torus":
         both = [(feature, "Radius1"), (feature, "Radius2")]
-        return {"inner_diameter": both, "torus_diameter": both}
-    return {key: [(feature, prop)] for key, (prop, _t) in FORMULA_PROPS.get(kind, {}).items()}
+        return {"inner_diameter": both, "torus_diameter": both, "offset": up}
+    found = {key: [(feature, prop)] for key, (prop, _t) in FORMULA_PROPS.get(kind, {}).items()}
+    return dict(found, offset=up)
 
 
 # -- reading back --------------------------------------------------------------------------------------
@@ -1296,7 +1372,17 @@ def read(feature):
             text = preview.formula_of(feature, prop)
             if text:
                 expressions[key] = _strip_template(text)
-    options["expressions"] = expressions
+    # (another step's size, saved before it had a name of its own: by its name now)
+    from .parameters_core import from_freecad
+
+    options["expressions"] = {key: from_freecad(text) for key, text in expressions.items()}
+    if expressions.get("offset"):  # (what the formula gives now, not when the step was made)
+        from . import parameters
+
+        try:
+            options["offset"] = parameters.read(feature.Document, expressions["offset"], "length").value
+        except Exception:
+            pass
     return kind, ref, options
 
 

@@ -57,7 +57,7 @@ and edit face groups on a mesh body".
 
 | Fusion | Fission 180 | Source |
 |---|---|---|
-| MODIFY > Direct Edit on a mesh body opens the Direct Mesh Editing environment (its own toolbar tab) | MESH > MODIFY > Direct Edit opens one dialog: the palette and the tools (no contextual tab: see gaps) | Autodesk |
+| MODIFY > Direct Edit on a mesh body opens the Direct Mesh Editing environment (its own toolbar tab) | MESH > MODIFY > Direct Edit opens the dialog (the palette and the tools) and, from 2026-12-22, the contextual ribbon tab DIRECT MESH EDITING beside the others, selected: PREPARE Create Face Group; MODIFY Move, Erase And Fill, Delete, Smooth, Reverse Normal; SELECT Grow, Shrink, Invert, Expand To Face Group, Expand To Connected, Clear Selection; Finish Direct Editing. Closed, the tab from before is back | Autodesk (the tab, Create Face Group and Erase And Fill in it, Finish on the toolbar and the palette); Guess (the panels) |
 | Direct Edit adds a mesh base feature to the timeline; the changes inside it are not separate features | one timeline step "Mesh Base Feature 1"; its edits are listed in the dialog, the timeline shows the one step | Autodesk |
 | A copy of the mesh is the body after the base feature | the step is the body (same name), the step before it is used up, as every MESH step | Autodesk |
 | The base feature keeps the mesh as edited | the step keeps its edits (one per line, the picked faces by their centres) and plays them again on the body as the step before leaves it, so an earlier change still reaches it (a picked face that is gone is reported: "N picked faces are gone") | deliberate difference (never loses a later edit of an earlier step); Guess |
@@ -75,7 +75,7 @@ and edit face groups on a mesh body".
 | Erase and Fill (Direct Edit only) | Erase and Fill with Type Uniform / Minimal and Density, on the picked faces | Autodesk |
 | Create Face Group: faces picked (joined or not) become one face group | Create Face Group: the picked faces become one new face group, shown in its colour | Autodesk |
 | Reverse Normal of single faces in Direct Edit | Reverse Normal of the picked faces | Autodesk |
-| Faces moved in Direct Edit (Move/Copy on the selected faces) | Move: an arrow on the picked faces, Direction Normal (their mean normal) / X / Y / Z and a Distance (typed or dragged, value box beside the arrow); the faces around stretch; Apply Move makes it an edit | Forum / tutorial (moving selected faces); Guess (arrow instead of Fusion's triad) |
+| Faces moved in Direct Edit (Move/Copy on the selected faces) | Move: Move Type Free Move (from 2026-12-22: Move/Copy's triad, three arrows and three turn handles, X / Y / Z Distance and Angle, the angles about the axes through the picked faces' middle, X first) or one arrow along Normal (their mean normal) / X / Y / Z with a Distance; typed or dragged, value box beside the handle; the faces around stretch; Apply Move makes it an edit | Forum / tutorial (moving selected faces); Guess (Apply Move, the Normal arrow) |
 | Smooth (selected faces or face groups) | Smooth of the picked faces with Smoothness (0..1, 0.02): their rim stays where it is | Autodesk (Smooth takes face groups); Guess (Laplace with a fixed rim for a region) |
 | Undo inside the environment | Remove Last Edit takes the last edit back (Ctrl+Z cancels the whole dialog, as every Fission 180 dialog) | Guess |
 | In parametric mode face groups are the smallest pick; single faces need Direct Edit | same: MODIFY tools pick whole bodies or face groups | Forum |
@@ -124,7 +124,9 @@ and edit face groups on a mesh body".
 | `mesh_pick_ui.py` | Erase and Fill and Delete Faces (the Faces box, Brush Size, marks on the picked faces) |
 | `mesh_edit_core.py` (wave 5) | no FreeCAD, no Qt (unit tested, `test_mesh_edit_core.py`): Direct Edit's edits as text and how they are played again (delete, erase and fill, create face group, reverse, move, smooth a region with its rim fixed), the palette's Grow / Shrink / Invert / Expand To Face Group / Connected, faces facing the eye, faces inside a box or lasso, Combine Face Groups' "do they touch" rule, rims of gaps whose faces disagree on their winding |
 | `mesh_direct_ui.py` (wave 5) | MODIFY > Direct Edit: the palette and the tools in one dialog; Fission 180's own mouse handling on the 3D view while it picks faces (paint strokes, window box, free form lasso: rays through the body, FreeCAD's selection is not used), the environment's keys, the Move arrow with its value box, the list of edits |
-| `mesh_groups_ui.py` (wave 5) | PREPARE > Create Face Group (brush) and Combine Face Groups (click the groups) |
+| `mesh_groups_ui.py` (wave 5) | PREPARE > Create Face Group (brush) and Combine Face Groups (click the groups); Display Mesh Face Groups |
+| `mesh_region_core.py` (2026-12-22) | no FreeCAD, no Qt (`test_mesh_region_core.py`): Reduce and Remesh of a part of a mesh, its rim kept |
+| `mesh_curvature_core.py` (2026-12-22) | no FreeCAD, no Qt (`test_mesh_curvature_core.py`): how strongly a mesh bends at each point (Curvature Map on a mesh body) |
 | shared files | `timeline_core.py` (step kinds and icons), `timeline_ops.py` (step names, rename, pieces go with their step), `browser_core.py` / `browser_ui.py` (mesh steps in Bodies, the warning, right-click Repair, rename and delete of a mesh body's history), `insert.py` (a mesh step is a mesh body), `export.py` / `export_ui.py` (3D Print, Export, Export Everything take mesh bodies), `bodies.py` / `commands.py` (a body used up by a mesh step, a Tessellated solid, is no longer the active body nor picked for new work), `ribbon_config.py`, `tools/fission180/make_icons.py` (14 icons; wave 5: 3 more) |
 | shared files, wave 5 | `timeline_ops.py` (`is_mesh_step`, mesh steps roll back: `follow_mesh_steps` from `show_marker_state` and `settle`, flag `Fission180RolledBack`), `timeline_core.py` (the marker without solid steps, the new kinds), `bodies.py` (`is_active_step`: a rolled-back step outside the bodies uses nothing up), `browser_ui.py` (rolled-back mesh steps are not listed), `insert.py` (Insert Mesh at a rolled-back marker goes in there), `mesh_ui.py` (`body_end`, a new step at the marker becomes what the later steps read, Smooth's Face Groups box) |
 
@@ -176,9 +178,11 @@ values; a step that cannot be done says why in the dialog and OK waits.
 | Volumes and areas of a body far from the origin | right (2026-12-18): `mesh.volume` / `mesh.area` sum in double precision about the body's middle (FreeCAD's Mesh.Volume read 4,778 mm3 for a 4,165 mm3 sphere 3 m away), used by Convert Mesh's check, the round-face fitting, the AI's mesh facts, rebuild and recognize | Guess | Autodesk (the help: a maximum deviation) |
 | Shell of a body with an inside crease (two round parts joined) | same (2026-12-18): where the moved-in wall folds over itself, what it encloses is the inside wall (`mesh_boolean_core.untangle`), parts of it that enclose nothing are dropped; before, every wall was refused ("its inside wall would cross itself", even 0.2 mm) | Guess (Fusion shells it) |
 | Smooth: Smoothness 0..1 (0.02), Preview | same; rounds of Taubin smoothing (keeps the volume, unlike plain averaging): 0.02 = 2 rounds, 1 = 60 | Autodesk (rows); Guess (the mapping) |
-| Smooth / Remesh / Reduce on face groups only | Smooth: a Face Groups box (wave 5); Remesh and Reduce: the whole body only | Autodesk; gap (Remesh, Reduce) |
+| Smooth / Remesh / Reduce on face groups only | a Face Groups box in all three (Remesh and Reduce from 2026-12-22, `mesh_region_core.py`): only the clicked groups change, the faces outside and the line round them stay exactly as they are (Uniform cuts the faces outside along a line longer than the new faces, their shape stays); Proportion and Face Count count the picked groups' faces; the face groups are kept; Tolerance is measured. The picked groups are lit | Autodesk (both take face groups); Guess (what Proportion counts) |
+| MODIFY > Convert Face Groups | not built: no Autodesk page, API page or forum thread found that names it (2026-12-22); face groups count in Convert Mesh | not confirmed to exist |
+| Big meshes: a step works a while | from about a second on: a small window "Remesh: 1,000,000 faces..." with a bar; Cancel or Esc stops the step, the body stays as it was and the dialog says so (2026-12-22) | Guess |
 | Scale Mesh: a mesh body scaled by a factor | MODIFY > Scale Mesh (2026-12-21): Scale Type Uniform (one factor) / Non Uniform (X, Y, Z), Stays in Place: the middle of the body, of its bottom, or its component's origin; factors above 0 only; face groups kept; one timeline step. SOLID > Scale with a mesh body selected opens it | Guess (the rows) |
-| Move/Copy of a mesh body | not in Move/Copy yet (it says so): the arrows and turn handles are in its Insert Mesh dialog | gap |
+| Move/Copy of a mesh body | MODIFY > Move/Copy, or M with a mesh body selected (2026-12-22, `mesh_move_ui.py`): the triad, X / Y / Z Distance and Angle, Create Copy, a step in the timeline; ours: Flat Face (lies on the ground), Side Face (turns square), Center, Move to Ground | forum (that it moves mesh bodies); Guess (the rest) |
 | Shell: Thickness, Preview | same; Thickness starts at 2 mm; the inside wall is the surface moved in by exactly the thickness (corners too), facing in; a wall that does not fit is refused with the most that fits ("under 2.50 mm"), one whose inside would cross itself too | Autodesk (rows); Guess (2 mm) |
 
 ### Plane Cut (MODIFY)
@@ -210,6 +214,7 @@ values; a step that cannot be done says why in the dialog and OK waits.
 |---|---|---|
 | Reverse Normal of the whole body or of face groups | same: without face groups every face turns at once; with face groups the Face Groups box waits for clicks ("All faces" when none picked) | Autodesk |
 | Single faces (Direct Edit) | Direct Edit > Reverse Normal of the picked faces (wave 5) | Autodesk |
+| Display Mesh Face Groups (Shift+F) | INSPECT > Display Mesh Face Groups, Shift+F: the colours on or off in every design, kept for the next start; on at first (they always were) | Autodesk (Shift+F); Guess (the menu, on at first) |
 | Generate Face Groups: Fast (Angle Threshold 25 deg, Minimum Face Group Size 0.02) / Accurate (Boundary Tolerance 0.001), Preview | same rows and defaults; Fast grows groups across edges that bend less than the angle and folds groups smaller than the minimum into a neighbour; Accurate (from 2026-12-21) finds planes, cylinders, cones, spheres and tori with Convert Mesh's own fitting (a hole or a ball is one group), a mesh too rough for it by flat areas and angles; steps saved before keep FreeCAD's; each group drawn in its own colour; the dialog counts them | Autodesk |
 | Create Face Group, Combine Face Groups | built (wave 5, see the spec at the top) | Autodesk |
 
@@ -231,6 +236,7 @@ values; a step that cannot be done says why in the dialog and OK waits.
 | The solid is converted on OK | the solid is used up (hidden, not listed, no longer the active body: a new sketch goes into a body that is shown, made if needed); the mesh body takes its name; Ctrl+Z brings the solid back | Autodesk (blog) |
 | Aspect Ratio, Create Quads | not built (FreeCAD's mesher has no aspect setting; FreeCAD meshes are triangles) | gap |
 | Create Mesh Section Sketch: the body, a plane, the section moved | same: the origin squares, Distance arrow; the section drawn over the part as you move it and counted; OK makes a sketch "Mesh Section name" on that plane with the section's lines, fixed (green) | Autodesk |
+| Fit Curves to Mesh Section (in the sketch): Fit Curve Type, a click on the section line, Spline Fit Tolerance, the largest deviation | SKETCH > CREATE > Fit Curves to Mesh Section (2026-12-22, `sketch_fit_section_tool.py`): Closed Spline, Circle, Ellipse; Line, Arc, Open Spline between two clicks; Lines and Arcs (ours) finds what the section is made of; the section line becomes construction | Autodesk as quoted by search engines, productdesignonline.com; Guess (open pieces) |
 | Fusion's section is a special curve; Fit Curves to Mesh Section draws over it | Fission 180's sketch holds plain fixed line segments (simplified within 0.02 % of the size), which a closed section can be extruded from straight away; no Fit Curves | gap |
 | A plane that misses the body | the dialog says so; OK waits | Guess |
 | The sketch needs no body | Fission 180 puts every sketch in a body: a design of mesh bodies only gets an empty "Body" for it | deliberate (Fission 180's sketches live in bodies) |
@@ -246,13 +252,9 @@ values; a step that cannot be done says why in the dialog and OK waits.
 
 | Fusion behaviour | Why not (yet) |
 |---|---|
-| Direct Edit's own toolbar tab (the Direct Mesh Editing contextual tab) | the palette and the tools are one dialog; the ribbon keeps its tabs |
 | Fusion's frozen mesh base feature | Fission 180 plays the edits again on the body as the step before leaves it (an earlier change reaches the Direct Edit; picks that are gone are reported) |
-| Move with Fusion's Move/Copy triad (rotate, free move) | an arrow along the faces' normal or an axis, a Distance; no rotation |
 | Undo of single edits inside Direct Edit with Ctrl+Z | Remove Last Edit; Ctrl+Z cancels the dialog as in every Fission 180 dialog |
 | A hole's rim double-clicked to take the whole rim | not built (Expand To Connected / Grow help) |
-| Remesh / Reduce / Separate on picked face groups (Separate's Select Face Groups, Reverse Normal and Smooth have them) | FreeCAD's remesh and decimation work on whole meshes |
-| Display Mesh Face Groups (Shift+F) on / off | face groups are always drawn in their colours |
 | Playback buttons over mesh steps (Previous / Next) | they step over the solid steps only; dragging the marker and Roll History Marker Here reach every mesh step |
 | Repair's OneTouchFix and the detailed analysis (thresholds, before / after table) | the dialog lists the problems before and after in one line each |
 | The warning icon as a button that opens Repair | right-click > Repair instead |

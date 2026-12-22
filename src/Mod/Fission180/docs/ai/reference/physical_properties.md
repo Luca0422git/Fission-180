@@ -45,36 +45,9 @@ The call:
 The answer:
 
 ```text
-{
- "bodies": [
-  {
-   "id": "Body",
-   "label": "Body1",
-   "volume_mm3": 24000.0,
-   "area_mm2": 6800.0,
-   "material": "Steel (default)",
-   "density_kg_m3": 7900.0,
-   "mass_g": 189.6,
-   "center_of_mass_mm": [
-    30.0,
-    20.0,
-    5.0
-   ],
-   "bbox_mm": [
-    0.0,
-    0.0,
-    0.0,
-    60.0,
-    40.0,
-    10.0
-   ],
-   "faces": 6,
-   "edges": 12,
-   "solids": 1,
-   "valid": true
-  }
- ]
-}
+Nobody chose a material: the mass is for Steel, only the default. physical_material gives a body its own (pla, petg, abs, aluminium_6061...).
+{"bodies":[
+{"id":"Body","label":"Body1","volume_mm3":24000,"area_mm2":6800,"material":"Steel (default)","density_kg_m3":7900,"mass_g":189.6,"center_of_mass_mm":[30,20,5],"bbox_mm":[0,0,0,60,40,10],"faces":6,"edges":12,"solids":1,"valid":true}]}
 ```
 
 ## More argument examples

@@ -68,6 +68,8 @@ save / reopen, BSPT, Esc); goldens `hole_taper_npt`, `hole_taper_bspt_through`,
 | Placement **Single Hole**: click a face, the hole is where you clicked | Same, on flat and curved faces (on a curved face the hole goes in square to the surface at the click). Under the hood a hidden sketch "Hole N Sketch" with one point sits on the face; the hole and its sketch are one undo step |
 | Click elsewhere on the face (or another face) to move it; drag the centre point | Same: the blue dot is dragged over the face; X / Y fields show and take the position on the face |
 | **Reference**: click up to two edges, type the distances from them | Same: the distances are constraints to the edges, so the hole follows them when the part changes (golden `hole_references_follow_edge`). Two parallel edges cannot both be references |
+| A round edge clicked after the face: the hole is concentric with it (Fusion course "Tips, Tricks, and Techniques", Concentric holes) | Same (2026-12-22): the Reference box says Concentric, X / Y go away, and the hole stays at the centre when the edge moves or grows; the same edge again, or a drag of the dot, lets go of it (`replay_solid_crank_arm`) |
+| Objects to Cut: the hole goes through every shown body in its way (help, Hole reference; API `HoleFeatureInput.participantBodies`) | The same, with a "Bodies to Cut" row while it meets more than one body; the body it starts on always stays. Holes made before, by the AI or by scripts cut their own body (`hole_bodies.py`) |
 | Placement **From Sketch (Multiple Holes)**: click sketch points (circle centres too) | Same; click a picked point again to drop it. A sketch selected before `H` starts From Sketch with all its points. Holes drill into the part (turned round by themselves for a sketch under it; **Flip** turns them) and the used sketch is hidden on OK |
 | **Extents** Distance / To / All | Same. To: click a face or an origin/construction plane (also in the browser); while the To box waits, the dialog says so (no warning) and OK waits for the click. The hole keeps ending on that face when an earlier step moves it (a hidden helper in the body measures the depth on every recompute; golden `hole_to_face_follows`) |
 | **Hole Type** Simple / Counterbore / Countersink | Same, with counterbore diameter and depth, countersink diameter and angle |
@@ -101,7 +103,7 @@ save / reopen, BSPT, Esc); goldens `hole_taper_npt`, `hole_taper_bspt_through`,
 | Fusion option | Why not yet |
 |---|---|
 | A **modeled** taper pipe thread | Taper Tapped holes get a cosmetic thread only (a modeled tapered thread would need a conical helix sweep; not built) |
-| Fastener types beyond socket head, hex head and countersunk screws (button heads, washers) | Not in the tables yet |
+| Fastener types beyond socket head, hex head and countersunk screws | Built (G-26, 2026-12-22): button, low, pan (cross and slotted), cheese heads, hex flange bolts, countersunk machine screws; ASME's button, low, pan and flat machine heads. Which types Fusion lists could not be confirmed (its API's `allFastenerTypes` lists them only in the running program). Counterbores for these are 1 mm (1/32 in) wider than the head, as the hardware library cuts them (Guess). A head with a washer under it: not in the tables |
 | Cosmetic thread texture | Drawn as dashed lines (helix, and a circle at a tapped hole's mouth) |
 | Depth to the tip instead of the shoulder | FreeCAD measures to the shoulder; Fusion's default to be confirmed with Luca |
 | A hole that follows a **freeform** face (a loft, sweep, patch: Luca's square-to-hexagon loft) | Placed square to the face where clicked, once; it does not follow the face when earlier steps change it (cylinders, cones, spheres and tori do, through `HoleOnFace`). Luca, 2026-10-16: "call it a limitation and continue". The dialog says so when the face is freeform (`hole.on_freeform_face`, scenario `limits_notes` B) |
@@ -184,3 +186,36 @@ a Hole's modeled thread is one face per turn and flank (FreeCAD's own Hole); see
 | The hole's dot dragged | G | A drag lands on clean values: the smallest clean step of the design's unit that is at least two pixels on the screen (0.5 mm in a fitted view of a small part); typed values are taken as typed. FreeCAD's value box still shows a length below 0.1 mm in micrometres (the box is `taskui.DistanceField`: params / shell) |
 
 Scenarios: `book_modifyc_hole_sketch` (58 checks), `book_modifyc_hole_drag` (27).
+
+## Pipe threads cut for real (G-46, branch `parity/modify`, 2026-12-22)
+
+**Forum** ("Hole tool NPT thread missing modeled option", "Modeled NPT tapped threads", "NPT threads to
+.stl"): Fusion's Taper Tapped hole has no Modeled box, its pipe threads are a picture only, and people
+ask for real ones. Fission 180 has the box: ticked, FreeCAD's Hole cuts the thread along a helix that
+tapers 1 in 16 with the hole (`hole._model_taper`), one step, read back and edited like the rest.
+NPT: the groove's 60 degree form has a flat of P/8 where the standard has less, so it is laid by its
+pitch diameter (`TaperThread.crest`): 1/8 NPT 10.10 mm across at the opening, 0.07 mm on each side
+short of the basic form's 10.24. BSPT: the Whitworth form at the gauge diameter. FreeCAD sets a drill of its own
+whenever the hole's properties are read back (opening, Undo, Cancel): `hole_heads` puts the standard's
+back before anything is computed. The rim takes a chamfer or fillet as a straight tapped hole's does.
+Checks: `modify_parity_check.py` case pipe, scenario `hole_pipe_modeled`.
+
+## Room for printed threads (branch `next/thread-fit`, 2026-12-22)
+
+Two blind readers made an M64x4 jar lid through the AI connector. The pull of its four thread faces ran
+for more than a quarter of an hour; the looser fit, the angle at which the lid screws on and the
+way up to print it were hard or impossible to find.
+
+| What | Source | Fission 180 now |
+|---|---|---|
+| Offset Face / Press Pull on the faces of a modeled thread: all four, or only some (the flanks, the flanks and the crest...) | **Web**, read as search summaries only: the usual way to give a printed thread room is to press-pull its faces by a tenth or two | The Thread step makes its thread again with those sides moved (`thread_pull.py`, `thread_core.moved_profile`); no boolean of two nearly equal helicoids, no step of its own. The window's box **Thread Faces** says which sides move. Inside and outside, M6 to M64x4, UNC, both hands, part length, after a chamfer, a slot or a Move. Where flanks meet before the crest is reached, the thread ends there in an edge |
+| How much | **Web**, read as search summaries only: Formlabs (by All3DP) 0.1 to 0.2 mm a side; Sovol 0.10 to 0.20 mm with a 0.4 mm nozzle; an Autodesk forum user 0.13 to 0.25 mm | Told as a starting value: 0.1 on both parts, or 0.2 on one |
+| The rim chamfered after the modeled thread | **Forum**: fails in Fusion | Works, and the crest stays one sound face (a slot cut after such a chamfer took nothing away: `thread.tidied`) |
+| A pull the kernel does not come back from (an imported thread, a free-form face of very many points) | - | Done by a second program with a time limit of 60 s and a Cancel (`kernel_limit.py`); then a plain refusal. A tapped hole's own thread is refused at once, with what to do |
+| Interference of two threads | - | OpenCASCADE says "nothing" for some that reach into each other: checked by the threads' own profiles (`thread_mate.py`) or along rays (`overlap_rays.py`) |
+| AI: `thread` {"clearance": 0.2} | - | The same `FaceOffset`, the other way round; takes a parameter. The answer gives the diameters cut and the play on each flank |
+| AI: does it screw on | - | `interference` of the two bodies answers in one call: play, the turn at which they mesh (with the `move_copy` for it), and what else overlaps there |
+| AI: `check_print` | - | A thread's flanks (60 degrees from upright, a millimetre or two out) print upright and are no reason to turn the part over |
+
+Not done: taper threads are left out of the fit check. Checks: `thread_pull_check.py`,
+`thread_mate_check.py`, scenarios `thread_fit_clicks`, `book_modifyb_thread_offset`.

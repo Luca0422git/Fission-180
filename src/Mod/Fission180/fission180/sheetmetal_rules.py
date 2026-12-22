@@ -16,6 +16,7 @@ import FreeCAD as App
 
 from . import log, sheetmetal, warn
 from . import sheetmetal_core as core
+from . import sheetmetal_formulas
 
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/SheetMetal"
 
@@ -72,7 +73,7 @@ def save_library_rule(rule, old_name=None):
             "'%s' is one of Fission 180's built-in rules: copy it (New) to make your own" % old_name
         )
     rules = [r for r in user_library() if r["name"] not in (old_name, rule["name"])]
-    rules.append(dict(rule))
+    rules.append(sheetmetal_formulas.plain(rule))  # (a parameter is one design's own)
     _write_user_library(rules)
     log("sheet metal library rule '%s' saved" % rule["name"])
 

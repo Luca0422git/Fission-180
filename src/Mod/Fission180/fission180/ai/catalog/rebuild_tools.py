@@ -16,6 +16,7 @@ Pure Python (the MCP server imports it)."""
 
 from . import registry
 from .kit import boolean, enum, integer, schema, step_id, string
+from ...mesh_words import NOT_READ
 from .registry import define, example
 
 # The tools' own category and need, entered here so the shared lists stay untouched by beta 3
@@ -46,7 +47,7 @@ define(
     RIBBON,
     "Start rebuilding a part that has no timeline as real, editable timeline steps (Auto "
     "Timeline): an imported STEP body, any solid body, or a mesh body (made into a solid "
-    "first; an open or broken mesh, or one of more than 10,000 triangles, is refused; for a "
+    "first; an open or broken mesh, or one of more than 10,000 triangles whose faces cannot be fitted, is refused; for a "
     "mesh ask the person first: a solid without a timeline is one convert_mesh call). "
     "Fission 180 freezes the part as the reference (drawn faint; never a body or a step), "
     "hides the original and makes a new empty body '<name> (rebuilt)' at its place, active: "
@@ -85,8 +86,8 @@ define(
     "(tool calls in Fusion's order: base, cuts and bosses, holes, patterns, chamfers, fillets "
     "last; send each step's args as they are, adjusting ids the answers give), unrecognized "
     "(faces it could not read, why), confidence (0..1) and notes. Coordinates are the "
-    "rebuilt body's (the design's for a part at the origin). On a mesh it cannot fit "
-    "(domes, fillets, free-form areas) it says so first, with what the mesh is made of and "
+    "rebuilt body's (the design's for a part at the origin). On a mesh it cannot read "
+    "(" + NOT_READ + ") it says so first, with what the mesh is made of and "
     "the two honest routes (convert_mesh, or the main shapes by hand); a pattern's copies are "
     "named by id in the pattern. detail: plan | summary (numbers only, quick) | full.",
     schema(

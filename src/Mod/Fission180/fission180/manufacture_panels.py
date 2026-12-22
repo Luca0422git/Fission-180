@@ -9,8 +9,9 @@ line. The design's bodies are never changed and never shown differently while it
 
 import FreeCADGui as Gui
 
-from . import bodies, hole_common, pickpanel, taskui, warn
+from . import bodies, design_units, hole_common, length_spin, pickpanel, taskui, warn
 from .compat import QtWidgets
+from .number_box import NumberBox, WholeBox
 
 ERROR_STYLE = "color: #ff8a80;"
 HINT_STYLE = "color: #b8c4d0;"
@@ -75,8 +76,10 @@ class CamPanel(pickpanel.PickPanel):
         self.box_rules[index] = {"single": single, "whole": whole, "kinds": tuple(kinds)}
         return box
 
-    def number(self, key, value, tip="", unit="mm"):
-        field = taskui.DistanceField(float(value), unit, on_change=lambda *_a: self.changed(key))
+    def number(self, key, value, tip="", unit="mm", finer=0):
+        field = taskui.DistanceField(
+            float(value), unit, on_change=lambda *_a: self.changed(key), finer=finer
+        )
         field.widget.setObjectName(PREFIX + key)
         if tip:
             field.widget.setToolTip(tip)
@@ -84,7 +87,9 @@ class CamPanel(pickpanel.PickPanel):
         return field
 
     def plain_number(self, key, value, low, high, decimals=0, step=1.0, suffix="", tip=""):
-        box = QtWidgets.QDoubleSpinBox() if decimals else QtWidgets.QSpinBox()
+        box = NumberBox() if decimals else WholeBox()
+        if suffix == " mm/min" and design_units.design_is_inch(self.doc):
+            box, suffix = length_spin.InchFeedBox(), ""
         box.setObjectName(PREFIX + key)
         box.setRange(low, high)
         if decimals:
@@ -115,7 +120,7 @@ class CamPanel(pickpanel.PickPanel):
         box.setObjectName(PREFIX + key)
         # (the dialog floats over the view: long entries must not make it wider than it)
         box.setSizeAdjustPolicy(QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        box.setMinimumContentsLength(14)
+        box.setMinimumContentsLength(10)  # (it takes what the row has: the dialog stays narrow)
         if tip:
             box.setToolTip(tip)
         box.currentIndexChanged.connect(lambda *_a: self.changed(key))

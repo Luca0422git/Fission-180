@@ -10,13 +10,15 @@ Make a mesh body from a solid body (MESH > Tessellate). One undo step; each face
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `body` (required) | string |  |  |  | the solid body (or a step in it) |
 | `refinement` | `low` \| `medium` \| `high` \| `custom` |  | `"medium"` |  |  |
-| `surface_deviation` | number or string |  |  | > 0 | custom: largest gap to the surface (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `surface_deviation` | number or string |  |  | > 0 | custom: largest gap to the surface (mm) |
 | `normal_deviation` | number | deg |  | >= 0.5, <= 90 | custom: largest angle between faces (degrees) |
-| `max_edge_length` | number or string |  |  | >= 0 | split edges longer than this (mm); 0: no limit A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `max_edge_length` | number or string |  |  | >= 0 | split edges longer than this (mm); 0: no limit |
 | `name` | string |  |  |  | the new mesh body's name (default: the solid's) |
 
 ## Answer

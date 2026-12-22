@@ -9,7 +9,13 @@ What the user picks:
          free-form side walls; flat and conical faces may lean already). Tangent Chain picks
          the faces that continue a picked one smoothly.
 Options: {"angle": degrees, "flip": bool, "tangent": bool, "draft_type": "fixed" or
-"parting", "sides": "one", "two" or "symmetric", "angle2": degrees, "parting": [refs]}.
+"parting", "sides": "one", "two" or "symmetric", "angle2": degrees, "parting": [refs],
+"angle_mode": "relative" or "absolute"}.
+
+Angle Mode (Fusion since October 2026, Fixed Plane only): Relative turns a face from how it leans
+now, Absolute sets its lean from the pull direction. OpenCASCADE only knows Absolute: a Relative
+draft gives each face the angle plus its own lean (_relative_groups), so a step with a leaning
+face is Fission 180's DraftFeature. Drafts saved before this setting are Absolute, as they were.
 
 Fixed Plane, One Side is FreeCAD's PartDesign::Draft. Two Side and Symmetric (the faces split
 at the fixed plane, each side drafted away from it: Angle 1 toward the pull direction, Angle 2
@@ -55,6 +61,7 @@ PLANE_TYPES = ("App::Plane", "PartDesign::Plane")
 META = "Fission180Draft"
 PARALLEL = 1.0 - 1e-6
 TURN = 20.0  # degrees: a face lying further off the pull, turned further, is named (refusal())
+LEAST = 0.006  # degrees: OpenCASCADE's draft leaves a face alone below 1e-4 rad
 TURNS_FAR = "would have to turn about"  # (the words of that refusal: not a limit)
 
 
@@ -70,6 +77,7 @@ def default_options():
         "draft_type": "fixed",  # Fusion's Type: "fixed" (Fixed Plane) or "parting" (Parting Line)
         "sides": "one",  # Draft Sides: "one", "two" (Two Side) or "symmetric"
         "angle2": 1.0,  # the other side's angle (Two Side)
+        "angle_mode": "relative",  # Angle Mode: "relative" (Fusion's default) or "absolute"
         "parting": [],  # Parting Line: the parting tool, [(object, element name)]
         "parting_mode": "fix",  # Fix Parting Line (Move Parting Line is not built)
     }
@@ -98,9 +106,39 @@ def plane_label(ref):
     return obj.Label
 
 
-def plane_frame(ref):
+def of_another_part(ref, base):
+    """True when the plane or face `ref` lies in another body than the step `base`: FreeCAD's
+    Draft reads its numbers as if they were this body's (a wall drafted 28 to 34 mm instead of
+    39.1 to 40.9 from the plane of a moved part, 2026-12-22)."""
+    if ref is None or ref[0] is None or base is None:
+        return False
+    body = owner_body(base)
+    if body is None or owner_body(ref[0]) is body:
+        return False
+    origin = getattr(body, "Origin", None)
+    if origin is not None and any(o is ref[0] for o in origin.OriginFeatures):
+        return False
+    from . import modify_bodies
+
+    there, here = modify_bodies.placement_of(ref[0]), modify_bodies.placement_of(base)
+    return ref[0].TypeId != "App::Plane" or not there.isSame(here, 1e-9)
+
+
+def plane_frame(ref, into=None):
     """(point, FreeCAD's plane axis, default pull direction) of a plane reference
-    (object, element name) in the body's coordinates. Raises DraftError."""
+    (object, element name) in its body's coordinates, or in those of the body of `into` (the
+    step drafted). Raises DraftError."""
+    point, axis, pull = _plane_frame(ref)
+    if into is None or not of_another_part(ref, into):
+        return point, axis, pull
+    return (
+        _to_body(ref[0], into, point=point),
+        _to_body(ref[0], into, vector=axis),
+        _to_body(ref[0], into, vector=pull),
+    )
+
+
+def _plane_frame(ref):
     import FreeCAD as App
 
     obj, sub = ref
@@ -126,9 +164,9 @@ def plane_frame(ref):
     return point, axis, outward
 
 
-def pull_direction(ref, flip=False):
-    """Unit pull direction (body coordinates) for the plane reference."""
-    _point, _axis, pull = plane_frame(ref)
+def pull_direction(ref, flip=False, into=None):
+    """Unit pull direction (body coordinates; into: plane_frame) for the plane reference."""
+    _point, _axis, pull = plane_frame(ref, into)
     return -pull if flip else pull
 
 
@@ -176,14 +214,14 @@ _KIND_WORDS = {
 }
 
 
-def needs_engine(shape, plane_ref, names, options):
+def needs_engine(shape, plane_ref, names, options, into=None):
     """True when some face needs Fission 180's draft_walls (FreeCAD's Draft cannot tilt it)."""
     from . import draft_walls
 
     if shape is None or plane_ref is None or not names:
         return False
     try:
-        pull = pull_direction(plane_ref, bool(options.get("flip")))
+        pull = pull_direction(plane_ref, bool(options.get("flip")), into)
         return bool(draft_walls.engine_names(shape, list(names), pull))
     except Exception:
         return False
@@ -195,8 +233,9 @@ def tangent_faces(shape, names):
     return shelling.tangent_faces(shape, names)
 
 
-def check(shape, plane_ref, names, options):
-    """Raise DraftError if the draft cannot be made (before touching the document)."""
+def check(shape, plane_ref, names, options, into=None):
+    """Raise DraftError if the draft cannot be made (before touching the document). into: the
+    step drafted, for a plane of another part (plane_frame)."""
     if plane_ref is None or plane_ref[0] is None:
         raise DraftError("Pick the fixed plane first (a plane or a flat face).")
     if not names:
@@ -217,7 +256,7 @@ def check(shape, plane_ref, names, options):
             raise DraftError("Move Parting Line is not available yet: use Fix Parting Line.")
         if not options.get("parting"):
             raise DraftError("Pick the parting tool: a plane, a flat face, edges or sketch curves.")
-    pull = pull_direction(plane_ref, bool(options.get("flip")))
+    pull = pull_direction(plane_ref, bool(options.get("flip")), into)
     for name in names:
         reason = why_not(shape, name, pull, plane_ref)
         if reason:
@@ -271,7 +310,68 @@ def _same_box(a, b, tol=1e-4):
 
 
 # -- the angle handle --------------------------------------------------------------------
-def handle_frame(shape, plane_ref, names, options, point0=None):
+def lean_of(face, pull, point=None):
+    """How far `face` leans in toward the pull direction already, in degrees: 0 for a wall along
+    it (what a draft's angle is measured from in Relative)."""
+    from . import draft_live_core
+
+    if point is None:
+        u0, u1, v0, v1 = face.ParameterRange
+        u, v = 0.5 * (u0 + u1), 0.5 * (v0 + v1)
+    else:
+        u, v = face.Surface.parameter(point)
+    normal, pull = _unit(face.normalAt(u, v)), _unit(pull)
+    lean = draft_live_core.lean_tan(tuple(normal), tuple(pull))
+    return math.degrees(math.atan(lean))
+
+
+def _is_relative(options):
+    return (
+        options.get("angle_mode", "absolute") == "relative"
+        and options.get("draft_type", "fixed") == "fixed"
+    )
+
+
+def _leans(shape, plane_ref, names, options, into=None):
+    """True for a Relative draft of a face that leans already: FreeCAD's Draft cannot do it."""
+    if shape is None or plane_ref is None or not names or not _is_relative(options):
+        return False
+    try:
+        pull = pull_direction(plane_ref, bool(options.get("flip")), into)
+        return any(abs(lean_of(shape.getElement(name), pull)) > 1e-6 for name in names)
+    except Exception:
+        return False
+
+
+def _relative_groups(shape, points, pull, angle):
+    """[(angle, the direction it is measured from, points)] of a Relative draft of the faces at
+    `points`: faces that lean alike together."""
+    import FreeCAD as App
+
+    groups = {}
+    for point in points:
+        face = shape.getElement(_face_at(shape, point))
+        lean = lean_of(face, pull, point)
+        total = angle + lean
+        if abs(total) >= 89.9:
+            raise DraftError(
+                "A face that leans by %.4g degrees already would lean by %.4g: at most 89.9 is "
+                "possible. Try a smaller angle." % (lean, total)
+            )
+        start = pull
+        if abs(total) < LEAST and flat_faces.flat(face):
+            # back to upright: OpenCASCADE takes such an angle for "leave the face". The same
+            # wall is 1 degree off a direction that is itself 1 degree off the pull.
+            u, v = face.Surface.parameter(point)
+            axis = _unit(face.normalAt(u, v)).cross(_unit(pull))
+            start = App.Rotation(_unit(axis), -1.0).multVec(_unit(pull))
+            total += 1.0
+        key = (round(total, 6), _vec_key(start))
+        groups.setdefault(key, (total, start, []))[2].append(point)
+    return [groups[key] for key in sorted(groups)]
+
+
+def handle_frame(shape, plane_ref, names, options, point0=None, into=None):
     """Where the angle handle goes: (pivot point, turning axis, zero direction) in the
     body's coordinates, or None. The handle turns about the line where the first drafted
     face meets the fixed plane (turning toward axis x zero is a positive angle). `point0`: a
@@ -280,8 +380,8 @@ def handle_frame(shape, plane_ref, names, options, point0=None):
         return None
     try:
         if point0 is None:
-            point0, _axis, _out = plane_frame(plane_ref)
-        pull = pull_direction(plane_ref, bool(options.get("flip")))
+            point0, _axis, _out = plane_frame(plane_ref, into)
+        pull = pull_direction(plane_ref, bool(options.get("flip")), into)
         face = shape.getElement(names[0])
     except Exception:
         return None
@@ -312,6 +412,8 @@ def handle_frame(shape, plane_ref, names, options, point0=None):
     # angles still lean the face itself into the part.
     toward_face = center - pivot
     zero = -pull if toward_face.dot(pull) >= 0 else pull
+    if _is_relative(options):  # (from how the face stands: along its continuation)
+        zero = -across if across.dot(pull) * zero.dot(pull) < 0 else across
     return pivot, axis, zero
 
 
@@ -349,17 +451,20 @@ def solid_base(body):
     return shelling.solid_base(body)
 
 
-def needs_own_feature(options, shape=None, plane_ref=None, names=None, probe=False):
+def needs_own_feature(options, shape=None, plane_ref=None, names=None, probe=False, base=None):
     """True when FreeCAD's Draft cannot make it: a Parting Line draft, Two Side / Symmetric
     (both split the faces at a line first), a face only draft_walls can tilt (a free-form
     side wall), or faces FreeCAD's Draft refuses where Fission 180's own draft builds them
     (_native_breaks: a corner that must leave the edge of another face, a prism's foot drafted
     out past the rim of the face it stands on...). Give the base shape, plane and faces to
-    check the last two; `probe`: build FreeCAD's draft to find out when that is not known yet
+    check the last two, and `base` (the step drafted) for a plane of another part
+    (of_another_part); `probe`: build FreeCAD's draft to find out when that is not known yet
     (update() of a step that is Fission 180's own already)."""
     if options.get("draft_type", "fixed") == "parting" or options.get("sides", "one") != "one":
         return True
-    if _plane_not_native(plane_ref):
+    if _plane_not_native(plane_ref) or of_another_part(plane_ref, base):
+        return True
+    if _leans(shape, plane_ref, names, options, base):
         return True
     if needs_engine(shape, plane_ref, names, options):
         return True
@@ -511,7 +616,7 @@ def apply(feature, base, plane_ref, names, options, formula="", formula2=""):
     if is_own(feature):
         _apply_own(feature, base, plane_ref, names, options, formula, formula2)
         return
-    if needs_own_feature(options, base.Shape if base else None, plane_ref, names):
+    if needs_own_feature(options, base.Shape if base else None, plane_ref, names, base=base):
         raise DraftError("FreeCAD's draft cannot do this; use update() to switch.")
     old = feature.Base
     if not (old and old[0] is base and [s for s in old[1] if s] == names):
@@ -543,6 +648,7 @@ def _meta(options, formula="", formula2=""):
         "draft_type": options.get("draft_type", "fixed"),
         "sides": options.get("sides", "one"),
         "parting_mode": options.get("parting_mode", "fix"),
+        "angle_mode": options.get("angle_mode", "absolute"),
     }
 
 
@@ -564,7 +670,7 @@ def make(
     if base is None or base.Shape.isNull() or not base.Shape.Solids:
         raise DraftError("Make a solid first (Create Sketch, then Extrude).")
     if own is None:
-        own = needs_own_feature(options, base.Shape, plane_ref, names)
+        own = needs_own_feature(options, base.Shape, plane_ref, names, base=base)
     if own:
         if before is not None:
             feature = body.Document.addObject(OWN_TYPE, name)
@@ -592,7 +698,7 @@ def update(feature, base, plane_ref, names, options, formula="", formula2=""):
     # to fail: probe; switching back and forth on every angle dragged past where it fails
     # built both kinds each time)
     own = needs_own_feature(
-        options, base.Shape if base else None, plane_ref, names, probe=is_own(feature)
+        options, base.Shape if base else None, plane_ref, names, is_own(feature), base
     )
     if own == is_own(feature):
         apply(feature, base, plane_ref, names, options, formula, formula2)
@@ -619,6 +725,9 @@ def _swap(old, new, body):
     shelling._compute(new)  # its faces must exist to point the later steps at them
     shelling._repoint(old, new)
     modify_bodies.move_followers(old, new)
+    from . import configurations
+
+    configurations.step_replaced(old, new)  # (its columns in the configuration table)
     try:
         body.removeObject(old)
     except Exception:
@@ -671,6 +780,18 @@ def _broken(obj):
         return False
 
 
+def _leans_now(obj):
+    """True when a face of FreeCAD's Relative Draft step `obj` leans after an earlier change (it
+    was upright when the step was made): only Fission 180's own step counts from there."""
+    if load_meta(obj).get("angle_mode") != "relative":
+        return False
+    try:
+        base, plane_ref, names, options, _formula = read(obj)
+        return base is not None and _leans(base.Shape, plane_ref, names, options, base)
+    except Exception:
+        return False
+
+
 def mend(doc):
     """The steps of `doc` made by FreeCAD's Draft that failed, or broke without a word
     (_broken), made Fission 180's own (the notes above): where Fission 180's own draft builds
@@ -688,7 +809,7 @@ def mend(doc):
     try:
         if doc is None or doc.Name in BUSY or _in_history(doc):
             return []
-        broken = [o for o in doc.Objects if o.TypeId == NATIVE and _broken(o)]
+        broken = [o for o in doc.Objects if o.TypeId == NATIVE and (_broken(o) or _leans_now(o))]
     except Exception:
         return []
     mended = []
@@ -702,7 +823,7 @@ def mend(doc):
             if base.Shape.isNull() or not base.Shape.Solids:
                 continue  # (a step before it failed: nothing to mend here)
             trial(base.Shape, plane_ref, names, options, base)
-            if not needs_own_feature(options, base.Shape, plane_ref, names):
+            if not needs_own_feature(options, base.Shape, plane_ref, names, base=base):
                 continue  # FreeCAD's Draft builds it on the part as it is now
         except DraftError as exc:
             if _failed_state(feature):
@@ -817,6 +938,7 @@ def read(feature):
             flip = False
     options["flip"] = flip
     options["tangent"] = bool(meta.get("tangent", True))
+    options["angle_mode"] = meta.get("angle_mode", "absolute")  # (made before it: as it was)
     formula = shelling.formula_of(feature, "Angle")
     options["formula2"] = ""
     return base, plane_ref, names, options, formula
@@ -1115,6 +1237,7 @@ def build_spec(plane_ref, options, target=None):
         "sides": options.get("sides", "one"),
         "angle": float(options.get("angle", 1.0)),
         "angle2": float(options.get("angle2", options.get("angle", 1.0))),
+        "relative": _is_relative(options),
         "plane": None,
         "curves": None,
         "sweeps": [],
@@ -1348,9 +1471,9 @@ def trial(shape, plane_ref, names, options, target=None):
     foot drafted out past the rim of the base it stands on, which Fusion builds); both
     answers are kept, so the step then takes Fission 180's own (needs_own_feature) without
     building them again. When neither builds, FreeCAD's refusal is the reason."""
-    check(shape, plane_ref, names, options)
+    check(shape, plane_ref, names, options, target)
     spec = build_spec(plane_ref, options, target)
-    if needs_own_feature(options, shape, plane_ref, names):
+    if needs_own_feature(options, shape, plane_ref, names, base=target):
         return draft_shape(shape, names, spec)
     try:
         return native_shape(shape, names, spec)
@@ -1399,6 +1522,7 @@ def _result_key(shape, names, spec):
             tuple(names),
             spec.get("type"),
             spec.get("sides"),
+            bool(spec.get("relative")),
             round(float(spec.get("angle", 0.0)), 9),
             round(float(spec.get("angle2", 0.0)), 9),
             vec(spec["pull"]),
@@ -1434,7 +1558,7 @@ def _draft_shape(shape, names, spec):
     sides = spec["sides"]
     if spec["type"] == "fixed" and sides == "one":
         point = [_inner_point(f) for f in faces]
-        return _scratch(shape, point, spec["plane"], pull, spec["angle"])
+        return _tilted(shape, point, spec, pull, spec["angle"])
     if spec["plane"] is not None and sides in ("two", "symmetric"):
         return _by_halves(shape, faces, spec, pull)
     split = _split(shape, faces, spec)
@@ -1522,7 +1646,7 @@ def _by_halves(shape, faces, spec, pull):
             direction = -pull
             angle = spec["angle2"] if spec["sides"] == "two" else spec["angle"]
         points = [_inner_point(piece) for piece in pieces]
-        done.append(_scratch(half, points, (origin, normal), direction, angle))
+        done.append(_tilted(half, points, spec, direction, angle))
         drafted = True
     if not drafted:
         raise DraftError("Pick the faces to draft.")
@@ -1612,6 +1736,15 @@ def shape_key(shape):
     a draft, unchanged while only the angle is dragged) gives the same key. Whoever caches
     by it keeps a face of the shape, so the shape (and its key) cannot be reused meanwhile."""
     return (shape.hashCode(), shape.ShapeType)  # (counting its faces costs ~0.5 ms a call)
+
+
+def _tilted(shape, points, spec, pull, angle):
+    """_scratch() about the plane of `spec`, in its Angle Mode."""
+    if not spec.get("relative"):
+        return _scratch(shape, points, spec["plane"], pull, angle)
+    for total, start, members in _relative_groups(shape, points, pull, angle):
+        shape = _scratch(shape, members, spec["plane"], start, total)
+    return shape
 
 
 def _scratch(shape, points, hinge, pull, angle):
@@ -2358,6 +2491,7 @@ def _read_own(feature, meta):
                 (o, (list(s) or [""])[0]) for o, s in (feature.PartingTool or []) if o is not None
             ],
             "parting_mode": meta.get("parting_mode", "fix"),
+            "angle_mode": meta.get("angle_mode", "absolute"),
             "formula2": shelling.formula_of(feature, "Angle2"),
         }
     )

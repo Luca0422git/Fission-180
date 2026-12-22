@@ -488,7 +488,7 @@ PART = [
     {
         "tool": "get_drawing",
         "args": {"edges": True},
-        "contains": ['"orientation": "Top"', '"kind": "arc"'],
+        "contains": ['"orientation":"Top"', '"kind":"arc"'],
         "check": all_of(drawing_data(_plate_drawing), no_step),
     },
     {
@@ -911,7 +911,7 @@ PART = [
     {
         "tool": "get_drawing",
         "args": {},
-        "contains": ['"kind": "ordinate"', '"kind": "leader"', '"Revision": "B"', '"sheets"'],
+        "contains": ['"kind":"ordinate"', '"kind":"leader"', '"Revision":"B"', '"sheets"'],
         "check": no_step,
     },
     {
@@ -940,8 +940,8 @@ PART = [
     {
         "tool": "export_drawing",
         "args": {"format": "pdf", "path": "{tmp}/plate.pdf"},
-        "expect": "error",
-        "contains": ["PDF export needs the Fission 180 window"],
+        "contains": ["Exported ", "plate.pdf"],
+        "check": _files("plate.pdf"),
     },
     # -- MODIFY > Delete
     {
@@ -1095,7 +1095,7 @@ ASSEMBLY = [
     {
         "tool": "get_drawing",
         "args": {"drawing": "Drawing001"},
-        "contains": ['"storyboard": "Explode"'],
+        "contains": ['"storyboard":"Explode"'],
         "check": no_step,
     },
 ]
@@ -1134,7 +1134,7 @@ SHEET_METAL = [
     {
         "tool": "get_drawing",
         "args": {},
-        "contains": ['"flat_pattern": "FlatPattern', '"orientation": "Top"'],
+        "contains": ['"flat_pattern":"FlatPattern', '"orientation":"Top"'],
         "check": no_step,
     },
     {

@@ -15,13 +15,15 @@ import time
 
 import FreeCAD as App
 
-from . import simulation, warn
+from . import simulation, simulation_balance, warn
 from . import simulation_core as sim
 from . import simulation_results_core as core
+from . import simulation_setup_core as setup_core
+from . import simulation_simplify as simplify
 
 SimulationError = sim.SimulationError
 _CACHE = {}  # (document, study) -> ResultData of its last solve
-_STRAIN = ("strain_1", "strain_3", "exx", "eyy", "ezz")
+_STRAIN = ("strain_1", "strain_3", "exx", "eyy", "ezz", "exy", "eyz", "ezx")
 
 
 class ResultData:
@@ -105,7 +107,8 @@ class ResultData:
 
     def _strain(self, key):
         """Strain components and principal strains from the solve's strain tensor (CalculiX's
-        E, as FreeCAD reads it): normal strains as they are, principal ones its eigenvalues."""
+        E, as FreeCAD reads it): normal strains as they are, principal ones its eigenvalues, shear
+        ones as the angle a right corner changes by (twice the tensor's: shear stress / G)."""
         import numpy as np
 
         r = self.result
@@ -119,6 +122,8 @@ class ResultData:
             return comps[1].tolist()
         if key == "ezz":
             return comps[2].tolist()
+        if key in ("exy", "eyz", "ezx"):
+            return (2.0 * comps[3 + ("exy", "eyz", "ezx").index(key)]).tolist()
         largest, smallest = core.principal(*comps)
         return (largest if key == "strain_1" else smallest).tolist()
 
@@ -354,17 +359,22 @@ def body_rows(study, case=None):
         strength = None
         material = simulation.material_label(entry.get("material"))
         body = found.get(label)
-        if body is not None:
+        used = entry.get("basis") or basis  # (a study solved before bodies had their own)
+        if used not in sim.SAFETY_BASES:
+            used = "yield"
+        if entry.get("strength") is not None:
+            strength = entry["strength"]
+        elif body is not None:
             try:
                 name, props, _source = simulation.study_material(study, body)
-                strength = sim.strength(props, basis)
+                strength = sim.strength(props, used)
             except Exception:
                 strength = None
         rows.append(
             {
                 "body": label,
                 "material": material,
-                "basis": basis,
+                "basis": used,
                 "strength": strength,
                 "von_mises_max": entry.get("von_mises_max"),
                 "safety_min": entry.get("safety_min"),
@@ -392,6 +402,43 @@ def weakest_body(study, rows=None, case=None):
     return min(rows, key=lambda r: r["safety_min"])["body"]
 
 
+def balance(study, case=None):
+    """What was asked against what the constraints took (simulation_balance.compare), or None for
+    a study solved before that was checked."""
+    return simulation.summary(study, case).get("balance")
+
+
+def force_unit(doc):
+    """(unit, newtons in one) of the design: N, or lbf in an inch or foot design."""
+    unit = setup_core.unit_set(design_length_unit(doc))["force"]
+    return unit, setup_core.unit_factor("force", unit)
+
+
+def moment_unit(doc):
+    unit = setup_core.unit_set(design_length_unit(doc))["moment"]
+    return unit, setup_core.unit_factor("moment", unit)
+
+
+def doubt(study, case=None):
+    """Why these results are not to be trusted yet: loads and reactions that do not add up, or
+    more movement than a linear study is right for, 4-node elements ("" when none)."""
+    found = balance(study, case)
+    said = simulation_balance.sentence(found, *force_unit(study.Document)) if found else ""
+    done = simulation.summary(study, case)
+    return said or done.get("moves_far") or sim.linear_doubt(done.get("mesh"))
+
+
+def reaction_moments(study, case=None):
+    """{constraint: (mx, my, mz)} N mm, about the middle of what each holds ({} for a study
+    solved before they were worked out)."""
+    found = simulation.summary(study, case).get("reactions") or {}
+    out = {}
+    for label, row in found.items():
+        if isinstance(row, dict) and row.get("moment"):
+            out[str(label)] = tuple(float(c) for c in row["moment"])
+    return core.clean_reactions(out) if out else out
+
+
 def reactions(study, case=None):
     """The reaction force at each constraint, {label: (fx, fy, fz)} in N, when the engine
     worked them out at the solve (summary "reactions"); None when it did not."""
@@ -411,6 +458,13 @@ def reactions(study, case=None):
     return core.clean_reactions(out) if out else None
 
 
+def bolts(study, case=None):
+    """[(bolt connector's label, {"axial", "shear", "moment", "torsion" (N, N mm), "stress"
+    (MPa), "preload" (N), "diameter" (mm)})] of the last solve, by name."""
+    found = simulation.summary(study, case).get("bolts") or {}
+    return sorted(found.items())
+
+
 def reaction_places(study):
     """{constraint label: (x, y, z)} the middle of the faces each constraint holds, in design
     coordinates (where Reaction Force puts its tags)."""
@@ -419,7 +473,7 @@ def reaction_places(study):
     out = {}
     for item in simulation.items(study, case="active"):
         try:
-            if simulation.item_data(item).get("category") != "constraint" or item.Suppressed:
+            if item.Suppressed or not simulation.is_holding(item):
                 continue
             points = []
             for obj, subs in item.References or []:
@@ -477,7 +531,7 @@ def report_data(
     settings = simulation.settings(study)
     mesh = settings["mesh"]
     gravity = simulation.case_gravity(study, case)
-    basis = settings["safety_basis"]
+    basis = simulation.study_basis(study)
     rows = [
         ("Average element size", "%s %% of the model size" % core.fmt(mesh["size_pct"])),
         ("Element order", "Parabolic" if mesh["order"] == "parabolic" else "Linear"),
@@ -490,7 +544,7 @@ def report_data(
                 else "Off"
             ),
         ),
-        ("Safety factor based on", "Yield strength" if basis == "yield" else "Ultimate strength"),
+        ("Safety factor based on", sim.basis_title(basis)),
         (
             "Contacts",
             "%s, %s mm tolerance"
@@ -500,6 +554,9 @@ def report_data(
             ),
         ),
     ]
+    simplified = simplify.describe(study)
+    if simplified:
+        rows.append(("Simplify", simplified))
     materials = []
     for body in simulation.study_bodies(study):
         try:
@@ -516,7 +573,7 @@ def report_data(
                 core.fmt_plain(props.get("density")),
                 core.fmt_plain(props.get("yield_mpa")),
                 core.fmt_plain(props.get("ultimate_mpa")),
-                "Yield strength" if basis == "yield" else "Ultimate tensile strength",
+                sim.basis_title(simulation.body_basis(study, body)),
             )
         )
     constraints, loads = [], []
@@ -531,7 +588,12 @@ def report_data(
             title_kind, detail = info.get("kind", "?"), ""
         if item.Suppressed:
             detail += " (suppressed)"
-        row = (item.Label, title_kind, _picks_text(item), detail)
+        where = _picks_text(item)
+        if info["category"] == "load" and sim.kind_info("load", info["kind"]).get("family") == (
+            "global"
+        ):
+            where = "Every body"
+        row = (item.Label, title_kind, where, detail)
         (constraints if info["category"] == "constraint" else loads).append(row)
     mesh_done = done.get("mesh") or {}
     mesh_rows = [
@@ -570,7 +632,9 @@ def report_data(
             )
         )
     reaction_rows = []
-    for label, (fx, fy, fz) in sorted((reactions(study, case) or {}).items()):
+    force, per = force_unit(study.Document)
+    for label, vector in sorted((reactions(study, case) or {}).items()):
+        fx, fy, fz = [c / per for c in vector]
         total = (fx * fx + fy * fy + fz * fz) ** 0.5
         reaction_rows.append((label, core.fmt(fx), core.fmt(fy), core.fmt(fz), core.fmt(total)))
     convergence = None
@@ -590,6 +654,7 @@ def report_data(
             "Solved on this computer by CalculiX (mesh by Gmsh) on %s in %s s."
             % (done["solved"], core.fmt(done.get("seconds")))
         )
+    notes += [str(n) for n in done.get("notes") or [] if n]  # (what the solve said)
     return {
         "title": title or "%s report" % study.Label,
         "author": author,
@@ -613,8 +678,18 @@ def report_data(
         "bodies": bodies_rows,
         "body_units": (stress, length),
         "reactions": reaction_rows,
+        "reaction_unit": force,
+        "bolts": [
+            (label, core.fmt(b["diameter"]))
+            + tuple(core.fmt(b[k]) for k in ("preload", "axial", "shear", "moment", "stress"))
+            for label, b in bolts(study, case)
+        ],
         "verdict": core.verdict(
-            min_safety(study, case), lower, upper, weakest_body(study, case=case)
+            min_safety(study, case),
+            lower,
+            upper,
+            weakest_body(study, case=case),
+            doubt(study, case),
         ),
         "out_of_date": out_of_date(study),
         "images": list(images),

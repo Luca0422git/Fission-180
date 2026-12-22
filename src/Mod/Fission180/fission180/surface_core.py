@@ -149,6 +149,7 @@ KINDS = {
             "scaling": "scale",
             "rail_extent": "perpendicular",
             "rail_distance": 1.0,
+            "rail_square": True,  # (no row: False only in a step of an older design)
             "chain": True,
             "operation": "new_body",
         },
@@ -170,6 +171,9 @@ KINDS = {
             "end_weight": 1.0,
             "end_angle": 0.0,
             "edge_alignment": "free",
+            "start_points": [],
+            "smooth_close": True,
+            "fine_rails": True,
             "chain": True,
             "operation": "new_body",
         },
@@ -185,6 +189,8 @@ KINDS = {
             "weight": PATCH_WEIGHT,
             "group_edges": True,
             "edge_continuity": [],
+            "edge_weight": [],
+            "weighted": True,
             "reverse": False,
             "chain": True,
             "operation": "new_body",
@@ -277,7 +283,11 @@ KINDS = {
         "create": False,
         # Fusion: the operation is used when the stitch closes into a solid
         "operations": ("new_body", "join", "cut", "intersect"),
-        "defaults": {"tolerance": STITCH_TOLERANCE, "operation": "new_body"},
+        "defaults": {
+            "tolerance": STITCH_TOLERANCE,
+            "operation": "new_body",
+            "close_gaps": True,
+        },
     },
     "unstitch": {
         "title": "Unstitch",
@@ -307,11 +317,18 @@ KINDS = {
 
 # Options a step saved before Fission 180 had them reads as it was built then (a reopened
 # design keeps its shape): an Offset without Offset Type was Rounded, a Revolve without
-# Project Axis used the axis where it is, a rail Sweep ran both curves to their ends.
+# Project Axis used the axis where it is, a rail Sweep ran both curves to their ends and took
+# the rail at the same share of its length (sweep.square_rail tells what that did), a closed
+# Loft turned a corner at its first profile, a Patch's Tangency Weight did nothing (it reads
+# as the 0.5 it was built with), a loft along one or two rails was fitted at eight places, a
+# Stitch left a gap within its tolerance open.
 LEGACY = {
     "offset": {"offset_type": "rounded"},
     "revolve": {"project_axis": False},
-    "sweep": {"rail_extent": "full"},
+    "sweep": {"rail_extent": "full", "rail_square": False},
+    "loft": {"smooth_close": False, "fine_rails": False},
+    "patch": {"weighted": False},
+    "stitch": {"close_gaps": False},
 }
 
 # Fission180Type -> kind
@@ -501,11 +518,15 @@ def check_values(kind, options):
         for value in o.get("edge_continuity") or []:
             if value not in CONTINUITY:
                 raise SurfaceError("Pick Connected, Tangent or Curvature for every edge.")
-        weight = _finite(o.get("weight", 1.0), "Tangency Weight")
-        if not WEIGHT_RANGE[0] - 1e-9 <= weight <= WEIGHT_RANGE[1] + 1e-9:
-            raise SurfaceError(
-                "Tangency Weight runs from %.1f to %.1f." % (WEIGHT_RANGE[0], WEIGHT_RANGE[1])
-            )
+        used = [o.get("weight", PATCH_WEIGHT)]
+        if not o.get("group_edges", True):
+            used = o.get("edge_weight") or []
+        for weight in used:
+            weight = _finite(weight, "Tangency Weight")
+            if not WEIGHT_RANGE[0] - 1e-9 <= weight <= WEIGHT_RANGE[1] + 1e-9:
+                raise SurfaceError(
+                    "Tangency Weight runs from %.1f to %.1f." % (WEIGHT_RANGE[0], WEIGHT_RANGE[1])
+                )
     elif kind == "ruled":
         if o.get("ruled_type") not in RULED_TYPES:
             raise SurfaceError("Pick Tangent, Normal or Direction.")

@@ -488,9 +488,11 @@ def undo_last():
         if not names or not names[0].startswith("AI:"):
             commands.tell("The last step was not made by an AI app.")
             return False
-        doc.undo()
+        from . import undo_groups
+
+        title, _count = undo_groups.step(doc, True)  # (all of what one AI call built)
         doc.recompute()
-        log("AI: undone %s" % names[0])
+        log("AI: undone %s" % title)
         p = panel()
         if p is not None:
             p.refresh()
@@ -519,6 +521,13 @@ def enable():
     except Exception as exc:
         warn("AI: %s" % exc)
     bridge.apply()
+    try:  # (this window goes on for one that was ended: ai/window_safe.py)
+        if os.environ.get("FISSION180_AI_RESTORE"):
+            from .ai import window_safe
+
+            QtCore.QTimer.singleShot(800, window_safe.come_back)
+    except Exception as exc:
+        warn("AI: %s" % exc)
 
 
 def disable():

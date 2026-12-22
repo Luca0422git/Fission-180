@@ -188,7 +188,8 @@ def _on_top_face(shape, out):
     (journey rebuild, beta 3: a bracket made 2 mm thicker had its pocket and counterbores
     sealed inside). Only when the part has exactly one flat face there, facing that way (the
     selector then finds that face on the rebuild too); a step the catalogue would refuse is
-    left as it was."""
+    left as it was. The same for a level side of an extruded outline (a bearing block drawn from
+    the front: the tops of its two feet), there on every face at that height."""
     from .ai import catalog
     from .ai.ops import selectors
 
@@ -225,11 +226,12 @@ def _on_top_face(shape, out):
             ends.append((i, plane, offset + float(args["distance"])))  # a top
         elif operation == "cut" and args.get("flip"):
             ends.append((i, plane, offset - float(args["distance"])))  # a floor
-    if not ends:
+    sides = _level_sides(plan)
+    if not ends and not sides:
         return
     counted = {}
 
-    def single_face(plane, height):
+    def faces_there(plane, height):
         key = (plane, round(height, 9))
         if key not in counted:
             n = core.PLANES[plane]["n"]
@@ -241,7 +243,7 @@ def _on_top_face(shape, out):
                     continue
                 if abs(core.dot(_t(face.Vertexes[0].Point), n) - height) <= 1e-6:
                     found += 1
-            counted[key] = found == 1
+            counted[key] = found
         return counted[key]
 
     for j, st in enumerate(plan):
@@ -252,17 +254,21 @@ def _on_top_face(shape, out):
         if plane not in core.PLANES or "face" in a or "on" in a:
             continue
         height = float(a.get("offset") or 0.0)
-        if not any(
-            i < j and p == plane and abs(h - height) <= 1e-9 for i, p, h in ends
-        ) or not single_face(plane, height):
+
+        def starts(places):
+            return any(i < j and p == plane and abs(h - height) <= 1e-9 for i, p, h in places)
+
+        found = faces_there(plane, height) if starts(ends) or starts(sides) else 0
+        if not found or (found > 1 and not starts(sides)):
             continue
         n = core.PLANES[plane]["n"]
         axis = next(name for name, v in core.AXES.items() if abs(core.dot(v, n)) > 0.5)
         selector = {
             "normal": [float(c) for c in n],
             "at": {"axis": axis.lower(), "value": core.snap(height * core.dot(core.AXES[axis], n))},
-            "count": 1,
         }
+        if found == 1:
+            selector["count"] = 1
         moved = dict(a, face=selector)
         if catalog.validate("create_sketch", moved):
             continue
@@ -270,6 +276,36 @@ def _on_top_face(shape, out):
         why = st.get("why")
         if why:
             st["why"] = why.rstrip(".") + ", on that face (it follows the face)."
+
+
+def _level_sides(plan):
+    """[(plan index, plane, height along that plane's normal)] of the faces that straight sides
+    of an extruded outline make, square to an axis."""
+    out = []
+    for i, st in enumerate(plan):
+        args = st.get("args") or {}
+        if st.get("tool") != "extrude" or args.get("operation", "join") not in ("join", "new_body"):
+            continue
+        profile = next((p for p in plan[:i] if p.get("id") == args.get("profile")), None)
+        first = (profile or {}).get("args") or {}
+        drawn = core.PLANES.get(first.get("plane"))
+        if drawn is None or args.get("taper"):
+            continue
+        for item in first.get("geometry") or []:
+            lines = [s["line"] for s in item.get("segments") or [] if "line" in s]
+            corners = item.get("polyline") or []
+            lines += [[*a, *b] for a, b in zip(corners, corners[1:] + corners[:1])]
+            for x0, y0, x1, y1 in lines:
+                for axis, a, b in (("x", x0, x1), ("y", y0, y1)):
+                    if abs(a - b) > 1e-9:
+                        continue
+                    for name, plane in core.PLANES.items():
+                        if name == "XZ":  # (a face turned to the front counts the other way
+                            continue  # than the plane does: those cuts stay on the plane)
+                        along = core.dot(drawn[axis], plane["n"])
+                        if abs(along) > 0.5:
+                            out.append((i, name, a * along))
+    return out
 
 
 def turned_frame(shape):
@@ -2115,8 +2151,8 @@ class _Reader:
         left = [h for h in left if not h.get("_thread")]
         for h in threaded:  # (beta 3 QA: 210 s on one M6 thread, then no base anyway)
             self.notes.append(
-                "Hole %s has a thread that could not be taken off the base shape: it is left "
-                "in the base and not in the plan." % h["id"]
+                "Hole %s has a thread (or a free-form rim) that could not be taken off the base "
+                "shape: it is left in the base and not in the plan." % h["id"]
             )
         groups = left + chamfers + blends
         ok, rejected = self._accept(groups, shape=start)
@@ -2196,7 +2232,15 @@ class _Reader:
         elif best is not None:
             chosen = best[1]
         else:
-            chosen = None
+            # (not for a mesh: its free-form areas are facets, said plainly with what to do)
+            chosen = None if self.late() or self.mesh else _main_extrude(solid)
+            if chosen is not None:
+                self.notes.append(
+                    "The base is the part's main shape along %s, not the whole of it (some "
+                    "faces fit no extrude or revolve, such as a rounded or bevelled rim): "
+                    "compare_to_reference after it says what is left."
+                    % chosen["public"]["direction"]
+                )
         if chosen is None:
             self.notes.append(
                 "The base shape is neither an extrude along X, Y or Z nor a revolve about "
@@ -2507,6 +2551,29 @@ class _Reader:
         )
         if line:
             features[-1]["axis_at"] = rev["axis_at"]
+        if op.get("pattern"):
+            tool, pargs, pattern = op["pattern"]
+            pid = self.new_id()
+            plan.add(
+                tool,
+                dict(features=[step], **pargs),
+                "Repeat it: %s." % _pattern_words(pattern),
+                [pid],
+                uses={"features[0]": plan.step_of(step)},
+            )
+            made.append(len(plan.steps))
+            features.append(
+                {
+                    "id": pid,
+                    "kind": "pattern",
+                    "of": fid,
+                    "pattern": _public_pattern(pattern, op["pattern_plane"], 0.0),
+                    "count": op["count"],
+                    "steps": [len(plan.steps)],
+                    "faces": [],
+                    "_faces": [],
+                }
+            )
         return made
 
     def _plan_shell(self, op, base, plan, features):
@@ -3121,8 +3188,15 @@ class _Reader:
                 dirs.add(tuple(core.snap(c, 1e-9) for c in d))
             if len(dirs) == 1:
                 d = list(dirs.pop())
-                candidates.append({"type": "line", "parallel": d, "count": len(want)})
+                own = max(range(3), key=lambda i: abs(d[i]))  # (the axis they run along)
+                # On a solid fitted to a mesh a round hole has no seam; the hole the plan
+                # drills has one, a line along it: only a place across the lines keeps it out
+                seams = self.mesh
+                if not seams:
+                    candidates.append({"type": "line", "parallel": d, "count": len(want)})
                 for axis in ("z", "y", "x"):
+                    if seams and axis == "xyz"[own]:
+                        continue
                     for value in ("max", "min"):
                         candidates.append(
                             {
@@ -4146,6 +4220,54 @@ def _mark_shell(ops, solid):
     }
 
 
+MAIN_ERROR = 0.1  # the share of the volume a main extrude may be wrong by
+
+
+def _main_extrude(solid):
+    """The one extrude along X, Y or Z nearest to a solid no exact reading fits (one odd face
+    left the AI with no base at all: a bearing block whose bore has a bevelled rim), or None
+    when none is within MAIN_ERROR of its volume. The profile is the section in the middle of
+    the longest stretch without a flat face square to the axis."""
+    best = None
+    box = _tight_box(solid)
+    for axis_name in ("Z", "Y", "X"):
+        axis = core.AXES[axis_name]
+        plane = core.PLANE_OF_AXIS[axis_name]
+        sign = 1 if core.dot(core.PLANES[plane]["n"], axis) > 0 else -1
+        k = "XYZ".index(axis_name)
+        ends = (
+            (box.XMin, box.XMax),
+            (box.YMin, box.YMax),
+            (box.ZMin, box.ZMax),
+        )[k]
+        hs, flat = {round(sign * h, 6) for h in ends}, set()
+        for face in solid.Faces:
+            normal = _flat_normal(face)
+            if normal is not None and core.parallel(normal, axis, 1e-6):
+                flat.add(round(sign * _t(face.CenterOfMass)[k], 6))
+        hs = sorted(hs | flat)
+        if len(hs) < 2 or len(hs) - 1 > MAX_SLABS:
+            continue
+        a, b = max(zip(hs, hs[1:]), key=lambda pair: pair[1] - pair[0])
+        try:
+            faces = _section(solid, plane, 0.5 * (a + b), solid.BoundBox)
+            if not faces:
+                continue
+            # from end to end, or between its flat faces (a plate with a dome on it)
+            for lo, hi in {(hs[0], hs[-1]), (min(flat or hs), max(flat or hs))}:
+                first = _op("base", faces, plane, lo, hi) if hi - lo > 1e-6 else None
+                if first is None:
+                    continue
+                prism = _extrude_faces(faces, plane, lo, hi)
+                error = prism.cut(solid).Volume + solid.cut(prism).Volume
+                if error <= MAIN_ERROR * solid.Volume and (best is None or error < best[0]):
+                    best = (error, _prismatic_result(first, [first], 1, plane, axis_name, hs))
+        except Exception as exc:
+            warn("recognize: main extrude along %s not read (%s)" % (axis_name, exc))
+            continue
+    return best[1] if best else None
+
+
 def _prismatic_result(first, ops, slabs, plane, axis_name, hs):
     public = {
         "kind": "extrude",
@@ -4641,11 +4763,10 @@ def _group_ops(ops, pattern_args=None):
     for op in ops[1:]:
         key = (op["kind"], op["plane"], round(op["offset"], 6), repr(sorted(op["extrude"].items())))
         buckets.setdefault(key, []).append(op)
-    out = [ops[0]]
+    out = [ops[0]] + _turned_patterns([op for op in ops[1:] if op.get("revolve")], pattern_args)
     for members in buckets.values():
         if members[0].get("revolve"):
-            out += members  # (each revolve on its own: no pattern, no shared sketch)
-            continue
+            continue  # (above: a pattern of equal ones, else each revolve on its own)
         unique = []  # (the same cut through all twice: a hole in each flange of a channel)
         for op in members:
             if not any(core.same_items(op["geometry"], u["geometry"], 1e-6) for u in unique):
@@ -4702,6 +4823,49 @@ def _op_box(op):
         box.enlarge(1e-5)
         op["_box"] = box
     return op["_box"]
+
+
+def _turned_patterns(ops, pattern_args):
+    """Equal turned bosses or cuts (a plate's 80 domes) as one revolve and a pattern, the others
+    each on its own. Equal: the same half profile seen from the axis line, about parallel axes."""
+    across = {"X": "YZ", "Y": "XZ", "Z": "XY"}  # the plane square to the axis
+    groups = []
+    for op in ops:
+        rev = op["revolve"]
+        if not rev.get("axis_line") or rev.get("axis") not in across:
+            groups.append([op])
+            continue
+        x, y, _h = core.to_plane(rev["plane"], tuple(rev["axis_at"]))
+        for group in groups:
+            first = group[0]
+            other = first["revolve"]
+            if (
+                first["kind"] != op["kind"]
+                or not other.get("axis_line")
+                or (other["axis"], other["plane"]) != (rev["axis"], rev["plane"])
+            ):
+                continue
+            x0, y0, _h0 = core.to_plane(other["plane"], tuple(other["axis_at"]))
+            moved = [core.shift_item(item, x0 - x, y0 - y) for item in op["geometry"]]
+            if core.same_items(first["geometry"], moved, 1e-4):
+                group.append(op)
+                break
+        else:
+            groups.append([op])
+    out = []
+    for group in groups:
+        found = None
+        if len(group) > 1 and pattern_args is not None:
+            plane = across[group[0]["revolve"]["axis"]]
+            centres = [core.to_plane(plane, tuple(op["revolve"]["axis_at"]))[:2] for op in group]
+            pattern = core.find_pattern(centres, 1e-4)
+            call = pattern_args(pattern, plane) if pattern is not None else None
+            if call is not None:
+                first = group[centres.index(core.pattern_order(centres, pattern)[0])]
+                found = dict(first, pattern=(call[0], call[1], pattern), count=len(group))
+                found["pattern_plane"] = plane
+        out += [found] if found is not None else group
+    return out
 
 
 def _ops_pattern(members, pattern_args):

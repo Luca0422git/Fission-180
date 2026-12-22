@@ -965,7 +965,7 @@ class TextFeature:
         if _add(obj, "App::PropertyString", "ResolvedText", "The text as drawn"):
             obj.setEditorMode("ResolvedText", 1)
         _add(obj, "App::PropertyString", "FontUsed", "The font family drawn", hidden=True)
-        _add(obj, "App::PropertyLink", "Parameters", "Parameters the text uses", hidden=True)
+        _add(obj, "App::PropertyLinkGlobal", "Parameters", "Parameters the text uses", hidden=True)
         if _add(obj, "App::PropertyString", ROLE_PROP, "What Fission 180 made this for", "Fission180"):
             obj.setEditorMode(ROLE_PROP, 2)
         setattr(obj, ROLE_PROP, KIND)
@@ -1015,7 +1015,7 @@ class TextFeature:
         if sketch is None:
             raise TextError("%s has lost its sketch." % obj.Label)
         spec = spec_of(obj)
-        lookup = parameter_lookup(obj.Document)
+        lookup = parameter_lookup(obj.Document, getattr(obj, "Parameters", None))
         text = core.evaluate(spec["text"], lookup)
         result = plan(spec, sketch, text=text)
         shape = result.shape()
@@ -1125,7 +1125,8 @@ def apply_spec(obj, spec):
     _set(obj, "Underline", bool(spec["underline"]))
     _set(obj, "HorizontalAlignment", H_NAMES[spec["h_align"]])
     _set(obj, "VerticalAlignment", V_NAMES[spec["v_align"]])
-    _set(obj, "CharacterSpacing", float(spec["spacing"]))
+    if not has_expression(obj, "CharacterSpacing"):
+        _set(obj, "CharacterSpacing", float(spec["spacing"]))
     _set(obj, "FlipHorizontal", bool(spec["flip_h"]))
     _set(obj, "FlipVertical", bool(spec["flip_v"]))
     _set(obj, "Angle", float(spec["angle"]))
@@ -1165,16 +1166,17 @@ def formula_of(obj, prop):
     return ""
 
 
-def set_height_formula(obj, formula):
-    """TextHeight follows a formula of parameters ("h * 2"), or none ("" = a number)."""
+def set_formula(obj, prop, formula):
+    """A text's size (TextHeight, CharacterSpacing) follows a formula of parameters ("h * 2"), or
+    none ("" = a number)."""
     from . import parameters, parameters_core
 
     if formula:
         expr = parameters_core.to_freecad(formula, parameters.user_names(obj.Document))
-        if dict(obj.ExpressionEngine).get("TextHeight") != expr:
-            obj.setExpression("TextHeight", expr)
-    elif has_expression(obj, "TextHeight"):
-        obj.setExpression("TextHeight", None)
+        if dict(obj.ExpressionEngine).get(prop) != expr:
+            obj.setExpression(prop, expr)
+    elif has_expression(obj, prop):
+        obj.setExpression(prop, None)
 
 
 def _link_parameters(obj, expr):
@@ -1183,7 +1185,8 @@ def _link_parameters(obj, expr):
     try:
         from . import parameters
 
-        uses = core.is_expression(expr) and any(kind == "name" for kind, _ in core._tokens(expr))
+        known = set(parameters.user_names(obj.Document)) | set(parameters.own_names(obj.Document))
+        uses = core.names_in(expr, known) & known
         holder = parameters.container(obj.Document) if uses else None
     except Exception:
         holder = None
@@ -1191,21 +1194,12 @@ def _link_parameters(obj, expr):
         obj.Parameters = holder
 
 
-def parameter_lookup(doc):
-    """lookup(name) for text expressions: the design's user parameters by name."""
+def parameter_lookup(doc, linked=None):
+    """lookup(name) for text expressions: the design's user parameters by name (`linked`: the
+    object a text already takes them from)."""
+    from . import parameters_text
 
-    def lookup(name):
-        from . import parameters
-
-        holder = parameters.container(doc)
-        if holder is None:
-            raise KeyError(name)
-        short = name.split(".", 1)[1] if name.startswith("Parameters.") else name
-        if short not in holder.PropertiesList:
-            raise KeyError(name)
-        return getattr(holder, short)
-
-    return lookup
+    return parameters_text.lookup(doc, holder=linked)
 
 
 def _attach_view_provider(obj):

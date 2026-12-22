@@ -13,7 +13,12 @@ integration is exact: a 40 x 6 mm spline wall was 2.7e-4 off in one piece, 2e-11
 
 So a shape with free-form geometry (a surface other than plane, cylinder, cone, sphere and
 torus, or an edge other than a line or circle) is cut by planes across the longest side of its
-box into 4, then 8 (then 16) pieces, until two counts agree. A shape without free-form geometry, a
+box into 4, then 8 (then 16) pieces, until a count agrees with the one before (the first with
+FreeCAD's own number, else across the two longest sides at once: most shapes with a text, a thread's cone or a tapered wall were right
+already, and need one count, not two). A solid with only a few free-form faces has those cut,
+not the whole solid: a coil took 1.2 to 3 s, and its volume moved by 1e-7 with where the
+planes met it, because a solid's cut is closed only to the kernel's tolerance; now 0.4 s and
+the same each time. A shape without free-form geometry, a
 shape of more than MAX_FACES faces, a cut that fails, or pieces that do not add up to within
 1 % of FreeCAD's own number keep FreeCAD's own number. Needs FreeCAD (Part); no Qt.
 """
@@ -23,10 +28,22 @@ import time
 ANALYTIC_SURFACES = ("Plane", "Cylinder", "Cone", "Sphere", "Toroid")
 ANALYTIC_CURVES = ("Line", "LineSegment", "Circle", "ArcOfCircle")
 COUNTS = (4, 8, 16)  # pieces tried, until two counts agree
+WRONG_WAY = 1e-6  # relative: cuts in both directions say something else than in one
 AGREE = 1e-8  # relative (numbers are shown to 6 digits)
 MAX_FACES = 400  # (each count is a General Fuse of the whole shape)
+FEW_FACES = 8  # a solid with at most so many free-form faces has only those cut (a gear's
+# 82 took 1.2 s one by one, 0.25 s in one piece)
 SLOW_S = 2.0  # a count that took longer than this is the last one tried
 SANE = 0.01  # the pieces must add up to FreeCAD's own number within 1 %
+NEAR = 0.001  # ... and within 0.1 % when no two counts agreed (FreeCAD's own number is at most
+# 3e-4 off; the neck of a jar with a modeled thread read 0.8 % too much, 2026-12-22: a cut
+# lost a piece of a flank, it took longer than SLOW_S and nothing checked it)
+GRID_FACES = 60  # stretched round solids (_grid): at most so many faces
+GRID_COUNTS = (4, 6)  # cuts across each side of the box (0.4 and 0.8 s for a cylinder)
+GRID_OFF = 0.037  # ... this part of a slab off the even places
+GRID_AGREE = 1e-6
+_GRIDS = {}  # the last solid cut so and its pieces: volume, area and mass ask one after another
+GRID_SANE = 0.03  # (OpenCASCADE's own number there is up to 1 % off)
 
 
 def free_form(shape):
@@ -36,37 +53,37 @@ def free_form(shape):
         for face in shape.Faces:
             if type(face.Surface).__name__ not in ANALYTIC_SURFACES:
                 return True
-        for edge in shape.Edges:
-            try:
-                if type(edge.Curve).__name__ not in ANALYTIC_CURVES:
-                    return True
-            except Exception:
-                continue  # (a degenerate edge has no curve)
+        return _free_edge(shape)
     except Exception:
         return False
+
+
+def _free_edge(shape):
+    for edge in shape.Edges:
+        try:
+            if type(edge.Curve).__name__ not in ANALYTIC_CURVES:
+                return True
+        except Exception:
+            continue  # (a degenerate edge has no curve)
     return False
 
 
 def _worth_it(shape):
     try:
-        return (
-            not shape.isNull()
-            and shape.countElement("Face") <= MAX_FACES
-            and free_form(shape)
-        )
+        return not shape.isNull() and shape.countElement("Face") <= MAX_FACES and free_form(shape)
     except Exception:
         return False
 
 
-def _planes(shape, count):
-    """count - 1 planes across the longest side of the shape's box, evenly spaced, each far
-    bigger than the shape."""
+def _planes(shape, count, turn=0):
+    """count - 1 planes across the longest side of the shape's box (turn 1: the second longest),
+    evenly spaced, each far bigger than the shape."""
     import FreeCAD as App
     import Part
 
     box = shape.BoundBox
     lengths = (box.XLength, box.YLength, box.ZLength)
-    axis = lengths.index(max(lengths))
+    axis = sorted(range(3), key=lambda k: -lengths[k])[turn]
     size = 2.0 * (1.0 + box.DiagonalLength)
     lo = (box.XMin, box.YMin, box.ZMin)[axis]
     hi = (box.XMax, box.YMax, box.ZMax)[axis]
@@ -81,35 +98,171 @@ def _planes(shape, count):
     return out
 
 
-def _split(shape, count):
+def _split(shape, count, both=False):
     """The shape's own pieces, cut by the planes in one General Fuse (a common per slab took
     ten times as long: 2.5 s on a forged lever of 409 faces, 0.25 s this way)."""
-    _result, pieces = shape.generalFuse(_planes(shape, count))
+    _result, pieces = shape.generalFuse(
+        _planes(shape, count) + (_planes(shape, count, 1) if both else [])
+    )
     return list(pieces[0])
 
 
 def _converged(shape, measure, plain):
-    """(value, pieces): measure(pieces) of the shape cut into pieces, cut finer until two
-    counts agree; (plain, None) when it cannot be done. shape: one solid or one face (the
-    General Fuse names the pieces of those, not of a compound's or a shell's)."""
+    return _slabs(shape, measure, plain)[:2]
+
+
+class _Uncut(ValueError):
+    """The planes left the shape whole."""
+
+
+def _slabs(shape, measure, plain):
+    """(value, pieces, agreed): measure(pieces) of the shape cut into pieces, cut finer until a
+    count agrees with the one before (`plain`, FreeCAD's own number, before the first); (plain,
+    None, False) when it cannot be done. shape: one solid, one face or a list of faces (the
+    General Fuse names the pieces of those, not of a compound's or a shell's).
+
+    Cut across the longest side. Where the first counts do not agree that way, once across the
+    two longest at once: when that says something else, the longest side was the wrong way (a
+    wave of 20 x 20 cut along its crests stayed 7e-5 off however fine, 2026-12-23) and the cuts
+    in both go on."""
     began = time.perf_counter()
-    last = None
-    value, pieces = plain, None
+
+    def cut(count, both=False):
+        ways = (True,) if both else ()
+        if isinstance(shape, list):
+            pieces = [piece for face in shape for piece in _split(face, count, *ways)]
+        else:
+            pieces = _split(shape, count, *ways)
+        if len(pieces) <= (len(shape) if isinstance(shape, list) else 1):
+            raise _Uncut  # (a plane right through a stretched round wall's seam)
+        total = measure(pieces)
+        if abs(total - plain) > SANE * max(1.0, abs(plain)):
+            raise ValueError("a cut that lost or doubled material")
+        return total, pieces
+
+    def apart(a, b):
+        return abs(a - b) / max(1.0, abs(a))
+
+    value, pieces, agreed, unsettled, last = plain, None, False, 0.0, plain
     try:
-        for count in COUNTS:
-            cut = _split(shape, count)
-            total = measure(cut)
-            if abs(total - plain) > SANE * max(1.0, abs(plain)):
-                return plain, None  # (a cut that lost or doubled material)
-            value, pieces = total, cut
-            if last is not None and abs(total - last) <= AGREE * max(1.0, abs(total)):
+        for k, count in enumerate(COUNTS):
+            try:
+                value, pieces = cut(count)
+            except _Uncut:
+                continue
+            if apart(value, last) <= AGREE:
+                agreed = True
                 break
-            last = total
             if time.perf_counter() - began > SLOW_S:
                 break
+            unsettled, last = apart(value, last), value
+            if k == 1 and unsettled > WRONG_WAY / 2.0:  # (less: a thread, 3e-7, is as it is)
+                try:
+                    other = cut(COUNTS[0], True)
+                    if apart(other[0], value) > WRONG_WAY:
+                        value, pieces = cut(COUNTS[1], True)
+                        break
+                except Exception:
+                    pass  # (these cuts failed: the ones in one direction stand)
     except Exception:
-        return plain, None
+        return plain, None, False
+    if not agreed and abs(value - plain) > NEAR * max(1.0, abs(plain)):
+        return plain, None, False
+    return value, pieces, agreed
+
+
+def _rational(solid):
+    """The solid has few faces and one of them is a rational spline: a round face stretched by
+    different factors (Scale, Non Uniform)."""
+    try:
+        if solid.countElement("Face") > GRID_FACES:
+            return False
+        for face in solid.Faces:
+            surface = face.Surface
+            if type(surface).__name__ == "BSplineSurface" and (
+                surface.isURational() or surface.isVRational()
+            ):
+                return True
+    except Exception:
+        pass
+    return False
+
+
+def _grid(solid, measure, plain):
+    """(value, pieces) with the solid cut across all three sides of its box, for a stretched round
+    solid whose slabs did not settle, or were not cut at all: OpenCASCADE's own number of a
+    cylinder made oval is 0.9 % off, the same after slabs along its axis; this one 1e-6 (a ball
+    4e-5). The planes keep off the middle: there the seams are. (plain, None) when it fails."""
+    import FreeCAD as App
+    import Part
+
+    box = solid.BoundBox
+    lengths = (box.XLength, box.YLength, box.ZLength)
+    low = (box.XMin, box.YMin, box.ZMin)
+    size = 2.0 * (1.0 + box.DiagonalLength)
+    value, pieces = plain, None
+    if _GRIDS.get("solid") is None or not _GRIDS["solid"].isSame(solid):
+        _GRIDS.clear()
+        _GRIDS["solid"] = solid
+    try:
+        for count in GRID_COUNTS:
+            planes = []
+            for axis in range(3):
+                normal = App.Vector(*[1.0 if k == axis else 0.0 for k in range(3)])
+                for i in range(1, count):
+                    at = App.Vector(box.Center)
+                    at[axis] = low[axis] + lengths[axis] * (i + GRID_OFF) / count
+                    plane = Part.makePlane(size, size, App.Vector(0, 0, 0), normal)
+                    plane.translate(at - plane.CenterOfMass)
+                    planes.append(plane)
+            cut = _GRIDS.get(count)
+            if cut is None:
+                cut = _GRIDS[count] = list(solid.generalFuse(planes)[1][0])
+            total = measure(cut)
+            if len(cut) < 2 or abs(total - plain) > GRID_SANE * max(1.0, abs(plain)):
+                break
+            settled = pieces is not None and abs(total - value) <= GRID_AGREE * abs(total)
+            value, pieces = total, cut
+            if settled:
+                break
+    except Exception:
+        pass
     return value, pieces
+
+
+def _solid_converged(solid, measure, plain):
+    if _stretched(solid):
+        found = _grid(solid, measure, plain)
+        if found[1]:
+            return found
+    value, pieces, agreed = _slabs(solid, measure, plain)
+    if not agreed and _rational(solid):
+        found = _grid(solid, measure, plain)
+        if found[1]:
+            return found
+    return value, pieces
+
+
+def _stretched(solid):
+    """Every face is a spline and one a rational one: a body Scale made of a round one. The slabs
+    never settle on it (4 s wasted), the grid measures it at once."""
+    try:
+        return _rational(solid) and all(
+            type(face.Surface).__name__ == "BSplineSurface" for face in solid.Faces
+        )
+    except Exception:
+        return False
+
+
+def _by_face(solid):
+    """(the solid's free-form faces, its others) when so few are free-form that they alone are
+    cut, else None. A solid's volume and area are sums over its faces."""
+    free, others = [], []
+    for face in solid.Faces:
+        (free if free_form(face) else others).append(face)
+        if len(free) > FEW_FACES:
+            return None
+    return free, others
 
 
 def _volumes(pieces):
@@ -139,14 +292,33 @@ def _solid_area(solid):
     plain = solid.Area
     if plain <= 0 or not _worth_it(solid):
         return plain
-    return _converged(solid, _outside_area, plain)[0]
+    parted = None if _stretched(solid) else _by_face(solid)
+    if parted:
+        rest = sum(face.Area for face in parted[1])
+        value, _pieces, agreed = _slabs(
+            parted[0], lambda pieces: rest + sum(p.Area for p in pieces), plain
+        )
+        if agreed or not _rational(solid):
+            return value
+    return _solid_converged(solid, _outside_area, plain)[0]
 
 
 def _solid_volume(solid):
     plain = solid.Volume
     if plain <= 0 or not _worth_it(solid):
         return plain
-    return _converged(solid, _volumes, plain)[0]
+    parted = None if _stretched(solid) else _by_face(solid)
+    if parted:
+        import Part
+
+        # (all faces in one compound: each face's share of the volume is counted from one
+        # point, the middle of the compound's corners)
+        value, _pieces, agreed = _slabs(
+            parted[0], lambda pieces: Part.Compound(parted[1] + pieces).Volume, plain
+        )
+        if agreed or not _rational(solid):
+            return value
+    return _solid_converged(solid, _volumes, plain)[0]
 
 
 def volume(shape):
@@ -195,7 +367,7 @@ def solid_properties(solid):
     }
     if plain["volume"] <= 0 or not _worth_it(solid):
         return plain
-    total, pieces = _converged(solid, _volumes, plain["volume"])
+    total, pieces = _solid_converged(solid, _volumes, plain["volume"])
     if not pieces or total <= 0:
         return plain
     parts = []

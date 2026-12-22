@@ -6,14 +6,14 @@ Fusion: ASSEMBLE > Joint (J). Category: Assemble. Changes the design (one undo s
 
 ## What it does
 
-Fusion's Joint: the first component moves so that its snap point meets the second's. type rigid | revolute | slider | cylindrical | pinslot | planar | ball; first / second: {component, face | edge | vertex | joint_origin, snap, point}: the element is found on that component with a selector, snap picks which of its snap points (centre of a circle or face, vertex, midpoint...). Parts already in place: as_built_joint. offset x / y / z (mm), angle (degrees), flip; rotate / slide: the motion axis x | y | z. Answers where the component went and whether the joint holds.
+Fusion's Joint: the first component moves so that its snap point meets the second's. type rigid | revolute | slider | cylindrical | pinslot | planar | ball; first / second: {component, face | edge | vertex | joint_origin, snap, point}: the element is found on that component with a selector, snap picks which of its snap points (centre of a circle or face, vertex, midpoint...). Parts already in place: as_built_joint. offset x / y / z (mm), angle (degrees), flip; rotate / slide: the motion axis x | y | z; limits: how far it moves. Selectors, vertex and point are in design coordinates, as inspect_design gives them (a query_geometry ref works too). Answers where the component went and whether the joint holds.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `type` | `rigid` \| `revolute` \| `slider` \| `cylindrical` \| `pinslot` \| `planar` \| `ball` |  | `"rigid"` |  |  |
-| `first` (required) | object |  |  |  | one side of a joint: a component and an element of it with a snap point |
+| `first` (required) | object |  |  |  | a component and an element of it with a snap point |
 | `first.component` (required) | string |  |  |  | the component or body this side is on (a step in it works) |
 | `first.face` | object |  |  |  | the face clicked (on that component) (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `first.edge` | object |  |  |  | the edge clicked (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
@@ -21,7 +21,7 @@ Fusion's Joint: the first component moves so that its snap point meets the secon
 | `first.snap` | `centre` \| `vertex` \| `midpoint` \| `circle` \| `point` \| `origin` |  |  |  | which snap point of the element (default: the nearest to point, else its centre) |
 | `first.point` | array of 3 numbers | mm |  |  | where on the element (design coordinates) |
 | `first.joint_origin` | string |  |  |  | a joint origin (joint_origin) instead of an element |
-| `second` (required) | object |  |  |  | one side of a joint: a component and an element of it with a snap point |
+| `second` (required) | object |  |  |  | a component and an element of it with a snap point |
 | `second.component` (required) | string |  |  |  | the component or body this side is on (a step in it works) |
 | `second.face` | object |  |  |  | the face clicked (on that component) (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `second.edge` | object |  |  |  | the edge clicked (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
@@ -29,11 +29,14 @@ Fusion's Joint: the first component moves so that its snap point meets the secon
 | `second.snap` | `centre` \| `vertex` \| `midpoint` \| `circle` \| `point` \| `origin` |  |  |  | which snap point of the element (default: the nearest to point, else its centre) |
 | `second.point` | array of 3 numbers | mm |  |  | where on the element (design coordinates) |
 | `second.joint_origin` | string |  |  |  | a joint origin (joint_origin) instead of an element |
-| `offset` | array of 3 numbers | mm |  |  | [x, y, z] offset of the joint origin (mm) |
+| `offset` | array of 3 number or strings |  |  |  | [x, y, z] offset of the joint origin (mm) |
 | `angle` | number | deg | `0` |  | (degrees) |
 | `flip` | boolean |  | `false` |  |  |
 | `rotate` | `x` \| `y` \| `z` |  |  |  | the rotation axis |
 | `slide` | `x` \| `y` \| `z` |  |  |  | the slide axis |
+| `limits` | object |  |  |  | how far it may move: {"angle": {"min": 0, "max": 180}} |
+| `limits.angle` | object |  |  |  | how far it turns |
+| `limits.slide` | object |  |  |  | how far it slides |
 
 ## Answer
 
@@ -71,7 +74,7 @@ The call:
 The answer:
 
 ```text
-Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [3.19189e-15, 7.4607e-16, -10]). Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm.
+Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [0, 0, -10]). It holds. A positive angle turns Wheel about [0, 0, 1]. Offset x, y, z move Wheel towards +X; +Y; +Z. The person can drag Wheel in the view.
 ```
 
 ## More argument examples

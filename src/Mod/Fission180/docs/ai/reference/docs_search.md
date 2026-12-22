@@ -18,7 +18,7 @@ Search Fission 180's documentation for AI models: the handbook (how Fission 180 
 
 ## Answer
 
-A plain sentence, then JSON with: `query`, `results`, `total`. The example below shows a real one.
+A plain sentence. The example below shows a real one.
 
 ## Errors
 
@@ -38,42 +38,15 @@ The call:
 
 The answer:
 
-~~~~text
-3 of 1142 matching sections (read one with docs_read and its path):
-{
- "query": "shell open top wall thickness",
- "results": [
-  {
-   "uri": "fission180://docs/user/parity/shell-draft-scale.md#shell-modify--shell",
-   "path": "user/parity/shell-draft-scale.md",
-   "anchor": "shell-modify--shell",
-   "document": "Parity spec: Shell, Draft and Scale (outline 7.6)",
-   "section": "Shell (MODIFY > Shell)",
-   "score": 17.633,
-   "snippet": "... and without an error (found by plastic-1): `shelling.build` treats a wall that comes back as the part itself as a failure. Scenario `shell_draft_qa_sharp` | | A box with rounded edges, open where a round meets the opening smoothly (rounded top ..."
-  },
-  {
-   "uri": "fission180://docs/examples/golden-models.md#shell-17",
-   "path": "examples/golden-models.md",
-   "anchor": "shell-17",
-   "document": "Golden models by feature",
-   "section": "shell (17)",
-   "score": 17.225,
-   "snippet": "... hollow] - `sf_shell_open_box`: Box 40x30x10, Shell: top face taken away, 2 mm inside [fission180-shell] - `sf_shell_outside_rounded`: Box, Shell Outside 1 mm (top taken away), Shell Type Rounded [fission180-shell] - `sf_shell_outside_sharp`: Box, Shell Outside 1 mm (top taken away), sharp corners ..."
-  },
-  {
-   "uri": "fission180://docs/reference/shell.md#example-1-hollow-the-plate-open-at-the-top-2-mm-walls",
-   "path": "reference/shell.md",
-   "anchor": "example-1-hollow-the-plate-open-at-the-top-2-mm-walls",
-   "document": "`shell`: Shell",
-   "section": "Example 1: hollow the plate, open at the top, 2 mm walls",
-   "score": 17.222,
-   "snippet": "... \"geometry\": [{\"rect\": [0, 0, 60, 40], \"name\": \"base\"}]}}, {\"tool\": \"extrude\", \"args\": {\"profile\": \"Sketch1\", \"distance\": 10}} ] ``` The call: ```json {\"tool\": \"shell\", \"args\": {\"faces\": {\"normal\": [0, 0, 1], \"at\": {\"axis\": \"z\", \"value\": \"max\"}, \"count\": 1}, \"thickness\": 2}} ``` The answer: ..."
-  }
- ],
- "total": 1142
-}
-~~~~
+```text
+3 of 1254 matching sections (read one with docs_read and its path):
+examples/golden-models.md#shell-22  Golden models by feature: shell (22)
+  ... outside [fission180-shell, hollow] - `sf_shell_open_box`: Box 40x30x10, Shell: top face taken away, 2 mm inside [fission180-shell] - `sf_shell_outside_rounded`: Box, Shell Outside 1 mm (top taken away), Shell Type Rounded [fission180-shell] ...
+user/parity/shell-draft-scale.md#shell-modify--shell  Parity spec: Shell, Draft and Scale (outline 7.6): Shell (MODIFY > Shell)
+  ... (Inside to Both, faces to body): the later steps keep their faces (`follow.py`, golden `sf_shell_swap_presspull_follows`, `sf_shell_both_edit_presspull`) | | Change Parameters lists the shell's thicknesses | Same (also for Fission 180's ...
+reference/shell.md#example-1-hollow-the-plate-open-at-the-top-2-mm-walls  `shell`: Shell: Example 1: hollow the plate, open at the top, 2 mm walls
+  Starting from this design (made by these calls): The call: The answer:
+```
 
 ## More argument examples
 

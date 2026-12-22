@@ -18,8 +18,8 @@ E  A straight section across through hole 2, placed below (it looks at the part 
    switched off, hole 1's among them; Distance 30: hole 1 shows again; Distance 15: it
    lies deeper, off again; the view label hidden then shown. OK.
 F  The offset section's dialog: the half section's letter B typed is refused (one letter, one
-   view); Section Depth Slice is refused (it works on straight lines) and the section stays
-   whole; Cancel.
+   view); Section Depth Slice (refused on a line with bends until 2026-12-22): lines go off, not
+   all; Cancel brings the whole section back.
 G  Aligned section: from the left, to hole 1's middle, then slanting to hole 2's middle;
    Enter; placed above: type Aligned, TechDraw lays the slanted cut flat.
 H  A straight section down through hole 1, placed far right (it looks at the half of the
@@ -363,26 +363,35 @@ def f_letter_refused():
 
 
 def f_slice():
+    from fission180 import drawing_depth
+
     p = d.panel_of("SectionPanel")
+    state["bent_off"] = len(drawing_depth.stored(section("A")))
     if h.check("the offset section's dialog", p is not None, d.panel()):
         d.choose(p.depth, "Slice")
 
 
-def f_refused():
-    from fission180 import drawing
+def f_sliced():
+    from fission180 import drawing, drawing_depth
 
     p = d.panel_of("SectionPanel")
-    h.check(
-        "refused: straight lines only",
-        p is not None and "straight" in p.message.text(),
-        p and p.message.text(),
-    )
-    h.check("still whole", drawing.section_depth(section("A"))[0] == "Full")
+    sec = section("A")
+    h.check("no refusal", p is not None and p.message.text() == "", p and p.message.text())
+    h.check("Slice", drawing.section_depth(sec)[0] == "Slice", drawing.section_depth(sec))
+    off, lines = drawing_depth.stored(sec), drawing_depth.section_lines(sec)
+    # (the jog and the middles of the two holes; a plate has nothing standing behind the cut
+    # but the holes' far walls)
+    h.check("the jog and the holes' middles are off", state["bent_off"] == 3, state["bent_off"])
+    h.check("cut faces stay", 3 <= len(off) < len(lines), (len(off), len(lines)))
+    h.shot("f-slice")
     d.cancel()
 
 
 def f_done():
+    from fission180 import drawing
+
     h.check("dialog closed", d.panel() is None)
+    h.check("Cancel: Full again", drawing.section_depth(section("A"))[0] == "Full")
 
 
 # -- G ------------------------------------------------------------------------------------------
@@ -486,7 +495,7 @@ h.run(
     + [e_command, e_line, e_place, e_ok, e_open, e_slice, e_sliced, e_distance, e_deeper]
     + [e_shallow]
     + [e_style, e_label, e_done]
-    + [f_open, f_letter, f_letter_refused, f_slice, f_refused, f_done]
+    + [f_open, f_letter, f_letter_refused, f_slice, f_sliced, f_done]
     + [g_command, g_line, g_enter, g_place, g_click, g_ok, g_check]
     + [h_command, h_line, h_place, h_ok, h_check],
     paced_by="state",

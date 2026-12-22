@@ -11,6 +11,8 @@ docs/fission180/parity/mesh.md."""
 
 import math
 
+from . import mesh_fast_core as fast
+
 # ----------------------------------------------------------------------------- choices
 # Repair (PREPARE > Repair): least to most invasive, Fusion's order. Fusion's API starts at
 # Stitch and Remove.
@@ -110,6 +112,8 @@ def centroid(points, facet):
 
 
 def bounds(points):
+    if hasattr(points, "dtype"):
+        return tuple(points.min(axis=0).tolist()), tuple(points.max(axis=0).tolist())
     xs = [p[0] for p in points]
     ys = [p[1] for p in points]
     zs = [p[2] for p in points]
@@ -197,17 +201,18 @@ TAUBIN_LAMBDA = 0.5
 TAUBIN_MU = -0.53
 
 
-def taubin_keep_volume(points, facets, rounds, lam=TAUBIN_LAMBDA, mu=TAUBIN_MU):
+def taubin_keep_volume(points, facets, rounds, lam=TAUBIN_LAMBDA, mu=TAUBIN_MU,
+                       as_array=False, progress=None):
     """Taubin smoothing (each round: every point moved `lam` of the way to the middle of its
     neighbours, then `mu` back), then the volume it took put back: every point moved along its
     normal by (volume lost) / (area), twice. Points on an open edge stay where they are. Returns
-    the new points (numpy, as lists of tuples)."""
+    the new points (as tuples, or the numpy array)."""
     import numpy as np
 
     p = np.array(points, dtype=float).reshape(-1, 3)
     f = np.array(facets, dtype=np.int64).reshape(-1, 3)
     if not len(f) or rounds <= 0:
-        return [tuple(q) for q in p.tolist()]
+        return p if as_array else [tuple(q) for q in p.tolist()]
     centre = 0.5 * (p.min(axis=0) + p.max(axis=0))
     p = p - centre
     u = f.reshape(-1)
@@ -240,7 +245,9 @@ def taubin_keep_volume(points, facets, rounds, lam=TAUBIN_LAMBDA, mu=TAUBIN_MU):
 
     start = float((p.max(axis=0) - p.min(axis=0)).max())
     before, _n = measure(p)
-    for _ in range(int(rounds)):
+    for turn in range(int(rounds)):
+        if progress is not None:
+            progress(turn / rounds)
         p = p + lam * laplace(p)
         p = p + mu * laplace(p)
     smoothed = p
@@ -249,6 +256,8 @@ def taubin_keep_volume(points, facets, rounds, lam=TAUBIN_LAMBDA, mu=TAUBIN_MU):
         # a body of few, big faces shrinks to a crumb, which moving its faces out along their
         # normals blew up (a 10 mm cube at 0.5: 750,000,000,000 mm3): made bigger as it is
         p = _scaled_to_volume(smoothed, f, before, measure, start)
+    if as_array:
+        return p + centre
     return [tuple(q) for q in (p + centre).tolist()]
 
 
@@ -270,7 +279,7 @@ def _scaled_to_volume(p, f, before, measure, size):
     )
 
 
-def keep_volume(points, facets, volume, rounds=2):
+def keep_volume(points, facets, volume, rounds=2, as_array=False):
     """The points moved along their normals so the closed mesh encloses `volume` again
     (Smooth, Remesh). Points on an open edge stay."""
     import numpy as np
@@ -278,7 +287,7 @@ def keep_volume(points, facets, volume, rounds=2):
     p = np.array(points, dtype=float).reshape(-1, 3)
     f = np.array(facets, dtype=np.int64).reshape(-1, 3)
     if not len(f):
-        return [tuple(q) for q in p.tolist()]
+        return p if as_array else [tuple(q) for q in p.tolist()]
     centre = 0.5 * (p.min(axis=0) + p.max(axis=0))
     u = f.reshape(-1)
     v = np.roll(f, -1, axis=1).reshape(-1)
@@ -289,6 +298,8 @@ def keep_volume(points, facets, volume, rounds=2):
     fixed[open_keys // len(p)] = True
     fixed[open_keys % len(p)] = True
     moved = _put_volume_back(p - centre, f, float(volume), fixed, rounds)
+    if as_array:
+        return moved + centre
     return [tuple(q) for q in (moved + centre).tolist()]
 
 
@@ -351,6 +362,24 @@ def edge_facets(facets):
 MANY_FACETS = 5000  # from here on the edges are counted with numpy (the same answers, faster)
 
 
+def facet_pairs(f, n):
+    """(f, g, u, v): the two facets on each edge that has just two (numpy; `n` points), f before g,
+    in the order the edges are met going through the facets; (u, v) as facet f runs it."""
+    import numpy as np
+
+    u, v = f.reshape(-1), f[:, (1, 2, 0)].reshape(-1)
+    key = np.minimum(u, v) * n + np.maximum(u, v)
+    order = fast.order_of(key)
+    key = key[order]
+    begins = np.flatnonzero(np.concatenate([[True], key[1:] != key[:-1]])) if len(key) else order
+    many = np.diff(np.concatenate([begins, [len(key)]]))
+    pair = begins[many == 2]
+    first, second = order[pair], order[pair + 1]
+    turn = np.argsort(first, kind="stable")
+    first, second = first[turn], second[turn]
+    return first // 3, second // 3, u[first], v[first]
+
+
 def _edge_counts(facets):
     """(corner, next corner, index of each edge's first place, how many facets are on it) of
     all the facets' edges, the edges in the order they are met."""
@@ -359,9 +388,38 @@ def _edge_counts(facets):
     f = np.asarray(facets, dtype=np.int64).reshape(-1, 3)
     u, v = f.reshape(-1), np.roll(f, -1, axis=1).reshape(-1)
     key = np.minimum(u, v) * (int(f.max()) + 1) + np.maximum(u, v)
-    _keys, first, counts = np.unique(key, return_index=True, return_counts=True)
-    order = np.argsort(first, kind="stable")
-    return u, v, first[order], counts[order]
+    order = fast.order_of(key)
+    key = key[order]
+    begins = np.flatnonzero(np.concatenate([[True], key[1:] != key[:-1]]))
+    counts = np.zeros(len(key), dtype=np.int64)  # (at each edge's first place)
+    counts[order[begins]] = np.diff(np.append(begins, len(key)))
+    first = np.flatnonzero(counts)
+    return u, v, first, counts[first]
+
+
+def open_places(facets):
+    """The open edges of many facets (numpy) as places in their list of corners: 3 times the
+    facet plus the corner the edge starts at, lowest first."""
+    import numpy as np
+
+    f = np.asarray(facets, dtype=np.int64).reshape(-1, 3)
+    if not len(f):
+        return np.zeros(0, dtype=np.int64)
+    # Most meshes are closed, which needs no sorting: a number mixed out of each edge, added
+    # where a facet runs it one way and taken off where one runs it the other, comes to nothing.
+    n, left = np.uint64(int(f.max()) + 1), 0
+    for start in range(0, len(f), fast.BLOCK):
+        part = f[start : start + fast.BLOCK]
+        u, v = part.reshape(-1), part[:, (1, 2, 0)].reshape(-1)
+        h = np.minimum(u, v).astype(np.uint64) * n + np.maximum(u, v).astype(np.uint64)
+        h = (h ^ (h >> np.uint64(30))) * np.uint64(0xBF58476D1CE4E5B9)
+        h = (h ^ (h >> np.uint64(27))) * np.uint64(0x94D049BB133111EB)
+        h ^= h >> np.uint64(31)
+        left += int(h[u < v].sum()) - int(h[u > v].sum())
+    if left % (1 << 64) == 0 and not (f == f[:, (1, 2, 0)]).any():
+        return np.zeros(0, dtype=np.int64)
+    _u, _v, first, counts = _edge_counts(f)
+    return first[counts == 1]
 
 
 def _open_and_crowded(facets):
@@ -379,8 +437,8 @@ def _open_and_crowded(facets):
 
 def boundary_edges(facets):
     """The open edges (on one facet only) as (u, v) in that facet's winding."""
-    if len(facets) >= MANY_FACETS:
-        return _open_and_crowded(facets)[0]
+    if len(facets) >= MANY_FACETS or hasattr(facets, "dtype"):
+        return _open_and_crowded(facets)[0] if len(facets) else []
     count = {}
     directed = {}
     for a, b, c in facets:
@@ -499,20 +557,56 @@ def components(facets):
     return sorted(groups.values(), key=lambda g: (-len(g), g[0]))
 
 
+class PointList:
+    """A numpy array of points read, changed and added to one at a time as a list of tuples is (a
+    cut's or a patch's few hundred), without making a tuple of each of a million."""
+
+    def __init__(self, points):
+        self.base, self.more, self.changed = points, [], {}
+
+    def __len__(self):
+        return len(self.base) + len(self.more)
+
+    def __getitem__(self, i):
+        if i >= len(self.base):
+            return self.more[i - len(self.base)]
+        found = self.changed.get(i)
+        return tuple(self.base[i].tolist()) if found is None else found
+
+    def __setitem__(self, i, point):
+        if i >= len(self.base):
+            self.more[i - len(self.base)] = point
+        else:
+            self.changed[i] = point
+
+    def append(self, point):
+        self.more.append(point)
+
+    def array(self):
+        import numpy as np
+
+        out = np.vstack([self.base, np.array(self.more, dtype=float).reshape(-1, 3)])
+        for i, point in self.changed.items():
+            out[i] = point
+        return out
+
+
 def compact(points, facets):
-    """(points, facets) with the points no facet uses left out."""
-    if len(facets) >= MANY_FACETS:
+    """(points, facets) with the points no facet uses left out (numpy arrays in: arrays out)."""
+    arrays = hasattr(facets, "dtype")
+    if len(facets) >= MANY_FACETS or (arrays and len(facets)):
         import numpy as np
 
         f = np.asarray(facets, dtype=np.int64)
-        kept, first, back = np.unique(f.reshape(-1), return_index=True, return_inverse=True)
-        order = np.argsort(first, kind="stable")  # (in the order the facets use them)
-        place = np.empty(len(kept), dtype=np.int64)
-        place[order] = np.arange(len(kept))
-        return (
-            [points[i] for i in kept[order].tolist()],
-            list(map(tuple, place[back.reshape(-1)].reshape(-1, 3).tolist())),
-        )
+        corners = f.reshape(-1)
+        places = np.arange(len(corners))
+        place = np.empty(len(points), dtype=np.int64)
+        place[corners[::-1]] = places[::-1]  # (written last: where each point is used first)
+        kept = corners[place[corners] == places]  # in the order the facets use them
+        place[kept] = np.arange(len(kept))
+        if arrays:
+            return np.asarray(points)[kept], place[f]
+        return [points[i] for i in kept.tolist()], list(map(tuple, place[f].tolist()))
     used = {}
     new_points = []
     new_facets = []
@@ -538,18 +632,28 @@ def _good_facets(f):
         return right
     g = np.sort(f[right], axis=1)
     count = int(g.max()) + 1
+    if count <= 1 << 21:  # (the three corners in one number; no doubles most often)
+        line = (g[:, 0] << 42) | (g[:, 1] << 21) | g[:, 2]
+        order = fast.order_of(line)
+        line = line[order]
+        new = np.concatenate([[True], line[1:] != line[:-1]])
+        return right if new.all() else right[order[new]]
     _pairs, pair = np.unique(g[:, 0] * count + g[:, 1], return_inverse=True)
     _keys, first = np.unique(pair.reshape(-1) * count + g[:, 2], return_index=True)
     return right[first]
 
 
 def drop_degenerate(facets):
-    """Facets that use a point twice, and second copies of a facet, left out."""
-    if len(facets) >= MANY_FACETS:
+    """Facets that use a point twice, and second copies of a facet, left out (a numpy array in: an
+    array out)."""
+    arrays = hasattr(facets, "dtype")
+    if len(facets) >= MANY_FACETS or (arrays and len(facets)):
         import numpy as np
 
         f = np.asarray(facets, dtype=np.int64)
         kept = _good_facets(f)
+        if arrays:
+            return f[np.sort(kept)]
         if len(kept) == len(f) and isinstance(facets, list):
             return list(facets)
         return list(map(tuple, f[np.sort(kept)].tolist()))
@@ -568,6 +672,11 @@ def drop_degenerate(facets):
 
 def flip(facets, which=None):
     """Facets turned over (all, or the indices in `which`)."""
+    if hasattr(facets, "dtype"):
+        turned = facets.copy()
+        rows = slice(None) if which is None else which
+        turned[rows] = facets[rows][:, (0, 2, 1)]
+        return turned
     if which is None:
         return [(a, c, b) for a, b, c in facets]
     which = set(which)
@@ -1361,9 +1470,64 @@ def centroid_key(point, quantum):
     )
 
 
+def _find_many(points, facets, picks, quantum):
+    """find_facets of many facets (numpy; the indices as an array): the centres near the picks
+    written as one number each, x, y and z in 21 bits; None when the mesh is too far apart for
+    that. (Looking at the centre of each of a million faces in turn took 5 s.)"""
+    import numpy as np
+
+    f, p = np.asarray(facets, dtype=np.int64), np.asarray(points, dtype=float)
+    picks = np.asarray(picks, dtype=float).reshape(-1, 3)
+    low = np.floor(picks.min(axis=0) / quantum) - 3
+    if (np.ceil(picks.max(axis=0) / quantum) + 3 - low >= 1 << 21).any():
+        return None
+    centres = np.empty((len(f), 3))
+    near = np.empty(len(f), dtype=bool)
+
+    def block(first, last):
+        part = f[first:last]
+        at = centres[first:last]
+        at[:] = np.rint((p[part[:, 0]] + p[part[:, 1]] + p[part[:, 2]]) / 3.0 / quantum) - low
+        near[first:last] = ((at >= 0) & (at < 1 << 21)).all(axis=1)
+
+    fast._blocks(len(f), block)
+
+    def one(cells):
+        cells = cells.astype(np.int64)
+        return (cells[:, 0] << 42) | (cells[:, 1] << 21) | cells[:, 2]
+
+    asked = np.rint(picks / quantum) - low
+    wanted = one(asked)
+    # only faces with a centre in a picked cell or beside one can be meant
+    near = np.flatnonzero(near)
+    near = near[(centres[near] <= asked.max(axis=0) + 1).all(axis=1)]
+    table = one(centres[near])
+    order = fast.order_of(table)
+    table, near = table[order], near[order]
+    new = np.concatenate([[True], table[1:] != table[:-1]]) if len(table) else order
+    table, near = table[new], near[new]  # (of faces in one cell the first)
+    if not len(table):
+        return np.zeros(0, dtype=np.int64), len(picks)
+    found = np.full(len(picks), -1, dtype=np.int64)
+    beside = [(0, 0, 0)] + [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)]
+    for x, y, z in beside:
+        left = np.flatnonzero(found < 0)
+        if not len(left):
+            break
+        key = wanted[left] + (x << 42) + (y << 21) + z
+        at = np.minimum(np.searchsorted(table, key), len(table) - 1)
+        there = table[at] == key
+        found[left[there]] = near[at[there]]
+    return np.unique(found[found >= 0]), int(np.count_nonzero(found < 0))
+
+
 def find_facets(points, facets, picks, quantum):
     """The facets whose centres are the picked ones (each pick is a facet's centre, kept so
     the pick survives a change elsewhere in the mesh). Returns (indices, how many were lost)."""
+    if len(facets) >= MANY_FACETS and len(picks):
+        found = _find_many(points, facets, picks, quantum)
+        if found is not None:
+            return (found if hasattr(facets, "dtype") else (found[0].tolist(), found[1]))
     table = {}
     for index, facet in enumerate(facets):
         table.setdefault(centroid_key(centroid(points, facet), quantum), index)
@@ -1390,39 +1554,6 @@ def find_facets(points, facets, picks, quantum):
     return sorted(set(found)), lost
 
 
-def facets_near(points, facets, seed, radius, neighbours=None):
-    """The facets joined to `seed` (through shared edges) whose centres lie within `radius`
-    of the seed's centre: Fusion's paint brush on a mesh."""
-    if neighbours is None:
-        neighbours = facet_neighbours(facets)
-    centre = centroid(points, facets[seed])
-    r2 = radius * radius
-    found = {seed}
-    todo = [seed]
-    while todo:
-        f = todo.pop()
-        for g in neighbours[f]:
-            if g in found:
-                continue
-            c = centroid(points, facets[g])
-            d = sub(c, centre)
-            if dot(d, d) <= r2:
-                found.add(g)
-                todo.append(g)
-    return sorted(found)
-
-
-def facet_neighbours(facets):
-    """[[facets sharing an edge with facet i]]."""
-    found = [[] for _ in facets]
-    for owners in edge_facets(facets).values():
-        for f in owners:
-            for g in owners:
-                if f != g:
-                    found[f].append(g)
-    return found
-
-
 # ----------------------------------------------------------------------------- refinement
 def _split_facet(facet, edge, mid):
     """The two halves of a facet split at the point `mid` of its edge."""
@@ -1434,15 +1565,6 @@ def _split_facet(facet, edge, mid):
     return [(a, mid, c), (mid, b, c)]
 
 
-def _edges_round(facets, marks):
-    """edge_facets of the facets on the marked ones' edges only (a patch on a big body)."""
-    points = {p for f, m in zip(facets, marks) if m for p in f}
-    near = [i for i, (a, b, c) in enumerate(facets)
-            if (a in points) + (b in points) + (c in points) > 1]
-    found = edge_facets([facets[i] for i in near])
-    return {edge: [near[k] for k in on] for edge, on in found.items()}
-
-
 def split_long_edges(
     points, facets, max_length, max_facets=4000000, passes=24, tags=None, only=None
 ):
@@ -1452,6 +1574,14 @@ def split_long_edges(
     keep; `only`: facet indices whose edges may be split (an Erase and Fill patch; a split
     edge still splits the facet on its other side). Returns (points, facets, done), plus the
     new tags when `tags` is given."""
+    if len(facets) >= MANY_FACETS or hasattr(facets, "dtype"):
+        found = _split_many(points, facets, max_length, max_facets, passes, tags, only)
+        if not hasattr(facets, "dtype"):
+            points, facets, done, tags = found
+            points = list(map(tuple, points.tolist()))
+            facets = list(map(tuple, facets.tolist()))
+            found = points, facets, done, tags.tolist() if tags is not None else None
+        return found if tags is not None else found[:3]
     points = list(points)
     facets = [tuple(f) for f in facets]
     tags = list(tags) if tags is not None else None
@@ -1464,7 +1594,7 @@ def split_long_edges(
         raise MeshError("The edge length must be more than 0.")
     done = False
     for _round in range(passes):
-        owners = edge_facets(facets) if marks is None else _edges_round(facets, marks)
+        owners = edge_facets(facets)
         long_edges = []
         for (u, v), on in owners.items():
             if marks is not None and not any(marks[f] for f in on):
@@ -1491,14 +1621,6 @@ def split_long_edges(
             points.append(((pu[0] + pv[0]) / 2.0, (pu[1] + pv[1]) / 2.0, (pu[2] + pv[2]) / 2.0))
             for f in on:
                 busy[f] = (key, mid)
-        if marks is not None and 20 * len(busy) < len(facets):
-            # (a patch on a big body: only the split facets are replaced, from the last one on)
-            for index in sorted(busy, reverse=True):
-                facets[index : index + 1] = _split_facet(facets[index], *busy[index])
-                marks.insert(index, marks[index])
-                if tags is not None:
-                    tags.insert(index, tags[index])
-            continue
         out = []
         out_tags = [] if tags is not None else None
         out_marks = [] if marks is not None else None
@@ -1522,6 +1644,115 @@ def split_long_edges(
     return points, facets, done
 
 
+def _split_many(points, facets, max_length, max_facets, passes, tags, only):
+    """split_long_edges of many facets (numpy arrays back; tags None when not given): the same
+    splits in the same order. (One by one, the patch of an Erase and Fill on a mesh of a million
+    faces took 11 s.)"""
+    import numpy as np
+
+    limit2 = float(max_length) ** 2
+    if limit2 <= 0:
+        raise MeshError("The edge length must be more than 0.")
+    p = np.array(points, dtype=float).reshape(-1, 3)
+    f = np.array(facets, dtype=np.int64).reshape(-1, 3)
+    tags = None if tags is None else np.array(tags)
+    marks = None
+    if only is not None:
+        marks = np.zeros(len(f), dtype=bool)
+        marks[np.asarray(only, dtype=np.int64)] = True
+    done = False
+    for _round in range(passes):
+        if marks is None:
+            rows = np.arange(len(f))
+        else:  # the facets with an edge on a marked one
+            on = np.zeros(len(p), dtype=bool)
+            on[f[marks].reshape(-1)] = True
+            rows = np.flatnonzero(on[f].sum(axis=1) > 1)
+        g = f[rows]
+        u, v = g.reshape(-1), g[:, (1, 2, 0)].reshape(-1)
+        d = p[u] - p[v]
+        l2 = d[:, 0] * d[:, 0] + d[:, 1] * d[:, 1] + d[:, 2] * d[:, 2]
+        # (measured from the lower corner, as edge_facets names an edge: the same number)
+        side = np.flatnonzero(l2 > limit2)
+        key = np.minimum(u[side], v[side]) * len(p) + np.maximum(u[side], v[side])
+        order = fast.order_of(key)
+        side, key = side[order], key[order]
+        begin = np.flatnonzero(np.concatenate([[True], key[1:] != key[:-1]])) if len(key) else order
+        count = np.diff(np.append(begin, len(key)))
+        owner = rows[side // 3]
+        if marks is not None and len(begin):
+            wanted = np.logical_or.reduceat(marks[owner], begin)
+            begin, count = begin[wanted], count[wanted]
+        if not len(begin):
+            done = True
+            break
+        if len(f) >= max_facets:
+            break
+        # the longest first (of two as long the one with the higher corners), none that touches
+        # a facet split already
+        turn = np.lexsort((key[begin], l2[side[begin]]))[::-1]
+        begin, count = begin[turn], count[turn]
+        busy, chosen, owners = bytearray(len(f)), [], owner.tolist()
+        for at, (first, many) in enumerate(zip(begin.tolist(), count.tolist())):
+            if many == 2:
+                one, two = owners[first], owners[first + 1]
+                if busy[one] or busy[two]:
+                    continue
+                busy[one] = busy[two] = 1
+            else:
+                touched = owners[first : first + many]
+                if any(busy[t] for t in touched):
+                    continue
+                for t in touched:
+                    busy[t] = 1
+            chosen.append(at)
+        begin, count = begin[chosen], count[chosen]
+        edge = key[begin]
+        mids = len(p) + np.arange(len(edge))
+        p = np.vstack([p, (p[edge // len(p)] + p[edge % len(p)]) / 2.0])
+        # (each facet split: its place, the side it is split on, the new point)
+        ends = np.cumsum(count)
+        places = np.arange(ends[-1]) - np.repeat(ends - count, count) + np.repeat(begin, count)
+        split, corner, mid = owner[places], side[places] % 3, np.repeat(mids, count)
+        a, b, c = (f[split, (corner + k) % 3] for k in range(3))
+        twice = np.ones(len(f), dtype=np.int64)
+        twice[split] = 2
+        start = np.cumsum(twice) - twice
+        f = np.repeat(f, twice, axis=0)
+        f[start[split]] = np.column_stack([a, mid, c])
+        f[start[split] + 1] = np.column_stack([mid, b, c])
+        tags = None if tags is None else np.repeat(tags, twice)
+        marks = None if marks is None else np.repeat(marks, twice)
+    return p, f, done, tags
+
+
+def split_patch(points, facets, start, max_length):
+    """split_long_edges of the facets from `start` on (the patch of an Erase and Fill; numpy
+    arrays, arrays back) in a big mesh: only they and the facets beside them are looked at, the
+    rest stays as it is and where it is in the list. Returns (points, facets, the facet each was a
+    part of)."""
+    import numpy as np
+
+    patch = np.arange(start, len(facets))
+    on = np.zeros(len(points), dtype=bool)
+    on[facets[patch].reshape(-1)] = True
+    beside = np.flatnonzero(on[facets[:start]].sum(axis=1) > 1)
+    rows = np.concatenate([beside, patch])
+    ids, local = np.unique(facets[rows], return_inverse=True)
+    some, made, _done, origin = _split_many(
+        points[ids], local.reshape(-1, 3), max_length, 4000000, 24, rows,
+        np.arange(len(beside), len(rows)),
+    )
+    new = some[len(ids):]
+    to = np.concatenate([ids, len(points) + np.arange(len(new))])
+    rest = np.ones(len(facets), dtype=bool)
+    rest[rows] = False
+    out = np.vstack([facets[rest], to[made]])
+    place = np.concatenate([np.flatnonzero(rest), origin])
+    order = np.argsort(place, kind="stable")
+    return np.vstack([points, new]), out[order], place[order]
+
+
 # ----------------------------------------------------------------------------- welding
 def weld_open_edges(points, facets, tolerance):
     """Repair's stitch: points on open edges closer than `tolerance` become one, so cracks
@@ -1531,8 +1762,9 @@ def weld_open_edges(points, facets, tolerance):
     for u, v in boundary_edges(facets):
         on_edge.add(u)
         on_edge.add(v)
+    arrays = hasattr(facets, "dtype")
     if not on_edge or tolerance <= 0:
-        return list(facets), 0
+        return (facets if arrays else list(facets)), 0
     cell = float(tolerance)
     grid = {}
     for i in on_edge:
@@ -1564,7 +1796,14 @@ def weld_open_edges(points, facets, tolerance):
                     uf.union(i, j)
     merged = sum(1 for i in on_edge if uf.find(i) != i)
     if not merged:
-        return list(facets), 0
+        return (facets if arrays else list(facets)), 0
+    if arrays:
+        import numpy as np
+
+        to = np.arange(len(points))
+        some = list(on_edge)
+        to[some] = [uf.find(i) for i in some]
+        return drop_degenerate(to[facets]), merged
     remapped = [(uf.find(a), uf.find(b), uf.find(c)) for a, b, c in facets]
     return drop_degenerate(remapped), merged
 
@@ -1591,6 +1830,8 @@ def face_groups(points, facets, angle=ANGLE_THRESHOLD, min_size=MIN_GROUP_SIZE):
     count = len(facets)
     if count == 0:
         return []
+    if count >= MANY_FACETS:
+        return _face_groups_many(points, facets, angle, min_size)
     normals, areas = facet_normals_areas(points, facets)
     limit = math.cos(math.radians(clamp(float(angle), 0.0, 90.0)))
     owners = edge_facets(facets)
@@ -1646,7 +1887,109 @@ def face_groups(points, facets, angle=ANGLE_THRESHOLD, min_size=MIN_GROUP_SIZE):
     return [number[g] for g in groups]
 
 
+def _first_of_component(count, a, b):
+    """For each of `count` things the lowest number of those it is joined to by the pairs (a, b),
+    itself included (numpy)."""
+    import numpy as np
+
+    label = np.arange(count)
+    while len(a):
+        la, lb = label[a], label[b]
+        apart = la != lb
+        if not apart.any():
+            break
+        a, b, la, lb = a[apart], b[apart], la[apart], lb[apart]
+        low, high = np.minimum(la, lb), np.maximum(la, lb)
+        np.minimum.at(label, high, low)
+        while True:  # (each points at its component's first)
+            onward = label[label]
+            if np.array_equal(onward, label):
+                break
+            label = onward
+    return label
+
+
+def _face_groups_many(points, facets, angle, min_size):
+    """face_groups with numpy (a million faces: 11 s one by one). The same groups to the last
+    number, equal sizes and lengths included (later steps know their groups by number), so every
+    sum here runs in the order the one-by-one way takes."""
+    import numpy as np
+
+    def along(x, y):
+        return x[:, 0] * y[:, 0] + x[:, 1] * y[:, 1] + x[:, 2] * y[:, 2]
+
+    p = np.asarray(points, dtype=float).reshape(-1, 3)
+    f = np.asarray(facets, dtype=np.int64).reshape(-1, 3)
+    count = len(f)
+    normal = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])
+    size = np.sqrt(along(normal, normal))
+    areas = 0.5 * size
+    normal = np.where(size[:, None] > 1e-300, normal / np.maximum(size, 1e-300)[:, None], 0.0)
+    limit = math.cos(math.radians(clamp(float(angle), 0.0, 90.0)))
+    # (the edges as they are met first, as the one-by-one way sums them)
+    a, b, u, v = facet_pairs(f, len(p))
+    side = p[u] - p[v]
+    length_ = np.sqrt(along(side, side))
+    joined = along(normal[a], normal[b]) >= limit
+    groups = _first_of_component(count, a[joined], b[joined])
+    a, b, length_ = a[~joined], b[~joined], length_[~joined]
+    floor_area = clamp(float(min_size), 0.0, 1.0) * (sum(areas.tolist()) or 1.0)
+    for _round in range(64):
+        area = np.bincount(groups, areas, count)
+        there = np.bincount(groups, minlength=count) > 0
+        small = there & (area < floor_area)
+        if not small.any() or int(there.sum()) == 1:
+            break
+        ga, gb = groups[a], groups[b]
+        apart = ga != gb
+        ga, gb, shared = ga[apart], gb[apart], length_[apart]
+        one = np.column_stack([ga, gb]).reshape(-1)
+        other = np.column_stack([gb, ga]).reshape(-1)
+        shared = np.repeat(shared, 2)
+        on = small[one]
+        if not on.any():
+            break
+        both = one[on] * count + other[on]
+        pairs, met, back = np.unique(both, return_index=True, return_inverse=True)
+        lengths = np.bincount(back, shared[on], len(pairs))
+        one, other = pairs // count, pairs % count
+        # each small group's neighbour with the longest shared edge (then the bigger one, then
+        # the one met first)
+        best = np.lexsort((met, -area[other], -lengths, one))
+        first = np.concatenate([[True], one[best][1:] != one[best][:-1]])
+        begin = np.minimum.reduceat(met[best], np.flatnonzero(first))
+        one, other = one[best][first], other[best][first]
+        by_size = np.lexsort((begin, area[one]))
+        target, taken = {}, set()
+        for g, t in zip(one[by_size].tolist(), other[by_size].tolist()):
+            if g in target or g in taken:
+                continue
+            target[g] = t
+            taken.add(t)
+        if not target:
+            break
+        onto = np.arange(count)
+        onto[list(target)] = list(target.values())
+        groups = onto[groups]
+    numbers, back = np.unique(groups, return_inverse=True)
+    area = np.bincount(back, areas)
+    rank = np.empty(len(numbers), dtype=np.int64)
+    rank[np.lexsort((numbers, -area))] = np.arange(len(numbers))
+    return rank[back].tolist()
+
+
+def group_numbers(groups):
+    """The face group numbers in use, lowest first (numpy arrays too)."""
+    if hasattr(groups, "dtype"):
+        import numpy as np
+
+        return np.unique(groups).tolist()
+    return sorted(set(groups))
+
+
 def group_count(groups):
+    if hasattr(groups, "dtype"):
+        return len(group_numbers(groups))
     return len(set(groups)) if groups else 0
 
 
@@ -2040,12 +2383,14 @@ def exact_crossings(points, facets, grid, inside, rays):
     return found, normals
 
 
-def rebuild(points, facets, density, kind="Fast"):
+def rebuild(points, facets, density, kind="Fast", join=True):
     """Repair > Rebuild (and Remesh Uniform of a closed body): a new closed surface made from
     the cells inside the mesh. Fast: the surface between the cells (smoothed afterwards by
     the caller); Accurate: its points put where the old surface crosses; Preserve Sharp
     Edges: where the crossed faces' planes meet; Blocky: the cells' own squares. Returns
-    (points, facets); raises MeshError when nothing is inside."""
+    (points, facets); raises MeshError when nothing is inside. `join`: cells that touch in a way
+    that would leave the surface open are joined (Repair, where closed counts most); Remesh and
+    Reduce take smaller cells instead."""
     facets = drop_degenerate(facets)  # a doubled face would be crossed twice
     if not facets:
         raise MeshError("The body has no faces to rebuild from.")
@@ -2064,14 +2409,47 @@ def rebuild(points, facets, density, kind="Fast"):
             "No inside could be found: the mesh is a surface with no volume (or far too thin "
             "for this Density). Try a higher Density."
         )
-    if kind == "Blocky":
-        out = blocky_surface(inside, grid)
-    else:
-        crossings, normals = ({}, {})
-        if exact:
-            crossings, normals = exact_crossings(points, facets, grid, inside, rays)
-        out = dual_surface(inside, grid, crossings, normals, sharp=(kind == "Preserve Sharp Edges"))
-    return split_shared_edges(out[0], out[1], 1e-4 * rebuild_cell(size, density))
+    crossings, normals = ({}, {})
+    if exact:
+        crossings, normals = exact_crossings(points, facets, grid, inside, rays)
+
+    def surface(cells):
+        if kind == "Blocky":
+            out = blocky_surface(cells, grid)
+        else:
+            out = dual_surface(cells, grid, crossings, normals, kind == "Preserve Sharp Edges")
+        return split_shared_edges(out[0], out[1], 1e-4 * rebuild_cell(size, density))
+
+    made = surface(inside)
+    if join and any(open_and_non_manifold_edges(made[1])):
+        # (many cells touching along edges round one place, in a torn scan: parting them there
+        # left the body open. The cells between are filled instead: nothing touches so.)
+        made = surface(join_diagonal_cells(inside, grid))
+    return made
+
+
+def join_diagonal_cells(inside, grid):
+    """The cells with those added that part two inside cells touching only along an edge, until no
+    two do."""
+    import numpy as np
+
+    nx, ny, nz = grid.n
+    cells = np.frombuffer(bytes(inside), dtype=np.uint8).reshape(nz, ny, nx).astype(bool)
+    changed = True
+    while changed:
+        changed = False
+        for one, other in ((0, 1), (0, 2), (1, 2)):
+            view = np.moveaxis(cells, (one, other), (0, 1))  # (a view: writing goes to cells)
+            a, b, c, d = view[:-1, :-1], view[1:, :-1], view[:-1, 1:], view[1:, 1:]
+            first = a & d & ~b & ~c
+            if first.any():
+                b |= first
+                changed = True
+            second = b & c & ~a & ~d
+            if second.any():
+                a |= second
+                changed = True
+    return bytearray(cells.astype(np.uint8).tobytes())
 
 
 def split_shared_edges(points, facets, nudge):
@@ -2160,3 +2538,38 @@ def split_shared_edges(points, facets, nudge):
             for i in members:
                 facets[i] = tuple(copy if w == v else w for w in facets[i])
     return points, facets
+
+
+def without_flaps(facets):
+    """Which facets (an n x 3 array) stay once the flaps are off, as a mask; None when there are
+    none. A flap is two facets on the same three corners, one each way round, with an edge that
+    only the two of them have: it encloses nothing and hangs on the body. (Two facets back to
+    back in the wall between two bodies that touch have no such edge, and stay.)"""
+    import numpy as np
+
+    facets = np.asarray(facets, dtype=np.int64).reshape(-1, 3)
+    if not len(facets):
+        return None
+    big = int(facets.max()) + 1
+    low = np.sort(facets, axis=1)
+    keep = np.ones(len(facets), dtype=bool)
+    while True:
+        at = np.flatnonzero(keep)
+        order = at[np.lexsort((low[at, 2], low[at, 1], low[at, 0]))]
+        same = np.flatnonzero((low[order[1:]] == low[order[:-1]]).all(axis=1))
+        one, two = order[same], order[same + 1]
+        # the way round: of two facets on the same corners, one has a's successor before a
+        turned = facets[two, (np.argmax(facets[two] == facets[one, :1], axis=1) + 1) % 3]
+        opposite = turned != facets[one, 1]
+        one, two = one[opposite], two[opposite]
+        if not len(one):
+            break
+        ends = facets[at][:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+        code, uses = np.unique(ends.min(axis=1) * big + ends.max(axis=1), return_counts=True)
+        own = facets[one][:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+        own = uses[np.searchsorted(code, own.min(axis=1) * big + own.max(axis=1))].reshape(-1, 3)
+        flap = (own == 2).any(axis=1)
+        if not flap.any():
+            break
+        keep[one[flap]] = keep[two[flap]] = False
+    return None if keep.all() or not keep.any() else keep
