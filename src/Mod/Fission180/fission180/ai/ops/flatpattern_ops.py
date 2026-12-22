@@ -52,6 +52,7 @@ def op_sf_sm_convert(self, step):
 def op_sf_flat_pattern(self, step):
     from fission180 import flatpattern
 
+    self.work_in_the_solid("unfold")
     shape = self.body.Shape
     face = _one(shape, step["face"], "faces", step, "face")
     try:

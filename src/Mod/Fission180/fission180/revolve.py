@@ -866,7 +866,9 @@ def _save_meta(feature, meta):
 
 def _mark(obj, role):
     if ROLE not in obj.PropertiesList:
-        obj.addProperty("App::PropertyString", ROLE, "Fission180", "What Fission 180 made this for", 0)
+        obj.addProperty(
+            "App::PropertyString", ROLE, "Fission180", "What Fission 180 made this for", 0
+        )
         obj.setEditorMode(ROLE, 2)
     setattr(obj, ROLE, role)
     # Not a step of its own: the timeline shows only the revolve.
@@ -881,7 +883,9 @@ def is_helper(obj):
 
 def is_intersect(obj):
     return (
-        obj is not None and getattr(obj, "Fission180Type", "") == "Revolve" and obj.TypeId == FP_TYPE
+        obj is not None
+        and getattr(obj, "Fission180Type", "") == "Revolve"
+        and obj.TypeId == FP_TYPE
     )
 
 
@@ -1022,7 +1026,9 @@ def _hide(obj):
             pass
 
 
-def _binder(body, feature, sources, existing=None, role="RevolveProfile", label="profile"):
+def _binder(
+    body, feature, sources, existing=None, role="RevolveProfile", label="profile", like=None
+):
     """A hidden SubShapeBinder in `body`, just before `feature`, copying `sources`."""
     binder = existing
     if binder is None or binder.TypeId != "PartDesign::SubShapeBinder":
@@ -1038,8 +1044,7 @@ def _binder(body, feature, sources, existing=None, role="RevolveProfile", label=
         if sub:
             grouped[obj.Name][1].append(sub)
     support = [(grouped[n][0], tuple(grouped[n][1])) for n in order]
-    if list(binder.Support) != support:
-        binder.Support = support
+    extrude.copy_support(binder, body, support, again=role == "RevolveAxis", like=like)
     _hide(binder)
     return binder
 
@@ -1072,13 +1077,16 @@ class AxisLink:
         if obj.Source is None:
             raise RevolveError("The axis this revolve turns about is gone. Pick it again.")
         ref = (obj.Source, obj.SourceSub)
-        point, direction = axis_line(ref)
+        kept = extrude.FRAME in obj.PropertiesList
+        point, direction = axis_line(ref, local=kept)
         length = 100.0
         if is_sketch(obj.Source) and obj.SourceSub.startswith("Axis"):
             start, end = _sketch_axis_points(obj.Source, obj.SourceSub)
             length = max((end - start).Length, 1e-3)
         body = owner_body(obj)
         inverse = body.getGlobalPlacement().inverse() if body is not None else App.Placement()
+        if kept:  # (as the profile's copy: a part moved later does not bend this one)
+            inverse = getattr(obj, extrude.FRAME)
         a = inverse.multVec(point)
         d = inverse.Rotation.multVec(direction)
         obj.Shape = Part.LineSegment(a, a + d * length).toShape()
@@ -1282,7 +1290,14 @@ def _face_link(body, feature, picks, existing=None):
     return link
 
 
-def _axis_link(body, feature, axis, existing=None):
+def _axis_home(obj):
+    """(what holds the axis, where it stands): what axis_line(local=True) is seen from."""
+    if is_sketch(obj):
+        return extrude._container(obj)
+    return owner_body(obj), _body_placement(obj)
+
+
+def _axis_link(body, feature, axis, existing=None, like=None):
     """A hidden AxisLink in `body`, just before `feature`, following `axis`."""
     link = existing
     if link is None or not isinstance(getattr(link, "Proxy", None), AxisLink):
@@ -1291,10 +1306,14 @@ def _axis_link(body, feature, axis, existing=None):
         body.insertObject(link, feature, False)
         _mark(link, "RevolveAxis")
     link.Label = "%s axis" % feature.Label
+    if (link.Source, link.SourceSub) != tuple(axis) and extrude.FRAME_OF in link.PropertiesList:
+        setattr(link, extrude.FRAME_OF, "?")  # another axis: seen from where it is now
     if link.Source is not axis[0]:
         link.Source = axis[0]
     if link.SourceSub != axis[1]:
         link.SourceSub = axis[1]
+    home, stands = _axis_home(axis[0])
+    extrude._freeze_frame(link, body, home, stands, like)
     _hide(link)
     return link
 
@@ -1313,19 +1332,20 @@ def _local_axis(body, feature, axis, helpers, old):
         if role in mine and _body_placement(obj).isSame(body.getGlobalPlacement(), 1e-9):
             return (mine[role], "")
     existing = old.pop(0) if old else None
+    like = next((h for h in helpers if getattr(h, ROLE, "") == "RevolveProfile"), None)
     if sub.startswith("Edge") and not bent:
         # (a straight edge that is not a Line, a B-spline, takes the AxisLink below: FreeCAD's
         # Revolution and Groove turn only about a Line)
         if existing is not None and existing.TypeId != "PartDesign::SubShapeBinder":
             _delete(existing)
             existing = None
-        binder = _binder(body, feature, [axis], existing, role="RevolveAxis", label="axis")
+        binder = _binder(body, feature, [axis], existing, "RevolveAxis", "axis", like)
         helpers.append(binder)
         return (binder, "Edge1")
     if existing is not None and not isinstance(getattr(existing, "Proxy", None), AxisLink):
         _delete(existing)
         existing = None
-    link = _axis_link(body, feature, axis, existing)
+    link = _axis_link(body, feature, axis, existing, like)
     helpers.append(link)
     return (link, "Edge1")
 

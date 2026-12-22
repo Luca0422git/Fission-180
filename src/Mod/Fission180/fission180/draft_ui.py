@@ -472,7 +472,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         if self.plane_ref is None:
             return None
         try:
-            return drafting.pull_direction(self.plane_ref, self.flip.isChecked())
+            return drafting.pull_direction(self.plane_ref, self.flip.isChecked(), self.base)
         except drafting.DraftError:
             return None
 
@@ -534,13 +534,14 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         if self.active == "parting":
             return self._allow_parting(obj, short)
         if not short or drafting.is_plane_object(obj):
-            if not (drafting.is_plane_object(obj) and self._in_body(obj)):
+            if not drafting.is_plane_object(obj):
                 return False
             # A construction or origin plane is a pull direction: the Pull Direction box
             # takes it. In the Faces box a plane drawn in front of the part lets the click
             # through to the face behind it (selection_ui._behind_glyphs; known issue
             # "Construction geometry can be in the way": it became the pull direction). The
             # pull plane chosen stays shown selected (_sync).
+            # (another part's plane too, as Fusion: it was refused without a word)
             if self.active == "plane":
                 return True
             return bool(getattr(self, "_syncing", False)) and self._is_pull_plane(obj)
@@ -623,7 +624,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
                 if follow is not None:
                     self._follow(*follow)
             if not short:
-                if drafting.is_plane_object(obj) and self._in_body(obj):
+                if drafting.is_plane_object(obj):
                     changed = self._set_plane((obj, "")) or changed
             elif short.startswith("Face") and obj is self.base:
                 if self.active == "plane":
@@ -690,7 +691,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         pull = self._pull()
         if pull is None:
             return None
-        return modify_bodies.vector_between(pull, self.plane_ref[0], member.base)
+        return modify_bodies.vector_between(pull, self.base, member.base)
 
     def _add_member_face(self, obj, short):
         join = self._joinable(obj)
@@ -1007,8 +1008,8 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             placement = self.body.getGlobalPlacement() if self.body else App.Placement()
             shape = self.base.Shape
             diag = shape.BoundBox.DiagonalLength
-            pull = drafting.pull_direction(self.plane_ref, self.options["flip"])
-            point, _axis, _out = drafting.plane_frame(self.plane_ref)
+            pull = drafting.pull_direction(self.plane_ref, self.options["flip"], self.base)
+            point, _axis, _out = drafting.plane_frame(self.plane_ref, self.base)
             if not self.plane_ref[1]:
                 center = shape.BoundBox.Center
                 point = center - pull * (center - point).dot(pull)
@@ -1022,7 +1023,12 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             if not self.names():
                 return
             frame = drafting.handle_frame(
-                shape, self.plane_ref, self.names(), self.options, self._hinge_point(shape)
+                shape,
+                self.plane_ref,
+                self.names(),
+                self.options,
+                self._hinge_point(shape),
+                self.base,
             )
             if frame is None:
                 return
@@ -1137,7 +1143,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             self.show_status()
             return
         try:
-            drafting.check(self.base.Shape, self.plane_ref, names, self.options)
+            drafting.check(self.base.Shape, self.plane_ref, names, self.options, self.base)
         except drafting.DraftError as exc:
             reason = str(exc)
             # The handle may reach Draft's own 89.9 degree stop: a dragged / typed angle there
