@@ -108,10 +108,26 @@ PASS_FIELDS = {
         "The thread's major diameter less its minor diameter: twice how deep the tool cuts "
         "into the picked face",
     ),
-    "thread_passes": (
-        "Number of Passes",
+    "thread_passes": ("Number of Passes", "int", "Times round, each a little deeper"),
+    "thread_stepover": (
+        "Stepover",
+        "mm",
+        "How much deeper each pass goes than the one before. 0: every pass takes the same amount",
+    ),
+    "repeat_finish": (
+        "Repeat Finishing Pass",
+        "tick",
+        "Go round once more at full depth: takes off what a bending tool left",
+    ),
+    "multiple_threads": (
+        "Do Multiple Threads",
+        "tick",
+        "Several threads side by side: a nut moves further with each turn",
+    ),
+    "thread_starts": (
+        "Number of Threads",
         "int",
-        "Times round, each a little deeper and all taking the same amount",
+        "How many. Each turn climbs the pitch times this number",
     ),
 }
 LINK_FIELDS = {
@@ -163,6 +179,10 @@ PASSES = {
         "thread_pitch",
         "pitch_diameter_offset",
         "thread_passes",
+        "thread_stepover",
+        "repeat_finish",
+        "multiple_threads",
+        "thread_starts",
         "direction",
     ],
     "bore": ["tolerance", "direction", "pitch", "stock_to_leave", "radial_stock"],
@@ -215,6 +235,7 @@ NEEDS = {
     "axial_stock": "stock_to_leave",
     "break_through": "tip_through",
     "finishing_stepover": "finishing_passes",
+    "thread_starts": "multiple_threads",
 }
 
 
@@ -633,10 +654,15 @@ class OpPanel(panels.CamPanel):
                 self.activate(GEOMETRY)  # (its box went: the contour's takes the clicks)
         if self.kind == "thread":
             custom = self.value("thread") == thread_mill.CUSTOM
-            for key in ("thread_pitch", "pitch_diameter_offset"):
+            several = (self.value("thread_passes") or 1) > 1
+            for key, show in (
+                ("thread_pitch", custom),
+                ("pitch_diameter_offset", custom),
+                ("thread_stepover", several),
+            ):
                 label, widget = self.rows[key]
-                label.setVisible(custom)
-                widget.setVisible(custom)
+                label.setVisible(show)
+                widget.setVisible(show)
         if self.kind == "drill":
             cycle = self.value("cycle")
             for key, show in (

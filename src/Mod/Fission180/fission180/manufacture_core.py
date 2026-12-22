@@ -1448,6 +1448,10 @@ KIND_DEFAULTS = {
             "thread_pitch": 1.5,  # custom only
             "pitch_diameter_offset": 1.624,  # custom only: major less minor diameter
             "thread_passes": 1,
+            "thread_stepover": 0.0,  # 0: every pass takes the same amount
+            "repeat_finish": False,  # the last pass once more, for a thread that is not tight
+            "multiple_threads": False,
+            "thread_starts": 2,  # threads side by side: each turn climbs pitch x this
         },
         "heights": {
             "top": {"from": "hole_top", "offset": 0.0},
@@ -1868,6 +1872,14 @@ def value_problems(kind, options):
         and not 1 <= int(passes.get("thread_passes") or 0) <= thread_mill.MAX_PASSES
     ):
         out.append("The Number of Passes is between 1 and %d." % thread_mill.MAX_PASSES)
+    if kind == "thread" and float(passes.get("thread_stepover") or 0.0) < 0.0:
+        out.append("The Stepover cannot be less than 0.")
+    if (
+        kind == "thread"
+        and passes.get("multiple_threads")
+        and not 2 <= int(passes.get("thread_starts") or 0) <= thread_mill.MAX_STARTS
+    ):
+        out.append("The Number of Threads is between 2 and %d." % thread_mill.MAX_STARTS)
     if kind == "drill":
         cycle = passes.get("cycle")
         peck = passes.get("peck_depth")
@@ -1938,6 +1950,13 @@ def thread_cut(options, diameter, internal):
     try:
         width = float((options.get("tool") or {}).get("tip_width") or 0.0)
         return thread_mill.cut(options["passes"], diameter, internal, width)
+    except thread_mill.ThreadError as exc:
+        raise CamError(str(exc))
+
+
+def thread_depths(options, depth):
+    try:
+        return thread_mill.pass_depths(options["passes"], depth)
     except thread_mill.ThreadError as exc:
         raise CamError(str(exc))
 
@@ -2215,27 +2234,45 @@ def engine_plan(kind, options, env):
             inside = source.get("internal", True)
             size = float(source["diameter"])
             found = thread_cut(options, size, inside)
-            major, minor = thread_mill.freecad_diameters(size, found["depth"], inside)
-            part(
-                {
-                    "ThreadType": "CustomInternal" if inside else "CustomExternal",
-                    "ThreadOrientation": "LeftHand" if found["left"] else "RightHand",
-                    "MajorDiameter": major,
-                    "MinorDiameter": minor,
-                    "Pitch": found["pitch"],
-                    "TPI": 0,
-                    "Passes": int(passes["thread_passes"]),
-                    "Direction": "Climb" if climb else "Conventional",
-                    "LeadInOut": True,
-                },
-                source,
-            )
-            # (as bore: FreeCAD goes down beside the thread at rapid speed)
-            parts[-1]["feed_below"] = {
-                "z": h["feed"],
-                "plunge": float(speeds["plunge_feed"]),  # mm/min
-                "cut": float(speeds["cutting_feed"]),
-            }
+            starts = thread_mill.starts(passes)
+            count = int(passes["thread_passes"])
+            depths = thread_depths(options, found["depth"])
+            if count > 1 and not float(passes.get("thread_stepover") or 0.0):
+                # (passes of one amount each: FreeCAD's own rule, in one go)
+                rounds = [(count, found["depth"])] + [(1, d_) for d_ in depths[count:]]
+            else:
+                rounds = [(1, d_) for d_ in depths]
+            # several threads: hole by hole, each thread turned on from the one before it
+            singles = source.get("singles") if starts > 1 else None
+            for one in singles or [None]:
+                for start in range(starts if one else 1):
+                    for times, deep in rounds:
+                        major, minor = thread_mill.freecad_diameters(size, deep, inside)
+                        part(
+                            {
+                                "ThreadType": "CustomInternal" if inside else "CustomExternal",
+                                "ThreadOrientation": "LeftHand" if found["left"] else "RightHand",
+                                "MajorDiameter": major,
+                                "MinorDiameter": minor,
+                                "Pitch": found["pitch"] * starts,
+                                "TPI": 0,
+                                "Passes": times,
+                                "Direction": "Climb" if climb else "Conventional",
+                                "LeadInOut": True,
+                            },
+                            dict(source, base=one["base"]) if one else source,
+                        )
+                        # (as bore: FreeCAD goes down beside the thread at rapid speed)
+                        parts[-1]["feed_below"] = {
+                            "z": h["feed"],
+                            "plunge": float(speeds["plunge_feed"]),  # mm/min
+                            "cut": float(speeds["cutting_feed"]),
+                        }
+                        if start:
+                            parts[-1]["turned"] = {
+                                "center": list(one["center"]),
+                                "angle": 360.0 * start / starts,
+                            }
     elif kind in ("bore", "circular"):
         pitch = passes.get("pitch")
         pitch = float(pitch) if pitch is not None else stepdown(options)
@@ -2874,6 +2911,37 @@ def feeds_below(gcode, z, plunge, cut):
             feed = cut if sideways else plunge
             raw = "G1 F%.6f X%.6f Y%.6f Z%.6f" % (feed, pos[0], pos[1], pos[2])
             mode = "G1"
+        out.append(raw)
+    return "\n".join(out)
+
+
+def turn_path(gcode, center, angle):
+    """A toolpath (FreeCAD's G-code: G0 to G3, arcs in the XY plane) turned by `angle` degrees
+    round `center`: the second thread of a double one starts half a turn on."""
+    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    out = []
+    pos = [None, None]
+    for raw in str(gcode).splitlines():
+        for cmd, params, _n in iter_gcode(raw):
+            if cmd not in MOTION or not any(k in params for k in "XYIJ"):
+                break
+            pos = [params.get("X", pos[0]), params.get("Y", pos[1])]
+            if None in pos:
+                break
+            dx, dy = pos[0] - center[0], pos[1] - center[1]
+            words = [cmd]
+            words.append("X%.6f" % (center[0] + c * dx - s * dy))
+            words.append("Y%.6f" % (center[1] + s * dx + c * dy))
+            if "Z" in params:
+                words.append("Z%.6f" % params["Z"])
+            if cmd in ("G2", "G3"):
+                i, j = params.get("I", 0.0), params.get("J", 0.0)
+                words.append("I%.6f J%.6f" % (c * i - s * j, s * i + c * j))
+                if "K" in params:
+                    words.append("K%.6f" % params["K"])
+            if "F" in params:
+                words.append("F%.6f" % params["F"])
+            raw = " ".join(words)
         out.append(raw)
     return "\n".join(out)
 

@@ -91,7 +91,8 @@ OPTIONS_HELP = (
     "pass_angle, pass_extension, both_ways, chamfer_width, chamfer_tip_offset, cycle "
     "drilling | counterboring | chip_breaking | deep_drilling | reaming, peck_depth, dwell, "
     'tip_through, break_through, pitch; thread: thread auto | custom | "M10x1.5" | '
-    '"1/4-20 UNC", hand right | left, thread_passes, custom: thread_pitch, '
+    '"1/4-20 UNC", hand right | left, thread_passes, thread_stepover (mm; 0 = even), repeat_finish, '
+    "multiple_threads with thread_starts 2 - 8 (side by side), custom: thread_pitch, "
     "pitch_diameter_offset}; linking {lead_in, lead_out, lead_radius, "
     "lead_sweep (degrees), lead_linear (mm), entry_points [[x, y, z], ...] (2D Contour: where "
     "it starts), ramp "
