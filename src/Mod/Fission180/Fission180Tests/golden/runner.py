@@ -143,6 +143,16 @@ def there_and_back(builder):
     return problems
 
 
+def heights_in_mm(step):
+    """A milling step of a model for a design in inches: with the heights a design in mm starts
+    with (15 mm in all; one in inches starts with 0.75 in), as the model's numbers say."""
+    from fission180 import manufacture_core
+
+    given = step.get("options") or {}
+    start = manufacture_core.op_options(step["kind"], {})["heights"]
+    return dict(step, options=dict(given, heights=dict(start, **(given.get("heights") or {}))))
+
+
 INCH_SCHEMA = 3
 # models that name a rule after its thickness in mm ("Converted 1 mm": "0.039 in" there)
 MM_NAMES = ("sm_flat_moved_body",)
@@ -213,6 +223,8 @@ def run_model(model, fission180_build=False, inch=False):
                 # without "rules" builds with rules 1, as it always did: step_rules.py)
                 if "rules" in model and "rules" not in step:
                     step = dict(step, rules=model["rules"])
+                if inch and step["op"] == "cam_operation":
+                    step = heights_in_mm(step)
                 builder.run(step)
             result["steps"].append(
                 {"op": step["op"], "id": step.get("id"), "seconds": round(time.time() - t0, 4)}
