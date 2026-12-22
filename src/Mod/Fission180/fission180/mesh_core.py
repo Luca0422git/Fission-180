@@ -383,8 +383,8 @@ def _open_and_crowded(facets):
 
 def boundary_edges(facets):
     """The open edges (on one facet only) as (u, v) in that facet's winding."""
-    if len(facets) >= MANY_FACETS:
-        return _open_and_crowded(facets)[0]
+    if len(facets) >= MANY_FACETS or hasattr(facets, "dtype"):
+        return _open_and_crowded(facets)[0] if len(facets) else []
     count = {}
     directed = {}
     for a, b, c in facets:
@@ -503,9 +503,44 @@ def components(facets):
     return sorted(groups.values(), key=lambda g: (-len(g), g[0]))
 
 
+class PointList:
+    """A numpy array of points read, changed and added to one at a time as a list of tuples is (a
+    cut's or a patch's few hundred), without making a tuple of each of a million."""
+
+    def __init__(self, points):
+        self.base, self.more, self.changed = points, [], {}
+
+    def __len__(self):
+        return len(self.base) + len(self.more)
+
+    def __getitem__(self, i):
+        if i >= len(self.base):
+            return self.more[i - len(self.base)]
+        found = self.changed.get(i)
+        return tuple(self.base[i].tolist()) if found is None else found
+
+    def __setitem__(self, i, point):
+        if i >= len(self.base):
+            self.more[i - len(self.base)] = point
+        else:
+            self.changed[i] = point
+
+    def append(self, point):
+        self.more.append(point)
+
+    def array(self):
+        import numpy as np
+
+        out = np.vstack([self.base, np.array(self.more, dtype=float).reshape(-1, 3)])
+        for i, point in self.changed.items():
+            out[i] = point
+        return out
+
+
 def compact(points, facets):
-    """(points, facets) with the points no facet uses left out."""
-    if len(facets) >= MANY_FACETS:
+    """(points, facets) with the points no facet uses left out (numpy arrays in: arrays out)."""
+    arrays = hasattr(facets, "dtype")
+    if len(facets) >= MANY_FACETS or (arrays and len(facets)):
         import numpy as np
 
         f = np.asarray(facets, dtype=np.int64)
@@ -513,6 +548,8 @@ def compact(points, facets):
         order = np.argsort(first, kind="stable")  # (in the order the facets use them)
         place = np.empty(len(kept), dtype=np.int64)
         place[order] = np.arange(len(kept))
+        if arrays:
+            return np.asarray(points)[kept[order]], place[back.reshape(-1)].reshape(-1, 3)
         return (
             [points[i] for i in kept[order].tolist()],
             list(map(tuple, place[back.reshape(-1)].reshape(-1, 3).tolist())),
@@ -548,12 +585,16 @@ def _good_facets(f):
 
 
 def drop_degenerate(facets):
-    """Facets that use a point twice, and second copies of a facet, left out."""
-    if len(facets) >= MANY_FACETS:
+    """Facets that use a point twice, and second copies of a facet, left out (a numpy array in: an
+    array out)."""
+    arrays = hasattr(facets, "dtype")
+    if len(facets) >= MANY_FACETS or (arrays and len(facets)):
         import numpy as np
 
         f = np.asarray(facets, dtype=np.int64)
         kept = _good_facets(f)
+        if arrays:
+            return f[np.sort(kept)]
         if len(kept) == len(f) and isinstance(facets, list):
             return list(facets)
         return list(map(tuple, f[np.sort(kept)].tolist()))
@@ -1551,6 +1592,35 @@ def split_long_edges(
     return points, facets, done
 
 
+def split_patch(points, facets, start, max_length):
+    """split_long_edges of the facets from `start` on (the patch of an Erase and Fill; numpy
+    arrays, arrays back) in a big mesh: only they and the facets beside them are looked at, the
+    rest stays as it is and where it is in the list."""
+    import numpy as np
+
+    patch = np.arange(start, len(facets))
+    on = np.zeros(len(points), dtype=bool)
+    on[facets[patch].reshape(-1)] = True
+    beside = np.flatnonzero(on[facets[:start]].sum(axis=1) > 1)
+    rows = np.concatenate([beside, patch])
+    ids, local = np.unique(facets[rows], return_inverse=True)
+    some, made, _done, origin = split_long_edges(
+        list(map(tuple, points[ids].tolist())),
+        list(map(tuple, local.reshape(-1, 3).tolist())),
+        max_length,
+        only=range(len(beside), len(rows)),
+        tags=rows.tolist(),
+    )
+    new = np.array(some[len(ids):], dtype=float).reshape(-1, 3)
+    to = np.concatenate([ids, len(points) + np.arange(len(new))])
+    rest = np.ones(len(facets), dtype=bool)
+    rest[rows] = False
+    out = np.vstack([facets[rest], to[np.array(made, dtype=np.int64)]])
+    place = np.concatenate([np.flatnonzero(rest), np.array(origin, dtype=np.int64)])
+    order = np.argsort(place, kind="stable")
+    return np.vstack([points, new]), out[order]
+
+
 # ----------------------------------------------------------------------------- welding
 def weld_open_edges(points, facets, tolerance):
     """Repair's stitch: points on open edges closer than `tolerance` become one, so cracks
@@ -1560,8 +1630,9 @@ def weld_open_edges(points, facets, tolerance):
     for u, v in boundary_edges(facets):
         on_edge.add(u)
         on_edge.add(v)
+    arrays = hasattr(facets, "dtype")
     if not on_edge or tolerance <= 0:
-        return list(facets), 0
+        return (facets if arrays else list(facets)), 0
     cell = float(tolerance)
     grid = {}
     for i in on_edge:
@@ -1593,7 +1664,14 @@ def weld_open_edges(points, facets, tolerance):
                     uf.union(i, j)
     merged = sum(1 for i in on_edge if uf.find(i) != i)
     if not merged:
-        return list(facets), 0
+        return (facets if arrays else list(facets)), 0
+    if arrays:
+        import numpy as np
+
+        to = np.arange(len(points))
+        some = list(on_edge)
+        to[some] = [uf.find(i) for i in some]
+        return drop_degenerate(to[facets]), merged
     remapped = [(uf.find(a), uf.find(b), uf.find(c)) for a, b, c in facets]
     return drop_degenerate(remapped), merged
 

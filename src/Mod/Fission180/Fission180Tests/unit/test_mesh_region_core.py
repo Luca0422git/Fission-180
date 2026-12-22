@@ -94,11 +94,11 @@ class ReduceTest(RegionCase):
     def test_two_sides_keep_the_edge_between(self):
         # top and one wall: the edge between keeps its line but not its 9 middle corners. What is
         # left is an outline of 40 + 40 - 2 x 9 - 2 = 60 corners round both and one straight edge
-        # between two of them: 60 - 2 = 58 triangles at best; one corner of the edge may stay (merged
-        # into an end it would flatten a face against the rim there): 60
+        # between two of them: 60 - 2 = 58 triangles at best; a corner or two of the edge may stay (merged
+        # into an end it would flatten a face against the rim there): 60, 62
         both = self.top | (self.side == 1)
         q, g, tags = region.reduce_region(self.p, self.f, both, self.side, tolerance=0.01)
-        self.assertIn(int(((tags == 5) | (tags == 1)).sum()), (58, 60))
+        self.assertIn(int(((tags == 5) | (tags == 1)).sum()), (58, 60, 62))
         self.assertClosed(q, g)
         self.assertAlmostEqual(volume(q, g), 1000.0, places=6)
 
@@ -109,6 +109,42 @@ class ReduceTest(RegionCase):
         self.assertLess(len(g), 0.8 * len(f))
         self.assertClosed(q, g)
         self.assertAlmostEqual(volume(q, g) / volume(p, f), 1.0, delta=0.01)
+
+    def test_a_big_region_in_pieces(self):
+        # the same answers when the region is worked on in pieces side by side
+        p, f = ball(5)
+        side = (p[f].mean(axis=1)[:, 0] > 0).astype(int)
+        inside = p[f].mean(axis=1)[:, 2] > -5.0
+        size, region.TILE = region.TILE, 700
+        seen = []
+        try:
+            fine = region.reduce_region(p, f, inside, side, tolerance=0.02, progress=seen.append)
+            few = region.reduce_region(p, f, inside, side, target=600)
+            even = region.remesh_region(p, f, inside, side, edge=2.0, uniform=True)
+        finally:
+            region.TILE = size
+        for name, (q, g, tags) in (("fine", fine), ("few", few), ("even", even)):
+            with self.subTest(name):
+                self.assertClosed(q, g)
+                self.assertAlmostEqual(volume(q, g) / volume(p, f), 1.0, delta=0.012)
+                self.assertGreater(np.linalg.norm(q, axis=1).max(), 9.99)
+                self.assertLess(np.abs(np.linalg.norm(q, axis=1) - 10.0).max(), 0.35)
+        self.assertEqual(len(few[1]) - int((~inside).sum()), 600)
+        whole = region.reduce_region(p, f, inside, side, tolerance=0.02)
+        self.assertLess(abs(len(fine[1]) - len(whole[1])), 0.15 * len(whole[1]))
+        self.assertTrue(0.0 <= min(seen) and max(seen) <= 1.0 and len(seen) > 5)
+
+    def test_reduce_within_a_measured_distance(self):
+        p, f = ball(5)
+        inside = p[f].mean(axis=1)[:, 2] > 0
+        q, g, _tags = region.reduce_within(p, f, inside, tolerance=0.02)
+        made = q[g[int((~inside).sum()):]]
+        # flat faces between points on (or by) the ball: their middles lie inside it, at most the
+        # tolerance (and the 0.0024 mm the ball's own faces lie inside)
+        middles = np.linalg.norm(made.mean(axis=1), axis=1)
+        self.assertGreater(middles.min(), 10.0 - 0.02 - 0.004)
+        self.assertLess(np.linalg.norm(made.reshape(-1, 3), axis=1).max(), 10.02)
+        self.assertLess(len(made), 0.75 * inside.sum())
 
     def test_open_body_keeps_its_open_edge_straight(self):
         # the top gone: the wall's open edge may lose its middle corners, not its place

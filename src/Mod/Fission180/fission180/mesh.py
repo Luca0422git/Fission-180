@@ -306,7 +306,7 @@ def _analyze_big(mesh, info):
     edges with more than two faces only found (True)."""
     import numpy as np
 
-    solid = mesh.isSolid()
+    solid = is_closed(mesh)
     holes = 0
     if not solid:
         try:
@@ -475,7 +475,7 @@ def browser_note(obj):
         if cached is not None and cached[0] == stamp:
             return cached[1]
         note = None
-        solid = mesh.isSolid()
+        solid = is_closed(mesh)
         if not solid or mesh.hasNonManifolds() or mesh.countNonUniformOrientedFacets():
             import MeshPart
 
@@ -523,7 +523,7 @@ def _orient_outward(mesh):
     except Exception:
         pass
     try:
-        if mesh.isSolid():
+        if is_closed(mesh):
             _turn_outward(mesh)
     except Exception as exc:
         log("mesh: the faces could not be turned outward (%s)" % exc)
@@ -586,7 +586,7 @@ def _containers(parts, volumes=None):
                 or other.YMin > box.YMin or other.YMax < box.YMax
                 or other.ZMin > box.ZMin or other.ZMax < box.ZMax
                 or abs(volumes[j]) < abs(volumes[i])
-                or not parts[j].isSolid()
+                or not is_closed(parts[j])
             ):
                 continue
             if probe is None:
@@ -624,19 +624,21 @@ def lumps(mesh):
 
 def _fill_holes(mesh, max_area=0.0):
     """Close every hole; returns how many were filled."""
-    if mesh.isSolid():
+    if is_closed(mesh):
         return 0
-    before = len(core.boundary_loops(topology(mesh)[1]))
+    before = len(core.boundary_loops(_arrays(mesh)[1]))
     if not before:
         return 0
     try:
         mesh.fillupHoles(2**31 - 1, 0, float(max_area))
     except Exception as exc:
         log("hole filling stopped: %s" % exc)
-    after = len(core.boundary_loops(topology(mesh)[1]))
+    after = len(core.boundary_loops(_arrays(mesh)[1]))
     if after:
         # FreeCAD skips holes it cannot flatten (bent rims): close those one by one
-        points, facets = topology(mesh)
+        import numpy as np
+
+        points, facets = _arrays(mesh)
         extra = []
         for loop in core.boundary_loops(facets):
             try:
@@ -645,10 +647,12 @@ def _fill_holes(mesh, max_area=0.0):
                 continue
         if extra:
             mesh.clear()
-            rebuilt = from_topology(points, core.drop_degenerate(facets + extra))
+            facets = np.vstack([facets, np.array(extra, dtype=np.int64)])
+            rebuilt = from_topology(points, core.drop_degenerate(facets))
             mesh.addMesh(rebuilt)
             mesh.removeDuplicatedPoints()
-    return before - len(core.boundary_loops(topology(mesh)[1]))
+        after = len(core.boundary_loops(_arrays(mesh)[1]))
+    return before - after
 
 
 TINY_SHELL = 0.01  # of the body's size: a loose piece smaller than this is a left-over
@@ -670,7 +674,7 @@ def _remove_tiny_shells(mesh):
     def left_over(part):
         if part.CountFacets > limit:
             return False
-        return part.BoundBox.DiagonalLength <= TINY_SHELL * size or not part.isSolid()
+        return part.BoundBox.DiagonalLength <= TINY_SHELL * size or not is_closed(part)
 
     keep = [p for p in parts if not left_over(p)]
     if len(keep) == len(parts) or not keep:
@@ -707,7 +711,7 @@ def _drop_inner_shells(mesh):
     parts = mesh.getSeparateComponents()
     if len(parts) < 2:
         return 0
-    closed = [p for p in parts if p.isSolid()]
+    closed = [p for p in parts if is_closed(p)]
     keep = []
     dropped = 0
     for part in parts:
@@ -790,8 +794,8 @@ def repair_mesh(
             work.removeDuplicatedPoints()
             work.removeDuplicatedFacets()
             merged = 0
-            if not work.isSolid():  # (else it has no open edge)
-                points, facets = topology(work)
+            if not is_closed(work):  # (else it has no open edge)
+                points, facets = _arrays(work)
                 near = 1e-4 * max(size_of(work), 1.0)
                 welded, merged = core.weld_open_edges(points, facets, near)
                 if merged:
@@ -843,7 +847,7 @@ def reduce_mesh(
     wanted = core.reduce_target_count(count, target, proportion, face_count)
     if wanted is None:
         work = _reduce_within(mesh, float(tolerance))
-    elif reduce_type == "Uniform" and mesh.isSolid():
+    elif reduce_type == "Uniform" and is_closed(mesh):
         edge = math.sqrt(work.Area / (0.4330127018922193 * wanted))
         work = _uniform_checked(mesh, edge, sharp=True) or mesh.copy()
         if work.CountFacets > wanted:
@@ -947,11 +951,32 @@ def _arrays(mesh):
     )
 
 
+def is_closed(mesh):
+    """mesh.isSolid(): whether no edge is open. (Asked of a big mesh through _bms, which has each
+    face's neighbours: 0.15 s for a million faces, where isSolid sorts every edge, 1.5 s.)"""
+    if mesh.CountFacets > FAST_READ:
+        raw = _bms(mesh)
+        if raw is not None:
+            return bool((raw[1][:, 3:] != 0xFFFFFFFF).all())
+    return mesh.isSolid()
+
+
 def _arrays_by_file(mesh):
     """_arrays through FreeCAD's own mesh format (BMS: its points and faces as they lie in
     memory, the same single precision numbers): 0.1 s for a million faces, where Topology
     makes a Python object of every point and face (1 s, and 250 MB for a moment). None when
     it cannot be done (Topology is used then)."""
+    import numpy as np
+
+    raw = _bms(mesh) if mesh.Placement.isIdentity() else None  # (Topology has it built in)
+    if raw is None:
+        return None
+    return raw[0].astype(float), raw[1][:, :3].astype(np.int64)
+
+
+def _bms(mesh):
+    """(points (n, 3), facets (m, 6): three corners, the three neighbours) of a FreeCAD mesh as it
+    writes them itself, or None."""
     import os
     import tempfile
 
@@ -959,8 +984,6 @@ def _arrays_by_file(mesh):
 
     path = None
     try:
-        if not mesh.Placement.isIdentity():
-            return None  # (Topology has it built in, the file has not)
         handle, path = tempfile.mkstemp(prefix="fission180-", suffix=".bms")
         os.close(handle)
         mesh.write(path)
@@ -970,9 +993,8 @@ def _arrays_by_file(mesh):
         n, m = (int(x) for x in np.frombuffer(raw, "<u4", 2, 264))
         if magic != 0xA0B0C0D0 or n != mesh.CountPoints or m != mesh.CountFacets:
             return None
-        points = np.frombuffer(raw, "<f4", 3 * n, 272).reshape(-1, 3).astype(float)
-        facets = np.frombuffer(raw, "<u4", 6 * m, 272 + 12 * n).reshape(-1, 6)[:, :3]
-        return points, facets.astype(np.int64)
+        points = np.frombuffer(raw, "<f4", 3 * n, 272).reshape(-1, 3)
+        return points, np.frombuffer(raw, "<u4", 6 * m, 272 + 12 * n).reshape(-1, 6)
     except Exception as exc:
         log("mesh: read the slow way (%s)" % exc)
         return None
@@ -1070,7 +1092,7 @@ def _uniform_checked(mesh, edge, sharp=False):
             work = _uniform_surface(mesh, edge * part, sharp=sharp)
         except MeshError:
             continue
-        if work.isSolid() and abs(volume(work) - want) <= 0.1 * want:
+        if is_closed(work) and abs(volume(work) - want) <= 0.1 * want:
             return work
     log("mesh: even faces do not hold this body's thin walls")
     return None
@@ -1100,7 +1122,7 @@ def remesh_mesh(
     wanted = max(8, core.remesh_face_count(mesh.Area, edge))
     if wanted > 4000000:
         raise MeshError("That Density would make %d faces: use a lower Density." % wanted)
-    closed = mesh.isSolid()
+    closed = is_closed(mesh)
     if version >= 2 and closed:
         mesh = outward(mesh)  # (an inside-out ball came back 14 times as big)
     work = None
@@ -1146,7 +1168,7 @@ def _onto_surface(original, work, edge, closed):
     if closed:
         moved = core.keep_volume(moved, faces, signed_volume(original), as_array=True)
     result = from_topology(moved, faces)
-    if closed and not result.isSolid():
+    if closed and not is_closed(result):
         return work  # (never a broken body: as FreeCAD made it)
     return result
 
@@ -1188,7 +1210,6 @@ def reduce_groups(
     """Reduce of the chosen face groups only: Proportion and Face Count count their faces; the
     faces of the other groups and the line between stay exactly as they are. Returns (mesh,
     face groups, info)."""
-    from . import mesh_distance_core as distance
     from . import mesh_region_core as region
 
     inside = _picked_faces(groups, chosen)
@@ -1204,20 +1225,7 @@ def reduce_groups(
         if wanted is not None:
             return region.reduce_region(points, facets, inside, groups, target=wanted,
                                         uniform=reduce_type == "Uniform", progress=report)
-        surface = distance.Surface(points[facets[inside]], limit)
-        corners = points[np.unique(facets[inside])]
-        corners = corners[:: max(1, len(corners) // 20000)]
-        rest = len(facets) - count
-        aim = limit
-        for _try in range(REDUCE_STEPS):
-            result = region.reduce_region(points, facets, inside, groups, tolerance=aim,
-                                          progress=report)
-            tris = result[0][result[1][rest:]]
-            if not (surface.strays(tris.reshape(-1, 3)) or surface.strays(tris.mean(axis=1))
-                    or distance.Surface(tris, limit).strays(corners)):
-                return result
-            aim *= 0.6
-        return points, facets, np.asarray(groups)
+        return region.reduce_within(points, facets, inside, groups, limit, report)
 
     import numpy as np
 
@@ -1267,7 +1275,7 @@ def remesh_groups(
 def _region_mesh(before, points, facets, tags):
     """(FreeCAD mesh, face groups as a list) of a region changed; a closed body stays closed."""
     result = from_topology(points, facets)
-    if result.CountFacets != len(facets) or (before.isSolid() and not result.isSolid()):
+    if result.CountFacets != len(facets) or (is_closed(before) and not is_closed(result)):
         raise MeshError(
             "The picked face groups could not be changed without opening the body: Repair it "
             "first, or pick bigger face groups."
@@ -1342,7 +1350,7 @@ def shell_mesh(mesh, thickness):
     thickness = float(thickness)
     if thickness <= 0:
         raise MeshError("The wall must be thicker than 0 mm.")
-    if not mesh.isSolid():
+    if not is_closed(mesh):
         raise MeshError("Shell needs a closed body: Repair it first (PREPARE > Repair).")
     box = mesh.BoundBox
     smallest = min(box.XLength, box.YLength, box.ZLength)
@@ -1369,7 +1377,7 @@ def shell_mesh(mesh, thickness):
             )
         inner = _without_empty_parts(from_topology(*untangled))
         inner_points, inner_facets = _arrays(inner)
-        if not inner.isSolid() or not inner.CountFacets:
+        if not is_closed(inner) or not inner.CountFacets:
             raise MeshError("A %.2f mm wall is too thick for this body." % thickness)
     inside = core.signed_volume(inner_points, inner_facets)
     if inside <= 0 or inside >= core.signed_volume(points, facets):
@@ -1420,7 +1428,7 @@ def plane_cut_mesh(mesh, origin, normal, cut_type="Trim", fill=core.DEFAULT_FILL
     Returns (kept mesh, other half or None, face groups or None). An inside-out body is cut
     as if it faced out and turned back after (the cut's fill faced the other way than the
     rest)."""
-    if cut_type != "Split Faces" and mesh.isSolid():
+    if cut_type != "Split Faces" and is_closed(mesh):
         facing = outward(mesh)
         if facing is not mesh:
             kept, other, groups = plane_cut_mesh(facing, origin, normal, cut_type, fill, flip)
@@ -1468,7 +1476,7 @@ def plane_cut_mesh(mesh, origin, normal, cut_type="Trim", fill=core.DEFAULT_FILL
         merged, groups = _join_halves(kept, other, size_of(mesh))
         return merged, None, groups
     if fill != "No Fill":
-        closed = mesh.isSolid()
+        closed = is_closed(mesh)
         kept = _capped(kept, origin, normal, fill, closed)
         if cut_type == "Split Body":
             other = _capped(other, origin, core.scale(normal, -1.0), fill, closed)
@@ -1520,8 +1528,7 @@ def _trim(points, facets, side):
     out = np.concatenate([facets[whole], np.array(pieces, dtype=np.int64).reshape(-1, 3)])
     order = np.argsort(np.concatenate([np.flatnonzero(whole), np.array(places, dtype=np.int64)]),
                        kind="stable")
-    out = list(map(tuple, out[order].tolist()))
-    return from_topology(*core.compact(out_points, core.drop_degenerate(out)))
+    return from_topology(*core.compact(np.array(out_points), core.drop_degenerate(out[order])))
 
 
 def _capped(half, origin, normal, fill, closed):
@@ -1530,10 +1537,10 @@ def _capped(half, origin, normal, fill, closed):
     Minimal way, which closes it (said in the log)."""
     work = half.copy()
     _cap(work, origin, normal, fill)
-    if fill == "Uniform" and closed and not work.isSolid():
+    if fill == "Uniform" and closed and not is_closed(work):
         again = half.copy()
         _cap(again, origin, normal, "Minimal")
-        if again.isSolid():
+        if is_closed(again):
             # (a net: no known cut needs it; said loudly so a test notices it being used)
             warn("Plane Cut: the Uniform fill left the cut open; filled the Minimal way")
             CUT_STATE["minimal_fallbacks"] += 1
@@ -1568,11 +1575,14 @@ def _cap(mesh, origin, normal, fill):
     """Close the open edges a cut left on the plane (origin, normal: pointing out of `mesh`):
     Minimal uses only the cut's own points, Uniform adds even triangles inside. Islands and
     holes in the cut (a hollow part) are kept apart."""
-    points, facets = topology(mesh)
+    import numpy as np
+
+    base, facets = _arrays(mesh)
     loops = core.boundary_loops(facets)
     if not loops:
         return
-    size = max(core.diagonal(points), 1e-9)
+    points = core.PointList(base)
+    size = max(float(np.linalg.norm(base.max(axis=0) - base.min(axis=0))), 1e-9)
     tol = 1e-5 * size
     on_plane = []
     for loop in loops:
@@ -1642,7 +1652,8 @@ def _cap(mesh, origin, normal, fill):
             facets = _split_open_edges(points, facets, on_plane, extra, origin, u, v, tol)
         new_facets += _orient(cap, points, normal)
     mesh.clear()
-    mesh.addMesh(from_topology(*core.compact(points, core.drop_degenerate(facets + new_facets))))
+    facets = np.vstack([facets, np.array(new_facets, dtype=np.int64).reshape(-1, 3)])
+    mesh.addMesh(from_topology(*core.compact(points.array(), core.drop_degenerate(facets))))
     mesh.removeDuplicatedPoints()
 
 
@@ -1675,18 +1686,26 @@ def _split_open_edges(points, facets, loops, extra, origin, u, v, tol):
     for seg, entries in hits.items():
         a, b = edges[seg]
         by_edge[(a, b)] = [extra[i][1] for _t, i in entries]
-    out = []
-    for facet in facets:
-        a, b, c = facet
-        done = False
+    import numpy as np
+
+    cut = np.zeros(int(facets.max()) + 1, dtype=bool)
+    cut[[i for edge in by_edge for i in edge]] = True
+    out, rows = [], []
+    for row in np.flatnonzero(cut[facets].sum(axis=1) > 1).tolist():
+        facet = a, b, c = tuple(facets[row].tolist())
         for u_, v_ in ((a, b), (b, c), (c, a)):
             if (u_, v_) in by_edge:
-                out += core.fan_split(facet, (u_, v_), by_edge[(u_, v_)])
-                done = True
+                fan = core.fan_split(facet, (u_, v_), by_edge[(u_, v_)])
+                out += fan
+                rows += [row] * len(fan)
                 break
-        if not done:
-            out.append(facet)
-    return out
+    if not out:
+        return facets
+    # (each fan where its facet was)
+    rest = np.ones(len(facets), dtype=bool)
+    rest[rows] = False
+    place = np.concatenate([np.flatnonzero(rest), rows])
+    return np.vstack([facets[rest], np.array(out, dtype=np.int64)])[np.argsort(place, kind="stable")]
 
 
 def _triangulate_region(polys, fill, spacing):
@@ -1812,7 +1831,7 @@ def combine_meshes(target, tools, operation="Join"):
         if operation == "Merge":
             result.addMesh(tool)
             continue
-        if not result.isSolid() or not tool.isSolid():
+        if not is_closed(result) or not is_closed(tool):
             raise MeshError(
                 "%s needs closed bodies: Repair them first (or use Merge, which keeps them as "
                 "they are)." % operation
@@ -1913,7 +1932,7 @@ def _corefined(target, tool, operation):
         except Exception:
             pass
     result = _from_triangles(points, facets)
-    if len(facets) and not result.isSolid():
+    if len(facets) and not is_closed(result):
         log("mesh %s: the exact co-refinement's result did not close in FreeCAD" % operation)
         return None
     log(
@@ -1936,9 +1955,9 @@ def _from_triangles(points, facets):
     vectors = [App.Vector(*p) for p in points.tolist()]
     tris = [tuple(f) for f in facets.tolist()]
     result = Mesh.Mesh((vectors, tris))
-    if result.CountFacets != len(tris) or not result.isSolid():
+    if result.CountFacets != len(tris) or not is_closed(result):
         loose = Mesh.Mesh([[vectors[i] for i in t] for t in tris])
-        if loose.CountFacets == len(tris) and loose.isSolid():
+        if loose.CountFacets == len(tris) and is_closed(loose):
             return loose
     return result
 # Touching bodies are combined as solids (OpenCASCADE, exact) instead: 1.2 s for 1,850 faces
@@ -2066,7 +2085,7 @@ def _mesh_core_boolean(target, tool, operation, overlap=True):
             continue
         # (a Join of two closed bodies is never empty: nothing back is a failure too)
         if (result.CountFacets == 0 and operation != "Join") or (
-            result.CountFacets and result.isSolid()
+            result.CountFacets and is_closed(result)
         ):
             # A closed result as if nothing was done (Cut = the body uncut, Intersect empty,
             # Join = both volumes added) while the bodies' boxes meet is taken only when another
@@ -2195,7 +2214,7 @@ def _exact_boolean(target, tool, operation, why):
         # (as triangles, not as a topology: a topology loses the facets at an edge that two
         # bodies only touch along, a box resting on its edge)
         result = Mesh.Mesh([[points[i] for i in t] for t in triangles])
-        if not result.isSolid():
+        if not is_closed(result):
             raise MeshError(
                 "%s: %s, and combining them as solids gave a body with holes. Move one body "
                 "slightly, or use Merge." % (operation, why)
@@ -2223,7 +2242,7 @@ def _reordered(mesh, k):
 
 
 def _picked_indices(mesh, picks):
-    points, facets = topology(mesh)
+    points, facets = _arrays(mesh)
     quantum = max(1e-6 * size_of(mesh), 1e-9)
     found, lost = core.find_facets(points, facets, [tuple(p) for p in picks], quantum)
     return points, facets, found, lost
@@ -2238,8 +2257,11 @@ def _without_picked(mesh, picks):
         raise MeshError("The picked faces are no longer on the body: pick them again.")
     if len(found) >= len(facets):
         raise MeshError("That is every face of the body: use Delete on the body instead.")
-    gone = set(found)
-    return points, [f for i, f in enumerate(facets) if i not in gone], facets, lost
+    import numpy as np
+
+    keep = np.ones(len(facets), dtype=bool)
+    keep[found] = False
+    return points, facets[keep], facets, lost
 
 
 def delete_faces_mesh(mesh, picks):
@@ -2256,23 +2278,22 @@ def erase_fill_mesh(mesh, picks, fill="Uniform", density=core.ERASE_DENSITY):
     # (rim_loops: also where faces round the gap were turned over and disagree on winding)
     before = {tuple(sorted(loop)) for loop in edit_core.rim_loops(facets)}
     loops = [loop for loop in edit_core.rim_loops(kept) if tuple(sorted(loop)) not in before]
-    patch = []
+    import numpy as np
+
+    patch, corners = [], core.PointList(points)
     for loop in loops:
         try:
-            patch += core.fill_loop(points, loop)
+            patch += core.fill_loop(corners, loop)
         except MeshError:
             continue
     if not patch:
         raise MeshError("The erased area could not be filled: pick a smaller area.")
     start = len(kept)
-    joined = kept + patch
+    joined = np.vstack([kept, np.array(patch, dtype=np.int64)])
     if fill == "Uniform":
-        areas = [core.facet_area(points, f) for f in kept] or [1.0]
-        mean = sum(areas) / len(areas)
+        mean = _volume_and_area(points, kept)[1] / len(kept)
         edge = math.sqrt(core.erase_fill_area(mean, density) / 0.4330127018922193)
-        points, joined, _done = core.split_long_edges(
-            points, joined, edge, only=range(start, len(joined))
-        )
+        points, joined = core.split_patch(points, joined, start, edge)
     result = from_topology(*core.compact(points, core.drop_degenerate(joined)))
     _orient_outward(result)
     return result, lost

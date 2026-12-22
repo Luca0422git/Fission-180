@@ -89,8 +89,6 @@ class Region:
             normal = _normals(self.p, self.f)
             normal /= np.maximum(np.linalg.norm(normal, axis=1), 1e-300)[:, None]
             seam[two] |= _dot(normal[one], normal[other]) < math.cos(math.radians(sharp_angle))
-        self.seams = keys[seam]
-        self._n0 = n
         degree = np.bincount(a[seam], minlength=n) + np.bincount(b[seam], minlength=n)
         self.kind[degree > 0] = SEAM
         self.kind[(degree > 0) & (degree != 2)] = LOCKED
@@ -104,6 +102,7 @@ class Region:
         self.kind[b[crowded]] = LOCKED
         self.kind[rim] = LOCKED
         self.seam_pairs = np.column_stack([a[seam], b[seam]])
+        self.q = None  # the corners' quadrics, kept from one merge_edges to the next (in_tiles)
 
     def _lock_turns(self, a, b, angle=40.0):
         """Seam corners where the line turns more than `angle` degrees are locked."""
@@ -245,7 +244,7 @@ def _independent(rank, a, b, n, u, v, passes=4):
 
 
 def merge_edges(region, target=0, tolerance=None, uniform=False, shorter=None, longest=None,
-                progress=None):
+                progress=None, keep_q=False):
     """Merge edges until the region has `target` faces, or no merge stays within `tolerance` (mm,
     each merged corner from the planes it stands for, on average). `uniform`: the shortest edge first instead
     of the flattest place. `shorter`: only edges below this length, none made longer than
@@ -253,10 +252,11 @@ def merge_edges(region, target=0, tolerance=None, uniform=False, shorter=None, l
     p, kind = region.p, region.kind
     n = len(p)
     f, tags = region.f, region.tags
-    q = _quadrics(region, weighted=tolerance is None)
+    q = region.q if region.q is not None else _quadrics(region, weighted=tolerance is None)
     seams = region.seam_keys()
     outer_id = region.outer_id
     refused = np.zeros(0, dtype=np.int64)
+    shuffle = np.random.default_rng(1)  # (the same every time)
     began = len(f)
     stale = 0
     while len(f) > max(target, 4):
@@ -308,7 +308,12 @@ def merge_edges(region, target=0, tolerance=None, uniform=False, shorter=None, l
         order = np.argpartition(cost, take - 1)[:take] if take < len(at) else np.arange(len(at))
         order = order[np.argsort(cost[order], kind="stable")]
         at, stay, go, place, qq = at[order], stay[order], go[order], place[order], qq[order]
-        won = np.flatnonzero(_independent(np.arange(len(at)), stay, go, n, u, v))[:need]
+        # (in turn by cost, loosely: strictly, the few lowest places kept every edge round them
+        # waiting, 4 merges in 100 edges a round)
+        turn = np.empty(len(at), dtype=np.int64)
+        loose = np.arange(len(at)) + shuffle.random(len(at)) * 0.5 * len(at)
+        turn[np.argsort(loose)] = np.arange(len(at))
+        won = np.flatnonzero(_independent(turn, stay, go, n, u, v))[:need]
         good = _allowed(p, f, n, u, v, stay[won], go[won], place[won], count[at[won]], longest)
         bad = keys[at[won[~good]]]
         if len(bad):
@@ -341,6 +346,7 @@ def merge_edges(region, target=0, tolerance=None, uniform=False, shorter=None, l
             progress(min(1.0, (began - len(f)) / max(1.0, began - max(target, 4))))
     region.f, region.tags = f, tags
     region.p, region.kind, region.outer_id = p, kind, outer_id
+    region.q = q if keep_q else None
     region.seam_pairs = np.column_stack([seams // n, seams % n])
     _drop_unused(region)
     return region
@@ -394,8 +400,90 @@ def _drop_unused(region):
     region.f = compact.reshape(-1, 3)
     region.p, region.kind = region.p[used], region.kind[used]
     region.outer_id = region.outer_id[used]
+    if region.q is not None:
+        region.q = region.q[used]
     pairs = to[region.seam_pairs] if len(region.seam_pairs) else np.zeros((0, 2), np.int64)
     region.seam_pairs = pairs[(pairs >= 0).all(axis=1)] if len(pairs) else pairs
+
+
+# ----------------------------------------------------------------------------- big regions
+TILE = 30000  # faces: about what a processor core keeps at hand
+
+
+def _tiles(region, size):
+    """The region's faces parted into pieces of at most `size` that lie together."""
+    middle = region.p[region.f].mean(axis=1)
+    todo, done = [np.arange(len(region.f))], []
+    while todo:
+        faces = todo.pop()
+        if len(faces) <= size:
+            done.append(faces)
+            continue
+        here = middle[faces]
+        axis = int(np.argmax(here.max(axis=0) - here.min(axis=0)))
+        half = len(faces) // 2
+        order = np.argpartition(here[:, axis], half)
+        todo += [faces[order[:half]], faces[order[half:]]]
+    return done
+
+
+def in_tiles(region, work, progress=None, share=0.9):
+    """`work(tile, part)` on pieces of a big region one after another, each a Region of its own with
+    the corners it shares with others held (part: its faces out of the region's). The whole region
+    is left for the caller to go over once more, for the lines between the pieces: by then it is a
+    small one. A piece fits in a processor core's own memory: twice as fast. (Several at a time
+    were no faster: numpy's small steps wait for each other.)"""
+    parts = _tiles(region, TILE)
+    n = len(region.p)
+    uses = np.zeros(n, dtype=np.int64)
+    for faces in parts:
+        uses[np.unique(region.f[faces])] += 1
+    seams = region.seam_keys()
+    done = [0]
+
+    def one(faces):
+        tile = Region.__new__(Region)
+        ids, local = np.unique(region.f[faces], return_inverse=True)
+        tile.f, tile.tags = local.reshape(-1, 3), region.tags[faces]
+        tile.p, tile.outer_id = region.p[ids].copy(), ids
+        tile.kind = np.where(uses[ids] > 1, LOCKED, region.kind[ids]).astype(np.int8)
+        tile.q = None if region.q is None else region.q[ids].copy()
+        keys = edges_of(region.f[faces], n)[0]
+        keys = keys[np.isin(keys, seams)]
+        tile.seam_pairs = np.searchsorted(ids, np.column_stack([keys // n, keys % n]))
+        work(tile, len(faces) / len(region.f))
+        done[0] += len(faces)
+        if progress is not None:
+            progress(share * done[0] / len(region.f))
+        return tile
+
+    if progress is not None:
+        progress(0.0)
+    tiles = [one(faces) for faces in parts]
+    points, kinds, ids, faces, tags, pairs = [region.p.copy()], [region.kind], [region.outer_id], [], [], []
+    q = None if region.q is None else region.q.copy()
+    count = n
+    for tile in tiles:
+        to = tile.outer_id.copy()
+        fresh = to < 0
+        to[fresh] = count + np.arange(int(fresh.sum()))
+        count += int(fresh.sum())
+        old = ~fresh & (tile.kind != LOCKED)
+        points[0][to[old]] = tile.p[old]
+        points.append(tile.p[fresh])
+        kinds.append(tile.kind[fresh])
+        ids.append(np.full(int(fresh.sum()), -1, dtype=np.int64))
+        faces.append(to[tile.f])
+        tags.append(tile.tags)
+        pairs.append(to[tile.seam_pairs].reshape(-1, 2))
+        if q is not None:
+            # (a held corner may have taken in others from more than one piece)
+            q[to] += tile.q - region.q[to]
+    region.p, region.kind, region.outer_id = np.vstack(points), np.concatenate(kinds), np.concatenate(ids)
+    region.f, region.tags, region.q = np.vstack(faces), np.concatenate(tags), q
+    region.seam_pairs = np.unique(np.sort(np.vstack(pairs), axis=1), axis=0)
+    _drop_unused(region)
+    return region
 
 
 # ----------------------------------------------------------------------------- Remesh
@@ -626,6 +714,10 @@ def onto(region, points, surface, reach):
 
 def even_faces(region, edge, surface, rounds=5, progress=None):
     """Remesh Uniform: every edge about `edge` long."""
+    if len(region.f) > 2 * TILE:
+        # (a mesh much finer than wanted: the short edges first, piece by piece)
+        in_tiles(region, lambda tile, part: merge_edges(
+            tile, shorter=edge * 0.8, longest=edge * 4.0 / 3.0), progress, 0.5)
     for turn in range(rounds):
         split_edges(region, edge * 4.0 / 3.0)
         merge_edges(region, shorter=edge * 0.8, longest=edge * 4.0 / 3.0)
@@ -679,11 +771,78 @@ def reduce_region(points, facets, inside, tags=None, target=None, tolerance=None
     """Reduce of the faces `inside`: to `target` faces, or within `tolerance` mm. Returns (points,
     facets, tags) of the whole body."""
     region = Region(points, facets, inside, tags)
+    count = len(region.f)
+    big, rest = count > 2 * TILE, progress
+    if big and progress is not None:
+        def rest(done):
+            progress(0.7 + 0.3 * done)
     if tolerance is not None:
-        merge_edges(region, tolerance=tolerance, progress=progress)
+        if big:
+            region.q = _quadrics(region, weighted=False)
+            in_tiles(region, lambda tile, part: merge_edges(
+                tile, tolerance=tolerance, keep_q=True), progress, 0.7)
+        merge_edges(region, tolerance=tolerance, progress=rest)
     else:
-        merge_edges(region, target=int(target), uniform=uniform, progress=progress)
+        target = int(target)
+        # (far down: the pieces part of the way, evenly, and the rest where it is flattest)
+        if big and 3 * target < count:
+            region.q = _quadrics(region, weighted=True)
+            in_tiles(region, lambda tile, part: merge_edges(
+                tile, target=int(2.5 * target * part), uniform=uniform, keep_q=True), progress, 0.7)
+        elif big:
+            rest = progress
+        merge_edges(region, target=target, uniform=uniform, progress=rest)
     return region.result()
+
+
+TRIES = 8  # at most, for a tolerance that is held (reduce_within)
+
+
+def reduce_within(points, facets, inside, tags=None, tolerance=0.05, progress=None):
+    """Reduce of the faces `inside`, and measured: the new faces' corners and middles lie within
+    `tolerance` mm of the old surface and the old corners within it of the new one. How near the
+    merges must stay for that is found on a small piece first (a sixth of the time on a big
+    region: each miss was the whole region again)."""
+    from . import mesh_distance_core as distance
+
+    points = np.asarray(points, dtype=float).reshape(-1, 3)
+    facets = np.asarray(facets, dtype=np.int64).reshape(-1, 3)
+    inside = np.asarray(inside, dtype=bool)
+    rest = int((~inside).sum())
+
+    def holds(old, result, outside):
+        tris = result[0][result[1][outside:]]
+        corners = points[np.unique(facets[old])]
+        corners = corners[:: max(1, len(corners) // 20000)]
+        return not (old_surface.strays(tris.reshape(-1, 3)) or old_surface.strays(tris.mean(axis=1))
+                    or distance.Surface(tris, tolerance).strays(corners))
+
+    aim = tolerance
+    picked = np.flatnonzero(inside)
+    if len(picked) > 2 * TILE:
+        whole = Region(points, facets, inside)
+        pieces = _tiles(whole, TILE // 3)
+        # (the region's own faces keep their order in it)
+        for piece in (pieces[0], pieces[len(pieces) // 2]):
+            some = np.zeros(len(facets), dtype=bool)
+            some[picked[piece]] = True
+            old_surface = distance.Surface(points[facets[some]], tolerance)
+            for _ in range(TRIES):
+                if progress is not None:
+                    progress(0.0)
+                small = facets[some]
+                result = reduce_region(points, small, np.ones(len(small), bool), tolerance=aim)
+                if holds(some, result, 0):
+                    break
+                aim *= 0.7
+    old_surface = distance.Surface(points[facets[inside]], tolerance)
+    for _ in range(TRIES):
+        result = reduce_region(points, facets, inside, tags, tolerance=aim, progress=progress)
+        if holds(inside, result, rest):
+            return result
+        aim *= 0.7
+    tags = np.zeros(len(facets), np.int64) if tags is None else np.asarray(tags, np.int64)
+    return points, facets, tags
 
 
 def remesh_region(points, facets, inside, tags=None, edge=1.0, uniform=False, smooth_rounds=0,

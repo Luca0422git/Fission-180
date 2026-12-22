@@ -111,7 +111,8 @@ def check_groups():
     step = mesh.new_step(doc, "MeshReduce", groups)
     step.Groups = [_group_on(groups, 10.0)]
     doc.recompute()
-    _print(step.Mesh.CountFacets == 1038 and abs(step.Mesh.BoundBox.ZMax - 10.0) < 1e-3,
+    # (turned, the flat top is flat to a mesh's own numbers only: a corner or two more may stay)
+    _print(1038 <= step.Mesh.CountFacets <= 1042 and abs(step.Mesh.BoundBox.ZMax - 10.0) < 1e-3,
            "in a moved component: %d faces, %s" % (step.Mesh.CountFacets, mesh.problem(step)))
     App.closeDocument(doc.Name)
 
