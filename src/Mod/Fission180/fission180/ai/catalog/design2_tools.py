@@ -869,6 +869,8 @@ COVERAGE = {
         "Center of Mass": "center_of_mass",
         "Display Component Colors": "component_colors (on)",
         "Component Color Swatch": "component_colors (swatch)",
+        "Display Mesh Face Groups": "no tool: only how mesh bodies look in the window; "
+        "inspect_mesh (detail groups) lists the face groups",
         "Properties": "physical_properties",
     },
     "insert": {

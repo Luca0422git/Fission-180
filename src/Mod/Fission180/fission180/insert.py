@@ -230,9 +230,9 @@ def _read_here(path, ext):
     FreeCAD reads it (also a file this reader cannot make sense of)."""
     if ext == ".stl":
         return None
-    import FreeCAD as App
     import Mesh
 
+    from . import mesh as mesh_steps
     from . import mesh_files_core
 
     try:
@@ -246,8 +246,7 @@ def _read_here(path, ext):
             points, facets = mesh_files_core.read_obj(path)
         if not len(facets):
             return None
-        mesh = Mesh.Mesh(([App.Vector(*p) for p in points.tolist()],
-                          list(map(tuple, facets.tolist()))))
+        mesh = mesh_steps.from_topology(points, facets)
         if mesh.CountFacets == len(facets):
             return mesh
         # (a list of points and facets drops the facets at an edge more than two share)

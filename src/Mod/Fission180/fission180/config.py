@@ -186,6 +186,7 @@ SHORTCUTS = {
     "Fission180_Cut": "Ctrl+X",
     "Fission180_Paste": "Ctrl+V",
     "Fission180_ComponentColors": "Shift+N",  # Fusion: Display Component Colors
+    "Fission180_MeshShowFaceGroups": "Shift+F",  # Fusion: Display Mesh Face Groups
     "Fission180_ViewportsToggle": "Shift+1",  # Fusion: Shift+! switches Multiple Views
 }
 

@@ -253,6 +253,14 @@ INSPECT = group(
             "component_colors",
             toggle="component_colors_ui:swatch_on",
         ),
+        item(
+            "Display Mesh Face Groups",
+            "Fission180_MeshShowFaceGroups",
+            "mesh_face_groups",
+            "Shift+F",
+            note="The face groups of mesh bodies in colours of their own, or not.",
+            toggle="mesh_groups_ui:groups_shown",
+        ),
         item(  # owner: looks (wave 7); Fusion: right-click a component or a body
             "Properties",
             "Fission180_Properties",
@@ -985,6 +993,44 @@ MESH_MODIFY = group(
             note="Rebuild a closed (watertight) body from a broken mesh (Repair > Rebuild).",
         ),
     ],
+)
+# DIRECT MESH EDITING, the contextual tab while Direct Edit is open (mesh_direct_ui)
+MESH_DIRECT_PREPARE = group(
+    "md_prepare", "PREPARE", ["Create Face Group"],
+    [item("Create Face Group", "Fission180_MeshDirectGroup", "mesh_create_group",
+          note="The picked faces become one face group.")],
+)
+MESH_DIRECT_MODIFY = group(
+    "md_modify", "MODIFY", ["Move", "Erase And Fill", "Delete"],
+    [
+        item("Move", "Fission180_MeshDirectMove", "move",
+             note="Move or turn the picked faces with arrows and turn handles."),
+        item("Erase And Fill", "Fission180_MeshDirectEraseFill", "mesh_erase_fill",
+             note="The picked faces go and the gap is closed."),
+        item("Delete", "Fission180_MeshDirectDelete", "mesh_delete_faces",
+             note="The picked faces go, the hole stays open."),
+        item("Smooth", "Fission180_MeshDirectSmooth", "mesh_smooth",
+             note="The picked faces smoothed; their rim stays."),
+        item("Reverse Normal", "Fission180_MeshDirectReverse", "mesh_reverse_normal",
+             note="The picked faces turned over."),
+    ],
+)
+MESH_DIRECT_SELECT = group(
+    "md_select", "SELECT", ["Expand To Face Group"],
+    [
+        item("Grow", "Fission180_MeshDirectGrow", "select", note="Shift+Up"),
+        item("Shrink", "Fission180_MeshDirectShrink", "select", note="Shift+Down"),
+        item("Invert", "Fission180_MeshDirectInvert", "select", note="Alt+N"),
+        item("Expand To Face Group", "Fission180_MeshDirectExpandGroups", "mesh_face_groups",
+             note="Alt+G"),
+        item("Expand To Connected", "Fission180_MeshDirectExpandConnected", "select", note="Alt+C"),
+        item("Clear Selection", "Fission180_MeshDirectClear", "select"),
+    ],
+)
+MESH_DIRECT_FINISH = group(
+    "md_finish", "FINISH DIRECT EDITING", ["Finish Direct Editing"],
+    [item("Finish Direct Editing", "Fission180_MeshDirectFinish", "finish_sketch",
+          note="Keep the edits as one step in the timeline.")],
 )
 MESH_CONVERT = group(
     "m_convert",
@@ -2046,6 +2092,12 @@ TABS = [
             DRAWING_TABLES,
             DRAWING_EXPORT,
         ],
+    },
+    {
+        "id": "mesh_direct",
+        "title": "DIRECT MESH EDITING",
+        "contextual": True,
+        "groups": [MESH_DIRECT_PREPARE, MESH_DIRECT_MODIFY, MESH_DIRECT_SELECT, MESH_DIRECT_FINISH],
     },
     {
         "id": "flat_pattern",
