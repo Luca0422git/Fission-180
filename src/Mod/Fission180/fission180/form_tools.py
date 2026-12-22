@@ -322,7 +322,8 @@ def missing():
 
 
 _LOADED = {"done": False}
-NOT_TOOLS = ("_ui.py", "_view.py", "_pick.py")
+NOT_TOOLS = ("_ui.py", "_view.py", "_pick.py", "_edit.py", "_mouse.py", "_look.py", "_visit.py", "_draft.py",
+             "_standin.py", "_outside.py", "_tools.py")  # fmt: skip
 
 
 def load(warn=None):

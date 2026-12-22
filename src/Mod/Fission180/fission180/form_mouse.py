@@ -35,6 +35,7 @@ class Mouse(QtCore.QObject):
     def __init__(self, session):
         super().__init__()
         self.session, self.press, self._skip_release = session, None, False
+        self.modifiers = QtCore.Qt.NoModifier
         self.gl = taskui.view_widget()
         self.gl.installEventFilter(self)
         self.keys = _Keys(session)
@@ -74,6 +75,15 @@ class Mouse(QtCore.QObject):
     def _pixel(self, pos):
         ratio = self.gl.devicePixelRatioF()
         return (pos.x() * ratio, (self.gl.height() - pos.y()) * ratio)
+
+    def on_handle(self, pos):
+        """A handle is under the pointer. The dialog's own are asked first: a manipulator made this
+        moment is not in the list of shown handles before its first poll, and the press on it would
+        be a pick."""
+        ask = getattr(self.session.panel, "on_handle", None)
+        return bool(ask is not None and ask(self._pixel(pos))) or bool(
+            selection_ui._handle_under(self.gl, pos)
+        )
 
     def under(self, pos, kinds=None):
         """What is under the pointer: (kind, one) or None."""
@@ -126,9 +136,10 @@ class Mouse(QtCore.QObject):
 
     def _pressed(self, event):
         pos = QtCore.QPointF(event.position())
+        self.modifiers = event.modifiers()  # (Edit Form: Alt held as a handle is taken)
         self._drop()
         self._skip_release = False
-        if not self._ours() or selection_ui._handle_under(self.gl, pos):
+        if not self._ours() or self.on_handle(pos):
             return False
         session, panel = self.session, self.session.panel
         if panel is not None:
@@ -160,7 +171,7 @@ class Mouse(QtCore.QObject):
             taker = getattr(self.session.panel, "handles", None)
             if taker is not None and taker.moved(*self.ray(pos)):
                 return False
-            if selection_ui._handle_under(self.gl, pos):
+            if self.on_handle(pos):
                 found = None
             else:
                 found = self.under(pos)
@@ -221,7 +232,7 @@ class Mouse(QtCore.QObject):
         if not self._ours():
             return False
         pos = QtCore.QPointF(event.position())
-        if selection_ui._handle_under(self.gl, pos):
+        if self.on_handle(pos):
             return False
         session, found = self.session, self.under(pos)
         if found is None:
@@ -286,10 +297,11 @@ class _Keys(QtCore.QObject):
         for (wanted, k), name in KEYS.items():
             if mods == wanted and key == k:
                 return "spread", name
-        if session.panel is None and not mods:
+        editing = hasattr(session.panel, "edit")  # (Edit Form: Del works inside it)
+        if (session.panel is None or editing) and not mods:
             if key == QtCore.Qt.Key_Delete and "Delete" in form_tools.TOOLS:
                 return "delete", None
-            if key == QtCore.Qt.Key_Escape and any(session.picks.values()):
+            if not editing and key == QtCore.Qt.Key_Escape and any(session.picks.values()):
                 return "clear", None
         return None
 
@@ -309,9 +321,11 @@ class _Keys(QtCore.QObject):
                 session.clear()
             elif name == "delete":
                 tool = form_tools.TOOLS["Delete"]
-                boxes = {tool.needs[0].name: session.picks} if len(tool.needs) == 1 else session.picks
+                panel = session.panel
+                picks = panel.picks() if panel is not None else session.picks
+                boxes = {tool.needs[0].name: picks} if len(tool.needs) == 1 else picks
                 cage, after = tool(session.cage, boxes, None, session.context())
-                session.edit("Delete", cage, after)
+                (session if panel is None else panel).edit("Delete", cage, after)
         except form_cage.FormError as exc:
             commands.tell(str(exc))
         except Exception as exc:
