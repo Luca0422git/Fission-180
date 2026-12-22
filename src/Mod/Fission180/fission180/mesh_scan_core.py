@@ -22,6 +22,7 @@ HOPS = 14  # triangles: how far a surface may take in triangles beside it
 FACING = 0.25  # (cosine) a triangle facing further away than this is not on the surface
 SURE = 0.45  # a round surface fits within this share of the tolerance, typically
 FEW = 40  # triangles: a leftover this small joins the face beside it
+SURE_ROUND = 0.9  # the same for a whole hole or post
 ROUNDS = 8
 
 
@@ -65,22 +66,25 @@ def turn(model, X):
 
 
 def simplest(X, N, C, tol, kinds=("plane", "cylinder", "cone", "sphere")):
-    """The first kind of surface that holds the points well (its model), or None."""
+    """The first kind of surface that holds the points well (its model), or None. Up to 3 in
+    10 of them may lie off it: a scan's 2 mm hole flares at both rims."""
     for kind in kinds:
-        model = fc.fit(kind, X, N, C)
-        if model is None:
-            continue
-        d = np.abs(model.distance(X))
-        # (a few points of a neighbour are among them: judged by the most, fitted again)
-        near = d <= 2.0 * tol
-        if near.mean() < 0.8:
-            continue
-        if not near.all():
+        near = np.ones(len(X), bool)
+        for _round in range(8):
             model = fc.fit(kind, X[near], N, C)
             if model is None:
-                continue
-            d = np.abs(model.distance(X[near]))
-        if math.sqrt(float(np.mean(d**2))) <= SURE * tol:
+                break
+            d = np.abs(model.distance(X))
+            new = d <= max(2.5 * float(np.median(d)), 0.5 * tol)
+            if (new == near).all():
+                break
+            near = new
+        if model is None or near.mean() < 0.7:
+            continue
+        # (a small hole's own noise cannot be cleaned off: its triangles turn too much from one
+        # to the next. All the way round a cylinder, points no further off than noise are sure)
+        round_ = kind == "cylinder" and turn(model, X[near]) > 0.95
+        if math.sqrt(float(np.mean(d[near] ** 2))) <= (SURE_ROUND if round_ else SURE) * tol:
             return model
     return None
 
@@ -184,6 +188,10 @@ def sharpened(m, region, models, tol, tick=None):
             out[r] = dict(info, model=model, sense=_sense(m, model, own))
     mine = np.where(given == names[label], label, len(out))
     out = fc.tidy(m, mine, out + [None], tol)[:-1]
+    # (once more with the rounds given away: only now do the faces touch each other)
+    fc._square(m, label, out, tol)
+    _touching(m, label, mine, out, tol)
+    fc._tangent(m, label, out, tol)
     P = moved(m, label, out)
     info = {"area": float(m.area[~keep].sum())}
     info["radius"], info["length"] = rounds(m, label, out, f, g, a, b, 2.0 * tol)
@@ -192,6 +200,66 @@ def sharpened(m, region, models, tol, tick=None):
         for r, one in enumerate(out)
     )
     return P, label, out, info
+
+
+def _touching(m, label, mine, models, tol):
+    """A rounded corner between two flat faces touches both: its radius alone is fitted then.
+    (A quarter of a turn, a few triangles high, tells radius and place badly: 5.7 and 0.15 mm
+    off a face for a corner of 6.)"""
+    near = fc._neighbour_regions(m, label)
+    for r, info in enumerate(models):
+        one = info["model"]
+        facets = np.flatnonzero(mine == r)
+        if one.kind != "cylinder" or not len(facets):
+            continue
+        X = _points(m, facets)
+        if turn(one, X) > 0.6:
+            continue
+        found = []
+        for q in sorted(near.get(r, ())):
+            other = models[q]["model"]
+            if other.kind != "plane" or abs(float(one.axis @ other.normal_)) > 1e-6:
+                continue
+            off = float((one.center - other.point) @ other.normal_)
+            gap = abs(abs(off) - one.radius)
+            if gap <= 4.0 * tol:
+                found.append((gap, q, other, 1.0 if off >= 0 else -1.0))
+        found.sort(key=lambda x: x[:2])
+        pair = next(
+            (
+                (a, b)
+                for i, a in enumerate(found)
+                for b in found[i + 1 :]
+                if abs(float(a[2].normal_ @ b[2].normal_)) < 0.94
+            ),
+            None,
+        )
+        if pair is None:
+            continue
+        # the axis at the radius from both: a straight line of places, one for each radius
+        rows = np.array([pair[0][2].normal_, pair[1][2].normal_, one.axis])
+        at = np.linalg.solve(
+            rows,
+            [
+                float(pair[0][2].normal_ @ pair[0][2].point),
+                float(pair[1][2].normal_ @ pair[1][2].point),
+                float(one.axis @ one.center),
+            ],
+        )
+        way = np.linalg.solve(rows, [pair[0][3], pair[1][3], 0.0])
+
+        def off_by(radius):
+            new = fc.Cylinder(at + radius * way, one.axis, radius)
+            return float(np.median(np.abs(new.distance(X)))), new
+
+        low, high = 0.6 * one.radius, 1.6 * one.radius
+        for _round in range(4):
+            tries = np.linspace(low, high, 25)
+            k = int(np.argmin([off_by(t)[0] for t in tries]))
+            low, high = tries[max(k - 1, 0)], tries[min(k + 1, 24)]
+        off, new = off_by(0.5 * (low + high))
+        if off <= max(SURE * tol, 1.3 * float(np.median(np.abs(one.distance(X))))):
+            models[r] = dict(info, model=new)
 
 
 def rounds(m, label, models, f, g, a, b, least):

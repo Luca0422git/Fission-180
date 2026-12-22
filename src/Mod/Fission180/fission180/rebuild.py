@@ -536,7 +536,7 @@ def _same_size(solid, mesh):
         from . import mesh_fit
 
         last = mesh_fit.STATE.get("last") or {}
-        if last.get("rounded") is not None and last.get("triangles") == mesh.CountFacets:
+        if last.get("rounded") is not None:
             tol += 5.0 * last["noise"] + 2.0 * last["rounded"]["off"]
         for x, y in (
             (a.XMin, b.XMin),

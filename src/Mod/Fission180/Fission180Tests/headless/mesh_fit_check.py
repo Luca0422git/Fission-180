@@ -395,6 +395,35 @@ def a_noisy_bracket_scan():
 
 
 @case
+def a_fine_scan_with_rounded_edges():
+    """Triangles of 0.5 mm with 0.05 mm of noise (each tilted by 10 degrees), 2 mm holes, edges
+    rounded by 1 mm: cleaned, its big faces and holes found, the small rounds left sharp and
+    said. (Before: refused, or minutes and then triangles.)"""
+    from fission180 import insert
+
+    from . import scan_samples
+
+    mesh = scan_samples.bracket_scan(patch=False)
+    solid, took, stats = _convert(mesh)
+    sharp = scan_samples.scan_bracket(rounded=False)  # the part as it should come out
+    if not _solid_ok("fine scan", solid, sharp, 3e-3):
+        return
+    if _kinds(solid) != _kinds(sharp):
+        _bad("fine scan: faces %s, want %s (%s)" % (_kinds(solid), _kinds(sharp), stats.get("why")))
+    for got, want in zip(_radii(solid, "Cylinder"), [1.0, 1.0, 3.5, 4.0, 6.0, 6.0]):
+        if abs(got - want) > (0.02 if want < 2 else 0.1):
+            _bad("fine scan: cylinder radii %s" % _radii(solid, "Cylinder"))
+            break
+    rounded = stats.get("rounded") or {}
+    if abs((rounded.get("radius") or 0.0) - 1.0) > 0.4:
+        # (known to about a triangle: these are 0.5 mm; on 0.35 mm ones it says 1.06)
+        _bad("fine scan: rounded edges of %s mm, want 1" % rounded.get("radius"))
+    if "put them back with Fillet" not in insert.convert_note():
+        _bad("fine scan: the rounds left out are not said: %r" % insert.convert_note())
+    _say("fine scan %d triangles -> %d faces in %.2f s" % (mesh.CountFacets, len(solid.Faces), took))
+
+
+@case
 def one_bad_region_goes_back_alone():
     """A region whose face cannot be made (here the bore's, made to fail) becomes triangles
     alone: the other round faces stay fitted and the solid is still one valid solid (before:
