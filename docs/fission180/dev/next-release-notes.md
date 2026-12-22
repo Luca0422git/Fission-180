@@ -124,6 +124,9 @@ used in an empty design say in plain words what is missing.
 - It says which way a joint turns and which other bodies a cut touched; an open lid keeps its angle and closes
   properly after a size change. Recipes for a jar with a screw lid, a sheet metal box with a lid, and a box with a
   real hinge.
+- Claude can give a thread extra play for printing, and tell in one step whether two threads screw together.
+- Claude's copies, joint offsets, arcs and start offsets follow your parameters. In an inch design its answers are in
+  inches.
 - Joints with limits, configurations, 3D sketches, animations, display settings, drawings with every size a
   workshop needs, and pictures cut open.
 - A hole that is not on the face it was asked on is refused; answers say which face, from where to where.
