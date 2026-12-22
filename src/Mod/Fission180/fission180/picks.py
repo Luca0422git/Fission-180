@@ -36,8 +36,8 @@ binder copies the whole part instead of the face: a gasket extruded from a housi
 gone after an edit of the housing (_entries).
 
 Steps that remember their picks in their own code (Sweep, Loft, Press Pull, the
-constructions: curves.MEMORY) find what is lost there; what was numbered anew, here. No GUI code: the golden-model builder installs
-the watcher too.
+constructions: curves.MEMORY) find what is lost there; what was numbered anew, here. No GUI
+code: the golden-model builder installs the watcher too.
 """
 
 import FreeCAD as App
