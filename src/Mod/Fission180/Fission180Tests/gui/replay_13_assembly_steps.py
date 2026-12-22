@@ -67,6 +67,43 @@ def place_y(label):
     return jm().global_placement(r.component(label)).Base.y / IN
 
 
+class _Moves:
+    """Every change of a component's place while it watches: how far it stood from where it was
+    made, and the calls that put it there (the wall was found 3.8188 mm off after OK, now and
+    then, on GitHub's machine only)."""
+
+    def __init__(self, part):
+        self.part, self.last, self.count = part, [], 0
+
+    def slotChangedObject(self, obj, prop):
+        try:
+            if prop != "Placement" or obj is not self.part:
+                return
+            import traceback
+
+            calls = [
+                "%s:%d" % (f.name, f.lineno)
+                for f in traceback.extract_stack()[:-1]
+                if "fission180" in f.filename
+            ]
+            self.count += 1
+            self.last = (self.last + [(self.count, obj.Placement.Base.y, calls[-7:])])[-8:]
+        except Exception as exc:
+            self.last.append(repr(exc))
+
+    def told(self):
+        from fission180 import joints_drag, selection_ui
+
+        made = joint("Slider 1")
+        return {
+            "moves": self.last,
+            "limits": jm().limits(made) if made is not None else None,
+            "value": jm().value(made) if made is not None else None,
+            "drag": {k: str(v)[:200] for k, v in joints_drag._STATE.items()},
+            "mouse": str(selection_ui._state.get("last"))[:200],
+        }
+
+
 # -- As-built Slider of the Steam Side Wall -------------------------------------------------------
 STEAM_FACE = r.gp(2.0, -OUT, -2.0)
 HOUSING_SIDE = r.gp(hs.R_OUT * 0.7071, 0.0, -hs.R_OUT * 0.7071)
@@ -140,6 +177,8 @@ def slider_limits():
     s.toggle(rows["rest"][0])
     h.caught_up(p)
     S["steam_y"] = place_y(STEAM)
+    S["steam_moves"] = _Moves(r.component(STEAM))
+    App.addDocumentObserver(S["steam_moves"])
     w.click(p.slide_limits.preview)
     S["steam_preview"] = bj.sample(
         lambda: inner2.joint_panel().animator, p.joint, [r.component(STEAM)]
@@ -201,15 +240,19 @@ slider_away.done_what = "the preview stopped"
 
 
 def slider_made():
+    moves = S.pop("steam_moves", None)
+    if moves is not None:
+        App.removeDocumentObserver(moves)
     r.no_dialog("As-built Joint")
     made = joint("Slider 1")
     h.check(
         "Slider 1 is made", made is not None and made.JointType == "Slider", inner2.joints_now()
     )
+    back = r.near(place_y(STEAM), S["steam_y"], 1e-6)
     h.check(
         "the wall is back where it was made",
-        r.near(place_y(STEAM), S["steam_y"], 1e-6),
-        (place_y(STEAM), S["steam_y"], jm().global_placement(r.component(STEAM))),
+        back,
+        (place_y(STEAM), S["steam_y"], moves.told() if moves is not None else ""),
     )
     h.check("the joints are satisfied", jm().solve(r.doc()) == 0)
 
