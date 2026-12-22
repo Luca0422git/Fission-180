@@ -73,6 +73,8 @@ NATIVE = ("PartDesign::AdditivePipe", "PartDesign::SubtractivePipe")
 TOL = 1e-7
 END_TOL = 1e-4  # mm: a profile this near a path end sits at that end
 STATIONS = 9  # sections along a guide rail that does not keep a straight course
+SQUARE_STATIONS = 25  # ... that is met square to the path (square_rail)
+FINE = 144  # places along the path where square_rail looks for the rail
 TRANSITION_RIGHT_CORNER = 1  # sharp path corners are mitred, like Fusion's sweep
 
 
@@ -413,6 +415,12 @@ SHRUNK = (
 )
 
 
+TOUCHES = (
+    "The guide rail meets the path, where the profile would shrink to nothing. "
+    "Shorten the distance or use Profile Scaling None."
+)
+
+
 def is_round(wire):
     """True for a circle, an ellipse, a closed spline: an outline of one edge."""
     return len(wire.Edges) == 1 and wire.isClosed()
@@ -647,9 +655,100 @@ def check_sound(tool):
         )
 
 
-def _rail_sections(spine, rail, orientation, mode, count):
+def square_rail(spine, rail):
+    """Where the planes square to `spine` (a curves.Path) meet `rail`: the lengths along the
+    rail at FINE + 1 even lengths of the spine. None when the rail does not pass through all
+    of them on its way (it is shorter, or turns back), or the pair is closed or straight.
+
+    A profile led square to the path reaches the rail in its own plane. Taken at the same
+    share of the two lengths instead (until 2026-12-22), a vase swept up a straight path with
+    an arc for its rail was up to 5 mm too wide: the rail is longer than the path."""
+    if spine.closed or rail.closed or _straight_pair(spine, rail):
+        return None
+    if curves.sharp_corner(spine.edges):
+        return None
+    slack = 1e-4 * max(1.0, spine.length)
+    step = rail.length / 400.0
+    r = 0.0
+    found = []
+    for k in range(FINE + 1):
+        s = spine.length * k / float(FINE)
+        point, tangent = spine.point_at(s), spine.tangent_at(s)
+
+        def ahead(at):
+            return (rail.point_at(at) - point).dot(tangent)
+
+        here = ahead(r)
+        if here > slack:
+            return None  # the rail starts ahead of the profile, or turns back
+        low = r
+        while here < 0:
+            if r >= rail.length:
+                break
+            low, r = r, min(rail.length, r + step)
+            here = ahead(r)
+        if here < -slack:
+            return None  # it ends before the path does
+        if here > 0:
+            high = r
+            for _i in range(40):
+                middle = 0.5 * (low + high)
+                if ahead(middle) < 0:
+                    low = middle
+                else:
+                    high = middle
+            r = high
+        found.append(r)
+    return found
+
+
+def square_guide(spine, rail, square):
+    """The curve that turns the profile the way the rail lies (square_rail) for OpenCASCADE's
+    sweep, which reads it at the same share of its length as the spine: it runs a hair beside
+    the spine, on the rail's side, so that the two shares are the same place."""
+    import Part
+
+    beside = max(0.1, 0.01 * spine.length)
+    points = []
+    for k in range(0, FINE + 1, 4):
+        s = spine.length * k / float(FINE)
+        point, tangent = spine.point_at(s), spine.tangent_at(s)
+        away = rail.point_at(square[k]) - point
+        away = away - tangent * away.dot(tangent)
+        if away.Length < 1e-6:
+            raise SweepError(TOUCHES)
+        points.append(point + away.normalize() * beside)
+    line = Part.makeLine(points[0], points[-1])
+    if all(line.distToShape(Part.Vertex(p))[0] < 1e-7 for p in points[1:-1]):
+        return Part.Wire([line])
+    curve = Part.BSplineCurve()
+    curve.interpolate(points)
+    return Part.Wire([curve.toShape()])
+
+
+def _spread(square, count):
+    """`count` of the places of square_rail (indices), closer together where the rail runs
+    away from the path fast: even in the two curves' lengths together."""
+    whole = max(square[-1] - square[0], 1e-9)
+    last = len(square) - 1
+    share = [0.5 * (k / float(last) + (r - square[0]) / whole) for k, r in enumerate(square)]
+    picked = []
+    k = 0
+    for i in range(count):
+        want = i / float(count - 1)
+        while k < last and abs(share[k + 1] - want) <= abs(share[k] - want):
+            k += 1
+        if not picked or picked[-1] != k:
+            picked.append(k)
+    if picked[-1] != last:
+        picked[-1] = last
+    return picked
+
+
+def _rail_sections(spine, rail, orientation, mode, count, square=None):
     """Sections for Path + Guide Rail with Scale / Stretch: the profile carried along,
-    resized at each station so it keeps reaching the rail."""
+    resized at each station so it keeps reaching the rail. square: where the rail is met
+    square to the path (square_rail); without it, at the same share of its length."""
     p0 = spine.start
     q0 = rail.start
     t0 = spine.tangent_at(0.0)
@@ -660,24 +759,33 @@ def _rail_sections(spine, rail, orientation, mode, count):
             "to it. Use Profile Scaling None, or move the rail."
         )
     factors = []
-    for k in range(count):
-        s = spine.length * k / float(count - 1)
+    if square is None:
+        places = [k / float(count - 1) for k in range(count)]
+        along = [rail.length * share for share in places]
+    else:
+        picked = _spread(square, SQUARE_STATIONS)
+        places = [k / float(FINE) for k in picked]
+        along = [square[k] for k in picked]
+    for share, reach in zip(places, along):
+        s = spine.length * share
         p = spine.point_at(s)
-        q = rail.point_at(rail.length * k / float(count - 1))
+        q = rail.point_at(reach)
         t = spine.tangent_at(s)
         d = (q - p) - t * (q - p).dot(t)
         if d.Length < 1e-6:
-            raise SweepError(
-                "The guide rail meets the path, where the profile would shrink to nothing. "
-                "Shorten the distance or use Profile Scaling None."
-            )
+            raise SweepError(TOUCHES)
         factor = d.Length / d0.Length
         direction = App.Vector(d)
         direction.normalize()
         factors.append((p, direction, factor))
 
     def sections(wire):
-        carried = _transported(spine.wire(), wire, orientation, rail.wire(), count)
+        if square is None:
+            carried = _transported(spine.wire(), wire, orientation, rail.wire(), count)
+        else:
+            guide = square_guide(spine, rail, square)
+            every = _transported(spine.wire(), wire, orientation, guide, FINE + 1)
+            carried = [every[k] for k in picked]
         found = [wire]
         for (p, direction, factor), section in list(zip(factors, carried))[1:]:
             if mode == "scale":
@@ -848,10 +956,10 @@ def folded(feature):
     return ""
 
 
-def _sweep_side(faces, spine, options, turn, rail=None, surface=None, corners=True):
+def _sweep_side(faces, spine, options, turn, rail=None, surface=None, corners=True, square=None):
     """Solid of one side: `spine` starts at the profile. corners: see tool_shape."""
     if not corners or not curves.sharp_corner(spine.edges):
-        return _side_solid(faces, spine, options, turn, rail, surface)
+        return _side_solid(faces, spine, options, turn, rail, surface, square)
     guide = rail
     if surface is not None:
         size = max(1.0, max(f.BoundBox.DiagonalLength for f in faces))
@@ -892,10 +1000,7 @@ def _corner_sizes(faces, spine, options, rail):
         d = rail.point_at(r if i >= 0 else 0.0) - spine.point_at(s)
         offsets.append(d - t * d.dot(t))
     if min(d.Length for d in offsets) < 1e-6:
-        raise SweepError(
-            "The guide rail meets the path, where the profile would shrink to nothing. "
-            "Shorten the distance or use Profile Scaling None."
-        )
+        raise SweepError(TOUCHES)
     first = offsets[0].Length
     if all(abs(d.Length / first - 1.0) < 1e-4 for d in offsets[1:]):
         return None
@@ -963,7 +1068,7 @@ def _about(matrix, point):
     return _shift(point).multiply(matrix).multiply(back)
 
 
-def _side_solid(faces, spine, options, turn, rail=None, surface=None):
+def _side_solid(faces, spine, options, turn, rail=None, surface=None, square=None):
     orientation = options["orientation"]
     aux = None
     sections_for = None
@@ -971,10 +1076,12 @@ def _side_solid(faces, spine, options, turn, rail=None, surface=None):
         size = max(1.0, max(f.BoundBox.DiagonalLength for f in faces))
         aux = _surface_aux(spine, surface, size)
     elif rail is not None:
-        aux = rail.wire()
+        aux = rail.wire() if square is None else square_guide(spine, rail, square)
         if options["scaling"] != "none":
             count = 2 if _straight_pair(spine, rail) else STATIONS
-            sections_for = _rail_sections(spine, rail, orientation, options["scaling"], count)
+            sections_for = _rail_sections(
+                spine, rail, orientation, options["scaling"], count, square
+            )
     else:
         if abs(turn) > 1e-9 and orientation == "perpendicular":
             aux = _twist_aux(spine, turn, faces)
@@ -1002,11 +1109,12 @@ def _fuse(solids):
     return result
 
 
-def tool_shape(profiles, path_refs, rail_refs, options, folds=False, corners=True):
+def tool_shape(profiles, path_refs, rail_refs, options, folds=False, corners=True, follow=True):
     """The swept solid (global coordinates), as the preview adds or removes it. folds: True
     builds a sweep that runs through itself too (a step of an older design keeps its shape).
     corners: False builds a taper, twist or guide rail past a sharp corner of the path as before
-    2026-12-21, bent out of shape there (the same reason); True mitres it or refuses."""
+    2026-12-21, bent out of shape there (the same reason); True mitres it or refuses. follow:
+    False leads a guide rail as before 2026-12-22 (rail_beside), for the same reason."""
     options = options_with_defaults(options)
     check_options(options)
     layout, faces = _layout(profiles, path_refs, options)
@@ -1031,14 +1139,20 @@ def tool_shape(profiles, path_refs, rail_refs, options, folds=False, corners=Tru
     split = split or (rail is not None and options["scaling"] != "none")
     if not layout.two_sides or not split:
         spine = layout.whole() if layout.two_sides else layout.side_paths()[0][0]
-        rail_part = _rail_part(rail, path, layout, spine) if rail is not None else None
-        return _sweep_side(faces, spine, options, turn, rail_part, surface, corners)
+        rail_part, square = None, None
+        if rail is not None:
+            rail_part, square = rail_beside(rail, path, layout, spine, follow=follow)
+        return _sweep_side(faces, spine, options, turn, rail_part, surface, corners, square)
     total = layout.side1 + layout.side2
     pieces = []
     for spine, sign in layout.side_paths():
         part_turn = turn * spine.length / total
-        rail_part = _rail_part(rail, path, layout, spine, sign) if rail is not None else None
-        pieces.append(_sweep_side(faces, spine, options, part_turn, rail_part, surface, corners))
+        rail_part, square = None, None
+        if rail is not None:
+            rail_part, square = rail_beside(rail, path, layout, spine, sign, follow)
+        pieces.append(
+            _sweep_side(faces, spine, options, part_turn, rail_part, surface, corners, square)
+        )
     return _fuse(pieces)
 
 
@@ -1092,6 +1206,44 @@ def _surface_normal(guide, point):
     _dist, face, near = best
     u, v = face.Surface.parameter(near)
     return face.normalAt(u, v)
+
+
+def rail_beside(rail, path, layout, spine, sign=1.0, follow=True):
+    """(the part of `rail` that runs beside `spine`, square_rail of the two or None): met
+    square to the path where the rail passes the whole path; else, and with follow False (a
+    step of an older design), at the same share of its length."""
+    part = _rail_part(rail, path, layout, spine, sign)
+    if not follow or path.closed or rail.closed or _straight_pair(path, rail):
+        return part, None
+    forward = rail.reversed() if layout.at_end else rail
+    places = square_rail(layout.forward(), forward)
+    if places is None:
+        return part, None
+    whole = layout.two_sides and abs(spine.length - (layout.side1 + layout.side2)) < 1e-6
+    start = layout.start() - (layout.side2 if whole else 0.0)
+    ends = []
+    for s in (start, start + (spine.length if whole or sign > 0 else -spine.length)):
+        ends.append(_met_at(layout.forward(), forward, places, s))
+    met = forward.sub(*ends)
+    square = square_rail(spine, met)
+    return (part, None) if square is None else (met, square)
+
+
+def _met_at(path, rail, places, s):
+    """The length along `rail` where the plane square to `path` at length s crosses it;
+    places: square_rail of the two."""
+    s = min(max(s, 0.0), path.length)
+    point, tangent = path.point_at(s), path.tangent_at(s)
+    share = s / path.length * FINE
+    k = min(int(share), FINE - 1)
+    low, high = places[k], places[k + 1]
+    for _i in range(50):
+        middle = 0.5 * (low + high)
+        if (rail.point_at(middle) - point).dot(tangent) < 0:
+            low = middle
+        else:
+            high = middle
+    return 0.5 * (low + high)
 
 
 def _rail_part(rail, path, layout, spine, sign=1.0):
@@ -1159,7 +1311,9 @@ def _save_meta(feature, meta):
 
 
 def is_own(obj):
-    return obj is not None and getattr(obj, "Fission180Type", "") == "Sweep" and obj.TypeId == FP_TYPE
+    return (
+        obj is not None and getattr(obj, "Fission180Type", "") == "Sweep" and obj.TypeId == FP_TYPE
+    )
 
 
 def is_sweep(obj):
@@ -1214,6 +1368,9 @@ class SweepFeature:
         # (off in a sweep of an older design until it is edited: tool_shape's `corners`)
         if add("App::PropertyBool", "MitredCorners", "Sharp corners of the path are mitred"):
             obj.setEditorMode("MitredCorners", 2)
+        # (the same: tool_shape's `follow`)
+        if add("App::PropertyBool", "FollowsRail", "The guide rail is met square to the path"):
+            obj.setEditorMode("FollowsRail", 2)
         if "Fission180Type" not in obj.PropertiesList:
             obj.addProperty("App::PropertyString", "Fission180Type", "Base", "", 4)
             obj.Fission180Type = "Sweep"
@@ -1240,7 +1397,8 @@ class SweepFeature:
         path = _links(obj.Path)
         rail = _links(obj.GuideRail)
         corners = bool(getattr(obj, "MitredCorners", False))
-        tool = tool_shape(profiles, path, rail, options, folds=True, corners=corners)
+        follow = bool(getattr(obj, "FollowsRail", False))
+        tool = tool_shape(profiles, path, rail, options, folds=True, corners=corners, follow=follow)
         body = owner_body(obj)
         if body is not None:
             inverse = body.getGlobalPlacement().inverse()
@@ -1647,6 +1805,7 @@ def _update(feature, profiles, path_refs, rail_refs, options, hide=True):
             feature.ProfileScaling = scaling
         feature.Refine = True
         feature.MitredCorners = True
+        feature.FollowsRail = True
         _apply_expressions(feature, options)
     meta = load_meta(feature)
     before_profiles = meta.get("profiles")
