@@ -3803,11 +3803,29 @@ def install_watch():
 
 
 # ----------------------------------------------------------------------------- the section sketch
+def _near_plane(mesh, origin, normal, eps):
+    """(points, facets) of the triangles the plane touches, as topology() gives them: a million
+    triangles hold a few thousand of those, and the section looks at each one by one."""
+    import numpy as np
+
+    P, F = _arrays(mesh)
+    if not len(F):
+        return [], []
+    n = np.asarray(core.unit(normal), dtype=float)
+    dist = (P - np.asarray(origin, dtype=float)) @ n
+    at = dist[F]
+    chosen = F[(at.min(axis=1) <= 2.0 * eps) & (at.max(axis=1) >= -2.0 * eps)]
+    used, back = np.unique(chosen, return_inverse=True)
+    return [tuple(p) for p in P[used].tolist()], [
+        tuple(f) for f in back.reshape(-1, 3).tolist()
+    ]
+
+
 def section_polylines(mesh, origin, normal, tolerance):
     """Where the plane cuts the mesh, as simplified polylines ([[points]], closed ones end
     where they start)."""
-    points, facets = topology(mesh)
     eps = max(size_of(mesh) * 1e-7, 1e-9)  # STL corners are single precision
+    points, facets = _near_plane(mesh, origin, normal, eps)
     segments = core.plane_section_segments(points, facets, origin, normal, eps)
     lines = []
     for pts in core.chain_segments(segments, max(eps * 10.0, 1e-9)):

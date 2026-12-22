@@ -426,6 +426,10 @@ def _write_meshes(named_meshes, path, fmt, unit):
 
     factor = unit_factor(unit)
     kind = format_entry(fmt)[2]
+    from . import export_big_core as big
+
+    if kind in ("stl", "3mf", "obj") and sum(m.CountFacets for _n, m in named_meshes) >= big.BIG:
+        return _write_big(named_meshes, path, kind, unit, 1.0 / factor)
     total = 0
     if kind in ("stl", "stl_ascii"):
         union = Mesh.Mesh()
@@ -468,6 +472,47 @@ def _write_meshes(named_meshes, path, fmt, unit):
     return total
 
 
+def _write_big(named_meshes, path, kind, unit, scale):
+    """The same files for a big mesh, written in pieces with a window that says how far it is
+    and can be stopped (export_big_core, mesh_progress)."""
+    from . import export_big_core as big
+    from . import mesh as mesh_steps
+    from .mesh_boolean_core import Cancelled
+
+    bodies = [(name,) + tuple(mesh_steps._arrays(mesh)) for name, mesh in named_meshes]
+    total = sum(len(f) for _n, _p, f in bodies)
+    run = None
+    import FreeCAD as App
+
+    if App.GuiUp:
+        from . import mesh_progress
+
+        run = mesh_progress._Run()
+        run.title = "Writing {:,} triangles to the file...".format(total)
+    try:
+        if kind == "stl":
+            big.write_stl(path, bodies, scale, run)
+        elif kind == "3mf":
+            big.write_3mf(path, bodies, _UNIT_3MF.get(unit, "millimeter"), scale, run)
+        else:
+            big.write_obj(path, bodies, scale, run)
+    except Cancelled as exc:
+        raise ExportError("The export was stopped. Nothing was saved.") from exc
+    finally:
+        if run is not None:
+            run.close()
+    return total
+
+
+_UNIT_3MF = {
+    "Millimeter": "millimeter",
+    "Centimeter": "centimeter",
+    "Meter": "meter",
+    "Inch": "inch",
+    "Foot": "foot",
+}
+
+
 def _utf8_obj_names(path):
     """FreeCAD's OBJ writer writes each body's name in Python's escapes ("Pi\\xe8ce" for
     "Pièce", "\\u20ac" for the euro sign: Base::Tools::escapedUnicodeFromUtf8), which slicers
@@ -498,13 +543,7 @@ def _utf8_obj_names(path):
 def _name_3mf_objects(path, names, unit):
     """FreeCAD's 3MF writer leaves the objects unnamed: the bodies' names are put in, and
     the unit is written as asked (slicers show both)."""
-    unit_word = {
-        "Millimeter": "millimeter",
-        "Centimeter": "centimeter",
-        "Meter": "meter",
-        "Inch": "inch",
-        "Foot": "foot",
-    }.get(unit, "millimeter")
+    unit_word = _UNIT_3MF.get(unit, "millimeter")
     try:
         with zipfile.ZipFile(path) as zin:
             entries = [(info, zin.read(info.filename)) for info in zin.infolist()]
@@ -561,7 +600,7 @@ def export_mesh_files(
         if inverse is not None:
             mesh = mesh.copy()
             mesh.transform(inverse)
-        if not mesh.isSolid():
+        if not _closed(mesh):
             # said in the export message too (export_report: "not closed"), so no warning
             log("%s: the mesh is not watertight (open edges); a slicer may complain" % body.Label)
         meshes.append((body.Label, mesh))
@@ -577,6 +616,17 @@ def export_mesh_files(
     for file_path, count in written:
         log("export: %s (%d triangles)" % (file_path, count))
     return written
+
+
+def _closed(mesh):
+    """Watertight? (On a big mesh by numpy: FreeCAD's test takes a second for a million.)"""
+    from . import export_big_core as big
+
+    if mesh.CountFacets < big.BIG:
+        return mesh.isSolid()
+    from . import mesh as mesh_steps
+
+    return mesh_steps.is_closed(mesh)
 
 
 # -- USDZ (AR) --------------------------------------------------------------------------------

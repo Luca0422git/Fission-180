@@ -199,12 +199,17 @@ def read_mesh(path):
     ext = os.path.splitext(path)[1].lower()
     if ext not in MESH_EXTENSIONS:
         raise InsertError("Choose an STL, OBJ, 3MF or PLY file (%s is not one)." % (ext or "no ending"))
-    mesh, failed = _read_here(path, ext), None
-    if mesh is None:
-        try:
-            mesh = Mesh.Mesh(path)
-        except Exception as exc:
-            mesh, failed = Mesh.Mesh(), exc
+    window = _reading_window(path)
+    try:
+        mesh, failed = _read_here(path, ext), None
+        if mesh is None:
+            try:
+                mesh = Mesh.Mesh(path)
+            except Exception as exc:
+                mesh, failed = Mesh.Mesh(), exc
+    finally:
+        if window is not None:
+            window.close()
     if mesh.CountFacets == 0 and ext == ".stl":
         mesh = _whole_triangles(path) or mesh
     if mesh.CountFacets == 0:
@@ -221,6 +226,32 @@ def read_mesh(path):
     if READ_NOTE["text"]:
         log("Insert Mesh: %s" % READ_NOTE["text"])
     return mesh
+
+
+READING_FROM = 40 << 20  # bytes: a file this big (800,000 triangles as STL) says it is read
+
+
+def _reading_window(path):
+    """The window that says a big file is being read (5 s for 4 million triangles; it was a
+    frozen window). FreeCAD's reader cannot be stopped half-way, so it has no Cancel."""
+    import FreeCAD as App
+
+    try:
+        size = os.path.getsize(path)
+        if not App.GuiUp or size < READING_FROM:
+            return None
+        from .progress_window import ProgressWindow
+
+        window = ProgressWindow(
+            "Reading %s (%d MB)..." % (os.path.basename(path), size >> 20),
+            cancel=None,
+            name="Fission180ReadingMesh",
+        )
+        window.pump()
+        return window
+    except Exception as exc:
+        log("Insert Mesh: no window while reading (%s)" % exc)
+        return None
 
 
 def _read_here(path, ext):

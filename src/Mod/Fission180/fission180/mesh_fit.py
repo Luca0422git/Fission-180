@@ -551,7 +551,6 @@ def solid(mesh, tolerance=None, progress=None, organic=False):
 
 def _solid(mesh, tolerance, progress, organic=False):
     import numpy as np
-    import Part
 
     from . import mesh_convert_core as convert
     from . import mesh_fit_core as fc
@@ -629,7 +628,6 @@ def _solid(mesh, tolerance, progress, organic=False):
 
 def _assemble(found, points, m, tol, mesh):
     """(solid, None, "") or (None, regions to blame, why)."""
-    import Part
 
     from . import mesh_fit_core as fc
 
