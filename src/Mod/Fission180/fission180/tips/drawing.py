@@ -461,6 +461,21 @@ TIPS = {
         ],
         "picture": "drawing_hole_table.png",
     },
+    "Fission180_DrawingConfigurationTable": {
+        "summary": "List the design's configurations with their values.",
+        "what": "One drawing for all the variants of a design: a row for each configuration and a "
+        "column for each value you tick. A size typed as a formula shows its value. The table "
+        "changes when the design's configuration table does.",
+        "steps": [
+            "Untick the columns you do not need and drag the others into order.",
+            "Click where the table's top left corner goes, then OK.",
+        ],
+        "tips": [
+            "Double-click the table to change its columns.",
+            "CONFIGURE > Create Configured Design makes the configurations.",
+        ],
+        "picture": "drawing_configuration_table.png",
+    },
     "Fission180_DrawingRevisionMarker": {
         "summary": "Mark where the drawing changed.",
         "what": "Puts a small triangle with a revision letter next to what changed, so the "

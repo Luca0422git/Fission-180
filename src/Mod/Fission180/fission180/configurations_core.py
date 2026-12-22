@@ -9,7 +9,9 @@ A table is a dictionary, saved as JSON in the design (configurations.py):
 
 A column is one aspect of the design that differs between configurations: its "kind" is
 "parameter" (a user parameter), "model" (a size of a step or sketch), "suppress", "visible",
-"material" or "appearance". A top column of kind "theme" stands for a theme table: its cells
+"material", "appearance", "insert" (which configuration of its own design an inserted component
+shows: the row's id there), "sheet_rule", "plastic_rule" (a rule's name) or "property" (the
+Part Number or Description of the configuration itself: only the table has it). A top column of kind "theme" stands for a theme table: its cells
 are the ids of that table's rows (Fusion: "Theme Tables display in the top table as columns").
 Materials and appearances always live in a theme table of their own, as in Fusion.
 
@@ -20,10 +22,27 @@ moved (Fusion: "It cannot be deleted or moved from the top row").
 import copy
 
 VERSION = 1
-ASPECTS = ("parameter", "model", "suppress", "visible", "material", "appearance")
+ASPECTS = (
+    "parameter",
+    "model",
+    "suppress",
+    "visible",
+    "material",
+    "appearance",
+    "insert",
+    "sheet_rule",
+    "plastic_rule",
+    "property",
+)
 THEME = "theme"
 # aspects that go into a theme table of their own by themselves, and what it is called
-OWN_THEMES = {"material": "Material Theme", "appearance": "Appearance Theme"}
+OWN_THEMES = {
+    "material": "Material Theme",
+    "appearance": "Appearance Theme",
+    "sheet_rule": "Sheet Metal Rule Theme",
+    "plastic_rule": "Plastic Rule Theme",
+}
+PROPERTIES = {"part_number": "Part Number", "description": "Description"}
 CUSTOM = "custom"
 SWITCHES = {"suppress": ("Suppressed", "Unsuppressed"), "visible": ("Shown", "Hidden")}
 
@@ -350,7 +369,7 @@ def move_to_theme(table, column_id, theme_id):
     column = _movable(table, column_id)
     holder = theme(table, theme_id)
     if holder["kind"] != CUSTOM:
-        raise ConfigurationError("'%s' holds only %ss." % (holder["name"], holder["kind"]))
+        raise ConfigurationError("'%s' holds only its own kind of column." % holder["name"])
     head = theme_column(table, theme_id)["id"]
     users = {}
     for item in table["rows"]:
@@ -381,7 +400,7 @@ def move_to_top(table, column_id):
     if holder is None:
         raise ConfigurationError("'%s' is in the top table already." % column.get("label", ""))
     if holder["kind"] != CUSTOM:
-        raise ConfigurationError("Materials and appearances stay in their theme table.")
+        raise ConfigurationError("%s stays in its own theme table." % column.get("label", "This"))
     head = theme_column(table, holder["id"])
     for item in table["rows"]:
         item["cells"][column_id] = _find(holder["rows"], item["cells"][head["id"]])["cells"][

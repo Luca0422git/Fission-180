@@ -1004,6 +1004,13 @@ def default_double_click(page, point):
     except Exception as exc:
         warn("revision table: %s" % exc)
     try:
+        from . import drawing_configtable_ui
+
+        if drawing_configtable_ui.edit_at(page, point):
+            return True
+    except Exception as exc:
+        warn("configuration table: %s" % exc)
+    try:
         from . import drawing_breakout_ui
 
         if drawing_breakout_ui.edit_at(page, point):
@@ -1858,7 +1865,14 @@ class BaseViewPanel(DrawingPanel):
         self.configuration = _configuration_combo(page.Document, "" if not self.editing else chosen)
         if self.configuration.count() > 1:
             self.layout.addRow("Configuration", self.configuration)
+        # Fusion's Switch Configuration > Scope: this view (with the ones projected from it) or
+        # every view of the drawing
+        self.scope = _combo(["View Set", "Drawing"])
+        self.scope.setObjectName("Fission180DrawingConfigurationScope")
+        if self.configuration.count() > 1 and self.editing:
+            self.layout.addRow("Scope", self.scope)
         self.configuration.currentIndexChanged.connect(lambda *_: self._configuration())
+        self.scope.currentIndexChanged.connect(lambda *_: self._configuration())
         self.layout.addRow("Orientation", self.orientation)
         self.layout.addRow("Style", self.style)
         self.layout.addRow("Scale", self.scale)
@@ -1919,9 +1933,11 @@ class BaseViewPanel(DrawingPanel):
         from . import drawing_configuration
 
         try:
-            changed = drawing_configuration.set_configuration(
-                self.view, self.configuration.currentData()
-            )
+            chosen = self.configuration.currentData()
+            if self.scope.currentText() == "Drawing":
+                changed = bool(drawing_configuration.set_for_drawing(self.page, chosen))
+            else:
+                changed = drawing_configuration.set_configuration(self.view, chosen)
         except drawing.DrawingError as exc:
             self.message.setText(str(exc))
             return

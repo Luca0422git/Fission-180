@@ -58,6 +58,10 @@ def table_rect(table):
         from . import drawing_revisions
 
         return drawing_revisions.rect_of(table)
+    if drawing.kind(table) == "ConfigurationTable":
+        from . import drawing_configtable
+
+        return drawing_configtable.rect_of(table)
     if drawing.kind(table) == "HoleTable":
         from . import drawing_holetable
 
@@ -123,7 +127,7 @@ def places_of(objects):
         if not drawing.alive(obj):
             continue
         entry = {"X": drawing._value(obj.X), "Y": drawing._value(obj.Y)}
-        if drawing.kind(obj) in ("PartsList", "RevisionTable", "HoleTable"):
+        if "Fission180Corner" in obj.PropertiesList:
             entry["corner"] = list(obj.Fission180Corner)
         out[obj.Name] = entry
     return out
