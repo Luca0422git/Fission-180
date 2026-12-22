@@ -75,8 +75,9 @@ def _half_made(obj, part, shape):
         faces = [part.getElement(n.lstrip("?")) for n in names]
         inside, outside = shelling.thicknesses(options)
         offset = -inside if inside > 0 else outside
-        kept = shelling._kept(solid, faces)
-        answer = shelling.misplaced(solid, kept, shape, offset, False, faces) is not None
+        if not shelling.known_sound(part, inside, outside, shape.Volume):
+            kept = shelling._kept(solid, faces)
+            answer = shelling.misplaced(solid, kept, shape, offset, False, faces) is not None
     _MEASURED.insert(0, (part, shape, answer))
     del _MEASURED[16:]
     return answer

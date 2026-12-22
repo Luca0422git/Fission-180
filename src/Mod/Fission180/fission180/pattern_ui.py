@@ -693,6 +693,7 @@ class PatternPanel(Panel):
         # The value box next to each handle (distance, distance 2, angle); a number typed
         # over the view goes to the handle used last, else to the distance.
         self.value_boxes = ValueBoxes(self, default="distance")
+        self._count_field = None
         self.dots = None
         self.marks = None
         # Heavy copies (the book's knurl) are previewed light: shaded faces at every copy,
@@ -828,6 +829,26 @@ class PatternPanel(Panel):
         spin.setValue(int(value))
         spin.valueChanged.connect(on_change)
         return spin
+
+    # -- a number typed over the 3D view ---------------------------------------------------
+    def _count_first(self):
+        """A full circle asks only how many, unless its handle was used (it makes an angle of
+        it): the axis picked and "4" typed made an Angle pattern of 4 degrees, four holes in one."""
+        return (
+            self.kind == "circular"
+            and self.options.get("circular_type") == "full"
+            and self.value_boxes.last is None
+        )
+
+    def typing_box(self):
+        return None if self._count_first() else super().typing_box()
+
+    def typing_field(self):
+        if not self._count_first():
+            return super().typing_field()
+        if self._count_field is None:  # (one and the same: taskui follows a burst of keys by it)
+            self._count_field = _CountAdapter(self.quantity)
+        return self._count_field
 
     def _kind_fields(self):
         form = self.layout
