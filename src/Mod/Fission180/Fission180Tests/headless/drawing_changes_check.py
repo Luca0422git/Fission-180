@@ -173,9 +173,7 @@ class Expected:
             "broken": [],
         }
         holes = [(h, r) for h, r in ((one, self.r1), (two, self.r2)) if h] + self.more
-        want["table"] = sorted(
-            (float(h[0]), float(h[1]), "%s%g" % (DIA, 2 * r)) for h, r in holes
-        )
+        want["table"] = sorted((float(h[0]), float(h[1]), "%s%g" % (DIA, 2 * r)) for h, r in holes)
         want.update(self.odd)
         return want
 

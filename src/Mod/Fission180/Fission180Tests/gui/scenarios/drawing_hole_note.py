@@ -105,9 +105,7 @@ def c_change():
 
 
 def c_followed():
-    h.wait_for(
-        lambda: notes() and text(notes()[0]) == [DIA + "12 THRU"], "the note to say ⌀12"
-    )
+    h.wait_for(lambda: notes() and text(notes()[0]) == [DIA + "12 THRU"], "the note to say ⌀12")
     h.check("the note follows the hole: ⌀12 THRU", text(notes()[0]) == [DIA + "12 THRU"])
 
 

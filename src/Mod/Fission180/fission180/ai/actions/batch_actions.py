@@ -129,7 +129,9 @@ def run_steps(ctx, args):
                 undo_groups.note(name, new, ctx.title)
             except Exception as exc:
                 warn("AI: the undo of a run of steps: %s" % exc)
-    return _answer(args, rows, pictures[-batch_tools.PICTURES :], failed, total, hint, _out_of_reach(lost))
+    return _answer(
+        args, rows, pictures[-batch_tools.PICTURES :], failed, total, hint, _out_of_reach(lost)
+    )
 
 
 def _answer(args, rows, pictures, failed, total, hint, lost):

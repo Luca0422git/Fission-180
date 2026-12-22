@@ -46,7 +46,13 @@ def _where_a_note_goes(doc, page, view, call):
     before = {o.Name for o in drawing.annotations(page)}
     for where in ((-60.0, 30.0), (60.0, 30.0), (0.0, -60.0)):
         at = [x - 20 + where[0], y - 10 + where[1]]
-        call("add_drawing_annotation", kind="hole_note", view=view.Name, pick=_circle(-20, -10), at=at)
+        call(
+            "add_drawing_annotation",
+            kind="hole_note",
+            view=view.Name,
+            pick=_circle(-20, -10),
+            at=at,
+        )
         note = [o for o in drawing.annotations(page) if o.Name not in before][-1]
         before.add(note.Name)
         tip = drawing_annot.page_point(view, drawing_annot.annotation_data(note)["anchor"])
@@ -64,7 +70,11 @@ def _where_a_note_goes(doc, page, view, call):
     note = [o for o in drawing.annotations(page) if o.Name not in before][-1]
     frame = drawing.core.frame_rect(drawing.standard_of(page), drawing.sheet_of(page))
     box = drawing_annot.ac.bbox(drawing_annot.prims_of(note, drawing_annot.annotation_data(note)))
-    _print("Moved in" in said[1] and box[2] < frame[2], "a text over the frame is moved in", (said[1], box))
+    _print(
+        "Moved in" in said[1] and box[2] < frame[2],
+        "a text over the frame is moved in",
+        (said[1], box),
+    )
     kept = drawing.getpass.getuser
     try:
         drawing.getpass.getuser = lambda: "root"
@@ -73,6 +83,7 @@ def _where_a_note_goes(doc, page, view, call):
         _print((first, drawing._author()) == ("", "maria"), "DRAWN BY: a person or nobody", first)
     finally:
         drawing.getpass.getuser = kept
+
 
 def main():
     from fission180.ai import headless

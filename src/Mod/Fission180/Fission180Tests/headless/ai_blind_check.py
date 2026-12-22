@@ -20,7 +20,8 @@ _HOST = []
 def _print(ok, what, got=""):
     _COUNT[0] += 1
     print(
-        "ai blind check %s %s%s" % ("ok" if ok else "BAD", what, "" if ok else " | got: %s" % (got,)),
+        "ai blind check %s %s%s"
+        % ("ok" if ok else "BAD", what, "" if ok else " | got: %s" % (got,)),
         flush=True,
     )
 
@@ -64,13 +65,17 @@ def out_of_date():
     new()
     do("create_sketch", plane="XY", name="Link", geometry=[{"circle": [0, 0, 5], "name": "hole"}])
     found = data(call("check_design")[1])
-    _print(found["ok"] and not found.get("warnings"), "a drawing alone is fine", found.get("warnings"))
+    _print(
+        found["ok"] and not found.get("warnings"), "a drawing alone is fine", found.get("warnings")
+    )
     new()
     plate(radius=22)  # (four rounds of 22 fit in 60, not in 40)
     fillet = App.ActiveDocument.findObjects("PartDesign::Fillet")[0].Name
     body = App.ActiveDocument.findObjects("PartDesign::Body")[0].Name
     for tool, args in (("inspect_design", {}), ("physical_properties", {})):
-        _print("OUT OF DATE" not in call(tool, **args)[1], "%s: nothing old in a good design" % tool)
+        _print(
+            "OUT OF DATE" not in call(tool, **args)[1], "%s: nothing old in a good design" % tool
+        )
     call("set_parameter", name="Width", value=40)
     text = call("inspect_design")[1]
     size = data(text)["bodies"][0]["bbox_mm"]["size"]
@@ -89,15 +94,24 @@ def out_of_date():
         _print("OUT OF DATE" in first and fillet in first, "%s says the shape is old" % tool, first)
     for tool in ("inspect_design", "check_design"):
         rows = data(call(tool)[1]).get("out_of_date")
-        _print(rows == [{"body": body, "since": fillet}], "%s: which body, since which step" % tool, rows)
+        _print(
+            rows == [{"body": body, "since": fillet}],
+            "%s: which body, since which step" % tool,
+            rows,
+        )
     plan = call("plan_approach", request="make it 5 mm longer")[1]
-    _print("1 step is red" in plan and fillet in plan, "plan_approach names the red step", plan[:300])
+    _print(
+        "1 step is red" in plan and fillet in plan, "plan_approach names the red step", plan[:300]
+    )
     # (the two rounds at an end meet at 20: the answer gives a size that fits, and it does)
     text = call("inspect_design")[1].split("\n")[0]
     found = re.search(r"radius: ([\d.]+) mm fits", text)
     _print(found and 15 <= float(found.group(1)) < 20.01, "the largest radius that fits", text)
     size = float(found.group(1)) if found else 10
-    _print(data(call("get_step", step=fillet)[1]).get("largest_that_fits_mm") == size, "...get_step too")
+    _print(
+        data(call("get_step", step=fillet)[1]).get("largest_that_fits_mm") == size,
+        "...get_step too",
+    )
     text = do("edit_step", step=fillet, set={"radius": size})
     _print("4 edges, radius %g mm" % size in text, "edit_step says the new radius", text)
     text = call("inspect_design")[1]
@@ -107,12 +121,18 @@ def out_of_date():
     _print(edges == seen, "the same number of edges in both answers", (edges, seen))
     # the reader's own design: the red step keeps the solid of before, 60 wide instead of 40
     here = os.path.dirname(os.path.realpath(__file__))
-    path = os.path.normpath(os.path.join(here, *([".."] * 5), "tools/fission180/ai_tasks/data/Cover plate.FCStd"))
+    path = os.path.normpath(
+        os.path.join(here, *([".."] * 5), "tools/fission180/ai_tasks/data/Cover plate.FCStd")
+    )
     if os.path.exists(path):  # (not in an installed Fission 180)
         do("open_design", path=path)
         text = call("inspect_design")[1]
         size = data(text)["bodies"][0]["bbox_mm"]["size"]
-        _print(size == [80, 60, 15] and "the last good shape" in text, "the shape of before", text[:300])
+        _print(
+            size == [80, 60, 15] and "the last good shape" in text,
+            "the shape of before",
+            text[:300],
+        )
 
 
 def new_sketch():
@@ -129,12 +149,23 @@ def new_sketch():
                   "Fully locked", "right sits on the middle of link (link.x2, link.y2)"):  # fmt: skip
         _print(words in text, "the sketch's answer says %r" % words, text)
     do("set_sketch_dimension", sketch="Sketch1", name="link.x2", value=120)  # (name: as guessed)
-    middles = [g["center"] for g in data(do("get_sketch", sketch="Sketch1"))["geometry"] if "center" in g]
-    _print(middles.count([120, 0]) == 2 and [100, 0] not in middles, "the hole goes with its end", middles)
+    middles = [
+        g["center"] for g in data(do("get_sketch", sketch="Sketch1"))["geometry"] if "center" in g
+    ]
+    _print(
+        middles.count([120, 0]) == 2 and [100, 0] not in middles,
+        "the hole goes with its end",
+        middles,
+    )
     text = do("create_sketch", plane="XY", name="Loose", dimensions="none",
               geometry=[{"polyline": [[0, 0], [50, 3], [40, 40]], "name": "loose"}])  # fmt: skip
     _print("Not locked: it can still move" in text, "a loose outline is said to be loose", text)
-    do("create_sketch", plane="XY", name="Base", geometry=[{"rect": [0, 0, 50, 20], "name": "base"}])
+    do(
+        "create_sketch",
+        plane="XY",
+        name="Base",
+        geometry=[{"rect": [0, 0, 50, 20], "name": "base"}],
+    )
     do("extrude", profile="Sketch3", distance="Thick")
     text = do("create_sketch", plane="XY", offset="Thick", face={"normal": [0, 0, 1]}, name="Top",
               geometry=[{"circle": [25, 5, 2], "name": "h"}])  # fmt: skip
@@ -161,11 +192,21 @@ def used_up_body():
 
     new()
     do("new_component", label="Box")
-    do("create_sketch", plane="XY", name="Floor", geometry=[{"rect": [0, 0, 60, 40], "name": "box"}])
+    do(
+        "create_sketch",
+        plane="XY",
+        name="Floor",
+        geometry=[{"rect": [0, 0, 60, 40], "name": "box"}],
+    )
     do("extrude", profile="Sketch1", distance=20, operation="new_body", name="Box body")
     do("create_sketch", plane="YZ", name="Bar", geometry=[{"circle": [42, 18, 3], "name": "bar"}])
     do("extrude", profile="Sketch2", distance=20, operation="new_body", name="Barrel")
-    do("create_sketch", plane="YZ", name="Arm", geometry=[{"rect": [38, 15, 42, 20], "name": "arm"}])
+    do(
+        "create_sketch",
+        plane="YZ",
+        name="Arm",
+        geometry=[{"rect": [38, 15, 42, 20], "name": "arm"}],
+    )
     do("extrude", profile="Sketch3", distance=20, operation="join", name="Arm")
     doc = App.ActiveDocument
     there = [b.Label for b in bodies.present_bodies(doc)]
@@ -173,7 +214,13 @@ def used_up_body():
     meshes, _lines = verify_actions.scene(None, doc, {"faces": set(), "edges": set()})
     _print(len(meshes) == 1, "the picture has one body, not both", len(meshes))
     do("new_component", label="Lid")
-    do("create_sketch", plane="XY", offset=20, name="Lid outline", geometry=[{"rect": [0, 0, 60, 30], "name": "lid"}])
+    do(
+        "create_sketch",
+        plane="XY",
+        offset=20,
+        name="Lid outline",
+        geometry=[{"rect": [0, 0, 60, 30], "name": "lid"}],
+    )
     do("extrude", profile="Sketch4", distance=2, operation="new_body", name="Lid body")
     end = {"type": "circle", "radius": 3, "near": [0, 44, 16], "count": 1}
     ok, text = call("as_built_joint", type="revolute", components=["Lid", "Box"],
@@ -196,17 +243,33 @@ def steps_together():
     ]}, _HOST[0])  # fmt: skip
     _print(not answer["is_error"], "a part, two pictures and a drawing in one call", answer["text"])
     earlier = answer.get("earlier_images") or []
-    _print(len(earlier) == 1 and earlier[0] != answer["image_png_base64"], "both pictures come back")
+    _print(
+        len(earlier) == 1 and earlier[0] != answer["image_png_base64"], "both pictures come back"
+    )
     view = App.ActiveDocument.findObjects("TechDraw::DrawViewPart")[0]
-    ok, text = call("run_steps", steps=[
-        {"tool": "modify_drawing", "args": {"kind": "move", "items": [view.Name], "to": [120, 150]}}])
+    ok, text = call(
+        "run_steps",
+        steps=[
+            {
+                "tool": "modify_drawing",
+                "args": {"kind": "move", "items": [view.Name], "to": [120, 150]},
+            }
+        ],
+    )
     _print(ok, "a view is moved in run_steps", text)
     ok, text = call("run_steps", steps=[
         {"tool": "modify_drawing", "args": {"kind": "delete", "items": [view.Name]}}])  # fmt: skip
     _print(not ok and "it deletes" in text, "...a delete is not, and the answer says why", text)
-    ok, text = call("run_steps", steps=[
-        {"tool": "set_parameter", "args": {"name": "p%d" % i, "value": i + 1}} for i in range(24)])
-    _print(ok and "One undo takes back its last 20 changes" in text, "what Undo reaches is said", text)
+    ok, text = call(
+        "run_steps",
+        steps=[
+            {"tool": "set_parameter", "args": {"name": "p%d" % i, "value": i + 1}}
+            for i in range(24)
+        ],
+    )
+    _print(
+        ok and "One undo takes back its last 20 changes" in text, "what Undo reaches is said", text
+    )
 
 
 def where_files_go():
@@ -265,7 +328,9 @@ def bought_part():
         _print(ok, "the next change goes through", text)
         rim = {"type": "circle", "radius": 3, "at": {"axis": "z", "value": 10}}
         side = {"component": "Leaf", "edge": rim, "snap": "center"}
-        ok, text = call("as_built_joint", type="revolute", components=["Pin", "Leaf"], position=side)
+        ok, text = call(
+            "as_built_joint", type="revolute", components=["Pin", "Leaf"], position=side
+        )
         _print(ok and "[0, 0, 10]" in text, "a joint in the middle of a hole in two halves", text)
         for name in list(App.listDocuments()):
             App.closeDocument(name)

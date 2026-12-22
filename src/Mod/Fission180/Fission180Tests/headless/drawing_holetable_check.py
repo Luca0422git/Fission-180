@@ -98,9 +98,7 @@ def main():
     hole.move_to(a, (25.0, 20.0))
     notes._refresh(doc)
     row = [r for r in _rows(table) if r[3].startswith(DIA + "9")]
-    _print(
-        row == [("D1", "25", "20", DIA + "9 THRU")], "A moved and made 9 mm", _rows(table)
-    )
+    _print(row == [("D1", "25", "20", DIA + "9 THRU")], "A moved and made 9 mm", _rows(table))
     folder = tempfile.mkdtemp(prefix="fission180_holetable_")
     from fission180 import drawing_export
 
