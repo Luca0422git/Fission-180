@@ -28,7 +28,10 @@ SOURCES = ("analytic", "baseline-freecad-1.1.4", "fusion")
 
 # op -> (required keys, optional keys)
 STEP_KEYS = {
-    "sketch": ({"id", "geometry"}, {"plane", "face", "on", "auto_project", "offset", "dimensions", "comment"}),
+    "sketch": (
+        {"id", "geometry"},
+        {"plane", "face", "on", "auto_project", "offset", "dimensions", "comment"},
+    ),
     "extrude": (
         {"id"},
         {
@@ -506,6 +509,7 @@ STEP_KEYS["thread"] = (
         "length",
         "offset",
         "from_end",
+        "clearance",
         "comment",
     },
 )
@@ -1896,6 +1900,7 @@ from . import plastic_schema  # noqa: E402,F401  (PLASTIC: rules, Boss, Rest)
 from . import plastic2_schema  # noqa: E402,F401  (PLASTIC: Snap Fit, Lip)
 from . import surface3_schema  # noqa: E402,F401  (SURFACE part 3)
 from . import export_schema  # noqa: E402,F401  (export report checks; it wraps validate)
+
 # Fillet / Chamfer live picture on the exact result (live_checks.py)
 STEP_KEYS["live_blend_expect"] = ({"target"}, {"tol", "sizes", "min_points", "comment"})
 # Sketch Offset made as OK does, checked, its dimension changed (offset_checks.py)
