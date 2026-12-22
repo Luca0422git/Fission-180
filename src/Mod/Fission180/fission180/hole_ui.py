@@ -21,7 +21,8 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, drag_guard, hole, log, preview, taskui, ui_icon_path, warn
+from . import commands, drag_guard, extrude_bodies, hole, hole_bodies, log, preview, taskui
+from . import ui_icon_path, warn
 from . import hole_common as common
 from . import hole_tables
 from . import thread_tables as tables
@@ -358,6 +359,8 @@ class HolePanel(Panel):
             self.activate(self.active)
             self._refresh_fields()
             self._make_draggers()
+            self.bodies_row.measure()
+            self.bodies_row.look()
         else:
             self._start(selection)
 
@@ -395,6 +398,7 @@ class HolePanel(Panel):
             "points": common.SelectionField(self, "points", "Select sketch points"),
             "reference": common.SelectionField(self, "reference", "Select edges (optional)"),
             "to": common.SelectionField(self, "to", "Select a face or plane"),
+            "bodies": common.SelectionField(self, "bodies", "Select bodies"),
         }
         self.face_label = QtWidgets.QLabel("Face / Point")
         form.addRow(self.face_label, self.fields["face"].widget)
@@ -426,6 +430,10 @@ class HolePanel(Panel):
         self.flip.setToolTip("Drill the other way")
         self.flip_label = QtWidgets.QLabel("Direction")
         form.addRow(self.flip_label, self.flip)
+        self.bodies_row = hole_bodies.make_row(self, form, self.fields["bodies"])
+        if self.editing:
+            self.bodies_row.read(extrude_bodies.stored_bodies(self.target), self.target)
+        self.bodies_row.look()  # (none met yet: not shown)
         self.hole_type = common.combo(HOLE_TYPE_LABELS, self.options["hole_type"])
         form.addRow("Hole Type", self.hole_type)
         self.tap_type = common.combo(TAP_TYPE_LABELS, self.options["tap_type"])
@@ -742,6 +750,8 @@ class HolePanel(Panel):
     # -- what can be picked -----------------------------------------------------------------
     def allow(self, obj, name):
         """The selection gate: what lights up under the mouse while the dialog is open."""
+        if self.active == "bodies" and obj.isDerivedFrom(hole.SKETCH_TYPE):
+            return False
         if obj.isDerivedFrom(hole.SKETCH_TYPE):
             if hole.is_helper(obj):
                 return False
@@ -754,6 +764,8 @@ class HolePanel(Panel):
             if name.startswith("Edge"):
                 return hole.pick_target(obj, name) is not None
             return False
+        if self.active == "bodies":
+            return _is_solid_feature(obj)
         if obj.TypeId in hole.PLANE_TYPES:
             return self.active == "to"
         if not name or not _is_solid_feature(obj):
@@ -776,8 +788,12 @@ class HolePanel(Panel):
         self.active = name
         for key, field in self.fields.items():
             field.set_active(key == name)
+        self.bodies_row.look()
 
     def clear_field(self, name):
+        if name == "bodies":
+            self.bodies_row.none_but_home()
+            self._changed()
         if name == "reference":
             if self.target is not None and hole.placement_of(self.target) == "single":
                 self._set_references([])
@@ -934,6 +950,13 @@ class HolePanel(Panel):
             warn("hole pick: %s" % exc)
 
     def _clicked(self, obj, short, point):
+        if self.active == "bodies":
+            said = self.bodies_row.clicked(obj)
+            if said:
+                self.message.setText(said)
+            else:
+                self._changed()
+            return
         if obj.isDerivedFrom(hole.SKETCH_TYPE):
             if hole.is_helper(obj) or self.active == "to":
                 return
@@ -1535,6 +1558,8 @@ class HolePanel(Panel):
                 self.dirty = False
                 self._apply()
             preview.recompute(self.doc)
+            if not self._closed:
+                self._other_bodies()
             if self._closed:
                 return  # finished or cancelled while the (slow) recompute ran
             self.show_status()
@@ -1547,6 +1572,19 @@ class HolePanel(Panel):
                     self.message.setText("⚠ %s" % exc)
                 except RuntimeError:
                     pass  # the dialog's widgets are gone
+
+    def _other_bodies(self):
+        """The other bodies in the hole's way are cut too (hole_bodies.py)."""
+        if self.target is None or self.error:
+            return
+        try:
+            if self.bodies_row.refresh():
+                preview.recompute(self.doc)
+        except Exception as exc:
+            warn("hole through other bodies: %s" % exc)
+        if not self._closed:
+            self.bodies_row.built(self.target)
+            self.bodies_row.look()
 
     def _busy(self):
         """True while FreeCAD recomputes (a modeled thread takes a moment). OK, Cancel and
@@ -1617,6 +1655,10 @@ class HolePanel(Panel):
             return text
         if self.target is not None and hole.misses(self.target):
             return MISSES
+        if self.target is not None:
+            kind, text = extrude_bodies.follower_problem(self.target)
+            if kind == "error":
+                return text
         return ""
 
     def show_status(self):
@@ -1856,6 +1898,7 @@ class HolePanel(Panel):
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
         try:
             preview.recompute(self.doc)
+            self._other_bodies()
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
         text = self.problem()
@@ -1909,6 +1952,7 @@ class HolePanel(Panel):
         self.undo_guard.remove()
         self.enter.remove()
         self._remove_draggers()
+        self.bodies_row.cleanup()
         self.value_boxes.discard()
         super().cleanup()
 

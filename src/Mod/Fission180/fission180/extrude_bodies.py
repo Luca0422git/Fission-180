@@ -111,10 +111,10 @@ def lead_of(follower):
 # -- the kinds of steps that act on several bodies ----------------------------------------
 def lead_kind(obj):
     """Which Fission 180 step `obj` is when it can act on several bodies: "extrude", "revolve",
-    "sweep", "loft", or "" for anything else."""
+    "sweep", "loft", "hole", or "" for anything else."""
     if obj is None:
         return ""
-    from . import extrude, loft, revolve, sweep
+    from . import extrude, hole, loft, revolve, sweep
 
     try:
         if revolve.is_revolve(obj):
@@ -123,6 +123,8 @@ def lead_kind(obj):
             return "sweep"
         if loft.is_loft(obj):
             return "loft"
+        if hole.is_hole(obj):
+            return "hole"
         if extrude.is_extrude(obj):
             return "extrude"
     except Exception:
@@ -131,9 +133,9 @@ def lead_kind(obj):
 
 
 def _kind_module(obj):
-    from . import extrude, loft, revolve, sweep
+    from . import extrude, hole, loft, revolve, sweep
 
-    return {"revolve": revolve, "sweep": sweep, "loft": loft}.get(lead_kind(obj), extrude)
+    return {"revolve": revolve, "sweep": sweep, "loft": loft, "hole": hole}.get(lead_kind(obj), extrude)
 
 
 def lead_meta(lead):
@@ -151,6 +153,8 @@ def lead_operation(lead):
         from . import revolve
 
         return revolve.read(lead)[2]["operation"]
+    if kind == "hole":
+        return "cut"
     if kind in ("sweep", "loft"):
         return _kind_module(lead).read(lead)[-1]["operation"]
     return read(lead)[1]["operation"]
@@ -1472,6 +1476,10 @@ def follower_tool(lead, reach=None):
     which stopped short of a body further away. A Revolve, Sweep or Loft lead: lead_tool."""
     if lead_kind(lead) in ("revolve", "sweep", "loft"):
         return lead_tool(lead)
+    if lead_kind(lead) == "hole":
+        from . import hole_bodies
+
+        return hole_bodies.tool(lead, [reach] if reach is not None else [])
     profiles, options = read(lead)
     options = options_with_defaults(dict(options, bodies=None))
     sides = [options["extent"]]

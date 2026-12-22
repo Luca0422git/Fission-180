@@ -5,7 +5,8 @@ A  A box of 80 x 50 x 25, shelled. The lid: a sketch on the rim, both its areas 
    the opening inside it: the opening could not be picked), New Body, 3 thick.
 B  The hinge: a circle on the side; with the lid hidden 20 of it joined to the box, mirrored; with
    the box hidden the same area again, from an Offset, joined to the lid.
-C  Combine cuts the lid free of the box's hinge (Keep Tools); one Hole through all three, concentric.
+C  Combine cuts the lid free of the box's hinge (Keep Tools); one Hole through all three, concentric
+   (it drilled the box's half and stopped at the lid's, without a word).
 D  The exercise goes on: the box 100 long (step 1), the lid's hinge longer to fit.
 E  Undo, redo; saved, closed, opened, exported.
 """
@@ -140,9 +141,12 @@ def c_pin():
     b.on_part(40, 28.5, 25)
     h.settle()
     e.on_edge(40, 28 + 4 * math.cos(0.3), 25 + 4 * math.sin(0.3))
-    h.check("C the hole is in the middle of the hinge", "Concentric" in b.said(), b.said())
+    h.check("C the hole is in the middle of the hinge", e.row("Reference").text() == "Concentric",
+            (e.row("Reference").text(), b.said()))
     e.choose("Extents", "All")
     e.value("Diameter", "3")
+    h.check("C it cuts the box and the lid", "Bodies to Cut" in b.said() and "Body2" in b.said(), b.said())
+    h.shot("pin")
     e.ok()
 
 

@@ -2019,6 +2019,10 @@ def _delete(obj):
 
 def remove(hole):
     """Delete a hole and the helper sketch Fission 180 made for it."""
+    from .extrude_bodies import followers_of, remove_follower
+
+    for follower in followers_of(hole):  # its steps in other bodies go too
+        remove_follower(follower)
     body = owner_body(hole)
     base = hole.BaseFeature
     helper = helper_sketch(hole)
