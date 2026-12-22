@@ -422,6 +422,28 @@ define(
     needs=(),
     examples=[example({"design": "Bracket"}, "work on Bracket")],
 )
+define(
+    "find_design",
+    "Find design",
+    "document",
+    "UTILITIES > Find Design (or right-click the component or the Derive)",
+    "Designs the active one inserts or derives from whose file is not where it was (moved or "
+    "renamed outside Fission 180; list_designs shows them as designs_not_found). Without path: "
+    "lists them with the files each may be now (same_file: the very bytes it had). With path: "
+    "the parts that used the missing design follow that file from now on, as one Undo step; a "
+    "file that is another design is refused.",
+    schema(
+        {
+            "missing": string("which one, when several are missing: its name or its old path"),
+            "path": string("full path of the design file it is now"),
+        }
+    ),
+    title_fn=lambda a: "AI: Find design",
+    examples=[
+        example({}, "what is missing, and where it may be"),
+        example({"missing": "Wheel", "path": "/home/me/parts/Wheel.FCStd"}, "Wheel is there now"),
+    ],
+)
 
 
 def _extra_import(args, problems):

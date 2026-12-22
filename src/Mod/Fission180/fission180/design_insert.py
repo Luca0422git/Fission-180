@@ -203,7 +203,7 @@ def out_of_date(component):
     return bool(now) and now != stored
 
 
-def _open_source(path):
+def open_source(path):
     """The other design as an open document, read again from its file: a design open only
     for its links (hidden, or partly) or open and unchanged is reloaded; one open with
     changes not saved is refused (Get Latest takes the saved design)."""
@@ -326,7 +326,7 @@ def get_latest(component, undo=True):
     before = [_volume(copy_body(f)) for f in copy_features(component)]
     active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
     try:
-        other = _open_source(path)
+        other = open_source(path)
     finally:
         keep_active(active)  # (reading the other design again makes it the active one)
     taking = same_source(component)
@@ -492,10 +492,6 @@ def _relink(doc, comp, feature):
     path = versions.resolve_relative(doc.FileName, relative)
     if not os.path.isfile(path):
         return False
-    body = copy_body(feature)
-    wanted = getattr(feature, "SourceLabel", "") or (body.Label if body is not None else "")
-    if not wanted:
-        return False
     other = None
     for name in App.listDocuments():
         if versions.same_path(App.getDocument(name).FileName, path):
@@ -504,11 +500,19 @@ def _relink(doc, comp, feature):
         # (FreeCAD opens a linked design partly, with only the objects linked: none of them
         # is there any more; opening it again loads it whole)
         other = App.openDocument(path, True)
+    return connect_copy(doc, comp, feature, other)
+
+
+def connect_copy(doc, comp, feature, other):
+    """The copy repeats the body of the open design `other` that has its body's name. True when
+    there is one."""
+    body = copy_body(feature)
+    wanted = getattr(feature, "SourceLabel", "") or (body.Label if body is not None else "")
     found = [b for b in source_bodies(other) if b.Label == wanted]
     if len(found) != 1:
         return False
     feature.Source = found[0]
-    log("linked %s: %s found again in %s" % (comp.Label, wanted, design_name(path)))
+    log("linked %s: %s found again in %s" % (comp.Label, wanted, design_name(other.FileName)))
     return True
 
 

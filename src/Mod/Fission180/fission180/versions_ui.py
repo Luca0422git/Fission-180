@@ -1402,10 +1402,14 @@ def _check_links(doc_name):
         from . import design_insert
 
         broken += design_insert.broken(doc)  # linked components (Insert Design)
+        from . import find_design_ui
+
+        if _has_views(doc) and find_design_ui.offer(doc) is not None:
+            return
         if broken:
             commands.tell(
-                "%d linked design(s) were not found (%s). Keep linked designs inside the "
-                "project folder and move the folder as a whole." % (len(broken), ", ".join(broken))
+                "%d linked design(s) were not found (%s). Right-click it in the browser > Find "
+                "Design to say where it is now." % (len(broken), ", ".join(broken))
             )
     except Exception as exc:
         warn("checking links: %s" % exc)
@@ -2535,7 +2539,7 @@ def _place_root(path):
     return place["root"] if place is not None else project_folder()
 
 
-def _users_searched(path):
+def users_searched(path):
     """The folders whose designs may use `path`: its own place, and every place on this computer
     (a design of a NAS or Dropbox place was moved without a word to those there that use it:
     only the project folder was searched)."""
@@ -2559,7 +2563,7 @@ def _git_here(path):
 def _users_text(path):
     """The designs, open or not, that use the design (or a design of the folder) `path`."""
     names = _open_referrers(path)
-    for other in core.referrers(path, _users_searched(path)):
+    for other in core.referrers(path, users_searched(path)):
         name = core.design_name(other)
         if name not in names:
             names.append(name)
@@ -2617,7 +2621,7 @@ def move_design(path, folder):
             _place_root(path),
             _git_here(path),
             os.path.join(user_dir(), "Fission180", "versions"),
-            _users_searched(path),
+            users_searched(path),
         )
         where = os.path.basename(os.path.normpath(folder)) or folder
         log(
@@ -2656,12 +2660,15 @@ def move_design(path, folder):
 def rename_design(path, new_name):
     """The design under another name, its versions and the designs that use it following. The new
     path; raises StoreError with the reason."""
+    loaded = doc_for_file(path)
+    if loaded is not None and not _has_views(loaded) and not is_modified(loaded):
+        App.closeDocument(loaded.Name)  # (read for a link that is gone: not in use)
     return core.rename_design(
         path,
         new_name,
         _place_root(path),
         _git_here(path),
-        _users_searched(path),
+        users_searched(path),
         os.path.join(user_dir(), "Fission180", "versions"),
     )
 
@@ -2765,16 +2772,6 @@ def delete_design(path, root=None, parent=None):
 
 
 # -- whole folders (wave 7: the Data Panel's folder menu had Open and Rename only) ----
-def _open_in_folder(folder):
-    """The labels of the open designs whose file is in the folder."""
-    found = []
-    for name in App.listDocuments():
-        doc = App.getDocument(name)
-        if doc is not None and doc.FileName and core.inside(folder, doc.FileName):
-            found.append(doc.Label)
-    return found
-
-
 def _folder_in_use(folder, verb):
     """True (and it is said) when the folder cannot be touched now (_folder_refusal)."""
     why = _folder_refusal(folder, verb)
@@ -2787,11 +2784,16 @@ def _folder_refusal(folder, verb):
     """Why the folder cannot be touched now, or "": a design of it is open, or an open design
     uses one of its designs."""
     name = os.path.basename(os.path.normpath(folder))
-    opened = _open_in_folder(folder)
+    opened, unseen = [], []
+    for doc_name in App.listDocuments():
+        doc = App.getDocument(doc_name)
+        if doc.FileName and core.inside(folder, doc.FileName):
+            (opened if _has_views(doc) or is_modified(doc) else unseen).append(doc)
     if opened:
+        labels = [doc.Label for doc in opened]
         return "Close %s first: %s in %s." % (
-            ", ".join(opened),
-            "it is" if len(opened) == 1 else "they are",
+            ", ".join(labels),
+            "it is" if len(labels) == 1 else "they are",
             name,
         )
     users = _open_referrers(folder)
@@ -2802,6 +2804,8 @@ def _folder_refusal(folder, verb):
             name,
             verb,
         )
+    for doc in unseen:  # (read for the links of a design that is closed by now: not in use)
+        App.closeDocument(doc.Name)
     return ""
 
 
@@ -2829,7 +2833,7 @@ def _move_tree(folder, target):
     return core.move_tree(
         folder,
         target,
-        _users_searched(folder),
+        users_searched(folder),
         _place_root(folder),
         _git_here(folder),
         os.path.join(user_dir(), "Fission180", "versions"),
@@ -4469,6 +4473,20 @@ class RecoverDocumentsCommand(_Command):
         recover_documents()
 
 
+class FindDesignCommand(_Command):
+    title = "Find Design"
+    tip = "Designs this one uses that are not where they were: say where they are now"
+
+    def run(self):
+        from . import find_design_ui
+
+        doc = _active_doc()
+        if doc is None:
+            commands.tell("Open a design first.")
+            return
+        find_design_ui.offer(doc, always=True)
+
+
 class DataPanelCommand(_Command):
     title = "Data Panel"
     tip = "Show or hide the project folder's designs (Ctrl+Alt+P)"
@@ -4505,6 +4523,7 @@ COMMANDS = {
     "Fission180_RecoverySaveNow": RecoverySaveNowCommand,
     "Fission180_VersionHistory": VersionHistoryCommand,
     "Fission180_RecoverDocuments": RecoverDocumentsCommand,
+    "Fission180_FindDesign": FindDesignCommand,
     "Fission180_DataPanel": DataPanelCommand,
     "Fission180_InsertDesign": InsertDesignCommand,
     "Fission180_FilesSettings": FilesSettingsCommand,

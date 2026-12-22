@@ -730,6 +730,7 @@ MENUS = {
         "Texture Map Controls",  # (on its first body with a pattern)
         "Save As Mesh",
         "Open",
+        "Find Design",  # (only while its design is not found)
         "Get Latest",
         "Break Link",
         "-",

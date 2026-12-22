@@ -5839,6 +5839,53 @@
    "is_error": false
   }
  },
+ "find_design#1": {
+  "setup": "saved",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "save_as",
+    "args": {
+     "path": "{tmp}/plate.FCStd"
+    }
+   }
+  ],
+  "args": {},
+  "note": "are inserted or derived designs missing, and where may they be",
+  "answer": {
+   "text": "{\n \"designs_not_found\": []\n}",
+   "is_error": false
+  }
+ },
  "export#1": {
   "setup": "plate_hole",
   "setup_calls": [

@@ -1050,6 +1050,12 @@ UTIL_UTILITY = group(
         SEP,
         item("Version History", "Fission180_VersionHistory", "document"),
         item("Recover Documents", "Fission180_RecoverDocuments", "document"),
+        item(
+            "Find Design",
+            "Fission180_FindDesign",
+            "document",
+            note="Inserted or derived designs whose file is not where it was",
+        ),
         item("Save As", "Fission180_SaveAs", "qa_save"),
         SEP,
         item("Fission 180 Diagnostics", "Fission180_Diagnostics", "compute"),

@@ -1505,7 +1505,7 @@ def designs_in(folder):
     return found
 
 
-def _searched(folders):
+def designs_of(folders):
     """Every design under the folder, or the folders (one in another only once)."""
     if not folders:
         return []
@@ -1520,7 +1520,7 @@ def referrers(path, folder):
     """The designs under `folder` (or a list of folders) that refer to the design `path`, or to a
     design in the folder `path` from outside it (links, Derives)."""
     found = []
-    for other in _searched(folder):
+    for other in designs_of(folder):
         if inside(path, other):
             continue
         try:
@@ -1584,7 +1584,7 @@ def move_tree(folder, target, search, project_folder=None, use_git=True, fallbac
         return os.path.normpath(os.path.join(target, os.path.relpath(path, folder)))
 
     moved = designs_in(folder)
-    outside = [d for d in _searched(search) if not inside(folder, d)]
+    outside = [d for d in designs_of(search) if not inside(folder, d)]
     rewrite, updated = [], []  # rewrite: (path once moved, new Document.xml, the one before)
     for design in moved + outside:
         try:
