@@ -519,5 +519,6 @@ def _pid_alive_windows(pid):
 
 # -- answers ------------------------------------------------------------------------------
 def compact_json(value):
-    """JSON without spaces, a long list's rows on lines of their own (reply.py)."""
-    return reply.compact(value)
+    """JSON as an AI is given it: no spaces, a long list's rows on lines of their own, whole
+    numbers written whole (reply.py)."""
+    return reply.compact(reply.tidy(value))

@@ -70,45 +70,6 @@ class Writing(unittest.TestCase):
         )
 
 
-class Bodies(unittest.TestCase):
-    """ "Bodies now: ..." after a change."""
-
-    def rows(self, count, **changed):
-        return [
-            (name, changed.get(name, "%s: 10 mm3" % name))
-            for name in ("B%d" % i for i in range(count))
-        ]
-
-    def test_a_few_bodies_are_always_listed(self):
-        told = reply.Told()
-        for _call in range(2):
-            told.next_call()
-            self.assertEqual(told.words("d", self.rows(2)), "Bodies now: B0: 10 mm3; B1: 10 mm3.")
-        self.assertEqual(told.words("d", []), "No solid body yet.")
-
-    def test_of_many_only_what_changed(self):
-        told = reply.Told()
-        told.next_call()
-        self.assertEqual(told.words("d", self.rows(9)).count("10 mm3"), 9)
-        told.next_call()
-        self.assertEqual(told.words("d", self.rows(9)), "Bodies now: 9, all as before.")
-        told.next_call()
-        now = self.rows(10, B3="B3: 7 mm3")
-        text = "Bodies now: B3: 7 mm3; B9: 10 mm3. The other 8 are as before."
-        self.assertEqual(told.words("d", now), text)
-        self.assertEqual(told.words("d", now), text)  # (asked twice in one call: the same)
-        self.assertEqual(told.words("d", now, everything=True).count("mm3"), 10)
-        told.next_call()
-        self.assertEqual(told.words("other", self.rows(9)).count("10 mm3"), 9)
-
-    def test_very_many_new_ones_are_counted(self):
-        told = reply.Told()
-        text = told.words("d", self.rows(200))
-        self.assertEqual(text.count("10 mm3"), reply.CHANGED)
-        self.assertIn("188 more (inspect_design)", text)
-        self.assertLess(len(text), 300)
-
-
 class Asking(unittest.TestCase):
     def test_long_lists_can_be_read_on(self):
         for name in ("get_timeline", "list_parameters", "get_sketch"):

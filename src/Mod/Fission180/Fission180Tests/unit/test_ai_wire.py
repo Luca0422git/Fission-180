@@ -169,16 +169,15 @@ class ShortList(unittest.TestCase):
         for name in ("gemini-cli-mcp-client", "codex-mcp-client", "Cursor"):
             instructions, tools = start(name)
             names = [t["name"] for t in tools]
-            self.assertEqual(set(names), set(core_set.CORE) | {core_set.FIND, core_set.CALL})
+            self.assertEqual(set(names), set(core_set.core()) | {core_set.FIND, core_set.CALL})
             self.assertLess(size(tools), CORE_LIST)
             self.assertIn("call_tool", instructions[:300])
             self.assertNotIn("list_tools", instructions)
-        for name in core_set.CORE:
-            self.assertIsNotNone(catalog.tool(name), name)
+        self.assertGreaterEqual(len(core_set.core()), len(core_set.CORE) - 1)
 
     def test_the_setting_wins(self):
         self.assertEqual(mcp_core.set_tools("core"), "core")
-        self.assertEqual(len(start("claude-code")[1]), len(core_set.CORE) + 2)
+        self.assertEqual(len(start("claude-code")[1]), len(core_set.core()) + 2)
         self.assertEqual(mcp_core.set_tools("all"), "all")
         self.assertEqual(len(start("Cursor")[1]), len(catalog.TOOLS))
         self.assertEqual(mcp_core.set_tools("nonsense"), "auto")

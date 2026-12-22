@@ -26,7 +26,7 @@ imports it).
 import copy
 
 from .. import approach_core
-from . import kit, registry, wire
+from . import kit, registry
 from . import core_tools  # noqa: F401  (the first sixteen first: tools/list keeps their order)
 
 # wave 8, ai-behaviour: how an AI decides, asks and shows its work (right after the sixteen:
@@ -47,6 +47,7 @@ from . import rebuild_tools  # noqa: F401  (Auto Timeline: rebuild with a timeli
 from . import sheetmetal_tools  # noqa: F401  (the SHEET METAL tab)
 from . import plastic_tools  # noqa: F401  (the PLASTIC tab)
 from . import manufacture_tools  # noqa: F401  (the MANUFACTURE workspace, wave 7)
+from . import wire  # noqa: F401  (what is sent of a tool: the short copy)
 from . import animation_tools  # noqa: F401  (the ANIMATION workspace, wave 7)
 
 # wave 8, ai-workspaces

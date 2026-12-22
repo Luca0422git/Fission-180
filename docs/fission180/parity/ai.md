@@ -1129,8 +1129,6 @@ MCP 2026-07-28, `auto` has to go: the setting alone may decide then.
 - A long list answers its first rows, how many there are and how to get the others:
   `get_timeline`, `list_parameters` and `get_sketch` take `start` and `limit`, `list_parameters`
   a `step`; `inspect_design` takes `bodies`, and `detail: full` for everything.
-- After a change in a design with more than 4 bodies: the bodies that changed, and how many
-  are as before.
 - `list_tools` without a filter: the names by category.
 - Pictures: `render` 640 x 480 (it was 800 x 600), `screenshot` 800 x 600 (it was 1024 x 768).
 - `fission180-cli info` still writes everything.
@@ -1152,7 +1150,6 @@ MCP 2026-07-28, `auto` has to go: the setting alone may decide then.
 | get_sketch (a rectangle) | 3,275 | 1,817 | | |
 | list_parameters | 1,418 | 584 | 133,000 | 4,631 |
 | list_tools, no filter | 46,634 | 3,937 | 46,634 | 3,937 |
-| extrude, the 11th body | | | 482 | 127 |
 | create_sketch, extrude, fillet with one body | 63 to 91 | the same | | |
 | render, pixels | 480,000 | 307,200 | | |
 
