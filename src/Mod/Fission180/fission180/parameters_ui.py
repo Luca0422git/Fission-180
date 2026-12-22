@@ -22,7 +22,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import log, parameters, parameters_complete, parameters_core as core
+from . import log, parameters, parameters_complete, parameters_core as core, parameters_text
 from . import ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
@@ -39,6 +39,7 @@ UNIT_CHOICES = [
     ("deg", "deg"),
     ("rad", "rad"),
     ("", "No Units"),
+    (parameters_text.UNIT, "Text"),
 ]
 STAR_WIDTH = 20
 STAR_ON = "#f5b301"
@@ -220,13 +221,17 @@ class AddParameterDialog(QtWidgets.QDialog):
         if not name:
             return "Give the parameter a name."
         try:
-            core.check_name(name, existing=set(parameters.user_names(self.doc)))
+            taken = parameters.user_names(self.doc) + parameters.own_names(self.doc)
+            core.check_name(name, existing=set(taken))
         except core.ParameterError as exc:
             return str(exc)
         if not text:
             return "Type a value or a formula."
         try:
             unit = self.chosen_unit()
+            if unit == parameters_text.UNIT:
+                parameters_text.read(self.doc, text)
+                return ""
             parameters.read(self.doc, text, core.PARAMETER_UNITS[unit], unit=unit or None)
         except core.ParameterError as exc:
             return str(exc)
@@ -238,11 +243,17 @@ class AddParameterDialog(QtWidgets.QDialog):
         shown = ""
         if text:
             try:
+                if unit == parameters_text.UNIT:
+                    self.value.setText(parameters_text.read(self.doc, text)[1])
+                    return self._say_again()
                 got = parameters.read(self.doc, text, core.PARAMETER_UNITS[unit], unit=unit or None)
                 shown = parameters.value_text(got.value, unit)
             except Exception:
                 shown = ""
         self.value.setText(shown)
+        self._say_again()
+
+    def _say_again(self):
         if self.message.text():
             self.message.setText(self.problem())
 

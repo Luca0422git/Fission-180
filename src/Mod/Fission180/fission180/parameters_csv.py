@@ -16,7 +16,7 @@ own add-in updates it, and that is what a file edited in a spreadsheet is for.)
 import csv
 import io
 
-from . import parameters, parameters_core as core
+from . import parameters, parameters_core as core, parameters_text, text_core
 
 HEADER = ["Name", "Unit", "Expression", "Value", "Comments", "Favorite"]
 _COLUMNS = {
@@ -45,7 +45,8 @@ def text_of(doc):
     writer = csv.writer(out, lineterminator="\r\n")
     writer.writerow(HEADER)
     for row in parameters.user_rows(doc):
-        value = _exact(row["value"], row["unit"])
+        texts = row["unit"] == parameters_text.UNIT
+        value = row["value"] if texts else _exact(row["value"], row["unit"])
         plain = ("%s %s" % (value, row["unit"])).strip()
         writer.writerow(
             [
@@ -170,14 +171,17 @@ def plan(doc, table):
             if now is None:
                 core.check_name(name)
                 parameters._not_a_model_name(doc, name)
-            if row["unit"] not in core.PARAMETER_UNITS:
+            if row["unit"] not in core.PARAMETER_UNITS and row["unit"] != parameters_text.UNIT:
                 raise core.ParameterError(
-                    "'%s' is not a unit a parameter can have (mm, cm, m, in, ft, deg, rad or none)"
+                    "'%s' is not a unit a parameter can have (mm, cm, m, in, ft, deg, rad, text or none)"
                     % row["unit"]
                 )
             if not row["text"]:
                 raise core.ParameterError("has no expression")
-            _read(doc, row, kinds)
+            if row["unit"] == parameters_text.UNIT:
+                _read_text(doc, row, kinds, table)
+            else:
+                _read(doc, row, kinds)
             if now is not None:
                 item["was"] = now["shown"]
                 item["state"] = SAME if _same(row, now) else CHANGED
@@ -198,6 +202,13 @@ def _read(doc, row, kinds):
         parameters.read(doc, row["text"], kind, unit=row["unit"] or None)
 
 
+def _read_text(doc, row, kinds, table):
+    """The names a text uses are in the design or in the file."""
+    known = set(kinds) | set(parameters_text.names(doc)) | {r["name"] for r in table}
+    for name in sorted(text_core.names_in(row["text"]) - known):
+        raise core.ParameterError("'%s' is not a parameter. Put text in single quotes." % name)
+
+
 def _same(row, now):
     if row["unit"] != now["unit"]:
         return False
@@ -205,6 +216,8 @@ def _same(row, now):
         return False
     if row["favorite"] is not None and row["favorite"] != now["favorite"]:
         return False
+    if now["unit"] == parameters_text.UNIT:
+        return row["text"] in (now["expression"], now["value"])
     flat = lambda text: "".join((text or "").split()).lower()  # noqa: E731
     exact = "%s %s" % (_exact(now["value"], now["unit"]), now["unit"])
     if now["expression"]:

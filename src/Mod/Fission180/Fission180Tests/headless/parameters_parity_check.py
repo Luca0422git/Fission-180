@@ -143,6 +143,151 @@ def case_said_in_words():
     _print(p.user_rows(doc) == before, "nothing changed", p.user_rows(doc))
 
 
+def case_texts():
+    """Text parameters: in a sketch's Text and in each other; renamed, refused, out and in as CSV,
+    saved and opened."""
+    from fission180 import parameters as p, parameters_core as core, parameters_csv as c
+    from fission180 import text
+
+    builder = _design("Texts")
+    doc = builder.doc
+    p.add_user(doc, "Version", "", "7")
+    p.add_user(doc, "Serial", "text", "Unit A", "on the label")
+    p.add_user(doc, "Label_Text", "text", "Serial + ' / ' + Version")
+    rows = {r["name"]: r for r in p.user_rows(doc)}
+    _print(rows["Serial"]["expression"] == "'Unit A'", "plain words get quotes", rows["Serial"])
+    _print(rows["Label_Text"]["value"] == "Unit A / 7", "joined", rows["Label_Text"])
+    _print([r["name"] for r in p.user_rows(doc)][-2:] == ["Serial", "Label_Text"], "in order")
+    spec = dict(text.default_spec(), text="'No. ' + Label_Text", width=90, frame_height=10)
+    alone = dict(spec, text="Serial")
+    builder.run({"op": "sketch", "id": "s2", "plane": "XY", "geometry": []})
+    sketch = builder.objects["s2"]
+    made, single = text.make(sketch, spec), text.make(sketch, alone)
+    doc.recompute()
+    wide = lambda o: round(o.Shape.BoundBox.XLength, 6)  # noqa: E731
+    first = wide(made), wide(single)
+    p.set_user(doc, "Serial", "'Unit ABCDEF'")
+    doc.recompute()
+    _print(wide(made) > first[0] and wide(single) > first[1], "both texts follow", (first, wide(made)))
+    p.set_user(doc, "Serial", "'Unit A'")
+    doc.recompute()
+    _print((wide(made), wide(single)) == first, "and back")
+    for name, words in (("Serial", "Label_Text"), ("Label_Text", "the text in"), ("Version", "Label_Text")):
+        try:
+            p.remove_user(doc, name)
+            _print(False, "%s is used: not deleted" % name)
+        except core.ParameterError as exc:
+            _print(words in str(exc), "%s is used by %s" % (name, words), exc)
+    for name, value, words in (
+        ("Serial", "'a' + Label_Text", "itself"),
+        ("Serial", "'a", "not closed"),
+        ("Serial", "'a' + Nowhere", "not a parameter"),
+        ("Width", "Serial * 2", "is a text"),
+    ):
+        try:
+            p.set_user(doc, name, value)
+            _print(False, "refused: %s = %s" % (name, value))
+        except core.ParameterError as exc:
+            _print(words in str(exc), "%s = %s: %s" % (name, value, words), exc)
+    for name in ("Serial", "Version"):
+        try:
+            p.add_user(doc, name, "mm", "5")
+            _print(False, "%s twice" % name)
+        except core.ParameterError as exc:
+            _print("exists" in str(exc), "%s exists" % name, exc)
+    p.rename_user(doc, "Version", GROESSE)
+    p.rename_user(doc, "Serial", "N")
+    p.rename_user(doc, "Label_Text", "Plate_Text")
+    doc.recompute()
+    _print(p.parameters_text.source(doc, "Plate_Text") == "N + ' / ' + " + GROESSE, "a text follows the names")
+    _print((made.Text, single.Text) == ("'No. ' + Plate_Text", "N"), "the sketch's texts too", made.Text)
+    _print((wide(made), wide(single)) == first, "the same letters")
+    fresh = App.newDocument("TextsIn")
+    c.apply(fresh, c.plan(fresh, c.rows(c.text_of(doc))))
+    _print(p.user_rows(fresh) == p.user_rows(doc), "out and in as CSV", p.user_rows(fresh))
+    p.add_user(fresh, "Loose", "text", "12")
+    p.set_unit(fresh, "Loose", "mm")
+    _print(p.value_of(fresh, "Loose") == 12, "the text 12 made 12 mm")
+    p.set_unit(fresh, "Loose", "text")
+    _print(p.parameters_text.value(fresh, "Loose") == "12", "and a text again")
+    folder = tempfile.mkdtemp(prefix="fission180_params_")
+    path = os.path.join(folder, "Texts.FCStd")
+    before = p.user_rows(doc)
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    _print(p.user_rows(doc) == before, "opened again: the same", p.user_rows(doc))
+    p.set_user(doc, "N", "'Unit ABCDEF'")
+    doc.recompute()
+    grown = [wide(o) for o in doc.Objects if text.is_text(o)]
+    _print(grown[0] > first[0] and grown[1] > first[1], "and they still follow", grown)
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+def case_derived():
+    """The parameters of a design derived into another: names with accents and N, inches, a text; used
+    in formulas there, changed in the source, updated; the name already taken gets _1; Break Link."""
+    from fission180 import derive, parameters as p, parameters_core as core
+
+    folder = tempfile.mkdtemp(prefix="fission180_params_")
+    path = os.path.join(folder, "Source.FCStd")
+    source = App.newDocument("Source")
+    for name, unit, value in (
+        (GROESSE, "mm", "12"),
+        ("N", "", "4"),
+        ("Height", "in", "2"),
+        ("Half", "mm", GROESSE + " / 2"),
+        ("Serial", "text", "'Rev ' + N"),
+        ("Width", "mm", "7"),
+    ):
+        p.add_user(source, name, unit, value)
+    source.recompute()
+    source.saveAs(path)
+    doc = App.newDocument("Target")
+    p.add_user(doc, "Width", "mm", "100")
+    data = derive.read_source(path)
+    keys = [key for key in data["items"] if key.startswith("parameter:")]
+    _print(len(keys) == 6, "six to choose from", keys)
+    labels = [r["label"] for r in data["rows"]]
+    _print(GROESSE in labels and "N" in labels, "with their own names", labels)
+    master = derive.derive(doc, data, keys)
+    doc.recompute()
+    names = [GROESSE, "N", "Height", "Half", "Serial", "Width_1"]
+    _print(sorted(p.derived_names(doc)) == sorted(names), "all here", p.derived_names(doc))
+    rows = {r["name"]: r for r in p.derived_rows(doc)}
+    _print(rows["Height"]["display"] == "2" and rows["Height"]["unit"] == "in", "2 in", rows["Height"])
+    _print(rows["Serial"]["value"] == "Rev 4", "the text", rows["Serial"])
+    p.add_user(doc, "Sum", "mm", GROESSE + " * N + Half + Width_1 + Width")
+    p.add_user(doc, "Plate", "text", "'No. ' + Serial")
+    doc.recompute()
+    _print(abs(p.value_of(doc, "Sum") - (48 + 6 + 7 + 100)) < 1e-9, "161 mm", p.value_of(doc, "Sum"))
+    for change in (
+        lambda: p.set_user(doc, GROESSE, "3"),
+        lambda: p.rename_user(doc, "N", "M1"),
+        lambda: p.remove_user(doc, "Serial"),
+    ):
+        try:
+            change()
+            _print(False, "a derived one is changed in its source")
+        except core.ParameterError as exc:
+            _print("comes from another design" in str(exc), "a derived one: changed there", exc)
+    p.set_user(source, GROESSE, "20")
+    p.set_user(source, "N", "5")
+    source.recompute()
+    source.save()
+    derive.update(master)
+    doc.recompute()
+    _print(abs(p.value_of(doc, "Sum") - (100 + 10 + 7 + 100)) < 1e-9, "217 mm", p.value_of(doc, "Sum"))
+    _print(p.parameters_text.value(doc, "Plate") == "No. Rev 5", "the text follows")
+    derive.break_link(master)
+    p.set_user(doc, GROESSE, "10")
+    p.set_user(doc, "Serial", "'X'")
+    doc.recompute()
+    _print(abs(p.value_of(doc, "Sum") - (50 + 10 + 7 + 100)) < 1e-9, "its own after Break Link")
+    _print(p.parameters_text.value(doc, "Plate") == "No. X", "the text too")
+    shutil.rmtree(folder, ignore_errors=True)
+
+
 def case_renamed_everywhere():
     """A rename reaches the parameters and the sketch (their formulas):
     a new name with accents, one FreeCAD reads as a unit (N), and back."""
@@ -291,6 +436,8 @@ CASES = [
     case_a_formula_with_log_made_before,
     case_the_first_formula,
     case_said_in_words,
+    case_texts,
+    case_derived,
     case_renamed_everywhere,
     case_csv_out_and_in,
     case_csv_that_would_break_the_part,

@@ -35,7 +35,7 @@ import FreeCAD as App
 
 from . import bodies, log, warn
 from . import derive_core as core
-from . import parameters_core
+from . import parameters_core, parameters_text, text_core
 
 TYPE = "Derive"
 SOLID_TYPE = "DerivedSolid"
@@ -52,6 +52,7 @@ DATUM_TYPES = {
     "Part::DatumPoint": "PartDesign::Point",
 }
 PARAM_TYPES = {
+    parameters_text.PROPERTY: "text",
     "App::PropertyLength": "mm",
     "App::PropertyDistance": "mm",
     "App::PropertyAngle": "deg",
@@ -281,17 +282,22 @@ def _parameter_rows(doc):
     found = []
     for name in container.PropertiesList:
         group = container.getGroupOfProperty(name)
-        if group not in ("Parameters", PARAM_GROUP):
+        if group not in ("Parameters", PARAM_GROUP, parameters_text.TEXT_GROUP):
             continue
         type_id = container.getTypeIdOfProperty(name)
         if type_id not in PARAM_TYPES:
             continue
+        shown = parameters_core.display_name(name)
+        value = getattr(container, name)
+        if type_id == parameters_text.PROPERTY:  # (what it says there, in this design's quotes)
+            value = text_core.literal(parameters_text.value(doc, shown))
         found.append(
             {
                 "name": name,
                 "type_id": type_id,
                 "unit": PARAM_TYPES[type_id],
-                "value": getattr(container, name),
+                "shown_in": parameters.unit_of_parameter(doc, shown),
+                "value": value,
                 "comment": parameters.comment_of(container, name),
             }
         )
@@ -691,7 +697,20 @@ def _build_parameter(master, data):
         container.setPropertyStatus(name, ["ReadOnly"])
     except Exception:
         pass
+    _show_in(doc, name, data)
     return name
+
+
+def _show_in(doc, name, data):
+    """A parameter in inches there is one in inches here."""
+    from . import parameters
+
+    unit, name = data.get("shown_in"), parameters_core.display_name(name)
+    if parameters_core.PARAMETER_UNITS.get(unit) and parameters.unit_of_parameter(doc, name) != unit:
+        held = getattr(parameters.container(doc), parameters.UNITS_PROP, None) or {}
+        parameters._remember(
+            doc, parameters.UNITS_PROP, "App::PropertyMap", dict(held, **{name: unit})
+        )
 
 
 def _target_body(doc, made_bodies, target_body, component):
@@ -958,6 +977,7 @@ def update(master, data=None):
             try:
                 if getattr(container, name) != item["value"]:
                     setattr(container, name, item["value"])
+                _show_in(doc, name, item)
             except Exception as exc:
                 warn("derive: parameter %s: %s" % (name, exc))
     master.SourceStamp = data["stamp"]
@@ -1132,7 +1152,8 @@ def break_link(master):
         except Exception:
             pass
         try:
-            container.setGroupOfProperty(name, "Parameters")
+            texts = container.getTypeIdOfProperty(name) == parameters_text.PROPERTY
+            container.setGroupOfProperty(name, parameters_text.TEXT_GROUP if texts else "Parameters")
         except Exception as exc:
             warn("derive: parameter %s: %s" % (name, exc))
     master.LinkBroken = True

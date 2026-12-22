@@ -8,6 +8,8 @@ B  The file changed as in a spreadsheet (Width 60, a new Gr\u00f6\u00dfe, a row 
    formula): Import... lists the four rows, the bad one greyed with its reason; the new one unticked;
    OK: Width 60, the box 60 x 30 x 10 = 18000, no Gr\u00f6\u00dfe.
 C  A file that is no table: said in red in Change Parameters, no list opens.
+T  + User Parameter with Unit Text: Serial = Rev A (its Value shows while typing, quotes are added);
+   its Expression typed over in the table; Serial * 2 for Depth is refused in red.
 D  OK, one Undo: 8000 again; Redo: 18000. Import and Cancel of the whole dialog: nothing changed.
 """
 
@@ -141,6 +143,71 @@ def c_no_table():
     h.check("C: said", "No columns" in dialog().message.text(), dialog().message.text())
 
 
+def adder():
+    a = dialog().adder if dialog() is not None else None
+    return a if a is not None and a.isVisible() else None
+
+
+def t_open():
+    w.click(dialog().add_button)
+
+
+t_open.done = lambda: adder() is not None
+t_open.done_what = "Add User Parameter is open"
+
+
+def t_fill():
+    from Fission180Tests.gui import dialog_input as di
+
+    a = adder()
+    si.type_into(a.name, "Serial", enter=False)
+    di.choose(a.unit, "Text")
+    si.type_into(a.expression, "Rev A", enter=False)
+    h.check("T: the value while typing", a.value.text() == "Rev A", a.value.text())
+    w.click(a.buttons.button(QtWidgets.QDialogButtonBox.Ok))
+
+
+t_fill.done = lambda: adder() is None
+t_fill.done_what = "Add User Parameter closed"
+
+
+def cell(name, column):
+    table = dialog().user
+    for r in range(table.rowCount()):
+        if table.item(r, 0).data(QtCore.Qt.UserRole) == name:
+            return table.item(r, column)
+
+
+def type_over(name, text):
+    from PySide6 import QtTest
+
+    table = dialog().user
+    w.double_click(table.viewport(), table.visualItemRect(cell(name, 2)).center())
+    editor = [e for e in table.findChildren(QtWidgets.QLineEdit) if e.isVisible()][0]
+    QtTest.QTest.keyClick(editor, QtCore.Qt.Key_A, QtCore.Qt.ControlModifier)
+    QtTest.QTest.keyClicks(editor, text)
+    QtTest.QTest.keyClick(editor, QtCore.Qt.Key_Return)
+
+
+def t_typed():
+    h.check("T: quotes added", cell("Serial", 2).text() == "'Rev A'", cell("Serial", 2).text())
+    h.check("T: its unit", cell("Serial", 1).text() == "Text", cell("Serial", 1).text())
+    h.shot("T-text")
+    type_over("Serial", "'Rev ' + Width")
+
+
+t_typed.done = lambda: cell("Serial", 3) is not None and cell("Serial", 3).text() == "Rev 60"
+t_typed.done_what = "Serial reads Rev 60"
+
+
+def t_refused():
+    type_over("Depth", "Serial * 2")
+
+
+t_refused.done = lambda: "is a text" in dialog().message.text()
+t_refused.done_what = "a text is refused for a length, in red"
+
+
 def ok():
     press(dialog(), "OK")
 
@@ -192,13 +259,14 @@ def d_check():
     from fission180 import parameters as p
 
     h.check("D: Cancel: 18000", volume() == 18000, volume())
-    h.check("D: ... and no Extra", p.user_names(App.ActiveDocument) == ["Width", "Depth"])
+    h.check("D: ... and no Extra", p.own_names(App.ActiveDocument)[:3] == ["Width", "Depth", "Serial"])
+    h.check("D: ... as many as before", len(p.own_names(App.ActiveDocument)) == 3)
 
 
 h.run(
     "params_csv",
     [
-        setup, open_dialog, a_export, b_import, b_list, b_check, c_no_table, ok, d_undo, d_undone,
+        setup, open_dialog, a_export, b_import, b_list, b_check, c_no_table, t_open, t_fill, t_typed, t_refused, ok, d_undo, d_undone,
         d_redone, open_dialog, d_import, d_take, d_cancel, d_check,
     ],
     paced_by="state",

@@ -13,7 +13,7 @@ import re
 
 import FreeCAD as App
 
-from . import parameters_core as core
+from . import parameters_core as core, parameters_text
 from . import transactions
 
 GROUP = "Parameters"
@@ -147,7 +147,8 @@ class Names(list):
 
 def user_names(doc):
     """Every parameter a formula can name: the user's own and the derived ones."""
-    names = Names(_in_group(doc, (GROUP, DERIVED_GROUP)))
+    held = _in_group(doc, (GROUP, DERIVED_GROUP))
+    names = Names(name for name in held if not parameters_text.is_text(doc, name))
     obj = container(doc)
     try:
         names.kinds = {
@@ -162,8 +163,8 @@ def user_names(doc):
 
 
 def own_names(doc):
-    """The user's own parameters (the ones Change Parameters edits)."""
-    return _in_group(doc, (GROUP,))
+    """The user's own parameters (the ones Change Parameters edits), texts too."""
+    return _in_group(doc, (GROUP, parameters_text.TEXT_GROUP))
 
 
 def derived_names(doc):
@@ -248,6 +249,8 @@ def unit_of_parameter(doc, name):
     prop = core.prop_name(name)
     if prop not in obj.PropertiesList:
         return ""
+    if parameters_text.is_text(doc, name):
+        return parameters_text.UNIT
     kind = core.kind_of_type(obj.getTypeIdOfProperty(prop))
     try:
         unit = (
@@ -370,6 +373,8 @@ def value_text(value, unit):
 
 def _row_of(doc, obj, name, expressions, derived=False):
     prop = core.prop_name(name)
+    if parameters_text.is_text(doc, name):
+        return parameters_text.row(doc, obj, name)
     value = getattr(obj, prop)
     base = value.Value if hasattr(value, "Value") else float(value)
     kind = core.kind_of_type(obj.getTypeIdOfProperty(prop))
@@ -427,8 +432,17 @@ def user_rows(doc):
 def user_parameters(doc):
     """[{name, unit, expression, value, comment}] in creation order: the value in mm /
     degrees and `unit` "mm", "deg" or "" (scripts and the AI tools: the same answer as
-    before a parameter could be shown in inches)."""
-    return [_legacy(row) for row in user_rows(doc)]
+    before a parameter could be shown in inches). Texts are not in it (text_parameters)."""
+    return [_legacy(row) for row in user_rows(doc) if row["unit"] != parameters_text.UNIT]
+
+
+def text_parameters(doc):
+    """[{name, text, expression, comment}] of the parameters that hold a text."""
+    return [
+        {"name": r["name"], "text": r["value"], "expression": r["expression"], "comment": r["comment"]}
+        for r in user_rows(doc)
+        if r["unit"] == parameters_text.UNIT
+    ]
 
 
 def add_user(doc, name, unit="mm", text="1", comment="", favorite=True):
@@ -438,9 +452,11 @@ def add_user(doc, name, unit="mm", text="1", comment="", favorite=True):
     _not_a_model_name(doc, name)
     if not str("" if text is None else text).strip():
         raise core.ParameterError("Type a value or a formula for '%s'." % name)
-    kind = core.property_type(unit)
+    texts = unit == parameters_text.UNIT
+    kind = parameters_text.PROPERTY if texts else core.property_type(unit)
     obj = container(doc, create=True)
-    obj.addProperty(kind, core.prop_name(name), GROUP, comment)
+    group = parameters_text.TEXT_GROUP if texts else GROUP
+    obj.addProperty(kind, core.prop_name(name), group, comment)
     units = dict(getattr(obj, UNITS_PROP)) if UNITS_PROP in obj.PropertiesList else {}
     units[name] = unit
     _remember(doc, UNITS_PROP, "App::PropertyMap", units)
@@ -458,6 +474,8 @@ def add_user(doc, name, unit="mm", text="1", comment="", favorite=True):
 def _not_a_model_name(doc, name):
     """Raise ParameterError when a model parameter has the name `name` (d7, or the name one
     was given): a formula could not tell them apart. A name like d7 is looked for only."""
+    if name in parameters_text.names(doc):
+        raise core.ParameterError("A parameter named '%s' already exists." % name)
     try:
         if not name or name in user_names(doc):
             return
@@ -531,6 +549,7 @@ def rename_user(doc, name, new):
     from . import sketch_named_dimensions
 
     sketch_named_dimensions.renamed(doc, name, new)
+    parameters_text.renamed(doc, name, new)
 
 
 def set_unit(doc, name, unit):
@@ -540,8 +559,13 @@ def set_unit(doc, name, unit):
     "10 deg"), and a formula must still give the new kind."""
     if name not in own_names(doc):
         raise core.ParameterError("There is no parameter named '%s'." % name)
-    if unit not in core.PARAMETER_UNITS:
-        raise core.ParameterError("Unit must be one of: mm, cm, m, in, ft, deg, rad, No Units.")
+    if unit not in core.PARAMETER_UNITS and unit != parameters_text.UNIT:
+        raise core.ParameterError(
+            "Unit must be one of: mm, cm, m, in, ft, deg, rad, No Units, Text."
+        )
+    if parameters_text.UNIT in (unit, unit_of_parameter(doc, name)):
+        _to_or_from_text(doc, name, unit)
+        return
     obj = container(doc)
     prop = core.prop_name(name)
     old_unit = unit_of_parameter(doc, name)
@@ -585,9 +609,34 @@ def set_unit(doc, name, unit):
         set_favorite(doc, name, favorite)
 
 
+def _to_or_from_text(doc, name, unit):
+    """set_unit between a text and a number: 12 mm becomes the text '12', the text '12' 12 mm."""
+    old = unit_of_parameter(doc, name)
+    if old == unit:
+        return
+    users = _users_of(doc, name)
+    if users:
+        raise core.ParameterError(
+            "'%s' is used by: %s. It cannot change between a text and a number while they use it: "
+            "change those first." % (name, ", ".join(users))
+        )
+    row = [r for r in user_rows(doc) if r["name"] == name][0]
+    text = row["display"] if parameters_text.UNIT in (old, unit) else row["shown"]
+    if unit != parameters_text.UNIT:
+        try:
+            read(doc, text, core.PARAMETER_UNITS[unit], unit=unit or None, skip=name)
+        except core.ParameterError as exc:
+            raise core.ParameterError("%s cannot be a number: %s" % (name, exc))
+    order = own_names(doc)
+    _forget(doc, name)
+    add_user(doc, name, unit, text, row["comment"], row["favorite"])
+    _remember(doc, ORDER_PROP, "App::PropertyStringList", order)
+
+
 def _users_of(doc, name):
     import re
 
+    wanted = name
     prop = core.prop_name(name)
     needle = "%s.%s" % (core.CONTAINER, prop)
     whole = re.compile(
@@ -613,7 +662,7 @@ def _users_of(doc, name):
                 if name not in found:
                     found.append(name)
                 break
-    return found
+    return found + [user for user in parameters_text.users(doc, wanted) if user not in found]
 
 
 def _construction_of(obj):
@@ -682,6 +731,9 @@ def set_user(doc, name, text):
     prop = core.prop_name(name)
     if obj is None or prop not in obj.PropertiesList:
         raise core.ParameterError("There is no parameter named '%s'." % name)
+    if parameters_text.is_text(doc, name):
+        parameters_text.put(doc, name, text)
+        return
     before = _snapshot(obj, prop)
     try:
         _set(obj, prop, text, user_names(doc), unit=unit_of_parameter(doc, name))
@@ -1108,7 +1160,7 @@ def _resolver(doc):
 
 def check_new(doc, name):
     """Raise ParameterError unless `Name = value` typed in a value box can make `name`."""
-    if name in user_names(doc):
+    if name in user_names(doc) or name in parameters_text.names(doc):
         raise core.ParameterError(
             "A parameter named '%s' already exists: type %s to use it, or change its "
             "value in MODIFY > Change Parameters." % (name, name)
@@ -1177,6 +1229,11 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
             expr = core.to_freecad(typed, names)
             compute(doc, expr)
         except Exception:
+            if isinstance(mine, core.UnknownName) and mine.name in parameters_text.names(doc):
+                raise core.ParameterError(
+                    "'%s' is a text, and a size needs a number. A text goes in a sketch's Text "
+                    "or in another text." % mine.name
+                )
             if isinstance(mine, core.UnknownName) and not every:
                 raise core.ParameterError(
                     "%s This design has no user parameters yet (MODIFY > Change Parameters, "
