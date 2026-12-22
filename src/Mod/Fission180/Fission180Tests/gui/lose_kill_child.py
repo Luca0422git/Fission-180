@@ -9,6 +9,7 @@ before, it writes facts.json: where its profile is. Never run on its own."""
 import json
 import os
 import signal
+import time
 import traceback
 
 import FreeCAD as App
@@ -134,7 +135,7 @@ def in_a_dialog(doc, vui):
     recovery_copies(vui)
     Gui.Selection.clearSelection()
     Gui.runCommand("Fission180_Extrude")
-    QtCore.QTimer.singleShot(1000, die)
+    when(lambda: Gui.Control.activeDialog(), die)
 
 
 def in_a_sketch(doc, vui):
@@ -152,7 +153,7 @@ def in_a_sketch(doc, vui):
         recovery_copies(vui)
         die()
 
-    QtCore.QTimer.singleShot(1000, lambda: guarded(later))
+    when(lambda: Gui.ActiveDocument.getInEdit() is not None, later)
 
 
 def in_a_recompute(doc, vui):
@@ -216,7 +217,12 @@ def moving(doc, vui):
         versions.write_design_xml = die
         vui.move_design(os.path.join(ROOT, "Wheel.FCStd"), os.path.join(ROOT, "Parts"))
 
-    QtCore.QTimer.singleShot(500, lambda: guarded(move))
+    when(lambda: len(vui.store_of(PATH).versions()) == 2, move)
+
+
+def when(ready, work):
+    """Do `work` once ready() (looked at by the timer below)."""
+    state["ready"], state["work"] = ready, work
 
 
 def guarded(work):
@@ -256,8 +262,14 @@ def _tick():
         doc = App.getDocument(state["doc"])
         change(doc)
         vui.set_modified(doc, True)
-        QtCore.QTimer.singleShot(60000, lambda: guarded(not_killed))
+        state["since"] = time.monotonic()
         globals()[MOMENT](doc, vui)
+    elif state["n"] == 2:
+        if state.get("work") is not None and state["ready"]():
+            work, state["work"] = state["work"], None
+            work()
+        elif time.monotonic() - state["since"] > 60:
+            not_killed()
 
 
 _timer = QtCore.QTimer()
