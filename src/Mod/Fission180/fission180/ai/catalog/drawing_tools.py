@@ -54,9 +54,11 @@ ANNOTATION_KINDS = (
     "bend_table",
     "balloon",
     "center_marks",
+    "sketch",
     "hole_note",
     "hole_table",
     "revision_table",
+    "configuration_table",
 )
 GEOMETRY_KINDS = ("center_mark", "centerline", "center_mark_pattern", "edge_extension")
 SYMBOL_KINDS = (
@@ -186,6 +188,7 @@ define(
             ),
             "flat_pattern": step_id("a sheet metal body (or its flat pattern) to draw flat"),
             "storyboard": string("an animation storyboard: every view shows its end, exploded"),
+            "configuration": string("a configuration's name: every view shows it, active or not"),
             "standard": enum(["ISO", "ASME"], default="ISO"),
             "sheet": string("A4, A3, A2, A1, A0 (ISO) or A, B, C, D, E (ASME)"),
             "units": enum(["mm", "in"], default="mm"),
@@ -365,6 +368,7 @@ define(
                 description="automated centre marks and centre lines on these rounds",
             ),
             "storyboard": string('a storyboard\'s name, or "Model"'),
+            "configuration": string('a configuration\'s name, or "" for the active one'),
             "depth_mode": enum(DEPTH_MODES, "a section's depth"),
             "depth": positive("section Distance / breakout depth (mm)"),
             "through_all": boolean("a breakout through everything"),
@@ -658,7 +662,9 @@ define(
     '(ISO 286 "H7/g6", or one class "H7"), fit_member hole | shaft, fit_display class | '
     "class_and_tolerances | limits | fit, tol_precision, basic (boxed), reference (in "
     "parentheses), leading_zeros, trailing_zeros, show_units, alternate_units (else as the "
-    "drawing's document_settings); at moves one dimension's text to [x, y] on the sheet. dimensions: ids "
+    "drawing's document_settings); at moves one dimension's text to [x, y] on the sheet; arrange "
+    "(stack | align) spaces dimensions evenly from the first one, or puts them on its line. "
+    "dimensions: ids "
     "(get_drawing). A wrong entry (upper under lower, an unknown class, a fit over 500 mm) is "
     "refused with the reason. Answers the text each now shows.",
     schema(
@@ -679,6 +685,8 @@ define(
             "reference": boolean("a reference dimension: in parentheses"),
             **_value_schema(),
             "at": kit.numbers(2, "the text's place %s" % SHEET_MM),
+            "arrange": enum(["stack", "align"], "Arrange Dimensions; the first one stays"),
+            "spacing": number("stack: mm between lines (default 8)", minimum=1, maximum=100),
         },
         ["dimensions"],
     ),
@@ -704,7 +712,10 @@ def _extra_annotation(args, problems):
     kind = args.get("kind")
     if kind in ("text", "leader") and not args.get("text"):
         problems.append("%s needs text" % kind)
-    if kind not in ("text", "revision_table", None) and "view" not in args:
+    if (kind == "sketch") != ("shapes" in args):
+        problems.append("sketch needs shapes (and only sketch takes them)")
+    on_the_sheet = ("text", "sketch", "revision_table", "configuration_table", None)
+    if kind not in on_the_sheet and "view" not in args:
         problems.append("%s needs view" % kind)
     if kind == "leader" and "pick" not in args:
         problems.append("leader needs pick: the edge the arrow goes on")
@@ -729,17 +740,19 @@ define(
     "Add drawing annotation",
     "drawing",
     "DRAWING > TEXT (Text, Leader, Hole and Thread Note, Bend Note) and TABLES (Table / Parts "
-    "List, Hole Table, Bend Table, Revision Table, Balloon), GEOMETRY > Center Mark on every "
-    "circle",
+    "List, Hole Table, Bend Table, Revision Table, Configuration Table, Balloon), "
+    "GEOMETRY > Center Mark on every circle",
     "Add to a drawing: kind text (lines at [x, y]), leader (view, pick: the edge its arrow is on, "
     "at: the text's place, text), hole_note (view, pick: a hole's or thread's circle; it writes "
     "size, depth or THRU, counterbore, thread and count itself), hole_table (a view looking into "
     "the holes: tag, X, Y, size of each; origin: the 0 corner, default bottom left), "
-    "revision_table (revisions: [{description, by, date}] are added; one a sheet), bend_note (a "
+    "revision_table (revisions: [{description, by, date}] are added; one a sheet), "
+    "configuration_table (a row for each configuration of the design), bend_note (a "
     "flat pattern view: along bends, default all), parts_list (the view's components, with "
-    "balloons), bend_table (a flat pattern view), balloon (view, component: a part number or body "
-    "id) or center_marks (on every circle that has none). at: a table's top-left corner. Notes "
-    "and tables follow the design. Answers the ids.",
+    "balloons), bend_table (a flat pattern view), balloon (view, component: part number or body "
+    "id), center_marks (on every circle without one) or sketch (shapes of your own on the sheet, "
+    "or in a view's own mm with view). at: a table's top-left corner. Notes and tables follow the "
+    "design. Answers the ids.",
     schema(
         {
             "drawing": step_id("the drawing or sheet (default: the view's, or the newest)"),
@@ -766,6 +779,15 @@ define(
             "bends": array(integer(minimum=1), "bend_note: bend numbers (B1 = 1)"),
             "at": kit.numbers(2, SHEET_MM),
             "balloons": boolean("parts list: balloons on the view", default=True),
+            "shapes": array(
+                kit.free_object(
+                    '{"line" | "rect": [x1, y1, x2, y2]} | {"circle": [x, y, r]} | {"text", '
+                    '"at", "size"}'
+                ),
+                "sketch: what to draw",
+                1,
+                200,
+            ),
         },
         ["kind"],
     ),

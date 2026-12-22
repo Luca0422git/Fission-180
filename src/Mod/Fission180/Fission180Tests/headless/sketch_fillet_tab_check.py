@@ -370,13 +370,13 @@ def free():
         _free_case("polyline tab R2 4 corners (%s)" % how, polyline, TAB_CORNERS, 2.0, how=how)
         _free_case("polyline tab R2 2 top corners (%s)" % how, polyline, TAB_CORNERS[:2], 2.0,
                    how=how)
-    # an AI polygon (Coincident only): R = 5 / tan(30 deg) uses its 10 mm sides up
+    # an AI polygon left free (Coincident only): R = 5 / tan(30 deg) uses its 10 mm sides up
     hexagon = [[round(10 * math.cos(math.radians(60 * k)), 9) + 0.0,
                 round(10 * math.sin(math.radians(60 * k)), 9) + 0.0] for k in range(6)]
     full = 5.0 / math.tan(math.radians(30))
 
     def ai_polygon(sk):
-        _call("add_to_sketch", {"sketch": sk.Name,
+        _call("add_to_sketch", {"sketch": sk.Name, "dimensions": "none",
                                 "geometry": [{"polygon": {"center": [0, 0], "radius": 10,
                                                           "sides": 6}}]})
 

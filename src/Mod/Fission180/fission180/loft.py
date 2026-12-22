@@ -24,6 +24,12 @@ Options (dict, see DEFAULTS):
              profile and Fission 180's first station only (the rails lead it elsewhere; Fusion
              users report Direction has little effect with rails). On a closed loft only the
              first profile takes one (Direction): the loop passes through it that way.
+  start_points  per profile where its outline starts: [number of its curve, share of that
+             curve 0..1], or None (Fission 180 chooses): the starts of all profiles loft to each
+             other (Fusion's draggable points, against a twist). None: nobody moved one.
+  smooth_close  a closed loft passes smoothly through its first profile, as Fusion's does.
+             False: a closed loft made before Fission 180 did that (OpenCASCADE's loft turns a
+             corner there); it keeps its shape.
   merge      Fusion's Tangent Edges Merge: profile edges joined smoothly loft into one side
              face (loft_ends.merged_wire); off (Fusion's Keep, Fission 180's default): one face
              per profile edge. OpenCASCADE measures the volume of such a merged spline side
@@ -35,9 +41,9 @@ What is built:
   FreeCAD's own AdditiveLoft / SubtractiveLoft when it builds exactly the same thing (no
   rails, no centerline, join / cut / new body, everything in the body);
   otherwise Fission 180's LoftFeature: OpenCASCADE's loft through the profiles, a sweep through
-  them along the centerline, or a loft through extra sections fitted to the rails (rails
-  need profiles in parallel planes; between two profiles the sections are moved, turned and
-  scaled so they touch the rails).
+  them along the centerline, or a loft through extra sections fitted to one or two rails
+  (between two profiles the sections are moved, turned and scaled so they touch the rails);
+  or Fission 180's own skin (loft_skin.py): three rails or more, a closed loft, start points.
 """
 
 import json
@@ -46,6 +52,7 @@ import FreeCAD as App
 
 from . import curves, extrude, loft_ends, warn
 from . import merge_faces
+from .bodies import has_result
 
 GUIDES = ("rails", "centerline")
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
@@ -61,6 +68,8 @@ DEFAULTS = {
     "end_weight": 1.0,
     "end_angle": 0.0,
     "merge": False,
+    "start_points": None,
+    "smooth_close": True,
     "bodies": None,  # Objects To Cut: a list, "auto", None (as for Extrude and Revolve)
 }
 END_KEYS = tuple(k for k in DEFAULTS if k.startswith(("start_", "end_")))
@@ -94,7 +103,7 @@ def options_with_defaults(options):
         raise LoftError("unknown guide type %r" % merged["guide"])
     if merged["operation"] not in OPERATIONS:
         raise LoftError("unknown operation %r" % merged["operation"])
-    for name in ("closed", "chain", "merge"):
+    for name in ("closed", "chain", "merge", "smooth_close"):
         merged[name] = bool(merged[name])
     for end in ("start", "end"):
         if merged[end + "_condition"] not in loft_ends.core.CONDITIONS:
@@ -105,6 +114,11 @@ def options_with_defaults(options):
             except (TypeError, ValueError):
                 raise LoftError("the %s %s must be a number" % (end, name[1:]))
     return merged
+
+
+def started(options):
+    """True when a start point of a profile was moved."""
+    return any(s is not None for s in options.get("start_points") or [])
 
 
 def key(profile):
@@ -476,11 +490,6 @@ def _rail_loft(sections, rails, merge=False, options=None):
         raise LoftError("Rails need profiles with an area at both ends (no points).")
     if any(len(s.wires) > 1 for s in sections):
         raise LoftError("Rails work with profiles without holes. Cut the holes afterwards.")
-    if len(rails) > 2:
-        raise LoftError(
-            "Fission 180's loft follows one or two rails (%d picked). Take the others away."
-            % len(rails)
-        )
     normal = App.Vector(sections[0].normal)
     if any(abs(abs(s.normal.dot(normal)) - 1.0) > 1e-6 for s in sections[1:]):
         return _rail_loft_turning(sections, rails, merge, options)
@@ -604,10 +613,6 @@ def tool_shape(profiles, rail_refs, centerline_refs, options):
     merge = options["merge"]
     centerline = guide == "centerline" and bool(curves.normalize(centerline_refs))
     rails = guide == "rails" and bool(curves.normalize(rail_refs))
-    if centerline and options["closed"]:
-        raise LoftError("A closed loft cannot follow a centerline. Clear Closed or the line.")
-    if rails and options["closed"]:
-        raise LoftError("A closed loft cannot follow rails. Clear Closed or the rails.")
     if options["closed"] and len(sections) < 3:
         raise LoftError("A closed loft needs at least three profiles.")
     if ends:
@@ -616,6 +621,13 @@ def tool_shape(profiles, rail_refs, centerline_refs, options):
         except loft_ends.EndError as exc:
             raise LoftError(str(exc))
     count = len(sections[[s.point is None for s in sections].index(True)].wires)
+    groups = _rail_groups(rail_refs, sections[0].center) if rails else []
+    if (
+        len(groups) > 2
+        or started(options)
+        or (options["closed"] and (rails or centerline or options["smooth_close"]))
+    ):
+        return _skin_loft(profiles, sections, groups, centerline_refs if centerline else [], options)
     if centerline:
         try:
             line = curves.Path(curves.refs_edges(centerline_refs), start_near=sections[0].center)
@@ -636,9 +648,7 @@ def tool_shape(profiles, rail_refs, centerline_refs, options):
             solids.append(_with_ends(sections, stations, kinds, options))
         return _holes(solids)
     if rails:
-        return _rail_loft(
-            sections, _rail_groups(rail_refs, sections[0].center), merge, options if ends else None
-        )
+        return _rail_loft(sections, groups, merge, options if ends else None)
     if ends:
         try:
             if options["closed"]:
@@ -652,6 +662,103 @@ def tool_shape(profiles, rail_refs, centerline_refs, options):
         _thru([_ends(s, k, merge) for s in sections], options["closed"]) for k in range(count)
     ]
     return _holes(solids)
+
+
+def _skin_loft(profiles, sections, rails, centerline_refs, options):
+    """The lofts of Fission 180's own skin (loft_skin.py): three rails or more, a closed loft
+    (its rails or centerline too), start points."""
+    from . import loft_skin
+
+    closed = options["closed"]
+    if rails and any(s.point is not None for s in sections):
+        raise LoftError("Rails need profiles with an area at both ends (no points).")
+    if rails and any(len(s.wires) > 1 for s in sections):
+        raise LoftError("Rails work with profiles without holes. Cut the holes afterwards.")
+    line = None
+    if centerline_refs:
+        try:
+            line = curves.Path(curves.refs_edges(centerline_refs), start_near=sections[0].center)
+            if not closed:
+                line = loft_ends.between_profiles(line, sections[0].center, sections[-1].center)
+        except curves.CurveError as exc:
+            raise LoftError("Centerline: %s" % exc)
+    starts = starts_of(profiles, sections, options)
+    count = len(next(s for s in sections if s.point is None).wires)
+    try:
+        ends = None
+        if loft_ends.active(options):
+            first = loft_ends._end_rule(sections[0], sections[1], options, "start")
+            if closed:
+                ends = (first, first)  # through the first profile again, the same way
+            else:
+                ends = (first, loft_ends._end_rule(sections[-1], sections[-2], options, "end"))
+        solids = []
+        for k in range(count):
+            shapes = skin_profiles(sections, k, options["merge"])
+            # (the start points are those of the outlines; holes find their own)
+            solids.append(
+                loft_skin.loft(shapes, rails, line, starts if k == 0 else None, closed, ends)
+            )
+    except (loft_skin.SkinError, loft_ends.EndError, curves.CurveError) as exc:
+        raise LoftError(str(exc))
+    return _holes(solids)
+
+
+def skin_profiles(sections, index=0, merge=False):
+    """The sections as loft_skin.py takes them (their wire `index`)."""
+    from . import loft_skin
+
+    return [
+        (
+            loft_skin.Profile(point=s.point)
+            if s.point is not None
+            else loft_skin.Profile(s.wires[index], normal=s.normal, merge=merge)
+        )
+        for s in sections
+    ]
+
+
+def starts_of(profiles, sections, options):
+    """The start point of every section (several areas of a sketch can be one section)."""
+    starts = options.get("start_points") or []
+    names = [key(p) for p in normalize(profiles)]
+    if len(starts) != len(names):
+        return None  # (the profiles changed since: nobody's start points)
+    by_name = dict(zip(names, starts))
+    return [by_name.get(key(s.profile)) for s in sections]
+
+
+def start_at_point(profile, point):
+    """The start point [curve number, share of it] nearest `point` (design coordinates) on a
+    profile's outline, for the option start_points."""
+    from . import loft_skin
+
+    section = Section(profile)
+    if section.point is not None:
+        return None
+    return loft_skin.start_at(loft_skin.Profile(section.wires[0]), point)
+
+
+def start_places(profiles, options):
+    """For every profile (sketch areas, faces) with a closed outline its loft_skin.Profile and
+    the start point of its outline: [(profile, Profile, point)], where somebody put it or where
+    Fission 180 lofts from. For the dots of the Loft dialog; [] when the profiles do not loft."""
+    from . import loft_skin
+
+    options = options_with_defaults(options)
+    sections = sections_of(profiles)
+    starts = starts_of(profiles, sections, options) or [None] * len(sections)
+    shapes = skin_profiles(sections)
+    natural = loft_skin.natural_places(skin_profiles(sections), options["closed"])
+    found = []
+    for section, shape, start, point in zip(sections, shapes, starts, natural):
+        if shape.path is None:
+            continue
+        share = loft_skin.start_share(shape, start)
+        if share is not None:
+            point = shape.at(share)[0]
+        found.append((section.profile, shape, point))
+    return found
 
 
 def _closed_with_ends(sections, index, options, merge):
@@ -883,6 +990,9 @@ def fp_options(obj):
         "closed": bool(obj.Closed),
         "merge": bool(getattr(obj, "MergeTangentEdges", False)),
     }
+    meta = load_meta(obj)
+    options["start_points"] = meta.get("start_points")
+    options["smooth_close"] = bool(meta.get("smooth_close", not options["closed"]))
     for end in ("start", "end"):
         cap = end.capitalize()
         if hasattr(obj, cap + "Condition"):
@@ -934,6 +1044,8 @@ def native_type(profiles, rail_refs, centerline_refs, options, body):
         return None  # FreeCAD's Loft has no end conditions
     if options.get("merge"):
         return None  # nor Tangent Edges Merge
+    if started(options) or (options["closed"] and options["smooth_close"]):
+        return None  # nor start points, and its closed loft has a corner at the first profile
     if options["guide"] == "rails" and curves.normalize(rail_refs):
         return None
     if options["guide"] == "centerline" and curves.normalize(centerline_refs):
@@ -984,9 +1096,9 @@ def _target(feature, profiles, options, participants=None):
             return created, src
         if options["operation"] == "new_component":
             return None, src  # always a new component with a new body in it
-        if feature is not None and owner_body(feature) is src and not _has_solid(src, feature):
+        if feature is not None and owner_body(feature) is src and not has_result(src, feature):
             return src, src
-        if feature is None and not _has_solid(src):
+        if feature is None and not has_result(src):
             return src, src
         return None, src
     if participants:
@@ -1153,6 +1265,8 @@ def _update(feature, profiles, rail_refs, centerline_refs, options, hide=True):
             "closed": options["closed"],
             "merge": options["merge"],
             "chain": options["chain"],
+            "start_points": options["start_points"] if started(options) else None,
+            "smooth_close": options["smooth_close"],
             "profiles": _refs_json(profiles),
             "rails": _refs_json(rail_refs),
             "centerline": _refs_json(centerline_refs),
@@ -1270,6 +1384,7 @@ def read(feature):
         else (made if made in ("new_body", "new_component") else "join")
     )
     options["closed"] = bool(feature.Closed)
+    options["smooth_close"] = bool(meta.get("smooth_close", not options["closed"]))
     if not profiles:
         items = []
         value = feature.Profile

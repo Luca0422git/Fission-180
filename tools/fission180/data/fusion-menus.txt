@@ -53,12 +53,12 @@ APPLICATION BAR [in=quick,file]
 
 FILE MENU [in=file,quick]
   New Design
-  New Design from File?
+  # (no "New Design from File": Autodesk's product update of 2018-11-28 renamed it to Open)
   New Electronics Design [out=electronics is out of scope]
   New Drawing
     From Design
     From Animation
-  New Drawing Template?
+  New Drawing Template
   Open
   Recover Documents
   Upload
@@ -71,15 +71,17 @@ FILE MENU [in=file,quick]
   Share [out=cloud collaboration is out of scope]
     Public Link
     Collaboration?
+  # (Autodesk's keyboard shortcuts page, Fusion's File > View: Ctrl+Alt+P, B, A, C, N, V, R; the
+  # timeline is not in it, so its place stays unsure)
   View
-    Show/Hide Data Panel?
-    Show/Hide Browser?
-    Show/Hide Comments? [out=cloud collaboration is out of scope]
-    Show/Hide Text Commands?
-    Show/Hide Navigation Bar?
-    Show/Hide ViewCube?
+    Show/Hide Data Panel
+    Show/Hide Browser
+    Show/Hide Comments [out=cloud collaboration is out of scope]
+    Show/Hide Text Commands
+    Show/Hide Navigation Bar
+    Show/Hide ViewCube
     Show/Hide Timeline?
-    Reset to Default Layout?
+    Reset to Default Layout
 
 WORKSPACES [in=workspace]
   Design
@@ -217,13 +219,14 @@ SOLID [in=tab:solid]
     Window Selection
     Freeform Selection
     Paint Selection
+    # (names as in Autodesk's help on selection: Invert, Select By Size, Select By Boundary)
     Selection Tools
       Select All?
       Select Through
-      Invert Selection?
+      Invert Selection
       Select Other?
-      Select by Size?
-      Select Boundary?
+      Select By Size
+      Select By Boundary
     Selection Priority
       Select Body Priority
       Select Face Priority
@@ -239,8 +242,8 @@ SOLID [in=tab:solid]
       Sketch Points
       Work Geometry
       Joint Origins
-      Canvases?
-      Decals?
+      Canvases
+      Decals
     Component Drag
 
 SURFACE [in=tab:surface]
@@ -462,7 +465,7 @@ DRAWING [in=tab:drawing]
     Break View
     Breakout Section View
     Exploded View?
-    Create Sketch?
+    Create Sketch
   MODIFY
     Edit View?
     Edit Title Block?
@@ -526,19 +529,19 @@ SIMULATION SETUP [in=tab:sim_setup]
     Manage Physical Materials?
   CONSTRAINTS
     Structural Constraints
+    Bolt Connector
+    Rigid Body Connector
   LOADS
     Structural Loads
     Linear Global Load
     Angular Global Load
     Toggle Gravity On/Off
     Point Mass (Auto)
-    Point Mass (Manual)?
+    Point Mass (Manual)
   CONTACTS
     Automatic Contacts
     Manual Contacts [out=outline 7.18 and 8: contact types other than bonded need nonlinear analysis; touching bodies are bonded automatically]
     Contact Manager
-    Bolt Connector?
-    Rigid Body Connector?
   DISPLAY
     DOF View
   SOLVE
@@ -567,7 +570,7 @@ SIMULATION RESULTS [in=tab:sim_results]
     Adjusted x 5?
   DISPLAY
     Show Mesh?
-    Wireframe?
+    Wireframe
   INSPECT
     Surface Probes
     Point Probes
@@ -597,9 +600,10 @@ MARKING MENU [in=marking]
     Show All?
     Look At?
     Fit?
-    Find in Browser?
-    Find in Window?
-    Select Other?
+    # (Find in Browser / Window: Autodesk forum. No Select Other here: it opens when the left
+    # button is held down over the model)
+    Find in Browser
+    Find in Window
   While a command runs
     OK
     Cancel
@@ -664,8 +668,10 @@ BROWSER [in=browser]
     Paste New?
     Delete
     Remove
-    Ground
-    Ground to Parent?
+    # (since 2024 the old Ground is Pin, and new components are grounded to their parent:
+    # Autodesk's help on Ground to Parent)
+    Pin?
+    Ground to Parent
     Rigid Group?
     Create Selection Set
     Physical Material
@@ -717,8 +723,8 @@ BROWSER [in=browser]
     Edit Sketch
     Redefine Sketch Plane
     Save As DXF
-    Show Profile?
-    Show Dimensions?
+    Show Profile
+    Show Dimensions
     Show/Hide
     Look At
     Find in Window
@@ -737,7 +743,7 @@ BROWSER [in=browser]
     Edit Joint Limits
     Drive Joint
     Animate Joint
-    Lock?
+    Lock
     Suppress
     Show/Hide
     Find in Timeline
@@ -789,7 +795,7 @@ TIMELINE
     Delete
   Settings [in=timeline:settings]
     Do Not Capture Design History
-    Display Component Color Swatches?
+    Component Color Swatch
     Expand All Groups?
     Collapse All Groups?
   Playback [in=timeline:playback]
@@ -808,8 +814,9 @@ VIEWCUBE [in=viewcube]
     Fit to View
     Fixed Distance
   Reset Home
-  Set Current View as Front?
-  Reset Front?
+  # (Fusion names the face that looks at you: Set current view as [Face], Reset [Face])
+  Set Current View as Front
+  Reset Front
 
 NAVIGATION BAR [in=nav]
   Orbit
@@ -840,7 +847,7 @@ NAVIGATION BAR [in=nav]
     Effects
       Ground Shadow
       Object Shadow?
-      Ground Reflections?
+      Ground Reflection
       Ambient Occlusion
       Anti-Aliasing?
     Object Visibility
@@ -859,7 +866,7 @@ NAVIGATION BAR [in=nav]
       Perspective
       Perspective with Ortho Faces
     Ground Plane Offset
-    Enter Full Screen?
+    Enter Full Screen
   Grid and Snaps
     Layout Grid
     Layout Grid Lock

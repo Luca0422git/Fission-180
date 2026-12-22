@@ -26,6 +26,7 @@ from . import drawing
 from . import drawing_annot_core as ac
 from . import drawing_dims_core as dc
 from . import drawing_settings
+from . import drawing_sketch_core as sketch
 from . import log, warn
 
 V = App.Vector
@@ -43,6 +44,7 @@ KIND_LABELS = {
     "holetags": "Hole Tags",
     "revmark": "Revision Marker",
     "revcloud": "Revision Cloud",
+    "sketch": "Sketch",
 }
 DXF_LAYERS = {
     "leader": "TEXT",
@@ -56,6 +58,7 @@ DXF_LAYERS = {
     "holetags": "TEXT",
     "revmark": "SYMBOLS",
     "revcloud": "SYMBOLS",
+    "sketch": "SYMBOLS",
 }
 
 
@@ -433,6 +436,10 @@ def prims_of(obj, data=None, page=None, spoken=False):
         if anchor_pt is None:
             return ac.text_lines(data.get("lines") or [""], place[0], place[1], s)
         return ac.leader(anchor_pt, place, data.get("lines") or [""], s)
+    if kind == "sketch":
+        put = (lambda p: drawing.local_to_page(view, p)) if view is not None else tuple
+        scale = (drawing.scale_of(view) or 1.0) if view is not None else 1.0
+        return [p for one in data.get("shapes") or [] for p in sketch.prims_of(one, put, scale)]
     if kind == "weld":
         return ac.weld_symbol(anchor_pt, place, data.get("weld") or {}, s)
     if kind == "revmark":
@@ -506,7 +513,7 @@ def render(obj, data=None):
     """Draw the annotation: its SVG and its place on the sheet. True when it changed."""
     data = data if data is not None else annotation_data(obj)
     prims = prims_of(obj, data)
-    if not prims:
+    if not prims and data.get("kind") != "sketch":  # (its last shape may be taken away)
         return False
     svg, centre = ac.svg(prims)
     changed = False
@@ -636,6 +643,20 @@ def _show_measured(obj, data, view):
     return True
 
 
+def move(data, view, dx, dy):
+    """An annotation's settings `data` after its text or frame went dx, dy over the sheet (its
+    arrow stays). A sketch keeps the move in its shapes, so that they still fit when the view
+    is scaled or turned later."""
+    if data.get("kind") == "sketch":
+        if view is not None:
+            x, y = drawing.view_position(view)
+            dx, dy = drawing.page_to_local(view, (x + dx, y + dy))
+        data["shapes"] = [sketch.moved(one, dx, dy) for one in data.get("shapes") or []]
+        return
+    off = data.get("off") or [0.0, 0.0]
+    data["off"] = [off[0] + dx, off[1] + dy]
+
+
 def follow(page, geometry=False):
     """Keep every annotation of a drawing where it belongs: with its view (always), on
     its edge after the design changed (geometry=True), and its text where a person
@@ -653,8 +674,7 @@ def follow(page, geometry=False):
                 dx = drawing._value(obj.X) - rendered[0]
                 dy = drawing._value(obj.Y) - rendered[1]
                 if abs(dx) > 1e-6 or abs(dy) > 1e-6:
-                    off = data.get("off") or [0.0, 0.0]
-                    data["off"] = [off[0] + dx, off[1] + dy]
+                    move(data, view, dx, dy)
                     dirty = True
             if geometry and view is not None and drawing.has_geometry(view):
                 elems = cache.get(view.Name)
@@ -721,6 +741,8 @@ def describe(obj):
         return ac.weld_text(data.get("weld") or {})
     if kind in ("revmark", "revcloud"):
         return "%s %s" % (KIND_LABELS[kind], data.get("rev") or "")
+    if kind == "sketch":
+        return "Sketch: %s" % sketch.said(data.get("shapes") or [])
     return " ".join(ac.texts_of(prims_of(obj, data)))
 
 

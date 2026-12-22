@@ -86,6 +86,7 @@ import json
 
 import FreeCAD as App
 from . import merge_faces
+from .bodies import has_result
 
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
 DIRECTIONS = ("one_side", "two_sides", "symmetric")
@@ -1188,6 +1189,8 @@ def own_feature_needed(options):
     tapers every extent)."""
     if options["operation"] == "intersect" or options.get("thin"):
         return True
+    if options.get("own_join") and options["operation"] == "join":
+        return True  # FreeCAD's Pad lost the body when it joined this one (_lost_body)
     if options.get("merge_profiles"):
         return True  # touching profiles tapered as one outline (tapers_as_one)
     if options.get("split_profiles"):
@@ -2549,9 +2552,9 @@ def _structure(feature, profiles, options, participants=None):
             target = created
         elif op == "new_component":
             target = None  # always a new component with a new body in it
-        elif feature is not None and owner_body(feature) is src and not _has_solid(src, feature):
+        elif feature is not None and owner_body(feature) is src and not has_result(src, feature):
             target = src  # the first solid of a body is already a new body
-        elif not _has_solid(src) and (feature is None or owner_body(feature) is not src):
+        elif not has_result(src) and (feature is None or owner_body(feature) is not src):
             # an empty sketch body (a sketch in a new component) holds the new solid; also
             # when the dialog's automatic Join had put the preview in a touched body of
             # another component first (else that empty body stayed beside a second one)
@@ -2584,6 +2587,8 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
     options = options_with_defaults(options)
     profiles = check_profiles(profiles, thin=options["thin"])
     check_options(options)
+    if feature is not None and load_meta(feature).get("own_join"):
+        options["own_join"] = True
     options["merge_profiles"] = tapers_as_one(profiles, options)
     options["split_profiles"] = split_profiles(profiles)
     options["taper_holes"] = tapers_holes(profiles, options)
@@ -2609,6 +2614,8 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
         )
         if owner_body(feature) is target and same_type:
             _update(feature, target, profiles, options, hide)
+            if hide and _lost_body(feature):
+                return build(profiles, dict(options, own_join=True), name, feature, hide)
             sync_followers(feature, participants, options)
             if hide:
                 _sync_pieces(feature, options)
@@ -2658,6 +2665,9 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
         # Nothing half-made stays behind; the old feature is still there, untouched.
         _remove(new, keep_body=created is None or (feature is not None and before is not None))
         raise
+    if hide and feature is None and created is None and _lost_body(new):
+        _remove(new)
+        return build(profiles, dict(options, own_join=True), name, None, hide)
     # The other bodies' steps follow the new lead (before the old one goes, with its links).
     sync_followers(new, participants, options, old=feature)
     if before is not None:
@@ -2682,6 +2692,25 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
     if hide:
         _sync_pieces(new, options)
     return new
+
+
+def _lost_body(feature):
+    """True when FreeCAD's Pad "joined" the body away: OpenCASCADE's fuse gave nothing back
+    (a boss whose round wall lies 4e-6 mm off the round end under it), and FreeCAD calls that
+    empty step valid: the whole part was gone, reported as done (2026-12-22). Fission 180's own
+    extrude feature then does it, with a boolean that is checked."""
+    if feature.TypeId != "PartDesign::Pad":
+        return False
+    base = getattr(feature, "BaseFeature", None)
+    try:
+        if base is None or base.Shape.isNull() or not base.Shape.Solids:
+            return False
+        # (the document's own way for one step: what it built counts, it is not built twice)
+        feature.Document.recompute([feature])
+        shape = feature.Shape
+        return bool(feature.isValid()) and (shape.isNull() or not shape.Solids)
+    except Exception:
+        return False
 
 
 def _move_users(old, new):
@@ -2752,7 +2781,11 @@ def _joins_nothing(profiles, options, feature):
 def _keep_timeline_place(new, old):
     """A step rebuilt as a new object (another operation, another body) keeps the place of
     the one it replaces in the timeline, and its timeline group: the timeline orders steps
-    by when they were made, and the new object is younger than every later step."""
+    by when they were made, and the new object is younger than every later step. Its columns
+    in the configuration table go to the new one too."""
+    from . import configurations
+
+    configurations.step_replaced(old, new)  # (its columns in the configuration table)
     try:
         from . import timeline_ops
 
@@ -2865,6 +2898,8 @@ def _update(feature, body, profiles, options, hide=True):
             "negative": float(options["distance"]) < 0,
         }
     )
+    if options.get("own_join"):
+        meta["own_join"] = True
     from . import sketch_area_id
 
     # (picked again: what it took as a whole sketch no longer says what it is)

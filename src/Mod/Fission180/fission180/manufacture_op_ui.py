@@ -27,6 +27,7 @@ import FreeCADGui as Gui
 from . import bodies, commands, log, warn
 from . import manufacture_core as core
 from . import manufacture_panels as panels
+from . import manufacture_thread as thread_mill
 from .compat import QtCore, QtWidgets
 
 GEOMETRY = 0
@@ -93,6 +94,25 @@ PASS_FIELDS = {
     ),
     "break_through": ("Break-Through Depth", "mm", "How far past the bottom"),
     "pitch": ("Pitch", "mm", "How far the helix goes down in one turn"),
+    "thread": (
+        "Thread",
+        tuple(thread_mill.choices()),
+        "The thread to cut. From the hole or boss: the standard thread whose tap drill the hole "
+        "is, or whose diameter the boss has",
+    ),
+    "hand": ("Threading Hand", thread_mill.HANDS, "Right hand: the usual thread"),
+    "thread_pitch": ("Thread Pitch", "mm", "From one turn of the thread to the next"),
+    "pitch_diameter_offset": (
+        "Pitch Diameter Offset",
+        "mm",
+        "The thread's major diameter less its minor diameter: twice how deep the tool cuts "
+        "into the picked face",
+    ),
+    "thread_passes": (
+        "Number of Passes",
+        "int",
+        "Times round, each a little deeper and all taking the same amount",
+    ),
 }
 LINK_FIELDS = {
     "lead_in": ("Lead-In (Entry)", "tick", "Come onto the contour along an arc"),
@@ -137,6 +157,14 @@ PASSES = {
     "trace": ["tolerance"] + _DEPTHS,
     "engrave": ["tolerance"] + _DEPTHS,
     "chamfer2d": ["tolerance", "direction", "chamfer_width", "chamfer_tip_offset"],
+    "thread": [
+        "thread",
+        "hand",
+        "thread_pitch",
+        "pitch_diameter_offset",
+        "thread_passes",
+        "direction",
+    ],
     "bore": ["tolerance", "direction", "pitch", "stock_to_leave", "radial_stock"],
     "circular": ["tolerance", "direction", "pitch", "stepover", "stock_to_leave", "radial_stock"],
     "drill": ["cycle", "peck_depth", "dwell", "tip_through", "break_through"],
@@ -164,6 +192,7 @@ LINKING = {
     "trace": [],
     "engrave": [],
     "chamfer2d": [],
+    "thread": [],
     "bore": [],
     "circular": [],
     "drill": ["keep_down"],
@@ -313,6 +342,8 @@ class OpPanel(panels.CamPanel):
                 "faces": "Select faces",
                 "edges": "Select edges",
             }[info["geometry"][0]]
+            if info.get("bosses"):
+                empty = "Select holes or bosses"
             box = self.selection_box(GEOMETRY, "geometry", empty, kinds=kinds)
             form.addRow(info["what"], box.widget)
         else:
@@ -600,6 +631,12 @@ class OpPanel(panels.CamPanel):
                 widget.setVisible(show)
             if not (on and at_points) and self.active_box == TABS:
                 self.activate(GEOMETRY)  # (its box went: the contour's takes the clicks)
+        if self.kind == "thread":
+            custom = self.value("thread") == thread_mill.CUSTOM
+            for key in ("thread_pitch", "pitch_diameter_offset"):
+                label, widget = self.rows[key]
+                label.setVisible(custom)
+                widget.setVisible(custom)
         if self.kind == "drill":
             cycle = self.value("cycle")
             for key, show in (
@@ -914,9 +951,9 @@ class OpPanel(panels.CamPanel):
         if problem:
             self.say(problem, error=False)
         elif planned and planned["warnings"]:
-            self.say(" ".join(planned["warnings"]), error=True)
+            self.say(" ".join(planned["notes"] + planned["warnings"]), error=True)
         else:
-            self.say("")
+            self.say(" ".join((planned or {}).get("notes") or []))
 
     # -- OK / Cancel -------------------------------------------------------------------------
     def accept(self):

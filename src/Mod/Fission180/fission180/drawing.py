@@ -616,6 +616,7 @@ def create_drawing(
     contents="",
     layout=None,
     settings=None,
+    empty=False,
 ):
     """A new drawing (Fusion: File > New Drawing > From Design) with an empty sheet.
     contents "Full Assembly": the drawing keeps showing every body of the design (one
@@ -633,7 +634,7 @@ def create_drawing(
         raise DrawingError("Choose mm or in.")
     sheet = sheet if sheet in core.sheet_names(standard) else core.DEFAULT_SHEET[standard]
     sources = [s for s in sources if alive(s)]
-    if not sources:
+    if not sources and not empty:  # (empty: a sheet to lay out a title block on)
         raise DrawingError("There is nothing to draw: pick at least one body.")
     import TechDraw  # noqa: F401  (registers the types)
 
@@ -737,6 +738,15 @@ def set_title(page, values, by_hand=True):
             page.Fission180TitleEdits = edits
 
 
+def _part_number(page):
+    """The design's name, or the Part Number its configuration table gives the configuration
+    the sheet shows."""
+    from . import configurations
+
+    row_id = _get(page, "Fission180Configuration", "") or None
+    return configurations.property_of(page.Document, row_id, "part_number") or page.Document.Label
+
+
 def auto_title_values(page):
     """The title block fields that follow the design (until typed over)."""
     doc = page.Document
@@ -748,7 +758,7 @@ def auto_title_values(page):
         scale = core.format_scale(scale_of(bases[0]))
     return {
         "Title": doc.Label,
-        "PartNumber": doc.Label,
+        "PartNumber": _part_number(page),
         "Scale": scale,
         "Size": sheet_of(page),
         "Units": units_of(page),
@@ -952,7 +962,7 @@ def automatic_plan(page, sources, orientation="Front"):
     )
 
 
-def add_automatic_views(page, sources, storyboard=""):
+def add_automatic_views(page, sources, storyboard="", configuration=""):
     """Fusion's Automatic views: a base view (Front; a flat pattern from the top), two
     projected views and an isometric one, laid out on the sheet at the scale at which the
     block of four fits (automatic_plan). storyboard: every view shows its end (a drawing
@@ -963,6 +973,10 @@ def add_automatic_views(page, sources, storyboard=""):
         from . import drawing_exploded
 
         drawing_exploded.add_exploded(base, storyboard)
+    elif configuration:  # (every view shows this configuration of the design)
+        from . import drawing_configuration
+
+        drawing_configuration.set_configuration(base, configuration)
     # (the base view's own orientation: a flat pattern is drawn from the top)
     plan = automatic_plan(page, list(base.Source), orientation_of(base))
     set_scale(base, plan["scale"])
@@ -3719,8 +3733,10 @@ def _shown_placement(view, body):
 def shape_shown(view, body):
     """A body's shape where `view` shows it, in the design's coordinates (an exploded view
     shows its parts where the storyboard puts them), or None when the view hides it."""
-    from . import bodies
+    from . import bodies, drawing_configuration
 
+    if drawing_configuration.configuration_of(view):  # (as that configuration has it)
+        return drawing_configuration.shape_of(view, body)
     shape = bodies.global_shape(body)
     try:
         from . import drawing_exploded
@@ -3842,7 +3858,11 @@ def follow_assembly(page):
     old_names = sorted(b.Name for b in old)
     page.Fission180Sources = wanted
     changed = []
+    from . import drawing_configuration
+
     for view in all_views(page):
+        if drawing_configuration.configuration_of(view):
+            continue  # (it shows the bodies its configuration has)
         current = sorted(s.Name for s in _view_sources(view))
         if current == old_names or not current:
             if has_breakout(view):
@@ -3958,6 +3978,10 @@ def follow_placements(page):
 
 def _has_part(view):
     """False when nothing a view draws has a shape any more."""
+    from . import drawing_configuration
+
+    if drawing_configuration.configuration_of(view):
+        return not drawing_configuration.copy_of(view).Shape.isNull()
     for source in list(_view_sources(view)):
         try:
             if not source.Shape.isNull() and source.Shape.Edges:
@@ -4014,6 +4038,21 @@ def _plane_cuts(section):
             log("section %s: %s" % (section.Label, exc))
             return True
     return False
+
+
+def _refresh_configurations(page):
+    """The views of a configuration follow the design (drawing_configuration.refresh) and are
+    drawn again: with the window once TechDraw is idle, as an exploded view's."""
+    from . import drawing_configuration, drawing_exploded
+
+    again = drawing_configuration.refresh(page)
+    for view in again:
+        if App.GuiUp:
+            drawing_exploded.STALE.add((page.Document.Name, view.Name))
+        else:
+            view.touch()
+            view.recompute()
+    return bool(again)
 
 
 def refresh(page):
@@ -4074,6 +4113,10 @@ def refresh(page):
         changed |= drawing_exploded.refresh(page)
     except Exception as exc:
         warn("exploded views: %s" % exc)
+    try:
+        changed |= _refresh_configurations(page)
+    except Exception as exc:
+        warn("views of a configuration: %s" % exc)
     table = parts_list_of(page)
     if table is not None:
         try:
@@ -4086,6 +4129,12 @@ def refresh(page):
         changed |= drawing_holetable.refresh(page)
     except Exception as exc:
         warn("hole tables: %s" % exc)
+    try:
+        from . import drawing_configtable
+
+        changed |= drawing_configtable.refresh(page)
+    except Exception as exc:
+        warn("configuration tables: %s" % exc)
     try:
         # (arrows on their parts; with the window, while TechDraw still draws, or for a view
         # still to be drawn again, a later look does it: the lines are the old ones until
@@ -4396,13 +4445,23 @@ def export_dxf(page, path):
                 from . import drawing_annot
 
                 drawing_annot.to_dxf(dxf, obj)
-            elif kind(obj) in ("PartsList", "BendTable", "RevisionTable", "HoleTable"):
+            elif kind(obj) in (
+                "PartsList",
+                "BendTable",
+                "RevisionTable",
+                "HoleTable",
+                "ConfigurationTable",
+            ):
                 if kind(obj) == "PartsList":
                     layout, corner = table_layout_of(obj)
                 elif kind(obj) == "RevisionTable":
                     from . import drawing_revisions
 
                     layout, corner = drawing_revisions.layout_of(obj)
+                elif kind(obj) == "ConfigurationTable":
+                    from . import drawing_configtable
+
+                    layout, corner = drawing_configtable.layout_of(obj)
                 elif kind(obj) == "HoleTable":
                     from . import drawing_holetable
 

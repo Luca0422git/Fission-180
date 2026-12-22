@@ -278,6 +278,9 @@ KEEPS_SKETCH_TOOL = (
     "Fission180_SketchDimensionAligned",
     "Fission180_SketchDimensionHorizontal",
     "Fission180_SketchDimensionVertical",
+    "Fission180_Sketch3DDimensionX",
+    "Fission180_Sketch3DDimensionY",
+    "Fission180_Sketch3DDimensionZ",
 )
 
 

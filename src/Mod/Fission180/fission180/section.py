@@ -99,7 +99,10 @@ def clipped_objects(doc):
             if obj.TypeId == "PartDesign::Body":
                 found.append(obj)
                 continue
-            if obj.getParentGeoFeatureGroup() is not None:
+            # a loose solid in a component (an imported part) is cut like one at the root; a
+            # step of a body is cut with its body
+            parent = obj.getParentGeoFeatureGroup()
+            if parent is not None and parent.TypeId != "App::Part":
                 continue
             if getattr(obj, "Fission180Type", ""):
                 continue

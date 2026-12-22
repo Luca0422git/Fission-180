@@ -34,6 +34,7 @@ STATE = {
     "on": False,  # the ribbon shows the ANIMATION workspace now
     "docs": {},  # document name -> True while that design is in the workspace
     "current": {},  # document name -> name of the storyboard shown
+    "owners": {},  # document name -> the configuration whose storyboards show (animation.owner)
     "playheads": {},  # (document name, storyboard) -> seconds
     "connected": False,
     "watch": None,
@@ -309,7 +310,8 @@ def _data_key(doc, with_design=True):
     obj = animation.store(doc)
     text = getattr(obj, animation.PROP, "") if obj is not None else ""
     parts = animation.movables(doc)
-    board = (doc.Name, hash(text), tuple(p.Name for p in parts))
+    whose = animation.owner(doc)
+    board = (doc.Name, hash((text, whose)), tuple(p.Name for p in parts))
     if not with_design:
         return board
     # (what the storyboards say, which components there are, and where and whether the
@@ -360,6 +362,19 @@ def _gate_done(epoch):
         warn("animation workspace: %s" % exc)
 
 
+def _follow_configuration(doc):
+    """Another configuration of the design became active: its own storyboards show, each from
+    its start (their names may be the same as the last one's)."""
+    whose = animation.owner(doc)
+    if STATE["owners"].setdefault(doc.Name, whose) == whose:
+        return
+    STATE["owners"][doc.Name] = whose
+    pause()
+    STATE["current"].pop(doc.Name, None)
+    for key in [k for k in STATE["playheads"] if k[0] == doc.Name]:
+        del STATE["playheads"][key]
+
+
 def refresh(camera=False):
     """After a change to the storyboards (a command, an undo, a deleted component): the 3D
     view, the timeline and the browser again."""
@@ -367,6 +382,7 @@ def refresh(camera=False):
         return
     doc = _doc()
     if doc is not None:
+        _follow_configuration(doc)
         gone = animation.dropped(doc, current(doc))
         if gone:
             STATE["note"] = (
@@ -856,6 +872,7 @@ class _Watch:
             name = doc.Name
             STATE["docs"].pop(name, None)
             STATE["current"].pop(name, None)
+            STATE["owners"].pop(name, None)
             for key in [k for k in STATE["playheads"] if k[0] == name]:
                 del STATE["playheads"][key]
             animation_view.forget(name)

@@ -15,6 +15,7 @@ from . import commands, drawing, drawing_annot, drawing_settings, drawing_ui, ta
 from . import drawing_annot_core as ac
 from . import drawing_dims_core as dc
 from . import drawing_fits as fits
+from . import drawing_sketch_core as sketch
 from .compat import QtCore, QtWidgets
 from .drawing_ui import DrawingPanel, _combo, _later, pick_at, view_at
 
@@ -54,7 +55,12 @@ def annotation_at(page, point, margin=1.0):
     best = None
     for obj in drawing_annot.annotations_of(page):
         try:
-            x0, y0, x1, y1 = ac.bbox(drawing_annot.prims_of(obj))
+            prims = drawing_annot.prims_of(obj)
+            x0, y0, x1, y1 = ac.bbox(prims)
+            # (a sketch may go all round a view: only its lines are the sketch)
+            if drawing_annot.annotation_kind(obj) == "sketch":
+                if sketch.distance(prims, point) > margin + 0.5:
+                    continue
         except Exception:
             continue
         if x0 - margin <= point[0] <= x1 + margin and y0 - margin <= point[1] <= y1 + margin:
@@ -86,8 +92,13 @@ def edit_at(page, point):
         if obj.TypeId == drawing.DIMENSION and dimension_at(page, point, tol=6.0) is not None:
             target = obj
             break
-        if drawing_annot.is_annotation(obj) and annotation_at(page, point, margin=3.0) is not None:
-            target = obj
+        if drawing_annot.is_annotation(obj):
+            under = annotation_at(page, point, margin=3.0)
+            if under is None:
+                continue
+            # (a sketch round a view is selected by any click inside it: what is under counts)
+            around = drawing_annot.annotation_kind(obj) == "sketch"
+            target = under if around else obj
             break
     if target is None:
         target = dimension_at(page, point) or annotation_at(page, point)
@@ -108,6 +119,10 @@ def edit(obj):
         if obj.TypeId == drawing.DIMENSION:
             return DimensionEditPanel(page, obj).show()
         kind = drawing_annot.annotation_kind(obj)
+        if kind == "sketch":
+            from . import drawing_sketch_ui
+
+            return drawing_sketch_ui.SketchPanel(page, obj).show()
         panel = PANELS.get(kind)
         if panel is not None:
             return panel(page, obj).show()

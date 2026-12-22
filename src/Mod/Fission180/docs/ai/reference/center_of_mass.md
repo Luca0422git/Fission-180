@@ -48,18 +48,7 @@ The answer:
 
 ```text
 Centre of mass at (30, 20, 5) mm.
-{
- "center_of_mass_mm": [
-  30.0,
-  20.0,
-  5.0
- ],
- "volume_mm3": 23497.345175,
- "bodies": [
-  "Body"
- ],
- "weighted_by_material": true
-}
+{"center_of_mass_mm":[30,20,5],"volume_mm3":23497.3452,"bodies":["Body"],"weighted_by_material":true}
 ```
 
 ## More argument examples

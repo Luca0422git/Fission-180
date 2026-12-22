@@ -385,6 +385,14 @@ def create_drawing(ctx, args):
                 % (board, ", ".join(drawing_exploded.storyboards(doc)))
             )
 
+    chosen = None
+    if args.get("configuration"):
+        if board:
+            raise UserError("Give storyboard or configuration, not both.")
+        from .configuration_actions import _row
+
+        chosen = _row(doc, args["configuration"])
+
     def work():
         page = drawing.create_drawing(
             doc,
@@ -398,8 +406,10 @@ def create_drawing(ctx, args):
         )
         if board:  # (From Animation: every view of the drawing shows the storyboard's end)
             drawing._add(page, "App::PropertyString", "Fission180Storyboard", board)
+        if chosen:
+            drawing._add(page, "App::PropertyString", "Fission180Configuration", chosen)
         if args.get("automatic"):
-            views = drawing.add_automatic_views(page, sources, board)
+            views = drawing.add_automatic_views(page, sources, board, chosen)
             return page, views
         area = _area(page)
         x, y = args.get("at", ((area[0] + area[2]) / 2.0, (area[1] + area[3]) / 2.0))
@@ -412,8 +422,13 @@ def create_drawing(ctx, args):
             args.get("style"),
             args.get("scale"),
         )
-        if board:
-            drawing_exploded.add_exploded(base, board)
+        if board or chosen:
+            if board:
+                drawing_exploded.add_exploded(base, board)
+            else:
+                from ... import drawing_configuration
+
+                drawing_configuration.set_configuration(base, chosen)
             if "scale" not in args:
                 drawing.set_scale(
                     base,
@@ -838,6 +853,8 @@ def edit_drawing_view(ctx, args):
         )
     if "storyboard" in args and drawing.kind(view) != "BaseView":
         raise UserError("Only a base view shows a storyboard (its projected views follow it).")
+    if "configuration" in args and drawing.kind(view) != "BaseView":
+        raise UserError("Only a base view shows a configuration (its projected views follow it).")
     if "gap" in args and view.TypeId != drawing.BROKEN:
         raise UserError("%s is not a broken view (gap is a break's)." % view.Label)
     if ("depth_mode" in args or "hatch" in args) and not drawing.is_section(view):
@@ -856,6 +873,15 @@ def edit_drawing_view(ctx, args):
                     "The design has no storyboard %r (Model: the design as it is)." % name
                 )
             drawing_exploded.set_representation(view, name)
+        if "configuration" in args:
+            from ... import drawing_configuration
+            from .configuration_actions import _row
+
+            row_id = _row(doc, args["configuration"]) if args["configuration"] else ""
+            try:
+                drawing_configuration.set_configuration(view, row_id)
+            except drawing.DrawingError as exc:
+                raise UserError(str(exc))
         if "orientation" in args:
             drawing.set_base_orientation(view, args["orientation"])
         if "thread_edges" in args:
@@ -1043,8 +1069,7 @@ def _move_symbol(obj, dx, dy):
     from ... import drawing_annot
 
     data = drawing_annot.annotation_data(obj)
-    off = data.get("off") or [0.0, 0.0]
-    data["off"] = [off[0] + dx, off[1] + dy]
+    drawing_annot.move(data, drawing_annot.annotation_view(obj, data), dx, dy)
     drawing_annot.update_annotation(obj, data)
 
 
@@ -1720,6 +1745,15 @@ def edit_drawing_dimension(ctx, args):
             drawing_annot.set_dimension_settings(dim, data)
         if "at" in args:
             drawing.place_dimension(dims[0], tuple(args["at"]))
+        if "arrange" in args:
+            from ... import drawing_arrange, drawing_arrange_core
+
+            try:
+                drawing_arrange.arrange(
+                    dims[0], dims[1:], args["arrange"], float(args.get("spacing", 8.0))
+                )
+            except drawing_arrange_core.ArrangeError as exc:
+                raise UserError(str(exc))
 
     _change(ctx, work, page.Document)
     return bridge_core.result("Done: %s." % _dimension_answer(dims))
@@ -1796,6 +1830,20 @@ def add_drawing_annotation(ctx, args):
             "Done: text %r on %s at [%g, %g]." % (note.Name, page.Label, at[0], at[1])
         )
 
+    if kind == "configuration_table":
+        from ... import drawing_configtable
+
+        at = args.get("at", (0.08 * w, 0.95 * h))
+        try:
+            chosen = [column for column, _caption in drawing_configtable.choices(doc)]
+        except drawing.DrawingError as exc:
+            raise UserError(str(exc))
+        table = _change(ctx, lambda: drawing_configtable.add(page, chosen, at), doc)
+        return bridge_core.result(
+            "Done: configuration table %r with %d rows on %s."
+            % (table.Name, len(drawing.table_rows(table)), page.Label)
+        )
+
     if kind == "leader":
         info = _find(view, view_elements(view), args["pick"], 0, "pick")
         anchor = _anchor_of(view, info)
@@ -1819,6 +1867,20 @@ def add_drawing_annotation(ctx, args):
                 aicore.r(at[0], 2),
                 aicore.r(at[1], 2),
             )
+        )
+
+    if kind == "sketch":
+        from ... import drawing_sketch_core
+
+        try:
+            shapes = [drawing_sketch_core.shape(one) for one in args["shapes"]]
+        except drawing_sketch_core.SketchError as exc:
+            raise UserError(str(exc))
+        data = {"kind": "sketch", "off": [0.0, 0.0], "shapes": shapes}
+        obj = _change(ctx, lambda: drawing_annot.add_annotation(page, data, view), doc)
+        return bridge_core.result(
+            "Done: sketch %r on %s: %s."
+            % (obj.Name, (view or page).Label, drawing_sketch_core.said(shapes))
         )
 
     if kind == "hole_note":

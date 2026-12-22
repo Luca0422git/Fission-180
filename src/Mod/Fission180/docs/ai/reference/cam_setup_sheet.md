@@ -53,42 +53,11 @@ The answer:
 
 ```text
 Written /home/me/fission180/Setup1 setup sheet.html: the setup sheet of Setup1, 2 operations, 2 tools, 2:12 of machining.
-{
- "file": "/home/me/fission180/Setup1 setup sheet.html",
- "operations": [
-  {
-   "id": "CamOp",
-   "name": "Face1",
-   "kind": "face",
-   "title": "Face",
-   "tool": "#1 - 10 mm flat end mill",
-   "state": "valid",
-   "toolpath": {
-    "cut_length": 1838.0,
-    "rapid_length": 16.0,
-    "time_s": 109.02,
-    "min_cut_z": -1.0,
-    "bounds": [0.0, 0.0, -1.0, 104.0, 64.0, 15.0]
-   }
-  },
-  {
-   "id": "CamOp001",
-   "name": "2D Contour1",
-   "kind": "contour2d",
-   "title": "2D Contour",
-   "tool": "#6 - 6 mm flat end mill",
-   "state": "valid",
-   "toolpath": {
-    "cut_length": 354.85,
-    "rapid_length": 26.0,
-    "time_s": 23.07,
-    "min_cut_z": -11.0,
-    "bounds": [-1.0, -1.0, -11.0, 105.0, 65.0, 15.0]
-   }
-  }
- ],
- "tools": ["#1 - 10 mm flat end mill", "#6 - 6 mm flat end mill"]
-}
+{"file":"/home/me/fission180/Setup1 setup sheet.html",
+"operations":[
+{"id":"CamOp","name":"Face1","kind":"face","title":"Face","tool":"#1 - 10 mm flat end mill","state":"valid","toolpath":{"cut_length":1838,"rapid_length":16,"time_s":109.02,"min_cut_z":-1,"bounds":[0,0,-1,104,64,15]}},
+{"id":"CamOp001","name":"2D Contour1","kind":"contour2d","title":"2D Contour","tool":"#6 - 6 mm flat end mill","state":"valid","toolpath":{"cut_length":354.85,"rapid_length":26,"time_s":23.07,"min_cut_z":-11,"bounds":[-1,-1,-11,105,65,15]}}],
+"tools":["#1 - 10 mm flat end mill","#6 - 6 mm flat end mill"]}
 ```
 
 ## More argument examples

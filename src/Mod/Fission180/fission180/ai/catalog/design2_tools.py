@@ -26,7 +26,7 @@ from .kit import (
     step_ids,
     string,
 )
-from .more_tools import _JOINT_SIDE
+from .more_tools import _JOINT_SIDE, JOINT_LIMITS
 from .registry import define, example
 
 JOINT_TYPES = ("rigid", "revolute", "slider", "cylindrical", "pinslot", "planar", "ball")
@@ -73,6 +73,7 @@ define(
             "type": enum(JOINT_TYPES, default="rigid"),
             "components": array(step_id(), "the two components, as they stand", 2, 2),
             "position": _JOINT_SIDE,
+            "limits": JOINT_LIMITS,
         },
         ["components"],
     ),
@@ -868,6 +869,8 @@ COVERAGE = {
         "Center of Mass": "center_of_mass",
         "Display Component Colors": "component_colors (on)",
         "Component Color Swatch": "component_colors (swatch)",
+        "Display Mesh Face Groups": "no tool: only how mesh bodies look in the window; "
+        "inspect_mesh (detail groups) lists the face groups",
         "Properties": "physical_properties",
     },
     "insert": {
@@ -882,6 +885,11 @@ COVERAGE = {
         "Hardware...": "insert_hardware",
         "Insert Catalogue Part...": "no tool: it opens a supplier's website in the person's "
         "browser; the STEP file they download comes in with import_file",
+    },
+    "configure": {
+        "Create Configured Design": "edit_configurations (create)",
+        "Configuration Table": "list_configurations / edit_configurations",
+        "Export Configurations": "export_configurations",
     },
     "assemble": {
         "New Component": "new_component",

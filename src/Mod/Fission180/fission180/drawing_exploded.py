@@ -331,6 +331,7 @@ class ExplodedCopy:
 
         add("App::PropertyLinkListGlobal", "Parts", "The parts the view shows")
         add("App::PropertyString", "Storyboard", "The storyboard the view shows the end of")
+        add("App::PropertyString", "OfConfiguration", "The configuration the storyboard is of")
         add("App::PropertyString", "Moves", "{body: pose} from the design to the storyboard")
         add("App::PropertyStringList", "HiddenParts", "Bodies the storyboard hides")
         add("App::PropertyString", "Trails", "[[x, y, z]...] trail lines, design coordinates")
@@ -339,6 +340,9 @@ class ExplodedCopy:
         self.ensure_properties(obj)
 
     def execute(self, obj):
+        if not follows_now(obj):  # (the design is another configuration: it stays as drawn)
+            WAITING.add((obj.Document.Name, obj.Name))
+            return
         try:
             obj.Shape = copy_shape(obj)
         except Exception as exc:
@@ -352,6 +356,44 @@ class ExplodedCopy:
 
     __getstate__ = dumps
     __setstate__ = loads
+
+
+# (document, copy) of the exploded views whose storyboard's configuration was not the active one
+# when the design changed: made again when it is
+WAITING = set()
+
+
+def _owner(doc):
+    module = animation()
+    return module.owner(doc) if hasattr(module, "owner") else ""
+
+
+def follows_now(copy):
+    """Whether the design is the configuration this copy's storyboard is of (each configuration
+    has storyboards of its own), and not on its way to another one."""
+    from . import configurations
+
+    doc = copy.Document
+    if doc.Name in configurations.SWITCHING:
+        return False
+    return getattr(copy, "OfConfiguration", "") == _owner(doc)
+
+
+def shown_name(view):
+    """What a view shows, for the Representation list: the storyboard's name, with its
+    configuration when that is not the active one; "" for the design as it is."""
+    from . import configurations
+
+    copy = copy_of(view)
+    if copy is None or not copy.Storyboard:
+        return ""
+    whose = getattr(copy, "OfConfiguration", "")
+    if whose == _owner(view.Document):
+        return copy.Storyboard
+    table = configurations.stored(view.Document)
+    rows = table["rows"] if table is not None else []
+    names = [r["name"] for r in rows if r["id"] == whose or (not whose and r is rows[0])]
+    return "%s (%s)" % (copy.Storyboard, names[0] if names else "deleted configuration")
 
 
 _MOVES = {}  # (document, copy name) -> (the Moves text, what it says): read once
@@ -461,6 +503,8 @@ def add_exploded(view, name):
     if not sources:
         raise ExplodedError("The view shows no parts.")
     moves, hidden = moves_for(doc, sources, name)  # (raises with the reason)
+    if getattr(copy_of(view), "Configuration", ""):
+        remove_exploded(view)  # (it showed one configuration: a storyboard shows the design)
     copy = copy_of(view)
     if copy is None:
         copy = doc.addObject("Part::FeaturePython", "ExplodedCopy")
@@ -470,6 +514,8 @@ def add_exploded(view, name):
     copy.Label = "%s Exploded" % view.Label
     copy.Parts = sources
     copy.Storyboard = name
+    ExplodedCopy.ensure_properties(copy)
+    copy.OfConfiguration = _owner(doc)
     _write(copy, moves, hidden, trail_lines(doc, name))
     copy.recompute()
     for target in drawing._family(view):
@@ -505,8 +551,8 @@ def remove_exploded(view):
 def set_representation(view, name):
     """Fusion's Representation of a base view: MODEL (or "") or a storyboard's name."""
     if not name or name == MODEL:
-        return remove_exploded(view)
-    if storyboard_of(view) == name:
+        return remove_exploded(view) if storyboard_of(view) else False
+    if shown_name(view) == name:
         return False
     add_exploded(view, name)
     return True
@@ -535,11 +581,14 @@ def refresh(page):
     seen = set()
     for view in drawing.all_views(page):
         copy = copy_of(view)
-        if copy is None or copy.Name in seen:
-            continue
+        if copy is None or copy.Name in seen or getattr(copy, "Configuration", ""):
+            continue  # (a view of a configuration: drawing_configuration.refresh)
         seen.add(copy.Name)
+        if not follows_now(copy):
+            continue  # (of another configuration: as it was drawn, until that one is active)
         wanted = drawing._view_sources(view)
-        touched = False
+        touched = (page.Document.Name, copy.Name) in WAITING
+        WAITING.discard((page.Document.Name, copy.Name))
         if sorted(p.Name for p in copy.Parts if drawing.alive(p)) != sorted(p.Name for p in wanted):
             copy.Parts = wanted
             touched = True

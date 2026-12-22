@@ -172,6 +172,12 @@ def shorter_than(characters):
     return check
 
 
+def no_empty_faces(answer, run):
+    """Remesh of a side of two triangles left 20,333 faces of no area (2026-12-22)."""
+    text = json.dumps(answer)
+    return "" if "no area" not in text else "faces of no area: " + text[:300]
+
+
 def mesh_bodies(count):
     def check(answer, run):
         from fission180 import mesh
@@ -404,6 +410,40 @@ SESSION = [
         "args": {"kind": "reverse_normal", "groups": [0]},
         "contains": ["closed (watertight)"],
     },
+    # parity round 2026-12-22: Remesh and Reduce on face groups, a turn in Direct Edit, how a
+    # mesh body bends
+    {
+        "tool": "mesh_modify",
+        "args": {"kind": "remesh", "remesh_type": "uniform", "density": 0.3, "groups": [0]},
+        "contains": ["in the picked face groups", "closed (watertight)", "1200 mm3"],
+        "check": no_empty_faces,
+    },
+    {
+        "tool": "mesh_modify",
+        "args": {"kind": "reduce", "tolerance": 0.05, "groups": [0]},
+        "contains": ["in the picked face groups", "closed (watertight)", "1200 mm3"],
+        "check": no_empty_faces,
+    },
+    {
+        "tool": "mesh_modify",
+        "args": {"kind": "reduce", "groups": [77]},
+        "expect": "error",
+        "contains": ["no face group 77"],
+    },
+    {"tool": "analysis", "args": {"kind": "curvature_map"}, "contains": ["tightest bend"]},
+    {"tool": "analysis", "args": {"kind": "zebra"}, "contains": ["Not measured", "curvature_map"]},
+    {"tool": "undo", "args": {}, "contains": ["Reduce"]},
+    {"tool": "undo", "args": {}, "contains": ["Remesh"]},
+    {
+        "tool": "mesh_modify",
+        "args": {
+            "kind": "direct_edit",
+            "edits": [{"op": "move", "faces": {"points": [[10, 5, 6]]}, "direction": "x",
+                       "angle": 5}],
+        },
+        "contains": ["Mesh Base Feature"],
+    },
+    {"tool": "undo", "args": {}},
     {
         "tool": "mesh_modify",
         "args": {"kind": "remesh", "density": 0.3},
