@@ -75,6 +75,7 @@ from . import pattern_core as pcore
 from . import sketch_pattern_core as core
 from .compat import QtCore, QtWidgets
 from .pattern_core import PatternError
+from .number_box import WholeBox
 
 OBJECTS, CENTER, DIRECTION, DIRECTION2 = "objects", "center", "direction", "direction2"
 SUPPRESS = "suppress"  # clicks leave copies out / bring them back
@@ -1967,7 +1968,7 @@ class PatternPanel(theme.OwnBackground, QtWidgets.QFrame):
         return box
 
     def _count(self, layout, key, object_name):
-        spin = QtWidgets.QSpinBox()
+        spin = WholeBox()
         spin.setObjectName(object_name)
         spin.setRange(1, 9999)  # too many is refused with the reason (pattern_core)
         spin.setKeyboardTracking(False)  # typing 100 does not make 1 and 10 on the way

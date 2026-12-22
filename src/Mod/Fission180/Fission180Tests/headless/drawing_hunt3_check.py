@@ -547,7 +547,7 @@ def hole_note(p):
     _print(not note.Visibility, "the note of a deleted hole is hidden", drawing_annot.describe(note))
     p.doc.undo()
     p.settle()
-    _print(bool(note.Visibility) and drawing_annot.describe(note) == "\u230010.00 THRU",
+    _print(bool(note.Visibility) and drawing_annot.describe(note) == "\u230010 THRU",
            "and back with Undo", (note.Visibility, drawing_annot.describe(note)))
 
 

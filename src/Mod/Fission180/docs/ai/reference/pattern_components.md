@@ -30,7 +30,7 @@ Pattern a whole component (its copies are linked instances, as Fusion's): kind r
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -64,7 +64,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Pattern of components. Its id is 'CircularPattern'. Bodies now: Body1: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); Body1: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); 2 others as before.
+Done: AI: Pattern of components. Its id is 'CircularPattern'. Bodies now: Body1 of Wheel:2: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); Body1 of Wheel:3: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); 2 others as before.
 ```
 
 ## More argument examples

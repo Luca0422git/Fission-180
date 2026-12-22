@@ -14,7 +14,7 @@ import base64
 import copy
 import time
 
-from .. import bridge_core, geometry_facts, overlap_facts, progress, reply
+from .. import bridge_core, geometry_facts, out_of_date, overlap_facts, progress, reply
 from ..executor import UserError, json_result
 from . import action
 
@@ -266,12 +266,12 @@ def closed_areas(sketch):
     (InternalShape) when the sketch makes them; otherwise Fission 180's own reading of its
     curves (sketch_regions: what Extrude adds to FreeCAD's areas when it turns them on).
     Turning them on (extrude.regions) to count them changed the sketch: everything after it
-    was computed again at the next recompute, 35 s for the benchmark's plate (wave 8)."""
-    from ... import extrude, sketch_regions
+    was computed again at the next recompute, 35 s for the benchmark's plate (wave 8). So did
+    looking for the areas of a sketch that has none (a hole's centres) in a design just opened:
+    reading it with get_design built the whole part again at the next call (2026-12-22)."""
+    from ... import extrude
 
-    if getattr(sketch, "MakeInternals", True):
-        return len(extrude.regions(sketch))
-    return len(sketch_regions.regions(sketch_regions.sketch_edges(sketch)))
+    return len(extrude.areas_unchanged(sketch))
 
 
 def _sketches(doc):
@@ -294,22 +294,17 @@ def _sketches(doc):
     return rows
 
 
-def _assembly(doc, info):
-    from ..actions.inspect_actions import _round
+def _components_and_joints(doc, info):
+    """What an assembly is made of (get_design and inspect_design): each component with where it
+    stands, each joint with what it joins and its limits."""
+    from .. import assembly_facts as facts
 
     try:
         from ... import components
 
         comps = components.list_components(doc)
         if comps:
-            info["components"] = [
-                {
-                    "id": c.Name,
-                    "label": c.Label,
-                    "bodies": [b.Name for b in components.present_bodies_in(doc, c)],
-                }
-                for c in comps
-            ]
+            info["components"] = [facts.component_row(doc, c) for c in comps]
     except Exception:
         pass
     try:
@@ -317,17 +312,26 @@ def _assembly(doc, info):
 
         found = joints.joints(doc)
         if found:
-            info["joints"] = [
+            info["joints"] = [facts.joint_row(j) for j in found]
+        links = joints.motion_links(doc)
+        if links:
+            info["motion_links"] = [facts.link_row(link) for link in links]
+        groups = joints.rigid_groups(doc)
+        if groups:
+            info["rigid_groups"] = [
                 {
-                    "id": j.Name,
-                    "label": j.Label,
-                    "type": joints.fusion_type(j),
-                    "value": [_round(v) for v in joints.value(j)],
+                    "id": g.Name,
+                    "label": g.Label,
+                    "components": [m.Name for m in g.Members if m is not None],
                 }
-                for j in found
+                for g in groups
             ]
     except Exception:
         pass
+
+
+def _assembly(doc, info):
+    _components_and_joints(doc, info)
     datums = [
         o
         for o in doc.Objects
@@ -483,8 +487,11 @@ def keep_snapshot(doc, numbers=None):
 
 def before_change(doc):
     """The executor calls this before a call that changes the design: a record, or None."""
+    from ... import timeline_ops
+
     try:
-        return record(doc) if doc is not None else None
+        with timeline_ops.one_read():
+            return record(doc) if doc is not None else None
     except Exception:
         return None
 
@@ -570,6 +577,9 @@ def inspect_design(ctx, args):
     info["sketches"] = _sketches(doc)
     if detail != "full":
         short_sketches(info)
+    old = out_of_date.bodies(doc) if any(x.get("status") == "error" for x in steps) else []
+    if old:
+        info["out_of_date"] = [{k: r[k] for k in ("body", "since")} for r in old]
     _assembly(doc, info)
     from .approach_actions import shown_workspace  # (wave 8, ai-behaviour: what the window shows)
 
@@ -916,7 +926,10 @@ def check_design(ctx, args):
         rows.append(row)
         name = "%s (%s)" % (body.Label, body.Name)
         if row.get("empty"):
-            warnings.append("%s is empty: it has no shape." % name)
+            made = [o for o in body.Group if o.TypeId.startswith("PartDesign::")]
+            if made or not any(o.TypeId.startswith("Sketcher::") for o in body.Group):
+                warnings.append("%s is empty: it has no shape." % name)
+            # (a flat outline to cut out is a sketch and no more: nothing is wrong with it)
             continue
         if not row.get("solid"):
             warnings.append(
@@ -989,13 +1002,19 @@ def check_design(ctx, args):
             solid = [b for b in solid if b.Name not in rebuilt]
         if len(solid) >= 2:
             progress.step("looking for bodies that overlap (%d bodies)" % len(solid))
+            biting = []
             try:
                 shapes = [bodies.global_shape(b) for b in solid]
                 pairs = analysis.interference(list(zip([b.Label for b in solid], shapes)))
-                overlap = overlap_facts.add(pairs, solid, shapes)
-                biting = _threads_biting(doc, solid, pairs)
+                from .. import assembly_facts
+
+                pairs, _touching = assembly_facts.split_pairs(pairs)
+                try:
+                    biting = _threads_biting(doc, solid, pairs)
+                except Exception as exc:  # (then every overlap is told as a clash)
+                    warnings.append("Screws in their holes could not be told apart: %s" % exc)
+                overlap = overlap_facts.add(pairs, solid, shapes, biting)
             except Exception as exc:
-                biting = []
                 warnings.append("Interference could not be checked: %s" % exc)
             if biting:  # (as it should be: the screw cuts its thread in the hole's wall)
                 notes.append(
@@ -1004,12 +1023,13 @@ def check_design(ctx, args):
                     % ", ".join("%s in %s" % pair for pair in biting)
                 )
                 for pair in overlap:
-                    if (pair["body1"], pair["body2"]) in biting:
+                    if overlap_facts.among(pair["body1"], pair["body2"], biting):
                         pair["thread"] = True
-                    elif (pair["body2"], pair["body1"]) in biting:
-                        pair["thread"] = True
+                    if pair.get("thread"):  # (as it should be: where it is helps nobody)
+                        pair.pop("places", None), pair.pop("count", None)
             for pair in overlap:
                 if pair.get("thread"):
+                    pair.pop("places", None)  # (as it should be: nothing to look for there)
                     continue
                 problems.append(
                     "Bodies %s and %s overlap by %.6g mm3%s."
@@ -1020,6 +1040,8 @@ def check_design(ctx, args):
                         overlap_facts.words(pair),
                     )
                 )
+    if not args.get("bodies"):
+        _joint_problems(doc, problems, warnings)
     others = []
     for obj in doc.Objects:
         try:
@@ -1041,6 +1063,9 @@ def check_design(ctx, args):
         ],
         "interference": overlap if args.get("interference", True) else None,
     }
+    old = out_of_date.bodies(doc) if failed else []
+    if old:
+        out["out_of_date"] = [{k: r[k] for k in ("body", "since")} for r in old]
     short_bodies(
         out,
         rows,
@@ -1068,6 +1093,45 @@ def check_design(ctx, args):
         "" if len(warnings) == 1 else "s",
     )
     return json_result(out, text, compact=True)
+
+
+def _joint_problems(doc, problems, warnings):
+    """Joints that do not hold, lost what they were made on, or hold each other still, and parts
+    nothing holds in a design with joints."""
+    from .. import assembly_facts as facts
+
+    try:
+        from ... import joints
+
+        for joint in joints.lost_joints(doc):
+            problems.append(
+                "Joint %s (%s) lost the face or edge it was made on." % (joint.Label, joint.Name)
+            )
+        for joint in {j.Name: j for j in joints.broken_joints(doc)}.values():
+            problems.append(
+                "Joint %s (%s) does not hold: another joint, a rigid group or a grounded "
+                "component fights it." % (joint.Label, joint.Name)
+            )
+        told = set()
+        for joint in joints.joints(doc):
+            twins = [t for t in facts.twin_joints(joint) if t.Name not in told]
+            if twins and joints.fusion_type(joint) != "rigid":
+                told.add(joint.Name)
+                warnings.append(
+                    "Joints %s join the same two components (%s and %s) and hold each other still."
+                    % (
+                        " and ".join([joint.Label] + [t.Label for t in twins]),
+                        joints.part1(joint).Label,
+                        joints.part2(joint).Label,
+                    )
+                )
+        left = facts.loose(doc)
+        if left:
+            warnings.append(
+                "No joint, rigid group or ground holds %s." % ", ".join(left)
+            )
+    except Exception as exc:
+        warnings.append("The joints could not be checked: %s" % exc)
 
 
 # -- render -------------------------------------------------------------------------------------
@@ -1222,7 +1286,7 @@ def scene(ctx, doc, marked, edges=True, only=None, section=None, eye=None):
     from .. import render_core
 
     meshes, lines = [], []
-    shown = [b for b in bodies.list_bodies(doc) if bodies.is_shown(b)]
+    shown = [b for b in bodies.present_bodies(doc) if bodies.is_shown(b)]
     if only is not None:  # (one body, step or reference alone, hidden or not)
         shown = [only[0]]
     source = marked.get("source")
@@ -1398,7 +1462,7 @@ def _window(ctx, doc, args, marked):
         right, up, forward = _axes(doc, args)
     except render_core.RenderError as exc:
         raise UserError(str(exc))
-    from .view_actions import still_camera
+    from .view_actions import still_camera, with_look
 
     saved = ctx.host.push_highlight(doc, marked)
     try:
@@ -1408,7 +1472,8 @@ def _window(ctx, doc, args, marked):
             if args.get("fit", True):
                 view.fitAll()
                 _frame(view, _corners(doc, marked), right, up, width, height)
-            data = ctx.host.screenshot(doc, width, height)
+            with with_look(doc, args.get("look")):
+                data = ctx.host.screenshot(doc, width, height)
     finally:
         drawn = ctx.host.pop_highlight(doc, saved)
         if camera is not None:
@@ -1457,7 +1522,7 @@ def _corners(doc, marked):
 
     from ... import bodies
 
-    objects = [b for b in bodies.list_bodies(doc) if bodies.is_shown(b)]
+    objects = [b for b in bodies.present_bodies(doc) if bodies.is_shown(b)]
     objects += [o for o in doc.Objects if o.TypeId == "Sketcher::SketchObject" and _sketch_shown(o)]
     if marked.get("source") is not None:
         objects.append(marked["source"])
@@ -1520,6 +1585,11 @@ def render(ctx, args):
     if args.get("of") or args.get("section"):
         renderer = "software"  # (one thing alone: the person's window is left as it is)
     use_window = renderer == "window" or (renderer == "auto" and ctx.host.view(doc) is not None)
+    if args.get("look") and not use_window:
+        raise UserError(
+            "look needs the Fission 180 window's own picture (renderer window or auto); leave it out "
+            "for the software renderer."
+        )
     if use_window:
         data, info = _window(ctx, doc, args, marked)
         info["renderer"] = "window"

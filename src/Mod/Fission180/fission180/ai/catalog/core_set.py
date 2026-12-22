@@ -165,7 +165,7 @@ def find(args):
     args = args if isinstance(args, dict) else {}
     names = args.get("names")
     names = [names] if isinstance(names, str) else names
-    names = [str(n) for n in names] if isinstance(names, list) else []
+    names = [registry.bare(str(n)) for n in names] if isinstance(names, list) else []
     goal = args.get("goal")
     if names:
         found = [registry.BY_NAME[n] for n in names if n in registry.BY_NAME]

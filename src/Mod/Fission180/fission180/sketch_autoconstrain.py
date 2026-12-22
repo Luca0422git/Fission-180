@@ -30,6 +30,7 @@ MAX_TOLERANCE = 5.0
 
 LINE, CIRCLE, ARC = "Part::GeomLineSegment", "Part::GeomCircle", "Part::GeomArcOfCircle"
 POINT = "Part::GeomPoint"
+SPLINE = "Part::GeomBSplineCurve"
 ENDED = ("Part::GeomArcOfEllipse", "Part::GeomBSplineCurve", "Part::GeomArcOfHyperbola")
 ENDED += ("Part::GeomArcOfParabola",)
 
@@ -338,7 +339,7 @@ def _parts(count, entries, datum):
     return sorted(parts.values(), key=lambda p: (datum[0] not in p, p))
 
 
-def _search(doc, sketch, style, datum, tol, reach, deadline):
+def _search(doc, sketch, style, datum, tol, reach, deadline, fix=False):
     drawing = read(sketch, datum, tol)
     geometry = list(sketch.Geometry)
     projected = {-3 - k: g for k, g in enumerate(list(sketch.ExternalGeo)[2:])}
@@ -379,6 +380,7 @@ def _search(doc, sketch, style, datum, tol, reach, deadline):
     ] + [describe(g, c) for g, c in projected.items()]
     said = [e.args or _args_of(e.con) for e in entries]
     drawing = core.Drawing(curves, [a for a in said if a], datum, EXACT)
+    splines = [g for g, c in enumerate(settled) if c.TypeId == SPLINE and g not in helpers]
     out, left, loose = [], 0, []
     held = dict(projected)
     for part in _parts(len(geometry), entries, datum):
@@ -388,6 +390,8 @@ def _search(doc, sketch, style, datum, tol, reach, deadline):
         try:
             search = _Search(trial, max(EXACT, reach) if tol > EXACT else reach, deadline)
             search.take(core.dimensions(drawing, style, inside), stop_at_zero=True)
+            if fix and search.left:
+                search.take([core.Candidate(("Block", g)) for g in splines if g in inside])
             late = late or search.late
             out += trial.entries
             left += search.left
@@ -433,10 +437,11 @@ def _together(doc, geometry, old, entries, left, projected, reach, deadline):
         trial.remove()
 
 
-def propose(sketch, datum=core.ORIGIN, tolerance=0.0, styles=core.STYLES):
+def propose(sketch, datum=core.ORIGIN, tolerance=0.0, styles=core.STYLES, fix_splines=False):
     """[Result], the one with the fewest dimensions that leaves the least open first. The
     sketch is not touched. Raises AutoConstrainError with the reason when there is nothing to
-    propose. `tolerance`: Modify Geometry's, 0 = no curve moves."""
+    propose. `tolerance`: Modify Geometry's, 0 = no curve moves. `fix_splines`: a spline sizes
+    alone leave free is fixed where it is (Fix/Unfix frees it again)."""
     from . import preview
 
     if not sketch.GeometryCount:
@@ -455,7 +460,7 @@ def propose(sketch, datum=core.ORIGIN, tolerance=0.0, styles=core.STYLES):
             for n, style in enumerate(styles):
                 deadline = started + BUDGET * (n + 1) / len(styles)
                 try:
-                    found = _search(doc, sketch, style, datum, tol, reach, deadline)
+                    found = _search(doc, sketch, style, datum, tol, reach, deadline, fix_splines)
                 except AutoConstrainError as exc:
                     reason = exc
                     break
@@ -616,6 +621,15 @@ def place_labels(sketch, first, result):
             place = (math.hypot(cursor[0] - corner[0], cursor[1] - corner[1]), 0.0)
         sketch.setLabelDistance(first + i, place[0])
         sketch.setLabelPosition(first + i, place[1])
+
+
+def free_spline(sketch, result):
+    """True when a spline is among the curves `result` leaves free (sizes do not hold its middle:
+    fix_splines does)."""
+    try:
+        return any(sketch.Geometry[g].TypeId == SPLINE for g in result.loose)
+    except Exception:
+        return False
 
 
 def curve_words(sketch, curves, limit=4):

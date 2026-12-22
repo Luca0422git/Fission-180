@@ -110,6 +110,25 @@ TIPS = {
         ],
         "picture": "sim_simplify.png",
     },
+    "Fission180_SimReplacePrimitives": {
+        "summary": "A plain box, cylinder or sphere instead of bodies, in the study only.",
+        "what": (
+            "For parts whose own stress does not matter: a motor, a bolt with its nut. The "
+            "study solves much faster, and the primitive still pushes on what it touches. The "
+            "design keeps the bodies."
+        ),
+        "steps": [
+            "Click Replace with Primitives (under SIMPLIFY), then the bodies.",
+            "Choose the Shape. Its sizes come from the bodies; type another one to change it.",
+            "Click OK. The Simplify dialog lists it: untick it to have the bodies back.",
+        ],
+        "tips": [
+            "The message says how much bigger the shape is than the bodies: it is that much "
+            "heavier too.",
+            "Several bodies become one shape, made of the first one's study material.",
+        ],
+        "picture": "sim_primitives.png",
+    },
     "Fission180_SimLinearLoad": {
         "summary": "The whole model speeds up in a straight line, and its own mass pushes on it.",
         "what": (
@@ -238,6 +257,24 @@ TIPS = {
             "Separation and Rough take longer to solve: the solver works in steps.",
         ],
         "picture": "sim_auto_contacts.png",
+    },
+    "Fission180_SimManualContacts": {
+        "summary": "Click two bodies and choose how they act on each other.",
+        "what": (
+            "Gives one pair of bodies a contact type of its own: glued, free to slide, free to "
+            "open, or none. The contact acts wherever the two bodies meet. Bodies with a gap "
+            "between them can only be glued across it (Offset Bonded); any other type is refused, "
+            "because it would do nothing."
+        ),
+        "steps": [
+            "Click Manual Contacts and choose the Contact Type.",
+            "Click a face of the first body, then a face of the second.",
+            "Click OK. Contact Manager lists the pair with the others.",
+        ],
+        "tips": [
+            "Set a pair back to Automatic in Contact Manager.",
+        ],
+        "picture": "sim_manual_contacts.png",
     },
     "Fission180_SimContactManager": {
         "summary": "See every pair of touching bodies and change how each pair acts.",

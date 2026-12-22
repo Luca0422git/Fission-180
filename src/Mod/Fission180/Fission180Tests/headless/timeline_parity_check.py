@@ -188,7 +188,91 @@ def case_adjust_survives_edits():
     check("saved, opened and built again", 10, 30, 50)
 
 
+# -- G-04, the rest: a sketch whose face is gone ------------------------------------------------------
+def _plate_boss_and_pin():
+    """A plate 60 x 40 x 10, a boss 20 x 20 x 10 on it from its own sketch, a pin r 3, 5 long on the
+    boss's front face (y = 10), a hole in the plate after it."""
+    return _build(
+        [
+            {"op": "sketch", "id": "s1", "plane": "XY", "geometry": [{"rect": [0, 0, 60, 40]}]},
+            {"op": "extrude", "id": "e1", "profile": "s1", "distance": 10, "operation": "new_body"},
+            {"op": "sketch", "id": "s2", "plane": "XY", "offset": 10,
+             "geometry": [{"rect": [20, 10, 40, 30]}, {"rect": [2, 2, 6, 6]}]},
+            {"op": "extrude", "id": "e2", "profile": "s2", "distance": 10},
+            {"op": "sketch", "id": "s3", "plane": "XZ",
+             "face": {"normal": [0, -1, 0], "at": {"axis": "y", "value": 10}, "count": 1},
+             "offset": -10, "geometry": [{"circle": [30, 15, 3]}]},
+            {"op": "extrude", "id": "e3", "profile": "s3", "distance": 5, "operation": "join"},
+            {"op": "sketch", "id": "s4", "plane": "XY", "geometry": [{"circle": [52, 20, 2]}]},
+            {"op": "extrude", "id": "e4", "profile": "s4", "distance": 50, "operation": "cut"},
+        ]
+    )  # fmt: skip
+
+
+def case_a_sketch_whose_face_is_gone():
+    """The big boss is taken out of its sketch: the pin's sketch stays where it was with a warning, and
+    the pin (now a separate piece in the air, so its own step says so) does not take the hole after
+    it along. The curves back: everything as before, no warning. Then the sketch on the plate's own
+    front face: the pin is there, 45 pi long."""
+    import math
+
+    from fission180 import sketch_plane, timeline_ops
+
+    builder = _plate_boss_and_pin()
+    doc, sketch = builder.doc, builder.objects["s3"]
+    stub, pin, hole = 4 * 4 * 10.0, 45 * math.pi, 40 * math.pi
+    whole = 24000 + 4000 + stub + pin - hole
+    volume = lambda: builder.body.Shape.Volume  # noqa: E731
+    _print(abs(volume() - whole) < 1e-3, "plate, boss, stub, pin, hole", (volume(), whole))
+    lay = App.Placement(sketch.Placement)
+    boss = builder.objects["s2"]
+    before = list(boss.Geometry)
+
+    doc.openTransaction("Take the boss out")
+    for i in reversed(range(len(boss.Geometry))):
+        if max(boss.Geometry[i].StartPoint.x, boss.Geometry[i].EndPoint.x) > 10:
+            boss.delGeometry(i)
+    timeline_ops.recompute(doc)
+    doc.commitTransaction()
+    kind, said = timeline_ops.problem(sketch)
+    _print(kind == "warning" and "Redefine Sketch Plane" in said, "the sketch warns", (kind, said))
+    _print(sketch.Placement.isSame(lay, 1e-7), "... and stays where it was", sketch.Placement)
+    _print(timeline_ops.problem(builder.objects["e4"])[0] == "", "... the hole after it is fine")
+
+    doc.undo()
+    timeline_ops.recompute(doc)
+    _print(abs(volume() - whole) < 1e-3, "Undo: all there again", volume())
+    _print(timeline_ops.problem(sketch)[0] == "", "... no warning", timeline_ops.problem(sketch))
+    _print(sketch.MapMode == "FlatFace", "... on its face", sketch.MapMode)
+    doc.redo()
+    timeline_ops.recompute(doc)
+    _print(timeline_ops.problem(sketch)[0] == "warning", "Redo: it warns again")
+
+    front = next(
+        "Face%d" % i
+        for i, f in enumerate(builder.objects["e1"].Shape.Faces, 1)
+        if abs(f.CenterOfMass.y) < 1e-9
+    )
+    sketch_plane.redefine(sketch, (builder.objects["e1"], front))
+    # (the circle is at height 15: above the plate; the plate made 20 thick has it on its wall)
+    from fission180 import extrude
+
+    step = builder.objects["e1"]
+    profile, options = extrude.read(step)
+    extrude.update(step, profile, dict(options, distance=20.0))
+    timeline_ops.recompute(doc)
+    want = 2400 * 20 + pin - 2 * hole
+    _print(timeline_ops.problem(sketch)[0] == "", "on the plate's front: no warning")
+    _print(abs(sketch.Placement.Base.y) < 1e-9, "... it lies there", sketch.Placement)
+    _print(abs(volume() - want) < 1e-3, "... with its pin", (volume(), want))
+
+    boss.Geometry = before
+    timeline_ops.recompute(doc)
+    _print(abs(sketch.Placement.Base.y) < 1e-9, "the boss drawn again: it stays where it was put")
+
+
 CASES = [
+    case_a_sketch_whose_face_is_gone,
     case_a_construction_plane_has_a_point,
     case_adjust_survives_edits,
     case_delete_on_a_copy_takes_the_pattern,

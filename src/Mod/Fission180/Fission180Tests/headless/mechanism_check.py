@@ -76,9 +76,9 @@ class Drag:
         self.slowest = 0.0
 
     def to(self, point):
-        began = time.time()
+        began = time.process_time()  # (its own work: not what a busy machine adds to it)
         self.session.follow(Pixel(self.eye, point))
-        self.slowest = max(self.slowest, time.time() - began)
+        self.slowest = max(self.slowest, time.process_time() - began)
         return joints_of().global_placement(self.part).multVec(self.at)
 
     def off(self, point):
@@ -188,7 +188,8 @@ def rocker_never_flips():
         (seen, good),
     )
     check(
-        "rocker: the crank is back where it stood", apart(turn_of(doc, "Crank"), 60) < 0.1,
+        "rocker: the crank is back where it stood",
+        apart(turn_of(doc, "Crank"), 60) < 0.1,
         turn_of(doc, "Crank"),
     )
     check("rocker: the loop holds", not joints.broken_joints(doc))
@@ -250,7 +251,8 @@ def piston():
         seen,
     )
     check(
-        "piston: the crank stands as it did", apart(turn_of(doc, "Crank"), 90) < 0.1,
+        "piston: the crank stands as it did",
+        apart(turn_of(doc, "Crank"), 90) < 0.1,
         turn_of(doc, "Crank"),
     )
     drag.drop()
@@ -628,7 +630,7 @@ def solid(doc, label, shape, at=V()):
 
 
 def face_like(obj, test):
-    """"FaceN" of the first face `test(face)` likes."""
+    """ "FaceN" of the first face `test(face)` likes."""
     return next("Face%d" % i for i, f in enumerate(obj.Shape.Faces, 1) if test(f))
 
 

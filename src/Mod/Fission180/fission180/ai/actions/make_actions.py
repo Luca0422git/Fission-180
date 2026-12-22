@@ -15,6 +15,7 @@ import time
 
 from ..executor import UserError, json_result
 from . import action
+from .document_actions import usual_folder
 
 UNIT_WORDS = {"Millimeter": "mm", "Centimeter": "cm", "Meter": "m", "Inch": "in", "Foot": "ft"}
 
@@ -83,7 +84,7 @@ def print_part(ctx, args):
     began = time.time()
     if not sending:
         if not args.get("path"):
-            raise UserError('send_to "file" needs path: where to save the print file.')
+            args = dict(args, path=usual_folder(doc))  # (its name: the design's)
         path = ctx.full_path(args["path"])
         name = slicer_core.print_name(doc.Label, [b.Label for b in chosen])
         if os.path.isdir(path):
@@ -96,8 +97,10 @@ def print_part(ctx, args):
             )
         from .document_actions import _check_overwrite
 
-        _check_overwrite(ctx, path)
         unit = slicer_core.send_unit(args.get("unit", "Millimeter"), False)
+        if args.get("one_file_per_body") and len(chosen) > 1:
+            return _print_each(ctx, doc, chosen, fmt, path, level, unit)
+        _check_overwrite(ctx, path)
         program = slicer_name = None
     else:
         if not ctx.host.gui:
@@ -192,7 +195,69 @@ def print_part(ctx, args):
             else " Every body is watertight."
         ),
     )
-    return json_result(data, text, compact=True)
+    return json_result(data, text + _hanging(export, chosen, sending), compact=True)
+
+
+def _bottom(export, body):
+    return (body.Mesh if export.is_mesh_body(body) else export.shape_of(body)).BoundBox.ZMin
+
+
+def _hanging(export, chosen, sending):
+    """Said when the bodies of one print file do not all stand on the bed: they keep their places
+    in the design, so a lid lay on its box, 20 mm up, and nothing told of it."""
+    try:
+        feet = [(b.Label, _bottom(export, b)) for b in chosen]
+        low = min(z for _name, z in feet)
+        up = ["%s starts %.4g mm above the bed" % (n, z - low) for n, z in feet if z - low > 0.01]
+    except Exception:
+        return ""
+    if not up:
+        return ""
+    way = "Arrange in the slicer" if sending else "one_file_per_body true writes each on its own"
+    return " The bodies are where the design has them: %s (%s)." % (", ".join(up[:5]), way)
+
+
+def _print_each(ctx, doc, chosen, fmt, path, level, unit):
+    """print_part one_file_per_body: a file for each body, its lowest point on z = 0."""
+    import FreeCAD as App
+
+    from .document_actions import _check_overwrite
+
+    export = _export()
+    base = os.path.splitext(os.path.basename(path))[0]
+    files = export.body_file_names(
+        [b.Label for b in chosen], os.path.dirname(path), base, export.extension_of(fmt)
+    )
+    _check_overwrite(ctx, files)
+    rows = []
+    for body, file_path in zip(chosen, files):
+        frame = App.Placement(App.Vector(0, 0, _bottom(export, body)), App.Rotation())
+        try:
+            written = export.export_mesh_files(
+                doc, [body], fmt, file_path, level, unit=unit, frame=frame
+            )
+        except export.ExportError as exc:
+            raise UserError("Not done: %s" % exc)
+        box = (body.Mesh if export.is_mesh_body(body) else export.shape_of(body)).BoundBox
+        rows.append(
+            {
+                "body": body.Label,
+                "file": written[0][0],
+                "triangles": written[0][1],
+                "size_mm": [round(v, 3) for v in (box.XLength, box.YLength, box.ZLength)],
+                "watertight": _watertight(export, body, level),
+            }
+        )
+    open_edges = [r["body"] for r in rows if not r["watertight"]]
+    text = "Saved %d files (%s, in %s), each body standing on z = 0 as the design turns it.%s" % (
+        len(rows),
+        fmt,
+        UNIT_WORDS.get(unit, unit),
+        " Not watertight (open edges; a slicer may complain): %s." % ", ".join(open_edges)
+        if open_edges
+        else " Every body is watertight.",
+    )
+    return json_result({"files": rows, "format": fmt, "unit": unit}, text, compact=True)
 
 
 def _watertight(export, body, level):
@@ -220,7 +285,7 @@ def export_everything(ctx, args):
     else:
         raise UserError(
             "The design was never saved, so it has no folder to export beside: give folder "
-            "(a full path), or save it first."
+            "(e.g. %s), or save it first." % usual_folder(doc)
         )
     parent = os.path.dirname(folder.rstrip(os.sep)) or folder
     if not os.path.isdir(parent):

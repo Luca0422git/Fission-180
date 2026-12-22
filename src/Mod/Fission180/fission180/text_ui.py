@@ -33,6 +33,7 @@ from . import text_core as core
 from .compat import QtCore, QtWidgets
 from .neon_scene_core import Live
 from . import pointer
+from .number_box import NumberBox
 
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/SketchText"
 LINE = Live((0.36, 0.70, 1.0), "sketch_free")  # the sketch's blue for curves that can still move
@@ -1122,7 +1123,7 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
         self.v_label = QtWidgets.QLabel("Vertical")
         form.addRow(self.v_label, row)
 
-        self.spacing = QtWidgets.QDoubleSpinBox()
+        self.spacing = NumberBox()
         self.spacing.setObjectName("Fission180TextSpacing")
         self.spacing.setRange(core.MIN_SPACING, core.MAX_SPACING)
         self.spacing.setDecimals(1)

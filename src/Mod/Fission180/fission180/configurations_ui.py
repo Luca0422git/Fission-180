@@ -18,6 +18,7 @@ from . import configurations_core as core
 from . import parameters_complete, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtWidgets
 from .parameters_ui import ERROR_STYLE
+from .number_box import WholeBox
 
 ROW = QtCore.Qt.UserRole  # the row's id
 COLUMN = QtCore.Qt.UserRole + 1  # the column's id ("" for the name)
@@ -438,7 +439,7 @@ class ConfigurationTable(QtWidgets.QDialog):
         self._choices = {}
         layout = QtWidgets.QVBoxLayout(self)
         head = QtWidgets.QHBoxLayout()
-        self.count = QtWidgets.QSpinBox()
+        self.count = WholeBox()
         self.count.setObjectName("Fission180ConfigurationCount")
         self.count.setRange(1, 100)
         self.count.setToolTip("How many configurations to add")

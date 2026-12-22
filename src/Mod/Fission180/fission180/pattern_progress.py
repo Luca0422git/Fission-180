@@ -24,10 +24,11 @@ import time
 
 import FreeCAD as App
 import Part
-from .compat import QtCore, QtWidgets
+from .compat import QtWidgets
 
 from . import log, os_files, warn
 from .pattern import Cancelled
+from .progress_window import ProgressWindow
 
 TIMEOUT_S = 3600.0
 STATE = {"open": None, "runs": 0, "cancelled": 0, "last_s": 0.0}  # what the tests look at
@@ -57,53 +58,28 @@ class _Window:
     """The small modal window of a running build."""
 
     def __init__(self, title, copies, can_cancel):
-        import FreeCADGui as Gui
-
         self.title = title
         self.copies = copies
-        self.main = Gui.getMainWindow()
-        self.focus = QtWidgets.QApplication.focusWidget()  # it gets the keys back afterwards
-        dialog = QtWidgets.QProgressDialog(self.main)
-        dialog.setObjectName("Fission180PatternProgress")
-        dialog.setWindowTitle("Fission 180")
-        dialog.setRange(0, 0)  # how far a boolean is cannot be known: a busy bar
-        dialog.setWindowModality(QtCore.Qt.ApplicationModal)
-        dialog.setMinimumDuration(0)
-        dialog.setAutoClose(False)
-        dialog.setAutoReset(False)
-        if can_cancel:
-            dialog.setCancelButtonText("Cancel")
-        else:
-            dialog.setCancelButton(None)
-        self.dialog = dialog
+        # (how far a boolean is cannot be known: a busy bar)
+        self.window = ProgressWindow(
+            self._words(0.0), "Cancel" if can_cancel else None, "Fission180PatternProgress"
+        )
+        self.dialog = self.window.dialog
         self.can_cancel = can_cancel
-        self.tell(0.0)
-        dialog.show()
 
-    def tell(self, seconds):
-        self.dialog.setLabelText(
-            "Building %s: %d %s ... %d s"
-            % (self.title, self.copies, "copy" if self.copies == 1 else "copies", int(seconds))
+    def _words(self, seconds):
+        return "Building %s: %d %s ... %d s" % (
+            self.title, self.copies, "copy" if self.copies == 1 else "copies", int(seconds)
         )
 
+    def tell(self, seconds):
+        self.window.tell(self._words(seconds))
+
     def cancelled(self):
-        return self.can_cancel and self.dialog.wasCanceled()
+        return self.window.cancelled()
 
     def close(self):
-        try:
-            self.dialog.reset()
-            self.dialog.close()
-            self.dialog.deleteLater()
-        except Exception:
-            pass
-        try:
-            # The main window takes the keys again (without this the next Ctrl+Z went
-            # nowhere where no window manager hands the focus back).
-            self.main.activateWindow()
-            if self.focus is not None:
-                self.focus.setFocus()
-        except Exception:
-            pass
+        self.window.close()
 
 
 def build_outside(base_shape, adds, cuts, refine, title, can_cancel):
@@ -153,7 +129,7 @@ def build_outside(base_shape, adds, cuts, refine, title, can_cancel):
             if seconds > TIMEOUT_S:
                 return None
             window.tell(seconds)
-            QtWidgets.QApplication.processEvents(QtCore.QEventLoop.AllEvents, 50)
+            window.window.pump()
             if window.cancelled():
                 STATE["cancelled"] += 1
                 raise Cancelled("Cancelled: the copies were not built. Press OK to build them.")

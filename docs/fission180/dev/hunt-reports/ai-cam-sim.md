@@ -14,7 +14,7 @@ Third list from the parent (2026-12-22, 09:04):
 - [x] Curved open sides of pockets are run out
 - [x] Simulation benchmarks, smoke test and journeys once
 - [x] The danger hunt of every operation: its own report, `cam-safety.md`
-- [ ] What a person asks after the part exists: its own report, `ai-papers.md`
+- [x] What a person asks after the part exists: its own report, `ai-papers.md`
 
 ## The six jobs, before and after
 

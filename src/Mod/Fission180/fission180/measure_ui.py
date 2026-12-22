@@ -155,6 +155,7 @@ class _Observer:
         self.panel = panel
 
     def addSelection(self, doc, obj, sub, pnt):
+        self.panel._clicked_at = (obj, sub, pnt)
         self.panel._selection_event(False)
 
     def removeSelection(self, doc, obj, sub):
@@ -486,6 +487,8 @@ class MeasurePanel:
             if obj.TypeId in measure.PLANE_TYPES + measure.LINE_TYPES + measure.POINT_TYPES:
                 return False
             return obj.TypeId == "App::Part" or measure.body_of(obj) is not None
+        if measure.is_mesh(obj):
+            return True  # a corner of it, or (Body) the whole mesh
         if measure.body_of(obj) is not None and obj.TypeId == "PartDesign::Body" and not short:
             return self.mode() == "body"
         if obj.TypeId in measure.PLANE_TYPES + measure.LINE_TYPES + measure.POINT_TYPES:
@@ -581,6 +584,8 @@ class MeasurePanel:
                 changed = True
                 new = []
             for obj, short, point in new:
+                if point is None and measure.is_mesh(obj):
+                    point = self._mesh_click(obj)
                 if self._add(obj, short, point):
                     changed = True
             self._sync()
@@ -588,6 +593,15 @@ class MeasurePanel:
                 self._refresh()
         except Exception as exc:
             warn("Measure pick: %s" % exc)
+
+    def _mesh_click(self, obj):
+        """Where a mesh body was clicked: FreeCAD's selection keeps the place only for faces,
+        edges and corners of a part, the event itself says it. None for a pick without one."""
+        name, sub, point = getattr(self, "_clicked_at", None) or ("", "", (0, 0, 0))
+        tail = [part for part in str(sub).split(".") if part]
+        if name != obj.Name and obj.Name not in tail:
+            return None
+        return App.Vector(*point) if any(point) else None
 
     def _selection_key(self, e):
         if e.obj is None:
@@ -602,6 +616,8 @@ class MeasurePanel:
             for e in self.entities:
                 if e.obj is None or not hole_common.alive(e.obj):
                     continue
+                if measure.is_mesh(e.obj) and e.kind == "point":
+                    continue  # a corner of a mesh: its own dot shows it, not the whole mesh
                 try:
                     if e.sub:
                         Gui.Selection.addSelection(e.obj, [e.sub])

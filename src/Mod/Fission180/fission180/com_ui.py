@@ -239,9 +239,9 @@ class CenterOfMassPanel(bodypick.BodyPickPanel):
             self.picked = [o for o in target.Bodies if o is not None]
         else:
             for obj, _short, _point in initial:
-                body = analysis.body_of(obj)
-                if body is not None and body not in self.picked:
-                    self.picked.append(body)
+                for body in bodypick.bodies_of_pick(obj):
+                    if body not in self.picked:
+                        self.picked.append(body)
         self.box = hole_common.SelectionField(self, 0, "All visible bodies")
         self.box.button.setObjectName("Fission180COM_bodies")
         self.box.button.setToolTip("Click the bodies to measure (none: all visible bodies)")

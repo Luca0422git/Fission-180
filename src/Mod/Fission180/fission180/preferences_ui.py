@@ -19,6 +19,7 @@ from . import commands, log, theme, ui_icon, ui_icon_path, warn
 from . import prefs_core as core
 from .compat import QtCore, QtWidgets
 from . import layout_items
+from .number_box import WholeBox
 
 BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/PreferencesBackup"
 # PHONE HOOK (fission180/quest_shell.py sets it to quest_shell_core.PHONE on a phone or tablet,
@@ -258,8 +259,9 @@ def _apply(kind):
 
             update_ui.line_changed()
         elif kind == "display":  # Anti-aliasing: in the open views at once
-            from . import display_ui
+            from . import display_ui, view_effects
 
+            view_effects.try_again("samples")  # (chosen by hand)
             display_ui.apply_all()
         elif kind == "components":  # Active component visibility (components-2)
             from . import component_look
@@ -723,7 +725,7 @@ class PreferencesDialog(QtWidgets.QDialog):
         if kind == "bool":
             widget = QtWidgets.QCheckBox(opt["label"])
         elif kind == "int":
-            widget = QtWidgets.QSpinBox()
+            widget = WholeBox()
             widget.setRange(
                 opt["minimum"] if opt["minimum"] is not None else -(10**6),
                 opt["maximum"] if opt["maximum"] is not None else 10**6,

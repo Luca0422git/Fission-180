@@ -205,6 +205,24 @@ def u_sketch_undone():
 
 
 # == N ========================================================================================
+def n_held():
+    """The design changes while the marker is held: it is not taken out of the hand."""
+    from PySide import QtCore
+    from PySide6 import QtTest
+
+    marker = t.tl().marker()
+    QtTest.QTest.mousePress(marker, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, marker.rect().center())
+    sketch = doc().getObject([o.Name for o in doc().Objects if "Sketch" in o.TypeId][0])
+    name = sketch.Label
+    sketch.Label = "Held"
+    t.tl().refresh()
+    h.check("N the marker held stays the marker while the design changes", t.tl().marker() is marker)
+    sketch.Label = name
+    QtTest.QTest.mouseRelease(
+        marker, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, marker.rect().center()
+    )
+
+
 def n_menu():
     S["parts"] = {o.Name for o in doc().Objects if o.TypeId == "App::Part"}
     t.row_menu(doc().Label, "New Component")
@@ -395,7 +413,7 @@ h.run(
     + [f_start, f_edge, f_radius, f_ok, component]
     + [p_back, p_rolled, p_end]
     + [u_to_end, u_undo, u_undone, u_redone, u_before_sketch, u_sketch_side, u_sketch_undone]
-    + [n_menu, n_drag, n_made, n_active]
+    + [n_held, n_menu, n_drag, n_made, n_active]
     + [d_delete, d_red, d_undone]
     + [e_plane, e_eye, e_eye_refused, e_back, e_rolled, e_rolled_eye, e_end]
     + [f_remove, f_find, f_said, f_undone],

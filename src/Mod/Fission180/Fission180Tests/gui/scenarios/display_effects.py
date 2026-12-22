@@ -341,10 +341,10 @@ def theme():
 
 # -- a weak graphics card -----------------------------------------------------------------------------
 def weak():
-    from fission180 import lighting_core
+    from fission180 import effects_core
 
-    st["slow"] = lighting_core.SLOW_MS
-    lighting_core.SLOW_MS = 0.0  # every card is too slow
+    st["slow"] = effects_core.SLOW_MS
+    effects_core.SLOW_MS = 0.0  # every card is too slow
     for _i in range(3):
         h.view_drawn()
     h.check("at rest the shadow is drawn", shade(DARK) < 0.65 * st["lit"], shade(DARK))
@@ -359,9 +359,9 @@ def weak():
 def weak_moving():
     h.check("while the view moves it is left out", st["skipped"] > 0, st["skipped"])
     h.wait_for(lambda: shade(DARK) < 0.65 * st["lit"], "the shadow to come back at rest")
-    from fission180 import lighting_core
+    from fission180 import effects_core
 
-    lighting_core.SLOW_MS = st["slow"]
+    effects_core.SLOW_MS = st["slow"]
 
 
 # -- styles ------------------------------------------------------------------------------------------

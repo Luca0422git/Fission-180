@@ -536,9 +536,10 @@ timeline and feature tree"; pasting a body is blocked while history is captured)
 | User parameters | Only the ones used come in, with their formulas. The same name with the same value is shared; with another value the copy's becomes "Width_1" (guess): the part keeps its size |
 | What hung on something outside the component | An occurrence of a component outside it becomes that component; a reference to a face of another component keeps its shape |
 
-Not carried: joints between the components inside (Paste New in one design does not either:
-they stand where they stood); a mirrored copy is refused (copy the original, mirror it there);
-nothing can be pasted once the design it was copied in is closed (it says so).
+Joints, Rigid Groups, Motion Links and Contact Sets between the copied components come along
+(`joints_carry.py`; also for Paste New in one design, a design dragged in and Break Link); a joint
+to something outside stays behind. A mirrored copy becomes a component of its own with the
+original's features and a last Mirror step (`mirrored_part.py`), without joints. Nothing can be pasted once the design it was copied in is closed (it says so).
 Break Link and a design dragged from the Data Panel use the same copy: they no longer leave
 a second, hidden set of parameters behind.
 Checks: `Fission180Tests/headless/component_parity_check.py`, scenario `components_between_designs`.

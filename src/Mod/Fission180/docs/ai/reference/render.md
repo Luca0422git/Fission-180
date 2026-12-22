@@ -78,6 +78,7 @@ With it, the picture itself: a 400 x 300 PNG (MCP image content).
 ## See also
 
 - Recipe: [L bracket with mounting holes](fission180://docs/recipes/bracket.md)
+- Recipe: [one-part cover with screw posts](fission180://docs/recipes/one-part-cover.md)
 - Recipe: [revolved knob with grip grooves](fission180://docs/recipes/revolved-knob.md)
 - Recipe: [curved panel from a surface patch](fission180://docs/recipes/surface-patch.md)
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

@@ -13,6 +13,7 @@ import FreeCADGui as Gui
 
 from . import bodies, commands, export, log, os_files, slicer_core, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
+from .number_box import NumberBox
 
 # Tests replace these: the folder opener, the slicer starter, the file / folder / program
 # dialogs, and where 3D Print looks for slicers (SLICER_ENV: {"PATH": ..., "HOME": ...}).
@@ -230,12 +231,12 @@ class _RefinementRows:
             self.per_unit = float(browser_core.MM_PER_UNIT.get(self.unit, 1.0))
         except Exception:
             self.unit, self.per_unit = "mm", 1.0
-        self.surface = QtWidgets.QDoubleSpinBox()
+        self.surface = NumberBox()
         self.surface.setDecimals(4 if self.per_unit == 1.0 else 6)
         self.surface.setRange(0.0001 / self.per_unit, 100.0 / self.per_unit)
         self.surface.setSuffix(" " + self.unit)
         self.surface.setKeyboardTracking(False)
-        self.normal = QtWidgets.QDoubleSpinBox()
+        self.normal = NumberBox()
         self.normal.setDecimals(1)
         self.normal.setRange(0.1, 90.0)
         self.normal.setSuffix(" °")

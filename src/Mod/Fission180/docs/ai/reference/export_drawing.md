@@ -54,7 +54,7 @@ The call:
 The answer:
 
 ```text
-Exported Example Drawing to /home/me/fission180/plate.dxf.
+Exported Example Drawing to /home/me/fission180/plate.dxf. No dimension or note gives 60 along X, 40 along Y, 10 along Z, ⌀8.
 Not kept in this file:
 - the font of the text (the DXF names none: other programs use their own)
 ```

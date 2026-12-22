@@ -371,6 +371,27 @@ def recover_documents():
     return tp.dialog_picture(shown(dialog))
 
 
+@tp.picture("util_find_design.png")
+def find_design():
+    """The window that finds a design again whose file was moved in the file manager."""
+    from fission180 import find_design_ui
+
+    doc = tp.new_design("Demo") or App.ActiveDocument
+    doc.Label = "Cart"
+    entries = [
+        {
+            "path": "/designs/Parts/Wheel.FCStd",
+            "name": "Wheel",
+            "links": ["x"],
+            "derives": [],
+            "digest": "",
+        }
+    ]
+    dialog = find_design_ui.FindDesignDialog(doc, entries, [[("/designs/Old/Wheel.FCStd", True)]])
+    dialog.show()
+    return tp.dialog_picture(shown(dialog))
+
+
 @tp.picture("util_save_as.png")
 def save_as():
     from fission180 import versions_ui

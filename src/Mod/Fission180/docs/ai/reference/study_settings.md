@@ -6,7 +6,7 @@ Fusion: SIMULATION > SETUP > MANAGE > Settings. Category: Simulation. Changes th
 
 ## What it does
 
-Read or change a study's settings; with none given it answers them all. mesh_size: average element size in % of the model's size (default 10, Fusion's; smaller is finer and slower), or mesh_size_mm as a length; element_order parabolic (default, more accurate) or linear; curved_elements; gravity on / off (off by default) and gravity_direction; remove_rigid_body_modes: for a model held by nothing whose loads balance (off by default); contact_tolerance: bodies closer than this (mm, default 0.1) touch; contact_type: the contact touching bodies get (Fusion's automatic contacts: bonded = glued, the default; separation = may open and slide; sliding = slides, never opens; rough = may open, never slides; no_contact = no force between them; offset_bonded = glued, and bodies with a gap up to offset_search glued across it); offset_search: Offset Bonded's search distance (mm, default 1); contacts: a type for one pair ([{bodies: [a, b], type, friction}], Fusion's Contact Manager; automatic = back to contact_type; friction for separation only; offset_bonded also for two bodies with a gap within offset_search); thin_walls: elements at most twice a thin wall's thickness (on); safety_basis yield / ultimate; keep_results: keep the mesh and results in the design file (on; off keeps only the numbers, the file stays small); adaptive_refinement (Fusion's Adaptive Mesh Refinement, none by default): solve, refine where the stress changes the most, solve again until the peak von Mises stress changes by less than 10 / 5 / 2 % (low / medium / high). study: the study's id or name (create_study answers it; default the newest study).
+Read or change a study's settings; with none given it answers them all. mesh_size: average element size in % of the model's size (default 10, Fusion's; smaller is finer and slower), or mesh_size_mm as a length; element_order parabolic (default, more accurate) or linear; curved_elements; gravity on / off (off by default) and gravity_direction; remove_rigid_body_modes: for a model held by nothing whose loads balance (off by default); contact_tolerance: bodies closer than this (mm, default 0.1) touch; contact_type: the contact touching bodies get (Fusion's automatic contacts: bonded = glued, the default; separation = may open and slide; sliding = slides, never opens; rough = may open, never slides; no_contact = no force between them; offset_bonded = glued, and bodies with a gap up to offset_search glued across it); offset_search: Offset Bonded's search distance (mm, default 1); contacts: a type for one pair ([{bodies: [a, b], type, friction}], Fusion's Contact Manager; automatic = back to contact_type; friction for separation only; offset_bonded also for two bodies with a gap within offset_search); thin_walls: elements at most twice a thin wall's thickness (on); safety_basis yield / ultimate for every body (set_study_material sets one body's; per_body = they differ); keep_results: keep the mesh and results in the design file (on; off keeps only the numbers, the file stays small); adaptive_refinement (Fusion's Adaptive Mesh Refinement, none by default): solve, refine where the stress changes the most, solve again until the peak von Mises stress changes by less than 10 / 5 / 2 % (low / medium / high). study: the study's id or name (create_study answers it; default the newest study).
 
 ## Arguments
 
@@ -18,6 +18,7 @@ Read or change a study's settings; with none given it answers them all. mesh_siz
 | `element_order` | `parabolic` \| `linear` |  |  |  | element order |
 | `curved_elements` | boolean |  |  |  | parabolic elements follow curved faces |
 | `simplify` | array of objects |  |  |  | SIMPLIFY: what this study does without (the design keeps it): [{"step": id}, {"face": selector, "of": body}]; [] = nothing |
+| `replace_with_primitives` | array of objects |  |  |  | SIMPLIFY > Replace with Primitives: a plain solid stands for bodies in this study (all its replacements; [] = none) |
 | `gravity` | boolean |  |  |  | switch gravity on or off |
 | `gravity_direction` | array of 3 numbers |  |  |  | which way gravity pulls [x, y, z] |
 | `remove_rigid_body_modes` | boolean |  |  |  | hold free pieces whose loads balance |
@@ -32,7 +33,7 @@ Read or change a study's settings; with none given it answers them all. mesh_siz
 
 ## Answer
 
-A plain sentence, then JSON with: `study`, `id`, `mesh_size`, `mesh_size_mm`, `element_order`, `curved_elements`, `gravity`, `gravity_direction`, `remove_rigid_body_modes`, `contact_tolerance`, `contact_type`, `offset_search`, `contacts`, `thin_walls`, `safety_basis`, `keep_results`, `adaptive_refinement`, `local_mesh_controls`. The example below shows a real one.
+A plain sentence, then JSON with: `study`, `id`, `mesh_size`, `mesh_size_mm`, `element_order`, `curved_elements`, `gravity`, `gravity_direction`, `remove_rigid_body_modes`, `contact_tolerance`, `contact_type`, `offset_search`, `contacts`, `thin_walls`, `safety_basis`, `keep_results`, `adaptive_refinement`, `local_mesh_controls`, `simplify`. The example below shows a real one.
 
 ## Errors
 
@@ -80,7 +81,8 @@ Done: Study 1 - Static Stress's settings changed.
 "safety_basis":"yield",
 "keep_results":true,
 "adaptive_refinement":"none",
-"local_mesh_controls":[]}
+"local_mesh_controls":[],
+"simplify":"nothing"}
 ```
 
 ## More argument examples

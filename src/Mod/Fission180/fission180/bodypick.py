@@ -7,7 +7,7 @@ Also draws things over the part (on_top) for the analyses' view providers.
 """
 import FreeCADGui as Gui
 
-from . import analysis, construct, hole_common, pickpanel, warn
+from . import analysis, bodies, components, construct, hole_common, pickpanel, warn
 
 
 class _Gate:
@@ -44,6 +44,19 @@ class Tones:
         self.message.setText(text)
 
 
+def bodies_of_pick(obj):
+    """The bodies a pick stands for: its body, or every body on the screen in a component
+    clicked in the browser (Autodesk help, "Detect interferences": bodies or components)."""
+    if obj is not None and obj.TypeId == "App::Part":
+        try:
+            found = components.present_bodies_in(obj.Document, obj, recursive=True)
+        except Exception:
+            return []
+        return [b for b in found if bodies.has_solid(b) and bodies.on_screen(b)]
+    body = analysis.body_of(obj)
+    return [body] if body is not None else []
+
+
 class BodyPickPanel(Tones, pickpanel.PickPanel):
     """Subclasses call start_picking() and implement bodies_changed()."""
 
@@ -66,7 +79,7 @@ class BodyPickPanel(Tones, pickpanel.PickPanel):
             return False
         if getattr(obj, "Fission180Type", "").endswith("Analysis"):
             return False
-        return analysis.body_of(obj) is not None
+        return bool(bodies_of_pick(obj))
 
     def shown(self):
         return [(b, []) for b in self.picked if construct.alive(b)]
@@ -89,6 +102,12 @@ class BodyPickPanel(Tones, pickpanel.PickPanel):
                 toggled.append(body)
         many = len(added) > 1
         for obj, _short, _point in added:
+            if obj is not None and obj.TypeId == "App::Part":
+                # a component: its bodies are added; clicked with all of them picked: out
+                held = [b for b in bodies_of_pick(obj) if b not in toggled]
+                missing = [b for b in held if b not in self.picked]
+                toggled += missing or ([] if many else held)
+                continue
             body = analysis.body_of(obj)
             if body is None or body in toggled:
                 continue

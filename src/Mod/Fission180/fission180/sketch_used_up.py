@@ -53,6 +53,7 @@ drives, and a dimension it now makes redundant becomes a reference (2026-12-16).
 import math
 
 from . import log, sketch_split
+from . import sketch_solved
 
 UNDEF = -2000  # FreeCAD's GeoUndef
 H, V = "Horizontal", "Vertical"
@@ -579,7 +580,7 @@ def let_drive(sketch, keep, near=(), before=0, seconds=SETTLE_SECONDS):
 
     from .sketch_explain import component
 
-    sketch.solve()
+    sketch_solved.solve(sketch)
     bad = flagged(sketch)
     if len(bad) <= before:
         return []
@@ -609,7 +610,7 @@ def let_drive(sketch, keep, near=(), before=0, seconds=SETTLE_SECONDS):
             break
         sketch.setActive(i, False)
         try:
-            code = sketch.solve()
+            code = sketch_solved.solve(sketch)
             said = code != -1 and sketch.DoF == dof  # the others still fix what it fixed
         finally:
             sketch.setActive(i, True)
@@ -622,7 +623,7 @@ def let_drive(sketch, keep, near=(), before=0, seconds=SETTLE_SECONDS):
                 % (i, c.Name or c.Type, c.Value,
                    (" (its formula %s no longer drives it)" % formula) if formula else "")
             )
-        sketch.solve()
+        sketch_solved.solve(sketch)
         bad = flagged(sketch)
         dof = sketch.DoF
     return made
@@ -634,7 +635,7 @@ def add_needed(sketch, constraints):
     own redundant constraints) is judged against itself. Returns the types left out."""
     if not constraints:
         return []
-    failed_before = sketch.solve() == -1
+    failed_before = sketch_solved.solve(sketch) == -1
     before = _bad(sketch)
 
     def clean(code):
@@ -644,16 +645,16 @@ def add_needed(sketch, constraints):
 
     first = len(sketch.Constraints)
     sketch.addConstraint(constraints)
-    if clean(sketch.solve()):
+    if clean(sketch_solved.solve(sketch)):
         return []
     sketch.delConstraints(list(range(first, len(sketch.Constraints))), True, True)
-    sketch.solve()
+    sketch_solved.solve(sketch)
     dropped = []
     for c in constraints:
         index = sketch.addConstraint(c)
-        if not clean(sketch.solve()):
+        if not clean(sketch_solved.solve(sketch)):
             sketch.delConstraint(index)
-            sketch.solve()
+            sketch_solved.solve(sketch)
             dropped.append(c.Type)
     return dropped
 
@@ -697,7 +698,7 @@ def _apply(sketch, leg, steps):
         log("sketch: already said without curve %d: %s" % (leg + 1, ", ".join(left_out)))
     if changed:
         # a dimension the sketch now fixes anyway becomes a reference (as Fusion's driven one)
-        sketch.solve()
+        sketch_solved.solve(sketch)
         bad = _bad(sketch)
         for i in changed:
             n = now[i]
@@ -1062,7 +1063,7 @@ def merge(sketch, new, guides_too=False):
     if not lines or not alongside(sketch, lines, guides_too):
         return _follower([]), []
     rank = {_gid(sketch, i): i for i in range(len(geos))}
-    code0 = sketch.solve()
+    code0 = sketch_solved.solve(sketch)
     bad0 = len(_bad(sketch))
     others = cut.snapshot(sketch, skip=set(lines))
     queue = [_gid(sketch, n) for n in lines]
@@ -1160,7 +1161,7 @@ def merge(sketch, new, guides_too=False):
         )
         log("sketch: the new line %d gave up %s-%s, which line %d holds"
             % (n + 1, _xy_words(shared[0]), _xy_words(shared[1]), e + 1))
-    code = sketch.solve()
+    code = sketch_solved.solve(sketch)
     if (code != 0 and code0 == 0) or len(_bad(sketch)) > bad0:
         raise MergeRefused("it would leave a redundant or conflicting constraint")
     moved = cut.moved_curves(sketch, others)

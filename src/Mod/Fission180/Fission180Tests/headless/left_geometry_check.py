@@ -284,7 +284,9 @@ def copies_that_move():
     # picked again on the copy that is left (the dialog's OK)
     step = _pattern(doc)
     sketch = made[0]
-    sketch.AttachmentSupport = [(step, _named(step.Shape, "Face", _top(V(70, 0, 18))))]
+    from fission180 import sketch_plane
+
+    sketch_plane.place(sketch, (step, _named(step.Shape, "Face", _top(V(70, 0, 18)))))
     doc.recompute()
     _print(_there(_stands(sketch), V(70, 0, 0)), "picked again on copy 1: %s" % _stands(sketch))
     _set(doc, "row", quantity=4)
@@ -516,10 +518,10 @@ def corner_reliefs():
     tight = {"override_bend_radius": True, "bend_radius": 0.05}
     try:
         for what, options, volume, faces, made in (
-            ("round", {"height": 20}, 17116.5582, 66, 8),
+            ("round", {"height": 20}, 17116.5582, 66, 2),
             ("round, higher flanges", {"height": 25}, 19068.2739, 66, 0),
-            ("square", dict(square, height=20), 17106.3428, 62, 8),
-            ("round, a bend radius of 0.05", dict(tight, height=20), 17279.7441, 50, 8),
+            ("square", dict(square, height=20), 17106.3428, 62, 2),
+            ("round, a bend radius of 0.05", dict(tight, height=20), 17279.7441, 50, 2),
         ):
             del lofts[:], tools[:]
             part = App.newDocument("lgFlange")

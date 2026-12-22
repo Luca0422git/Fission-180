@@ -47,12 +47,21 @@ def length(a):
     return math.sqrt(dot(a, a))
 
 
+EDGE_ON = 0.05  # a plane seen under less than 3 degrees: nothing can be aimed at on it
+
+
+def edge_on(direction, plane):
+    """True when the ray runs along the plane, or all but."""
+    return abs(dot(direction, NORMALS[plane])) <= EDGE_ON * length(direction)
+
+
 def ray_plane(origin, direction, point, plane):
     """Where the ray (origin, direction) meets the plane `plane` through `point`, or None
-    when the ray runs along it."""
+    when the ray runs along it (the meeting place flies about: a VR laser in the plane put a point
+    where the hand was, 2026-12-22)."""
     n = NORMALS[plane]
     den = dot(direction, n)
-    if abs(den) <= 1e-9:
+    if edge_on(direction, plane):
         return None
     t = dot(sub(point, origin), n) / den
     return add(origin, mul(direction, t))

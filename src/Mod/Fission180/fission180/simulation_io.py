@@ -247,8 +247,66 @@ def faces_on_nodes(mesh, nodes):
     return out
 
 
-# the mid-side nodes (CCX order, 0-based) of each CalculiX face of a 10-node tetrahedron
-_TET10_MIDS = ((4, 5, 6), (7, 8, 4), (5, 8, 9), (6, 9, 7))
+# the mid-side nodes (CCX order, 0-based) of each CalculiX face of a 10-node tetrahedron, in the
+# order of CCX_TET_FACES' sides: between its 1st and 2nd corner, its 2nd and 3rd, its 3rd and 1st
+_TET10_MIDS = ((4, 5, 6), (7, 8, 4), (8, 9, 5), (9, 7, 6))
+
+
+def face_loads(mesh, faces, value, cuts=1):
+    """A load that differs over a face, spread over the nodes as the elements feel it (N_i x
+    value, integrated). faces: [(volume id, CalculiX face number)]; value(points) -> an array of
+    numbers for an array of points (n x 3); cuts: each triangle in cuts x cuts pieces, for a
+    value with an edge in it. Returns ({node: the share value x area}, {node: [x, y, z] of value
+    x area x outward normal}, the sum of the shares, their first moment [x, y, z])."""
+    import numpy as np
+
+    shares, pushes = {}, {}
+    total, first = 0.0, np.zeros(3)
+    # Strang and Fix's 6 points (exact to degree 4), in every piece of the triangle
+    a1, a2, w1, w2 = 0.445948490915965, 0.091576213509771, 0.223381589678011, 0.109951743655322
+    rule = [(a1, a1, w1), (1 - 2 * a1, a1, w1), (a1, 1 - 2 * a1, w1)]
+    rule += [(a2, a2, w2), (1 - 2 * a2, a2, w2), (a2, 1 - 2 * a2, w2)]
+    points = []
+    step = 1.0 / cuts
+    for i in range(cuts):
+        for j in range(cuts - i):
+            points += [((i + u) * step, (j + v) * step, w * step**2 / 2) for u, v, w in rule]
+            if j < cuts - i - 1:
+                points += [
+                    ((i + 1 - u) * step, (j + 1 - v) * step, w * step**2 / 2) for u, v, w in rule
+                ]
+    u, v, w = [np.array(c) for c in zip(*points)]
+    t = 1.0 - u - v
+    zero, one = np.zeros_like(u), np.ones_like(u)
+    for volume, number in faces:
+        vn = mesh.volumes[volume]
+        ids = [vn[k] for k in CCX_TET_FACES[number - 1]]
+        if len(vn) == 10:
+            ids += [vn[k] for k in _TET10_MIDS[number - 1]]
+            shape = [t * (2 * t - 1), u * (2 * u - 1), v * (2 * v - 1), 4 * t * u, 4 * u * v]
+            shape.append(4 * v * t)
+            du = [1 - 4 * t, 4 * u - 1, zero, 4 * (t - u), 4 * v, -4 * v]
+            dv = [1 - 4 * t, zero, 4 * v - 1, -4 * u, 4 * u, 4 * (t - v)]
+        else:
+            shape, du, dv = [t, u, v], [-one, one, zero], [-one, zero, one]
+        xyz = np.array([mesh.nodes[n] for n in ids], dtype=float)
+        shape, du, dv = np.array(shape), np.array(du), np.array(dv)
+        at = shape.T @ xyz
+        normal = np.cross(du.T @ xyz, dv.T @ xyz)
+        inside = np.array(mesh.nodes[next(vn[k] for k in range(4) if vn[k] not in ids[:3])])
+        if np.dot(normal.sum(axis=0), xyz[:3].mean(axis=0) - inside) < 0:
+            normal = -normal
+        size = np.asarray(value(at), dtype=float) * w
+        area = size * np.linalg.norm(normal, axis=1)
+        total += float(area.sum())
+        first += area @ at
+        for k, node in enumerate(ids):
+            shares[node] = shares.get(node, 0.0) + float((shape[k] * area).sum())
+            push = (shape[k] * size) @ normal
+            old = pushes.setdefault(node, [0.0, 0.0, 0.0])
+            for c in range(3):
+                old[c] += float(push[c])
+    return shares, pushes, total, [float(c) for c in first]
 
 
 # -- CalculiX's input ------------------------------------------------------------------------
@@ -630,7 +688,7 @@ def contact_cards(contacts, penalty, held=(), in_equations=None, taken=()):
     return lines, nonlinear
 
 
-def tie_cards(mesh, ties, held=(), in_equations=None):
+def tie_cards(mesh, ties, held=(), in_equations=None, glued_to=None):
     """CalculiX lines (before the step) gluing bodies across a gap (Offset Bonded): for each of
     `ties` ({"label", "a_faces", "b_faces": model face indexes, "search": mm}) the nodes of the
     side with more of them on its faces (CalculiX's advice: the finer side) are tied to the
@@ -638,7 +696,8 @@ def tie_cards(mesh, ties, held=(), in_equations=None):
     the nodes stay where they are, the gap is kept and does not change). A node a constraint
     holds, or one already worked out by an equation, is left out (CalculiX ties every
     direction of a node: it cannot also be held or in another equation).
-    Returns (lines, [(label, tied node count)])."""
+    `glued_to`: a set that gets the nodes of the other side: the glue pulls on them, which is
+    no reaction of a constraint that holds one. Returns (lines, [(label, tied node count)])."""
     if in_equations is None:
         in_equations = set()
     skip = set(held) | set(in_equations)
@@ -664,9 +723,9 @@ def tie_cards(mesh, ties, held=(), in_equations=None):
             counts.append((tie.get("label", ""), 0))
             continue
         if len(a_nodes) > len(b_nodes):
-            slave, master = a_nodes, b_found
+            slave, master, others = a_nodes, b_found, b_nodes
         else:
-            slave, master = b_nodes, a_found
+            slave, master, others = b_nodes, a_found, a_nodes
         slave = sorted(n for n in slave if n not in skip)
         if not slave:
             counts.append((tie.get("label", ""), 0))
@@ -682,6 +741,8 @@ def tie_cards(mesh, ties, held=(), in_equations=None):
         )
         lines.append("TIES%d,TIEM%d" % (k, k))
         in_equations.update(slave)
+        if glued_to is not None:
+            glued_to.update(others)
         counts.append((tie.get("label", ""), len(slave)))
     return lines, counts
 

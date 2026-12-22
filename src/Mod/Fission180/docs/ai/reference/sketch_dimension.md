@@ -38,7 +38,7 @@ Starting from this design (made by these calls):
 ```json
 [
   {"tool": "new_design", "args": {"name": "Example"}},
-  {"tool": "create_curve_sketch", "args": {"plane": "XY", "curves": [{"line": [0, 0, 40, 2]}, {"line": [40, 2, 40, 30]}]}}
+  {"tool": "create_curve_sketch", "args": {"plane": "XY", "curves": [{"line": [0, 0, 40, 2]}, {"line": [40, 2, 40, 30]}], "dimensions": "none"}}
 ]
 ```
 

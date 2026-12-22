@@ -46,6 +46,7 @@ from .compat import QtCore, QtGui, QtWidgets
 from . import taskui
 from .taskui import ArrowDragger, Panel, ValueBoxes, _end_transaction, handle_size_at
 from . import pointer
+from . import typed_number
 
 GHOST = 75  # transparency (%) of the part before the blend while the preview is shown
 MIN_DRAG = 0.1  # mm: dragging an arrow back through its edge stops here (and it shows "mm")
@@ -498,7 +499,7 @@ class PlaceBox(QtWidgets.QDoubleSpinBox):
             text = text.strip()
             self.failed = ""
             try:
-                value = float(text.replace(",", "."))
+                value = typed_number.plain(text)
                 self.formula = ""
                 return value
             except ValueError:

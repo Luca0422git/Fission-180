@@ -75,8 +75,9 @@ def update(doc):
         return
     have = _STATE.setdefault(doc.Name, {})
     if set(have) != wanted_names:
-        from . import display_ui
+        from . import display_ui, draw_cache
 
+        draw_cache.schedule(doc)
         display_ui.schedule(doc)  # (its reflection is dimmed, and it casts no shadow)
     for name in list(have):
         obj = doc.getObject(name)
