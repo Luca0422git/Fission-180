@@ -2282,12 +2282,14 @@ def exact_crossings(points, facets, grid, inside, rays):
     return found, normals
 
 
-def rebuild(points, facets, density, kind="Fast"):
+def rebuild(points, facets, density, kind="Fast", join=True):
     """Repair > Rebuild (and Remesh Uniform of a closed body): a new closed surface made from
     the cells inside the mesh. Fast: the surface between the cells (smoothed afterwards by
     the caller); Accurate: its points put where the old surface crosses; Preserve Sharp
     Edges: where the crossed faces' planes meet; Blocky: the cells' own squares. Returns
-    (points, facets); raises MeshError when nothing is inside."""
+    (points, facets); raises MeshError when nothing is inside. `join`: cells that touch in a way
+    that would leave the surface open are joined (Repair, where closed counts most); Remesh and
+    Reduce take smaller cells instead."""
     facets = drop_degenerate(facets)  # a doubled face would be crossed twice
     if not facets:
         raise MeshError("The body has no faces to rebuild from.")
@@ -2318,7 +2320,7 @@ def rebuild(points, facets, density, kind="Fast"):
         return split_shared_edges(out[0], out[1], 1e-4 * rebuild_cell(size, density))
 
     made = surface(inside)
-    if any(open_and_non_manifold_edges(made[1])):
+    if join and any(open_and_non_manifold_edges(made[1])):
         # (many cells touching along edges round one place, in a torn scan: parting them there
         # left the body open. The cells between are filled instead: nothing touches so.)
         made = surface(join_diagonal_cells(inside, grid))

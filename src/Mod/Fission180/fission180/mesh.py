@@ -1084,7 +1084,7 @@ def _uniform_surface(mesh, edge, sharp=False):
     size = size_of(mesh)
     density = core.clamp(size / max(edge, 1e-9), core.REBUILD_DENSITY[0], core.REBUILD_DENSITY[1])
     kind = "Preserve Sharp Edges" if sharp else "Accurate"
-    new_points, new_facets = core.rebuild(points, facets, density, kind)
+    new_points, new_facets = core.rebuild(points, facets, density, kind, join=False)
     work = from_topology(new_points, new_facets)
     work.removeDuplicatedPoints()
     return work

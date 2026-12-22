@@ -2,7 +2,12 @@
 
 ## Next
 
-@@NEXT@@
+Nothing half done. If someone goes on:
+
+1. For the parent, after merging: `python3 tools/fission180/make_ai_docs.py` (3 pages) and `python3 tools/fission180/parity.py`
+   (generated files, left out as the brief asks). Without them `test_ai_docs_contract` (2) and `test_parity` (1) fail; with them
+   they pass (tried, then put back).
+2. Repair > Wrap leaves 4 holes on the dirty mesh; Reduce and Remesh of a face group of millions of faces could be quicker.
 
 ## Built
 
@@ -93,7 +98,21 @@ Undo is one step and quick at any size (0.2 s at 400,000 faces). Files with 1 mi
 
 ## Tests run
 
-@@TESTS@@
+- Unit tests, all: `Ran 7064 tests in 3118.592s`, `FAILED (failures=6, skipped=24)`. Three are the generated files above. Three were
+  mine and are fixed since: the AI catalogue and the search's tab list did not know the new entries, and the Rebuild fix had
+  changed Reduce Uniform of a hollow ball. Their modules (`test_ai_catalog`, `test_search_core`, `test_mesh_hunt2_freecad`) and the
+  mesh modules ran again: OK. The whole unit suite was not run a second time.
+- `golden summary: {'pass': 720, 'xfail': 2}`, all passed.
+- `headless summary: 1111 calls, 0 failed, 224 tools called, 0 missing`; `docs summary: 259 items, 0 failed, 1971 calls`;
+  `agent summary: 81 checks, 0 failed`; `rebuild summary: 6 parts, 178 checks, 0 failed`; `rebuild-mcp summary: 15 checks, 0 failed`;
+  `recognize summary: 71 parts, 0 failed`.
+- Window scenarios: 31 different ones (all of mesh, insert, export and convert that touch meshes, `ribbon_sweep`, `sweep_mesh`, `tipsws_hover`,
+  `dialogs_small_solid`), all PASS at the end. `mesh_region_groups` failed once on a check of its own that was older than what it
+  checks (Uniform cuts the neighbours along the rim); it now checks areas and the untouched side, and passes.
+- Golden, headless and most scenarios ran before the last small change (Rebuild's joining of cells for Repair only, which gives Remesh and
+  Reduce back what they did before); after it: the mesh unit modules, `mesh_repair`, `mesh_reduce_remesh`, `mesh_direct_tab`.
+- `check_waits: fixed waits 0 (allowed 0)`. `origin/develop` had nothing new to merge.
+- Not run: simulation benchmarks, smoke test, scenarios of other areas.
 
 ## Change list
 
