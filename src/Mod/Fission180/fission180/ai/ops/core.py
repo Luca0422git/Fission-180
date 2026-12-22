@@ -800,6 +800,30 @@ class Builder:
             )
         return feature
 
+    def _pull_thread(self, step, base, names):
+        """The faces of a modeled thread: its Thread step moves them (thread_pull.py)."""
+        from fission180 import thread_pull
+        from fission180.thread import ThreadError
+
+        try:
+            found = thread_pull.find(base, [base.Shape.getElement(name) for name in names])
+        except ThreadError as exc:
+            raise BuildError("press_pull %r: %s" % (step["id"], exc))
+        if found is None:
+            return None
+        feature = thread_pull.pull(found, step["distance"])
+        self.objects[step["id"]] = feature
+        self.ops[step["id"]] = "thread"
+        self._recompute(step, feature)
+        notes = getattr(self, "notes", None)
+        if isinstance(notes, list):
+            notes.append(
+                "%s makes its thread with %s moved %g mm (no step of its own)."
+                % (feature.Label, found.words(), feature.FaceOffset.Value)
+                + (" Its %d threads all moved." % found.threads if found.threads > 1 else "")
+            )
+        return feature
+
     def op_press_pull(self, step):
         """Fission 180's Press/Pull, exactly as the Q command builds it."""
         from fission180 import presspull, presspull_core
@@ -807,6 +831,9 @@ class Builder:
         base = self._tip()
         if "faces" in step:
             names = selectors.select(base.Shape, step["faces"], "faces")
+            pulled = self._pull_thread(step, base, names)
+            if pulled is not None:
+                return pulled
             # (wave 8) offset_face: Offset Face's step (the same code, its own name)
             kind = "OffsetFace" if step.get("offset_face") else "PressPull"
             obj = presspull.make(self.body, base, names, step["distance"], step["id"], kind)
