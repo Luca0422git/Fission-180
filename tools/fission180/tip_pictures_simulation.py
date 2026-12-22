@@ -370,6 +370,16 @@ def point_mass_manual():
     )
 
 
+@tp.picture("sim_simplify.png")
+def simplify():
+    def add(study, body):
+        from fission180 import simulation_simplify
+
+        simulation_simplify.set_picks(study, [(body, n) for n in hole_face(body)])
+
+    return _extra_picture(add)
+
+
 @tp.picture("sim_rigid_connector.png")
 def rigid_connector():
     def add(study, body):
@@ -624,6 +634,11 @@ def adjusted_5():
 @tp.picture("simr_show_mesh.png")
 def results_mesh():
     return result_picture(lambda s: s.set_option("mesh", True))
+
+
+@tp.picture("simr_wireframe.png")
+def results_wireframe():
+    return result_picture(lambda s: s.set_option("wire", True))
 
 
 @tp.picture("simr_ghost.png")

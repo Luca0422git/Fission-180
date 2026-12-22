@@ -1544,13 +1544,7 @@ SIM_SIMPLIFY = group(
     "SIMPLIFY",
     ["Simplify"],
     [
-        item(
-            "Simplify",
-            None,
-            "sim_simplify",
-            note=_SIM_LATER + ": a study uses the design as it is (leave a body out in Study "
-            "Materials)",
-        ),
+        item("Simplify", "Fission180_SimSimplify", "sim_simplify"),
     ],
 )
 SIM_MATERIALS = group(
@@ -1803,6 +1797,12 @@ SIMR_DISPLAY = group(
             "simr_mesh",
             toggle="simulation_results_ui:mesh_on",
         ),  # owner: sim-results
+        item(
+            "Wireframe",
+            "Fission180_SimResultsWire",
+            "simr_wireframe",
+            toggle="simulation_results_ui:wire_on",
+        ),
         item(
             "Undeformed Model",
             "Fission180_SimResultsGhost",

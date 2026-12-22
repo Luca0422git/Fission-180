@@ -500,7 +500,143 @@ def check_ai(doc):
     near("ai: the reaction is the weight of both", pull, (mass + 2.0) * 9.80665, 2.0)
 
 
+def check_simplify(doc):
+    """SIMPLIFY: the study's bodies lose a hole, a blind hole and a round; the design keeps
+    them. The bar then bends as the plain bar does."""
+    import Part
+
+    import FreeCAD as App
+    from fission180 import simulation as sim
+    from fission180 import simulation_simplify as simp
+
+    def stepped(label, at=(0, 0, 0)):
+        body = doc.addObject("PartDesign::Body", label)
+        body.Label = label
+        body.Placement.Base = App.Vector(*at)
+        box = body.newObject("PartDesign::AdditiveBox", label + "Box")
+        box.Length, box.Width, box.Height = 100, 20, 10
+        body.Tip = box
+        for name, x, depth in (("Through", 50, 10), ("Blind", 30, 6)):
+            hole = body.newObject("PartDesign::SubtractiveCylinder", label + name)
+            hole.Radius, hole.Height = 2, depth
+            hole.Placement.Base = App.Vector(x, 10, 10 - depth)
+            body.Tip = hole
+        doc.recompute()
+        edge = next(
+            "Edge%d" % i
+            for i, e in enumerate(body.Tip.Shape.Edges, 1)
+            if abs(e.CenterOfMass.x) < 1e-6 and abs(e.CenterOfMass.z - 10) < 1e-6
+        )
+        last = body.Tip  # (newObject makes the new step the tip)
+        rounds = body.newObject("PartDesign::Fillet", label + "Round")
+        rounds.Base = (last, [edge])
+        rounds.Radius = 1.5
+        body.Tip = rounds
+        doc.recompute()
+        return body
+
+    bar = stepped("Bar")
+    plain = _helpers().make_body(doc, Part.makeBox(100, 20, 10, App.Vector(0, 60, 0)), "Plain")
+    whole = bar.Shape.Volume
+    ok("simplify: the bar has its holes and its round", len(bar.Shape.Faces) == 10, len(bar.Shape.Faces))
+
+    def held(body):
+        study = study_of(doc, [body], mesh={"size_pct": 4.0})
+        sim.add_item(study, "constraint", "fixed", [face(body, at("x", 0))])
+        # (on the top face, where the holes are)
+        top = {"direction": "vector", "vector": [0, 0, -1], "magnitude": 200.0}
+        sim.add_item(study, "load", "force", [face(body, at("z", 10))], top)
+        return study
+
+    study = held(bar)
+    before = sim.signature(study)
+    steps = simp.steps_of(bar)
+    ok("simplify: its steps", [s.Name for s in steps] == ["BarThrough", "BarBlind", "BarRound"], steps)
+    ok("simplify: a hole's faces", len(simp.step_faces(steps[1], bar)) == 2, simp.step_faces(steps[1], bar))
+    doc.UndoMode = 1
+    doc.openTransaction("Simplify")
+    item = simp.set_picks(study, [(s, "") for s in steps])
+    doc.commitTransaction()
+    shape = simp.shape_of(study, bar)
+    near("simplify: the study's bar is the plain bar", shape.Volume, 100 * 20 * 10.0, 1e-6)
+    ok("simplify: with a plain bar's faces", len(shape.Faces) == 6, len(shape.Faces))
+    ok("simplify: the design keeps them", bar.Shape.Volume == whole)
+    ok("simplify: the results would be out of date", sim.signature(study) != before)
+    ok("simplify: not among the loads", item not in sim.items(study))
+    errors = [t for l, t in sim.precheck(study) if l == "error"]
+    ok("simplify: no error", not errors, errors)
+    got = sim.solve(study, timeout=600)
+    want = sim.solve(held(plain), timeout=600)
+    near(
+        "simplify: it bends as the plain bar",
+        got["stats"]["displacement"]["max"], want["stats"]["displacement"]["max"], 0.2,
+    )
+    near("simplify: the whole force acts on the grown face", got["reactions"]["Fixed 1"]["z"], 200.0, 0.01)
+    ok("simplify: said in words", simp.describe(study).startswith("Without "), simp.describe(study))
+    doc.undo()
+    ok("simplify: one undo and it is the design again", simp.item_of(study) is None and simp.shape_of(study, bar).Volume == whole)
+    ok("simplify: the same fingerprint as before", sim.signature(study) == before)
+    doc.redo()
+    ok("simplify: redo", simp.item_of(study) is not None)
+    # a design change flows through
+    doc.getObject("BarBox").Length = 120
+    doc.recompute()
+    near("simplify: a longer bar, still without them", simp.shape_of(study, bar).Volume, 120 * 20 * 10.0, 1e-6)
+    # small round features found by size
+    found = simp.find_small(bar, 4.0)
+    ok("simplify: found by size: both holes, the blind one's floor, the round", len(found) == 4, found)
+    ok("simplify: nothing smaller than 1 mm", simp.find_small(bar, 1.0) == [])
+    ok("simplify: the holes only below the round's 3 mm", len(simp.find_small(bar, 3.0)) == 1)
+    # refusals in words
+    wall = next(n for n in found if "Cylinder" in bar.Shape.getElement(n).Surface.TypeId and bar.Shape.getElement(n).Area > 100)
+    load = sim.add_item(study, "load", "bearing", [(bar, wall)], {"magnitude": 10.0})
+    errors = [t for l, t in sim.precheck(study) if l == "error"]
+    ok("simplify: a load on a hole taken off is refused", any(load.Label in t and "Simplify" in t for t in errors), errors)
+    sim.delete_item(load)
+    simp.set_picks(study, [(bar, n) for n in found[:0]] + [face(bar, at("x", 120))])
+    errors = [t for l, t in sim.precheck(study) if l == "error"]
+    ok("simplify: an end face cannot go", any("cannot take" in t for t in errors), errors)
+    sim.update_item(simp.item_of(study), suppressed=True)
+    ok("simplify: suppressed, the design as it is", simp.shape_of(study, bar).Volume == bar.Shape.Volume)
+    ok("simplify: emptied, it goes", simp.set_picks(study, []) is None and simp.item_of(study) is None)
+    # the AI's way
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost()
+    args = {"study": study.Label, "simplify": [{"step": "BarBlind"}, {"face": {"radius": 1.5}, "of": "Bar"}]}
+    answer = headless.call("study_settings", args, host)
+    ok("simplify: the AI's study_settings", not answer["is_error"] and "BarBlind, 1 face" in answer["text"], answer["text"])
+    ok("simplify: two of them gone", len(simp.shape_of(study, bar).Faces) == 7, len(simp.shape_of(study, bar).Faces))
+    args["simplify"] = [{"face": {"normal": [1, 0, 0]}, "of": "Bar"}]
+    answer = headless.call("study_settings", args, host)
+    ok("simplify: refused to the AI in words", answer["is_error"] and "cannot take" in answer["text"], answer["text"])
+    args["simplify"] = []
+    answer = headless.call("study_settings", args, host)
+    ok("simplify: emptied by the AI", not answer["is_error"] and simp.item_of(study) is None, answer["text"])
+    # two bodies face to face, a hole through both, in a moved place
+    under = stepped("Under", (0, 200, 0))
+    over = stepped("Over", (0, 200, 10))
+    pair = study_of(doc, [under, over], mesh={"size_pct": 5.0})
+    simp.set_picks(pair, [(s, "") for b in (under, over) for s in simp.steps_of(b)])
+    model, owners = sim.build_model(pair)
+    near("simplify: two bodies glued", model.Volume, 2 * 20000.0, 1e-6)
+    ok("simplify: and touching", len(sim._contact_data(pair)[0]) == 1)
+    clone = sim.clone_study(pair)
+    ok("simplify: Clone Study keeps it", len(simp.picks(simp.item_of(clone))[0]) == 6)
+    path = os.path.join(tempfile.mkdtemp(prefix="fission180_extras_"), "simplify.FCStd")
+    names = pair.Name, under.Name
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    again = App.openDocument(path)
+    pair, under = again.getObject(names[0]), again.getObject(names[1])
+    near("simplify: reopened", simp.shape_of(pair, under).Volume, 20000.0, 1e-6)
+    sim.delete_study(pair)
+    ok("simplify: gone with its study", len([o for o in again.Objects if sim.is_item(o)]) == 1 + 4)
+    return again
+
+
 CHECKS = {
+    "simplify": check_simplify,
     "ai": check_ai,
     "line": check_line,
     "turning": check_turning,

@@ -414,7 +414,22 @@ MESH_CONTROLS = {
     },
 }
 
-TABLES = {"constraint": CONSTRAINTS, "load": LOADS, "mesh": MESH_CONTROLS}
+# Fusion's SIMPLIFY: steps and faces taken off for the study only (simulation_simplify.py).
+SIMPLIFY = {
+    "simplify": {
+        "title": "Simplify",
+        "targets": ("faces", "bodies"),  # (a step of the design is picked whole)
+        "options": {},
+        "built": True,
+    },
+}
+
+TABLES = {
+    "constraint": CONSTRAINTS,
+    "load": LOADS,
+    "mesh": MESH_CONTROLS,
+    "simplify": SIMPLIFY,
+}
 CATEGORIES = tuple(TABLES)
 
 UNITS = {

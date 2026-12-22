@@ -16,6 +16,7 @@ import math
 
 import FreeCAD as App
 import FreeCADGui as Gui
+import Part
 
 from . import bodies, warn
 from . import simulation_setup_core as score
@@ -24,6 +25,7 @@ from . import simulation_setup_core as score
 HOLD = (0.10, 0.62, 0.66)  # constraints: teal
 HOLD_PART = (0.38, 0.78, 0.82)  # a Fixed that holds only some directions
 JOIN = (0.45, 0.55, 0.62)  # bolt and rigid body connectors: steel grey
+GONE = (0.90, 0.16, 0.12)  # faces Simplify takes off: red
 PUSH = (0.96, 0.52, 0.10)  # forces, moments, bearing loads
 PRESS = (0.90, 0.30, 0.22)  # pressure
 WEIGHT = (0.58, 0.40, 0.88)  # gravity
@@ -749,7 +751,7 @@ def _study_key(doc, study):
     except Exception:
         pass
     parts.append(simulation.active_case(study))
-    for item in simulation.items(study, case="active"):
+    for item in simulation.items(study, case="active") + simulation.items(study, "simplify"):
         refs = [(o.Name, s) for o, s in simulation._picks(item.References)]
         parts.append(
             (item.Name, getattr(item, simulation.ITEM_PROP, ""), tuple(refs), item.Suppressed)
@@ -777,7 +779,7 @@ def refresh(doc, study, force=False):
         STATE["counts"] = {}
         if study is None:
             return
-        from . import simulation, simulation_extras
+        from . import simulation, simulation_extras, simulation_simplify
 
         lost = {i.Name for i in simulation.lost_items(study)}
         for item in simulation.items(study, case="active"):
@@ -800,6 +802,10 @@ def refresh(doc, study, force=False):
             sep.setName("SimGlyph_" + item.Name)
             content.addChild(sep)
             STATE["counts"][item.Name] = count
+        away = simulation_simplify.plan(study)
+        if away:
+            content.addChild(_removed(away))
+            STATE["counts"]["simplify"] = sum(len(names) for _b, names, _g in away.values())
         gravity = simulation.settings(study)["gravity"]
         if gravity.get("on"):
             coin = _coin()
@@ -905,6 +911,34 @@ def preview(doc, category, kind, opts, refs, roles=None):
     except Exception as exc:
         warn("glyph preview: %s" % exc)
         return 0
+
+
+def _removed(plan):
+    """The faces Simplify takes off (simulation_simplify.plan_of), red over the model."""
+    from . import cut_preview
+
+    sep = _coin().SoSeparator()
+    sep.setName("SimGlyph_simplify")
+    for body, names, _groups in plan.values():
+        shape = bodies.global_shape(body, copy=False)
+        faces = Part.makeCompound([shape.getElement(n) for n in names])
+        sep.addChild(
+            cut_preview._mesh_node(_coin(), faces, "SimRemoved_" + body.Name, GONE, GONE, 0.4, GONE)
+        )
+    return sep
+
+
+def preview_removed(doc, plan):
+    """What an open Simplify dialog would take off, replacing its previous preview."""
+    clear_preview()
+    root = _ensure_root(doc) if doc is not None else None
+    count = sum(len(names) for _b, names, _g in plan.values())
+    if root is None or not count:
+        return 0
+    holder = _removed({k: v for k, v in plan.items() if v[1]})
+    root.addChild(holder)
+    STATE["preview"], STATE["preview_count"] = holder, count
+    return count
 
 
 def clear_preview():

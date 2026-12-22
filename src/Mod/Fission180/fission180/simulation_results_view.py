@@ -85,6 +85,7 @@ class ResultDisplay:
       result part (cut by the slice plane's clip when it clips)
         coordinates (the deformed surface nodes)
         faces: shape hints, material, colour map texture, texture coordinates, faces
+        (Wireframe: the elements' edges in those colours instead)
         mesh lines (Show Mesh), outline (sharp) edges
         iso-surface (where the result shown has one value: one colour)
       cut face (the slice: coloured where the plane cuts the mesh)
@@ -150,6 +151,8 @@ class ResultDisplay:
         offset.units = 1.0
         faces.addChild(offset)
         self.faceset = coin.SoIndexedFaceSet()
+        self.faces_switch = coin.SoSwitch()  # (off in Wireframe)
+        self.faces_switch.whichChild = coin.SO_SWITCH_ALL
         index = _faces(self.triangles)
         # 6-node faces drawn with their quadratic shape functions (new points after the nodes)
         self.extra_nodes = self.extra_weights = None
@@ -165,7 +168,31 @@ class ResultDisplay:
         _ints(self.faceset.coordIndex, drawn_index)
         _ints(self.faceset.textureCoordIndex, drawn_index)
         faces.addChild(self.faceset)
-        part.addChild(faces)
+        self.faces_switch.addChild(faces)
+        part.addChild(self.faces_switch)
+
+        # Wireframe: the elements' edges in the result's colours (the faces' colour map)
+        self.wire_switch = coin.SoSwitch()
+        wire = coin.SoSeparator()
+        wire_light = coin.SoLightModel()
+        wire_light.model = coin.SoLightModel.BASE_COLOR
+        wire.addChild(wire_light)
+        wire_white = coin.SoBaseColor()
+        wire_white.rgb.setValue(1.0, 1.0, 1.0)
+        wire.addChild(wire_white)
+        wire_style = coin.SoDrawStyle()
+        wire_style.lineWidth.setValue(1.4)
+        wire.addChild(wire_style)
+        wire.addChild(self.texture)
+        wire.addChild(self.texcoords)
+        wire.addChild(binding)
+        self.wire_lines = coin.SoIndexedLineSet()
+        _ints(self.wire_lines.coordIndex, _polylines(surf["lines"]))
+        _ints(self.wire_lines.textureCoordIndex, _polylines(surf["lines"]))
+        wire.addChild(self.wire_lines)
+        self.wire_switch.addChild(wire)
+        self.wire_switch.whichChild = coin.SO_SWITCH_NONE
+        part.addChild(self.wire_switch)
 
         self.mesh_switch = coin.SoSwitch()
         self.mesh_switch.addChild(self._lines(surf["lines"], (0.1, 0.1, 0.12), 1.0))
@@ -402,6 +429,15 @@ class ResultDisplay:
 
     def set_mesh(self, on):
         self.mesh_switch.whichChild = self.coin.SO_SWITCH_ALL if on else self.coin.SO_SWITCH_NONE
+
+    def set_wire(self, on):
+        """Wireframe: the coloured edges of the elements instead of the faces."""
+        coin = self.coin
+        self.wire_switch.whichChild = coin.SO_SWITCH_ALL if on else coin.SO_SWITCH_NONE
+        self.faces_switch.whichChild = coin.SO_SWITCH_NONE if on else coin.SO_SWITCH_ALL
+
+    def wire_shown(self):
+        return self.wire_switch.whichChild.getValue() != self.coin.SO_SWITCH_NONE
 
     def set_ghost(self, on):
         self.ghost_switch.whichChild = self.coin.SO_SWITCH_ALL if on else self.coin.SO_SWITCH_NONE

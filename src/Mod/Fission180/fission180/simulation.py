@@ -59,6 +59,7 @@ from . import simulation_core as core
 from . import simulation_extras as extras
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
+from . import simulation_simplify as simplify
 
 STUDY = "SimStudy"
 ITEM = "SimItem"
@@ -183,7 +184,8 @@ def items(study, category=None, case=None):
     """The study's constraints and loads in the order they were made (category:
     "constraint" / "load" / "mesh" / None for every one). case: None = every load case,
     "active" = the study's active load case, or a load case's id: its constraints and loads
-    only (local mesh controls belong to the study, not to a load case)."""
+    only (local mesh controls belong to the study, not to a load case). The study's Simplify
+    item (simulation_simplify) only when asked for: "simplify", or "all" for every item."""
     if study is None:
         return []
     if case == "active":
@@ -192,7 +194,9 @@ def items(study, category=None, case=None):
     for o in study.Document.Objects:
         if is_item(o) and getattr(o, "SimStudy", None) is study:
             data = item_data(o)
-            if category is not None and data.get("category") != category:
+            if category is None and data.get("category") == "simplify":
+                continue
+            if category not in (None, "all") and data.get("category") != category:
                 continue
             if case is not None and data.get("category") != "mesh":
                 if str(data.get("case") or FIRST_CASE) != case:
@@ -440,7 +444,7 @@ def set_settings(study, new):
 
 def delete_study(study):
     doc = study.Document
-    for item in items(study):
+    for item in items(study, "all"):
         doc.removeObject(item.Name)
     _remove_run(study)
     _remove_run(study, "SimMeshRun")
@@ -454,7 +458,7 @@ def clone_study(study, label=None):
     data = study_data(study)
     copy = create_study(doc, data["type"], label, list(getattr(study, "SimBodies", []) or []))
     _save(copy, STUDY_PROP, data)
-    for item in items(study):
+    for item in items(study, "all"):
         d = item_data(item)
         obj = doc.addObject("App::FeaturePython", "SimItem")
         ItemProxy(obj)
@@ -651,7 +655,7 @@ def add_item(study, category, kind, refs, opts=None, label=None, case=None, role
     data = {"category": category, "kind": kind, "options": opts, "sigs": _signatures(refs)}
     if info.get("roles"):
         data["roles"] = roles
-    if category != "mesh":
+    if category not in ("mesh", "simplify"):
         if case is None:
             case = active_case(study)
         if str(case) not in [c["id"] for c in load_cases(study)]:
@@ -994,7 +998,7 @@ def resolve_picks(item):
 def refresh_signatures(study):
     """Remember every resolved pick's shape as it is now (so the next edit is followed from
     here); items whose picks are lost are left as they are."""
-    for item in items(study):
+    for item in items(study, "all"):
         resolved = resolve_picks(item)
         if not resolved or any(not names for _obj, names, _moved in resolved):
             continue
@@ -1015,7 +1019,7 @@ def repair_picks(study):
     their shape, and remember their shape there. Returns the labels of the items changed.
     (The Job calls it before a solve; the workspace may call it after an edit.)"""
     changed = []
-    for item in items(study):
+    for item in items(study, "all"):
         resolved = resolve_picks(item)
         if not any(moved for _obj, _names, moved in resolved):
             continue
@@ -1247,12 +1251,12 @@ def _contact_data(study):
     found = study_bodies(study)
     tol = float(settings(study)["contact_tolerance"])
     key = _geometry_key(found, tol)
-    full = None if key is None else ("contacts", study.Document.Name, key)
+    full = None if key is None else ("contacts", study.Document.Name, key, simplify.key(study))
     by_name = {b.Name: b for b in found}
     hit = _GEOMETRY_CACHE.get(full) if full is not None else None
     if hit is not None:
         return tuple([(by_name[a], by_name[b], v) for a, b, v in rows] for rows in hit)
-    shapes = [(b, bodies.global_shape(b, copy=False)) for b in found]
+    shapes = [(b, simplify.shape_of(study, b)) for b in found]
     volumes = {}
     touching, overlapping, slight = [], [], []
     for i, (a, sa) in enumerate(shapes):
@@ -1328,12 +1332,13 @@ def near_pairs(study):
     if search <= tol or len(found) < 2:
         return []
     key = _geometry_key(found, tol)
-    full = None if key is None else ("near", study.Document.Name, key, round(search, 9))
+    more = (round(search, 9), simplify.key(study))
+    full = None if key is None else ("near", study.Document.Name, key) + more
     by_name = {b.Name: b for b in found}
     hit = _GEOMETRY_CACHE.get(full) if full is not None else None
     if hit is not None:
         return [(by_name[a], by_name[b], gap) for a, b, gap in hit]
-    shapes = [(b, bodies.global_shape(b, copy=False)) for b in found]
+    shapes = [(b, simplify.shape_of(study, b)) for b in found]
     out = []
     for i, (a, sa) in enumerate(shapes):
         near = sa.BoundBox
@@ -1504,7 +1509,7 @@ def _expected_nodes(study, found):
     boxes of the bodies tell that without their volumes)."""
     try:
         opts = settings(study)["mesh"]
-        shapes = {body.Name: bodies.global_shape(body, copy=False) for body in found}
+        shapes = {body.Name: simplify.shape_of(study, body) for body in found}
         if not shapes:
             return 0.0
         size_of = lambda box: core.element_size(  # noqa: E731
@@ -1888,6 +1893,7 @@ def precheck(study, case="active"):
                 )
             )
     checks += [row for row in extras.checks(study, case, touching) if row not in checks]
+    checks += simplify.checks(study)
     names = set(b.Name for b in found)
     for item in items(study):
         if item.Suppressed or _needs_no_pick(item):
@@ -2012,8 +2018,7 @@ def _study_solids(study):
     """[(body, solid in design coordinates)] of every body of the study."""
     out = []
     for body in study_bodies(study):
-        shape = bodies.global_shape(body)
-        for solid in shape.Solids:
+        for solid in simplify.shape_of(study, body).copy().Solids:
             out.append((body, solid))
     return out
 
@@ -2149,7 +2154,7 @@ def map_picks(item, model, owners=None, index=None):
     picked = []
     for obj, found, _moved in resolve_picks(item):
         picked += [(obj, n) for n in found]
-    return _map_onto(picked, model, owners, index)
+    return _map_onto(picked, model, owners, index, study_of(item))
 
 
 def map_pick_groups(item, model, owners=None, index=None):
@@ -2161,13 +2166,14 @@ def map_pick_groups(item, model, owners=None, index=None):
     if index is None:
         index = _model_index(model)
     return [
-        _map_onto([(obj, n) for n in found], model, owners, index)
+        _map_onto([(obj, n) for n in found], model, owners, index, study_of(item))
         for obj, found, _moved in resolve_picks(item)
     ]
 
 
-def _map_onto(picked, model, owners=None, index=None):
-    """map_picks for [(object, element name)] of resolved picks."""
+def _map_onto(picked, model, owners=None, index=None, study=None):
+    """map_picks for [(object, element name)] of resolved picks (`study`: the picks are found
+    on the bodies as its Simplify leaves them)."""
     import Part
 
     if index is None:
@@ -2190,38 +2196,46 @@ def _map_onto(picked, model, owners=None, index=None):
         if element is None or element.isNull():
             continue
         kind = _element_kind(sub)
-        box = element.BoundBox
-        box.enlarge(GEOMETRY_TOL * 10)
-        if kind == "faces":
-            for i, (face, face_box) in enumerate(zip(index["faces"], index["face_boxes"]), 1):
-                if not box.intersect(face_box):
-                    continue
-                ok = True
-                for p in _probe_points(face):
-                    if element.distToShape(Part.Vertex(p))[0] > GEOMETRY_TOL:
-                        ok = False
-                        break
-                if ok:
-                    names.append("Face%d" % i)
-        elif kind == "edges":
-            for i, (edge, edge_box) in enumerate(zip(index["edges"], index["edge_boxes"]), 1):
-                if not box.intersect(edge_box):
-                    continue
-                mid = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
-                ends = [v.Point for v in edge.Vertexes]
-                if all(
-                    element.distToShape(Part.Vertex(p))[0] <= GEOMETRY_TOL for p in [mid] + ends
-                ):
-                    names.append("Edge%d" % i)
-        elif kind == "vertices":
-            for i, vertex in enumerate(index["vertexes"], 1):
-                if (vertex.Point - element.Point).Length <= GEOMETRY_TOL:
-                    names.append("Vertex%d" % i)
+        for found in simplify.elements(study, obj, element, kind) if study else [element]:
+            _map_element(found, kind, index, names)
     out = []
     for n in names:
         if n not in out:
             out.append(n)
     return out
+
+
+def _map_element(element, kind, index, names):
+    """Add to `names` the model's elements that lie on one face, edge or corner."""
+    import Part
+
+    box = element.BoundBox
+    box.enlarge(GEOMETRY_TOL * 10)
+    if kind == "faces":
+        for i, (face, face_box) in enumerate(zip(index["faces"], index["face_boxes"]), 1):
+            if not box.intersect(face_box):
+                continue
+            ok = True
+            for p in _probe_points(face):
+                if element.distToShape(Part.Vertex(p))[0] > GEOMETRY_TOL:
+                    ok = False
+                    break
+            if ok:
+                names.append("Face%d" % i)
+    elif kind == "edges":
+        for i, (edge, edge_box) in enumerate(zip(index["edges"], index["edge_boxes"]), 1):
+            if not box.intersect(edge_box):
+                continue
+            mid = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
+            ends = [v.Point for v in edge.Vertexes]
+            if all(
+                element.distToShape(Part.Vertex(p))[0] <= GEOMETRY_TOL for p in [mid] + ends
+            ):
+                names.append("Edge%d" % i)
+    elif kind == "vertices":
+        for i, vertex in enumerate(index["vertexes"], 1):
+            if (vertex.Point - element.Point).Length <= GEOMETRY_TOL:
+                names.append("Vertex%d" % i)
 
 
 # -- the run (FreeCAD's FEM objects) ---------------------------------------------------------------
@@ -2509,7 +2523,8 @@ def _thin_sizes(study, model_shape, owners):
         solids_of.setdefault(body.Name, (body, []))[1].append(index)
     for name, (body, indexes) in solids_of.items():
         try:
-            volume, area = body.Shape.Volume, body.Shape.Area
+            shape = simplify.shape_of(study, body)
+            volume, area = shape.Volume, shape.Area
         except Exception:
             continue
         if volume <= 0 or area <= 0:
@@ -2548,7 +2563,7 @@ def _fem_objects(doc, item, model, subs):
     return out
 
 
-def _wall_rows(owners):
+def _wall_rows(owners, study=None):
     """[(label, wall thickness 2 V / A, [model solid indexes])] per body of the study, for the
     note on walls much thinner than their elements (simulation_io.thin_wall_rows measures the
     elements)."""
@@ -2558,7 +2573,8 @@ def _wall_rows(owners):
     rows = []
     for body, indexes in per_body.values():
         try:
-            volume, area = body.Shape.Volume, body.Shape.Area
+            shape = body.Shape if study is None else simplify.shape_of(study, body)
+            volume, area = shape.Volume, shape.Area
         except Exception:
             continue
         if area > 0 and volume > 0:
@@ -4228,7 +4244,7 @@ class Job:
                 )
             path = self._netgen_out
         limit = float(settings(self.study)["mesh"]["aspect_ratio"])
-        walls = _wall_rows(self._owners)
+        walls = _wall_rows(self._owners, self.study)
         pairs, face_solids = ([], {}) if self.mesh_only else _contact_plan(
             self.study, self._model_shape, self._owners
         )
@@ -4988,7 +5004,7 @@ def _fast_principal_stresses(res_obj):
 def _untouch(study):
     """What a solve changed on the study, its items and its runs needs no recompute (their
     execute does nothing): cleared, so the design does not ask for one after the solve."""
-    objects = [study] + items(study)
+    objects = [study] + items(study, "all")
     for link in ("SimRun", "SimMeshRun"):
         run = run_of(study, link)
         if run is not None:
@@ -5079,7 +5095,7 @@ def mesh_signature(study):
         h.update(json.dumps(_shape_key(body)).encode())
     h.update(json.dumps(_mesh_key(settings(study)["mesh"]), sort_keys=True).encode())
     h.update(json.dumps(settings(study)["contact_tolerance"]).encode())
-    for item in items(study, "mesh"):
+    for item in items(study, "mesh") + items(study, "simplify"):
         h.update(json.dumps(_item_key(item), sort_keys=True).encode())
     return h.hexdigest()
 
@@ -5324,7 +5340,7 @@ def signature(study):
     # (which load case is active only changes what is shown)
     data.pop("active_case", None)
     h.update(json.dumps(data, sort_keys=True).encode())
-    for item in items(study):
+    for item in items(study, "all"):
         h.update(json.dumps(_item_key(item), sort_keys=True).encode())
     return h.hexdigest()
 

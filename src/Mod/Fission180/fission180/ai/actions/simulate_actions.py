@@ -309,6 +309,17 @@ _SETTING_KEYS = {
 }
 
 
+def _taken_off(ctx, rows):
+    """([steps], [(body, face)]) of study_settings' simplify."""
+    steps, faces = [], []
+    for row in rows or []:
+        if "step" in row:
+            steps.append(ctx.resolve(row["step"], "step"))
+        else:
+            faces += _refs(ctx, [row])
+    return steps, faces
+
+
 @action("study_settings")
 def study_settings(ctx, args):
     sim = _sim()
@@ -349,9 +360,17 @@ def study_settings(ctx, args):
                 "%s: %s" % (core.contact_title(kind), core.CONTACT_NOT_AVAILABLE)
             )
         pairs.append((a, b, kind, row.get("friction"), row.get("penetration")))
-    if change or pairs:
+    gone = _taken_off(ctx, args["simplify"]) if "simplify" in args else None
+    if change or pairs or gone is not None:
 
         def work():
+            if gone is not None:
+                from ... import simulation_simplify
+
+                bad = simulation_simplify.failures(simulation_simplify.plan_of(*gone))
+                if bad:
+                    raise UserError(" ".join(simulation_simplify.refusal(b, w) for b, w in bad))
+                simulation_simplify.set_picks(study, [(s, "") for s in gone[0]] + gone[1])
             if change:
                 sim.set_settings(study, change)
             for a, b, kind, friction, penetration in pairs:
@@ -390,6 +409,7 @@ def study_settings(ctx, args):
         "keep_results": s["keep_results"],
         "adaptive_refinement": s["adaptive"]["level"],
         "local_mesh_controls": [i.Label for i in sim.items(study, "mesh")],
+        "simplify": sim.simplify.describe(study) or "nothing",
     }
     return json_result(out, text)
 
@@ -1424,6 +1444,7 @@ def show_study_results(ctx, args):
         session.set_deformation(args["deformation"])
     for key, option in (
         ("mesh", "mesh"),
+        ("wireframe", "wire"),
         ("undeformed_model", "ghost"),
         ("loads", "loads"),
         ("min_max", "minmax"),
@@ -1472,6 +1493,7 @@ def show_study_results(ctx, args):
         "deformation": session.deformation,
         "drawn_times_true_size": wc.sig(session.factor()),
         "mesh": session.mesh,
+        "wireframe": session.wire,
         "undeformed_model": session.ghost,
         "loads": session.loads,
         "min_max": session.minmax,

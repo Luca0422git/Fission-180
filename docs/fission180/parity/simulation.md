@@ -204,9 +204,8 @@ G = guess (the Fission 180 choice when the sources are silent).
 
 ### Known gaps
 
-- **Simplify** (simulation models, Remove Features, Replace with Primitives) is greyed: a study
-  uses the design as it is; a body is left out with Study Materials' In Study or the browser's
-  Exclude from Study.
+- **Simplify**: simulation models of their own and Replace with Primitives are not built (see
+  "Simplify" below for what is).
 - **Load cases**: New / Clone / Rename / Delete / Activate from the Load Case row's right-click
   menu (double-click activates); the SETUP commands add to the active case; gravity is shared.
 - **Safety factor basis per body**: Fusion chooses it per row of Study Materials; the engine
@@ -255,6 +254,27 @@ The bolt is a beam between two rigid circles. In a threaded hole its length ends
 of the threaded face (Fission 180's choice). The preload is put on in a step of its own, before
 the loads. Give the parts a Separation contact: with a Bonded one the joint cannot open, so
 past that point the bolt's force comes out too small.
+
+### Simplify
+
+Fusion's Simplify is a tab of its own that edits a copy of the design (a simulation model).
+Fission 180 has one dialog, and keeps what the study does without in the study
+(`simulation_simplify.py`): the design's shape is healed without those faces each time the
+study needs it, so later design changes reach the study by themselves.
+
+| Fusion | Fission 180 |
+|---|---|
+| Remove components and bodies | The bodies, ticked or not (the same list as Study Materials > In Study) |
+| Remove Features (small rounds, holes, chamfers... by relative size, a count) | The design's steps, ticked to leave them out; and **Find**: every hole, boss and round with a diameter up to a size (a blind hole's floor with it), on imported bodies too. Chamfers and flat pockets are not found by size: tick their step or click their faces |
+| Remove Faces | Click faces |
+| Esc / Finish Simplify | Cancel / OK (one undo step); a Simplify row under the study: double-click edits, Suppress solves with everything again |
+| Replace with Primitives, several simulation models | Not built |
+
+What goes is drawn red, in the dialog and in SETUP. Constraints and loads stay on the design's
+faces: a face that grows over a hole taken off is loaded whole; a load on something taken off
+is refused in the pre-check. What cannot be healed is refused with its name. Checked by
+`sim_extras_check` (a bar with two holes and a round bends as the plain bar within 0.2 %) and
+the `sim_simplify` scenario.
 
 Not built: a point mass's rotary inertia (it acts as a point under an angular acceleration);
 Remote constraint; Fusion's bolt washers do not spread the head's pressure here.
@@ -324,7 +344,7 @@ and 3rd principal stress; where the plot opens was not found).
 | Convergence plots after a solve with adaptive mesh refinement (2D, of the result judged: von Mises, displacement, 1st or 3rd principal) | RESULT TOOLS > **Convergence Plot** (greyed for a study solved without adaptive refinement): the judged result's highest value (the 3rd principal's lowest) at each solve on a chart, over a band showing the tolerance around the last solve; a table with each solve's nodes, elements, value and the change from the solve before (the engine's own rule: % of the larger of the two); a sentence: converged within the tolerance, or not and what to do (allow more refinements); the report's mesh section has the same table. Its place in the ribbon is Fission 180's | A[71] A[76], web excerpt (Autodesk blog: "2D convergence plots"); place G |
 | RESULT TOOLS: Compare (up to 4 studies; the canvas splits into views; Finish closes it; no probes in the legacy Compare) | Compare: tick 2 to 4 of the design's studies with results; **the 3D view splits in panes** (two studies: two side by side; three or four: four panes, Navigation bar > Viewports' layouts), each study's result in its own pane, starting from the view's camera, **the panes turning together** (turn, pan or zoom one, the others follow); each pane's tag names its study with its min and max (and says when the study is out of date); an empty fourth pane says so; **one colour scale** and one deformation scale (the same colour is the same value; a bigger bend looks bigger: Fission 180's choice) with one legend; the legend's result and unit, DEFORMATION and Show Mesh work on all; probes, slices and the rest rest meanwhile; **Finish Compare** under the legend, Compare again, FINISH RESULTS, SETUP, another design, Viewports > Single View or a solve that ends (its study's results then show) end it and put the view back as it was (a view that cannot be split shows the studies side by side in it) | A[61] F[86], G |
 | DEFORMATION: Undeformed, Actual, Adjusted x 0.5, Adjusted, x 2, x 5 | Same, ticked in the menu; also in Results Details | A[51] |
-| DISPLAY: Mesh, Wireframe | Show Mesh (element edges); **Undeformed Model** (the unloaded shape see-through: the web viewer's "Show Undeformed model") instead of Wireframe; **Loads and Constraints** (sim-ui's glyphs on the results, off by default) | A[49] A[68], G |
+| DISPLAY: Mesh, Wireframe | Show Mesh (element edges); **Undeformed Model** (the unloaded shape see-through: the web viewer's "Show Undeformed model"); **Wireframe** (the mesh's edges in the result's colours, no faces; probes, slices and Compare work with it; Autodesk's help names the toggle but not its look, so the colours are Fission 180's); **Loads and Constraints** (sim-ui's glyphs on the results, off by default) | A[49] A[68], G |
 | INSPECT: Surface Probes (hovering shows the value under the mouse, a click places a tag; as many as wanted) | The value under the mouse follows it over the result (a lighter tag, gone off the model); a click: a tag with the value of the node under the mouse; as many as wanted; they read the result chosen in the legend; Remove (the one chosen in the list), Clear All; Esc / Close keeps them | A[55], web excerpt |
 | INSPECT: Show Min/Max | Toggle (on by default) | A[80] A[57] |
 | INSPECT: Measure | Fission 180's Measure works on the design's bodies, which the results hide: opening it from RESULTS brings SETUP back with the model shown (and says so) | G |

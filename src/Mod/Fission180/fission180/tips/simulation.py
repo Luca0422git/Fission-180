@@ -92,6 +92,24 @@ TIPS = {
         ],
         "picture": "sim_loads.png",
     },
+    "Fission180_SimSimplify": {
+        "summary": "Leave small features, faces or bodies out of a study.",
+        "what": (
+            "Small rounds and holes far from where the part is loaded cost thousands of "
+            "elements and change nothing. The study does without them; the design keeps them, "
+            "and later design changes still reach the study."
+        ),
+        "steps": [
+            "Click Simplify (under SIMPLIFY). Untick the bodies the study can do without.",
+            "Tick the steps to leave out, or click faces. Find adds every small hole and round.",
+            "What goes is red. Click OK.",
+        ],
+        "tips": [
+            "Keep a round in an inside corner that is loaded: the stress is highest there.",
+            "Suppress the Simplify row in the browser to solve with everything again.",
+        ],
+        "picture": "sim_simplify.png",
+    },
     "Fission180_SimLinearLoad": {
         "summary": "The whole model speeds up in a straight line, and its own mass pushes on it.",
         "what": (
@@ -579,6 +597,19 @@ TIPS = {
             "Too coarse at a hot spot? SETUP > Local Mesh Control, then solve again.",
         ],
         "picture": "simr_show_mesh.png",
+    },
+    "Fission180_SimResultsWire": {
+        "summary": "Draw the result as lines, to see through the part.",
+        "what": (
+            "The faces go and the edges of the mesh stay, in the result's colours: the far "
+            "side and the holes inside show too."
+        ),
+        "steps": [
+            "Click Wireframe (on).",
+            "Click it again for the solid result.",
+        ],
+        "tips": ["For the values inside the part, use Slice Plane or Point Probes."],
+        "picture": "simr_wireframe.png",
     },
     "Fission180_SimResultsGhost": {
         "summary": "Show the part's unloaded shape, see-through, around the bent result.",
