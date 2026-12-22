@@ -241,7 +241,9 @@ Installer, portable zip, side-by-side install with FreeCAD, Linux package, docs 
 
 ## 8. Explicitly out of scope
 
-Sculpt (T-spline), simulation and FEA other than the Static Stress study of 7.18 (no flow / CFD, thermal, modal, nonlinear or event simulation, no shape optimization), generative design, rendering (the Render workspace: scenes, environments, ray tracing), turning / additive / multi-axis manufacturing, PCB/electronics, cloud collaboration, accounts, cloud storage, team data management, mobile apps. Do not spend time on them and do not design the architecture around them.
+(The Form workspace, T-splines, stood here until 2026-12-22: Luca asked for it that day. The plan: `docs/fission180/dev/briefs/form.md`.)
+
+Simulation and FEA other than the Static Stress study of 7.18 (no flow / CFD, thermal, modal, nonlinear or event simulation, no shape optimization), generative design, rendering (the Render workspace: scenes, environments, ray tracing), turning / additive / multi-axis manufacturing, PCB/electronics, cloud collaboration, accounts, cloud storage, team data management, mobile apps. Do not spend time on them and do not design the architecture around them.
 
 ## 9. Hard technical programs
 
