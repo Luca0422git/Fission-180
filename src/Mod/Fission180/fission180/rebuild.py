@@ -463,9 +463,10 @@ def _fitted(mesh):
     from . import insert
 
     try:
-        if mesh.CountFacets > FITTED_TRIANGLES and not _quick(mesh):
+        big = mesh.CountFacets > FITTED_TRIANGLES
+        if big and not _quick(mesh):
             return None
-        solid = insert.solid_from_mesh(mesh, "Prismatic", fit=True)
+        solid = insert.solid_from_mesh(mesh, "Prismatic", fit="only" if big else True)
         if len(solid.Solids) != 1 or not solid.isValid() or not _same_size(solid, mesh):
             return None
         kinds = [f.Surface.TypeId for f in solid.Faces]

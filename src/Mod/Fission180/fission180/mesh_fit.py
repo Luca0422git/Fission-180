@@ -621,16 +621,13 @@ def solid(mesh, tolerance=None, progress=None, organic=False):
     if not convert.closed_two_manifold(facets):
         stats["why"] = "not a closed mesh"
         return None, stats
-    cleaned = None if organic else _cleaned(points, facets, progress, stats)
+    if not organic:
+        scan = beside(lambda progress: _scan(points, facets, progress, stats), progress)
+        if scan is not None:
+            return _sharp(scan, progress, stats), stats
 
     def regions(progress):
-        if cleaned is None:
-            region, models, tol, m = fc.segment(points, facets, tolerance, progress, organic=organic)
-        else:
-            clean, off = cleaned  # (off: how far the scan's points lie off the part, typically)
-            region, models, tol, m = fc.segment(
-                fc.Mesh(clean, facets, None, 0.2 * off), None, 1.4 * off, progress
-            )
+        region, models, tol, m = fc.segment(points, facets, tolerance, progress, organic=organic)
         # the share of the area where nothing flat or round fits
         stats["free_form"] = m.free_form
         if organic:  # the free-form areas left: smooth B-spline patches
@@ -640,11 +637,6 @@ def solid(mesh, tolerance=None, progress=None, organic=False):
         return region, models, tol, m
 
     region, models, tol, m = beside(regions, progress)
-    if cleaned is not None:
-        points = cleaned[0]
-        out = _sharp(m, region, models, tol, progress, stats)
-        if out is not None:
-            return out, stats
     kinds = {}
     for info in models:
         if info is not None:
@@ -704,80 +696,88 @@ def solid(mesh, tolerance=None, progress=None, organic=False):
     return out, stats
 
 
-def _cleaned(points, facets, progress, stats):
-    """(points, noise) of a dense noisy scan with its noise taken out (mesh_denoise_core), or
-    None for a mesh that needs none: 0.05 mm on triangles of 1.2 mm tilts them by 4 degrees and
-    the fitting copes; on 0.3 mm by 15, and fillets broke into pieces."""
+def _scan(points, facets, progress, stats):
+    """A dense noisy scan (mesh_ai_core.is_scan) with its noise taken out (mesh_denoise_core),
+    its big faces and holes found and its narrow rounded edges left sharp (mesh_scan_core):
+    {"mesh", "found" (mesh_fit_core.outline) or None, "why", ...}; None for a mesh that is no
+    scan. Numbers only. 0.05 mm of noise on triangles of 1.2 mm tilts them by 4 degrees and the
+    fitting copes; on 0.3 mm by 15, and fillets broke into pieces."""
     import numpy as np
 
-    from . import mesh_ai_core, mesh_denoise_core, mesh_fit_core as fc
+    from . import mesh_ai_core, mesh_denoise_core, mesh_fit_core as fc, mesh_scan_core
 
-    def numbers(progress):
-        P, F = np.asarray(points, float), np.asarray(facets, int)
-        rough = fc.roughness(P, F)
-        if not mesh_ai_core.is_scan(len(F), rough):
-            return None
-        edge = float(np.median(np.linalg.norm(P[F[:, 1]] - P[F[:, 0]], axis=1)))
-        return mesh_denoise_core.denoised(P, F, _stops(progress, 0.0)), edge, 0.02 * rough * edge
-
-    found = beside(numbers, progress)
-    if found is None:
+    P, F = np.asarray(points, float), np.asarray(facets, int)
+    rough = fc.roughness(P, F)
+    if not mesh_ai_core.is_scan(len(F), rough):
         return None
-    P, edge, off = found
-    stats["noise"] = off
-    log("Convert Mesh: a noisy scan (%.3g mm on triangles of %.3g mm): cleaned first" % (off, edge))
-    return P, off
 
+    def part(start, end):
+        def tell(fraction):
+            if progress is not None:
+                if progress(start + (end - start) * min(max(fraction, 0.0), 1.0)) is False:
+                    raise fc.Cancelled("Convert Mesh was cancelled")
 
-def _stops(progress, at):
-    """tick(...) for the plain numbers: raises Cancelled after Cancel."""
-    from . import mesh_fit_core as fc
+        return tell
 
-    def tick(_fraction=None):
-        if progress is not None and progress(at) is False:
-            raise fc.Cancelled("Convert Mesh was cancelled")
-
-    return tick
-
-
-def _sharp(m, region, models, tol, progress, stats):
-    """The solid of a noisy scan's big faces and holes, its narrow rounded edges left sharp
-    (mesh_scan_core), or None. stats["rounded"]: what the user is told about them."""
-    from . import mesh_fit_core as fc, mesh_scan_core
-
-    def numbers(progress):
-        tick = _stops(progress, 0.85)
-        made = mesh_scan_core.sharpened(m, region, models, tol, tick)
-        if made is None:
-            return None
-        points, region_, models_, info = made
-        tick()
-        flat = fc.Mesh(points, m.F, region_)
-        return points, models_, info, flat, fc.outline(flat, region_, models_, tol)
-
+    edge = float(np.median(np.linalg.norm(P[F[:, 1]] - P[F[:, 0]], axis=1)))
+    off = 0.02 * rough * edge  # (how far the scan's points lie off the part, typically)
+    out = {"found": None, "why": "", "edge": edge, "off": off}
+    P = mesh_denoise_core.denoised(P, F, part(0.0, 0.2))
+    region, models, tol, m = fc.segment(
+        fc.Mesh(P, F, None, 0.2 * off), None, 1.4 * off, part(0.2, 0.7)
+    )
+    out.update(tol=tol, triangles=len(F), free_form=m.free_form)
     try:
-        made = beside(numbers, progress)
+        made = mesh_scan_core.sharpened(m, region, models, tol, part(0.7, 0.85))
         if made is None:
-            log("Convert Mesh: a part of the scan lies on no flat or round face")
-            return None
-        points, models, info, flat, found = made
-        out, _bad, why = _assemble(found, points.tolist(), flat, tol, _volume(flat), progress)
+            out["why"] = "a part of the scan lies on no flat or round face"
+            return out
+        points, region, models, info = made
+        flat = fc.Mesh(points, F, region)
+        # (a triangle folded over where points were moved onto an edge counts against the others
+        # it lies on: what is left is the face's true area)
+        for r, one in enumerate(models):
+            i = np.flatnonzero(region == r)
+            way = one["sense"] * (one["model"].normal(flat.centroid[i]) * flat.normal[i]).sum(axis=1)
+            flat.area[i] *= np.where(way < 0.0, -1.0, 1.0)
+        part(0.85, 0.9)(0.0)
+        out.update(mesh=flat, models=models, info=info, points=list(map(tuple, points.tolist())))
+        out["found"] = fc.outline(flat, region, models, tol)
     except (fc.OutlineError, ValueError, ArithmeticError) as exc:
-        out, why = None, str(exc)
-    if out is None:
+        out["why"] = str(exc)
+    return out
+
+
+def _sharp(scan, progress, stats):
+    """The solid of a scan (_scan's answer), or None. stats["rounded"]: what the user is told
+    about its rounded edges."""
+    log(
+        "Convert Mesh: a noisy scan (%.3g mm on triangles of %.3g mm): cleaned first"
+        % (scan["off"], scan["edge"])
+    )
+    stats.update(noise=scan["off"], tolerance=scan["tol"], free_form=scan["free_form"])
+    out, found, why = None, scan["found"], scan["why"]
+    if found is not None:
+        flat = scan["mesh"]
+        try:
+            out, _bad, why = _assemble(found, scan["points"], flat, scan["tol"], _volume(flat), progress)
+        except ValueError as exc:
+            why = str(exc)
+    if out is None:  # (fitting its narrow rounds too took minutes and ended in triangles)
         log("Convert Mesh: the scan's big faces alone make no solid: %s" % why)
+        stats["why"] = "a noisy scan with areas that are neither flat nor round"
         return None
-    kinds = {}
-    for one in models:
+    kinds, info = {}, scan["info"]
+    for one in scan["models"]:
         kinds[one["kind"]] = kinds.get(one["kind"], 0) + 1
     stats.update(found["stats"])
-    stats.update(regions=len(models), kinds=kinds, tolerance=tol, demoted=0, rounded=info)
+    stats.update(regions=len(scan["models"]), kinds=kinds, demoted=0, rounded=info)
     stats["faces"] = len(out.Faces)
     stats["round_faces"] = sum(1 for f in out.Faces if f.Surface.TypeId != "Part::GeomPlane")
     log(
         "Convert Mesh: a noisy scan of %d triangles -> %d faces (%s)%s"
         % (
-            len(m.F),
+            scan["triangles"],
             stats["faces"],
             ", ".join("%d %s" % (n, k) for k, n in sorted(kinds.items())),
             "" if info["radius"] is None else ", edges rounded by about %.2g mm left sharp" % info["radius"],

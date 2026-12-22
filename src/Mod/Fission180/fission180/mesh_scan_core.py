@@ -66,8 +66,8 @@ def turn(model, X):
 
 
 def simplest(X, N, C, tol, kinds=("plane", "cylinder", "cone", "sphere")):
-    """The first kind of surface that holds the points well (its model), or None. Up to 3 in
-    10 of them may lie off it: a scan's 2 mm hole flares at both rims."""
+    """The first kind of surface that holds the points well (its model), or None. Some of them,
+    3 in 10, may lie off it: a scan's 2 mm hole flares at both rims."""
     for kind in kinds:
         near = np.ones(len(X), bool)
         for _round in range(8):
@@ -79,7 +79,8 @@ def simplest(X, N, C, tol, kinds=("plane", "cylinder", "cone", "sphere")):
             if (new == near).all():
                 break
             near = new
-        if model is None or near.mean() < 0.7:
+        # (a flat face 8 mm high with 1 mm rounds along it: a third of its points turn away)
+        if model is None or near.mean() < (0.6 if kind == "plane" else 0.7):
             continue
         # (a small hole's own noise cannot be cleaned off: its triangles turn too much from one
         # to the next. All the way round a cylinder, points no further off than noise are sure)
@@ -130,6 +131,7 @@ def sharpened(m, region, models, tol, tick=None):
         strong[r] = {"model": model, "sense": _sense(m, model, facets), "kind": model.kind}
     if len(strong) < 2:
         return None
+    _joined(m, label, strong, f, g, tol)
     keep = np.isin(label, sorted(strong))
     label[~keep] = -1
     given = label.copy()
@@ -294,6 +296,37 @@ def rounds(m, label, models, f, g, a, b, least):
         if left <= 0:
             break
     return radius, total
+
+
+def _joined(m, label, strong, f, g, tol):
+    """Neighbouring pieces of one surface made one (label and strong are changed): a bore found
+    as two halves would keep a jagged line between them."""
+    apart = label[f] != label[g]
+    pairs = np.unique(np.sort(np.column_stack([label[f[apart]], label[g[apart]]]), axis=1), axis=0)
+    into = {r: r for r in strong}
+    for r, q in pairs.tolist():
+        if r not in into or q not in into:
+            continue
+        while into[r] != r:
+            r = into[r]
+        while into[q] != q:
+            q = into[q]
+        if r == q or strong[r]["kind"] != strong[q]["kind"] or strong[r]["sense"] != strong[q]["sense"]:
+            continue
+        kind = strong[r]["kind"]
+        both = np.flatnonzero((label == r) | (label == q))
+        X = _points(m, both)
+        if np.mean(np.abs(strong[r]["model"].distance(X)) <= 4.0 * tol) < 0.9 and np.mean(
+            np.abs(strong[q]["model"].distance(X)) <= 4.0 * tol
+        ) < 0.9:
+            continue  # (nowhere near one surface)
+        model = fc.fit(kind, X, m.normal[both], m.centroid[both])
+        if model is None or np.mean(np.abs(model.distance(X)) <= tol) < 0.95:
+            continue
+        strong[r] = {"model": model, "sense": _sense(m, model, both), "kind": kind}
+        label[label == q] = r
+        into[q] = r
+        del strong[q]
 
 
 def _given(m, given, strong, f, g, limit):
