@@ -619,7 +619,7 @@ def outline_wires(solid, thickness):
     grows, shrinks = more.cut(plate).Area > 1e-6, plate.cut(more).Area > 1e-6
     outline = top.OuterWire
     if grows:
-        whole = plate.fuse(more).removeSplitter()
+        whole = merge_faces.refined(plate.fuse(more))
         if len(whole.Faces) != 1:
             return outline, [], []
         outline = whole.Faces[0].OuterWire

@@ -1023,7 +1023,7 @@ def _with_far_side(solid, wall, plate, notches, n, T):
                 out = out.fuse(facing(piece, plane_normal(plate)))
     if out is plate:
         return plate
-    out = out.removeSplitter()
+    out = merge_faces.refined(out)
     return out.Faces[0] if len(out.Faces) == 1 else plate
 
 
