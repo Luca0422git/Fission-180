@@ -83,6 +83,17 @@ def refusal(part):
     except Exception:
         pass
     try:
+        from . import design_insert
+
+        linked = design_insert.linked_around(part)
+        if linked is not None and linked is not part:
+            return (
+                "%s is part of %s, which is linked to another design: move %s as a whole, or "
+                "open that design to move it there." % (part.Label, linked.Label, linked.Label)
+            )
+    except Exception:
+        pass
+    try:
         from . import instances
 
         around = instances.instance_around(part)
