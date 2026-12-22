@@ -849,9 +849,11 @@ class Layout:
             while g not in seen:
                 seen.add(g)
                 loop.append(g)
-                g = _next(g)
+                g, passed = _next(g), 1
                 while not cut[g]:
-                    g = _next(int(q.twin[g]))
+                    g, passed = _next(int(q.twin[g])), passed + 1
+                if passed != 2:  # (two faces on this side: the outline runs straight on)
+                    self.stop[q.faces.ravel()[g]] = True
             if loop:
                 out.append(loop)
         return out
