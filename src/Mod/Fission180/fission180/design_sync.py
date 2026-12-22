@@ -1,0 +1,714 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""What a design holds copied into another one to be changed there, and only the changes put
+back (Edit In Place: design_insert.py; no Qt).
+
+`copy_in` brings the whole design in (its components, bodies, every step, sketches and
+parameters, tied to each other as they are there) and says which copy stands for which object.
+`snapshot` remembers what every property of a copy and of its original says, as short digests.
+`put_back` then writes what differs into the originals themselves: they keep their names, so
+what was never copied (a joint, a drawing, a manufacturing setup) stays tied to them. Steps
+added here are copied over, steps deleted here go. What was changed in the other design
+meanwhile stays, unless the same value was changed here too.
+
+A step that uses something of the design around it (Fusion's assembly context: an edge of the
+neighbour projected into the part) cannot take that along: the other design gets a fixed, hidden
+copy of what was used, where it stood.
+
+`put_back` ends by comparing every body with the one here: a difference is a RuntimeError, and
+the caller leaves the other design's file as it was.
+"""
+
+import hashlib
+import io
+import json
+import re
+import zipfile
+
+import FreeCAD as App
+
+from . import bodies, components, log
+
+ORIGIN_TYPES = ("App::Origin", "App::Line", "App::Plane", "App::Point")
+CONTEXT = "InPlaceContext"  # timeline_ops.ROLE of the fixed copy of something outside
+# worked out by FreeCAD, or taken care of by other means here
+COMPUTED = {
+    "Shape",
+    "AddSubShape",
+    "InternalShape",
+    "PreviewShape",
+    "SuppressedShape",
+    "Exports",
+    "FullyConstrained",
+    "ExpressionEngine",
+    "Proxy",
+    "Fission180Rank",
+    "AttacherEngine",  # (copying changes it, attaching works it out)
+    "_ElementMapVersion",
+    "_ExternalGeoVersion",
+}
+# a sketch's curves, constraints and projected edges only make sense together
+SKETCH = ("ExternalGeometry", "ExternalTypes", "ExternalGeo", "Geometry", "Constraints")
+# what Fission 180 notes as text names objects under these keys
+NAME_KEYS = set(
+    "body copy_of created_body curves feature helpers joint obj object of part path profiles "
+    "ref refs screw source step target".split()
+)
+NAME_PROPS = {components.OWNER}  # the whole text is an object's name
+
+
+# -- names, from one design to the other ---------------------------------------------------------
+def _in_json(value, names, named=False):
+    if isinstance(value, str):
+        return names.get(value, value) if named else value
+    if isinstance(value, list):
+        return [_in_json(v, names, named) for v in value]
+    if isinstance(value, dict):
+        return {k: _in_json(v, names, named or k in NAME_KEYS) for k, v in value.items()}
+    return value
+
+
+def rename_text(prop, text, names):
+    """The text of a property with the objects it names by their names in the other design."""
+    if prop in NAME_PROPS:
+        return names.get(text, text)
+    if text[:1] not in ("[", "{") or not names:
+        return text
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return text
+    new = _in_json(data, names)
+    return text if new == data else json.dumps(new, sort_keys=True)
+
+
+def rename_sub(sub, names):
+    """'Body001.Pad001.Face3' -> 'Body.Pad.Face3'."""
+    if "." not in sub:
+        return sub
+    return ".".join(names.get(part, part) for part in sub.split("."))
+
+
+def rename_formula(expr, names, labels):
+    """A formula with the objects in it by their names (and <<labels>>) in the other design."""
+    expr = re.sub(r"<<(.*?)>>", lambda m: "<<%s>>" % labels.get(m.group(1), m.group(1)), expr)
+    return re.sub(
+        r"(?<![\w.<#])([A-Za-z_]\w*)(?=\.)", lambda m: names.get(m.group(1), m.group(1)), expr
+    )
+
+
+def _renamed_xml(blob, names):
+    """A dumped property with the object names in its references changed (a sketch's projected
+    edges: ref="Pad001.Face6")."""
+    source = zipfile.ZipFile(io.BytesIO(bytes(blob)))
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as target:
+        for name in source.namelist():
+            data = source.read(name)
+            if name == "Persistence.xml":
+                text = re.sub(
+                    r'\b([Rr]ef)="([A-Za-z_]\w*)(?=\.)',
+                    lambda m: '%s="%s' % (m.group(1), names.get(m.group(2), m.group(2))),
+                    data.decode("utf-8"),
+                )
+                data = text.encode("utf-8")
+            target.writestr(name, data)
+    return out.getvalue()
+
+
+# -- reading a property ----------------------------------------------------------------------------
+def _is_link(kind):
+    return "Link" in kind and "Placement" not in kind
+
+
+def _plain_shape(obj):
+    """True for an object that is only a shape (an imported part's base)."""
+    return obj.TypeId == "Part::Feature"
+
+
+def _kept(obj, prop):
+    """True for a property that says how the object is made (not one FreeCAD works out)."""
+    if prop == "ExpressionEngine" or (prop == "Shape" and _plain_shape(obj)):
+        return True
+    return prop not in COMPUTED and "Transient" not in obj.getTypeOfProperty(prop)
+
+
+def _shape_says(shape):
+    if shape.isNull():
+        return "none"
+    return "%d %d %.6g %.6g %.6g" % (
+        len(shape.Faces),
+        len(shape.Edges),
+        shape.Volume,
+        shape.Area,
+        shape.BoundBox.DiagonalLength,
+    )
+
+
+def _link_says(value, names):
+    if value is None:
+        return "-"
+    if isinstance(value, str):
+        return rename_sub(value, names)
+    if isinstance(value, (list, tuple)):
+        return "[%s]" % ",".join(_link_says(v, names) for v in value)
+    name = getattr(value, "Name", None)
+    return names.get(name, name) if name else repr(value)
+
+
+def _says(obj, prop, names, labels):
+    """What a property says, as text: the same for a copy (`names`: its objects' names in the
+    other design) and for its original (`names` empty)."""
+    if prop == "Shape":
+        return _shape_says(obj.Shape)
+    if prop == "ExpressionEngine":
+        rows = [(p.lstrip("."), rename_formula(e, names, labels)) for p, e in obj.ExpressionEngine]
+        return repr(sorted(rows))
+    kind = obj.getTypeIdOfProperty(prop)
+    if _is_link(kind):
+        return _link_says(getattr(obj, prop), names)
+    value = getattr(obj, prop, None)
+    if isinstance(value, str):
+        return rename_text(prop, value, names)
+    if isinstance(value, (bool, int)):
+        return repr(value)
+    if isinstance(value, float):
+        return "%.10g" % value
+    if hasattr(value, "UserString") and hasattr(value, "Value"):
+        return "%.10g" % value.Value
+    if isinstance(value, App.Placement):
+        # (rounded: an attached sketch's place is worked out again, 1e-17 beside)
+        return " ".join("%.7f" % (0.0 + round(v, 7)) for v in value.toMatrix().A)
+    if kind == "App::PropertyMap":
+        return repr(sorted((k, rename_text(prop, v, names)) for k, v in value.items()))
+    if kind == "App::PropertyStringList":
+        return repr([rename_text(prop, v, names) for v in value])
+    blob = obj.dumpPropertyContent(prop, Compression=0)
+    if names:
+        blob = _renamed_xml(blob, names)
+    with zipfile.ZipFile(io.BytesIO(bytes(blob))) as archive:
+        return "".join(
+            archive.read(n).decode("utf-8", "replace") for n in sorted(archive.namelist())
+        )
+
+
+def _digest(text):
+    return hashlib.blake2b(text.encode("utf-8", "replace"), digest_size=5).hexdigest()
+
+
+def read(obj, names, labels):
+    """{property: digest} of what an object is made of."""
+    found = {}
+    if obj.TypeId in ORIGIN_TYPES:
+        return found
+    for prop in obj.PropertiesList:
+        try:
+            if _kept(obj, prop):
+                found[prop] = _digest(_says(obj, prop, names, labels))
+        except Exception:
+            continue
+    return found
+
+
+# -- bringing a design in --------------------------------------------------------------------------
+def _loose(other):
+    """What stands beside the components and bodies: sketches, planes, meshes... of the design
+    itself, and its parameters. (Joints, drawings, studies stay there: they are tied to what
+    is put back.)"""
+    from . import joints, parameters, timeline_ops
+
+    found = []
+    for obj, body in timeline_ops.steps(other):
+        if body is not None or components.is_component(obj) or bodies.is_body(obj):
+            continue
+        if joints.is_assembly_piece(obj) or obj.getParentGeoFeatureGroup() is not None:
+            continue
+        if obj.TypeId.startswith(("Assembly::", "TechDraw::", "App::DocumentObjectGroup")):
+            continue
+        found.append(obj)
+    holder = other.getObject(parameters.core.CONTAINER)
+    if holder is not None:
+        found.append(holder)
+    return found
+
+
+def copy_in(other, component):
+    """Everything the design `other` is made of copied into `component` (another design's),
+    tied together as it is there and standing where it stands there. Returns
+    {copy's name: original's name}."""
+    from . import design_insert
+
+    doc = component.Document
+    tops = design_insert.top_level(other) + _loose(other)
+    sources = App.getDependentObjects(tops, 1)
+    copies = doc.copyObject(tops, True, True)
+    if [s.TypeId for s in sources] != [c.TypeId for c in copies]:
+        raise RuntimeError("its steps could not all be copied")
+    names = {c.Name: s.Name for s, c in zip(sources, copies)}
+    back = {s: c for c, s in names.items()}
+    for source, copied in zip(sources, copies):
+        if copied.TypeId in ORIGIN_TYPES:
+            continue
+        for prop in copied.PropertiesList:  # names noted as text: the copies' now
+            if copied.getTypeIdOfProperty(prop) == "App::PropertyString" and prop != "Label":
+                text = getattr(copied, prop)
+                new = rename_text(prop, text, back) if text else text
+                if new != text:
+                    setattr(copied, prop, new)
+        if components.is_component(copied) or bodies.is_body(copied):
+            if copied.Label != source.Label:
+                copied.Label = source.Label  # (Body1 in every component, as in Fusion)
+        outer = copied.getParentGeoFeatureGroup()
+        if outer is None or outer.Name not in names:
+            if outer is not None and outer is not component:
+                outer.removeObject(copied)
+            if outer is not component:
+                component.addObject(copied)
+    _same_order(sources, copies, other)
+    return names
+
+
+def _same_order(sources, copies, other):
+    """The copies come in the timeline as their originals do there (FreeCAD copies what is used
+    first: the order of the steps of several bodies was lost)."""
+    from . import timeline_ops
+
+    twin = {s.Name: c for s, c in zip(sources, copies)}
+    order = [twin[n] for n in timeline_ops.step_order(other) if n in twin]
+    for obj, key in zip(order, sorted(o.ID for o in order)):
+        if timeline_ops.RANK in obj.PropertiesList or obj.ID != key:
+            bodies.add_prop(obj, "App::PropertyFloat", timeline_ops.RANK, "Fission180")
+            setattr(obj, timeline_ops.RANK, float(key))
+
+
+def labels(doc, other, names):
+    """{a copy's label: its original's}, for the formulas that say <<label>>."""
+    found = {}
+    for name, source in names.items():
+        here, there = doc.getObject(name), other.getObject(source)
+        if here is not None and there is not None:
+            found[here.Label] = there.Label
+    return found
+
+
+def snapshot(doc, other, names):
+    """What every copy and its original say now: {original's name: {property: [here, there]}}
+    (one digest when both say the same)."""
+    said = labels(doc, other, names)
+    base = {}
+    for name, source in names.items():
+        here, there = doc.getObject(name), other.getObject(source)
+        if here is None or there is None or here.TypeId in ORIGIN_TYPES:
+            continue
+        mine, theirs = read(here, names, said), read(there, {}, {})
+        base[source] = {
+            p: d if theirs.get(p) == d else [d, theirs.get(p, "")] for p, d in mine.items()
+        }
+    return base
+
+
+def _then(base, source, prop, side):
+    value = base.get(source, {}).get(prop, "")
+    return value if isinstance(value, str) else value[side]
+
+
+# -- what is in the component now ------------------------------------------------------------------
+def _origin_names(obj):
+    origin = getattr(obj, "Origin", None)
+    if origin is None:
+        return set()
+    return {origin.Name} | {o.Name for o in origin.OriginFeatures}
+
+
+def inside(component):
+    """{name: object} of everything in `component` but its linked copies and its own origin."""
+    from . import design_insert
+
+    skip = _origin_names(component)
+    for feature in design_insert.copy_features(component):
+        body = design_insert.copy_body(feature)
+        skip.add(feature.Name)
+        if body is not None:
+            skip |= {body.Name} | _origin_names(body) | {o.Name for o in body.Group}
+    found, todo = {}, list(component.Group)
+    while todo:
+        obj = todo.pop()
+        if obj is None or obj.Name in found or obj.Name in skip:
+            continue
+        found[obj.Name] = obj
+        todo += list(getattr(obj, "Group", None) or [])
+        todo += list(getattr(obj, "OriginFeatures", None) or [])
+        if getattr(obj, "Origin", None) is not None:
+            todo.append(obj.Origin)
+    # what a command left beside the tree and only these use (a base shape)
+    todo = list(found.values())
+    while todo:
+        for used in todo.pop().OutList:
+            if used is None or used.Name in found or used.Name in skip:
+                continue
+            if _beside(used, found, component):
+                found[used.Name] = used
+                todo.append(used)
+    return found
+
+
+def _beside(obj, found, component):
+    from . import timeline_ops
+
+    if obj is component or obj.Document is not component.Document:
+        return False
+    if obj.TypeId == "App::VarSet" or obj.TypeId in ORIGIN_TYPES:
+        return False
+    if components.is_component(obj) or bodies.is_body(obj) or timeline_ops._is_step(obj):
+        return False
+    if obj.getParentGeoFeatureGroup() is not None:
+        return False
+    return all(user.Name in found or user is component for user in obj.InList)
+
+
+def changed(component, names, base):
+    """True when something in `component` is not as it was copied in."""
+    doc = component.Document
+    mine = inside(component)
+    if any(doc.getObject(n) is None for n in names):
+        return True
+    if any(n not in names for n, o in mine.items() if o.TypeId not in ORIGIN_TYPES):
+        return True
+    for name, source in names.items():
+        here = doc.getObject(name)
+        now = read(here, names, base.get("", {}))
+        if any(d != _then(base, source, p, 0) for p, d in now.items()):
+            return True
+    return False
+
+
+# -- putting the changes back ------------------------------------------------------------------------
+class _Writer:
+    def __init__(self, component, other, names, base, ours):
+        self.component = component
+        self.doc = component.Document
+        self.other = other
+        self.names = dict(names)
+        self.base = base
+        self.ours = ours  # the file is as this design last left it: nobody else changed it
+        self.mine = inside(component)
+        self.new = {}  # the name of what was made here -> its copy there
+        self.both = []  # (label, property) changed here and there
+        self.theirs = False  # something was changed there meanwhile
+        self.contexts = {}
+
+    def there(self, obj):
+        name = self.names.get(obj.Name)
+        return self.other.getObject(name) if name else None
+
+    # -- objects ------------------------------------------------------------------------------
+    def bring_new(self):
+        """The steps, sketches, bodies... made here, copied into the other design."""
+        added = [o for n, o in self.mine.items() if n not in self.names]
+        self._parameters_used()
+        if not added:
+            return
+        order = {o.Name: i for i, o in enumerate(App.getDependentObjects(added, 1))}
+        added.sort(key=lambda o: order.get(o.Name, 0))
+        for source in added:  # (one by one: what each is tied to is written after)
+            copied = self.other.copyObject([source], False, True)[0]
+            self.names[source.Name] = copied.Name
+            self.new[source.Name] = copied
+
+    def _parameters_used(self):
+        """A parameter of the design around that a formula here names: the other design gets
+        one with the same name and value (its own when it has that name)."""
+        from . import parameters
+
+        holder = self.doc.getObject(parameters.core.CONTAINER)
+        if holder is None or holder.Name in self.names or holder.Name in self.mine:
+            return
+        wanted = re.compile(
+            r"(?<![\w.])(?:<<%s>>|%s)\.(\w+)" % (re.escape(holder.Label), holder.Name)
+        )
+        props = []
+        for obj in self.mine.values():
+            for _path, expr in obj.ExpressionEngine:
+                props += [p for p in wanted.findall(expr) if p in holder.PropertiesList]
+        for prop in dict.fromkeys(props):
+            theirs = self.other.getObject(parameters.core.CONTAINER)
+            if theirs is None or prop not in theirs.PropertiesList:
+                name = parameters.core.display_name(prop)
+                value = getattr(holder, prop)
+                unit = parameters.unit_of_parameter(self.doc, name)
+                text = getattr(value, "UserString", None) or repr(value)
+                parameters.add_user(self.other, name, unit, text)
+                log("Edit In Place: the parameter %s goes along" % name)
+        if props:
+            self.names[holder.Name] = parameters.core.CONTAINER
+
+    def target(self, user, obj, sub=""):
+        """What stands for `obj` (used by `user`) in the other design, and `sub` there."""
+        if obj is None:
+            return None, sub
+        if obj.Document is not self.doc:
+            return obj, sub  # another design (a linked part inside this one): the same there
+        found = self.there(obj)
+        if found is not None:
+            return found, rename_sub(sub, self.names)
+        if obj.Name in _origin_names(self.component):
+            return self._root_origin(obj), sub
+        if obj is self.component:
+            return None, sub
+        if components.is_reference(user):
+            return None, ""  # (its copy stays as it is: components.ReferenceCopy)
+        return self._context(obj, sub)
+
+    def _root_origin(self, obj):
+        """The inserted component's own origin is the other design's."""
+        for body in self.other.Objects:
+            if bodies.is_body(body) and body.getParentGeoFeatureGroup() is None:
+                for feature in body.Origin.OriginFeatures:
+                    if getattr(feature, "Role", "") == getattr(obj, "Role", None):
+                        return feature
+        return None
+
+    def _context(self, obj, sub):
+        """A fixed copy, where it stands, of something of the design around."""
+        import Part
+
+        used, element = obj, sub
+        while "." in element:
+            first, rest = element.split(".", 1)
+            inner = self.doc.getObject(first)
+            if inner is None:
+                break
+            used, element = inner, rest
+        if used.Name in self.contexts:
+            return self.contexts[used.Name], element
+        if used.TypeId == "App::Plane":
+            shape = Part.makePlane(200, 200, App.Vector(-100, -100, 0))
+        else:
+            shape = used.Shape.copy()
+            shape.Placement = App.Placement()
+        made = self.other.addObject("Part::Feature", "Context")
+        made.Shape = shape
+        made.Placement = (
+            self.component.getGlobalPlacement().inverse().multiply(used.getGlobalPlacement())
+        )
+        made.Label = "%s (as it was in %s)" % (used.Label, self.doc.Label)
+        bodies.add_prop(made, "App::PropertyString", "Fission180Role", "Base")
+        made.Fission180Role = CONTEXT
+        bodies.hide_from_timeline(made)
+        made.Visibility = False
+        self.contexts[used.Name] = made
+        log("Edit In Place: %s goes along as a fixed copy" % used.Label)
+        return made, element
+
+    # -- properties -----------------------------------------------------------------------------
+    def _linked(self, user, value):
+        """A link's value for the other design."""
+        if value is None or isinstance(value, str):
+            return value
+        if hasattr(value, "TypeId"):
+            return self.target(user, value)[0]
+        if isinstance(value, tuple) and value and hasattr(value[0], "TypeId"):
+            subs = value[1] if len(value) > 1 else ()
+            if isinstance(subs, str):
+                to, sub = self.target(user, value[0], subs)
+                return None if to is None else (to, sub)
+            to, out = None, []
+            for sub in subs or ("",):
+                to, new = self.target(user, value[0], sub)
+                out.append(new)
+            return None if to is None else (to, out if subs else [])
+        if isinstance(value, (list, tuple)):
+            made = [self._linked(user, v) for v in value]
+            return [m for m in made if m is not None]
+        return value
+
+    def write(self, here, there, prop):
+        """One property of `here` into its original (or its new copy) `there`."""
+        kind = here.getTypeIdOfProperty(prop)
+        if prop not in there.PropertiesList:
+            there.addProperty(
+                kind, prop, here.getGroupOfProperty(prop), here.getDocumentationOfProperty(prop)
+            )
+            there.setPropertyStatus(prop, here.getPropertyStatus(prop))
+        value = getattr(here, prop, None)
+        if prop == "Shape":
+            there.Shape = here.Shape.copy()
+        elif _is_link(kind):
+            setattr(there, prop, self._linked(here, value))
+        elif isinstance(value, str):
+            setattr(there, prop, rename_text(prop, value, self.names))
+        elif kind == "App::PropertyStringList":
+            setattr(there, prop, [rename_text(prop, v, self.names) for v in value])
+        elif kind == "App::PropertyMap":
+            setattr(there, prop, {k: rename_text(prop, v, self.names) for k, v in value.items()})
+        elif prop == "Placement" or isinstance(value, (bool, int, float)):
+            setattr(there, prop, value)
+        else:
+            blob = here.dumpPropertyContent(prop)
+            if prop in SKETCH:
+                blob = _renamed_xml(blob, self.names)
+            there.restorePropertyContent(prop, bytes(blob))
+
+    def write_formulas(self, here, there):
+        said = labels(self.doc, self.other, self.names)
+        wanted = {p: rename_formula(e, self.names, said) for p, e in here.ExpressionEngine}
+        for path, _expr in there.ExpressionEngine:
+            if path not in wanted:
+                there.setExpression(path, None)
+        have = dict(there.ExpressionEngine)
+        for path, expr in wanted.items():
+            if have.get(path) != expr:
+                there.setExpression(path, expr)
+
+    def differing(self, here, there, new):
+        """(the properties of `here` that go into `there`, those `there` has too many)."""
+        now = read(here, self.names, labels(self.doc, self.other, self.names))
+        have = read(there, {}, {})
+        found = [p for p, digest in now.items() if digest != have.get(p)]
+        if new:
+            return [p for p in found if p != "Visibility"], []
+        source, wanted = there.Name, []
+        for prop in found:
+            here_too = now[prop] != _then(self.base, source, prop, 0)
+            there_too = have.get(prop, "") != _then(self.base, source, prop, 1)
+            if there_too and not self.ours:
+                self.theirs = True
+                if here_too:
+                    self.both.append((there.Label, prop))
+            if here_too or (there_too and self.ours):
+                wanted.append(prop)
+        then = self.base.get(source, {})
+        gone = [p for p in then if p not in now and p in there.PropertiesList]
+        return wanted, gone
+
+    def write_object(self, here, there):
+        """What was changed in `here`, into `there`. True when something was."""
+        found, gone = self.differing(here, there, here.Name in self.new)
+        for prop in gone:
+            there.setExpression(prop, None)
+            there.removeProperty(prop)
+        if "Group" in found:
+            found.remove("Group")  # (write_groups)
+        if not found:
+            return bool(gone)
+        sketch = [p for p in SKETCH if p in here.PropertiesList and any(q in found for q in SKETCH)]
+        if sketch:
+            for path, _expr in there.ExpressionEngine:
+                there.setExpression(path, None)
+            there.Constraints = []
+            found = [p for p in found if p not in SKETCH and p != "ExpressionEngine"]
+            found += ["ExpressionEngine"]
+        for prop in sorted(found, key=lambda p: not _is_link(here.getTypeIdOfProperty(p))):
+            if prop != "ExpressionEngine":
+                self.write(here, there, prop)
+        for prop in sketch:
+            self.write(here, there, prop)
+        if "ExpressionEngine" in found:
+            self.write_formulas(here, there)
+        return True
+
+    def write_groups(self):
+        """What is in which body and component, first: a step is worked out in its body."""
+        known = set(self.names.values())
+        gone = {s for n, s in self.names.items() if self.doc.getObject(n) is None}
+        for name, obj in self.mine.items():
+            there = self.there(obj)
+            if there is None or "Group" not in obj.PropertiesList or obj.TypeId in ORIGIN_TYPES:
+                continue
+            wanted = [self.there(o) for o in obj.Group]
+            wanted = [o for o in wanted if o is not None]
+            if name not in self.new:  # what this design never had, or lost: kept for now
+                wanted += [o for o in there.Group if o.Name not in known or o.Name in gone]
+            if [o.Name for o in there.Group] != [o.Name for o in wanted]:
+                there.Group = wanted
+
+    def remove_gone(self):
+        """What was deleted here goes there (with what is tied to it, as Delete there)."""
+        for name, source in list(self.names.items()):
+            obj = self.other.getObject(source)
+            if self.doc.getObject(name) is not None or obj is None:
+                continue
+            if obj.TypeId in ORIGIN_TYPES:
+                continue
+            if bodies.is_body(obj):
+                bodies.remove_body(obj)
+            elif components.is_component(obj):
+                components.remove(self.other, obj)
+            else:
+                self.other.removeObject(source)
+
+    def order(self):
+        """A step made (or moved) between others stands between the same ones there."""
+        from . import timeline_ops
+
+        steps = [self.names.get(n) for n in timeline_ops.step_order(self.doc) if n in self.mine]
+        steps = [n for n in steps if n and self.other.getObject(n) is not None]
+        for name, before in reversed(list(zip(steps, steps[1:]))):
+            order = timeline_ops.step_order(self.other)
+            if name in order and before in order and order.index(name) > order.index(before):
+                timeline_ops.rank_before(self.other, self.other.getObject(name), before)
+
+
+def _bad(doc):
+    return {o.Name for o in doc.Objects if not o.isValid()}
+
+
+def same_shape(a, b):
+    """Two bodies' shapes are the same (size, place and number of faces)."""
+    if a.isNull() or b.isNull():
+        return a.isNull() == b.isNull()
+    return (
+        abs(a.Volume - b.Volume) <= 1e-6 * max(1.0, abs(b.Volume))
+        and abs(a.Area - b.Area) <= 1e-6 * max(1.0, b.Area)
+        and (a.BoundBox.Center - b.BoundBox.Center).Length
+        <= 1e-5 * max(1.0, b.BoundBox.DiagonalLength)
+        and len(a.Faces) == len(b.Faces)
+    )
+
+
+def put_back(component, other, names, base, ours):
+    """What was changed in `component` since `snapshot` written into the design `other` (open,
+    not saved here). `ours`: its file is as this design left it (else what was changed there
+    meanwhile stays). Returns (names, both): the copies' names -> the originals' names now, and
+    what was changed on both sides [(label, property)]: the values here were taken.
+    RuntimeError when the result there is not what it is here."""
+    from . import timeline_ops
+
+    writer = _Writer(component, other, names, base, ours)
+    timeline_ops.forget(other.Name)
+    timeline_ops.remember_references(other)
+    bad_before = _bad(other)
+    writer.bring_new()
+    writer.write_groups()
+    order = [
+        o
+        for o in App.getDependentObjects(list(writer.mine.values()), 1)
+        if o.Name in writer.mine and o.TypeId not in ORIGIN_TYPES and writer.there(o) is not None
+    ]
+    for attempt in range(2):
+        for here in order:
+            there = writer.there(here)
+            # (one after the other, each worked out before the next: an edge is taken by its
+            # number on the step before it as that step is now)
+            if writer.write_object(here, there) or "Touched" in there.State:
+                there.recompute()
+        if attempt == 0:
+            writer.remove_gone()
+            writer.order()
+        timeline_ops.recompute(other)
+        wrong = [
+            o.Label
+            for o in order
+            if bodies.is_body(o) and not same_shape(o.Shape, writer.there(o).Shape)
+        ]
+        if writer.theirs or not wrong:
+            break
+    here_bad = {writer.names.get(n) for n in _bad(component.Document)}
+    bad = [other.getObject(n).Label for n in sorted(_bad(other) - bad_before - here_bad)]
+    if bad or (wrong and not writer.theirs):
+        raise RuntimeError("%s did not come out the same there" % ", ".join(bad or wrong))
+    kept = {
+        n: s
+        for n, s in writer.names.items()
+        if n in writer.mine and other.getObject(s) is not None
+    }
+    return kept, writer.both
