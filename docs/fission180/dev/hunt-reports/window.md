@@ -4,8 +4,9 @@
 
 1. (done) `form_ui.py`: Create Form, the FORM tab, Finish / Cancel Form, undo inside, the registry's dialog
 2. (done) `form_view.py`, `form_look.py`, `form_mouse.py`, `form_pick.py`, all icons, the right-click ring
-3. (next) `form_edit_ui.py` (Edit Form), then picks outside the form (`form_outside.py`: curves, planes, faces)
-4. browser folder, tooltips, Light and Neon, speed with 100 / 500 / 2,000 faces, scenarios of the four bodies
+3. (done) `form_edit.py` / `form_edit_ui.py`: Edit Form; `form_outside.py`: curves, planes, axes, faces and bodies
+4. (next) arrows for `Option(handle="arrow")`, browser folder, tooltips, Light and Neon, stress, components
+5. the scenarios of the four bodies (mouse, bottle, chair, knob) once C's and D's entries are here
 
 ## For A, C and D: how tools plug in
 
@@ -18,8 +19,12 @@ A click scenario starts from `Fission180Tests/gui/form_steps.py` (where a point,
 `gui/scenarios/form_first.py` shows how. Your tool's icon and ribbon entry are there already: it lights up as
 soon as `TOOLS` has its key.
 
-## For A: what the workspace asks of `form.py`
+New since the first push:
 
-`form_draft.steps()` takes `form.py` as soon as it has `make` and `together`; until then `form_standin.py`, whose
-first comment says what the four functions do (`make`, `together`, `cage_of`, `is_form`). `Fission180Type` is
-"Form". The stand-in hides the visit's other steps from the timeline as `ExtrudeFollower`s of the first (`Source`).
+- `Need("curves")` gives `form_tools.Outside`: `points`, `corners`, `closed` go straight into `form_create.Line`;
+  `frame` (3 x 4: origin, X, Y, Z) for planes, axes, flat faces and a curve's sketch. `chain=True / False / "the
+  option's name"` is Fusion's Chain Selection. The origin's planes and axes show by themselves while a box waits.
+- Symmetry: a `Tool` with one selection box is run through `form_symmetry.apply` by the registry itself; say
+  `symmetric=False` when `run` sees to it (all SYMMETRY tools), `symmetric=True` with several boxes when it
+  may; `vectors` / `places` / `matrices` name the options that turn along.
+- `most=2` on a need: the next box waits as soon as two are picked.

@@ -110,6 +110,32 @@ class Session:
         self.show(self.shown if self.shown is not self.visit else None)
         log("Form: better performance %s" % ("on" if on else "off"))
 
+    def fit(self, faces=None):
+        """These faces (or all that is shown) fill the view."""
+        cage = self.cage if faces is None else ft.part(self.cage, faces)[0]
+        look = form_look.Look(cage, self.view.mode, quick=True)
+        box = look.box()
+        if box is None:
+            return
+        from pivy import coin
+
+        low, high = box
+        found = App.BoundBox()
+        for x in (low[0], high[0]):
+            for y in (low[1], high[1]):
+                for z in (low[2], high[2]):
+                    found.add(self.placement.multVec(App.Vector(float(x), float(y), float(z))))
+        cube, at, root = coin.SoCube(), coin.SoTranslation(), coin.SoSeparator()
+        cube.width, cube.height, cube.depth = (max(v, 1e-3) for v in
+                                               (found.XLength, found.YLength, found.ZLength))  # fmt: skip
+        at.translation.setValue(*found.Center)
+        root.ref()
+        root.addChild(at)
+        root.addChild(cube)
+        self.view3d.getCameraNode().viewAll(root, self.view3d.getViewer().getSoRenderManager()
+                                            .getViewportRegion())  # fmt: skip
+        root.unref()
+
     # -- the picks --------------------------------------------------------------------------
     def kinds(self):
         return self.panel.kinds() if self.panel is not None else KINDS
@@ -485,11 +511,15 @@ class ToolPanel(taskui.Panel):
         self.active = name
         for key, field in self.fields.items():
             field.set_active(key == name)
+        if self.outside is not None:
+            self.outside.offer()
         self._show_picks()
 
     def clear_field(self, name):
         self.boxes[name] = nothing()
         self.activate(name)
+        if self.outside is not None:
+            self.outside.show()
         self.schedule()
 
     def picked(self, found, add, whole=False):
@@ -506,7 +536,7 @@ class ToolPanel(taskui.Panel):
                 now[kind] = now[kind][-need.most:]
         self.boxes[need.name] = now
         self._begin()
-        if need.most is not None and need.full(now):
+        if need.most is not None and sum(len(now[k]) for k in need.kinds) >= need.most:
             waiting = self.tool.waiting(self.boxes)
             if waiting is not None:
                 self.activate(waiting.name)
@@ -520,7 +550,10 @@ class ToolPanel(taskui.Panel):
                 some = self.boxes[need.name][kind]
                 if some:
                     word = kind if len(some) != 1 else "body" if kind == "bodies" else kind[:-1]
+                    word = {"axis": "axes", "plane": "planes"}.get(word, word) if len(some) != 1 else word
                     parts.append("%d %s" % (len(some), word))
+                    if kind not in ft.OWN_KINDS and len(some) == 1:
+                        parts[-1] = some[0].label
             self.fields[need.name].set_text(", ".join(parts))
         self.session.base.pick(self.picks())
         self.session.redraw()
