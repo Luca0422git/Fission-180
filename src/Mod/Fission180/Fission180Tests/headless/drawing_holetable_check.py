@@ -21,7 +21,8 @@ import tempfile
 import FreeCAD as App
 
 from Fission180Tests.headless import drawing_holenote_check as notes
-from fission180 import drawing, drawing_annot, drawing_core, drawing_holetable, hole
+from Fission180Tests.headless.drawing_workshop_check import _Ai
+from fission180 import drawing, drawing_annot, drawing_core, drawing_holenote, drawing_holetable, hole
 
 _count = [0]
 DIA, DEPTH, CBORE = "\u2300", "\u21a7", "\u2334"
@@ -47,6 +48,48 @@ def _corner_anchor(view):
             if abs(p[0] - u) < 1e-3 and abs(p[1] - v) < 1e-3:
                 return drawing_annot.make_anchor(view, name, p)
     return None
+
+
+def _covered():
+    """4 A plate 60 x 40 x 10 with a tapped blind hole from its top, made 15 thick over a sketch
+    that stays where it is: the Top view shows no hole, so its centre mark, its thread circle, its
+    tag, its row and its note go; 10 thick again, all are back (drawing workflows 2026-12-22: they stayed)."""
+    call = _Ai()
+    call("new_design", name="Covered")
+    call("create_sketch", plane="XY", geometry=[{"rect": [0, 0, 60, 40]}])
+    call("extrude", profile="Sketch1", distance=10)
+    call("create_sketch", plane="XY", offset=10, geometry=[{"circle": [15, 20, 2]}])
+    call("hole", sketch="Sketch2", tap_type="tapped", designation="M6x1", depth=8, tap_depth=6)
+    doc = list(App.listDocuments().values())[-1]
+    page = drawing.create_drawing(doc, drawing.design_bodies(doc), label="Covered")
+    view = drawing.add_base_view(page, drawing.design_bodies(doc), 150.0, 170.0, "Top", "Visible Edges", 1.0)
+    drawing.set_auto_marks(view, {"holes": True, "cuts": True, "extrudes": False})
+    notes._refresh(doc)
+    table = drawing_holetable.add_hole_table(page, view, None, (40.0, 120.0))
+    doc.recompute()
+    name, info = [e for e in drawing_annot.elements(view) if e[1]["kind"] == "circle"][0]
+    anchor = drawing_annot.make_anchor(view, name, info["center"])
+    note = drawing_holenote.add_note(page, view, anchor, (190.0, 200.0))
+
+    def seen():
+        prims = drawing_annot.prims_of(drawing_holetable.tags_of(table))
+        return (
+            len(_rows(table)),
+            len([p for p in prims if p[0] == "text"]),
+            "A1" in drawing_holetable.tags_of(table).Symbol,
+            len(drawing.auto_marks_of(view).get("marks", [])),
+            len(drawing_holenote.thread_circles(view)),
+            bool(note.Visibility),
+        )
+
+    _print(seen() == (1, 1, True, 1, 1, True), "a hole: row, tag, mark and thread", seen())
+    pad = [o for o in doc.Objects if o.TypeId == "PartDesign::Pad"][0]
+    for thick, want in ((15.0, (0, 0, False, 0, 0, False)), (10.0, (1, 1, True, 1, 1, True))):
+        pad.Length = thick
+        notes._refresh(doc)
+        notes._refresh(doc)
+        _print(seen() == want, "%g thick" % thick, seen())
+    App.closeDocument(doc.Name)
 
 
 def main():
@@ -138,6 +181,7 @@ def main():
         gone,
     )
     App.closeDocument(doc.Name)
+    _covered()
     print("hole table check done %d" % _count[0], flush=True)
 
 

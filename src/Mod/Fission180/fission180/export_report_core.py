@@ -128,6 +128,7 @@ ORDER = (
     "symbols",
     "tables",
     "curves",
+    "logo",
     "hatching",
     "fonts",
 )
@@ -501,6 +502,8 @@ def items(fmt, facts, purpose="file"):
                         % plural(n, "curved edge"),
                     )
                 )
+            if _n(facts, "logo"):
+                out.append(_item("logo", 1, "the logo in the title block (the PDF has it)"))
             n = _n(facts, "hatching")
             if n:
                 out.append(

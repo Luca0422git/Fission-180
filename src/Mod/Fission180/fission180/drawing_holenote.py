@@ -747,7 +747,7 @@ def thread_circles(view):
                 p, d = _shown(view, body, p, d)
                 if radius > 0:
                     add(p, d, radius, internal)
-    return found
+    return drawing.seen_end_on(view, found)  # (not over a hole the design has covered)
 
 
 def sync_thread_marks(view):

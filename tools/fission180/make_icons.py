@@ -2552,6 +2552,18 @@ def _():
     )
 
 
+@icon("dw_print")
+def _():
+    return (
+        path("M14 6 H34 V18 H14 Z", INK, 1.8)
+        + rect(7, 17, 34, 16, "#6f7a88", 3)
+        + rect(14, 26, 20, 14, PAPER, 1)
+        + line(18, 31, 30, 31, INK, 1.6)
+        + line(18, 35, 27, 35, INK, 1.6)
+        + rect(33, 20, 4, 3, "#9be08a", 1)
+    )
+
+
 @icon("dw_export_dxf")
 def _():
     return (

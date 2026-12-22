@@ -715,6 +715,7 @@ def drawing_facts(page, which="all"):
             "tables": tables,
             "curves": curves,
             "hatching": hatched,
+            "logo": 1 if (drawing.layout_of(page) or {}).get("logo") else 0,
             "texts": texts,
         }
     )

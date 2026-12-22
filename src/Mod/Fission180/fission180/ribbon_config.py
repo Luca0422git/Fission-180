@@ -1663,6 +1663,7 @@ DRAWING_EXPORT = group(
     "EXPORT",
     ["Export PDF", "Export DXF"],
     [
+        item("Print", "Fission180_DrawingPrint", "dw_print", "Ctrl+P"),
         item("Export PDF", "Fission180_DrawingExportPDF", "dw_export_pdf"),
         item("Export DXF", "Fission180_DrawingExportDXF", "dw_export_dxf"),
         item(
@@ -2447,6 +2448,7 @@ FILE_MENU = [
     item("Export", ("Fission180_Export", "Std_Export"), "export"),
     item("3D Print", "Fission180_3DPrint", "print_3d"),
     item("Export Everything", "Fission180_ExportEverything", "export_all"),
+    item("Print", "Fission180_DrawingPrint", "dw_print", "Ctrl+P", note="A drawing's sheets"),
     item("Capture Image", ("Fission180_CaptureImage", "Std_ViewScreenShot"), "canvas"),
     SEP,
     item("Insert Mesh", "Fission180_InsertMesh", "insert_mesh"),

@@ -98,7 +98,8 @@ PRECISIONS += ("0.1234567", "0.12345678")
 # (drawing_settings.py: the AI's words for a drawing's Document Settings)
 DOCUMENT_KEYS = ("text_height", "line_width", "projection", "precision", "angular_precision")
 DOCUMENT_KEYS += ("leading_zeros", "trailing_zeros", "show_units", "alternate_units")
-DOCUMENT_KEYS += ("alternate_precision",)
+DOCUMENT_KEYS += ("alternate_precision", "inch_fractions", "dimension_text")
+FRACTIONS = ("off", "1/2", "1/4", "1/8", "1/16", "1/32", "1/64")
 
 
 def _value_schema():
@@ -445,6 +446,11 @@ define(
 
 def _extra_title(args, problems):
     values = args.get("values")
+    if not any(key in args for key in ("values", "fields", "logo")):
+        problems.append("give values, fields or logo")
+    for key, value in (args.get("fields") or {}).items():
+        if not isinstance(value, str):
+            problems.append("fields.%s must be text" % key)
     if isinstance(values, dict):
         if not values:
             problems.append("values needs at least one field")
@@ -466,13 +472,16 @@ define(
     "Description, Material, DrawnBy, Date, CheckedBy, ApprovedBy, Scale, Size, Sheet, Units, "
     "Revision. Fission 180 fills Title, PartNumber, Material, Scale, Size, Sheet and Units from "
     "the design until a field is typed: a typed field keeps its text on every sheet of the "
-    "drawing. A sheet made with title_block false has none (refused).",
+    "drawing. fields {name: text} fills fields a person added in Title Block Layout; logo puts a "
+    "picture file of theirs in every title block. A sheet made with title_block false has none "
+    "(refused).",
     schema(
         {
             "drawing": step_id("the drawing or one of its sheets (default: the newest)"),
             "values": kit.free_object('{field: text}, e.g. {"Description": "Bracket"}'),
+            "fields": kit.free_object('a person\'s own fields, e.g. {"Project": "P-42"}'),
+            "logo": string('full path of a picture (PNG, JPEG...); "" takes the logo out'),
         },
-        ["values"],
     ),
     extra=_extra_title,
     needs=("drawing",),
@@ -533,6 +542,8 @@ define(
             "line_width": positive("visible edges, mm (0.5); thin lines are half"),
             "projection": enum(["first_angle", "third_angle", "by_standard"]),
             "precision": enum(PRECISIONS, "every length's decimals"),
+            "inch_fractions": enum(FRACTIONS, "an inch drawing's lengths as 1 3/8"),
+            "dimension_text": enum(["by_standard", "aligned", "level"], "ISO / ASME way"),
             "angular_precision": enum(PRECISIONS, "every angle's decimals"),
             **_value_schema(),
         },

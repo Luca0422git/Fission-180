@@ -11,6 +11,8 @@ between them across, an ordinate, a leader, a hole note and a centre mark on the
 a hole table; a front view with the thickness; section A-A through the first hole, with the
 thickness; detail B round the second hole, with its diameter.
 
+Cut lines with bends are looked at by themselves (bent): each run goes through its hole.
+
 What each must say after a change is worked out from the numbers of the design (Expected), not
 read from the drawing. Something whose edge is gone may be hidden; it may not say a wrong thing.
 """
@@ -344,7 +346,69 @@ def _two(s):
     return Expected(width=40.0, one=(15, 12), two=(50, 25))
 
 
+def bent():
+    """Cut lines with bends (2026-12-22): an offset one through both holes, one with a run beside
+    them, and an aligned one that folds at the first hole."""
+    sheet = Sheet("ChangesBent")
+    top, doc = sheet.top, sheet.doc
+    offset = drawing.add_section(
+        top, None, None, (0.0, -90.0), (120.0, 60.0),
+        points=[(-60.0, -10.0), (0.0, -10.0), (0.0, 10.0), (60.0, 10.0)],
+    )  # fmt: skip
+    folded = drawing.add_section(
+        top, None, None, (0.0, 90.0), (300.0, 60.0),
+        points=[(-60.0, -10.0), (-20.0, -10.0), (10.0, 20.0)],
+    )  # fmt: skip
+    sheet.settle()
+
+    def runs(section):
+        """The line in the plate's own coordinates, and the cutting sketch's."""
+        said = [sheet.model(top, p) for p in drawing.section_points(section)]
+        profile = section.CuttingToolWireObject
+        cut = []
+        for i, line in enumerate(profile.Geometry):
+            ends = [line.StartPoint, line.EndPoint] if i == 0 else [line.EndPoint]
+            for p in ends:
+                at = profile.Placement.multVec(p)
+                at = sheet.body.getGlobalPlacement().inverse().multVec(at)
+                cut.append((round(at.x, 2) + 0.0, round(at.y, 2) + 0.0))
+        return said, cut
+
+    def expect(what, section, want):
+        said, cut = runs(section)
+        wide = abs(section.SectionNormal.x) + abs(section.SectionNormal.y) > 0
+        ok = said == want and cut == want and wide and len(drawing_depth.section_lines(section)) > 3
+        out(
+            "changes check %s bent line: %s %s"
+            % ("ok" if ok else "BAD", what, "" if ok else (said, cut))
+        )
+        return ok
+
+    good = [expect("as drawn", offset, [(-20, 15), (40, 15), (40, 35), (100, 35)])]
+    doc.Hole2.Placement.Base = V(60, 30, 0)
+    sheet.settle()
+    good.append(
+        expect("its run follows its hole", offset, [(-20, 15), (40, 15), (40, 30), (100, 30)])
+    )
+    doc.Box.Length = 100
+    sheet.settle()
+    good.append(expect("a longer plate", offset, [(-20, 15), (40, 15), (40, 30), (100, 30)]))
+    good.append(expect("the folded one stays", folded, [(-20, 15), (20, 15), (50, 45)]))
+    doc.Hole1.Placement.Base = V(25, 18, 0)
+    sheet.settle()
+    good.append(expect("both runs", offset, [(-20, 18), (40, 18), (40, 30), (100, 30)]))
+    good.append(expect("the fold on its hole", folded, [(-15, 18), (25, 18), (55, 48)]))
+    sheet.body.Placement.Base = V(50, -30, 5)
+    sheet.settle()
+    good.append(expect("the plate moved", offset, [(-20, 18), (40, 18), (40, 30), (100, 30)]))
+    drawing.wait_for_detail_cuts()
+    App.closeDocument(doc.Name)
+    return good
+
+
 def main(only=None):
+    if not only:
+        bent()
     right = total = 0
     for name, change in CASES:
         if only and only not in name:

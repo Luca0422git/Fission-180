@@ -22,6 +22,7 @@ from . import (
     drawing_cut,
     drawing_exploded,
     drawing_settings,
+    drawing_tools,
     log,
     os_files,
     taskui,
@@ -1934,9 +1935,18 @@ class BaseViewPanel(DrawingPanel):
         shown = drawing_exploded.shown_name(view)
         if shown and shown not in boards:
             boards = boards + [shown]  # (its storyboard cannot be read now: it stays)
-        self.representation = _combo([drawing_exploded.MODEL] + boards, shown or None)
+        # ... or, as the view is placed, a flat pattern of the design (a sheet metal box could
+        # not be shown folded beside its flat pattern: drawing workflows 2026-12-22)
+        from . import flatpattern, flatpattern_drawing
+
+        self.flats = {} if self.editing else {f.Label: f for f in flatpattern.all_of(page.Document)}
+        flat = flatpattern_drawing.flat_of(view)
+        if flat is not None:
+            shown = flat.Label
+        names = [drawing_exploded.MODEL] + list(self.flats) + boards
+        self.representation = _combo(names, shown or None)
         self.representation.setObjectName("Fission180DrawingRepresentation")
-        if boards:
+        if boards or self.flats:
             self.layout.addRow("Representation", self.representation)
         # a view of a configured design: any of its configurations (Fusion's Switch
         # Configuration on a view)
@@ -1995,7 +2005,9 @@ class BaseViewPanel(DrawingPanel):
         if self._closed:
             return
         try:
-            changed = drawing_exploded.set_representation(self.view, text)
+            changed = self._flat_or_folded(text)
+            if text not in self.flats:
+                changed = drawing_exploded.set_representation(self.view, text) or changed
         except drawing.DrawingError as exc:
             self.message.setText(str(exc))
             return
@@ -2008,6 +2020,27 @@ class BaseViewPanel(DrawingPanel):
             self.configuration.setCurrentIndex(0)
             self.configuration.blockSignals(False)
         self._took(changed)
+
+    def _flat_or_folded(self, text):
+        """A flat pattern was chosen, or something else while the view shows one. True when
+        the view shows other parts now."""
+        from . import flatpattern_drawing
+
+        now = flatpattern_drawing.flat_of(self.view)
+        flat = self.flats.get(text)
+        if flat is not None:
+            if drawing.same(flat, now):
+                return False
+            drawing_exploded.set_representation(self.view, drawing_exploded.MODEL)
+            flatpattern_drawing.show_flat(self.view, flat)
+            self.orientation.blockSignals(True)
+            self.orientation.setCurrentText("Top")
+            self.orientation.blockSignals(False)
+            return True
+        if now is None or self.editing:
+            return False
+        flatpattern_drawing.show_folded(self.view, self.page)
+        return True
 
     def _configuration(self):
         """Another configuration of the design (or the active one, as it is)."""
@@ -3454,7 +3487,7 @@ class TablePanel(DrawingPanel):
     def _use(self, view):
         self.view = view
         rows = drawing.parts_rows_for(view)
-        layout = core.table_layout(rows)
+        layout = core.table_layout(rows, text=drawing_settings.table_text(self.page))
         self.layout_size = (layout["width"], layout["height"])
         self.say("Move the table where you want it and click to place its top left corner.")
 
@@ -3469,6 +3502,7 @@ class TablePanel(DrawingPanel):
             self._use(view)
             return True
         try:
+            point = drawing_tools.corner_inside(self.page, point, self.layout_size)
             self.table, balloons = drawing.add_parts_list(self.page, self.view, point)
         except drawing.DrawingError as exc:
             self.message.setText(str(exc))
@@ -3501,6 +3535,7 @@ class TablePanel(DrawingPanel):
             return
         self.clear_overlay()
         w, h = self.layout_size
+        point = drawing_tools.corner_inside(self.page, point, self.layout_size)
         self.overlay_rect(point[0], point[1], point[0] + w, point[1] - h)
 
     def accept(self):
@@ -3646,31 +3681,6 @@ def edit_view(view):
     return _open_panel(lambda: EditViewPanel(page, view), "edit view")
 
 
-LOGO_PIXELS = 1200  # a bigger picture is made smaller: a logo is a few centimetres wide
-
-
-def _picture_bytes(path):
-    """A picture file as the bytes of a PNG or JPEG: as it is when it is one of a fair size,
-    else drawn into a PNG (a TIFF, an SVG, a photo of 6000 pixels)."""
-    with open(path, "rb") as handle:
-        raw = handle.read(40_000_000)
-    size = core.picture_size(raw)
-    if size and max(size) <= LOGO_PIXELS:
-        return raw
-    reader = QtGui.QImageReader(path)
-    reader.setAutoTransform(True)
-    full = reader.size()
-    if full.isValid() and (max(full.width(), full.height()) > LOGO_PIXELS or not size):
-        reader.setScaledSize(full.scaled(LOGO_PIXELS, LOGO_PIXELS, QtCore.Qt.KeepAspectRatio))
-    image = reader.read()
-    if image.isNull():
-        raise ValueError("That file is not a picture that can be read: %s" % reader.errorString())
-    data = QtCore.QBuffer()
-    data.open(QtCore.QIODevice.WriteOnly)
-    image.save(data, "PNG")
-    return bytes(data.data())
-
-
 class TitleBlockPanel(DrawingPanel):
     """Fusion: double-click the title block to fill it in. A field typed here stops
     following the design."""
@@ -3729,7 +3739,7 @@ class TitleBlockPanel(DrawingPanel):
         from . import drawing_sheets
 
         try:
-            logo = core.logo_of(_picture_bytes(path)) if path else None
+            logo = drawing_sheets.logo_from(path) if path else None
             drawing_sheets.set_logo(self.page, logo)
             self.message.setText("")
             self.no_logo_button.setEnabled(logo is not None)

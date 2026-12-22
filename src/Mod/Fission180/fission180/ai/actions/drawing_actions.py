@@ -249,29 +249,9 @@ def _view_info(view):
 
 def _blocked(page, skip=()):
     """Rectangles on the sheet something already covers (views, tables, the title block)."""
-    from ... import drawing, drawing_core, drawing_tools
+    from ... import drawing_tools
 
-    rects = []
-    for view in drawing.all_views(page):
-        if view.Name in skip or not getattr(view, "Visibility", True):
-            continue
-        try:
-            rects.append(drawing.view_rect(view))
-        except Exception:
-            pass
-    for obj in drawing.annotations(page):
-        try:
-            if drawing_tools._is_table(obj):
-                rects.append(drawing_tools.table_rect(obj))
-        except Exception:
-            pass
-    if getattr(page, "Fission180TitleBlock", False):
-        rects.append(
-            drawing_core.title_block_rect(
-                drawing.standard_of(page), drawing.sheet_of(page), drawing.layout_of(page)
-            )
-        )
-    return rects
+    return drawing_tools.taken(page, skip)
 
 
 def _place_free(view, page, prefer=None):
@@ -1222,12 +1202,36 @@ def edit_title_block(ctx, args):
     page = _page(ctx, args.get("drawing"))
     if drawing.title_template(page) is None or not getattr(page, "Fission180TitleBlock", True):
         raise UserError("This sheet has no title block (it was made with title_block false).")
-    values = {k: str(v) for k, v in args["values"].items()}
-    _change(ctx, lambda: drawing_sheets.set_title_everywhere(page, values), page.Document)
+    values = {k: str(v) for k, v in (args.get("values") or {}).items()}
+    own = {k: str(v) for k, v in (args.get("fields") or {}).items()}
+    unknown = sorted(set(own) - set(drawing.title(page)))
+    if unknown:
+        mine = sorted(set(drawing.title(page)) - set(drawing.core.TITLE_KEYS))
+        raise UserError(
+            "This title block has no field %s (its own fields: %s). A person adds one with "
+            "MODIFY > Title Block Layout." % (", ".join(unknown), ", ".join(mine) or "none")
+        )
+    values.update(own)
+    logo = None
+    if args.get("logo"):
+        try:
+            logo = drawing_sheets.logo_from(args["logo"])
+        except (OSError, ValueError) as exc:
+            raise UserError("The logo %s cannot be used: %s" % (args["logo"], exc))
+
+    def change():
+        if "logo" in args:
+            drawing_sheets.set_logo(page, logo)
+        if values:
+            drawing_sheets.set_title_everywhere(page, values)
+
+    _change(ctx, change, page.Document)
     now = drawing.title(page)
+    said = ["%s %r" % (k, now.get(k, "")) for k in values]
+    if "logo" in args:
+        said.append("the logo %s" % ("in every title block" if logo else "taken out"))
     return bridge_core.result(
-        "Done: title block of %s: %s."
-        % (page.Label, ", ".join("%s %r" % (k, now.get(k, "")) for k in values))
+        "Done: title block of %s: %s." % (page.Label, ", ".join(said))
     )
 
 
@@ -2126,7 +2130,11 @@ def add_drawing_annotation(ctx, args):
             at = tuple(args["at"])
         else:  # (on empty paper, near the top left)
             rows, _marks, _origin = drawing_holetable.work_out(view, anchor)
-            layout = drawing_core.table_layout(rows, columns=drawing_holetable.COLUMNS)
+            from ... import drawing_settings
+
+            layout = drawing_core.table_layout(
+                rows, columns=drawing_holetable.COLUMNS, text=drawing_settings.table_text(page)
+            )
             at = _table_corner(page, layout, "left")
         table = _change(
             ctx, lambda: drawing_holetable.add_hole_table(page, view, anchor, at), doc
@@ -2224,12 +2232,7 @@ def add_drawing_annotation(ctx, args):
                 "%s does not show a flat pattern: a bend table needs a flat pattern view "
                 "(create_drawing or add_drawing_view with flat_pattern)." % view.Label
             )
-        if "at" in args:
-            at = tuple(args["at"])
-        else:
-            rows = flatpattern_drawing.bend_rows(flatpattern_drawing.flat_of(view))
-            layout = drawing_core.table_layout(rows, columns=flatpattern_drawing.COLUMNS)
-            at = _table_corner(page, layout, "left")
+        at = args.get("at")  # (none: on empty paper)
         table, balloons = _change(
             ctx, lambda: flatpattern_drawing.add_bend_table(page, view, at), doc
         )
@@ -2300,7 +2303,7 @@ def add_drawing_annotation(ctx, args):
             spot = tuple(args["at"])
         else:
             spot = drawing_core.balloon_layout(
-                drawing.view_rect(view),
+                drawing.balloon_box(view),
                 [anchor],
                 _blocked(page, skip=(view.Name,)),
                 drawing_core.frame_rect(drawing.standard_of(page), drawing.sheet_of(page)),

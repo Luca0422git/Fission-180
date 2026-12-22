@@ -348,7 +348,7 @@ TITLE_W = 180.0
 TITLE_ROW = 9.0
 TITLE_H = 4 * TITLE_ROW
 TITLE_CELLS = (
-    ("Title", "TITLE", 0.0, 27.0, 120.0, 9.0, 5.0),
+    ("Title", "TITLE", 0.0, 27.0, 120.0, 9.0, 4.0),
     ("PartNumber", "PART NUMBER", 120.0, 27.0, 60.0, 9.0, 3.5),
     ("Description", "DESCRIPTION", 0.0, 18.0, 120.0, 9.0, 3.5),
     ("Material", "MATERIAL", 120.0, 18.0, 60.0, 9.0, 3.5),
@@ -369,7 +369,12 @@ AUTO_KEYS = ("Title", "PartNumber", "Scale", "Size", "Sheet", "Units", "Material
 PROJECTION_CELL = (110.0, 0.0, 30.0, 9.0)
 BRAND_CELL = (140.0, 0.0, 40.0, 9.0)
 CAPTION_SIZE = 1.8
-FONT = "sans-serif"
+# osifont, the lettering TechDraw writes dimensions in and brings along: one font on the sheet. A
+# text's size here is the height of its capitals on the paper (ISO 3098; a DXF's too); an SVG wants
+# the size of the whole letter, and osifont's capitals are 0.7373 of that (measured in the font
+# file). Until 2026-12-22 the size was given to the SVG as it is: "3.5 mm" text was 2.55 mm high.
+FONT = "osifont"
+FONT_SIZE = 1.0 / 0.7373
 # A title block layout a person edited (drawing_templates.py, the Title Block Layout dialog):
 #     {"width": mm, "height": mm, "cells": [[key, caption, x, y, w, h, size], ...]}
 # A cell keyed "@projection" holds the projection symbol, "@standard" the standard's name;
@@ -585,7 +590,7 @@ def _text(x, y, size, value, editable=None, anchor="start", weight="normal"):
         x,
         y,
         FONT,
-        size,
+        size * FONT_SIZE,
         weight,
     )
     if anchor != "start":
@@ -652,10 +657,10 @@ def template_primitives(
     for i in range(cols):
         x = fx0 + (i + 0.5) * step_x
         label = str(i + 1)
-        out.append(("text", x, fy1 + top / 2.0 - 1.2, 3.0, label, None, "middle"))
-        out.append(("text", x, fy0 - bottom / 2.0 - 1.2, 3.0, label, None, "middle"))
+        out.append(("text", x, fy1 + top / 2.0 - 1.5, 3.0, label, None, "middle"))
+        out.append(("text", x, fy0 - bottom / 2.0 - 1.5, 3.0, label, None, "middle"))
     for i in range(rows):
-        y = fy0 + (i + 0.5) * step_y - 1.2
+        y = fy0 + (i + 0.5) * step_y - 1.5
         label = LABEL_LETTERS[(rows - 1 - i) % len(LABEL_LETTERS)]
         out.append(("text", fx0 - left / 2.0, y, 3.0, label, None, "middle"))
         out.append(("text", fx1 + right / 2.0, y, 3.0, label, None, "middle"))
@@ -671,7 +676,7 @@ def template_primitives(
         cy0 = ty0 + y
         rect(cx0, cy0, cx0 + w * scale_x, cy0 + h, 0.25)
         out.append(("text", cx0 + 1.2, cy0 + h - 2.4, CAPTION_SIZE, caption, None, "start"))
-        out.append(("text", cx0 + 1.5, cy0 + 1.8, size, values.get(key, ""), key, "start"))
+        out.append(("text", cx0 + 1.5, cy0 + _foot(h, size), size, values.get(key, ""), key, "start"))
     # projection symbol (a truncated cone seen from the side and from its end)
     px, py, pw, ph = PROJECTION_CELL
     px0, py0 = tx0 + px * scale_x, ty0 + py
@@ -693,6 +698,13 @@ def template_primitives(
         )
     )
     return out
+
+
+def _foot(height, size, caption=True):
+    """How high above a title block field's lower edge its text stands: 1.8 mm, less where a big
+    text would run into the field's caption."""
+    room = height - (2.4 if caption else 0.0) - 0.4 - size
+    return max(0.6, min(1.8, room))
 
 
 def _layout_primitives(standard, sheet, values, layout, projection):
@@ -731,7 +743,8 @@ def _layout_primitives(standard, sheet, values, layout, projection):
                 at = ((cx0 + cx1 - iw) / 2.0, cy0 + (h - ih) / 2.0)
                 out.append(("image", at[0], at[1], iw, ih, logo["data"]))
         else:
-            out.append(("text", cx0 + 1.5, cy0 + 1.8, size, values.get(key, ""), key, "start"))
+            foot = cy0 + _foot(h, size, caption)
+            out.append(("text", cx0 + 1.5, foot, size, values.get(key, ""), key, "start"))
     return out
 
 
@@ -1367,33 +1380,38 @@ def next_revision(revs):
     return letters[0] + "".join(letters[d] for d in digits)
 
 
-TABLE_CHAR = 0.6  # a letter's width, as a share of the text height (the sheet's sans font)
+TABLE_CHAR = 0.66  # a letter's width, as a share of the text height (osifont: 0.62, capitals 0.72)
 
 
-def fitted_columns(rows, columns=PARTS_COLUMNS):
-    """The columns with each width grown to fit its longest text (and 1.5 mm each side)."""
+def fitted_columns(rows, columns=PARTS_COLUMNS, text=TABLE_TEXT):
+    """The columns with each width grown to fit its longest text (and 1.5 mm each side) and
+    its caption ("K-FACTOR" ran over its column)."""
     out = []
     for key, caption, width in columns:
         longest = max([len(str(row.get(key, ""))) for row in rows] + [0])
-        need = longest * TABLE_TEXT * TABLE_CHAR + 3.0
+        need = max(
+            longest * text * TABLE_CHAR + 3.0, len(caption) * text * TABLE_CHAR + 3.0
+        )
         out.append((key, caption, max(width, round(need, 1))))
     return tuple(out)
 
 
-def table_layout(rows, columns=PARTS_COLUMNS, header_at_bottom=False):
+def table_layout(rows, columns=PARTS_COLUMNS, header_at_bottom=False, text=TABLE_TEXT):
     """Lines and texts of the parts-list table, origin at its top left corner, y up
     (everything below 0). Fusion flips the header to the bottom when the table sits in
     the lower half of the sheet; the items then count upwards from the header. A column is
     as wide as its widest text needs (a hardware part's "M3 x 10 Socket Head Cap Screw" ran
-    over the DESCRIPTION column), never narrower than its standard width."""
-    columns = fitted_columns(rows, columns)
+    over the DESCRIPTION column), never narrower than its standard width. text: its height."""
+    columns = fitted_columns(rows, columns, text)
+    row_h = max(ROW_H, 2.0 * text)
+    foot = (row_h - text) / 2.0  # (the text in the middle of its row)
     width = sum(c[2] for c in columns)
     count = len(rows) + 1
-    height = count * ROW_H
+    height = count * row_h
     lines = []
     texts = []
     for i in range(count + 1):
-        y = -i * ROW_H
+        y = -i * row_h
         lines.append((0.0, y, width, y, 0.5 if i in (0, count) else 0.25))
     x = 0.0
     for _key, _caption, w in columns:
@@ -1410,18 +1428,28 @@ def table_layout(rows, columns=PARTS_COLUMNS, header_at_bottom=False):
         data_slots = list(range(1, count))
     for slot, row in zip(data_slots, rows):
         x = 0.0
-        y = -(slot + 1) * ROW_H + 2.0
+        y = -(slot + 1) * row_h + foot
         for key, _caption, w in columns:
             anchor = "middle" if key in ("Item", "Qty") else "start"
             tx = x + w / 2.0 if anchor == "middle" else x + 1.5
-            texts.append((tx, y, TABLE_TEXT, str(row.get(key, "")), anchor))
+            texts.append((tx, y, text, str(row.get(key, "")), anchor))
             x += w
     x = 0.0
-    y = -(header_slot + 1) * ROW_H + 2.0
+    y = -(header_slot + 1) * row_h + foot
     for _key, caption, w in columns:
-        texts.append((x + w / 2.0, y, TABLE_TEXT, caption, "middle"))
+        texts.append((x + w / 2.0, y, text, caption, "middle"))
         x += w
     return {"width": width, "height": height, "lines": lines, "texts": texts}
+
+
+def corner_inside(frame, corner, size):
+    """Where the top left corner of a table of `size` (w, h) clicked at `corner` goes so that
+    the table lies inside `frame` (x0, y0, x1, y1): the click, unless the table would hang
+    off the sheet there. A table bigger than the frame keeps its top left corner in sight."""
+    x0, y0, x1, y1 = frame
+    x = max(x0, min(corner[0], x1 - size[0]))
+    y = min(y1, max(corner[1], y0 + size[1]))
+    return x, y
 
 
 def table_svg(layout):
@@ -1437,7 +1465,7 @@ def table_svg(layout):
                 x,
                 -y,
                 FONT,
-                size,
+                size * FONT_SIZE,
                 ' text-anchor="middle"' if anchor == "middle" else "",
                 escape(text),
             )
@@ -1531,7 +1559,22 @@ def moved_by_hand(written, now, tol=1e-6):
     return abs(written[0] - now[0]) > tol or abs(written[1] - now[1]) > tol
 
 
-def balloon_layout(box, anchors, blocked=(), area=None, gap=BALLOON_GAP, size=BALLOON_SIZE):
+# TechDraw's leader leaves a balloon at its left or right with an elbow of 5 mm: two balloons side
+# by side need room for both, or their leaders cross there (a welded frame, 2026-12-22)
+BALLOON_ELBOW = 5.0
+BALLOON_SIDES = ("left", "right", "bottom", "top")  # of two sides as near, the first
+
+
+def balloon_layout(
+    box,
+    anchors,
+    blocked=(),
+    area=None,
+    gap=BALLOON_GAP,
+    size=BALLOON_SIZE,
+    order=BALLOON_SIDES,
+    runs=(),
+):
     """Where the balloons of one view go so that none sits on another: a list of (x, y),
     one per anchor (page mm; `anchors` are the points the arrows start at, on the view).
 
@@ -1539,7 +1582,10 @@ def balloon_layout(box, anchors, blocked=(), area=None, gap=BALLOON_GAP, size=BA
     anchor that has room: a side is passed over when another view (`blocked`, rectangles)
     or the edge of `area` is nearer than a balloon needs. Along a side the balloons keep
     the order of their anchors (so the leaders do not cross) and at least `size` between
-    their middles. With no free side at all the nearest side is used all the same."""
+    their middles. With no free side at all the nearest side is used all the same. Two leaders
+    that would still cross (of different sides) change places. `runs`: for each anchor "level"
+    or "upright" when its edge runs so (else None): a leader that would lie along its edge comes
+    from further on instead (nobody saw which line it pointed at)."""
     x0, y0, x1, y1 = box
     need = gap + size / 2.0 + 1.0
     strips = {
@@ -1557,12 +1603,11 @@ def balloon_layout(box, anchors, blocked=(), area=None, gap=BALLOON_GAP, size=BA
             return False
         return not any(rects_overlap(strip, other) for other in blocked)
 
-    order = ("left", "right", "bottom", "top")
     usable = [side for side in order if free(side)] or list(order)
     chosen = []
     for ax, ay in anchors:
         distance = {"left": ax - x0, "right": x1 - ax, "bottom": ay - y0, "top": y1 - ay}
-        chosen.append(min(usable, key=lambda side: (distance[side], order.index(side))))
+        chosen.append(min(usable, key=lambda side: (round(distance[side], 3), order.index(side))))
     spots = [None] * len(anchors)
     for side in order:
         members = [i for i in range(len(anchors)) if chosen[i] == side]
@@ -1572,7 +1617,14 @@ def balloon_layout(box, anchors, blocked=(), area=None, gap=BALLOON_GAP, size=BA
         along = 1 if upright else 0
         members.sort(key=lambda i: (anchors[i][along], i))
         lo, hi = (y0, y1) if upright else (x0, x1)
-        places = spread([anchors[i][along] for i in members], lo, hi, size)
+        step = size if upright else size + 2.0 * BALLOON_ELBOW
+        wanted = {i: anchors[i][along] for i in members}
+        for i in members:
+            if i < len(runs) and runs[i] == ("level" if upright else "upright"):
+                aside = size if upright else size + 2.0 * BALLOON_ELBOW
+                wanted[i] += aside if wanted[i] < (lo + hi) / 2.0 else -aside
+        members.sort(key=lambda i: (wanted[i], i))
+        places = spread([wanted[i] for i in members], lo, hi, step)
         for i, value in zip(members, places):
             if side == "left":
                 spots[i] = (x0 - gap, value)
@@ -1582,6 +1634,32 @@ def balloon_layout(box, anchors, blocked=(), area=None, gap=BALLOON_GAP, size=BA
                 spots[i] = (value, y0 - gap)
             else:
                 spots[i] = (value, y1 + gap)
+    return _uncrossed(anchors, spots)
+
+
+def _cross(a, b, c, d):
+    """The lines a-b and c-d cross (between their ends)."""
+
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    return side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0
+
+
+def _uncrossed(anchors, spots):
+    """The same spots, given out so that no two leaders cross. Two crossing lines that swap
+    their ends get shorter together, so this comes to an end."""
+    spots = list(spots)
+    count = len(spots)
+    for _ in range(count * count + 1):
+        moved = False
+        for i in range(count):
+            for j in range(i + 1, count):
+                if _cross(anchors[i], spots[i], anchors[j], spots[j]):
+                    spots[i], spots[j] = spots[j], spots[i]
+                    moved = True
+        if not moved:
+            break
     return spots
 
 
