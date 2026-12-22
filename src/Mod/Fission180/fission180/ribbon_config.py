@@ -1381,6 +1381,12 @@ DRAWING_DIMENSIONS = group(
         ),
         SEP,
         item(
+            "Arrange Dimensions",
+            "Fission180_DrawingArrangeDimensions",
+            "dw_dimension",
+            note="Click the dimension that stays, then the ones to space evenly from it.",
+        ),
+        item(
             "Edit Dimension",
             "Fission180_DrawingEditDimension",
             "dw_dimension",

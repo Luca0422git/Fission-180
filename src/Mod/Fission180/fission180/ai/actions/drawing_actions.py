@@ -1609,6 +1609,15 @@ def edit_drawing_dimension(ctx, args):
             drawing_annot.set_dimension_settings(dim, data)
         if "at" in args:
             drawing.place_dimension(dims[0], tuple(args["at"]))
+        if "arrange" in args:
+            from ... import drawing_arrange, drawing_arrange_core
+
+            try:
+                drawing_arrange.arrange(
+                    dims[0], dims[1:], args["arrange"], float(args.get("spacing", 8.0))
+                )
+            except drawing_arrange_core.ArrangeError as exc:
+                raise UserError(str(exc))
 
     _change(ctx, work, page.Document)
     return bridge_core.result("Done: %s." % _dimension_answer(dims))

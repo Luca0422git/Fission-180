@@ -644,6 +644,21 @@ TIPS = {
         ],
         "picture": "drawing_balloon.png",
     },
+    "Fission180_DrawingArrangeDimensions": {
+        "summary": "Space dimensions evenly, or put them on one line.",
+        "what": "Tidies dimensions that measure in the same direction (or angles about one "
+        "corner). Stack puts them the same distance apart, the shortest nearest the part; "
+        "Align puts them all on the base dimension's line.",
+        "steps": [
+            "Click the base dimension: it stays where it is.",
+            "Click the others; they move at once.",
+            "Choose Stack and its Spacing, or Align. Click OK.",
+        ],
+        "tips": [
+            "Click one again to let it go.",
+        ],
+        "picture": "drawing_arrange_dimensions.png",
+    },
     "Fission180_DrawingRenumber": {
         "summary": "Give balloons other item numbers; the parts list sorts to match.",
         "what": "Changes a balloon's item number; the two rows swap numbers and the parts list "

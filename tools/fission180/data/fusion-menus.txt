@@ -462,7 +462,7 @@ DRAWING [in=tab:drawing]
     Break View
     Breakout Section View
     Exploded View?
-    Create Sketch?
+    Create Sketch
   MODIFY
     Edit View?
     Edit Title Block?

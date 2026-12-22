@@ -599,7 +599,8 @@ define(
     "tolerance none | symmetric | deviation | limits | fit with upper / lower (mm) or fit "
     '(ISO 286 "H7/g6", or one class "H7"), fit_member hole | shaft, fit_display class | '
     "class_and_tolerances | limits | fit, tol_precision, basic (boxed), reference (in "
-    "parentheses); at moves one dimension's text to [x, y] on the sheet. dimensions: ids "
+    "parentheses); at moves one dimension's text to [x, y] on the sheet; arrange (stack | "
+    "align) spaces dimensions evenly from the first one, or puts them on its line. dimensions: ids "
     "(get_drawing). A wrong entry (upper under lower, an unknown class, a fit over 500 mm) is "
     "refused with the reason. Answers the text each now shows.",
     schema(
@@ -619,6 +620,8 @@ define(
             "basic": boolean("a basic (theoretically exact) dimension: boxed"),
             "reference": boolean("a reference dimension: in parentheses"),
             "at": kit.numbers(2, "the text's place %s" % SHEET_MM),
+            "arrange": enum(["stack", "align"], "Arrange Dimensions; the first one stays"),
+            "spacing": number("stack: mm between lines (default 8)", minimum=1, maximum=100),
         },
         ["dimensions"],
     ),
