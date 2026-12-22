@@ -39,6 +39,7 @@ AT_ONCE = {
     "Capture Position",
     "Revert Position",
     "Create Base Feature",
+    "Create Configured Design",  # the table is there at once; Undo takes it back
     "Finish Base Feature",
     "Delete",  # what is selected goes at once (a sketch, a body)
     "Remove",
