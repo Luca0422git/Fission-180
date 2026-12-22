@@ -374,23 +374,24 @@ def _on_purpose(op):
     return data["kind"] in _MARKS or (data["options"].get("tool") or {}).get("type") == "spot"
 
 
-def _play(setup, play, model):
+def _play(setup, play, model, only=None):
     """Play a setup's operations one after the other: [{"name", "id", "removed_mm3", and with
     `model` (the part's heights) "new_gouge_mm2", "deepest_gouge_mm", "gouge_at" of what
-    the operation itself cut into the part}]."""
+    the operation itself cut into the part}]. `only`: the ids to compare with the part."""
     from .. import workspaces_core as wc
 
     rows = []
     last = 0.0
     for at, item in enumerate(play.operations):
         wc.safe_point("simulating %s" % item["label"], at, len(play.operations))
-        before = play.stock.heights.copy() if model is not None else None
+        look = model is not None and (only is None or item["name"] in only)
+        before = play.stock.heights.copy() if look else None
         while not play.done() and play.steps[play.at][0] <= at:
             play.step_moves(1)
         removed = play.stock.start_volume() - play.stock.volume()
         row = {"name": item["label"], "id": item["name"], "removed_mm3": _r(removed - last, 1)}
         last = removed
-        if model is not None:
+        if look:
             found = _cam().compare_with_part(play.stock, model, before)["gouges"]
             if found["cells"]:
                 row["new_gouge_mm2"] = found["area_mm2"]
@@ -398,6 +399,19 @@ def _play(setup, play, model):
                 row["gouge_at"] = found["at"]
         rows.append(row)
     return rows
+
+
+_PLAYED = {}  # {which operations, as they were: (the stock's heights after them, the part's)}
+
+
+def _mark(setup, ops):
+    """Which toolpaths these are: the design, the setup and every operation's fingerprint (of
+    its geometry, options, tool and setup)."""
+    return (
+        setup.Document.Uid,
+        setup.Name,
+        tuple((o.Name, _cam().result(o).get("fingerprint")) for o in ops),
+    )
 
 
 def _against_part(setup, ops):
@@ -413,11 +427,24 @@ def _against_part(setup, ops):
         return {}
     every = every[: asked[-1] + 1]
     try:
-        play = cam.playback(setup, every)
+        # (from the stock the operations before it left the last time, when they are the same)
+        whole = _mark(setup, every)
+        done = [_mark(setup, every[:n]) for n in range(asked[0] + 1)]
+        n = next((n for n in range(asked[0], 0, -1) if done[n] in _PLAYED), 0)
+        play = cam.playback(setup, every[n:])
         if len(play.steps) > _MOST_MOVES:
             return None
-        model = _model_heights(setup, play.stock)
-        rows = _play(setup, play, model)
+        every = every[n:]
+        model = None
+        if n:
+            heights, model = _PLAYED[done[n]]
+            play.stock.heights[:, :] = heights
+        if model is None:
+            model = _model_heights(setup, play.stock)
+        rows = _play(setup, play, model, names)
+        while len(_PLAYED) > 5:
+            _PLAYED.pop(next(iter(_PLAYED)))
+        _PLAYED[whole] = (play.stock.heights.copy(), model)
     except Exception as exc:
         from ... import warn
 
@@ -473,8 +500,10 @@ def _against_part(setup, ops):
             )
         if tool.get("type") == "tap" and row["removed_mm3"] > 0:
             radius = float(tool["diameter"]) / 2.0
-            # (more than a turn's depth of solid metal: a tap cannot drill)
-            if row["removed_mm3"] > math.pi * radius * radius * float(tool.get("pitch") or 1.0):
+            # (more than a turn's depth of solid metal a hole: a tap cannot drill)
+            holes = max(1, len(cam.op_picks(op)))
+            turn = math.pi * radius * radius * float(tool.get("pitch") or 1.0)
+            if row["removed_mm3"] > holes * turn:
                 numbers["tap_into_solid_mm3"] = row["removed_mm3"]
                 wrong.append(
                     "%s runs into solid material: its hole is not drilled as wide or as deep "
@@ -488,13 +517,17 @@ def _against_part(setup, ops):
                     "%s goes %s mm below the stock: keep that clear (a board under it, no vise "
                     "parallels there)." % (op.Label, core.fmt(under))
                 )
+        deep = _deep_pass(op, row["removed_mm3"])
+        if deep:
+            said.append(deep)
         if said or wrong:
             out[op.Name] = {"said": said, "wrong": wrong, "numbers": numbers}
     return out
 
 
-def _deep_pass(op):
-    """A sentence when an operation takes more than its tool's stepdown in one pass."""
+def _deep_pass(op, removed):
+    """A sentence when an operation takes more than its tool's stepdown in one pass, of
+    material: `removed` mm3 (a finishing pass along walls roughed before takes a sliver)."""
     core = _core()
     data = _cam().op_data(op)
     options = data["options"]
@@ -505,6 +538,9 @@ def _deep_pass(op):
     heights = _cam().op_heights(op)
     depth, step = heights["top"] - heights["bottom"], core.stepdown(options)
     if depth <= step + 1e-6:
+        return ""
+    length = float((_cam().result(op).get("stats") or {}).get("cut_length") or 0.0)
+    if removed < 0.1 * float(options["tool"]["diameter"]) * depth * length:
         return ""
     return (
         "%s cuts %s mm deep in one pass and its tool's stepdown is %s mm: "
@@ -528,8 +564,7 @@ def _checked(setup, ops, rows):
         if row.get("state") != "valid":
             continue
         seen = (found or {}).get(op.Name) or {"said": [], "wrong": [], "numbers": {}}
-        deep = _deep_pass(op)
-        sentences = seen["wrong"] + seen["said"] + ([deep] if deep else [])
+        sentences = seen["wrong"] + seen["said"]
         if sentences:
             row["warnings"] = row.get("warnings", []) + sentences
             texts += sentences
