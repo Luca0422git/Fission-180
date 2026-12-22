@@ -41,8 +41,9 @@ define(
     "get_step shows them); user parameters; components and joints; construction geometry; "
     "sketches (closed areas, fully constrained); drawings; and what is selected in Fission 180 "
     "(window only). The answer has a snapshot id: diff_design since it shows what changed "
-    "later. bodies: only these (step ids). The summary leaves out what is as usual (a body that "
-    "is shown and closed, a step that is done and ok); a "
+    "later. bodies: only these (step ids). The summary leaves out what is as usual (a body of "
+    "one valid, closed solid, shown; a step that is done and ok; a name or kind its id says) "
+    "and what physical_properties tells (area, centre of mass); a "
     "big design answers its first 30 bodies and 60 steps, and says how to get the others.",
     schema(
         {

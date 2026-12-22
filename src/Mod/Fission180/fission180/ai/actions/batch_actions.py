@@ -42,6 +42,35 @@ def _row(text):
     return "%s = %s%s" % (name, title, text[found.end() :].rstrip()), ident
 
 
+_LOCKED = " Fully locked: nothing can be dragged."
+_PLANE = re.compile(r" Its x goes [^.;]*; an extrude goes [^.;]*\.")
+
+
+def _said_once(rows):
+    """The rows without what each sketch's row says again: that it is locked (said once, at the
+    end) and which way its plane's x and y go (a third of a hinge's answer: blind round 2)."""
+    sketches = [r for r in rows if " = Sketch on " in r]
+    locked = [r for r in sketches if r.endswith(_LOCKED)]
+    seen, out = set(), []
+    for row in rows:
+        if len(locked) > 1 and row.endswith(_LOCKED):
+            row = row[: -len(_LOCKED)]
+        found = _PLANE.search(row)
+        plane = re.search(r" = Sketch on (XY|XZ|YZ)\b", row)
+        if found and plane:
+            key = (plane.group(1), found.group(0))
+            row = row.replace(found.group(0), "") if key in seen else row
+            seen.add(key)
+        out.append(row)
+    if len(locked) > 1:
+        out.append(
+            "%s fully locked: nothing in %s can be dragged."
+            % (("Every sketch is", "them") if len(locked) == len(sketches)
+               else ("%d of the %d sketches are" % (len(locked), len(sketches)), "those"))
+        )  # fmt: skip
+    return out
+
+
 def _take_back(done, count):
     """Every design as it was before the run, as far as Undo reaches."""
     from .document_actions import _settle_after_undo
@@ -169,6 +198,7 @@ def _unused(doc, rows):
 
 def _answer(args, rows, pictures, failed, total, hint, lost):
     picture, earlier = (pictures[-1], pictures[:-1]) if pictures else (None, None)
+    rows = _said_once(rows)
     doc = App.ActiveDocument
     now = executor.summary(doc) + executor.looks(doc) if doc is not None else ""
     rows, unused = _unused(doc, rows)

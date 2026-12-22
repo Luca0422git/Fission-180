@@ -329,6 +329,17 @@ def inch_words(feature):
         return ""
 
 
+def _hollow(face):
+    """Whether a cylinder face is a hole's (its outside points to its axis; the face's own
+    "Reversed" says nothing alone: the hole of an extruded sketch is not)."""
+    u0, u1, v0, v1 = face.ParameterRange
+    u, v = (u0 + u1) / 2.0, (v0 + v1) / 2.0
+    axis = face.Surface.Axis
+    arm = face.valueAt(u, v) - face.Surface.Center
+    arm = arm - axis * arm.dot(axis)
+    return face.normalAt(u, v).dot(arm) < 0
+
+
 def pressed_words(step):
     """ " The 2 holes are 5 mm across now (they were 4)." when round faces were pressed: a hole
     grows with a negative distance, and no text said which way (blind round 2)."""
@@ -339,7 +350,7 @@ def pressed_words(step):
             face = source.Shape.getElement(name)
             if type(face.Surface).__name__ != "Cylinder":
                 return ""
-            hole = face.Orientation == "Reversed"
+            hole = _hollow(face)
             old = face.Surface.Radius
             rows.setdefault((hole, round(2 * old, 4)), []).append(name)
         said = []
