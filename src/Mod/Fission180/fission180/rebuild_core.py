@@ -693,7 +693,7 @@ def verdict(result, limit=3):
                 num(match, 6),
                 (
                     "all %d faces matched" % total
-                    if matched >= total and not left_over
+                    if faces.get("matched", total) >= total and not left_over
                     else "the same solid, some of its faces made differently"
                 ),
             )

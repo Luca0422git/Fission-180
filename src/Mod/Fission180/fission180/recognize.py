@@ -2196,7 +2196,8 @@ class _Reader:
         elif best is not None:
             chosen = best[1]
         else:
-            chosen = None if self.late() else _main_extrude(solid)
+            # (not for a mesh: its free-form areas are facets, said plainly with what to do)
+            chosen = None if self.late() or self.mesh else _main_extrude(solid)
             if chosen is not None:
                 self.notes.append(
                     "The base is the part's main shape along %s, not the whole of it (some "
@@ -4179,12 +4180,12 @@ def _main_extrude(solid):
             (box.YMin, box.YMax),
             (box.ZMin, box.ZMax),
         )[k]
-        hs = {round(sign * h, 6) for h in ends}
+        hs, flat = {round(sign * h, 6) for h in ends}, set()
         for face in solid.Faces:
             normal = _flat_normal(face)
             if normal is not None and core.parallel(normal, axis, 1e-6):
-                hs.add(round(sign * _t(face.CenterOfMass)[k], 6))
-        hs = sorted(hs)
+                flat.add(round(sign * _t(face.CenterOfMass)[k], 6))
+        hs = sorted(hs | flat)
         if len(hs) < 2 or len(hs) - 1 > MAX_SLABS:
             continue
         a, b = max(zip(hs, hs[1:]), key=lambda pair: pair[1] - pair[0])
@@ -4192,16 +4193,18 @@ def _main_extrude(solid):
             faces = _section(solid, plane, 0.5 * (a + b), solid.BoundBox)
             if not faces:
                 continue
-            first = _op("base", faces, plane, hs[0], hs[-1])
-            if first is None:
-                continue
-            prism = _extrude_faces(faces, plane, hs[0], hs[-1])
-            error = prism.cut(solid).Volume + solid.cut(prism).Volume
+            # from end to end, or between its flat faces (a plate with a dome on it)
+            for lo, hi in {(hs[0], hs[-1]), (min(flat or hs), max(flat or hs))}:
+                first = _op("base", faces, plane, lo, hi) if hi - lo > 1e-6 else None
+                if first is None:
+                    continue
+                prism = _extrude_faces(faces, plane, lo, hi)
+                error = prism.cut(solid).Volume + solid.cut(prism).Volume
+                if error <= MAIN_ERROR * solid.Volume and (best is None or error < best[0]):
+                    best = (error, _prismatic_result(first, [first], 1, plane, axis_name, hs))
         except Exception as exc:
             warn("recognize: main extrude along %s not read (%s)" % (axis_name, exc))
             continue
-        if error <= MAIN_ERROR * solid.Volume and (best is None or error < best[0]):
-            best = (error, _prismatic_result(first, [first], 1, plane, axis_name, hs))
     return best[1] if best else None
 
 

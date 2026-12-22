@@ -94,6 +94,7 @@ def main():
         case_holes,
         case_patterns,
         case_selectors,
+        case_faces,
         case_cuts,
         case_sketches,
         case_joins,
@@ -200,6 +201,25 @@ def case_selectors():
     near((1200 - 25 * math.pi) * 10 - (0.5 * 140 - 4 / 3), "the outside bevelled, not the hole")
 
 
+def case_faces():
+    """Holes sketched on the tops of two posts follow them when the posts grow."""
+    plate(40, 20, 5)
+    posts = [{"circle": [10, 10, 4]}, {"circle": [30, 10, 4]}]
+    up = {"normal": [0, 0, 1], "at": {"axis": "z", "value": "max"}}
+    on_top = {"face": dict(up, count=1), "plane": "XY", "offset": 5, "name": "Posts"}
+    do("create_sketch", dict(on_top, geometry=posts))
+    do("extrude", {"profile": "Posts", "distance": 10})
+    tops = {"face": dict(up, count=2), "plane": "XY", "offset": 15, "name": "Screws"}
+    screws = [{"circle": [10, 10, 1]}, {"circle": [30, 10, 1]}]
+    text = do("create_sketch", dict(tops, geometry=screws))
+    _print("does not follow" not in text, "it follows the post tops: %s" % text)
+    do("hole", {"sketch": "Screws", "diameter": 3, "depth": 8})
+    do("edit_step", {"step": "Extrude2", "set": {"distance": 12}})
+    near(4000 + 2 * math.pi * (16 * 12 - 2.25 * 8), "longer posts, the holes 8 deep from the top")
+    text = do("create_sketch", dict(tops, offset=9, name="Elsewhere", geometry=screws))
+    _print("does not follow" in text, "a face not in that plane is said: %s" % text)
+
+
 def case_cuts():
     do("new_design", {"name": "Wall"})
     do("set_parameter", {"name": "thick", "value": 7})
@@ -236,7 +256,7 @@ def case_sketches():
     moved = {(round(c["start"][0], 3), round(c["start"][1], 3)) for c in now} - points
     expected = {(60.0, 12.0), (20.0, 12.0)}  # what the dimension is about: nothing else
     _print(
-        ("also moved" in text) == bool(moved - expected),
+        ("more moved than" in text) == bool(moved - expected),
         "what else moved is said (%s): %s" % (sorted(moved), text),
     )
     do("new_design", {"name": "Block"})
@@ -264,7 +284,7 @@ def case_sketches():
     curves = data("get_sketch", {"sketch": "Side"})["geometry"]
     floor = curves[0]["start"][1]
     _print(
-        ("also moved" in text) == (abs(floor) > 1e-4 or abs(curves[2]["end"][1] - 9) > 1e-4),
+        ("more moved than" in text) == (abs(floor) > 1e-4 or abs(curves[2]["end"][1] - 9) > 1e-4),
         "a foot 9 -> 13 that moves the floor to %.3f says so: %s" % (floor, text),
     )
 

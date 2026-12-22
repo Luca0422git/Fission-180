@@ -216,30 +216,34 @@ def moved_words(sketch, before, index):
         shifts = [_shift(old, now, k) for k in old if k[0] in measured]
         shifts.sort(key=lambda s: -math.hypot(*s))
         main = shifts[0] if shifts else (0.0, 0.0)
-        seen, moved = set(), []
+        seen, moved, groups, others = set(), [], [], False
         for key, was in old.items():
             to = now[key]
             by = _shift(old, now, key)
-            if math.hypot(*by) < 1e-4 or math.hypot(by[0] - main[0], by[1] - main[1]) < 1e-4:
+            if math.hypot(*by) < 1e-4:
                 continue
+            others = others or math.hypot(by[0] - main[0], by[1] - main[1]) >= 1e-4
             spot = (round(was[0], 4), round(was[1], 4))
             if spot in seen:
                 continue
             seen.add(spot)
-            moved.append((key, was, to))
-        if not moved:
+            way = (round(by[0], 3), round(by[1], 3))
+            moved.append((groups.count(way), key, was, to))
+            groups.append(way)
+        if not moved or not others:
             return ""
+        moved.sort(key=lambda row: row[0])  # (one point of every way it moved first)
         said = [
             "the %s of curve %d from (%s, %s) to (%s, %s)"
             % (k[1], k[0], _num(a[0]), _num(a[1]), _num(b[0]), _num(b[1]))
-            for k, a, b in moved[:4]
+            for _n, k, a, b in moved[:4]
         ]
         if len(moved) > 4:
             said.append("%d more points" % (len(moved) - 4))
         return (
-            " Look: the sketch was free there, so it also moved %s. What should have stayed put "
-            "needs a dimension or constraint of its own first (undo, sketch_dimension, then this "
-            "again)." % "; ".join(said)
+            " Look: the sketch was free there, so more moved than this dimension: %s. What should "
+            "stay put must be held first: undo, sketch_constraint fix on that curve (or a "
+            "sketch_dimension), then this again." % "; ".join(said)
         )
     except Exception:
         return ""
