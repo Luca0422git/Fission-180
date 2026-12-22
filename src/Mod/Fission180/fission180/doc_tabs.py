@@ -10,6 +10,8 @@ there (which activates its window); a tab's x selects it and closes the active w
 FreeCAD's own x does. Code that moves FreeCAD's tabs (drawing sheets) keeps working.
 """
 
+import re
+
 from . import log, main_window, warn
 from .compat import QtCore, QtWidgets
 
@@ -40,6 +42,21 @@ def mdi_tabs():
 
 def _clean(text):
     return (text or "").replace("[*]", "").strip()
+
+
+_NUMBERED = re.compile(r"^(.*) : (\d+)(\*?)$")
+
+
+def shown_names(texts):
+    """What the tabs say: the design's name, with a * for changes not saved yet. FreeCAD numbers
+    a design's windows ("Bracket : 1"): the number stays only while a design has two."""
+    names = [_clean(text) for text in texts]
+    parts = [_NUMBERED.match(name) for name in names]
+    bases = [p.group(1) for p in parts if p]
+    return [
+        p.group(1) + p.group(3) if p and bases.count(p.group(1)) == 1 else name
+        for name, p in zip(names, parts)
+    ]
 
 
 class _KeepHidden(QtCore.QObject):
@@ -118,9 +135,8 @@ class DocumentTabs(QtWidgets.QTabBar):
         bar = mdi_tabs()
         if bar is None:
             return [], -1
-        return [(_clean(bar.tabText(i)), bar.tabIcon(i)) for i in range(bar.count())], (
-            bar.currentIndex()
-        )
+        names = shown_names([bar.tabText(i) for i in range(bar.count())])
+        return [(name, bar.tabIcon(i)) for i, name in enumerate(names)], bar.currentIndex()
 
     def sync(self):
         """Show FreeCAD's tabs here (names, icons, order, the current one)."""
