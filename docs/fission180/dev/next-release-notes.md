@@ -147,6 +147,8 @@ used in an empty design say in plain words what is missing.
 
 ### For AI apps
 
+<!-- CHECK FIRST: stopping a stuck step was never run on Windows (tools/fission180/windows_hang.sh). Without a green
+     run there, switch it off on Windows and take the next line out. -->
 - A step that takes too long can be stopped by the AI or by you, and its change is taken back; the program answers in
   the meantime. After a crash the design comes back up to the last finished step.
 - A STEP file of 300 parts opens in 16 seconds instead of a minute; a drawing of 60 parts in half the time.
