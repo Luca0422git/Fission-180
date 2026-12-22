@@ -975,6 +975,9 @@ class _DimensionOrientation(_SketchCommand):
 
         session = sketch_mode.current()
         tool = getattr(session, "tool", None) if session is not None else None
+        if getattr(tool, "active", False) and hasattr(tool, "force"):
+            tool.force(self.orientation)  # (the 3D curves' tool too: sketch3d_tools)
+            return
         if not isinstance(tool, sketch_dimension_tool.Dimension) or not tool.active:
             commands.tell(
                 "%s: start Sketch Dimension (D) and pick a line or two points first; then "
@@ -987,14 +990,14 @@ class _DimensionOrientation(_SketchCommand):
 
 def _orientation(name):
     return type(
-        "SketchDimension%s" % name,
+        "SketchDimension%s" % name.replace(" ", ""),
         (_DimensionOrientation,),
         {
             "orientation": name,
             "title": "%s Dimension" % name,
             "tip": (
                 "While a sketch dimension follows the pointer: make it %s, wherever you "
-                "then click to place it" % name.lower()
+                "then click to place it" % (name[:1].lower() + name[1:])
             ),
         },
     )
@@ -1018,6 +1021,8 @@ class SketchToggleDriven(_SketchCommand):
             return
         from . import sketch_dimension_tool as tool
 
+        if self._in_3d():
+            return
         indices = tool.dimensions_at_hand(sketch) or tool.remembered(sketch)
         if not indices:
             commands.tell("Toggle Driven: click a dimension first (its value), then choose it.")
@@ -1029,6 +1034,29 @@ class SketchToggleDriven(_SketchCommand):
             Gui.Selection.clearSelection()
         except Exception:
             pass
+
+
+    @staticmethod
+    def _in_3d():
+        """The picked dimension of the 3D curves is switched. True when one was picked."""
+        from . import sketch3d_constrain, sketch3d_ui
+
+        session = sketch_mode.current()
+        layer = sketch3d_ui.layer(session, create=False) if session is not None else None
+        number = layer.dimension_at_hand() if layer is not None else None
+        if number is None:
+            return False
+        doc = session.doc
+        doc.openTransaction("Toggle Driven")
+        try:
+            sketch3d_constrain.toggle_driven(layer.curves(), number)
+        except ValueError as exc:
+            transactions.close(doc, abort=True)
+            commands.tell(str(exc))
+        else:
+            transactions.close(doc)
+        layer.changed()
+        return True
 
 
 # -- constraints ---------------------------------------------------------------------
@@ -1132,6 +1160,9 @@ COMMANDS = {
     "Fission180_SketchDimensionAligned": _orientation("Aligned"),
     "Fission180_SketchDimensionHorizontal": _orientation("Horizontal"),
     "Fission180_SketchDimensionVertical": _orientation("Vertical"),
+    "Fission180_Sketch3DDimensionX": _orientation("Along X"),
+    "Fission180_Sketch3DDimensionY": _orientation("Along Y"),
+    "Fission180_Sketch3DDimensionZ": _orientation("Along Z"),
     "Fission180_FinishSketch": FinishSketch,
     "Fission180_SketchLine": SketchLine,
     "Fission180_PolygonCircumscribed": PolygonCircumscribed,

@@ -63,7 +63,7 @@ def _xy(v):
 
 
 def _v(p):
-    return App.Vector(p[0], p[1], 0)
+    return App.Vector(p[0], p[1], p[2] if len(p) > 2 else 0)  # (3D Sketch)
 
 
 def same_spot(a, b):
@@ -2104,10 +2104,25 @@ def run(tool_class, *args):
                 session._drop_spline()  # a half-drawn spline goes, as with Esc
     except Exception as exc:
         warn("%s: %s" % (tool_class.title, exc))
+    before = []
+    if not args:
+        # D, a constraint or Fillet in a sketch with 3D curves, 3D Sketch on: the tool that
+        # picks in space (sketch3d_tools)
+        try:
+            from . import sketch3d_tools
+
+            in_space = sketch3d_tools.instead(session, tool_class, selection)
+            if in_space is not None:
+                before = sketch3d_tools.picked_before(session)
+                tool_class = in_space
+        except Exception as exc:
+            warn("%s: %s" % (tool_class.title, exc))
     tool = tool_class(session, *args)
     tool.preselected = selection
     tool.start()
     try:
+        if before:
+            tool.start_with(before)
         tool.use_selection(selection)
     except Exception as exc:
         warn("%s: %s" % (tool_class.title, exc))

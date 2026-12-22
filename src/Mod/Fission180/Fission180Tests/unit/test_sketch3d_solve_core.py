@@ -306,6 +306,47 @@ class Typed(Base):
         self.assertEqual(flags, [True, True, False])
 
 
+class Drawn(Base):
+    def test_a_length_and_its_text(self):
+        m = core.Model([(0, 0, 0), (10, 0, 0)], [(0, 1)])
+        c = core.Constraint("length", ["p0", "p1"], label=(2, 0, 4))
+        lines, text, middle = core.layout(m, c)
+        self.near(middle, (5, 0, 0))
+        self.near(text, (7, 0, 4))
+        self.near(lines[0][0], (0, 0, 4))  # (the line stays square to its ends)
+        self.near(lines[0][1], (10, 0, 4))
+
+    def test_an_angle(self):
+        m = core.Model([(0, 0, 0), (10, 0, 0), (0, 0, 8)], [(0, 1), (0, 2)])
+        lines, text, _m = core.layout(m, core.Constraint("angle", ["l0", "l1"], label=(0, 3, 4)))
+        self.near(text, (5 / math.sqrt(2), 0, 5 / math.sqrt(2)))
+        self.near(lines[0][0], (5, 0, 0))
+        self.near(lines[0][-1], (0, 0, 5))
+
+    def test_every_kind_can_be_drawn(self):
+        m = core.Model(
+            [(0, 0, 0), (10, 0, 5), (20, 5, 0), (3, 3, 3)], [(0, 1), (1, 2)], [(0, 1, 2, False)]
+        )
+        for text in (
+            "distance|p0,p1,Z,+",
+            "distance|p3,l0",
+            "distance|p3,XY,+",
+            "angle|l0,XY,+",
+            "angle|l0,Z",
+            "radius|a0",
+            "diameter|a0",
+        ):
+            lines, at, _m = core.layout(m, C(text))
+            self.assertTrue(lines and len(at) == 3, text)
+        self.assertEqual(set(core.SIGNS), set(core.GEOMETRIC))
+
+    def test_a_point_goes_to_the_line(self):
+        m = core.Model([(0, 0, 0), (10, 0, 0), (5, 3, 0)], [(0, 1)], constraints=["coincident|p2,l0"])
+        got = core.solve(m)
+        self.near(got[2], (5, 0, 0))
+        self.assertEqual(got[1], (10, 0, 0))
+
+
 class Many(Base):
     def test_chains_of_any_shape(self):
         """100 pipes of 6 lines, each measured, one length changed: every size is right."""

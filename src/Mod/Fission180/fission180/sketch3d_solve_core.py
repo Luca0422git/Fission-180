@@ -793,9 +793,14 @@ def _movers(model, wrong, points):
             continue
         if c.kind in (RADIUS, DIAMETER):
             continue
+        if c.kind in (COINCIDENT, MIDPOINT, DISTANCE) and model.point_of(c.refs[0]) is not None:
+            if own[0] == model.points_in(c.refs[0]) and len(own) > 1 and len(own[-1]) > 1:
+                own = own[1:] + own[:1]  # a point put on a line or an arc: the point goes there
         last = own[-1]
         if len(own) == 1:
             anchors.update(last[:-1])
+        elif len(last) == 1:
+            anchors.update(i for ids in own[:-1] for i in ids if i not in last)
         else:
             anchors.update(i for ids in own[:-1] for i in ids if i not in last[-1:])
         ends.add(last[-1])
@@ -1077,6 +1082,156 @@ def drag(model, moves, start=None):
         return None
     finally:
         model.points, model.tied = keep_points, keep_tied
+
+
+# -- what a dimension looks like ------------------------------------------------------------------------
+def _square_to(d, prefer=((0.0, 0.0, 1.0), (1.0, 0.0, 0.0))):
+    """A unit direction square to d."""
+    for other in prefer:
+        side = cross(d, other)
+        if length(side) > 1e-6 * max(1e-12, length(d)):
+            return unit(side)
+    return (1.0, 0.0, 0.0)
+
+
+def _closest(la, lb):
+    """The point halfway between where two lines come nearest to each other."""
+    (a, u), (b, v) = la, lb
+    w = sub(a, b)
+    uu, uv, vv = dot(u, u), dot(u, v), dot(v, v)
+    den = uu * vv - uv * uv
+    if den <= 1e-12 * max(1e-12, uu * vv):
+        return a
+    s = (uv * dot(v, w) - vv * dot(u, w)) / den
+    t = (uu * dot(v, w) - uv * dot(u, w)) / den
+    return mul(add(add(a, mul(u, s)), add(b, mul(v, t))), 0.5)
+
+
+def layout(model, c):
+    """(lines, text place, middle) of a dimension: polylines and the point its text stands at.
+    c.label (from the middle of what is measured) moves the text and the lines with it."""
+    at = [model.points[i] for i in range(len(model.points))]
+
+    def read(got):
+        return got[1]([at[i] for i in got[0]])
+
+    names = [r for r in c.refs if r not in "+-"]
+    signs = [-1.0 if r == "-" else 1.0 for r in c.refs if r in "+-"] + [1.0, 1.0]
+    if c.kind in (RADIUS, DIAMETER):
+        three = [at[i] for i in model.arc_of(names[0])[:3]]
+        centre = circle(*three)[0]
+        rim = three[1]
+        start = sub(mul(centre, 2.0), rim) if c.kind == DIAMETER else centre
+        middle = mul(add(start, rim), 0.5)
+        text = add(middle, c.label) if c.label else middle
+        lines = [[start, rim]]
+        if c.label:
+            lines.append([middle, text])
+        return lines, text, middle
+    if c.kind == ANGLE:
+        la = read(model.line_of(names[0]))
+        other = model.line_of(names[1])
+        if other is not None:
+            lb = read(other)
+            u, v = unit(mul(la[1], signs[0])), unit(mul(lb[1], signs[1]))
+            corner = _closest(la, lb) if names[1] not in AXIS_DIRECTIONS else la[0]
+        else:
+            u = unit(la[1])
+            n = model.plane_of(names[1])[1]
+            corner = la[0]
+            v = unit(sub(u, mul(n, dot(u, n))))
+            if length(v) < 0.5:
+                v = _square_to(n)
+        reach = length(c.label) if c.label else 0.35 * length(la[1])
+        turn = angle_between(u, v)
+        side = unit(sub(v, mul(u, dot(u, v))))
+        arc = [
+            add(
+                corner,
+                mul(
+                    add(mul(u, math.cos(turn * k / 16)), mul(side, math.sin(turn * k / 16))),
+                    reach,
+                ),
+            )
+            for k in range(17)
+        ]
+        lines = [arc]
+        if other is None or names[1] in AXIS_DIRECTIONS:
+            lines.append([corner, add(corner, mul(v, reach * 1.15))])
+        return lines, arc[8], corner
+    a = read(model.point_of(names[0]))
+    if c.kind == LENGTH or len(names) == 3:
+        b = read(model.point_of(names[1]))
+        if len(names) == 3:
+            d = AXIS_DIRECTIONS[names[2]]
+            corner = add(a, mul(d, dot(sub(b, a), d)))
+        else:
+            corner = b
+    else:
+        plane, line = model.plane_of(names[1]), model.line_of(names[1])
+        what = model.outside.get(names[1])
+        if plane is not None:
+            b = sub(a, mul(plane[1], dot(sub(a, plane[0]), plane[1])))
+        elif line is not None:
+            base, d = read(line)
+            b = add(base, mul(unit(d), dot(sub(a, base), unit(d))))
+        else:
+            away, n = what[1](a)
+            b = sub(a, mul(n, away))
+        corner = b
+    along = sub(corner, a)
+    middle = mul(add(a, corner), 0.5)
+    offset = c.label
+    if not offset:
+        offset = mul(_square_to(along), 0.15 * length(along))
+    u = unit(along)
+    out = sub(offset, mul(u, dot(offset, u)))
+    lines = [[add(a, out), add(corner, out)], [a, add(a, out)], [corner, add(corner, out)]]
+    if length(sub(corner, b)) > 1e-9:
+        lines.append([corner, b])
+    return lines, add(middle, offset), middle
+
+
+# constraint signs: polylines in a square from -0.5 to 0.5 (Fission 180's own drawing)
+def _ring(cx, cy, r, n=12):
+    return [
+        (cx + r * math.cos(2 * math.pi * k / n), cy + r * math.sin(2 * math.pi * k / n))
+        for k in range(n + 1)
+    ]
+
+
+SIGNS = {
+    COINCIDENT: [_ring(0, 0, 0.3), [(-0.45, 0), (0.45, 0)]],
+    MIDPOINT: [[(-0.45, -0.3), (0.45, -0.3), (0, 0.4), (-0.45, -0.3)]],
+    FIX: [
+        [(-0.35, -0.45), (0.35, -0.45), (0.35, 0.05), (-0.35, 0.05), (-0.35, -0.45)],
+        [(-0.2, 0.05), (-0.2, 0.35), (0, 0.45), (0.2, 0.35), (0.2, 0.05)],
+    ],
+    PARALLEL: [[(-0.35, -0.4), (0.05, 0.4)], [(-0.05, -0.4), (0.35, 0.4)]],
+    PERPENDICULAR: [[(-0.4, -0.4), (0.4, -0.4)], [(0, -0.4), (0, 0.4)]],
+    COLLINEAR: [[(-0.45, -0.3), (-0.05, 0.0)], [(0.05, 0.08), (0.45, 0.38)]],
+    TANGENT: [_ring(0, -0.12, 0.3), [(-0.45, 0.18), (0.45, 0.18)]],
+    EQUAL: [[(-0.35, 0.15), (0.35, 0.15)], [(-0.35, -0.15), (0.35, -0.15)]],
+    CONCENTRIC: [_ring(0, 0, 0.42), _ring(0, 0, 0.18)],
+}
+
+
+def sign_place(model, c):
+    """The point a constraint's sign stands beside: the middle of the first curve it is on."""
+    for ref in c.refs:
+        ids = model.points_in(ref)
+        if ref[0] == "t" and ids:
+            return model.points[ids[0] if ref[-1] == "s" else ids[2]]
+    for ref in c.refs:
+        ids = model.points_in(ref)
+        if ref[0] == "a" and ids:
+            return model.points[ids[1]]
+        if ids:
+            total = (0.0, 0.0, 0.0)
+            for i in ids:
+                total = add(total, model.points[i])
+            return mul(total, 1.0 / len(ids))
+    return ZERO
 
 
 # -- rounding a corner -----------------------------------------------------------------------------
