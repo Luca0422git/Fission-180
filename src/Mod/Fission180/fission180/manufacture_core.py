@@ -1420,6 +1420,7 @@ OPERATIONS = {
         "what": "Contour Selection",
     },
     "chamfer2d": {
+        "curves": True,
         "title": "2D Chamfer",
         "group": "2d",
         "engine": "Deburr",
@@ -1471,6 +1472,7 @@ OPERATIONS = {
         "what": "Hole Faces",
     },
     "adaptive3d": {
+        "curves": True,  # (the Machining Boundary's)
         "title": "Adaptive Clearing",
         "group": "3d",
         "engine": "Adaptive",
@@ -1491,6 +1493,7 @@ OPERATIONS = {
         "what": "Pocket Faces",
     },
     "parallel": {
+        "curves": True,  # (the Machining Boundary's)
         "title": "Parallel",
         "group": "3d",
         "engine": "Surface",
@@ -1502,6 +1505,7 @@ OPERATIONS = {
         "ocl": True,
     },
     "contour3d": {
+        "curves": True,  # (the Machining Boundary's)
         "title": "Contour",
         "group": "3d",
         "engine": "Waterline",
@@ -1555,6 +1559,26 @@ COMPENSATIONS = (
 # the compensation types that write G41 / G42 for the machine (2D Contour only)
 MACHINE_COMP = ("control", "wear", "inverse_wear")
 
+# the 3D strategies that cut the whole part, and Fusion's Machining Boundary for them
+BOUNDARY_KINDS = ("adaptive3d", "parallel", "contour3d")
+BOUNDARIES = (
+    ("none", "None"),
+    ("box", "Bounding Box"),
+    ("silhouette", "Silhouette"),
+    ("selection", "Selection"),
+)
+CONTAINMENTS = (
+    ("inside", "Tool Inside"),
+    ("center", "Tool Center On It"),
+    ("outside", "Tool Outside"),
+)
+# Rest Machining: only what a tool before (or the operations before) left
+REST_KINDS = ("pocket2d", "adaptive2d", "adaptive3d", "pocket3d", "parallel", "contour3d")
+REST_SOURCES = (("tool", "From Tool"), ("operations", "From Operations Before"))
+
+# Trace: where the tool runs, seen along the cut
+SIDEWAYS = (("center", "Center"), ("left", "Left"), ("right", "Right"))
+
 OP_DEFAULTS = {
     "tool": None,  # a tool() dictionary
     "feeds": {},  # values typed over the tool's cutting data (spindle_speed, cutting_feed...)
@@ -1562,8 +1586,14 @@ OP_DEFAULTS = {
     "geometry": {
         "flip_side": False,
         "same_diameter": False,
-        "rest": False,  # 2D Pocket: only what a bigger tool before it left
+        "rest": False,  # Rest Machining: only what a bigger tool before it left
         "rest_diameter": 6.0,
+        "rest_corner": 0.0,  # 3D: that tool's corner radius
+        "rest_ignore": 0.5,  # 3D, from the operations before: thinner than this is no rest
+        "rest_source": "tool",  # 3D: | "operations": what those before really left
+        "boundary": "none",  # 3D: Machining Boundary (BOUNDARIES)
+        "containment": "center",  # where the tool stays at it (CONTAINMENTS)
+        "boundary_offset": 0.0,  # out from it; with the tool inside: in from it
         "tabs": {
             "on": False,
             "shape": "rectangular",
@@ -1600,6 +1630,7 @@ OP_DEFAULTS = {
         "both_ways": True,
         "chamfer_width": 0.5,
         "chamfer_tip_offset": 0.5,
+        "sideways": "center",  # trace: Sideways Compensation, center | left | right
         "cycle": "drilling",
         "peck_depth": None,  # None: the tool's diameter
         "dwell": 0.5,
@@ -1874,6 +1905,9 @@ def _numbers_of(values, base):
         values[key] = number
 
 
+REST_NUMBERS = ("rest_diameter", "rest_corner", "rest_ignore", "boundary_offset")
+
+
 def op_options(kind, given=None):
     """An operation's options, complete: OP_DEFAULTS, the kind's own defaults, `given`."""
     op_info(kind)
@@ -1890,8 +1924,19 @@ def op_options(kind, given=None):
         ("passes", out["passes"], defaults["passes"]),
         ("linking", out["linking"], defaults["linking"]),
         ("tabs", tabs, defaults["geometry"]["tabs"]),
+        ("geometry", out["geometry"], {k: OP_DEFAULTS["geometry"][k] for k in REST_NUMBERS}),
     ):
         _numbers_of(given_group, base)
+    for key, choices, what in (
+        ("boundary", BOUNDARIES, "Machining Boundary"),
+        ("containment", CONTAINMENTS, "Tool Containment"),
+        ("rest_source", REST_SOURCES, "Rest Machining source"),
+    ):
+        if out["geometry"][key] not in [k for k, _t in choices]:
+            raise CamError(
+                "Unknown %s %r: %s."
+                % (what, out["geometry"][key], ", ".join(k for k, _t in choices))
+            )
     tabs["points"] = tab_points(tabs.get("points"))
     out["linking"]["entry_points"] = tab_points(out["linking"].get("entry_points"))
     if tabs.get("positioning") not in [k for k, _t in TAB_POSITIONING]:
@@ -1912,6 +1957,8 @@ def op_options(kind, given=None):
         )
     if passes["direction"] not in ("climb", "conventional"):
         raise CamError("The cut direction is climb or conventional.")
+    if passes["sideways"] not in [k for k, _t in SIDEWAYS]:
+        raise CamError("Sideways Compensation is center, left or right.")
     if passes["cycle"] not in [k for k, _t, _b in DRILL_CYCLES]:
         raise CamError("Unknown drilling cycle %r." % (passes["cycle"],))
     if out["linking"]["ramp"] not in [k for k, _t in RAMPS]:
@@ -2008,6 +2055,59 @@ def pocket_walls(options):
     return finishing * over, out
 
 
+def selects_boundary(kind, options):
+    return kind in BOUNDARY_KINDS and options["geometry"].get("boundary") == "selection"
+
+
+def rests(kind, options):
+    """Rest Machining by manufacture_limits (2D Pocket's is manufacture_regions')."""
+    return kind in REST_KINDS and kind != "pocket2d" and bool(options["geometry"].get("rest"))
+
+
+def boundary_off(options):
+    """How far inside the Machining Boundary the tool's middle stays (less than 0: outside)."""
+    geometry = options["geometry"]
+    radius = float(options["tool"]["diameter"]) / 2.0
+    more = float(geometry.get("boundary_offset") or 0.0)
+    where = geometry.get("containment") or "center"
+    return {"inside": radius + more, "center": -more, "outside": -radius - more}[where]
+
+
+def limits_of(kind, options, h, speeds, source):
+    """What manufacture_limits does with the finished toolpath: its boundary (3D Adaptive's
+    engine gets it as the area it clears), its rest, and how the tool goes between the pieces."""
+    geometry, passes = options["geometry"], options["passes"]
+    loops = source.get("boundary") if kind != "adaptive3d" else None
+    rest = rests(kind, options)
+    if not loops and not rest:
+        return None
+    down = stepdown(options) if passes.get("multiple_depths") else None
+    flat = kind == "parallel"
+    out = {
+        "loops": loops,
+        "off": boundary_off(options),
+        "rest": None,
+        "lift": h["feed"] if h["feed"] > h["top"] + EPS else h["retract"],
+        "top": h["top"],
+        "hop": 1.6 * stepover(options) if flat else 0.0,
+        "deep": down if flat else None,  # (each level lies right under the one before)
+        "ramp": float(options["linking"].get("ramp_angle") or 2.0) if flat and down else None,
+        "ramp_over": down,
+        "plunge": float(speeds["plunge_feed"]),  # mm/min
+        "ramp_feed": float(speeds["ramp_feed"]),
+    }
+    if rest:
+        out["rest"] = {
+            "source": geometry["rest_source"] if kind != "adaptive2d" else "tool",
+            "diameter": float(geometry["rest_diameter"]),
+            "corner": float(geometry["rest_corner"]) if kind != "adaptive2d" else 0.0,
+            "ignore": float(geometry["rest_ignore"]),
+            "floors": source.get("floors"),
+            "bottom": source.get("bottom"),
+        }
+    return out
+
+
 def op_problems(kind, options, picks=None):
     """Why the operation cannot be made yet (sentences), [] when it can. `picks`: {"faces":
     n, "edges": n, "holes": n} of what is selected."""
@@ -2029,6 +2129,11 @@ def op_problems(kind, options, picks=None):
             out.append("The spindle speed and the feedrates must be more than 0.")
     picks = picks or {}
     count = sum(int(picks.get(k, 0)) for k in ("faces", "edges", "holes"))
+    if selects_boundary(kind, options) and count == 0:
+        out.append(
+            "Nothing is selected for the Machining Boundary: click a flat face, the edges round an "
+            "area or a closed sketch curve (Geometry tab)."
+        )
     if info["needs"] and count == 0:
         what = {
             "holes": (
@@ -2060,6 +2165,11 @@ def op_problems(kind, options, picks=None):
         if passes.get("multiple_depths") and stepdown(options) <= 0:
             out.append("The maximum stepdown must be more than 0.")
         tabs = options["geometry"]["tabs"]
+        if kind == "contour2d" and tabs.get("on") and picks.get("open"):
+            out.append(
+                "Tabs hold a part that is cut free all the way round: untick Tabs, a picked "
+                "sketch curve does not close."
+            )
         if kind == "contour2d" and tabs.get("on"):
             if tabs["width"] <= 0 or tabs["height"] <= 0:
                 out.append("A tab's width and height must be more than 0.")
@@ -2118,6 +2228,23 @@ def value_problems(kind, options):
         load = optimal_load(options)
         if load <= 0.0 or load > d + EPS:
             out.append("The Optimal Load is between 0 and the tool's diameter (%s mm)." % fmt(d))
+    if rests(kind, options) and (
+        kind == "adaptive2d" or options["geometry"]["rest_source"] == "tool"
+    ):
+        before = float(options["geometry"]["rest_diameter"])
+        corner = float(options["geometry"]["rest_corner"])
+        if before < d - EPS:
+            out.append(
+                "Rest Machining is for a smaller tool than the one before: that was %s mm and this "
+                "one is %s mm (Geometry tab)." % (fmt(before), fmt(d))
+            )
+        elif not -EPS <= corner <= before / 2.0 + EPS:
+            out.append(
+                "The Corner Radius of the tool before is between 0 and half its diameter (%s mm; "
+                "a ball end mill's)." % fmt(before / 2.0)
+            )
+    if rests(kind, options) and float(options["geometry"]["rest_ignore"]) < 0.0:
+        out.append("Ignore Less Than (Rest Machining, Geometry tab) cannot be less than 0.")
     if kind == "contour2d":
         finishing = passes.get("finishing_passes") or 0
         if finishing < 0:
@@ -2334,6 +2461,23 @@ def engine_plan(kind, options, env):
             "near": min(1.5 * stepover(options), 0.9 * d) if kind == "pocket3d" else 0.0,
         }
 
+    def own(source, props, offs, left, back=False, at=None):
+        """A path beside a curve that Fission 180 makes itself (manufacture_side)."""
+        part(props, source, module="Side")
+        made = parts[-1]["props"]
+        parts[-1]["own"] = {
+            "curve": source["curve"],
+            "left": bool(left),
+            "offs": [float(o) for o in offs],
+            "back": bool(back),
+            "top": float(made["StartDepth"]) if at is None else float(at),
+            "bottom": float(made["FinalDepth"]) if at is None else float(at),
+            "down": float(made["StepDown"]) if at is None else ONE_STEP,
+            "lift": h["feed"],
+            "feed": float(speeds["cutting_feed"]) / 60.0,  # mm/s, as the engine's paths
+            "plunge": float(speeds["plunge_feed"]) / 60.0,
+        }
+
     if kind == "face":
         over = percent(stepover(options), d)
         for source in given:
@@ -2381,7 +2525,8 @@ def engine_plan(kind, options, env):
             }
             if kind == "adaptive3d":
                 props["ModelAwareExperiment"] = True
-                props["Side"] = "Outside"
+                # (a Machining Boundary: the area to clear, less the part at each depth)
+                props["Side"] = "Inside" if source.get("areas") else "Outside"
                 props["UseOutline"] = False
             part(props, source)
             if kind == "adaptive3d":
@@ -2464,6 +2609,41 @@ def engine_plan(kind, options, env):
     elif kind == "contour2d":
         tabs = geometry["tabs"]
         for source in given:
+            if source.get("open"):
+                # an open sketch line: beside it, on its left as it was drawn (Machine the
+                # Other Side: right); climb milling keeps the material on the tool's right
+                left = not geometry.get("flip_side")
+                for wall in wall_passes(options):
+                    near = radial + wall["extra"]
+                    if passes.get("compensation") != "off":
+                        near += d / 2.0
+                    count = int(wall["passes"])
+                    own(
+                        source,
+                        {"StepDown": ONE_STEP if wall["full"] else down},
+                        [near + wall["over"] * i for i in range(count - 1, -1, -1)],
+                        left,
+                        back=left != climb,
+                    )
+                    if own_leads(kind, options):
+                        radius, sweep, linear = lead_values(options, d)
+                        parts[-1]["leads"] = {
+                            "free": "left" if climb else "right",
+                            "inside": False,
+                            "lead_in": bool(linking.get("lead_in")),
+                            "lead_out": bool(linking.get("lead_out")),
+                            "radius": radius,
+                            "sweep": sweep,
+                            "linear": linear,
+                            "lift": h["feed"],
+                            "comp": passes.get("compensation") or "computer",
+                            "tool_radius": d / 2.0,
+                            "lead_feed": float(speeds["leadin_feed"]),
+                            "register": int(t.get("number") or 1),
+                            "top": h["top"],
+                        }
+                    ramped()
+                continue
             inside = source.get("side") == "inside"
             if geometry.get("flip_side"):
                 inside = not inside
@@ -2581,11 +2761,31 @@ def engine_plan(kind, options, env):
             }
     elif kind in ("trace", "engrave"):
         for source in given:
-            part({"StepDown": down}, source)
+            if kind == "trace" and source.get("curve"):
+                own(source, {"StepDown": down}, [d / 2.0], passes["sideways"] == "left")
+            else:
+                part({"StepDown": down}, source)
             if kind == "trace":
                 ramped()
     elif kind == "chamfer2d":
         for source in given:
+            if source.get("curve"):
+                # a sketch's curve: its tip this far under it and beside it, so that the
+                # cutting edge takes off the Chamfer Width at the curve's height
+                tip = float(passes["chamfer_tip_offset"])
+                lean = math.tan(math.radians(float(t["taper_angle"])))
+                left = source.get("side") != "outside"  # (a closed one runs anticlockwise)
+                if geometry.get("flip_side"):
+                    left = not left
+                own(
+                    source,
+                    {"StepDown": ONE_STEP},
+                    [float(t.get("tip_diameter") or 0.0) / 2.0 + tip * lean],
+                    left,
+                    back=left != climb,
+                    at=float(source["bottom"]) - float(passes["chamfer_width"]) / lean - tip,
+                )
+                continue
             props = {
                 "Width": float(passes["chamfer_width"]),
                 "ExtraDepth": float(passes["chamfer_tip_offset"]),
@@ -2748,6 +2948,9 @@ def engine_plan(kind, options, env):
             parts[-1]["scan_margin"] = waterline_margin(d)
     else:
         raise CamError("%s has no engine yet." % info["title"])
+    if kind in REST_KINDS and kind != "pocket2d":
+        for made, source in zip(parts, given):
+            made["limits"] = limits_of(kind, options, h, speeds, source)
     return parts
 
 
