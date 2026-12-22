@@ -46,10 +46,15 @@ Clicks, keys and seconds are those of the test (it waits for the program, it doe
 - **A line from a circle's side that becomes tangent** keeps its other end where it was clicked; the
   end on the circle slides round. Nothing else moves. (`sketch_infer._tangent_as_clicked`)
 - **A click just beside a curve** goes onto the curve when that is nearer than the grid crossing.
-- **A point on an axis** goes to the grid line there.
+- **A point on an axis** goes to the grid line there, but not back onto the shape's own start and
+  not onto another curve (on a coarse grid that moved a hole's edge 10 mm and tied it to a side).
+- **A circle's edge** stays on the grid crossing it was clicked on when its middle is put exactly on
+  its own (the radius was up to a pixel off).
 - **Ctrl+Z with a shape half drawn** takes back that shape's clicks; the tool stays. For FreeCAD's
   own tools the key did nothing (the value box had it); from the toolbar the finished shape
-  before it lost its last step.
+  before it lost its last step. Ellipse and Center Point Arc Slot too. `sketch_undo_half_way`
+  asked for the old way (the finished rectangle goes at once); it now asks for both steps: the
+  first Ctrl+Z takes the click, the second the rectangle, and all its other checks are the same.
 - **A typed circle size** is written beside the circle, not across its middle.
 - **A point under a dimension's line** can be picked and dragged (`sketch_point_first.py`).
 - **Areas:** curves drawn twice count once; ends a hair too long are not called open.
@@ -98,6 +103,12 @@ The DXF of 400 lines: box selection 3.4 -> 1.0 s, OK in Insert DXF 3.0 -> 2.1 s,
   ([forum](https://forums.autodesk.com/t5/fusion-design-validate-document/extrude-what-happened/m-p/6498877)); left as it is.
 - **Guess**, not found for Fusion: the wider reach for curves, a point before a dimension's line,
   a curve before a far grid crossing.
+
+- Not this branch's, the same on `next/merge` (78ba0c89): scenario `ribbon_customize` (Shift+F
+  counts as taken), golden `pattern_adjust_hole_to_slope`, 4 checks of the AI agent run, and 13 docs
+  examples whose recorded answers are older than the tools.
+- The AI checks and examples of `sketch_autoconstrain` got a sketch that is free again
+  (`dimensions: none`): the AI's sketches size themselves now, so nothing was left to constrain.
 
 ## Tests run
 
