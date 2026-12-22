@@ -10,6 +10,7 @@ out over an open side; here the floor grows past its open sides (never into mate
 
 import FreeCAD as App
 
+from . import manufacture_core as core
 from . import merge_faces
 
 V = App.Vector
@@ -180,6 +181,126 @@ def rest_region(face, before, now):
         joined = merge_faces.splitter(out[0].multiFuse(out[1:]))
         out = list(joined.Faces) or out
     return out, cleared
+
+
+def _flat_wire(wire):
+    """A closed outline as it is seen from above, at height 0 (None: a line, no area)."""
+    import Part
+
+    points = []
+    for p in wire.discretize(QuasiDeflection=0.005):
+        q = V(p.x, p.y, 0.0)
+        if not points or (q - points[-1]).Length > 1e-5:
+            points.append(q)
+    while len(points) > 1 and (points[0] - points[-1]).Length < 1e-5:
+        points.pop()
+    if len(points) < 3:
+        return None
+    made = Part.makePolygon(points + [points[0]])
+    try:
+        return made if Part.Face(made).Area > 1e-6 else None
+    except Exception:
+        return None
+
+
+def _one_area(faces):
+    """Flat faces as one shape, neighbours joined."""
+    if len(faces) == 1:
+        return faces[0]
+    joined = faces[0].multiFuse(faces[1:])
+    try:
+        return joined.removeSplitter()
+    except Exception:
+        return joined
+
+
+def picked_area(chosen, drawn):
+    """The Machining Boundary that is picked, seen from above, at height 0: the picked faces, and
+    the areas inside the picked edges and sketch curves (a loop in a loop is an island).
+    `chosen`: [(name, face or edge)], `drawn`: manufacture_curves.Picked."""
+    import Part
+
+    faces, loops = [], []
+    for name, element in chosen:
+        if element.ShapeType != "Face":
+            continue
+        wires = [w for w in (_flat_wire(w) for w in element.Wires) if w is not None]
+        if not wires:
+            raise core.CamError(
+                "%s stands upright, so it is no area seen from above: click a flat face, or the edges "
+                "round the area (Machining Boundary)." % name
+            )
+        faces += _faces_of(wires)
+    edges = [(n, e) for n, e in chosen if e.ShapeType == "Edge"]
+    for group in Part.sortEdges([e for _n, e in edges]) if edges else []:
+        wire = Part.Wire(group)
+        if not wire.isClosed():
+            raise core.CamError(
+                "The edges picked for the Machining Boundary do not close: pick the whole way round "
+                "the area."
+            )
+        loops.append(_flat_wire(wire))
+    for picked in drawn:
+        closed, opened = picked.loops()
+        if opened:
+            raise core.CamError(
+                "A sketch curve picked for the Machining Boundary does not close: close it in the "
+                "sketch, or pick another."
+            )
+        loops += [_flat_wire(w) for w in closed]
+        for letter in picked.letters:
+            faces += _faces_of([w for w in (_flat_wire(w) for w in letter.Wires) if w])
+    faces += _faces_of([w for w in loops if w is not None])
+    if not faces:
+        raise core.CamError("The picked Machining Boundary has no area seen from above.")
+    return _one_area(faces)
+
+
+def box_area(box):
+    """A box seen from above, at height 0."""
+    import Part
+
+    return Part.Face(
+        Part.makePolygon(
+            [V(box[i], box[j], 0.0) for i, j in ((0, 1), (3, 1), (3, 4), (0, 4), (0, 1))]
+        )
+    )
+
+
+def shadow(shapes):
+    """The outline of the parts seen from above, at height 0."""
+    import Part
+    import TechDraw
+
+    faces = []
+    for shape in shapes:
+        for solid in shape.Solids or [shape]:
+            wire = _flat_wire(TechDraw.findShapeOutline(solid, 1, V(0, 0, 1)))
+            if wire is not None:
+                faces.append(Part.Face(wire))
+    return _one_area(faces) if faces else None
+
+
+def moved_out(area, by):
+    """The faces of a flat area grown by `by` (less than 0: shrunk), its islands shrunk (grown)."""
+    import Part
+
+    found = []
+    for face in area.Faces:
+        if by < 0:
+            found += inset(face, -by)
+            continue
+        grown = _grown(Part.Face(face.OuterWire), by) if by > 1e-9 else Part.Face(face.OuterWire)
+        for wire in face.Wires:
+            if wire.isSame(face.OuterWire):
+                continue
+            try:
+                hole = _grown(Part.Face(wire), -by) if by > 1e-9 else Part.Face(wire)
+            except Exception:
+                continue  # (nothing of the island is left)
+            grown = grown.cut(hole)
+        found += grown.Faces
+    return list(_one_area(found).Faces) if found else []
 
 
 def _point_in(shape):
