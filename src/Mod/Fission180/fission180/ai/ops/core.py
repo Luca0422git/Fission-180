@@ -409,7 +409,9 @@ class Builder:
         """create_sketch with plane, offset and face: the sketch is attached to the face (so
         it follows the face when the part changes: a pocket sketched on a plate's top stays
         on top when the plate gets thicker), turned and moved on it so that its axes and
-        numbers are the plane's at that offset (the face's own axes may differ). When the
+        numbers are the plane's at that offset (the face's own axes may differ; seen from its
+        back where the face looks the other way: a sketch on XZ, which looks to -Y, on a face
+        that looks to +Y stayed on the plane until 2026-12-22). When the
         face is not found, or does not lie in the plane at that offset, the sketch goes on
         the plane at the offset as without face."""
         origin = self._origin(_PLANE_ROLE[step["plane"]])
@@ -431,8 +433,12 @@ class Builder:
                 sketch.positionBySupport()
                 offset = sketch.Placement.inverse().multiply(wanted)
                 normal = offset.Rotation.multVec(App.Vector(0, 0, 1))
-                if abs(offset.Base.z) < 1e-6 and (normal - App.Vector(0, 0, 1)).Length < 1e-9:
+                if abs(offset.Base.z) < 1e-6 and 1.0 - abs(normal.z) < 1e-9:
                     sketch.AttachmentOffset = offset
+                    if normal.z < 0 and step["plane"] == "XZ" and step_rules.front(step):
+                        from fission180 import extrude
+
+                        extrude.mark_front(sketch)  # (its plus stays +Y, as on the plane)
                     return
             except Exception:
                 pass

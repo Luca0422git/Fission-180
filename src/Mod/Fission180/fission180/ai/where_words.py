@@ -111,6 +111,11 @@ def sketch_words(sketch):
         )  # fmt: skip
         if name is None:
             return text + "; an extrude goes %s." % direction(toward)
+        out = base.Shape.getElement(name).normalAt(0, 0)
+        if out.dot(toward) < -1e-6:  # (drawn in a plane's axes on a face that looks against it)
+            return text + "; an extrude goes %s, into the part: a cut needs no flip." % (
+                direction(toward)
+            )
         return text + "; an extrude goes %s, out of the part: a cut needs flip true." % (
             direction(toward)
         )
