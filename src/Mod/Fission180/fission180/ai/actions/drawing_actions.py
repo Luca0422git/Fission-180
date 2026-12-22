@@ -2094,7 +2094,7 @@ def add_drawing_annotation(ctx, args):
             spot = tuple(args["at"])
         else:
             spot = drawing_core.balloon_layout(
-                drawing.view_rect(view),
+                drawing.balloon_box(view),
                 [anchor],
                 _blocked(page, skip=(view.Name,)),
                 drawing_core.frame_rect(drawing.standard_of(page), drawing.sheet_of(page)),

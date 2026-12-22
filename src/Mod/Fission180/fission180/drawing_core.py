@@ -1559,11 +1559,21 @@ def moved_by_hand(written, now, tol=1e-6):
     return abs(written[0] - now[0]) > tol or abs(written[1] - now[1]) > tol
 
 
+# TechDraw's leader leaves a balloon at its left or right with an elbow of 5 mm: two balloons side
+# by side need room for both, or their leaders cross there (a welded frame, 2026-12-22)
+BALLOON_ELBOW = 5.0
 BALLOON_SIDES = ("left", "right", "bottom", "top")  # of two sides as near, the first
 
 
 def balloon_layout(
-    box, anchors, blocked=(), area=None, gap=BALLOON_GAP, size=BALLOON_SIZE, order=BALLOON_SIDES
+    box,
+    anchors,
+    blocked=(),
+    area=None,
+    gap=BALLOON_GAP,
+    size=BALLOON_SIZE,
+    order=BALLOON_SIDES,
+    runs=(),
 ):
     """Where the balloons of one view go so that none sits on another: a list of (x, y),
     one per anchor (page mm; `anchors` are the points the arrows start at, on the view).
@@ -1573,7 +1583,9 @@ def balloon_layout(
     or the edge of `area` is nearer than a balloon needs. Along a side the balloons keep
     the order of their anchors (so the leaders do not cross) and at least `size` between
     their middles. With no free side at all the nearest side is used all the same. Two leaders
-    that would still cross (of different sides) change places."""
+    that would still cross (of different sides) change places. `runs`: for each anchor "level"
+    or "upright" when its edge runs so (else None): a leader that would lie along its edge comes
+    from further on instead (nobody saw which line it pointed at)."""
     x0, y0, x1, y1 = box
     need = gap + size / 2.0 + 1.0
     strips = {
@@ -1605,7 +1617,14 @@ def balloon_layout(
         along = 1 if upright else 0
         members.sort(key=lambda i: (anchors[i][along], i))
         lo, hi = (y0, y1) if upright else (x0, x1)
-        places = spread([anchors[i][along] for i in members], lo, hi, size)
+        step = size if upright else size + 2.0 * BALLOON_ELBOW
+        wanted = {i: anchors[i][along] for i in members}
+        for i in members:
+            if i < len(runs) and runs[i] == ("level" if upright else "upright"):
+                aside = size if upright else size + 2.0 * BALLOON_ELBOW
+                wanted[i] += aside if wanted[i] < (lo + hi) / 2.0 else -aside
+        members.sort(key=lambda i: (wanted[i], i))
+        places = spread([wanted[i] for i in members], lo, hi, step)
         for i, value in zip(members, places):
             if side == "left":
                 spots[i] = (x0 - gap, value)

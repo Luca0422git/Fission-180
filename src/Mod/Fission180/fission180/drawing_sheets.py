@@ -409,6 +409,21 @@ def set_logo(page, logo):
 
 
 # ------------------------------------------------------------------ export
+def caught_up(pages):
+    """Before sheets go to a file or a printer: the dimensions on the edges they measure and their
+    texts beside them (with the window that look comes up to 1.5 s after a change)."""
+    from . import drawing_track
+
+    for sheet in pages:
+        try:
+            for obj in drawing.annotations(sheet):
+                if obj.TypeId == drawing.DIMENSION and obj.References2D:
+                    obj.recompute()
+            drawing_track.follow_page(sheet)
+        except Exception as exc:
+            warn("dimensions of %s: %s" % (sheet.Label, exc))
+
+
 def export_pdf(page, path, which="all"):
     """Fusion's Export PDF: all sheets in one PDF (which="all") or the given sheet, each
     page its sheet's size, with layers, searchable text, links and metadata
@@ -416,6 +431,7 @@ def export_pdf(page, path, which="all"):
     from . import drawing_pdf_export
 
     pages = sheets(page) if which == "all" else [page]
+    caught_up(pages)
     return drawing_pdf_export.export(pages, path)
 
 
@@ -449,6 +465,7 @@ def _safe(name):
 
 def export_dxf(page, path, which="all"):
     written = []
+    caught_up(sheets(page) if which == "all" else [page])
     for sheet, target in dxf_paths(page, path, which):
         drawing.export_dxf(sheet, target)
         written.append(target)

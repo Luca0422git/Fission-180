@@ -3612,11 +3612,45 @@ def add_row_balloons(view, rows):
     if _get(page, "Fission180TitleBlock", False):
         blocked.append(core.title_block_rect(standard_of(page), sheet_of(page), layout_of(page)))
     area = core.frame_rect(standard_of(page), sheet_of(page))
-    spots = core.balloon_layout(view_rect(view), [anchor for _row, anchor in found], blocked, area)
+    anchors = [anchor for _row, anchor in found]
+    runs = runs_at(view, anchors)
+    spots = core.balloon_layout(balloon_box(view), anchors, blocked, area, runs=runs)
     return [
         add_balloon_at(view, anchor, spot, row["Item"], middle=middle)
         for (row, anchor), spot in zip(found, spots)
     ]
+
+
+def runs_at(view, anchors):
+    """"level", "upright" or None for each page point: how the view's edge there runs."""
+    x, y = view_position(view)
+    boxes = [box for box, _edge in _edge_boxes(view)]
+    found = []
+    for ax, ay in anchors:
+        run = None
+        for box in boxes:
+            wide, high = box[2] - box[0], box[3] - box[1]
+            if core.box_gap(box, (ax - x, ay - y)) < 1e-2:
+                if high < 1e-3 < wide:
+                    run = "level"
+                elif wide < 1e-3 < high:
+                    run = "upright"
+        found.append(run)
+    return found
+
+
+def balloon_box(view):
+    """The box round a view that its balloons stand outside of: the view with the texts of its
+    dimensions (a balloon lay on a height's number: a welded frame, 2026-12-22)."""
+    x0, y0, x1, y1 = view_rect(view)
+    x, y = view_position(view)
+    for dim in annotations(page_of(view)):
+        if dim.TypeId != DIMENSION or not dim.References2D or not getattr(dim, "Visibility", True):
+            continue
+        if same(dim.References2D[0][0], view):
+            u, v = x + _value(dim.X), y + _value(dim.Y)
+            x0, y0, x1, y1 = min(x0, u - 5.0), min(y0, v - 5.0), max(x1, u + 5.0), max(y1, v + 5.0)
+    return x0, y0, x1, y1
 
 
 def view_rect_of_symbol(table):

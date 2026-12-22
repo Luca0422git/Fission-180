@@ -168,7 +168,9 @@ def add_bend_table(page, view, top_left):
     area = core.frame_rect(drawing.standard_of(page), drawing.sheet_of(page))
     blocked = drawing_tools.taken(page, skip=(view.Name,))
     sides = ("top", "bottom", "left", "right")
-    spots = core.balloon_layout(drawing.view_rect(view), anchors, blocked, area, order=sides)
+    runs = drawing.runs_at(view, anchors)
+    box = drawing.balloon_box(view)
+    spots = core.balloon_layout(box, anchors, blocked, area, order=sides, runs=runs)
     x, y = drawing.view_position(view)
     scale = drawing.scale_of(view) or 1.0
     balloons = [
@@ -330,6 +332,7 @@ def _refresh_table(page):
     for obj in getattr(view, "InList", []):
         if obj.TypeId == drawing.BALLOON and getattr(obj, "SourceView", None) is view:
             by_text[obj.Text] = obj
+    changed |= _make_room(view, table, by_text.values())
     x, y = drawing.view_position(view)
     for row, anchor in zip(rows, bend_anchors(view, fp)):
         balloon = by_text.get(row["Item"])
@@ -346,6 +349,71 @@ def _refresh_table(page):
             else:
                 balloon.Y = oy + above
             changed = True
+    _note_room(view, table, by_text.values())
+    return changed
+
+
+# (design, bend table) -> (the flat's half width and height, {identifier: (its place, its place
+# without the sheet's frame)}) at the last look, in the view's own units
+_ROOM = {}
+
+
+def _half(view):
+    scale = drawing.scale_of(view) or 1.0
+    return tuple(half / scale for half in drawing.view_extent(view))
+
+
+def _place(balloon):
+    return balloon.X.Value, balloon.Y.Value
+
+
+def _near(a, b):
+    return max(abs(p - q) for p, q in zip(a, b)) < 1e-3
+
+
+def _note_room(view, table, balloons):
+    if not drawing.has_geometry(view):
+        return
+    key = (table.Document.Name, table.Name)
+    known = _ROOM.get(key, (None, {}))[1]
+    places = {}
+    for balloon in balloons:
+        at = _place(balloon)
+        was = known.get(balloon.Name)
+        places[balloon.Name] = was if was is not None and _near(was[0], at) else (at, at)
+    _ROOM[key] = (_half(view), places)
+
+
+def _make_room(view, table, balloons):
+    """A flat that grew pushes its identifiers out as far (a flange made 10 mm higher lay under
+    them) but not over the sheet's frame; one that shrank takes them back. One that is not where
+    it was at the last look (a person moved it, Undo put it back) stays. True when any moved."""
+    known = _ROOM.get((table.Document.Name, table.Name))
+    if known is None or not drawing.has_geometry(view):
+        return False
+    from . import drawing_dim_place
+
+    was, places = known
+    now = _half(view)
+    scale = drawing.scale_of(view) or 1.0
+    changed = False
+    for balloon in balloons:
+        at = _place(balloon)
+        noted = places.get(balloon.Name)
+        if noted is None or not _near(noted[0], at):
+            continue
+        free = tuple(
+            place + (new - old) * (1.0 if place > 0 else -1.0) if abs(place) > old else place
+            for place, old, new in zip(noted[1], was, now)
+        )
+        spot = drawing_dim_place.on_sheet(
+            view, [c * scale for c in at], [c * scale for c in free], core.BALLOON_SIZE / 2.0
+        )
+        spot = tuple(c / scale for c in spot)
+        if not _near(spot, at):
+            balloon.X, balloon.Y = spot
+            changed = True
+        places[balloon.Name] = (spot, free)
     return changed
 
 

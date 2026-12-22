@@ -190,6 +190,17 @@ class BalloonLayoutTests(unittest.TestCase):
         middle = sum(x for x, _y in spots) / 6.0
         self.assertAlmostEqual(middle, 115.0, delta=1.0)  # centred on the side
 
+    def test_a_leader_does_not_run_along_its_edge(self):
+        # (a beam's level lower edge, its balloon level with it at the right: the leader lay on
+        # the edge) - the balloon stands a place further on, the arrow comes in slanted
+        anchors = [(200.0, 100.0)]
+        area, box = (100.0, 60.0, 400.0, 144.0), (150.0, 90.0, 205.0, 134.0)
+        plain = core.balloon_layout(box, anchors, (), area)
+        self.assertEqual(plain, [(217.0, 100.0)])
+        aside = core.balloon_layout(box, anchors, (), area, runs=["level"])
+        self.assertEqual(aside, [(217.0, 118.0)])
+        self.assertEqual(core.balloon_layout(box, anchors, (), area, runs=["upright"]), plain)
+
     def test_no_two_leaders_cross(self):
         # (a welded frame: the parts of its left side sent their balloons to three sides, and
         # the leaders of 1 and 4 and of 2 and 5 crossed: drawing workflows 2026-12-22)

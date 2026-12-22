@@ -112,6 +112,9 @@ def print_sheets(printer, sheets, fit=False, own_paper=True):
     Returns the scales used."""
     if not sheets:
         raise drawing.DrawingError("There is no such sheet to print: look at the page range.")
+    from . import drawing_sheets
+
+    drawing_sheets.caught_up(sheets)
     painter = QtGui.QPainter()
     scales = []
     try:
