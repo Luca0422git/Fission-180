@@ -27,6 +27,9 @@ class Line:
     def normal(self):
         return (self.way[1], -self.way[0])  # outwards: the material is on the left
 
+    def out_at(self, _p):
+        return self.normal()
+
     def moved(self, c, s, x, y):
         a, b = self.a, self.b
         out = Line.__new__(Line)
@@ -81,6 +84,12 @@ class Arc:
 
     def at(self, angle):
         return (self.c[0] + self.r * math.cos(angle), self.c[1] + self.r * math.sin(angle))
+
+    def out_at(self, p):
+        """The way out of the material at p."""
+        x, y = p[0] - self.c[0], p[1] - self.c[1]
+        far = math.hypot(x, y) * (1.0 if self.solid else -1.0)
+        return (x / far, y / far) if far else (0.0, 0.0)
 
     def covers(self, angle):
         return (angle - self.start) % TURN <= self.sweep + 1e-12 or self.sweep >= TURN - 1e-9
@@ -235,5 +244,11 @@ def contact(one, other, near, draw=0.25):
     out = []
     for p, q in spots:
         way = ((q[0] - p[0]) / deep, (q[1] - p[1]) / deep)
+        n, m = one.out_at(p), other.out_at(q)
+        # a face pushes out of its material, never along itself or back into it: two corners on
+        # each other would hold one another sideways (what a corner does push, one of its two
+        # faces tells)
+        if n[0] * way[0] + n[1] * way[1] < 1e-3 or m[0] * way[0] + m[1] * way[1] > -1e-3:
+            continue
         out.append((p, (q[0] - way[0] * draw, q[1] - way[1] * draw), way))
-    return deep - draw, out, True
+    return (deep - draw, out, True) if out else None

@@ -613,7 +613,7 @@ TANGENT_SESSION = (
                 "second": {"component": "Cam", "face": {"type": "cylinder", "count": 1}},
             },
             "expect": "error",
-            "contains": ["give a face"],
+            "contains": ["first.face is missing"],
         },
         {
             "tool": "tangent_relationship",
@@ -628,7 +628,7 @@ TANGENT_SESSION = (
         {
             "tool": "drive_joint",
             "args": {"joint": "$j_cam", "lock": True},
-            "contains": ["locked where it stands"],
+            "contains": ["locked there"],
         },
         {
             "tool": "drive_joint",

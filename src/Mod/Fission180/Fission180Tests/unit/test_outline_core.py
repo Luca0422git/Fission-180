@@ -87,9 +87,7 @@ class Contact(unittest.TestCase):
         self.assertAlmostEqual(room, 0.0)
         self.assertAlmostEqual(spots[0][2][0], 1.0)
         # the top of the other block ends where its left side begins: it asks nothing here
-        room, _spots, sure = contact(right, Line((9, 10), (0, 10)), 1.0)
-        self.assertTrue(sure)
-        self.assertGreater(room, -1e-9)
+        self.assertIsNone(contact(right, Line((9, 10), (0, 10)), 1.0))
 
     def test_moved(self):
         c, s = math.cos(0.3), math.sin(0.3)

@@ -88,7 +88,7 @@ def pushed_block():
     doc, base = design()
     finger = solid(doc, "Finger", Part.makeBox(20, 6, 6), V(0, 0, 0))
     block = solid(doc, "Block", Part.makeBox(10, 20, 6), V(30, -7, 0))
-    drive = rail(doc, finger, base, "x")
+    rail(doc, finger, base, "x")
     slide = rail(doc, block, base, "x")
     contact_on(doc, finger, block)
     drag = Drag(finger, V(5, 3, 6))
@@ -136,10 +136,38 @@ def flush_block():
     check("flush: it is not pulled back", abs(block.Placement.Base.x - 32) < 0.02)
 
 
+def corner_on_corner():
+    """A lid as large as its box, hinged on the edge they share, stands on it face to face: it
+    opens freely (their corners do not hold each other), and it cannot go into the box. The box
+    stands away from the origin; its lid has a boss, which no outline tells."""
+    joints = J()
+    doc = App.newDocument("Lid")
+    doc.UndoMode = 1
+    box = solid(doc, "Box", Part.makeBox(10, 20, 10), V(100, 40, 7))
+    boss = Part.makeCone(2, 1, 5, V(5, 5, 10))
+    lid = solid(doc, "Lid", Part.makeBox(10, 20, 10).fuse(boss), V(100, 40, 17))
+    doc.recompute()
+    joints.ground(box)
+    edge = next(
+        "Edge%d" % i
+        for i, e in enumerate(box.Shape.Edges, 1)
+        if (e.CenterOfMass - V(105, 40, 17)).Length < 1e-6
+    )
+    pick = joints.Pick(box, box, edge)
+    snap = min(joints.snap_candidates(pick), key=lambda s: (s["point"] - V(105, 40, 17)).Length)
+    turn = joints.create_as_built_joint(doc, "revolute", lid, box, pick, snap)
+    contact_on(doc, lid, box)
+    got = [joints.drive_until_contact(turn, angle=a)[0] for a in (40, 0, -40, 0)]
+    out, back, wrong, shut = got if abs(got[0]) > 1 else (got[2], got[3], got[0], got[1])
+    check("lid: it opens", abs(abs(out) - 40) < 1e-3, got)
+    check("lid: it shuts again (0.004 mm at its far end: 0.012 degrees)", abs(back) < 0.02, got)
+    check("lid: it does not go into its box", max(abs(wrong), abs(shut)) < 0.02, got)
+    check("lid: shut, nothing overlaps", apart(lid, box) < 1e-3, apart(lid, box))
+
+
 def geneva(centre=50.0, slots=4, pin=3.0, play=0.1):
     """A Geneva drive: a pin on a crank enters a slot at a right angle, turns the wheel a quarter
     and leaves it: (doc, crank, wheel, the crank's hinge)."""
-    joints = J()
     half = math.pi / slots
     crank_r, wheel_r = centre * math.sin(half), centre * math.cos(half)
     shape = Part.makeCylinder(wheel_r, 6)
@@ -323,7 +351,7 @@ def across_two_planes():
     doc, base = design()
     bar = solid(doc, "Bar", Part.makeBox(60, 8, 8, V(0, -4, 0)))
     lever = solid(doc, "Lever", Part.makeBox(6, 6, 60, V(40, 20, -30)))
-    turn = hinge(doc, bar, base, V())
+    hinge(doc, bar, base, V())
     # the lever hangs on an axle along X at (43, 23, 40)
     axle = solid(doc, "Axle", Part.makeCylinder(1, 5, V(60, 23, 40), V(1, 0, 0)))
     doc.recompute()
@@ -363,7 +391,7 @@ def drawn_into_each_other():
     check("overlapping: the joint moves freely", hit is None and slide is not None, hit)
 
 
-CASES = (pushed_block, flush_block, geneva_turns, cam_and_spring, ratchet)
+CASES = (pushed_block, flush_block, corner_on_corner, geneva_turns, cam_and_spring, ratchet)
 CASES += (study_of_a_geneva, springs_come_back, across_two_planes, drawn_into_each_other)
 
 

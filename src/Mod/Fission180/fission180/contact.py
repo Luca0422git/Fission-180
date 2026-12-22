@@ -414,8 +414,8 @@ class Bumpers:
                 p, q = pa.multVec(on1), pb.multVec(on2)
                 n = pa.Rotation.multVec(way)
                 # (reach: how far apart the two points were along the way when looked at)
-                left = room + (q - p).dot(n) - reach - keep
-                out.append((left, one, other, _array(p), _array(n), bump.pair))
+                left = room + (q - p).dot(n) - reach
+                out.append((left, one, other, _array(p), _array(n), bump.pair, keep))
         return out
 
     def look(self, poses):
@@ -587,11 +587,14 @@ class Bumpers:
         """Look at face i of part 1 and face k of part 2; False when they cross."""
         self.looks += 1
         one, other = bump.one.faces[i][0], bump.other.faces[k][0]
+        one.Placement = bump.one.faces[i][1]  # (it may have been the second of another pair)
         other.Placement = rel * bump.other.faces[k][1]
         far, spots, _info = one.distToShape(other)
         if far > self.near:
             return True
-        good, room = True, far
+        found = []  # (on part 1, on part 2, the way, the room)
+        if far > 1e-7:
+            found = [(p, q, (q - p) * (1.0 / far), far) for p, q in _spread(spots)]
         if far <= 1e-7:
             # they touch or cross: the second face drawn into its part tells the way and how much
             inner = bump.other.shrunk(k)
@@ -599,19 +602,37 @@ class Bumpers:
                 return False
             shell, own, margin = inner
             shell.Placement = rel * own
-            deep, spots, _info = one.distToShape(shell)
-            if deep <= 1e-7:
+            far, spots, _info = one.distToShape(shell)
+            if far <= 1e-7:
                 # (faces that only meet at a corner lie across each other too)
                 a, b = bump.pair
                 return not self.watch._meet(bump.pair, {a.Name: App.Placement(), b.Name: rel})
-            far, room = deep, deep - margin
-            good = room >= -HAIR
+            for p, q in _spread(spots):
+                # (a face pushes out of its material only: see outline_core.contact; drawn in, it
+                # went back by `margin` along its own way out, by less along this one)
+                way = (q - p) * (1.0 / far)
+                out = _out_at(other, q)
+                back = -out.dot(way)
+                if _out_at(one, p).dot(way) > 1e-3 and back > 1e-3:
+                    left = far - margin * back
+                    q = q + out * margin
+                    found.append((q - way * left, q, way, left))
+        if not found:
+            return True
+        room = min(f[3] for f in found)
         keep = self._kept(bump, (i, k), room)
         back = rel.inverse()
-        for p, q in _spread(spots):
-            way = (q - p) * (1.0 / far)
-            bump.points.append((p, back.multVec(q), way, room, keep, far))
-        return good
+        for p, q, way, left in found:
+            bump.points.append((p, back.multVec(q), way, left, keep, left))
+        return room >= -HAIR
+
+
+def _out_at(face, point):
+    """The way out of the material of a face at a point on (or near) it."""
+    try:
+        return face.normalAt(*face.Surface.parameter(point))
+    except Exception:
+        return App.Vector()  # (a tip that looks no way: its neighbours tell)
 
 
 def _spread(spots, most=4):

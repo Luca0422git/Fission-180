@@ -142,7 +142,7 @@ class Mechanism:
     """See the top of this file. `poses`: {body: 4 x 4}; `fixed`: the body that stays;
     `contacts`: callables(poses) -> [(gap, body1, body2, point, normal)] that must have gap 0
     (the normal points from body 1 to body 2). `bumpers`: parts that push each other (contact
-    sets), an object with rows(poses) -> [(room left, body1, body2, point, normal, which)] from
+    sets), an object with rows(poses) -> [(room, body1, body2, point, normal, which, room kept)] from
     what it knows, and look(poses) -> True when nothing runs into anything there (else it knows more and
     rows says it). `springs`: {(joint name, motion): value} a joint goes back to by itself."""
 
@@ -518,12 +518,20 @@ class Mechanism:
             return []
         if state.bumps is not None and state.bumps[0] == self.bumpers.turn:
             return state.bumps[1]
-        out = []
-        for room, one, other, point, normal, pair in self.bumpers.rows(self.poses(state)):
+        found, fastest = [], {}
+        for room, one, other, point, normal, pair, keep in self.bumpers.rows(self.poses(state)):
             if one in self.index and other in self.index:
                 ta, tb = state.twists[self.index[one]], state.twists[self.index[other]]
                 row = normal @ (self._speed(tb, point) - self._speed(ta, point))
-                out.append((row, room, pair))
+                speed = math.sqrt(row @ row)
+                fastest[id(pair)] = max(fastest.get(id(pair), 0.0), speed)
+                found.append((row, room, pair, keep, speed))
+        # what is kept between them shrinks beside a hinge as the way there does: a lid that
+        # stopped a hair short right at its hinge would stand open at its other end
+        out = [
+            (row, room - keep * speed / max(fastest[id(pair)], 1e-12), pair)
+            for row, room, pair, keep, speed in found
+        ]
         state.bumps = (self.bumpers.turn, out)
         return out
 
