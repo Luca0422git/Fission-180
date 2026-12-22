@@ -1840,19 +1840,13 @@ class DataPanel(QtWidgets.QWidget):
             return False
         try:
             if field.kind == "folder":
-                opened = vui._open_in_folder(path)
-                if opened:
-                    raise core.StoreError(
-                        "Close %s first: a design of this folder is open." % ", ".join(opened)
-                    )
                 target = os.path.join(parent, new)
-                os_files.rename_folder(path, target)
+                vui.rename_folder(path, target)
                 if core.inside(path, self.folder):  # (the folder shown, or one above it)
                     self.folder = os.path.normpath(
                         os.path.join(target, os.path.relpath(self.folder, path))
                     )
                     _prefs().SetString("DataPanelFolder", self.folder)
-                log("renamed the folder %s to %s" % (path, target))
             else:
                 open_doc = vui.doc_for_file(path)
                 if open_doc is not None and vui._has_views(open_doc):
@@ -1860,7 +1854,7 @@ class DataPanel(QtWidgets.QWidget):
                 users = vui._open_referrers(path)
                 if users:
                     raise core.StoreError("Close %s first: it uses %s." % (", ".join(users), old))
-                target = core.rename_design(path, new, vui.project_folder(), vui.use_git())
+                target = vui.rename_design(path, new)
                 log("renamed the design %s to %s" % (path, target))
         except Exception as exc:
             self.status.setText("Could not rename: %s" % exc)

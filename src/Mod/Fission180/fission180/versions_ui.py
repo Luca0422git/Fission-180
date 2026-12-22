@@ -552,10 +552,9 @@ class SaveDialog(QtWidgets.QDialog):
                     self.message.setText(refusal)
                     return
                 target = os.path.join(os.path.dirname(path), new)
-                os_files.rename_folder(path, target)
+                rename_folder(path, target)
                 item.setText(0, new)
                 item.setData(0, QtCore.Qt.UserRole, target)
-                log("renamed the folder %s to %s" % (path, target))
             finally:
                 self.tree.blockSignals(False)
             self.message.setText("")
@@ -564,6 +563,7 @@ class SaveDialog(QtWidgets.QDialog):
             if _alive(panel_):
                 panel_.refresh()
         except Exception as exc:
+            item.setText(0, os.path.basename(item.data(0, QtCore.Qt.UserRole) or ""))
             self.message.setText("The folder could not be renamed: %s" % exc)
 
     def _fill_places(self, folder):
@@ -2527,13 +2527,53 @@ def _has_views(doc):
         return True
 
 
+def _place_root(path):
+    """The folder of the place a design is in (the project folder, Dropbox, the NAS)."""
+    from . import locations_core, locations_ui
+
+    place = locations_core.place_of(path, locations_ui.all_places())
+    return place["root"] if place is not None else project_folder()
+
+
+def _users_searched(path):
+    """The folders whose designs may use `path`: its own place, and every place on this computer
+    (a design of a NAS or Dropbox place was moved without a word to those there that use it:
+    only the project folder was searched)."""
+    from . import locations_ui
+
+    own = _place_root(path)
+    found = [own]
+    for root in [project_folder()] + list(locations_ui.roots()):
+        if root and not any(core.same_path(root, f) for f in found):
+            if not locations_ui.is_remote(root) and os.path.isdir(root):
+                found.append(root)
+    return found
+
+
+def _git_here(path):
+    from . import locations_ui
+
+    return use_git() and locations_ui.git_allowed(path)
+
+
+def _users_text(path):
+    """The designs, open or not, that use the design (or a design of the folder) `path`."""
+    names = _open_referrers(path)
+    for other in core.referrers(path, _users_searched(path)):
+        name = core.design_name(other)
+        if name not in names:
+            names.append(name)
+    shown = ", ".join(names[:6])
+    return names, shown + (" and %d more" % (len(names) - 6) if len(names) > 6 else "")
+
+
 def _open_referrers(path):
-    """Open designs that link to or derive from the design `path` (they must be closed
-    before it moves: their files are pointed at its new place)."""
+    """Open designs that link to or derive from the design `path`, or from one in the folder
+    `path` (they must be closed before it moves: their files are pointed at its new place)."""
     found = []
     for name in App.listDocuments():
         doc = App.getDocument(name)
-        if doc is None or not doc.FileName or core.same_path(doc.FileName, path):
+        if doc is None or not doc.FileName or core.inside(path, doc.FileName):
             continue
         try:
             targets = core.link_targets(
@@ -2541,7 +2581,7 @@ def _open_referrers(path):
             )
         except Exception:
             continue
-        if any(core.same_path(t, path) for t in targets):
+        if any(core.inside(path, t) for t in targets):
             found.append(doc.Label)
     return found
 
@@ -2574,9 +2614,10 @@ def move_design(path, folder):
         new, updated = core.move_design(
             path,
             folder,
-            project_folder(),
-            use_git(),
+            _place_root(path),
+            _git_here(path),
             os.path.join(user_dir(), "Fission180", "versions"),
+            _users_searched(path),
         )
         where = os.path.basename(os.path.normpath(folder)) or folder
         log(
@@ -2610,6 +2651,19 @@ def move_design(path, folder):
         warn("move: %s" % exc)
         commands.tell("Could not move: %s" % exc)
         return None
+
+
+def rename_design(path, new_name):
+    """The design under another name, its versions and the designs that use it following. The new
+    path; raises StoreError with the reason."""
+    return core.rename_design(
+        path,
+        new_name,
+        _place_root(path),
+        _git_here(path),
+        _users_searched(path),
+        os.path.join(user_dir(), "Fission180", "versions"),
+    )
 
 
 def copy_design(path, folder):
@@ -2673,6 +2727,7 @@ def delete_design(path, root=None, parent=None):
         trash = os.path.join(trash_root, core.TRASH_FOLDER)
         doc = doc_for_file(path)
         users = [] if cad else _open_referrers(path)
+        using, using_text = ([], "") if cad else _users_text(path)
         shown = doc is not None and _has_views(doc)
         lines = [
             "Move %s to the trash folder?" % name,
@@ -2682,15 +2737,11 @@ def delete_design(path, root=None, parent=None):
         if shown:
             lost = " and its unsaved changes are lost" if is_modified(doc) else ""
             lines += ["", "It is open: its tab will be closed%s." % lost]
-        if users:
+        if using:
             lines += [
                 "",
                 "%s use%s it: %s link to it will be broken."
-                % (
-                    ", ".join(users),
-                    "" if len(users) > 1 else "s",
-                    "their" if len(users) > 1 else "its",
-                ),
+                % (using_text, "" if len(using) > 1 else "s", "their" if len(using) > 1 else "its"),
             ]
         if not _ask_delete(parent, name, "\n".join(lines)):
             return None
@@ -2725,30 +2776,64 @@ def _open_in_folder(folder):
 
 
 def _folder_in_use(folder, verb):
-    """True (and it is said) when the folder cannot be touched now: a design of it is open,
-    or an open design uses one of its designs."""
-    from . import data_panel_core as dp
+    """True (and it is said) when the folder cannot be touched now (_folder_refusal)."""
+    why = _folder_refusal(folder, verb)
+    if why:
+        commands.tell(why)
+    return bool(why)
 
+
+def _folder_refusal(folder, verb):
+    """Why the folder cannot be touched now, or "": a design of it is open, or an open design
+    uses one of its designs."""
     name = os.path.basename(os.path.normpath(folder))
     opened = _open_in_folder(folder)
     if opened:
-        commands.tell(
-            "Close %s first: %s in %s."
-            % (", ".join(opened), "it is" if len(opened) == 1 else "they are", name)
+        return "Close %s first: %s in %s." % (
+            ", ".join(opened),
+            "it is" if len(opened) == 1 else "they are",
+            name,
         )
-        return True
-    users = []
-    for design in dp.designs_under(folder):
-        for label in _open_referrers(design):
-            if label not in users:
-                users.append(label)
+    users = _open_referrers(folder)
     if users:
-        commands.tell(
-            "Close %s first: %s designs of %s, and %s needs them where they are."
-            % (", ".join(users), "it uses" if len(users) == 1 else "they use", name, verb)
+        return "Close %s first: %s designs of %s, and %s needs them where they are." % (
+            ", ".join(users),
+            "it uses" if len(users) == 1 else "they use",
+            name,
+            verb,
         )
-        return True
-    return False
+    return ""
+
+
+def rename_folder(folder, target):
+    """The folder gets the name `target` (a path beside it): the designs elsewhere that use one of
+    its designs find it there, and the versions follow. Raises StoreError with the reason."""
+    why = _folder_refusal(folder, "renaming")
+    if why:
+        raise core.StoreError(why)
+    _moved, updated = _move_tree(folder, target)
+    log("renamed the folder %s to %s" % (folder, target))
+    if updated:
+        commands.tell(
+            "%s: %d other design%s now point%s to it."
+            % (
+                os.path.basename(target),
+                len(updated),
+                "" if len(updated) == 1 else "s",
+                "s" if len(updated) == 1 else "",
+            )
+        )
+
+
+def _move_tree(folder, target):
+    return core.move_tree(
+        folder,
+        target,
+        _users_searched(folder),
+        _place_root(folder),
+        _git_here(folder),
+        os.path.join(user_dir(), "Fission180", "versions"),
+    )
 
 
 def move_folder(folder, target_parent):
@@ -2765,31 +2850,22 @@ def move_folder(folder, target_parent):
             return None
         if _folder_in_use(folder, "moving"):
             return None
-        plan = dp.tree_plan(folder, target_parent)
-        for made in plan["folders"]:
-            os.makedirs(made, exist_ok=True)
-        fallback = os.path.join(user_dir(), "Fission180", "versions")
-        updated = []
-        for design, there in plan["designs"]:
-            _new, changed = core.move_design(design, there, project_folder(), use_git(), fallback)
-            updated += [c for c in changed if c not in updated]
-        for source, target in plan["files"]:
-            os_files.move_path(source, target)
-        _remove_empty_tree(folder)
-        log("moved the folder %s to %s" % (folder, plan["root"]))
+        target = os.path.join(os.path.abspath(target_parent), name)
+        moved, updated = _move_tree(folder, target)
+        log("moved the folder %s to %s" % (folder, target))
         where = os.path.basename(os.path.normpath(target_parent)) or target_parent
         commands.tell(
             "%s moved to %s with %d design%s%s."
             % (
                 name,
                 where,
-                len(plan["designs"]),
-                "" if len(plan["designs"]) == 1 else "s",
+                len(moved),
+                "" if len(moved) == 1 else "s",
                 (" (%d other designs now point there)" % len(updated)) if updated else "",
             )
         )
         _refresh_views()
-        return plan["root"]
+        return target
     except core.StoreError as exc:
         log("folder move refused: %s" % exc)
         commands.tell("Could not move: %s" % exc)
@@ -2798,18 +2874,6 @@ def move_folder(folder, target_parent):
         warn("folder move: %s" % exc)
         commands.tell("Could not move: %s" % exc)
         return None
-
-
-def _remove_empty_tree(folder):
-    """Remove what a moved folder left behind: the folders, once nothing but emptied
-    version folders is in them. Anything else that is still there stays (never deleted)."""
-    for here, dirs, files in os.walk(folder, topdown=False):
-        if files:
-            continue
-        try:
-            os.rmdir(here)
-        except OSError:
-            pass
 
 
 def copy_folder(folder, target_parent):
@@ -2892,6 +2956,13 @@ def delete_folder(folder, root=None, parent=None):
                 count,
                 "" if count == 1 else "s",
                 "es" if count == 1 else "",
+            )
+        using, using_text = _users_text(folder)
+        if using:
+            text += "\n\n%s use%s designs of it: %s links to them will be broken." % (
+                using_text,
+                "" if len(using) > 1 else "s",
+                "their" if len(using) > 1 else "its",
             )
         text += "\n\nYou can take it back from the trash of your computer."
         if not _ask_delete(parent, name, text):
