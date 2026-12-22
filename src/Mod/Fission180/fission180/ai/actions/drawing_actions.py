@@ -1175,7 +1175,8 @@ def modify_drawing(ctx, args):
             rot = ", turned %g°" % aicore.r(drawing._value(getattr(obj, "Rotation", 0.0)), 2)
         parts.append("%s at [%g, %g]%s" % (obj.Name, aicore.r(x, 2), aicore.r(y, 2), rot))
     note = " ".join(t for t in turn_note if t)
-    return bridge_core.result("Done: %s.%s" % ("; ".join(parts), " " + note if note else ""))
+    note = (" " + note if note else "") + _sheet_note(_sheet_of_item(items[0]), items)
+    return bridge_core.result("Done: %s.%s" % ("; ".join(parts), note))
 
 
 def _symbol(obj):
@@ -1888,7 +1889,9 @@ def edit_drawing_dimension(ctx, args):
                 raise UserError(str(exc))
 
     _change(ctx, work, page.Document)
-    return bridge_core.result("Done: %s." % _dimension_answer(dims))
+    return bridge_core.result(
+        "Done: %s.%s" % (_dimension_answer(dims), _sheet_note(page, dims))
+    )
 
 
 # -- TEXT and TABLES -------------------------------------------------------------------------------
