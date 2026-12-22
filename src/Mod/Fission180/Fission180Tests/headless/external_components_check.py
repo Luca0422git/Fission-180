@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Headless checks of Edit In Place (fission180/design_insert.py: the other design's steps copied
-in, written back to its file, every copy following; refused when something else there hangs on
-them), in real FreeCAD without a window (run by unit/test_external_components_freecad.py). Each
+in, written back into the objects they came from, every copy following), in real FreeCAD without a window (run by unit/test_external_components_freecad.py). Each
 check prints one line:
 
     extcomp OK <name>
@@ -136,8 +135,9 @@ def check_edit_in_place_writes_back_and_every_copy_follows():
         cart.recompute()
         changed = design_insert.in_place_changed(comp)
         cart.openTransaction("Save to Wheel")
-        other = design_insert.write_back(comp)
+        design_insert.write_back(comp)
         cart.commitTransaction()
+        other = _wheel()
         wheel_file = os.path.join(folder, "Wheel.FCStd")
         _out(
             "written back: Wheel.FCStd holds the 20 mm box, both Wheels show it",
@@ -179,8 +179,8 @@ def check_edit_in_place_writes_back_and_every_copy_follows():
 
 def check_edit_in_place_refusals_and_discard():
     """While edited in place: Get Latest is refused with the reason; a step referring to a
-    body outside the component cannot be written back (the reason names it); Discard leaves
-    Wheel.FCStd as it was."""
+    body outside the component is written back with a fixed copy of what it uses; Discard
+    leaves Wheel.FCStd as it was."""
     import Part
 
     from fission180 import components, design_insert
@@ -202,65 +202,445 @@ def check_edit_in_place_refusals_and_discard():
         binder = made[0].newObject("PartDesign::SubShapeBinder", "Ref")
         binder.Support = [(plate, ("Face6",))]
         cart.recompute()
-        before = os.path.getmtime(os.path.join(folder, "Wheel.FCStd"))
-        try:
-            design_insert.write_back(comp)
-            refused = ""
-        except ValueError as exc:
-            refused = str(exc)
+        area = binder.Shape.Area
+        design_insert.write_back(comp)
+        wheel = _wheel()
+        kept = wheel.getObject("Ref")
+        fixed = kept.Support[0][0] if kept is not None and kept.Support else None
         _out(
-            "a step referring to Plate (outside Wheel): not written back, the reason names it",
-            "Plate" in refused and os.path.getmtime(os.path.join(folder, "Wheel.FCStd")) == before,
-            refused,
+            "a step made from Plate (outside Wheel): Wheel gets a fixed copy of what it uses",
+            fixed is not None
+            and fixed.Document is wheel
+            and not fixed.Visibility
+            and abs(kept.Shape.Area - area) < 1e-6
+            and (kept.Shape.BoundBox.Center - binder.Shape.BoundBox.Center).Length < 1e-6,
+            (kept, fixed, area),
         )
+        made[0].Group[0].Length = 50
+        before = os.path.getmtime(os.path.join(folder, "Wheel.FCStd"))
         design_insert.end_in_place(comp)
         _out(
             "Discard: back to the linked copy, Wheel.FCStd as it was",
             not design_insert.in_place(comp)
             and _volume(cart, comp) == 1000
             and os.path.getmtime(os.path.join(folder, "Wheel.FCStd")) == before,
+            (_volume(cart, comp),),
         )
     finally:
         _close_all()
 
 
-def check_edit_in_place_refused_when_other_things_hang_on_the_body():
-    """A body that a parameter of its design drives, or that another body there is made from,
-    could not be put back without breaking it: refused before anything is changed, with the
-    names."""
-    from fission180 import components, design_insert
+def _wheel():
+    return [d for d in App.listDocuments().values() if d.Label == "Wheel"][0]
+
+
+def _edit(cart, comp):
+    """Edit In Place on `comp`; {original's name: its copy here}."""
+    from fission180 import design_insert
+
+    cart.openTransaction("Edit In Place")
+    design_insert.start_in_place(comp)
+    cart.commitTransaction()
+    names = design_insert._state(comp)[0]
+    return {source: cart.getObject(name) for name, source in names.items()}
+
+
+def _finish(cart, comp, save=None):
+    from fission180 import design_insert
+
+    cart.recompute()
+    cart.openTransaction("Finish Edit In Place")
+    both = design_insert.write_back(comp, save) if design_insert.in_place_changed(comp) else None
+    design_insert.end_in_place(comp)
+    cart.commitTransaction()
+    return both
+
+
+def _opened(folder, name="Wheel"):
+    """The design read from its file, on its own; with the labels of what is broken in it."""
+    _close_all()
+    doc = App.openDocument(os.path.join(folder, "%s.FCStd" % name))
+    doc.recompute(None, True)
+    return doc, [o.Label for o in doc.Objects if not o.isValid()]
+
+
+def check_in_place_parameters():
+    """Wheel's size is a parameter: in place the parameter itself can be changed (Cart has one of
+    the same name, which stays), a new one is made and used; both are in Wheel after."""
+    from fission180 import components, parameters
+
+    folder, cart, (comp,) = _project()
+    found = components.active_component
+    try:
+        wheel = _wheel()
+        parameters.add_user(wheel, "side", "mm", "10")
+        wheel.Box.setExpression("Length", "Parameters.side")
+        wheel.recompute()
+        wheel.save()
+        parameters.add_user(cart, "side", "mm", "99")
+        here = _edit(cart, comp)
+        found = components.active_component
+        components.active_component = lambda doc=None: comp  # (chosen in the window only)
+        seen = {n: float(parameters.container(cart).side) for n in parameters.user_names(cart)}
+        parameters.set_user(cart, "side", "14")
+        parameters.add_user(cart, "tall", "mm", "side * 2")
+        got = parameters.read(cart, "tall / 2")
+        here["Box"].setExpression("Height", got.freecad)
+        cart.recompute()
+        size = here["Body"].Shape.Volume
+        components.active_component = found
+        outer = float(parameters.container(cart).side)
+        _out(
+            "in place: Wheel's own parameters are the ones shown and changed (Cart's stay)",
+            seen == {"side": 10} and outer == 99 and abs(size - 14 * 10 * 14) < 1e-6,
+            (seen, outer, size, got.freecad),
+        )
+        _finish(cart, comp)
+        shown = _volume(cart, comp)
+        left = [o.Name for o in cart.Objects if o.TypeId == "App::VarSet"]
+        wheel, bad = _opened(folder)
+        box = wheel.Box
+        _out(
+            "... and saved in Wheel: both parameters, the formulas, the shape",
+            abs(shown - 1960) < 1e-6
+            and left == ["Parameters"]
+            and not bad
+            and abs(wheel.Body.Shape.Volume - 1960) < 1e-6
+            and dict(box.ExpressionEngine).get("Length") == "Parameters.side"
+            and "Parameters.tall" in dict(box.ExpressionEngine).get("Height", "")
+            and float(wheel.Parameters.tall) == 28,
+            (shown, left, bad, box.ExpressionEngine, wheel.Parameters.PropertiesList),
+        )
+    finally:
+        components.active_component = found
+        _close_all()
+
+
+def check_in_place_another_body_joint_and_drawing():
+    """Wheel has a second body made from the first, a component joined to another one and a
+    drawing of the body. A size changed in place: the second body follows, the joint and the
+    drawing are still there, still tied to the same bodies."""
+    from fission180 import components, joints
+    from Fission180Tests.headless import browser_commands_check as made_by_hand
 
     folder, cart, (comp,) = _project()
     try:
-        wheel = [d for d in App.listDocuments().values() if d.Label == "Wheel"][0]
-        sizes = wheel.addObject("App::VarSet", "Sizes")
-        sizes.addProperty("App::PropertyLength", "Side")
-        sizes.Side = 10
-        wheel.Box.setExpression("Length", "Sizes.Side")
-        wheel.recompute()
-        wheel.save()
-
-        def refusal():
-            bodies_before = len(components.bodies_in(cart, comp))
-            try:
-                design_insert.start_in_place(comp)
-                return "", False
-            except ValueError as exc:
-                same = len(components.bodies_in(cart, comp)) == bodies_before
-                return str(exc), same and not design_insert.in_place(comp)
-
-        text, same = refusal()
-        _out("a parameter drives it: refused by name", "Sizes" in text and "Open" in text and same, text)
-        wheel = [d for d in App.listDocuments().values() if d.Label == "Wheel"][0]
-        wheel.Box.setExpression("Length", None)
-        wheel.removeObject("Sizes")
+        wheel = _wheel()
         cap = wheel.addObject("PartDesign::Body", "Cap")
         ref = cap.newObject("PartDesign::SubShapeBinder", "Ref")
         ref.Support = [(wheel.Body, ("Box.Face6",))]
+        pad = cap.newObject("PartDesign::Pad", "CapPad")
+        pad.Profile = (ref, ["Face1"])
+        pad.Length = 3
+        one = components.new_component(wheel, "One")
+        two = components.new_component(wheel, "Two")
+        a = made_by_hand.block(wheel, "A", one, at=(40, 0, 0), size=(8, 8), height=5)
+        b = made_by_hand.block(wheel, "B", two, at=(60, 0, 0), size=(8, 8), height=5)
+        wheel.recompute()
+
+        def pick(part, body):
+            face = made_by_hand.face_towards(body.Tip, (0, 0, 1))
+            found = joints.Pick(part, body.Tip, face)
+            return found, joints.snap_candidates(found)[0]
+
+        joint = joints.create_joint(wheel, "revolute", *pick(two, b), *pick(one, a))
+        page = wheel.addObject("TechDraw::DrawPage", "Page")
+        page.Template = wheel.addObject("TechDraw::DrawSVGTemplate", "Template")
+        view = wheel.addObject("TechDraw::DrawViewPart", "View")
+        page.addView(view)
+        view.Source = [wheel.Body]
         wheel.recompute()
         wheel.save()
-        text, same = refusal()
-        _out("another body is made from it: refused by name", "Ref" in text and same, text)
+        high = two.Placement.Base.z
+        tied = [joints.part1(joint).Name, joints.part2(joint).Name]
+        name, two = joint.Name, two.Name
+        here = _edit(cart, comp)
+        here["Box"].Length = 20
+        here[a.Tip.Name].Length = 9  # (B stands on its top)
+        there = [o.Label for o in cart.Objects if o.TypeId.startswith("TechDraw")]
+        _finish(cart, comp)
+        wheel, bad = _opened(folder)
+        joint = wheel.getObject(name)
+        _out(
+            "another body made from it, a joint and a drawing: written back, all still tied",
+            not there
+            and not bad
+            and abs(wheel.Cap.Shape.Volume - 20 * 10 * 3) < 1e-6
+            and wheel.Body.Shape.Volume == 2000
+            and joint is not None
+            and abs(wheel.getObject(two).Placement.Base.z - high - 4) < 1e-6
+            and [joints.part1(joint).Name, joints.part2(joint).Name] == tied
+            and [o.Name for o in wheel.View.Source] == ["Body"],
+            (there, bad, wheel.Cap.Shape.Volume, joint, wheel.View.Source, high,
+             wheel.getObject(two).Placement),
+        )
+    finally:
+        _close_all()
+
+
+def check_in_place_new_and_deleted_steps():
+    """Steps added in place (a rounded edge, a boss on a new sketch, a new body) are in Wheel
+    after, in that order; a step and a body deleted in place are gone there."""
+    from fission180 import bodies, components, timeline_ops
+    from Fission180Tests.headless import browser_commands_check as made_by_hand
+
+    folder = tempfile.mkdtemp(prefix="extcomp-")
+    try:
+        wheel = App.newDocument("Wheel")
+        body = made_by_hand.block(wheel, "Body1", None, size=(20, 20), height=5)
+        wheel.recompute()
+        top = (body.Tip, made_by_hand.face_towards(body.Tip, (0, 0, 1)))
+        ring = made_by_hand.circle_on(wheel, body, top, (5, 5), 2, "Ring")
+        made_by_hand.boss(wheel, body, ring, (5, 5), 4.0, operation="join")
+        spare = made_by_hand.block(wheel, "Spare", None, at=(50, 0, 0), size=(5, 5), height=5)
+        wheel.recompute()
+        wheel.saveAs(os.path.join(folder, "Wheel.FCStd"))
+        main, boss, gone = body.Name, body.Tip.Name, spare.Name
+        cart = App.newDocument("Cart")
+        cart.UndoMode = 1
+        cart.saveAs(os.path.join(folder, "Cart.FCStd"))
+        from fission180 import design_insert
+
+        comp = design_insert.insert_linked(cart, wheel)
+        cart.recompute()
+        here = _edit(cart, comp)
+        body = here[main]
+        components.activate_body(body)
+        cart.openTransaction("Fillet")
+        fillet = body.newObject("PartDesign::Fillet", "Fillet")
+        fillet.Base = (here[boss], ["Edge1"])
+        fillet.Radius = 0.5
+        cart.commitTransaction()
+        cart.recompute()
+        top = (fillet, made_by_hand.face_towards(fillet, (0, 0, 1)))
+        ring = made_by_hand.circle_on(cart, body, top, (5, 5), 1, "Ring2")
+        made_by_hand.boss(cart, body, ring, (5, 5), 6.0, operation="join")
+        extra = made_by_hand.block(cart, "Extra", comp, at=(80, 0, 0), size=(4, 4), height=4)
+        bodies.remove_body(here[gone])
+        cart.recompute()
+        want = (body.Shape.Volume, extra.Shape.Volume)
+        steps = [o.TypeId for o in body.Group]
+        _finish(cart, comp)
+        shown = sorted(
+            round(design_insert.copy_body(f).Shape.Volume, 4)
+            for f in design_insert.copy_features(comp)
+        )
+        wheel, bad = _opened(folder)
+        body = wheel.getObject(main)
+        extra = [o for o in wheel.Objects if o.Label == "Extra" and bodies.is_body(o)]
+        order = [n for n in timeline_ops.step_order(wheel)]
+        _out(
+            "steps and a body added, a body deleted: Wheel has them, whole and in order",
+            not bad
+            and abs(body.Shape.Volume - want[0]) < 1e-3
+            and [o.TypeId for o in body.Group] == steps
+            and len(extra) == 1
+            and abs(extra[0].Shape.Volume - want[1]) < 1e-6
+            and wheel.getObject(gone) is None
+            and shown == sorted(round(v, 4) for v in want)
+            and order.index(boss) < order.index("Fillet") < order.index(body.Tip.Name),
+            (bad, want, body.Shape.Volume, extra, wheel.getObject(gone), shown, order),
+        )
+    finally:
+        _close_all()
+
+
+def check_in_place_undo_after_finish():
+    """Finish, then Ctrl+Z here: still (again) edited in place with the change; the change
+    undone too and Finish again: Wheel has its old size back."""
+    from fission180 import design_insert
+
+    folder, cart, (comp,) = _project()
+    try:
+        here = _edit(cart, comp)
+        cart.openTransaction("Length")
+        here["Box"].Length = 20
+        cart.commitTransaction()
+        _finish(cart, comp)
+        first = _file_volume(os.path.join(folder, "Wheel.FCStd"))
+        cart.undo()
+        cart.undo()
+        cart.recompute()
+        again = design_insert.in_place(comp)
+        _finish(cart, comp)
+        second = _file_volume(os.path.join(folder, "Wheel.FCStd"))
+        _out(
+            "Finish, undo twice, Finish: Wheel has its old size again",
+            (first, again, second, _volume(cart, comp)) == (2000, True, 1000, 1000),
+            (first, again, second, _volume(cart, comp)),
+        )
+        cart.undo()
+        cart.redo()
+        _out("... undo and redo of that: 1000 still", _volume(cart, comp) == 1000)
+    finally:
+        _close_all()
+
+
+def check_in_place_other_design_changed_meanwhile():
+    """Wheel changed and saved on its own while it is edited in place here: what was changed
+    there and what was changed here are both in it; the same size changed on both sides: ours,
+    and it is said."""
+    folder, cart, (comp,) = _project()
+    try:
+        here = _edit(cart, comp)
+        here["Box"].Length = 20
+        wheel = _wheel()
+        wheel.Box.Height = 30
+        wheel.recompute()
+        wheel.save()
+        both = _finish(cart, comp)
+        volume = _file_volume(os.path.join(folder, "Wheel.FCStd"))
+        _out(
+            "changed there meanwhile: both changes are in Wheel (20 x 10 x 30)",
+            both == [] and volume == 6000 and _volume(cart, comp) == 6000,
+            (both, volume, _volume(cart, comp)),
+        )
+        here = _edit(cart, comp)
+        here["Box"].Width = 5
+        wheel = _wheel()
+        wheel.Box.Width = 7
+        wheel.recompute()
+        wheel.save()
+        both = _finish(cart, comp)
+        volume = _file_volume(os.path.join(folder, "Wheel.FCStd"))
+        _out(
+            "the same size changed on both sides: the one made here, and it says so",
+            both == ["Box"] and volume == 3000,
+            (both, volume),
+        )
+    finally:
+        _close_all()
+
+
+def check_in_place_a_save_that_fails():
+    """The save of Wheel fails, or leaves half a file: Wheel.FCStd is byte for byte what it was,
+    nothing is left beside it, and Cart is still editing with the change."""
+    from fission180 import design_insert
+
+    folder, cart, (comp,) = _project()
+    path = os.path.join(folder, "Wheel.FCStd")
+    try:
+        with open(path, "rb") as f:
+            before = f.read()
+
+        def half(doc):
+            with open(doc.FileName, "wb") as f:
+                f.write(before[: len(before) // 2])
+
+        def full(doc):
+            half(doc)
+            raise OSError("no space left on device")
+
+        for name, save in (("half a file", half), ("no space left", full)):
+            here = _edit(cart, comp) if not design_insert.in_place(comp) else here
+            here["Box"].Length = 20
+            cart.recompute()
+            try:
+                design_insert.write_back(comp, save)
+                said = ""
+            except Exception as exc:
+                said = str(exc)
+            with open(path, "rb") as f:
+                after = f.read()
+            _out(
+                "a save that fails (%s): Wheel.FCStd as it was, still editing" % name,
+                said
+                and after == before
+                and design_insert.in_place(comp)
+                and design_insert.in_place_changed(comp)
+                and [n for n in os.listdir(folder) if "Wheel" in n] == ["Wheel.FCStd"],
+                (said, len(after), len(before), sorted(os.listdir(folder))),
+            )
+        _finish(cart, comp)
+        _out("... and Finish works after that", _file_volume(path) == 2000, _file_volume(path))
+    finally:
+        _close_all()
+
+
+def check_in_place_a_design_with_an_inserted_design():
+    """Wheel has a Bolt from another folder inserted: in place the Bolt is there, linked and not
+    to be changed; a size of Wheel changed: written back with the Bolt still linked to its own
+    file, by the way there from Wheel's folder."""
+    from fission180 import design_insert
+
+    folder, cart, (comp,) = _project()
+    parts = tempfile.mkdtemp(prefix="extcomp-parts-")
+    try:
+        bolt = App.newDocument("Bolt")
+        body = bolt.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+        box.Length = box.Width = box.Height = 3
+        bolt.recompute()
+        path = os.path.join(parts, "Bolt.FCStd")
+        bolt.saveAs(path)
+        wheel = _wheel()
+        inner = design_insert.insert_linked(wheel, bolt)
+        wheel.recompute()
+        wheel.save()
+        name, way = inner.Name, inner.Fission180LinkedFile
+        cart.saveAs(os.path.join(tempfile.mkdtemp(prefix="extcomp-cart-"), "Cart.FCStd"))
+        design_insert.refresh(cart)
+        here = _edit(cart, comp)
+        found = design_insert.source_path(here[name])
+        locked = design_insert.locked_reason(design_insert.copy_body(
+            design_insert.copy_features(here[name])[0]))
+        here["Box"].Length = 20
+        _finish(cart, comp)
+        both = sorted(
+            round(design_insert.copy_body(f).Shape.Volume, 3)
+            for f in design_insert.copy_features(comp)
+        )
+        wheel, bad = _opened(folder)
+        inner = wheel.getObject(name)
+        copies = design_insert.copy_features(inner)
+        _out(
+            "a design with another one inserted in it: still linked to its file after",
+            os.path.samefile(found, path)
+            and locked != ""
+            and both == [27, 2000]
+            and not bad
+            and inner.Fission180LinkedFile == way
+            and len(copies) == 1
+            and copies[0].Source is not None
+            and copies[0].Source.Document.Label == "Bolt",
+            (found, locked, both, bad, inner.Fission180LinkedFile, way, copies),
+        )
+    finally:
+        _close_all()
+
+
+def check_in_place_components_inside():
+    """Wheel has a component with a moved part in it: in place it is a component at its place;
+    a size changed in it and the component moved are in Wheel after."""
+    from fission180 import components
+    from Fission180Tests.headless import browser_commands_check as made_by_hand
+
+    folder, cart, (comp,) = _project()
+    try:
+        wheel = _wheel()
+        hub = components.new_component(wheel, "Hub")
+        part = made_by_hand.block(wheel, "HubBody", hub, size=(8, 8), height=5)
+        hub.Placement = App.Placement(V(0, 0, 30), App.Rotation())
+        wheel.recompute()
+        wheel.save()
+        hub, part, pad = hub.Name, part.Name, part.Tip.Name
+        comp.Placement = App.Placement(V(100, 0, 0), App.Rotation())
+        here = _edit(cart, comp)
+        box = here[part].Shape.copy()
+        box.Placement = here[part].getGlobalPlacement()
+        at = (here[hub].Label, tuple(round(v, 4) for v in box.BoundBox.Center))
+        here[pad].Length = 10
+        here[hub].Placement = App.Placement(V(0, 0, 50), App.Rotation())
+        _finish(cart, comp)
+        wheel, bad = _opened(folder)
+        _out(
+            "a component inside it: at its place while edited, changed and moved in Wheel after",
+            at == ("Hub", (104.0, 4.0, 32.5))
+            and not bad
+            and abs(wheel.getObject(part).Shape.Volume - 640) < 1e-6
+            and wheel.getObject(hub).Placement.Base.z == 50,
+            (at, bad, wheel.getObject(part).Shape.Volume, wheel.getObject(hub).Placement),
+        )
     finally:
         _close_all()
 
@@ -351,8 +731,12 @@ def check_edit_in_place_saved_and_opened_again():
         _close_all()
 
 
-def main():
-    checks = [v for k, v in sorted(globals().items()) if k.startswith("check_") and callable(v)]
+def main(only=None):
+    checks = [
+        v
+        for k, v in sorted(globals().items())
+        if k.startswith("check_") and callable(v) and (not only or k[6:] in only)
+    ]
     for check in checks:
         try:
             check()
