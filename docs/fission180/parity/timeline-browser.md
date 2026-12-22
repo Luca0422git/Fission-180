@@ -370,3 +370,17 @@ and four more `HardwarePartTests`; every part fails on the code before):
 | The empty body that holds the design's Origin was in the AI's get_design ("empty_or_surface_bodies", its active body), the Properties panel's list, Animation's offer to make components from bodies; Center of Mass of every visible body stopped at it ("... has no solid") | A design has no body until the first solid feature | A bare empty body (and an emptied copy) is no body anywhere (`bodies.is_placeholder`, left out of `present_bodies` / `present_bodies_in`); get_design names no active body then; Center of Mass of all visible bodies leaves out bodies without a solid. Export, drawings, the parts list and a box selection already took only solids |
 | A step could be dragged between a Hardware part's component step and its Hardware step, and either of the two dragged away from the other | One step: nothing goes between its parts (not confirmed for a drag: **Guess**, for Luca) | The two stay together: a step dropped between them goes after the part; either of the two dragged takes the other along (refused with the reason when the part would come before what it uses) (`timeline_core.part_pair_of`, `_plan_pair_move`) |
 | Suppress Features greyed on a component's own step (round two said why) | (G) Fusion suppresses a component through the timeline entry that made it: its API's `Design.setSuppressed` takes an occurrence, and Configurations suppress components from the browser that way. A guess: only search-result snippets of Autodesk's Fusion API reference and Configurations help were read (help.autodesk.com could not be opened from here); not seen in Fusion, for Luca to check | Suppress Features on a component's step suppresses the component and every step in it (its bodies' steps, the components inside it) with what depends on them, one undo step; the component is hidden, its bodies and its occurrences' copies hold nothing and are in no list (`timeline_ops._inside_components`, `bodies.in_suppressed_component`); Unsuppress brings it all back |
+
+## A step between the part and a tool goes, moves or is suppressed (2026-12-22, `next/sheet-metal`)
+
+Checked by `Fission180Tests/headless/step_between_check.py` (95 checks) for Draft, Extrude To a face
+and of a face, a sketch on a face, Lip, Fillet, Rule Fillet, Emboss, Thread, Hole, Rib, Web, Shell,
+the plastic steps, patterns and mirrors.
+
+- A tool rests on the step that **made** the face or edge it picked, not on the last step before it
+  (`step_makers.py`, on top of `lineage.py` and `refind.py`). A hole drilled in between can be
+  suppressed, deleted or moved: the tool keeps its face. Before, a suppressed hole took the later
+  Draft, sketch, Extrude and Lip off with it, and moving was refused.
+- Before a step is deleted or moved, the picks other steps have on it are handed to the step before
+  it (`before_delete`, `before_move`), so nothing turns red, and Undo brings all of it back.
+- A face the deleted step itself made is still gone: the tool turns red and says so.
