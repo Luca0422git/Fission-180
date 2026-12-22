@@ -106,9 +106,7 @@ define(
     "sketch updates. A new line along a line already there does not lie on top of it (as the "
     "SKETCH tab's Line): lying wholly on it, it is not added (that line is the edge); running "
     "on past it, it starts at that line's end; the answer says so. "
-    + kit.GEOMETRY_HELP
-    + " "
-    + UNITS,
+    + kit.GEOMETRY_HELP + " " + UNITS,
     schema(
         {
             "sketch": kit.step_id("the sketch to draw in"),
@@ -299,7 +297,7 @@ define(
     "(horizontal / vertical), radius, diameter, angle (between two lines, or of one line to "
     "the x axis). value in mm or degrees, or expression: a formula with parameters "
     '("width / 2"). name names it for set_sketch_dimension; a name without a dot '
-    "(slot_width) can be used in other formulas too, one with a dot (slot.width) cannot: "
+    '(slot_width) can be used in other formulas too, one with a dot (slot.width) cannot: '
     "drive both from a parameter (set_parameter). An arc's angle is how far it goes round. "
     "A dimension that over-constrains the sketch is refused with the constraints it conflicts with.",
     schema(
@@ -457,7 +455,6 @@ define(
         )
     ],
 )
-
 
 def _extra_polygon(args, problems):
     center, point = args.get("center"), args.get("point")
@@ -671,11 +668,7 @@ def _extra_draw(args, problems):
     if (kind.startswith("slot_") or kind.startswith("arc_slot")) and "width" not in args:
         problems.append("%s needs width (mm)" % kind)
     kit.unused(
-        args,
-        ("points",) + DRAW_USES.get(kind, ()),
-        kind,
-        problems,
-        defaults={"construction": False},
+        args, ("points",) + DRAW_USES.get(kind, ()), kind, problems, defaults={"construction": False},
         common=("sketch", "kind", "name", "construction", "lines"),
     )
     for key in ("length", "width", "diameter", "radius"):
@@ -694,10 +687,8 @@ def _check_draw_points(kind, points, args, problems):
     if not kit.are_points(points):
         return
     words = DRAW_POINTS[kind][2]
-    if (
-        kind in ("midpoint_line", "circle_2point", "edge_polygon")
-        or kind.startswith("slot_")
-        or (kind == "rectangle_3point")
+    if kind in ("midpoint_line", "circle_2point", "edge_polygon") or kind.startswith("slot_") or (
+        kind == "rectangle_3point"
     ):
         if not kit.apart(points[0], points[1]):
             problems.append("%s: the first two points are the same place (%s)" % (kind, words))
@@ -897,29 +888,14 @@ PATTERN_KINDS = ("mirror", "rectangular", "circular", "move_copy")
 
 PATTERN_USES = {
     "mirror": ("curves", "line"),
-    "rectangular": (
-        "curves",
-        "quantity",
-        "distance",
-        "direction",
-        "quantity2",
-        "distance2",
-        "direction2",
-        "distribution",
-    ),
+    "rectangular": ("curves", "quantity", "distance", "direction", "quantity2", "distance2",
+                    "direction2", "distribution"),
     "circular": ("curves", "center", "quantity", "angle", "circular_type"),
     "move_copy": ("curves", "dx", "dy", "rotate", "about", "copy"),
 }
 PATTERN_DEFAULTS = {
-    "quantity2": 1,
-    "distance2": 20,
-    "distribution": "extent",
-    "angle": 360,
-    "circular_type": "full",
-    "dx": 0,
-    "dy": 0,
-    "rotate": 0,
-    "copy": False,
+    "quantity2": 1, "distance2": 20, "distribution": "extent", "angle": 360,
+    "circular_type": "full", "dx": 0, "dy": 0, "rotate": 0, "copy": False,
 }
 
 
@@ -943,11 +919,8 @@ def _extra_pattern(args, problems):
         if not args.get("dx") and not args.get("dy") and args.get("rotate", 0) % 360 == 0:
             problems.append(
                 "give dx, dy (mm) or rotate (degrees): %s"
-                % (
-                    "the copy would lie on the original"
-                    if args.get("copy")
-                    else "nothing would move"
-                )
+                % ("the copy would lie on the original" if args.get("copy") else
+                   "nothing would move")
             )
     if kind == "mirror" and "line" not in args:
         problems.append("mirror needs line (an index; -1 the x axis, -2 the y axis)")
@@ -1043,10 +1016,7 @@ def _extra_project(args, problems):
     kind = args.get("kind")
     if kind in PROJECT_USES:
         kit.unused(
-            args,
-            PROJECT_USES[kind],
-            kind,
-            problems,
+            args, PROJECT_USES[kind], kind, problems,
             common=("sketch", "kind", "name", "work"),
             defaults={"body": False, "linked": True, "along": "closest", "direction": "U"},
         )

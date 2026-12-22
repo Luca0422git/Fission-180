@@ -82,7 +82,9 @@ def _main_curves(sk, kind):
     """Indices of the sketch's curves of `kind` that are no helper of another curve."""
     helpers = {c.First for c in sk.Constraints if c.Type == "InternalAlignment"}
     return [
-        i for i, g in enumerate(sk.Geometry) if g.TypeId == "Part::Geom" + kind and i not in helpers
+        i
+        for i, g in enumerate(sk.Geometry)
+        if g.TypeId == "Part::Geom" + kind and i not in helpers
     ]
 
 
@@ -113,9 +115,7 @@ def case_spline_trim():
             "points": [[-10, 20], [20, 35], [40, 5], [70, 20]],
         },
     )
-    _print(
-        not r["is_error"], "a fit point spline across a rectangle is drawn: %s" % r["text"][:200]
-    )
+    _print(not r["is_error"], "a fit point spline across a rectangle is drawn: %s" % r["text"][:200])
     sk = _sketch()
     spline = _main_curves(sk, "BSplineCurve")
     if not _print(len(spline) == 1, "one spline: %s" % spline):
@@ -128,10 +128,7 @@ def case_spline_trim():
     )
     # the end outside the rectangle, left of x = 0
     r = _call(host, "sketch_trim", {"sketch": "Sketch1", "points": [_on_curve(sk, spline, 0.02)]})
-    _print(
-        not r["is_error"],
-        "Trim of the spline's end outside the rectangle is done: %s" % r["text"][:300],
-    )
+    _print(not r["is_error"], "Trim of the spline's end outside the rectangle is done: %s" % r["text"][:300])
     sk = _sketch()
     spline = _main_curves(sk, "BSplineCurve")
     if not _print(len(spline) == 1, "a spline is left: %s" % spline):
@@ -142,10 +139,7 @@ def case_spline_trim():
         abs(a.x) < 1e-4 and _close(b, (70, 20)),
         "the spline now starts on the rectangle's left side and ends at [70, 20]: %s %s" % (a, b),
     )
-    _print(
-        _flagged(sk) == [[], [], []],
-        "no redundant, conflicting or broken constraint: %s" % _flagged(sk),
-    )
+    _print(_flagged(sk) == [[], [], []], "no redundant, conflicting or broken constraint: %s" % _flagged(sk))
     left = _roles(sk, spline)
     _print(
         left.get("BSplineControlPoint", 0) > 0 and left.get("BSplineKnotPoint", 0) > 0,
@@ -157,10 +151,7 @@ def case_spline_trim():
     )
     # the piece inside the rectangle, between x = 0 and x = 60
     r = _call(host, "sketch_trim", {"sketch": "Sketch1", "points": [_on_curve(sk, spline, 0.45)]})
-    _print(
-        not r["is_error"],
-        "Trim of the spline's piece inside the rectangle is done: %s" % r["text"][:300],
-    )
+    _print(not r["is_error"], "Trim of the spline's piece inside the rectangle is done: %s" % r["text"][:300])
     sk = _sketch()
     spline = _main_curves(sk, "BSplineCurve")
     if not _print(len(spline) == 1, "one spline is left: %s" % spline):
@@ -170,10 +161,7 @@ def case_spline_trim():
         abs(a.x - 60) < 1e-4 and _close(b, (70, 20)),
         "the spline now runs from the rectangle's right side to [70, 20]: %s %s" % (a, b),
     )
-    _print(
-        _flagged(sk) == [[], [], []],
-        "no redundant, conflicting or broken constraint: %s" % _flagged(sk),
-    )
+    _print(_flagged(sk) == [[], [], []], "no redundant, conflicting or broken constraint: %s" % _flagged(sk))
     _print(
         _roles(sk, spline[0]).get("BSplineControlPoint", 0) > 0,
         "the short spline keeps its control points: %s" % _roles(sk, spline[0]),
@@ -206,22 +194,14 @@ def case_control_spline_trim():
             "points": [[-10, 10], [10, 50], [30, -10], [50, 50], [75, 30]],
         },
     )
-    _print(
-        not r["is_error"],
-        "a control point spline across a rectangle is drawn: %s" % r["text"][:200],
-    )
+    _print(not r["is_error"], "a control point spline across a rectangle is drawn: %s" % r["text"][:200])
     sk = _sketch()
     spline = _main_curves(sk, "BSplineCurve")
     if not _print(len(spline) == 1, "one control point spline: %s" % spline):
         return
     before = _roles(sk, spline[0])
-    r = _call(
-        host, "sketch_trim", {"sketch": "Sketch1", "points": [_on_curve(sk, spline[0], 0.01)]}
-    )
-    _print(
-        not r["is_error"],
-        "Trim of the control point spline's end outside is done: %s" % r["text"][:300],
-    )
+    r = _call(host, "sketch_trim", {"sketch": "Sketch1", "points": [_on_curve(sk, spline[0], 0.01)]})
+    _print(not r["is_error"], "Trim of the control point spline's end outside is done: %s" % r["text"][:300])
     sk = _sketch()
     spline = _main_curves(sk, "BSplineCurve")
     if not _print(len(spline) == 1, "a spline is left: %s" % spline):
@@ -261,18 +241,13 @@ def _ellipse(host, centre, sized=False):
         "the ellipse has its two axes: %s" % roles,
     )
     if sized:
-        major = sk.addConstraint(
-            Sketcher.Constraint("Distance", roles["EllipseMajorDiameter"][0], 30.0)
-        )
+        major = sk.addConstraint(Sketcher.Constraint("Distance", roles["EllipseMajorDiameter"][0], 30.0))
         sk.renameConstraint(major, "ellipse_long")
         sk.addConstraint(Sketcher.Constraint("Distance", roles["EllipseMinorDiameter"][0], 12.0))
         sk.addConstraint(Sketcher.Constraint("DistanceX", -1, 1, ellipse[0], 3, float(cx)))
         sk.addConstraint(Sketcher.Constraint("DistanceY", -1, 1, ellipse[0], 3, float(cy)))
         App.ActiveDocument.recompute()
-        _print(
-            sk.solve() == 0 and sk.DoF == 1,
-            "the sized ellipse has 1 degree of freedom (its turn): %s" % sk.DoF,
-        )
+        _print(sk.solve() == 0 and sk.DoF == 1, "the sized ellipse has 1 degree of freedom (its turn): %s" % sk.DoF)
     return ellipse[0]
 
 
@@ -291,32 +266,23 @@ def case_ellipse_trim():
     roles = _roles(sk, ellipse)
     dof = sk.DoF
     r = _call(host, "sketch_trim", {"sketch": "Sketch1", "points": [[45, 20]]})
-    _print(
-        not r["is_error"],
-        "Trim of the ellipse's half inside the rectangle is done: %s" % r["text"][:300],
-    )
+    _print(not r["is_error"], "Trim of the ellipse's half inside the rectangle is done: %s" % r["text"][:300])
     sk = _sketch()
     arcs = _main_curves(sk, "ArcOfEllipse")
-    if not _print(
-        len(arcs) == 1 and not _main_curves(sk, "Ellipse"), "an ellipse arc is left: %s" % arcs
-    ):
+    if not _print(len(arcs) == 1 and not _main_curves(sk, "Ellipse"), "an ellipse arc is left: %s" % arcs):
         return
     arc = sk.Geometry[arcs[0]]
     mid = arc.value((arc.FirstParameter + arc.LastParameter) / 2)
     a, b = _ends(sk, arcs[0])
     _print(
         mid.x > 60 + 1e-6 and abs(a.x - 60) < 1e-4 and abs(b.x - 60) < 1e-4,
-        "the arc is the half outside the rectangle, from side to side: %s %s (middle %s)"
-        % (a, b, mid),
+        "the arc is the half outside the rectangle, from side to side: %s %s (middle %s)" % (a, b, mid),
     )
     _print(
         abs(arc.MajorRadius - 15) < 1e-4 and abs(arc.MinorRadius - 6) < 1e-4,
         "its radii are 15 and 6: %.6f %.6f" % (arc.MajorRadius, arc.MinorRadius),
     )
-    _print(
-        _flagged(sk) == [[], [], []],
-        "no redundant, conflicting or broken constraint: %s" % _flagged(sk),
-    )
+    _print(_flagged(sk) == [[], [], []], "no redundant, conflicting or broken constraint: %s" % _flagged(sk))
     left = _roles(sk, arcs[0])
     _print(
         "EllipseMajorDiameter" in left and "EllipseMinorDiameter" in left,
@@ -328,9 +294,7 @@ def case_ellipse_trim():
         sizes.get(30.0) == "ellipse_long" and 12.0 in sizes,
         "the dimensions of its axes stay, with their names: %s" % sizes,
     )
-    _print(
-        sk.DoF == dof, "it is as fully set as before: %s -> %s degrees of freedom" % (dof, sk.DoF)
-    )
+    _print(sk.DoF == dof, "it is as fully set as before: %s -> %s degrees of freedom" % (dof, sk.DoF))
     App.closeDocument(App.ActiveDocument.Name)
 
 
@@ -384,10 +348,7 @@ def case_ellipse_trim_off_axis():
         "sketch_trim",
         {"sketch": "Sketch1", "points": [[30 + 15 * math.cos(a), 20 + 6 * math.sin(a)]]},
     )
-    _print(
-        not r["is_error"],
-        "Trim of the left half of an ellipse a line crosses is done: %s" % r["text"][:300],
-    )
+    _print(not r["is_error"], "Trim of the left half of an ellipse a line crosses is done: %s" % r["text"][:300])
     sk = _sketch()
     arcs = _main_curves(sk, "ArcOfEllipse")
     if not _print(len(arcs) == 1, "one ellipse arc is left: %s" % arcs):
@@ -399,10 +360,7 @@ def case_ellipse_trim_off_axis():
         abs(a.x - 30) < 1e-4 and abs(b.x - 30) < 1e-4 and mid.x > 44,
         "the right half is left, from the line to the line: %s %s (middle %s)" % (a, b, mid),
     )
-    _print(
-        _flagged(sk) == [[], [], []],
-        "no redundant, conflicting or broken constraint: %s" % _flagged(sk),
-    )
+    _print(_flagged(sk) == [[], [], []], "no redundant, conflicting or broken constraint: %s" % _flagged(sk))
     App.closeDocument(App.ActiveDocument.Name)
 
 
@@ -422,10 +380,7 @@ def case_ellipse_nothing_crosses():
         if g.TypeId not in ("Part::GeomLineSegment",) or i > 3
     ]
     _print(not left, "the ellipse and its axes are gone, nothing of it is left: %s" % left)
-    _print(
-        _flagged(sk) == [[], [], []],
-        "no redundant, conflicting or broken constraint: %s" % _flagged(sk),
-    )
+    _print(_flagged(sk) == [[], [], []], "no redundant, conflicting or broken constraint: %s" % _flagged(sk))
     App.closeDocument(App.ActiveDocument.Name)
 
 
@@ -447,13 +402,8 @@ def case_spline_middle_trim():
     spline = _main_curves(sk, "BSplineCurve")
     if not _print(len(spline) == 1, "one spline: %s" % spline):
         return
-    r = _call(
-        host, "sketch_trim", {"sketch": "Sketch1", "points": [_on_curve(sk, spline[0], 0.25)]}
-    )
-    _print(
-        not r["is_error"],
-        "Trim of the spline's piece between x = 0 and x = 30 is done: %s" % r["text"][:300],
-    )
+    r = _call(host, "sketch_trim", {"sketch": "Sketch1", "points": [_on_curve(sk, spline[0], 0.25)]})
+    _print(not r["is_error"], "Trim of the spline's piece between x = 0 and x = 30 is done: %s" % r["text"][:300])
     _print(
         "circle" not in r["text"],
         "the answer names the pieces, not the helpers made with them: %s" % r["text"][:300],
@@ -474,10 +424,7 @@ def case_spline_middle_trim():
         all(_roles(sk, g).get("BSplineControlPoint", 0) > 0 for g in spline),
         "both keep their control points: %s" % [_roles(sk, g) for g in spline],
     )
-    _print(
-        _flagged(sk) == [[], [], []],
-        "no redundant, conflicting or broken constraint: %s" % _flagged(sk),
-    )
+    _print(_flagged(sk) == [[], [], []], "no redundant, conflicting or broken constraint: %s" % _flagged(sk))
     App.closeDocument(App.ActiveDocument.Name)
 
 
@@ -496,30 +443,19 @@ def case_spline_break():
     )
     sk = _sketch()
     spline = _main_curves(sk, "BSplineCurve")[0]
-    r = _call(
-        host,
-        "sketch_modify",
-        {"sketch": "Sketch1", "kind": "break", "points": [_on_curve(sk, spline, 0.4)]},
-    )
-    _print(
-        not r["is_error"],
-        "Break of the spline at the rectangle's sides is done: %s" % r["text"][:200],
-    )
+    r = _call(host, "sketch_modify", {"sketch": "Sketch1", "kind": "break", "points": [_on_curve(sk, spline, 0.4)]})
+    _print(not r["is_error"], "Break of the spline at the rectangle's sides is done: %s" % r["text"][:200])
     sk = _sketch()
     pieces = _main_curves(sk, "BSplineCurve")
     _print(len(pieces) == 3, "three spline pieces: %s" % pieces)
     _print(
         all(
-            _roles(sk, g).get("BSplineControlPoint", 0) > 0
-            and _roles(sk, g).get("BSplineKnotPoint", 0) > 0
+            _roles(sk, g).get("BSplineControlPoint", 0) > 0 and _roles(sk, g).get("BSplineKnotPoint", 0) > 0
             for g in pieces
         ),
         "each piece keeps its control points and fit points: %s" % [_roles(sk, g) for g in pieces],
     )
-    _print(
-        _flagged(sk) == [[], [], []],
-        "no redundant, conflicting or broken constraint: %s" % _flagged(sk),
-    )
+    _print(_flagged(sk) == [[], [], []], "no redundant, conflicting or broken constraint: %s" % _flagged(sk))
     App.closeDocument(App.ActiveDocument.Name)
 
 
@@ -535,24 +471,14 @@ def case_ellipse_break():
     r = _call(
         host,
         "sketch_modify",
-        {
-            "sketch": "Sketch1",
-            "kind": "break",
-            "points": [[60 + 15 * math.cos(a), 20 + 6 * math.sin(a)]],
-        },
+        {"sketch": "Sketch1", "kind": "break", "points": [[60 + 15 * math.cos(a), 20 + 6 * math.sin(a)]]},
     )
-    _print(
-        not r["is_error"],
-        "Break of the ellipse at the rectangle's side is done: %s" % r["text"][:200],
-    )
+    _print(not r["is_error"], "Break of the ellipse at the rectangle's side is done: %s" % r["text"][:200])
     sk = _sketch()
     arcs = _main_curves(sk, "ArcOfEllipse")
     _print(len(arcs) == 2 and not _main_curves(sk, "Ellipse"), "two ellipse arcs: %s" % arcs)
     _print(
-        all(
-            "EllipseMajorDiameter" in _roles(sk, g) and "EllipseMinorDiameter" in _roles(sk, g)
-            for g in arcs
-        ),
+        all("EllipseMajorDiameter" in _roles(sk, g) and "EllipseMinorDiameter" in _roles(sk, g) for g in arcs),
         "each arc has its two axes: %s" % [_roles(sk, g) for g in arcs],
     )
     helpers = {c.First for c in sk.Constraints if c.Type == "InternalAlignment"}
@@ -566,10 +492,7 @@ def case_ellipse_break():
     _print(sorted(sizes) == [12.0, 30.0], "the axes' two dimensions stay, once each: %s" % sizes)
     on_axes = [c.First for c in sk.Constraints if c.Type == "Distance"]
     _print(all(i in helpers for i in on_axes), "...on axes of the arcs: %s" % on_axes)
-    _print(
-        _flagged(sk) == [[], [], []],
-        "no redundant, conflicting or broken constraint: %s" % _flagged(sk),
-    )
+    _print(_flagged(sk) == [[], [], []], "no redundant, conflicting or broken constraint: %s" % _flagged(sk))
     App.closeDocument(App.ActiveDocument.Name)
 
 

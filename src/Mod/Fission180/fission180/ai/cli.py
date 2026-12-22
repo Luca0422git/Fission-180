@@ -214,9 +214,7 @@ def _docs(options, out):
     if options.action == "export":
         target = os.path.abspath(words)
         if os.path.exists(target) and not options.force:
-            sys.stderr.write(
-                "[Fission 180] %s already exists: add --force to replace it\n" % target
-            )
+            sys.stderr.write("[Fission 180] %s already exists: add --force to replace it\n" % target)
             return 1
         text = docs_core.export_text(full=options.full, compact=options.compact)
         with open(target, "w", encoding="utf-8", newline="\n") as handle:

@@ -614,8 +614,8 @@ define(
     "List tools",
     "help",
     "(Fission 180's command list)",
-    'Find tools: by goal in plain words (goal "round the edges", "make it hollow", "turn a '
-    'mesh into a solid": the best tools first), by workspace (design, simulation, '
+    "Find tools: by goal in plain words (goal \"round the edges\", \"make it hollow\", \"turn a "
+    "mesh into a solid\": the best tools first), by workspace (design, simulation, "
     "manufacture, animation, drawing; any: help, files, the view) or by category; each with its "
     "purpose, its Fusion command, whether it changes the design and whether it can run now "
     "(and why not). Every tool works from any workspace. Without arguments: every tool, by "
