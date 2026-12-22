@@ -1,273 +1,389 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""What the hunt reports of December 2026 still had open, closed on 2026-12-23: a look given to a
-body on every copy of its component, Center of Mass of free-form bodies, Stitch over a gap one can
-see, a mesh body's Physical Material, trail lines pulled longer, pictures of older decals. (The
-loft and patch items are in loft_surface_parity_check.py.)
-
-In real FreeCAD without a window (unit/test_open_lists_freecad.py). "open lists OK <name>" or
-"open lists BAD <name>: <found>" for each, at the end "open lists done <count>". CASES="name name"
-runs only those."""
+"""The items the hunt and parity reports still listed as open (2026-12-22), one part each.
+Prints "open lists check BAD ..." for each failure and "... done N" at the end.
+"""
 
 import math
 import os
+import tempfile
 
 import FreeCAD as App
 import Part
+import Sketcher
+
+from fission180 import bodies, parameters
 
 V = App.Vector
-_checks = {"n": 0}
+_count = [0]
 
 
-def check(name, ok, *found):
-    _checks["n"] += 1
-    print("open lists %s %s%s" % ("OK" if ok else "BAD", name, "" if ok else ": %s" % str(found)[:700]), flush=True)
+def check(ok, what, detail=""):
+    _count[0] += 1
+    if not ok:
+        print("open lists check BAD %s %s" % (what, detail), flush=True)
 
 
-def near(a, b, tol=1e-6):
-    return a is not None and abs(a - b) <= tol * max(1.0, abs(b))
+def near(got, wanted, what, tol=1e-6):
+    check(abs(got - wanted) <= tol * max(1.0, abs(wanted)), what, "%r, not %r" % (got, wanted))
 
 
-# -- looks -------------------------------------------------------------------------------------------
-def looks_of_copies():
-    from fission180 import appearance as looks
-    from fission180 import appearance_faces, instances
-
-    doc = App.newDocument("Copies")
-    part = doc.addObject("App::Part", "Wheel")
-    body = doc.addObject("PartDesign::Body", "Body")
-    part.addObject(body)
-    cube = body.newObject("PartDesign::AdditiveBox", "Box")
-    cube.Length, cube.Width, cube.Height = 10, 20, 30
-    body.Tip = cube
-    doc.recompute()
-    copies = [
-        instances.make_instance(
-            part, None, App.Placement(V(50 * i, 0, 0), App.Rotation(V(0, 0, 1), 30 * i))
-        )
-        for i in (1, 2)
-    ]
-    doc.recompute()
-    every = [body] + [instances.copy_features(c)[0][1] for c in copies]
-    red, green, blue = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)
-
-    def colours():
-        return [tuple((looks.effective(b) or {}).get("color") or ()) for b in every]
-
-    def painted():
-        found = []
-        for b in every:
-            steps = appearance_faces.solid_steps(b)
-            faces = [appearance_faces.covered(e, steps)[-1] for e in looks.get(b)["faces"]]
-            found.append(sorted(i + 1 for one in faces for i in one))
-        return found
-
-    def give(b, colour):
-        looks.set_body(b, looks.custom(colour))
-        looks.share(b)
-
-    give(body, red)
-    check("the original painted: every copy", colours() == [red] * 3, colours())
-    give(every[2], blue)
-    check("a copy's body painted: every one", colours() == [blue] * 3, colours())
-    looks.set_occurrence(every[1], looks.custom(green))
-    check("one copy (its component's row)", colours() == [blue, green, blue], colours())
-    give(body, red)
-    check("it keeps its own", colours() == [red, green, red], colours())
-    looks.set_occurrence(every[1], None)
-    check("its own taken away: as the others", colours() == [red] * 3, colours())
-    looks.set_faces(body, body.Tip, ["Face3"], looks.custom(blue))
-    looks.share(body)
-    check("a face of the original", painted() == [[3]] * 3, painted())
-    looks.set_faces(every[1], every[1].Tip, ["Face5"], looks.custom(green))
-    looks.share(every[1])
-    check("a face of a copy", painted() == [[3, 5]] * 3, painted())
-    cube.Length = 15
-    doc.recompute()
-    check("after the part is changed", painted() == [[3, 5]] * 3, painted())
-    looks.remove_faces(body)
-    looks.share(body)
-    check("taken away again", painted() == [[]] * 3, painted())
-    App.closeDocument(doc.Name)
+def refused(call, words, what):
+    try:
+        call()
+    except Exception as exc:
+        check(words in str(exc), what, exc)
+        return
+    check(False, what, "not refused")
 
 
-# -- Center of Mass --------------------------------------------------------------------------------
-def centre_of_a_wavy_block():
-    """20 x 20 under z = 10 + 3 sin(x / 3): the centre from the integrals, and the same number as
-    Properties gives."""
-    from fission180 import analysis, properties_ui
+def text_choices():
+    """A text parameter that chooses: if(Length < 20 mm; 'Short'; 'Long') (Autodesk's API help)."""
+    doc = App.newDocument("Texts")
+    parameters.add_user(doc, "Length", "mm", "10")
+    parameters.add_user(doc, "Material", "text", "'Steel'")
+    parameters.add_user(doc, "Size", "text", "if(Length < 20 mm; 'Short'; 'Long')")
+    parameters.add_user(
+        doc, "Words", "text", "'a ' + if(Material == 'Steel'; 'st ' + Length; if(Length > 1 in; 'x'; 'y'))"
+    )
 
-    points = [[V(x, y, 10 + 3 * math.sin(x / 3.0)) for y in (0, 10, 20)]
-              for x in [20 * k / 80.0 for k in range(81)]]
-    top = Part.BSplineSurface()
-    top.interpolate(points)
-    solid = top.toShape().extrude(V(0, 0, -30)).common(Part.makeBox(20, 20, 30))
-    doc = App.newDocument("Wavy")
-    body = doc.addObject("PartDesign::Body", "Body")
-    raw = doc.addObject("Part::Feature", "Raw")
-    raw.Shape = solid.Solids[0]
-    body.BaseFeature = raw
-    doc.recompute()
+    def texts():
+        found = {row["name"]: row["text"] for row in parameters.text_parameters(doc)}
+        return found["Size"], found["Words"]
 
-    def integral(f, count=4000):
-        step = 20.0 / count
-        return sum(f(step * (k + 0.5)) for k in range(count)) * step
-
-    def high(x):
-        return 10 + 3 * math.sin(x / 3.0)
-
-    area = integral(high)
-    want = V(integral(lambda x: x * high(x)) / area, 10, integral(lambda x: high(x) ** 2 / 2) / area)
-    com = analysis.make_com(doc, [body])
-    doc.recompute()
-    check("the centre of a free-form block", (com.Position - want).Length < 2e-5, com.Position, want)
-    volume = body.Shape.Solids[0].Volume
-    from fission180 import mass_exact
-
-    exact = mass_exact.volume(body.Shape)
-    check("its volume (FreeCAD's own is 5e-5 off)", near(exact, 20 * area, 1e-6), exact, 20 * area, volume)
-    given = V(*properties_ui.gather(doc, [body])[0]["center"])
-    check("as Properties gives it", (com.Position - given).Length < 1e-9, com.Position, given)
-    App.closeDocument(doc.Name)
-
-
-# -- Stitch ------------------------------------------------------------------------------------------
-def stitch_over_a_gap():
-    from fission180 import surface_core
-    from fission180 import surface_geom as geom
-
-    block = Part.makeBox(20, 30, 10)
-    lid = [f for f in block.Faces if f.CenterOfMass.z > 9.9][0]
-    rest = Part.Shell([f for f in block.Faces if not f.isSame(lid)])
-    pipe = [f for f in Part.makeCylinder(10, 20).Faces if len(f.Edges) == 3][0]
-    ends = [Part.Face(Part.Wire(Part.makeCircle(r, V(0, 0, z)))) for r, z in ((10, 0), (10.4, 20))]
-    for name, shapes, want in (
-        ("a lid 0.5 above its box", [rest, lid.translated(V(0, 0, 0.5))], 6300),
-        ("a lid moved aside", [rest, lid.translated(V(0.3, 0.2, 0.1))], 6060),
-        ("a pipe and a bigger end", [pipe] + ends, 2000 * math.pi),
-        ("no gap", [rest, lid], 6000),
+    check(texts() == ("Short", "a st 10"), "chosen", texts())
+    parameters.set_user(doc, "Length", "30")
+    parameters.set_user(doc, "Material", "'Brass; (new)'")
+    check(texts() == ("Long", "a x"), "chosen again", texts())
+    parameters.rename_user(doc, "Length", "Long_side")
+    typed = {row["name"]: row["expression"] for row in parameters.text_parameters(doc)}
+    check("if(Long_side < 20 mm" in typed["Size"], "a renamed parameter", typed)
+    for text, words in (
+        ("if(Long_side < 2; 'a')", "if is written like this"),
+        ("if(Long_side < 2; 'a'; 'b'", "bracket"),
+        ("if(Nope < 2; 'a'; 'b')", "Nope"),
     ):
-        made, still = geom.stitch(shapes, 1.0)
-        good = len(made.Solids) == 1 and still == 0 and made.isValid()
-        check("stitched, %s" % name, good and near(made.Volume, want, 1e-6), made.Volume, want)
-    made, still = geom.stitch([rest, lid.translated(V(0, 0, 2))], 1.0)
-    check("a gap wider than the tolerance stays open", not made.Solids and still == 8, still)
-    made, _still = geom.stitch([rest, lid.translated(V(0, 0, 0.5))], 1.0, False)
-    check("a step from before is as it was", near(made.Volume, 6100), made.Volume)
-    old = surface_core.LEGACY["stitch"]["close_gaps"]
-    check("and is known as one", old is False and surface_core.with_defaults("stitch", {})["close_gaps"])
+        refused(lambda: parameters.set_user(doc, "Size", text), words, text)
 
 
-# -- mesh bodies -------------------------------------------------------------------------------------
-def material_of_a_mesh():
-    import Mesh
+def names_and_order():
+    doc = App.newDocument("Order")
+    for name, unit, text in (("b10", "mm", "5"), ("B2", "in", "1"), ("a", "", "7"), ("_a", "mm", "1")):
+        parameters.add_user(doc, name, unit, text)
+    refused(lambda: parameters.add_user(doc, "9a", "mm", "1"), "not a digit first", "9a")
+    rows = parameters.user_rows(doc)
+    order = lambda *how: [r["name"] for r in parameters.core.sorted_rows(rows, *how)]  # noqa: E731
+    check(order("Name") == ["_a", "a", "B2", "b10"], "by name", order("Name"))
+    check(order("Name", True) == ["b10", "B2", "a", "_a"], "the other way", order("Name", True))
+    check(order("Value") == ["_a", "b10", "a", "B2"], "by value", order("Value"))
 
-    from fission180 import material, properties_ui
 
-    doc = App.newDocument("MeshMaterial")
-    cube = doc.addObject("Mesh::Feature", "Cube")
-    cube.Mesh = Mesh.createBox(10, 10, 10)
+def pipe_sizes():
+    """A pipe's sizes are in Change Parameters (they were not), and change it from there."""
+    from fission180 import pipe
+
+    doc = App.newDocument("Pipe")
+    body = bodies.new_body(doc)
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(50, 0, 0)))
     doc.recompute()
-    steel = material.density_of(material.default_key())
-    check("Steel until it is given one", near(material.effective(cube)[1], steel), material.effective(cube))
-    key = "aluminium"
-    material.assign(cube, key)
-    want = material.density_of(key)
-    found, label, _look, _counted = properties_ui.gather(doc, [cube])
-    check("its own material's mass", near(found["mass"], 1000 * want, 1e-6), found["mass"], 1000 * want)
-    check("and name", label == material.entry(key)["label"], label)
-    path = os.path.join(App.getTempPath(), "mesh_material_%d.FCStd" % os.getpid())
+    step = pipe.make([(sketch, "Edge1")], {"section_size": 6.0, "hollow": True, "thickness": 1.0})
+    doc.recompute()
+    near(step.Shape.Volume, math.pi * (9 - 4) * 50, "the pipe")
+
+    def rows():
+        found = [r for r in parameters.model_parameters(doc) if r["owner"] == step.Label]
+        return {r["parameter"]: r for r in found}
+
+    labels = sorted(rows())
+    check(labels == ["Distance (0 to 1)", "Section Size", "Section Thickness"], "listed", labels)
+    parameters.add_user(doc, "Bore", "mm", "10")
+    parameters.set_model(doc, rows()["Section Size"], "Bore")
+    parameters.set_model(doc, rows()["Distance (0 to 1)"], "0.5")
+    doc.recompute()
+    near(step.Shape.Volume, math.pi * (25 - 16) * 25, "changed from the list")
+    _path, options = pipe.read(step)
+    check(options["expressions"].get("section_size") == "Bore", "its dialog shows it", options)
+    near(options["distance"], 0.5, "and the distance")
+
+
+def empty_intersection():
+    """Two bodies in one place, a hair apart: Combine > Intersect gave nothing, without a word."""
+    from fission180 import boolean_guard
+
+    ring = Part.makeTorus(10, 2)
+    for hair in (1e-3, 1e-5, 1e-6, 1e-7):
+        got = boolean_guard.run(ring, [ring.translated(V(hair, 0, 0))], "intersect")
+        near(got.Volume, ring.Volume, "rings %g mm apart" % hair, 1e-3)
+    apart = boolean_guard.run(ring, [ring.translated(V(100, 0, 0))], "intersect")
+    check(abs(apart.Volume) < 1e-9, "rings that do not touch share nothing", apart.Volume)
+
+
+def coordinate_system():
+    """CONSTRUCT > User Coordinate System in Fission 180's own dialog (it was FreeCAD's)."""
+    from fission180 import construct
+
+    doc = App.newDocument("Ucs")
+    body = bodies.new_body(doc)
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    box.Length, box.Width, box.Height = 40, 30, 10
+    doc.recompute()
+
+    def named(kind, test):
+        items = getattr(box.Shape, kind + ("es" if kind == "Vertex" else "s"))
+        return ["%s%d" % (kind, i) for i, one in enumerate(items, 1) if test(one)][0]
+
+    corner = named("Vertex", lambda v: (v.Point - V(40, 30, 10)).Length < 1e-6)
+    right = named("Face", lambda f: f.CenterOfMass.x > 39.9)
+    along_y = named("Edge", lambda e: abs(e.Length - 30) < 1e-6 and e.CenterOfMass.x > 39.9)
+
+    def axes(ucs):
+        rot = ucs.getGlobalPlacement().Rotation
+        return [
+            tuple(round(c, 6) + 0.0 for c in rot.multVec(v)) for v in (V(1, 0, 0), V(0, 0, 1))
+        ]
+
+    ucs = construct.make(body, "UCS", [(box, corner)])
+    doc.recompute()
+    check(ucs.TypeId == construct.UCS_TYPE and ucs.Label.startswith("UCS"), "made", ucs.Label)
+    check((ucs.getGlobalPlacement().Base - V(40, 30, 10)).Length < 1e-9, "at the corner")
+    check(axes(ucs) == [(1, 0, 0), (0, 0, 1)], "the design's directions", axes(ucs))
+    box.Length = 50
+    doc.recompute()
+    check((ucs.getGlobalPlacement().Base - V(50, 30, 10)).Length < 1e-9, "it follows the corner")
+    parameters.add_user(doc, "Lift", "mm", "5")
+    values = {"slots": "zx", "angle_z": 90.0}
+    construct.update(
+        ucs, "UCS", [(box, corner), (box, right), (box, along_y)], values, formulas={"offset_z": "Lift"}
+    )
+    doc.recompute()
+    way = axes(ucs)
+    check(way[1] == (1, 0, 0), "Z square to the face picked", way)
+    check(abs(way[0][2]) == 1, "X along the edge, turned by 90 about Z", way)
+    check((ucs.getGlobalPlacement().Base - V(55, 30, 10)).Length < 1e-9, "Offset Z from a parameter")
+    key, refs, _points, read, formulas = construct.read(ucs)
+    check((key, len(refs), read["slots"]) == ("UCS", 3, "zx"), "read back", (key, refs, read))
+    check(formulas == {"offset_z": "Lift"}, "and its formula", formulas)
+    rows = {r["parameter"]: r for r in parameters.model_parameters(doc) if r["owner"] == ucs.Label}
+    check(len(rows) == 6 and rows["Offset Z"]["expression"] == "Lift", "in Change Parameters", rows)
+    refused(
+        lambda: construct.make(
+            body, "UCS", [(box, corner), (box, right), (box, right)], {"slots": "zx"}
+        ),
+        "same way",
+        "one direction for two axes",
+    )
+
+
+def construction_patterns():
+    """Pattern Type Construction Geometry: planes, axes and points repeated and mirrored."""
+    from fission180 import construct, construct_pattern, pattern, timeline_ops
+
+    doc = App.newDocument("Rows")
+    doc.UndoMode = 1
+    body = bodies.new_body(doc)
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    box.Length, box.Width, box.Height = 100, 30, 10
+    doc.recompute()
+    axis = {o.Role: o for o in body.Origin.OriginFeatures}
+    right = ["Face%d" % i for i, f in enumerate(box.Shape.Faces, 1) if f.CenterOfMass.x > 99.9][0]
+    corner = ["Vertex%d" % i for i, v in enumerate(box.Shape.Vertexes, 1) if v.Point.Length < 1e-6][0]
+    plane = construct.make(body, "OffsetPlane", [(axis["YZ_Plane"], "")], {"distance": 10.0})
+    point = construct.make(body, "PointVertex", [(box, corner)])
+    doc.recompute()
+    doc.clearUndos()
+
+    def places(step):
+        found = [d.getGlobalPlacement().Base for d in construct_pattern.copies(step)]
+        return [tuple(round(c, 6) + 0.0 for c in p) for p in found]
+
+    parameters.add_user(doc, "Many", "", "3")
+    options = {
+        "pattern_type": "construction",
+        "objects": [(plane, ""), (point, "")],
+        "direction": (axis["X_Axis"], ""),
+        "quantity": 3,
+        "distance": 20.0,
+        "distribution": "spacing",
+        "expressions": {"quantity": "Many"},
+    }
+    doc.openTransaction("Pattern")
+    step = pattern.build("rectangular", options)
+    doc.recompute()
+    doc.commitTransaction()
+    want = [(30, 0, 0), (20, 0, 0), (50, 0, 0), (40, 0, 0)]
+    check(sorted(places(step)) == sorted(want), "a plane and a point, twice each", places(step))
+    kinds = sorted(d.TypeId for d in construct_pattern.copies(step))
+    check(kinds == ["PartDesign::Plane"] * 2 + ["PartDesign::Point"] * 2, "of their kind", kinds)
+    normal = construct_pattern.copies(step)[0].getGlobalPlacement().Rotation.multVec(V(0, 0, 1))
+    check(abs(abs(normal.x) - 1) < 1e-9, "a copied plane looks the same way", normal)
+    names = [i.name for i in timeline_ops.timeline(doc).items]
+    check(step.Name in names and len(names) == 4, "one step in the timeline", names)
+    construct.update(plane, "OffsetPlane", [(axis["YZ_Plane"], "")], {"distance": 12.0})
+    doc.recompute()
+    check((32, 0, 0) in places(step), "the copies follow the original", places(step))
+    parameters.set_user(doc, "Many", "5")
+    doc.recompute()
+    pattern._follow_components(doc)
+    doc.recompute()
+    check(len(places(step)) == 8, "and a quantity from a parameter", places(step))
+    kind, read = pattern.read(step)
+    check(kind == "rectangular" and read["pattern_type"] == "construction", "read back", read)
+    check([o.Name for o, _s in read["objects"]] == [plane.Name, point.Name], "with its objects")
+    changed = dict(read, expressions={}, quantity=2, suppressed=[])
+    step = pattern.build("rectangular", changed, feature=step)
+    doc.recompute()
+    check(len(places(step)) == 2, "edited to two", places(step))
+    # a sketch on a copy keeps standing when the pattern goes
+    copy = [d for d in construct_pattern.copies(step) if d.TypeId == "PartDesign::Plane"][0]
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    sketch.AttachmentSupport, sketch.MapMode = [(copy, "")], "FlatFace"
+    doc.recompute()
+    check(abs(sketch.getGlobalPlacement().Base.x - 32) < 1e-6, "a sketch on a copy", sketch.Placement)
+    count = len(doc.Objects)
+    timeline_ops.delete(doc, [step.Name])
+    check(len(doc.Objects) == count - 5, "Delete takes the copies along", count - len(doc.Objects))
+    check(not [o for o in doc.Objects if "Invalid" in o.State], "and breaks nothing")
+    doc.undo()
+    doc.recompute()
+    step = [o for o in doc.Objects if construct_pattern.is_construction_pattern(o)][0]
+    check(len(places(step)) == 2, "Undo brings them back", places(step))
+
+    slanted = construct.make(body, "PlaneAtAngle", [(axis["Z_Axis"], "")], {"angle": 30.0})
+    doc.recompute()
+    mirror = pattern.build(
+        "mirror",
+        {"pattern_type": "construction", "objects": [(slanted, ""), (point, "")], "plane": (box, right)},
+    )
+    doc.recompute()
+    check((200, 0, 0) in places(mirror), "a mirrored point", places(mirror))
+    before = slanted.getGlobalPlacement().Rotation.multVec(V(0, 0, 1))
+    copy = [d for d in construct_pattern.copies(mirror) if d.TypeId == "PartDesign::Plane"][0]
+    after = copy.getGlobalPlacement().Rotation.multVec(V(0, 0, 1))
+    check((after - V(-before.x, before.y, before.z)).Length < 1e-9, "a mirrored plane", (before, after))
+    box.Length = 80
+    doc.recompute()
+    check((160, 0, 0) in places(mirror), "it follows the mirror plane", places(mirror))
+    ring = pattern.build(
+        "circular",
+        {
+            "pattern_type": "construction",
+            "objects": [(plane, "")],
+            "axis": (axis["Z_Axis"], ""),
+            "quantity": 4,
+        },
+    )
+    doc.recompute()
+    check((0, 12, 0) in places(ring) and len(places(ring)) == 3, "round an axis", places(ring))
+    path = os.path.join(tempfile.mkdtemp(), "Rows.FCStd")
     doc.saveAs(path)
     App.closeDocument(doc.Name)
     doc = App.openDocument(path)
-    check("saved and opened", material.key_of(doc.getObject("Cube")) == key)
-    App.closeDocument(doc.Name)
-    os.remove(path)
-
-
-# -- animation ---------------------------------------------------------------------------------------
-def trail_pulled():
-    from fission180 import animation_core as core
-
-    board = core.new_storyboard("S")
-    act = core.add_action(
-        board, core._action(  # (as a saved storyboard is read)
-            {"kind": "transform", "target": "Lid", "start": 0, "end": 1, "move": [0, 0, 30]}
-        )
-    )
-    board["trails"] = ["Lid"]
-    core.set_trail_more(board, act["id"], 12)
-    check("kept", core.action(board, act["id"])["trail_more"] == 12)
-    back = core.reversed_storyboard(board)["actions"][0]
-    check("played backwards it is at the line's beginning", back.get("trail_before") == 12, back)
-    check("only there", "trail_more" not in back, back)
-    why = ""
-    try:
-        core.set_trail_more(board, act["id"], -1)
-    except core.AnimationError as exc:
-        why = str(exc)
-    check("never shorter than the move", "not shorter" in why, why)
-    core.set_trail_more(board, act["id"], 0)
-    check("0: as long as the move", "trail_more" not in core.action(board, act["id"]))
-
-
-# -- decals -------------------------------------------------------------------------------------------
-def older_decal():
-    """A picture saved by an older version (no rule number) is cut again when its design opens."""
-    from Fission180Tests.headless.decal_follow_check import PICTURE
-
-    from fission180 import decal
-
-    doc = App.newDocument("OldDecal")
-    body = doc.addObject("PartDesign::Body", "Body")
-    cube = body.newObject("PartDesign::AdditiveBox", "Box")
-    cube.Length, cube.Width, cube.Height = 40, 40, 10
-    body.Tip = cube
+    doc.getObject("Box").Length = 60
     doc.recompute()
-    top = [i for i, f in enumerate(body.Shape.Faces) if f.CenterOfMass.z > 9.9][0]
-    obj = decal.make(body, "Face%d" % (top + 1), V(20, 20, 10), PICTURE, (200, 100))
+    mirror = doc.getObject("Mirror")
+    check((120, 0, 0) in places(mirror), "saved, opened and changed", places(mirror))
+
+
+def derived_rename():
+    """A derived parameter renamed in its design: the Derive follows, formulas on it too."""
+    from fission180 import derive
+
+    folder = tempfile.mkdtemp()
+    source = App.newDocument("Source")
+    parameters.add_user(source, "Width", "mm", "10")
+    parameters.add_user(source, "Depth", "mm", "4")
+    source.saveAs(os.path.join(folder, "Source.FCStd"))
+    doc = App.newDocument("Target")
+    doc.saveAs(os.path.join(folder, "Target.FCStd"))
+    master = derive.derive(doc, derive.read_source(source.FileName), ["parameter:Width", "parameter:Depth"])
+    parameters.add_user(doc, "Double", "mm", "Width * 2")
+    parameters.rename_user(source, "Width", "Breadth")
+    parameters.rename_user(source, "Breadth", "Span")
+    parameters.set_user(source, "Span", "25")
+    source.save()
+    gone = derive.update(master)
     doc.recompute()
-    good = [tuple(p) for p in obj.MeshPoints]
-    check("a new one has today's number", obj.MeshRule == decal.RULE and decal.renew(doc) == 0)
-    obj.MeshPoints = [V(p) + V(0, 0, 5) for p in obj.MeshPoints]  # (a wrong old picture)
-    obj.MeshRule = 0
-    obj.purgeTouched()
-    check("an old one is cut again", decal.renew(doc) == 1)
-    now = [tuple(p) for p in obj.MeshPoints]
-    check("and right", now == good and obj.MeshRule == decal.RULE, now[:3], good[:3])
-    check("nothing is left to compute", "Touched" not in obj.State, obj.State)
-    App.closeDocument(doc.Name)
+    names = parameters.derived_names(doc)
+    check(gone == [], "nothing is said to be gone", gone)
+    check(sorted(names) == ["Depth", "Span"], "it has the new name", names)
+    near(doc.getObject("Parameters").Double.Value, 50.0, "a formula on it follows")
+    check("parameter:Span" in master.Items, "the Derive's list", master.Items)
+    parameters.set_user(source, "Span", "30")
+    source.save()
+    derive.update(master)
+    doc.recompute()
+    near(doc.getObject("Parameters").Double.Value, 60.0, "and later changes come in")
+    parameters.remove_user(source, "Depth")
+    source.save()
+    check(derive.update(master) == ["parameter:Depth"], "a deleted one is still said to be gone")
 
 
-def refusals_name_the_step():
-    from fission180.ai.ops import core
+def text_in_another_design():
+    """A sketch Text copied into another design brings the parameters its words name."""
+    from fission180 import design_paste, text
 
-    words = core.step_words({"op": "sf_flange_edit", "id": None, "target": "Flange1"})
-    check("an edit's refusal names the step it changes", words == "step 'Flange1' (sf_flange_edit)", words)
-    words = core.step_words({"op": "sf_thing"})
-    check("or no step at all", words == "sf_thing", words)
+    one = App.newDocument("One")
+    parameters.add_user(one, "Size", "mm", "12")
+    parameters.add_user(one, "Rev", "text", "'B'")
+    parameters.add_user(one, "Tag", "text", "'R' + Rev + if(Size > 10 mm; ' big'; ' small')")
+    parameters.add_user(one, "Unused", "mm", "1")
+    body = one.addObject("PartDesign::Body", "Body")
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    item = text.make(sketch, dict(text.default_spec(), text="Tag + ' / ' + Rev", width=80.0, frame_height=20.0))
+    one.recompute()
+    was = item.ResolvedText
+    two = App.newDocument("Two")
+    parameters.add_user(two, "Rev", "text", "'Z'")
+    names = {}
+    copied = design_paste.copy_between(two, [body], names)[0]
+    two.recompute()
+    made = [o for o in two.Objects if text.is_text(o)]
+    check(len(made) == 1 and copied.Document is two, "the text is copied", made)
+    check(made[0].ResolvedText == was == "RB big / B", "it says the same", (was, made[0].ResolvedText, made[0].Text))
+    check(sorted(parameters.own_names(two)) == ["Rev", "Rev_1", "Size", "Tag"], "its parameters", parameters.own_names(two))
+    check(names == {"Rev": "Rev_1", "Size": "Size", "Tag": "Tag"}, "the names here", names)
 
 
-CASES = (
-    refusals_name_the_step,
-    looks_of_copies,
-    centre_of_a_wavy_block,
-    stitch_over_a_gap,
-    material_of_a_mesh,
-    trail_pulled,
-    older_decal,
-)
+def crowded_copies():
+    """60 holes over each other are drawn light and warned of; far apart, however deep, not."""
+    from fission180 import pattern_light
+
+    def moves(step, count=59):
+        return [App.Matrix(1, 0, 0, step * i, 0, 1, 0, 0, 0, 0, 1, 0) for i in range(1, count + 1)]
+
+    wall = [f for f in Part.makeCylinder(3, 10).Faces if f.Surface.TypeId == "Part::GeomCylinder"]
+    deep = [f for f in Part.makeCylinder(1.5, 100).Faces if f.Surface.TypeId == "Part::GeomCylinder"]
+    check(pattern_light.crowded(wall, moves(0.7)), "60 holes 0.7 mm apart")
+    check(not pattern_light.crowded(wall, moves(6.0)), "side by side")
+    check(not pattern_light.crowded(deep, moves(10.0, 300)), "300 deep holes 10 mm apart")
+    check(not pattern_light.crowded(wall, moves(0.7, 10)), "only ten")
+    check(not pattern_light.crowded([], moves(0.7)), "nothing picked")
+
+
+def microns():
+    """250 microns, as Fusion's unit list has it."""
+    doc = App.newDocument("Small")
+    parameters.add_user(doc, "Gap", "mm", "250 micron")
+    parameters.add_user(doc, "Two", "mm", "1 mm + 2.5 microns")
+    held = doc.getObject("Parameters")
+    near(held.Gap.Value, 0.25, "250 micron")
+    near(held.Two.Value, 1.0025, "in a sum")
+
+
+PARTS = [crowded_copies, microns, text_in_another_design, derived_rename, construction_patterns, coordinate_system, text_choices, names_and_order, pipe_sizes, empty_intersection]
 
 
 def main():
-    wanted = os.environ.get("CASES", "").split()
-    for case in CASES:
-        if wanted and case.__name__ not in wanted:
-            continue
+    for part in PARTS:
         try:
-            case()
+            part()
         except Exception as exc:
             import traceback
 
-            print(traceback.format_exc()[-1500:], flush=True)
-            check("%s raised" % case.__name__, False, exc)
-    print("open lists done %d" % _checks["n"], flush=True)
+            check(False, part.__name__, "%s\n%s" % (exc, traceback.format_exc()))
+        for name in list(App.listDocuments()):
+            try:
+                App.closeDocument(name)
+            except Exception:
+                pass
+    print("open lists check done %d" % _count[0], flush=True)

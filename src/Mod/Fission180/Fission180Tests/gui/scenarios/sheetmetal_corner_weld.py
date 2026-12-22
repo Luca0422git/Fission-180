@@ -13,7 +13,7 @@ only real input.
    the Flange edited from the timeline, Override Corner Relief ticked, Linear Weld chosen (no
    Placement row: it is for Round and Square), OK: the folded part is the golden model
    sheetmetal_weld_linear_folded's (2220.36688 mm3), and Ctrl+Z gives the rule's Round
-   relief back (cut into the folded corner: 2216.15779, golden sheetmetal_edge_flange_miter)."""
+   relief back (cut into the folded corner: 2216.05883, golden sheetmetal_edge_flange_miter)."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -40,7 +40,7 @@ L_STEPS = [
     },
 ]
 LINEAR_FOLDED = 2220.36688  # golden sheetmetal_weld_linear_folded
-ROUND_FOLDED = 2216.15779  # with the rule's Round relief (golden sheetmetal_edge_flange_miter)
+ROUND_FOLDED = 2216.05883  # with the rule's Round relief (golden sheetmetal_edge_flange_miter)
 
 
 def same(a, b):

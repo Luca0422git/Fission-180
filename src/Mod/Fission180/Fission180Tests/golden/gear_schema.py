@@ -24,6 +24,8 @@ GEAR_OPTIONS = {
     "rack_length",
     "rack_height",
     "operation",
+    "rotation",
+    "offset",
 }
 CHOICES = {
     "type": ("spur", "internal", "rack"),

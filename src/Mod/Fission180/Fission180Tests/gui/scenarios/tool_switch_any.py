@@ -264,16 +264,15 @@ def b_ucs():
 
 
 def b_ucs_open():
-    from fission180 import extrude_ui
+    from fission180 import construct_ui, extrude_ui
 
     p = extrude_ui.ExtrudePanel.last
     h.check("no question popped up", not state["popups"], state["popups"])
     h.check("the Extrude panel is gone", p is None or p._closed)
-    edit = Gui.ActiveDocument.getInEdit()
+    state["ucs"] = construct_ui.ConstructPanel.last
     h.check("the coordinate system's panel is open",
-            bool(Gui.Control.activeDialog()) and edit is not None
-            and edit.Object.TypeId == "PartDesign::CoordinateSystem",
-            edit.Object.TypeId if edit is not None else None)
+            bool(Gui.Control.activeDialog()) and state["ucs"] is not None and not state["ucs"]._closed,
+            state["ucs"])
     h.shot("B-ucs-after-extrude")
 
 
@@ -290,10 +289,7 @@ def c_extrude():
     from fission180 import extrude_ui, shell
 
     p = extrude_ui.ExtrudePanel.last
-    edit = Gui.ActiveDocument.getInEdit()
-    h.check("C: E finished the coordinate system's panel",
-            edit is None or edit.Object.TypeId != "PartDesign::CoordinateSystem",
-            edit.Object.TypeId if edit is not None else None)
+    h.check("C: E finished the coordinate system's panel", state["ucs"]._closed)
     h.check("...and Extrude opens", p is not None and not p._closed)
     h.check("...the interface still on", shell.is_on())
     h.task_button("Cancel")

@@ -83,10 +83,11 @@ Branch `parity/loft-surface` (second list; the first is `loft-surface.md`).
 - Left on purpose: Properties counts a mesh only when the mesh itself is selected. For a component or the whole design, mesh
   bodies are left out of the mass, as before. I found no source for what Fusion does.
 - Closed on 2026-12-23: a mesh body can have a Physical Material (its row, or a click with the command open), kept
-  by the steps after it. Check: `open_lists_check` `material_of_a_mesh`.
+  by the steps after it. Check: `reports_closed_check` `material_of_a_mesh`.
 - Left on purpose (an exact answer or none): two big meshes that lie beside each other everywhere (a ball just inside another) are refused with the reason
   and a way round it: pick a corner.
-- Curvature patches need the next full build (core patch 14). The check `patch_curvature_with_a_weight` tests
+- **Found out later the same day: with core patch 14 OpenCASCADE still does not reach the curvature; it is
+  measured and refused now (`core-patches-round.md`).** It said here: curvature patches need the next full build (core patch 14). The check `patch_curvature_with_a_weight` tests
   the command itself as soon as FreeCAD has the patch; today it only confirms that the command says so. The
   weight's own rule is tested now, on a cap of a ball.
 - With Curvature and a weight under 0.25 the bend is less exact: about 4 % off at 0.17, 30 % at 0.1.

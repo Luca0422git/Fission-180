@@ -43,8 +43,10 @@ fission180://docs/handbook.md#units-and-coordinates (Fission 180 handbook for AI
 
 ## Units and coordinates
 
-All lengths are millimetres and all angles degrees, in every argument and every answer
-(areas mm2, volumes mm3, masses grams). The design's axes are Fusion's with Z up: X to the
+Numbers are millimetres and degrees, in every argument and in every answer's data (areas mm2,
+volumes mm3, masses grams). A text carries its own unit (`"3/8 in"`, `"height + 2 mm"`), and in a
+design in inches (`new_design` with `units: "in"`) the sentences of an answer are in inches, as the
+person reads them; the JSON below them stays in mm. The design's axes are Fusion's with Z up: X to the
 right, Y away from you, Z up; the Home (iso) view looks from the front-right-top.
 
 The three origin planes and their sketch coordinates:

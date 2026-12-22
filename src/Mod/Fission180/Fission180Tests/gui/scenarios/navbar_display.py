@@ -148,7 +148,7 @@ def back_default():
 def corner_pixel():
     gl = h.gl_widget()
     g = gl.mapToGlobal(QtCore.QPoint(30, 30))
-    image = QtWidgets.QApplication.primaryScreen().grabWindow(0).toImage()
+    image = a.screen_image()
     c = image.pixelColor(g.x(), g.y())
     return c.red(), c.green(), c.blue()
 

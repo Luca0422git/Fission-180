@@ -514,6 +514,91 @@ def inserted():
     check(_volumes(three) == [500, 3920], "it stays as it was", _volumes(three))
 
 
+def joints_of_a_body_that_comes_and_goes():
+    """Switch Configuration to one without a jointed body and back: the joint is there again."""
+    from fission180 import joints
+
+    folder = tempfile.mkdtemp()
+    source, _ids, wide, single = _source(folder)
+    doc = App.newDocument("Frame")
+    doc.UndoMode = 1
+    path = os.path.join(folder, "Frame.FCStd")
+    doc.saveAs(path)
+    one = design_insert.insert_linked(doc, source, configuration=wide)
+    post = components.new_component(doc, "Post")
+    box = components.new_body_in(doc, post, "P").newObject("PartDesign::AdditiveBox", "PB")
+    box.Length = box.Width = box.Height = 10
+    doc.recompute()
+    joints.ground(post)
+    small = [b for b in _bodies(one) if b.Shape.Volume < 1000][0]
+    joints.create_as_built_joint(doc, "rigid", small, post)
+
+    def shown(comp):
+        found = components.present_bodies_in(comp.Document, comp, recursive=True)
+        return sorted(round(b.Shape.Volume) for b in found)
+
+    def resting(d):
+        return [bool(j.Suppressed) for j in joints.joints(d)]
+
+    design_insert.switch_configuration(one, single)
+    check(shown(one) == [1000] and resting(doc) == [True], "the joint rests", resting(doc))
+    doc.undo()
+    check(shown(one) == [500, 2170] and resting(doc) == [False], "Undo wakes it", resting(doc))
+    doc.redo()
+    doc.save()
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    one = design_insert.linked_components(doc)[0]
+    design_insert.switch_configuration(one, wide)
+    joint = (joints.joints(doc) or [None])[0]
+    check(shown(one) == [500, 2170] and resting(doc) == [False], "saved, opened and back", resting(doc))
+    check(joint is not None and not joints.lost_reference(joint), "it holds the body again")
+    design_insert.switch_configuration(one, single)
+    design_insert.break_link(one)
+    check(resting(doc) == [], "Break Link: nothing left to come back", resting(doc))
+
+
+def material_of_a_component():
+    """A Physical Material column for a component: every body in it, but one with its own column."""
+    doc = App.newDocument("Box")
+    doc.UndoMode = 1
+    part = components.new_component(doc, "Case")
+    made = []
+    for name in ("Lid", "Bottom", "Clip"):
+        body = components.new_body_in(doc, part, name)
+        box = body.newObject("PartDesign::AdditiveBox", name + "Box")
+        box.Length = box.Width = box.Height = 10
+        made.append(body)
+    doc.recompute()
+    for body in made:
+        material.assign(body, "steel")
+    conf.create(doc)
+    whole, clip = conf.add_columns(
+        doc, [conf.aspect_for(doc, "material", part), conf.aspect_for(doc, "material", made[2])]
+    )
+    first = conf.load(doc)["active"]
+    printed, soft = conf.add_rows(doc, 2)
+    theme = conf.load(doc)["themes"][0]["id"]
+    head = core.theme_column(conf.load(doc), theme)["id"]
+    pla, petg = conf.add_theme_row(doc, theme), conf.add_theme_row(doc, theme)
+    conf.set_cells(doc, [(pla, whole, "pla"), (petg, whole, "pet"), (petg, clip, "pla")])
+    conf.set_cells(doc, [(printed, head, pla), (soft, head, petg)])
+
+    def keys():
+        return [material.key_of(b) for b in made]
+
+    for row, want in (
+        (printed, ["pla", "pla", "steel"]),
+        (soft, ["pet", "pet", "pla"]),
+        (first, ["steel", "steel", "steel"]),
+        (soft, ["pet", "pet", "pla"]),
+        (printed, ["pla", "pla", "steel"]),
+    ):
+        conf.activate(doc, row)
+        check(keys() == want, "the case of a row", (keys(), want))
+    check(value(doc, printed, whole) == "pla" and value(doc, soft, whole) == "pet", "its cells stay")
+
+
 def linked_material():
     """A plain linked design (no configurations) in PLA weighs what PLA weighs."""
     folder = tempfile.mkdtemp()
@@ -1098,7 +1183,7 @@ def tabulated():
 
 
 def main():
-    for part in (table_and_sizes, suppression, looks, themes, inserted, linked_material, exported, drawn, by_ai, edited_into_another_kind, assembly_rows, rules, tabulated, undo_across_switches, sketch_sizes_and_counts, copies_and_circles):
+    for part in (table_and_sizes, suppression, looks, themes, inserted, joints_of_a_body_that_comes_and_goes, linked_material, material_of_a_component, exported, drawn, by_ai, edited_into_another_kind, assembly_rows, rules, tabulated, undo_across_switches, sketch_sizes_and_counts, copies_and_circles):
         try:
             part()
         except Exception as exc:

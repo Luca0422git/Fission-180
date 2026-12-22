@@ -72,7 +72,7 @@ Undo, save and open again, each result measured (volume, area, box, valid).
 - **A sweep made too tight by a later edit** of its path: already gone, the timeline shows the step in yellow
   with the reason (`sweep.folded`).
 - **Stitch over a gap one can see**: the gap gets a narrow face, so the solid is really closed (6300 mm3 for a
-  lid 0.5 above its box; it was 6100). Older Stitch steps keep their shape. Check: `open_lists_check`
+  lid 0.5 above its box; it was 6100). Older Stitch steps keep their shape. Check: `reports_closed_check`
   `stitch_over_a_gap`.
 - **Unstitch of a whole solid** could not be finished since the new warning about a cut that takes the whole body: it
   took the six surfaces for nothing. Met on the way; check: scenario `surface_stitch`.

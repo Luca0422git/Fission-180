@@ -335,10 +335,11 @@ def _press_again(widget, key, modifiers, field=None):
 MOST = 1e9  # the largest number a value box takes (a length: 1000 km)
 
 
-def _show_digits(box):
+def _show_digits(box, finer=0):
     """A length box of a design in inches shows three decimals, as Fission 180's sketch boxes
     do (LENGTH_DIGITS): with FreeCAD's two, 3/8 in read "0.38 in" and 0.1 mm "0.00 in". The box
-    keeps the number format of the value it is given first."""
+    keeps the number format of the value it is given first. `finer`: so many decimals more, for
+    a box of small numbers (a tolerance of 0.0004 in read "0.000 in")."""
     try:
         from . import design_units
 
@@ -346,7 +347,7 @@ def _show_digits(box):
         if digits is None:
             return
         value = App.Units.Quantity(0.0, App.Units.Length)
-        value.Format = dict(value.Format, Precision=digits)
+        value.Format = dict(value.Format, Precision=digits + finer)
         box.setProperty("value", value)
     except Exception as exc:
         warn("value box: %s" % exc)
@@ -358,7 +359,7 @@ class DistanceField:
     after a value below 0.1 mm it showed "50.00 µm", and the next "4" typed became 4 µm
     (found by the fillet QA)."""
 
-    def __init__(self, value=0.0, unit="mm", on_change=None):
+    def __init__(self, value=0.0, unit="mm", on_change=None, finer=0):
         self.unit = unit
         self._again = False  # (_FractionEnter: an Enter it sends again)
         self._stepping = False  # (_FractionEnter: an arrow key or the wheel is being handled)
@@ -367,7 +368,7 @@ class DistanceField:
         self.widget.setProperty("minimum", -MOST)
         self.widget.setProperty("maximum", MOST)
         if unit == "mm":
-            _show_digits(self.widget)
+            _show_digits(self.widget, finer)
         self._put(float(value))
         # autoNormalize stays on: switched off, the box re-read its own rounded text when
         # it lost the focus ("12.57 mm" for 4*pi), a silent loss of precision. The cost: the
@@ -1015,6 +1016,9 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         self._placed = None  # what the last placement was worked out from (nothing new: skip)
         self._off_at = None  # where the mouse was last seen off the handle (handle_hovered)
         self._way = None  # the side it went to last time (arrow_box_core.spot_and_way keep)
+        self._later = QtCore.QTimer(self)
+        self._later.setSingleShot(True)
+        self._later.timeout.connect(self._preview)
         self.textEdited.connect(self._typed)
         self.returnPressed.connect(self._enter)
         self.hide()
@@ -1189,8 +1193,30 @@ class ArrowValueBox(QtWidgets.QLineEdit):
             return False
 
     # -- typing --------------------------------------------------------------------------
+    PREVIEW_MS = 400  # the typing rested this long: what is typed is shown
+
     def _typed(self, _text):
         self.edited = True
+        self._later.start(self.PREVIEW_MS)
+
+    def _preview(self):
+        """The typing rested on a plain number: the part shows it, as Fusion does and as the
+        dialog's own field does (only Enter did, which is OK already). The box keeps what is
+        typed; Enter takes it as always. A half-typed number, a 0 (0.5 begins with it), a name or
+        a formula waits for Enter."""
+        try:
+            if not self.edited or not self.hasFocus():
+                return
+            from . import parameters_core
+
+            text = self.text().strip()
+            if not parameters_core.is_plain(text) or not re.search(r"[1-9]", text):
+                return
+            if text[-1] in ".,-+/":
+                return
+            self._commit(text)
+        except Exception as exc:
+            warn("value box: %s" % exc)
 
     def _enter(self):
         self._take()
@@ -1199,6 +1225,7 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         if not self.edited:
             return
         self.edited = False
+        self._later.stop()
         text = self.text()
         try:
             self._commit(text)
@@ -1259,6 +1286,7 @@ class ArrowValueBox(QtWidgets.QLineEdit):
 
     def discard(self):
         """Remove the box for good (the dialog closes)."""
+        self._later.stop()
         self._commit = lambda _text: None
         self._text = lambda: ""
         self._cancel = None
@@ -2340,6 +2368,28 @@ class Panel:
         if accept is not None:
             cls.accept = _with_refused_values(accept)
 
+    def _say_first(self):
+        """In a design with nothing in it: what to make first, in the message line, beside the
+        dialog's own words (once it has said them)."""
+        try:
+            from . import commands
+
+            words = commands.first_words()
+            if not words:
+                return
+
+            def say():
+                try:
+                    if self._closed or words in self.message.text():
+                        return
+                    self.message.setText((self.message.text() + " " + words).strip())
+                except RuntimeError:
+                    pass  # (closed at once)
+
+            QtCore.QTimer.singleShot(0, say)
+        except Exception as exc:
+            warn("what to make first: %s" % exc)
+
     def _refused_ok(self):
         """True (and the dialog says why) when this OK or Enter ends the typing of something
         that is no value: the step would be made with the number from before. The next OK
@@ -2397,6 +2447,7 @@ class Panel:
         except Exception as exc:
             warn("parameters made in the dialog: %s" % exc)
         self._closed = False
+        self._say_first()
         set_current(self)
         try:  # an edit rolls the marker to its step (in this undo step); the steps after
             # the marker wait while the dialog is open

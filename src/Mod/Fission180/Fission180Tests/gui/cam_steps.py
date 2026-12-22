@@ -320,8 +320,11 @@ def value(key):
 
 
 def box_text(key):
+    """What a selection box says, in full (a narrow one shows less of it)."""
+    from fission180 import taskui
+
     button = field(key, QtWidgets.QPushButton)
-    return button.text() if button is not None else ""
+    return taskui.names_of(button) if button is not None else ""
 
 
 # -- the Tool Library -----------------------------------------------------------------------------

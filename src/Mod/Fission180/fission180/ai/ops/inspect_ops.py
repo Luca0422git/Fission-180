@@ -56,7 +56,15 @@ def _ref(builder, spec, what, points=True, tip=None):
         kind = "faces" if "face" in spec else "edges"
         names = selectors.select(tip.Shape, spec["face" if "face" in spec else "edge"], kind)
         if len(names) != 1:
-            raise BuildError("%s: the selector must pick one element, got %s" % (what, names))
+            from .. import where_words
+
+            said = ", ".join(names[:6])
+            if kind == "faces" and names:
+                said = where_words.several_faces(tip.Shape, names)
+            raise BuildError(
+                "%s: the selector must pick one element, it picks %d%s"
+                % (what, len(names), ": " + said if names else "")
+            )
         return (tip, names[0])
     if "vertex" in spec:
         point = V(*spec["vertex"])

@@ -139,7 +139,7 @@ def _own_view(obj):
     return None
 
 
-def _things(page):
+def things(page):
     """[{"obj", "ink", "view", "kind"}] of a sheet; kind: "note", "table" or "view"."""
     views = drawing.all_views(page)
     shown = [o for o in views + drawing.annotations(page) if drawing._get(o, "Visibility", True)]
@@ -215,13 +215,21 @@ def _pair(a, b):
         for x2, y2, r2 in b["ink"].circles:
             if a["kind"] == b["kind"] == "note" and math.hypot(x - x2, y - y2) < r + r2 - TOUCH:
                 return "%s and %s lie on each other" % (a["says"], b["says"])
+    if a["obj"].TypeId == b["obj"].TypeId == drawing.BALLOON and _leaders_cross(a, b):
+        return "the leaders of %s and %s cross" % (a["says"], b["says"])
     return None
 
 
-def problems(page, only=None, things=None):
+def _leaders_cross(a, b):
+    from .drawing_core import _cross
+
+    return any(_cross(*p, *q) for p in a["ink"].lines for q in b["ink"].lines)
+
+
+def problems(page, only=None, known=None):
     """[{"items": [object names], "text": sentence}]; `only`: names, just what they are in."""
-    things = _things(page) if things is None else things
-    rects = _rects(page, things)
+    every = things(page) if known is None else known
+    rects = _rects(page, every)
     frame = core.frame_rect(drawing.standard_of(page), drawing.sheet_of(page))
     wanted = (lambda *names: True) if only is None else (lambda *names: bool(set(names) & only))
     found = []
@@ -229,7 +237,7 @@ def problems(page, only=None, things=None):
     def add(text, *names):
         found.append({"items": [n for n in names if n], "text": text})
 
-    for one in things:
+    for one in every:
         if not wanted(one["name"]):
             continue
         points = one["ink"].points()
@@ -237,8 +245,22 @@ def problems(page, only=None, things=None):
             points = points + rect_box(next(r for n, _w, r in rects if n == one["name"]))
         if _outside(frame, points):
             add("%s reaches outside the sheet's frame" % one["says"], one["name"])
-    for i, a in enumerate(things):
-        for b in things[i + 1 :]:
+    views = {t["name"]: t for t in every if t["kind"] == "view"}
+    for view in drawing.all_views(page):
+        if drawing._get(view, drawing.EMPTIED, False) or (
+            view.Name in views and not drawing.has_geometry(view)
+        ):
+            if wanted(view.Name):
+                says = "the view %s (%s)" % (view.Label, view.Name)
+                add("%s shows nothing: its parts are hidden or gone" % says, view.Name)
+    for one in every:
+        if wanted(one["name"]) and _across_edge(one, views):
+            add(
+                "the text of %s lies across an edge of %s" % (one["says"], one["view"].Label),
+                one["name"],
+            )
+    for i, a in enumerate(every):
+        for b in every[i + 1 :]:
             if not wanted(a["name"], b["name"]):
                 continue
             wrong = _pair(a, b)
@@ -252,7 +274,7 @@ def problems(page, only=None, things=None):
             if name and other and _stands_for(doc.getObject(name), doc.getObject(other)):
                 continue
             add("%s and %s overlap" % (other_words, words), name, other)
-        for one in things:
+        for one in every:
             if one["kind"] == "table" or one["name"] == name or not wanted(name, one["name"]):
                 continue
             if one["view"] is not None and one["view"].Name == name:
@@ -262,9 +284,59 @@ def problems(page, only=None, things=None):
                 # (a section's letters stand at its parent; its caption does not)
                 caption = str(drawing._get(one["view"], "Caption", "") or "").strip()
                 texts = [t for t in texts if t[0] == caption]
-            if any(depth(box, rect_box(rect)) > TOUCH for _text, box in texts):
+            boxes = [box for _text, box in texts]
+            if one["obj"].TypeId == drawing.BALLOON:
+                # (its circle too: two stood half on the list and on the title block)
+                boxes += [
+                    rect_box((x - r, y - r, x + r, y + r)) for x, y, r in one["ink"].circles
+                ]
+            if any(depth(box, rect_box(rect)) > TOUCH for box in boxes):
                 add("%s is written over %s" % (one["says"], words), name, one["name"])
     return found
+
+
+def _across_edge(one, views):
+    """True when a note's text lies across an edge its own view draws ("2x \u23008" stood over the
+    outline of the top view and no answer said so, 2026-12-22)."""
+    view = one["view"]
+    if one["kind"] != "note" or view is None or not one["ink"].texts:
+        return False
+    shown = views.get(view.Name)
+    if shown is None:
+        return False
+    if "edges" not in shown:
+        shown["edges"] = _edges(view)
+    for _text, box in one["ink"].texts:
+        xs, ys = [p[0] for p in box], [p[1] for p in box]
+        x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+        high = math.dist(box[1], box[2])
+        for p, q in shown["edges"]:
+            if max(p[0], q[0]) < x0 or min(p[0], q[0]) > x1:
+                continue
+            if max(p[1], q[1]) < y0 or min(p[1], q[1]) > y1:
+                continue
+            if depth([p, q], box) > 0.05 * high:
+                return True
+    return False
+
+
+def _edges(view):
+    """The part's visible edges as a view draws them: short lines on the sheet."""
+    out = []
+    try:
+        count = drawing.edge_counts(view)[0]
+    except Exception:
+        return out
+    for i in range(count):
+        try:
+            edge = drawing.view_edge(view, "Edge%d" % i)
+            straight = getattr(edge.Curve, "TypeId", "") in ("Part::GeomLine", "Part::GeomLineSegment")
+            points = [v.Point for v in edge.Vertexes] if straight else edge.discretize(25)
+            spots = [drawing.local_to_page(view, (p.x, p.y)) for p in points]
+        except Exception:
+            continue  # (TechDraw numbers an edge it cannot give)
+        out += list(zip(spots, spots[1:]))
+    return out
 
 
 def _parent(view):
@@ -276,10 +348,12 @@ def about(page, objects):
     return problems(page, {o.Name for o in objects})
 
 
-def note_rects(page):
+def note_rects(page, skip=()):
     """The rectangles round every dimension's value, note, symbol and balloon of a sheet."""
     out = []
-    for one in _things(page):
+    for one in things(page):
+        if one["name"] in skip:
+            continue
         points = one["ink"].points() if one["kind"] == "note" else []
         points = points or [p for _text, box in one["ink"].texts for p in box]
         if one["kind"] != "table" and points:
@@ -288,10 +362,31 @@ def note_rects(page):
     return out
 
 
+def paper_of(page, view):
+    """(the rectangle a view takes with its caption, those of what is written at its other views and
+    round it: dimensions, notes, the cut lines and circles of the views made from it)."""
+    mine, rest = list(drawing.view_rect(view)), []
+    for one in things(page):
+        if one["kind"] == "table" or one["view"] is None:
+            continue
+        caption = str(drawing._get(one["view"], "Caption", "") or "").strip()
+        points = one["ink"].lines + [box for text, box in one["ink"].texts if text != caption]
+        points = [p for some in points for p in some]
+        if one["kind"] == "view" and one["name"] == view.Name:
+            boxes = [box for text, box in one["ink"].texts if caption and text == caption]
+            for x, y in [p for box in boxes for p in box]:
+                mine = [min(mine[0], x), min(mine[1], y), max(mine[2], x), max(mine[3], y)]
+        of = one["view"].Name if one["kind"] == "note" else _parent(one["view"])
+        if of == view.Name and points:
+            xs, ys = [p[0] for p in points], [p[1] for p in points]
+            rest.append((min(xs), min(ys), max(xs), max(ys)))
+    return tuple(mine), rest
+
+
 def clear(page, obj, spots, put):
     """Move a thing to the first of `spots` where nothing is wrong with it (the one with the
     least wrong when there is none); `put(spot)` moves it. The first spot is where it is."""
-    others = [t for t in _things(page) if t["name"] != obj.Name]
+    others = [t for t in things(page) if t["name"] != obj.Name]
     best = None
     now = None
     for spot in spots:

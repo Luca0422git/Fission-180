@@ -161,6 +161,9 @@ def refresh_dimension_texts(page):
         if dim.TypeId != drawing.DIMENSION:
             continue
         try:
+            from . import drawing_dim_holes  # ("THRU" of a hole that no longer goes through)
+
+            changed |= drawing_dim_holes.follow(dim)
             changed |= apply_dimension_text(dim)
         except Exception as exc:
             warn("dimension %s: %s" % (dim.Label, exc))
@@ -682,6 +685,7 @@ def follow(page, geometry=False):
                     move(data, view, dx, dy)
                     dirty = True
             if geometry and view is not None and drawing.has_geometry(view):
+                stood = _anchor_spot(view, data)
                 elems = cache.get(view.Name)
                 if elems is None:
                     elems = cache[view.Name] = elements(view)
@@ -709,6 +713,8 @@ def follow(page, geometry=False):
                         label = label_for(data)
                         if obj.Label != label:
                             obj.Label = label
+                if data.get("kind") in GOES_ALONG and stood is not None:
+                    dirty |= _go_along(view, data, stood)
             if dirty:
                 save(obj, data)
             changed |= render(obj, data) or dirty
@@ -717,6 +723,37 @@ def follow(page, geometry=False):
         except Exception as exc:
             warn("annotation %s: %s" % (getattr(obj, "Label", "?"), exc))
     return changed
+
+
+# Their text goes as far as the edge they point at (as a dimension's number: drawing_dim_place):
+# the part grew over a leader's words, whose arrow alone followed. (An ordinate keeps its row.)
+GOES_ALONG = ("leader", "texture", "fcf", "datum", "weld", "holenote")
+
+
+def _anchor_spot(view, data):
+    """Where an annotation's arrow points, on the sheet from its view's middle."""
+    try:
+        spot = page_point(view, data.get("anchor"))
+    except Exception:
+        spot = None
+    if spot is None:
+        return None
+    x, y = drawing.view_position(view)
+    return spot[0] - x, spot[1] - y
+
+
+def _go_along(view, data, stood):
+    from . import drawing_dim_place
+
+    now, off = _anchor_spot(view, data), data.get("off")
+    if now is None or not off or math.hypot(now[0] - stood[0], now[1] - stood[1]) < 1e-3:
+        return False
+    free = (off[0] + now[0] - stood[0], off[1] + now[1] - stood[1])
+    spot = list(drawing_dim_place.on_sheet(view, off, free))
+    if math.hypot(spot[0] - off[0], spot[1] - off[1]) < 1e-6:
+        return False
+    data["off"] = spot
+    return True
 
 
 def to_dxf(dxf, obj, spoken=False):

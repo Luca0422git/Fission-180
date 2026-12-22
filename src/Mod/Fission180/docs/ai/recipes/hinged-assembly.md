@@ -3,7 +3,8 @@
 Tags: assembly, joint, as-built joint, rigid group, motion link, contact, motion study, position
 
 An arm that turns on a base, a slider tied to the arm's turn, a block locked to the arm, and a
-stop the arm must not pass. It shows how to choose between the ASSEMBLE tools. Every call
+stop the arm must not pass. (A lid on knuckles and a pin, modelled from nothing:
+[a real hinge](fission180://docs/recipes/hinge-with-pin.md).) It shows how to choose between the ASSEMBLE tools. Every call
 below was run by Fission 180's tests; the `expect` part of each call is what the answer must
 contain, not a tool argument.
 

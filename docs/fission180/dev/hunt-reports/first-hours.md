@@ -86,15 +86,15 @@ distance"; 19: "Enter is OK once in Fillet".
 
 ## Found, not fixed
 
-- **The box beside an arrow shows no preview while you type**, only after Enter (which is OK already).
-  The dialog's own field does. Fusion previews as you type. Not a small change (limits, notes and the
-  live pictures hang on it).
-- Pipe / Sweep with Chain Selection on: one click on a handle drawn with sharp corners takes one line,
-  not the whole path (joined smoothly only: the documented reading of Autodesk's help).
-- `gaps_extrude_taper_to` failed once in the long run ("QFont::setPointSizeF: Point size <= 0
-  (-0.75)") and passed on its second try and alone afterwards. No cause found; no font is set here.
-- After a click on empty space or Undo, FreeCAD's empty "Sketch Edit" box with two bare icons sits under
-  the Sketch Palette. Harmless, but it means nothing to a beginner.
+Closed since (third round, 2026-12-22: `dialog-depth.md`): the box beside an arrow shows the part while you type; FreeCAD's empty "Sketch
+Edit" box no longer shows.
+
+What stays, and why:
+
+- Pipe / Sweep: one click on a path with sharp corners takes one line. Autodesk's help: Chain Selection takes
+  what is joined smoothly.
+- `gaps_extrude_taper_to` failed once ("Point size <= 0 (-0.75)"). No code of ours or FreeCAD's sets such a
+  size (all were read), and it did not come again.
 
 ## Not reproduced
 

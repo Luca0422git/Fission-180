@@ -68,9 +68,9 @@ Everything on the list is done or closed; what is open is under "Not done". If s
 - How Fusion measures Distance on a bent line: no Autodesk page says it. Measured from each run (a guess).
 - A hairline stays between the hatched faces at a jog: it is part of TechDraw's face (needs a full build).
 - Centre lines in older drawings stay dashed until they are made again.
-- Welding symbol contours, ISO 2553's dashed line, a hole table's column choice: as before.
-- In the AI's picture of a sheet (not in the PDF) wide table texts run over their column and the
-  counterbore and depth signs are boxes: the picture's own font.
+- Welding symbol contours, a hole table's column choice: as before. (ISO 2553's dashed line belongs to its
+  system A; symbols here are drawn the way of its system B, as ASME's.)
+- ~~The AI's picture of a sheet: wide table texts, boxes for signs.~~ Done: written in osifont.
 
 ## For the parent session
 

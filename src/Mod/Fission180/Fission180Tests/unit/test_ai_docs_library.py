@@ -52,6 +52,10 @@ QUESTIONS = (
     ("3D printed thread clearance", "recipes/jar-with-screw-lid.md"),
     ("jar with a screw lid", "recipes/jar-with-screw-lid.md"),
     ("printed thread fit tolerance", "recipes/jar-with-screw-lid.md"),
+    ("looser fit thread printing", "recipes/jar-with-screw-lid.md"),
+    ("play between screw and nut 3D printing", "recipes/jar-with-screw-lid.md"),
+    ("hinge with knuckles and a pin", "recipes/hinge-with-pin.md"),
+    ("lid that swings open", "recipes/hinge-with-pin.md"),
     ("snap fit hook cantilever", "recipes/snap-fit.md"),
     ("sheet metal bracket bends", "recipes/sheet-like-part.md"),
     ("knob with grip grooves", "recipes/revolved-knob.md"),
@@ -300,7 +304,9 @@ class Accuracy(unittest.TestCase):
                     # the steps inside too: the pen cup gave fillet and shell a name, which
                     # they do not take (blind round 2)
                     for step in call.get("args", {}).get("steps") or []:
-                        problems = catalog.validate(step["tool"], step.get("args", {}))
+                        # (as run_steps checks them: a line of a chain may have formulas)
+                        given = step.get("args", {})
+                        problems = catalog.spellings.check(step["tool"], given, catalog.validate)[1]
                         if problems:
                             bad.append((doc.rel, line, "run_steps: " + step["tool"], problems))
         self.assertEqual(bad, [])
@@ -332,6 +338,7 @@ class Accuracy(unittest.TestCase):
             "flange-bolt-pattern",
             "threaded-fastener",
             "jar-with-screw-lid",
+            "hinge-with-pin",
             "snap-fit",
             "sheet-like-part",
             "revolved-knob",

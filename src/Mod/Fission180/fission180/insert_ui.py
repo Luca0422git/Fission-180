@@ -19,7 +19,7 @@ from . import (
     ui_icon_path,
     warn,
 )
-from .compat import QtCore, QtGui, QtWidgets
+from .compat import QtCore, QtGui, QtWidgets, allow_big_pictures
 from .neon_scene_core import Live
 from . import pointer
 from .number_box import NumberBox, WholeBox
@@ -1464,6 +1464,7 @@ def _edited_sketch():
 
 # ============================================================================ Canvas
 def image_pixels(path):
+    allow_big_pictures()
     image = QtGui.QImage(path)
     if image.isNull():
         raise insert.InsertError("The image could not be read: %s" % os.path.basename(path))

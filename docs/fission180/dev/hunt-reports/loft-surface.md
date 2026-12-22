@@ -65,7 +65,7 @@ edit, Cancel; the first one save and open too).
 - **Rails to a point**: a Loft with rails can begin or end in a point, in both tabs. Two rails joined over the
   top, or one arc drawn over it, count as two. A dome is half a ball within 0.02 %.
 - **G-70, one or two rails between profiles that turn**: exact now (3926.990 against 3926.991 mm3; it was
-  3889), and every surface loft along rails. Lofts made before keep their shape. AI rules 11.
+  3889), and every surface loft along rails. Lofts made before keep their shape. AI rules 12.
 - Found while testing that: with straight profiles, or a rail that arrives along a profile's plane, a loft with rails
   could ripple (up to 0.7 mm off its rail; three rails had this since they were built). Fixed.
 - **Tangency Weight with Interior Rails / Points** works: the patch goes through them and the weight shapes

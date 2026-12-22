@@ -466,7 +466,20 @@ jobs:
           set -euo pipefail
           python3 package/scripts/write_version_info.py ../freecad_version.txt
           cd package/rattler-build
-          pixi install
+          # A package server that is down for a moment (conda.anaconda.org answered 503 on
+          # 2026-12-22) must not end the build: that is tried again. A compile error is not.
+          log="$RUNNER_TEMP/fission180-compile.log"
+          for try in 1 2 3 4; do
+            if pixi install 2>&1 | tee "$log"; then
+              break
+            fi
+            if [ "$try" = 4 ] || ! tail -n 15 "$log" | grep -qE \
+              "HTTP status server error|error sending request|connection (reset|closed)|dns error"; then
+              exit 1
+            fi
+            echo "[Fission 180] a package server did not answer (try $try): again in $((try * 60)) s"
+            sleep $((try * 60))
+          done
 
       # Right after compiling, also when compiling failed or was stopped: a later failing
       # test must not lose 3 hours of cache.

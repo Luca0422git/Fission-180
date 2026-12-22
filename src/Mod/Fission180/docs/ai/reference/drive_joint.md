@@ -57,7 +57,7 @@ The call:
 The answer:
 
 ```text
-Done: Revolute 1 at angle 45 degrees. Moved: Wheel turned 45 degrees about [0, 0, 1]. Bodies now: Body1 of Base: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1 of Wheel: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 10).
+Done: Revolute 1 at angle 45 degrees (was 0). Moved: Wheel turned 45 degrees about [0, 0, 1]. Bodies now: Body1 of Base: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1 of Wheel: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 10).
 ```
 
 ## More argument examples
@@ -67,5 +67,6 @@ Done: Revolute 1 at angle 45 degrees. Moved: Wheel turned 45 degrees about [0, 0
 
 ## See also
 
+- Recipe: [a real hinge (knuckles, pin, play), on a lid that swings open](fission180://docs/recipes/hinge-with-pin.md)
 - Recipe: [an assembly that moves (hinge, linked slider, stop)](fission180://docs/recipes/hinged-assembly.md)
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

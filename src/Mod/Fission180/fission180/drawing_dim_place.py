@@ -29,6 +29,8 @@ def middle_of(dim):
     view, _name = dim.References2D[0]
     if dim.Type in drawing.core.LINEAR_TYPES:
         p, q = dim.getLinearPoints()  # (y down)
+        if (p - q).Length < 1e-9:
+            return None  # (just opened: drawn, not measured yet; its number was carried off)
         return (p.x + q.x) / 2.0, -(p.y + q.y) / 2.0
     names = [n for _v, subs in dim.References2D for n in ([subs] if isinstance(subs, str) else subs)]
     infos = [drawing.edge_info(view, n) for n in names]
@@ -73,6 +75,52 @@ def follow(dim):
             moved = True
     _LAST[key] = (middle, text, free)
     return moved
+
+
+def beside(dim):
+    """Where the number of a dimension too short for it goes (12.7 of 0.5 in lay over both extension
+    lines): [(x, y)] on the sheet, the nearer first; [] when it has room, is an upright one laid out
+    level (ASME: drawing_settings puts it beside the line), or is not measured yet."""
+    from . import drawing_dims_core, drawing_settings
+
+    if dim.Type not in drawing.core.LINEAR_TYPES or not dim.References2D:
+        return []
+    level = drawing_settings.level(drawing.page_of(dim))
+    p, q = dim.getLinearPoints()  # (from the view's middle, y down)
+    way = {"DistanceX": (1.0, 0.0), "DistanceY": (0.0, 1.0)}.get(dim.Type)
+    far = (p - q).Length
+    if far < 1e-9:
+        return []
+    if way is None:
+        way = ((q.x - p.x) / far, (p.y - q.y) / far)
+    if level and abs(way[1]) > 1e-6:
+        return []
+    at = (drawing._value(dim.X), drawing._value(dim.Y))
+    along = at[0] * way[0] + at[1] * way[1]
+    wide = drawing.text_width(drawing.dimension_text(dim), drawing_settings.size_of(dim))
+    if level:  # (in its line, between the arrows)
+        wide += 2.0 * drawing_settings.LEVEL_ARROW
+    ends = [e.x * way[0] - e.y * way[1] for e in (p, q)]
+    x, y = drawing.view_position(dim.References2D[0][0])
+    return [
+        (x + at[0] + way[0] * (spot - along), y + at[1] + way[1] * (spot - along))
+        for spot in drawing_dims_core.beside(ends, along, wide) or []
+    ]
+
+
+def set_beside(dim):
+    """Put the number of a short dimension beside it when it lies over its extension lines.
+    True when it moved."""
+    spots = beside(dim)
+    if spots:
+        drawing.place_dimension(dim, spots[0])
+    return bool(spots)
+
+
+def forget(doc_name):
+    """A design was closed: another of its name starts without its places."""
+    for key in [k for k in _LAST if k[0] == doc_name]:
+        del _LAST[key]
 
 
 def _near(a, b):

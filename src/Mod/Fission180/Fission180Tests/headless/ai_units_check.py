@@ -88,9 +88,8 @@ def case_inch_design():
         "extrude 1 1/2 in is 38.1 mm tall: %s / %s" % (box.ZLength, text[:200]),
     )
     _print(
-        re.search(r"Body1: [\d.]+ mm3, 50\.8 x 25\.4 x 38\.1 mm \(3 in3, 2 x 1 x 1\.5 in\)", text)
-        is not None,
-        "... the answer gives the size in inches too: %s" % text[-200:],
+        "Body1: 3 in3, 2 x 1 x 1.5 in from (0, 0, 0) in" in text,
+        "... the answer gives the size in inches: %s" % text[-200:],
     )
 
     # a fillet of 1/8 in round the top: about 0.02 in3 off (6 in of edge, (1 - pi/4) r2 each)
@@ -101,7 +100,7 @@ def case_inch_design():
             "radius": "1/8 in",
         },
     )
-    found = re.search(r"Body1: [^(]*\(([\d.]+) in3", text)
+    found = re.search(r"Body1: ([\d.]+) in3", text)
     _print(
         not error and found is not None and 2.975 < float(found.group(1)) < 2.985,
         "a fillet of 1/8 in takes about 0.02 in3 off: %s" % text[-200:],
@@ -210,7 +209,7 @@ def case_reader():
         "'Nothing uses' is said once: %s" % text,
     )
     text, error = call("extrude", {"profile": "Sketch1", "distance": "1/2"})
-    _print("(7.5 in3, 5 x 3 x 0.5 in)" in text, "the part: %s" % text[-200:])
+    _print("Body1: 7.5 in3, 5 x 3 x 0.5 in" in text, "the part: %s" % text[-200:])
 
     text, _e = call("query_geometry", {"element": "edges", "select": {"parallel": [1, 0, 0]}})
     found = json.loads(text[text.index("{") :])
@@ -229,11 +228,11 @@ def case_reader():
     text, error = call(
         "hole", {"face": top, "at": ["1", "1 1/2", "1/2"], "diameter": "1/4", "through_all": True}
     )
-    _print("x 22.225 to 28.575, y 34.925 to 41.275" in text, "a hole at 1, 1 1/2 in: %s" % text)
+    _print("x 7/8 to 1 1/8, y 1 3/8 to 1 5/8" in text, "a hole at 1, 1 1/2 in: %s" % text)
     text, error = call(
         "set_model_parameter", {"step": "Extrude1", "label": "Distance", "value": "2"}
     )
-    _print("Extrude1 Distance = 50.8." in text, "a step's value given as '2': %s" % text)
+    _print("Extrude1 Distance = 2 in (was 0.5 in)." in text, "a step's value given as '2': %s" % text)
 
     text, error = call("design_units", {"units": "mm"})
     _print(not error and _design()["design_units"] == "mm", "the design's units changed: %s" % text)

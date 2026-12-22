@@ -75,7 +75,11 @@ define(
             "components": array(step_id(), "the two components, as they stand", 2, 2),
             "position": _JOINT_SIDE,
             "limits": JOINT_LIMITS,
-            "flip": boolean("a positive angle or slide goes the other way", default=False),
+            "flip": boolean(
+                "a positive angle turns by the right hand round the axis the answer gives; "
+                "true: the other way",
+                default=False,
+            ),
         },
         ["components"],
     ),

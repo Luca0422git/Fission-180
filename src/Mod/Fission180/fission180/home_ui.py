@@ -1764,6 +1764,19 @@ def theme_changed():
         sub = subwindow()
         if sub is not None:
             sub.setWindowIcon(ui_icon("qa_home"))
+            _tab_icon_now()
+
+
+def _tab_icon_now():
+    """Home's tab at the top has the new icon at once (not at the ribbon's next look round)."""
+    try:
+        from . import shell
+
+        ribbon = shell.ribbon()
+        if ribbon is not None:
+            ribbon.doc_tabs.sync()
+    except Exception as exc:
+        warn("home: the tab's icon: %s" % exc)
 
 
 def _opaque_again(page):

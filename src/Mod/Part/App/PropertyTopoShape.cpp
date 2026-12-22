@@ -1121,6 +1121,15 @@ PropertyShapeCache* PropertyShapeCache::get(const App::DocumentObject* obj, bool
         prop->connChanged = const_cast<App::DocumentObject*>(obj)->signalEarlyChanged.connect(
             std::bind(&PropertyShapeCache::slotChanged, prop, sp::_1, sp::_2)
         );
+        // FISSION180: Undo, Redo and a cancelled command put the shapes inside a component back,
+        // and nothing of the component itself changes: its Shape was still the one from before.
+        // Any design's: a link's shape may come from another one.
+        const auto forget = [prop](const App::Document&) {
+            prop->cache.clear();
+        };
+        prop->connUndo = App::GetApplication().signalUndoDocument.connect(forget);
+        prop->connRedo = App::GetApplication().signalRedoDocument.connect(forget);
+        prop->connAbort = App::GetApplication().signalAbortTransaction.connect(forget);
     }
     return prop;
 }

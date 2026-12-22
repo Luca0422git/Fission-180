@@ -377,7 +377,7 @@ def edit_joint(ctx, joint, changes):
         if extra or not given:
             raise UserError("limits takes angle and / or slide, each {min, max, rest}.")
         _check_limits(joints.fusion_type(joint), given)
-    offset = {} if built else _joint_offset(changes)
+    offset, tied = ({}, {}) if built else _joint_offset(ctx, changes)
     before = facts.places(doc)
 
     def work():
@@ -385,7 +385,7 @@ def edit_joint(ctx, joint, changes):
             if offset:
                 kept = {k: v for k, v in joints.offset_formulas(joint).items() if k not in offset}
                 joints.set_offset(joint, **offset)
-                joints.set_offset_formulas(joint, kept, joints.offsets(joint))
+                joints.set_offset_formulas(joint, dict(kept, **tied), joints.offsets(joint))
             if built and "flip" in changes:
                 joints.turn_axis_over(joint, bool(changes["flip"]))
             if given:
@@ -399,12 +399,12 @@ def edit_joint(ctx, joint, changes):
         return _joint_error(apply)
 
     code = ctx.change(work)
-    text = "Done: %s (%s joint, %s): %s. It stands %s." % (
+    text = "Done: %s (%s joint, %s): %s. It %s." % (
         joint.Label,
         joints.fusion_type(joint),
         " - ".join(p.Label for p in (joints.part1(joint), joints.part2(joint)) if p is not None),
         _limit_words(joint) or "no limits",
-        facts.value_text(joint),
+        ("" if joints.fusion_type(joint) == "rigid" else "stands ") + facts.value_text(joint),
     )
     problem = joints.solve_message(code)
     text += " " + problem if problem else ""
@@ -413,15 +413,28 @@ def edit_joint(ctx, joint, changes):
     return ctx.done(text + facts.moved_text(doc, before), doc)
 
 
-def _joint_offset(args):
-    offset = {}
-    if "offset" in args:
-        offset.update(x=args["offset"][0], y=args["offset"][1], z=args["offset"][2])
-    if "angle" in args:
-        offset["angle"] = args["angle"]
+def _joint_offset(ctx, args):
+    """({x, y, z, angle, flip} given, {key: formula} of those given as a parameter: the joint
+    follows it, as one typed in the dialog; it was worked out once: blind round 3)."""
+    from .. import formulas as texts
+
+    offset, follow = {}, {}
+    given = list(zip("xyz", args["offset"])) if "offset" in args else []
+    given += [("angle", args["angle"])] if "angle" in args else []
+    for i, (key, value) in enumerate(given):
+        tied = ctx.untied.pop("angle" if key == "angle" else "offset[%d]" % i, None)
+        formula = tied[0] if tied else None
+        if isinstance(value, str):  # (edit_step's set: not read yet)
+            try:
+                value, formula = texts.read(ctx.doc, value, "angle" if key == "angle" else "length")
+            except Exception as exc:
+                raise UserError("%s: %s" % ("angle" if key == "angle" else "offset", exc))
+        offset[key] = value
+        if formula:
+            follow[key] = formula
     if "flip" in args:
         offset["flip"] = bool(args["flip"])
-    return offset
+    return offset, follow
 
 
 @action("joint")
@@ -432,7 +445,7 @@ def joint(ctx, args):
     pick1, snap1 = _part_and_pick(ctx, args["first"], "first")
     pick2, snap2 = _part_and_pick(ctx, args["second"], "second")
     kind = args.get("type", "rigid")
-    offset = _joint_offset(args)
+    offset, tied = _joint_offset(ctx, args)
     limits = args.get("limits") or {}
     _check_limits(kind, limits)
     axes = {k: args[k] for k in ("rotate", "slide") if k in args}
@@ -443,6 +456,8 @@ def joint(ctx, args):
             made = joints.create_joint(
                 doc, kind, pick1, snap1, pick2, snap2, offset or None, axes or None
             )
+            if tied:
+                joints.set_offset_formulas(made, tied, joints.offsets(made))
             if limits:
                 _set_limits(made, limits, _limit_formulas_of(ctx))
             code = joints.align(made, first=True)
@@ -468,7 +483,7 @@ def joint(ctx, args):
     text += " " + (problem or "It holds.")
     if args.get("limits"):
         text += " Limits %s." % facts.limits_text(made)
-    text += facts.way_text(made) + facts.offset_text(made)
+    text += facts.way_text(made) + facts.offset_text(made) + facts.drag_text(made)
     if kind != "rigid" or moved:
         hits = facts.overlaps_between(doc, pick1.part, pick2.part)
         if hits:
@@ -597,7 +612,7 @@ def drive_joint(ctx, args):
     angle, slide, hit = ctx.change(work)
     got = None if hit is not None else (angle, slide)
     stops = joints.past_limits(obj, args.get("angle"), args.get("slide"), got)
-    text = "Done: %s %s." % (obj.Label, facts.value_text(obj))
+    text = "Done: %s %s." % (obj.Label, facts.value_text(obj, was))
     for asked, has, word in (
         ("angle", joints.has_angle(obj), "turn"),
         ("slide", joints.has_slide(obj), "slide"),
@@ -615,7 +630,7 @@ def drive_joint(ctx, args):
             hit[0].Label,
             hit[1].Label,
         )
-    text += facts.moved_text(doc, before)
+    text += facts.moved_text(doc, before, turn=facts.driven(obj, was))
     others = [
         "%s (%s) now %s" % (j.Label, j.Name, facts.value_text(j))
         for j in joints.joints(doc)
@@ -785,6 +800,23 @@ def _joint_error(fn):
         raise UserError(str(exc))
 
 
+def _same_axis(pick, snap, parts):
+    """ " The same axis on Leaf: {...}" for a position picked on the pin between the two."""
+    try:
+        axis = snap["frame"].Rotation.multVec(App.Vector(0, 0, 1))
+        found = facts.same_axis_face(parts, snap["point"], axis)
+        if found is None:
+            return ""
+        part, body, radius = found
+        return (
+            ' The same axis is on %s: position {"component": "%s", "face": {"type": "cylinder", '
+            '"radius": %.6g, "count": 1}}.' % (part.Label, body.Name, radius)
+        )
+    except Exception as exc:
+        warn("AI joint: %s" % exc)
+        return ""
+
+
 @action("as_built_joint")
 def as_built_joint(ctx, args):
     from ... import joints
@@ -797,8 +829,8 @@ def as_built_joint(ctx, args):
         pick, snap = _part_and_pick(ctx, args["position"], "position")
         if not any(pick.part is p for p in parts):
             raise UserError(
-                "position must be on one of the two components (%s, %s), not on %s."
-                % (parts[0].Label, parts[1].Label, pick.part.Label)
+                "position must be on one of the two components (%s, %s), not on %s.%s"
+                % (parts[0].Label, parts[1].Label, pick.part.Label, _same_axis(pick, snap, parts))
             )
         position = (pick, snap)
     before = {p.Name: App.Placement(p.Placement) for p in parts}
@@ -836,7 +868,11 @@ def as_built_joint(ctx, args):
         at = position[1]["point"]
         text += " Its origin is at %s." % _xyz(at)
         if kind in ("revolute", "slider", "cylindrical", "pinslot", "planar"):
-            line = joints.jcs_global(joint, 0).Rotation.multVec(App.Vector(0, 0, 1))
+            # (the one a positive angle turns about: the joint's own z was the other way round
+            # when the part that stays came first, against the next sentence)
+            line = facts.positive_axis(joint) if joints.has_angle(joint) else None
+            if line is None:
+                line = joints.jcs_global(joint, 0).Rotation.multVec(App.Vector(0, 0, 1))
             text += " Its axis is along %s." % _xyz(line)
     problem = joints.solve_message(code)
     text += (" " + problem) if problem else " It holds."
@@ -845,6 +881,7 @@ def as_built_joint(ctx, args):
     if kind != "rigid":
         text += facts.way_text(joint)
         text += " The other way: edit_joint flip. Next: drive_joint %s to move it." % joint.Name
+        text += facts.drag_text(joint)
     text += _whole_component(ctx, args["components"])
     return _told(text + facts.twin_text(joint))
 

@@ -77,12 +77,13 @@ define(
     "corner closure, lofted flange, snap fit, lip, surface modify: the options get_step "
     "lists; flat pattern: face (a selector); joint: limits {angle: {min, max, rest}, slide: {...}}, offset, angle, flip). "
     "A fillet or chamfer also takes add_edges / add_faces (more edges); a sketch takes plane "
-    "(XY, XZ, YZ, a construction plane's id or \"Extrude1.Face6\"), offset (mm off it). The steps after it "
+    "(XY, XZ, YZ, a construction plane's id or \"Extrude1.Face6\"), offset (mm off it, or a formula). The steps after it "
     "update and keep their faces and edges; steps that break are named in the answer. An "
     "option name the step does not have is refused with the names it has (get_step's values "
     "spellings, like Radius, are taken too; a shell takes thickness); an edit that changes "
-    "nothing says so and adds no Undo step. An extrude's distance keeps the side it goes "
-    "to: flip: true reverses it.",
+    "nothing says so and adds no Undo step. A value may be a parameter or a formula. An "
+    "extrude keeps the side it goes to; its flip means what it does in extrude: true goes against "
+    "the sketch's plus side, false along it (the answer says which way it goes now).",
     schema(
         {
             "step": step_id("the step to change"),
@@ -690,6 +691,7 @@ HELP_TOPICS = (
     "geometry",
     "curves",
     "steps",
+    "assemblies",
     "expressions",
     "workflow",
     "checking",
@@ -705,7 +707,8 @@ define(
     "pick the cheapest tool), workspaces (where every workspace's tools are), selectors (how "
     "to pick faces and edges), "
     "picks (planes, axes, faces, edges, corners), body_picks, sketches (planes and "
-    "coordinates), geometry (sketch shapes), curves (paths and rails), steps (ids), "
+    "coordinates), geometry (sketch shapes), curves (paths and rails), steps (ids), assemblies "
+    "(components, joints, limits, gears), "
     "expressions (parameters in fields), workflow (how to build and check a part), checking "
     "(the tools that check your work with numbers and pictures), docs (where the documentation "
     "is and how to search it), tools (every tool by category with its Fusion command). "

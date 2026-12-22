@@ -1960,7 +1960,8 @@ class DataPanel(QtWidgets.QWidget):
                     menu.addAction("Version History", lambda: vui.show_history(path))
                     menu.addAction("Milestones", lambda: vui.show_history(path, True))
                     menu.addAction(
-                        "Insert into Current Design", lambda: vui.insert_design(path)
+                        "Insert into Current Design",
+                        lambda: vui.insert_designs([path] + self.selected_designs()),
                     ).setEnabled(has_doc)
                     menu.addAction(
                         "Insert a Copy into Current Design", lambda: vui.insert_copy(path)

@@ -145,9 +145,11 @@ def pocket_refused():
 def pocket_heights():
     h.check(
         "the x cleared the selection",
-        cam.box_text("geometry") == "Select faces or sketch curves",
+        cam.box_text("geometry") == "Faces or sketch curves",
         cam.box_text("geometry"),
     )
+    shown = cam.field("geometry", QtWidgets.QPushButton).text()
+    h.check("and what to pick can be read to its end", shown == cam.box_text("geometry"), shown)
     h.check("the pocket's floor", cam.click_face(cam.body(), cam.pocket_floor()))
 
 

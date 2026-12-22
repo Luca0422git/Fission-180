@@ -392,6 +392,20 @@ def element_of(obj, sub):
     return _global(obj, element)
 
 
+def element_to_draw(obj, sub):
+    """element_of for a picture: the very element moved into place, not a copy. A copy has lost
+    the triangles the 3D view made of it, and is meshed again: 4.4 s for a plate's face with 200
+    holes, twice for each pick."""
+    try:
+        element = obj.Shape.getElement(sub)
+        if not element.isNull():
+            element.Placement = curves._placement(obj).multiply(element.Placement)
+            return element
+    except Exception:
+        pass
+    return element_of(obj, sub)
+
+
 def whole_shape(obj):
     """A body (its last step) or a step's shape in design coordinates."""
     if bodies.is_body(obj):

@@ -190,7 +190,7 @@ def _ways(kind, options):
     if kind in core.CLIMB_ONLY and way == "conventional":
         raise BuildError(
             "%s always climb mills: leave passes.direction out, or use 2D Pocket / 3D Pocket for "
-            "conventional milling" % core.op_info(kind)["title"]
+            "conventional milling" % core.OPERATIONS[kind]["title"]
         )
 
 

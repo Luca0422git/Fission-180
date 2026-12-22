@@ -1005,6 +1005,8 @@ class Builder:
             )
         old = name in parameters.user_names(self.doc)
         if old:
+            was = self.__dict__.setdefault("_values_were", {})
+            was.setdefault(name, _parameter_said(self.doc, name))
             if unit is not None and unit != parameters.unit_of_parameter(self.doc, name):
                 parameters.set_unit(self.doc, name, unit)
             parameters.set_user(self.doc, name, text)
@@ -1018,6 +1020,11 @@ class Builder:
         if step.get("several") == "more":  # (one call: the design is computed once, at the end)
             return
         self.doc.recompute()
+        were = self.__dict__.pop("_values_were", {})
+        said = [(n, _parameter_said(self.doc, n), was) for n, was in were.items()]
+        said = ["%s = %s (was %s)" % row for row in said if row[1] != row[2]]
+        if said:  # (what the change was: blind round 3)
+            self.notes.append(", ".join(said[:12]) + ".")
         if old and not parameters.users_of(self.doc, name):
             self.notes.append(unused_text([name]))
         now = parameters.unit_of_parameter(self.doc, name)
@@ -1038,6 +1045,7 @@ class Builder:
 
     def _read_as(self, names):
         """'width = 2 in (50.8 mm), n = 4.': what the parameters came to."""
+        from fission180.ai import person_units
         from fission180 import parameters
 
         rows = {row["name"]: row for row in parameters.user_parameters(self.doc)}
@@ -1046,7 +1054,8 @@ class Builder:
             row = rows[name]
             text = "%s = %s" % (
                 name,
-                row.get("shown") or parameters.value_text(row["value"], row["unit"]),
+                person_units.shown(row.get("shown"))
+                or parameters.value_text(row["value"], row["unit"]),
             )
             said.append(
                 text
@@ -1895,6 +1904,17 @@ def core_units():
     from fission180 import parameters_core
 
     return parameters_core.PARAMETER_UNITS
+
+
+def _parameter_said(doc, name):
+    """ "34 mm", "3/8 in": the value a user parameter has now."""
+    from fission180 import parameters
+    from fission180.ai import person_units
+
+    row = next((r for r in parameters.user_parameters(doc) if r["name"] == name), None)
+    if row is None:
+        return ""
+    return person_units.shown(row.get("shown") or parameters.value_text(row["value"], row["unit"]))
 
 
 def _unit_typed(text):

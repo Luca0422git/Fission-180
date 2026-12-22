@@ -4,7 +4,8 @@ properties, centre of mass, interference, section analysis, the material librari
 and the tool list. Built on Fission 180's own INSPECT code (measure.py, analysis.py,
 section.py, material.py)."""
 
-from .. import bridge_core, catalog, executor, geometry_facts, reply, step_words
+from .. import bridge_core, catalog, executor, geometry_facts, person_units, progress, reply
+from .. import step_words
 from ..executor import UserError, json_result, state
 from . import action
 
@@ -178,7 +179,7 @@ def get_design(ctx, args):
                 }
             )
             if row.get("shown"):  # (in inches: what the person reads)
-                info["parameters"][-1]["shown"] = row["shown"]
+                info["parameters"][-1]["shown"] = person_units.shown(row["shown"])
     except Exception:
         pass
     info["sketches"] = []
@@ -229,6 +230,7 @@ def measure(ctx, args):
             return measuring.entity(body, "", whole_body=True)
         return measuring.entity(*inspect_ops._ref(builder, rest, what, tip=body.Tip))
 
+    args = _two_of_one(ctx, args)
     first = entity(args["a"], "measure a")
     details = {"a": _entity_info(measuring, first)}
     if "b" not in args:
@@ -262,6 +264,29 @@ def measure(ctx, args):
         nearest_points_mm=[[_round(c) for c in p] for p in found["points"]],
     )
     return json_result(details, "Measured: " + ", ".join(words) + ".", compact=True)
+
+
+def _two_of_one(ctx, args):
+    """a alone that picks two faces or edges (count 2): from the one to the other (both sides of a
+    slot stopped a run of steps: blind round 3)."""
+    from .. import geometry_facts
+    from ..ops import selectors
+
+    kind = next((k for k in ("face", "edge") if k in args["a"]), None)
+    if "b" in args or kind is None or (args["a"][kind] or {}).get("count") != 2:
+        return args
+    owner = args["a"].get("body")
+    body = ctx.body_of(owner) if owner else ctx.host.find_body(ctx.need_doc())
+    try:
+        shape = body.Tip.Shape
+        names = selectors.select(shape, args["a"][kind], kind + "s")
+        refs = geometry_facts.stable_refs(shape, kind + "s", wanted=set(names))
+        if len(names) != 2 or not all(refs.get(n) for n in names):
+            return args
+    except Exception:
+        return args  # (the pick says itself what is wrong with it)
+    a, b = (dict(args["a"], **{kind: refs[name]}) for name in names)
+    return dict(args, a=a, b=b)
 
 
 _UNITS = {"length": "mm", "area": "mm2", "volume": "mm3", "angle": "deg", "coordinate": "mm"}
@@ -400,15 +425,34 @@ def interference(ctx, args):
     if len(found) < 2:
         raise UserError(analysis.TOO_FEW + note)
     shapes = [bodies.global_shape(b) for b in found]
-    named = list(zip([b.Label for b in found], shapes))
+    from .. import assembly_facts, overlap_facts, thread_facts
+
+    # (two threads made for each other: whether they mesh, and at which angle, is worked out)
+    mates = thread_facts.pairs(found, bool(args.get("bodies")) or len(found) == 2)
+    known = {
+        (i, j): not mate.meshes
+        for i, j, mate in mates
+        if not mate.why and mate.turn is not None and mate.engaged
+    }
     try:
-        pairs = analysis.interference(named, bool(args.get("include_coincident")))
+        progress.step("comparing %d bodies" % len(found))
+        pairs, touch, near = assembly_facts.clashes(
+            found, shapes, bool(args.get("include_coincident")), known
+        )
     except analysis.AnalysisError as exc:
         raise UserError(str(exc))
-    from .. import assembly_facts, overlap_facts
-
-    pairs, touch = assembly_facts.split_pairs(pairs)
     rows = overlap_facts.add(pairs, found, shapes)
+    threads = []
+    for i, j, mate in mates:
+        rest = None
+        if known.get((i, j)):
+            progress.step("turning %s to where its thread meshes" % found[j].Label)
+            left, _touch = assembly_facts.split_pairs(
+                thread_facts.overlap_when_meshed(shapes[i], shapes[j], mate)
+            )
+            rest = sum(pair[2] for pair in left)
+        threads.append(thread_facts.row(found[i], found[j], mate, rest))
+        note += thread_facts.words(found[i], found[j], mate, rest)
     text = (
         "No bodies overlap."
         if not rows
@@ -424,7 +468,11 @@ def interference(ctx, args):
         where = overlap_facts.words(row)
         if where:
             text += " %s and %s%s." % (row["body1"], row["body2"], where)
-    return json_result({"pairs": rows}, text + note, compact=True)
+    text += assembly_facts.gaps_text(near)
+    out = {"pairs": rows}
+    if threads:
+        out["threads"] = threads
+    return json_result(out, text + note, compact=True)
 
 
 @action("section_analysis")

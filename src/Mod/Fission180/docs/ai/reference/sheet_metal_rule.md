@@ -7,7 +7,7 @@ It builds the design step(s) `sf_sheet_rule` (the golden models' step language).
 
 ## What it does
 
-Add or change a sheet metal rule In This Design (Fusion's Sheet Metal Rules): thickness, bend radius, K factor, gaps and reliefs of every flange, bend and flat pattern of a body following it. rule: its name. from: start from another rule (library or design); without it the design's rule of that name changes (or one is made from Steel (mm)). set: {field: value} (the fields of the set argument; lengths in the rule's units, text in Thickness, "Thickness * 2", or a parameter, which the rule then follows). active: the rule new flanges start with. bodies: sheet metal bodies that follow it from now on (they rebuild). delete: removes the design rule (refused while a body follows it, for the active rule and the last one). Bodies following an edited rule rebuild. Fission 180's library rules: Steel (mm), Stainless Steel (mm), Aluminum (mm), Copper (mm), Steel (in), Stainless Steel (in), Aluminum (in), Copper (in) (Steel (mm): 1 mm thick, Aluminum (mm): 1.5 mm; bend radius = Thickness, K factor 0.44), plus the design's own (sheet_metal_rule makes them). Answers the rule's values and the design's rules.
+Add or change a sheet metal rule In This Design (Fusion's Sheet Metal Rules): thickness, bend radius, K factor, gaps and reliefs of every flange, bend and flat pattern of a body following it. rule: its name. from: start from another rule (library or design); without it the design's rule of that name changes (or one is made from Steel (mm)). set: {field: value} (the fields of the set argument; lengths in the rule's units, text in Thickness, "Thickness * 2", or a parameter, which the rule then follows). active: the rule new flanges start with. bodies: sheet metal bodies that follow it from now on (they rebuild). delete: removes the design rule (refused while a body follows it, for the active rule and the last one). Bodies following an edited rule rebuild. Fission 180's library rules: Steel (mm), Stainless Steel (mm), Aluminum (mm), Copper (mm), Steel (in), Stainless Steel (in), Aluminum (in), Copper (in) (Steel (mm): 1 mm thick, Aluminum (mm): 1.5 mm; bend radius = Thickness, K factor 0.44), plus the design's own (sheet_metal_rule makes them). Answers what was set with the thickness, radius and K factor (every field with rule alone) and the design's rules.
 
 ## Arguments
 
@@ -65,23 +65,7 @@ The answer:
 
 ```text
 Done: AI: Sheet metal rule Steel 0.5. No solid body yet.
-{"rule":{"name":"Steel 0.5",
-"units":"mm",
-"thickness":"0.5",
-"bend_radius":"Thickness",
-"k_factor":"0.44",
-"unfold_rule":"k_factor",
-"miter_gap":"Thickness",
-"bend_relief_shape":"round",
-"bend_relief_width":"Thickness",
-"bend_relief_depth":"Thickness / 2",
-"bend_relief_remnant":"Thickness * 2",
-"corner_relief_2bend_shape":"round",
-"corner_relief_2bend_placement":"intersection",
-"corner_relief_2bend_size":"Thickness * 4",
-"corner_relief_3bend_shape":"round_with_radius",
-"corner_relief_3bend_radius":"Thickness * 4",
-"in_mm":{"thickness":0.5,"bend_radius":0.5,"miter_gap":0.5,"bend_relief_width":0.5,"bend_relief_depth":0.25,"bend_relief_remnant":1,"corner_relief_2bend_size":2,"corner_relief_3bend_radius":2}},
+{"rule":{"name":"Steel 0.5","units":"mm","thickness":"0.5","bend_radius":"Thickness","k_factor":"0.44","in_mm":{"thickness":0.5,"bend_radius":0.5}},
 "active_rule":"Steel 0.5",
 "design_rules":["Steel (mm)","Steel 0.5"],
 "sheet_metal_bodies":[]}

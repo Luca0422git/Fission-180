@@ -726,7 +726,7 @@ define(
 # Generate Mesh / Show Mesh, Load Case Attributes, Automatic Contacts / Contact Manager, DOF
 # View and the browser's Edit / Suppress / Delete of an item. The actions are the wave 8 block
 # of fission180/ai/actions/simulate_actions.py.
-EXTRA_RESULT_KEYS = ("strain_1", "strain_3", "exx", "eyy", "ezz")
+EXTRA_RESULT_KEYS = ("strain_1", "strain_3", "exx", "eyy", "ezz", "exy", "eyz", "ezx")
 # (in the legend's order: Contact Pressure, its own group, after the strains)
 PROBE_KEYS = (
     tuple(k for k in RESULT_KEYS if k != "contact_pressure")

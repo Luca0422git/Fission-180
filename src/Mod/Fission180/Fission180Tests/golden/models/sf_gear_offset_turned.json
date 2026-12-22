@@ -1,0 +1,39 @@
+{
+  "id": "sf_gear_offset_turned",
+  "title": "Spur gear 3 mm off its plane, turned by one tooth: 24 teeth look the same",
+  "tags": [
+    "gear",
+    "spur"
+  ],
+  "steps": [
+    {
+      "op": "sf_gear",
+      "id": "g1",
+      "plane": "XY",
+      "type": "spur",
+      "module": 2,
+      "teeth": 24,
+      "pressure_angle": 20,
+      "fillet": 0.5,
+      "thickness": 10,
+      "hole": 10,
+      "offset": 3,
+      "rotation": 15
+    }
+  ],
+  "expect": {
+    "volume": 16993.535427592553,
+    "bbox": [
+      -26,
+      -26,
+      3,
+      26,
+      26,
+      13
+    ],
+    "abs_tol": 0.005,
+    "solids": 1,
+    "source": "baseline-freecad-1.1.4",
+    "note": "As sf_gear_spur_basic (24 teeth: 15 degrees put a tooth where one was), standing at z = 3 to 13."
+  }
+}

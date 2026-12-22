@@ -800,7 +800,7 @@ class SurfacePanel(BodyPanel):
             if not _alive(obj):
                 return None
             if sub.startswith(("Edge", "Face", "Vertex")):
-                return surface.element_of(obj, sub)
+                return surface.element_to_draw(obj, sub)
             if curves.is_sketch(obj):
                 return curves.to_global(obj.Shape, obj)
             if obj.TypeId in surface.PLANE_TYPES + surface.LINE_TYPES:

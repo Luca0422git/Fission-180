@@ -439,6 +439,27 @@ def a_fine_scan_with_rounded_edges():
 
 
 @case
+def a_very_noisy_scan_is_right_or_refused():
+    """The same with 0.15 mm of noise (each triangle tilted by about 25 degrees): once a solid
+    without the 7 mm hole came out, 3 mm off the scan, and nothing said so."""
+    from . import scan_samples
+
+    solid, took, stats = _convert(scan_samples.bracket_scan(patch=False, noise=0.15))
+    sharp = scan_samples.scan_bracket(rounded=False)
+    if not _solid_ok("very noisy scan", solid, sharp, 6e-3):
+        return
+    if _kinds(solid) != _kinds(sharp):
+        _bad("very noisy scan: faces %s, want %s (%s)" % (_kinds(solid), _kinds(sharp), stats.get("why")))
+    for got, want in zip(_radii(solid, "Cylinder"), [1.0, 1.0, 3.5, 4.0, 6.0, 6.0]):
+        if abs(got - want) > (0.05 if want < 2 else 0.5):
+            _bad("very noisy scan: cylinder radii %s" % _radii(solid, "Cylinder"))
+            break
+    if abs(stats.get("noise", 0.0) - 0.15) > 0.03:
+        _bad("very noisy scan: noise of %s mm, want 0.15" % stats.get("noise"))
+    _say("very noisy scan -> %d faces in %.2f s" % (len(solid.Faces), took))
+
+
+@case
 def one_bad_region_goes_back_alone():
     """A region whose face cannot be made (here the bore's, made to fail) becomes triangles
     alone: the other round faces stay fitted and the solid is still one valid solid (before:

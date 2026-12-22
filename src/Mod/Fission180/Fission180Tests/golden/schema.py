@@ -28,7 +28,10 @@ SOURCES = ("analytic", "baseline-freecad-1.1.4", "fusion")
 
 # op -> (required keys, optional keys)
 STEP_KEYS = {
-    "sketch": ({"id", "geometry"}, {"plane", "face", "on", "auto_project", "offset", "dimensions", "comment"}),
+    "sketch": (
+        {"id", "geometry"},
+        {"plane", "face", "on", "auto_project", "offset", "dimensions", "comment"},
+    ),
     "extrude": (
         {"id"},
         {
@@ -145,7 +148,7 @@ def _fail(where, msg):
 # The step language's rules (fission180/ai/ops/step_rules.py): a model or a step that says
 # "rules": N builds with them; one that says nothing with rules 1, as it always did. Only a
 # NEW model asks for newer rules: an existing one must keep building what it built.
-RULES_MAX = 11
+RULES_MAX = 12
 
 
 def _check_rules(where, value):
@@ -506,6 +509,7 @@ STEP_KEYS["thread"] = (
         "length",
         "offset",
         "from_end",
+        "clearance",
         "comment",
     },
 )
@@ -644,12 +648,12 @@ STEP_KEYS["sf_shell"] = (
     {"faces", "body", "inside", "outside", "direction", "shell_type", "comment"},
 )
 STEP_KEYS["sf_shell_edit"] = ({"target", "set"}, {"comment"})
-STEP_KEYS["sf_draft"] = ({"id", "plane", "faces"}, {"angle", "flip", "comment"})
+STEP_KEYS["sf_draft"] = ({"id", "plane", "faces"}, {"angle", "angle_mode", "flip", "comment"})
 STEP_KEYS["sf_draft_edit"] = ({"target", "set"}, {"comment"})
 STEP_KEYS["sf_scale"] = ({"id"}, {"factor", "factors", "point", "comment"})
 STEP_KEYS["sf_scale_edit"] = ({"target", "set"}, {"comment"})
 SHELL_EDIT = {"inside", "outside", "direction", "shell_type"}
-DRAFT_EDIT = {"angle", "flip"}
+DRAFT_EDIT = {"angle", "angle_mode", "flip"}
 SCALE_EDIT = {"factor", "factors"}
 
 
@@ -1896,6 +1900,7 @@ from . import plastic_schema  # noqa: E402,F401  (PLASTIC: rules, Boss, Rest)
 from . import plastic2_schema  # noqa: E402,F401  (PLASTIC: Snap Fit, Lip)
 from . import surface3_schema  # noqa: E402,F401  (SURFACE part 3)
 from . import export_schema  # noqa: E402,F401  (export report checks; it wraps validate)
+
 # Fillet / Chamfer live picture on the exact result (live_checks.py)
 STEP_KEYS["live_blend_expect"] = ({"target"}, {"tol", "sizes", "min_points", "comment"})
 # Sketch Offset made as OK does, checked, its dimension changed (offset_checks.py)

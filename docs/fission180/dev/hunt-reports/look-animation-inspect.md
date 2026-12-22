@@ -85,7 +85,7 @@ Appearance and Physical Material, display settings, the Animation workspace, INS
 - **A decal in an older design** gets its picture cut again when the design is opened.
 - **Display Component Colors after deleting a component**: already gone, the colour comes from the component's
   own number.
-- Checks: `open_lists_check` `looks_of_copies`, `centre_of_a_wavy_block`, `older_decal`.
+- Checks: `reports_closed_check` `looks_of_copies`, `centre_of_a_wavy_block`, `older_decal`.
 
 ## Not reproduced
 

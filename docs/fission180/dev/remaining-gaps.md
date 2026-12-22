@@ -204,3 +204,6 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
 - **lofts, reports closed 2026-12-23**: G-70, lofts along one or two rails between profiles that turn are exact
   (`loft.py` `fine_rails`); rails may run into a point; Stitch closes a gap one can see; a body's look is on every
   copy of its component; a mesh body has a Physical Material; a trail line can be pulled longer.
+- **manufacture** (2026-12-22, next/parity-sim; was on the left-out list): the 3D strategies FreeCAD's
+  engine has not: Scallop, Pencil, Spiral, Radial (`manufacture_drop`, `manufacture_surface`). Of
+  Fusion's MILLING tab nothing in the list is missing now; Steep and Shallow (an extension) is.

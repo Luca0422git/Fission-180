@@ -1,11 +1,11 @@
 # Long timelines rebuild many times faster: the patch, and the proof (parity round, 2026-12-22)
 
 Branch `parity/timeline`. **The C++ change is not applied on any branch**: it is the file
-[`../patches/29-no-identity-location.patch`](../patches/29-no-identity-location.patch) (two functions
+[`../patches/core-29-33.patch`](../patches/core-29-33.patch) (two functions
 of FreeCAD's Part module and row 29 of `core-patches.md`). To take it into a branch that gets a full build:
 
 ```
-git apply docs/fission180/dev/patches/29-no-identity-location.patch
+git apply docs/fission180/dev/patches/core-29-33.patch
 ```
 
 ## Next

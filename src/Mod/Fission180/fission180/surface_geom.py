@@ -24,6 +24,7 @@ TOL = 1e-6
 SAME = 1e-4  # mm: two points closer than this are one point
 SAMPLES = 32  # points per curve where a ruled / extended edge is fitted
 TANGENCY_TOLERANCE = math.radians(2.0)  # a Tangent / Curvature patch may be off by this
+BEND_TOLERANCE = 0.2  # and a Curvature one's bend by this share of the bend of the faces there
 
 
 # -- small helpers -------------------------------------------------------------------------------
@@ -1754,9 +1755,8 @@ def _off_the_boundary(edge, wire):
 def _fill(wire, boundary, order, interior, points):
     if any(o >= 2 and f is not None for _e, f, o in boundary) and not g2_available():
         raise SurfaceError(
-            "Curvature continuity needs Fission 180's next full build: FreeCAD 1.1.4 passes it "
-            "to OpenCASCADE as a setting OpenCASCADE ignores (core patch #14 fixes it). Use "
-            "Continuity Tangent for now."
+            "Curvature continuity cannot be reached along these edges: this program passes it to "
+            "OpenCASCADE as a setting OpenCASCADE ignores. Use Continuity Tangent."
         )
     mk = Part.BRepOffsetAPI.MakeFilling()
     for edge in wire.OrderedEdges:
@@ -1815,7 +1815,50 @@ def _fill(wire, boundary, order, interior, points):
                 "OpenCASCADE's patch cannot turn to meet walls this steep. Use Continuity "
                 "Connected, or patch an opening whose walls slope less." % math.degrees(off)
             )
+        # OpenCASCADE's filling takes Curvature and mostly does not reach it, without a word: on
+        # the opening of a ball it bulged to twice its height, bent not at all like the ball at
+        # the rim (2026-12-22, the first look with a program that has core patch #14)
+        off = _bend_off(face, [(e, f) for e, f, o in boundary if o > 1])
+        if off > BEND_TOLERANCE:
+            raise SurfaceError(
+                "Curvature continuity cannot be reached along these edges: OpenCASCADE's patch "
+                "bends there otherwise than the faces round it. Use Continuity Tangent."
+            )
     return face
+
+
+def _bend_across(surface, point, across, normal):
+    """The bend (1 / radius) of a surface at `point` in the direction `across`, above 0 towards
+    `normal`."""
+    u, v = surface.parameter(point)
+    most, least = surface.curvature(u, v, "Max"), surface.curvature(u, v, "Min")
+    if abs(most - least) > 1e-9 * max(1.0, abs(most)):
+        way = surface.curvatureDirections(u, v)[0]
+        share = way.dot(across) / max(way.Length * across.Length, 1e-12)
+        most = most * share * share + least * (1.0 - share * share)
+    return most if surface.normal(u, v).dot(normal) > 0 else -most
+
+
+def _bend_off(face, boundary):
+    """How far (a share of the larger bend) the patch bends otherwise than the faces it should
+    go on from, across their edges; a bend under 1 / 100 of the patch's size counts as none."""
+    worst = 0.0
+    least = 0.01 / max(face.BoundBox.DiagonalLength, 1e-9)
+    for edge, support in boundary:
+        if support is None:
+            continue
+        for i in range(1, 8):
+            u = edge.FirstParameter + (edge.LastParameter - edge.FirstParameter) * i / 8.0
+            try:
+                point = edge.valueAt(u)
+                normal = support.Surface.normal(*support.Surface.parameter(point))
+                across = edge.tangentAt(u).cross(normal)
+                here = _bend_across(face.Surface, point, across, normal)
+                there = _bend_across(support.Surface, point, across, normal)
+                worst = max(worst, abs(here - there) / max(abs(here), abs(there), least))
+            except Exception:
+                continue
+    return worst
 
 
 def _weighed(face, wire, boundary, weights, order, interior=(), points=()):

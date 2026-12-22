@@ -128,8 +128,10 @@ a radius of 0 gives a sharp inside corner (the inner cylinder collapses to a lin
   (`sheetmetal_weld.py`): Arc Weld is the mitred corner itself; Linear and Laser Weld are now
   cut directly in the folded part (smooth lofts around each bend, no unfold / refold): a
   four-corner tray takes 0.84 s instead of 5 s (0.3 s without reliefs). The goldens
-  `sheetmetal_edge_flange_miter` (2222.67736 -> 2216.15779), `_miter_outside` (-> 2315.87018)
-  and `_tray` (-> 2867.64005) changed because their corners now carry the rule's Round 4 mm
+  `sheetmetal_edge_flange_miter` (2222.67736 -> 2216.05883), `_miter_outside` (-> 2315.77122)
+  and `_tray` (-> 2867.24421; 0.09896 less a corner than first, since the relief also takes the
+  plate's two small teeth between the bends' ends, 2026-12-22; a Corner Closure's own Round
+  relief leaves them) changed because their corners now carry the rule's Round 4 mm
   relief; `sheetmetal_weld_linear_folded` (2220.66596 -> 2220.36688) because the direct cut is
   exact where the refolded one was off by a sliver. The 3-bend corner relief is kept on the
   step for the flat pattern only (gap below).
