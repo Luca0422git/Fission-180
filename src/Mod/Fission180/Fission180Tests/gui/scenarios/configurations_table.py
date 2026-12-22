@@ -315,14 +315,26 @@ i_check.done_what = "the dialog closed"
 
 
 def j_close():
-    table().close()
+    s["window"] = table()
+    front()
+    w.click(table().findChild(QtWidgets.QDialogButtonBox).button(QtWidgets.QDialogButtonBox.Close))
 
 
 j_close.done = lambda: table() is None
 j_close.done_what = "the table closed"
 
 
+def gone(window):
+    """Off the screen (the module saying so was not enough: a window that refused to close
+    kept FreeCAD from quitting, 2026-12-22)."""
+    try:
+        return not window.isVisible()
+    except RuntimeError:
+        return True  # (deleted)
+
+
 def j_open():
+    h.check("J: the window is off the screen", gone(s["window"]))
     si.menu_item("CONFIGURE", "Configuration Table")
 
 
@@ -337,6 +349,9 @@ def j_first():
 
 def j_check():
     is_volume("J: the first configuration", 8000 - ROUND)
+    window = table()
+    window.close()  # (the window's own cross)
+    h.check("J: its cross closes it too", gone(window))
 
 
 h.run(

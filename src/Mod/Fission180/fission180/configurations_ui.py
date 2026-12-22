@@ -428,7 +428,7 @@ class ConfigurationTable(QtWidgets.QDialog):
         buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Close)
         for button in buttons.buttons():
             button.setAutoDefault(False)  # Enter in a cell ends the cell, not the window
-        buttons.rejected.connect(self.close)
+        buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
         self.timer = QtCore.QTimer(self)
         self.timer.setInterval(400)
@@ -572,14 +572,14 @@ class ConfigurationTable(QtWidgets.QDialog):
         )
         box.open()
 
-    def closeEvent(self, event):
+    def done(self, result):
+        """Every way out (Close, Esc, the window's cross, close()) comes here. (Not reject()
+        calling close(): Qt's closeEvent calls reject(), took the close for refused, and the
+        window stayed and kept FreeCAD from quitting.)"""
         self.timer.stop()
         if _open["dialog"] is self:
             _open["dialog"] = None
-        super().closeEvent(event)
-
-    def reject(self):  # Esc
-        self.close()
+        super().done(result)
 
 
 # -- Configure: which aspects differ -----------------------------------------------------------
