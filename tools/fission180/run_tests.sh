@@ -145,6 +145,8 @@ export FREECAD_USER_HOME="${PROFILE}"
 # The same virtual screen, fonts and Qt settings as on CI (tools/fission180/gui_env.sh)
 # shellcheck source=gui_env.sh
 source "${REPO}/tools/fission180/gui_env.sh"
+XDG_CONFIG_HOME="$(own_documents "${PROFILE}")"
+export XDG_CONFIG_HOME
 # No test goes online: the update check (fission180/update_core.py) refuses every address but
 # this computer's own (the tests' fake GitHub), and does not even start by itself.
 export FISSION180_NO_INTERNET=1
@@ -396,7 +398,7 @@ run_one_scenario() {
     # leaving FreeCAD open until the timeout. The harness ends a stuck step itself (with
     # what was on screen) long before this 15-minute kill.
     FREECAD_USER_HOME="${profile}" FISSION180_SCENARIO="${name}" FISSION180_SCENARIO_FILE="${file}" \
-        FISSION180_SMOKE_OUT="${out}" \
+        FISSION180_SMOKE_OUT="${out}" XDG_CONFIG_HOME="$(own_documents "${profile}")" \
         timeout 900 "${PIN[@]}" xvfb-run -a -s "${FISSION180_XVFB_ARGS}" \
         "${FC_GUI[@]}" "${MODULE}/Fission180Tests/gui/scenario_launcher.py" \
         > "${out}/scenario-${name}.log" 2>&1
