@@ -52,6 +52,7 @@ _SERVER_MODULES = (
     "fission180_mcp.py",
     "approach_core.py",  # (wave 8, ai-behaviour: the catalogue and mcp_core plan with it)
     "progress.py",  # (wave 8, ai-speed: fission180_mcp's progress notifications import it)
+    "reply.py",  # (bridge_core and mcp_resources write JSON with it)
 )
 _DOCS = ("docs", "ai")  # the documents for AI models (resources fission180://docs/...)
 _GOLDEN = ("Fission180Tests", "golden", "models")  # examples (fission180://examples/golden/...)
@@ -167,7 +168,9 @@ def add_to_json_config(path, command, args, server_name=SERVER_NAME, env=None, n
     data, existed = _read_json(path)
     servers = data.get("mcpServers", {})
     if not isinstance(servers, dict):
-        raise InstallError('Fission 180 did not change %s: its "mcpServers" is not an object.' % path)
+        raise InstallError(
+            'Fission 180 did not change %s: its "mcpServers" is not an object.' % path
+        )
     entry = {"command": command, "args": list(args)}
     if env:
         entry["env"] = dict(env)

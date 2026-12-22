@@ -117,7 +117,7 @@ check the travel without changing the design.
   {"tool": "motion_study", "args": {"joints": ["Joint"],
     "keys": [{"joint": "Joint", "step": 0, "value": 0}, {"joint": "Joint", "step": 100, "value": 30}],
     "report": [0, 100]},
-   "expect": {"contains": ["the assembly is back as it was", "\"step\": 100.0"]}},
+   "expect": {"contains": ["the assembly is back as it was", "\"step\":100"]}},
   {"tool": "check_design", "args": {}, "expect": {"json": {"ok": true}}}
 ]
 ```

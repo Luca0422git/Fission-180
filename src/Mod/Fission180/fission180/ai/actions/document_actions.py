@@ -247,7 +247,8 @@ def open_design(ctx, args):
     if body is not None:
         ctx.host.set_active_body(body)
     return bridge_core.result(
-        "Opened %s as design %r (id %r). %s%s" % (path, doc.Label, doc.Name, summary(doc), notes)
+        "Opened %s as design %r (id %r). %s%s"
+        % (path, doc.Label, doc.Name, summary(doc, everything=True), notes)
     )
 
 
@@ -317,7 +318,9 @@ def list_designs(ctx, args):
 def switch_design(ctx, args):
     doc = _find_design(args["design"])
     ctx.host.show_document(doc)
-    return bridge_core.result("The active design is now %s. %s" % (doc.Label, summary(doc)))
+    return bridge_core.result(
+        "The active design is now %s. %s" % (doc.Label, summary(doc, everything=True))
+    )
 
 
 # -- what a file leaves out (export_report: the same facts as the window's message) ----------

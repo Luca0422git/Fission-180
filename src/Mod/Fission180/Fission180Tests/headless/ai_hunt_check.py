@@ -93,9 +93,14 @@ def _done(text, error, what):
 def case_largest_after_new_body():
     call("new_design", {"name": "Gears"})
     _done(*call("gear", {"module": 2, "teeth": 20, "thickness": 10, "hole": 8})[:2], "a first gear")
-    text, error, _w = call("gear", {"module": 2, "teeth": 20, "thickness": 10, "hole": 60, "x": 200})
+    text, error, _w = call(
+        "gear", {"module": 2, "teeth": 20, "thickness": 10, "hole": 60, "x": 200}
+    )
     found = re.search(r"Largest bore diameter that fits here: ([0-9.]+) mm", text)
-    _print(error and found is not None, "a gear's hole too big is refused with the largest: %s" % text[-160:])
+    _print(
+        error and found is not None,
+        "a gear's hole too big is refused with the largest: %s" % text[-160:],
+    )
     _print(
         found is not None and abs(float(found.group(1)) - 33.0) < 0.05,
         "... the largest is 33 mm, as on a design with no gear yet (was 0.01: %s)"
@@ -114,26 +119,48 @@ def case_refusals_are_answers():
     text, error, warned = call(
         "fillet", {"edges": {"type": "line", "parallel": [0, 0, 1], "count": 2}, "radius": 1}
     )
-    _print(error and "picked 4 edges, expected 2" in text, "a fillet's selector of 4 edges for 2: %s" % text[:120])
+    _print(
+        error and "picked 4 edges, expected 2" in text,
+        "a fillet's selector of 4 edges for 2: %s" % text[:120],
+    )
     _print(not warned, "... a refusal, not a warning of Fission 180's: %s" % warned)
     _print(
         "Narrow it to 2" in text and "count 4" in text and "query_geometry" in text,
         "... it says how to fix it: %s" % text[-200:],
     )
     text, error, warned = call("fillet", {"edges": {"type": "circle", "radius": 99}, "radius": 1})
-    _print(error and "query_geometry" in text, "a fillet's selector that picks nothing says why: %s" % text[-160:])
-    text, error, warned = call(
-        "measure", {"a": {"face": {"normal": [0, 0, 1], "count": 1, "at": {"axis": "z", "value": 7}}}}
+    _print(
+        error and "query_geometry" in text,
+        "a fillet's selector that picks nothing says why: %s" % text[-160:],
     )
-    _print(error and "Nothing on the part matches it" in text, "measure: a face selector that picks nothing: %s" % text[-160:])
-    _print(not warned, "... a refusal, not a warning (it went to the executor's catch-all): %s" % warned)
+    text, error, warned = call(
+        "measure",
+        {"a": {"face": {"normal": [0, 0, 1], "count": 1, "at": {"axis": "z", "value": 7}}}},
+    )
+    _print(
+        error and "Nothing on the part matches it" in text,
+        "measure: a face selector that picks nothing: %s" % text[-160:],
+    )
+    _print(
+        not warned,
+        "... a refusal, not a warning (it went to the executor's catch-all): %s" % warned,
+    )
     text, error, warned = call("set_parameter", {"name": "u", "value": "nosuch * 2"})
-    _print(error and "list_parameters" in text, "a formula with an unknown parameter points to list_parameters: %s" % text)
+    _print(
+        error and "list_parameters" in text,
+        "a formula with an unknown parameter points to list_parameters: %s" % text,
+    )
     _print(not warned, "... a refusal, not a warning: %s" % warned)
     text, error, warned = call("set_parameter", {"name": "loop", "value": "loop + 1"})
-    _print(error and not warned, "a parameter worked out from itself: a refusal, not a warning: %s" % warned)
+    _print(
+        error and not warned,
+        "a parameter worked out from itself: a refusal, not a warning: %s" % warned,
+    )
     text, error, _w = call("delete_step", {"step": "Extrude1"})
-    _print(error and "did you mean steps?" in text, "step for steps: the right name is suggested: %s" % text)
+    _print(
+        error and "did you mean steps?" in text,
+        "step for steps: the right name is suggested: %s" % text,
+    )
 
 
 def case_used_up_body():
@@ -145,23 +172,39 @@ def case_used_up_body():
     call("new_body", {"label": "Lid"})
     call("create_sketch", {"plane": "XY", "offset": 30, "geometry": [{"rect": [-40, -25, 40, 25]}]})
     call("extrude", {"profile": "Sketch2", "distance": 3})
-    _done(*call("combine", {"target": "Extrude2", "tools": ["Extrude1"]})[:2], "a combine of the box into the lid")
+    _done(
+        *call("combine", {"target": "Extrude2", "tools": ["Extrude1"]})[:2],
+        "a combine of the box into the lid",
+    )
     doc = App.ActiveDocument
     steps = len(timeline_ops.timeline(doc).items)
     text, error, warned = call("combine", {"target": "Extrude2", "tools": ["Extrude1"]})
-    _print(error and "used it up" in text, "the used-up box is no tool of a second combine: %s" % text[:200])
+    _print(
+        error and "used it up" in text,
+        "the used-up box is no tool of a second combine: %s" % text[:200],
+    )
     _print(not warned, "... a refusal, not a warning: %s" % warned)
     _print(len(timeline_ops.timeline(doc).items) == steps, "... no step was added")
     text, error, _w = call("move_copy", {"bodies": ["Extrude1"], "move_type": "translate", "dx": 5})
     _print(error and "used it up" in text, "... nor moved: %s" % text[:160])
-    _done(*call("move_copy", {"bodies": ["Extrude2"], "move_type": "translate", "dx": 5})[:2], "the lid moved")
+    _done(
+        *call("move_copy", {"bodies": ["Extrude2"], "move_type": "translate", "dx": 5})[:2],
+        "the lid moved",
+    )
 
 
 def case_hardware():
     call("new_design", {"name": "Plate"})
     call(
         "create_sketch",
-        {"plane": "XY", "geometry": [{"rect": [0, 0, 60, 40]}, {"circle": [15, 20, 3.4]}, {"circle": [45, 20, 3.4]}]},
+        {
+            "plane": "XY",
+            "geometry": [
+                {"rect": [0, 0, 60, 40]},
+                {"circle": [15, 20, 3.4]},
+                {"circle": [45, 20, 3.4]},
+            ],
+        },
     )
     call("extrude", {"profile": "Sketch1", "distance": 8})
     text, error, warned = call(
@@ -174,70 +217,141 @@ def case_hardware():
         "a screw's rim selector of two rims says so, and what to do: %s" % text[:260],
     )
     _print(not warned, "... a refusal, not a warning: %s" % warned)
-    _done(
-        *call(
-            "insert_hardware",
-            {"standard": "iso4762", "size": "6", "length": 20,
-             "edge": {"type": "circle", "count": 1, "at": [{"axis": "z", "value": "max"}, {"axis": "x", "value": 15}]}},
+    _done(*call(
+        "insert_hardware",
+        {
+            "standard": "iso4762",
+            "size": "6",
+            "length": 20,
+            "edge": {
+                "type": "circle",
+                "count": 1,
+                "at": [{"axis": "z", "value": "max"}, {"axis": "x", "value": 15}],
+            },
+        },
         )[:2],  # fmt: skip
         "a screw in one hole",
     )
-    text, error, _w = call("insert_hardware", {"standard": "iso4032", "size": "8", "onto": "Hardware"})
-    _print(not error and "Size 6, not 8" in text, "an M8 nut asked onto the M6 screw: M6, and said: %s" % text[-200:])
+    text, error, _w = call(
+        "insert_hardware", {"standard": "iso4032", "size": "8", "onto": "Hardware"}
+    )
+    _print(
+        not error and "Size 6, not 8" in text,
+        "an M8 nut asked onto the M6 screw: M6, and said: %s" % text[-200:],
+    )
     text, error, _w = call(
         "insert_hardware", {"standard": "iso4032", "size": "6", "onto": "Hardware", "stack": "head"}
     )
-    _print(error and "is no washer" in text, "a nut given stack head is refused (it landed on the other nut): %s" % text)
+    _print(
+        error and "is no washer" in text,
+        "a nut given stack head is refused (it landed on the other nut): %s" % text,
+    )
     text, _error, _w = call("check_design", {})
-    _print('"ok": true' in text, "the screw and the nut stand apart: %s" % text[:200])
+    _print('"ok":true' in text, "the screw and the nut stand apart: %s" % text[:200])
 
 
 def case_drawing_picks():
     call("new_design", {"name": "Drawn"})
     call(
         "create_sketch",
-        {"plane": "XY", "geometry": [{"rect": [-40, -20, 40, 20]}, {"circle": [-20, 0, 5]}, {"circle": [20, 0, 5]}]},
+        {
+            "plane": "XY",
+            "geometry": [
+                {"rect": [-40, -20, 40, 20]},
+                {"circle": [-20, 0, 5]},
+                {"circle": [20, 0, 5]},
+            ],
+        },
     )
     call("extrude", {"profile": "Sketch1", "distance": 10})
     _done(*call("create_drawing", {"base_view": "Top"})[:2], "a drawing")
     text, error, _w = call(
         "add_drawing_dimension",
-        {"view": "BaseView", "picks": [{"kind": "line", "near": [-400, 0]}, {"kind": "line", "near": [40, 0]}]},
+        {
+            "view": "BaseView",
+            "picks": [{"kind": "line", "near": [-400, 0]}, {"kind": "line", "near": [40, 0]}],
+        },
     )
-    _print(error and "nothing is near [-400, 0]" in text, "a pick 360 mm from every line is refused: %s" % text)
+    _print(
+        error and "nothing is near [-400, 0]" in text,
+        "a pick 360 mm from every line is refused: %s" % text,
+    )
     text, error, _w = call(
         "add_drawing_dimension",
-        {"view": "BaseView", "picks": [{"kind": "line", "near": [-38, 0]}, {"kind": "line", "near": [41, 2]}]},
+        {
+            "view": "BaseView",
+            "picks": [{"kind": "line", "near": [-38, 0]}, {"kind": "line", "near": [41, 2]}],
+        },
     )
-    _print(not error and "DistanceX" in text, "picks a little off the lines still work: %s" % text[:120])
-    text, error, _w = call("add_drawing_dimension", {"view": "BaseView", "picks": [{"kind": "circle", "near": [20, 0]}]})
-    _print(not error and "Diameter" in text, "a circle picked at its centre still works: %s" % text[:120])
-    text, error, _w = call("add_drawing_dimension", {"view": "NoView", "picks": [{"kind": "line", "near": [-40, 0]}]})
-    _print(error and "get_drawing lists them" in text, "a missing view points to get_drawing: %s" % text)
+    _print(
+        not error and "DistanceX" in text,
+        "picks a little off the lines still work: %s" % text[:120],
+    )
+    text, error, _w = call(
+        "add_drawing_dimension",
+        {"view": "BaseView", "picks": [{"kind": "circle", "near": [20, 0]}]},
+    )
+    _print(
+        not error and "Diameter" in text,
+        "a circle picked at its centre still works: %s" % text[:120],
+    )
+    text, error, _w = call(
+        "add_drawing_dimension", {"view": "NoView", "picks": [{"kind": "line", "near": [-40, 0]}]}
+    )
+    _print(
+        error and "get_drawing lists them" in text,
+        "a missing view points to get_drawing: %s" % text,
+    )
     text, error, _w = call(
         "add_drawing_view", {"kind": "detail", "parent": "NoView", "center": [20, 0], "radius": 8}
     )
-    _print(error and "There is no drawing view called 'NoView'" in text, "a detail view's missing parent is a view: %s" % text)
-    text, error, _w = call(
-        "edit_drawing_dimension", {"dimensions": ["DimensionX"], "tolerance": "symmetric", "upper": 0.1}
+    _print(
+        error and "There is no drawing view called 'NoView'" in text,
+        "a detail view's missing parent is a view: %s" % text,
     )
-    _print(error and "get_drawing lists them" in text, "a missing dimension points to get_drawing: %s" % text)
+    text, error, _w = call(
+        "edit_drawing_dimension",
+        {"dimensions": ["DimensionX"], "tolerance": "symmetric", "upper": 0.1},
+    )
+    _print(
+        error and "get_drawing lists them" in text,
+        "a missing dimension points to get_drawing: %s" % text,
+    )
 
 
 def case_sketch_dimensions():
     call("new_design", {"name": "Sketchy"})
-    call("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 60, 30]}, {"circle": [30, 15, 5]}]})
-    text, error, _w = call("sketch_dimension", {"sketch": "Sketch1", "kind": "radius", "items": [{"curve": 0}], "value": 5})
-    _print(error and "Curve 0 is a line" in text, "a radius on a line says it is a line: %s" % text)
-    text, error, _w = call("sketch_dimension", {"sketch": "Sketch1", "kind": "distance", "items": [{"curve": 4}], "value": 5})
-    _print(error and "Curve 4 is a circle" in text, "a length of a circle says it is a circle: %s" % text)
-    text, error, _w = call(
-        "sketch_dimension", {"sketch": "Sketch1", "kind": "distance_x", "items": [{"curve": 0}], "value": 70}
+    call(
+        "create_sketch",
+        {"plane": "XY", "geometry": [{"rect": [0, 0, 60, 30]}, {"circle": [30, 15, 5]}]},
     )
-    _print(error and "set_sketch_dimension" in text, "a size a dimension sets already points to set_sketch_dimension: %s" % text)
+    text, error, _w = call(
+        "sketch_dimension",
+        {"sketch": "Sketch1", "kind": "radius", "items": [{"curve": 0}], "value": 5},
+    )
+    _print(error and "Curve 0 is a line" in text, "a radius on a line says it is a line: %s" % text)
+    text, error, _w = call(
+        "sketch_dimension",
+        {"sketch": "Sketch1", "kind": "distance", "items": [{"curve": 4}], "value": 5},
+    )
+    _print(
+        error and "Curve 4 is a circle" in text,
+        "a length of a circle says it is a circle: %s" % text,
+    )
+    text, error, _w = call(
+        "sketch_dimension",
+        {"sketch": "Sketch1", "kind": "distance_x", "items": [{"curve": 0}], "value": 70},
+    )
+    _print(
+        error and "set_sketch_dimension" in text,
+        "a size a dimension sets already points to set_sketch_dimension: %s" % text,
+    )
     call("create_curve_sketch", {"plane": "XY", "offset": 5, "curves": [{"line": [0, 0, 10, 0]}]})
     _done(
-        *call("sketch_dimension", {"sketch": "Sketch2", "kind": "distance", "items": [{"curve": 0}], "value": 15})[:2],
+        *call(
+            "sketch_dimension",
+            {"sketch": "Sketch2", "kind": "distance", "items": [{"curve": 0}], "value": 15},
+        )[:2],
         "a line's length still goes in",
     )
 
@@ -249,10 +363,25 @@ def case_press_pull_through():
     call("draft", {"faces": {"normal": [1, 0, 0], "count": 1}, "angle": 5, "plane": "XY"})
     body = App.ActiveDocument.getObject("Body")
     volume = body.Shape.Volume
-    text, error, warned = call("press_pull", {"faces": {"normal": [0, 0, 1], "count": 1}, "distance": -500})
-    _print(error and "goes through the whole part" in text, "a push of 500 mm into a 10 mm plate is refused: %s" % text[:220])
-    _print("Furthest distance that fits here: -9.99" in text, "... with the furthest that fits: %s" % text[-200:])
-    _print(abs(body.Shape.Volume - volume) < 1e-6, "... the plate is as it was (was a 0.9 mm sliver)")
+    text, error, warned = call(
+        "press_pull", {"faces": {"normal": [0, 0, 1], "count": 1}, "distance": -500}
+    )
+    _print(
+        error and "goes through the whole part" in text,
+        "a push of 500 mm into a 10 mm plate is refused: %s" % text[:220],
+    )
+    _print(
+        "Furthest distance that fits here: -9.99" in text,
+        "... with the furthest that fits: %s" % text[-200:],
+    )
+    _print(
+        abs(body.Shape.Volume - volume) < 1e-6, "... the plate is as it was (was a 0.9 mm sliver)"
+    )
     _print(not warned, "... a refusal, not a warning: %s" % warned)
-    text, error, _w = call("press_pull", {"faces": {"normal": [0, 0, 1], "count": 1}, "distance": -9})
-    _print(not error and abs(body.Shape.Volume - volume / 10.0) < 0.05 * volume, "a push of 9 mm still works: %s" % text[:160])
+    text, error, _w = call(
+        "press_pull", {"faces": {"normal": [0, 0, 1], "count": 1}, "distance": -9}
+    )
+    _print(
+        not error and abs(body.Shape.Volume - volume / 10.0) < 0.05 * volume,
+        "a push of 9 mm still works: %s" % text[:160],
+    )
