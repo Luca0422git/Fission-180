@@ -3,7 +3,8 @@
 ## Next
 
 - Second list (parent, 2026-12-22): 1. safe on unknown graphics cards: done. 2. AI tool `display_settings`
-  and `render`'s `look`: done. 3. big designs: own report `big-designs.md`, in work.
+  and `render`'s `look`: done. 3. big designs: done, own report
+  `big-designs.md`.
 - Needs a real graphics card: the five lines below.
 
 ## For Luca: five things to look at on your PC

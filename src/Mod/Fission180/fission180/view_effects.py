@@ -516,7 +516,12 @@ def owners(doc):
 
 
 # -- a frame's wishes ---------------------------------------------------------------------------------
-def _frame(want, bodies, manager, camera, lights):
+def _frame(want, bodies, manager, camera, lights, context=None):
+    """context: Coin's number of the OpenGL context that is drawn in, for a picture off the
+    screen (None: the view's own). The bodies' display lists (draw_cache) belong to one context:
+    the view's, called in a picture's, drew nothing or crashed."""
+    if context is None:
+        context = manager.getGLRenderAction().getCacheContext()
     ball = bodies.ball() if bodies is not None else None
     frame = dict(want)
     if ball is None:
@@ -527,8 +532,12 @@ def _frame(want, bodies, manager, camera, lights):
     frame["ball"] = ball
     frame["ground"] = bodies.ground
     frame["stamp"] = (bodies.stamp(), frame["key"], ball)
-    frame["draw_light"] = lambda size: _draw_light(manager, bodies, frame["key"], ball, size)
-    frame["draw_mirror"] = lambda size: _draw_mirror(manager, bodies, camera, lights, ball, size)
+    frame["draw_light"] = lambda size: _draw_light(
+        manager, context, bodies, frame["key"], ball, size
+    )
+    frame["draw_mirror"] = lambda size: _draw_mirror(
+        manager, context, bodies, camera, lights, ball, size
+    )
     return frame
 
 
@@ -543,12 +552,12 @@ def _filled():
     return style
 
 
-def _apply(manager, root, size):
+def _apply(manager, context, root, size):
     """Draw `root` into the bound picture, leaving OpenGL as it was."""
     coin = _coin()
     outer = manager.getGLRenderAction()
     action = coin.SoGLRenderAction(coin.SbViewportRegion(*_pair(size)))
-    action.setCacheContext(outer.getCacheContext())  # the bodies' own buffers are used again
+    action.setCacheContext(context)  # the bodies' own buffers are used again
     action.setTransparencyType(outer.getTransparencyType())
     root.ref()
     try:
@@ -561,7 +570,7 @@ def _pair(size):
     return size if isinstance(size, tuple) else (size, size)
 
 
-def _draw_light(manager, bodies, key, ball, size):
+def _draw_light(manager, context, bodies, key, ball, size):
     coin = _coin()
     centre, radius = ball
     right, up, back = core.axes(key)
@@ -580,10 +589,10 @@ def _draw_light(manager, bodies, key, ball, size):
     light.setOverride(True)
     for node in (camera, light, _filled(), bodies.group):
         root.addChild(node)
-    _apply(manager, root, size)
+    _apply(manager, context, root, size)
 
 
-def _draw_mirror(manager, bodies, camera, lights, ball, size):
+def _draw_mirror(manager, context, bodies, camera, lights, ball, size):
     coin = _coin()
     root = coin.SoSeparator()
     eye = camera.copy()
@@ -607,7 +616,7 @@ def _draw_mirror(manager, bodies, camera, lights, ball, size):
     )
     for node in (hints, mirror, _filled(), bodies.group):
         root.addChild(node)
-    _apply(manager, root, size)
+    _apply(manager, context, root, size)
 
 
 def _reach(eye, ball, ground):
@@ -778,7 +787,10 @@ class _PictureLook:
                     self.painter = _new_painter()
                 want = dict(look.want, samples=0)
                 manager = look.manager
-                self.frame = _frame(want, look.bodies, manager, manager.getCamera(), look.lights)
+                context = _coin().SoGLCacheContextElement.get(action.getState())
+                self.frame = _frame(
+                    want, look.bodies, manager, manager.getCamera(), look.lights, context
+                )
                 self.painter.before(self.frame)
             elif self.painter is not None:
                 self.painter.scene(self.frame)
