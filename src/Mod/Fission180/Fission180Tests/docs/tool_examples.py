@@ -185,6 +185,7 @@ SETUPS = {
             "create_curve_sketch",
             plane="XY",
             curves=[{"line": [0, 0, 40, 2]}, {"line": [40, 2, 40, 30]}],
+            dimensions="none",
         )
     ],
     "sweep": EMPTY

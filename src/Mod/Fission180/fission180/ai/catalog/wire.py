@@ -171,6 +171,8 @@ def _node(tool_name, name, node, seen):
                 out[key] = {k: _node(tool_name, k, v, seen) for k, v in value.items()}
         elif key == "items" and isinstance(value, dict):
             out[key] = _node(tool_name, name + "[]", value, seen)
+            if "%s.%s" % (tool_name, name) in brief.ARGS and "properties" not in value:
+                out[key].pop("description", None)  # (the list's own line says it)
         else:
             out[key] = value
     if said:

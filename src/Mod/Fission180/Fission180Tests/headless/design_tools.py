@@ -1401,6 +1401,7 @@ SKETCH = [
         "save": "auto",
         "args": {
             "plane": "XY",
+            "dimensions": "none",
             "curves": [
                 {"line": [5, 5, 45, 5]},
                 {"line": [45, 5, 45, 25]},
@@ -1533,7 +1534,52 @@ SKETCH = [
 ]
 
 
-SESSION = ASSEMBLY + INSERT + ANALYSIS + SKETCH
+# a cam and its follower, a loose pin: the assembly tools of the combined next version
+RELATIONS = (
+    [{"tool": "new_design", "args": {"name": "Cam AI"}}]
+    + _block("Base", [-40, -40, 40, 40], 0, 5)
+    + [
+        {"tool": "ground", "args": {"component": "Base"}},
+        {"tool": "new_component", "args": {"label": "Cam"}},
+        {
+            "tool": "create_sketch",
+            "save": "s_Cam",
+            "args": {"plane": "XY", "offset": 5, "geometry": [{"circle": [4, 0, 10]}]},
+        },
+        {"tool": "extrude", "args": {"profile": "$s_Cam", "distance": 6}},
+    ]
+    + _block("Follower", [-25, 20, 25, 30], 5, 6)
+    + [
+        {
+            "tool": "as_built_joint",
+            "args": {
+                "type": "slider",
+                "components": ["Follower", "Base"],
+                "position": {
+                    "component": "Base",
+                    "face": {"normal": [0, 1, 0], "count": 1},
+                    "snap": "centre",
+                },
+            },
+        },
+        {
+            "tool": "tangent_relationship",
+            "args": {
+                "first": {"component": "Follower", "face": {"normal": [0, -1, 0], "count": 1}},
+                "second": {"component": "Cam", "face": {"type": "cylinder", "count": 1}},
+            },
+        },
+        {"tool": "find_bodies", "args": {"max_size": 30}, "contains": ["Cam"]},
+        {"tool": "new_body", "args": {"label": "Pin"}},
+        {"tool": "primitive", "args": {"kind": "cylinder", "diameter": 4, "height": 20}},
+        {
+            "tool": "move_to_component",
+            "args": {"targets": ["Pin"], "component": "Base"},
+            "contains": ["Base"],
+        },
+    ]
+)
+SESSION = ASSEMBLY + INSERT + ANALYSIS + SKETCH + RELATIONS
 
 
 def main():

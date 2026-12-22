@@ -530,6 +530,10 @@ BRIEF = {
 
 # Arguments whose own description is long, in a line. "tool.argument" or, for the same argument
 # of several tools, "argument" (used when the full text starts the same way: wire.py).
+_REFS = (
+    'picks, in order: {"face" | "edge": selector}, {"vertex": [x, y, z]}, {"plane": "XY"}, '
+    '{"axis": "X"}, {"origin": true}, {"construct": id}, {"sketch": id, "curve": i | "at": [x, y]}'
+)
 ARGS = {
     "hole.concentric": "a round edge: the hole sits at its centre and stays there",
     "hole.fastener": "clearance: the fastener it is for",
@@ -553,13 +557,28 @@ ARGS = {
     "set_sketch_dimension.index": "or its index",
     "set_sketch_dimension.expression": "a formula",
     "edit_step.also": "more steps that get the same set",
-    "edit_step.also[]": "",
     "sketch_text.path": "write along this curve instead (index from get_sketch)",
-    "construct_plane.refs": 'in order; also {"sketch": id, "curve": i} or {"sketch": id, "at": [x, y]}',
-    "construct_axis.refs": "in order, as construct_plane's",
-    "construct_axis.refs[]": "a pick",
-    "construct_point.refs": "in order, as construct_plane's",
-    "construct_point.refs[]": "a pick",
+    "construct_plane.refs": _REFS,
+    "construct_axis.refs": _REFS,
+    "construct_point.refs": _REFS,
+    "construct_plane.points": "per ref: the clicked point, or null",
+    "construct_axis.points": "per ref: the clicked point, or null",
+    "construct_point.points": "per ref: the clicked point, or null",
+    "sketch_text.spacing": "percent",
+    "sketch_text.angle": "",
+    "sketch_text.sketch": "",
+    "construct_plane.distance": "OffsetPlane",
+    "construct_axis.fraction": "0..1 along a path",
+    "construct_axis.distance": "",
+    "construct_axis.angle": "",
+    "construct_point.distance": "",
+    "construct_point.angle": "",
+    "sketch_text.height": "font size (mm); capitals are 0.7 of it",
+    "sketch_text.corner": "bottom left [x, y]",
+    "sketch_text.width": "frame, 0: fits the text",
+    "sketch_text.frame_height": "0: fits the text",
+    "sketch_text.text": "",
+    "sketch_text.font": "",
     "extrude.to": 'where it stops: {"plane": "XY"}, {"face": selector (, "of": step id)}, '
     '{"construct": id} or {"step": id}',
     "extrude.to2": "side two: as to",
