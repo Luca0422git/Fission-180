@@ -26,7 +26,7 @@ imports it).
 import copy
 
 from .. import approach_core
-from . import kit, registry
+from . import kit, registry, spellings  # noqa: F401  (spellings: arguments as they are meant)
 from . import core_tools  # noqa: F401  (the first sixteen first: tools/list keeps their order)
 
 # wave 8, ai-behaviour: how an AI decides, asks and shows its work (right after the sixteen:

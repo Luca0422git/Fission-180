@@ -31,7 +31,7 @@ import FreeCAD as App
 import Part
 
 from . import selectors
-from .core import _AXIS_ROLE, _PLANE_ROLE, Builder, BuildError
+from .core import _AXIS_ROLE, _PLANE_ROLE, Builder, BuildError, unknown_step
 
 REF_KEYS = ("refs", "refs2", "refs3")
 
@@ -41,7 +41,7 @@ def _body(builder, name, where):
 
     obj = builder.objects.get(name)
     if obj is None:
-        raise BuildError("%s: unknown step %r" % (where, name))
+        raise unknown_step(name, where + ": ")
     body = obj if bodies.is_body(obj) else bodies.body_of(obj)
     if body is None:
         raise BuildError("%s: step %r is in no body" % (where, name))

@@ -119,5 +119,5 @@ def case_inch_design():
     call("new_design", {"name": "Metric", "units": "mm"})
     call("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 10, 10]}]})
     text, error = call("extrude", {"profile": "Sketch1", "distance": "1 in"})
-    _print(not error and "x 25.4 mm." in text and " in3" not in text, "a mm design answers in mm only: %s" % text[-160:])
+    _print(not error and "x 25.4 mm from (0, 0, 0)." in text and " in3" not in text, "a mm design answers in mm only: %s" % text[-160:])
     _print(_design().get("design_units") == "mm", "get_design says mm")

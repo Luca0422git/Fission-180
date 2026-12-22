@@ -204,11 +204,8 @@ def check_geometry(geometry, problems, path="geometry"):
             if not kit.apart(value[:2], value[2:4]):
                 problems.append("%s.slot needs two different centre points" % where)
         if kind == "ellipse" and len(value) == 4:
-            if value[3] <= kit.TINY or value[2] < value[3]:
-                problems.append(
-                    "%s.ellipse: the minor radius must be above 0 and the major radius (along "
-                    "x) the larger" % where
-                )
+            if min(value[2:]) <= kit.TINY:  # (taller than wide is fine: ops/core.py turns it)
+                problems.append("%s.ellipse: both radii must be above 0" % where)
 
 
 def _check_segment(seg, where, problems):

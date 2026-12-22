@@ -132,8 +132,8 @@ def case_refusals_are_answers():
     _print(not warned, "... a refusal, not a warning: %s" % warned)
     text, error, warned = call("set_parameter", {"name": "loop", "value": "loop + 1"})
     _print(error and not warned, "a parameter worked out from itself: a refusal, not a warning: %s" % warned)
-    text, error, _w = call("delete_step", {"step": "Extrude1"})
-    _print(error and "did you mean steps?" in text, "step for steps: the right name is suggested: %s" % text)
+    text, error, _w = call("delete_step", {"step": "Extrude1", "steps": ["Extrude1"]})
+    _print(error and "step is not a known argument" in text, "step beside steps: refused: %s" % text)
 
 
 def case_used_up_body():

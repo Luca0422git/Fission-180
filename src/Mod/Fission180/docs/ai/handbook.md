@@ -76,7 +76,7 @@ You call tools; each answers in plain sentences, often followed by JSON:
   {"tool": "create_sketch", "args": {"plane": "XY", "geometry": [{"rect": [0, 0, 60, 40]}]},
    "expect": {"contains": ["Done: AI: Sketch on XY. Its id is 'Sketch1'."]}},
   {"tool": "extrude", "args": {"profile": "Sketch1", "distance": 10},
-   "expect": {"contains": ["Its id is 'Extrude1'", "Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm."]}},
+   "expect": {"contains": ["Its id is 'Extrude1'", "Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0)."]}},
   {"tool": "fillet", "args": {"edges": {"type": "line", "parallel": [0, 0, 1], "count": 4},
     "radius": 30},
    "expect": {"error": true, "contains": ["Radius 30 mm is too big here",

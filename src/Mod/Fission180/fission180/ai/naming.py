@@ -152,6 +152,20 @@ def wait_for_solid(doc, tool, made):
     return sorted(out, key=lambda o: o.ID)
 
 
+def fresh(doc, before):
+    """Whether the design has a body or sketch it had not (`before`: snapshot), or an empty
+    body of the AI's that has just got its solid: the call's "name" is that one's."""
+    try:
+        later = _LATER.get(doc.Name) or {}
+        return any(
+            o.Name not in before
+            or (o.Name in later and _kind(o) == "body" and not o.Shape.isNull())
+            for o in _named_kinds(doc)
+        )
+    except Exception:
+        return True
+
+
 def unused_note(tool, name, made):
     """The sentence for a "name" that named nothing (the step went into a body there was)."""
     name = name.strip() if isinstance(name, str) else ""

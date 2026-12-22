@@ -51,6 +51,14 @@ def _red_before(obj):
     return False
 
 
+def unknown_step(name, where=""):
+    """The error for a step the builder does not know: `missing` tells the executor which
+    name it was, so a step or body called by its label ("Lid") is found and tried again."""
+    exc = BuildError("%sunknown step %r" % (where, name))
+    exc.missing = name
+    return exc
+
+
 class BuildError(RuntimeError):
     """A step could not be built. The message names the step and the reason."""
 
@@ -1037,7 +1045,10 @@ def draw(sketch, geometry, first_index=0, notes=None):
             sketch.addGeometry(Part.LineSegment(_v(x0, y0), _v(x1, y1)))
         elif "ellipse" in item:  # [cx, cy, major radius (along X), minor radius]
             cx, cy, major, minor = item["ellipse"]
-            sketch.addGeometry(Part.Ellipse(_v(cx, cy), major, minor))
+            if minor > major:  # (taller than wide: its long axis is along Y)
+                sketch.addGeometry(Part.Ellipse(_v(cx, cy + minor), _v(cx + major, cy), _v(cx, cy)))
+            else:
+                sketch.addGeometry(Part.Ellipse(_v(cx, cy), major, minor))
         elif "spline_loop" in item:  # a closed smooth B-spline through the points
             curve = Part.BSplineCurve()
             pts = item["spline_loop"]

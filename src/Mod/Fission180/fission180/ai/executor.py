@@ -25,7 +25,14 @@ import FreeCAD as App
 
 from .. import log, value_limits, warn
 from . import (
-    bridge_core, catalog, formulas, geometry_facts, plain_errors, progress, value_fit
+    bridge_core,
+    catalog,
+    formulas,
+    geometry_facts,
+    plain_errors,
+    progress,
+    step_words,
+    value_fit,
 )
 
 DEFAULT_IDS = {
@@ -232,9 +239,7 @@ class _State(dict):
         elif key == "drawing":
             value = any(o.TypeId == "TechDraw::DrawPage" for o in doc.Objects)
         else:  # (beta 3, at-tools: a rebuild going on: rebuild_tools)
-            value = any(
-                getattr(o, "Fission180Type", "") == "RebuildReference" for o in doc.Objects
-            )
+            value = any(getattr(o, "Fission180Type", "") == "RebuildReference" for o in doc.Objects)
         self[key] = value
         return value
 
@@ -256,13 +261,14 @@ def run(tool, args, host, call_id=None):
     call (a cancel names it: progress.request_stop)."""
     if args is None:
         args = {}
+    # "Top" is XY, sketch is the profile, one selector is a list of one (catalog/spellings.py)
+    args, read_as = catalog.spellings.read(tool, args)
+    args, step_name = catalog.spellings.step_name(tool, args)
     # (units hunt) a length given as a text with its unit ("1 1/2 in", "3/4 in") is made mm
     # first, read the way a person's value box reads it (no unit: the design's units)
     given = {}
     try:
-        args, problems = catalog.lengths_from_text(
-            tool, args, _length_reader, given, _other_reader
-        )
+        args, problems = catalog.lengths_from_text(tool, args, _length_reader, given, _other_reader)
     except Exception as exc:
         warn("AI: lengths given as text: %s" % exc)
         problems = []
@@ -272,18 +278,31 @@ def run(tool, args, host, call_id=None):
     token = progress.begin(tool, call_id, catalog.is_read_only(tool))
     undo_before = _undo_names()
     labels_were = _window_labels()
+    outer = not _TELLING["calls"]
+    _TELLING["calls"] += 1
     try:
-        answer = _run(tool, args, host, _formulas_of(given))
+        answer = _run(tool, args, host, _formulas_of(given), step_name)
     except progress.Stopped as stop:
         if token is None:
             raise  # (the outer call answers it)
         answer = _stopped(tool, args, stop, token, undo_before)
     finally:
+        _TELLING["calls"] -= 1
         _labels_back(labels_were)
         progress.end(token)
+    if outer:
+        _told(answer)
+    if read_as and isinstance(answer.get("text"), str):
+        answer = _with_words(answer, catalog.spellings.said(read_as))
     if answer.get("is_error") and redo:
         answer = _redo_note(answer, redo)
     return answer
+
+
+def _with_words(answer, words):
+    """The answer with a sentence more on its first line (JSON may follow on the next)."""
+    first, line, rest = answer["text"].partition("\n")
+    return dict(answer, text=first.rstrip() + words + line + rest)
 
 
 LABELS_GROUP = "User parameter:BaseApp/Preferences/Document"
@@ -455,7 +474,7 @@ def _where_rebuild(why):
     return why
 
 
-def _run(tool, args, host, found=None):
+def _run(tool, args, host, found=None, step_name=None):
     try:
         problems = catalog.validate(tool, args)
         if problems:
@@ -467,6 +486,7 @@ def _run(tool, args, host, found=None):
         args, left = formulas.into_arguments(entry, args, found or {})
         ctx = Context(host, tool, args)
         ctx.formulas, ctx.untied = left, left
+        ctx.step_name = step_name
         from . import actions
         from .. import timeline_ops
         from .actions import verify_actions
@@ -479,6 +499,7 @@ def _run(tool, args, host, found=None):
             if owed:
                 return bridge_core.error_result(naming.refusal(owed))
         made_before = naming.snapshot(doc) if entry["changes_design"] else None
+        ctx.made_before = made_before
         before = verify_actions.before_change(doc) if entry["changes_design"] else None
         handler = None
         if entry["kind"] != "steps":
@@ -512,7 +533,7 @@ def _run(tool, args, host, found=None):
             try:
                 told = summary(now) if args.get("name") else ""
                 naming.apply_name(tool, args.get("name"), made)
-                unused = naming.unused_note(tool, args.get("name"), made)
+                unused = "" if ctx.named_step else naming.unused_note(tool, args.get("name"), made)
                 if told and isinstance(answer.get("text"), str):  # ("Body2" has its name now)
                     text = answer["text"].replace(told, summary(now), 1) + unused
                     answer = dict(answer, text=text)
@@ -594,6 +615,10 @@ class Context:
     _missing = None  # the id the last steps did not find (a KeyError's)
     formulas = {}  # {path: (formula, value)}: the values given as a parameter (formulas.py)
     untied = {}  # the ones of them nothing follows: said in the answer
+    _why_not = ""  # why the call's value did not fit, in the kernel's or the tool's words
+    step_name = None  # the "name" given to a tool that makes a step (a hole, a pattern)
+    made_before = None  # the bodies and sketches there were before the call (naming.snapshot)
+    named_step = False  # the call's name went to its step
 
     def __init__(self, host, tool, args):
         self.host = host
@@ -733,6 +758,7 @@ class Context:
         if failed is not None:
             text, no_change = failed
             if limited and (no_change or value_fit.is_limit(text)):
+                self._why_not = text
                 # (how long the refused call took: what one try of the search will take)
                 took = time.perf_counter() - began
                 found = {}
@@ -782,6 +808,9 @@ class Context:
         ):
             unchanged = NOTHING_CHANGED
             log("%s changed no solid" % self.title)
+        facts = step_words.words(made) if made is not None and _alive(made) else ""
+        if facts:
+            named = named.rstrip(".") + ": %s." % facts
         said = ""
         for note in dict.fromkeys(getattr(builder, "notes", None) or []):
             said += " " + note
@@ -805,6 +834,7 @@ class Context:
                     progress.step("building %s" % step.get("op", "a step"), n, len(steps))
                 builder.run(step)
             self._follow_formulas(doc, builder, steps, step_id, names_before)
+            self._name_step(builder.objects.get(step_id))
             if limited and self._changed_nothing(doc, before, shapes_before):
                 raise _NoChange(self.title)  # (a shell thicker than the part)
             settled_recompute(doc)  # (in this undo step: it can point later steps elsewhere)
@@ -827,12 +857,17 @@ class Context:
             if _alive(body):
                 builder.body = body
             text = _plain(exc)
-            if isinstance(exc, KeyError):  # an id the design does not have
-                self._missing = exc.args[0] if exc.args else None
+            missing = getattr(exc, "missing", None)
+            if isinstance(exc, KeyError) or missing:  # an id the design does not have
+                self._missing = missing or (exc.args[0] if exc.args else None)
                 text = (
                     "there is no step, sketch or body called %s here (get_design and "
-                    "get_timeline list the ids)" % text
+                    "get_timeline list the ids)." % (repr(missing) if missing else text)
                 )
+                try:
+                    text += _there_are(doc, self._missing, "step, body")
+                except Exception as why:
+                    warn("AI: the names like %r: %s" % (self._missing, why))
             elif not _refusal(exc):
                 warn("AI %s: %s" % (self.tool, text))
                 text = plain_errors.plain(exc, text)
@@ -860,6 +895,26 @@ class Context:
             warn("AI %s: a value was not tied to its parameter: %s" % (self.tool, exc))
         self.untied = left
 
+    def _name_step(self, made):
+        """The step called what the call's "name" says (in the call's own Undo step): the
+        timeline shows it, and the next calls can use it for its id."""
+        from . import naming
+
+        name = self.step_name
+        if not name and self.tool in naming.NAMEABLE and self.made_before is not None:
+            # (an extrude joined to a body there was: "name" is the step's, not a body's)
+            if not naming.fresh(self.doc, self.made_before):
+                name = (self.args.get("name") or "").strip()
+        if not name or made is None or not _alive(made):
+            return
+        if name != self.step_name and any(o.Label == name for o in self.doc.Objects):
+            return  # (the body it went into has that name: two would answer to it)
+        from .. import timeline_ops
+
+        label = timeline_ops.STEP_LABEL
+        setattr(made, label if label in made.PropertiesList else "Label", name)
+        self.named_step = True
+
     def _changed_nothing(self, doc, before, shapes_before):
         """True when the steps just built left every solid's volume and size as they were
         (no step broke and the history marker is at the end, so the bodies show the
@@ -883,9 +938,7 @@ class Context:
         try:
             if args.get("expressions"):  # (a formula would put the value being tried back)
                 kept = {
-                    k: v
-                    for k, v in args["expressions"].items()
-                    if args.get(k) == self.args.get(k)
+                    k: v for k, v in args["expressions"].items() if args.get(k) == self.args.get(k)
                 }
                 args = dict(args, expressions=kept)
             steps = catalog.to_steps(self.tool, args, step_id)
@@ -914,6 +967,11 @@ class Context:
         """The sentence giving the largest value that fits (value_fit), or "" (`found`: see
         value_fit.largest). The design is left exactly as it was."""
         try:
+            other = value_fit.other_choice(self.tool, self.args, self._why_not)
+            if other is not None and self._trial(
+                doc, builder, step_id, other[0], before, shapes_before
+            ):
+                return other[1]  # (the same value, another option: no search of 40 s and more)
             return value_fit.largest(
                 self.tool,
                 self.args,
@@ -1150,6 +1208,52 @@ def _ids_for_names(doc, args, missing):
     return out if found else None
 
 
+def _like(ident, names, most=4):
+    """The names most like `ident` (its kind first: "Revolute" -> "Revolute 1"), for a
+    refusal that says what there is."""
+    import difflib
+
+    low = str(ident).lower()
+    first = [n for n in names if n.lower().startswith(low) or low.startswith(n.lower())]
+    close = difflib.get_close_matches(low, [n.lower() for n in names], n=most, cutoff=0.5)
+    out = first + [n for n in names if n.lower() in close and n not in first]
+    return list(dict.fromkeys(out))[:most]
+
+
+def _there_are(doc, ident, what):
+    """ " There are: Joint001 (Revolute 1), ..." of the kind asked for, the closest names first
+    ("" when none is like it and there are too many to list)."""
+    from .. import timeline_ops
+
+    if "joint" in what:
+        rows = [(o.Name, o.Label) for o in doc.Objects if hasattr(o, "JointType")]
+    else:
+        rows = [(i.name, i.display) for i in timeline_ops.timeline(doc).items]
+        if "body" in what:
+            rows += [(o.Name, o.Label) for o in doc.Objects if o.TypeId == "PartDesign::Body"]
+        if "component" in what:
+            rows += [(o.Name, o.Label) for o in doc.Objects if o.TypeId == "App::Part"]
+    names = {}
+    for name, label in rows:
+        names.setdefault(name, name if label in (name, "") else "%s (%s)" % (name, label))
+    if len(names) <= 6:
+        shown = list(names.values())
+    else:
+        near = _like(ident, [n for row in rows for n in row if n])
+        shown = [names[name] for name, label in rows if name in near or label in near]
+    shown = list(dict.fromkeys(shown))[:6]
+    if not shown:
+        return ""
+    return " %s %s." % ("There are:" if len(names) <= 6 else "Like it:", ", ".join(shown))
+
+
+def _same_words(ident, text):
+    """Equal but for case, spaces and _ ("base plate" for "Base_Plate")."""
+    return "".join(c for c in str(text).lower() if c.isalnum()) == "".join(
+        c for c in ident.lower() if c.isalnum()
+    )
+
+
 def resolve(doc, ident, what="step, body or component"):
     if not isinstance(ident, str) or not ident:
         raise UserError("Give the id of a %s." % what)
@@ -1179,8 +1283,23 @@ def resolve(doc, ident, what="step, body or component"):
         pass
     lister = _lister(what)
     if len(found) > 1:
-        raise UserError("Several things are called %r: use the id %s lists." % (ident, lister))
-    raise UserError("There is no %s called %r (%s lists them)." % (what, ident, lister))
+        raise UserError(
+            "Several things are called %r: use its id (%s)."
+            % (ident, ", ".join("%s: %s" % (o.Name, _kind_words(o)) for o in found[:6]))
+        )
+    near = [o for o in doc.Objects if ident.strip() and _same_words(ident, o.Label)]
+    if len(near) == 1:  # ("base plate" for "Base Plate")
+        return _in_design(near[0])
+    there = ""
+    try:
+        there = _there_are(doc, ident, what)
+    except Exception as exc:
+        warn("AI: the names like %r: %s" % (ident, exc))
+    raise UserError("There is no %s called %r (%s lists them).%s" % (what, ident, lister, there))
+
+
+def _kind_words(obj):
+    return obj.TypeId.rpartition("::")[2] or obj.TypeId
 
 
 def _lister(what):
@@ -1206,10 +1325,32 @@ def _in_design(obj):
 
 
 # -- what a change answers ------------------------------------------------------------------
+# What the AI was last told of each body, {design: {body: its numbers}}: a design of many
+# bodies was told whole after every step (one screw put in: the enclosure, the lid and every
+# other screw again). "calls": how deep the call running now is (a call inside a batch).
+_TELLING = {"calls": 0, "seen": {}, "now": {}}
+LISTED = 3  # so many bodies are always told
+
+
+def _told(answer):
+    """The outermost call has answered: what it said of the bodies is known now."""
+    now = _TELLING["now"]
+    _TELLING["now"] = {}
+    if not answer.get("is_error"):
+        for name, bodies_of in now.items():
+            _TELLING["seen"][name] = bodies_of
+
+
+def _corner(box):
+    return ", ".join("%.4g" % (round(v, 6) + 0.0) for v in (box.XMin, box.YMin, box.ZMin))
+
+
 def summary(doc):
     from .. import bodies, timeline_ops
 
-    parts = []
+    parts, same = [], []
+    seen = _TELLING["seen"].get(doc.Name) or {}
+    now = {}
     try:
         # (not the copies of a pattern, mirror or paste the history marker stands before)
         found = timeline_ops.bodies_at_marker(doc, bodies.solid_bodies(doc))
@@ -1220,8 +1361,7 @@ def summary(doc):
         shape = body.Shape  # (its numbers kept per shape: geometry_facts, wave 8)
         box = geometry_facts.tight_box(shape)
         volume = geometry_facts.volume(shape)
-        text = "%s: %.6g mm3, %.4g x %.4g x %.4g mm" % (
-            body.Label,
+        text = "%.6g mm3, %.4g x %.4g x %.4g mm" % (
             volume,
             box.XLength,
             box.YLength,
@@ -1236,7 +1376,17 @@ def summary(doc):
                 box.ZLength / per,
                 unit,
             )
-        parts.append(text)
+        text += " from (%s)" % _corner(box)  # (where it stands: its lowest corner)
+        now[body.Name] = text
+        if len(found) > LISTED and seen.get(body.Name) == text:
+            same.append(body.Label)
+        else:
+            parts.append("%s: %s" % (body.Label, text))
+    _TELLING["now"][doc.Name] = now
+    if same and parts:
+        parts.append("%d other%s as before" % (len(same), "" if len(same) == 1 else "s"))
+    elif same:
+        return "The %d bodies are as before." % len(same)
     return ("Bodies now: " + "; ".join(parts) + ".") if parts else "No solid body yet."
 
 
@@ -1409,7 +1559,7 @@ def jsonable(value, depth=0):
     return str(value)
 
 
-def json_result(data, text=None, compact=False):
+def json_result(data, text=None, compact=True):
     """A result whose text is the data as JSON (after a sentence when text is given).
     compact: short lists and objects stay on one line (a bounding box, a selector), so a
     long answer costs the AI far fewer tokens and stays easy to read."""
