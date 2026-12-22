@@ -2195,6 +2195,12 @@ def main():
         from Fission180Tests.headless import shell_walls
 
         run_session(run, shell_walls.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
+        # gap G-66: the CONFIGURE panel (configuration_tools.py)
+        from Fission180Tests.headless import configuration_tools
+
+        run_session(
+            run, configuration_tools.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", "")
+        )
         report["results"] = run.results
         report["missing"] = [] if os.environ.get("FISSION180_HEADLESS_FILTER") else missing_tools(run)
         report["tools_called"] = len(run.called)

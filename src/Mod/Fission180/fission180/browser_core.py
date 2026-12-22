@@ -727,8 +727,10 @@ MENUS = {
         "Save As Mesh",
         "Open",
         "Get Latest",
+        "Switch Configuration",  # (a configuration of a configured design)
         "Break Link",
         "-",
+        "Configure",  # (a configured design: configurations_ui)
         "Move to Component",
         "Rename",
         "Remove",
@@ -761,6 +763,7 @@ MENUS = {
         "Save As Mesh",
         "Properties",  # (wave 7, looks: Fission180_Properties on this body)
         "-",
+        "Configure",  # (a configured design: configurations_ui)
         "Move to Component",
         "Rename",
         "Remove",

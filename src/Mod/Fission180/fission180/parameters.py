@@ -502,6 +502,12 @@ def remove_user(doc, name):
             "'%s' comes from another design (Derive): untick it in the Derive to remove it." % name
         )
     users = _users_of(doc, name)
+    try:
+        from . import configurations
+
+        users = users + configurations.parameter_users(doc, name)
+    except Exception as exc:
+        App.Console.PrintWarning("[Fission 180] parameters: configurations: %s\n" % exc)
     if users:
         raise core.ParameterError(
             "'%s' is used by: %s. Change those first." % (name, ", ".join(users))
@@ -529,6 +535,14 @@ def rename_user(doc, name, new):
     from . import sketch_named_dimensions
 
     sketch_named_dimensions.renamed(doc, name, new)
+    _renamed_in_configurations(doc, name, new)
+
+
+def _renamed_in_configurations(doc, name, new):
+    """The formulas in the cells of a configured design's table follow a rename too."""
+    from . import configurations
+
+    configurations.parameter_renamed(doc, name, new)
 
 
 def set_unit(doc, name, unit):
@@ -2834,4 +2848,7 @@ def rename_model(doc, row, new):
     name (they hold where the value is, not its name). Raises ParameterError."""
     from . import model_names
 
+    old = row.get("name")
     model_names.rename(doc, row, new)
+    if old:
+        _renamed_in_configurations(doc, old, new)

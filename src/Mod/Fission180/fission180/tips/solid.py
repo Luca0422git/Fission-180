@@ -855,6 +855,51 @@ TIPS = {
         ],
         "picture": "solid_change_parameters.png",
     },
+    "Fission180_CreateConfiguredDesign": {
+        "summary": "Turns the design into one with several variants (configurations), kept in a "
+        "table.",
+        "what": "One design can be a short and a long bracket, with or without holes, in PLA or "
+        "in steel. Each variant is a row of the table; the design shows the active row.",
+        "steps": [
+            "Click Create Configured Design: the Configuration Table opens.",
+            "Click Configure... and tick what differs: a parameter, a feature, a material.",
+            "Click Add Configurations and change the values in the new row.",
+            "Click in front of a row to make it the active one.",
+        ],
+        "tips": [
+            "What you change outside the table belongs to the active configuration only.",
+        ],
+        "picture": "solid_create_configured_design.png",
+    },
+    "Fission180_ConfigurationTable": {
+        "summary": "The variants of this design: a row for each, a column for what differs.",
+        "what": "Add, name, copy, reorder and delete configurations, change their values and "
+        "switch between them. Materials and appearances have a theme table of their own below.",
+        "steps": [
+            "Click Configuration Table.",
+            "Click in front of a row: the design becomes that configuration.",
+            "Double-click a cell to change its value.",
+            "Right-click a row or a column's title for more.",
+        ],
+        "tips": [
+            "Create Configured Design makes the table first.",
+        ],
+        "picture": "solid_configuration_table.png",
+    },
+    "Fission180_ExportConfigurations": {
+        "summary": "Writes the configurations you tick, or all of them, to a file each.",
+        "what": "Each file is named after the design and its configuration (Bracket-Long.step). "
+        "The design stays on the configuration it shows.",
+        "steps": [
+            "Click Export Configurations.",
+            "Untick the ones you do not need.",
+            "Choose the Type and the Location, then OK.",
+        ],
+        "tips": [
+            "FILE > Export writes the active configuration.",
+        ],
+        "picture": "solid_export_configurations.png",
+    },
     "Fission180_ComputeAll": {
         "summary": "Computes every parameter and step of the design again and lists the ones that "
         "fail.",
