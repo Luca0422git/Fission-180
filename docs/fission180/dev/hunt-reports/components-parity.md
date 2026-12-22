@@ -81,7 +81,15 @@ exchange2_link: PASS (42 checks)                   exchange2_step_insert: PASS (
 exchange2_step_open: PASS (80 checks)              export_formats: PASS (54 checks)
 export_report: PASS (62 checks)                    import_report: PASS (39 checks)
 insert_step: PASS (38 checks)                      vex_insert_many: PASS (37 checks)
-(the AI tools suite is running on this commit: line to follow)
+headless summary: 1102 calls, 0 failed, 224 tools called, 0 missing
+docs summary: 259 items, 0 failed, 1971 calls
+agent summary: 81 checks, 0 failed
+rebuild summary: 6 parts, 178 checks, 0 failed
+rebuild-mcp summary: 15 checks, 0 failed
+recognize summary: 71 parts, 0 failed
+== all passed
+
+[exited with code 0]
 ```
 
 One commit earlier (only the STEP naming without the window changed since), 30 scenarios of the area, all
