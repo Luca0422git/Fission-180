@@ -436,6 +436,8 @@ def add_user(doc, name, unit="mm", text="1", comment="", favorite=True):
     shown in, and what a number typed for it without a unit means."""
     core.check_name(name, existing=set(user_names(doc)))
     _not_a_model_name(doc, name)
+    if not str("" if text is None else text).strip():
+        raise core.ParameterError("Type a value or a formula for '%s'." % name)
     kind = core.property_type(unit)
     obj = container(doc, create=True)
     obj.addProperty(kind, core.prop_name(name), GROUP, comment)
@@ -681,8 +683,31 @@ def set_user(doc, name, text):
     if obj is None or prop not in obj.PropertiesList:
         raise core.ParameterError("There is no parameter named '%s'." % name)
     before = _snapshot(obj, prop)
-    _set(obj, prop, text, user_names(doc), unit=unit_of_parameter(doc, name))
+    try:
+        _set(obj, prop, text, user_names(doc), unit=unit_of_parameter(doc, name))
+    except core.ParameterError as exc:
+        way = _way_round(doc, name, text) if str(exc).endswith(ROUND) else ""
+        raise core.ParameterError("'%s' cannot be worked out from itself: %s." % (name, way)) if way else exc
     _refuse_endless(doc, obj, name, prop, before)
+
+
+ROUND = "cannot be worked out from itself, not even through another value."
+
+
+def _way_round(doc, name, text):
+    """How the formula `text` leads back to the parameter `name` through other parameters: "Cc uses
+    Bb, Bb uses Aa"; "" when it goes through a step of the design."""
+    uses = {row["name"]: _names_in(row["expression"]) for row in user_rows(doc)}
+    ways = [[first] for first in user_names(doc) if first in _names_in(text)]
+    seen = set()
+    while ways:
+        way = ways.pop(0)
+        if way[-1] == name:
+            return ", ".join("%s uses %s" % pair for pair in zip(way, way[1:]))
+        if way[-1] not in seen:
+            seen.add(way[-1])
+            ways += [way + [n] for n in uses if n in uses.get(way[-1], ())]
+    return ""
 
 
 def _refuse_endless(doc, obj, name, prop, before):
@@ -807,8 +832,7 @@ def _bind(obj, path, expr):
 
             name = sketch_dimension_names.name_of(obj, int(path[len("Constraints[") : -1]))
         raise core.ParameterError(
-            "%s cannot be worked out from itself, not even through another value."
-            % (name or "This value")
+            "%s %s" % (name or "This value", ROUND)
         )
 
 
@@ -1403,6 +1427,11 @@ def _reason(exc):
     missing = re.search(r"property '([^']*)' not found in '([^']*)'", text, re.I)
     if missing:
         return "there is no parameter, dimension or step called '%s'." % missing.group(2)
+    if "divisible by root" in low:
+        return (
+            "a root needs a number or an area in it, not a length (sqrt(A * B), or "
+            "sqrt(A / 1 mm) * 1 mm)."
+        )
     if "out of bound" in low:
         return "there is no constraint with that number (get_sketch lists them)."
     if "division by zero" in low or "divide by zero" in low or "modulo" in low:

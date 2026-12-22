@@ -32,7 +32,7 @@ class ParametersParity(unittest.TestCase):
     def test_every_case_ran(self):
         done = re.search(r"params done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-3000:])
-        self.assertGreaterEqual(int(done.group(1)), 53, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 80, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"params BAD (.*)", self.output), [])

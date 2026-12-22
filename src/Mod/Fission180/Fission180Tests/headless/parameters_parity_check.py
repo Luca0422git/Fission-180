@@ -109,6 +109,60 @@ def case_the_first_formula():
     _print(p.user_names(doc) == ["Five"], "nothing left behind", p.user_names(doc))
 
 
+def case_said_in_words():
+    """What cannot be worked out is refused with its reason, and nothing changes."""
+    from fission180 import parameters as p, parameters_core as core
+
+    doc = App.newDocument("Words")
+    for name, text in (("Aa", "10"), ("Bb", "Aa * 2"), ("Cc", "Bb + 1"), (GROESSE, "Cc")):
+        p.add_user(doc, name, "mm", text)
+    before = p.user_rows(doc)
+    for name, text, words in (
+        ("Aa", "Aa + 1", "'Aa' cannot be worked out from itself"),
+        ("Aa", "Cc + 1", "Cc uses Bb, Bb uses Aa"),
+        ("Aa", GROESSE + " / 2", GROESSE + " uses Cc, Cc uses Bb, Bb uses Aa"),
+        ("Bb", "sqrt(Aa)", "a root needs a number or an area"),
+        ("Bb", "Aa * Aa", "area"),
+        ("Bb", "Aa +", "ends too early"),
+        ("Bb", "(Aa", "')' is missing"),
+        ("Bb", "Az", "Az"),
+        ("Bb", "foo(3)", "not a function"),
+        ("Bb", "1 / 0", "division by 0"),
+        ("Bb", "random()", "random"),
+    ):
+        try:
+            p.set_user(doc, name, text)
+            _print(False, "refused: %s = %s" % (name, text))
+        except core.ParameterError as exc:
+            _print(words in str(exc), "%s = %s: %s" % (name, text, words), exc)
+    try:
+        p.add_user(doc, "Dd", "mm", " ")
+        _print(False, "an empty value is refused")
+    except core.ParameterError as exc:
+        _print("Type a value" in str(exc), "an empty value: said", exc)
+    _print(p.user_rows(doc) == before, "nothing changed", p.user_rows(doc))
+
+
+def case_renamed_everywhere():
+    """A rename reaches the parameters and the sketch (their formulas):
+    a new name with accents, one FreeCAD reads as a unit (N), and back."""
+    from fission180 import parameters as p
+
+    builder = _design("Renamed")
+    doc = builder.doc
+    for old, new in (("Width", GROESSE), (GROESSE, "N"), ("N", "\u0394x"), ("\u0394x", "Width")):
+        p.rename_user(doc, old, new)
+        doc.recompute()
+        rows = {r["name"]: r for r in p.user_rows(doc)}
+        _print(rows["Depth"]["expression"] == new + " / 2", "Depth says %s" % new, rows["Depth"])
+        _print(rows[new]["comment"] == "the long side" and rows[new]["favorite"], "comment and star")
+        for size in (50, 40):
+            p.set_user(doc, new, str(size))
+            doc.recompute()
+            volume = builder.body.Shape.Volume
+            _print(abs(volume - size * size / 2 * 12.7) < 1e-6, "%s = %d: the box" % (new, size), volume)
+
+
 def _design(name):
     """A box Width x Depth x Height; Depth = Width / 2, Angle and Count beside."""
     from fission180 import parameters as p
@@ -236,6 +290,8 @@ CASES = [
     case_logic_means_the_same_after_opening,
     case_a_formula_with_log_made_before,
     case_the_first_formula,
+    case_said_in_words,
+    case_renamed_everywhere,
     case_csv_out_and_in,
     case_csv_that_would_break_the_part,
     case_csv_files,
