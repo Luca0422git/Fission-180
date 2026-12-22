@@ -346,6 +346,11 @@ class PipePath:
 
     def execute(self, obj):
         wire, start, tangent, reverse, up = path_run(obj)
+        if not 1e-9 < obj.Distance <= 1.0 + 1e-9:  # (a parameter may drive it)
+            raise PrimitiveError(
+                "The pipe's Distance is %g: it is a share of the path, more than 0 and at most 1."
+                % obj.Distance
+            )
         path = trim(wire, start, reverse, float(obj.Distance))
         for prop, value in (("Start", start), ("Tangent", tangent), ("Up", up)):
             if (getattr(obj, prop) - value).Length > 1e-12:
@@ -752,6 +757,7 @@ def _update(feature, body, path, options):
     links = [(grouped[n][0], tuple(grouped[n][1])) for n in order]
     if [(o.Name, tuple(s)) for o, s in spine.Edges] != [(o.Name, s) for o, s in links]:
         spine.Edges = links
+    primitives.let_go(meta, options, spine, ("Distance",))
     if abs(spine.Distance - float(options["distance"])) > 1e-12:
         spine.Distance = float(options["distance"])
     if section.Path is not None:
@@ -809,6 +815,7 @@ def _update(feature, body, path, options):
         [
             (section, "SectionSize", formulas.get("section_size", "")),
             (section, "Thickness", formulas.get("thickness", "") if options["hollow"] else ""),
+            (spine, "Distance", formulas.get("distance", "")),
         ]
     )
 
@@ -843,12 +850,13 @@ def read(feature):
         saved = meta.get("options", {}).get("operation")
         options["operation"] = saved if saved in ("new_body", "new_component") else "join"
     # The values as they are now (a parameter may drive them), not as last typed.
-    section = None
+    section = spine = None
     for name in meta.get("helpers", []):
         helper = feature.Document.getObject(name)
         if helper is not None and isinstance(getattr(helper, "Proxy", None), PipeSection):
             section = helper
         elif helper is not None and isinstance(getattr(helper, "Proxy", None), PipePath):
+            spine = helper
             options["distance"] = float(helper.Distance)
     options["expressions"] = {}
     if section is not None:
@@ -856,7 +864,11 @@ def read(feature):
         options["thickness"] = section.Thickness.Value
         options["expressions"] = primitives.kept_formulas(
             meta,
-            {"section_size": [(section, "SectionSize")], "thickness": [(section, "Thickness")]},
+            {
+                "section_size": [(section, "SectionSize")],
+                "thickness": [(section, "Thickness")],
+                "distance": [(spine, "Distance")],
+            },
         )
     return path, options
 

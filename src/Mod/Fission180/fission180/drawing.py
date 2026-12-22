@@ -3869,13 +3869,14 @@ def _sight_hit(view, bodies, local_point, tolerance=0.05, middle=None):
     it sits inside its component, so the line is taken into each body's component first (a
     design of inserted parts has every component moved: the VEX journey's balloons found no
     part and walked every edge of the view for minutes). A body whose box the line misses
-    is passed over without measuring."""
+    is passed over without measuring, and so is one whose box starts behind the part found
+    (a parts list of 60 parts standing in rows measured every part behind the front one)."""
     import Part
 
     line, d = _sight_line(view, local_point, middle)
     ends = [line.Vertexes[0].Point, line.Vertexes[-1].Point]
-    best = None
-    for body in bodies:
+    met = []
+    for i, body in enumerate(bodies):
         try:
             shape = body.Shape
             place = _shown_placement(view, body)
@@ -3887,8 +3888,19 @@ def _sight_hit(view, bodies, local_point, tolerance=0.05, middle=None):
                 a, b = back.multVec(a), back.multVec(b)
             box = shape.BoundBox
             box.enlarge(tolerance)
-            if not _segment_meets_box(a, b, box):
-                continue
+            entry = _enters_box(a, b, box)
+            if entry is not None:
+                met.append((entry, i, body, shape, place, a, b))
+        except Exception:
+            continue
+    met.sort(key=lambda m: m[:2])  # (the line starts at the viewer: the nearest box first)
+    top = core.v_dot(tuple(ends[0]), d)
+    length = (ends[1] - ends[0]).Length
+    hits = []
+    for entry, i, body, shape, place, a, b in met:
+        if hits and top - entry * length < max(h[2] for h in hits) - 1e-5:
+            break
+        try:
             test = Part.makeLine(a, b)
             dist, pairs, shape = _nearest_to_line(shape, test, a, b, tolerance)
         except Exception:
@@ -3903,7 +3915,9 @@ def _sight_hit(view, bodies, local_point, tolerance=0.05, middle=None):
             pass
         if place is not None:
             points = [place.multVec(p) for p in points]
-        depth = max(core.v_dot((p.x, p.y, p.z), d) for p in points)
+        hits.append((i, body, max(core.v_dot((p.x, p.y, p.z), d) for p in points)))
+    best = None
+    for _i, body, depth in sorted(hits, key=lambda h: h[0]):
         if best is None or depth > best[1] + 1e-6:
             best = (body, depth)
     return best
@@ -3988,7 +4002,13 @@ def _parent_placement(obj):
 
 
 def _segment_meets_box(a, b, box):
-    """Whether the segment a-b passes through the box (the slab test)."""
+    """Whether the segment a-b passes through the box."""
+    return _enters_box(a, b, box) is not None
+
+
+def _enters_box(a, b, box):
+    """How far along the segment a-b (0 to 1) it enters the box, None when it misses it (the
+    slab test)."""
     t0, t1 = 0.0, 1.0
     for p, q, lo, hi in (
         (a.x, b.x, box.XMin, box.XMax),
@@ -3998,15 +4018,15 @@ def _segment_meets_box(a, b, box):
         step = q - p
         if abs(step) < 1e-15:
             if p < lo or p > hi:
-                return False
+                return None
             continue
         u0, u1 = (lo - p) / step, (hi - p) / step
         if u0 > u1:
             u0, u1 = u1, u0
         t0, t1 = max(t0, u0), min(t1, u1)
         if t0 > t1:
-            return False
-    return True
+            return None
+    return t0
 
 
 def component_at(view, local_point, sources=None, middle=None):
