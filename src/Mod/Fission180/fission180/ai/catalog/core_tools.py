@@ -301,7 +301,7 @@ def _check_control_spline(spec, where, problems):
         problems.append("%s.weights must all be above 0" % where)
 
 
-def _extra_create_sketch(args, problems):
+def check_sketch_place(args, problems):
     given = [k for k in ("plane", "face", "on") if k in args]
     # plane and face together: on the face, in the plane's axes (it follows the face)
     if len(given) != 1 and set(given) != {"plane", "face"}:
@@ -311,6 +311,10 @@ def _extra_create_sketch(args, problems):
         )
     if "face" in args:
         kit.check_selector(args["face"], "face", "faces", problems)
+
+
+def _extra_create_sketch(args, problems):
+    check_sketch_place(args, problems)
     if args.get("auto_project") and "face" not in args:
         problems.append("auto_project projects the edges of the sketch's face: give face")
     check_geometry(args.get("geometry"), problems)
@@ -1679,6 +1683,14 @@ define(
         example(
             {"format": "dxf", "path": "/home/me/outline.dxf", "sketch": "Sketch1"},
             "Sketch1 as a DXF for a laser cutter",
+        ),
+        example(
+            {
+                "format": "dxf",
+                "path": "/home/me/plate.dxf",
+                "face": {"normal": [0, 0, 1], "count": 1},
+            },
+            "a flat plate for a laser cutter: its top face",
         ),
     ],
 )

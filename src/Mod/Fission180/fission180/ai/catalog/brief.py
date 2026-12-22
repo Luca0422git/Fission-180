@@ -137,8 +137,8 @@ BRIEF = {
     "round curved ones.",
     "thread": "Thread on cylinder faces (a shaft or a hole). The size comes from the face "
     "unless given. modeled: true cuts the real groove, false is cosmetic.",
-    "primitive": "Box, cylinder, sphere or torus in one call, on an origin plane or a flat "
-    "face. box: x, y (first corner), length, width, height; cylinder / sphere: x, y (centre), "
+    "primitive": "Box, cylinder, sphere or torus in one call, on an origin plane, a flat face "
+    "or a construction plane; offset starts it above that plane. box: x, y (first corner), length, width, height; cylinder / sphere: x, y (centre), "
     "diameter. A negative height goes below the plane.",
     "coil": "Coil: spring, helix or flat spiral, by revolutions / height / pitch.",
     "pipe": 'Pipe along a path: {"sketch": id, "curve": i} (get_sketch index) or {"edges": '
@@ -325,8 +325,7 @@ BRIEF = {
     "import_file": "Bring a file into the active design: STEP / IGES (components, bodies), "
     "STL / OBJ / 3MF (a mesh body), DXF (a sketch on sketch_plane), FCStd (a component). The "
     "answer lists what did not come in.",
-    "print_part": "3D Print: write bodies as one 3MF / STL / OBJ, or send them to the "
-    "person's slicer.",
+    "print_part": "3D Print: bodies to 3MF / STL / OBJ, or to the person's slicer.",
     "export_everything": "Write the design in every open format at once (STEP, STL, 3MF, OBJ, "
     "a picture, a README) into a folder.",
     "decal": "Stick a picture on a face (a label, a logo): only the look changes.",
@@ -530,6 +529,12 @@ BRIEF = {
 # Arguments whose own description is long, in a line. "tool.argument" or, for the same argument
 # of several tools, "argument" (used when the full text starts the same way: wire.py).
 ARGS = {
+    "primitive.plane": '"XY" | "XZ" | "YZ", {"face": selector} or {"construct": plane id}',
+    "primitive.x": "",
+    "primitive.y": "",
+    "create_curve_sketch.face": 'instead of plane: face selector, e.g. {"normal": [0, 0, 1], '
+    '"count": 1}',
+    "create_curve_sketch.on": "instead of plane: a construction plane's id",
     "hole.concentric": "a round edge: the hole sits at its centre and stays there",
     "hole.fastener": "clearance: the fastener it is for",
     "more_faces": "with faces: faces of other bodies that move too",

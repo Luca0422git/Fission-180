@@ -45,7 +45,7 @@ The call:
 The answer:
 
 ```text
-Compute All: 4 steps in 0.1 s, all computed. Bodies now: Body1: 23497.3 mm3, 60 x 40 x 10 mm from (0, 0, 0).
+Compute All: 4 steps in 0.0 s, all computed. The body's size and place are as before.
 ```
 
 ## More argument examples
