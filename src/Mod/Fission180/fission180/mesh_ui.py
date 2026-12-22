@@ -529,127 +529,15 @@ class RepairPanel(MeshPanel):
         step.Offset = float(self.offset.value())
 
 
-# ============================================================================ Remesh
-class RemeshPanel(MeshPanel):
-    """Fusion's Remesh: Remesh Type Adaptive / Uniform, Density, Shape Preservation (Adaptive),
-    Preserve Sharp Edges, Preserve Boundaries."""
-
-    title = "Remesh"
-    icon = "mesh_remesh"
-    step_kind = "MeshRemesh"
-    wait_text = "Click the mesh body to remesh."
-
-    def build(self):
-        self.remesh_type = self.combo("Remesh Type", core.REMESH_TYPES, "Adaptive", self.changed)
-        self.density = self.spin("Density", core.REMESH_DENSITY, 0.0, 1.0, self.changed, 2, 0.05)
-        self.shape = self.spin(
-            "Shape Preservation", core.SHAPE_PRESERVATION, 0.0, 1.0, self.changed, 2, 0.05
-        )
-        self.sharp = self.check("Preserve Sharp Edges", False, self.changed)
-        self.boundaries = self.check("Preserve Boundaries", False, self.changed)
-
-    def changed(self):
-        self.shape.setEnabled(self.remesh_type.currentText() == "Adaptive")
-        super().changed()
-
-    def load(self, feature):
-        self._quiet = True
-        try:
-            self.remesh_type.setCurrentText(feature.RemeshType)
-            self.density.setValue(float(feature.Density))
-            self.shape.setValue(float(feature.ShapePreservation))
-            self.sharp.setChecked(bool(feature.PreserveSharpEdges))
-            self.boundaries.setChecked(bool(feature.PreserveBoundaries))
-        finally:
-            self._quiet = False
-        self.shape.setEnabled(self.remesh_type.currentText() == "Adaptive")
-
-    def write(self, step):
-        step.RemeshType = self.remesh_type.currentText()
-        step.Density = float(self.density.value())
-        step.ShapePreservation = float(self.shape.value())
-        step.PreserveSharpEdges = self.sharp.isChecked()
-        step.PreserveBoundaries = self.boundaries.isChecked()
-
-
-# ============================================================================ Reduce
-class ReducePanel(MeshPanel):
-    """Fusion's Reduce: Reduce Target Tolerance / Proportion / Face Count, its value, and Reduce
-    Type Adaptive / Uniform (Proportion and Face Count; Tolerance is always adaptive)."""
-
-    title = "Reduce"
-    icon = "mesh_reduce"
-    step_kind = "MeshReduce"
-    wait_text = "Click the mesh body to reduce."
-
-    def build(self):
-        self.reduce_target = self.combo(
-            "Reduce Target", core.REDUCE_TARGETS, "Tolerance", self.changed
-        )
-        self.tolerance = self.number(
-            "Tolerance", core.DEFAULT_TOLERANCE, "mm", lambda: self.changed()
-        )
-        self.proportion = self.spin(
-            "Proportion", core.DEFAULT_PROPORTION, 0.0, 100.0, self.changed, 1, 5.0
-        )
-        self.proportion.setSuffix(" %")
-        self.face_count = self.spin("Face Count", 0, 4, 100000000, self.changed, 0, 100)
-        self.reduce_type = self.combo("Reduce Type", core.REDUCE_TYPES, "Adaptive", self.changed)
-        self._rows_for_target()
-
-    def _rows_for_target(self):
-        target = self.reduce_target.currentText()
-        self.tolerance.widget.setEnabled(target == "Tolerance")
-        self.proportion.setEnabled(target == "Proportion")
-        self.face_count.setEnabled(target == "Face Count")
-        self.reduce_type.setEnabled(target != "Tolerance")
-
-    def after_body(self):
-        try:
-            count = self.body.Mesh.CountFacets if self.body is not None else 0
-            if count and int(self.face_count.value()) <= 4 and not self.editing:
-                self._quiet = True
-                try:
-                    self.face_count.setValue(max(4, count // 2))
-                finally:
-                    self._quiet = False
-                if self.step is not None:
-                    self.write(self.step)
-        except Exception:
-            pass
-
-    def changed(self):
-        self._rows_for_target()
-        super().changed()
-
-    def load(self, feature):
-        self._quiet = True
-        try:
-            self.reduce_target.setCurrentText(feature.Target)
-            self.tolerance.set_value(float(feature.Tolerance))
-            self.proportion.setValue(float(feature.Proportion))
-            self.face_count.setValue(int(feature.FaceCount))
-            self.reduce_type.setCurrentText(feature.ReduceType)
-        finally:
-            self._quiet = False
-        self._rows_for_target()
-
-    def write(self, step):
-        step.Target = self.reduce_target.currentText()
-        step.Tolerance = max(1e-6, float(self.tolerance.value()))
-        step.Proportion = float(self.proportion.value())
-        step.FaceCount = int(self.face_count.value())
-        step.ReduceType = self.reduce_type.currentText()
-
-
 # ============================================================================ face group picks
 class _FaceGroupPicks:
-    """A Face Groups box after the Body box (Reverse Normal, Smooth): clicks on the body
+    """A Face Groups box after the Body box (Reverse Normal, Smooth, Remesh, Reduce): clicks on the body
     pick its face groups ("All faces" while none is picked); without face groups the box
     is off and the whole body counts."""
 
     def add_groups_field(self):
         self.groups = []
+        self.group_marks = None
         self.groups_field = self.add_field("groups", "Face Groups", "All faces")
 
     def after_body(self):
@@ -692,13 +580,186 @@ class _FaceGroupPicks:
             else "%d face group%s" % (len(self.groups), "" if len(self.groups) == 1 else "s")
         )
         self.groups_field.set_text(text)
+        self._mark_groups()
 
-    def load(self, feature):
-        self.groups = list(feature.Groups)
+    def _mark_groups(self):
+        """The picked face groups lit on the body (not while the preview shows it changed)."""
+        from . import mesh_pick_ui
+
+        try:
+            if self.view is None:
+                return
+            corners = []
+            if self.groups and not (self.preview is not None and self.preview.isChecked()):
+                corners = mesh.group_corners(self.body, self.groups)
+            if self.group_marks is None:
+                if not len(corners):
+                    return
+                self.group_marks = mesh_pick_ui.FacetMarks(self.view, mesh_pick_ui.CHOSEN)
+            self.group_marks.show_triangles(corners)
+        except Exception as exc:
+            log("%s: picked face groups not marked (%s)" % (self.title, exc))
+
+    def _preview_toggled(self):
+        super()._preview_toggled()
+        self._mark_groups()
+
+    def cleanup(self):
+        if getattr(self, "group_marks", None) is not None:
+            self.group_marks.remove()
+            self.group_marks = None
+        super().cleanup()
+
+    def load_groups(self, feature):
+        self.groups = list(getattr(feature, "Groups", []) or [])
         self._show_groups()
 
+    def write_groups(self, step):
+        if "Groups" in step.PropertiesList:  # (an older file's step may have none)
+            step.Groups = list(self.groups)
+
+    load, write = load_groups, write_groups
+
+
+# ============================================================================ Remesh
+class RemeshPanel(_FaceGroupPicks, MeshPanel):
+    """Fusion's Remesh: Remesh Type Adaptive / Uniform, Density, Shape Preservation (Adaptive),
+    Preserve Sharp Edges, Preserve Boundaries; the whole body or the face groups clicked."""
+
+    title = "Remesh"
+    icon = "mesh_remesh"
+    step_kind = "MeshRemesh"
+    wait_text = "Click the mesh body to remesh."
+
+    def build(self):
+        self.add_groups_field()
+        self.remesh_type = self.combo("Remesh Type", core.REMESH_TYPES, "Adaptive", self.changed)
+        self.density = self.spin("Density", core.REMESH_DENSITY, 0.0, 1.0, self.changed, 2, 0.05)
+        self.shape = self.spin(
+            "Shape Preservation", core.SHAPE_PRESERVATION, 0.0, 1.0, self.changed, 2, 0.05
+        )
+        self.sharp = self.check("Preserve Sharp Edges", False, self.changed)
+        self.boundaries = self.check("Preserve Boundaries", False, self.changed)
+
+    def changed(self):
+        self.shape.setEnabled(self.remesh_type.currentText() == "Adaptive")
+        super().changed()
+
+    def load(self, feature):
+        self._quiet = True
+        try:
+            self.load_groups(feature)
+            self.remesh_type.setCurrentText(feature.RemeshType)
+            self.density.setValue(float(feature.Density))
+            self.shape.setValue(float(feature.ShapePreservation))
+            self.sharp.setChecked(bool(feature.PreserveSharpEdges))
+            self.boundaries.setChecked(bool(feature.PreserveBoundaries))
+        finally:
+            self._quiet = False
+        self.shape.setEnabled(self.remesh_type.currentText() == "Adaptive")
+
     def write(self, step):
-        step.Groups = list(self.groups)
+        self.write_groups(step)
+        step.RemeshType = self.remesh_type.currentText()
+        step.Density = float(self.density.value())
+        step.ShapePreservation = float(self.shape.value())
+        step.PreserveSharpEdges = self.sharp.isChecked()
+        step.PreserveBoundaries = self.boundaries.isChecked()
+
+
+# ============================================================================ Reduce
+class ReducePanel(_FaceGroupPicks, MeshPanel):
+    """Fusion's Reduce: Reduce Target Tolerance / Proportion / Face Count, its value, and Reduce
+    Type Adaptive / Uniform (Proportion and Face Count; Tolerance is always adaptive); the
+    whole body or the face groups clicked (then Proportion and Face Count count their faces)."""
+
+    title = "Reduce"
+    icon = "mesh_reduce"
+    step_kind = "MeshReduce"
+    wait_text = "Click the mesh body to reduce."
+
+    def build(self):
+        self.add_groups_field()
+        self.reduce_target = self.combo(
+            "Reduce Target", core.REDUCE_TARGETS, "Tolerance", self.changed
+        )
+        self.tolerance = self.number(
+            "Tolerance", core.DEFAULT_TOLERANCE, "mm", lambda: self.changed()
+        )
+        self.proportion = self.spin(
+            "Proportion", core.DEFAULT_PROPORTION, 0.0, 100.0, self.changed, 1, 5.0
+        )
+        self.proportion.setSuffix(" %")
+        self.face_count = self.spin("Face Count", 0, 4, 100000000, self.changed, 0, 100)
+        self.reduce_type = self.combo("Reduce Type", core.REDUCE_TYPES, "Adaptive", self.changed)
+        self._rows_for_target()
+
+    def _rows_for_target(self):
+        target = self.reduce_target.currentText()
+        self.tolerance.widget.setEnabled(target == "Tolerance")
+        self.proportion.setEnabled(target == "Proportion")
+        self.face_count.setEnabled(target == "Face Count")
+        self.reduce_type.setEnabled(target != "Tolerance")
+
+    def after_body(self):
+        try:
+            super().after_body()
+            count = self.faces_counted()
+            if count and int(self.face_count.value()) <= 4 and not self.editing:
+                self._quiet = True
+                try:
+                    self.face_count.setValue(max(4, count // 2))
+                finally:
+                    self._quiet = False
+                if self.step is not None:
+                    self.write(self.step)
+        except Exception:
+            pass
+
+    def faces_counted(self):
+        """The faces Proportion and Face Count count: the picked face groups', or all."""
+        if self.body is None:
+            return 0
+        if self.groups:
+            chosen = set(self.groups)
+            return sum(1 for g in self._source_groups() if g in chosen)
+        return self.body.Mesh.CountFacets
+
+    def _show_groups(self):
+        """Other face groups: Face Count starts at half of theirs."""
+        super()._show_groups()
+        if self._quiet or not hasattr(self, "face_count"):
+            return
+        self._quiet = True
+        try:
+            self.face_count.setValue(max(4, self.faces_counted() // 2))
+        finally:
+            self._quiet = False
+
+    def changed(self):
+        self._rows_for_target()
+        super().changed()
+
+    def load(self, feature):
+        self._quiet = True
+        try:
+            self.load_groups(feature)
+            self.reduce_target.setCurrentText(feature.Target)
+            self.tolerance.set_value(float(feature.Tolerance))
+            self.proportion.setValue(float(feature.Proportion))
+            self.face_count.setValue(int(feature.FaceCount))
+            self.reduce_type.setCurrentText(feature.ReduceType)
+        finally:
+            self._quiet = False
+        self._rows_for_target()
+
+    def write(self, step):
+        self.write_groups(step)
+        step.Target = self.reduce_target.currentText()
+        step.Tolerance = max(1e-6, float(self.tolerance.value()))
+        step.Proportion = float(self.proportion.value())
+        step.FaceCount = int(self.face_count.value())
+        step.ReduceType = self.reduce_type.currentText()
 
 
 # ============================================================================ Smooth
@@ -721,15 +782,13 @@ class SmoothPanel(_FaceGroupPicks, MeshPanel):
         self._quiet = True
         try:
             self.smoothness.setValue(float(feature.Smoothness))
-            self.groups = list(getattr(feature, "Groups", []) or [])
-            self._show_groups()
+            self.load_groups(feature)
         finally:
             self._quiet = False
 
     def write(self, step):
         step.Smoothness = float(self.smoothness.value())
-        if "Groups" in step.PropertiesList:
-            step.Groups = list(self.groups)
+        self.write_groups(step)
 
 
 # ============================================================================ Scale Mesh

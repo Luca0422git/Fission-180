@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""A long MESH > Combine says how far it is and can be stopped (the window side of
-mesh._corefined).
+"""A long MESH step (Combine, Remesh and Reduce of face groups) says how far it is and can be
+stopped (the window side of mesh._corefined and mesh._in_background).
 
 The exact mesh booleans (mesh_boolean_core: plain numbers, no FreeCAD object) run on a
 worker thread (`_Run.run`) while the window's own thread keeps drawing: two crossing spheres
@@ -35,6 +35,8 @@ def clock():
 class _Run:
     """One Combine's progress: called with how far it is (0..1)."""
 
+    title = "Combining the mesh bodies..."
+
     def __init__(self):
         self.start = clock()
         self.dialog = None
@@ -49,7 +51,7 @@ class _Run:
         dialog = QtWidgets.QProgressDialog(self.main)
         dialog.setObjectName("Fission180MeshCombineProgress")
         dialog.setWindowTitle("Fission 180")
-        dialog.setLabelText("Combining the mesh bodies...")
+        dialog.setLabelText(self.title)
         dialog.setCancelButtonText("Cancel")
         dialog.setRange(0, 100)
         dialog.setWindowModality(QtCore.Qt.ApplicationModal)

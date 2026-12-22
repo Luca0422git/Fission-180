@@ -348,8 +348,10 @@ _MODIFY_KEYS = {
         "shape_preservation",
         "preserve_sharp_edges",
         "preserve_boundaries",
+        "groups",
+        "faces",
     ),
-    "reduce": ("target", "tolerance", "proportion", "face_count", "reduce_type"),
+    "reduce": ("target", "tolerance", "proportion", "face_count", "reduce_type", "groups", "faces"),
     "plane_cut": ("plane", "distance", "angle_x", "angle_y", "cut_type", "fill", "flip"),
     "shell": ("thickness",),
     "smooth": ("smoothness", "groups", "faces"),
@@ -432,7 +434,7 @@ define(
     "smooth (scans: it rounds a CAD part's edges); combine (tools; join | cut | intersect | "
     "merge; exact at any size, touching or not; bodies must be closed); separate; "
     "reverse_normal; erase_and_fill / delete_faces (faces); direct_edit (edits: delete, "
-    "erase_fill, group, reverse, move, smooth). groups / faces limit smooth, reverse_normal, "
+    "erase_fill, group, reverse, move, smooth). groups / faces limit remesh, reduce, smooth, reverse_normal, "
     "separate. Answers triangles, closed or not, time.",
     schema(
         {
@@ -474,7 +476,7 @@ define(
             ),
             "keep_body": boolean("separate: keep the original body too", default=False),
             "groups": array(
-                integer(minimum=0), "smooth / reverse_normal / separate: face groups", 1
+                integer(minimum=0), "remesh / reduce / smooth / reverse_normal / separate: face groups", 1
             ),
             "faces": _faces("the faces (erase_and_fill, delete_faces; or the groups they are in)"),
             "edits": array(_EDIT, "direct_edit: the edits, in order", 1),

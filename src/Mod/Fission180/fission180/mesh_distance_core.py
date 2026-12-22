@@ -23,23 +23,35 @@ def nearest(points, tri_points, reach):
     when none is that near. Looked for close by first, then farther out for the points still
     without one: a reach of many triangles' size (Remesh of a million faces: half of the new,
     big faces) looked at thousands of triangles for every point, 94 s."""
-    points = np.asarray(points, dtype=float).reshape(-1, 3)
-    tris = np.asarray(tri_points, dtype=float).reshape(-1, 3, 3)
-    out = points.copy()
-    if not len(points) or not len(tris):
+    return Nearest(tri_points)(points, reach)
+
+
+class Nearest:
+    """`nearest` of the same triangles, asked many times: each grid of cells is made once."""
+
+    def __init__(self, tri_points):
+        self.tris = np.asarray(tri_points, dtype=float).reshape(-1, 3, 3)
+        self.grids = {}
+
+    def __call__(self, points, reach):
+        points, tris = np.asarray(points, dtype=float).reshape(-1, 3), self.tris
+        out = points.copy()
+        if not len(points) or not len(tris):
+            return out
+        left = np.arange(len(points))
+        near = 0.5 * float(np.median((tris.max(axis=1) - tris.min(axis=1)).max(axis=1)))
+        near = max(near, 1e-3 * reach)
+        while len(left):
+            near = reach if near >= 0.5 * reach else near
+            if near not in self.grids:
+                self.grids[near] = Surface(tris, near)
+            found, ok = self.grids[near]._closest_of(points[left])
+            out[left[ok]] = found[ok]
+            left = left[~ok]
+            if near >= reach:
+                break
+            near *= 4.0
         return out
-    left = np.arange(len(points))
-    near = 0.5 * float(np.median((tris.max(axis=1) - tris.min(axis=1)).max(axis=1)))
-    near = max(near, 1e-3 * reach)
-    while len(left):
-        near = reach if near >= 0.5 * reach else near
-        found, ok = Surface(tris, near)._closest_of(points[left])
-        out[left[ok]] = found[ok]
-        left = left[~ok]
-        if near >= reach:
-            break
-        near *= 4.0
-    return out
 
 
 class Surface:

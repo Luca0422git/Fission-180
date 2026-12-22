@@ -253,6 +253,14 @@ INSPECT = group(
             "component_colors",
             toggle="component_colors_ui:swatch_on",
         ),
+        item(
+            "Display Mesh Face Groups",
+            "Fission180_MeshShowFaceGroups",
+            "mesh_face_groups",
+            "Shift+F",
+            note="The face groups of mesh bodies in colours of their own, or not.",
+            toggle="mesh_groups_ui:groups_shown",
+        ),
         item(  # owner: looks (wave 7); Fusion: right-click a component or a body
             "Properties",
             "Fission180_Properties",

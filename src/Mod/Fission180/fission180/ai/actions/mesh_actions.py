@@ -632,6 +632,7 @@ def mesh_modify(ctx, args):
             ),
             "PreserveSharpEdges": bool(args.get("preserve_sharp_edges", False)),
             "PreserveBoundaries": bool(args.get("preserve_boundaries", False)),
+            "Groups": _groups_of(source, args),
         }
         step_kind = "MeshRemesh"
     elif kind == "reduce":
@@ -641,6 +642,7 @@ def mesh_modify(ctx, args):
             "Proportion": float(args.get("proportion", mesh_core.DEFAULT_PROPORTION)),
             "FaceCount": int(args.get("face_count", 0)),
             "ReduceType": "Uniform" if args.get("reduce_type") == "uniform" else "Adaptive",
+            "Groups": _groups_of(source, args),
         }
         step_kind = "MeshReduce"
     elif kind == "plane_cut":

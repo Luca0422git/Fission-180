@@ -178,6 +178,9 @@ def size_of(mesh):
 
 def topology(mesh):
     """(points as tuples, facets as tuples) of a FreeCAD mesh."""
+    if mesh.CountFacets > FAST_READ:
+        points, facets = _arrays(mesh)
+        return list(map(tuple, points.tolist())), list(map(tuple, facets.tolist()))
     points, facets = mesh.Topology
     return [(p.x, p.y, p.z) for p in points], [tuple(f) for f in facets]
 
@@ -917,15 +920,59 @@ class _Deviation:
         return distance.Surface(tris, self.tolerance).strays(self.points)
 
 
+FAST_READ = 5000  # faces: a bigger mesh is read through a file in memory's format (_arrays)
+
+
 def _arrays(mesh):
     """(points (n, 3), facets (m, 3)) of a FreeCAD mesh as numpy arrays."""
     import numpy as np
 
+    if mesh.CountFacets > FAST_READ:
+        found = _arrays_by_file(mesh)
+        if found is not None:
+            return found
     points, facets = mesh.Topology
     return (
         np.array([(p.x, p.y, p.z) for p in points], dtype=float).reshape(-1, 3),
         np.array(facets, dtype=np.int64).reshape(-1, 3),
     )
+
+
+def _arrays_by_file(mesh):
+    """_arrays through FreeCAD's own mesh format (BMS: its points and faces as they lie in
+    memory, the same single precision numbers): 0.1 s for a million faces, where Topology
+    makes a Python object of every point and face (1 s, and 250 MB for a moment). None when
+    it cannot be done (Topology is used then)."""
+    import os
+    import tempfile
+
+    import numpy as np
+
+    path = None
+    try:
+        if not mesh.Placement.isIdentity():
+            return None  # (Topology has it built in, the file has not)
+        handle, path = tempfile.mkstemp(prefix="fission180-", suffix=".bms")
+        os.close(handle)
+        mesh.write(path)
+        with open(path, "rb") as file:
+            raw = file.read()
+        magic, _version = np.frombuffer(raw, "<u4", 2, 0)
+        n, m = (int(x) for x in np.frombuffer(raw, "<u4", 2, 264))
+        if magic != 0xA0B0C0D0 or n != mesh.CountPoints or m != mesh.CountFacets:
+            return None
+        points = np.frombuffer(raw, "<f4", 3 * n, 272).reshape(-1, 3).astype(float)
+        facets = np.frombuffer(raw, "<u4", 6 * m, 272 + 12 * n).reshape(-1, 6)[:, :3]
+        return points, facets.astype(np.int64)
+    except Exception as exc:
+        log("mesh: read the slow way (%s)" % exc)
+        return None
+    finally:
+        if path is not None:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
 
 
 def _uniform_surface(mesh, edge, sharp=False):
@@ -1035,6 +1082,130 @@ def _onto_surface(original, work, edge, closed):
     if closed and not result.isSolid():
         return work  # (never a broken body: as FreeCAD made it)
     return result
+
+
+GROUPS_GONE = "The picked face groups are no longer on the body: pick them again."
+
+
+def _picked_faces(groups, chosen):
+    """Which faces are in the chosen face groups (numpy, True / False per face)."""
+    import numpy as np
+
+    inside = np.isin(np.asarray(groups, dtype=np.int64), np.asarray(list(chosen), dtype=np.int64))
+    if not inside.any():
+        raise MeshError(GROUPS_GONE)
+    return inside
+
+
+def group_corners(body, chosen):
+    """The corners (numpy, three per face) of a body's chosen face groups where it stands."""
+    groups = list(getattr(body, "FaceGroups", []) or [])
+    if not groups:
+        return []
+    points, facets = _arrays(global_mesh(body))
+    if len(groups) != len(facets):
+        return []
+    return points[facets[_picked_faces(groups, chosen)]].reshape(-1, 3)
+
+
+def reduce_groups(
+    mesh,
+    groups,
+    chosen,
+    target="Tolerance",
+    tolerance=core.DEFAULT_TOLERANCE,
+    proportion=core.DEFAULT_PROPORTION,
+    face_count=None,
+    reduce_type="Adaptive",
+):
+    """Reduce of the chosen face groups only: Proportion and Face Count count their faces; the
+    faces of the other groups and the line between stay exactly as they are. Returns (mesh,
+    face groups, info)."""
+    from . import mesh_distance_core as distance
+    from . import mesh_region_core as region
+
+    inside = _picked_faces(groups, chosen)
+    count = int(inside.sum())
+    if count < 8:
+        raise MeshError("The picked face groups have only %d faces: nothing to reduce." % count)
+    points, facets = _arrays(mesh)
+    wanted = core.reduce_target_count(count, target, proportion, face_count)
+    core.quadric_tolerance(tolerance)  # (refuses 0 and less)
+    limit = min(float(tolerance), mesh.BoundBox.DiagonalLength)
+
+    def work(report):
+        if wanted is not None:
+            return region.reduce_region(points, facets, inside, groups, target=wanted,
+                                        uniform=reduce_type == "Uniform", progress=report)
+        surface = distance.Surface(points[facets[inside]], limit)
+        corners = points[np.unique(facets[inside])]
+        corners = corners[:: max(1, len(corners) // 20000)]
+        rest = len(facets) - count
+        aim = limit
+        for _try in range(REDUCE_STEPS):
+            result = region.reduce_region(points, facets, inside, groups, tolerance=aim,
+                                          progress=report)
+            tris = result[0][result[1][rest:]]
+            if not (surface.strays(tris.reshape(-1, 3)) or surface.strays(tris.mean(axis=1))
+                    or distance.Surface(tris, limit).strays(corners)):
+                return result
+            aim *= 0.6
+        return points, facets, np.asarray(groups)
+
+    import numpy as np
+
+    new_points, new_facets, tags = _in_background(work, "Reducing the face groups...")
+    result, tags = _region_mesh(mesh, new_points, new_facets, tags)
+    left = int(np.isin(tags, list(chosen)).sum())
+    return result, tags, "%d -> %d faces in the picked face groups, %d in all" % (
+        count, left, result.CountFacets)
+
+
+def remesh_groups(
+    mesh,
+    groups,
+    chosen,
+    remesh_type="Adaptive",
+    density=core.REMESH_DENSITY,
+    shape_preservation=core.SHAPE_PRESERVATION,
+    sharp=False,
+    boundaries=False,
+):
+    """Remesh of the chosen face groups only (see reduce_groups): the Density means the same face
+    size as for the whole body. Returns (mesh, face groups, info)."""
+    from . import mesh_region_core as region
+
+    inside = _picked_faces(groups, chosen)
+    count = int(inside.sum())
+    points, facets = _arrays(mesh)
+    edge = core.remesh_edge_length(mesh.BoundBox.DiagonalLength, density)
+    wanted = core.remesh_face_count(_volume_and_area(points, facets[inside])[1], edge)
+    if wanted > 4000000:
+        raise MeshError("That Density would make %d faces: use a lower Density." % wanted)
+    rounds = int(round((1.0 - core.clamp(float(shape_preservation), 0.0, 1.0)) * 6))
+
+    def work(report):
+        return region.remesh_region(
+            points, facets, inside, groups, edge=edge, uniform=remesh_type == "Uniform",
+            smooth_rounds=rounds, sharp=sharp, keep_open=boundaries, progress=report)
+
+    import numpy as np
+
+    result, tags = _region_mesh(mesh, *_in_background(work, "Remeshing the face groups..."))
+    made = int(np.isin(tags, list(chosen)).sum())
+    return result, tags, "%d -> %d faces in the picked face groups, %d in all" % (
+        count, made, result.CountFacets)
+
+
+def _region_mesh(before, points, facets, tags):
+    """(FreeCAD mesh, face groups as a list) of a region changed; a closed body stays closed."""
+    result = from_topology(points.tolist(), list(map(tuple, facets.tolist())))
+    if result.CountFacets != len(facets) or (before.isSolid() and not result.isSolid()):
+        raise MeshError(
+            "The picked face groups could not be changed without opening the body: Repair it "
+            "first, or pick bigger face groups."
+        )
+    return result, tags.tolist()
 
 
 SMOOTH_VERSION = 2  # what a new Smooth step computes (smooth_mesh)
@@ -1598,6 +1769,32 @@ BOOLEAN_TRIES = 6  # facet orders tried before a Combine gives up (_boolean)
 # None: no window.
 PROGRESS = None
 CANCELLED_WORDS = "Cancelled: the bodies were not combined."
+
+
+def _in_background(work, title, cancelled="Cancelled: the body is as it was."):
+    """work(report) with the window's progress and Cancel (PROGRESS), on a worker thread when
+    there is a window: plain numbers only in `work`, no FreeCAD object. Cancel: MeshError."""
+    from .mesh_boolean_core import Cancelled
+
+    progress = None
+    try:
+        progress = PROGRESS() if PROGRESS is not None else None
+    except Exception as exc:
+        log("mesh: no progress shown (%s)" % exc)
+    try:
+        if progress is not None and hasattr(progress, "run"):
+            progress.title = title
+            return progress.run(work)
+        return work(progress)
+    except Cancelled:
+        log("mesh: cancelled (%s)" % title.rstrip("."))
+        raise MeshError(cancelled)
+    finally:
+        try:
+            if progress is not None and hasattr(progress, "close"):
+                progress.close()
+        except Exception:
+            pass
 
 
 def _corefined(target, tool, operation):
@@ -2223,6 +2420,7 @@ def ensure_properties(obj, step_kind):
         # body a little smaller; new steps are 2: on the original surface, the volume kept)
         _add(obj, "App::PropertyInteger", "RemeshVersion", group,
              "1: as FreeCAD made it, 2: on the original surface, volume kept", 1, hidden=True)
+        _add(obj, "App::PropertyIntegerList", "Groups", group, "Face groups (none: every face)")
         _enum(obj, "RemeshType", group, "Adaptive or Uniform", core.REMESH_TYPES, "Adaptive")
         _add(obj, "App::PropertyFloat", "Density", group, "0 coarse .. 1 fine", core.REMESH_DENSITY)
         _add(
@@ -2236,6 +2434,7 @@ def ensure_properties(obj, step_kind):
         _add(obj, "App::PropertyBool", "PreserveSharpEdges", group, "Keep sharp edges", False)
         _add(obj, "App::PropertyBool", "PreserveBoundaries", group, "Keep open edges", False)
     elif step_kind == "MeshReduce":
+        _add(obj, "App::PropertyIntegerList", "Groups", group, "Face groups (none: every face)")
         _enum(obj, "Target", group, "What the reduction aims for", core.REDUCE_TARGETS, "Tolerance")
         _add(
             obj,
@@ -2620,6 +2819,16 @@ def compute(obj, step_kind):
         if gone:
             info += " %d tiny loose piece%s removed." % (gone, "" if gone == 1 else "s")
         return result, None, info
+    if step_kind in ("MeshRemesh", "MeshReduce") and list(obj.Groups):
+        groups = _source_groups(obj)
+        if not groups:
+            raise MeshError(GROUPS_GONE)
+        if step_kind == "MeshRemesh":
+            return remesh_groups(source, groups, list(obj.Groups), obj.RemeshType, obj.Density,
+                                 obj.ShapePreservation, obj.PreserveSharpEdges,
+                                 obj.PreserveBoundaries)
+        return reduce_groups(source, groups, list(obj.Groups), obj.Target, float(obj.Tolerance),
+                             obj.Proportion, obj.FaceCount or None, obj.ReduceType)
     if step_kind == "MeshRemesh":
         result = remesh_mesh(
             source,
@@ -3240,6 +3449,9 @@ def set_piece_count(step, count, body_name):
     return pieces
 
 
+COLOURS = {"on": True}  # Display Mesh Face Groups (mesh_groups_ui keeps the choice)
+
+
 def _copy_look(source, obj):
     """A new step looks like the body it changes."""
     try:
@@ -3261,7 +3473,8 @@ def _copy_look(source, obj):
 
 
 def apply_colours(obj):
-    """Show the face groups in colour (GUI): one colour per group, plain when there is one."""
+    """Show the face groups in colour (GUI): one colour per group, plain when there is one or
+    while Display Mesh Face Groups (Shift+F) is off."""
     try:
         import FreeCAD as App
 
@@ -3271,7 +3484,7 @@ def apply_colours(obj):
             or "Coloring" not in obj.ViewObject.PropertiesList
         ):
             return
-        want = bool(list(getattr(obj, "FaceColors", []) or []))
+        want = COLOURS["on"] and bool(list(getattr(obj, "FaceColors", []) or []))
         if want and len(obj.FaceColors) != obj.Mesh.CountFacets:
             want = False
         if bool(obj.ViewObject.Coloring) != want:

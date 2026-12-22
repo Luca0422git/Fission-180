@@ -1,0 +1,170 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Reduce and Remesh of a part of a mesh (mesh_region_core): numbers worked out by hand."""
+
+import math
+import unittest
+
+import numpy as np
+
+from fission180 import mesh_region_core as region
+
+
+def grid_box(size=10.0, n=10):
+    """A closed cube, each side an n x n grid (2 n n triangles): (points, facets, side of each)."""
+    points, facets, sides, index = [], [], [], {}
+
+    def at(p):
+        key = tuple(round(c, 6) for c in p)
+        if key not in index:
+            index[key] = len(points)
+            points.append(key)
+        return index[key]
+
+    step = size / n
+    for side in range(6):
+        axis, high = side // 2, side % 2
+        for i in range(n):
+            for j in range(n):
+                quad = []
+                for a, b in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                    p = [0.0, 0.0, 0.0]
+                    p[axis] = size if high else 0.0
+                    p[(axis + 1) % 3], p[(axis + 2) % 3] = (i + a) * step, (j + b) * step
+                    quad.append(at(p))
+                if not high:
+                    quad.reverse()
+                facets += [(quad[0], quad[1], quad[2]), (quad[0], quad[2], quad[3])]
+                sides += [side, side]
+    return np.array(points), np.array(facets), np.array(sides)
+
+
+def ball(n=4, radius=10.0):
+    p = np.array([(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)], float)
+    f = np.array([(0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5)])
+    for _ in range(n):
+        _keys, a, b, _count, side = region.edges_of(f, len(p))
+        m = len(p) + side
+        q = p[a] + p[b]
+        p = np.vstack([p, q / np.linalg.norm(q, axis=1)[:, None]])
+        f = np.vstack([np.column_stack([f[:, 0], m[:, 0], m[:, 2]]),
+                       np.column_stack([m[:, 0], f[:, 1], m[:, 1]]),
+                       np.column_stack([m[:, 2], m[:, 1], f[:, 2]]), m])
+    return p * radius, f
+
+
+def volume(p, f):
+    return region._volume_under(p, f)
+
+
+class RegionCase(unittest.TestCase):
+    def assertClosed(self, p, f):
+        u, v = f.reshape(-1), np.roll(f, -1, 1).reshape(-1)
+        there = set(zip(u.tolist(), v.tolist()))
+        self.assertEqual(len(there), len(u), "an edge is used twice the same way")
+        self.assertTrue(all((b, a) in there for a, b in there), "an open edge")
+
+    def assertOutsideKept(self, before, after, inside):
+        """The faces outside the region come first, corner for corner the same."""
+        p, f = before
+        q, g = after
+        out = f[~inside]
+        self.assertTrue(np.array_equal(q[g[: len(out)]], p[out]))
+
+
+class ReduceTest(RegionCase):
+    def setUp(self):
+        self.p, self.f, self.side = grid_box()
+        self.top = self.side == 5
+
+    def test_flat_top_to_the_fewest(self):
+        # the top's rim has 4 x 10 corners, which stay: a polygon of 40 corners is 38 triangles
+        q, g, tags = region.reduce_region(self.p, self.f, self.top, self.side, tolerance=0.01)
+        self.assertEqual(int((tags == 5).sum()), 38)
+        self.assertEqual(len(g), 1000 + 38)
+        self.assertClosed(q, g)
+        self.assertAlmostEqual(volume(q, g), 1000.0, places=6)
+        self.assertOutsideKept((self.p, self.f), (q, g), self.top)
+
+    def test_half(self):
+        q, g, tags = region.reduce_region(self.p, self.f, self.top, self.side, target=100)
+        self.assertEqual(int((tags == 5).sum()), 100)
+        self.assertClosed(q, g)
+        self.assertAlmostEqual(volume(q, g), 1000.0, places=6)
+
+    def test_two_sides_keep_the_edge_between(self):
+        # top and one wall: the edge between keeps its line but not its 9 middle corners. What is
+        # left is an outline of 40 + 40 - 2 x 9 - 2 = 60 corners round both and one straight edge
+        # between two of them: 60 - 2 = 58 triangles at best; one corner of the edge may stay (merged
+        # into an end it would flatten a face against the rim there): 60
+        both = self.top | (self.side == 1)
+        q, g, tags = region.reduce_region(self.p, self.f, both, self.side, tolerance=0.01)
+        self.assertIn(int(((tags == 5) | (tags == 1)).sum()), (58, 60))
+        self.assertClosed(q, g)
+        self.assertAlmostEqual(volume(q, g), 1000.0, places=6)
+
+    def test_within_tolerance_on_a_ball(self):
+        p, f = ball(5)
+        inside = p[f].mean(axis=1)[:, 2] > 0
+        q, g, _tags = region.reduce_region(p, f, inside, tolerance=0.02)
+        self.assertLess(len(g), 0.8 * len(f))
+        self.assertClosed(q, g)
+        self.assertAlmostEqual(volume(q, g) / volume(p, f), 1.0, delta=0.01)
+
+    def test_open_body_keeps_its_open_edge_straight(self):
+        # the top gone: the wall's open edge may lose its middle corners, not its place
+        keep = ~self.top
+        q, g, tags = region.reduce_region(
+            self.p, self.f[keep], self.side[keep] == 1, self.side[keep], tolerance=0.01)
+        wall = q[g[tags == 1]]
+        self.assertIn(int((tags == 1).sum()), (40 - 9 - 2, 40 - 8 - 2, 40 - 7 - 2))
+        self.assertAlmostEqual(0.5 * np.linalg.norm(np.cross(
+            wall[:, 1] - wall[:, 0], wall[:, 2] - wall[:, 0]), axis=1).sum(), 100.0, places=6)
+
+    def test_cancel(self):
+        class Stop(Exception):
+            pass
+
+        def stop(_done):
+            raise Stop()
+
+        with self.assertRaises(Stop):
+            region.reduce_region(self.p, self.f, self.top, self.side, target=50, progress=stop)
+
+
+class RemeshTest(RegionCase):
+    def test_even_faces_on_a_flat_top(self):
+        p, f, side = grid_box()
+        top = side == 5
+        q, g, tags = region.remesh_region(p, f, top, side, edge=0.5, uniform=True)
+        # triangles of 0.5 mm sides on 100 mm2: 100 / (0.433 x 0.25) = 924
+        made = int((tags == 5).sum())
+        self.assertTrue(600 < made < 1400, made)
+        self.assertClosed(q, g)
+        self.assertAlmostEqual(volume(q, g), 1000.0, places=6)
+        self.assertOutsideKept((p, f), (q, g), top)
+        self.assertAlmostEqual(float(q[g[tags == 5]][:, :, 2].min()), 10.0, places=9)
+
+    def test_a_ball_keeps_its_volume(self):
+        p, f = ball(5)
+        inside = p[f].mean(axis=1)[:, 2] > 0
+        for uniform in (True, False):
+            q, g, _tags = region.remesh_region(p, f, inside, edge=1.5, uniform=uniform)
+            self.assertClosed(q, g)
+            self.assertAlmostEqual(volume(q, g) / volume(p, f), 1.0, places=4)
+            far = np.linalg.norm(q, axis=1)
+            self.assertGreater(far.min(), 9.9)
+            self.assertLess(far.max(), 10.15)
+
+    def test_preserve_sharp_edges(self):
+        # a cube of one face group: with sharp edges preserved its 12 edges and 8 corners stay
+        p, f, side = grid_box(n=4)
+        inside = side != 4  # (all but the bottom)
+        q, g, _tags = region.remesh_region(p, f, inside, None, edge=1.0, uniform=True, sharp=True)
+        self.assertClosed(q, g)
+        self.assertAlmostEqual(volume(q, g), 1000.0, places=4)
+        on = (np.isclose(q, 0.0, atol=1e-6) | np.isclose(q, 10.0, atol=1e-6)).any(axis=1)
+        self.assertTrue(on.all())
+
+
+if __name__ == "__main__":
+    unittest.main()

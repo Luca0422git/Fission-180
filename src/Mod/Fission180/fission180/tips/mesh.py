@@ -137,9 +137,20 @@ TIPS = {
         ],
         "tips": [
             "Preserve Sharp Edges keeps creases crisp.",
+            "A body with face groups: click some of them to remesh only those.",
             "Big meshes can take a while: leave Preview off until the values are set.",
         ],
         "picture": "mesh_remesh.png",
+    },
+    "Fission180_MeshShowFaceGroups": {
+        "summary": "Shows the face groups of mesh bodies in colours; again to hide the colours.",
+        "what": "Face groups are areas of a mesh picked as one. Only the display changes.",
+        "steps": [
+            "Press Shift+F (or click Display Mesh Face Groups).",
+            "Press it again to see the body's own look.",
+        ],
+        "tips": ["No colours yet? Run PREPARE > Generate Face Groups first."],
+        "picture": "mesh_face_groups.png",
     },
     "Fission180_MeshReduce": {
         "summary": "Use fewer triangles on a mesh body while keeping its shape.",
@@ -156,6 +167,7 @@ TIPS = {
         ],
         "tips": [
             "Reduce a big scan before Convert Mesh: the solid gets far fewer faces.",
+            "A body with face groups: click some of them to reduce only those.",
         ],
         "picture": "mesh_reduce.png",
     },
