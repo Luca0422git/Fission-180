@@ -161,6 +161,17 @@ def check_convert():
                "too many faces are refused with what to do", (str(exc), sewn.calls))
     finally:
         insert.MOST_FLAT = most
+    most, insert.MOST_TRIANGLES = insert.MOST_TRIANGLES, 1000
+    try:
+        with Counted(mesh, "is_closed") as looked, Counted(insert, "_untangled") as crossed:
+            insert.solid_from_mesh(rough, "Prismatic")
+        _print(False, "a mesh of too many triangles is refused")
+    except insert.InsertError as exc:
+        _print("too many to convert" in str(exc) and "Reduce" in str(exc)
+               and not looked.calls and not crossed.calls,
+               "a mesh of too many triangles is refused at once", (str(exc), looked.calls))
+    finally:
+        insert.MOST_TRIANGLES = most
     said = []
 
     def go_on(fraction):
