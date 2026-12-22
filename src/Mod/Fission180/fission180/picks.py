@@ -187,10 +187,13 @@ def _off(obj):
     )
 
 
-def watched(obj):
-    """True for a step, a sketch or a hidden helper of a body whose picks this module keeps."""
+def watched(obj, also_off=False):
+    """True for a step, a sketch or a hidden helper of a body whose picks this module keeps
+    (`also_off`: a suppressed one too)."""
     try:
-        if not _in_body(obj) or curves.MEMORY in obj.PropertiesList or _off(obj):
+        if not _in_body(obj) or curves.MEMORY in obj.PropertiesList:
+            return False
+        if _off(obj) and not also_off:
             return False
         return obj.isDerivedFrom("PartDesign::Feature") or curves.is_sketch(obj) or _is_helper(obj)
     except Exception:
@@ -467,19 +470,40 @@ def _renumbered(obj, before, skip=None):
         return
     # (as many faces and edges as before: most likely numbered as before, so what moved and
     # turned is still what it was; only one like it standing in its very place says otherwise)
-    how = {"only": obj, "skip": skip, "strict": before is not None and before[1:] == now[1:]}
+    strict = before is not None and before[1:] == now[1:]
+    how = {"only": obj, "skip": skip, "strict": strict}
     for user in {user.Name: user for user in obj.InList}.values():
-        own = curves.MEMORY in user.PropertiesList and not _off(user)
-        if not own and not (watched(user) and PICKS in user.PropertiesList):
+        own = curves.MEMORY in user.PropertiesList
+        memory = curves.MEMORY if own else PICKS
+        if memory not in user.PropertiesList or not (own or watched(user, also_off=True)):
             continue
-        for prop, records in _records(user, curves.MEMORY if own else PICKS, each=True).items():
+        off = _off(user)
+        if off:
+            if _off(obj):
+                continue
+            how["strict"] = True  # (what it picked may be gone with a step that is off too)
+        changed = False
+        for prop, records in _records(user, memory, each=True).items():
             try:
                 if prop != "ExternalGeometry":
-                    _put_right(user, prop, records, **how)
+                    changed = _put_right(user, prop, records, **how) or changed
                 elif curves.is_sketch(user):
                     _projected_again(user, obj, _wrong(user, prop, records, **how))
             except Exception as exc:
                 log("%s: its picks stay as they are: %s" % (user.Label, exc))
+        if off:
+            how["strict"] = strict
+            if changed:  # (it is not computed while it is off, so nothing else notes it)
+                _note_again(user, memory)
+
+
+def _note_again(obj, memory):
+    """The places of the picks `memory` holds, as they are now."""
+    import json
+
+    props = list(json.loads(getattr(obj, memory, "") or "{}"))
+    if props and not any(_lost(_picks(obj, p)) for p in props):
+        curves.remember(obj, props, memory=memory)
 
 
 def put_back(doc):

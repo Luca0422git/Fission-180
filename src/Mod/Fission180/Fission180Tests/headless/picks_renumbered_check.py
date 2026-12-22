@@ -186,6 +186,42 @@ def later_steps(what, edit, high=10.0):
         App.closeDocument(doc.Name)
 
 
+def switched_off(what, before, after):
+    """A chamfer and a fillet, each on a step without names; `before`, a corner cut off the
+    first sketch, `after` (a step switched off and on again, the marker rolled back and to the
+    end)."""
+    doc = App.newDocument("PicksRenumbered")
+    try:
+        body, sketch, plain = _plate(doc)
+        chamfer = body.newObject("PartDesign::Chamfer", "Chamfer")
+        chamfer.Base = (plain, [_edge(plain.Shape, V(0, 30, 10), V(45, 30, 10))])
+        chamfer.Size = 2
+        doc.recompute()
+        bare = _nameless(doc, body, chamfer, "Bare")
+        fillet = body.newObject("PartDesign::Fillet", "Fillet")
+        fillet.Base = (bare, [_edge(bare.Shape, V(45, 0, 0), V(45, 0, 10))])
+        fillet.Radius = 3
+        doc.recompute()
+        before(doc)
+        _cut_corner(sketch)
+        doc.recompute()
+        after(doc)
+        broken = [o.Name for o in doc.Objects if "Invalid" in o.State or "Error" in o.State]
+        _print(not broken, "%s: no step breaks" % what, broken)
+        at = _middle(plain, chamfer.Base[1][0].lstrip("?"))
+        _print(
+            (at - V(22.5, 30, 10)).Length < 1e-6,
+            "%s: the chamfer stays on its edge" % what, (chamfer.Base[1], at),
+        )
+        at = _middle(bare, fillet.Base[1][0].lstrip("?"))
+        _print(
+            (at - V(45, 0, 5)).Length < 1e-6,
+            "%s: the fillet stays on its edge" % what, (fillet.Base[1], at),
+        )
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def other_bodies(what, edit, high=10.0, remembered=True):
     """A Pad of another body from the top face of a chamfered plate (through a binder, as an
     Extrude of a face makes it), and a reference to that face from another component; then
@@ -245,9 +281,28 @@ def other_bodies(what, edit, high=10.0, remembered=True):
 
 
 def main():
-    from fission180 import picks
+    from fission180 import picks, timeline_ops
 
     picks.install()
+
+    def off(name):
+        return lambda doc: timeline_ops.suppress(doc, [name])
+
+    def on(name):
+        return lambda doc: timeline_ops.unsuppress(doc, [name])
+
+    def back(doc):
+        timeline_ops.set_marker_untracked(doc, {"Body": "Pad"})
+
+    for what, before, after in (
+        ("the chamfer off meanwhile", off("Chamfer"), on("Chamfer")),
+        ("the fillet off meanwhile", off("Fillet"), on("Fillet")),
+        ("the marker rolled back meanwhile", back, timeline_ops.roll_to_end),
+    ):
+        try:
+            switched_off(what, before, after)
+        except Exception as exc:
+            _print(False, "%s: ran" % what, repr(exc))
 
     def hole(_doc, sketch, _pad):
         _hole(sketch)
