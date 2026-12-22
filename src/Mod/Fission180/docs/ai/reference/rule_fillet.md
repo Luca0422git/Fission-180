@@ -11,9 +11,11 @@ Fusion's Rule Fillet: round every edge a rule finds, found again whenever the pa
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `radius` (required) | number or string |  |  | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `radius` (required) | number or string |  |  | > 0 | mm |
 | `rule` | `all` \| `between` |  | `"all"` |  |  |
 | `faces` | object |  |  |  | the faces (first group) (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `features` | array of strings |  |  | at least 1 item(s) | steps whose faces form the first group |

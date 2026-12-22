@@ -42,7 +42,7 @@ Added by plastic-1 (wave 6):
 
 import json
 
-from . import bodies, components, log, plastic_core as core, warn
+from . import bodies, components, log, plastic_core as core, sheetmetal_formulas as formulas, warn
 
 STORE_NAME = "PlasticRules"
 RULE_PROP = "Fission180PlasticRule"
@@ -90,7 +90,7 @@ def save_library_rule(rule):
     if problems:
         raise ValueError(problems[0])
     rules = [r for r in _user_library() if r["name"] != rule["name"]]
-    rules.append(dict(rule))
+    rules.append(formulas.plain(rule))  # (a parameter is one design's own)
     _pref().SetString("Library", json.dumps(rules))
     log("plastic library rule '%s' saved" % rule["name"])
 
@@ -119,7 +119,11 @@ def rename_library_rule(old, rule):
         pass  # one of Fission 180's own rules: it stays
 
 
-def default_rule_name():
+def default_rule_name(doc=None):
+    """The library rule new steps start with where none is assigned: the one set as default, or
+    Fission 180's own in the units of the design (`doc`, else the active one)."""
+    from . import design_units
+
     name = ""
     try:
         name = _pref().GetString("Default", "")
@@ -127,6 +131,8 @@ def default_rule_name():
         pass
     if name and library_rule(name) is not None:
         return name
+    if design_units.design_is_inch(doc):
+        return core.DEFAULT_RULE_INCH
     return core.DEFAULT_RULE
 
 
@@ -227,8 +233,7 @@ def design_rules(doc):
     if obj is None:
         return []
     try:
-        rules = json.loads(obj.RulesJson or "[]")
-        return [r for r in rules if isinstance(r, dict) and r.get("name")]
+        return formulas.read(obj)
     except Exception as exc:
         warn("plastic rules of %s unreadable: %s" % (doc.Name, exc))
         return []
@@ -260,6 +265,12 @@ def _touch_users(doc, name):
                     pass
 
 
+def rule_changed(doc, name):
+    """What follows the rule `name` takes its values and is to be computed again."""
+    _follow_users(doc, name)
+    _touch_users(doc, name)
+
+
 def save_rule(doc, rule):
     problems = core.validate(rule)
     if problems:
@@ -267,9 +278,8 @@ def save_rule(doc, rule):
     obj = rules_object(doc, create=True)
     rules = [r for r in design_rules(doc) if r["name"] != rule["name"]]
     rules.append(dict(rule))
-    obj.RulesJson = json.dumps(rules)
-    _follow_users(doc, rule["name"])
-    _touch_users(doc, rule["name"])
+    formulas.write(obj, rules)
+    rule_changed(doc, rule["name"])
     log("plastic rule '%s' saved" % rule["name"])
 
 
@@ -282,7 +292,7 @@ def delete_rule(doc, name):
         )
     obj = rules_object(doc)
     if obj is not None:
-        obj.RulesJson = json.dumps([r for r in design_rules(doc) if r["name"] != name])
+        formulas.write(obj, [r for r in design_rules(doc) if r["name"] != name])
 
 
 def assigned_rule_name(doc, component=None):
@@ -323,7 +333,7 @@ def rule_for_component(doc, component=None, fallback=False):
     if rule is None:
         if not fallback:
             return None
-        rule = library_rule(default_rule_name()) or core.library_rule(core.DEFAULT_RULE)
+        rule = library_rule(default_rule_name(doc)) or core.library_rule(core.DEFAULT_RULE)
     return core.evaluated(rule)
 
 

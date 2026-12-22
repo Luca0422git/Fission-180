@@ -42,6 +42,7 @@ class _Run:
         self.start = clock()
         self.dialog = None
         self.window = None
+        self.fraction = 0.0
 
     def _open(self):
         self.window = ProgressWindow(self.title, name="Fission180MeshCombineProgress")
@@ -64,7 +65,7 @@ class _Run:
     def __call__(self, fraction):
         from .mesh_boolean_core import Cancelled
 
-        STATE["last_fraction"] = fraction
+        STATE["last_fraction"] = self.fraction = fraction
         if QtWidgets.QApplication.instance() is None:
             return
         if self.dialog is None:
@@ -83,15 +84,16 @@ class _Run:
             STATE["cancelled"] += 1
             raise Cancelled()
 
-    def run(self, work):
+    def run(self, work, leave=False):
         """work(report) on a worker thread; this thread shows the progress (after
         SHOW_AFTER_S) and passes Cancel on. Returns what work returned or raises what it
-        raised (mesh_boolean_core.Cancelled after Cancel)."""
+        raised (mesh_boolean_core.Cancelled after Cancel). `leave`: work that does not report
+        and touches nothing of the design: after Cancel it is left to end by itself."""
         from .mesh_boolean_core import Cancelled
 
         if QtWidgets.QApplication.instance() is None:
             return work(self)
-        state = {"fraction": 0.0}
+        state = {"fraction": self.fraction}
         stop = threading.Event()
 
         def report(fraction):
@@ -111,7 +113,7 @@ class _Run:
         while worker.is_alive():
             worker.join(0.05)  # (gives the worker the time it needs; no fixed wait)
             fraction = state["fraction"]
-            STATE["last_fraction"] = fraction
+            STATE["last_fraction"] = self.fraction = fraction
             if self.dialog is None and clock() - self.start >= SHOW_AFTER_S:
                 try:
                     self._open()
@@ -124,6 +126,8 @@ class _Run:
                 if self.window.cancelled() and not stop.is_set():
                     STATE["cancelled"] += 1
                     stop.set()
+                    if leave:
+                        raise Cancelled()
         if "error" in state:
             raise state["error"]
         return state["value"]

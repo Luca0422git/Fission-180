@@ -13,7 +13,10 @@ shows it on the model; a click selects it (parity/selection.md). Real input, box
   D  a hold on empty space opens no list.
   E  the Select Other command (ribbon menu / search) opens the list under the pointer.
   F  inside a command: Fillet open, hold on an edge, click its row: the dialog picks it.
+  G  a quick click while the window was busy (a big mesh was drawn) is a click, no long press.
 """
+
+import time
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -239,6 +242,31 @@ def f_dialog_got_it():
     h.task_button("Cancel")
 
 
+# -- G -------------------------------------------------------------------------------------------
+def g_quick_click():
+    """The press, then the timer as it comes after the window was busy for a second and the
+    release still waits: a click, not a long press."""
+    gl, pos = h.gl_widget(), h.screen_point(TOP)
+    Gui.Selection.clearSelection()
+    h.move(pos)
+    QtTest.QTest.mousePress(gl, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, pos)
+    filt = si.selection_ui()._state["filter"]
+    h.check("G the long press is counted", filt.press is not None and filt.timer.isActive())
+    for late, what in ((0.0, "comes just as the window is free"), (1.5, "comes late again")):
+        filt.timer.stop()
+        filt.due = time.perf_counter() - late
+        filt._long_press()
+        h.check("G a timer that %s opens no list yet" % what, si.select_other_menu() is None)
+        h.check("G ... it looks again", filt.timer.isActive() and not filt.press.listed)
+    si.let_go(pos)
+
+
+def g_clicked():
+    h.check("G the release that waited was a click: the top face", len(si.selected()) == 1
+            and si.select_other_menu() is None, si.selected())
+    Gui.Selection.clearSelection()
+
+
 steps = b.box_steps("SelOther") + [
     remember_names,
     step(a_hold_top),
@@ -260,6 +288,8 @@ steps = b.box_steps("SelOther") + [
     step(f_hold_edge),
     f_pick_row,
     f_dialog_got_it,
+    g_quick_click,
+    g_clicked,
 ]
 
 h.run("selection_other", steps, paced_by="state")

@@ -18,6 +18,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, log, preview, ui_icon_path, warn
+from . import design_units
 from . import hole_common as common
 from . import thread
 from . import thread_core as core
@@ -153,7 +154,9 @@ class ThreadPanel(Panel):
             except Exception as exc:
                 warn("could not read %s: %s" % (feature.Label, exc))
         else:
-            self.options.update(ThreadPanel.remembered)
+            self.options = design_units.start_values(
+                thread.DEFAULTS, ("length", "offset"), doc, ThreadPanel.remembered
+            )
             units = design_standard(doc)
             self.options["standard"] = ThreadPanel.remembered_standard.get(units, units)
             self.options.update({"size": "", "designation": "", "thread_class": ""})
@@ -794,7 +797,7 @@ class ThreadPanel(Panel):
     def _length_dragged(self, value):
         # The arrow stops at the end of the face (the thread cannot run past it) and at a
         # tenth of a millimetre (dragged back past where the thread starts).
-        length = max(round(value, 2), MIN_LENGTH)
+        length = max(design_units.dragged(value, self.doc), MIN_LENGTH)
         room = self._room()
         if room is not None:
             length = min(length, round(room, 6))

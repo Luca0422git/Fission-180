@@ -11,10 +11,12 @@ Create a sketch of open curves and points: the paths, rails, guide curves and ri
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `plane` | `XY` \| `XZ` \| `YZ` |  |  |  |  |
-| `offset` | number or string |  | `0` |  | mm along the plane's normal (XZ: +Y, as in Fusion) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `offset` | number or string |  | `0` |  | mm along the plane's normal (XZ: +Y, as in Fusion) |
 | `face` | object |  |  |  | Instead of plane: the flat face to sketch on (one face). With plane and offset too: on that face, in the plane's axes (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `on` | string |  |  |  | Instead of plane: the id of a construction plane to sketch on |
 | `curves` (required) | array of objects |  |  | at least 1 item(s) | the curves and points |

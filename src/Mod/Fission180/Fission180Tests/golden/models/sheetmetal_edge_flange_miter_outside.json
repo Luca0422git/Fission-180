@@ -50,7 +50,7 @@
     }
   ],
   "expect": {
-    "volume": 2315.87018,
+    "volume": 2315.77122,
     "bbox": [
       0,
       0,
@@ -62,7 +62,7 @@
     "solids": 1,
     "abs_tol": 0.001,
     "source": "baseline-freecad-1.1.4",
-    "note": "measured with FreeCAD 1.1.4 since 2026-12-18, when the rule's 2-bend corner relief (Round, 4 mm, Intersection) began to be cut into the folded part as Fusion does (before it was on the flat pattern only). Checked through the flat: the part without the relief (2322.38975 mm3 folded) laid flat from its inside face is 2304.38505; the 4 mm circle(s) where the bends' centre lines cross take 3.93940 of it, leaving 2300.44565; the folded part with the relief laid flat from that face: 2300.44564. The folded volume itself is not hand-worked: the circle crosses the curved seams of the mitre. Before the relief, by hand: plate 1500 - strips 30 + 50 (cut back R = 1) + their shared 1 x 1 = 1421; each flange's section A = 3pi/4 + 9 (quarter ring r 1..2 about x' = -1, wall x' 0..1, z 2..11, x' measured out from the edge) runs along its edge to the corner's bisector less gap/2 (gap = T): length L + x' - 1/sqrt2, so volume = A (L - 1/sqrt2) + integral x' dA with integral x' dA = (7/3 - 3pi/4) + 4.5; L = 30 and 50",
+    "note": "measured with FreeCAD 1.1.4 since 2026-12-18, when the rule's 2-bend corner relief (Round, 4 mm, Intersection) began to be cut into the folded part as Fusion does (before it was on the flat pattern only). Checked through the flat: the part without the relief (2322.38975 mm3 folded) laid flat from its inside face is 2304.38505; the 4 mm circle(s) where the bends' centre lines cross take 3.93940 of it, leaving 2300.44565; the folded part with the relief laid flat from that face: 2300.44564. The folded volume itself is not hand-worked: the circle crosses the curved seams of the mitre. Before the relief, by hand: plate 1500 - strips 30 + 50 (cut back R = 1) + their shared 1 x 1 = 1421; each flange's section A = 3pi/4 + 9 (quarter ring r 1..2 about x' = -1, wall x' 0..1, z 2..11, x' measured out from the edge) runs along its edge to the corner's bisector less gap/2 (gap = T): length L + x' - 1/sqrt2, so volume = A (L - 1/sqrt2) + integral x' dA with integral x' dA = (7/3 - 3pi/4) + 4.5; L = 30 and 50 Since 2026-12-22 the relief goes on, straight, to both bends' ends (half the 1 mm gap's diagonal, 0.70711, from the start lines' corner), where the plate's corner stood as a tooth: by hand (the hull of the 4 mm circle and those two points, inside both start lines, less the relief) 0.09896 mm3 a corner, was 2315.87018.",
     "rel_tol": 1e-06
   }
 }

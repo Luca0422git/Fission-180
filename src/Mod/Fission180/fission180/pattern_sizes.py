@@ -32,6 +32,7 @@ OWN_FIELDS = {
     "Quantity2": "quantity2",
     "Distance2": "distance2",
     "Angle": "angle",
+    "StartPoint": "start_point",
 }
 
 
@@ -165,7 +166,7 @@ def formulas(feature, typed):
     out = {}
     engine = dict(feature.ExpressionEngine)
     names = None
-    for key in ("distance", "distance2", "angle", "quantity", "quantity2"):
+    for key in ("distance", "distance2", "angle", "quantity", "quantity2", "start_point"):
         prop = _property(feature, key)
         if prop is None:
             continue

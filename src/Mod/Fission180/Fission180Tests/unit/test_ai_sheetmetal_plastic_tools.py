@@ -270,6 +270,19 @@ class SheetMetalSteps(unittest.TestCase):
         self.assertEqual(step["options"], {"forming": "die"})
         golden.validate(_model(SKETCH, dict(SKETCH2, id="s2"), dict(step, id="l1")))
 
+    def test_a_tools_help_says_the_units_once(self):
+        """flange's help repeated the sentence about units at 15 arguments."""
+        for entry in catalog.TOOLS:
+            text = catalog.tool_help(entry["name"])
+            self.assertNotIn(catalog.kit.LENGTH_TEXT.strip(), text, entry["name"])
+        self.assertEqual(catalog.tool_help("flange").count("text with its unit"), 1)
+
+    def test_flange_says_what_datum_and_position_do(self):
+        args = catalog.tool("flange")["input_schema"]["properties"]
+        for key in ("datum", "position"):
+            for choice in args[key]["enum"]:
+                self.assertIn(choice + " =", args[key]["description"], key)
+
     def test_rules_are_actions(self):
         self.assertEqual(catalog.tool("sheet_metal_rule")["kind"], "action")
         self.assertEqual(catalog.tool("sheet_metal_rule")["ops"], ["sf_sheet_rule"])

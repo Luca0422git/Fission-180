@@ -1405,6 +1405,7 @@ class DrawingPanel(taskui.Panel):
 
     title = "Drawing"
     icon = "dw_base_view"
+    DESIGN_UNIT_TEXTS = False  # (a sheet has units of its own)
     last = None
 
     def __init__(self, page, transaction):
@@ -1658,6 +1659,7 @@ class CreateDrawingPanel(taskui.Panel):
 
     title = "Create Drawing"
     icon = "dw_new"
+    DESIGN_UNIT_TEXTS = False  # (sheet sizes)
     last = None
 
     def __init__(self, doc, preselect=None, storyboard=None):

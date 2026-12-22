@@ -23,6 +23,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, commands, drag_snap, hole_common, live_shapes, log, modify_bodies, pickpanel, preview
+from . import design_units
 from . import shelling
 from . import ui_icon_path, value_limits, warn
 from . import plastic  # plastic rule defaults (plastic-1)
@@ -110,7 +111,8 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
         self.editing = feature is not None
         self.picked = []  # faces the user clicked, on self.base
         self.whole = False  # the body itself is picked: it becomes hollow
-        self.options = shelling.default_options()
+        walls = ("inside", "outside")
+        self.options = design_units.start_values(shelling.default_options(), walls, doc)
         self.formulas = {"inside": "", "outside": ""}
         self.formula_errors = {}
         self.snap = None  # drag_snap.DragSnap of the arrows
@@ -528,7 +530,9 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
         found = None
         if self.snap is not None and arrow is not None:
             found = self.snap.at(arrow, distance, released)
-        value = found[0] if found is not None else max(0.01, round(distance, 2))
+        value = (
+            found[0] if found is not None else max(0.01, design_units.dragged(distance, self.doc))
+        )
         if found is not None and not released:
             self._arrow_to(what, value)
         held = self.limit_edit(what, value, "dragged")

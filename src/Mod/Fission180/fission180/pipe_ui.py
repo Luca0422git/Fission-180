@@ -19,6 +19,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, handle_look_core, log, pipe, preview, primitives, profile_pick
+from . import design_units
 from . import bodies_row_ui, extrude_bodies, handles3d, primitive_bodies, ui_icon_path
 from . import value_limits, warn
 from . import extrude_bodies_core as bodies_core
@@ -37,8 +38,7 @@ from .primitives_ui import (
 )
 from .taskui import DistanceField, Panel, ValueBoxes
 from .neon_scene_core import Live
-from .number_box import NumberBox
-from . import typed_number
+from . import curve_pick
 
 SECTION_LABELS = [("Circular", "circular"), ("Square", "square"), ("Triangular", "triangular")]
 PATH_COLOR = Live((0.12, 0.53, 0.90), "pick")
@@ -206,7 +206,9 @@ class PipePanel(Panel, value_limits.LimitedValues):
         self.body = commands.find_body() if feature is None else pipe.owner_body(feature)
         self.seeds = []
         self.path = []
-        self.options = pipe.with_defaults({})
+        self.options = design_units.start_values(
+            pipe.with_defaults({}), ("section_size", "thickness"), doc
+        )
         self.user_picked_operation = feature is not None
         self.error = ""
         self.dirty = False
@@ -266,12 +268,11 @@ class PipePanel(Panel, value_limits.LimitedValues):
         self.info.setWordWrap(True)
         self.info.setStyleSheet("color: #8cc4ff;")
         form.addRow(self.info)
-        self.distance = NumberBox()
+        # (a parameter or a formula too: "share / 2")
+        self.distance = curve_pick.RatioBox(self.options["distance"], formulas=True)
         self.distance_box = _Field(self.distance)  # where numbers typed over the view go
         self.distance.setObjectName("Fission180Pipe_distance")
-        self.distance.setDecimals(2)
-        self.distance.setRange(0.01, 1.0)
-        self.distance.setSingleStep(0.05)
+        self.distance.setMinimum(0.01)
         form.addRow("Distance", self.distance)
         self.section = combo(SECTION_LABELS, self.options["section"], "Fission180Pipe_section")
         form.addRow("Section", self.section)
@@ -306,13 +307,16 @@ class PipePanel(Panel, value_limits.LimitedValues):
         self.formula_inputs = [
             preview.FormulaInput(self, key, field) for key, field in self.formula_fields.items()
         ]
+        self.formula_inputs.append(
+            preview.FormulaInput(self, "distance", curve_pick.RatioField(self.distance))
+        )
         try:
             lines = self.message.fontMetrics().lineSpacing()
             self.message.setMinimumHeight(lines * self.MESSAGE_LINES + 4)
         except Exception:
             pass
         self.chain.toggled.connect(self._chain_toggled)
-        self.distance.valueChanged.connect(self._typed)
+        self.distance.valueChanged.connect(self._distance_changed)
         self.section.currentIndexChanged.connect(self._typed)
         self.hollow.toggled.connect(self._typed)
         self.operation.activated.connect(self._operation_picked)
@@ -346,7 +350,8 @@ class PipePanel(Panel, value_limits.LimitedValues):
     def _collect(self):
         o = self.options
         o["chain"] = self.chain.isChecked()
-        o["distance"] = self.distance.value()
+        if not o.get("expressions", {}).get("distance"):  # (the box rounds a formula's value)
+            o["distance"] = self.distance.value()
         o["section"] = self.section.currentData()
         o["section_size"] = self._size_of("section_size", self.size)
         o["hollow"] = self.hollow.isChecked()
@@ -432,7 +437,11 @@ class PipePanel(Panel, value_limits.LimitedValues):
             self.thickness_set = True
         self._quiet = True
         try:
-            self.formula_fields[key].set_value(value)
+            if key == "distance":
+                self.options["distance"] = float(value)
+                self.distance.setValue(float(value))
+            else:
+                self.formula_fields[key].set_value(value)
         finally:
             self._quiet = False
         self.show_formulas()
@@ -449,7 +458,11 @@ class PipePanel(Panel, value_limits.LimitedValues):
         self.message.setText("⚠ " + text)
 
     def show_formulas(self):
-        names = {"section_size": "Section Size", "thickness": "Section Thickness"}
+        names = {
+            "section_size": "Section Size",
+            "thickness": "Section Thickness",
+            "distance": "Distance",
+        }
         rows = [
             "%s = %s" % (names.get(k, k), v)
             for k, v in sorted(self.options.get("expressions", {}).items())
@@ -667,13 +680,13 @@ class PipePanel(Panel, value_limits.LimitedValues):
             self.size_set = True
             try:
                 length = pipe.path_length(self.path)
-                size = primitives.nice(max(length / 20.0, 0.1))
+                size = design_units.nice(max(length / 20.0, 0.1), self.doc)
                 self.options["section_size"] = size
                 self._quiet = True
                 try:
                     self.size.set_value(size)
                     if not self.thickness_set:
-                        self.options["thickness"] = primitives.nice(size / 10.0)
+                        self.options["thickness"] = design_units.nice(size / 10.0, self.doc)
                         self.thickness.set_value(self.options["thickness"])
                 finally:
                     self._quiet = False
@@ -965,13 +978,11 @@ class PipePanel(Panel, value_limits.LimitedValues):
         """A distance (0..1 along the path) typed in the box next to the ball."""
         if self._closed:
             return
-        try:
-            value = typed_number.plain(text)
-        except ValueError:
-            self.message.setText("⚠ Type a number between 0 and 1 (how far along the path).")
-            return
         self._last_handle = "distance"
-        self.distance.setValue(max(0.01, min(1.0, value)))
+        for formula in self.formula_inputs:
+            if formula.key == "distance":
+                formula.take(text)
+                return
 
     def _box_size(self, text):
         if self._closed:
@@ -983,9 +994,20 @@ class PipePanel(Panel, value_limits.LimitedValues):
                 return
 
     @safe
+    def _distance_changed(self, _value):
+        """A number typed, or the box's arrows: no formula any more."""
+        if self._quiet or self._closed:
+            return
+        if self.options.get("expressions", {}).pop("distance", None) is not None:
+            self.show_formulas()
+        self._typed()
+
+    @safe
     def _distance_dragged(self, value):
         self._last_handle = "distance"
         value = max(0.01, min(1.0, round(value, 2)))
+        if self.options.get("expressions", {}).pop("distance", None) is not None:
+            self.show_formulas()
         self._quiet = True
         try:
             self.distance.setValue(value)

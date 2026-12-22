@@ -88,12 +88,12 @@ def front_extent(obj):
 
 def facing_all(p, indices):
     """True when every face of `indices` faces the camera."""
-    state = p.work()[0]
+    near = p.work()
     from fission180 import mesh_core as core
 
     d = tuple(look())
     for i in indices:
-        n = core.facet_normal(state.points, state.facets[i])
+        n = core.facet_normal(near.points, near.faces[i])
         if core.dot(n, d) >= 0:
             return False
     return True

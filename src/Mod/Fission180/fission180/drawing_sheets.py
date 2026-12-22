@@ -14,6 +14,7 @@ is each sheet's own (its first base view).
 
 import os
 
+import FreeCAD as App
 
 from . import drawing, drawing_settings
 from . import log, warn
@@ -432,6 +433,10 @@ def export_pdf(page, path, which="all"):
 
     pages = sheets(page) if which == "all" else [page]
     caught_up(pages)
+    if not App.GuiUp:  # (TechDraw prints from its window only)
+        from . import drawing_pdf_plain
+
+        return drawing_pdf_plain.export(pages, path)
     return drawing_pdf_export.export(pages, path)
 
 

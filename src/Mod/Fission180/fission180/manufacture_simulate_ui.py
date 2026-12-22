@@ -224,7 +224,7 @@ class Player(FocusBack, QtWidgets.QDialog):
             first = play.collisions[0]
             lines.append(
                 "%d rapid move%s went into the stock (a crash on a machine). First: %s, toolpath "
-                "line %s, %s mm deep at (%s)."
+                "line %s, %s mm deep at (%s) mm."
                 % (
                     len(play.collisions),
                     "" if len(play.collisions) == 1 else "s",
@@ -239,7 +239,7 @@ class Player(FocusBack, QtWidgets.QDialog):
             first = hits[0]
             lines.append(
                 "The tool's %s went into the stock %d time%s (only the flutes cut: a crash on a "
-                "machine). First: %s, toolpath line %s, %s mm deep at (%s). Use a longer tool, "
+                "machine). First: %s, toolpath line %s, %s mm deep at (%s) mm. Use a longer tool, "
                 "Multiple Depths, or a holder that stays above the stock."
                 % (
                     first["part"],

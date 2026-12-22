@@ -233,6 +233,13 @@ EOF3
     FISSION180_FREECAD="${FREECAD_DIR}" timeout 900 python3 "${REPO}/tools/fission180/ai_try.py" \
         prove --in "${OUT}/ai-try" > "${OUT}/ai-try.log" 2>&1 || FAILED+=("AI tasks")
     grep -aoE "\[Fission 180\] ai_try (FAIL|prove).*" "${OUT}/ai-try.log"
+    # AI calls that hang, are stopped or break the program, through the same server
+    # (Fission180Tests/headless/hang_check.py; in the window: the scenario ai_call_hangs)
+    echo "== [Fission 180] AI calls that hang (MCP, headless)"
+    FISSION180_FREECAD="${FREECAD_DIR}" FISSION180_CLI_PROFILE="${PROFILE}" timeout 600 python3 \
+        "${MODULE}/Fission180Tests/headless/hang_check.py" \
+        > "${OUT}/hang.log" 2>&1 || FAILED+=("AI calls that hang")
+    grep -aoE "\[Fission 180\] hang (FAIL|summary).*" "${OUT}/hang.log"
     # --- at-tools (beta 3): Auto Timeline, parts without a timeline rebuilt only through the
     # AI tools, in-process and through the real MCP server (Fission180Tests/headless/rebuild_e2e.py)
     echo "== [Fission 180] Auto Timeline end to end (headless)"

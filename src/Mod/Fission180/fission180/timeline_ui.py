@@ -20,7 +20,7 @@ timeline_ops.py, the layout logic by timeline_core.py."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import _remember, components, doc_epoch, hidden_helpers, opened_look
+from . import _remember, components, deleted_need, doc_epoch, hidden_helpers, opened_look
 from . import picks, plane_resize, plane_size
 from . import timeline_core as core, undo_fast
 from . import timeline_ops as ops
@@ -1698,7 +1698,8 @@ class TimelineWidget(QtWidgets.QWidget):
         if doc is None or not names or not _ready():
             return
         Gui.Selection.clearSelection()
-        ops.delete(doc, names)
+        with deleted_need.watch(doc):
+            ops.delete(doc, names)
         self._selected = []
         self.refresh(force=True)
 

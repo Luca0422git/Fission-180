@@ -223,6 +223,81 @@ class TrueType:
                 break
         return found
 
+    def outline(self, gid, steps=4, deep=0):
+        """The glyph's outlines as closed polygons in font units, its curves in `steps` pieces:
+        for a picture of a text (ai/drawing_picture.py)."""
+        if not hasattr(self, "_places"):
+            self._places = self._offsets()
+        if not 0 <= gid < self.num_glyphs or deep > 5:
+            return []
+        data = self.table("glyf")[self._places[gid] : self._places[gid + 1]]
+        if len(data) < 10:
+            return []
+        if _i16(data, 0) < 0:
+            return self._joined(data, steps, deep)
+        ends = [_u16(data, 10 + 2 * i) for i in range(_i16(data, 0))]
+        at = 10 + 2 * len(ends)
+        at += 2 + _u16(data, at)
+        flags = []
+        while len(flags) <= ends[-1]:
+            flag = data[at]
+            at += 1
+            flags.append(flag)
+            if flag & 8:
+                flags += [flag] * data[at]
+                at += 1
+        both = []
+        for short, same in ((2, 16), (4, 32)):
+            value, row = 0, []
+            for flag in flags[: ends[-1] + 1]:
+                if flag & short:
+                    value += data[at] if flag & same else -data[at]
+                    at += 1
+                elif not flag & same:
+                    value += _i16(data, at)
+                    at += 2
+                row.append(value)
+            both.append(row)
+        found, start = [], 0
+        for end in ends:
+            points = [
+                (both[0][i], both[1][i], bool(flags[i] & 1)) for i in range(start, end + 1)
+            ]
+            start = end + 1
+            if len(points) > 2:
+                found.append(_flattened(points, steps))
+        return found
+
+    def _joined(self, data, steps, deep):
+        """The outlines of a glyph made of others (an accented letter)."""
+        at, found = 10, []
+        while at + 4 <= len(data):
+            flags, gid = _u16(data, at), _u16(data, at + 2)
+            at += 4
+            if flags & 1:
+                dx, dy = _i16(data, at), _i16(data, at + 2)
+                at += 4
+            else:
+                dx, dy = struct.unpack(">bb", data[at : at + 2])
+                at += 2
+            a, b, c, d = 1.0, 0.0, 0.0, 1.0
+            if flags & 0x0008:
+                a = d = _i16(data, at) / 16384.0
+                at += 2
+            elif flags & 0x0040:
+                a, d = _i16(data, at) / 16384.0, _i16(data, at + 2) / 16384.0
+                at += 4
+            elif flags & 0x0080:
+                a, b, c, d = (_i16(data, at + 2 * i) / 16384.0 for i in range(4))
+                at += 8
+            if not flags & 2:
+                dx = dy = 0  # (placed by matching points: not used by the lettering fonts)
+            for outline in self.outline(gid, steps, deep + 1):
+                found.append([(a * x + c * y + dx, b * x + d * y + dy) for x, y in outline])
+            if not flags & 0x0020:
+                break
+        return found
+
     def check_licence(self):
         """FontRefused when the font's licence (OS/2 fsType) forbids embedding it."""
         if self.fs_type & 0x000F == 0x0002:
@@ -278,6 +353,35 @@ class TrueType:
             if tag in self.tables:
                 tables[tag] = self.table(tag)
         return _assemble(tables)
+
+
+def _flattened(points, steps):
+    """A TrueType outline [(x, y, on the curve)] as a polygon: between two points off the curve
+    lies one on it, halfway."""
+    full = []
+    for i, point in enumerate(points):
+        after = points[(i + 1) % len(points)]
+        full.append(point)
+        if not point[2] and not after[2]:
+            full.append(((point[0] + after[0]) / 2.0, (point[1] + after[1]) / 2.0, True))
+    first = next(i for i, p in enumerate(full) if p[2])
+    full = full[first:] + full[:first] + [full[first]]
+    out, i = [full[0][:2]], 1
+    while i < len(full):
+        if full[i][2]:
+            out.append(full[i][:2])
+            i += 1
+            continue
+        a, b, c = out[-1], full[i], full[i + 1]
+        for k in range(1, steps + 1):
+            t = k / float(steps)
+            out.append(
+                tuple(
+                    (1 - t) ** 2 * a[j] + 2 * t * (1 - t) * b[j] + t * t * c[j] for j in (0, 1)
+                )
+            )
+        i += 2
+    return out
 
 
 def _assemble(tables):

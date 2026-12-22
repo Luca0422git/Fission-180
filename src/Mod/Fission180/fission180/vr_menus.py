@@ -1246,7 +1246,8 @@ class MenuUI:
                 entries, current = tabs_widget.entries()
             else:
                 bar = doc_tabs.mdi_tabs()
-                entries = [(doc_tabs._clean(bar.tabText(i)), bar.tabIcon(i)) for i in range(bar.count())] if bar else []
+                names = doc_tabs.shown_names([bar.tabText(i) for i in range(bar.count())]) if bar else []
+                entries = [(name, bar.tabIcon(i)) for i, name in enumerate(names)]
                 current = bar.currentIndex() if bar else -1
             self.doc_tabs = list(range(len(entries)))
             if LEAVE_OUT is not None:  # (the Quest: only the tabs VR can show, the designs' 3D views)
@@ -2152,11 +2153,12 @@ def _shown_tabs(texts):
     """The Quest: the tab indices (of the tab bar's `texts`) VR can show, the designs' 3D views.
     Home and a drawing sheet are tabs too, but VR shows only a design (an empty world for them):
     a tab whose title is one of those windows' is left out (compared without the "changed" mark:
-    the tab shows "*" where the window's title has "[*]")."""
+    the tab shows "*" where the window's title has "[*]", and without FreeCAD's window number,
+    which a tab leaves out)."""
     from . import doc_tabs
 
     def plain(title):
-        return doc_tabs._clean(title).rstrip("*").strip()
+        return doc_tabs.shown_names([title])[0].rstrip("*").strip()
 
     area = doc_tabs._area()
     unseen = set()

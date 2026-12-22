@@ -48,9 +48,11 @@ _SPIN = re.compile(r"^\s*(?:N\d+\s+)?M0?[34]\b")
 # -- one operation's toolpath (FreeCAD's units, before posting) ----------------------------------
 def start_high(gcode):
     """A toolpath that goes sideways to its beginning at the Clearance Height (the height of its
-    first rapid move) and only there down to the Retract Height."""
+    first rapid move) and only there down to the Retract Height. (FreeCAD's 3D Contour goes down
+    to the Feed Height and up again before that, wherever the tool is: into the stock when that
+    height is inside it.)"""
     lines = str(gcode).splitlines()
-    high = low = None
+    high = low = top = None  # (top: the line that goes the highest)
     downs = []
     for i, raw in enumerate(lines):
         found = list(core.iter_gcode(raw))
@@ -63,19 +65,20 @@ def start_high(gcode):
             return gcode
         if "X" in params or "Y" in params:
             at = params.get("Z", low)
-            if high is None or at is None or at > high - 1e-6:
+            if high is None or at is None:
                 return gcode
-            aside = "G0 " + " ".join("%s%.6f" % (a, params[a]) for a in "XY" if a in params)
             before = [line for k, line in enumerate(lines[:i]) if k not in downs]
+            if at > high - 1e-6:
+                return "\n".join(before + lines[i:]) if downs else gcode
+            aside = "G0 " + " ".join("%s%.6f" % (a, params[a]) for a in "XY" if a in params)
             return "\n".join(before + [aside, "G0 Z%.6f" % at] + lines[i + 1 :])
         if "Z" in params:
-            if high is None:
-                high = low = params["Z"]
+            low = params["Z"]
+            if high is None or low > high:
+                downs += [] if high is None else [top]
+                high, top = low, i
             else:
-                low = params["Z"]
                 downs.append(i)
-                if low > high:
-                    return gcode
     return gcode
 
 

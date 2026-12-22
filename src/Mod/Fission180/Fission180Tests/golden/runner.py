@@ -18,6 +18,7 @@ Models with an "upstream_bug" field hit a bug in stock FreeCAD that Fission 180
 fixes in its fork. Run against stock FreeCAD they behave like "xfail"; run in
 a Fission 180 build they must pass like any other model.
 """
+
 import glob
 import json
 import os
@@ -107,7 +108,71 @@ def is_fission180_build():
     return os.path.isdir(os.path.join(App.getHomePath(), "Mod", "Fission180"))
 
 
-def run_model(model, fission180_build=False):
+def sizes(doc):
+    """{name: measure()} of every body, surface and flat pattern of a design."""
+    found = {}
+    for obj in doc.Objects:
+        shape = getattr(obj, "Shape", None)
+        kind = obj.TypeId == "PartDesign::Body" or not obj.getParentGeoFeatureGroup()
+        if kind and shape is not None and not shape.isNull() and shape.Faces:
+            found[obj.Name] = measure(shape)
+    return found
+
+
+def there_and_back(builder):
+    """An inch design saved, opened again, switched to millimetres and back, everything rebuilt
+    each time: what moved, as sentences."""
+    from fission180 import design_units
+
+    problems = []
+    before = sizes(builder.doc)
+    builder.op_reopen({})
+    for what, schema in (("reopened", None), ("in mm", 0), ("back in inches", INCH_SCHEMA)):
+        if schema is not None:
+            design_units.set_units(builder.doc, schema)
+        for obj in builder.doc.Objects:
+            obj.touch()
+        builder.doc.recompute(None, True)
+        now = sizes(builder.doc)
+        for name, expect in before.items():
+            if name not in now:
+                problems.append("%s: %s is gone" % (what, name))
+                continue
+            for problem in compare(expect, now[name]):
+                problems.append("%s: %s: %s" % (what, name, problem))
+    return problems
+
+
+INCH_SCHEMA = 3
+# models that name a rule after its thickness in mm ("Converted 1 mm": "0.039 in" there)
+MM_NAMES = ("sm_flat_moved_body",)
+
+
+def covering(models, by="keys"):
+    """Few of the models that have, together, every step kind ("ops"), or every step kind with
+    every one of its settings ("keys"): the smallest ones first."""
+
+    def has(model):
+        found = set()
+        for step in model["steps"]:
+            found.add((step["op"], ""))
+            if by == "keys":
+                found.update((step["op"], key) for key in step)
+        return found
+
+    pool = [(model, has(model), 1.0 + 0.2 * len(model["steps"])) for model in models]
+    left = set().union(*(found for _model, found, _cost in pool)) if pool else set()
+    chosen = []
+    while left:
+        model, found, _cost = max(pool, key=lambda row: len(row[1] & left) / row[2])
+        chosen.append(model)
+        left -= found
+    return chosen
+
+
+def run_model(model, fission180_build=False, inch=False):
+    """inch: built in a design in inches (the steps' numbers are millimetres either way), then
+    there_and_back: the same part, and nothing moves."""
     import FreeCAD as App
 
     from .builder import Builder
@@ -122,6 +187,17 @@ def run_model(model, fission180_build=False):
     }
     doc = App.newDocument("golden_" + model["id"])
     names = [doc.Name]  # a "reopen" step opens the saved file as another document
+    if inch:
+        from fission180 import design_units, plastic, plastic_core, sheetmetal
+
+        ops = [step["op"] for step in model["steps"]]
+        # (the rules made in mm: an inch design starts with the ones in inches, 0.06 in steel)
+        if any(op.startswith(("sf_sm", "sf_flange", "sf_flat", "sf_sheet")) for op in ops):
+            sheetmetal.rules_object(doc, create=True)
+        plastics = ("sf_plastic", "sf_boss", "sf_lip", "sf_rest", "sf_snap")
+        if any(op.startswith(plastics) for op in ops):
+            plastic.assign_rule(doc, plastic_core.DEFAULT_RULE)
+        design_units.set_units(doc, INCH_SCHEMA)
     start = time.time()
     builder = None
     try:
@@ -144,6 +220,8 @@ def run_model(model, fission180_build=False):
         got = measure(builder.shape(), model["expect"])
         result["measured"] = got
         result["problems"].extend(compare(model["expect"], got))
+        if inch and not result["problems"]:
+            result["problems"].extend(there_and_back(builder))
         result["status"] = "pass" if not result["problems"] else "fail"
     except Exception as exc:
         result["problems"].append("%s: %s" % (type(exc).__name__, exc))
@@ -233,8 +311,15 @@ def main():
             }
         )
         models = []
+    # FISSION180_GOLDEN_INCH=ops / keys / all: in designs in inches, saved, opened again, in mm
+    # and back (there_and_back); ops and keys: a few models that cover them all
+    inch = os.environ.get("FISSION180_GOLDEN_INCH", "")
+    if inch:
+        models = [model for model in models if model["id"] not in MM_NAMES]
+    if inch in ("ops", "keys"):
+        models = covering(models, inch)
     for model in models:
-        result = run_model(model, fission180_build)
+        result = run_model(model, fission180_build, bool(inch))
         report["results"].append(result)
         App.Console.PrintMessage(
             "[Fission 180] golden %-6s %s %s\n"

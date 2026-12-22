@@ -292,7 +292,6 @@ class ViewProviderDesignAdvice:
 
 # -- the dialog ---------------------------------------------------------------------------------
 class DesignAdvicePanel(Panel):
-    DESIGN_UNIT_TEXTS = True  # (its messages give lengths in mm: shown in the design's units)
     title = "Design Advice"
     icon = "pl_design_advice"
     last = None

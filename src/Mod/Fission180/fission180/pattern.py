@@ -706,11 +706,7 @@ def check(kind, options):
         if int(options["quantity"]) < 1:
             raise PatternError("The quantity must be at least 1.")
         core.check_distance(options["quantity"], options["distance"])
-        start = options.get("start_point")
-        if start is not None and not (-1e-9 <= float(start) <= 1.0 + 1e-9):
-            raise PatternError(
-                "The start point is a share of the path: 0 (its start) to 1 (its end)."
-            )
+        _check_start(options.get("start_point"))
     else:
         raise PatternError("Unknown pattern %r." % kind)
     if options.get("compute", "optimized") not in ("optimized", "identical", "adjust"):
@@ -1707,7 +1703,12 @@ def _update_engine(obj, kind, options):
     _enum_set(obj, "Orientation", options["orientation"])
     _enum_set(obj, "ComputeOption", options.get("compute", "optimized"))
     start = options.get("start_point")
+    formula = _formula(options, "start_point", obj.Document) if kind == "path" else ""
+    if not formula:
+        _expr(obj, "StartPoint", "")  # (first: a bound one puts its old value back)
     _set(obj, "StartPoint", -1.0 if start is None else float(start))
+    if formula:
+        _expr(obj, "StartPoint", formula)
     tolerance = float(options.get("stitch_tolerance", 1.0) or 1.0)
     if (
         "StitchTolerance" in obj.PropertiesList
@@ -1765,7 +1766,9 @@ def read_engine(obj):
     options["orientation"] = _enum_get(obj, "Orientation")
     options["compute"] = _enum_get(obj, "ComputeOption")
     start = float(getattr(obj, "StartPoint", -1.0))
-    options["start_point"] = start if start >= 0.0 else None
+    # (a formula that gives less than 0 is refused in words, not "nearest the objects")
+    bound = "StartPoint" in dict(obj.ExpressionEngine)
+    options["start_point"] = start if start >= 0.0 or bound else None
     for prop, key in (
         ("Direction", "direction"),
         ("Direction2", "direction2"),
@@ -2391,8 +2394,14 @@ def _length_between(edge, a, b):
         return abs(b - a)
 
 
+def _check_start(start):
+    if start is not None and not (-1e-9 <= float(start) <= 1.0 + 1e-9):
+        raise PatternError("The start point is a share of the path: 0 (its start) to 1 (its end).")
+
+
 def path_placements(options, tools, center=None):
     path = _Path(option_path(options))
+    _check_start(options.get("start_point"))  # (a parameter may drive it)
     if options.get("start_point") is not None:
         start = float(options["start_point"]) * path.total
     else:

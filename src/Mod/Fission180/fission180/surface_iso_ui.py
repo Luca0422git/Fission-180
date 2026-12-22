@@ -7,12 +7,13 @@ spread evenly), OK and Cancel. Enter is OK, Esc is Cancel; a click on another fa
 curves there. OK keeps them in the sketch (surface_iso.IsoparametricCurves, one undo step).
 """
 
+from . import design_units, length_spin
 from . import log, sketch_draw as draw, sketch_panel_buttons, surface_iso, theme, warn
 from . import transactions
 from . import surface_core as core
 from .compat import QtCore, QtWidgets
 from .neon_scene_core import Live
-from .number_box import NumberBox, WholeBox
+from .number_box import WholeBox
 
 PURPLE = Live((0.75, 0.52, 0.99), "rail")
 
@@ -95,7 +96,9 @@ class IsoparametricCurve(draw.DrawTool):
         self.face = (obj, sub)
         try:
             face = obj.Shape.getElement(sub)
-            self.distance = round(surface_iso.distance_of_point(face, self.direction, point), 3)
+            self.distance = design_units.dragged(
+                surface_iso.distance_of_point(face, self.direction, point)
+            )
         except Exception as exc:
             warn("Isoparametric Curve: %s" % exc)
         self.refresh()
@@ -194,11 +197,9 @@ class IsoBox(theme.OwnBackground, QtWidgets.QFrame):
         self.mode.addItems(list(surface_iso.MODES))
         self.mode.currentTextChanged.connect(lambda t: self._set("mode", t))
         layout.addRow("Type", self.mode)
-        self.distance = NumberBox()
+        self.distance = length_spin.LengthSpin()
         self.distance.setObjectName("Fission180IsoDistance")
         self.distance.setRange(0.0, 1e6)
-        self.distance.setDecimals(3)
-        self.distance.setSuffix(" mm")
         self.distance.valueChanged.connect(lambda v: self._set("distance", float(v)))
         self.distance_caption = QtWidgets.QLabel("Distance")
         layout.addRow(self.distance_caption, self.distance)

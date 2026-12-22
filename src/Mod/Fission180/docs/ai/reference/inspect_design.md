@@ -6,7 +6,7 @@ Fusion: BROWSER + TIMELINE + Properties (everything at once). Category: Inspect 
 
 ## What it does
 
-Read the whole design as numbers, to check work before trusting a picture: every body (valid solid or not, volume mm3, area mm2, bounding box and size mm, centre of mass, number of solids, faces, edges and corners, material and mass, shown or hidden); every timeline step in order (id, name, kind, body, done or rolled back, suppressed, status and the error message when it failed, its main values; detail full adds every option as get_step shows them); user parameters; components and joints; construction geometry; sketches (closed areas, fully constrained); drawings; and what is selected in Fission 180 (window only). The answer has a snapshot id: diff_design since it shows what changed later. bodies: only these (step ids). The summary leaves out what is as usual (a body that is shown and closed, a step that is done and ok); a big design answers its first 30 bodies and 60 steps, and says how to get the others.
+Read the whole design as numbers, to check work before trusting a picture: every body (valid solid or not, volume mm3, area mm2, bounding box and size mm, centre of mass, number of solids, faces, edges and corners, material and mass, shown or hidden); every timeline step in order (id, name, kind, body, done or rolled back, suppressed, status and the error message when it failed, its main values; detail full adds every option as get_step shows them); user parameters; components and joints; construction geometry; sketches (closed areas, fully constrained); drawings; and what is selected in Fission 180 (window only). The answer has a snapshot id: diff_design since it shows what changed later. bodies: only these (step ids). The summary leaves out what is as usual (a body of one valid, closed solid, shown; a step that is done and ok; a name or kind its id says) and what physical_properties tells (area, centre of mass); a big design answers its first 30 bodies and 60 steps, and says how to get the others.
 
 ## Arguments
 
@@ -54,13 +54,12 @@ Example: 1 body, 4 steps. Snapshot S1.
 "file":null,
 "units":"mm, mm2, mm3, g, degrees",
 "active_body":"Body",
-"bodies":[
-{"id":"Body","label":"Body1","solids":1,"faces":7,"edges":14,"solid":true,"volume_mm3":23497.3452,"area_mm2":6950.7964,"bbox_mm":{"min":[0,0,0],"max":[60,40,10],"size":[60,40,10]},"valid":true,"center_of_mass_mm":[30,20,5],"tip":"Hole1","material":"Steel (default)","mass_g":185.629}],
+"bodies":[{"id":"Body","label":"Body1","faces":7,"edges":14,"volume_mm3":23497.3452,"bbox_mm":{"min":[0,0,0],"max":[60,40,10],"size":[60,40,10]},"tip":"Hole1","material":"Steel (default)","mass_g":185.629}],
 "timeline":[
-{"id":"Sketch1","name":"Sketch 1","kind":"sketch","body":"Body","values":{"base.width":60,"base.height":40,"base.x":0,"base.y":0}},
-{"id":"Extrude1","name":"Extrude 1","kind":"extrude","body":"Body","values":{"Distance":10,"Taper":0},"where":"x 0 to 60, y 0 to 40, z 0 to 10"},
-{"id":"Sketch2","name":"Sketch 2","kind":"sketch","body":"Body","values":{"g0.diameter":8,"g0.x":30,"g0.y":20},"where":"fixed 10 mm off XY (edit_step offset moves it)"},
-{"id":"Hole1","name":"Hole 1","kind":"hole","body":"Body","values":{"Diameter":8},"where":"8 across at x 30, y 20, z 0 to 10"}],
+{"id":"Sketch1","body":"Body","values":"base.width 60; base.height 40"},
+{"id":"Extrude1","body":"Body","values":"Distance 10","where":"x 0 to 60, y 0 to 40, z 0 to 10"},
+{"id":"Sketch2","body":"Body","values":"g0.diameter 8; g0.x 30; g0.y 20","where":"fixed 10 mm off XY (edit_step offset moves it)"},
+{"id":"Hole1","body":"Body","values":"Diameter 8","where":"8 across at x 30, y 20, z 0 to 10"}],
 "history_marker":{"after_step":"Hole1","slot":4,"at_end":true},
 "parameters":[],
 "sketches":[{"id":"Sketch1","label":"Sketch1","curves":4,"closed_areas":1,"fully_constrained":true},{"id":"Sketch2","label":"Sketch2","curves":1,"closed_areas":1,"fully_constrained":true}],
