@@ -168,7 +168,7 @@ def _open_mesh(path):
     try:
         from . import insert_ui
 
-        insert_ui.report_mesh_import(path, mesh, unit)
+        insert_ui.report_mesh_import(path, mesh, unit, obj)
     except Exception as exc:
         warn("import report: %s" % exc)
     return doc

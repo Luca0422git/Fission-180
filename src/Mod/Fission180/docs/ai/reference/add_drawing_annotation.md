@@ -67,7 +67,7 @@ The call:
 The answer:
 
 ```text
-Done: text 'Text' on Example Drawing at [20, 40].
+Done: text 'Text' on Example Drawing at [49.5625, 40].
 ```
 
 ## More argument examples

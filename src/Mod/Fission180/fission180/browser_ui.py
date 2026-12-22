@@ -19,7 +19,7 @@ import FreeCADGui as Gui
 
 from . import body_visibility
 from . import transactions
-from . import _remember, browser_core as core
+from . import _remember, browser_core as core, direct_features_ui
 from . import commands, components, doc_epoch, hover_ghost, selectable, theme
 from . import timeline_ops as ops
 from . import log, neon_shell_paint as neon_paint, ui_icon, warn
@@ -370,11 +370,20 @@ def _is_surface_body(body):
         return False
 
 
-def _grounded_names(doc):
+def _held_names(doc):
+    """(names of the components grounded to their parent, names of the pinned ones)."""
+    grounded, pinned = set(), set()
     try:
-        return {g.ObjectToGround.Name for g in _joints().grounds(doc) if g.ObjectToGround}
+        joints = _joints()
+        for ground in joints.grounds(doc):
+            part = ground.ObjectToGround
+            if part is not None and joints.is_grounded_to_parent(part):
+                grounded.add(part.Name)
+            if part is not None and joints.is_pinned(part):
+                pinned.add(part.Name)
     except Exception:
-        return set()
+        pass
+    return grounded, pinned
 
 
 def _joint_row(row, obj):
@@ -387,6 +396,11 @@ def _joint_row(row, obj):
         if kind in ("Joint", "AsBuiltJoint"):
             row["joint_type"] = joints.fusion_type(obj)
             row["describe"] = joints.describe(obj)
+            row["locked"] = joints.is_locked(obj)
+        elif kind == "Tangent":
+            from . import tangent
+
+            row["describe"] = tangent.describe(obj)
         if ops.is_suppressed(obj):
             row["suppressed"] = True
         else:
@@ -502,7 +516,7 @@ def _selection_set_row(row, obj):
 def _objects(doc):
     rows = []
     used_up = _used_up_bodies(doc)
-    grounded = _grounded_names(doc)
+    grounded, pinned = _held_names(doc)
     marker_hidden = _marker_hidden(doc)
     origins = _origin_index(doc)  # (vex: each Origin looked at once, not per plane)
     try:
@@ -545,6 +559,7 @@ def _objects(doc):
                 # carries its parent component, like any other member.
                 "component": container.Name if container is not None else None,
                 "grounded": obj.Name in grounded,
+                "pinned": obj.Name in pinned,
             }
             if obj.TypeId in SELECTABLE_TYPES:  # Selectable/Unselectable (selectable.py)
                 row["selectable"] = selectable.get(obj)
@@ -575,6 +590,10 @@ def _objects(doc):
                     row["empty"] = True  # a half or part its step does not make now (mesh.py)
             if obj.TypeId in core.BODY_TYPES and _empty_body(obj):
                 row["empty"] = True  # nothing solid yet: no row (Fusion, browser_core)
+            if obj.TypeId in core.BODY_TYPES:
+                features = direct_features_ui.rows(obj)  # (a design without history)
+                if features:
+                    row["features"] = features
             if obj.TypeId in core.BODY_TYPES and _is_surface_body(obj):
                 row["surface"] = True  # the surface icon (surface.py)
             if obj.TypeId in core.BODY_TYPES and getattr(obj, "Fission180SheetMetalRule", ""):
@@ -621,9 +640,27 @@ def _in_place_copy(body):
         base = body.BaseFeature
         if base is None or getattr(base, "Fission180Type", "") != "LinkedCopy":
             return False
-        from . import design_insert
+        return _in_an_edited(body.getParentGeoFeatureGroup())
+    except Exception:
+        return False
 
-        return design_insert.in_place(body.getParentGeoFeatureGroup())
+
+def _in_an_edited(holder):
+    """`holder` is a component edited in place, or a row inside one that shows a component of
+    its design (hidden with the copies in it: what is edited has its own row)."""
+    from . import design_insert
+
+    while design_insert.is_linked_row(holder):
+        holder = holder.getParentGeoFeatureGroup()
+    return holder is not None and design_insert.in_place(holder)
+
+
+def _in_place_row(part):
+    """A row of an inserted design's components while that design is edited in place."""
+    try:
+        if "Fission180LinkedOf" not in part.PropertiesList:
+            return False
+        return _in_an_edited(part)
     except Exception:
         return False
 
@@ -640,6 +677,8 @@ def _never_a_row(obj, origins=None):
         return True
     if tid == "PartDesign::Body" and _in_place_copy(obj):
         return True  # (the copy a component edited in place shows otherwise: hidden)
+    if tid == "App::Part" and _in_place_row(obj):
+        return True
     if tid in ("PartDesign::Plane", "Part::Part2DObjectPython"):
         # (wave 7) a hidden reference to another component's face or plane: what a sketch
         # of the active component hangs on (components.REF_ROLE)
@@ -962,25 +1001,6 @@ def _look(node):
         Gui.runCommand(node["object"])
 
 
-def _toggle_lock(joint):
-    from . import joint_lock
-
-    if joint_lock.toggle(joint):
-        _joint_refresh()
-
-
-def _joint_refresh():
-    found = widget()
-    if found is not None:
-        found.refresh(force=True)
-
-
-def _is_locked(joint):
-    from . import joint_lock
-
-    return joint is not None and joint_lock.is_locked(joint)
-
-
 def _sketch_show(name, sketch):
     from . import sketch_show
 
@@ -1011,6 +1031,12 @@ def _open_drawing(page):
     from . import drawing_ui
 
     drawing_ui.open_drawing(page)
+
+
+def _drawing_settings(page):
+    from . import drawing_sheets_ui
+
+    drawing_sheets_ui.document_settings(page)
 
 
 def _delete_drawings(doc, names):
@@ -2131,6 +2157,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                         else:
                             Gui.Selection.addSelection(self._doc.Name, obj.Name)
                     continue
+                if node["kind"] == "direct_feature":
+                    if self._object(node) is not None:
+                        direct_features_ui.select(self._object(node), node["feature"])
+                    continue
                 if node["kind"] == "drawing":
                     # (not in the 3D view; FreeCAD would bring the drawing's tab to the
                     # front when it is selected, even for a right-click > Delete)
@@ -2427,6 +2457,9 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                     _later(self._rename_key, node["key"])
                 else:
                     self._activate(obj)
+            elif node["kind"] == "direct_feature":
+                if obj is not None and node["editable"]:
+                    _later(direct_features_ui.edit, obj, node["feature"])
             elif node["kind"] == "component" and obj is not None:
                 self.activate_component(obj)
             elif node["kind"] == "document" and self._doc is not None:
@@ -2445,6 +2478,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                     "canvas",
                     "decal",
                     "flat_pattern",
+                    "sketch_curves",  # (its sketch opens, Intersection Curves with their panel)
                 )
                 and obj is not None
             ):
@@ -2518,6 +2552,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         return super().event(event)
 
     RENAMABLE = (
+        "direct_feature",
         "body",
         "component",
         "sketch",
@@ -2532,12 +2567,14 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         "joint",
         "rigid_group",
         "motion_link",
+        "tangent",
         "contact_set",
         "motion_study",
         "flat_pattern",
         "selection_set",
     )
     OBJECT_KINDS = (
+        "direct_feature",
         "body",
         "component",
         "sketch",
@@ -2551,6 +2588,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         "joint_origin",
         "drawing",
         "motion_link",
+        "tangent",
         "contact_set",
         "motion_study",
         "flat_pattern",
@@ -2588,6 +2626,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 self._doc.Label = text
             elif node["kind"] == "saved_view":
                 self._rename_view(node["object"], text)
+            elif node["kind"] == "direct_feature":
+                obj = self._object(node)
+                if obj is not None and text != node["label"]:
+                    direct_features_ui.rename(obj, node["feature"], text)
             elif node["kind"] == "mesh_body":
                 obj = self._object(node)
                 if obj is not None and text != obj.Label:
@@ -2621,6 +2663,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             return
         if doc is None or not commands.finish_open_dialog():
             return
+        self._features(nodes, direct_features_ui.delete)
         step_kinds = (
             "sketch",
             "construction",
@@ -2630,6 +2673,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "joint_origin",
             "decal",
             "motion_link",
+        "tangent",
         )
         steps = [n["object"] for n in nodes if n["kind"] in step_kinds]
         body_names = [n["object"] for n in nodes if n["kind"] == "body"]
@@ -2866,8 +2910,8 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Edit Decal": lambda: _edit_object(obj),
             "Calibrate": lambda: self._run_with(obj, "Fission180_CalibrateCanvas"),
             "Ground to Parent": lambda: _joint_action("toggle_ground", obj),
+            "Pin": lambda: _joint_action("toggle_pin", obj),
             "Rigid Group": lambda: self._rigid_group(obj, targets),
-            "Lock": lambda: _toggle_lock(obj),
             "Show Profile": lambda: _sketch_show("toggle_profile", obj),
             "Show Dimensions": lambda: _sketch_show("toggle_dimensions", obj),
             "Move/Copy": lambda: self._run_with(obj, "Fission180_Move"),
@@ -2882,16 +2926,19 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Edit Rigid Group": lambda: _edit_object(obj),
             "Edit Joint Origin": lambda: _edit_object(obj),
             "Edit Motion Link": lambda: _edit_object(obj),
+            "Edit Tangent Relationship": lambda: _edit_object(obj),
             "Edit Contact Set": lambda: _edit_object(obj),
             "Edit Motion Study": lambda: _edit_object(obj),
             "Edit Joint Limits": lambda: _joint_action("edit_joint_limits", obj),
             "Drive Joints": lambda: _joint_action("drive", obj),
+            "Lock": lambda: _joint_action("toggle_lock", obj),
             "Animate Joint": lambda: _joint_action("animate", obj),
             "Animate Joint Relationships": lambda: _joint_action("animate_relationships", obj),
             "Suppress": lambda: self._toggle_suppress(obj),
             "Configure": lambda: _configure(obj),
             "Switch Configuration": lambda: _switch_configuration(obj),
             "Open Drawing": lambda: _open_drawing(obj),
+            "Document Settings": lambda: _drawing_settings(obj),
             "Copy": lambda: _clipboard_action("copy", node, obj, selected_nodes, self),
             "Cut": lambda: _clipboard_action("cut", node, obj, selected_nodes, self),
             "Paste": lambda: _clipboard_action("paste", node, obj, selected_nodes, self),
@@ -2922,6 +2969,9 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             handlers["Isolate"] = lambda: (self._unisolate(), self._isolate(obj, targets))
         if node["kind"] in ("body", "component") and isolated:
             handlers["Isolate"] = lambda: self._unisolate()
+        if node["kind"] == "direct_feature":
+            handlers["Edit Feature"] = lambda: direct_features_ui.edit(obj, node["feature"])
+            handlers["Dissolve"] = lambda: self._features(targets, direct_features_ui.dissolve)
         entries = core.menu_for(node)
         if _dialog_open():
             # (wave 7) a look elsewhere does not end the command (book parity report: a
@@ -2952,8 +3002,12 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 text = "Exit Isolate"
             if entry == "Ground to Parent" and node.get("grounded"):
                 text = "Unground From Parent"
-            if entry == "Lock" and _is_locked(obj):
-                text = "Unlock"
+            if entry == "Pin" and node.get("pinned"):
+                text = "Unpin"
+            if entry == "Lock":
+                if node.get("joint_type") == "rigid":
+                    continue  # nothing to lock
+                text = "Unlock" if node.get("locked") else "Lock"
             if entry == "Suppress":
                 text = "Unsuppress" if node.get("status") == "suppressed" else "Suppress"
             if entry in ("Activate Body", "Activate") and node["active"]:
@@ -3005,6 +3059,18 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 action.setFont(font)
             added = True
         return menu if added else None
+
+    def _features(self, nodes, work):
+        """work(body, ids) for the selected features of each body (a design without history)."""
+        chosen = {}
+        for n in nodes:
+            if n["kind"] == "direct_feature":
+                chosen.setdefault(n["object"], []).append(n["feature"])
+        for name, idents in chosen.items():
+            body = self._doc.getObject(name) if self._doc is not None else None
+            if body is not None:
+                work(body, idents)
+        self.refresh(force=True)
 
     def _toggle_suppress(self, obj):
         if obj is None or self._doc is None or not commands.finish_open_dialog():

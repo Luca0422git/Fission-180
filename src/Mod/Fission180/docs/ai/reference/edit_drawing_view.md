@@ -30,6 +30,7 @@ Change a view as its dialog does: orientation (a base view; its projected views 
 | `depth` | number or string |  |  | > 0 | section Distance / breakout depth (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `through_all` | boolean |  |  |  | a breakout through everything |
 | `hatch` | boolean |  |  |  | a section's hatching |
+| `uncut` | array of strings |  |  |  | a section's parts drawn whole (part numbers or body ids; fasteners are) |
 | `gap` | number or string |  |  | > 0 | a broken view's gap (mm on the sheet) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `remove_breakout` | boolean |  |  |  | take the breakout away |
 

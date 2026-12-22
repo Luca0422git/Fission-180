@@ -356,6 +356,12 @@ ASSEMBLE = group(
         item("As-built Joint", "Fission180_AsBuiltJoint", "joint_asbuilt"),
         item("Joint Origin", "Fission180_JointOrigin", "joint_origin"),
         item("Rigid Group", "Fission180_RigidGroup", "rigid_group"),
+        item(
+            "Tangent Relationship",
+            "Fission180_TangentRelationship",
+            "tangent_relationship",
+            note="Keep a face of one component touching a face of another (a cam's follower).",
+        ),
         # owner: vex (beta 3): Fusion's Duplicate With Joints (a jointed screw into more holes)
         item(
             "Duplicate With Joints",
@@ -1282,6 +1288,7 @@ SKETCH_CREATE = group(
                 item(
                     "Isoparametric Curve", "Fission180_SketchIsoparametricCurve", "isocurve"
                 ),  # owner: surface-3
+                item("Intersection Curve", "Fission180_SketchIntersectionCurve", "sk_intersect"),
             ],
         ),
         item(
@@ -1327,6 +1334,8 @@ SKETCH_CONSTRAINTS = group(
         item("Curvature", "Fission180_SketchCurvature", "c_smooth"),
         item("Equal", "Fission180_SketchEqual", "c_equal"),
         item("Symmetry", "Fission180_SketchSymmetry", "c_symmetric"),
+        SEP,
+        item("AutoConstrain", "Fission180_SketchAutoConstrain", "c_auto"),
     ],
 )
 FINISH_SKETCH = group(
@@ -1335,6 +1344,7 @@ FINISH_SKETCH = group(
     ["Finish Sketch"],
     [
         item("Finish Sketch", "Fission180_FinishSketch", "finish_sketch"),
+        item("Finish with AutoConstrain", "Fission180_FinishAutoConstrain", "finish_sketch"),
         item("Toggle Construction", "Sketcher_ToggleConstruction", "sk_line", "X"),
     ],
 )
@@ -1423,6 +1433,12 @@ DRAWING_MODIFY = group(
             "Fission180_DrawingTitleBlockLayout",
             "dw_title_block",
             note="The title block's fields: where they are, how big; save it as a template.",
+        ),
+        item(
+            "Document Settings",
+            "Fission180_DrawingDocumentSettings",
+            "dw_title_block",
+            note="Or right-click a sheet's tab, or the drawing in the browser",
         ),
         SEP,
         item(

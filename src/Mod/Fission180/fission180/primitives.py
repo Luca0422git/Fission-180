@@ -392,13 +392,27 @@ def base_shape(body, before=None):
     return shape
 
 
+def _middle(edge, curve, verts):
+    """The point half way along an open edge, or None."""
+    import Part
+
+    try:
+        if isinstance(curve, (Part.Line, Part.LineSegment)):
+            return (verts[0].Point + verts[-1].Point) * 0.5
+        if isinstance(curve, Part.Circle):  # (its parameter runs evenly along it)
+            return edge.valueAt(sum(edge.ParameterRange) / 2.0)
+        return edge.valueAt(edge.getParameterByLength(edge.Length / 2.0))
+    except Exception:
+        return None
+
+
 _EDGE_POINTS = []  # [(a shape, its edges' points)]: of the last shapes, newest first
 EDGE_POINTS_KEPT = 6
 
 
 def _edge_points(obj):
     """For each edge of the body or sketch `obj`, the points a click snaps to: an arc's
-    centre, an open edge's ends. Remembered for the last big shapes: 0.4 s for a body of 5,000
+    centre, an open edge's ends and its middle. Remembered for the last big shapes: 0.4 s for a body of 5,000
     edges, and Box, Cylinder, Sphere... ask for it each time they open or change plane."""
     import Part
 
@@ -420,6 +434,9 @@ def _edge_points(obj):
             verts = edge.Vertexes  # (a new list each time it is read: once, S10-14)
             points.append(verts[0].Point)
             points.append(verts[-1].Point)
+            middle = _middle(edge, curve, verts)
+            if middle is not None:
+                points.append(middle)
         found.append(points)
     if len(edges) >= 200:
         _EDGE_POINTS.insert(0, (own, found))
@@ -429,23 +446,35 @@ def _edge_points(obj):
 
 def snap_points(doc, frame, limit=4000):
     """The points a click on the plane snaps to, in the plane's own (x, y): its origin
-    first, then the corners, line ends and circle centres of the visible bodies and
-    sketches that lie on the plane (Fusion snaps to them while placing a shape)."""
+    first, then the corners, line ends, edge middles and circle centres of the visible bodies
+    and sketches that lie on the plane (Fusion snaps to them while placing a shape)."""
+    return placing_points(doc, frame, limit)[0]
+
+
+def placing_points(doc, frame, limit=4000):
+    """(snap_points, the same kinds of points that lie off the plane, global): the mouse over
+    one of the second list places at the spot of the plane straight under or over it."""
     inverse = frame.inverse()
-    out = [(0.0, 0.0)]
+    on = [(0.0, 0.0)]
+    off = []
     seen = {(0.0, 0.0)}
+    seen_off = set()
 
     def add(point):
         local = inverse.multVec(point)
         if abs(local.z) > 1e-4:
+            key = (round(local.x, 6), round(local.y, 6), round(local.z, 6))
+            if key not in seen_off and len(off) < limit:
+                seen_off.add(key)
+                off.append(App.Vector(point))
             return
         key = (round(local.x, 6), round(local.y, 6))
         if key not in seen:
             seen.add(key)
-            out.append((local.x, local.y))
+            on.append((local.x, local.y))
 
     for obj in list(doc.Objects):
-        if len(out) >= limit:
+        if len(on) >= limit:
             break
         try:
             if obj.TypeId != "PartDesign::Body" and not obj.isDerivedFrom("Sketcher::SketchObject"):
@@ -455,11 +484,11 @@ def snap_points(doc, frame, limit=4000):
             for points in _edge_points(obj):
                 for point in points:
                     add(point)
-                if len(out) >= limit:
+                if len(on) >= limit:
                     break
         except Exception:
             continue
-    return out
+    return on, off
 
 
 # -- meta and helpers (shared with coil.py and pipe.py) ----------------------------------------------

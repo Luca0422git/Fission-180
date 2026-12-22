@@ -28,9 +28,9 @@ EDGE = "edge selector"
 # The first selector of a tool shows one: an AI app that hides the instructions from its
 # model still gives it the form.
 FACE_FIRST = 'face selector, e.g. {"normal": [0, 0, 1], "count": 1}'
-EDGE_FIRST = 'edge selector, e.g. {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}'
+EDGE_FIRST = 'edge selector, e.g. {"type": "line", "parallel": [0, 0, 1], "count": 4}'
 PICK = (
-    '{"face": selector}, {"edge": selector}, {"vertex": [x, y, z]}, {"plane": "XY"}, '
+    '{"face" | "edge": selector}, {"vertex": [x, y, z]}, {"plane": "XY"}, '
     '{"axis": "X"}, {"origin": true} or {"construct": id}'
 )
 BODY_PICK = (
@@ -63,6 +63,10 @@ _SAME = (
     (re.compile(r"^the mesh body: its id"), "mesh_body"),
     (re.compile(r"Faces of a mesh are its triangles"), "mesh_faces"),
     (re.compile(r"^separation / rough: symmetric"), "penetration"),
+    (re.compile(r"^\[x, y, z\] in the sketch's coordinates"), "sketch_xyz"),
+    (re.compile(r"^the study's id or name \(default: the newest"), "study"),
+    (re.compile(r"^the storyboard's name \(default: the active"), "storyboard"),
+    (re.compile(r"^where the playhead stands \(seconds"), "playhead"),
 )  # fmt: skip
 _COMPACT = re.compile(
     r"\((a face|an edge) selector: filters [^;]*; see get_help topic selectors\)\. Give count\."

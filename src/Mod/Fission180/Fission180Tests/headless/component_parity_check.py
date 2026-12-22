@@ -435,6 +435,264 @@ def check_ai():
         App.closeDocument(into.Name)
 
 
+def _face(body, z, up=None):
+    """The flat face of a body (its own coordinates) at a height."""
+    for index, face in enumerate(body.Shape.Faces, 1):
+        box = face.BoundBox
+        if box.ZLength < 1e-9 and abs(box.ZMin - z) < 1e-9:
+            return "Face%d" % index
+    raise ValueError("no face at %s" % z)
+
+
+def _stack(name):
+    """Gripper: Base (20 x 20 x 10) with Arm (10 x 4 x 4) turning on it, Slide sliding on Base, Tip in
+    a rigid group with Arm; the two joints linked (90 degrees = 5 mm); outside, Floor under Base."""
+    from fission180 import components, joints, parameters
+
+    doc = App.newDocument(name)
+    parameters.add_user(doc, "Most", "deg", "120")
+    top = components.new_component(doc, "Gripper")
+    top.Placement = App.Placement(V(50, 0, 0), App.Rotation(V(0, 0, 1), 30))
+    made = {}
+    for label, size, at in (
+        ("Base", (20, 20, 10), (0, 0, 0)),
+        ("Arm", (10, 4, 4), (30, 0, 0)),
+        ("Slide", (6, 6, 2), (0, 30, 0)),
+        ("Tip", (2, 2, 2), (60, 0, 0)),
+    ):
+        part = components.new_component(doc, label, top)
+        part.Placement.Base = V(*at)
+        made[label] = (part, _box(doc, part, size)[0])
+    floor = components.new_component(doc, "Floor")
+    made["Floor"] = (floor, _box(doc, floor, (90, 90, 5))[0])
+    doc.recompute()
+
+    def pick(label, z):
+        part, body = made[label]
+        found = joints.Pick(part, body, _face(body, z))
+        return found, [c for c in joints.snap_candidates(found) if c["kind"] == "centre"][0]
+
+    def joint(kind, one, two, **offset):
+        new = joints.create_joint(doc, kind, *(pick(*one) + pick(*two)))
+        if offset:
+            joints.set_offset(new, **offset)
+        joints.align(new, first=True)
+        doc.recompute()
+        return new
+
+    turn = joint("revolute", ("Arm", 0), ("Base", 10), x=2.0)
+    turn.Label = "Wrist"
+    joints.set_limits(turn, angle={"min": -30, "max": 120, "rest": None})
+    joints.set_limit_formulas(turn, angle={"max": "Most"})
+    slide = joint("slider", ("Slide", 0), ("Base", 10), x=6.0)
+    joint("rigid", ("Base", 0), ("Floor", 5))
+    joints.create_motion_link(doc, turn, slide, 90, 5)
+    joints.create_rigid_group(doc, [made["Arm"][0], made["Tip"][0]])
+    doc.recompute()
+    return doc, top
+
+
+def _joints_like_there(what, doc, top, source_tree):
+    """The joints of a copied Gripper: three steps more, satisfied, and they work."""
+    from fission180 import components, joints, parameters
+
+    inside = [
+        j
+        for j in joints.joints(doc)
+        if components.is_inside(joints.part1(j), top)
+        and components.is_inside(joints.part2(j), top)
+    ]
+    kinds = sorted((joints.fusion_type(j), j.Label) for j in inside)
+    _say(
+        len(kinds) == 2 and kinds[0][0] == "revolute" and kinds[1][0] == "slider",
+        "%s: the two joints inside, not the one to the floor %s" % (what, kinds),
+    )
+    turn = [j for j in inside if joints.fusion_type(j) == "revolute"][0]
+    found = {k: v[1] for k, v in _tree(doc, top).items()}
+    _say(found == source_tree, "%s: every part where it stood %s" % (what, found))
+    _say(all(joints.satisfied(j) for j in inside), "%s: the joints hold" % what)
+    limits = joints.limits(turn)["angle"]
+    follows = joints.limit_formulas(turn)["angle"]
+    _say(
+        abs(limits["min"] + 30) < 1e-9 and abs(limits["max"] - 120) < 1e-9 and "Most" in str(follows),
+        "%s: limits %s, following %s" % (what, limits, follows),
+    )
+    members = [
+        g for g in joints.rigid_groups(doc) if all(components.is_inside(m, top) for m in g.Members)
+    ]
+    links = [k for k in joints.motion_links(doc) if k.Joint1 in inside and k.Joint2 in inside]
+    _say(len(members) == 1 and len(links) == 1, "%s: the rigid group and the motion link" % what)
+    parts = {c.Label: c for c in components.components_in(doc, top)}
+    tip, slide = parts["Tip"], parts["Slide"]
+    arm = parts["Arm"].Placement.inverse().multiply(tip.Placement)
+    joints.drive(turn, angle=0)
+    before = App.Vector(slide.Placement.Base)
+    joints.drive(turn, angle=45)
+    doc.recompute()
+    kept = parts["Arm"].Placement.inverse().multiply(tip.Placement)
+    gone = (slide.Placement.Base - before).Length
+    _say(
+        abs(joints.value(turn)[0] - 45) < 1e-3 and abs(gone - 2.5) < 1e-3,
+        "%s: 45 degrees slide 2.5 mm (%.4f)" % (what, gone),
+    )
+    _say((kept.Base - arm.Base).Length < 1e-3, "%s: the tip goes with the arm" % what)
+    joints.drive(turn, angle=0)
+    doc.recompute()
+    _say(not parameters.own_names(doc) or not _errors(doc), "%s: no errors" % what)
+
+
+def check_joints():
+    from fission180 import components, design_insert, design_paste, instances, joints
+
+    doc, top = _stack("JointsFrom")
+    tree = {k: v[1] for k, v in _tree(doc, top).items()}
+    into = App.newDocument("JointsInto")
+    made = design_paste.paste(into, [top])[0]
+    into.recompute()
+    _joints_like_there("joints pasted", into, made, tree)
+    names = {j.Label for j in joints.joints(into)}
+    _say("Wrist" in names, "joints pasted: a joint keeps the name given to it %s" % names)
+    App.closeDocument(into.Name)
+
+    count = len(joints.joints(doc))
+    copy = instances.paste_new(top)
+    doc.recompute()
+    renamed = {k.replace("Gripper", copy.Label, 1): v for k, v in tree.items()}
+    _joints_like_there("joints Paste New", doc, copy, renamed)
+    _say(len(joints.joints(doc)) == count + 2, "joints Paste New: the original's stay")
+    components.remove(doc, copy)
+
+    folder = tempfile.mkdtemp(prefix="fission180 joints ")
+    doc.saveAs(os.path.join(folder, "From.FCStd"))
+    cart = App.newDocument("JointsCart")
+    cart.saveAs(os.path.join(folder, "Cart.FCStd"))
+    linked = design_insert.insert_linked(cart, doc)
+    cart.recompute()
+    design_insert.break_link(linked)
+    cart.recompute()
+    inner = [c for c in components.components_in(cart, linked) if c.Label == "Gripper"][0]
+    _joints_like_there("joints Break Link", cart, inner, tree)
+    App.closeDocument(cart.Name)
+    App.closeDocument(doc.Name)
+
+
+def check_mirrored():
+    from fission180 import component_pattern, components, design_paste, instances
+
+    doc, bracket = _bracket_design("MirrorFrom")
+    screw = [c for c in components.list_components(doc) if c.Label == "Screw"][0]
+    components.place(screw, bracket)
+    origin = {f.Role: f for f in components.list_components(doc)[1].Origin.OriginFeatures}
+    options = {
+        "pattern_type": "components",
+        "objects": [(bracket, "")],
+        "plane": (origin["YZ_Plane"], ""),
+    }
+    step = component_pattern.build("mirror", options)
+    doc.recompute()
+    mirror = component_pattern.copies(step)[0]
+    there = _tree(doc, mirror)
+    # mirrored across X = 0: the plate at 100..130 is at -130..-100
+    _say(
+        there[mirror.Label + "/Plate"] == (3000.0, (-130, 0, 0, -100, 20, 5)),
+        "mirrored: in its own design %s" % there,
+    )
+    into = App.newDocument("MirrorInto")
+    made = design_paste.paste(into, [mirror])[0]
+    into.recompute()
+    _say(_tree(into, made) == there, "mirrored: pasted the same %s" % _tree(into, made))
+    _say(
+        made.Label == mirror.Label
+        and not instances.is_instance(made)
+        and [c.Label for c in components.components_in(into, None)] == [made.Label]
+        and not _errors(into),
+        "mirrored: a component of its own, nothing beside it %s" % _errors(into),
+    )
+    plate = [b for b in components.bodies_in(into, made) if b.Label == "Plate"][0]
+    box = [o for o in plate.Group if o.TypeId == "PartDesign::AdditiveBox"][0]
+    box.Length = 40
+    into.recompute()
+    _say(
+        _extent(plate) == (-140, 0, 0, -100, 20, 5),
+        "mirrored: 40 long, it grows the other way %s" % (_extent(plate),),
+    )
+    # work of its own on the mirrored copy comes along
+    body = [b for b in components.bodies_in(doc, mirror) if b.Label == "Plate"][0]
+    extra = body.newObject("PartDesign::AdditiveBox", "Extra")
+    extra.Length = extra.Width = extra.Height = 5
+    extra.Placement.Base = body.getGlobalPlacement().inverse().multVec(V(-110, 0, 5))
+    body.Tip = extra
+    doc.recompute()
+    there = _tree(doc, mirror)
+    again = design_paste.paste(into, [mirror])[0]
+    into.recompute()
+    found = {k.replace(again.Label, mirror.Label, 1): v for k, v in _tree(into, again).items()}
+    _say(
+        found == there and there[mirror.Label + "/Plate"][0] == 3125.0,
+        "mirrored: with a step of its own %s" % found,
+    )
+    _say(not _errors(into), "mirrored: no errors %s" % _errors(into))
+    App.closeDocument(doc.Name)
+    App.closeDocument(into.Name)
+
+
+def check_flat():
+    """A design inserted before its tree was shown: Get Latest grows it, with a joint, a move and
+    a sketch reference of this design on a nested body."""
+    from fission180 import components, design_insert, joints
+
+    folder = tempfile.mkdtemp(prefix="fission180 flat ")
+    motor = _motor(folder)
+    cart = App.newDocument("FlatCart")
+    cart.saveAs(os.path.join(folder, "FlatCart.FCStd"))
+    row_for = design_insert._row_for
+    design_insert._row_for = lambda comp, source: comp
+    try:
+        made = design_insert.insert_linked(cart, motor)
+    finally:
+        design_insert._row_for = row_for
+    made.removeProperty(design_insert.LINKED_TREE)
+    base = components.new_component(cart, "Base")
+    under, _step = _box(cart, base, (40, 40, 10))
+    cart.recompute()
+    housing = [b for b in components.bodies_in(cart, made) if b.Label == "Housing"][0]
+    one = joints.Pick(made, housing, _face(housing, 0))
+    two = joints.Pick(base, under, _face(under, 10))
+    snaps = [[c for c in joints.snap_candidates(p) if c["kind"] == "centre"][0] for p in (one, two)]
+    joint = joints.create_joint(cart, "revolute", one, snaps[0], two, snaps[1])
+    joints.align(joint, first=True)
+    joints.drive(joint, angle=25)
+    ref = components.reference_binder(under, housing.Tip, [_face(housing, 5)])
+    cart.recompute()
+    place, frame = App.Placement(made.Placement), joints.jcs_global(joint, 0)
+    volumes = {k.split("/")[-1]: v for k, v in _tree(cart, made).items() if "Body" not in k}
+    middle = ref.Shape.BoundBox.Center
+    _say(not design_insert.linked_rows(made), "flat: as inserted before, no rows")
+    design_insert.get_latest(made)
+    cart.recompute()
+    rows = sorted(r.Label for r in design_insert.linked_rows(made))
+    _say(rows == ["Case", "Screw", "Screw:2"], "flat: Get Latest shows the components %s" % rows)
+    now = {k.split("/")[-1]: v for k, v in _tree(cart, made).items() if "Body" not in k}
+    _say(now == volumes and len(_tree(cart, made)) == 4, "flat: every body where it was %s" % now)
+    _say(
+        joints.joints(cart) == [joint]
+        and joints.jcs_global(joint, 0).isSame(frame, 1e-7)
+        and joints.same_place(made.Placement, place, 1e-9)
+        and joints.satisfied(joint)
+        and not joints.lost_joints(cart),
+        "flat: the joint holds, nothing moved %s" % joints.lost_joints(cart),
+    )
+    joints.drive(joint, angle=40)
+    _say(abs(joints.value(joint)[0] - 40) < 1e-3, "flat: and it turns")
+    joints.drive(joint, angle=25)
+    _say(
+        (ref.Shape.BoundBox.Center - middle).Length < 1e-6 and not _errors(cart),
+        "flat: a copied face stays in its place %s" % ref.Shape.BoundBox.Center,
+    )
+    App.closeDocument(cart.Name)
+    App.closeDocument(motor.Name)
+
+
 CHECKS = (
     ("paste", check_paste),
     ("clash", check_clash),
@@ -442,15 +700,18 @@ CHECKS = (
     ("scale", check_scale),
     ("step", check_step),
     ("ai", check_ai),
+    ("joints", check_joints),
+    ("mirrored", check_mirrored),
+    ("flat", check_flat),
 )
 
 
-def main():
+def main(only=()):
     group = App.ParamGet("User parameter:BaseApp/Preferences/Document")
     before = group.GetBool("DuplicateLabels", False)
     group.SetBool("DuplicateLabels", True)  # as the app sets it at start-up (theme.py)
     try:
-        for name, run in CHECKS:
+        for name, run in [c for c in CHECKS if not only or c[0] in only]:
             try:
                 run()
             except Exception as exc:

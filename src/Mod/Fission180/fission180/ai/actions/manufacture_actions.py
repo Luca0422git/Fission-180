@@ -166,13 +166,21 @@ def _setup_parts(ctx, args):
     return out
 
 
-def _tool(ctx, spec):
-    """A complete tool dictionary of the tool an AI describes (a library tool or sizes)."""
+def _tool(ctx, spec, op=None):
+    """A complete tool dictionary of the tool an AI describes (a library tool or sizes).
+    `op`: the operation it is for when there is one: without a type, the sizes given are laid
+    over the tool it has. A described tool without a number gets one of its own."""
     core = _core()
     if spec is None:
         return None
     spec = dict(spec)
+    given = spec.get("number")
     try:
+        now = _cam().op_data(op)["options"].get("tool") if op is not None else None
+        if now and "library" not in spec and "type" not in spec:
+            if "diameter" not in spec:
+                return _numbered(ctx, core.tool(core.merge(now, spec)), given, op)
+            spec["type"] = now["type"]
         if "library" in spec:
             from ... import manufacture_tools as library
 
@@ -196,9 +204,31 @@ def _tool(ctx, spec):
         made = core.make_tool(kind, diameter, **spec)
         if cutting:
             made = core.tool(core.merge(made, {"cutting": cutting}))
-        return made
+        return _numbered(ctx, made, given, op)
     except (core.CamError, TypeError) as exc:
         raise UserError("tool: %s" % str(exc).rstrip("."))
+
+
+def _numbered(ctx, tool, given, op=None):
+    """`tool` with the number `given`; without one, the number the same cutter has in this
+    design's other operations, else the first free one (every described tool was number 1, and
+    Post Process refuses two cutters of one number)."""
+    if given is not None:
+        return tool
+    cam, core = _cam(), _core()
+    used = {}
+    for setup in cam.setups(ctx.doc):
+        for other in cam.operations(setup):
+            theirs = cam.op_data(other)["options"].get("tool")
+            if theirs and other is not op:
+                used.setdefault(int(theirs.get("number") or 1), []).append(theirs)
+    for number, cutters in sorted(used.items()):
+        if all(core.same_cutter(tool, t) for t in cutters):
+            return dict(tool, number=number)
+    number = int(tool.get("number") or 1)
+    if op is None or number in used:
+        number = next(n for n in range(1, len(used) + 2) if n not in used)
+    return dict(tool, number=number)
 
 
 def _tool_step(tool):
@@ -337,6 +367,56 @@ def _pick_keys(ctx, args, step):
         step["of"] = _body_name(ctx, args["of"])
 
 
+def _play(setup, play, model):
+    """manufacture_check.play with the AI's Stop between the operations."""
+    from .. import workspaces_core as wc
+    from ... import manufacture_check
+
+    return manufacture_check.play(setup, play, model, tick=wc.safe_point)
+
+
+def _against_part(setup, ops):
+    """manufacture_check.against_part (the same words as the window's Post Process)."""
+    from .. import workspaces_core as wc
+    from ... import manufacture_check
+
+    return manufacture_check.against_part(setup, ops, tick=wc.safe_point)
+
+
+def _with_edit(text):
+    """A sentence about two cutters with one number, with the tool that changes it."""
+    return text.replace("(Tool Library >", "(cam_edit, tool.number; in the window Tool Library >")
+
+
+def _checked(setup, ops, rows):
+    """The warning text of generated toolpaths (" WARNING: ..." or ""); every sentence is added
+    to its operation's row too."""
+    found = _against_part(setup, ops)
+    texts = []
+    for op in ops:
+        row = next((r for r in rows if r["id"] == op.Name), {})
+        if row.get("state") != "valid":
+            continue
+        seen = (found or {}).get(op.Name) or {"said": [], "wrong": [], "numbers": {}}
+        sentences = seen["wrong"] + seen["said"]
+        if sentences:
+            row["warnings"] = row.get("warnings", []) + sentences
+            texts += sentences
+        if seen["numbers"]:
+            row["part_check"] = seen["numbers"]
+    if found is None:
+        texts.append("Not compared with the part here: cam_simulate does it.")
+    clashes = _core().tool_number_clashes(
+        [
+            (_cam().op_data(o)["options"]["tool"], o.Label)
+            for o in _cam().operations(setup)
+            if _cam().op_data(o)["options"].get("tool")
+        ]
+    )
+    texts += [_with_edit(text) for text in clashes]
+    return " WARNING: " + " ".join(texts) if texts else ""
+
+
 def _after_generate(ctx, op, setup, lead):
     """The answer of a call that made or changed an operation and generated its toolpath."""
     cam = _cam()
@@ -360,7 +440,23 @@ def _after_generate(ctx, op, setup, lead):
         core.time_text(stats.get("time_s") or 0.0),
         core.fmt(stats.get("min_cut_z")),
     )
+    text += _checked(setup, [op], [row])
     return json_result(row, text, compact=True)
+
+
+def _through(options, tool):
+    """A break-through depth asked for is one meant (before: without tip_through it was kept
+    and did nothing, without a word). A drill gets Drill Tip Through Bottom; a tap has no
+    such tip: its Bottom Height goes that much under the hole's."""
+    passes = options.get("passes") if isinstance(options, dict) else None
+    if not isinstance(passes, dict) or not passes.get("break_through"):
+        return options
+    if (tool or {}).get("type") != "tap":
+        return dict(options, passes=dict({"tip_through": True}, **passes))
+    more = {k: v for k, v in passes.items() if k not in ("tip_through", "break_through")}
+    bottom = {"from": "hole_bottom", "offset": -abs(float(passes["break_through"]))}
+    heights = dict({"bottom": bottom}, **(options.get("heights") or {}))
+    return dict(options, passes=more, heights=heights)
 
 
 @action("cam_operation")
@@ -375,6 +471,8 @@ def cam_operation(ctx, args):
     if "options" in args:
         step["options"] = args["options"]
     tool = _tool(ctx, args.get("tool"))
+    if "options" in step:
+        step["options"] = _through(step["options"], tool)
     if tool is not None:
         step["tool"] = _tool_step(tool)
     step["generate"] = False
@@ -431,7 +529,10 @@ def cam_edit(ctx, args):
     else:
         if "options" in args:
             step["options"] = args["options"]
-        tool = _tool(ctx, args.get("tool"))
+        tool = _tool(ctx, args.get("tool"), target)
+        if "options" in step:
+            now = cam.op_data(target)["options"].get("tool")
+            step["options"] = _through(step["options"], tool or now)
         if tool is not None:
             step["tool"] = _tool_step(tool)
     picks = {}
@@ -538,6 +639,7 @@ def cam_generate(ctx, args):
             setup.Label,
             ", ".join(o.Label for o in todo),
         )
+        text += _checked(setup, todo, rows)
     return json_result(data, text, compact=True)
 
 
@@ -554,26 +656,7 @@ def cam_simulate(ctx, args):
 
     began = time.time()
     model = _model_heights(setup, play.stock)  # (wave 8, ai-workspaces: gouges)
-    per_op = []
-    last = 0.0
-    gouged = 0
-    from .. import workspaces_core as wc
-
-    for at, item in enumerate(play.operations):
-        wc.safe_point("simulating %s" % item["label"], at, len(play.operations))
-        while not play.done() and play.steps[play.at][0] <= at:
-            play.step_moves(1)
-        removed = play.stock.start_volume() - play.stock.volume()
-        row = {"name": item["label"], "id": item["name"], "removed_mm3": _r(removed - last, 1)}
-        if model is not None:
-            found = _compare(play.stock, model)["gouges"]
-            if found["cells"] > gouged:  # (this operation cut into the part where none had)
-                cell = play.stock.cell
-                row["new_gouge_mm2"] = _r((found["cells"] - gouged) * cell * cell, 2)
-                row["deepest_gouge_mm"] = found["deepest_mm"]  # (the deepest after it)
-            gouged = found["cells"]
-        per_op.append(row)
-        last = removed
+    per_op = _play(setup, play, model)
     play.finish()
     stats = play.statistics()
     data = {
@@ -624,8 +707,10 @@ def cam_simulate(ctx, args):
             )
         else:
             left = compared["left"]
-            gouge_text = " No gouge; up to %s mm of stock is left on the part." % core.fmt(
-                left["max_mm"] or 0.0
+            gouge_text = " No gouge; %s." % (
+                "up to %s mm of stock is left on the part" % core.fmt(left["max_mm"])
+                if (left["max_mm"] or 0.0) > compared["tolerance_mm"]
+                else "no stock is left on the part"
             )
     data["seconds"] = round(time.time() - began, 1)
     holder_text = ""
@@ -668,17 +753,9 @@ def cam_simulate(ctx, args):
 
 # == wave 8, ai-workspaces: gouges, the Setup Sheet and the Tool Library =========================
 def _model_heights(setup, stock):
-    """The model's top over the simulation's stock grid (setup coordinates; None when the
-    model cannot be read: the answer then has no gouge numbers)."""
-    from .. import workspaces_core as wc
+    from ... import manufacture_check
 
-    try:
-        return _cam().part_heights(setup, stock)
-    except Exception as exc:
-        from ... import warn
-
-        warn("cam_simulate: the model's heights could not be worked out: %s" % exc)
-        return None
+    return manufacture_check.model_heights(setup, stock)
 
 
 def _compare(stock, model):
@@ -876,8 +953,18 @@ def cam_post(ctx, args):
             path=path,
         )
     except core.CamError as exc:
-        raise UserError("Not posted: %s" % exc)
+        raise UserError("Not posted: %s" % _with_edit(str(exc)))
     check = posted["check"]
+    # the toolpaths against the part (before: "no problem" for a program that cuts into it)
+    chosen = cam.postable(setup, _ops(ctx, setup, args.get("operations")))
+    against = _against_part(setup, chosen)
+    for seen in (against or {}).values():
+        check["problems"] = list(check["problems"]) + seen["wrong"]
+        check["notes"] = list(check["notes"]) + seen["said"]
+    if against is None:
+        check["notes"] = list(check["notes"]) + [
+            "Not compared with the part: cam_simulate does that."
+        ]
     data = {
         "file": posted["file"],
         "post": core.post_title(post),
@@ -901,6 +988,11 @@ def cam_post(ctx, args):
         if check["problems"]
         else "the checker found no problem"
     )
+    said = [s for seen in (against or {}).values() for s in seen["wrong"] + seen["said"]]
+    if said:
+        if not check["problems"]:
+            verdict = "the checker found no problem in the program itself, but read this first"
+        verdict += ": " + " ".join(said).rstrip(".")
     text = "Posted %s to %s (%s, %d lines, %d operation%s): %s. %s" % (
         setup.Label,
         posted["file"],

@@ -225,6 +225,14 @@ def slanted_plane_and_axis():
         side = 10 * math.tan(math.radians(5))  # the wall turns about the height of 10
         ends = [f.Area / 30 for f in s.a.Shape.Faces if abs(f.CenterOfMass.z - 10) > 9.99]
         _near("%s: Draft from the plane at 10" % where, sorted(ends), (40 - side, 40 + side))
+        first = s.a.Tip  # 5 more degrees, counted from the wall as it leans now: 10
+        wall = [n for n, f in enumerate(first.Shape.Faces, 1) if abs(f.CenterOfMass.x - 40) < 0.5]
+        more = {"angle": 5, "angle_mode": "relative"}
+        drafting.make(s.a, first, (s.level, ""), ["Face%d" % wall[0]], more)
+        s.doc.recompute()
+        steep = 10 * math.tan(math.radians(10))
+        ends = [f.Area / 30 for f in s.a.Shape.Faces if abs(f.CenterOfMass.z - 10) > 9.99]
+        _near("%s: ...5 more, Relative" % where, sorted(ends), (40 - steep, 40 + steep))
         s = scene()
         ground = s.a.getParentGeoFeatureGroup().Origin.OriginFeatures[3]  # its component's XY
         drafting.make(s.a, s.solid, (ground, ""), [s.face(x=40)[1]], {"angle": 5})

@@ -18,7 +18,8 @@ that continue a picked one smoothly. Draft Sides: One Side tilts the faces one w
 Line: only the pull side of the line), Two Side splits them at the plane or line and tilts
 each side away from it (Angle 1 toward the pull direction, Angle 2 the other way),
 Symmetric the same with one angle. Drag the blue curved handle or type the angle; a positive
-angle makes the part narrower toward the pull direction. Faces that cannot be tilted do not
+angle makes the part narrower toward the pull direction. Angle Mode (Fixed Plane): Relative adds
+the angle to how each face leans now, Absolute measures it from the pull direction. Faces that cannot be tilted do not
 light up. An angle dragged or typed past what the faces can take stops at the steepest one
 that works and the dialog says so (Luca, 2026-10-21; Fusion refuses it: value_limits.py); a
 draft that cannot be made otherwise (or an angle from a formula) is explained in the dialog
@@ -145,6 +146,15 @@ SIDE_ITEMS = [
     ("One Side", "one", True, "Every picked face turns the same way"),
     ("Two Side", "two", True, "The faces are split at the plane or line; each side has its angle"),
     ("Symmetric", "symmetric", True, "Both sides tilt away from the plane or line by one angle"),
+]
+ANGLE_ITEMS = [
+    ("Relative", "relative", True, "The angle is added to how each face leans now"),
+    (
+        "Absolute",
+        "absolute",
+        True,
+        "The angle is measured from the pull direction, however the face leans now",
+    ),
 ]
 MODE_ITEMS = [
     ("Fix Parting Line", "fix", True, "The parting line stays where it is"),
@@ -273,6 +283,10 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         self.sides = pickpanel.combo(SIDE_ITEMS, self.options.get("sides", "one"))
         self.sides.currentIndexChanged.connect(self._sides_changed)
         self.layout.addRow("Draft Sides", self.sides)
+        self.angle_mode = pickpanel.combo(ANGLE_ITEMS, self.options.get("angle_mode", "relative"))
+        self.angle_mode.currentIndexChanged.connect(self._angle_mode_changed)
+        self.angle_mode_label = QtWidgets.QLabel("Angle Mode")
+        self.layout.addRow(self.angle_mode_label, self.angle_mode)
         self.angle = DistanceField(self.options["angle"], unit="deg", on_change=self._typed)
         self.angle.widget.setProperty("minimum", -89.9)
         self.angle.widget.setProperty("maximum", 89.9)
@@ -300,6 +314,8 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         two = self.sides.currentData() == "two"
         for widget in (self.parting_label, self.parting_box.widget, self.mode_label, self.mode):
             widget.setVisible(parting)
+        for widget in (self.angle_mode_label, self.angle_mode):  # (Fusion: Fixed Plane only)
+            widget.setVisible(not parting)
         for widget in (self.angle2_label, self.angle2.widget):
             widget.setVisible(two)
         self.angle_label.setText("Angle 1" if two else "Angle")
@@ -785,6 +801,16 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             self.schedule()
         except Exception as exc:
             warn("Draft Sides: %s" % exc)
+
+    def _angle_mode_changed(self, *_):
+        try:
+            self.options["angle_mode"] = self.angle_mode.currentData()
+            self.limit_cancel()
+            self._hide_live()
+            self._update_handles()
+            self.schedule()
+        except Exception as exc:
+            warn("Draft Angle Mode: %s" % exc)
 
     # -- values -------------------------------------------------------------------------------
     def _typed(self, value):

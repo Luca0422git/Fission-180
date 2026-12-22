@@ -6,10 +6,8 @@ Branch `parity/drawings`, AREA `drawings-parity`.
 
 Everything on the list is done or closed; what is open is under "Not done". If somebody goes on:
 
-1. Hatching in a detail view of a section (TechDraw draws none; `drawing_breakout.py` shows how
-   Fission 180 draws hatch lines of its own).
-2. Thread lines in detail views (TechDraw's details do not take over the parent's added lines).
-3. Neighbouring parts in a section all have the same 45 degree hatching.
+1. Done (2026-12-22, `drawing_cut.py`; see `drawings-depth.md`): hatching and thread lines in detail
+   views, neighbouring parts hatched differently, fasteners and thin faces left out, Objects to Cut.
 
 ## Built
 

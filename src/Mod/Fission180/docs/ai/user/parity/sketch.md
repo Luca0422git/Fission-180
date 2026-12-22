@@ -32,6 +32,27 @@ Files: `sketch3d_solve_core.py` (solver), `sketch3d_constrain.py` (document), `s
 drawn, the value box), `sketch3d_tools.py` (the tools); AI tool `sketch_in_space`. Tests:
 `test_sketch3d_solve_core`, `sketch3d_constrain_check.py`, scenarios `sketch3d_typed`,
 `sketch3d_constraints`, `sketch3d_shapes`, `sketch3d_uses`.
+## AutoConstrain, Intersection Curve, sizes on projected edges, Suppress (2026-12-22)
+
+Autodesk's pages could not be opened from the sandbox; what they say is taken from search excerpts
+(**Excerpt**). **Guess** where nothing said it.
+
+| Fusion | Source | Fission 180 |
+|---|---|---|
+| CONSTRAINTS > AutoConstrain: result tiles, each with how many constraints and dimensions it adds and whether the sketch is fully constrained then | Excerpt: Autodesk help "Automatically constrain and dimension your sketch" | `sketch_autoconstrain_ui.py`: a panel with one to three results (Sizes then places; Symmetric, when the drawing is; Measured from the datum), the one with the fewest dimensions first and lit; results that say the same are shown once |
+| The result is seen before it is accepted | Same | The lit result is drawn over the sketch (sizes with their values, a word on each curve it holds, a dot where points are joined). Nothing is in the sketch until OK, one undo step |
+| The datum: a point selected first, or set from a tile | Same (More > Set Datum) | A point selected first, or a click on a point while the panel is open; a click elsewhere: the origin again. A picked datum gets its own place from the origin (**Guess**) |
+| Modify Geometry, with a tolerance (slider and custom) | Same | A box (off) and a number, 0.1 mm, up to 5: nearly level lines, ends that nearly meet...; never more than a tenth of a curve's own size. When the drawing has such places the panel says so |
+| Finish with AutoConstrain in the Finish Sketch menu: closes the sketch and runs it | Same | FINISH SKETCH > Finish with AutoConstrain: the results are chosen while the sketch is still open, OK closes it. Nothing missing: it just finishes |
+| Which relations and sizes it picks | Not published | Fission 180's own rules (`sketch_autoconstrain_core.py`), tried in FreeCAD's solver on a hidden copy: only what takes freedom away and moves nothing is kept. What the sketch has stays |
+| Splines | Not found | Their ends are held, the middle stays free; the panel names the spline |
+| Project / Include > Intersection Curve: the 3D curve of a sketch curve with curves of another sketch, or faces; two curves meet where each is stretched along its sketch's normal; not both in one sketch | Excerpt: Autodesk help "Project and include geometry in sketches"; Forum "Intersection Curve from two splines", "Project a sketch along a curve to another plane" | `sketch_intersection.py`: an "Intersection Curves" object of the sketch (as Project to Surface's), linked to both; one curve can be deleted or freed (Break Link). Drawn as soon as both are picked. Edited by a double-click in the browser (**Guess**: how Fusion edits it was not found) |
+| A size between things that cannot move is a driven dimension | Autodesk (over-constrained sketches) | Two parallel projected edges take one too (they were refused) |
+| Suppress turns off the steps that lose what they refer to | Autodesk (Suppress Features); **Guess** for the face under a Move | A sketch or plane stays on when its face is there without the suppressed step: always for a Move; for another step when the part before it has the same flat face and every edge the sketch projected. Not for the very face a Press Pull moved: that sketch still goes off with it |
+
+Tests: units `test_sketch_autoconstrain_core`, `test_sketch_autoconstrain_freecad`,
+`test_sketch_intersection_freecad`, `test_projected_dimensions_freecad`,
+`test_suppress_sketch_freecad`; scenarios `sketch_autoconstrain`, `sketch_intersection_curve`.
 
 ## Include 3D Geometry keeps its place in space (Luca, 2026-12-17)
 
@@ -968,8 +989,6 @@ code (no handle). Done: unit `test_sketch_spline_handle`, scenario `sketch_splin
 | Fusion's constraint glyph look | FreeCAD's glyphs, recoloured (no red) |
 | 3D Sketch: the manipulator's rotation handles (turn the drawing plane), the plane cycled by a key | Not built: click the manipulator's plane, or type the angle and the rise of a line |
 | 3D Sketch: a spline whose points all lie on the sketch plane, drawn with the box checked, is a curve of the sketch | It is a 3D curve (no profile); turn 3D Sketch off for a flat spline (lines on the plane are sketch lines) |
-| A projected edge or corner that FreeCAD's naming loses when its body changes (vertical edges and corners of a padded sketch that got wider) | Stock FreeCAD 1.1.4 drops the reference (Report: "missing element reference"), the projected curve stays where it was; project it again (Fusion follows). Reproduced without Fission 180; a repair by geometry is not built (FreeCAD offers no Python call to re-point one external reference in place) |
-| Linetype Centerline | Built in wave 7 (`sketch_centerline.py`, see the wave 7 section at the top) |
 | Sketch double-click chain for curves touching across line types | The chain keeps to the clicked curve's line type (Guess) |
 | Shift to show hidden midpoints | Every midpoint is offered (no hidden ones) |
 | Snapping to an edge or corner of the part that is not projected projects it (Autodesk "Auto project edges on reference") | Built in wave 7 (sketch-c, `sketch_reference.py`) |
