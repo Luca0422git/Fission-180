@@ -128,12 +128,14 @@ def fillet_open():
     Gui.Selection.clearSelection()
     pad = s["pad"]
     upright = [
-        i + 1
+        (e.BoundBox.XMin + e.BoundBox.YMin, i + 1)
         for i, e in enumerate(pad.Shape.Edges)
         if abs(e.BoundBox.ZLength - 10) < 1e-6 and e.BoundBox.XLength < 1e-6
     ]
+    corner = min(upright) if "first" not in s else max(upright)  # (never the round's own edge)
+    s["first"] = True
     s["steps"] = len(h.body().Group)
-    Gui.Selection.addSelection(App.ActiveDocument.Name, pad.Name, "Edge%d" % upright[0])
+    Gui.Selection.addSelection(App.ActiveDocument.Name, pad.Name, "Edge%d" % corner[1])
     Gui.runCommand("Fission180_Fillet")
 
 
