@@ -73,6 +73,11 @@ def _describe_mesh(mesh, options, faceted, fitted=None):
             "The mesh is not closed (it has holes or loose triangles), so it is no solid and "
             "cannot be read: repair it first (MESH tab > Repair), then try again.",
         )
+    if fitted is not None:
+        # (the reference's own solid read whole: the triangles are not made into another one)
+        out = _read_fitted(mesh, None, dict(options, source="mesh"), list(notes), fitted)
+        if out is not None and not out.get("unrecognized"):
+            return out
     try:
         if faceted is None or faceted.isNull() or not faceted.Solids:
             faceted = insert.solid_from_mesh(mesh, "Prismatic", fit=False)
@@ -139,7 +144,9 @@ def _read_fitted(mesh, faceted, opts, notes, fitted=None):
         if fitted is None:
             fitted = insert.solid_from_mesh(mesh, "Prismatic", fit=True)
         flat = sum(1 for f in fitted.Faces if f.Surface.TypeId == "Part::GeomPlane")
-        if flat == len(fitted.Faces) or len(fitted.Faces) >= len(faceted.Faces):
+        if flat == len(fitted.Faces) or (
+            faceted is not None and len(fitted.Faces) >= len(faceted.Faces)
+        ):
             return None  # (nothing round was fitted)
         out = recognize.describe(fitted, opts)
     except Exception as exc:

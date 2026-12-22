@@ -300,6 +300,11 @@ LOOKS_AT_CUTS = (
     "sketch_dimension",
     "press_pull",
 )
+LOST_SOLID = (
+    "it left %s without any solid (the geometry kernel lost it, with no error of its own). Often "
+    "two walls lie almost, not exactly, on each other: change the size or the place a little "
+    "(0.01 mm)"
+)
 LABELS_GROUP = "User parameter:BaseApp/Preferences/Document"
 
 
@@ -706,10 +711,16 @@ class Context:
         title = title or self.title
         if self.tool in LOOKS_AT_CUTS:
             self.through = change_notes.through(doc)
+        looked = self.tool in LOOKS_AT_CUTS
+        had = _bodies_with_solid(doc) if looked else {}
+        broken = _broken(doc) if looked else {}
         doc.openTransaction(title)
         try:
             value = fn()
             settled_recompute(doc)  # (in this undo step: it can point later steps elsewhere)
+            lost = _lost_solids(doc, broken, had) if looked else []
+            if lost:
+                raise UserError("Not done: " + LOST_SOLID % ", ".join(lost) + ".")
             doc.commitTransaction()
             _close_left_transaction(title, False)
         except BaseException:
@@ -831,11 +842,7 @@ class Context:
             settled_recompute(doc)  # (in this undo step: it can point later steps elsewhere)
             lost = _lost_solids(doc, before, solids_before)
             if lost:
-                raise BuildError(
-                    "it left %s without any solid (the geometry kernel lost it, with no error of "
-                    "its own). Often two walls lie almost, not exactly, on each other: change the "
-                    "size or the place a little (0.01 mm)" % ", ".join(lost)
-                )
+                raise BuildError(LOST_SOLID % ", ".join(lost))
             doc.commitTransaction()
             _close_left_transaction(self.title, False)
             return None

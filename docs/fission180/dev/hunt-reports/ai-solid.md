@@ -1,16 +1,120 @@
 # Report: ai-solid (branch parity/ai-solid)
 
+An AI app making solid parts from what a person really gives it, through the real MCP server
+(`fission180-cli mcp --headless`), using only what the connector itself says.
+
 ## Next
 
-- [x] Eight parts made, rebuilt and changed through the real MCP server on the code as it was ("before").
-- [ ] Fix, each with a check in `Fission180Tests/headless/ai_solid_check.py`:
-  1. edit_step on a hole: size "M5" ignored, stays M6, says "Done".
-  2. start_rebuild on a mesh: use convert_mesh's true round faces (118 invented chamfers, 114 s, no plan).
-  3. rectangular_pattern: say how far apart the copies are, and when they overlap.
-  4. on_faces and not_on_faces in one selector.
-  5. compare_to_reference: a missing chamfer called "round, radius 13"; identical shape never "done".
-  6. render / query_geometry cannot look at the reference while it is hidden.
-  7. plan_approach: "make this from the drawing / photo" plans a drawing / a repair.
-  8. a cut of a fixed length that no longer goes through after an edit: not said.
-  9. sketch_dimension moves other curves and does not say so.
-- [ ] Run the eight again, before / after table.
+- [x] Eight parts made, rebuilt and changed, on the code as it was and again on the fixed code.
+- [x] The general causes fixed, each with a check (`Fission180Tests/headless/ai_solid_check.py`, 133
+  checks in 7 s, volumes worked out by hand; `unit/test_ai_solid_freecad.py` runs it).
+- [ ] The AI docs must be made again after the merge (`tools/fission180/make_ai_docs.py`): `render` has two
+  new arguments. Not committed here, as the brief says.
+- [ ] Ideas not started: "Not done" below, the first one first.
+
+## How it was tried
+
+A script made eight parts with **random sizes** (nobody saw them), so every size had to be read. The
+drawings were made by Fission itself (views, section, ordinate dimensions), the pictures by `render`.
+The rebuilds were exported and compared outside the connector (volume, box, faces, shared volume).
+The same model made the parts' script and rebuilt them, so it knew what kind of part to expect; the
+second round repeated the first one's inputs, its two mistakes included, so its lower number of calls
+is partly practice. The times and the wrong results are not.
+
+| Part | Given | Calls (failed) before | after | Seconds before | after | First try before | First try after | In the end |
+|---|---|---|---|---|---|---|---|---|
+| L bracket, rib | drawing | 55 (7) | 24 (0) | 3.8 | 2.7 | exact | exact | exact |
+| V pulley, keyway | drawing | 28 (0) | 24 (0) | 2.3 | 2.4 | 3.9 % short | 3.9 % short, seen in the section picture | exact |
+| Electronics box | drawing | 40 (1) | 32 (0) | 7.2 | 5.8 | 1.1 % too much, "OK" | the answer says the slots overlap | exact |
+| Bent handle | drawing | 19 (0) | 18 (0) | 0.9 | 1.0 | exact | exact | exact |
+| Knob | pictures, 5 sizes | 23 (0) | 22 (0) | 3.3 | 2.7 | exact | exact | exact |
+| Wall hook | a sentence | 23 (1) | 20 (0) | 1.2 | 1.5 | exact | exact | exact |
+| Lever | STL | 32 (0) | 26 (0) | 118.4 | 4.8 | no plan, 118 invented chamfers | its plan is exact | exact |
+| Bearing block | STEP | 46 (9) | 43 (4) | 6.0 | 11.6 | no base read; "fillet of 13" for a 1 mm bevel; never "done" | plan and compare's one call are exact | exact |
+
+"Exact": the same volume (to 0.01 %), box and shape. The 7 failed bracket calls and the 4 of the
+bearing block after were my own wrong ids. "Before" the lever also needed a detour the connector did
+not suggest for a timeline (convert_mesh first, then start_rebuild on the solid).
+
+The three requests for each part (24: "make the holes fit M5", "2 mm thicker", "round the outside"):
+
+| | Before | After |
+|---|---|---|
+| Done right at the first call | 14 | 21 |
+| Wrong and reported as "Done", with no word | 7: four parts' M5 / M3 holes that became M6, a wall hole that became blind, holes buried in a thicker floor (only check_design told), a foot that moved the whole block | 0 |
+| Wrong or incomplete, and the answer says so with what to do | 0 | 3 (blind hole; holes buried in thicker floor; what else moved) |
+| Refused | 3 (two selectors; an option the hole tool has) | 0 (one call failed on my own wrong name) |
+
+The buried holes have a cause that was fixed after that round (Fixed 6): they follow now.
+
+## Fixed
+
+1. **"Make the holes fit M5" left them M6 and said Done.** edit_step ignored `size` and a short
+   `designation`. Now as the hole tool: "M5", "5" or "M5x0.8"; the answer gives the size ("a clearance
+   hole for M5x0.8 (normal fit), 5.5 mm across"); a size on a plain hole, or a diameter on a tapped one,
+   is refused with what to set; `fastener_head` works here too.
+2. **Opening a saved design and editing it first failed, and most tools stayed broken for the whole
+   session** ("op 'rectangular_pattern' is not implemented by the builder yet"). An import order. Every
+   AI user who carries on yesterday's part meets it. (`executor.run`)
+3. **A join could make the whole part vanish, reported as done, for a person as well.** A boss whose
+   round wall lies 0.000004 mm off the round end under it: OpenCASCADE gives nothing back and FreeCAD's
+   Pad calls that valid. Extrude now notices and joins with the checked boolean
+   (`extrude._lost_body`, `boolean_guard.FINE`). Any AI step that leaves a body without a solid is now
+   taken back with a reason.
+4. **An STL is rebuilt with true round faces.** start_rebuild uses what Convert Mesh can already fit; the
+   plan is read from that. Lever: 115 s and no plan before, 1.5 s and an exact plan now. The STLs of the
+   bracket, box and hook too: their plans, sent as they are, end in "Done". A mesh that
+   cannot be fitted (the knob's) says so in 3 s instead of 80 s.
+5. **A STEP with one odd face gets its base**: the main extrude, with how far off it is.
+   compare_to_reference: a bevelled bore is a chamfer (it offered a 13 mm fillet); the same solid made of
+   other faces is "Done" (finish_rebuild refused it); the plan's sketches have names (without, the next
+   call was refused).
+6. **A sketch on several faces in one plane** (four post tops) silently did not follow them. It does now;
+   when a sketch cannot follow its face the answer says so.
+7. **Answers that say what went wrong**: a pattern's real spacing, and that its copies overlap; a cut or
+   hole that no longer comes out of the part after an edit; what else a dimension moved in a free sketch.
+8. `on_faces` and `not_on_faces` work together ("the edges round the face, not the holes").
+9. **render**: `section {plane, offset}` cuts the part open (a wrong depth inside is seen at once); `of`
+   draws one body, step or the hidden rebuild reference; round things of small parts are drawn round.
+   query_geometry reads the reference too.
+10. **plan_approach**: "make this part from the drawing", "here is a photo of a broken knob, make me a new
+    one" planned a drawing and a repair; now a new part, with a picture to compare at the end. "Two screw
+    holes" no longer starts the part with insert_hardware.
+
+## Not done, not confirmed
+
+- **Outlines (`polyline`, `segments`) have no dimensions**, and take no parameter: later "2 mm thicker"
+  needs a dimension put on first. A Fusion user would dimension them. The best next step for this area.
+- Before 3, an existing design in which such a Pad already gave nothing is not repaired by opening it;
+  editing the extrude repairs it. A parameter change that newly runs into it is not rebuilt either: for
+  set_parameter through the AI it is refused, for a person the part goes empty as before.
+- The knob's STL (bevels that run along scallops) and the pulley's (its V groove) are not fitted by Convert
+  Mesh: 938 and 1,915 flat faces, so no plan.
+- The window's own section picture is not used: `section` and `of` always use the software picture.
+- Rebuilding takes no hint from the drawing's numbers; nothing reads a picture file for the AI.
+- Counts in the first table are one run each, not averages.
+
+## Wishes for the other areas
+
+- Catalogue: say in create_sketch / extrude / hole that a sketch's **name** works wherever its id does (it
+  does): then a whole part goes in one batch. Say that rectangular_pattern's distance is the whole row by
+  default. Say that an open "photo" job wants the overall sizes from the person first.
+- Drawings: ordinate values closer than their text are written over each other (Fusion spreads them);
+  an R and a diameter text can land on the same spot; the title block's large text touches its label.
+
+## Tests run
+
+TESTS
+
+## Change list
+
+- AI: "make the holes fit M5" makes them fit M5, and the answer says the size.
+- AI: a saved design can be edited straight after it is opened.
+- Extrude: a join can no longer make the whole part disappear.
+- Auto Timeline: STL files with round parts are read as real cylinders and holes, in seconds.
+- Auto Timeline: a STEP part with one odd face still gets a base to start from, and an identical
+  rebuild counts as finished.
+- AI: it can look inside a part (a picture cut open) and at the original while it rebuilds it.
+- AI: answers warn when a hole stops going through, copies overlap, or a sketch moves more than asked.
+- AI: holes sketched on several post tops follow the posts.
+- AI: asked for a part from a drawing or a photo, it plans the part, not a drawing.

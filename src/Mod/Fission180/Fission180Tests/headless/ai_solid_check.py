@@ -314,6 +314,18 @@ def case_joins():
     near(area * 11 + math.pi * 196 * 6, "the boss on it, the body still there", 0.1)
     do("edit_step", {"step": "Extrude2", "set": {"distance": 8}})
     near(area * 11 + math.pi * 196 * 8, "and it can be changed", 0.1)
+    # a boss that grows into that place by its sketch's size: refused, never an empty body
+    do("undo", {})
+    do("undo", {})
+    do("undo", {})
+    small = dict(boss, geometry=[{"circle": [0, 0, 13], "name": "boss"}], name="Small boss")
+    do("create_sketch", small)
+    do("extrude", {"profile": "Small boss", "distance": 6})
+    near(area * 11 + math.pi * 169 * 6, "a boss of 13", 0.1)
+    grow = {"sketch": "Small boss", "constraint": "boss.diameter", "value": 28}
+    text, error = call("set_sketch_dimension", grow)
+    want = area * 11 + math.pi * (169 if error else 196) * 6
+    near(want, "grown to 14, or refused and left alone: %s" % text[:160], 0.1)
 
 
 def _lever():
