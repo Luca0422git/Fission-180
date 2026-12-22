@@ -288,19 +288,19 @@ def pockets_in_the_flat():
     cases = {
         # name: (cuts, what they take, layers from below, layers from above)
         "a pocket 0.5 deep": (
-            [(disc(4), 0.5, {})], 8 * math.pi, {"FEATURE_DOWN": 1}, {"FEATURE": 1}),
+            [(disc(4), 0.5, {})], 8 * math.pi, {"FEATURE_DOWN": 1}, {"FEATURE_UP": 1}),
         "a pocket from below": (
-            [(disc(4), 0.5, {"flip": True})], 8 * math.pi, {"FEATURE": 1}, {"FEATURE_DOWN": 1}),
+            [(disc(4), 0.5, {"flip": True})], 8 * math.pi, {"FEATURE_UP": 1}, {"FEATURE_DOWN": 1}),
         "a ring 0.3 deep": (
             [(disc(8) + disc(6), 0.7, {})], 28 * math.pi * 0.3, {"FEATURE_DOWN": 2}, None),
         "a counterbored hole": (
             [(disc(8), 0.7, {}), (disc(4), 0, through)], math.pi * (64 * 0.3 + 16 * 0.7),
-            {"INTERIOR": 1, "FEATURE_DOWN": 1}, {"INTERIOR": 1, "FEATURE": 1}),
+            {"INTERIOR": 1, "FEATURE_DOWN": 1}, {"INTERIOR": 1, "FEATURE_UP": 1}),
         "a hole counterbored on both sides": (
             [(disc(8), 0.7, {}), (disc(8), 0.3, {"flip": True}), (disc(4), 0, through)],
             math.pi * (64 * 0.6 + 16 * 0.4),
-            {"INTERIOR": 1, "FEATURE": 1, "FEATURE_DOWN": 1},
-            {"INTERIOR": 1, "FEATURE": 1, "FEATURE_DOWN": 1}),
+            {"INTERIOR": 1, "FEATURE_UP": 1, "FEATURE_DOWN": 1},
+            {"INTERIOR": 1, "FEATURE_UP": 1, "FEATURE_DOWN": 1}),
         "a plain hole": ([(disc(4), 0, through)], 16 * math.pi, {"INTERIOR": 1}, {"INTERIOR": 1}),
     }
     top = {"type": "plane", "normal": [0, 0, 1], "at": {"axis": "z", "value": 1}, "count": 1}

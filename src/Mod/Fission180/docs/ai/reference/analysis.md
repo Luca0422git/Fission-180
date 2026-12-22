@@ -63,75 +63,27 @@ The answer:
 
 ```text
 Draft along [0, 0, 1]: 5 faces under 1 degree(s) (no draft), 0 between 1 and 3 degrees. Next: draft with those faces (refs) and the pull direction.
-{
- "pull": [0.0, 0.0, 1.0],
- "draft_min_deg": 1.0,
- "draft_ok_deg": 3.0,
- "classes": {
-  "along": "draft >= draft_ok along the pull (green)",
-  "against": "draft >= draft_ok against the pull: the other mould half (blue)",
-  "under_min": "|draft| < draft_min: no draft, will not release (red)",
-  "between": "draft_min <= |draft| < draft_ok (yellow)"
- },
- "bodies": [
-  {
-   "body": "Body",
-   "label": "Body1",
-   "faces_by_worst_class": {"along": 1, "against": 1, "under_min": 5, "between": 0},
-   "area_mm2_by_class": {"along": 2349.735, "against": 2349.735, "under_min": 2251.327, "between": 0.0},
-   "flagged_faces": [
-    {
-     "face": "Face1",
-     "type": "plane",
-     "area_mm2": 600.0,
-     "draft_deg": [0.0, 0.0],
-     "flag": "under_min",
-     "share_under_min": 1.0,
-     "ref": {"type": "plane", "normal": [0.0, -1.0, 0.0], "count": 1, "body": "Body"}
-    },
-    {
-     "face": "Face6",
-     "type": "plane",
-     "area_mm2": 600.0,
-     "draft_deg": [0.0, 0.0],
-     "flag": "under_min",
-     "share_under_min": 1.0,
-     "ref": {"type": "plane", "normal": [0.0, 1.0, 0.0], "count": 1, "body": "Body"}
-    },
-    {
-     "face": "Face2",
-     "type": "plane",
-     "area_mm2": 400.0,
-     "draft_deg": [0.0, 0.0],
-     "flag": "under_min",
-     "share_under_min": 1.0,
-     "ref": {"type": "plane", "normal": [-1.0, 0.0, 0.0], "count": 1, "body": "Body"}
-    },
-    {
-     "face": "Face3",
-     "type": "plane",
-     "area_mm2": 400.0,
-     "draft_deg": [0.0, 0.0],
-     "flag": "under_min",
-     "share_under_min": 1.0,
-     "ref": {"type": "plane", "normal": [1.0, 0.0, 0.0], "count": 1, "body": "Body"}
-    },
-    {
-     "face": "Face7",
-     "type": "cylinder",
-     "area_mm2": 251.327,
-     "draft_deg": [0.0, 0.0],
-     "flag": "under_min",
-     "share_under_min": 1.0,
-     "ref": {"type": "cylinder", "radius": 4.0, "count": 1, "body": "Body"}
-    }
-   ],
-   "more": 0
-  }
- ],
- "kind": "draft",
- "seconds": 0.012
-}
+{"pull":[0,0,1],
+"draft_min_deg":1,
+"draft_ok_deg":3,
+"classes":{"along":"draft >= draft_ok along the pull (green)",
+"against":"draft >= draft_ok against the pull: the other mould half (blue)",
+"under_min":"|draft| < draft_min: no draft, will not release (red)",
+"between":"draft_min <= |draft| < draft_ok (yellow)"},
+"bodies":[
+{"body":"Body",
+"label":"Body1",
+"faces_by_worst_class":{"along":1,"against":1,"under_min":5,"between":0},
+"area_mm2_by_class":{"along":2349.735,"against":2349.735,"under_min":2251.327,"between":0},
+"flagged_faces":[
+{"face":"Face1","type":"plane","area_mm2":600,"draft_deg":[0,0],"flag":"under_min","share_under_min":1,"ref":{"type":"plane","normal":[0,-1,0],"count":1,"body":"Body"}},
+{"face":"Face6","type":"plane","area_mm2":600,"draft_deg":[0,0],"flag":"under_min","share_under_min":1,"ref":{"type":"plane","normal":[0,1,0],"count":1,"body":"Body"}},
+{"face":"Face2","type":"plane","area_mm2":400,"draft_deg":[0,0],"flag":"under_min","share_under_min":1,"ref":{"type":"plane","normal":[-1,0,0],"count":1,"body":"Body"}},
+{"face":"Face3","type":"plane","area_mm2":400,"draft_deg":[0,0],"flag":"under_min","share_under_min":1,"ref":{"type":"plane","normal":[1,0,0],"count":1,"body":"Body"}},
+{"face":"Face7","type":"cylinder","area_mm2":251.327,"draft_deg":[0,0],"flag":"under_min","share_under_min":1,"ref":{"type":"cylinder","radius":4,"count":1,"body":"Body"}}],
+"more":0}],
+"kind":"draft",
+"seconds":0.014}
 ```
 
 ## More argument examples

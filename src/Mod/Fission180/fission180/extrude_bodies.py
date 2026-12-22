@@ -1118,7 +1118,16 @@ def join_shape(shape, tool, curves=()):
 
     if beside(shape, tool, curves):
         return Part.makeCompound(list(shape.Solids) + list(tool.Solids))
-    return shape.fuse(tool)
+    from . import boolean_guard
+    from .extrude import ExtrudeError
+
+    # checked: a join keeps every input (tried again, else refused)
+    try:
+        return boolean_guard.run(
+            shape, [tool], "join", what="Extrude", budget=boolean_guard.BUDGET // 2
+        )
+    except boolean_guard.BooleanRefused as exc:
+        raise ExtrudeError(str(exc))
 
 
 def joins_beside(profiles, options, body, lead=None):

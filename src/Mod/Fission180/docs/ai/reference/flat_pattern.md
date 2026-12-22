@@ -18,7 +18,7 @@ Fusion's Create Flat Pattern: lay a sheet metal body (body; default the active o
 
 ## Answer
 
-A plain sentence, then JSON with: `id`, `label`, `body`, `stationary_face`, `flat_size_mm`, `bbox_mm`, `thickness_mm`, `k_factor`, `volume_mm3`, `bends`. The example below shows a real one.
+A plain sentence, then JSON with: `id`, `label`, `body`, `stationary_face`, `flat_size_mm`, `bbox_mm`, `thickness_mm`, `k_factor`, `volume_mm3`, `openings`, `fold_lines`, `bends`. The example below shows a real one.
 
 ## Errors
 
@@ -50,47 +50,22 @@ The answer:
 
 ```text
 Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 mm, 4 bends. Bodies now: Body1: 3619.36 mm3, 50 x 30 x 16 mm.
-{
- "id": "FlatPattern1",
- "label": "Flat Pattern",
- "body": "Body",
- "stationary_face": "Face5",
- "flat_size_mm": [78.5239, 58.5239],
- "bbox_mm": [0.0, 0.0, -1.0, 78.5239, 58.5239, 0.0],
- "thickness_mm": 1.0,
- "k_factor": 0.44,
- "volume_mm3": 3553.4912,
- "bends": [
-  {
-   "angle_deg": 90.0,
-   "inside_radius_mm": 1.0,
-   "direction": "up",
-   "allowance_mm": 2.261947,
-   "centre_line_mm": [[63.392920066, 41.743405207], [63.392920066, 16.780488214]]
-  },
-  {
-   "angle_deg": 90.0,
-   "inside_radius_mm": 1.0,
-   "direction": "up",
-   "allowance_mm": 2.261947,
-   "centre_line_mm": [[61.743405207, 15.130973355], [16.780488214, 15.130973355]]
-  },
-  {
-   "angle_deg": 90.0,
-   "inside_radius_mm": 1.0,
-   "direction": "up",
-   "allowance_mm": 2.261947,
-   "centre_line_mm": [[15.130973355, 16.780488214], [15.130973355, 41.743405207]]
-  },
-  {
-   "angle_deg": 90.0,
-   "inside_radius_mm": 1.0,
-   "direction": "up",
-   "allowance_mm": 2.261947,
-   "centre_line_mm": [[16.780488214, 43.392920066], [61.743405207, 43.392920066]]
-  }
- ]
-}
+{"id":"FlatPattern1",
+"label":"Flat Pattern",
+"body":"Body",
+"stationary_face":"Face5",
+"flat_size_mm":[78.5239,58.5239],
+"bbox_mm":[0,0,-1,78.5239,58.5239,0],
+"thickness_mm":1,
+"k_factor":0.44,
+"volume_mm3":3553.4912,
+"openings":{"cut_through":0},
+"fold_lines":4,
+"bends":[
+{"fold_line":1,"angle_deg":90,"inside_radius_mm":1,"direction":"up","allowance_mm":2.261947,"centre_line_mm":[[63.3929,41.7434],[63.3929,16.7805]]},
+{"fold_line":2,"angle_deg":90,"inside_radius_mm":1,"direction":"up","allowance_mm":2.261947,"centre_line_mm":[[61.7434,15.131],[16.7805,15.131]]},
+{"fold_line":3,"angle_deg":90,"inside_radius_mm":1,"direction":"up","allowance_mm":2.261947,"centre_line_mm":[[15.131,16.7805],[15.131,41.7434]]},
+{"fold_line":4,"angle_deg":90,"inside_radius_mm":1,"direction":"up","allowance_mm":2.261947,"centre_line_mm":[[16.7805,43.3929],[61.7434,43.3929]]}]}
 ```
 
 ## More argument examples

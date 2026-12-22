@@ -125,8 +125,19 @@ def _hole_options(builder, step):
     from fission180 import hole
 
     options = {k: step[k] for k in HOLE_OPTIONS if k in step}
+    if "tap_depth" in options and "full_tap" not in options:
+        options["full_tap"] = False  # (a tap depth alone was dropped without a word)
     _size_and_designation(options, step)
     if step.get("fastener_head"):
+        from fission180 import hole_tables
+
+        if "hole_type" not in options:
+            # (the head asked for says which: a countersunk screw's hole came out plain)
+            given = hole.options_with_defaults(options)
+            screw = hole_tables.fastener(given["standard"], given.get("fastener") or "")
+            cut = screw and hole_tables.head_cut(given["standard"], screw.key, given["size"])
+            if given["tap_type"] == "clearance" and cut:
+                options["hole_type"] = cut["hole_type"]
         # the dialog fills the counterbore / countersink in from the fastener's head
         options = hole.with_fastener_head(options)
     if "to" in step:
@@ -142,10 +153,38 @@ def _hole_options(builder, step):
     return options
 
 
+def _through_the_sheet(builder, feature):
+    """What to say when a countersink is deeper than the sheet it is in, or ""."""
+    import math
+
+    from fission180 import hole, sheetmetal
+
+    if not sheetmetal.is_sheet_metal_body(builder.body):
+        return ""
+    o = hole.read(feature)
+    if o.get("hole_type") != "countersink":
+        return ""
+    thickness = float(sheetmetal.rule_for_body(builder.body)["thickness"])
+    lean = math.tan(math.radians(o["csink_angle"]) / 2.0)
+    far = o["csink_diameter"] - 2.0 * thickness * lean
+    if far <= o["diameter"] + 1e-6:
+        return ""
+    return (
+        "The countersink is deeper than the %.3g mm sheet: it opens the hole to %.4g mm on the "
+        "far side instead of %.4g mm. The largest that leaves the hole its size is %.4g mm."
+        % (thickness, far, o["diameter"], o["diameter"] + 2.0 * thickness * lean)
+    )
+
+
 def _finish(builder, step, feature, op):
     builder.objects[step["id"]] = feature
     builder.ops[step["id"]] = op  # "edit" steps use the hole / thread option names
     builder._recompute(step, feature)
+    if op == "hole":
+        try:
+            builder.notes.extend(filter(None, [_through_the_sheet(builder, feature)]))
+        except Exception:
+            pass  # (only a remark)
     return feature
 
 

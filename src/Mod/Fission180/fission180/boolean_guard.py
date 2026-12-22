@@ -36,6 +36,8 @@ No Qt; logs are prefixed "[Fission 180]".
 import FreeCAD as App
 
 OPERATIONS = ("join", "cut", "intersect")
+FINE = 1e-6  # mm: faces a rounding apart (a boss's wall 4e-6 off the round end under it, which
+# FUZZY's values lost whole)
 FUZZY = (1e-5, 1e-4)  # mm: near-coincident faces (a move's rounding) are taken as one
 REL = 1e-4  # volumes agree when within this share of the biggest one (OpenCASCADE's
 # volume of a curved body is an integration: never trusted to the last digits)
@@ -442,6 +444,8 @@ def judge(result, facts, operation, pieces=True, budget=None):
 def _ways(operation, count):
     """(how, fuzzy value, one tool at a time) in the order they are tried."""
     ways = [("at once", 0.0, False), ("with a fuzzy value of %g mm" % FUZZY[0], FUZZY[0], False)]
+    if count == 1:
+        ways.insert(1, ("with a fuzzy value of %g mm" % FINE, FINE, False))
     if count > 1 and operation != "intersect":
         ways.append(("one tool at a time", 0.0, True))
         ways.append(("one tool at a time with a fuzzy value of %g mm" % FUZZY[1], FUZZY[1], True))

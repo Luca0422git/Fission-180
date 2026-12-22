@@ -1523,6 +1523,45 @@ def isolate_hidden(doc, target):
     return core.isolate_hidden(parents_map(doc), target.Name)
 
 
+def why_not_moved(obj):
+    """Why a body or component cannot go into another component ("" when it can): it is part
+    of a linked copy or of a component inserted from another design, whose own design or
+    original says what is in it."""
+    from . import design_insert, instances
+
+    around = container_of(obj)
+    if around is not None:
+        why = design_insert.locked_reason(around)
+        if why:
+            return why
+        if instances.is_instance(around) or instances.instance_around(around) is not None:
+            return (
+                "%s is a linked copy: what is in it follows the original. Do this on the "
+                "original, or use Paste New for a copy of its own." % around.Label
+            )
+    return ""
+
+
+def why_not_into(component, moving=()):
+    """Why ``moving`` cannot go into ``component`` (None: the design itself; "" when it can)."""
+    from . import design_insert, instances
+
+    if component is None:
+        return ""
+    why = design_insert.locked_reason(component)
+    if why:
+        return why
+    if instances.is_instance(component) or instances.instance_around(component) is not None:
+        return (
+            "%s is a linked copy: what is in it follows the original. Paste into the original."
+            % component.Label
+        )
+    for obj in moving:
+        if obj is component or is_inside(component, obj):
+            return "%s cannot go into itself: pick another component." % obj.Label
+    return ""
+
+
 def move_targets(doc, moving):
     """[(label, component or None)] the objects ``moving`` may be moved into."""
     names = core.move_targets(
@@ -1534,6 +1573,6 @@ def move_targets(doc, moving):
             found.append((doc.Label + " (root)", None))
         else:
             obj = doc.getObject(name)
-            if obj is not None:
+            if obj is not None and not why_not_into(obj):
                 found.append((obj.Label, obj))
     return found

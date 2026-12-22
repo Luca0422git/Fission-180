@@ -255,6 +255,8 @@ GOALS = (
     ("timeline, history, reorder steps, roll back, suppress",
      ("get_timeline", "roll_timeline", "move_step", "suppress_step")),
     ("named parameters, user parameters, formulas", ("set_parameter", "list_parameters")),
+    ("variants of one design, configurations, sizes S M L, a family of parts",
+     ("list_configurations", "edit_configurations", "export_configurations")),
     ("open, save, new design, file", ("open_design", "save", "save_as", "new_design")),
     ("export STEP, STL, 3MF, IGES, DXF file", ("export",)),
     ("import a file, insert STEP, STL, DXF, SVG", ("import_file",)),
@@ -862,8 +864,10 @@ def _route_new_part(text, facts, target):
         )
     steps.append(_step("set_parameter", "the key sizes as named parameters"))
     hints = []
+    # ("two screw holes" in a hook are holes, not a screw to insert as the part's body)
+    shape_text = re.sub(r"(?:screw|bolt|nut)s? (?=holes?|posts?|boss)", "", text)
     for words, tool, why in _SHAPE_HINTS:
-        if has(text, *words):
+        if has(shape_text, *words):
             hints.append((tool, why))
     first = [t for t, _w in hints]
     if "gear" in first:  # (also "a gear on a shaft": the gear is not turned)
@@ -918,9 +922,20 @@ def _route_new_part(text, facts, target):
         )
     )
     steps.append(_step("check_design", "valid solids, no failed step"))
+    source = _from_a_source(text)
+    if source:
+        steps.append(
+            _step(
+                "render",
+                "the same views as the drawing or picture (section: a cut through the inside), "
+                "compared with it line by line: a depth read from the wrong end looks right in "
+                "the numbers",
+            )
+        )
     steps.append(_step("physical_properties", "size and mass to compare with what was asked"))
     return {
-        "goal": "model a new part",
+        "goal": "model a new part"
+        + (" from the drawing or picture the person gave" if source else ""),
         "workspace": "design",
         "tab": "solid",
         "steps": steps,
@@ -1418,8 +1433,41 @@ def _is_mesh_words(text):
     )
 
 
+_SOURCES = r"(?:drawings?|blueprints?|sketch|photos?|photographs?|pictures?|pics?|images?|screenshots?)"
+_FROM_SOURCE = re.compile(
+    r"(?<![a-z0-9])(?:(?:from|using|like|per|see|follow\w*|match\w*|copy|attached|uploaded|"
+    r"here is|here s|this is|these are|based on|according to|i have|i ve got|i got|i took)"
+    r"(?: (?:a|an|the|this|that|these|my|our|some|in|on|attached|uploaded)){0,3}(?: [a-z0-9]+){0,1} "
+    + _SOURCES
+    + r"|"
+    + _SOURCES
+    + r"(?: (?:i|we|is|that|which|you|below|above|here|attached|uploaded|sent|gave)){1,3})(?![a-z0-9])"
+)
+_WANTS_A_DRAWING = re.compile(
+    r"(?<![a-z0-9])(?:make|create|give|need|want|export|do|get|prepare|produce)"
+    r"(?: (?:me|us|a|an|the|2d|technical|dimensioned|shop|nice|good|proper|new|one|pdf)){0,5} "
+    + _SOURCES
+)
+
+
+def _from_a_source(text):
+    """Whether the person gives a drawing or a picture to model from ("make this from the
+    drawing", "here is a photo of a broken knob, make me a new one"), rather than asking for a
+    drawing. (Planned as "a drawing of the design" and "fix what is broken" until 2026-12-22.)"""
+    return bool(
+        _FROM_SOURCE.search(text)
+        and not _WANTS_A_DRAWING.search(text)
+        and has(text, "make*", "model*", "build*", "rebuild*", "create*", "recreate*", "draw it",
+                "i need", "i want", "copy", "design it", "turn*", "please")
+        and not has(text, "pdf", "dxf", "title block", "parts list", "balloon*", "print it out",
+                    "decal", "canvas", "appearance", "engrave*", "emboss*", "logo")
+    )
+
+
 def _detect(text, facts, target):
     """The goals the request names, in working order: [(goal id, why)]."""
+    if _from_a_source(text) and not _is_mesh_words(text):
+        return [("new_part", "a part to model from a drawing or a picture")]
     kind = (target or {}).get("kind")
     meshes = (facts or {}).get("meshes") or []
     found = []

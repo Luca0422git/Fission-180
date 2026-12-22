@@ -153,7 +153,16 @@ define(
     "they make profiles); one with 3D curves that follow the model (Include 3D Geometry's, "
     "Project to Surface's, Isoparametric) lists them under kept_curves by name "
     '("IncludedCurves.Edge2"). sketch_delete and sketch_break_link take both.',
-    schema({"sketch": kit.step_id("the sketch to read")}, ["sketch"]),
+    schema(
+        {
+            "sketch": kit.step_id("the sketch to read"),
+            "start": kit.integer(
+                "of a big sketch: begin at this curve and constraint", default=0, minimum=0
+            ),
+            "limit": kit.integer("at most this many of each", default=80, minimum=1),
+        },
+        ["sketch"],
+    ),
     changes=False,
     examples=[example({"sketch": "Sketch1"}, "curves, constraints and areas of Sketch1")],
 )

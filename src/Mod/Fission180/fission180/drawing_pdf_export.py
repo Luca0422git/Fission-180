@@ -20,6 +20,7 @@ fails for any reason, the PDF TechDraw printed is kept as it is and the reason i
 Export PDF always gives a file.
 """
 
+import contextlib
 import errno
 import os
 
@@ -441,6 +442,58 @@ def print_sheet(page, path):
     return info
 
 
+# TechDraw's QGIDrawingTemplate, QGISVGTemplate and QGITemplate (QGIUserTypes.h: UserType + n)
+TEMPLATE_ITEMS = (65536 + 18, 65536 + 30, 65536 + 31)
+
+
+def _has_frame(page):
+    """The page's scene has its frame and title block (True for a page without any)."""
+    if drawing._get(page, "Template", None) is None:
+        return True
+    scene = scene_of(page)
+    if scene is None:
+        return False
+    for item in scene.items():
+        if item.type() in TEMPLATE_ITEMS:  # (it is there from the start, with nothing in it)
+            box = item.childrenBoundingRect().united(item.boundingRect())
+            if box.width() > 100.0:
+                return True
+    return False
+
+
+@contextlib.contextmanager
+def _opened(page):
+    """The sheet in its tab while it is printed. TechDraw puts a sheet's frame and title block
+    on its scene when its tab opens or its title block changes: a sheet printed right after the
+    design was opened (the AI's export, a script) was bare views on white paper (parity round,
+    2026-12-22). A tab opened for this closes again, the tab in front and "nothing changed"
+    stay as they were."""
+    from . import drawing_ui
+
+    front, was_saved, gdoc, mine = None, False, None, False
+    try:
+        area = drawing_ui._area()
+        if area is not None and not _has_frame(page):
+            import FreeCADGui as Gui
+
+            front = area.activeSubWindow()
+            gdoc = Gui.getDocument(page.Document.Name)
+            was_saved = not gdoc.Modified
+            page.ViewObject.show()
+            mine = True
+    except Exception as exc:
+        warn("PDF: the tab of %s: %s" % (page.Label, exc))
+    try:
+        yield
+    finally:
+        if mine:
+            drawing_ui.close_tab(page)
+            drawing_ui.restore_tab(front)
+            if was_saved:
+                drawing_ui._not_modified(gdoc)
+                drawing_ui._later(drawing_ui._not_modified, gdoc, ms=0)
+
+
 def export(pages, path):
     """Fusion's Export PDF: `pages` (one per sheet, in order) in one PDF at `path`. It is
     written beside it first and takes the name when it is whole: Qt's PDF writer says nothing
@@ -459,7 +512,8 @@ def export(pages, path):
             part = whole if len(pages) == 1 else "%s.sheet%d.tmp.pdf" % (stem, i + 1)
             parts.append(part)
             _remove(part)  # (a stopped run's: a print that fails must show)
-            infos.append(print_sheet(sheet, part))
+            with _opened(sheet):
+                infos.append(print_sheet(sheet, part))
         if len(pages) > 1:
             parts.append(whole)
             drawing_pdf.merge_files(parts[:-1], whole)
