@@ -689,6 +689,16 @@ class Grower:
         allowed = np.minimum(0.6 * turn + self.facet_noise[allf] * slack + 1.0, NORMAL_LIMIT)
         if loose:  # (a sliver's normal says little on a noisy mesh: not facing away is enough)
             allowed = np.full_like(allowed, 89.0)
+            # (the flat top of a knob touches the round at its rim with every corner it has:
+            # its corners alone would call it part of the round, so the middles of its edges
+            # must lie as near the surface as its turn between their ends explains)
+            for i, j, one, two in ((0, 1, n0, n1), (1, 2, n1, n2), (2, 0, n2, n0)):
+                p, q = m.P[tri[:, i]], m.P[tri[:, j]]
+                bend = np.linalg.norm(np.cross(one, two), axis=1)
+                bend = np.where((one * two).sum(axis=1) > 0, bend, 1.0)
+                reach = 2.0 * self.tol * slack + 0.5 * bend * np.linalg.norm(q - p, axis=1)
+                off = np.abs(model.distance((p + q) / 2.0)) > reach
+                cosang = np.where(off, -1.0, cosang)
         bad = cosang < np.cos(np.radians(allowed))
         dmax = np.maximum.reduceat(d, pstart)
         worst = np.maximum.reduceat(bad.astype(np.int8), fstart)
@@ -1093,8 +1103,9 @@ def _try_merge(grower, A, B):
             continue
         sense = grower._sense(model, facets)
         ok = grower._ok_atoms(model, sense, atoms, 1.0, True)
-        if np.mean(ok) < 0.97:
-            continue
+        area = grower.m.atom_area[atoms]
+        if np.mean(ok) < 0.97 or area[~ok].sum() > 0.03 * area.sum():
+            continue  # (counted by area too: a knob's flat top is one piece of thousands)
         return model, sense, kind
     return None
 
@@ -1214,6 +1225,47 @@ def _absorb_loose(grower):
             break
 
 
+def _absorb_folds(grower, few=4, small=1e-3):
+    """On a noisy mesh the triangles folded over at a sharp edge (the rim of a scanned hole)
+    face anywhere and stay alone, or two of them lie in one plane by chance: slivers round the
+    rim that no valid solid closes over. Each joins the neighbouring round or flat surface its
+    corners lie nearest to (within twice the tolerance, which follows the noise)."""
+    m = grower.m
+    if grower.organic or grower.tol < 4.0 * max(5e-5 * m.diag, 1e-6):
+        return  # (a CAD export: a small face is a small face)
+    whole = float(m.area.sum())
+    for r, reg in enumerate(grower.regions):
+        if reg is None or reg["kind"] != "plane":
+            continue
+        if (
+            sum(len(m.atoms[a]) for a in reg["atoms"]) <= few
+            and sum(m.atom_area[a] for a in reg["atoms"]) < small * whole
+        ):
+            for a in reg["atoms"]:
+                grower.owner[a] = -1
+            grower.regions[r] = None
+    for _round in range(6):
+        moved = 0
+        for a in np.nonzero(grower.owner < 0)[0].tolist():
+            if len(m.atoms[a]) > few or m.atom_area[a] > small * whole:
+                continue
+            X = m.P[m.atom_points[a]]
+            best = None
+            for b in m.neighbours[a]:
+                r = int(grower.owner[b])
+                if r < 0 or grower.regions[r] is None or grower.regions[r]["kind"] == "bspline":
+                    continue
+                off = float(np.abs(grower.regions[r]["model"].distance(X)).max())
+                if off <= 2.0 * grower.tol and (best is None or off < best[0]):
+                    best = (off, r)
+            if best is not None:
+                grower.owner[a] = best[1]
+                grower.regions[best[1]]["atoms"].add(a)
+                moved += 1
+        if not moved:
+            break
+
+
 def segment(points, facets, tolerance=None, progress=None, atoms=None, organic=False):
     """The mesh's regions: (region per facet, [model or None per region], tol). A region
     with a model is one fitted surface (plane, cylinder, cone, sphere, torus); a region
@@ -1257,6 +1309,7 @@ def segment(points, facets, tolerance=None, progress=None, atoms=None, organic=F
     _merge_regions(grower)
     _absorb_loose(grower)
     _fill_islands(grower)
+    _absorb_folds(grower)
     _refine_borders(grower)
     if progress is not None and progress(0.85) is False:
         raise Cancelled("Convert Mesh was cancelled")
@@ -1400,6 +1453,7 @@ def tidy(mesh, region, models, tol):
         for _r, d, w in cl["members"]:
             total += w * (d if float(d @ ref) >= 0 else -d)
         cl["dir"] = _unit(total)
+    _right_angles(clusters)
     target = {}
     for cl in clusters:
         for r, d, _w in cl["members"]:
@@ -1418,6 +1472,23 @@ def tidy(mesh, region, models, tol):
     _coaxial(mesh, region, out, tol)
     _tangent(mesh, region, out, tol)
     return out
+
+
+def _right_angles(clusters):
+    """Directions within SNAP_ANGLE of square to a heavier one are made exactly square to it
+    (a scanned bracket's faces came out 0.05 degrees off, and a fillet between two of them
+    could then touch neither along a line). tidy() keeps a surface turned by it only when its
+    points still lie on it, so a true small angle stays."""
+    limit = math.sin(math.radians(SNAP_ANGLE))
+    fixed = []
+    for cl in sorted(clusters, key=lambda c: -sum(w for _r, _d, w in c["members"])):
+        d = cl["dir"]
+        near = [f for f in fixed if abs(float(d @ f)) < limit]
+        for _round in range(60):
+            for f in near:
+                d = _unit(d - float(d @ f) * f)
+        cl["dir"] = d
+        fixed.append(d)
 
 
 def _neighbour_regions(mesh, region):
@@ -1443,13 +1514,17 @@ def _square(mesh, region, models, tol):
             continue
         model = info["model"]
         a = model.axis
-        for q in sorted(near.get(r, ())):
-            other = models[q] if q < len(models) else None
-            if other is None or not isinstance(other["model"], Plane):
-                continue
-            n = other["model"].normal_
-            if 1e-15 < abs(float(a @ n)) < limit:
-                a = _unit(a - (a @ n) * n)
+        for _round in range(60):  # (to and fro: laying it in one face turns it out of another)
+            before = a
+            for q in sorted(near.get(r, ())):
+                other = models[q] if q < len(models) else None
+                if other is None or not isinstance(other["model"], Plane):
+                    continue
+                n = other["model"].normal_
+                if 1e-15 < abs(float(a @ n)) < limit:
+                    a = _unit(a - (a @ n) * n)
+            if np.abs(a - before).max() < 1e-15:
+                break
         if a is model.axis:
             continue
         X, _f = _region_points(mesh, region, r)
@@ -2214,6 +2289,25 @@ def volume_suspects(mesh, found):
         d = model.distance(mesh.centroid[facets]) * face["sense"]
         out.append((abs(float((d * mesh.area[facets]).sum())), r))
     return [r for _v, r in sorted(out, reverse=True)]
+
+
+def outline_shift(mesh, found):
+    """{region: the area (mm2) its outline swept from where the mesh has it to the curve the
+    two surfaces meet along}. A noisy scan leaves the border of a fillet anywhere in the band
+    where it runs into the flat face; the true line lies up to a millimetre off, and the
+    faces on both sides are that much bigger or smaller than their triangles."""
+    out = {}
+    for ch in found["chains"]:
+        if ch.get("kind") not in ("line", "circle"):
+            continue
+        X = mesh.P[ch["ids"]]
+        off = np.array([np.linalg.norm(_on_curve(ch, x) - x) for x in X])
+        ring = np.vstack([X, X[:1]]) if ch["closed"] else X
+        on = np.array([_on_curve(ch, x) for x in ring])
+        swept = float(off.mean()) * float(np.linalg.norm(np.diff(on, axis=0), axis=1).sum())
+        for r in ch["faces"]:
+            out[r] = out.get(r, 0.0) + swept
+    return out
 
 
 def region_areas(mesh, found):
