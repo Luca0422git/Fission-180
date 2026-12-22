@@ -253,13 +253,15 @@ def set_active_body(body):
 
 
 def find_body(doc=None):
-    """The active body; else the first body of the design. Never creates one."""
+    """The active body; else the first body of the design with a step in it (a rebuilt part
+    opened again has the empty body the design began with before it, and "there is no solid"
+    was said of the part), else the first. Never creates one."""
     doc = doc if doc is not None else App.ActiveDocument
     body = active_body(doc)
     if body is not None:
         return body
     found = list_bodies(doc)
-    return found[0] if found else None
+    return next((b for b in found if not is_empty(b)), found[0] if found else None)
 
 
 def ensure_body(doc):

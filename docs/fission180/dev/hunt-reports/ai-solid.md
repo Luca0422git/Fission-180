@@ -7,9 +7,7 @@ An AI app making solid parts from what a person really gives it, through the rea
 
 Round 2 (from the parent session, 2026-12-22):
 
-- [ ] 1. Outlines the AI draws (polyline, segments, other free forms) end fully defined: constraints for what
-  is plainly meant, named dimensions, parameters taken; never over-constrained, nothing moved; an option to
-  leave a sketch free. Measure on the eight parts and their 24 requests.
+- [x] 1. Outlines the AI draws come fully defined, measured ("Round 2, outlines" below).
 - [ ] 2. Five harder parts from pictures or drawings: turned with grooves and thread; casting with draft and
   fillets; compound angle; two not quite equal halves; text and slots on a curve.
 - [ ] 3. Habit mistakes: wrong "top" face, sketch side on Front / Right, cut the wrong way, inches.
@@ -22,6 +20,34 @@ Round 1:
 - [ ] The AI docs must be made again after the merge (`tools/fission180/make_ai_docs.py`): `render` has two
   new arguments. Not committed here, as the brief says.
 - [ ] Ideas not started: "Not done" below, the first one first.
+
+## Round 2, outlines
+
+A polyline, segments, lines, arcs, a path: what is plainly meant is held (level, upright, smooth, symmetric
+about the origin, equal walls, on an axis) and the rest gets named dimensions (`side.width`, `side.w1`,
+`side.r`), told in the answer. A coordinate may be a parameter ("wall"). `dimensions: origin` measures from the
+axes (a profile to revolve), `none` leaves the sketch free. FreeCAD's solver confirms each outline; when it does
+not agree, none of it is kept. A dimension asked for later takes the place of the outline's own.
+
+The same eight parts and 24 requests, each sent as **one** call, on this code:
+
+| | Round 1, after | Now |
+|---|---|---|
+| One call, right | 21 | 23 |
+| One call, and the answer says what more is needed | 3 | 1 (the bracket's cut that no longer goes through) |
+
+"Make it 10 longer" (new, one call for each part): right for the bracket, hook, bearing block and knob. The
+handle and the lever: the outline is longer, and the answer names the foot / hole in another sketch that stayed
+behind and the dimension that moves it. The box is longer but its posts stay, and the pulley is wider but its
+groove deeper: neither is said. An AI that uses one parameter for both has none of these.
+
+Found by it and fixed, each with a check:
+
+- A dimension moved its outline and left a hole drawn at the same spot in another sketch behind: "Done". Now said.
+- "The sketch was free there" was said of sketches that are fully defined.
+- A rebuilt part opened again without the window: "there is no solid yet" (the empty first body was taken).
+- On a part begun on the Front plane, a buried hole was not noticed and copies "overlapped" that did not.
+- A STEP's plan put a bearing block's holes at a height, not on the feet: 2 mm thicker buried them.
 
 ## How it was tried
 

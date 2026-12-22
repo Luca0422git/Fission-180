@@ -96,9 +96,13 @@ def main():
         case_selectors,
         case_faces,
         case_cuts,
+        case_front,
+        case_plan_on_sides,
         case_sketches,
         case_outlines,
+        case_open_again,
         case_one_change,
+        case_left_behind,
         case_driven,
         case_joins,
         case_meshes,
@@ -238,6 +242,65 @@ def case_cuts():
     text = do("edit_step", {"step": "Extrude2", "set": {"through_all": True}})
     near((40 * 30 - 25 * math.pi) * 9, "through again")
     _print("came out" not in text, "and nothing to say: %s" % text)
+
+
+def case_front():
+    """A part begun on the Front plane: its later steps' own shapes are turned, and what is
+    said of its holes and copies was read beside the part."""
+    call("new_design", {"name": "Bearing"})
+    for tool, args in _bearing():
+        call(tool, args)
+    wall = {
+        "plane": "XY",
+        "offset": 9,
+        "name": "Bolts",
+        "geometry": [{"circle": [40, 14, 3], "name": "b"}],
+    }
+    do("create_sketch", wall)
+    do("hole", {"sketch": "Bolts", "diameter": 6, "through_all": True})
+    row = {"features": ["Hole1"], "direction": "Y", "quantity": 2, "distance": 4}
+    text = do("rectangular_pattern", row)
+    _print("overlap" in text, "copies that overlap on a part drawn from the front: %s" % text)
+    text = do("edit_step", {"step": "Pattern1", "set": {"distance": 8}})
+    _print("overlap" not in text, "8 apart they do not: %s" % text)
+    text = do("set_sketch_dimension", {"sketch": "Block", "constraint": "block.h1", "value": 12})
+    _print("came out of the part before" in text, "its hole is buried under 3 mm: %s" % text)
+
+
+def case_plan_on_sides():
+    """A bearing block from a STEP file, its holes starting on the tops of its feet (sides of
+    the outline drawn from the front): the plan's sketch is on those faces, so a thicker foot
+    keeps its holes open."""
+    call("new_design", {"name": "Source"})
+    for tool, args in _bearing():
+        call(tool, args)
+    holes = [{"circle": [x, 14, 3.5]} for x in (-43, 43)]
+    face = {"normal": [0, 0, 1], "at": {"axis": "z", "value": 9}}
+    do(
+        "create_sketch",
+        {"face": face, "plane": "XY", "offset": 9, "name": "Bolts", "geometry": holes},
+    )
+    do("hole", {"sketch": "Bolts", "diameter": 7, "through_all": True})
+    path = os.path.join(tempfile.mkdtemp(prefix="ai_solid_"), "bearing.step")
+    do("export", {"format": "step", "path": path})
+    do("new_design", {"name": "Bearing"})
+    text = do("import_file", {"path": path, "name": "Bearing"})
+    do("start_rebuild", {"body": re.search(r"Its id is '(\w+)'", text).group(1)})
+    _text, found, refused = _plan_run()
+    _print(not refused, "every step of the plan works: %s" % refused)
+    sketches = [p["args"] for p in found["plan"] if p["tool"] == "create_sketch"]
+    bolts = [a for a in sketches if a["plane"] == "XY"]
+    _print(bolts and all("face" in a for a in bolts), "the holes are on the feet: %s" % bolts)
+    do("finish_rebuild", {})
+    side = next(o for o in App.ActiveDocument.Objects if o.TypeId == "Sketcher::SketchObject")
+    height = next(c.Name for c in side.Constraints if c.Name and abs(c.Value - 9) < 1e-6)
+    was = volume()
+    text = do("set_sketch_dimension", {"sketch": side.Name, "constraint": height, "value": 11})
+    more = 2 * 28 * (107 - 42) - 2 * 2 * math.pi * 3.5**2
+    _print(
+        abs(volume() - was - more) < 0.01,
+        "2 thicker, the holes open: %.2f, %s" % (volume() - was - more, text),
+    )
 
 
 def case_sketches():
@@ -510,6 +573,23 @@ ONE_CHANGE = (
 )
 
 
+def case_open_again():
+    """A rebuilt part opened again: the design's first, still empty body was taken for it
+    ("there is no solid yet to pick edges or faces from")."""
+    call("new_design", {"name": "Again"})
+    call("rename", {"target": App.ActiveDocument.Objects[0].Name, "name": "Start"})
+    text, error = call("new_body", {"label": "Plate"})
+    _print(not error, "a second body: %s" % text)
+    call("create_sketch", {"plane": "XY", "name": "Base", "geometry": [{"rect": [0, 0, 20, 10]}]})
+    call("extrude", {"profile": "Base", "distance": 4})
+    path = os.path.join(tempfile.mkdtemp(prefix="ai_solid_"), "again.FCStd")
+    call("save_as", {"path": path})
+    call("close_design", {})
+    call("open_design", {"path": path})
+    text, error = call("fillet", {"edges": {"parallel": [0, 0, 1], "count": 4}, "radius": 2})
+    _print(not error, "the part is the active body after opening: %s" % text)
+
+
 def case_one_change():
     """What a beginner asks of a part drawn with plain numbers is one dimension, and gives the
     part drawn with the new number from the start."""
@@ -530,6 +610,56 @@ def case_one_change():
         _print(
             ok, what % (build.__name__[1:], words, name, volume(), want) + (text if error else "")
         )
+
+
+def case_left_behind():
+    """A dimension moves its own sketch only: a hole drawn at the same place in another sketch
+    stays, and the answer names it with the dimension that moves it (a longer handle left its
+    foot and its screw hole behind, "Done"). A sketch that is fully defined is not "free"."""
+    call("new_design", {"name": "Grip"})
+    for tool, args in _handle():
+        call(tool, args)
+    call("create_sketch", {"plane": "XY", "name": "Feet", "geometry": [
+        {"circle": [0, 0, 9], "name": "f1"}, {"circle": [98, 0, 9], "name": "f2"}]})  # fmt: skip
+    call("extrude", {"profile": "Feet", "distance": 4, "operation": "join"})
+    longer = {"sketch": "Bar", "constraint": "path.width", "value": 118}
+    text, error = call("set_sketch_dimension", longer)
+    said = "Feet" in text and "f2.x" in text and "(98, 0)" in text and "(118, 0)" in text
+    _print(not error and said and "f1" not in text, "the foot left behind is named: %s" % text)
+    _print("was free" not in text, "a defined path is not called free")
+    text, error = call(
+        "set_sketch_dimension", {"sketch": "Feet", "constraint": "f2.x", "value": 118}
+    )
+    _print(not error and "stay" not in text, "the foot follows, nothing is behind: %s" % text)
+    text, error = call(
+        "set_sketch_dimension", {"sketch": "Feet", "constraint": "f2.diameter", "value": 20}
+    )
+    _print(not error and "Look" not in text, "a size moves nothing: %s" % text)
+
+    # a hole that follows by itself (a parameter in both) is not named
+    call("new_design", {"name": "Arm"})
+    call("set_parameter", {"name": "reach", "value": 40})
+    call("create_sketch", {"plane": "XY", "name": "Plate", "geometry": [
+        {"slot": [0, 0, "reach", 0, 16], "name": "plate"}]})  # fmt: skip
+    call("extrude", {"profile": "Plate", "distance": 6, "name": "Arm"})
+    call("create_sketch", {"plane": "XY", "offset": 6, "name": "Eyes", "geometry": [
+        {"circle": ["reach", 0, 3], "name": "far"}, {"circle": [0, 0, 3], "name": "near"}]})  # fmt: skip
+    call("extrude", {"profile": "Eyes", "through_all": True, "operation": "cut"})
+    text, error = call("set_parameter", {"name": "reach", "value": 50})
+    _print(not error and "Look" not in text, "what follows is not named: %s" % text)
+    call("create_sketch", {"plane": "XY", "offset": 6, "name": "Pin", "geometry": [
+        {"circle": [50, 0, 5], "name": "pin"}]})  # fmt: skip
+    text, error = call("set_parameter", {"name": "reach", "value": 60})
+    _print("Pin" in text and "pin.x" in text and "Eyes" not in text, "a parameter too: %s" % text)
+
+    # a rectangle about its middle grows both ways: that is what it is
+    call("new_design", {"name": "Box"})
+    call("create_sketch", {"plane": "XY", "name": "Outline", "geometry": [
+        {"center_rect": [0, 0, 77, 67], "name": "box"}]})  # fmt: skip
+    text, error = call(
+        "set_sketch_dimension", {"sketch": "Outline", "constraint": "box.width", "value": 87}
+    )
+    _print(not error and "free" not in text, "a centred box is not called free: %s" % text)
 
 
 def case_driven():

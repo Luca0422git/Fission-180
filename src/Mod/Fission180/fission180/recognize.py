@@ -188,7 +188,8 @@ def _on_top_face(shape, out):
     (journey rebuild, beta 3: a bracket made 2 mm thicker had its pocket and counterbores
     sealed inside). Only when the part has exactly one flat face there, facing that way (the
     selector then finds that face on the rebuild too); a step the catalogue would refuse is
-    left as it was."""
+    left as it was. The same for a level side of an extruded outline (a bearing block drawn from
+    the front: the tops of its two feet), there on every face at that height."""
     from .ai import catalog
     from .ai.ops import selectors
 
@@ -225,11 +226,12 @@ def _on_top_face(shape, out):
             ends.append((i, plane, offset + float(args["distance"])))  # a top
         elif operation == "cut" and args.get("flip"):
             ends.append((i, plane, offset - float(args["distance"])))  # a floor
-    if not ends:
+    sides = _level_sides(plan)
+    if not ends and not sides:
         return
     counted = {}
 
-    def single_face(plane, height):
+    def faces_there(plane, height):
         key = (plane, round(height, 9))
         if key not in counted:
             n = core.PLANES[plane]["n"]
@@ -241,7 +243,7 @@ def _on_top_face(shape, out):
                     continue
                 if abs(core.dot(_t(face.Vertexes[0].Point), n) - height) <= 1e-6:
                     found += 1
-            counted[key] = found == 1
+            counted[key] = found
         return counted[key]
 
     for j, st in enumerate(plan):
@@ -252,17 +254,21 @@ def _on_top_face(shape, out):
         if plane not in core.PLANES or "face" in a or "on" in a:
             continue
         height = float(a.get("offset") or 0.0)
-        if not any(
-            i < j and p == plane and abs(h - height) <= 1e-9 for i, p, h in ends
-        ) or not single_face(plane, height):
+
+        def starts(places):
+            return any(i < j and p == plane and abs(h - height) <= 1e-9 for i, p, h in places)
+
+        found = faces_there(plane, height) if starts(ends) or starts(sides) else 0
+        if not found or (found > 1 and not starts(sides)):
             continue
         n = core.PLANES[plane]["n"]
         axis = next(name for name, v in core.AXES.items() if abs(core.dot(v, n)) > 0.5)
         selector = {
             "normal": [float(c) for c in n],
             "at": {"axis": axis.lower(), "value": core.snap(height * core.dot(core.AXES[axis], n))},
-            "count": 1,
         }
+        if found == 1:
+            selector["count"] = 1
         moved = dict(a, face=selector)
         if catalog.validate("create_sketch", moved):
             continue
@@ -270,6 +276,36 @@ def _on_top_face(shape, out):
         why = st.get("why")
         if why:
             st["why"] = why.rstrip(".") + ", on that face (it follows the face)."
+
+
+def _level_sides(plan):
+    """[(plan index, plane, height along that plane's normal)] of the faces that straight sides
+    of an extruded outline make, square to an axis."""
+    out = []
+    for i, st in enumerate(plan):
+        args = st.get("args") or {}
+        if st.get("tool") != "extrude" or args.get("operation", "join") not in ("join", "new_body"):
+            continue
+        profile = next((p for p in plan[:i] if p.get("id") == args.get("profile")), None)
+        first = (profile or {}).get("args") or {}
+        drawn = core.PLANES.get(first.get("plane"))
+        if drawn is None or args.get("taper"):
+            continue
+        for item in first.get("geometry") or []:
+            lines = [s["line"] for s in item.get("segments") or [] if "line" in s]
+            corners = item.get("polyline") or []
+            lines += [[*a, *b] for a, b in zip(corners, corners[1:] + corners[:1])]
+            for x0, y0, x1, y1 in lines:
+                for axis, a, b in (("x", x0, x1), ("y", y0, y1)):
+                    if abs(a - b) > 1e-9:
+                        continue
+                    for name, plane in core.PLANES.items():
+                        if name == "XZ":  # (a face turned to the front counts the other way
+                            continue  # than the plane does: those cuts stay on the plane)
+                        along = core.dot(drawn[axis], plane["n"])
+                        if abs(along) > 0.5:
+                            out.append((i, name, a * along))
+    return out
 
 
 def turned_frame(shape):
@@ -2202,7 +2238,8 @@ class _Reader:
                 self.notes.append(
                     "The base is the part's main shape along %s, not the whole of it (some "
                     "faces fit no extrude or revolve, such as a rounded or bevelled rim): "
-                    "compare_to_reference after it says what is left." % chosen["public"]["direction"]
+                    "compare_to_reference after it says what is left."
+                    % chosen["public"]["direction"]
                 )
         if chosen is None:
             self.notes.append(
