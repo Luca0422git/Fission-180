@@ -36,7 +36,8 @@ number, move it to the top of `CHANGELOG.md`, check each line against the build,
 ### Added
 
 **Sketch:** AutoConstrain, and Finish with AutoConstrain. Intersection Curve. Spun Profile. Redefine Sketch Plane.
-Project to Surface with a preview. A finished sketch can show its dimensions.
+Project to Surface with a preview. A finished sketch can show its dimensions. In a 3D sketch, drag the balls of the
+manipulator to draw on a slanted plane.
 
 **Solid and surface:** Loft follows any number of rails and can close smoothly; drag the balls on its profiles to
 take out a twist. Patch takes inner curves and a Tangency Weight. Surface Extrude with a taper from a slanted
@@ -104,6 +105,7 @@ used in an empty design say in plain words what is missing.
   designs stay as they were until you edit them.
 - A design you opened stays in front; Home stays when another tab is closed.
 - The browser no longer tints a row the mouse is not on, and Home's tab icon changes with the look.
+- Small lengths read in mm: 0.02 mm, not "20.00 µm", in every dialog.
 - "1,000 N" in Simulation was 1 N.
 - Simulate no longer reports a crash for holes drilled right through.
 - DXF: mirrored shapes come in on the right side, blocks once; SVG files at their real size.
@@ -114,12 +116,17 @@ used in an empty design say in plain words what is missing.
 - A box, cylinder or other primitive moved to another plane in its dialog stays there; it went back to its old face,
   while the dialog showed the new plane.
 - The first tapped hole in an inch design is 1/4-20 UNC.
+- Manufacture warns when a Clearance, Retract or Feed Height lies inside the stock, where the tool would go at full
+  speed.
 - 3D Contour touches the wall within its Tolerance, and Climb means climb. Parallel obeys the Top Height and stays
   down between rows. Adaptive's Keep Tool Down no longer rushes through material.
 - A drawing you only opened no longer counts as changed, and its numbers stay where they were.
 - A scan with a lot of noise could come back as a solid with a hole missing. Now it is right, or it stays triangles and
   says so.
 - Thickness refuses the walls that crashed or froze the program, and says what to change.
+- Sketch: mirrors, patterns and circles inside each other keep their shape when you drag or change a size. Drawing a
+  shape twice on the same spot leaves no hidden second one. A selection box takes 3D curves too.
+- Extrude reacts much faster on outlines of lofted parts (23 seconds became 1 on a hard one).
 - Joints come back when a configuration brings their body back.
 - A Derive follows a parameter you rename in its design (renamed from this version on), and a sketch text copied into
   another design brings its parameters.

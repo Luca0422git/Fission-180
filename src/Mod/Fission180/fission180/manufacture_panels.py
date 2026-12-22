@@ -78,7 +78,7 @@ class CamPanel(pickpanel.PickPanel):
 
     def number(self, key, value, tip="", unit="mm", finer=0):
         field = taskui.DistanceField(
-            float(value), unit, on_change=lambda *_a: self.changed(key), finer=finer, in_mm=True
+            float(value), unit, on_change=lambda *_a: self.changed(key), finer=finer
         )
         field.widget.setObjectName(PREFIX + key)
         if tip:

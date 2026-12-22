@@ -367,9 +367,9 @@ class DistanceField:
     an angle), like Fusion (plain_value). FreeCAD's box reads it in the unit it *shows*:
     after a value below 0.1 mm it showed "50.00 µm", and the next "4" typed became 4 µm
     (found by the fillet QA). `in_mm`: such a small length is shown in mm, as in Fusion
-    ("0.01 mm", not "10.00 µm")."""
+    ("0.01 mm", not "10.00 µm"); False leaves it as FreeCAD writes it."""
 
-    def __init__(self, value=0.0, unit="mm", on_change=None, finer=0, in_mm=False):
+    def __init__(self, value=0.0, unit="mm", on_change=None, finer=0, in_mm=True):
         self.unit = unit
         self._in_mm = bool(in_mm) and unit == "mm"
         self._told = float(value)  # the last value set, or given to the dialog
