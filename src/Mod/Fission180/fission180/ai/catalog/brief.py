@@ -79,6 +79,17 @@ BRIEF = {
     "show_workspace": "Show a workspace in the window so the person sees what you do. Never "
     "needed to call a tool. view hides everything but the bodies: only when the person asks.",
     # -- sketch -------------------------------------------------------------------------------
+    "sketch_autoconstrain": "Add the constraints and dimensions a sketch still misses, in one "
+    "step, until nothing can move; what it has stays.",
+    "sketch_in_space": "Draw and hold curves that leave a sketch's plane: paths for sweep and "
+    "pipe, rails for loft (a new sketch for them: create_curve_sketch with one point). Done in "
+    "the arguments' order, as one undo step.",
+    "list_configurations": "The design's variants (configurations): name, which is active, values "
+    "by column; the columns; and the components that show a configuration of another design.",
+    "edit_configurations": "Make and change the variants of one design, kept in a table: create it, "
+    "add columns (what differs), add rows, set values, activate one. get_help has each action.",
+    "export_configurations": "Write all or the named configurations to a file each, "
+    "<design>-<configuration>; the design stays on the one it shows.",
     "create_curve_sketch": "A sketch of open curves and points: paths, rails and rib / web "
     "curves for sweep, loft, pipe, rib, web, pattern_on_path, split_body; points for holes. "
     "Closed areas: create_sketch.",
@@ -513,6 +524,12 @@ BRIEF = {
 # Arguments whose own description is long, in a line. "tool.argument" or, for the same argument
 # of several tools, "argument" (used when the full text starts the same way: wire.py).
 ARGS = {
+    "primitive.plane": '"XY" | "XZ" | "YZ", {"face": selector} or {"construct": plane id}',
+    "primitive.x": "",
+    "primitive.y": "",
+    "create_curve_sketch.face": 'instead of plane: face selector, e.g. {"normal": [0, 0, 1], '
+    '"count": 1}',
+    "create_curve_sketch.on": "instead of plane: a construction plane's id",
     "create_sketch.face": "instead of plane: a face selector (one flat face). With plane + "
     "offset too: drawn in the plane's axes, and it follows the face",
     "create_sketch.geometry": "the shapes",
