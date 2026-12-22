@@ -19,8 +19,7 @@ How a mesh is read:
      kept beside it), the levels extruded;
   5. the holes are cut back as true cylinders, and recognize.describe() reads the result.
 
-What it cannot read (cones, spheres and free-form regions of a mesh, a part that is not
-prismatic once its holes are closed) is said in the notes, never guessed: describe() of the
+What it cannot read (mesh_words.NOT_READ) is said in the notes, never guessed: describe() of the
 faceted solid is answered instead, with its round regions listed as not recognized.
 """
 
@@ -28,6 +27,7 @@ import math
 
 from . import log, warn
 from . import recognize
+from .mesh_words import NOT_READ
 from . import recognize_core as core
 from . import merge_faces
 
@@ -218,8 +218,8 @@ def _facets_only(mesh, faceted, notes):
         {
             "faces": [],
             "count": small,
-            "why": "small flat facets of round or free-form areas (domes, fillets, free-form "
-            "surfaces): a mesh's facets are not features, so none is listed one by one",
+            "why": "small flat facets of areas that cannot be read (%s): a mesh's facets are not features, so none is listed one by one"
+            % NOT_READ,
         }
     )
     out["notes"].append(
