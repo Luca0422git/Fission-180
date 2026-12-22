@@ -54,12 +54,10 @@ class CombineFaceGroupsPanel(mesh_ui.MeshPanel):
         return "groups"
 
     def after_body(self):
-        groups = self._body_groups()
-        self.groups_field.widget.setEnabled(core.group_count(groups) > 1)
+        self.groups_field.widget.setEnabled(core.group_count(self._body_groups()) > 1)
 
     def _body_groups(self):
-        src = self.body
-        return list(getattr(src, "FaceGroups", []) or []) if src is not None else []
+        return mesh_near.groups_of(self.body) if self.body is not None else ()
 
     def pick_other(self, name, obj, sub, point):
         if name != "groups":
@@ -76,15 +74,15 @@ class CombineFaceGroupsPanel(mesh_ui.MeshPanel):
             )
             return
         index = mesh_ui.facet_at(self.body, point)
-        if index is None or index >= len(groups):
+        if index is None:
             return
-        group = groups[index]
+        group = int(groups[index])
         known = [g for g, _c in self.chosen]
         if group in known:
             self.chosen.pop(known.index(group))
         else:
-            points, facets = mesh.topology(mesh.global_mesh(self.body))
-            self.chosen.append((group, core.centroid(points, facets[index])))
+            centre = mesh_near.of(self.body).centres([index])[0]
+            self.chosen.append((group, tuple(centre.tolist())))
         self._show_groups()
         self.changed()
 
@@ -107,8 +105,8 @@ class CombineFaceGroupsPanel(mesh_ui.MeshPanel):
             self.chosen = []
             for pick in feature.Picks:
                 which, _lost = state.find([tuple(pick)])
-                if which:
-                    self.chosen.append((state.groups[which[0]], tuple(pick)))
+                if len(which):
+                    self.chosen.append((int(state.groups[which[0]]), tuple(pick)))
         except Exception:
             self.chosen = [(None, tuple(p)) for p in feature.Picks]
         self._show_groups()

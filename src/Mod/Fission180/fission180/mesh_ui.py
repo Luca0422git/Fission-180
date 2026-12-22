@@ -473,6 +473,7 @@ class MeshPanel(insert_ui._InsertPanel):
                 mesh.hold(self.step, False)
             except Exception:
                 pass
+        mesh_near.drop()
         super().cleanup()
 
 
@@ -885,13 +886,9 @@ def facet_group_at(body, point):
     """The face group of `body`'s face under a picked point (None without face groups)."""
     if body is None or point is None:
         return None
-    groups = list(getattr(body, "FaceGroups", []) or [])
-    if not groups:
-        return None
-    index = facet_at(body, point)
-    if index is None or index >= len(groups):
-        return None
-    return groups[index]
+    groups = mesh_near.groups_of(body)
+    index = facet_at(body, point) if len(groups) else None
+    return None if index is None else int(groups[index])
 
 
 def facet_at(body, point):
@@ -899,11 +896,14 @@ def facet_at(body, point):
     try:
         view = Gui.ActiveDocument.ActiveView
         direction = view.getViewDirection()
-        local = mesh.global_mesh(body)
-        start = App.Vector(point) - direction * (local.BoundBox.DiagonalLength + 1.0)
-        hit = local.nearestFacetOnRay(tuple(start), tuple(direction))
-        if hit:
-            return int(list(hit.keys())[0])
+        near = mesh_near.of(body)
+        start = App.Vector(point) - direction * (near.size() + 1.0)
+        if view.getCameraType() == "Perspective":  # (there the lines of sight spread)
+            start = App.Vector(*view.getCameraNode().position.getValue().getValue())
+            direction = App.Vector(point) - start
+        hit = near.hit(tuple(start), tuple(direction))
+        if hit is not None:
+            return hit[0]
     except Exception as exc:
         log("face pick: %s" % exc)
     return None

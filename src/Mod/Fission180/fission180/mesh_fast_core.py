@@ -23,17 +23,41 @@ def _np():
     return numpy
 
 
-def _blocks(count, work, threads=None):
-    """work(first, last) for every block of `count` triangles, on a few threads."""
-    spans = [(k, min(count, k + BLOCK)) for k in range(0, count, BLOCK)]
-    threads = threads or min(4, os.cpu_count() or 1, len(spans) or 1)
+def on_threads(work, jobs, threads=None):
+    """[work(job)] on a few threads (numpy lets them run side by side)."""
+    jobs = list(jobs)
+    threads = threads or min(4, os.cpu_count() or 1, len(jobs) or 1)
     if threads <= 1:
-        for first, last in spans:
-            work(first, last)
-        return
+        return [work(job) for job in jobs]
     with ThreadPoolExecutor(threads) as pool:
-        for _done in pool.map(lambda span: work(*span), spans):
-            pass
+        return list(pool.map(work, jobs))
+
+
+def _blocks(count, work, threads=None, step=BLOCK):
+    """work(first, last) for every block of `count` triangles, on a few threads."""
+    spans = [(k, min(count, k + step)) for k in range(0, count, step)]
+    on_threads(lambda span: work(*span), spans, threads)
+
+
+MANY_KEYS = 1 << 19  # numbers: more of them are sorted on a few threads
+
+
+def order_of(key):
+    """numpy's argsort(key, kind="stable"); millions of numbers in four parts side by side."""
+    np = _np()
+    if len(key) < MANY_KEYS:
+        return np.argsort(key, kind="stable")
+    some = np.sort(key[:: len(key) // 4096])
+    cuts = some[[len(some) // 4, len(some) // 2, 3 * len(some) // 4]]
+    part = np.zeros(len(key), dtype=np.uint8)
+    for cut in cuts:
+        part += key >= cut
+
+    def one(k):
+        which = np.flatnonzero(part == k)
+        return which[np.argsort(key[which], kind="stable")]
+
+    return np.concatenate(on_threads(one, range(4)))
 
 
 # -- the order and the pieces ---------------------------------------------------------------------
