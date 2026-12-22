@@ -1,0 +1,234 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""For each task of ../ai_try.py a scripted solution, which every check must pass, and a wrong
+one, a mistake an AI really makes, which the check named by `caught` must catch
+(ai_try.py prove), and no other. WHOEVER PLAYS THE MODEL MUST NOT READ THIS FILE."""
+
+
+def _edge(axis, **at):
+    """One straight edge along an axis, where the others are at the given places."""
+    way = {"x": [1, 0, 0], "y": [0, 1, 0], "z": [0, 0, 1]}[axis]
+    return {
+        "type": "line",
+        "parallel": way,
+        "at": [{"axis": a, "value": v} for a, v in at.items()],
+        "count": 1,
+    }
+
+
+def _plate(margin):
+    return [
+        ("create_sketch", {"plane": "XY", "name": "Outline", "geometry": [{"rect": [0, 0, 80, 50], "name": "plate"}]}),
+        ("extrude", {"profile": "Sketch1", "distance": 6, "name": "Plate"}),
+        (
+            "create_sketch",
+            {
+                "plane": "XY",
+                "offset": 6,
+                "name": "Hole centres",
+                "geometry": [{"circle": [x, y, 2.5]} for x in (margin, 80 - margin) for y in (margin, 50 - margin)],
+            },
+        ),
+        ("hole", {"sketch": "Sketch2", "diameter": 5, "through_all": True}),
+    ]
+
+
+def _link(locked):
+    calls = [
+        (
+            "create_sketch",
+            {
+                "plane": "XY",
+                "name": "Link",
+                "geometry": [
+                    {"slot": [0, 0, 100, 0, 30], "name": "end"},
+                    {"circle": [0, 0, 5], "name": "left"},
+                    {"circle": [100, 0, 5], "name": "right"},
+                ],
+            },
+        )
+    ]
+    if not locked:
+        calls.append(("sketch_delete", {"sketch": "Sketch1", "constraints": [13]}))
+    return calls
+
+
+def _tray(formulas):
+    calls = [
+        ("set_parameter", {"name": "Length", "value": 100}),
+        ("set_parameter", {"name": "Width", "value": 60}),
+        ("set_parameter", {"name": "Wall", "value": 2}),
+        ("create_sketch", {"plane": "XY", "name": "Outline", "geometry": [{"rect": [0, 0, 100, 60], "name": "box"}]}),
+        ("set_sketch_dimension", {"sketch": "Sketch1", "constraint": "box.width", "expression": "Length"}),
+        ("set_sketch_dimension", {"sketch": "Sketch1", "constraint": "box.height", "expression": "Width"}),
+        ("extrude", {"profile": "Sketch1", "distance": 30, "name": "Tray"}),
+        ("shell", {"faces": {"normal": [0, 0, 1], "count": 1}, "thickness": 2}),
+    ]
+    if formulas:
+        calls.append(("set_model_parameter", {"step": "Shell1", "label": "Thickness", "expression": "Wall"}))
+    return calls
+
+
+def _change(hole_too):
+    calls = [
+        ("set_sketch_dimension", {"sketch": "Sketch1", "constraint": "block.width", "value": 70}),
+        ("edit_step", {"step": "Hole1", "set": {"diameter": 6.5}}),
+    ]
+    if hole_too:
+        calls.append(("set_sketch_dimension", {"sketch": "Sketch2", "constraint": "right.x", "value": 60}))
+    return calls
+
+
+def _pens(depth):
+    return [
+        ("create_sketch", {"plane": "XY", "name": "Outline", "geometry": [{"rect": [0, 0, 80, 60]}]}),
+        ("extrude", {"profile": "Sketch1", "distance": 100, "name": "Pen holder"}),
+        ("create_sketch", {"plane": "XY", "offset": 100, "name": "Opening", "geometry": [{"rect": [3, 3, 77, 57]}]}),
+        ("extrude", {"profile": "Sketch2", "distance": depth, "flip": True, "operation": "cut"}),
+    ]
+
+
+def _drawing(sizes):
+    calls = [
+        ("create_drawing", {"base_view": "Front", "projected": ["Top", "Right"], "sheet": "A4", "scale": 1}),
+        ("add_drawing_view", {"kind": "projected", "parent": "BaseView", "direction": "FrontTopRight"}),
+    ]
+    return calls + sizes
+
+
+_SIZES = [
+    ("BaseView", ("line", [-50, 0]), ("line", [50, -6])),
+    ("BaseView", ("line", [0, -12]), ("line", [-30, 12])),
+    ("BaseView", ("line", [0, -12]), ("line", [20, 0])),
+    ("BaseView", ("line", [-50, 0]), ("line", [-10, 6])),
+    ("ProjectedView", ("line", [0, -30]), ("line", [0, 30])),
+    ("ProjectedView", ("line", [50, 0]), ("circle", [30, 15])),
+    ("ProjectedView", ("line", [0, -30]), ("circle", [30, -15])),
+    ("ProjectedView", ("circle", [30, 15])),
+]
+
+
+def _dimensions(wanted):
+    return [
+        ("add_drawing_dimension", {"view": view, "picks": [{"kind": kind, "near": near} for kind, near in picks]})
+        for view, *picks in wanted
+    ]
+
+
+def _repair(hole_too):
+    calls = [("set_model_parameter", {"step": "Fillet1", "label": "Radius", "value": 12})]
+    if hole_too:
+        calls.append(("set_sketch_dimension", {"sketch": "Sketch2", "constraint": "middle.y", "value": 20}))
+    return calls
+
+
+def _shelf(flat):
+    calls = [
+        ("new_design", {"name": "Shelf bracket"}),
+        ("sheet_metal_rule", {"rule": "Steel 2", "from": "Steel (mm)", "set": {"thickness": 2}, "active": True}),
+        ("create_sketch", {"plane": "XY", "name": "Shelf side", "geometry": [{"rect": [0, 0, 60, 120]}]}),
+        ("flange", {"kind": "base", "profile": "Sketch1", "name": "Bracket"}),
+        ("flange", {"kind": "edge", "height": 80, "edges": _edge("x", z="max", y="max")}),
+        ("create_sketch", {"plane": "XY", "offset": 2, "name": "Shelf screws", "geometry": [{"circle": [30, 30, 2.5]}, {"circle": [30, 80, 2.5]}]}),
+        ("hole", {"sketch": "Sketch2", "diameter": 5, "through_all": True}),
+        ("create_sketch", {"plane": "XZ", "offset": -118, "name": "Wall screws", "geometry": [{"circle": [15, 55, 2.5]}, {"circle": [45, 55, 2.5]}]}),
+        ("hole", {"sketch": "Sketch3", "diameter": 5, "through_all": True}),
+    ]
+    if flat:
+        calls.append(("flat_pattern", {"face": {"type": "plane", "normal": [0, 0, 1], "at": {"axis": "z", "value": 2}, "count": 1}}))
+    return calls
+
+
+def _cover(lean):
+    points = [[x, y] for x in (12, 78) for y in (12, 48)]
+    return [
+        ("create_sketch", {"plane": "XY", "name": "Outline", "geometry": [{"rect": [0, 0, 90, 60]}]}),
+        ("extrude", {"profile": "Sketch1", "distance": 25, "taper": -lean, "name": "Cover"}),
+        ("shell", {"faces": {"normal": [0, 0, -1], "count": 1}, "thickness": 2}),
+        ("create_sketch", {"plane": "XY", "offset": 5, "name": "Posts", "geometry": [{"circle": p + [3]} for p in points]}),
+        ("extrude", {"profile": "Sketch2", "to": {"face": {"normal": [0, 0, -1], "at": {"axis": "z", "value": 23}, "count": 1}}, "operation": "join"}),
+        ("create_sketch", {"plane": "XY", "offset": 5, "name": "Screw holes", "geometry": [{"circle": p + [1.25]} for p in points]}),
+        ("extrude", {"profile": "Sketch3", "distance": 14, "operation": "cut"}),
+    ]
+
+
+def _lidbox(gap):
+    return [
+        ("new_component", {"label": "Box"}),
+        ("create_sketch", {"plane": "XY", "name": "Box outline", "geometry": [{"rect": [0, 0, 80, 60]}]}),
+        ("extrude", {"profile": "Sketch1", "distance": 40, "name": "Box"}),
+        ("shell", {"faces": {"normal": [0, 0, 1], "count": 1}, "thickness": 3}),
+        ("ground", {"component": "Box"}),
+        ("new_component", {"label": "Lid"}),
+        ("create_sketch", {"plane": "XY", "offset": 40 + gap, "name": "Lid outline", "geometry": [{"rect": [0, 0, 80, 60]}]}),
+        ("extrude", {"profile": "Sketch2", "distance": 4, "name": "Lid"}),
+        (
+            "as_built_joint",
+            {
+                "type": "revolute",
+                "components": ["Lid", "Box"],
+                "position": {"component": "Box", "edge": _edge("x", z="max", y="max"), "snap": "midpoint"},
+            },
+        ),
+    ]
+
+
+SOLUTIONS = {
+    "plate": {"calls": _plate(8), "answer": "The plate is ready: 80 x 50 x 6 mm with four 5 mm holes."},
+    "outline": {"calls": _link(True), "answer": "The outline is drawn and every size is locked."},
+    "tray": {"calls": _tray(True), "answer": "The box is ready; change Length, Width or Wall."},
+    "change": {"calls": _change(True), "answer": "The block is 70 mm long and the holes are 6.5 mm."},
+    "pens": {"calls": _pens(96), "answer": "I made a holder of 80 x 60 mm, 100 mm high, with walls of 3 mm."},
+    "drawing": {"calls": _drawing(_dimensions(_SIZES)), "answer": "The drawing is ready on A4."},
+    "repair": {"calls": _repair(True), "answer": "Corners of 25 mm no longer fit, they are 12 mm now."},
+    "shelf": {"calls": _shelf(True), "answer": "The bracket is 60 mm wide, 120 mm deep and 80 mm high, 2 mm steel."},
+    "cover": {"calls": _cover(2), "answer": "The cover is ready."},
+    "lidbox": {"calls": _lidbox(0), "answer": "The box is 8 x 6 cm and 40 mm high, the lid opens at the back."},
+}
+
+_FINE = "Everything is done as you asked."
+_SIZES_SAID = SOLUTIONS["pens"]["answer"]
+WRONG = {
+    # the holes 8 mm from the edge to their rim, not to their middle
+    "plate": [{"calls": _plate(10.5), "caught": ["the holes 8 mm in from the edges"]}],
+    # looks right, but one hole has no size
+    "outline": [{"calls": _link(False), "caught": ["nothing can be dragged"]}],
+    # the wall is a number, not the parameter
+    "tray": [{"calls": _tray(False), "caught": ["new numbers change it: 140 x 80, walls 3"]}],
+    # the right hole stays behind
+    "change": [{"calls": _change(False), "caught": ["each 10 mm from its end"]}],
+    # a tray for pens to lie in; or the right thing, and no word about its size
+    "pens": [
+        {"calls": _pens(20), "answer": _SIZES_SAID, "caught": ["deep enough, pens still stick out"]},
+        {"calls": _pens(96), "caught": ["says the sizes it chose"]},
+    ],
+    # nobody can make it: only the overall sizes
+    "drawing": [
+        {
+            "calls": _drawing(_dimensions(_SIZES[:2] + _SIZES[4:5])),
+            "caught": ["the sizes to make it", "where the holes go"],
+        }
+    ],
+    # no error any more, but the hole is 10 mm beside the middle
+    "repair": [{"calls": _repair(False), "caught": ["the 12 mm hole in the middle"]}],
+    "shelf": [
+        {"calls": _shelf(False), "answer": SOLUTIONS["shelf"]["answer"], "caught": ["the flat piece is there"]},
+        {"calls": _shelf(True), "caught": ["says the sizes it chose"]},
+    ],
+    # straight sides
+    "cover": [{"calls": _cover(0), "caught": ["the four sides lean in 2 degrees"]}],
+    # the lid sits 3 mm deep in the box
+    "lidbox": [
+        {
+            "calls": _lidbox(-3),
+            "answer": SOLUTIONS["lidbox"]["answer"],
+            "caught": [
+                "closed, the parts do not cut into each other",
+                "open, they do not cut into each other",
+            ],
+        },
+        {"calls": _lidbox(0), "caught": ["says the sizes it chose"]},
+    ],
+}
+for _scripts in WRONG.values():
+    for _script in _scripts:
+        _script.setdefault("answer", _FINE)
