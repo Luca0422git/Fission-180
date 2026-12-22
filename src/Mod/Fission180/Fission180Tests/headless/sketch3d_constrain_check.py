@@ -10,7 +10,8 @@ without a window. Run by Fission180Tests/unit/test_sketch3d_constrain_freecad.py
 3 A fillet of 4 at the first corner: the arc touches both lines 4 from the corner, the
   corner stays as a point (the lengths are measured to it), its radius drives.
 4 A sweep of a circle of radius 1 along it: volume pi times the path's length; it follows
-  when a length changes.
+  when a length changes. So does a sweep with Orientation
+  Parallel along a slanted 3D line (Fusion's way to extrude in a direction).
 5 Deleting a curve: the constraints on it go, the others keep their curves.
 6 A point on a slanted face, a line's end on a cylinder and a line parallel to an edge of
   the part: they follow when the part changes.
@@ -163,6 +164,7 @@ def one_to_five(doc):
         (volume, math.pi * (length - 15)),
     )
 
+    _lean(doc)
     last = pts(sketch)
     doc.openTransaction("x")
     sketch3d.remove_curves(obj, [("line", 1)])
@@ -175,6 +177,30 @@ def one_to_five(doc):
     doc.undo()
     doc.recompute()
     check("5 undone", len(obj.Shape.Edges) == 4 and len(con.texts(obj)) > len(left))
+
+
+def _lean(doc):
+    """Fusion's Extrude always goes square to its profile; a sweep along the 3D line with
+    Orientation Parallel is the extrude in its direction. Its volume is area x height."""
+    from fission180 import sketch3d, sketch3d_constrain as con, sweep
+
+    guide = doc.addObject("Sketcher::SketchObject", "Slant")
+    doc.recompute()
+    line, _n = sketch3d.add_line(guide, (100, 0, 0), (112, 0, 25))
+    con.add(line, C("fix", "p0"))
+    con.add(line, C("distance", "p1", "XY", "+"))
+    body = doc.addObject("PartDesign::Body", "Leaning")
+    sk = doc.addObject("Sketcher::SketchObject", "LeaningCircle")
+    body.addObject(sk)
+    sk.addGeometry(Part.Circle(V(100, 0, 0), V(0, 0, 1), 3.0))
+    doc.recompute()
+    sweep.make([(sk, "")], [(line, "Edge1")], {"orientation": "parallel"})
+    for value in (25, 40):
+        if value != 25:
+            con.set_value(line, 1, str(value))
+        doc.recompute()
+        v, want = body.Shape.Volume, math.pi * 9 * value
+        check("4 leaning, %d high" % value, abs(v - want) < 1e-3 * want, (v, want))
 
 
 def _swept(sweep, body, profile, obj):
@@ -423,7 +449,7 @@ def thirteen():
         "sketch": sketch.Name,
         "curves": [{"line": [[32, 3, 20], [44, 9, 25]]}],
         "constraints": [{"kind": "coincident", "items": ["p%d" % len(obj.Points), {
-            "face": {"normal": [0, 0, 1], "count": 1}, "of": body.Name}]}],
+            "face": {"normal": [0, 0, 1], "at": {"axis": "z", "value": "max"}, "count": 1}, "of": body.Name}]}],
     }))
     check("13 a point on the part's face", any(near(p, (32, 3, 10)) for p in pts(sketch)), answer)
     before = (con.texts(obj), pts(sketch), len(doc.UndoNames))

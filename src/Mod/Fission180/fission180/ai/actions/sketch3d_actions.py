@@ -112,7 +112,7 @@ def _ref(ctx, sketch, obj, item):
     args = {kinds[0] + "s": item[kinds[0]]}
     if item.get("of"):
         args["of"] = item["of"]
-    picks = _model_picks(ctx, sketch, args)
+    picks, _body = _model_picks(ctx, sketch, args)
     if len(picks) != 1:
         raise UserError("sketch_3d: the %s selector must pick one, it picks %d." % (kinds[0], len(picks)))
     return constrain.reference(obj, *picks[0])
