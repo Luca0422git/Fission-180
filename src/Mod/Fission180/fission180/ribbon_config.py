@@ -1216,6 +1216,7 @@ SKETCH_CREATE = group(
                 ),  # owner: surface-3
             ],
         ),
+        item("Fit Curves to Mesh Section", "Fission180_SketchFitSection", "mesh_section"),
         item(
             "Sketch Dimension",
             ("Fission180_SketchDimension", "Sketcher_Dimension"),

@@ -522,6 +522,17 @@ SESSION = [
         "args": {"plane": "XY", "distance": 2, "name": "Block outline"},
         "contains": ["Block outline", "1 loop", "20 x 10 x 0 mm"],
     },
+    {
+        "tool": "fit_mesh_section",
+        "args": {},
+        "contains": ["Block outline now has 4 lines on 1 section line"],
+    },
+    {
+        "tool": "fit_mesh_section",
+        "args": {},
+        "expect": "error",
+        "contains": ["the design has no mesh section to fit curves to"],
+    },
     # -- refusals, in words ------------------------------------------------------------------------
     {
         "tool": "mesh_modify",

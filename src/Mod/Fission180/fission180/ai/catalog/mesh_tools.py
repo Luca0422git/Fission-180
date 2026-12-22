@@ -11,6 +11,7 @@ each dialog adds; insert.py, Convert Mesh), in fission180/ai/actions/mesh_action
                           Reverse Normal, Erase and Fill, Delete Faces, Direct Edit
     tessellate            CREATE > Tessellate: a mesh body from a solid body
     mesh_section_sketch   CREATE > Create Mesh Section Sketch
+    fit_mesh_section      SKETCH > CREATE > Fit Curves to Mesh Section
 
 CREATE > Insert Mesh is import_file (history_tools). Faces of a mesh are named with a face
 pick (MESH_FACES below), never by a triangle's number. Pure Python (the MCP server imports it).
@@ -584,9 +585,8 @@ define(
     "Make a sketch of where a plane cuts a mesh body (Create Mesh Section Sketch). Fixed "
     "lines in a new sketch of the active body (made if there is none), on plane XY | "
     "XZ | YZ (or a construction plane's id) moved distance mm along its normal. Use it to "
-    "trace a mesh's outline for a rebuild by hand: then redraw the outline with add_to_sketch "
-    "lines, arcs and circles (a few clean curves, never the section's hundreds of segments) "
-    "and extrude that. Answers the section's loops and segments and their box.",
+    "rebuild a mesh by hand: then fit_mesh_section puts a few clean lines, arcs and circles on "
+    "the outline (never extrude the section's hundreds of segments) and extrude that. Answers the section's loops and segments and their box.",
     schema(
         {
             "body": string(MESH_BODY),
@@ -600,5 +600,41 @@ define(
     examples=[
         example({"plane": "XY", "distance": 2.5}, "the outline 2.5 mm up the only mesh body"),
         example({"body": "MeshBody", "plane": "XZ", "name": "Side section"}, "a side section"),
+    ],
+)
+
+
+# -- fit_mesh_section -------------------------------------------------------------------------
+FIT_TYPES = ("lines_and_arcs", "circle", "ellipse", "closed_spline")
+define(
+    "fit_mesh_section",
+    "Fit curves to mesh section",
+    "mesh",
+    "SKETCH > CREATE > Fit Curves to Mesh Section",
+    "Put real curves on the section lines of a sketch made by mesh_section_sketch (Fit Curves "
+    "to Mesh Section): the fewest lines, arcs and circles within tolerance, joined end to end, "
+    "or one circle, ellipse or closed spline for each line. The section lines become "
+    "construction: the sketch is ready to extrude. Answers the curves with their radii and "
+    "sizes and the largest deviation; round them to the sizes that were meant with "
+    "set_sketch_dimension or by drawing again.",
+    schema(
+        {
+            "sketch": string("the section sketch's id (default: the newest one with a section)"),
+            "type": enum(FIT_TYPES, "what to fit to every section line", default="lines_and_arcs"),
+            "tolerance": positive(
+                "how far a curve may be from the section (mm; default: a thousandth of the "
+                "section's size, more on a noisy scan)"
+            ),
+            "smallest": number(
+                "leave section lines smaller than this (mm across) out: specks of a scan",
+                default=0,
+            ),
+        }
+    ),
+    id_base="Sketch",
+    title_fn=lambda a: _title("Fit Curves to Mesh Section", a),
+    examples=[
+        example({}, "clean curves on the newest section sketch"),
+        example({"sketch": "Sketch", "type": "closed_spline", "tolerance": 0.2}, "smooth outlines"),
     ],
 )

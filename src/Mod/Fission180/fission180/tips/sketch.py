@@ -644,6 +644,24 @@ TIPS = {
         ],
         "picture": "sketch_break.png",
     },
+    "Fission180_SketchFitSection": {
+        "summary": "Draw real curves on the section of a scan.",
+        "what": "A mesh section is a jagged line of many short steps. This puts true lines, "
+        "arcs, circles, ellipses or splines on it, joined end to end, that you can dimension "
+        "and extrude. Use it to rebuild a scanned part as a real one.",
+        "steps": [
+            "Make the section first: MESH > CREATE > Create Mesh Section Sketch.",
+            "Edit that sketch and start this command.",
+            "Choose the Fit Curve Type: Lines and Arcs suits most made parts.",
+            "Click a section line (Line, Arc and Open Spline: click its start and its end).",
+            "Raise Fit Tolerance for fewer, smoother curves; Max Deviation says how close.",
+            "Click OK, finish the sketch and extrude it.",
+        ],
+        "tips": [
+            "The section line turns into a construction line, so only the new curves extrude.",
+        ],
+        "picture": "sketch_fit_mesh_section.png",
+    },
     "Fission180_SketchScale": {
         "summary": "Make sketch curves bigger or smaller about a point.",
         "what": "Scales curves by a factor around a base point: 2 doubles them, 0.5 halves "
