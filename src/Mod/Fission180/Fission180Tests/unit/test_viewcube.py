@@ -213,5 +213,44 @@ class HomeTests(unittest.TestCase):
         self.assertTrue(home["fit"])
 
 
+class TurnedCube(unittest.TestCase):
+    """Set Current View as Front: the cube's directions are turned, the design's are not."""
+
+    def test_the_view_becomes_that_face(self):
+        top = vc.target_orientation("top")
+        frame = vc.frame_for(top, "front")
+        self.assertEqual(vc.face_on(vc.in_frame(frame, top)), "front")
+        self.assertEqual(vc.nearest_face(vc.in_frame(frame, top)), "front")
+        self.assertTrue(
+            vc.same_orientation(vc.out_of_frame(frame, vc.target_orientation("front")), top)
+        )
+
+    def test_the_nearest_face(self):
+        for name, face in (("left", "left"), ("top-front-right", "front"), ("top-back", "top")):
+            self.assertEqual(vc.nearest_face(vc.target_orientation(name)), face, name)
+
+    def test_the_other_faces_follow(self):
+        # looking down on a model on its back: its up is the design's Y
+        frame = vc.frame_for(vc.target_orientation("top"), "front")
+        up = vc.rotate(vc.out_of_frame(frame, vc.target_orientation("top")), (0, 0, 1))
+        self.assertTrue(all(abs(a - b) < 1e-9 for a, b in zip(up, (0, 1, 0))), up)
+
+    def test_round_trip_and_bad_text(self):
+        frame = vc.frame_for(vc.target_orientation("front-right"), "front")
+        self.assertTrue(vc.same_orientation(vc.decode_frame(vc.encode_frame(frame)), frame, 1e-9))
+        for text in (None, "", "x", "[1,2]", "[0,0,0,0]", '{"a": 1}', "[null,0,0,1]"):
+            self.assertEqual(vc.decode_frame(text), vc.STRAIGHT, text)
+
+    def test_constrained_orbit_turns_about_the_cubes_up(self):
+        from fission180 import orbit
+
+        front = vc.target_orientation("front")
+        top = vc.target_orientation("top")
+        frame = vc.frame_for(top, "front")
+        _pos, plain = orbit.orbit_camera((0, -9, 0), front, (0, 0, 0), 30, 12)
+        _pos, turned = orbit.orbit_camera((0, 0, 9), top, (0, 0, 0), 30, 12, frame=frame)
+        self.assertTrue(vc.same_orientation(vc.in_frame(frame, turned), plain, 1e-9))
+
+
 if __name__ == "__main__":
     unittest.main()

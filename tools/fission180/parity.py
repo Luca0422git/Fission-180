@@ -399,6 +399,7 @@ def fission180_catalogue(repo=REPO):
         for grp in tab["groups"]:
             entries += _walk(grp["items"], "tab:" + tab["id"], (tab["title"], grp["title"]))
     entries += _walk(cfg.FILE_MENU, "file", ("File menu",))
+    entries += _walk([cfg.FILE_VIEW_MENU], "file", ("File menu",))
     entries += _walk(cfg.QUICK_ACCESS, "quick", ("Application bar",))
     entries += _walk(cfg.NAV_BAR, "nav", ("Navigation bar",))
     entries += _walk(cfg.MARKING_MENU + cfg.MARKING_LIST, "marking", ("Marking menu",))

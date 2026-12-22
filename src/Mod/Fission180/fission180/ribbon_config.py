@@ -2307,7 +2307,19 @@ FILE_MENU = [
         "dw_new",
         note="An exploded drawing of one of the design's animation storyboards",
     ),
+    item(
+        "New Drawing Template",
+        "Fission180_NewDrawingTemplate",
+        "dw_title_block",
+        note="A title block of your own, offered to every new drawing",
+    ),
     item("Open", ("Fission180_Open", "Std_Open"), "qa_open", "Ctrl+O"),
+    item(
+        "Upload",
+        "Fission180_Upload",
+        "folder",
+        note="Copy designs or STEP / IGES files into the folder the Data Panel shows",
+    ),
     item("Recover Documents", "Fission180_RecoverDocuments", "document"),
     SEP,
     item("Save", ("Fission180_Save", "Std_Save"), "qa_save", "Ctrl+S"),
@@ -2347,6 +2359,29 @@ FILE_MENU = [
     SEP,
     item("FreeCAD Tools", "Fission180_FreeCADTools", "freecad_tools", note="FreeCAD's workbenches"),
 ]
+
+# Its View submenu (ribbon_ui adds it at the end; kept apart: VR and the Quest have no such panels).
+FILE_VIEW_MENU = sub(
+    "View",
+    [
+        item(label, command, None, key, toggle="layout_ui:" + shown)
+        for label, command, key, shown in (
+            ("Show Data Panel", "Fission180_DataPanel", "Ctrl+Alt+P", "data_panel_shown"),
+            ("Show Browser", "Fission180_ToggleBrowser", "Ctrl+Alt+B", "browser_shown"),
+            ("Show Text Commands", "Fission180_TextCommands", "Ctrl+Alt+C", "text_commands_shown"),
+            (
+                "Show Navigation Bar",
+                "Fission180_ToggleNavigationBar",
+                "Ctrl+Alt+N",
+                "navigation_bar_shown",
+            ),
+            ("Show ViewCube", "Fission180_ToggleViewCube", "Ctrl+Alt+V", "viewcube_shown"),
+            ("Show Timeline", "Fission180_ToggleTimeline", None, "timeline_shown"),
+        )
+    ]
+    + [SEP, item("Reset to Default Layout", "Fission180_ResetLayout", None, "Ctrl+Alt+R")],
+    "nav_display",
+)
 
 # Quick-access buttons at the top left, like Fusion's application bar.
 QUICK_ACCESS = [
@@ -2617,6 +2652,14 @@ NAV_BAR = [
                 "nav_display",
             ),
             item("Ground Plane Offset", "Fission180_GroundPlaneOffset", "nav_display"),
+            SEP,
+            item(
+                "Enter Full Screen",
+                "Fission180_FullScreen",
+                "nav_fit",
+                "Ctrl+Shift+F",
+                toggle="layout_ui:full_screen",
+            ),
         ],
         "nav_display",
     ),

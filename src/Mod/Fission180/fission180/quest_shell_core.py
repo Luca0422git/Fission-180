@@ -44,6 +44,7 @@ LEFT_OUT_TABS = ("drawing", "sim_setup", "sim_results", "cam_milling")
 LEFT_OUT_COMMANDS = frozenset((
     "Fission180_NewDrawing",  # File > New Drawing, the browser's Create Drawing
     "Fission180_NewDrawingFromAnimation",
+    "Fission180_NewDrawingTemplate",
     "Fission180_DrawingExportDWG",
     "Fission180_AnimPublishVideo",  # (and the 3D view renders no frames on the Quest anyway)
     "Fission180_VR",  # VR is the only screen: it is on and cannot be ended (quest_mode)
