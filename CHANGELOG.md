@@ -143,7 +143,8 @@ itself when a newer one is out.
 
 - Closing a design never writes over somebody else's work; Save As keeps inserted designs; a damaged
   design is said to be damaged; exports are written whole or not at all; opening shows the design you
-  asked for, not one whose name begins the same.
+  asked for, not one whose name begins the same. The backup kept beside a design is always the newest
+  one, also after quick saves to a USB stick.
 - **Windows:** no more black windows flashing up; a virus scanner or a sync app no longer makes a save,
   export or update fail; version history works with accents in names.
 - **Drawings:** dimensions, centre marks and ordinates keep measuring their own edge; deleting what had

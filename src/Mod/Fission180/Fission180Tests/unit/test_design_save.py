@@ -68,6 +68,17 @@ class Saving(unittest.TestCase):
         self.assertEqual(len(self.left()), 1, self.left())
         self.assertEqual(text_of(os.path.join(self.root, self.left()[0])), "two")
 
+    def test_quick_saves_with_the_same_time(self):
+        """(a USB stick's times go in steps of 2 s)"""
+        for keep, left in ((1, ["six"]), (2, ["five", "six"])):
+            texts = ["two", "three", "four", "five", "six", "seven"]
+            with mock.patch.object(ds.os.path, "getmtime", return_value=1.7e9):
+                for text in texts:
+                    self.doc.text = text
+                    ds.save(self.doc, backups=keep).done()
+            kept = [text_of(os.path.join(self.root, name)) for name in self.left()]
+            self.assertEqual(sorted(kept), left)
+
     def test_no_hard_links_here(self):
         self.doc.text = "two"
         with mock.patch.object(ds.os, "link", side_effect=OSError(errno.EPERM, "no")):

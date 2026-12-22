@@ -225,15 +225,23 @@ def _backup_name(design):
     stem = design[: -len(SUFFIX)] if design.lower().endswith(SUFFIX.lower()) else design
     stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(os.path.getmtime(design)))
     name = "%s.%s.FCBak" % (stem, stamp)
-    n = 1
-    while os.path.exists(name):
-        name = "%s.%s-%d.FCBak" % (stem, stamp, n)
-        n += 1
-    return name
+    start, taken = os.path.basename(name)[: -len(".FCBak")], []
+    try:
+        others = os.listdir(os.path.dirname(name) or ".")
+    except OSError:  # (a folder that may be written but not listed)
+        others = [os.path.basename(name)] if os.path.exists(name) else []
+    for other in others:
+        if other.startswith(start) and other.lower().endswith(".fcbak"):
+            number = other[len(start) + 1 : -len(".FCBak")]
+            taken.append(int(number) if number.isdigit() else 0)
+    # (past the highest number, never a free one below it: the numbers tell the order)
+    return "%s.%s-%d.FCBak" % (stem, stamp, max(taken) + 1) if taken else name
 
 
-def _prune_backups(design, keep):
-    """FreeCAD's backup files of the design, the newest `keep` of them left."""
+def _prune_backups(design, keep, newest=""):
+    """FreeCAD's backup files of the design, the newest `keep` of them left. `newest`: the one
+    just made, whatever the times say: two quick saves can carry the same time (a USB stick
+    counts in steps of 2 s, Windows' clock in 15 ms), and the older one was kept."""
     folder, name = os.path.split(design)
     stem = name[: -len(SUFFIX)] if name.lower().endswith(SUFFIX.lower()) else name
     found = []
@@ -247,10 +255,14 @@ def _prune_backups(design, keep):
                 and "." not in middle
             ):
                 full = os.path.join(folder, other)
-                found.append((os.path.getmtime(full), full))
+                # (made in the same second: _backup_name counts them, -1, -2, ...)
+                last = middle.rsplit("-", 1)[-1]
+                number = int(last) if middle.count("-") == 2 and last.isdigit() else 0
+                just_made = other == os.path.basename(newest)
+                found.append((just_made, os.path.getmtime(full), number, full))
     except OSError:
         return
-    for _when, full in sorted(found, reverse=True)[max(0, keep) :]:
+    for *_when, full in sorted(found, reverse=True)[max(0, keep) :]:
         _remove(full)
 
 
@@ -279,7 +291,7 @@ def _swap(new, design, backups, stopped):
         except BaseException:
             _replace(backup, design)  # the design saved before comes back
             raise
-    _prune_backups(design, backups)
+    _prune_backups(design, backups, backup)
 
 
 def publish(stage, design, beside, direct=False, backups=0, report=None, stopped=None):
