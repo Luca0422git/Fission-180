@@ -194,23 +194,6 @@ def cancel(draft):
     log("Form cancelled")
 
 
-def _unlisted(draft):
-    """The bodies of the form's component that hold no body yet (only sketches, or nothing): the
-    browser does not list them, so their numbers are free for a form body."""
-    found = components.bodies_in(draft.Document, component_of(draft))
-    return [b for b in found if bodies.is_empty(b)], [b for b in found if not bodies.is_empty(b)]
-
-
-def _free_names(draft, names):
-    """A finished body takes the name it had in the form: a body that is not listed gives way."""
-    empty, others = _unlisted(draft)
-    taken = {b.Label for b in others} | set(names)
-    for body in empty:
-        if body.Label in names:
-            body.Label = components.core.body_label(sorted(taken))
-        taken.add(body.Label)
-
-
 def next_name(draft):
     """A function giving the next free body name (Body1, Body2... as the component counts them)."""
     spare = form.spare_body(draft.Document, component_of(draft))
@@ -220,6 +203,9 @@ def next_name(draft):
     start_at = int(first[len(word):] or 1)
 
     def name(taken):
-        return components.core.body_label(sorted({b.Label for b in others} | set(taken)))
+        n = start_at
+        while "%s%d" % (word, n) in taken:
+            n += 1
+        return "%s%d" % (word, n)
 
     return name

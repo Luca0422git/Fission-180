@@ -32,7 +32,10 @@ class Look:
         self.fine = None
         self._picture = None
         if mode != BOX and cage.faces:
-            self.fine = form_subdiv.Refined(cage, levels_for(len(cage.faces), quick))
+            try:
+                self.fine = form_subdiv.Refined(cage, levels_for(len(cage.faces), quick))
+            except fc.FormError:  # (no smooth surface can be worked out: the cage itself is drawn)
+                self.mode = BOX
         if self.fine is None:
             polys, source = [list(f) for f in cage.faces], np.arange(len(cage.faces))
             self.points = cage.points.copy()
@@ -45,7 +48,7 @@ class Look:
             polys = polys[keep] if self.fine is not None else [p for p, k in zip(polys, keep) if k]
         self.source = np.asarray(source, dtype=np.int64)
         self._faces(polys)
-        if mode == SMOOTH and self.fine is not None:
+        if self.mode == SMOOTH and self.fine is not None:
             self.chains = [self.fine.lines[e] for e in self.edges]
             self.verts = np.arange(len(cage.points))
         else:

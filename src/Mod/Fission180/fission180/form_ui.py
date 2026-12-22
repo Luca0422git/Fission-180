@@ -212,7 +212,7 @@ class Session:
             way = (look.x, look.y, look.z)
         except Exception:
             pass
-        return ft.Context(self.doc, [b.name for b in self.visit.bodies], way)
+        return ft.Context(self.doc, [b.name for b in self.visit.bodies], way, self.placement)
 
 
 def nothing(picks=None):
@@ -458,8 +458,6 @@ class ToolPanel(taskui.Panel):
         if self._closed or getattr(self, "_writing", False):
             return
         self.touched.add(name)
-        if hasattr(self.handles, "finish"):  # (a number typed ends the placing with the mouse)
-            self.handles.finish()
         self.values[name] = self.rows[name][3]()
         self._show_rows()
         self.schedule()
@@ -578,10 +576,8 @@ class ToolPanel(taskui.Panel):
         if self._closed:
             return
         self.result = None
-        ask = getattr(self.handles, "prompt", None)
-        placing = self.handles is not None and getattr(self.handles, "busy", lambda: False)()
-        if self.tool.waiting(self.boxes) is not None or placing:
-            self._say(ask() if placing else "")
+        if self.tool.waiting(self.boxes) is not None:
+            self._say("")
             self.session.show()
             self._place_arrows()
             return
@@ -591,7 +587,7 @@ class ToolPanel(taskui.Panel):
             if wrong:
                 raise fc.FormError(wrong[0])
         except fc.FormError as exc:
-            self._say((ask() if ask is not None else "") or "⚠ %s" % exc)
+            self._say("⚠ %s" % exc)
             self.session.show()
         except Exception as exc:
             warn("Form, %s: %s" % (self.title, exc))
@@ -607,7 +603,6 @@ class ToolPanel(taskui.Panel):
 
     # -- its arrows (Option.handle) -------------------------------------------------------------------
     def _place_arrows(self):
-        placing = getattr(self.handles, "busy", lambda: False)()
         for option in self.tool.options:
             handle = option.handle
             if handle is None:
@@ -615,7 +610,7 @@ class ToolPanel(taskui.Panel):
             at, arrow = None, self.arrows.get(option.name)
             if arrow is not None and arrow.dragging():
                 continue  # (it stays where the hand has it)
-            if self.tool.waiting(self.boxes) is None and option.is_shown(self.values) and not placing:
+            if self.tool.waiting(self.boxes) is None and option.is_shown(self.values):
                 try:
                     at = self._arrow_at(handle)
                 except Exception as exc:
@@ -680,8 +675,6 @@ class ToolPanel(taskui.Panel):
 
     def accept(self):
         self._timer.stop()
-        if hasattr(self.handles, "finish"):
-            self.handles.finish()
         self._recompute()
         if self.result is None:
             need = self.tool.waiting(self.boxes)

@@ -209,10 +209,11 @@ class Tool:
 class Context:
     """What a tool may ask besides the cage. doc: the FreeCAD document (None in tests). names: the
     form bodies' names, one for each of cage.bodies(). view: the way the person looks (a unit
-    vector) or None. All places are in the form's own coordinates."""
+    vector) or None. placement: where the form's own coordinates stand in the design (a FreeCAD
+    Placement; None: they are the design's). All places are in the form's own coordinates."""
 
-    def __init__(self, doc=None, names=(), view=None):
-        self.doc, self.names, self.view = doc, list(names), view
+    def __init__(self, doc=None, names=(), view=None, placement=None):
+        self.doc, self.names, self.view, self.placement = doc, list(names), view, placement
 
 
 class Outside:
