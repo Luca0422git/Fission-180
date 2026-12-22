@@ -238,6 +238,11 @@ def _op_row(op, setup=None, details=False):
         row["error"] = res["error"]
     if res.get("warnings"):
         row["warnings"] = list(res["warnings"])
+    if data["kind"] == "thread":  # (which thread was found for the hole or boss)
+        try:
+            row["thread"] = cam.plan(op)["notes"]
+        except core.CamError as exc:
+            row["thread"] = [str(exc)]
     if state in ("valid", "stale") and res.get("stats"):
         row["toolpath"] = _stats(res["stats"])
     if details:

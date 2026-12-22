@@ -2015,12 +2015,7 @@ CAM_2D = group(
         item("2D Contour", "Fission180_CamContour2D", "cam_contour2d"),
         item("Slot", "Fission180_CamSlot", "cam_slot"),
         item("Trace", "Fission180_CamTrace", "cam_trace"),
-        item(
-            "Thread",
-            None,
-            "cam_thread",
-            note="Thread milling is not in Fission 180 yet: cut threads with a tap",
-        ),
+        item("Thread", "Fission180_CamThread", "cam_thread"),
         item("Bore", "Fission180_CamBore", "cam_bore"),
         item("Circular", "Fission180_CamCircular", "cam_circular"),
         item("Engrave", "Fission180_CamEngrave", "cam_engrave"),

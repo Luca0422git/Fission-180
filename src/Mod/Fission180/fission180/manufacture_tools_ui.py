@@ -68,7 +68,9 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
         ("flute_length", "Flute Length"),
         ("corner_radius", "Corner Radius"),
         ("tip_diameter", "Tip Diameter"),
-        ("pitch", "Pitch"),  # (a tap: one turn's feed)
+        ("neck_diameter", "Neck Diameter"),  # (a thread mill's, above its teeth)
+        ("tip_width", "Tip Width"),
+        ("pitch", "Pitch"),  # (a tap: one turn's feed; a thread mill: 0 cuts any)
     )
     CUTTING = (
         ("spindle_speed", "Spindle Speed", " rpm", False),
@@ -255,8 +257,10 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
         show = {
             "corner_radius": kind == "bull",
             "tip_diameter": kind == "chamfer",
-            "shoulder_length": kind in core.MILLS,
-            "pitch": kind == "tap",
+            "shoulder_length": kind in core.MILLS + ("thread",),
+            "neck_diameter": kind == "thread",
+            "tip_width": kind == "thread",
+            "pitch": kind in ("tap", "thread"),
         }
         for key, (label, box) in self.length_rows.items():
             on = show.get(key, True)

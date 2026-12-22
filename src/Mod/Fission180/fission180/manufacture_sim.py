@@ -41,7 +41,8 @@ def tool_parts(tool):
     if flutes <= 0.0:
         return out
     if shoulder > flutes + 1e-9:
-        out.append(("shoulder", flutes, r))
+        neck = float(tool.get("neck_diameter") or 0.0) / 2.0  # (a thread mill's)
+        out.append(("shoulder", flutes, neck if tool.get("type") == "thread" and neck else r))
     if below > shoulder + 1e-9 or not out:
         out.append(("shaft", shoulder, shaft))
     if holder > 0.0:
@@ -199,7 +200,8 @@ class Stock:
         cells = self.heights[window]
         depth = 0.0
         if check:
-            over = cells - surface
+            # (no lower than the stock's underside: a cell cut right through has no material)
+            over = cells - np.maximum(surface, self.bottom)
             over = over[np.isfinite(over)]
             if over.size:
                 depth = max(float(over.max()), 0.0)
@@ -224,7 +226,7 @@ class Stock:
             m = mask[y0 - (cy - n) : y1 - (cy - n), x0 - (cx - n) : x1 - (cx - n)]
             cells = self.heights[y0:y1, x0:x1][m]
             if cells.size:
-                depth = float(cells.max()) - (z + bottom)
+                depth = float(cells.max()) - max(z + bottom, self.bottom)
                 if depth > COLLISION_TOL:
                     out.append((name, depth, (x, y, z)))
         return out

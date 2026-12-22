@@ -20,6 +20,8 @@ import json
 import math
 import re
 
+from . import manufacture_thread as thread_mill
+
 SAFETY_NOTE = (
     "Check every program before it runs on a machine: simulate it, read the G-code, and make "
     "the first run above the part with a hand on the stop button. Fission 180 cannot know "
@@ -552,6 +554,7 @@ TOOL_TYPES = {
     "drill": ("Drill", "drill.fcstd", "Drill"),
     "spot": ("Spot drill", "drill.fcstd", "Drill"),
     "tap": ("Tap", "tap.fcstd", "Tap"),
+    "thread": ("Thread mill", "thread-mill.fcstd", "ThreadMill"),
 }
 MILLS = ("flat", "ball", "bull", "face")
 TOOL_MATERIALS = ("Carbide", "HSS")
@@ -576,6 +579,8 @@ TOOL_DEFAULTS = {
     "tip_diameter": 0.0,
     "pitch": 0.0,  # tap: mm a turn (the thread's pitch)
     "thread": "",  # tap: the thread's name ("M6 x 1", "1/4-20 UNC")
+    "neck_diameter": 0.0,  # thread mill: the neck above its teeth (0: not known)
+    "tip_width": 0.0,  # thread mill: how wide its teeth's flat tip is
     "hand": "right",  # tap: right hand (G84, spindle M3) or left hand (G74, M4)
     "material": "Carbide",
     "holder": {"name": "", "diameter": 0.0, "length": 0.0},
@@ -612,6 +617,8 @@ def tool(given=None):
         "tip_angle",
         "tip_diameter",
         "pitch",
+        "neck_diameter",
+        "tip_width",
     ):
         out[key] = _number(out[key], key)
     for key in list(out["cutting"]):
@@ -653,6 +660,11 @@ def tool_problems(t):
         out.append("A tap is right hand or left hand.")
     if t["type"] == "tap" and not (0.0 < t["pitch"] <= t["diameter"] / 2.0):
         out.append("A tap needs its pitch (mm a turn), more than 0 and at most half its diameter.")
+    if t["type"] == "thread":
+        if not 0.0 <= t["neck_diameter"] < t["diameter"]:
+            out.append("The neck of a thread mill must be thinner than its diameter.")
+        if t["pitch"] < 0.0 or t["tip_width"] < 0.0:
+            out.append("The pitch and the tip width cannot be less than 0.")
     c = t["cutting"]
     if c["spindle_speed"] <= 0:
         out.append("The spindle speed must be more than 0.")
@@ -693,6 +705,8 @@ TOOL_SHAPE = (
     "tip_diameter",
     "pitch",
     "hand",
+    "neck_diameter",
+    "tip_width",
 )
 
 
@@ -773,12 +787,18 @@ def cutting_data(tool_type, diameter, flutes=2, material="Carbide", pitch=0.0):
         teeth = 2
     else:
         surface = 200.0 if material == "Carbide" else 70.0
-        rpm = min(MAX_SPINDLE, 1000.0 * surface / (math.pi * d))
+
+        def rpm_of(speed):
+            return min(MAX_SPINDLE, 1000.0 * speed / (math.pi * d))
+
+        rpm = rpm_of(surface)
         teeth = max(1, int(flutes))
         per_tooth = min(0.12, 0.008 * d)
         if tool_type == "face":
             per_tooth = 0.08
-        if tool_type == "chamfer":
+        if tool_type == "thread":  # (thin teeth: half an end mill's speed)
+            rpm = rpm_of(surface / 2.0)
+        if tool_type in ("chamfer", "thread"):
             per_tooth = min(0.05, 0.004 * d)
         feed = rpm * teeth * per_tooth
         plunge = feed / 3.0
@@ -855,6 +875,16 @@ def make_tool(tool_type, diameter, unit="mm", number=1, **more):
             overall_length=round(max(40.0, 7.0 * d), 3),
             shaft_diameter=round(0.8 * d, 3),  # (a tap's shank is narrower than its thread)
         )
+    if tool_type == "thread":
+        # one ring of teeth: any pitch. The neck is how deep it reaches into a hole
+        base.update(
+            flutes=3,
+            flute_length=round(0.25 * d, 3),
+            shoulder_length=round(3.0 * d, 3),
+            neck_diameter=round(0.6 * d, 3),
+            tip_width=round(0.01 * d, 3),
+        )
+        base["cutting"] = cutting_data(tool_type, d, 3, material)
     base.update(more)
     made = tool(base)
     if tool_type == "tap" and made["pitch"] > 0:
@@ -948,6 +978,8 @@ def _sample(unit):
             (10.0, 1.5, "M10"),
             (12.0, 1.75, "M12"),
         ]
+    # thread mills of one ring of teeth, narrower than the tap drills of M3 to M16 (1/4 to 5/8)
+    threads = [0.156, 0.2, 0.25, 0.375, 0.5] if unit == "in" else [2.0, 3.0, 4.0, 6.0, 8.0, 12.0]
     out = []
     number = 1
     for tool_type in ("flat", "ball", "bull", "face", "chamfer", "spot", "drill"):
@@ -968,6 +1000,12 @@ def _sample(unit):
             unit,
             name.replace("/", "_").replace("#", "").replace(" ", "_"),
         )
+        t["vendor"] = "Fission 180 samples"
+        out.append(t)
+        number += 1
+    for size in threads:  # (last: the numbers of the others stay)
+        t = er_holder(make_tool("thread", size * scale, unit=unit, number=number))
+        t["id"] = "sample-%s-thread-%s" % (unit, fmt(size, 4).replace(".", "_"))
         t["vendor"] = "Fission 180 samples"
         out.append(t)
         number += 1
@@ -1003,6 +1041,13 @@ def to_fctb(t):
         params["SpindleDirection"] = "Reverse" if t.get("hand") == "left" else "Forward"
     elif t["type"] in ("drill", "spot"):
         params["TipAngle"] = "%.4f °" % t["tip_angle"]
+    elif t["type"] == "thread":
+        # (Crest 0: Fission 180 allows for the tip's width itself, manufacture_thread)
+        params["Crest"] = mm(0.0)
+        params["NeckDiameter"] = mm(t["neck_diameter"] or 0.6 * t["diameter"])
+        params["NeckLength"] = mm(t["shoulder_length"])
+        params["ShankDiameter"] = mm(t["shaft_diameter"])
+        params["Flutes"] = int(t["flutes"])
     else:
         params["CuttingEdgeHeight"] = mm(t["flute_length"])
         params["ShankDiameter"] = mm(t["shaft_diameter"])
@@ -1052,6 +1097,7 @@ _FROM_SHAPE = {
     "chamfer": "chamfer",
     "vbit": "chamfer",
     "drill": "drill",
+    "threadmill": "thread",
 }
 
 
@@ -1100,6 +1146,11 @@ def from_fctb(data):
         # FreeCAD's V-bit gives the full angle between the edges, its chamfer the side's
         given["taper_angle"] = angle / 2.0 if shape_type == "vbit" else angle
         given["tip_diameter"] = _mm_of(p.get("TipDiameter"), 0.0)
+    if tool_type == "thread":
+        given["flute_length"] = round(0.25 * d, 3)
+        given["tip_width"] = _mm_of(p.get("Crest"), 0.0)
+        given["neck_diameter"] = _mm_of(p.get("NeckDiameter"), 0.6 * d)
+        given["shoulder_length"] = _mm_of(p.get("NeckLength"), 3.0 * d)
     return make_tool(tool_type, d, **{k: v for k, v in given.items() if k != "diameter"})
 
 
@@ -1189,6 +1240,17 @@ OPERATIONS = {
         "bottom": "selection",
         "what": "Contour Selection",
     },
+    "thread": {
+        "title": "Thread",
+        "group": "2d",
+        "engine": "ThreadMilling",
+        "geometry": ("holes",),  # (and round bosses: "bosses")
+        "bosses": True,
+        "needs": True,
+        "tools": ("thread",),
+        "bottom": "hole_bottom",
+        "what": "Circular Face Selection",
+    },
     "bore": {
         "title": "Bore",
         "group": "2d",
@@ -1264,7 +1326,6 @@ OPERATIONS = {
 }
 # Fusion's entries Fission 180 lists greyed, with why (kind -> (title, group, reason))
 NOT_BUILT = {
-    "thread": ("Thread", "2d", "Thread milling is not built yet: cut threads with a tap."),
     "scallop": ("Scallop", "3d", "FreeCAD's engine has no constant-scallop strategy."),
     "pencil": ("Pencil", "3d", "FreeCAD's engine has no pencil strategy."),
     "spiral": ("Spiral", "3d", "FreeCAD's engine has no 3D spiral strategy."),
@@ -1380,6 +1441,19 @@ KIND_DEFAULTS = {
         "heights": {"bottom": {"from": "selection", "offset": -0.5}},
     },
     "chamfer2d": {},
+    "thread": {
+        "passes": {
+            "thread": "auto",  # | "custom" | a thread's name (manufacture_thread.choices)
+            "hand": "right",
+            "thread_pitch": 1.5,  # custom only
+            "pitch_diameter_offset": 1.624,  # custom only: major less minor diameter
+            "thread_passes": 1,
+        },
+        "heights": {
+            "top": {"from": "hole_top", "offset": 0.0},
+            "bottom": {"from": "hole_bottom", "offset": 0.0},
+        },
+    },
     "bore": {
         "heights": {
             "top": {"from": "hole_top", "offset": 0.0},
@@ -1683,7 +1757,11 @@ def op_problems(kind, options, picks=None):
     count = sum(int(picks.get(k, 0)) for k in ("faces", "edges", "holes"))
     if info["needs"] and count == 0:
         what = {
-            "holes": "the round faces of the holes",
+            "holes": (
+                "the round face of a hole or a boss"
+                if info.get("bosses")
+                else "the round faces of the holes"
+            ),
             "faces": "a face",
             "edges": "an edge of the contour",
         }
@@ -1785,6 +1863,11 @@ def value_problems(kind, options):
         pitch = passes.get("pitch")
         if pitch is not None and float(pitch) <= 0.0:
             out.append("The Pitch (how far down each turn) must be more than 0.")
+    if (
+        kind == "thread"
+        and not 1 <= int(passes.get("thread_passes") or 0) <= thread_mill.MAX_PASSES
+    ):
+        out.append("The Number of Passes is between 1 and %d." % thread_mill.MAX_PASSES)
     if kind == "drill":
         cycle = passes.get("cycle")
         peck = passes.get("peck_depth")
@@ -1848,6 +1931,15 @@ def lead_problems(kind, options):
     if not 1.0 - EPS <= sweep <= 180.0 + EPS:
         out.append("The Lead Sweep is between 1 and 180 degrees.")
     return out
+
+
+def thread_cut(options, diameter, internal):
+    """manufacture_thread.cut() of a Thread operation's options, its refusals as CamError."""
+    try:
+        width = float((options.get("tool") or {}).get("tip_width") or 0.0)
+        return thread_mill.cut(options["passes"], diameter, internal, width)
+    except thread_mill.ThreadError as exc:
+        raise CamError(str(exc))
 
 
 def percent(part, whole):
@@ -2118,6 +2210,32 @@ def engine_plan(kind, options, env):
             part(props, source)
             for key in ("StartDepth", "FinalDepth"):  # (Deburr works its depth out itself)
                 parts[-1]["props"].pop(key, None)
+    elif kind == "thread":
+        for source in given:
+            inside = source.get("internal", True)
+            size = float(source["diameter"])
+            found = thread_cut(options, size, inside)
+            major, minor = thread_mill.freecad_diameters(size, found["depth"], inside)
+            part(
+                {
+                    "ThreadType": "CustomInternal" if inside else "CustomExternal",
+                    "ThreadOrientation": "LeftHand" if found["left"] else "RightHand",
+                    "MajorDiameter": major,
+                    "MinorDiameter": minor,
+                    "Pitch": found["pitch"],
+                    "TPI": 0,
+                    "Passes": int(passes["thread_passes"]),
+                    "Direction": "Climb" if climb else "Conventional",
+                    "LeadInOut": True,
+                },
+                source,
+            )
+            # (as bore: FreeCAD goes down beside the thread at rapid speed)
+            parts[-1]["feed_below"] = {
+                "z": h["feed"],
+                "plunge": float(speeds["plunge_feed"]),  # mm/min
+                "cut": float(speeds["cutting_feed"]),
+            }
     elif kind in ("bore", "circular"):
         pitch = passes.get("pitch")
         pitch = float(pitch) if pitch is not None else stepdown(options)

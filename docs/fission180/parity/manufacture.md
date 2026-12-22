@@ -110,7 +110,8 @@ fingerprint of the model, the setup and the options.
 | 3D Pocket Clearing | `Path.Op.Pocket` | |
 | 3D Parallel | `Path.Op.Surface` (OpenCAMLib, in the AppImage as `opencamlib`) | FreeCAD's drop cutter finds the tool's height every Sample Interval and cuts straight from one to the next: beside a pocket that straight line went down through the top of the wall (4 to 6 mm into a 60 x 40 block's wall with the sample 6 mm mills: found by the beginner's run through, 2026-12-18). A cut between two samples that is very steep, or much steeper than the cuts round it, stays at the higher of its two heights (across, then down; up, then across: `manufacture_core.wall_steps`); smooth slopes and the long cuts FreeCAD makes of a flat slope are kept. Saved Parallel toolpaths need regenerating. The Sample Interval is d / 12, at most 0.5 mm (`manufacture_core.parallel_sample`): at d / 6 a flat or bull nose mill crossing a dish's sharp rim cut up to 0.1 mm into it (2026-12-21 hunt) |
 | 3D Contour | `Path.Op.Waterline` (OCL Dropcutter, BoundBox Stock, LayerMode Multi-pass with Multiple Depths) | The engine scans 1.5 x the tool's diameter + 2 mm round the part where the stock is narrower (`waterline_margin`; for its computing only, the stock put back after); grid step = the tool's diameter / 24, 0.1 to 0.5 mm (`waterline_sample`): the passes stand at most that far outside the walls |
-| Thread, Scallop, Pencil, Spiral, Radial | none | Listed greyed with the reason |
+| Thread | `Path.Op.ThreadMilling` with a custom thread (one FreeCAD operation per diameter and depth) | Fission 180 works out the thread itself (`manufacture_thread`: the size table of the Thread tool, or a custom pitch and Pitch Diameter Offset) and hands FreeCAD the diameters that give it. Reason: for a boss FreeCAD allows for the tool tip's width the wrong way round (it takes it off the radius instead of adding it), so an M10 x 1.5 cut with a tip 0.06 mm wide came 0.104 mm too deep. Passes take equal areas. Right hand and climb in a hole: up and counterclockwise. Under the Feed Height the rapid moves beside the thread are fed, as for Bore. The thread must be reached: neck, tooth depth, pitch and tool width are checked first, with the reason |
+| Scallop, Pencil, Spiral, Radial | none | Listed greyed with the reason |
 
 | Fusion option | FreeCAD property |
 |---|---|
@@ -273,10 +274,15 @@ not followed.
   the result is cut by the setup's own stock (what the setup before it left, or a stock
   solid), so a third setup sees both the first setup's cuts and the second's.
 - **Engrave** as Fusion's V-carve (variable depth in closed shapes),
-  **Thread milling**, **rest machining** (rest material), **dragging
+  **rest machining** (rest material), **dragging
   the height planes**, **machine definitions**, **templates**, **patterns of operations**,
   **stock contours / machining boundaries** for the 3D strategies (they machine the whole
   model inside the stock): not built.
+- **Thread** (Fusion's 2D > Thread): one thread mill with one ring of teeth. Not built: threads
+  with several starts (Do Multiple Threads), the repeated finishing pass, stepovers of a typed
+  size (passes take equal areas), tapered pipe threads (NPT), and thread mills with several rows
+  of teeth that go round once. Simulate cannot show the groove (an undercut): it runs the tool
+  along the wall, checks its neck, shank and holder, and leaves the wall as drilled.
 - **Simulate**: Fission 180's own height-field model, not FreeCAD's simulator. FreeCAD 1.1.4 has
   two: `CAMSimulator` (OpenGL, needs a window of its own, gives no numbers) and the older
   `PathSimulator` (a voxel mesh, can be driven from Python, gives no volume and no collision
@@ -284,7 +290,7 @@ not followed.
   material, and every move during which the shoulder, the shaft or the holder is in material
   (checked before the cutter takes it away at each step); it cannot show undercuts
   (three-axis milling from above has none) and does not know clamps or the machine.
-- **AI tools** (workspaces-2): `cam_setup`, `cam_operation` (all fifteen kinds, a tool of a
+- **AI tools** (workspaces-2): `cam_setup`, `cam_operation` (every kind, a tool of a
   library or described by its sizes), `cam_edit`, `cam_delete`, `cam_generate`,
   `cam_simulate` (time, distances, volume removed, every rapid move into the stock),
   `cam_post` (the file and the checker's result), `cam_setups` (the browser as data) and
