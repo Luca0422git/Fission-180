@@ -296,15 +296,18 @@ def _assembly(doc, info):
     from ..actions.inspect_actions import _round
 
     try:
-        from ... import components
+        from ... import bodies, components
 
         comps = components.list_components(doc)
         if comps:
+            gone = bodies.unlisted(doc)
             info["components"] = [
                 {
                     "id": c.Name,
                     "label": c.Label,
-                    "bodies": [b.Name for b in components.present_bodies_in(doc, c)],
+                    "bodies": [
+                        b.Name for b in components.present_bodies_in(doc, c, gone=gone)
+                    ],
                 }
                 for c in comps
             ]

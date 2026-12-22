@@ -42,7 +42,7 @@ code: the golden-model builder installs the watcher too.
 
 import FreeCAD as App
 
-from . import curves, log, params_recompute, pattern_copies, sketch_kept, some_picks
+from . import curves, lineage, log, params_recompute, pattern_copies, sketch_kept, some_picks
 
 PICKS = "Fission180Picks"
 BINDER = "PartDesign::SubShapeBinder"
@@ -874,6 +874,7 @@ class Keeper:
             for key in [key for key in self._before if key[0] == doc.Name]:
                 del self._before[key]
             pattern_copies.settled(doc.Name)
+            lineage.recomputed(doc.Name)
         except Exception:
             pass
 

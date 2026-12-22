@@ -199,11 +199,12 @@ def get_design(ctx, args):
         comps = components.list_components(doc)
         if comps:
             info["components"] = []
+            gone = bodies.unlisted(doc)
             for c in comps:
                 row = {
                     "id": c.Name,
                     "label": c.Label,
-                    "bodies": [b.Name for b in components.present_bodies_in(doc, c)],
+                    "bodies": [b.Name for b in components.present_bodies_in(doc, c, gone=gone)],
                 }
                 parent = components.container_of(c)
                 if parent is not None:  # (nested: a component with no body may hold this)

@@ -813,7 +813,44 @@ def check_history_ends():
     return "" if lineage.history(Loop, "Face1") == ([], "") else "it told something"
 
 
-CHECKS = [("gone_and_back", check_gone_and_back), ("history_ends", check_history_ends)]
+def check_history_shared():
+    """The names of one recompute read with what they share read once: the same answers."""
+    from fission180 import lineage
+
+    doc, bad, told = App.newDocument("shared"), [], 0
+    body = doc.addObject("PartDesign::Body", "Body")
+    for k in range(6):
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        circle = Part.Circle(App.Vector(12 * k, 0, 0), App.Vector(0, 0, 1), 10)
+        sketch.addGeometry(circle, False)
+        pad = body.newObject("PartDesign::Pad", "Pad")
+        pad.Profile, pad.Length = sketch, 10 + k
+        doc.recompute()
+    longest = lineage.LONGEST
+    try:
+        for lineage.LONGEST in (longest, 14, 5):
+            tails = lineage.Tails()
+            for pad in doc.findObjects("PartDesign::Pad"):
+                for i in range(1, len(pad.Shape.Faces) + 1):
+                    alone = lineage.history(pad.Shape, "Face%d" % i)
+                    if lineage.history(pad.Shape, "Face%d" % i, tails) != alone:
+                        bad.append("%s Face%d" % (pad.Name, i))
+                    told += bool(alone[1])
+    finally:
+        lineage.LONGEST = longest
+        App.closeDocument(doc.Name)
+    if told < 30:
+        bad.append("only %d faces told" % told)
+    if lineage._tails:
+        bad.append("still held: %s" % list(lineage._tails))
+    return "; ".join(bad)
+
+
+CHECKS = [
+    ("gone_and_back", check_gone_and_back),
+    ("history_ends", check_history_ends),
+    ("history_shared", check_history_shared),
+]
 
 
 def main():
