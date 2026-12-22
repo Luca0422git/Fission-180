@@ -127,6 +127,10 @@ def move_objects(doc, objs, target, transaction=True, title=None):
     objs = [o for o in objs if components.is_body(o) or components.is_component(o)]
     if not objs:
         return False
+    why = components.why_not_into(target, objs)
+    if why:
+        commands.tell(why)
+        return False
     where = target.Label if target is not None else "the root"
     active = components.active_component(doc)
     if transaction:

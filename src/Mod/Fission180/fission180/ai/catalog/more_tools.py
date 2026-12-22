@@ -460,6 +460,43 @@ define(
     examples=[example({"bodies": ["Extrude1"], "label": "Base"}, "Extrude1's body as Base")],
 )
 define(
+    "move_to_component",
+    "Move into component",
+    "assemble",
+    "BROWSER > drag a body or component onto a component (or Cut, Paste)",
+    "Move bodies or components into another component; they stay where they stand. Leave "
+    "component out for the design's top level.",
+    schema(
+        {
+            "targets": step_ids("the bodies / components to move"),
+            "component": step_id("the component they go into"),
+        },
+        ["targets"],
+    ),
+    own_id=False,
+    title_fn=lambda a: "AI: Move into %s" % (a.get("component") or "the design"),
+    examples=[example({"targets": ["Extrude2"], "component": "Lid"}, "the body goes into Lid")],
+)
+define(
+    "find_bodies",
+    "Find bodies",
+    "inspect",
+    "SELECT > Select by Size, Select by Boundary",
+    "The shown bodies of a size (mm, between opposite corners of their box) and / or wholly "
+    "inside a box, smallest first: the screws of an imported assembly, say. Their ids fit "
+    "show_hide, move_to_component, delete.",
+    schema(
+        {
+            "min_size": length("at least this size"),
+            "max_size": length("at most this size"),
+            "inside": kit.numbers(6, "a box: x, y, z of one corner, then of the opposite one"),
+        }
+    ),
+    changes=False,
+    needs=("design",),
+    examples=[example({"max_size": 25}, "every small part")],
+)
+define(
     "copy_component",
     "Copy / paste component",
     "assemble",
@@ -618,8 +655,8 @@ define(
     "assemble",
     "ASSEMBLE > Drive Joints",
     "Put a joint at an angle (degrees) and / or slide distance (mm), within its limits; "
-    "what hangs on it follows. joint: its id. lock: true holds it where it stands (nothing moves "
-    "it), false lets it move again.",
+    "what hangs on it follows. joint: its id. lock: true holds it where it stands then (nothing "
+    "moves it), false frees it first.",
     schema(
         {"joint": step_id("the joint"), "angle": angle(), "slide": length(), "lock": boolean()},
         ["joint"],
@@ -636,9 +673,14 @@ define(
     "Ground / unground",
     "assemble",
     "BROWSER > a component > Ground",
-    "Ground a component (it never moves when joints solve) or unground it (ground: false).",
+    "Ground a component (it never moves when joints solve) or unground it (ground: false). "
+    "pin: true fixes it in the design itself, false unpins it.",
     schema(
-        {"component": step_id("the component or body"), "ground": boolean(default=True)},
+        {
+            "component": step_id("the component or body"),
+            "ground": boolean(default=True),
+            "pin": boolean(),
+        },
         ["component"],
     ),
     own_id=False,

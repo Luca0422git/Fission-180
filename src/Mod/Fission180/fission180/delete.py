@@ -781,15 +781,16 @@ def _heal(shape, faces, refine=True):
         # the neighbours cannot simply be extended: a round of a network of rounds, a dome's
         # ball, a slot's round end are healed the ways Fusion does (delete_heal.py); the
         # refusal stays where none of them gives a closed valid solid
-        from . import delete_heal
-
         found = delete_heal.heal(shape, list(faces))
         if found is None:
             raise DeleteError(refusal())
         return found
 
+    from . import delete_heal
+
+    healed = delete_heal.carried_on(shape, list(faces))
     try:
-        healed = shape.defeaturing(faces)
+        healed = healed or shape.defeaturing(faces)
     except Exception:
         healed = None
     if (

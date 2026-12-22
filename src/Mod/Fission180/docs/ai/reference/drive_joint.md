@@ -6,7 +6,7 @@ Fusion: ASSEMBLE > Drive Joints. Category: Assemble. Changes the design (one und
 
 ## What it does
 
-Put a joint at an angle (degrees) and / or slide distance (mm), within its limits; what hangs on it follows. joint: its id. lock: true holds it where it stands (nothing moves it), false lets it move again.
+Put a joint at an angle (degrees) and / or slide distance (mm), within its limits; what hangs on it follows. joint: its id. lock: true holds it where it stands then (nothing moves it), false frees it first.
 
 ## Arguments
 

@@ -30,13 +30,12 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import log, neon_shell_paint as neon, viewcube, warn
+from . import front, log, neon_shell_paint as neon, viewcube, warn
 from .compat import QtCore, QtGui, QtWidgets
 
 NAME = "Fission180ViewCube"
 PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 HOME_KEY = "Fission180Home"  # in the document's Meta: saved with the design
-FRONT_KEY = "Fission180Front"  # (the same) which way the cube is turned: Set Current View as Front
 
 # Layout in widget pixels. The widget fits in the 142 px FreeCAD keeps free above the
 # command dialog that floats on the right of the view (its "overlay").
@@ -198,30 +197,20 @@ def home_of(doc):
 
 
 def frame_of(doc):
-    """How the design's cube is turned against its axes (viewcube.STRAIGHT: not at all)."""
-    try:
-        return viewcube.decode_frame(doc.Meta.get(FRONT_KEY)) if doc is not None else (
-            viewcube.STRAIGHT
-        )
-    except Exception:
-        return viewcube.STRAIGHT
+    """How the design's cube is turned against its axes (front.py)."""
+    return front.frame_of(doc)
 
 
 def set_front(view, doc, face="front"):
     """The current view becomes the cube's `face`, the other faces follow (saved with the design,
     like Home). The model itself and its axes stay as they are."""
-    meta = dict(doc.Meta)
-    meta[FRONT_KEY] = viewcube.encode_frame(viewcube.frame_for(orientation_of(view), face))
-    doc.Meta = meta
+    front.set_front(doc, orientation_of(view), face)
     log("ViewCube: this view is %s now" % viewcube.FACE_LABELS[face])
     _turned()
 
 
 def reset_front(doc):
-    meta = dict(doc.Meta)
-    if FRONT_KEY in meta:
-        del meta[FRONT_KEY]
-        doc.Meta = meta
+    front.reset(doc)
     log("ViewCube: Front is the design's own again")
     _turned()
 
@@ -242,9 +231,7 @@ def look(name):
     if name == "home":
         go_home(view, doc)
     else:
-        view.setCameraOrientation(
-            viewcube.out_of_frame(frame_of(doc), viewcube.target_orientation(name))
-        )
+        front.turn(view, name, doc)
 
 
 def set_home(view, doc, fit):
