@@ -1505,6 +1505,8 @@ STEP_KEYS["extrude"][1].update({"extend", "extend2", "object_offset", "object_of
 # Objects To Cut for Revolve, Sweep and Loft ("auto" or step ids, as for Extrude)
 for _op in ("sf_revolve", "sf_sweep", "sf_loft"):
     STEP_KEYS[_op][1].add("bodies")
+for _op in ("hole", "hole_at", "hole_points"):  # (left out: the hole's own body only)
+    STEP_KEYS[_op][1].add("bodies")
 # A sweep's value fields take a parameter or a formula: {"distance": "share", ...}
 STEP_KEYS["sf_sweep"][1].add("expressions")
 STEP_KEYS["use_body"] = ({"step"}, {"comment"})

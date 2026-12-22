@@ -222,7 +222,7 @@ def all_moves(kind, options, source, shift=None):
 
 
 def moves(kind, options, source, shift=None):
-    skip = set(options.get("suppressed") or [])
+    skip = set(pattern.left_out(kind, options))
     return [m for i, m in enumerate(all_moves(kind, options, source, shift)) if i not in skip]
 
 
@@ -319,6 +319,7 @@ def read(obj):
     options["distance2"] = obj.Distance2.Value
     options["angle"] = obj.Angle.Value
     options["suppressed"] = list(getattr(obj, "SuppressedCopies", []) or [])
+    options["suppressed_in"] = pattern._suppressed_in(obj)
     source = source_of(obj)
     options["objects"] = [(source, "")] if source is not None else []
     meta = pattern.load_meta(obj)
@@ -467,6 +468,13 @@ def _set_props(obj, kind, options, source):
     for prop, key in (("Distance", "distance"), ("Distance2", "distance2"), ("Angle", "angle")):
         pattern._set(obj, prop, float(options[key]))
         pattern._expr(obj, prop, pattern._formula(options, key, obj.Document))
+    pattern._set_suppressed(obj, options)
+
+
+def counted_now(obj):
+    """The copies left out were numbered in the pattern as it is now (instances.py)."""
+    options = read(obj)
+    options["suppressed_in"] = None
     pattern._set_suppressed(obj, options)
 
 

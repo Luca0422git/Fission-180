@@ -526,6 +526,9 @@ def _extra_hole(args, problems):
         problems.append("give sketch (a sketch with the hole centres) or face + at")
     if "references" in args and not placed:
         problems.append("references go with a single hole (face + at)")
+    bodies = args.get("bodies")
+    if isinstance(bodies, str) and bodies != "auto":
+        problems.append('bodies must be "auto" or a list of step ids')
     if "concentric" in args:
         if not placed or args.get("references"):
             problems.append("concentric goes with a single hole (face + at), without references")
@@ -871,7 +874,7 @@ def _fusion_hole_options(a):
     return options
 
 
-def _steps_hole(a, step_id):
+def _hole_steps(a, step_id):
     if "face" in a:  # Fusion's Single Hole: a click on a face
         step = {"op": "hole_at", "id": step_id, "face": copy.deepcopy(a["face"])}
         step["at"] = list(a["at"])
@@ -901,6 +904,14 @@ def _steps_hole(a, step_id):
             "angle": a["countersink"].get("angle", 90),
         }
     return [step]
+
+
+def _steps_hole(a, step_id):
+    """(left out: every shown body in the hole's way, as Fusion's Hole and our dialog)"""
+    steps = _hole_steps(a, step_id)
+    for step in steps:
+        step["bodies"] = copy.deepcopy(a.get("bodies", "auto"))
+    return steps
 
 
 def _steps_pattern(a, step_id):
@@ -1413,7 +1424,7 @@ define(
     "UNC), fit close | normal | loose, fastener (its head: see the field), "
     "fastener_head (head pocket sized for it), taper_kind npt | bspt with taper_size, "
     "thread_class, thread_direction right | left, modeled (real thread), full_tap, "
-    "tap_depth, flip. " + UNITS,
+    "tap_depth, flip. bodies left out: every shown body in the hole's way is drilled. " + UNITS,
     schema(
         {
             "sketch": {"type": "string", "description": "id of the sketch with the centres"},
@@ -1483,6 +1494,7 @@ define(
                 "drill along the sketch's normal (left out: into the part, whichever side "
                 "the sketch is on)"
             ),
+            "bodies": _BODIES,
         },
     ),
     ops=["hole", "hole_points", "hole_at"],

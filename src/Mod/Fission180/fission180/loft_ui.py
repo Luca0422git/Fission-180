@@ -86,6 +86,8 @@ def selected():
     for obj, short in profile_pick.picks():
         if extrude.is_sketch(obj) and short.startswith("InternalFace"):
             found.append((obj, short))
+        elif extrude.is_sketch(obj) and not short:
+            found += profile_pick.whole_sketch(obj)[:1]  # picked in the browser: its one area
         elif loft.is_point_object(obj):
             found.append((obj, ""))
         elif short.startswith("Vertex"):
