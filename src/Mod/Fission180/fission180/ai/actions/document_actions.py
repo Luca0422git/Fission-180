@@ -9,7 +9,7 @@ import os
 import FreeCAD as App
 
 from ... import warn
-from .. import bridge_core, executor
+from .. import bridge_core, executor, where_words
 from ..executor import UserError, json_result, summary
 from . import action
 
@@ -665,6 +665,7 @@ def import_file(ctx, args):
             doc.recompute()
             step_import.apply_looks(made)
             reports.append(lambda: _cad_notes(made, path, "Inserted"))
+            reports.append(lambda: where_words.imported_words(made.bodies))
             return "Inserted %s: %s." % (
                 os.path.basename(path),
                 exchange_core.describe(

@@ -15,7 +15,7 @@ import copy
 import time
 
 from .. import bridge_core, geometry_facts, out_of_date, overlap_facts, progress, reply
-from .. import where_words
+from .. import person_units, where_words
 from ..executor import UserError, json_result
 from . import action
 
@@ -235,7 +235,7 @@ def _parameters(doc):
                 }
             )
             if row.get("shown"):  # (in inches: what the person reads)
-                rows[-1]["shown"] = row["shown"]
+                rows[-1]["shown"] = person_units.shown(row["shown"])
     except Exception:
         pass
     return rows
@@ -388,9 +388,12 @@ def _named_by_id(row):
     return row
 
 
-def short_steps(info, steps):
+def short_steps(info, steps, doc):
     """info["timeline"]: the first steps, their first values, their state when it is not the
     usual one."""
+    from ... import joints
+    from .. import assembly_facts
+
     shown, left = reply.page(steps, reply.STEPS)
     out = []
     for row in shown:
@@ -399,7 +402,9 @@ def short_steps(info, steps):
         if row.get("body"):
             row.pop("component", None)  # (its body's: "bodies" says it)
         row = _named_by_id(row)
-        if row.get("values"):
+        if row.get("kind") == "joint" or joints.is_joint(doc.getObject(row["id"])):
+            row["values"] = assembly_facts.step_line(doc.getObject(row["id"]))
+        elif row.get("values"):
             row["values"], cut = reply.few(row["values"])
             row["values"] = reply.values_line(row["values"])
             if cut:
@@ -604,7 +609,7 @@ def inspect_design(ctx, args):
         info["bodies"], info["timeline"] = rows, steps
     else:
         short_bodies(info, rows, named=bool(args.get("bodies")))
-        short_steps(info, steps)
+        short_steps(info, steps, doc)
     if marker is not None:
         info["history_marker"] = marker
     info["parameters"] = _parameters(doc)
@@ -765,7 +770,8 @@ def query_geometry(ctx, args):
         pass
     try:
         place = body.getGlobalPlacement() if body is not None else None
-        if place is not None and not place.isIdentity():
+        # (a hinge driven back to 0 stood within a rounding error: "The body is moved")
+        if place is not None and not place.isSame(App.Placement(), 1e-6):
             out["body_placement"] = {
                 "base_mm": [_r(v) for v in place.Base],
                 "axis": [_r(v) for v in place.Rotation.Axis],

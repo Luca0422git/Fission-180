@@ -59,8 +59,38 @@ def rides(part, before, now):
     return joints.same_place(was, now[home.Name].inverse() * now[part.Name], 1e-6)
 
 
-def moved(doc, before, skip=()):
-    """[sentence] for every component that stands elsewhere than in `before` (places)."""
+def driven(joint, was):
+    """(degrees turned since the value `was`, the joint's own positive axis), for moved(): a half
+    turn back reads the same as one forth, and opening a hinge sounded like closing it (blind
+    round 3); None for a joint that did not turn."""
+    now = joint_value(joint)
+    if "angle_deg" not in now or "angle_deg" not in was:
+        return None
+    by = now["angle_deg"] - was["angle_deg"]
+    axis = positive_axis(joint) if by else None
+    return (by, axis) if axis is not None else None
+
+
+def positive_axis(joint):
+    """The direction a positive angle turns the joint's moving part about, or None."""
+    from .. import joints, joints_core
+
+    try:
+        _part, side = joints.driven_part(joint)
+        ends = [joints.to_frame(joints.jcs_global(joint, i)) for i in (0, 1)]
+        angle, slide = joints_core.joint_value(ends[0], ends[1], joints.slide_axis(joint))
+        got = joints_core.drive_transform(
+            ends[0], ends[1], angle + 1.0, slide, joints.slide_axis(joint)
+        )
+        turn = joints.from_frame(joints_core.inverse(got) if side == 1 else got)
+        return turn_of(turn.Rotation)[1]
+    except Exception:
+        return None
+
+
+def moved(doc, before, skip=(), turn=None):
+    """[sentence] for every component that stands elsewhere than in `before` (places). turn:
+    driven() of the joint that moved them."""
     now = places(doc)
     said = []
     for name, placement in now.items():
@@ -74,6 +104,9 @@ def moved(doc, before, skip=()):
             continue
         text = part.Label
         if axis is not None:
+            if turn and abs(abs(turn[0]) - angle) < 1e-3 and abs(abs(axis.dot(turn[1])) - 1) < 1e-6:
+                same = 1.0 if angle > 179.99 or axis.dot(turn[1]) * turn[0] > 0 else -1.0
+                angle, axis = turn[0] * same, turn[1]
             text += " turned %.4g degrees about [%s]" % (
                 angle,
                 ", ".join("%.3g" % c for c in xyz(axis, 3)),
@@ -86,8 +119,8 @@ def moved(doc, before, skip=()):
     return said
 
 
-def moved_text(doc, before, most=8):
-    said = moved(doc, before)
+def moved_text(doc, before, most=8, turn=None):
+    said = moved(doc, before, turn=turn)
     if not said:
         return " No component moved."
     more = "" if len(said) <= most else "; and %d more" % (len(said) - most)
@@ -111,14 +144,21 @@ def joint_value(joint):
     return out
 
 
-def value_text(joint):
+def value_text(joint, was=None):
+    """ "at angle 30 degrees", with was (joint_value before): "at angle 0 degrees (was 180)"."""
     got = joint_value(joint)
     words = []
     if "angle_deg" in got:
-        words.append("at angle %.6g degrees" % got["angle_deg"])
+        words.append("at angle %.6g degrees%s" % (got["angle_deg"], _was(got, was, "angle_deg")))
     if "slide_mm" in got:
-        words.append("%sslide %.6g mm" % ("" if words else "at ", got["slide_mm"]))
+        words.append("%sslide %.6g mm%s" % (
+            "" if words else "at ", got["slide_mm"], _was(got, was, "slide_mm")))  # fmt: skip
     return ", ".join(words) or "holds everything"
+
+
+def _was(got, was, key):
+    changed = was and key in was and abs(was[key] - got[key]) > 1e-9
+    return " (was %.6g)" % was[key] if changed else ""
 
 
 # -- which way a joint's numbers go ----------------------------------------------------------------
@@ -172,6 +212,44 @@ def way_text(joint):
         return said
     except Exception:
         return ""
+
+
+def drag_text(joint):
+    """ " The person can drag Lid in the view; it stops at its limits." (what they asked for: "let
+    me open and close it", and no answer said how they do)"""
+    from .. import joints
+
+    try:
+        if not (joints.has_angle(joint) or joints.has_slide(joint)):
+            return ""
+        part = joints.driven_part(joint)[0]
+        stops = "; it stops at its limits" if limits_of(joint) else ""
+        return " The person can drag %s in the view%s." % (part.Label, stops)
+    except Exception:
+        return ""
+
+
+def same_axis_face(parts, point, axis):
+    """(component, its body, the radius) of a round face on one of `parts` about the line through
+    `point` along `axis`, or None: where a joint picked on the pin itself belongs."""
+    from .. import bodies, components, joints
+
+    for part in parts:
+        inside = components.bodies_in(part.Document, part, recursive=True)
+        for body in inside if components.is_component(part) else [part]:
+            if not bodies.has_solid(body):
+                continue
+            place = joints.global_placement(body)
+            for face in body.Shape.Faces:
+                if face.Surface.TypeId != "Part::GeomCylinder":
+                    continue
+                way = place.Rotation.multVec(face.Surface.Axis)
+                if abs(abs(way.dot(axis)) - 1.0) > 1e-6:
+                    continue
+                off = place.multVec(face.Surface.Center) - point
+                if (off - axis * off.dot(axis)).Length < 1e-4:
+                    return part, body, face.Surface.Radius
+    return None
 
 
 def offset_text(joint):
@@ -254,6 +332,19 @@ def limits_text(joint):
             text += " (%s)" % ", ".join("%s = %s" % i for i in follow[kind].items())
         words.append(text)
     return " and ".join(words)
+
+
+def step_line(joint):
+    """ "Lid - Box; limits 0 to 180 degrees; at angle 30 degrees" for a list of steps ("Angle Max
+    180" left out that the least was 0: blind round 3)."""
+    from .. import joints
+
+    both = [p.Label for p in (joints.part1(joint), joints.part2(joint)) if p is not None]
+    said = [" - ".join(both)]
+    if joints.has_angle(joint) or joints.has_slide(joint):
+        lim = limits_text(joint)
+        said += ["limits " + lim if lim else "no limits", value_text(joint)]
+    return "; ".join(said)
 
 
 def joint_row(joint):
