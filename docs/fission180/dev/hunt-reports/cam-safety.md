@@ -20,10 +20,11 @@ The same cases on the code this branch started from (deb9993d; it has no Thread)
 | | Before | Now |
 |---|---|---|
 | Programs with a fault nobody told | **66** | **0** |
-| Faults that were told | 34 | 118 |
-| Refused with a reason | 16 | 16 |
-| No fault, no word of danger | 106 | 99 |
-| Warned without a fault | 1 | 3 |
+| Faults that were told | 34 | 120 |
+| Refused with a reason | 16 | 18 |
+| No fault, no word of danger | 106 | 93 |
+| Warned without a fault | 1 | 2 |
+| All | 223 | 233 (10 with Thread) |
 
 What the 66 were (some had more than one): one pass far too deep 28, cuts into the part 21, shank or holder in metal 13, straight
 down into metal 12, rapid moves into the stock 10, under the stock 6, spindle on while waiting for a person 1, tap in solid metal 1.
@@ -65,7 +66,7 @@ Every fault needs a warning about that very fault: another one's does not count.
 
 ## Tests run
 
-- The hunt: 210 single operations and 14 whole programs, LinuxCNC. The first 193 and more also as Grbl in inches, Fanuc in inches and Mach3
+- The hunt: 218 single operations and 15 whole programs, LinuxCNC. The first 206 also as Grbl in inches, Fanuc in inches and Mach3
   in mm: no silent fault. The whole programs also as Centroid.
 - `test_cam_safety_freecad` (a sixth of the hunt, all whole programs, and the checker's own planted faults): OK
 - unit: the ramps by hand (`RampsOfPockets`), Face from outside; all Manufacture unit tests OK

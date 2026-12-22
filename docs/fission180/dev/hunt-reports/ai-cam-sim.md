@@ -10,10 +10,10 @@ nothing but the connector's own words. Then the causes were fixed and the jobs r
 
 Third list from the parent (2026-12-22, 09:04):
 
-- [ ] The window's Post Process compares with the part before it writes
-- [ ] Curved open sides of pockets are run out
-- [ ] Simulation benchmarks, smoke test and journeys once
-- [ ] The danger hunt of every operation: its own report, `cam-safety.md`
+- [x] The window's Post Process compares with the part before it writes
+- [x] Curved open sides of pockets are run out
+- [x] Simulation benchmarks, smoke test and journeys once
+- [x] The danger hunt of every operation: its own report, `cam-safety.md`
 - [ ] What a person asks after the part exists: its own report, `ai-papers.md`
 
 ## The six jobs, before and after
@@ -85,10 +85,9 @@ How to read it honestly:
 
 ## Not done, not confirmed
 
-- The window's Post Process does not compare with the part (Simulate does). Worth doing: it takes about a second.
 - The comparison looks from above, column by column: an undercut is not seen, and marks narrower than a grid cell (0.2 to 0.5 mm)
   next to a wall are not either. Very long programs (over 60000 moves) are not compared in every answer; the answer says so.
-- Curved open sides of a pocket are not run out; an adaptive clearing in a narrow open groove still goes straight down at
+- An adaptive clearing in a narrow open groove still goes straight down at
   the open end, half over the stock.
 - Fusion's own behaviour was not looked up on the web for this list; what is above follows from the parts.
 
