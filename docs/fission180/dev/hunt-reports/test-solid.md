@@ -131,27 +131,27 @@ fails there. No check of its own: 10, 11 (no Undo case was made to show the stal
 
 ## Tests run
 
-On this branch's last code, `origin/develop` had nothing new to merge.
+Second round, on `develop` 09528dd1f5 plus this branch:
 
 ```
-[Fission 180] golden summary: {'pass': 720, 'xfail': 2}
-[Fission 180] headless summary: 1102 calls, 0 failed, 224 tools called, 0 missing
-[Fission 180] docs summary: 259 items, 0 failed, 1971 calls
-[Fission 180] agent summary: 81 checks, 0 failed
-[Fission 180] rebuild summary: 6 parts, 178 checks, 0 failed
-[Fission 180] rebuild-mcp summary: 15 checks, 0 failed
-[Fission 180] recognize summary: 71 parts, 0 failed
+[Fission 180] golden summary: {'pass': 726, 'xfail': 2}
+[Fission 180] headless summary: 1206 calls, 0 failed, 239 tools called, 0 missing
+[Fission 180] docs summary: 281 items, 1 failed, 2150 calls
+[Fission 180] agent summary: 212 checks, 0 failed
 [Fission 180] check_waits: fixed waits 0 (allowed 0)
-Ran 7042 tests in 2232.914s: FAILED (failures=2, skipped=24)   (both test_ai_docs_contract, see Next)
 ```
 
-- The ten `replay_solid_*`: PASS (31 to 46 checks each); `replay_solid_wrench: 5 of 5`, `replay_solid_fan_duct: 4 of 4`.
-  Before fix 15 both had failed now and then.
-- New: `hole_through_bodies: PASS (48 checks)`, `typing_while_preview: PASS (9 checks)`.
-- Neighbours, all PASS: 20 hole scenarios, 9 shell and draft, 18 extrude, press pull and dragging, 8 patterns, 5 split,
-  8 sketch, 2 fillet, 2 construct, 5 `first_hours_*`, 3 others. The hole, shell and draft ones ran before fix 15
-  (`hole_qa_more` and `hole_through_bodies` again after it).
-- Not run: the smoke test and journey, the other scenarios (over a thousand), anything on Windows.
+- Unit: the whole suite once: 14 tests failed. Six were from here and pass now, each run again by itself. The whole suite was
+  not run a second time after that. Of the others:
+  - the `test_ai_docs_contract` ones: generated pages, to be made again at the merge;
+  - `test_edge_kinds` and `test_thread_faces`: fail on `develop` 09528dd1f5 in the same way;
+  - `test_fighting`, `test_mechanisms`, `test_fillet_asymmetric_corners`: time limits on a busy machine, pass alone.
+- The one docs example that failed is Thread: its answer has a new sentence since `develop`, the page is older.
+- About 230 GUI scenarios: every one that uses a box beside an arrow, patterns, fillets, holes, loft and emboss, the
+  ten `replay_solid_*`. Red: `book_cam_orientation` (also on `develop`). `fillet_qa_more` was red on `develop` too (it looked
+  for a tab "FilletMore : 1"): the test was brought up to date. `primitives_qa_pipe` asked that the field wait for
+  Enter: it asks now that it follows (fix 7).
+- Not run: the smoke test and journey, the other scenarios, Windows.
 
 ## Change list
 
@@ -169,3 +169,11 @@ Ran 7042 tests in 2232.914s: FAILED (failures=2, skipped=24)   (both test_ai_doc
 - A quick typist loses no digits any more while a slow preview is computed.
 - A parameter's name can be typed right over the 3D view while a dialog is open.
 - Sizes of circles round one centre no longer cover each other.
+- Volume and mass of a round part scaled by different factors are right.
+- Pattern on Path round a whole circle spreads the copies evenly.
+- Copies left out of a pattern stay the same ones when a quantity changes.
+- Full Round Fillet: the two side faces can be picked by hand.
+- Loft and Emboss take a sketch selected in the browser.
+- The preview follows a number while it is typed in the box beside an arrow.
+- Clicks and keys are no longer lost while a sketch or a dialog is open and the design is computed.
+- The AI's Hole goes through every shown body in its way, like the Hole dialog.
