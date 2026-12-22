@@ -34,7 +34,7 @@ import FreeCAD as App
 import Part
 from . import merge_faces
 
-from . import sheetmetal_core as sm_core
+from . import sheetmetal_core as sm_core, sheetmetal_pockets as pockets
 
 LIN_TOL = 1e-4  # mm
 COS_TANGENT = 1.0 - 1e-6
@@ -87,10 +87,19 @@ def inner_point(face):
             reach = min(reach, max(abs(oi - i), abs(oj - j)))
         if best is None or reach > best[0]:
             best = (reach, i, j)
-    if best is None:
+    if best is None:  # (a plate full of holes: each of the 81 points is in one)
+        for i in range(1, 400):
+            u, v = u0 + (u1 - u0) * (i * 0.7548777 % 1.0), v0 + (v1 - v0) * (i * 0.5698403 % 1.0)
+            if face.isPartOfDomain(u, v):
+                return face.Surface.value(u, v)
         return face.CenterOfMass
     _r, i, j = best
     return face.Surface.value(u0 + (u1 - u0) * i / float(steps), v0 + (v1 - v0) * j / float(steps))
+
+
+def wall_normal(face):
+    """The outward normal of a flat face of a solid."""
+    return normal_at(face, face.Vertexes[0].Point)
 
 
 def normal_at(face, point):
@@ -115,6 +124,29 @@ def thickness_at(solid, face, point=None):
     if not found:
         raise UnfoldError("the thickness could not be measured at that face")
     return min(found)
+
+
+def sheet_thickness(solid, face):
+    """The sheet's thickness at a wall: where its middle is over a pocket of the other side, the
+    one near its longest edge."""
+    middle = thickness_at(solid, face)
+    try:
+        edge = max(face.OuterWire.Edges, key=lambda e: e.Length)
+        n = wall_normal(face)
+        found = []
+        for share in (0.3, 0.7):
+            at = edge.FirstParameter + share * (edge.LastParameter - edge.FirstParameter)
+            side = n.cross(edge.tangentAt(at)).normalize()
+            for step in (1.5 * middle, -1.5 * middle):
+                point = edge.valueAt(at) + side * step
+                if face.isInside(point, LIN_TOL, False):
+                    found.append(thickness_at(solid, face, point))
+                    break
+        if len(found) == 2 and abs(found[0] - found[1]) <= 10 * LIN_TOL and found[0] > middle:
+            return found[0]
+    except Exception:
+        pass
+    return middle
 
 
 def _edge_key(edge):
@@ -173,6 +205,7 @@ class FaceMap:
         self.angle = 0.0
         self.concave = False
         self.normal_in = None  # into the material at the entry line (bends)
+        self.pockets = None  # a wall's sheetmetal_pockets.Pockets
         self.came_from = None  # the face it was reached from
         self.leads_on = False  # another face of the sheet follows it (a bend: its wall)
 
@@ -457,7 +490,7 @@ def unfold(
         raise UnfoldError(
             "the stationary face must be a flat face of a wall (a top or bottom face)"
         )
-    T = thickness if thickness else thickness_at(solid, start)
+    T = thickness if thickness else sheet_thickness(solid, start)
     if T <= LIN_TOL:
         raise UnfoldError("the sheet has no thickness at that face")
     # a top/bottom face is wider than the thickness; an edge face is as wide as it
@@ -470,7 +503,7 @@ def unfold(
     result.thickness = T
     result.k_factor = k
     result.stationary = start
-    result.normal = normal_at(start, inner_point(start))
+    result.normal = wall_normal(start)
     adj = _adjacency(solid)
 
     first = FaceMap(index, start, "wall")
@@ -514,6 +547,19 @@ def unfold(
                 order.append(fmap)
                 queue.append(fmap)
     result.maps = order
+    walked = set(maps)
+    for fmap in order:  # (pockets, countersinks: what is not cut straight through)
+        if fmap.kind != "wall":
+            continue
+        try:
+            n = wall_normal(fmap.face)
+            fmap.pockets = pockets.wall_pockets(
+                solid, faces, adj, fmap.index, n, T, walked
+            )
+        except Exception as exc:
+            raise UnfoldError(
+                "the pockets in Face%d could not be read (%s)" % (fmap.index + 1, exc)
+            )
     if check and sharp:
         _check_fill_sharp(solid, order, T)
     elif check:
@@ -731,8 +777,9 @@ def _new_map(index, face, parent, edge, T, k, all_bends, picks):
     fmap.inner_radius = fmap.radius if fmap.concave else fmap.radius - T
     if fmap.inner_radius < -LIN_TOL:
         raise UnfoldError(
-            "the bend at Face%d is tighter than the sheet is thick (radius %.3f < %.3f)"
-            % (index + 1, fmap.radius, T)
+            "Face%d is a round of radius %.3f mm on a sheet %.3f mm thick: a rounded edge of "
+            "the sheet, or a bend too tight for it. Take the rounding off, or give the outside "
+            "of the bend its inside radius + the thickness" % (index + 1, fmap.radius, T)
         )
     fmap.inner_radius = max(0.0, fmap.inner_radius)
     fmap.rn = fmap.inner_radius + k * T
@@ -807,18 +854,35 @@ def _check_fill(solid, maps, T):
     the mean of its two sides' areas (exact for walls, bends, and side faces cut at an angle
     through the thickness, like a mitre); without the far side, the slabs under the
     stationary side."""
-    want = solid.Volume
-    have = sum(folded_slab_volume(m, T) for m in maps)
+    carried = [m.pockets for m in maps if m.pockets is not None]
+    # (the sheet as if its pockets were not there)
+    want = solid.Volume + sum(p.void_volume for p in carried)
+    near = sum(p.near_area for p in carried)
+    have = sum(folded_slab_volume(m, T) for m in maps) + near * T
     if abs(have - want) > max(1e-2, want * 2e-3):
         try:
             far = _opposite_area(solid, maps[0].face, T, _adjacency(solid))
         except Exception:
             far = None
         if far is not None:
+            far += near + sum(p.far_area for p in carried)
             mean = T * (sum(m.face.Area for m in maps) + far) / 2.0
             if abs(mean - want) <= max(1e-2, want * 2e-3):
                 return
     if abs(have - want) > max(1e-2, want * 2e-3):
+        for m in maps:
+            if m.pockets is not None and m.pockets.standing:
+                raise UnfoldError(
+                    "something stands on the sheet at Face%d (a boss, a rib): a sheet has the "
+                    "same thickness everywhere. Suppress that step, or make it a body of its own"
+                    % (m.index + 1)
+                )
+        other = _other_thickness(solid, maps, T)
+        if other:
+            raise UnfoldError(
+                "the body is not one sheet of even thickness: the wall at %s is %.3f mm thick, "
+                "the picked one %.3f mm" % (other[0], other[1], T)
+            )
         sharp = _sharp_corner(solid, maps, T)
         if sharp:
             raise UnfoldError(
@@ -829,6 +893,20 @@ def _check_fill(solid, maps, T):
             "the body is not one sheet of even thickness %.3f mm (the walls and bends found "
             "from that face hold %.1f of its %.1f mm3)" % (T, have, want)
         )
+
+
+def _other_thickness(solid, maps, T):
+    """(face name, its thickness) of a wall found that is not as thick as the sheet."""
+    for m in maps[1:]:
+        if m.kind != "wall":
+            continue
+        try:
+            thick = sheet_thickness(solid, m.face)
+        except Exception:
+            continue
+        if abs(thick - T) > max(1e-3, 1e-3 * T):
+            return "Face%d" % (m.index + 1), thick
+    return None
 
 
 def _sharp_corner(solid, maps, T):
@@ -856,8 +934,8 @@ def _sharp_corner(solid, maps, T):
 
 def _slab(fmap, T):
     if fmap.kind == "wall":
-        n = normal_at(fmap.face, inner_point(fmap.face))
-        slab = fmap.face.extrude(n * (-T))
+        n = wall_normal(fmap.face)
+        slab = pockets.slab(fmap.face, n, T, fmap.pockets)
         out = slab.copy()
         out.transformShape(fmap.rigid)
         return out
