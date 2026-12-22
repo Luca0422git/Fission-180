@@ -38,6 +38,7 @@ class TangentPanel(_JointsPanel):
         self.activate("comp1" if self.picks["comp1"] is None else "comp2")
         if feature is None:
             self.start_from_selection()
+            self.took()  # (what was selected before and is no face is no mistake)
         self.dirty = True
         self._timer.stop()
         self._recompute()
