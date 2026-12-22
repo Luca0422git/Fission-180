@@ -679,6 +679,19 @@ def _from_one_side(cage, group, middle, near):
     return level(out)
 
 
+def kept(cage):
+    """The cage levelled on each of its symmetries; one that no longer fits it is dropped."""
+    good = set()
+    for one in clusters(cage):
+        found = Partners(cage, one, near=1e3 * _tolerance(cage))
+        if not found.alone():
+            cage = level(cage, found)
+            good.update(one.entries)
+    out = cage.copy()
+    out.symmetry = [s for k, s in enumerate(out.symmetry) if k in good]
+    return _settle(out)
+
+
 # -------------------------------------------------------------------- the commands
 def check(cage):
     """Raises when the cage is not alike on all sides of its symmetry."""

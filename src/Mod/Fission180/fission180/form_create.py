@@ -152,35 +152,40 @@ def merged(cage, same):
     return fc.compact(out)[0]
 
 
-def welded(cage, tolerance, only=None):
-    """(Cage, pairs welded): points of open rims nearer than `tolerance` to each other become one.
+def welded(cage, tolerance, between=None):
+    """(Cage, points gone): points of open rims nearer than `tolerance` to each other become one.
     Only where it leaves a sound cage: never two points of one face, never a third face on an
-    edge."""
-    rim = sorted({i for e in cage.rim() for i in e} if only is None else set(only))
-    if not rim:
-        return cage, 0
-    places = cage.points[rim]
-    far = np.linalg.norm(places[:, None] - places[None], axis=2)
-    around, same = cage.around(), {}
-    pairs = [(far[i, j], rim[i], rim[j]) for i, j in np.argwhere(np.triu(far <= tolerance, 1))]
-    taken = set()
-    for _d, a, b in sorted(pairs):
-        if a in taken or b in taken or set(around[a]) & set(around[b]):
-            continue
-        same[b] = a
-        taken.update((a, b))
-    if not same:
-        return cage, 0
-    points = cage.points.copy()
-    for b, a in same.items():
-        points[a] = (points[a] + points[b]) / 2.0
-    out = merged(cage.copy(points), same)
-    if len(out.problems()) > len(cage.problems()):
-        turned = _agree(out)
-        if turned is None:
-            raise FormError("These edges cannot be welded: more than two faces would meet there.")
-        out = turned
-    return out, len(same)
+    edge. between: (points, points): only one of the first with one of the second."""
+    gone = 0
+    for _ in range(8):  # (four faces' corners at one place meet two and two)
+        rim = {i for e in cage.rim() for i in e}
+        one, two = (sorted(rim if g is None else rim & set(g)) for g in between or (None, None))
+        if not one or not two:
+            break
+        far = np.linalg.norm(cage.points[one][:, None] - cage.points[two][None], axis=2)
+        around, same, taken = cage.around(), {}, set()
+        near = [(far[i, j], one[i], two[j]) for i, j in np.argwhere(far <= tolerance)]
+        for _d, a, b in sorted(near):
+            if a == b or a in taken or b in taken or set(around[a]) & set(around[b]):
+                continue
+            same[max(a, b)] = min(a, b)
+            taken.update((a, b))
+        if not same:
+            break
+        points = cage.points.copy()
+        for b, a in same.items():
+            points[a] = (points[a] + points[b]) / 2.0
+        out = merged(cage.copy(points), same)
+        if len(out.problems()) > len(cage.problems()):
+            out = _agree(out)
+            if out is None:
+                raise FormError(
+                    "These edges cannot be welded: more than two faces would meet there."
+                )
+        cage, gone = out, gone + len(same)
+        if between:
+            break
+    return cage, gone
 
 
 def _agree(cage):
@@ -221,7 +226,7 @@ def joined(cage, other, tolerance=0.01):
     both, n, _faces = added(cage, other)
     one = set(i for e in cage.rim() for i in e)
     two = set(i + n for e in other.rim() for i in e)
-    return welded(both, tolerance, one | two)[0] if one and two else both
+    return welded(both, tolerance, (one, two))[0] if one and two else both
 
 
 # -------------------------------------------------------------------- symmetry rows of the dialogs
