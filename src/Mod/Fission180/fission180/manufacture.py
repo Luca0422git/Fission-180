@@ -37,7 +37,7 @@ import FreeCAD as App
 
 from . import bodies, edge_faces, log, os_files, warn
 from . import manufacture_core as core
-from . import manufacture_curves, manufacture_leads, manufacture_regions
+from . import manufacture_curves, manufacture_leads, manufacture_pocket, manufacture_regions
 from . import manufacture_thread as thread_mill
 from . import manufacture_vcarve
 from . import merge_faces
@@ -1119,6 +1119,12 @@ def resolve(op, fr=None):
     return out
 
 
+def _loops_of(face, tolerance=0.005):
+    """A flat face's outline and islands, each as points no further than `tolerance` off it."""
+    wires = [face.OuterWire] + [w for w in face.Wires if not w.isSame(face.OuterWire)]
+    return [[(p.x, p.y) for p in w.discretize(QuasiDeflection=tolerance)] for w in wires]
+
+
 def _rest_and_islands(fr, options, out):
     """2D Pocket's parts: with Rest Machining only what a bigger tool left of their floors, and
     which of them have islands (their walls are finished too)."""
@@ -1135,12 +1141,17 @@ def _rest_and_islands(fr, options, out):
         for index, subs in part.get("base") or []:
             faces += [fr.shapes[index].getElement(s) for s in subs if s.startswith("Face")]
         if rest:
-            left = [a for f in faces for a in manufacture_regions.rest_region(f, before, now)]
+            left, cleared = [], []
+            for face in faces:
+                more, free = manufacture_regions.rest_region(face, before, now)
+                left += more
+                cleared += free
             if not left:
                 continue
-            part = dict(part, base=[], areas=left)
+            part = dict(part, base=[], areas=left, cleared=[_loops_of(f) for f in cleared])
             faces = left
         part["islands"] = any(len(f.Wires) > 1 for f in faces)
+        part["floors"] = [_loops_of(f) for f in faces]
         parts.append(part)
     if rest and out["parts"] and not parts:
         raise CamError(
@@ -2468,6 +2479,10 @@ def _with_feeds(found, planned_parts):
         if planned.get("tap"):
             # (FreeCAD puts the tool controller's feed on the tapping cycle: one pitch a turn)
             text = core.tap_feeds(text, float(planned["tap"]["feed"]) / 60.0)
+        if planned.get("link"):
+            spec = dict(planned["link"])
+            spec["ramp"] = dict(spec["ramp"], feed=float(spec["ramp"]["feed"]) / 60.0)
+            text = manufacture_pocket.link(text, spec)
         program = None
         leads = planned.get("leads")
         if leads is not None:

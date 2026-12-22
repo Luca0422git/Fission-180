@@ -1615,7 +1615,7 @@ KIND_DEFAULTS = {
         "passes": {"stock_to_leave": True, "multiple_depths": False, "tolerance": 0.1},
         "linking": {"ramp": "helix"},
     },
-    "pocket2d": {"linking": {"ramp": "helix"}},
+    "pocket2d": {"linking": {"ramp": "helix", "keep_down": True}},
     "contour2d": {"linking": {"lead_in": True, "lead_out": True}},
     "trace": {
         "passes": {"compensation": "off"},
@@ -2364,11 +2364,31 @@ def engine_plan(kind, options, env):
                     "CutMode": "Climb" if climb else "Conventional",
                     "ExtraOffset": radial + left,
                     "StartAt": "Center",
-                    "KeepToolDown": bool(linking.get("keep_down")),
+                    "KeepToolDown": bool(linking.get("keep_down")) and kind != "pocket2d",
                 },
                 source,
-                ramp_dressup(),
+                ramp_dressup() if kind != "pocket2d" else None,
             )
+            if kind == "pocket2d":
+                # (down and from round to round: manufacture_pocket, on the finished toolpath)
+                helix = linking.get("helix_diameter")
+                parts[-1]["link"] = {
+                    "floors": source.get("floors") or [],
+                    "cleared": source.get("cleared") or [],  # (by the bigger tool before)
+                    "off": d / 2.0 + radial + left,
+                    "step": stepover(options),
+                    "keep": bool(linking.get("keep_down")),
+                    "lift": h["feed"],
+                    "top": h["top"],
+                    "turn": "G3" if climb else "G2",
+                    "diameter": d,
+                    "ramp": {
+                        "kind": linking.get("ramp", "plunge"),
+                        "angle": max(0.5, min(89.0, float(linking.get("ramp_angle") or 2.0))),
+                        "size": float(helix) / 2.0 if helix is not None else 0.475 * d,
+                        "feed": float(speeds["ramp_feed"]),  # mm/min
+                    },
+                }
             # Finishing Passes: along the walls, then round the islands, each with its leads
             for wall in walls:
                 for island in (False, True) if source.get("islands") else (False,):

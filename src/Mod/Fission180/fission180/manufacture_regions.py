@@ -154,12 +154,15 @@ def inset(face, by):
 
 def rest_region(face, before, now):
     """What a round tool of diameter `before` leaves of a pocket's floor, for a tool of diameter
-    `now`: flat faces, each reaching far enough into the cleared part for the smaller tool to
-    stand in, never past the floor's outline."""
+    `now`: (flat faces, each reaching far enough into the cleared part for the smaller tool to
+    stand in, never past the floor's outline; what the bigger tool cleared, as flat faces)."""
     radius = float(before) / 2.0
     left = face
+    cleared = []
     for piece in inset(face, radius):
-        left = left.cut(_grown(piece, radius))
+        cleared += _grown(piece, radius).Faces
+    for piece in cleared:
+        left = left.cut(piece)
     out = []
     for piece in left.Faces:
         # (slivers of the geometry's own accuracy along a wall are no material)
@@ -172,7 +175,7 @@ def rest_region(face, before, now):
     if len(out) > 1:
         joined = out[0].multiFuse(out[1:]).removeSplitter()
         out = list(joined.Faces) or out
-    return out
+    return out, cleared
 
 
 def _point_in(shape):

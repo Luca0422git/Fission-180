@@ -237,7 +237,7 @@ PASSES = {
 LINKING = {
     "face": [],
     "adaptive2d": ["ramp_angle", "helix_diameter", "keep_down"],
-    "pocket2d": ["ramp", "ramp_angle", "keep_down"],
+    "pocket2d": ["ramp", "ramp_angle", "helix_diameter", "keep_down"],
     "contour2d": [
         "lead_in",
         "lead_out",

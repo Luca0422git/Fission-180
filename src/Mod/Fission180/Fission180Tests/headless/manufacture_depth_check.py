@@ -645,9 +645,60 @@ def check_passes():
         left = removed_in(play, shape, 6.0, (8.0, 10.0, 58.0, 50.0), 10.0)
         alone = removed_in(plain[2], shape, 6.0, (8.0, 10.0, 58.0, 50.0), 10.0)
         _print(abs(left - alone) < 3.0, "nothing is left between the two", (left, alone))
+
+    # the ways down: one ramp a depth, whichever kind, and none where the tool already was
+    def ramps(op):
+        """How many times the tool goes down on a slope."""
+        kinds = [s["kind"] for s in cam.segments(op) if s["length"] > 1e-6]
+        return sum(1 for a, b in zip([None] + kinds, kinds) if b == "lead" and a != "lead")
+
+    for ramp in ("helix", "zigzag", "profile"):
+        for keep in (True, False):
+            what = "2D Pocket, %s, Keep Tool Down %s" % (ramp, "on" if keep else "off")
+            options = {
+                "tool": four,
+                "passes": {"multiple_depths": True, "stepdown": 3.0, "even_stepdowns": True},
+                "linking": {"ramp": ramp, "keep_down": keep, "ramp_angle": 5.0},
+            }
+            found = cut(cam, setup, "pocket2d", floor, options, what)
+            if found:
+                _print(ramps(found[0]) == 3, "one ramp for each of three depths", ramps(found[0]))
+                left = removed_in(found[2], shape, 6.0, (8.0, 10.0, 58.0, 50.0), 10.0)
+                _print(abs(left - alone) < 1.0, "all of the floor", (left, alone))
+                if keep:
+                    lifts = [s for s in cam.segments(found[0]) if s["kind"] == "rapid"]
+                    _print(len(lifts) < 45, "few lifts", len(lifts))
     options = {"tool": six, "geometry": {"rest": True, "rest_diameter": 6.0}}
     errors = cam.generate([cam.add_operation(setup, "pocket2d", floor, options)])
     _print("smaller tool" in str(errors), "Rest Machining with no smaller tool: told", errors)
+    check_narrow(cam, core)
+
+
+def check_narrow(cam, core):
+    """A slot hardly wider than the tool: no helix fits, the tool ramps along the round."""
+    import Part
+
+    long = Part.makeBox(40, 6.6, 6, V(10, 10, 6)).fuse(Part.makeBox(16, 16, 6, V(50, 5, 6)))
+    doc, body = make_doc(Part.makeBox(80, 30, 12).cut(long).removeSplitter(), "DepthNarrow")
+    setup = cam.create_setup(doc, {"stock": {"side": 2, "top": 1, "bottom": 0}})
+    refs = [(body, f) for f in flat_at(body.Shape, 6)]
+    tool = {"tool": core.make_tool("flat", 6)}
+    for ramp in ("helix", "zigzag"):
+        options = dict(tool, linking={"ramp": ramp, "ramp_angle": 5.0})
+        found = cut(cam, setup, "pocket2d", refs, options, "a pocket with a narrow arm, " + ramp)
+        if found:
+            left = removed_in(found[2], body.Shape, 6.0, (14.0, 10.5, 60.0, 16.1), 2.0)
+            _print(left < 1.0, "its arm is cut too", left)
+            sloped = [
+                abs(s["points"][0][2] - s["points"][-1][2]) / s["length"]
+                for s in cam.segments(found[0])
+                if s["kind"] in ("lead", "plunge")
+                and s["length"] > 0.3
+                and s["points"][0][2] < 1e-3
+            ]
+            _print(
+                max(sloped or [1.0]) < 0.12, "never straight down in material", max(sloped or [0])
+            )
 
 
 GROUPS = (
