@@ -97,6 +97,7 @@ def main():
         case_faces,
         case_cuts,
         case_harder,
+        case_habits,
         case_front,
         case_plan_on_sides,
         case_sketches,
@@ -316,6 +317,87 @@ def case_harder():
     )
     text, error = call("sketch_text", dict(along, path={"curve": 9}))
     _print(error and "no curve 9" in text, "no such curve: %s" % text)
+
+
+def case_habits():
+    """What an AI does wrong by habit is refused or said: the wrong "top", a sketch side it
+    imagines, a cut the wrong way, inches given as plain numbers."""
+    plate(60, 40, 10, [])
+    post = {"plane": "XY", "offset": 10, "name": "Post", "geometry": [{"rect": [0, 0, 10, 40]}]}
+    do("create_sketch", post)
+    text = do("extrude", {"profile": "Post", "distance": 20})
+    _print("adds x 0 to 10, y 0 to 40, z 10 to 30." in text, "where it went: %s" % text)
+    was = volume()
+
+    # the wrong top
+    drill = {"at": [30, 20, 10], "diameter": 5, "through_all": True}
+    wrong = {"normal": [0, 0, 1], "at": {"axis": "z", "value": "max"}}
+    text, error = call("hole", dict(drill, face=wrong))
+    ok = error and "is not on the face picked" in text and abs(volume() - was) < 1e-6
+    _print(ok, "a hole beside the face it is asked on: %s" % text)
+    text, error = call("hole", dict(drill, face={"normal": [0, 0, 1]}))
+    _print(error and "it picks 2" in text and "z 10" in text, "two tops: %s" % text)
+    text = do("hole", dict(drill, face={"normal": [0, 0, 1], "at": {"axis": "z", "value": 10}}))
+    _print("takes away x 27.5 to 32.5, y 17.5 to 22.5, z 0 to 10." in text, "the hole: %s" % text)
+    text = do(
+        "create_sketch", {"face": wrong, "name": "On top", "geometry": [{"circle": [5, 5, 2]}]}
+    )
+    ok = "z 30, facing +Z" in text and "not the biggest one" in text and "z 10" in text
+    _print(ok, "which top the sketch is on: %s" % text)
+    text = do("fillet", {"edges": {"at": {"axis": "z", "value": "max"}}, "radius": 1})
+    _print("4 edges, at x 0 to 10, y 0 to 40, z 30." in text, "which top edges: %s" % text)
+
+    # sides and ways on Front, Right and a face
+    for plane, words in (
+        ("XZ", "x goes +X, y goes +Z; an extrude goes +Y."),
+        ("YZ", "x goes +Y, y goes +Z; an extrude goes +X."),
+    ):
+        side = {"plane": plane, "name": "Side " + plane, "geometry": [{"rect": [12, 2, 18, 8]}]}
+        text = do("create_sketch", side)
+        _print(words in text, "%s: %s" % (plane, text))
+    text, error = call("extrude", {"profile": "Side XZ", "distance": -5, "operation": "cut"})
+    _print(error and "does not go through any body" in text, "a cut away from the part: %s" % text)
+    text = do("extrude", {"profile": "Side XZ", "distance": 5, "operation": "cut"})
+    _print("takes away x 12 to 18, y 0 to 5, z 2 to 8." in text, "a cut from the front: %s" % text)
+    front = {"normal": [0, -1, 0], "at": {"axis": "y", "value": "min"}, "count": 1}
+    text = do(
+        "create_sketch", {"face": front, "name": "On front", "geometry": [{"rect": [40, 2, 50, 8]}]}
+    )
+    ok = (
+        "facing -Y" in text and "an extrude goes -Y, out of the part: a cut needs flip true" in text
+    )
+    _print(ok, "a sketch on the front face: %s" % text)
+    text = do("extrude", {"profile": "On front", "distance": 3})
+    _print("y -3 to 0" in text, "it comes out of the front: %s" % text)
+    high = {"plane": "XY", "offset": 25, "name": "High", "geometry": [{"rect": [0, 10, 60, 20]}]}
+    do("create_sketch", high)
+    text = do("extrude", {"profile": "High", "distance": 3, "operation": "cut"})
+    _print("takes away x 0 to 10, y 10 to 20, z 25 to 28." in text, "only what is there: %s" % text)
+
+    # inches
+    for size, thick, small in (
+        ([3, 2], 0.25, True),
+        ([76.2, 50.8], 6.35, False),
+        ([20, 10], 1, False),
+    ):
+        do("new_design", {"name": "Inches"})
+        flat = {"plane": "XY", "name": "Flat", "geometry": [{"rect": [0, 0] + size}]}
+        do("create_sketch", flat)
+        text = do("extrude", {"profile": "Flat", "distance": thick, "name": "Flat plate"})
+        _print(("if inches were meant" in text) == small, "%s x %s: %s" % (size, thick, text))
+    do("new_design", {"name": "Units"})
+    flat = {"plane": "XY", "name": "Flat", "geometry": [{"rect": [0, 0, "3 in", "2 in"]}]}
+    do("create_sketch", flat)
+    text = do("extrude", {"profile": "Flat", "distance": "1/4 in", "name": "Flat plate"})
+    near(3 * 2 * 0.25 * 25.4**3, "3 x 2 x 1/4 in", 0.01)
+    for words, inches in (
+        ("a plate 3 x 2 inches, 1/4 in thick", True),
+        ('a 1/2" spacer, 2" long', True),
+        ("a plate 60 x 40 mm with 4 holes, 5 in it", False),
+        ("drill 4 in the top", False),
+    ):
+        notes = " ".join(data("plan_approach", {"request": words}).get("notes") or [])
+        _print(("sizes are in inches" in notes) == inches, "%s: %s" % (words, notes[:60]))
 
 
 def case_front():

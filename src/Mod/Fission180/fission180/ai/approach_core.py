@@ -1792,6 +1792,23 @@ def _sizes(facts, target):
     return faces, triangles
 
 
+INCH_NOTE = (
+    "The sizes are in inches, and a plain number in any tool call is millimetres: give each one "
+    'as a text with its unit ("3 in", "1/4 in", also inside a rect or circle), or times 25.4.'
+)
+
+
+def in_inches(request):
+    """Whether the request gives sizes in inches: 3 in, 1/4", 2 x 3 inches."""
+    return bool(
+        re.search(
+            r"\d *-? *(?:inch(?:es)?\b|\"|in\b(?=\.? *(?:$|[,;.)x]|by\b|and\b|with\b|thick|wide|long|"
+            r"tall|high|deep|across|diameter|dia\b|radius|round|square|hole|bore|plate)))",
+            str(request or "").lower(),
+        )
+    )
+
+
 def plan(request, facts=None, target=None, tools=None):
     """The approach for a request (module docstring). Never raises for odd input."""
     facts = dict(facts or {})
@@ -1877,6 +1894,8 @@ def plan(request, facts=None, target=None, tools=None):
             "Read what each answer says instead of checking after every small step; "
             "query_geometry with a count, not all faces." % "{:,}".format(faces)
         )
+    if in_inches(request):
+        notes.append(INCH_NOTE)
     for part in parts:
         for line in part.get("notes") or []:
             if line not in notes:

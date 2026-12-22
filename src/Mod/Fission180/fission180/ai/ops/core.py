@@ -54,6 +54,20 @@ class BuildError(RuntimeError):
     """A step could not be built. The message names the step and the reason."""
 
 
+def _one_face(shape, names, what):
+    """Refuse a selector that does not pick exactly one face, naming the ones it picks."""
+    if len(names) == 1:
+        return
+    from .. import where_words
+
+    if not names:
+        raise BuildError("%s: 'face' picked no face (query_geometry lists them)" % what)
+    raise BuildError(
+        "%s: 'face' must select one face, it picks %d: %s. Say which with at (for the first: a "
+        "place along an axis)" % (what, len(names), where_words.several_faces(shape, names))
+    )
+
+
 def _texts_for(sketches):
     """A sketch that holds nothing but text means its text (the sketch itself has no area:
     "Close the sketch's outline" was said of a sketch with only LEVEL 9 in it)."""
@@ -307,8 +321,7 @@ class Builder:
         elif "face" in step:  # Create Sketch on a flat face of the part as it is now
             tip = self._tip()
             names = selectors.select(tip.Shape, step["face"], "faces")
-            if len(names) != 1:
-                raise BuildError("sketch %r: 'face' must select one face" % step["id"])
+            _one_face(tip.Shape, names, "sketch %r" % step["id"])
             sketch.AttachmentSupport = [(tip, names[0])]
         elif "on" in step:  # a construction plane made earlier (CONSTRUCT > Offset Plane...)
             plane = self.objects.get(step["on"])

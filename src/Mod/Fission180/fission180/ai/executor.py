@@ -25,7 +25,8 @@ import FreeCAD as App
 
 from .. import log, value_limits, warn
 from . import (
-    bridge_core, catalog, change_notes, formulas, geometry_facts, plain_errors, progress, value_fit
+    bridge_core, catalog, change_notes, formulas, geometry_facts, plain_errors, progress, value_fit,
+    where_words,
 )
 
 DEFAULT_IDS = {
@@ -826,6 +827,7 @@ class Context:
         if made is not None and _alive(made):
             said += change_notes.hole_words(made) + change_notes.pattern_words(made)
             said += change_notes.plane_words(made)
+            said += where_words.words(self.tool, made)
         said += change_notes.blind_words(doc, through)
         said += change_notes.left_behind_words(doc, places)
         return bridge_core.result(

@@ -36,9 +36,10 @@ the thread does: negative makes it looser).
 """
 
 import FreeCAD as App
+import Part
 
 from . import selectors
-from .core import _EDIT_PROPS, _PLANE_ROLE, Builder, BuildError
+from .core import _one_face, _EDIT_PROPS, _PLANE_ROLE, Builder, BuildError
 
 HOLE_OPTIONS = (
     "extent",
@@ -149,14 +150,35 @@ def _finish(builder, step, feature, op):
     return feature
 
 
+def _on_the_face(face, step):
+    """Refuse a hole whose centre is beside the flat face it is asked on. It went to the nearest
+    point of that face, "Done": asked at (30, 20) on a plate, with a face selector that found the
+    post's end (x 0 to 10), it was drilled at (10, 20) down the post's edge. Inside a hole of
+    the face is fine, and so is a point above or under the face."""
+    if face.Surface.TypeId != "Part::GeomPlane":
+        return
+    where = App.Vector(*step["at"])
+    on = face.Surface.projectPoint(where) if hasattr(face.Surface, "projectPoint") else where
+    whole = Part.Face(Part.Wire(face.OuterWire.Edges))
+    if whole.distToShape(Part.Vertex(on))[0] <= 1e-3:
+        return
+    from .. import where_words
+
+    raise BuildError(
+        "hole_at %r: %s is not on the face picked (at %s). Pick the face it is on, or give a "
+        "point of this one"
+        % (step["id"], where_words.point(where), where_words.ranges(face.BoundBox))
+    )
+
+
 def op_hole_at(self, step):
     """Fusion's Single Hole (fission180/hole.py, exactly what the H dialog builds)."""
     from fission180 import hole
 
     base = self._tip()
     names = selectors.select(base.Shape, step["face"], "faces")
-    if len(names) != 1:
-        raise BuildError("hole_at %r: 'face' must select one face" % step["id"])
+    _one_face(base.Shape, names, "hole_at %r" % step["id"])
+    _on_the_face(base.Shape.getElement(names[0]), step)
     refs = []
     for ref in step.get("references", []):
         edges = selectors.select(base.Shape, ref["edge"], "edges")
