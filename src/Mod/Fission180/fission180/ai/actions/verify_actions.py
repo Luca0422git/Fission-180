@@ -1009,6 +1009,7 @@ def check_design(ctx, args):
                         pair["thread"] = True
             for pair in overlap:
                 if pair.get("thread"):
+                    pair.pop("places", None)  # (as it should be: nothing to look for there)
                     continue
                 problems.append(
                     "Bodies %s and %s overlap by %.6g mm3%s."
