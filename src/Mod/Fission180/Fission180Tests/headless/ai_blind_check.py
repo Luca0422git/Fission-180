@@ -577,6 +577,14 @@ def short_answers():
     spot = view["elements"]["circle"][0][:2]
     text = do("add_drawing_dimension", view=view["id"], picks=[{"kind": "circle", "near": spot}])
     _print("6" in text, "and a pick made from them takes the circle", text)
+    new()
+    do("primitive", kind="sphere", diameter=10)
+    seen = data(do("inspect_design"))["bodies"][0]
+    found = data(do("query_geometry", element="edges", refs=False))
+    _print(
+        seen["edges"] == found["count"] == 0,
+        "a ball has no edge, wherever it is counted", (seen, found["count"]),
+    )  # fmt: skip
 
 
 CASES = (

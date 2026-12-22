@@ -60,7 +60,7 @@ def _boxes_agree(answer, run):
         ]
         if (row["faces"], row["edges"]) != (len(shape.Faces), len(seen or real)):
             problems.append("%s counts %s" % (body.Label, row))
-        if row.get("valid") is not bool(shape.isValid()):
+        if row.get("valid", True) is not bool(shape.isValid()):
             problems.append("%s valid %s" % (body.Label, row.get("valid")))
     return "; ".join(problems) or None
 
