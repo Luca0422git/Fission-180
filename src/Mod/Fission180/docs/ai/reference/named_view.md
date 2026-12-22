@@ -47,9 +47,7 @@ The call:
 The answer:
 
 ```text
-{
- "named_views": []
-}
+{"named_views":[]}
 ```
 
 ## More argument examples

@@ -27,7 +27,7 @@ Put a thread on round faces (Fusion's Thread). faces: cylinder faces (a shaft or
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id; in a design with more than 4 bodies, the bodies that changed and how many are as before); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -56,7 +56,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Thread. Its id is 'Thread1'. Bodies now: Body1: 2177.67 mm3, 10 x 10 x 30 mm.
+Done: AI: Thread. Its id is 'Thread1'. Bodies now: Body1: 2177.66 mm3, 10 x 10 x 30 mm.
 ```
 
 ## More argument examples

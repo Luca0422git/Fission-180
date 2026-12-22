@@ -53,29 +53,8 @@ The answer:
 
 ```text
 Done: new load case 'Lifted', active: add_constraint and add_load go into it.
-{
- "study": "Study 1 - Static Stress",
- "load_cases": [
-  {
-   "load_case": "Load Case 1",
-   "id": "1",
-   "active": false,
-   "constraints": [
-    "Fixed 1"
-   ],
-   "loads": [
-    "Force 1"
-   ]
-  },
-  {
-   "load_case": "Lifted",
-   "id": "2",
-   "active": true,
-   "constraints": [],
-   "loads": []
-  }
- ]
-}
+{"study":"Study 1 - Static Stress",
+"load_cases":[{"load_case":"Load Case 1","id":"1","active":false,"constraints":["Fixed 1"],"loads":["Force 1"]},{"load_case":"Lifted","id":"2","active":true,"constraints":[],"loads":[]}]}
 ```
 
 ## More argument examples

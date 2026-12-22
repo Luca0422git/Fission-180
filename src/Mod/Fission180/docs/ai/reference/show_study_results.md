@@ -64,21 +64,19 @@ The answer:
 
 ```text
 Done: Study 1 - Static Stress shows Stress: Von Mises (MPa) in the window, Adjusted x 2. render or screenshot shows it; study_probe reads the numbers.
-{
- "study": "Study 1 - Static Stress",
- "result": "von_mises",
- "unit": "MPa",
- "legend": [0.87046, 163.21],
- "deformation": "adjusted_2",
- "drawn_times_true_size": 34.338,
- "mesh": false,
- "undeformed_model": false,
- "loads": false,
- "min_max": true,
- "slice": null,
- "iso_surface": null,
- "animate": false
-}
+{"study":"Study 1 - Static Stress",
+"result":"von_mises",
+"unit":"MPa",
+"legend":[0.87046,163.21],
+"deformation":"adjusted_2",
+"drawn_times_true_size":34.338,
+"mesh":false,
+"undeformed_model":false,
+"loads":false,
+"min_max":true,
+"slice":null,
+"iso_surface":null,
+"animate":false}
 ```
 
 ## More argument examples

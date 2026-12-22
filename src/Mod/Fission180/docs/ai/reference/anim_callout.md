@@ -57,20 +57,7 @@ The answer:
 
 ```text
 Done: callout 'Wheel' on 'Explode' from 3 s on, following Wheel (action id 2).
-{
- "storyboard": "Explode",
- "action": {
-  "id": 2,
-  "kind": "callout",
-  "what": "Callout",
-  "component": "Wheel",
-  "component_id": "Component001",
-  "start": 3.0,
-  "end": null,
-  "text": "Wheel",
-  "point_on_component": [0.0, 0.0, 25.0]
- }
-}
+{"storyboard":"Explode","action":{"id":2,"kind":"callout","what":"Callout","component":"Wheel","component_id":"Component001","start":3,"end":null,"text":"Wheel","point_on_component":[0,0,25]}}
 ```
 
 ## More argument examples

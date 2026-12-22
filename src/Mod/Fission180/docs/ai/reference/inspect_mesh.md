@@ -53,49 +53,35 @@ The answer:
 
 ```text
 plate (id 'MeshBody'): 208 triangles, 60 x 40 x 10 mm, closed (watertight), 23498.8 mm3. A part 60 x 40 x 10 mm: 96 % of its area is 6 big flat faces (most facing along z), and 1 small detail (round or free-form: facets of curved surfaces): 1 round through hole about 8 x 8 mm, through the 10 mm, on its -z face. plate is closed and clean: convert_mesh (method prismatic) gives a solid in under a second.
-{
- "body": "MeshBody",
- "label": "plate",
- "triangles": 208,
- "points": 104,
- "size": [60.0, 40.0, 10.0],
- "box": [0.0, 0.0, 0.0, 60.0, 40.0, 10.0],
- "area": 6950.909668,
- "closed": true,
- "volume": 23498.779427,
- "problems": [],
- "holes": 0,
- "open_edges": 0,
- "non_manifold": 0,
- "flipped": 0,
- "shells": 1,
- "duplicated": 0,
- "degenerate": 0,
- "inside_out": false,
- "face_groups": 1,
- "overview": {
-  "triangles": 208,
-  "size": [60.0, 40.0, 10.0],
-  "flat_faces": 6,
-  "flat_share": 0.9639,
-  "axis": "z",
-  "details": 1,
-  "detail_groups": [
-   {
-    "count": 1,
-    "kind": "round through hole",
-    "face": "-z",
-    "footprint": [8.0, 8.0],
-    "height": 10.0,
-    "triangles": 96,
-    "centres": [[30.0, 20.0, 5.0]]
-   }
-  ],
-  "words": "A part 60 x 40 x 10 mm: 96 % of its area is 6 big flat faces (most facing along z), and 1 small detail (round or free-form: facets of curved surfaces): 1 round through hole about 8 x 8 mm, through the 10 mm, on its -z face."
- },
- "estimates": {"convert_prismatic_s": 0.2, "convert_organic_s": 0.3, "convert_faceted_s": 0.2},
- "advice": "plate is closed and clean: convert_mesh (method prismatic) gives a solid in under a second."
-}
+{"body":"MeshBody",
+"label":"plate",
+"triangles":208,
+"points":104,
+"size":[60,40,10],
+"box":[0,0,0,60,40,10],
+"area":6950.9039,
+"closed":true,
+"volume":23498.779427,
+"problems":[],
+"holes":0,
+"open_edges":0,
+"non_manifold":0,
+"flipped":0,
+"shells":1,
+"duplicated":0,
+"degenerate":0,
+"inside_out":false,
+"face_groups":1,
+"overview":{"triangles":208,
+"size":[60,40,10],
+"flat_faces":6,
+"flat_share":0.9639,
+"axis":"z",
+"details":1,
+"detail_groups":[{"count":1,"kind":"round through hole","face":"-z","footprint":[8,8],"height":10,"triangles":96,"centres":[[30,20,5]]}],
+"words":"A part 60 x 40 x 10 mm: 96 % of its area is 6 big flat faces (most facing along z), and 1 small detail (round or free-form: facets of curved surfaces): 1 round through hole about 8 x 8 mm, through the 10 mm, on its -z face."},
+"estimates":{"convert_prismatic_s":0.2,"convert_organic_s":0.3,"convert_faceted_s":0.2},
+"advice":"plate is closed and clean: convert_mesh (method prismatic) gives a solid in under a second."}
 ```
 
 ## More argument examples

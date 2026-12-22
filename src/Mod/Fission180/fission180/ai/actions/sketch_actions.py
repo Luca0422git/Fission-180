@@ -524,7 +524,9 @@ def _invalid(sketch):
             text, _n = sketch_explain.words(sketch, found)
             text = sketch_checks.with_indexes(sketch, text)
             named = (" (%s)" % text) if text else ""
-            return "%s, with %s." % (head, what % ("" if len(found) == 1 else "s", numbers + named))
+            return "%s, with %s." % (
+                head, what % ("" if len(found) == 1 else "s", numbers + named)
+            )
     except Exception as exc:
         warn("AI: %s" % exc)
     return head + " (the solver found no solution)."
@@ -709,8 +711,7 @@ def _explained(ctx, sketch, text, culprits):
             # or a formula on it; set_sketch_dimension changes the one there is)
             text = text.rstrip(".") + (
                 ". To change that size or drive it with a formula, give it set_sketch_dimension "
-                '{"sketch": "%s", "index": %d, "value" or "expression"}.'
-                % (sketch.Name, culprits[0])
+                '{"sketch": "%s", "index": %d, "value" or "expression"}.' % (sketch.Name, culprits[0])
             )
     return text
 
@@ -913,10 +914,9 @@ def sketch_constraint(ctx, args):
         if tool is not None:
             added, said = _constrain_by_tool(ctx, sketch, tool, refs)
         else:
-            added, said = (
-                _add_checked(ctx, sketch, _constraint(sketch, kind, refs), _title(kind)),
-                "",
-            )
+            added, said = _add_checked(
+                ctx, sketch, _constraint(sketch, kind, refs), _title(kind)
+            ), ""
         doc.recompute()
         if solved and sketch.solve() != 0:
             # (it fitted when it was tried, and not when the sketch was solved again: a sketch
@@ -1054,11 +1054,9 @@ def sketch_dimension(ctx, args):
     kind = args["kind"]
     refs = sketch_checks.dimension(sketch, kind, [_ref(i) for i in args["items"]])
     doc = sketch.Document
-    arc = (
-        kind == "angle"
-        and len(refs) == 1
-        and sketch_checks.kind_of(sketch, refs[0][0]) == "ArcOfCircle"
-    )
+    arc = kind == "angle" and len(refs) == 1 and sketch_checks.kind_of(
+        sketch, refs[0][0]
+    ) == "ArcOfCircle"
     if args.get("name"):
         sketch_checks.free_name(sketch, args["name"], "sketch_dimension")
     if "value" in args:
@@ -1150,13 +1148,8 @@ def set_sketch_dimension(ctx, args):
         if wanted is not None and not math.isfinite(wanted):
             _formula_value(doc, args["expression"], c.Type == "Angle")
     if wanted is not None and c.Type == "Angle":
-        sketch_checks.size(
-            "angle",
-            wanted,
-            c.Second in (None, -2000)
-            and c.First >= 0
-            and sketch_checks.kind_of(sketch, c.First) == "ArcOfCircle",
-        )
+        sketch_checks.size("angle", wanted, c.Second in (None, -2000) and c.First >= 0
+                           and sketch_checks.kind_of(sketch, c.First) == "ArcOfCircle")
     if wanted is not None and sketch_explain_core.bad_size(c.Type, wanted, offset):
         if _offset_dimension(sketch, c):
             raise UserError(
@@ -1403,9 +1396,9 @@ def sketch_text(ctx, args):
         try:
             used = text.resolve_font(spec["font"], spec["bold"], spec["italic"])[3]
             if text.resolve_font(spec["font"], spec["bold"], spec["italic"])[4]:
-                note = " The font %r is not installed on this computer: the text uses %r." % (
-                    spec["font"],
-                    used,
+                note = (
+                    " The font %r is not installed on this computer: the text uses %r."
+                    % (spec["font"], used)
                 )
         except text.TextError as exc:
             raise UserError(str(exc))
@@ -1781,7 +1774,9 @@ def sketch_draw(ctx, args):
     said = "".join(" " + note for note in merged)
     return ctx.done(
         "Done: %s. New curves %s in %s (%d constraint%s from the values given).%s"
-        % (ctx.title, _span(added), sketch.Name, len(kept), "" if len(kept) == 1 else "s", said),
+        % (
+            ctx.title, _span(added), sketch.Name, len(kept), "" if len(kept) == 1 else "s", said
+        ),
         doc,
         before,
     )
@@ -1819,13 +1814,8 @@ def _corner(sketch, point, what, splines=False):
         raise UserError(
             "%s: %d %s end at [%g, %g] (a corner is where exactly two meet; "
             "get_sketch gives their ends)."
-            % (
-                what,
-                len(found),
-                "lines, arcs or splines" if splines else "lines or arcs",
-                point[0],
-                point[1],
-            )
+            % (what, len(found), "lines, arcs or splines" if splines else "lines or arcs",
+               point[0], point[1])
         )
     return found
 

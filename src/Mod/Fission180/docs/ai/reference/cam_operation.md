@@ -59,21 +59,13 @@ The answer:
 
 ```text
 Done: Drill 'Drill1' (id 'CamOp') added to Setup1. Toolpath: 30 mm of cutting, 102 mm of rapid moves, 0:06, lowest cut at Z -11.
-{
- "id": "CamOp",
- "name": "Drill1",
- "kind": "drill",
- "title": "Drill",
- "tool": "#3 - 6 mm drill",
- "state": "valid",
- "toolpath": {
-  "cut_length": 30.0,
-  "rapid_length": 102.0,
-  "time_s": 5.96,
-  "min_cut_z": -11.0,
-  "bounds": [22.0, 32.0, -11.0, 82.0, 32.0, 15.0]
- }
-}
+{"id":"CamOp",
+"name":"Drill1",
+"kind":"drill",
+"title":"Drill",
+"tool":"#3 - 6 mm drill",
+"state":"valid",
+"toolpath":{"cut_length":30,"rapid_length":102,"time_s":5.96,"min_cut_z":-11,"bounds":[22,32,-11,82,32,15]}}
 ```
 
 ## More argument examples

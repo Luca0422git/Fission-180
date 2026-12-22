@@ -168,9 +168,7 @@ def add_to_json_config(path, command, args, server_name=SERVER_NAME, env=None, n
     data, existed = _read_json(path)
     servers = data.get("mcpServers", {})
     if not isinstance(servers, dict):
-        raise InstallError(
-            'Fission 180 did not change %s: its "mcpServers" is not an object.' % path
-        )
+        raise InstallError('Fission 180 did not change %s: its "mcpServers" is not an object.' % path)
     entry = {"command": command, "args": list(args)}
     if env:
         entry["env"] = dict(env)

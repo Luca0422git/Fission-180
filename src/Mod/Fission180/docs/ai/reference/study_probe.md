@@ -55,48 +55,15 @@ The answer:
 
 ```text
 Probes of Study 1 - Static Stress: 2 of 2 points on the part, 1 pick; units displacement mm, von_mises MPa.
-{
- "study": "Study 1 - Static Stress",
- "id": "SimStudy",
- "out_of_date": false,
- "units": {"displacement": "mm", "von_mises": "MPa"},
- "points": [
-  {
-   "at": [60.0, 20.0, 10.0],
-   "inside": true,
-   "values": {"displacement": 0.212, "von_mises": 13.553},
-   "moved_mm": [0.026119, 6.7126e-07, -0.21039]
-  },
-  {
-   "at": [30.0, 20.0, 10.0],
-   "inside": true,
-   "values": {"displacement": 0.069486, "von_mises": 87.301},
-   "moved_mm": [0.019185, -2.6795e-06, -0.066776]
-  }
- ],
- "on": [
-  {
-   "pick": "Body1.Face6",
-   "nodes": 307,
-   "values": {
-    "displacement": {
-     "min": 0.0,
-     "min_at": [0.0, 0.0, 10.0],
-     "max": 0.212,
-     "max_at": [60.0, 20.0, 10.0],
-     "mean": 0.083696
-    },
-    "von_mises": {
-     "min": 4.865,
-     "min_at": [60.0, 0.0, 10.0],
-     "max": 163.21,
-     "max_at": [6.121, 26.131, 10.0],
-     "mean": 84.876
-    }
-   }
-  }
- ]
-}
+{"study":"Study 1 - Static Stress",
+"id":"SimStudy",
+"out_of_date":false,
+"units":{"displacement":"mm","von_mises":"MPa"},
+"points":[
+{"at":[60,20,10],"inside":true,"values":{"displacement":0.212,"von_mises":13.553},"moved_mm":[0.026119,6.7126e-07,-0.21039]},
+{"at":[30,20,10],"inside":true,"values":{"displacement":0.069486,"von_mises":87.301},"moved_mm":[0.019185,-2.6795e-06,-0.066776]}],
+"on":[
+{"pick":"Body1.Face6","nodes":307,"values":{"displacement":{"min":0,"min_at":[0,0,10],"max":0.212,"max_at":[60,20,10],"mean":0.083696},"von_mises":{"min":4.865,"min_at":[60,0,10],"max":163.21,"max_at":[6.121,26.131,10],"mean":84.876}}}]}
 ```
 
 ## More argument examples

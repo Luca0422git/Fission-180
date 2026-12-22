@@ -50,10 +50,7 @@ The answer:
 
 ```text
 The window shows DESIGN (MESH tab) now (it showed DESIGN (SOLID tab)). Every tool works from any workspace: this only changes what the person sees.
-{
- "workspace": {"workspace": "design", "tab": "mesh"},
- "was": {"workspace": "design", "tab": "solid"}
-}
+{"workspace":{"workspace":"design","tab":"mesh"},"was":{"workspace":"design","tab":"solid"}}
 ```
 
 ## More argument examples

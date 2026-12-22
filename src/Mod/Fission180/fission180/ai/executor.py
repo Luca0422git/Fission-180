@@ -24,14 +24,7 @@ import FreeCAD as App
 
 from .. import log, value_limits, warn
 from . import (
-    bridge_core,
-    catalog,
-    formulas,
-    geometry_facts,
-    plain_errors,
-    progress,
-    reply,
-    value_fit,
+    bridge_core, catalog, formulas, geometry_facts, plain_errors, progress, reply, value_fit
 )
 
 DEFAULT_IDS = {
@@ -238,7 +231,9 @@ class _State(dict):
         elif key == "drawing":
             value = any(o.TypeId == "TechDraw::DrawPage" for o in doc.Objects)
         else:  # (beta 3, at-tools: a rebuild going on: rebuild_tools)
-            value = any(getattr(o, "Fission180Type", "") == "RebuildReference" for o in doc.Objects)
+            value = any(
+                getattr(o, "Fission180Type", "") == "RebuildReference" for o in doc.Objects
+            )
         self[key] = value
         return value
 
@@ -264,7 +259,9 @@ def run(tool, args, host, call_id=None):
     # first, read the way a person's value box reads it (no unit: the design's units)
     given = {}
     try:
-        args, problems = catalog.lengths_from_text(tool, args, _length_reader, given, _other_reader)
+        args, problems = catalog.lengths_from_text(
+            tool, args, _length_reader, given, _other_reader
+        )
     except Exception as exc:
         warn("AI: lengths given as text: %s" % exc)
         problems = []
@@ -886,7 +883,9 @@ class Context:
         try:
             if args.get("expressions"):  # (a formula would put the value being tried back)
                 kept = {
-                    k: v for k, v in args["expressions"].items() if args.get(k) == self.args.get(k)
+                    k: v
+                    for k, v in args["expressions"].items()
+                    if args.get(k) == self.args.get(k)
                 }
                 args = dict(args, expressions=kept)
             steps = catalog.to_steps(self.tool, args, step_id)

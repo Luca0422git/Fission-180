@@ -805,11 +805,8 @@ def check_step_names():
     _print(named("Fillet", "Radius").get("name") == "d9", "I a new Fillet's radius: d9")
     got = P.read(doc, "d9 * 2", "length")
     _print(
-        got.freecad == "Fillet.Radius * 2"
-        and abs(got.value - 4) < 1e-9
-        and got.formula == "d9 * 2",
-        "I d9 * 2 is the fillet's radius twice (%s = %s, %r)"
-        % (got.freecad, got.value, got.formula),
+        got.freecad == "Fillet.Radius * 2" and abs(got.value - 4) < 1e-9 and got.formula == "d9 * 2",
+        "I d9 * 2 is the fillet's radius twice (%s = %s, %r)" % (got.freecad, got.value, got.formula),
     )
     P.add_user(doc, "Twice", "mm", "d7 * 2")
     doc.recompute()
@@ -828,10 +825,8 @@ def check_step_names():
     )
     P.rename_model(doc, named("Pad", "Length"), "Depth")
     _print(
-        named("Pad", "Length").get("name") == "Depth"
-        and user("Twice")["expression"] == "Depth * 2",
-        "I the Extrude's d7 renamed Depth: Twice reads Depth * 2 (%r)"
-        % user("Twice")["expression"],
+        named("Pad", "Length").get("name") == "Depth" and user("Twice")["expression"] == "Depth * 2",
+        "I the Extrude's d7 renamed Depth: Twice reads Depth * 2 (%r)" % user("Twice")["expression"],
     )
     height = [r for r in rows() if r["object"] == "Base" and r["name"] == "d6"][0]
     P.rename_model(doc, height, "Height")

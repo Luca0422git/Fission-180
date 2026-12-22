@@ -1275,18 +1275,14 @@ SESSION = [
     {"tool": "extrude", "args": {"profile": "$s_origin", "distance": 5}},
     {
         "tool": "fillet",
-        "args": {
-            "edges": {"type": "circle", "at": {"axis": "z", "value": "max"}, "count": 1},
-            "radius": 1,
-        },
+        "args": {"edges": {"type": "circle", "at": {"axis": "z", "value": "max"}, "count": 1},
+                 "radius": 1},
     },
     {"tool": "undo", "args": {}, "contains": ["Fillet 1 mm"]},
     {
         "tool": "fillet",
-        "args": {
-            "edges": {"type": "circle", "at": {"axis": "z", "value": "max"}, "count": 1},
-            "radius": 50,
-        },
+        "args": {"edges": {"type": "circle", "at": {"axis": "z", "value": "max"}, "count": 1},
+                 "radius": 50},
         "expect": "error",
         "contains": ["that fits here", "emptied the Redo list: 'AI: Fillet 1 mm'"],
     },
@@ -1885,12 +1881,10 @@ VERIFY_SESSION = [
         "tool": "load_case",
         "args": {"action": "new", "name": "Lifted"},
         "check": _json_check(
-            lambda d, r: (
-                None
-                if [c["load_case"] for c in d["load_cases"]] == ["Load Case 1", "Lifted"]
-                and d["load_cases"][1]["active"]
-                else "%s" % d
-            )
+            lambda d, r: None
+            if [c["load_case"] for c in d["load_cases"]] == ["Load Case 1", "Lifted"]
+            and d["load_cases"][1]["active"]
+            else "%s" % d
         ),
     },
     {
@@ -1916,11 +1910,9 @@ VERIFY_SESSION = [
         "tool": "study_results",
         "args": {"load_case": "Up"},
         "check": _json_check(
-            lambda d, r: (
-                None
-                if d["load_case"] == "Up" and d["load_cases"] == ["Load Case 1", "Up"]
-                else "%s" % d
-            )
+            lambda d, r: None
+            if d["load_case"] == "Up" and d["load_cases"] == ["Load Case 1", "Up"]
+            else "%s" % d
         ),
     },
     {
@@ -2157,9 +2149,7 @@ def main():
         # --- at-tools --- (beta 3: Auto Timeline, every rebuild tool; rebuild_e2e.py)
         from Fission180Tests.headless import rebuild_e2e
 
-        run_session(
-            run, rebuild_e2e.RUNNER_SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", "")
-        )
+        run_session(run, rebuild_e2e.RUNNER_SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
         # the SHEET METAL, PLASTIC and SURFACE > MODIFY tools (sheetmetal_plastic_tools.py)
         from Fission180Tests.headless import sheetmetal_plastic_tools
 
@@ -2169,11 +2159,15 @@ def main():
         # the MANUFACTURE and ANIMATION tools (workspace_tools.py, wave 7)
         from Fission180Tests.headless import workspace_tools
 
-        run_session(run, workspace_tools.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
+        run_session(
+            run, workspace_tools.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", "")
+        )
         # wave 8, ai-behaviour: plan_approach, ask_person, show_workspace (approach_tools.py)
         from Fission180Tests.headless import approach_tools
 
-        run_session(run, approach_tools.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
+        run_session(
+            run, approach_tools.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", "")
+        )
         # --- wave 8, ai-workspaces --- (SIMULATION, MANUFACTURE, ANIMATION, SHEET METAL and
         # UTILITIES > MAKE: ai_workspaces.py)
         from Fission180Tests.headless import ai_workspaces
@@ -2202,9 +2196,7 @@ def main():
 
         run_session(run, shell_walls.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
         report["results"] = run.results
-        report["missing"] = (
-            [] if os.environ.get("FISSION180_HEADLESS_FILTER") else missing_tools(run)
-        )
+        report["missing"] = [] if os.environ.get("FISSION180_HEADLESS_FILTER") else missing_tools(run)
         report["tools_called"] = len(run.called)
     except Exception as exc:
         report["results"].append(
@@ -2229,9 +2221,7 @@ def main():
             % (r["status"].upper(), r["label"], "; ".join(r["problems"])[:800])
         )
     if report["missing"]:
-        App.Console.PrintMessage(
-            "[Fission 180] headless MISSING %s\n" % ", ".join(report["missing"])
-        )
+        App.Console.PrintMessage("[Fission 180] headless MISSING %s\n" % ", ".join(report["missing"]))
     with open(os.path.join(out_dir, "headless-report.json"), "w", encoding="utf-8") as handle:
         json.dump(report, handle, indent=2)
     with open(os.path.join(out_dir, "headless-report.md"), "w", encoding="utf-8") as handle:

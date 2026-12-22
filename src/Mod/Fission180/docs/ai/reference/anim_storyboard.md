@@ -54,10 +54,7 @@ The answer:
 
 ```text
 Done: new storyboard 'Explode' (clean); it is the active one.
-{
- "storyboards": [{"name": "Explode", "length_s": 0.0, "actions": {}, "components": []}],
- "active": "Explode"
-}
+{"storyboards":[{"name":"Explode","length_s":0,"actions":{},"components":[]}],"active":"Explode"}
 ```
 
 ## More argument examples

@@ -52,16 +52,7 @@ The answer:
 
 ```text
 Done: new setup 'Setup1' (id 'CamSetup'): stock 104 x 64 x 11 mm around a model of 100 x 60 x 10 mm; the origin is at [-2.0, -2.0, 11.0] in the design. Next: cam_operation (cam_tools lists the tool libraries).
-{
- "id": "CamSetup",
- "name": "Setup1",
- "stock_box": [0.0, 0.0, -11.0, 104.0, 64.0, 0.0],
- "model_box": [2.0, 2.0, -11.0, 102.0, 62.0, -1.0],
- "origin_in_design": [-2.0, -2.0, 11.0],
- "z_axis_in_design": [0.0, 0.0, 1.0],
- "bodies": ["Body"],
- "operations": []
-}
+{"id":"CamSetup","name":"Setup1","stock_box":[0,0,-11,104,64,0],"model_box":[2,2,-11,102,62,-1],"origin_in_design":[-2,-2,11],"z_axis_in_design":[0,0,1],"bodies":["Body"],"operations":[]}
 ```
 
 ## More argument examples
