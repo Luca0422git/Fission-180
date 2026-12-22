@@ -5,9 +5,9 @@ through it, round cuts), its Top view at 1:1.
 
 A  TEXT > Hole and Thread Note: a click on empty paper and one on the plate's straight edge are
    refused (click a hole's edge); a click on hole 1's edge, then below left of it: a note
-   "⌀10.00 THRU" with its arrow on the hole's circle; OK closes the dialog.
+   "⌀10 THRU" with its arrow on the hole's circle; OK closes the dialog.
 B  Ctrl+Z takes the note away (one undo step), Ctrl+Y brings it back.
-C  The hole made 12 across in the design (by script, one undo step): the note says ⌀12.00.
+C  The hole made 12 across in the design (by script, one undo step): the note says ⌀12.
 """
 
 from Fission180Tests.gui import drawing2_steps as w
@@ -66,10 +66,10 @@ def a_made():
     if not h.check("a note was made", len(found) == 1, found):
         return
     obj = found[0]
-    h.check("it says ⌀10.00 THRU", text(obj) == [DIA + "10.00 THRU"], text(obj))
+    h.check("it says ⌀10 THRU", text(obj) == [DIA + "10 THRU"], text(obj))
     p = d.panel_of("HoleNotePanel")
     shown = p.shown.text() if p is not None else ""
-    h.check("the dialog shows it", shown == DIA + "10.00 THRU", shown)
+    h.check("the dialog shows it", shown == DIA + "10 THRU", shown)
     data = drawing_annot.annotation_data(obj)
     tip = drawing_annot.page_point(w.base(), data["anchor"])
     centre = drawing.local_to_page(w.base(), w.HOLE1)
@@ -105,10 +105,8 @@ def c_change():
 
 
 def c_followed():
-    h.wait_for(
-        lambda: notes() and text(notes()[0]) == [DIA + "12.00 THRU"], "the note to say ⌀12.00"
-    )
-    h.check("the note follows the hole: ⌀12.00 THRU", text(notes()[0]) == [DIA + "12.00 THRU"])
+    h.wait_for(lambda: notes() and text(notes()[0]) == [DIA + "12 THRU"], "the note to say ⌀12")
+    h.check("the note follows the hole: ⌀12 THRU", text(notes()[0]) == [DIA + "12 THRU"])
 
 
 h.run(

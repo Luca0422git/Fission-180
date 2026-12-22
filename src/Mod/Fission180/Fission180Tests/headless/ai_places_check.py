@@ -302,7 +302,7 @@ def said():
     check(text.count("1 edge") == 1 and "z 18" in text, "a chamfer's edges once: %s" % text)
     text = do("edit_step", {"step": "Chamfer1", "set": {"distance": 2}})
     check(
-        "1 edge, at x 10 to 20, y 15 to 25, z 18" in text, "... and where, after an edit: %s" % text
+        "1 edge, 2 mm, at x 10 to 20, y 15 to 25, z 18" in text, "... and where, after an edit: %s" % text
     )
     far = {"kind": "box", "x": 100, "length": 5, "width": 5, "height": 5, "operation": "new_body"}
     do("primitive", far)

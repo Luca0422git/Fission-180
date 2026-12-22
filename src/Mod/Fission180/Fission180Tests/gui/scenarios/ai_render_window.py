@@ -11,6 +11,7 @@ Path 3, direction [1, 0, 0]: Z stays up (the boss stands on the right of the pla
   above the plate's left half), as in the software renderer.
 Path 4, framing: a 1600 x 200 and a 200 x 900 picture are filled by the part (with the
   software renderer's margin), not a small patch in a wide frame.
+Path 5, a second body joined to the plate by an Extrude is used up: the window draws it no more.
 """
 
 import base64
@@ -213,6 +214,25 @@ def framing_fills_the_picture():
     )
 
 
+# -- Path 5 -------------------------------------------------------------------------------------
+def used_up_body_is_gone():
+    from fission180 import bodies
+
+    call("create_sketch", {"plane": "XY", "geometry": [{"rect": [80, 0, 100, 40]}], "name": "Bar"})
+    call("extrude", {"profile": "Sketch3", "distance": 10, "operation": "new_body", "name": "Bar"})
+    call("create_sketch", {"plane": "XY", "geometry": [{"rect": [50, 10, 90, 20]}], "name": "Arm"})
+    call("extrude", {"profile": "Sketch4", "distance": 5, "operation": "join", "name": "Arm"})
+    doc = App.ActiveDocument
+    s["gone"] = [b for b in bodies.list_bodies(doc) if b not in bodies.present_bodies(doc)]
+    h.check("the join used up one body", len(s["gone"]) == 1, [b.Label for b in s["gone"]])
+
+
+def used_up_body_is_not_drawn():
+    from fission180 import body_visibility
+
+    h.check("the window does not draw it", not any(body_visibility.body_shown(b) for b in s["gone"]))
+
+
 def done():
     h.check("no pop-up left", not h.popups(), h.popups())
     s["done"] = json.dumps(True)
@@ -227,6 +247,8 @@ h.run(
         direction_keeps_z_up,
         turn_without_fit,
         framing_fills_the_picture,
+        used_up_body_is_gone,
+        used_up_body_is_not_drawn,
         done,
     ],
     paced_by="state",

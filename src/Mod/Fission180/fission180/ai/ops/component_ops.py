@@ -241,7 +241,7 @@ def shape(self):
         part = self.doc.getObject(name)
         if part is None:
             continue
-        for body in components.bodies_in(self.doc, part, recursive=True):
+        for body in components.present_bodies_in(self.doc, part, recursive=True):
             if bodies.has_solid(body):
                 solids.extend(bodies.global_shape(body).Solids)
     if not solids:

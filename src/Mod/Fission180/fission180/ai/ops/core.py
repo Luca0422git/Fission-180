@@ -472,8 +472,12 @@ class Builder:
                 sketch.positionBySupport()
                 offset = sketch.Placement.inverse().multiply(wanted)
                 normal = offset.Rotation.multVec(App.Vector(0, 0, 1))
-                if abs(offset.Base.z) < 1e-6 and (normal - App.Vector(0, 0, 1)).Length < 1e-9:
+                # (a face that looks the other way than the plane, the wall at the back of a part
+                # seen from the front, lies in it too: the sketch is turned over on it)
+                if abs(offset.Base.z) < 1e-6 and abs(abs(normal.z) - 1.0) < 1e-9:
                     sketch.AttachmentOffset = offset
+                    if normal.z < 0 and step["plane"] == "XZ":
+                        self._counts_front(sketch)
                     return
             except Exception:
                 pass
@@ -487,10 +491,21 @@ class Builder:
                 % (
                     step["id"],
                     step["plane"],
-                    along,
+                    step.get("offset") or 0.0,
                     "no face it picked lies in that plane" if names else "the selector picked none",
                 )
             )
+
+    def _counts_front(self, sketch):
+        """A sketch on a face at the back (it looks to +Y) with the Front plane's axes: plus
+        stays +Y, as on the plane itself (its own normal, -Y, points into the part)."""
+        from fission180 import extrude
+
+        if extrude.FRONT not in sketch.PropertiesList:
+            sketch.addProperty("App::PropertyBool", extrude.FRONT, "Fission180",
+                               "Plus is away from the front, as in Fusion", 0)  # fmt: skip
+            sketch.setEditorMode(extrude.FRONT, 2)
+        setattr(sketch, extrude.FRONT, True)
 
     def op_extrude(self, step):
         """Fission 180's Fusion-style Extrude (fission180/extrude.py), as the E command builds it."""
@@ -1161,10 +1176,12 @@ def draw(sketch, geometry, first_index=0, notes=None, full=None):
     # constraint added alone, and a sketch of 320 circles took 216 s to draw (0.2 s a solve);
     # the circles are drawn where their dimensions put them, so nothing moves without it
     pending = []
+    shared = _Middles(full, notes)
     for i, item in enumerate(geometry):
         name = item.get("name", "g%d" % (i + first_index))
         if "circle" in item:
-            pending += _circle_constraints(sketch, name, *item["circle"])
+            made = _circle_constraints(sketch, name, *item["circle"])
+            pending += shared.circle(sketch, i, name, item["circle"], made)
             continue
         _add_named(sketch, pending)
         if "rect" in item:
@@ -1204,7 +1221,7 @@ def draw(sketch, geometry, first_index=0, notes=None, full=None):
             if full is not None:
                 full.others.append(("polygon", (start, n, name)))
         elif "slot" in item:
-            _slot(sketch, name, *item["slot"])
+            _slot(sketch, name, *item["slot"], shared=shared.slot(i, name, item["slot"]))
         elif "line" in item:  # one open line (a line across a face to find its middle)
             x0, y0, x1, y1 = item["line"]
             curve = sketch.addGeometry(Part.LineSegment(_v(x0, y0), _v(x1, y1)))
@@ -1285,7 +1302,8 @@ def _add_named(sketch, pending):
         return
     indexes = sketch.addConstraint([c for c, _name in pending])
     for index, (_c, name) in zip(indexes, pending):
-        sketch.renameConstraint(index, name)
+        if name:
+            sketch.renameConstraint(index, name)
     del pending[:]
 
 
@@ -1589,7 +1607,68 @@ def _runs_on(sketch, a, pos_a, b, pos_b):
     return (ways[0] + ways[1]).Length < 1e-6
 
 
-def _slot(sketch, name, x1, y1, x2, y2, width):
+class _Middles:
+    """The middles of the circles and slots of one call, for a sketch that comes fully defined:
+    a circle in the middle of a slot's end (or of another circle) is held on that middle, so one
+    pair of dimensions places both. (Each had its own: a bar made longer left its hole behind,
+    blind round 1.) Not when a middle is given as a parameter: it follows that."""
+
+    def __init__(self, full, notes):
+        self.full, self.notes, self.places = full, notes, []
+
+    def _own(self, i, kind, slots):
+        """Whether one of these numbers of the item is a formula."""
+        given = getattr(self.full, "given", None) or {}
+        return any("geometry[%d].%s[%d]" % (i, kind, n) in given for n in slots)
+
+    def _find(self, x, y):
+        return next((p for p in self.places if _same_place(p[0], (x, y))), None)
+
+    def _say(self, name, other):
+        if self.notes is not None:
+            self.notes.append("%s sits on the middle of %s: they move together." % (name, other))
+
+    def circle(self, sketch, i, name, values, made):
+        """The constraints to add for a circle just drawn (made: _circle_constraints')."""
+        if self.full is None or self._own(i, "circle", (0, 1)):
+            return made
+        curve, place = made[0][0].First, self._find(*values[:2])
+        if place is None:
+            self.places.append((tuple(values[:2]), curve, "%s (%s.x, %s.y)" % (name, name, name)))
+            return made
+        self._say(name, place[2])
+        return [made[0], (Sketcher.Constraint("Coincident", curve, 3, place[1], 3), "")]
+
+    def slot(self, i, name, values):
+        """{end (0, 1): the curve whose middle it sits on}; its own middles are kept."""
+        if self.full is None:
+            return None
+        found = {}
+        for end, n in ((0, 0), (1, 2)):
+            if self._own(i, "slot", (n, n + 1)):
+                continue
+            place = self._find(values[n], values[n + 1])
+            if place is not None:
+                found[end] = place[1]
+                self._say("%s's %s end" % (name, "first" if end == 0 else "second"), place[2])
+        return _SlotEnds(self, name, values, found, i)
+
+
+class _SlotEnds:
+    """What _slot needs to know of the middles, and tells when its ends are drawn."""
+
+    def __init__(self, middles, name, values, found, i):
+        self.middles, self.name, self.values, self.found, self.i = middles, name, values, found, i
+
+    def drawn(self, near, far):
+        for end, n, curve, tag in ((0, 0, near, ""), (1, 2, far, "2")):
+            if end in self.found or self.middles._own(self.i, "slot", (n, n + 1)):
+                continue
+            words = "%s (%s.x%s, %s.y%s)" % (self.name, self.name, tag, self.name, tag)
+            self.middles.places.append((tuple(self.values[n : n + 2]), curve, words))
+
+
+def _slot(sketch, name, x1, y1, x2, y2, width, shared=None):
     """Straight slot between two centre points, as Fusion's centre-to-centre slot: the sides
     tangent to the ends, with the dimensions <name>.width, <name>.x / .y (the first centre)
     and <name>.x2 / .y2 (the second)."""
@@ -1626,14 +1705,22 @@ def _slot(sketch, name, x1, y1, x2, y2, width):
         ],
     )
     if tied:
-        dimensions = [
-            (Sketcher.Constraint("Diameter", near, width), name + ".width"),
-            (Sketcher.Constraint("DistanceX", -1, 1, near, 3, x1), name + ".x"),
-            (Sketcher.Constraint("DistanceY", -1, 1, near, 3, y1), name + ".y"),
-            (Sketcher.Constraint("DistanceX", -1, 1, far, 3, x2), name + ".x2"),
-            (Sketcher.Constraint("DistanceY", -1, 1, far, 3, y2), name + ".y2"),
+        ends = [
+            [
+                (Sketcher.Constraint("DistanceX", -1, 1, curve, 3, x), name + ".x" + tag),
+                (Sketcher.Constraint("DistanceY", -1, 1, curve, 3, y), name + ".y" + tag),
+            ]
+            for curve, x, y, tag in ((near, x1, y1, ""), (far, x2, y2, "2"))
         ]
-        _add_named(sketch, dimensions)
+        if shared is not None:
+            for end, curve in shared.found.items():
+                own = far if end else near
+                ends[end] = [(Sketcher.Constraint("Coincident", own, 3, curve, 3), "")]
+            shared.drawn(near, far)
+        _add_named(
+            sketch,
+            [(Sketcher.Constraint("Diameter", near, width), name + ".width")] + ends[0] + ends[1],
+        )
 
 
 from . import sketch_ops  # noqa: E402,F401  (registers Builder.op_sketch_* steps)

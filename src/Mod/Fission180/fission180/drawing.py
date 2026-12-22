@@ -425,6 +425,10 @@ def sources_for(doc, contents, chosen=None):
     return found
 
 
+# account names that are nobody's: DRAWN BY stays empty for the person to fill in
+NOBODY = ("root", "user", "admin", "administrator", "guest", "ubuntu", "runner", "nobody")
+
+
 def _author():
     try:
         name = App.ParamGet("User parameter:BaseApp/Preferences/Document").GetString(
@@ -435,9 +439,10 @@ def _author():
     except Exception:
         pass
     try:
-        return getpass.getuser()
+        name = getpass.getuser()
     except Exception:
         return ""
+    return "" if name.lower() in NOBODY else name
 
 
 def _material_text(sources):

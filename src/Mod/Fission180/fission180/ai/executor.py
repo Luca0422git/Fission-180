@@ -31,6 +31,7 @@ from . import (
     change_notes,
     formulas,
     geometry_facts,
+    out_of_date,
     plain_errors,
     progress,
     value_fit,
@@ -271,6 +272,7 @@ def run(tool, args, host, call_id=None):
     call (a cancel names it: progress.request_stop)."""
     if args is None:
         args = {}
+    tool = catalog.registry.bare(tool)
     # (core before any other ops module: it registers every step on the builder. An action that
     # imported another one first left most steps unregistered for the whole session: opening a
     # saved design and editing it at once failed, 2026-12-22)
@@ -306,6 +308,10 @@ def run(tool, args, host, call_id=None):
         progress.end(token)
     if outer:
         _told(answer)
+    if tool in out_of_date.LOOKS_AT_SHAPES and isinstance(answer.get("text"), str):
+        old = out_of_date.line(App.ActiveDocument) if App.ActiveDocument is not None else ""
+        if old:
+            answer = dict(answer, text=old + "\n" + answer["text"])
     if read_as and isinstance(answer.get("text"), str):
         answer = _with_words(answer, catalog.spellings.said(read_as))
     if answer.get("is_error") and redo:
@@ -558,15 +564,14 @@ def _run(tool, args, host, found=None, step_name=None):
         if not answer.get("is_error") and entry["changes_design"]:
             if tool == "new_design" or ctx.began_design:
                 made_before = set()  # its empty body is the AI's too
-            elif doc is None and entry["kind"] == "steps":
-                made_before = set()  # (the call began a design: all of it is the AI's)
             elif App.ActiveDocument is not doc:
                 made_before = None  # another design opened: nothing of it was made here
         if made_before is not None and not answer.get("is_error"):
             now = App.ActiveDocument
             made = naming.wait_for_solid(now, tool, naming.made_since(now, made_before))
             try:
-                told = summary(now) if args.get("name") else ""
+                told = summary(now) if args.get("name") or tool in naming.FROM_FILE else ""
+                naming.name_by_file(tool, made)
                 naming.apply_name(tool, args.get("name"), made)
                 unused = "" if ctx.named_step else naming.unused_note(tool, args.get("name"), made)
                 unused += _name_twice(App.ActiveDocument, args.get("name"), made_before)
@@ -654,7 +659,7 @@ class Context:
     formulas = {}  # {path: (formula, value)}: the values given as a parameter (formulas.py)
     untied = {}  # the ones of them nothing follows: said in the answer
     _why_not = ""  # why the call's value did not fit, in the kernel's or the tool's words
-    began_design = False  # run_steps made the design it works in
+    began_design = False  # the call (a step of run_steps) made the design it works in
     step_name = None  # the "name" given to a tool that makes a step (a hole, a pattern)
     made_before = None  # the bodies and sketches there were before the call (naming.snapshot)
     named_step = False  # the call's name went to its step
@@ -677,6 +682,7 @@ class Context:
             doc = self.host.new_document("Untitled")
             self.host.ready(doc)
             self.host.ensure_body(doc)
+            self.began_design = True
             log("AI: new design %s" % doc.Name)
         if doc is None:
             raise UserError(catalog.NEEDS["design"])
@@ -867,6 +873,8 @@ class Context:
             said += " " + note
         if made is not None and _alive(made):
             said += change_notes.pattern_words(made) + where_words.words(self.tool, made)
+            if self.tool == "create_sketch":
+                said += where_words.size_words(made, said)
         said += change_notes.blind_words(doc, through)
         said += change_notes.left_behind_words(doc, places)
         told = summary(doc, tl)
@@ -1509,6 +1517,25 @@ def _place_of(body):
         return None
 
 
+def _names(found):
+    """{body id: its name}, with the component's where two bodies share one: an imported STEP
+    file has a "Body1" in each of its components."""
+    from .. import components
+
+    labels = [b.Label for b in found]
+    names = {}
+    for body in found:
+        names[body.Name] = body.Label
+        if labels.count(body.Label) > 1:
+            try:
+                holder = components.container_of(body)
+            except Exception:
+                holder = None
+            if holder is not None:
+                names[body.Name] = "%s of %s" % (body.Label, holder.Label)
+    return names
+
+
 def _corner(box):
     return ", ".join("%.4g" % (round(v, 6) + 0.0) for v in (box.XMin, box.YMin, box.ZMin))
 
@@ -1528,6 +1555,7 @@ def summary(doc, tl=None):
     except Exception:
         found = []
     unit, per = _design_unit(doc)
+    names = _names(found)
     for body in found:
         shape = body.Shape  # (its numbers kept per shape: geometry_facts, wave 8)
         box = geometry_facts.placed_box(shape, _place_of(body))  # (in the design: a hinge's leaf)
@@ -1552,7 +1580,7 @@ def summary(doc, tl=None):
         known = seen.get(body.Name) == text
         same += known
         if not known or len(found) <= LISTED:
-            parts.append("%s: %s" % (body.Label, text))
+            parts.append("%s: %s" % (names[body.Name], text))
     _TELLING["now"][doc.Name] = now
     if same and same == len(found) == len(seen):  # (a sketch, a plane: the sizes told last still hold)
         # (size and place: a pin turned about its own axis did move, and is told so elsewhere)

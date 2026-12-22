@@ -13,6 +13,9 @@ call). [Before you build](fission180://docs/handbook.md#before-you-build) has th
 
 | Recipe | What it shows |
 |---|---|
+| [Flat plate with a hole in every corner](fission180://docs/recipes/plate-corner-holes.md) | the shortest useful part, in one `run_steps` call: outline, extrude, four holes, rounded corners |
+| [Pen cup for the 3D printer](fission180://docs/recipes/pen-cup.md) | an open container in one call: extrude, round foot, shell, print file |
+| [One-part cover with screw posts](fission180://docs/recipes/one-part-cover.md) | leaning sides, shell, posts hanging from the top, blind screw holes: no lid, no boss |
 | [L bracket with mounting holes](fission180://docs/recipes/bracket.md) | a side profile extruded, inside fillet, outside chamfer, holes into two faces, material and mass |
 | [Enclosure with a lid](fission180://docs/recipes/enclosure-with-lid.md) | rounded box, shell, a second body, fillet sets, a plug with clearance, interference, STL per body |
 | [Stepped shaft with a keyway](fission180://docs/recipes/shaft-with-keyway.md) | revolve, a slot cut from a tangent plane with flip, chamfers with any_of, shoulder fillet |
