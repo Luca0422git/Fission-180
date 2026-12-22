@@ -1662,6 +1662,10 @@ class DrawTool:
             if result is not None:
                 return Snap(result.point, raw, result=result)
         grid, reach = opt.grid, opt.grid_reach
+        if grid and reach == icore.FULL:
+            beside = icore.curve_before_grid(raw, geo.hits, grid, pick, start)
+            if beside is not None:
+                return Snap(beside[1], raw, curve=beside[0])
         point = (icore.grid_snap(raw[0], grid, reach), icore.grid_snap(raw[1], grid, reach))
         margin = icore.grid_hold_margin(grid, reach, snap_pixels(getattr(self, "_ratio", 1.0)) * px)
         held = icore.grid_held(raw, held_grid, grid, reach, margin)

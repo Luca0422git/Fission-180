@@ -55,14 +55,24 @@ Autodesk's pages could not be opened from the sandbox; what they say is taken fr
 | Modify Geometry, with a tolerance (slider and custom) | Same | A box (off) and a number, 0.1 mm, up to 5: nearly level lines, ends that nearly meet...; never more than a tenth of a curve's own size. When the drawing has such places the panel says so |
 | Finish with AutoConstrain in the Finish Sketch menu: closes the sketch and runs it | Same | FINISH SKETCH > Finish with AutoConstrain: the results are chosen while the sketch is still open, OK closes it. Nothing missing: it just finishes |
 | Which relations and sizes it picks | Not published | Fission 180's own rules (`sketch_autoconstrain_core.py`), tried in FreeCAD's solver on a hidden copy: only what takes freedom away and moves nothing is kept. What the sketch has stays |
-| Splines | Not found | Their ends are held, the middle stays free; the panel names the spline |
+| Splines | Not found | Their ends are held, the middle stays free; the panel names the spline. "Fix splines in place" holds the whole curve (**Guess**) |
 | Project / Include > Intersection Curve: the 3D curve of a sketch curve with curves of another sketch, or faces; two curves meet where each is stretched along its sketch's normal; not both in one sketch | Excerpt: Autodesk help "Project and include geometry in sketches"; Forum "Intersection Curve from two splines", "Project a sketch along a curve to another plane" | `sketch_intersection.py`: an "Intersection Curves" object of the sketch (as Project to Surface's), linked to both; one curve can be deleted or freed (Break Link). Drawn as soon as both are picked. Edited by a double-click in the browser (**Guess**: how Fusion edits it was not found) |
 | A size between things that cannot move is a driven dimension | Autodesk (over-constrained sketches) | Two parallel projected edges take one too (they were refused) |
-| Suppress turns off the steps that lose what they refer to | Autodesk (Suppress Features); **Guess** for the face under a Move | A sketch or plane stays on when its face is there without the suppressed step: always for a Move; for another step when the part before it has the same flat face and every edge the sketch projected. Not for the very face a Press Pull moved: that sketch still goes off with it |
+| Suppress turns off the steps that lose what they refer to | Autodesk (Suppress Features); **Guess** for the face under a Move | A sketch or plane stays on when its face is there without the suppressed step: always for a Move; for another step when the part before it has the same flat face and every edge the sketch projected. The very face a Press Pull moved: the sketch goes back to where the face was, and returns with the step |
 
 Tests: units `test_sketch_autoconstrain_core`, `test_sketch_autoconstrain_freecad`,
 `test_sketch_intersection_freecad`, `test_projected_dimensions_freecad`,
 `test_suppress_sketch_freecad`; scenarios `sketch_autoconstrain`, `sketch_intersection_curve`.
+
+## Careless clicks (2026-12-22, `hunt-reports/sketch-workflows.md`)
+
+| Fusion | Source | Fission 180 |
+|---|---|---|
+| Ctrl+Z inside a tool ends the tool first, then undoes | Autodesk forum (excerpt) | On purpose not the same: the shape begun goes, the tool stays, finished shapes are untouched; a line chain loses its last line |
+| Which thing a click beside several takes | **Guess** | A sketch curve before an axis it crosses, up to 10 pixels off; a curve before a grid crossing farther away; a point before a dimension's line |
+| A typed circle size | **Guess** | Written beside the circle |
+
+Tests: scenarios `stranger_*`, unit `test_sketch_infer_core`, headless `sketch_profiles_check`.
 
 ## Include 3D Geometry keeps its place in space (Luca, 2026-12-17)
 

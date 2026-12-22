@@ -2165,6 +2165,77 @@ def _same_flat_face(face, shape):
     return False
 
 
+def _pressed_face(step, sub):
+    """The face of the part before a Press Pull that it moved to its face `sub`: the picked
+    flat face that faces the same way, the step's distance away. "" when it is none of them."""
+    from . import presspull
+
+    if not presspull.is_press_pull(step) or not step.Faces:
+        return ""
+    source, names = step.Faces
+    try:
+        face = step.Shape.getElement(sub.split(".")[-1])
+        if face.findPlane() is None:
+            return ""
+        for name in names:
+            picked = source.Shape.getElement(name)
+            if picked.findPlane() is None:
+                continue
+            ends = []
+            for f in (picked, face):
+                u0, u1, v0, v1 = f.ParameterRange
+                u, v = (u0 + u1) / 2.0, (v0 + v1) / 2.0
+                ends.append((f.valueAt(u, v), f.normalAt(u, v)))
+            (p, way), (q, now) = ends
+            if way.dot(now) < 1.0 - 1e-9 or abs((q - p).dot(way) - step.Distance.Value) > 1e-6:
+                continue
+            down = face.copy()
+            down.translate(way * -step.Distance.Value)
+            if down.common(picked).Area > 1e-6:
+                return name.split(".")[-1]
+    except Exception as exc:
+        App.Console.PrintLog("[Fission 180] suppress: a pressed face (%s)\n" % exc)
+    return ""
+
+
+def _pressed(doc, off):
+    """{name: (step name, its face now, the face without the step)}: the sketches and planes on a
+    face a Press Pull in `off` moved. Fusion keeps them on that face, where it is without the
+    step; FreeCAD has no name in common for the two, so suppress() moves them over."""
+    found = {}
+    for obj, _body in steps(doc):
+        if obj.Name in off or "AttachmentSupport" not in obj.PropertiesList:
+            continue
+        entries = _entries(obj.AttachmentSupport)
+        if len(entries) != 1 or len(entries[0][1]) != 1 or entries[0][0] not in off:
+            continue
+        step = doc.getObject(entries[0][0])
+        if _before(step, off) is not getattr(step, "BaseFeature", None):
+            continue  # (the part before it is off too: another shape)
+        name = _pressed_face(step, entries[0][1][0])
+        if name:
+            found[obj.Name] = (step.Name, entries[0][1][0], name)
+    return found
+
+
+def _put_on(doc, pressed, back=False):
+    """Put the objects of _pressed on the face without the step, or `back` on the step's. True
+    when one was moved."""
+    moved = False
+    for name, (step, was, now) in pressed.items():
+        obj, on = doc.getObject(name), doc.getObject(step)
+        if obj is None or on is None:
+            continue
+        if back:
+            entries = _entries(obj.AttachmentSupport)
+            here = [[e[0], [s.lstrip("?") for s in e[1]]] for e in entries]
+            if here != [[step, [now]]]:
+                continue  # (put on something else meanwhile)
+        obj.AttachmentSupport = [(on, (was if back else now,))]
+        moved = True
+    return moved
+
+
 def _stays_without(obj, step, off):
     """True when `obj` (a sketch or plane on a face of `step`) still has that face once `step` is
     off: a Move's faces are those of the part before it, only elsewhere; another step's when the
@@ -2393,11 +2464,17 @@ def suppress(doc, names):
         # face is projected again as it is without the step), as in Fusion.
         group = set(names) | _inside_components(doc, names)  # (a component: all in it)
         stay = _faces_that_stay(doc, group)  # (so does one on a face that is there without it)
+        pressed = _pressed(doc, group)
+        stay |= {(name, step) for name, (step, _was, _now) in pressed.items()}
         group |= dependents(doc, group, _soft_links(doc) | stay)
+        pressed = {n: v for n, v in pressed.items() if n not in group}
         group |= set(followers(doc, group))  # a multi-body extrude goes off in every body
         with quiet():
             for n in group:
                 _set_suppressed(doc.getObject(n), True)
+            if pressed:
+                recompute(doc)
+                _put_on(doc, pressed)
         recompute_kept(doc)
         # Steps that only break now (their edges were made by it) go off too.
         for _round in range(6):
@@ -2417,7 +2494,7 @@ def suppress(doc, names):
             _follow_root_steps(doc)  # a suppressed move of a component puts it back
             recompute(doc)
         _copies_follow(doc)  # the screws Hardware put in the other holes go too
-        info = json.dumps({"with": sorted(group - set(names)), "links": links})
+        info = json.dumps({"with": sorted(group - set(names)), "links": links, "pressed": pressed})
         for n in names:
             obj = doc.getObject(n)
             _add_prop(obj, "App::PropertyString", SUPPRESS_INFO, "Suppressed together with this")
@@ -2437,12 +2514,13 @@ def unsuppress(doc, names):
     names = [n for n in names if is_suppressed(doc.getObject(n))]
     if not names:
         return []
-    group, links = list(names), {}
+    group, links, pressed = list(names), {}, {}
     for n in names:
         try:
             info = json.loads(getattr(doc.getObject(n), SUPPRESS_INFO, "") or "{}")
         except ValueError:
             info = {}
+        pressed.update(info.get("pressed", {}))
         group += [m for m in info.get("with", []) if m not in group and doc.getObject(m)]
         for k, props in info.get("links", {}).items():
             links.setdefault(k, {}).update({p: tuple(v) for p, v in props.items()})
@@ -2457,7 +2535,7 @@ def unsuppress(doc, names):
                 if "Suppressed" in obj.PropertiesList:
                     _set_suppressed(obj, False)
         recompute(doc)
-        if _restore_links(doc, links):
+        if _put_on(doc, pressed, back=True) | _restore_links(doc, links):
             recompute(doc)
         with quiet():
             for obj in objs:

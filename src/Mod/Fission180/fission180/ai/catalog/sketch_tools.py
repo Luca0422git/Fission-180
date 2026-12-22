@@ -292,8 +292,8 @@ define(
     "(every place from the datum), symmetric (halves held alike; only when the drawing is). "
     "datum: the point places are measured from (default the sketch origin). tolerance: Modify "
     "Geometry, how far (mm) curves may move so that nearly level lines become level and ends "
-    "that nearly meet are joined. preview true lists the results and changes nothing. A spline "
-    "stays free: the answer names what can still move. Use it on a sketch drawn with "
+    "that nearly meet are joined. preview true lists the results and changes nothing. Sizes do not "
+    "hold a spline's middle: the answer names it; fix_splines true fixes it in place. Use it on a sketch drawn with "
     "add_to_sketch or taken from an SVG / DXF, before extruding.",
     schema(
         {
@@ -301,6 +301,7 @@ define(
             "result": enum(["best", "sizes", "datum", "symmetric"], "which result", default="best"),
             "datum": _POINT_REF,
             "tolerance": number("Modify Geometry's tolerance in mm (0: no curve moves)", minimum=0, maximum=5),
+            "fix_splines": boolean("fix a spline that stays free where it is", default=False),
             "preview": boolean("list the results, change nothing", default=False),
         },
         ["sketch"],

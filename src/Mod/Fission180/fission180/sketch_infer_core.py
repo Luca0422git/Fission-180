@@ -273,6 +273,19 @@ def nearest_on_curve(p, curve):
     return None
 
 
+def tangent_point(p, centre, radius, near):
+    """Where a line from `p` touches the circle: the one of the two places nearer to `near`;
+    None for a point inside the circle (or on it)."""
+    v = sub(p, centre)
+    d = length(v)
+    if radius <= 0 or d <= radius * (1 + 1e-9):
+        return None
+    along = mul(v, radius * radius / (d * d))
+    across = mul((-v[1], v[0]), radius * math.sqrt(d * d - radius * radius) / (d * d))
+    both = (add(centre, add(along, across)), add(centre, sub(along, across)))
+    return min(both, key=lambda q: dist(q, near))
+
+
 def disc(centre, radius, n=20):
     """A filled round dot as a polygon (n points round the centre)."""
     return [
@@ -417,6 +430,27 @@ def nearest_vertex(raw, vertices, tol):
 AXES = (-1, -2)  # the sketch's X and Y axes (FreeCAD's H and V axes): the origin's
 
 
+def curve_before_grid(raw, hits, grid, pick, start=None):
+    """(geo, point): the curve of the sketch (never an axis) that `raw` is close beside, up to
+    twice `pick`, when the crossing of the grid it would go to is farther away than that; None
+    when the grid is nearer. Six pixels off a circle's rim the grid carried the end of a line
+    fifteen pixels the other way (the stranger's cam, 2026-12-22). A curve the shape starts on
+    is none of them (`start`: a line's own beginning)."""
+    cross = (grid_line(raw[0], grid), grid_line(raw[1], grid))
+    best = None
+    for geo, curve in hits:
+        if geo in AXES or geo is None or not near_curve(raw, curve, 2 * pick):
+            continue
+        if start is not None and curve_distance(start, curve) <= 0.2 * pick:
+            continue
+        q = nearest_on_curve(raw, curve)
+        if q is not None and (best is None or dist(q, raw) < best[0]):
+            best = (dist(q, raw), geo, q)
+    if best is None or best[0] >= dist(cross, raw):
+        return None
+    return best[1], best[2]
+
+
 def curves_under(raw, hits, tol):
     """The curves of `hits` ([(geo, curve)]) within `tol` of `raw`, as geometry indices,
     best first: the nearest first, of two equally near the sketch's own (geo >= 0) before a
@@ -429,13 +463,27 @@ def curves_under(raw, hits, tol):
     same is sketch_project_across.element_at). By distance alone the axis won whenever the
     pointer was a hair nearer to it than to the line: D on the Tensegrity arm's bottom line,
     clicked at its middle where the YZ plane lies edge-on over the Y axis, picked the axis
-    and made no dimension (replay_04_tensegrity arm_base_driven; fix-3, wave 7)."""
+    and made no dimension (replay_04_tensegrity arm_base_driven; fix-3, wave 7).
+
+    Where only an axis is within `tol`, a curve that crosses the axis there and is within
+    twice `tol` still comes first: aimed at the middle of a plate's edge and six pixels off,
+    D took the axis, and the size typed after it went nowhere. A curve that runs beside the
+    axis leaves it its clicks."""
     found = []
     for geo, curve in hits:
         if not near_curve(raw, curve, tol):
             continue
         d = curve_distance(raw, curve)
         found.append((geo in AXES, round(d, 6), 0 if geo >= 0 else 1, geo))
+    if found and all(entry[0] for entry in found):
+        axes = [curve for geo, curve in hits if geo in AXES and near_curve(raw, curve, tol)]
+        for geo, curve in hits:
+            if geo in AXES or not near_curve(raw, curve, 2 * tol):
+                continue
+            q = nearest_on_curve(raw, curve)
+            if q is not None and any(curve_distance(q, axis) <= tol for axis in axes):
+                d = round(curve_distance(raw, curve), 6)
+                found.append((False, d, 0 if geo >= 0 else 1, geo))
     out = []
     for _axis, _d, _own, geo in sorted(found):
         if geo not in out:

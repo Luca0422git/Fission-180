@@ -1076,7 +1076,9 @@ def sketch_autoconstrain(ctx, args):
 
     def work():
         try:
-            results = engine.propose(sketch, datum, tolerance)
+            results = engine.propose(
+                sketch, datum, tolerance, fix_splines=bool(args.get("fix_splines"))
+            )
         except engine.AutoConstrainError as exc:
             raise UserError("AutoConstrain: %s." % exc)
         found = [r for r in results if wanted in ("best", r.style)]

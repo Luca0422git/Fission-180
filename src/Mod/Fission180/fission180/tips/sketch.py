@@ -880,7 +880,7 @@ TIPS = {
         ],
         "tips": [
             "Lines not quite level? Tick Modify Geometry and set how far they may move.",
-            "A spline stays free: give it a size, or use Fix.",
+            "A spline's middle stays free: tick Fix splines in place to hold it.",
         ],
         "picture": "sketch_autoconstrain.png",
     },

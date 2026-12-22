@@ -33,6 +33,7 @@ import math
 import FreeCAD as App
 
 from . import log
+from . import sketch_solved
 from . import sketch_offset_core as core
 from .sketch_offset_free import Free
 
@@ -498,7 +499,7 @@ def add_clean(sketch, constraints):
     only what the new constraints add counts."""
     if not constraints:
         return []
-    failed_before = sketch.solve() == -1
+    failed_before = sketch_solved.solve(sketch) == -1
     before = _bad(sketch)
 
     def clean(code):
@@ -508,17 +509,17 @@ def add_clean(sketch, constraints):
 
     first = len(sketch.Constraints)
     sketch.addConstraint(constraints)
-    if clean(sketch.solve()):
+    if clean(sketch_solved.solve(sketch)):
         return []
     # one by one, in the order given (the corners first): each kept when the sketch stays clean
     sketch.delConstraints(list(range(first, len(sketch.Constraints))), True, True)
-    sketch.solve()
+    sketch_solved.solve(sketch)
     dropped = []
     for c in constraints:
         index = sketch.addConstraint(c)
-        if not clean(sketch.solve()):
+        if not clean(sketch_solved.solve(sketch)):
             sketch.delConstraint(index)
-            sketch.solve()
+            sketch_solved.solve(sketch)
             dropped.append(c.Type)
     if dropped:
         log("Offset: left out (already given by the others): %s" % ", ".join(dropped))
