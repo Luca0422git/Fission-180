@@ -8,11 +8,9 @@ Both are found by place: on a join of the Form step, or straight under one. The 
 neither, and stays drawn. After a step that moves the material elsewhere (a mirrored copy, a Move)
 the joins are not known again there and seam_edges' own rule is what counts.
 
-No Qt."""
+No Qt, and FreeCAD only inside the functions (form_tools.load imports every form_*.py)."""
 
-import FreeCAD as App
-
-from . import bodies, seam_edges, shape_id
+from . import seam_edges
 
 ALONG = (0.15, 0.5, 0.85)  # where along an edge it is looked at
 SMOOTH = 1e-5  # 1 - cos of the angle between the faces at a join
@@ -27,6 +25,8 @@ def forget(doc_name, name=None):
 
 def steps_of(obj):
     """The Form steps of the body `obj` is or stands in."""
+    from . import bodies
+
     body = bodies.body_of(obj)
     if body is None:
         return []
@@ -36,6 +36,8 @@ def steps_of(obj):
 def stamp(obj):
     """What the lines depend on: () for a body without a form."""
     try:
+        from . import shape_id
+
         return tuple(("form", o.Name, shape_id.of(o.Shape)) for o in steps_of(obj))
     except Exception:
         return ()
@@ -69,6 +71,8 @@ def _pairs(shape):
 
 
 def joins_of(step):
+    from . import shape_id
+
     key, now = (step.Document.Name, step.Name), shape_id.of(step.Shape)
     kept = _JOINS.get(key)
     if kept is None or kept[0] != now:
@@ -121,6 +125,8 @@ def sunk_corners(shape, hidden_edges):
     """{number of a corner from 0: a place a little inside the body} for the corners whose lines are all
     hidden, in the shape's own space (without its placement): drawn there they are out of sight, and
     every corner keeps its number."""
+    import FreeCAD as App
+
     shape = shape.copy(False)
     shape.Placement = App.Placement()
     corners, faces = shape.Vertexes, shape.Faces
