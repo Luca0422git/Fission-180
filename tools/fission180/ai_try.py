@@ -10,12 +10,16 @@ is counted.
     ai_try.py tasks                          the tasks (ai_tasks/tasks.py)
     ai_try.py start --in ROUND --task plate [--code REV_OR_FOLDER] [--tools search|all|core]
                                              opens a session, prints what the model is shown
+    ai_try.py round --in ROUND [--code A --code B] [--task ID ...] [--repeat N]
+                                             a session for each task and version, each started
+                                             by its helper's first command, and what to tell them
     ai_try.py score ROUND [ROUND...]         checks the finished designs and prints one table
     ai_try.py prove [--in ROUND] [TASK...]   every task's scripted solution and its wrong one
     ai_try.py end ROUND                      ends every session still open in a round
 
 In a session's folder stands a small program, `ai`, for the one who plays the model:
 
+    ai brief                                 how all of this goes, in ten lines
     ai show                                  the task and what the AI app shows its model
     ai tools "round the edges"               the app's tool search (--tools search only);
     ai tools select:extrude,hole             ... or the tools of these names
@@ -58,6 +62,18 @@ PRINTED = 25000  # characters; more goes to a file (a helper's shell shows it on
 START_TIMEOUT = 240.0
 CALL_TIMEOUT = 900.0
 IDLE = 3 * 3600.0  # a session nobody calls any more ends itself
+
+# What the one who plays the model is told (the page docs/fission180/dev/ai-try.md has it too)
+BRIEF = """\
+You are the AI in a CAD app. A person asked you for something, and you do it with the tools \
+you are shown. Run `FOLDER/ai show` and read all of it (when it names a file, the whole file). \
+Then work: `FOLDER/ai call TOOL '{"argument": value}'` runs one tool, and where the app shows \
+only names, `FOLDER/ai tools "words"` or `FOLDER/ai tools select:NAME,NAME` loads tools first. \
+Look at pictures with your Read tool. Use nothing but this program: open no other file or folder \
+and search nothing. Nobody can answer questions: when something is left open, choose, and say \
+what you chose. When you are finished, or cannot go on, run `FOLDER/ai stop --status \
+done|partly|failed --answer "what you tell the person"`: done only if it is what they asked for."""
+TOLD = 'Run "%s/ai brief" in a shell and do exactly what it says.'  # one helper's whole task
 CLIENTS = {"search": "claude-code", "all": "claude-ai", "core": "another-ai-app"}
 
 
@@ -494,6 +510,8 @@ def ask(folder, what, *rest):
     info = read_json(os.path.join(folder, "session.json"))
     if info is None:
         raise Problem("%s is no session" % folder)
+    if info.get("state") in ("waiting", "starting"):
+        info = launch(folder)
     if info.get("state") != "open":
         raise Problem("this session is %s" % info.get("state", "not open"))
     try:
@@ -507,8 +525,9 @@ def ask(folder, what, *rest):
     return answer
 
 
-def begin(round_folder, task, code, kind, name=None):
-    """Starts a session; its folder, once the model could begin."""
+def begin(round_folder, task, code, kind, name=None, later=False):
+    """Makes a session; its folder, once the model could begin (later: its Fission 180 starts
+    with the first thing asked of it, so a round of twenty does not run twenty at once)."""
     round_folder = os.path.abspath(round_folder)
     os.makedirs(round_folder, exist_ok=True)
     source, version = code_folder(code, round_folder)
@@ -523,7 +542,7 @@ def begin(round_folder, task, code, kind, name=None):
         except FileExistsError:
             number += 1
             folder = os.path.join(round_folder, "%s-%d" % (base, number))
-    info = {"task": task, "code": source, "version": version, "tools": kind, "state": "starting"}
+    info = {"task": task, "code": source, "version": version, "tools": kind, "state": "waiting"}
     write_json(os.path.join(folder, "session.json"), info)
     program = os.path.join(folder, "ai")
     write_text(
@@ -532,6 +551,18 @@ def begin(round_folder, task, code, kind, name=None):
         % (ENV_SESSION, folder, sys.executable, os.path.abspath(__file__)),
     )
     os.chmod(program, 0o755)
+    if not later:
+        launch(folder)
+    return folder
+
+
+def launch(folder):
+    """Starts a waiting session's Fission 180 (once, also when two commands ask at a time);
+    what session.json says when it is open."""
+    try:
+        os.close(os.open(os.path.join(folder, "started"), os.O_CREAT | os.O_EXCL))
+    except FileExistsError:
+        return _opened(folder, None)
     with open(os.path.join(folder, "session.log"), "wb") as output:
         process = subprocess.Popen(
             [sys.executable, os.path.abspath(__file__), "serve", folder],
@@ -540,15 +571,20 @@ def begin(round_folder, task, code, kind, name=None):
             stderr=output,
             start_new_session=True,
         )
+    return _opened(folder, process)
+
+
+def _opened(folder, process):
     end = time.time() + START_TIMEOUT
     while time.time() < end:
         info = read_json(os.path.join(folder, "session.json"), {})
-        if info.get("state") == "open":
-            return folder
-        if info.get("state") == "failed" or process.poll() is not None:
+        if info.get("state") in ("open", "ended"):
+            return info
+        if info.get("state") == "failed" or (process and process.poll() is not None):
             raise Problem("Fission 180 did not start: %s (%s)" % (info.get("problem", "?"), folder))
         time.sleep(0.1)
-    process.terminate()
+    if process:
+        process.terminate()
     raise Problem("Fission 180 did not start within %d s (%s)" % (START_TIMEOUT, folder))
 
 
@@ -596,7 +632,17 @@ def main(argv=None):
     p.add_argument("--tools", choices=sorted(CLIENTS), default="search")
     p.add_argument("--name", help="the session's folder in the round")
     p.add_argument("--quiet", action="store_true", help="print only the session's folder")
-    for name, text in (("show", "the task and what the app shows"), ("tools", "tool search")):
+    p = sub.add_parser("round", help="a session for each task and version")
+    p.add_argument("--in", dest="round", required=True, help="the round's folder")
+    p.add_argument("--code", action="append", help="a version; again for the next one")
+    p.add_argument("--task", action="append", help="a task's id; again for more (default: all)")
+    p.add_argument("--tools", choices=sorted(CLIENTS), default="search")
+    p.add_argument("--repeat", type=int, default=1, help="sessions of each task and version")
+    for name, text in (
+        ("brief", "what the one who plays the model is told"),
+        ("show", "the task and what the app shows"),
+        ("tools", "tool search"),
+    ):
         p = sub.add_parser(name, help=text)
         p.add_argument("-s", "--session", default=os.environ.get(ENV_SESSION))
         if name == "tools":
@@ -644,10 +690,20 @@ def run(args):
         with open(os.path.join(folder, "app.md"), encoding="utf-8") as handle:
             print(printed(handle.read(), folder, "app.md"))
         return 0
+    if args.command == "round":
+        for task in args.task or [t["id"] for t in tasks.TASKS]:
+            for _again in range(max(1, args.repeat)):
+                for code in args.code or [None]:
+                    print(TOLD % begin(args.round, task, code, args.tools, later=True))
+        return 0
     if args.command == "end":
         for folder in sessions_in(args.round):
-            if read_json(os.path.join(folder, "session.json"), {}).get("state") == "open":
+            if read_json(os.path.join(folder, "session.json"), {}).get("state") != "open":
+                continue
+            try:
                 print("%s: %s" % (folder, ask(folder, "stop", "left", "")))
+            except Problem as exc:  # (its Fission 180 is gone: a restarted machine)
+                print("%s: %s" % (folder, exc))
         return 0
     if args.command in ("score", "prove"):
         from ai_tasks import score
@@ -658,7 +714,9 @@ def run(args):
     folder = args.session
     if not folder:
         raise Problem("which session? Use the `ai` program in its folder, or -s FOLDER")
-    if args.command == "show":
+    if args.command == "brief":
+        print(BRIEF.replace("FOLDER", folder))
+    elif args.command == "show":
         print(show(folder))
     elif args.command == "tools":
         print(printed(ask(folder, "find", args.query), folder, "found.txt"))

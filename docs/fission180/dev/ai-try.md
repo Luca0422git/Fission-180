@@ -7,18 +7,18 @@ counted, and the finished design is checked by script. The ten tasks: `ai_try.py
 
 ## A round
 
-1. One session for each task and version (several at once are fine, each has its own Fission 180):
-   `python3 tools/fission180/ai_try.py start --in ROUND --task plate --quiet` prints its folder.
-   `--code deb9993daa` runs an older version; `--tools search` (default) is Claude Code, which
-   loads a tool when it looks for it, `all` an app that hands over every tool, `core` an app that gets
-   the short list (a version without one gives it everything, as it did).
-2. One fresh helper for each session, with the text below and nothing else.
-3. `ai_try.py score ROUND --details` prints the table. `ai_try.py end ROUND` ends what is still open.
+1. `python3 tools/fission180/ai_try.py round --in ROUND --code deb9993daa --code NEW` makes a session
+   for each task and version (`--task plate` for fewer, `--repeat 3` for more) and prints one line
+   for each. ROUND: a new folder outside the repository.
+2. Give each line to one fresh helper, as its whole task. Its Fission 180 starts with its first
+   command and ends with its last; four at a time, or the seconds mean nothing.
+3. `ai_try.py score ROUND --details` prints the table; `ai_try.py end ROUND` ends what was left open.
 
-Compare versions only on the same tasks with the same model, at least three helpers for each: one
-run is chance. `ai_try.py prove` first, when a tool or a check changed.
+`--tools search` (default) is Claude Code, which loads a tool when it looks for it; `all` an app that
+hands over every tool; `core` one that gets the short list. Compare versions on the same tasks
+with the same model, three helpers for each: one run is chance. `ai_try.py prove` after a change.
 
-## What a blind helper is told
+## What a blind helper is told (`FOLDER/ai brief`)
 
 > You are the AI in a CAD app. A person asked you for something, and you do it with the tools
 > you are shown. Run `FOLDER/ai show` and read all of it (when it names a file, the whole file).

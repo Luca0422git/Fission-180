@@ -154,6 +154,28 @@ class WholeSession(unittest.TestCase):
             ai_try.main(["end", self.round])
         self.assertEqual(score.row_of(two)["says"], "left")
 
+    def test_a_round_starts_each_session_with_its_first_command(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            words = ["--in", self.round, "--code", self.code, "--repeat", "2"]
+            ai_try.main(["round", "--task", "plate", "--task", "pens"] + words)
+        folders = re.findall(r'^Run "(.*)/ai brief" in a shell', out.getvalue(), re.M)
+        self.assertEqual(len(folders), 4)
+        self.assertEqual({score.row_of(f)["says"] for f in folders}, {"waiting"})
+        self.assertIn("%s/ai show" % folders[0], self.ai(folders[0], "brief"))
+        self.assertFalse(os.path.exists(os.path.join(folders[0], "log.jsonl")))
+        # (two commands at once start one Fission 180)
+        two = [
+            subprocess.Popen([os.path.join(folders[0], "ai"), "show"], stdout=subprocess.PIPE)
+            for _ in range(2)
+        ]
+        self.assertTrue(all(b"flat plate" in p.communicate(timeout=60)[0] for p in two))
+        self.assertEqual([r["kind"] for r in ai_try.read_log(folders[0])], ["start", "show"])
+        os.kill(ai_try.read_json(os.path.join(folders[0], "session.json"))["pid"], 9)
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(ai_try.main(["end", self.round]), 0)
+        self.assertIn("does not answer", out.getvalue())
+
     def test_a_version_that_does_not_start_says_so(self):
         os.remove(os.path.join(self.code, "tools", "fission180", "fission180-cli"))
         with self.assertRaisesRegex(ai_try.Problem, "did not start"):
@@ -186,7 +208,9 @@ class Table(unittest.TestCase):
             rows = [score.row_of(f) for f in ai_try.sessions_in([folder])]
         self.assertEqual([r["wrong_but_fine"] for r in rows], [False, True, False])
         self.assertEqual((rows[0]["read"], rows[0]["whole"], rows[0]["seconds"]), (120, 60, 0.5))
-        summed = score.sums(rows)
+        idle = dict(rows[0], solved=None, says="waiting", read=0, whole=0)
+        summed = score.sums(rows + [idle])
+        self.assertEqual(summed[0]["read"], 120)  # (not 90: one that never began does not count)
         self.assertEqual((summed[0]["solved"], summed[0]["wrong_but_fine"]), ("1 of 3", "1"))
         self.assertIn("| YES ", score.table(rows))
 
@@ -213,6 +237,13 @@ class Tasks(unittest.TestCase):
         for task in tasks.TASKS:
             words = set(re.findall(r"[a-z_]+", task["text"].lower()))
             self.assertFalse(words & names, task["id"])
+
+    def test_the_page_says_what_a_helper_is_told(self):
+        with open(os.path.join(REPO, "docs", "fission180", "dev", "ai-try.md")) as handle:
+            page = handle.read()
+        quoted = re.sub(r"\s*\n> ", " ", page[page.index("> You are") + 2 :].split("\n\n")[0])
+        self.assertEqual(quoted, ai_try.BRIEF)
+        self.assertLessEqual(page.count("\n"), 40)
 
     def test_every_task_is_proved(self):
         for task in tasks.TASKS:

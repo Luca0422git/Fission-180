@@ -147,7 +147,8 @@ def table(rows, columns=COLUMNS):
 
 
 def sums(rows):
-    """One row for each version and tool list: how many were solved, the rest on average."""
+    """One row for each version and tool list: how many were solved, the rest on average
+    (of the checked sessions: one that never began would make a version look quick)."""
     groups = {}
     for row in rows:
         groups.setdefault((row["version"], row["tools"]), []).append(row)
@@ -167,7 +168,7 @@ def sums(rows):
             "seconds",
             "whole",
         ):
-            line[key] = sum(r[key] for r in found) / float(len(found))
+            line[key] = sum(r[key] for r in known or found) / float(len(known or found))
         out.append(line)
     return out
 
