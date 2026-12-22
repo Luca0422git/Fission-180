@@ -93,6 +93,6 @@ Making the assembly of 60 took over 110 s and now takes 53 s.
 
 Run on 2026-12-22: headless tools 1204 calls, documentation examples 278, agent 212, hanging calls 32,
 rebuild 178, recognition 71 parts, golden 726, AI solid / agent / sketch 584 / 222 / 207: none failed.
-53 window scenarios passed. Unit tests: what failed there was mine and is fixed, except these, which
+52 window scenarios passed (`ai_call_hangs` after the fix above; `ai_speed_alive` see below). Unit tests: what failed there was mine and is fixed, except these, which
 fail on `develop` here too: `slow_steps` (the decal is not drawn), and time limits a few tenths too
 tight for this machine (`mechanism`, `fighting`, `presspull_complex`, scenario `ai_speed_alive`).
