@@ -777,7 +777,8 @@ def _edit_step(args, _notes):
 
 
 def _primitive(args, _notes):
-    """primitive {"kind": "box", "size": [l, w, h], "at": [x, y]}."""
+    """primitive {"kind": "box", "size": [l, w, h], "at": [x, y]}; at [x, y, z] on the ground
+    plane starts at that height; plane "Halfway" is a construction plane."""
     out = dict(args)
     size = out.get("size", out.get("dimensions"))
     if isinstance(size, list) and len(size) == 3 and out.get("kind", "box") == "box":
@@ -786,11 +787,20 @@ def _primitive(args, _notes):
             out.setdefault(key, value)
     for key in ("position", "at", "center", "origin"):
         place = out.get(key)
-        flat = isinstance(place, list) and len(place) in (2, 3) and not any(place[2:])
+        flat = isinstance(place, list) and len(place) in (2, 3)
+        high = flat and any(place[2:])
+        if high and (out.get("plane", "XY") != "XY" or "offset" in out):
+            continue  # (whose x, y and z: the plane's or the design's? asked)
         if flat and "x" not in out and "y" not in out:
             out.pop(key)
             out["x"], out["y"] = place[:2]
+            if high:
+                out["offset"] = place[2]
             break
+    plane = out.get("plane")
+    if isinstance(plane, str) and plane.strip():
+        if _enum(plane, kit.PLANES) not in kit.PLANES and _plain(plane) not in WORDS:
+            out["plane"] = {"construct": plane}
     return out
 
 
@@ -955,6 +965,7 @@ def _export(args, _notes):
 BEFORE = {
     "export": _export,
     "create_sketch": _create_sketch,
+    "create_curve_sketch": _create_sketch,
     "joint": _joint,
     "as_built_joint": _joint,
     "edit_step": _edit_step,

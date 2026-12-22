@@ -214,7 +214,7 @@ def get_sketch(ctx, args):
             info[key + "_constraints"] = [n - 1 for n in found]  # (FreeCAD counts from 1)
     areas = []
     try:
-        for sub, face in extrude.regions(sketch):
+        for face in extrude.areas_unchanged(sketch):
             areas.append({"area_mm2": round(face.Area, 6), "point_inside": _inside(sketch, face)})
     except Exception:
         pass

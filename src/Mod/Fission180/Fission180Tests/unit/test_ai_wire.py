@@ -54,6 +54,26 @@ class Sizes(unittest.TestCase):
             self.assertLess(size(item), LARGEST, item["name"])
             self.assertLessEqual(len(item["description"]), BRIEF_LIMIT, item["name"])
 
+    def test_a_tool_says_each_thing_once(self):
+        """The same explanation of two arguments of one tool, and a text that is only the
+        argument's name, are left out (wire.argument_text)."""
+
+        def texts(name, node):
+            if node.get("description"):
+                yield name, node["description"]
+            for key, inner in (node.get("properties") or {}).items():
+                yield from texts(key, inner)
+            if isinstance(node.get("items"), dict):
+                yield from texts(name, node["items"])
+
+        for item in catalog.mcp_tools():
+            said = list(texts("", item["inputSchema"]))
+            long = [t for _n, t in said if len(t) > 18 and not t.startswith("name for")]
+            twice = {t for t in long if long.count(t) > 1 and not (t[0], t[-1]) == ("[", "]")}
+            self.assertEqual(twice, set(), item["name"])
+            empty = [n for n, t in said if t.lower() == "the " + n.replace("_", " ")]
+            self.assertEqual(empty, [], item["name"])
+
     def test_the_tools_loaded_upfront_stay_small(self):
         upfront = [t for t in catalog.mcp_tools() if "_meta" in t]
         self.assertEqual(len(upfront), len(catalog.ALWAYS_LOAD))
