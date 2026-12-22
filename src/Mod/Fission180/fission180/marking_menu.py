@@ -500,6 +500,13 @@ def _open_for_state(global_pos, view_widget=None):
             return simulation_ui.open_marking_menu(global_pos)
     except Exception as exc:
         warn("marking menu: %s" % exc)
+    try:  # the FORM workspace's own ring (form_ui)
+        from . import form_ui
+
+        if form_ui.is_open():
+            return form_ui.open_marking_menu(global_pos)
+    except Exception as exc:
+        warn("marking menu: %s" % exc)
     return open_at(global_pos)
 
 
