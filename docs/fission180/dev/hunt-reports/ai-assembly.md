@@ -25,8 +25,11 @@ Put right on the way (these failed on 1c51313345 alone too):
   (`dimensions: "none"` leaves it free), and nothing called tangent_relationship, find_bodies and
   move_to_component.
 
-Still red on 1c51313345 alone and here: `test_external_components_freecad` (2 checks: "a design with
-another one inserted in it: still linked", "a component inside it: at its place while edited"). Not my area.
+- The rebuild scenarios' helper took a step's `name` for its own argument.
+
+Then `origin/develop` (f314a62a) was merged too, which contains that version. Two things of it met: check_design
+listed the places and faces of every screw's own thread, which is meant to overlap (2,607 characters for one block
+with two screws, limit 1,300): without them now.
 
 ## Before and after
 
@@ -132,7 +135,13 @@ parts), insert_hardware (what, where, which side, held by what, what it runs int
 
 ## Tests run
 
-MERGED_TESTS
+After both merges (dee8274b; the headless and docs runs once more after the check_design change):
+
+- GUI scenarios of joints, components, hardware, drawings, rebuild and the AI: 121 of 121 passed.
+- Golden: `{'pass': 726, 'xfail': 2}`.
+- Unit files of drawings, joints, components, hardware and the AI: 600 + 520 tests, no failure. (The whole
+  unit suite was not run again after the merges.)
+- Headless: still running at this commit
 
 Before the merge, on the final code of that time unless it says otherwise:
 

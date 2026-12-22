@@ -1011,6 +1011,8 @@ def check_design(ctx, args):
                         pair["thread"] = True
                     elif (pair["body2"], pair["body1"]) in biting:
                         pair["thread"] = True
+                    if pair.get("thread"):  # (as it should be: where it is helps nobody)
+                        pair.pop("places", None), pair.pop("count", None)
             for pair in overlap:
                 if pair.get("thread"):
                     continue
