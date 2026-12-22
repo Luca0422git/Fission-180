@@ -3,10 +3,12 @@
 better. No Qt.
 
 Since 2026-12-22 a flange or hem that ends beside standing sheet (in a notch, at the inside corner
-of an L) gets the rule's bend relief there. A design saved before has flanges without it, and its
-next recompute, whatever for, would have cut into parts that may be made already. So each flange
-and hem knows the rules it was made by (a hidden number saved with it): one from an older design
-goes on as it was, Fission 180 says so once, and editing it in its dialog brings it up to date.
+of an L) gets the rule's bend relief there, and a corner relief narrower than the gap between two
+flanges is carried on to both bends' ends (small teeth of the plate stood there). A design saved
+before has flanges without either, and its next recompute, whatever for, would have cut into parts
+that may be made already. So each flange and hem knows the rules it was made by (a hidden number
+saved with it): one from an older design goes on as it was, Fission 180 says so once, and editing
+it in its dialog brings it up to date.
 """
 
 import FreeCAD as App
@@ -14,12 +16,12 @@ import FreeCAD as App
 from . import log
 
 PROP = "Fission180SheetRules"
-OLD, TOLD, NOW = 0, 1, 2  # without that relief, the person knows / with it
+OLD, TOLD, NOW = 0, 1, 2  # as it was, the person knows / with both
 _pending = {}  # {design: [labels]} said together, a moment after the recompute
 
 TEXT = (
-    "%s: there is standing sheet beside the bend and no bend relief. Made by an earlier version, "
-    "%s stay%s as %s. To add the relief, edit %s and press OK."
+    "%s: made by an earlier version, %s stay%s as %s. The reliefs are a little better now (free of "
+    "the sheet beside a bend, no small teeth in a corner). To get them, edit %s and press OK."
 )
 
 
@@ -44,10 +46,11 @@ def opened(obj):
 
 
 def rule_for(obj, rule):
-    """`rule` as `obj` is bent by it (sheetmetal_form._side_reliefs asks "side_reliefs")."""
+    """`rule` as `obj` is bent by it (sheetmetal_form._side_reliefs asks "side_reliefs",
+    sheetmetal_relief "corner_tips": both call it when there would be something to cut)."""
     if getattr(obj, PROP, NOW) >= NOW:
         return rule
-    return dict(rule, side_reliefs=lambda: _without(obj))
+    return dict(rule, side_reliefs=lambda: _without(obj), corner_tips=lambda: _without(obj))
 
 
 def _without(obj):
