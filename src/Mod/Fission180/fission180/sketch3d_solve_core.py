@@ -1091,6 +1091,16 @@ def _solve_group(model, eqs, group, points, scale, quick=False):
     return None
 
 
+def _with_own(groups, eqs):
+    """[(group, its equations, in their order)]: read once, whatever the number of groups."""
+    of = {i: n for n, group in enumerate(groups) for i in group}
+    own = [[] for _group in groups]
+    for eq in eqs:
+        for n in {of[i] for i in eq.ids if i in of}:
+            own[n].append(eq)
+    return list(zip(groups, own))
+
+
 def _solve_once(model, points, quick=False):
     """quick: one try from where the points are, for a drag (asked at every mouse move)."""
     held = fixed(model)
@@ -1099,8 +1109,7 @@ def _solve_once(model, points, quick=False):
     points = list(points)
     for eq in _off([e for e in eqs if all(i in held for i in e.ids)], points, scale):
         raise SolveError("held points are in the way", [eq.owner])
-    for group in _groups(model, eqs, held):
-        own = [eq for eq in eqs if any(i in group for i in eq.ids)]
+    for group, own in _with_own(_groups(model, eqs, held), eqs):
         got = _solve_group(model, own, group, points, scale, quick)
         if got is None:
             raise SolveError(
@@ -1145,14 +1154,16 @@ def solve(model):
     raise first
 
 
-def rank(model, points, without=()):
-    """How many of the points' freedoms the constraints take (without: numbers left out)."""
+def rank(model, points, without=(), within=None):
+    """How many of the points' freedoms the constraints take (without: numbers left out;
+    within: only those of the points joined to these)."""
     held = fixed(model)
     total = 0
     eqs = [eq for eq in _all_equations(model) if eq.owner not in without or eq.owner < 0]
     scale = model.size()
-    for group in _groups(model, eqs, held):
-        own = [eq for eq in eqs if any(i in group for i in eq.ids)]
+    for group, own in _with_own(_groups(model, eqs, held), eqs):
+        if within is not None and not within & group:
+            continue
         J = _System(model, own, sorted(group), scale).jacobian(points)
         _r, J, _k = _scaled(numpy.zeros(J.shape[0]), J)
         if J.size:
@@ -1203,13 +1214,22 @@ def judge(model, new):
         if new.kind == FIX:
             own = {i for r in new.refs for i in model.points_in(r)}
             return Verdict(REDUNDANT if own <= held else OK, points)
-        if rank(model, points) > rank(model, points, (number,)):
+        # (what is not joined to the new one is the same with it and without it)
+        own = {i for r in new.refs for i in model.points_in(r)}
+        joined = set()
+        for group in _groups(model, _all_equations(model), held):
+            if own & group:
+                joined |= group
+        whole = rank(model, points, within=joined)
+        if whole > rank(model, points, (number,), joined):
             return Verdict(OK, points)
         culprits = []
         for j, c in enumerate(old):
             if c.kind == FIX or c.driven:
                 continue
-            if rank(model, points, (j,)) > rank(model, points, (j, number)):
+            if not joined & {i for r in c.refs for i in model.points_in(r)}:
+                continue
+            if rank(model, points, (j,), joined) > rank(model, points, (j, number), joined):
                 culprits.append(j)
         return Verdict(REDUNDANT, points, culprits)
     finally:

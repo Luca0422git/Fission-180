@@ -77,8 +77,9 @@ def references(obj):
 def values(obj, cons=None):
     """{dimension name: its value in mm or radians}."""
     out = {}
+    have = set(obj.PropertiesList)  # (FreeCAD lists them again at every asking)
     for c in cons if cons is not None else constraints(obj):
-        if c is None or not c.name or c.name not in obj.PropertiesList:
+        if c is None or not c.name or c.name not in have:
             continue
         v = getattr(obj, c.name)
         v = float(getattr(v, "Value", v))
@@ -216,10 +217,11 @@ def model(obj, sketch, points=None, only=None):
     cons = constraints(obj)
     outside = _outside(obj, sketch, cons)
     kept, numbers, skipped = [], [], []
+    have = set(obj.PropertiesList)
     for n, c in enumerate(cons):
         gone = c is None or any(r[0] in "gm" and r not in outside for r in c.refs)
         gone = gone or (c.kind == solver.CURVATURE and not _bends(obj, c))
-        if gone or (c.is_dimension and not c.driven and c.name not in obj.PropertiesList):
+        if gone or (c.is_dimension and not c.driven and c.name not in have):
             skipped.append(n)
             continue
         kept.append(c)
