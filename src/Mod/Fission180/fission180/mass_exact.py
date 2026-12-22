@@ -34,6 +34,9 @@ FEW_FACES = 8  # a solid with at most so many free-form faces has only those cut
 # 82 took 1.2 s one by one, 0.25 s in one piece)
 SLOW_S = 2.0  # a count that took longer than this is the last one tried
 SANE = 0.01  # the pieces must add up to FreeCAD's own number within 1 %
+NEAR = 0.001  # ... and within 0.1 % when no two counts agreed (FreeCAD's own number is at most
+# 3e-4 off; the neck of a jar with a modeled thread read 0.8 % too much, 2026-12-22: a cut
+# lost a piece of a flank, it took longer than SLOW_S and nothing checked it)
 
 
 def free_form(shape):
@@ -102,7 +105,7 @@ def _converged(shape, measure, plain):
     General Fuse names the pieces of those, not of a compound's or a shell's)."""
     began = time.perf_counter()
     last = plain
-    value, pieces = plain, None
+    value, pieces, agreed = plain, None, False
     try:
         for count in COUNTS:
             if isinstance(shape, list):
@@ -114,11 +117,14 @@ def _converged(shape, measure, plain):
                 return plain, None  # (a cut that lost or doubled material)
             value, pieces = total, cut
             if abs(total - last) <= AGREE * max(1.0, abs(total)):
+                agreed = True
                 break
             last = total
             if time.perf_counter() - began > SLOW_S:
                 break
     except Exception:
+        return plain, None
+    if not agreed and abs(value - plain) > NEAR * max(1.0, abs(plain)):
         return plain, None
     return value, pieces
 

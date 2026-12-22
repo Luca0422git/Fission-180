@@ -322,7 +322,28 @@ def words(tool, made):
         return mesh_words(made)
     if tool == "thread" and not getattr(made, "Modeled", True):
         return " Drawn only, not cut (modeled true cuts it)."
+    if tool in ("thread", "press_pull"):
+        return thread_words(made)
     return ""
+
+
+def thread_words(made):
+    """ " Cut: 64.16 mm major, 59.97 mm minor diameter (inside thread)." of a modeled Thread
+    step: the class's tolerance and moved faces make them other than the thread's name says."""
+    try:
+        from .. import thread
+
+        if not (thread.is_thread(made) and made.Modeled):
+            return ""
+        said = []
+        for internal, large, small in thread.cut_diameters(made):
+            kind = "inside" if internal else "outside"
+            text = "%.2f mm major, %.2f mm minor diameter (%s thread)" % (large, small, kind)
+            if text not in said:
+                said.append(text)
+        return " Cut: %s." % "; ".join(said) if said else ""
+    except Exception:
+        return ""
 
 
 def mesh_words(made):
