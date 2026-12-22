@@ -94,8 +94,12 @@ def turn():
         check("turn: %s, 90 degrees" % kind, len(_pins(body)) == count, _pins(body))
         parameters.set_user(doc, "around", "400 deg")
         doc.recompute()
-        want = 4 if kind == "angle" else 3
-        check("turn: %s, 400 is once round" % kind, made.isValid() and len(_pins(body)) == want, _pins(body))
+        want = {"angle": [(-60, 0), (0, -60), (0, 60), (60, 0)],
+                "symmetric": [(-30, -51.962), (-30, 51.962), (60, 0)]}[kind]
+        pins = _pins(body)
+        ok = made.isValid() and len(pins) == len(want) and all(
+            min(math.dist(a, b) for b in pins) < 0.01 for a in want)
+        check("turn: %s, 400 is once round" % kind, ok, pins)
         App.closeDocument(doc.Name)
 
 

@@ -61,29 +61,20 @@ Branch `hunt/features-modify`. Fillet, Chamfer, Draft, Shell, Scale, Thicken.
     from `Init.py`). A design that was already recomputed and saved with the wrong head keeps
     it: only the person knows the right size. Check: `hole_heads_check.py` (20 of 41 fail without it).
 
-## Found, not fixed
+## Left as it is (gone through again on 2026-12-22, `test-solid.md` "Second round")
 
-- **A part scaled by different factors reports a wrong volume** when it has round faces: a cylinder
-  scaled 0.5 x 2 x 1 (its volume does not change) reads 6337 mm3 instead of 6283, 0.9 % too much. The shape is
-  right (measured on a fine mesh); OpenCASCADE turns every face into a spline and adds the volume
-  up roughly. Properties, mass and the AI read that number.
-- A round or bevel where threads run out takes 2 to 5 s a size (the grooves are cut again).
+- A round or bevel where threads run out takes 2 to 5 s a size: the kernel cuts the grooves again.
+- **FreeCAD's own Thickness step computes in C++ without our checks** (a crash on recompute is possible after an
+  earlier step changed): needs a full build, `PartDesign/App/FeatureThickness.cpp`.
+- A boss that hangs over the edge of its plate cannot be shelled: OpenCASCADE gives the plate without the boss.
+  Refused; shell the plate first.
+- Outside walls still refused by OpenCASCADE: sharp ones on a mouse, a lens and crossing cylinders (Rounded works),
+  on a post with two flats that meet, a rounded one on a drop shape, and those of a loft from a rectangle to a circle.
+- The corner edges of a loft from a rectangle to a circle take no round: they fade out to nothing at the circle.
 
-- **FreeCAD's own Thickness step computes in C++ without our checks.** A design whose shell was made
-  as FreeCAD's step and whose earlier step is then changed into a half-round shape with a wall
-  too thick can still crash on recompute. Needs a full build
-  (`PartDesign/App/FeatureThickness.cpp`), like the freeze noted in lessons.md.
-- A boss that hangs over the edge of its plate cannot be shelled (the kernel gives the plate without
-  the boss; refused now, one outside wall was wrong before). Shell the plate first.
-- Still refused: sharp outside walls on a mouse, a lens and crossing cylinders (Rounded works), an
-  outside wall on a post with two flats that meet, a rounded outside wall on a drop shape,
-  every wall on a loft from a rectangle to a circle, a cone with a flat, opened at its foot.
-- A loft from a rectangle to a circle: its corner edges take no round at any size (they fade out
-  smoothly at the circle).
-- For lessons.md: FreeCAD's `edge.isSeam(face)` says True for the straight edge of a half cylinder,
-  which is no seam (it hid the mouse shape from the crash guard). Other callers:
-  `delete_heal`, `presspull_core`, `move`, `construct`, `joints`, `seam_edges`, `surfmod`,
-  `drawing_depth`: not looked at.
+Closed: the volume of a part scaled by different factors (`mass_exact._grid`); inside walls of a loft from a
+rectangle to a circle, open or closed, and of a cone with a flat; `edge.isSeam` is asked nowhere any more
+without `seam_edges.is_seam`.
 
 ## Not reproduced
 

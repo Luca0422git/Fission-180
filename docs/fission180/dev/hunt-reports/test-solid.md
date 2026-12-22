@@ -5,9 +5,8 @@ keyboard and a new install's settings, then changed the way the exercise goes on
 
 ## Next
 
-1. Nothing half done. **Whoever merges: regenerate the AI tool pages** (`src/Mod/Fission180/docs/ai/`): Hole has a new
-   input `concentric`, so `test_ai_docs_contract` fails until then (generated files are not committed on this branch).
-2. First of the open points below: let the AI's Hole cut several bodies too.
+Nothing half done. The AI tool pages (`src/Mod/Fission180/docs/ai/`) have to be made again by whoever merges: Hole has
+new inputs (`bodies`).
 
 ## Built
 
@@ -94,25 +93,41 @@ None: nothing was found that somebody else had fixed meanwhile.
 
 ## Not done, not confirmed
 
-- **Wrench, seen a few times:** after Finish Sketch and F6 the view was back at the home view, and a click missed.
-  Probably fix 15 (the F6 came during the recompute); not proven, it never came on purpose.
-- One circle of 115 was missing once under load (six runs after it were fine). Cause not known. Mouse clicks and
-  keys during other recomputes than previews and Finish Sketch are still thrown away by FreeCAD.
-- The AI's Hole and scripts still drill one body; only the dialog cuts the others.
-- An "All" hole with a modeled thread goes on into a body further away without the thread there.
-- An edge is only hit within 1 or 2 pixels, beside it the face is taken (Fillet, Hole). Fusion is more generous (not
-  measured).
-- Mirror: the origin squares are drawn through the part, but a click there takes the part's face. The plane is
-  picked in the browser instead. Left: a face is a fair mirror plane too.
-- A step picked in the timeline lights the whole face it stands on as well (a standoff: the case's floor).
-- The box beside an arrow shows no preview while a number is being typed (known).
-- Extent All + Cut from a top face needs a click on Flip; the message says so. Fusion's own behaviour not confirmed.
-- Shell works out a vase twice per value (10 to 15 s).
-- A circle held on an axis only moved 0.026 mm when a tangent line snapped to it; dimensioned it stays.
-- The browser says "Plane 1", dialogs say "Plane1".
+- An "All" hole with a modeled thread goes on into a body further away without the thread there. Rare; the thread is
+  cut by FreeCAD's own Hole, for its own body only.
+- An edge is only hit within 1 or 2 pixels, beside it the face is taken: FreeCAD's picking, in C++. How far Fusion goes
+  is not measured.
+- Mirror: a click on the drawn origin square takes the part's face under it. On purpose, a face is a fair mirror plane.
+- Extent All + Cut from a top face needs a click on Flip, the message says so. Whether Fusion turns by itself is not
+  known.
+- Shell works out a vase twice per value: once by our check, once by FreeCAD's own step (C++).
+- A circle held on an axis only moved 0.026 mm when a tangent line snapped to it: it was free to; dimensioned it stays.
+- The browser says "Plane 1", dialogs "Plane1" (the object's own name, checked by several scenarios). Only a name.
+- `book_cam_orientation` fails on `develop` 09528dd1f5 too ("a 3D strategy has no selection box"): Manufacture, not
+  from here.
 
-- `replay_solid_wrench` on one core with 5 busy loops still loses the double-click on a size (`d_smaller`); with the
-  usual stress (2 loops) it passes. Not looked into.
+## Second round (2026-12-22): the open lists of the solid modelling reports
+
+Seven reports, about 47 points: each is fixed, found gone, or has its reason in its own report. Fixed:
+
+1. **A part scaled by different factors reported 0.9 % too much volume** (Properties, mass, the AI). The exact measuring
+   cut along the seam, so nothing was cut. It is cut across all three sides now: 1e-6, a torus 1.5e-4.
+2. **Pattern on Path round a whole circle with Extent** put the last copy on the first. Evenly round now.
+3. **An angle parameter above 360** made the copies go round more than once. Once round is the most.
+4. **Copies left out changed** when a quantity changed (they were kept by number). They are kept by row and column.
+5. **Full Round Fillet: Side Faces** picked by hand (a post's top has two pairs).
+6. **Loft and Emboss** take a sketch selected in the browser.
+7. **The preview follows a number while it is typed beside an arrow**, as in Fusion; it waited for Enter.
+8. **The AI's Hole** drills every shown body in its way, or the ones named (`bodies`).
+9. **Clicks and keys during any recompute while a sketch or a dialog is open** wait for its end (`recompute_keys.py`).
+10. A joint's demo size no longer reads a shape FreeCAD kept past an Undo.
+11. `replay_solid_wrench` on a very slow machine: the test's double-click was slower than a double-click.
+
+Not a bug: "a step picked in the timeline lights the floor it stands on" was a sketch that was shown.
+
+Checks: `Fission180Tests/headless/solid_open_lists_check.py`, scenarios `full_round_side_faces`, `value_box_live`,
+`whole_sketch_picked`, `typing_while_preview` B. Each was run on the code before too and
+fails there. No check of its own: 10, 11 (no Undo case was made to show the stale shape).
 
 ## Tests run
 

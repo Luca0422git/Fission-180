@@ -71,17 +71,14 @@ A second script (`timeline-undo-edits.py`) edits early steps there and back. Per
 Each was seen failing first: the headless and scenario checks named above; 11 by
 `extrude_keeps_profile_check` E; 8 by a test in `unit/test_timeline_core.py`.
 
-## Found, not fixed
+## Left as it is (gone through again on 2026-12-22, `test-solid.md` "Second round")
 
-- FreeCAD keeps the shape of a component (`App::Part`) in a cache that Undo does not clear
-  (`PartFeature.cpp`, `PropertyShapeCache`): `component.Shape` can be stale. In Fission only
-  `joints.part_size` (how far a joint's demo swings) and `drawing_exploded` read it. Needs a full build.
-- Dragging a sketch in the timeline rebuilds everything after it although no shape changes
-  (5.5 s on 102 steps). Fission rebuilds each step once, so it is only slow, not wrong.
-- The AI's answer "Bodies now:" also lists a pattern's copies that the marker hides.
-- `sketch_mode.py` "Cancel Spline" takes an undo step back without closing it when removing the points
-  fails; it always has changes by then, so it does not stay open. The other places the first session
-  listed close theirs (looked at one by one) or are fixed (18).
+- FreeCAD keeps a component's shape (`App::Part`) in a cache that Undo does not clear (`PropertyShapeCache`): needs a
+  full build. Nothing in Fission reads it any more where it matters (`joints.part_size` asks the bodies).
+- Dragging a sketch in the timeline rebuilds everything after it (5.5 s on 102 steps): slow, not wrong. FreeCAD marks
+  the steps as changed when the body's order changes.
+
+Closed: the AI's "Bodies now:" leaves out a pattern's copies the marker hides; "Cancel Spline" closes its undo step.
 
 ## Not reproduced
 
