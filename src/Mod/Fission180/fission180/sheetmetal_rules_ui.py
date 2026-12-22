@@ -149,7 +149,7 @@ class RulesDialog(QtWidgets.QDialog):
     def reload(self):
         active = sheetmetal.active_rule_name(self.doc, self._component())
         self._fill(self.design, sheetmetal.design_rules(self.doc), active, "active")
-        self._fill(self.library, rules.library_rules(), core.DEFAULT_RULE, "Default")
+        self._fill(self.library, rules.library_rules(), sheetmetal.default_rule_name(self.doc), "Default")
 
     def _fill(self, widget, items, marked, word):
         current = widget.currentItem().data(QtCore.Qt.UserRole) if widget.currentItem() else None
@@ -217,7 +217,7 @@ class RulesDialog(QtWidgets.QDialog):
         item = widget.currentItem()
         base = self._rule(key, item.data(QtCore.Qt.UserRole)) if item else None
         if base is None:
-            base = core.library_rule(core.DEFAULT_RULE)
+            base = core.library_rule(sheetmetal.default_rule_name(self.doc))
         taken = [
             r["name"]
             for r in (

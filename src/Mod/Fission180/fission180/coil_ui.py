@@ -17,6 +17,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import coil, primitive_bodies, primitives, warn
+from . import design_units
 from .compat import QtWidgets
 from .primitives_ui import POSITION_LABELS, PlacedPanel, combo, safe, set_combo, start
 
@@ -52,7 +53,8 @@ class CoilPanel(PlacedPanel):
     )
 
     def _defaults(self):
-        return coil.with_defaults({})
+        lengths = ("diameter", "height", "pitch", "section_size")
+        return design_units.start_values(coil.with_defaults({}), lengths, self.doc)
 
     def _read(self, feature):
         return coil.read(feature)

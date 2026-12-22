@@ -19,6 +19,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, handle_look_core, log, pipe, preview, primitives, profile_pick
+from . import design_units
 from . import bodies_row_ui, extrude_bodies, handles3d, primitive_bodies, ui_icon_path
 from . import value_limits, warn
 from . import extrude_bodies_core as bodies_core
@@ -204,7 +205,9 @@ class PipePanel(Panel, value_limits.LimitedValues):
         self.body = commands.find_body() if feature is None else pipe.owner_body(feature)
         self.seeds = []
         self.path = []
-        self.options = pipe.with_defaults({})
+        self.options = design_units.start_values(
+            pipe.with_defaults({}), ("section_size", "thickness"), doc
+        )
         self.user_picked_operation = feature is not None
         self.error = ""
         self.dirty = False

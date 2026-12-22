@@ -17,6 +17,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, curve_pick, curves, extrude, log, preview, profile_pick, rib
+from . import design_units
 from . import ui_icon_path, warn
 from . import plastic  # plastic rule defaults (plastic-1)
 from .compat import QtCore, QtWidgets
@@ -102,7 +103,7 @@ class RibPanel(Panel):
         self.body = commands.find_body() if feature is None else rib.owner_body(feature)
         self.refs = []
         self.formulas = {}  # a parameter or formula typed in a value box: {box: text}
-        self.options = dict(rib.DEFAULTS)
+        self.options = design_units.start_values(rib.DEFAULTS, ("thickness", "depth"), doc)
         self.options["kind"] = kind
         if feature is None:
             # plastic-1: a component with a plastic rule: 0.6 x its wall
@@ -639,7 +640,7 @@ class RibPanel(Panel):
 
     @safe
     def _thickness_dragged(self, distance):
-        distance = abs(round(distance, 2))
+        distance = abs(design_units.dragged(distance, self.doc))
         value = distance * 2.0 if self.options["thickness_side"] == "symmetric" else distance
         value = max(0.1, value)
         self._drop_formula("thickness")
@@ -652,7 +653,7 @@ class RibPanel(Panel):
 
     @safe
     def _depth_dragged(self, distance):
-        value = max(0.1, abs(round(distance, 2)))
+        value = max(0.1, abs(design_units.dragged(distance, self.doc)))
         self._drop_formula("depth")
         self._quiet = True
         try:

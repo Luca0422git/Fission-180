@@ -35,6 +35,7 @@ import re
 import FreeCAD as App
 import FreeCADGui as Gui
 
+from . import design_units
 from . import log, sketch_panel_buttons, sketch_select, sketch_select_core, theme, ui_icon
 from . import value_limits, warn
 from . import sketch_draw as draw
@@ -327,7 +328,8 @@ class SketchOffset(draw.DrawTool):
         if _last["distance"]:
             return _last["distance"], False
         curves, _found = self.model()
-        return core.nice(0.1 * core.size(list(curves.values())) or 10.0), False
+        size = core.nice(0.1 * core.size(list(curves.values())) or 10.0)
+        return design_units.start_length(size), False
 
     def distance(self):
         """The distance the offset is made with (held at the largest that fits), or None."""

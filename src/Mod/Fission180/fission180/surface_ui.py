@@ -18,6 +18,7 @@ import FreeCAD as App
 
 
 from . import bodies, curve_pick, curves, loft_dots_ui, preview, surface, taskui, ui_icon_path
+from . import design_units
 from . import value_limits
 from . import warn
 from . import surface_core as core
@@ -133,7 +134,8 @@ class SurfacePanel(BodyPanel):
         spec = core.spec(self.kind)
         self.title = spec["title"]
         self.icon = spec["icon"]
-        self.options = core.with_defaults(self.kind)
+        start = core.with_defaults(self.kind)
+        self.options = design_units.start_values(start, ("tolerance",), doc)
         self.picks = {b[0]: [] for b in self.boxes}
         self.formulas = {}
         self.rows = {}

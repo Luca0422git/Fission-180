@@ -119,7 +119,11 @@ def rename_library_rule(old, rule):
         pass  # one of Fission 180's own rules: it stays
 
 
-def default_rule_name():
+def default_rule_name(doc=None):
+    """The library rule new steps start with where none is assigned: the one set as default, or
+    Fission 180's own in the units of the design (`doc`, else the active one)."""
+    from . import design_units
+
     name = ""
     try:
         name = _pref().GetString("Default", "")
@@ -127,6 +131,8 @@ def default_rule_name():
         pass
     if name and library_rule(name) is not None:
         return name
+    if design_units.design_is_inch(doc):
+        return core.DEFAULT_RULE_INCH
     return core.DEFAULT_RULE
 
 
@@ -323,7 +329,7 @@ def rule_for_component(doc, component=None, fallback=False):
     if rule is None:
         if not fallback:
             return None
-        rule = library_rule(default_rule_name()) or core.library_rule(core.DEFAULT_RULE)
+        rule = library_rule(default_rule_name(doc)) or core.library_rule(core.DEFAULT_RULE)
     return core.evaluated(rule)
 
 

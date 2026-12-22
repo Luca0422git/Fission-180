@@ -28,6 +28,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, drag_guard, extrude_finish, handle_look, handles3d, log
+from . import design_units
 from . import bodies_row_ui, extrude_bodies, primitive_bodies
 from . import extrude_bodies_core as bodies_core
 from . import preview
@@ -925,7 +926,9 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
 
     # -- to override --------------------------------------------------------------------------------------
     def _defaults(self):
-        return primitives.with_defaults(self.kind, {})
+        start = primitives.with_defaults(self.kind, {})
+        lengths = ("length", "width", "height", "diameter", "inner_diameter", "torus_diameter")
+        return design_units.start_values(start, lengths, self.doc)
 
     def _defaults_for_new(self):
         """Options only a new step gets (a step being edited keeps what it was made with).
@@ -1633,7 +1636,7 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         return [circle_points(cx, cy, r)] + cross_points(cx, cy, self._mark())
 
     def _height_value(self, field, value):
-        value = round(value, 2)
+        value = design_units.dragged(value, self.doc)
         if abs(value) < 0.01:
             value = 0.01 if value >= 0 else -0.01
         self.options["height"] = value

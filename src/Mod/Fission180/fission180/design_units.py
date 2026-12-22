@@ -76,6 +76,43 @@ def hint(doc=None, kind="length"):
     return "Type a value (%s), a parameter or a formula" % length_unit(doc)
 
 
+def start_values(defaults, lengths, doc=None, remembered=None):
+    """What a new step's dialog starts with: design_units_core.start_values in the design's
+    units. `lengths`: the keys of `defaults` that are lengths (mm)."""
+    from . import design_units_core
+
+    return design_units_core.start_values(defaults, lengths, length_unit(doc), remembered)
+
+
+def start_length(mm, doc=None):
+    """One starting length (mm) as a round number of the design's units."""
+    from . import design_units_core
+
+    return design_units_core.start_length(mm, length_unit(doc))
+
+
+def remembering(options, doc=None):
+    """`options` with whose units their lengths are in, for start_values(remembered=...)."""
+    from . import design_units_core
+
+    return dict(options, **{design_units_core.UNITS_KEY: length_unit(doc)})
+
+
+def dragged(mm, doc=None):
+    """A length an arrow was dragged to (mm), as its value box shows it."""
+    from . import design_units_core
+
+    return design_units_core.drag_round(mm, length_unit(doc))
+
+
+def box_digits(doc=None):
+    """The decimals a value box shows a length with, or None for FreeCAD's own two."""
+    from . import design_units_core
+
+    unit = length_unit(doc)
+    return None if unit == "mm" else design_units_core.LENGTH_DIGITS.get(unit)
+
+
 def set_units(doc, schema, as_default=False):
     """Give a design its units (the one way Fission 180 changes them)."""
     names = doc.getEnumerationsOfProperty("UnitSystem")

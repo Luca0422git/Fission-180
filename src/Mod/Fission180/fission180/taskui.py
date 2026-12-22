@@ -335,6 +335,23 @@ def _press_again(widget, key, modifiers, field=None):
 MOST = 1e9  # the largest number a value box takes (a length: 1000 km)
 
 
+def _show_digits(box):
+    """A length box of a design in inches shows three decimals, as Fission 180's sketch boxes
+    do (LENGTH_DIGITS): with FreeCAD's two, 3/8 in read "0.38 in" and 0.1 mm "0.00 in". The box
+    keeps the number format of the value it is given first."""
+    try:
+        from . import design_units
+
+        digits = design_units.box_digits()
+        if digits is None:
+            return
+        value = App.Units.Quantity(0.0, App.Units.Length)
+        value.Format = dict(value.Format, Precision=digits)
+        box.setProperty("value", value)
+    except Exception as exc:
+        warn("value box: %s" % exc)
+
+
 class DistanceField:
     """A plain number typed in the box is in the design's units (mm, inches...; degrees for
     an angle), like Fusion (plain_value). FreeCAD's box reads it in the unit it *shows*:
@@ -349,6 +366,8 @@ class DistanceField:
         self.widget.setProperty("unit", unit)
         self.widget.setProperty("minimum", -MOST)
         self.widget.setProperty("maximum", MOST)
+        if unit == "mm":
+            _show_digits(self.widget)
         self._put(float(value))
         # autoNormalize stays on: switched off, the box re-read its own rounded text when
         # it lost the focus ("12.57 mm" for 4*pi), a silent loss of precision. The cost: the
@@ -2274,9 +2293,10 @@ class Panel:
     # (a value of 0) says nothing of one during the drag (review finding DRAFT-2-F2: the
     # first move of a drag froze the handle for 0.5-1.3 s)
     HEAVY_FACES = 120
-    # The dialog's texts write lengths as "<number> mm" (the PLASTIC tools' messages): its
-    # labels show them in the design's units (design_units.follow_in_labels)
-    DESIGN_UNIT_TEXTS = False
+    # The dialogs' texts write lengths as "<number> mm": their labels show them in the design's
+    # units (design_units.follow_in_labels). Not where the text has units of its own (a drawing's
+    # sheet, MANUFACTURE).
+    DESIGN_UNIT_TEXTS = True
     # (field, words, time) of a typed value that was none (value_refused), until the field
     # takes a value again
     _refusal = None
@@ -2366,7 +2386,7 @@ class Panel:
         self.layout.addRow(self.message)
         # once the dialog is built: its own guards (most make them after this) come first
         QtCore.QTimer.singleShot(0, self._guard_keys)
-        if self.DESIGN_UNIT_TEXTS:
+        if self.DESIGN_UNIT_TEXTS and not getattr(self, "cam_dialog", False):
             try:  # the dialog's messages say lengths in the design's units
                 from . import design_units
 
