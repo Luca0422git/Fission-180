@@ -1637,6 +1637,32 @@ def _occ_order(order):
     return 3 if order >= 2 else order
 
 
+def _off_the_boundary(edge, wire):
+    """An inner curve of a patch, its ends taken back a hair (0.5 % of it) where they lie on
+    the boundary: OpenCASCADE's filling took a curve from rim to rim (the crown of a dome)
+    into the patch's outline and the face came out broken. The boundary holds the patch
+    there."""
+    first, last = edge.FirstParameter, edge.LastParameter
+    start, end = first, last
+    try:
+        if edge.isClosed():
+            return edge
+        back = 0.005 * edge.Length
+        for at_start in (True, False):
+            point = edge.valueAt(first if at_start else last)
+            if wire.distToShape(Part.Vertex(point))[0] > 1e-4:
+                continue
+            if at_start:
+                start = edge.getParameterByLength(back)
+            else:
+                end = edge.getParameterByLength(edge.Length - back)
+        if (start, end) == (first, last):
+            return edge
+        return edge.Curve.toShape(start, end)
+    except Exception:
+        return edge
+
+
 def _fill(wire, boundary, order, interior, points):
     if any(o >= 2 and f is not None for _e, f, o in boundary) and not g2_available():
         raise SurfaceError(
@@ -1656,7 +1682,7 @@ def _fill(wire, boundary, order, interior, points):
         else:
             mk.add(edge, 0, True)
     for edge in interior:
-        mk.add(edge, 0, False)
+        mk.add(_off_the_boundary(edge, wire), 0, False)
     for point in points:
         mk.add(vec(point.Point if hasattr(point, "Point") else point))
     try:
@@ -1672,6 +1698,11 @@ def _fill(wire, boundary, order, interior, points):
         raise SurfaceError("The boundary cannot be patched (%s)." % exc)
     face = shape.Faces[0] if shape.Faces else None
     if face is None or not face.isValid():
+        if order == 0:
+            raise SurfaceError(
+                "The patch came out broken: this boundary%s cannot be filled with one smooth "
+                "surface." % (" with its inner curves and points" if interior or points else "")
+            )
         raise SurfaceError("The patch came out broken. Try Continuity Connected.")
     if order > 0 and any(f is not None and o > 0 for _e, f, o in boundary):
         # OpenCASCADE's patch bends a flat sheet along its normal: it cannot turn to meet
