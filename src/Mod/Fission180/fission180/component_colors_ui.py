@@ -169,6 +169,11 @@ def _views(doc):
         return []
 
 
+def node_of(doc):
+    """The Coin node the colours of `doc` are drawn with, or None (display_ui's effects)."""
+    return _STATE["nodes"].get(doc.Name) if doc is not None else None
+
+
 def _detach(doc_name):
     node = _STATE["nodes"].pop(doc_name, None)
     if node is None:
@@ -234,6 +239,9 @@ def _cover(doc):
 
         ui.ensure_watch()
         ui.cover(doc)
+        from . import display_ui
+
+        display_ui.effects_again(doc)  # the reflection shows the colours too
         ui.redraw_views(doc)
     except Exception as exc:
         warn("component colours: %s" % exc)

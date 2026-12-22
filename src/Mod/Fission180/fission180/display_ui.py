@@ -6,9 +6,13 @@ Object Visibility, Camera and Ground Plane Offset.
                     Flat Lines, As Is, Wireframe, Hidden Line), and for the two "with Hidden
                     Edges" styles Fission 180 draws the edges behind the faces dashed (a Coin
                     node per design: lines drawn only where something is in front of them).
-  Environment       the background of the 3D views (Fusion's lit scenes: background only).
-  Effects           Ground Shadow (the bodies' outline straight below them) and Ground
-                    Plane (a light floor under the model), at the Ground Plane Offset.
+  Environment       the background of the 3D views and the lights on the model (lighting_core:
+                    Fission 180's own, by numbers). Theme: FreeCAD's lights.
+  Effects           Ground Plane (a light floor under the model), Ground Shadow (the bodies'
+                    outline straight below them) and Ground Reflection, at the Ground Plane
+                    Offset; Object Shadow (bodies shade each other), Ambient Occlusion (corners
+                    and gaps darker), Anti-Aliasing (smooth edges). view_effects draws the last
+                    four; while they are off nothing of them is in the view.
   Object Visibility kinds of objects hidden in the display only (origins, sketches,
                     construction geometry, analyses, joints, canvases, meshes): a hidden
                     kind is neither drawn nor clickable; the browser's eyes are untouched.
@@ -36,6 +40,9 @@ DEFAULTS = {
     "Camera": nav_core.DEFAULT_CAMERA,
     "GroundShadow": False,
     "GroundPlane": False,
+    "GroundReflection": False,
+    "ObjectShadow": False,
+    "AmbientOcclusion": False,
     "GroundOffset": 0,
 }
 NODE_NAME = "Fission180Display"
@@ -100,9 +107,34 @@ def reset():
     """Fusion's defaults again (the scenarios' harness calls this before each scenario)."""
     for name, value in DEFAULTS.items():
         put(name, value)
+    _set_samples(0)
     _STATE["hidden"] = set()
     if _STATE["on"]:
         apply_all()
+
+
+# Anti-Aliasing is FreeCAD's own setting (also Preferences > Graphics): its number is a kind,
+# not a count. A view takes it when it is made; view_effects makes the switch work at once.
+VIEW_PARAMS = "User parameter:BaseApp/Preferences/View"
+SAMPLES = {2: 2, 3: 4, 5: 6, 4: 8}  # FreeCAD's number -> samples per pixel
+SMOOTH = 3  # what the switch turns on: 4 samples
+
+
+def samples():
+    """Samples per pixel wanted (0: Anti-Aliasing off)."""
+    try:
+        return SAMPLES.get(App.ParamGet(VIEW_PARAMS).GetInt("AntiAliasing", 0), 0)
+    except Exception:
+        return 0
+
+
+def _set_samples(kind):
+    try:
+        group = App.ParamGet(VIEW_PARAMS)
+        if group.GetInt("AntiAliasing", 0) != kind:
+            group.SetInt("AntiAliasing", kind)
+    except Exception as exc:
+        warn("anti-aliasing: %s" % exc)
 
 
 # -- the 3D views --------------------------------------------------------------------------------
@@ -131,6 +163,12 @@ def apply_view(view):
     except Exception as exc:
         warn("visual style: %s" % exc)
     apply_background(viewer)
+    try:
+        from . import view_effects
+
+        view_effects.apply_lights(view, get("Environment"))
+    except Exception as exc:
+        warn("environment: %s" % exc)
     camera = get("Camera")
     try:
         want = camera
@@ -257,6 +295,9 @@ def _detach(doc_name):
 
 def _forget(doc_name):
     _detach(doc_name)
+    from . import view_effects
+
+    view_effects.forget(doc_name)
     for key in [k for k in _STATE["hides"] if k[0] == doc_name]:
         for node in _STATE["hides"].pop(key):
             node.unref()
@@ -269,6 +310,10 @@ def draw(doc):
     _detach(doc.Name)
     apply_visibility(doc)
     _draw(doc, coin)
+    try:
+        _effects(doc)
+    except Exception as exc:
+        warn("effects: %s" % exc)
     try:
         from . import surface_analysis_ui as ui
 
@@ -306,6 +351,44 @@ def _draw(doc, coin):
             view.getSceneGraph().addChild(node)
         except Exception:
             continue
+
+
+def shaded():
+    """Whether the visual style shows the faces: effects belong to those only."""
+    mode, _hidden, fill = nav_core.style(get("VisualStyle"))
+    return mode != "Wireframe" and not fill
+
+
+def effects_wanted():
+    """What view_effects draws now, or None: nothing."""
+    from . import lighting_core
+
+    faces = shaded()
+    want = {
+        "samples": samples(),
+        "occlusion": faces and get("AmbientOcclusion"),
+        "shadow": faces and get("ObjectShadow"),
+        "mirror": faces and get("GroundReflection") and get("GroundPlane"),
+        "key": lighting_core.key_direction(get("Environment")),
+    }
+    return want
+
+
+def effects_again(doc):
+    """The component colours of `doc` changed: the effects on it follow."""
+    if _STATE["on"] and doc.Name not in _STATE["pending"]:
+        _effects(doc)
+
+
+def _effects(doc):
+    from . import component_colors_ui, view_effects
+
+    want = effects_wanted() if _STATE["on"] else None
+    ground = 0.0
+    if want is not None and want["mirror"]:
+        ground = ground_z(_owners(doc))
+    colours = component_colors_ui.node_of(doc)
+    view_effects.update(doc, want, ground, [colours] if colours is not None else [])
 
 
 def recolour():
@@ -467,7 +550,11 @@ def _ground(coin, owners, shadow, plane):
         coords.point.setValues(0, 4, corners)
         face = coin.SoFaceSet()
         face.numVertices.setValue(4)
-        for item in (material, coords, face):
+        # a hair back: at offset 0 it lies on the layout grid's height, and the two flickered
+        back = coin.SoPolygonOffset()
+        back.factor.setValue(1.0)
+        back.units.setValue(2.0)
+        for item in (material, back, coords, face):
             floor.addChild(item)
         sep.addChild(floor)
     if shadow:
@@ -750,6 +837,12 @@ def disable():
         _detach(name)
     for key in list(_STATE["hides"]):
         _unhide(key)
+    try:
+        from . import view_effects
+
+        view_effects.all_off()
+    except Exception as exc:
+        warn("display settings: %s" % exc)
     for view in views():
         try:
             view.getViewer().setOverrideMode("As Is")
@@ -833,6 +926,11 @@ is_wireframe_hidden = _style_checked("Wireframe with Hidden Edges")
 is_wireframe_visible = _style_checked("Wireframe with Visible Edges Only")
 is_env_theme = _env_checked("Theme")
 is_env_photo_booth = _env_checked("Photo Booth")
+is_env_river_rubicon = _env_checked("River Rubicon")
+is_env_cool_light = _env_checked("Cool Light")
+is_env_rim_highlights = _env_checked("Rim Highlights")
+is_env_soft_light = _env_checked("Soft Light")
+is_env_sharp_highlights = _env_checked("Sharp Highlights")
 is_env_grey_room = _env_checked("Grey Room")
 is_env_dark_sky = _env_checked("Dark Sky")
 is_env_infinity_pool = _env_checked("Infinity Pool")
@@ -859,6 +957,63 @@ def ground_shadow_on():
 
 def ground_plane_on():
     return get("GroundPlane")
+
+
+def ground_reflection_on():
+    return get("GroundReflection") and get("GroundPlane")
+
+
+def object_shadow_on():
+    return get("ObjectShadow")
+
+
+def ambient_occlusion_on():
+    return get("AmbientOcclusion")
+
+
+def anti_aliasing_on():
+    return samples() > 0
+
+
+def _tell_refused():
+    from . import commands, view_effects
+
+    view_effects.allow_again()
+    why = view_effects.refused()
+    if why:
+        commands.tell("This effect cannot be drawn on this computer: %s." % why)
+
+
+def _toggle_effect(name, text, tip):
+    def run():
+        on = not get(name)
+        put(name, on)
+        if on:
+            _tell_refused()
+        log("%s %s" % (text.lower(), "on" if on else "off"))
+        apply_all()
+
+    return _command(text, tip, "nav_display", run)
+
+
+def toggle_reflection():
+    """The ground plane carries the reflection (Fusion): switched on with it."""
+    on = not ground_reflection_on()
+    put("GroundReflection", on)
+    if on:
+        put("GroundPlane", True)
+        _tell_refused()
+    log("ground reflection %s" % ("on" if on else "off"))
+    apply_all()
+
+
+def toggle_anti_aliasing():
+    on = not anti_aliasing_on()
+    _set_samples(SMOOTH if on else 0)
+    if on:
+        _tell_refused()
+    log("anti-aliasing %s" % ("on" if on else "off"))
+    apply_all()
 
 
 def _command(text, tip, icon, run):
@@ -893,7 +1048,7 @@ def _set_env(name):
         log("environment: %s" % name)
         apply_all()
 
-    return _command(name, "Environment: %s (the 3D view's background)" % name, "nav_display", run)
+    return _command(name, "Environment: %s (the 3D view's background and lights)" % name, "nav_display", run)
 
 
 def _set_cam(name):
@@ -927,6 +1082,11 @@ COMMANDS = {
     "Fission180_StyleWireframeVisible": _set_style("Wireframe with Visible Edges Only"),
     "Fission180_EnvTheme": _set_env("Theme"),
     "Fission180_EnvPhotoBooth": _set_env("Photo Booth"),
+    "Fission180_EnvRiverRubicon": _set_env("River Rubicon"),
+    "Fission180_EnvCoolLight": _set_env("Cool Light"),
+    "Fission180_EnvRimHighlights": _set_env("Rim Highlights"),
+    "Fission180_EnvSoftLight": _set_env("Soft Light"),
+    "Fission180_EnvSharpHighlights": _set_env("Sharp Highlights"),
     "Fission180_EnvGreyRoom": _set_env("Grey Room"),
     "Fission180_EnvDarkSky": _set_env("Dark Sky"),
     "Fission180_EnvInfinityPool": _set_env("Infinity Pool"),
@@ -934,6 +1094,24 @@ COMMANDS = {
     "Fission180_EnvWarmLight": _set_env("Warm Light"),
     "Fission180_GroundShadow": _toggle_pref("GroundShadow", "Ground Shadow"),
     "Fission180_GroundPlane": _toggle_pref("GroundPlane", "Ground Plane"),
+    "Fission180_GroundReflection": _command(
+        "Ground Reflection",
+        "Mirror the bodies in the ground plane",
+        "nav_display",
+        toggle_reflection,
+    ),
+    "Fission180_ObjectShadow": _toggle_effect(
+        "ObjectShadow", "Object Shadow", "Bodies cast shadows on each other"
+    ),
+    "Fission180_AmbientOcclusion": _toggle_effect(
+        "AmbientOcclusion", "Ambient Occlusion", "Corners and narrow gaps are drawn darker"
+    ),
+    "Fission180_AntiAliasing": _command(
+        "Anti-Aliasing",
+        "Draw edges and curves smoothly, without steps",
+        "nav_display",
+        toggle_anti_aliasing,
+    ),
     "Fission180_GroundPlaneOffset": _command(
         "Ground Plane Offset",
         "How far below the model the ground lies",

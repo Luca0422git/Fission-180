@@ -218,7 +218,10 @@ def save(path, width, height, transparent=False, normal=False, view=None):
         with neon_view.normal_look(App.ActiveDocument):
             view.saveImage(path, int(width), int(height), background)
     else:
-        view.saveImage(path, int(width), int(height), background)
+        from . import view_effects
+
+        with view_effects.in_pictures(view):  # the environment's light, shadows, reflection
+            view.saveImage(path, int(width), int(height), background)
     if not os.path.isfile(path):
         raise IOError("nothing was written")
     log(
