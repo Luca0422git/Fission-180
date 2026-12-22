@@ -335,6 +335,45 @@ class Results(unittest.TestCase):
         self.assertAlmostEqual(sio.equivalent_strain(a["strain"])[0], 2.0 / 3.0 * 0.001)
 
 
+class FaceLoads(unittest.TestCase):
+    """A load that differs over a face, on each of a 10-node tetrahedron's four faces."""
+
+    CORNERS = ((0, 0, 0), (10, 0, 0), (0, 10, 0), (0, 0, 10))
+    SIDES = ((0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3))  # (CalculiX's nodes 5 to 10)
+
+    def test_every_face_has_its_mid_nodes_in_place(self):
+        points = list(self.CORNERS)
+        for a, b in self.SIDES:
+            points.append(tuple((p + q) / 2 for p, q in zip(points[a], points[b])))
+        mesh = sio.PlainMesh()
+        mesh.nodes = dict(enumerate(points, 1))
+        mesh.volumes = {1: tuple(range(1, 11))}
+        for number, corners in enumerate(sio.CCX_TET_FACES, 1):
+            a, b, c = (points[k] for k in corners)
+            for side, node in enumerate(sio._TET10_MIDS[number - 1]):
+                ends = {corners[side], corners[(side + 1) % 3]}
+                self.assertEqual(ends, set(self.SIDES[node - 4]), (number, side))
+            # a value growing from 0 at a to 1 at b and 0 at c: a third of the area, its first
+            # moment area / 12 x (a + 2 b + c); two faces had their mid nodes turned round
+            ab, ac = [[q - p for p, q in zip(a, e)] for e in (b, c)]
+            n = (
+                ab[1] * ac[2] - ab[2] * ac[1],
+                ab[2] * ac[0] - ab[0] * ac[2],
+                ab[0] * ac[1] - ab[1] * ac[0],
+            )
+            area = math.sqrt(sum(k * k for k in n)) / 2
+
+            def value(at, a=a, ab=ab, ac=ac):
+                bb, bc, cc = (sum(p * q for p, q in zip(*e)) for e in ((ab, ab), (ab, ac), (ac, ac)))
+                pb, pc = ((at - a) @ e for e in (ab, ac))
+                return (cc * pb - bc * pc) / (bb * cc - bc * bc)
+
+            _s, _p, total, first = sio.face_loads(mesh, [(1, number)], value)
+            self.assertAlmostEqual(total, area / 3, 9)
+            for k in range(3):
+                self.assertAlmostEqual(first[k], area / 12 * (a[k] + 2 * b[k] + c[k]), 9)
+
+
 class MeshNumbers(unittest.TestCase):
     def test_stats_and_walls(self):
         mesh = sio.read_unv(os.path.join(FIXTURES, "sim_two_bars_parabolic.unv"))

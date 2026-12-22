@@ -248,13 +248,17 @@ def e_check():
     if not h.check("Reaction Force opened", dialog is not None):
         return
     h.shot("reactions")
+    for name in ("Fission180SimReactionTable", "Fission180SimLoadTable"):
+        bar = dialog.findChild(QtWidgets.QTableWidget, name).horizontalScrollBar()
+        h.check("%s: every column in sight" % name, bar.maximum() == 0, bar.maximum())
     held = cells("Fission180SimReactionTable")
     wall, post = held["Fixed 1"], held["Fixed 2"]
     h.check("the wall holds the water: %.4f N" % THRUST, near(abs(wall[1]), THRUST), wall)
     turn = THRUST * 40.0 / 3.0
     h.check("a third of the height up: %.3f N mm" % turn, near(abs(wall[4]), turn, 3.0), wall)
     h.check("the post holds 100 N", near(post[2], 100.0, 0.5), post)
-    h.check("and 1000 N mm about X", near(abs(post[4]), 1000.0), post)
+    h.check("and 1000 N mm about X, no more", near(abs(post[4]), 1000.0, 0.5), post)
+    h.check("the circle's force through its middle", abs(post[5]) < 3.0, post)
     given = cells("Fission180SimLoadTable")
     h.check("the loads listed with their sums", "All loads" in given, given)
     text = dialog.findChild(QtWidgets.QLabel, "Fission180SimBalance").text()

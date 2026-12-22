@@ -1366,16 +1366,20 @@ def inp_loads_at(text, wanted):
     return out
 
 
-def reaction_moments(nodes, points):
+def reaction_moments(nodes, points, middles=None):
     """{label: {"middle": [x, y, z], "moment": [3], "origin": [3]}}: the moment each
-    constraint's node forces make (split_reactions' `nodes`), about the middle of the nodes it
-    holds and about the origin, N mm."""
+    constraint's node forces make (split_reactions' `nodes`), about the middle of what it
+    holds and about the origin, N mm. `middles`: {label: [x, y, z]} of the held faces; without
+    one it is the mean of the nodes, which lies beside the middle when the mesh is finer on one
+    side (100 N on a post read 14 N mm too much)."""
     out = {}
     for label, forces in nodes.items():
         known = [n for n in forces if n in points]
         if not known:
             continue
-        middle = [sum(points[n][k] for n in known) / len(known) for k in range(3)]
+        middle = (middles or {}).get(label) or [
+            sum(points[n][k] for n in known) / len(known) for k in range(3)
+        ]
         about, origin = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
         for n in known:
             p, f = points[n], forces[n]

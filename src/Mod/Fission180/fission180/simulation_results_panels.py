@@ -1821,7 +1821,24 @@ class ReactionsDialog(QtWidgets.QDialog):
         close.clicked.connect(self.close)
         box.addWidget(close)
         self.table = table
+        self._show_every_column()
         self._tags(True)
+
+    def _show_every_column(self):
+        """As wide as the wider table (a total or a moment past the edge is easily missed), but
+        never wider than the main window."""
+        wide = max(
+            sum(t.columnWidth(c) for c in range(t.columnCount()))
+            for t in (self.table, self.loads)
+            if t is not None
+        )
+        wide += 2 * self.table.frameWidth() + self.table.verticalScrollBar().sizeHint().width()
+        margins = self.layout().contentsMargins()
+        wide += margins.left() + margins.right()
+        parent = self.parentWidget()
+        if parent is not None:
+            wide = min(wide, int(parent.width() * 0.9))
+        self.resize(max(wide, self.sizeHint().width()), self.sizeHint().height())
 
     def _table(self, name, title, rows, units, moments=True):
         (force, per), (turning, per_turn) = units

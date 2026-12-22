@@ -247,8 +247,9 @@ def faces_on_nodes(mesh, nodes):
     return out
 
 
-# the mid-side nodes (CCX order, 0-based) of each CalculiX face of a 10-node tetrahedron
-_TET10_MIDS = ((4, 5, 6), (7, 8, 4), (5, 8, 9), (6, 9, 7))
+# the mid-side nodes (CCX order, 0-based) of each CalculiX face of a 10-node tetrahedron, in the
+# order of CCX_TET_FACES' sides: between its 1st and 2nd corner, its 2nd and 3rd, its 3rd and 1st
+_TET10_MIDS = ((4, 5, 6), (7, 8, 4), (8, 9, 5), (9, 7, 6))
 
 
 def face_loads(mesh, faces, value, cuts=1):

@@ -3198,9 +3198,15 @@ def _load_over_faces(item, kind, opts, magnitude, model, mesh, subs):
     radius = float(opts["limit"])
     # (the edge of the circle cuts through elements: small enough pieces to follow it)
     longest = mesh.longest_edge(faces)
-    cuts = int(max(4, min(24, round(6.0 * longest / radius))))
+    cuts = int(max(6, min(40, round(10.0 * longest / radius))))
+    # (the edge fades over one piece: all or nothing put the force 0.2 mm beside the middle of a
+    # circle of 4 mm)
+    blur = longest / cuts
     shares, _p, total, _f = sio.face_loads(
-        mesh.plain, faces, lambda p: np.linalg.norm(p - point, axis=1) <= radius, cuts
+        mesh.plain,
+        faces,
+        lambda p: np.clip((radius - np.linalg.norm(p - point, axis=1)) / blur + 0.5, 0.0, 1.0),
+        cuts,
     )
     if total <= 0.0:
         raise SimulationError(core.LIMIT_MISSES % item.Label)
@@ -3248,6 +3254,25 @@ def _rigid_rows(study, model, mesh, held_nodes):
             continue
         rows += core.three_two_one([(n, mesh.point(n)) for n in sorted(nodes)])
     return rows
+
+
+def _middle_of(model, subs):
+    """[x, y, z] the middle of the model's elements `subs`: of the faces by their area, else of
+    the edges by their length, else of the corners. None when they cannot be read."""
+    try:
+        shapes = [model.getElement(s) for s in subs]
+        for kind, weight in (("Face", "Area"), ("Edge", "Length"), ("Vertex", None)):
+            found = [
+                (s.CenterOfMass if weight else s.Point, getattr(s, weight) if weight else 1.0)
+                for s in shapes
+                if s.ShapeType == kind
+            ]
+            total = sum(w for _p, w in found)
+            if total > 0:
+                return [sum(p[k] * w for p, w in found) / total for k in range(3)]
+    except Exception as exc:
+        warn("simulation: the middle of a constraint: %s" % exc)
+    return None
 
 
 def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=None):
@@ -3324,6 +3349,7 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         "model": model_lines,
         "step": step_lines,
         "reactions": reactions,
+        "middles": {i.Label: _middle_of(model, subs[i.Name]) for i in constraint_items},
         "held": directions,
         "points": {n: mesh.point(n) for n in directions},
         "notes": notes,
@@ -3810,7 +3836,7 @@ class Job:
         self._reactions = {}
         self._meant = {}  # load case -> what was asked (simulation_balance.meant)
         self._balance = {}  # load case -> whether the constraints took it
-        self._held_points, self._held_moments = {}, {}
+        self._held_points, self._held_moments, self._held_middles = {}, {}, {}
         self._held = {}  # held node -> [(constraint label, direction it holds)]
         self._held_forces = None  # constraint label -> its reaction (node by node)
         self._held_error = None
@@ -4174,7 +4200,7 @@ class Job:
                 frd_module.Console = real
             nodes = {}
             self._held_forces, self._held_error = _held_reactions(inp, dat, held, project, nodes)
-            self._held_moments = core.reaction_moments(nodes, self._held_points)
+            self._held_moments = core.reaction_moments(nodes, self._held_points, self._held_middles)
             sets = sio.last_sets(data)
             if data.get("Nodes") and sets:
                 # (the numbers of every node with numpy, here: the window's turns only make
@@ -4457,6 +4483,7 @@ class Job:
         self._reactions = cards["reactions"]
         self._held = cards.get("held", {})
         self._held_points = cards.get("points", {})
+        self._held_middles = cards.get("middles", {})
         self._held_moments = {}
         try:
             self._meant[case] = simulation_balance.meant(self.study, case)

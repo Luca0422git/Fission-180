@@ -189,7 +189,19 @@ def new_loads():
     got, turn = took_by(study)
     close(got, (0, 0, 50), "F: 50 N on a spot", 0.5)
     close(turn, (0, -50 * 80, 0), "F: at x 80", 1.0)
+    check(abs(turn[0]) < 1.0, "F: about the middle of the held face, not beside it", turn)
     sim.delete_study(study)
+    # a post beside another body: a mesh that is not the same on both sides
+    post = make_body(doc, Part.makeBox(20, 20, 30, V(190, 0, 0)), "Post")
+    study = sim.create_study(doc)
+    for body in (bar, post):
+        sim.add_item(study, "constraint", "fixed", [face(body, "z", 0)])
+    spot = dict(down, magnitude=100, point=[200, 10, 30])
+    load(study, "force", [face(post, "z", 30)], **spot)
+    held = sim.solve(study)["reactions"]["Fixed 2"]
+    check(max(abs(c) for c in held["moment"]) < 1.0, "F: 100 N through the middle of a post", held)
+    sim.delete_study(study)
+    doc.removeObject(post.Name)
     # half over the edge y 0: a half circle's middle is 4 r / (3 pi) = 1.698 mm in from it
     study = study_of(doc, bar)
     load(study, "force", [top], point=[80, 0, 10], **down)
