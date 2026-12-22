@@ -107,7 +107,10 @@ _GEOMETRY_ITEM = {
             "type": "array",
             "items": {
                 "type": "object",
-                "properties": {"line": {"type": "array", "items": kit.lengths(1, "")["items"]}},
+                "properties": {
+                    "line": {"type": "array", "items": kit.lengths(1, "")["items"]},
+                    "arc": {"type": "array", "items": kit.lengths(1, "")["items"]},
+                },
             },
             "minItems": 2,
             "description": "a closed chain: {line: [x0, y0, x1, y1]} | {arc: [cx, cy, r, a0, a1]} "
