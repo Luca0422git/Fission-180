@@ -128,7 +128,9 @@ def doc_tab_bar():
 
 
 def cube_ms():
-    """The ViewCube's drawing time in ms (the best of 6 rounds of 20 pictures)."""
+    """The ViewCube's drawing time in ms (the best of 6 rounds of 20 pictures): the time this
+    thread computes, not the clock's (with other programs on every core it read 1.35 ms once and
+    5.1 ms the next time)."""
     import time
 
     from fission180 import viewcube_ui
@@ -137,7 +139,7 @@ def cube_ms():
     image = QtGui.QImage(viewcube_ui.WIDTH, viewcube_ui.HEIGHT, QtGui.QImage.Format_ARGB32_Premultiplied)
     best = None
     for _round in range(6):
-        start = time.perf_counter()
+        start = time.thread_time()
         for _ in range(20):
             image.fill(QtCore.Qt.transparent)
             painter = QtGui.QPainter(image)
@@ -146,7 +148,7 @@ def cube_ms():
                 cube._draw(painter)
             finally:
                 painter.end()
-        took = (time.perf_counter() - start) / 20 * 1000.0
+        took = (time.thread_time() - start) / 20 * 1000.0
         best = took if best is None else min(best, took)
     return best
 
