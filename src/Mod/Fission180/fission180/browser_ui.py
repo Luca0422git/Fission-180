@@ -221,6 +221,18 @@ def _flat_pattern_export(obj):
         warn("flat pattern export: %s" % exc)
 
 
+def _flat_pattern_edit(obj):
+    """Right-click a Flat Pattern > Edit Flat Pattern: the face it is laid from."""
+    try:
+        if _locked(obj):
+            return
+        from . import flatpattern_ui
+
+        flatpattern_ui.edit_dialog(obj)
+    except Exception as exc:
+        warn("edit flat pattern: %s" % exc)
+
+
 def _flat_pattern_toggle(obj, prop):
     try:
         from . import flatpattern_ui
@@ -577,13 +589,13 @@ def _objects(doc):
             _joint_row(row, obj)
             if row["fission180_type"] == "FlatPattern":  # sheet metal: the flat's size
                 try:
-                    from . import design_units, flatpattern
+                    from . import design_units, flatpattern, sheetmetal_unfold
 
                     # (wave 7) in the design's units: an inch design read millimetres
-                    row["describe"] = "Flat %s x %s, %d bend(s)" % (
+                    row["describe"] = "Flat %s x %s, %s" % (
                         design_units.length_text(obj.FlatLength.Value, doc),
                         design_units.length_text(obj.FlatWidth.Value, doc),
-                        obj.BendCount,
+                        sheetmetal_unfold.bends_text(obj.BendCount),
                     )
                     wrong = flatpattern.trouble(obj)
                     if wrong:
@@ -2981,7 +2993,8 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Update Selection Set": lambda picks=list(self._view_picks): _selection_set_update(
                 obj, picks
             ),
-            "Edit Flat Pattern": lambda: _edit_object(obj),
+            "Open Flat Pattern": lambda: _edit_object(obj),
+            "Edit Flat Pattern": lambda: _flat_pattern_edit(obj),
             "Export DXF": lambda: _flat_pattern_export(obj),
             "Show/Hide Bend Lines": lambda: _flat_pattern_toggle(obj, "ShowBendLines"),
             "Show/Hide Bend Extents": lambda: _flat_pattern_toggle(obj, "ShowBendExtents"),
