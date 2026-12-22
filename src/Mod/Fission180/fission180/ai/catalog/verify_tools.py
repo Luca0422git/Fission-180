@@ -203,8 +203,8 @@ define(
         {
             "view": enum(VIEWS, default="iso"),
             "direction": dict(kit.vector3("where the camera looks from")),
-            "width": integer("picture width in pixels", default=640, minimum=64, maximum=2048),
-            "height": integer("picture height in pixels", default=480, minimum=64, maximum=2048),
+            "width": integer("pixels", default=640, minimum=64, maximum=2048),
+            "height": integer("pixels", default=480, minimum=64, maximum=2048),
             "fit": boolean("frame the whole design", default=True),
             "highlight": obj(
                 {
@@ -231,8 +231,7 @@ define(
                     "environment": string(),
                     "effects": array(string()),
                 },
-                description="for this picture only, in the window: names as in display_settings; "
-                "handsome: Photo Booth with object_shadow, ambient_occlusion",
+                description="as display_settings, this picture only",
             ),
         }
     ),

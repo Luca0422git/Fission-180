@@ -548,7 +548,6 @@ LOOK = {
             "Sharp Highlights",
             "Warm Light",
         ],
-        description="background and lights (Theme: the plain look)",
     ),
     "effects": array(
         enum(
@@ -561,7 +560,7 @@ LOOK = {
                 "anti_aliasing",
             ]
         ),
-        description="exactly these on, the others off; [] = none",
+        description="the others off",
     ),
 }
 define(
@@ -569,9 +568,8 @@ define(
     "Display settings",
     "view",
     "NAVIGATION BAR > Display Settings (Visual Style, Environment, Effects)",
-    "How the person's 3D views look, remembered: visual_style, environment, effects. Only what is "
-    "given changes; {} just answers what is set, and which effects this graphics card cannot "
-    "draw. For one picture alone use render's look instead.",
+    "How the 3D views look, remembered. Only what is given changes; {}: what is set, what this "
+    "card cannot draw. One picture only: render's look.",
     schema(LOOK),
     changes=False,
     needs=("design", "gui"),

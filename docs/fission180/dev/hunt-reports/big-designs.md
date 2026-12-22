@@ -81,30 +81,33 @@ on in one, and the timeline of the 2000 parts, which now stands at its end, wher
 
 ## Tests run
 
-On the finished code; the branch holds all of `develop` (0.1.0-beta.4.5.3).
+On the code with all of `develop` merged in (f314a62aae: huge meshes, AI sheet metal, Selection Tools). In the selection box
+both had mended the parts of a moved component; `develop`'s way was kept.
 
 - Scenarios, all PASS: big_assembly_work (12), draw_cache_pictures (22), selection_box (47), selection_box_components (6),
-  selection_filters (76), selection_dialogs (37), selection_other (30), seam_lines (39), seam_point_picks (18),
-  inspect_section (85), hunt_section_components (13), book_modifyc_section (28), display_effects (57),
-  display_effects_cut (8), ai_display_settings (15), ai_tools_gui (37), misc_capture (25), navbar_viewports (58),
-  inspect_analysis_components (29), inspect_analysis_zebra (75), neon_bodies (68), neon_scene (71), neon_switch (27),
-  neon_views (10), neon_effects (46), book_components_active (95), components2_move (349),
-  component_color_copies (20), browser_opacity_hover (46), browser_multi_select (86), appearance_texture_blend (13),
-  appearance_material_edit (34), perf_big_model (33), look_unchanged (13), hunt_inspect_components (34),
-  hunt_look_careless (324), hunt_undo (119), video_close_hunt (22), vr_app (439), vr_menus (309), vr_pointer (42).
-- Two were flaky in that run, both the test's fault, both mended. `display_effects_safe` (48): its three other Fissions
-  shared one screen and one covered another; they start one after another now: 4 of 4. `navbar_display` (72): it did
-  not wait for the camera to change after a click; it does now: 2 of 2.
-- After that run the timeline's row was changed once more (a rule about layouts, `test_layout_items_source`). Run again
-  since, all PASS: big_assembly_work, layout_items_released (14), polish2_timeline_groups (50), navbar_display,
-  display_effects_safe, timeline_browser (92), timeline_hunt_gaps (75), timeline_roll_view (6), components2_marker (209),
-  component_timeline_owner (49), neon_panels (68).
-- Unit: `Ran 7062 tests in 3007.702s`, `FAILED (failures=8, errors=1, skipped=24)`. Not run as a whole again.
-  - **7 need the parent to regenerate files this branch must not commit**: `python3 tools/fission180/make_ai_docs.py`
-    and `python3 tools/fission180/parity.py` (test_ai_docs_contract x6, test_parity's checklist).
-  - 1 was mine and is fixed (test_layout_items_source: 3 passed).
-  - 1 is a time limit this machine misses now and then, **on `develop` as well**: "the rims of 176 holes found again",
-    allowed 25 s: `develop` 31.8 and 21.7 s, this branch 34.8 and 22.4 s, run in turns.
+  selection_filters (76), selection_dialogs (37), selection_other (30), selection_sketch (19), selection_tools (22),
+  seam_lines (39), seam_point_picks (18), inspect_section (85), hunt_section_components (13), display_effects (57),
+  display_effects_cut (8), display_effects_safe (48), ai_display_settings (15), ai_tools_gui (37), ai_bridge (44),
+  misc_capture (25), navbar_display (72), navbar_viewports (58), mesh_big_steps (33), mesh_big_view (80),
+  mesh_erase_section (56), mesh_curvature_map (21), mesh_region_groups (46), inspect_analysis_components (29),
+  inspect_analysis_zebra (75), neon_bodies (68), neon_scene (71), neon_panels (68), book_components_active (95),
+  components2_marker (209), components2_move (349), component_color_copies (20), browser_opacity_hover (46),
+  browser_multi_select (86), polish2_timeline_groups (50), timeline_browser (92), timeline_hunt_gaps (75),
+  layout_items_released (14), appearance_material_edit (34), configurations_assembly (26), configurations_table (37),
+  perf_big_model (33), hunt_inspect_components (34), hunt_look_careless (324), hunt_undo (119), video_close_hunt (22),
+  vr_app (439), vr_menus (311), vr_pointer (42).
+- **Red, and just as red on plain `develop`, run here to compare** (not touched): `look_unchanged` and `neon_switch` ("looks as
+  before", 0.60 to 0.65 % of the pixels: the pictures to compare with are older than a change on `develop`, it seems), and the unit
+  files test_advice_readings_freecad, test_exchange_formats_freecad, test_left_geometry_freecad.
+- Unit: `Ran 7508 tests in 1401 s (557 files, 4 at a time)`, failed: those three, test_ai_docs_contract, test_ai_wire. Since
+  then test_ai_wire is mended (my tool's text was 251 characters too long).
+- **For the parent after merging**: run `python3 tools/fission180/make_ai_docs.py` (6 checks of test_ai_docs_contract are red until
+  then; tried here: 59 passed with test_parity; the pages are not committed) and `python3 tools/fission180/parity.py`.
+- Two scenarios were flaky before the merge, both the test's fault, both mended: `display_effects_safe` (its three other
+  Fissions covered each other on one screen; one after another now, 4 of 4) and `navbar_display` (did not wait for the camera).
+- "The rims of 176 holes found again" (allowed 25 s) is missed on this machine now and then, on `develop` as well (31.8 and
+  21.7 s; this branch 34.8 and 22.4 s, run in turns).
+- The times in the table were measured before the merge.
 - Not run: golden and headless suites, `xr_check.sh`, the other scenarios.
 
 New scenarios: `big_assembly_work` (counts the work instead of timing it), `draw_cache_pictures`, `selection_box_components`.
