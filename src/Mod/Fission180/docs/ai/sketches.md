@@ -88,10 +88,10 @@ lines that close a loop together do (a triangle of three lines is an area). Open
 
 Shapes made by `create_sketch` come with their constraints and dimensions (a rectangle is
 fully constrained: Fusion's padlock). `get_sketch` lists every curve and constraint by index,
-the degrees of freedom left, and conflicting or redundant constraints; `inspect_design` and
-`check_design` give every sketch's `fully_constrained` and `degrees_of_freedom` (how many
-ways its curves can still move; 0 and fully constrained: the padlock the person sees in the
-browser and the timeline).
+the degrees of freedom left, and conflicting or redundant constraints; `inspect_design`
+gives every sketch's `fully_constrained` (the padlock the person sees in the browser and the
+timeline) and, when its curves can still move, `degrees_of_freedom`: in how many ways;
+`check_design` counts the locked ones and lists the others.
 
 - `create_curve_sketch` joins ends given at the same place, keeps level and upright lines so, and
   holds an end drawn on the origin (0, 0) there, as drawing by hand does (not for more than 80
@@ -129,8 +129,7 @@ browser and the timeline).
     "items": [{"curve": 0, "point": "start"}, {"curve": 0, "point": "end"}], "value": 50},
    "expect": {"error": true, "contains": ["the 50 mm dimension 'len' already makes it so"]}},
   {"tool": "inspect_design", "args": {},
-   "expect": {"json": {"sketches.0.fully_constrained": true,
-     "sketches.0.degrees_of_freedom": 0}}},
+   "expect": {"json": {"sketches.0.fully_constrained": true}}},
   {"tool": "set_sketch_dimension", "args": {"sketch": "Sketch1", "constraint": "len",
     "value": 60}, "expect": {"contains": ["len = 60"]}},
   {"tool": "get_sketch", "args": {"sketch": "Sketch1"},

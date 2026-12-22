@@ -30,7 +30,7 @@ mould half, and the four sides have no draft at all.
   {"tool": "primitive", "args": {"kind": "box", "length": 40, "width": 40, "height": 20},
    "expect": {"contains": ["32000 mm3"]}},
   {"tool": "analysis", "args": {"kind": "draft", "direction": "Z", "draft_min": 1, "draft_ok": 3},
-   "expect": {"contains": ["4 faces under 1 degree(s)", "\"under_min\": 4"]}}
+   "expect": {"contains": ["4 faces under 1 degree(s)", "\"under_min\":4"]}}
 ]
 ```
 

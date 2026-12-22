@@ -159,7 +159,7 @@ def start_server():
         {
             "protocolVersion": "2025-06-18",
             "capabilities": {},
-            "clientInfo": {"name": "scenario", "version": "1"},
+            "clientInfo": {"name": "claude-code-scenario", "version": "1"},
         },
     )
 

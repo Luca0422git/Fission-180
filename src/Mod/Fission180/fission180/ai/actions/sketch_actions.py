@@ -11,7 +11,7 @@ import math
 import FreeCAD as App
 
 from ... import warn
-from .. import change_notes
+from .. import change_notes, reply
 from ..executor import UserError, json_result
 from . import action, sketch_checks
 
@@ -224,7 +224,21 @@ def get_sketch(ctx, args):
     kept = _kept_rows(sketch)
     if kept:
         info["kept_curves"] = kept
+    _page_sketch(info, int(args.get("start", 0)), args.get("limit", reply.CURVES))
     return json_result(info)
+
+
+def _page_sketch(info, start, limit):
+    """The curves and constraints from `start`, at most `limit` of each: a sketch of 500
+    curves was 100,000 characters. Their indexes stay their own."""
+    for key in ("geometry", "constraints", "closed_areas"):
+        rows = info[key]
+        shown, _left = reply.page(rows, limit, start if key != "closed_areas" else 0)
+        info[key] = [reply.usual(row, construction=False, driving=True) for row in shown]
+        if len(shown) < len(rows):
+            info["%s_count" % key] = len(rows)
+        if key != "closed_areas" and start + len(shown) < len(rows):
+            info["more"] = "start: %d reads on" % (start + int(limit))
 
 
 # -- projected and kept curves: listed, deleted one by one, their link broken (2026-12-18) ------

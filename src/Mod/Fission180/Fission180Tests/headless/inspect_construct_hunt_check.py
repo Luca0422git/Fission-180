@@ -988,7 +988,7 @@ def check_step_names():
     )
     answer = headless.call("list_parameters", {}, headless.HeadlessHost())
     _print(
-        '"name": "Depth"' in answer["text"] and '"name": "d9"' in answer["text"],
+        '"name":"Depth"' in answer["text"] and '"name":"d9"' in answer["text"],
         "I the AI's list_parameters gives the names (Depth, d9)",
     )
 

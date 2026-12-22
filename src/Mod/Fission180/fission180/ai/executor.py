@@ -1480,7 +1480,7 @@ def jsonable(value, depth=0):
     return str(value)
 
 
-def json_result(data, text=None, compact=False):
+def json_result(data, text=None, compact=True):
     """A result whose text is the data as JSON (after a sentence when text is given).
     compact: short lists and objects stay on one line (a bounding box, a selector), so a
     long answer costs the AI far fewer tokens and stays easy to read."""

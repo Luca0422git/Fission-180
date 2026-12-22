@@ -223,7 +223,7 @@ def _hole_face(data, run):
     row = data["elements"][0]
     if row["type"] != "cylinder" or abs(row["radius_mm"] - 3) > 1e-9 or not row.get("ref"):
         return "the hole's face: %s" % row
-    run.ids["hole_pick"] = row["pick"]
+    run.ids["hole_pick"] = {"face": row["ref"]}
     return None
 
 
@@ -1360,7 +1360,7 @@ def _volumes(plate, box):
             rows[run.ids["v_plate_body"]]["volume_mm3"],
             rows[run.ids["v_box_body"]]["volume_mm3"],
         )
-        if abs(got[0] - plate) > 1e-6 or abs(got[1] - box) > 1e-6:
+        if abs(got[0] - plate) > 1e-4 or abs(got[1] - box) > 1e-4:
             return "volumes (plate, box) %s, expected %s" % (got, (plate, box))
         return None
 

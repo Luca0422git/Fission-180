@@ -95,7 +95,7 @@ def start():
         {
             "protocolVersion": "2025-11-25",
             "capabilities": {},
-            "clientInfo": {"name": "scenario", "version": "1"},
+            "clientInfo": {"name": "claude-code-scenario", "version": "1"},
         },
     )
     h.check("the MCP server answers initialize", "result" in init, init)

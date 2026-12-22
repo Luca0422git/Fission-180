@@ -46,6 +46,7 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 from fission180.ai import bridge_core, catalog, mcp_core, progress, tools_core  # noqa: E402,F401
+from fission180.ai.catalog import core_set  # noqa: E402
 
 TIMEOUT = 120.0  # seconds; one design step can take a while to compute
 # (wave 8, ai-speed) MCP progress notifications for a tools/call that asked for them (its
@@ -567,11 +568,12 @@ class Server:
         for them), or not answered when the AI app cancelled it meanwhile (MCP: a cancelled
         request gets no answer)."""
         params = message.get("params") if isinstance(message.get("params"), dict) else {}
+        name = mcp_core.called(params)[0]
         ident = message.get("id")
         active = {
             "id": ident,
             "call_id": "%s-%s" % (self.session, ident),
-            "name": params.get("name") if isinstance(params.get("name"), str) else "the call",
+            "name": name if isinstance(name, str) else "the call",
             "token": progress_token(message),
             "cancelled": False,
         }
@@ -734,6 +736,14 @@ def main(argv=None, stdin=None, stdout=None):
         action="store_true",
         help="headless: tools may replace files that exist",
     )
+    parser.add_argument(
+        "--tools",
+        choices=core_set.SETTINGS,
+        default=os.environ.get(core_set.ENVIRONMENT) or "auto",
+        help="which tools to list: all; core, the most used ones with find_tools and "
+        "call_tool for the others; auto (default): all for Claude's apps, which load tools on "
+        "demand, core for the others",
+    )
     raw = sys.argv[1:] if argv is None else argv
     if argv is None:
         for i, item in enumerate(sys.argv):  # under freecadcmd: what follows this file
@@ -741,6 +751,7 @@ def main(argv=None, stdin=None, stdout=None):
                 raw = sys.argv[i + 1 :]
                 break
     options = parser.parse_args(_arguments(raw))
+    mcp_core.set_tools(options.tools)
     if options.headless and (options.bridge or options.bridge_file):
         log("[Fission 180] MCP: --headless runs the tools here; it takes no bridge options")
         return 2
