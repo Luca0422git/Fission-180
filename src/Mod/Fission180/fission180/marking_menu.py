@@ -16,7 +16,7 @@ import math
 
 import FreeCADGui as Gui
 
-from . import neon_qss_panels, recent, registry, ribbon_config as cfg, right_click, taskui, theme
+from . import neon_qss_panels, pointer, recent, registry, ribbon_config as cfg, right_click, taskui, theme
 from . import ui_icon, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .ribbon_ui import build_menu, resolve, run
@@ -36,13 +36,19 @@ CONTEXT_ITEMS = []
 LEAVE_OUT = None
 
 
-_state = {"asked_at": None}
+_state = {"asked_at": None, "asked_spot": None}
 
 
 def asked_at():
     """Where the menu was opened (a point of the screen) while a row of its list runs, else
     None: a command about what is under the pointer means that spot, not the row's."""
     return _state["asked_at"]
+
+
+def asked_spot():
+    """What that spot was seen with (pointer.spot(): the headset's laser; None: the mouse). The
+    desktop's camera looks somewhere else in VR, and the row runs after the click is over."""
+    return _state["asked_spot"]
 
 
 class MarkingMenu(QtWidgets.QWidget):
@@ -57,6 +63,7 @@ class MarkingMenu(QtWidgets.QWidget):
         neon_qss_panels.style(self, STYLE, "marking")
         self.ensurePolished()
         self.asked_at = QtCore.QPoint(center)
+        self.asked_spot = pointer.spot()
         available = registry.available_commands()
         size = 2 * RADIUS + 200
         self.resize(size, size + 220)
@@ -170,13 +177,14 @@ class MarkingMenu(QtWidgets.QWidget):
         self.hide()
 
         def go():
-            _state["asked_at"] = self.asked_at  # (Select Other: what is under that spot)
+            # (Select Other: what is under that spot)
+            _state.update(asked_at=self.asked_at, asked_spot=self.asked_spot)
             try:
                 action.trigger()
             except Exception as exc:
                 warn("marking menu: %s" % exc)
             finally:
-                _state["asked_at"] = None
+                _state.update(asked_at=None, asked_spot=None)
             try:
                 self.close()
             except RuntimeError:
@@ -370,15 +378,18 @@ def screen_rect(menu):
 
 
 def fit_list(menu, mid):
-    """The list under the ring with every row to be seen: the menu is as high as it needs (it was
-    640 pixels whatever the list held, so a right click on a part never showed its last four
-    rows, Edit Feature among them). Where the main window has less room than that, the list is
-    as high as fits and scrolls."""
+    """The list under the ring with every row to be reached: the menu is as high as it needs (it
+    was 640 pixels whatever the list held, so a right click on a part never showed its last four
+    rows, Edit Feature among them). The ring stays where the click was: where the window has less
+    room under it, the list is as high as fits (as the 640 pixels at least) and scrolls."""
     listing = menu.list
     rows = listing.count()
     row_height = max(listing.sizeHintForRow(0), 24) if rows else 24
     top, height = mid.y() + RADIUS + 34, rows * row_height + 8
-    room = Gui.getMainWindow().height() - top - 4
+    main = Gui.getMainWindow()
+    bottom = main.frameGeometry().bottom() if menu.isWindow() else menu.parentWidget().height()
+    least = min(menu.height(), main.height()) - top - 4
+    room = max(bottom - menu.y() - top - 4, least)
     fits = height <= room
     if not fits:
         height = max(room, 3 * row_height + 8)

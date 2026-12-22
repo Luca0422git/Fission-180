@@ -111,13 +111,22 @@ def every_row_shown():
     menu = si.marking_menu()
     listing, unseen = menu.list, []
     screen = menu.screen().geometry()
+    bar = listing.verticalScrollBar()
+    if bar.maximum() > 0:  # (no room for all under the ring: a bar to be seen, and rows to scroll to)
+        h.check("A the longer list has its scroll bar", bar.isVisible())
+        if not bar.isVisible():
+            unseen.append("no scroll bar")
     for i in range(listing.count()):
+        listing.scrollToItem(listing.item(i))
         corner = listing.visualItemRect(listing.item(i)).bottomLeft()
         seen = listing.viewport().rect().contains(corner)
         seen = seen and menu.rect().contains(listing.viewport().mapTo(menu, corner))
         if not (seen and screen.contains(listing.viewport().mapToGlobal(corner))):
             unseen.append(listing.item(i).text())
     h.check("A every row of the list can be seen", listing.count() > 10 and not unseen, unseen)
+    ring = menu.pos() + QtCore.QPoint(menu.width() // 2, menu.width() // 2)
+    h.check("A the ring is round the spot that was clicked",
+            (ring - menu.asked_at).manhattanLength() <= 2, (ring, menu.asked_at))
 
 
 def escape(name):

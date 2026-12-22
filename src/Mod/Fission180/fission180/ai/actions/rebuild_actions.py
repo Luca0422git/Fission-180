@@ -103,6 +103,12 @@ def start_rebuild(ctx, args):
     rebuild = _rebuild()
     doc = ctx.need_doc()
     source = ctx.resolve(args["body"], "body or mesh body")
+    from ... import mesh
+
+    if mesh.is_mesh(source):  # (an earlier step of a mesh, say before its Repair: as it is now)
+        from .mesh_actions import mesh_body
+
+        source = mesh_body(ctx, source.Name)
 
     def work():
         return rebuild.start(doc, source, args.get("label"))
@@ -184,6 +190,16 @@ def _mesh_overview(ref):
         if not whole.isIdentity():
             m.transform(whole.toMatrix())
         points, facets = mesh.topology(m)
+        from ... import mesh_fit_core
+
+        if mesh_ai_core.is_scan(len(facets), mesh_fit_core.roughness(points, facets)):
+            # (its noise hides the faces from the quick look: those of its cleaned solid)
+            faces = rebuild.reference_shape(ref).Faces
+            flat = sum(1 for f in faces if f.Surface.TypeId == "Part::GeomPlane")
+            return {
+                "words": "A noisy scan, cleaned: %d flat and %d round faces."
+                % (flat, len(faces) - flat)
+            }
         return mesh_ai_core.overview(points, facets)
     except Exception as exc:
         from ... import warn

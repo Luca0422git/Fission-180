@@ -68,6 +68,9 @@ def a_nothing():
     Gui.runCommand("Fission180_ConvertMesh")
 
 
+a_nothing.timeout_s = 90  # (the whole conversion runs in it: 24 s with the machine busy)
+
+
 def b_made():
     h.wait_for(
         lambda: m.panel() is not None and m.panel().step is not None

@@ -30,8 +30,8 @@ LEFT_OUT_KINDS = re.compile(
 
 
 # What a phone or tablet leaves out (no FEM, no CAM in the APK; a DWG needs a PC program): every
-# Simulation and Manufacture command, and Export DWG. Drawings, video and the rest stay.
-PHONE_KINDS = re.compile(r"^Fission180_(Sim|Cam(?!era)|DrawingExportDWG$)")
+# Simulation and Manufacture command, Export DWG and Print (no printer). Drawings, video and the rest stay.
+PHONE_KINDS = re.compile(r"^Fission180_(Sim|Cam(?!era)|DrawingExportDWG$|DrawingPrint$)")
 
 
 def commands_in(items):
@@ -189,7 +189,7 @@ class PhoneTest(unittest.TestCase):
                      "Std_Undo", "Fission180_Fit", ""):
             self.assertFalse(self.phone.left_out_command(name), name)
 
-    def test_the_tabs_that_stay_lose_export_dwg_only(self):
+    def test_the_tabs_that_stay_lose_export_dwg_and_print_only(self):
         for tab in cfg.TABS:
             if self.phone.left_out_tab(tab["id"]):
                 continue
@@ -197,7 +197,7 @@ class PhoneTest(unittest.TestCase):
                 kept = flat_labels(self.phone.keep_items(group["items"], cfg.SEP))
                 whole = flat_labels(group["items"])
                 if group is cfg.DRAWING_EXPORT:
-                    self.assertEqual(kept, [label for label in whole if label != "Export DWG"])
+                    self.assertEqual(kept, [label for label in whole if label not in ("Export DWG", "Print")])
                 else:
                     self.assertEqual(kept, whole, (tab["id"], group["id"]))
         # INSPECT and SELECT are in the left-out tabs too: they stay whole
@@ -205,7 +205,8 @@ class PhoneTest(unittest.TestCase):
             self.assertEqual(self.phone.keep_items(group["items"], cfg.SEP), group["items"])
 
     def test_file_menu_and_browser_menus_stay(self):
-        self.assertEqual(self.phone.keep_items(cfg.FILE_MENU, cfg.SEP), cfg.FILE_MENU)
+        self.assertEqual(self.phone.keep_items(cfg.FILE_MENU, cfg.SEP),
+                         [e for e in cfg.FILE_MENU if e is cfg.SEP or e["label"] != "Print"])
         for kind, entries in browser_core.MENUS.items():
             self.assertEqual(self.phone.keep_menu(entries), list(entries), kind)
 
@@ -461,6 +462,7 @@ class CameraOnly(unittest.TestCase):
 
     def test_the_marking_menu_s_list(self):
         labels = [entry["label"] for entry in core.CAMERA.keep_items(cfg.MARKING_LIST, cfg.SEP) if entry is not cfg.SEP]
+        # (Select Other works in the headset too: vr_pointer's a_row)
         self.assertEqual(labels, ["Redo", "Fillet", "Measure", "Hide", "Show All", "Fit",
                                   "Find in Browser", "Select Other"])
 

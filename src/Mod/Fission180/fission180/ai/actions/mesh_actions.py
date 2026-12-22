@@ -15,6 +15,7 @@ refusal says why and what to call instead. Faces of a mesh are picked with
 mesh_ai_core.picked_facets and kept the way the dialogs keep a click: by the centres of the
 picked triangles (or their face groups)."""
 
+import math
 import time
 
 from .. import bridge_core
@@ -209,9 +210,12 @@ def inspect_mesh(ctx, args):
     if steps:
         data["mesh_steps"] = len(steps)
     points, facets = mesh.topology(m) if count <= core.BIG else (None, None)
-    if points is not None:
-        data["overview"] = core.overview(points, facets)
     rough = _roughness(points, facets)
+    if points is not None and core.is_scan(count, rough):
+        edges = sorted(math.dist(points[f[0]], points[f[1]]) for f in facets[:: max(1, len(facets) // 2000)])
+        data["overview"] = {"words": core.scan_words(data["size"], rough, edges[len(edges) // 2])}
+    elif points is not None:
+        data["overview"] = core.overview(points, facets)
     data["estimates"] = {
         "convert_prismatic_s": round(core.estimate_seconds(count, "prismatic", rough), 1),
         "convert_organic_s": round(core.estimate_seconds(count, "organic", rough), 1),
@@ -361,7 +365,7 @@ def convert_mesh(ctx, args):
     round_faces = sum(1 for k in kinds if k != "Part::GeomPlane")
     flat = sum(1 for a, k in zip(areas, kinds) if a >= 0.005 * total and k == "Part::GeomPlane")
     small = len(faces) - round_faces - flat
-    note = insert.free_form_note() if method == "prismatic" else ""
+    note = insert.convert_note() if method == "prismatic" else ""
     text = (
         "Done: %s. The solid body %r (id %r): %s faces from %s triangles (%s; %d big flat "
         "faces, %d round or smooth faces fitted, %d small flat facets of unfitted areas), "

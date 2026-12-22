@@ -33,13 +33,16 @@ def mitre_relief(radius=1.0, thickness=1.0, k_factor=0.44, size=4.0, n=2000):
     face through the sheet); along the wall, t into the sheet from its inside face, s = -g + R + t;
     the plate stops at s = 0. With L(u, top) the circle's chord at u below s = top:
 
-        area   = int_{u<0} L(u, 0) + 2 int_0^ba L(u, -g + R sin phi) + 2 int_{u>ba} L(u, -g + R)
-        volume = T int_{u<0} L(u, 0) + 2 int_0^ba int_R^{R+T} L(u, -g + r sin phi) r / (R + K T) dr
+        area   = P + 2 int_0^ba L(u, -g + R sin phi) + 2 int_{u>ba} L(u, -g + R)
+        volume = T P + 2 int_0^ba int_R^{R+T} L(u, -g + r sin phi) r / (R + K T) dr
                  + 2 int_{u>ba} int_0^T L(u, -g + R + t) dt          (du in each)
 
-    (the two flanges alike, the plate once). The inner integrals are worked exactly (piecewise
+    (the two flanges alike, the plate once). P is the plate's part: the bends end at s = -g, so
+    the plate's corner past those two ends holds no flange, and the relief takes all of it
+    (since 2026-12-22): a triangle with legs g, g^2 / 2 = 0.25 mm2. The circle alone takes
+    int_{u<0} L(u, 0) = 0.151043 of it and left a tooth of 0.098957, 0.19 mm wide at each bend. The inner integrals are worked exactly (piecewise
     quadratic: Simpson's rule between the kinks), the one along u with n midpoints.
-    For the 50 x 30 tray of 1 mm steel: 3.939395 mm2 and 6.519574 mm3 a corner."""
+    For the 50 x 30 tray of 1 mm steel: 4.038352 mm2 and 6.618531 mm3 a corner."""
     R, T = radius, thickness
     rn = R + k_factor * T
     ba = math.pi / 2 * rn
@@ -66,7 +69,9 @@ def mitre_relief(radius=1.0, thickness=1.0, k_factor=0.44, size=4.0, n=2000):
         step = (b - a) / n
         return sum(fn(a + (i + 0.5) * step) for i in range(n)) * step
 
-    plate = along(lambda u: across(u, 0.0, 0.0, 0.0, 1.0, False), c - rc, 0.0)
+    circle = along(lambda u: across(u, 0.0, 0.0, 0.0, 1.0, False), c - rc, 0.0)
+    plate = g * g / 2.0
+    assert circle < plate and (2.0 * c + g) / math.sqrt(2.0) > rc  # (the circle lies inside it)
     bend_flat = along(lambda u: across(u, -g + R * math.sin(u / rn), 0.0, 0.0, 1.0, False), 0.0, ba)
     wall_flat = along(lambda u: across(u, -g + R, 0.0, 0.0, 1.0, False), ba, c + rc)
     bend = along(lambda u: across(u, -g, math.sin(u / rn), R, R + T, True) / rn, 0.0, ba)
@@ -79,7 +84,8 @@ RELIEF_AREA, RELIEF_VOLUME = mitre_relief()
 # sheetmetal_edge_flange_tray): by hand 2893.718336 without its corners' reliefs (plate 1500 -
 # strips 2 x 60 + 2 x 100 + the four 2 x 2 corners counted twice = 1196; flanges 2 x 30 + 2 x 50
 # long at 11.356 per mm, each corner mitred), less the four Round 4 mm reliefs the rule cuts
-# since 2026-12-18 (4 x 6.519574 = 26.0783; measured 2867.640051, the golden's)
+# since 2026-12-18 (4 x 6.618531 = 26.4741; measured 2867.24421, the golden's; 2867.64005 while
+# they left teeth, until 2026-12-22: a design saved then keeps that, sheet_metal_tab_check)
 TRAY_VOLUME = 2893.718336 - 4 * RELIEF_VOLUME
 
 
@@ -280,7 +286,7 @@ def _tray_flat(d, run):
     # (D - 2 g) wide, D its side of the floor (46 or 26) less the mitres' g = sqrt(2) / 2 at
     # both ends, which reach R sin(phi) further at angle phi: (D - 2 g) ba + 2 R (R + K T);
     # its 11 straight (D - 2 g + 2 R) wide; less the four corner reliefs (mitre_relief):
-    # 3130.21943 - 4 x 3.93939 = 3114.46185
+    # 3130.21943 - 4 x 4.03835 = 3114.06602
     setback, ba = math.sqrt(2) / 2, math.pi / 2 * 1.44
     flat = 46 * 26 + sum(
         2 * ((side - 2 * setback) * ba + 2 * 1.44 + (side - 2 * setback + 2) * 11)

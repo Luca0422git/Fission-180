@@ -1112,6 +1112,11 @@ def _bend_lines(fmap, T):
 
 
 # -- flat pattern frame -------------------------------------------------------------------------
+def bends_text(count):
+    """"1 bend", "3 bends", "no bends"."""
+    return "%s bend%s" % (count or "no", "" if count == 1 else "s")
+
+
 def flat_frame(result):
     """A placement that lays the result on XY: the stationary face at z = 0 facing +Z, its
     longest straight edge along +X, the outline's lower-left corner at the origin."""

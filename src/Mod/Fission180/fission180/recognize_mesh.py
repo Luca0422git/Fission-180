@@ -224,8 +224,7 @@ def _facets_only(mesh, faceted, notes):
     )
     out["notes"].append(
         "No plan: the part is not prismatic along X, Y or Z once its round holes are closed, "
-        "and its solid has %d faces, most of them facets of round or free-form areas, which "
-        "Fission 180 does not fit to features." % len(faceted.Faces)
+        "and its solid has %d faces, most of them facets of areas no flat or round face fits." % len(faceted.Faces)
     )
     if shapes is not None:
         out["notes"].append("What it is made of: " + shapes["words"])

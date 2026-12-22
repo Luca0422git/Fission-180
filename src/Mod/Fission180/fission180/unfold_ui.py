@@ -17,6 +17,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, commands, log, sheetmetal, sheetmetal_flat, taskui, ui_icon_path, warn
+from . import sheetmetal_unfold as unfolder
 from .compat import QtWidgets
 from .unfold_panel import SheetPanel, bend_face, planar_face
 
@@ -173,7 +174,7 @@ class UnfoldPanel(SheetPanel):
             self.say("⚠ " + self.target.getStatusString())
         else:
             self.say("")
-            self.info.setText("%d bend(s) laid flat." % self.target.BendCount)
+            self.info.setText(unfolder.bends_text(self.target.BendCount) + " laid flat.")
 
     def ready(self):
         face = self.pick("face")
@@ -217,8 +218,11 @@ class RefoldPanel(taskui.Panel):
                 doc.recompute()
             unfold = self.target.Unfold
             label.setText(
-                "Folds the bends of %s back (%d bend(s)); cuts made while they were flat "
-                "follow them." % (unfold.Label if unfold else "?", getattr(unfold, "BendCount", 0))
+                "Folds the bends of %s back (%s); cuts made while they were flat follow them."
+                % (
+                    unfold.Label if unfold else "?",
+                    unfolder.bends_text(getattr(unfold, "BendCount", 0)),
+                )
             )
             self.show_status()
         except Exception as exc:
