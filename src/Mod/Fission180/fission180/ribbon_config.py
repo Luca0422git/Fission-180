@@ -899,6 +899,7 @@ MESH_MODIFY = group(
         ),
         item("Shell", "Fission180_MeshShell", "mesh_shell"),
         item("Smooth", ("Fission180_MeshSmooth", "Mesh_Smoothing"), "mesh_smooth"),
+        item("Move/Copy", "Fission180_MeshMove", "move"),
         item(
             "Scale Mesh",
             "Fission180_MeshScale",

@@ -1267,7 +1267,7 @@ class MovePanel(BodyPanel):
         if self.active == "objects":
             body = bodies.body_of(obj)
             if body is None:
-                _tell_mesh(obj)
+                _tell_mesh(obj, self)
             if body is None or self._is_copy_body(body):
                 return
             first = not self.options["bodies"]
@@ -2127,16 +2127,31 @@ def _ref_text(obj, sub):
     return "%s of %s" % (sub.rstrip("0123456789"), where)
 
 
-def _tell_mesh(obj):
-    """A click on a mesh body did nothing, without a word: say how a mesh body is moved."""
+def _tell_mesh(obj, panel=None):
+    """A click on a mesh body: with nothing picked yet its own Move/Copy (mesh_move_ui) takes
+    over; else it is said that the two kinds are moved apart."""
     try:
         from . import commands, mesh
 
-        if mesh.is_mesh(obj):
-            commands.tell(
-                "Move/Copy moves solid bodies. A mesh body moves in its Insert Mesh dialog: "
-                "double-click its Insert Mesh in the timeline and drag the arrows."
-            )
+        if not mesh.is_mesh(obj):
+            return
+        if panel is None or panel.editing or panel.options["bodies"]:
+            commands.tell("Move/Copy moves mesh bodies and solid bodies apart: click a solid body.")
+            return
+        name, doc_name = obj.Name, obj.Document.Name
+
+        def switch():
+            try:
+                if panel._closed:
+                    return
+                panel.reject()
+                Gui.Selection.clearSelection()
+                Gui.Selection.addSelection(doc_name, name)
+                QtCore.QTimer.singleShot(0, lambda: Gui.runCommand("Fission180_MeshMove"))
+            except Exception as exc:
+                warn("Move/Copy: %s" % exc)
+
+        QtCore.QTimer.singleShot(0, switch)
     except Exception as exc:
         warn("Move/Copy: %s" % exc)
 
@@ -2157,6 +2172,11 @@ class MoveCommand:
         try:
             if _in_sketch():
                 Gui.runCommand("Fission180_SketchMove")  # M in a sketch moves sketch curves
+                return
+            from .scale_ui import _mesh_selected
+
+            if _mesh_selected():
+                Gui.runCommand("Fission180_MeshMove")  # (a mesh body has a Move/Copy of its own)
                 return
             _start(panel_for_selection())
         except Exception as exc:

@@ -258,6 +258,26 @@ def fit_mesh_section():
     return tp.before_after(before, after)
 
 
+@tp.picture("mesh_move.png")
+def mesh_move():
+    import FreeCAD as App
+
+    tp.new_design("Scan")
+    turned = App.Placement(
+        App.Vector(6, 0, 8), App.Rotation(App.Vector(1, -0.4, 0.3), 28), App.Vector(20, 15, 6)
+    )
+    shape = part_shape()
+    shape.Placement = turned
+    body = mesh_body(triangles(shape))
+    ground = show_plane((20, 15, 0), (0, 0, 1), 60)
+    tp.camera()
+    before = tp.render()
+    step("MeshMove", body, MoveBy=turned.inverse())
+    after = tp.render()
+    del ground
+    return tp.before_after(before, after)
+
+
 # -- PREPARE -----------------------------------------------------------------------------------
 @tp.picture("mesh_create_face_group.png")
 def create_face_group():

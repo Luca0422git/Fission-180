@@ -518,6 +518,29 @@ SESSION = [
     },
     {"tool": "undo", "args": {}},
     {
+        "tool": "mesh_modify",
+        "args": {"kind": "move", "rotate": [30, 0, 20], "offset": [100, 50, 7]},
+        "contains": ["Its box is now"],
+    },
+    {
+        "tool": "mesh_modify",
+        "args": {
+            "kind": "move",
+            "faces": {"box": [-500, -500, -500, 500, 500, 500], "facing": {"normal": [0, 0.5, -0.866], "within": 45}},
+            "side": {"all": True, "facing": {"normal": [0.94, 0.34, 0], "within": 20}},
+            "center": True,
+        },
+        "contains": ["Its box is now (-10, -5, 0) to (10, 5, "],
+    },
+    {"tool": "undo", "args": {}},
+    {"tool": "undo", "args": {}},
+    {
+        "tool": "mesh_modify",
+        "args": {"kind": "move"},
+        "expect": "error",
+        "contains": ["move needs offset, rotate, faces, side, center or ground"],
+    },
+    {
         "tool": "mesh_section_sketch",
         "args": {"plane": "XY", "distance": 2, "name": "Block outline"},
         "contains": ["Block outline", "1 loop", "20 x 10 x 0 mm"],

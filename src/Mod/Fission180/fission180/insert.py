@@ -442,7 +442,7 @@ def where_it_is(obj):
         text += " " + size_hint(size).replace("choose another Unit Type", "import it with another unit")
     away = max(max(abs(a), abs(b)) for a, b in zip(lo, hi))
     if away > 10.0 * max(size):
-        text += " It sits far from the origin, about (%s): move_copy brings it back." % ", ".join(
+        text += " It sits far from the origin, about (%s): mesh_modify kind move with center: true brings it back." % ", ".join(
             "%.5g" % ((a + b) / 2.0) for a, b in zip(lo, hi)
         )
     return text

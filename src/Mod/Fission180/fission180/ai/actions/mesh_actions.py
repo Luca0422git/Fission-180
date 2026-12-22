@@ -673,6 +673,9 @@ def mesh_modify(ctx, args):
             "Groups": _groups_of(source, args),
         }
         step_kind = "MeshSmooth"
+    elif kind == "move":
+        values, more = _movement(source, args)
+        step_kind = "MeshMove"
     elif kind == "combine":
         tools = []
         for ident in args["tools"]:
@@ -720,6 +723,53 @@ def mesh_modify(ctx, args):
         raise UserError("Not done: unknown kind %s." % kind)
     step, seconds = _new_step(ctx, step_kind, source, values, pieces)
     return _step_answer(ctx, step, seconds, before, more)
+
+
+def _movement(source, args):
+    """(the values of a MeshMove step, words): the flat area on the ground, the side square,
+    the turn, over the origin, on the ground, the offset, in that order (mesh_move_ui.stand)."""
+    import FreeCAD as App
+
+    from ... import insert, mesh_orient_core
+
+    mesh = _mesh()
+    work = mesh.global_mesh(source)
+    pivot = work.BoundBox.Center
+    move = App.Placement()
+    words = []
+    for key, name in (("faces", "flat"), ("side", "side")):
+        if not args.get(key):
+            continue
+        which, points, facets, _groups = _picked(source, args[key])
+        place, normal, area = mesh_orient_core.flat_at(points, facets, which[0])
+        try:
+            move = mesh.stand(move, pivot, name, place, normal)
+        except mesh_orient_core.OrientError as exc:
+            raise UserError("Not done: %s" % exc)
+        words.append(
+            "%s: a flat area of about %s mm2." % ("Ground" if name == "flat" else "Side", _num(area, 4))
+        )
+    if args.get("rotate"):
+        turn = insert.placement_of((0, 0, 0), [float(a) for a in args["rotate"]]).Rotation
+        centre = move.multVec(pivot)
+        move = App.Placement(centre - turn.multVec(centre), turn).multiply(move)
+    work.transform(move.toMatrix())
+    box = work.BoundBox
+    by = App.Vector()
+    if args.get("center"):
+        by += App.Vector(-box.Center.x, -box.Center.y, 0)
+    if args.get("ground"):
+        by += App.Vector(0, 0, -box.ZMin)
+    if args.get("offset"):
+        by += App.Vector(*[float(v) for v in args["offset"]])
+    move = App.Placement(move.Base + by, move.Rotation)
+    box.move(by)
+    words.append(
+        "Its box is now (%s, %s, %s) to (%s, %s, %s)."
+        % tuple(_num(v) for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax))
+    )
+    values = {"MoveBy": move, "Pivot": pivot, "KeepBody": bool(args.get("keep_body", False))}
+    return values, " ".join(words)
 
 
 def _cut_plane(ctx, plane):

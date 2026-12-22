@@ -18,7 +18,7 @@ pick (MESH_FACES below), never by a triangle's number. Pure Python (the MCP serv
 """
 
 from . import registry
-from .kit import array, boolean, enum, integer, number, obj, positive, schema, string
+from .kit import array, boolean, enum, integer, number, numbers, obj, positive, schema, string
 from .registry import define, example
 
 # The MESH tab's own category, entered here so the shared lists stay untouched (rebuild_tools
@@ -335,6 +335,7 @@ MODIFY_KINDS = (
     "plane_cut",
     "shell",
     "smooth",
+    "move",
     "combine",
     "separate",
     "reverse_normal",
@@ -356,6 +357,7 @@ _MODIFY_KEYS = {
     "plane_cut": ("plane", "distance", "angle_x", "angle_y", "cut_type", "fill", "flip"),
     "shell": ("thickness",),
     "smooth": ("smoothness", "groups", "faces"),
+    "move": ("offset", "rotate", "faces", "side", "center", "ground", "keep_body"),
     "combine": ("tools", "operation", "keep_tools"),
     "separate": ("separate_type", "groups", "faces", "keep_body"),
     "reverse_normal": ("groups", "faces"),
@@ -391,6 +393,11 @@ def _extra_modify(args, problems):
     if kind == "separate" and args.get("separate_type") == "select_face_groups":
         if "groups" not in args and "faces" not in args:
             problems.append("separate select_face_groups needs groups (or faces in them)")
+    if kind == "move":
+        if not any(args.get(k) for k in ("offset", "rotate", "faces", "side", "center", "ground")):
+            problems.append("move needs offset, rotate, faces, side, center or ground")
+        if "side" in args:
+            problems += pick_problems(args["side"], "side")
     if "groups" in args and "faces" in args:
         problems.append("give groups or faces, not both")
     if kind == "direct_edit":
@@ -425,19 +432,19 @@ define(
     "mesh_modify",
     "Modify mesh",
     "mesh",
-    "MESH > MODIFY > Remesh, Reduce, Plane Cut, Shell, Smooth, Combine, Separate, Reverse "
+    "MESH > MODIFY > Remesh, Reduce, Plane Cut, Shell, Smooth, Move/Copy, Combine, Separate, Reverse "
     "Normal, Direct Edit, Erase and Fill, Delete Faces",
-    "Change a mesh body as a MODIFY dialog does (one undo and timeline step; the body keeps "
-    "its name). kind remesh (density 0..1); reduce (target tolerance mm | proportion % kept | "
+    "Change a mesh body as a MODIFY dialog does (one undo and timeline step). kind remesh (density 0..1); reduce (target tolerance mm | proportion % kept | "
     "face_count: before a slow convert); plane_cut (plane XY | XZ | YZ or a construction "
     "plane, moved distance mm, tilted angle_x / angle_y; trim removes the side its normal "
     "points to, XY +Z, XZ -Y, YZ +X, flip the other; split_body; split_faces; fill uniform "
     "| minimal | no_fill closes the cut or not); shell (thickness mm); "
-    "smooth (scans: it rounds a CAD part's edges); combine (tools; join | cut | intersect | "
-    "merge; exact at any size, touching or not; bodies must be closed); separate; "
+    "smooth (scans; rounds edges); move (a scan square: faces, a flat area, on the "
+    "ground, side to X or Y; rotate, center, ground, offset); combine (tools; join | cut | intersect | "
+    "merge; exact, touching or not; closed bodies); separate; "
     "reverse_normal; erase_and_fill / delete_faces (faces); direct_edit (edits: delete, "
     "erase_fill, group, reverse, move, smooth). groups / faces limit remesh, reduce, smooth, "
-    "reverse_normal, separate. Answers triangles, closed or not, time.",
+    "reverse_normal, separate. Answers triangles, closed, time.",
     schema(
         {
             "kind": enum(MODIFY_KINDS),
@@ -468,6 +475,11 @@ define(
             "flip": boolean("plane_cut: remove the other side", default=False),
             "thickness": positive("shell: wall thickness (mm)"),
             "smoothness": number("smooth: 0..1", minimum=0, maximum=1),
+            "offset": numbers(3, "move: [x, y, z] mm"),
+            "rotate": numbers(3, "move: degrees about X, then Y, then Z"),
+            "side": {"type": "object", "description": "move: a flat side to face X or Y (a face pick)"},
+            "center": boolean("move: its middle over the origin", default=False),
+            "ground": boolean("move: its lowest point on Z 0", default=False),
             "tools": array(string(), "combine: the other mesh bodies' ids", 1),
             "operation": enum(("join", "cut", "intersect", "merge"), "combine", default="join"),
             "keep_tools": boolean("combine: keep the tool bodies", default=False),
@@ -476,11 +488,11 @@ define(
                 "separate",
                 default="mesh_shells",
             ),
-            "keep_body": boolean("separate: keep the original body too", default=False),
+            "keep_body": boolean("separate / move: keep the original body too", default=False),
             "groups": array(
                 integer(minimum=0), "remesh / reduce / smooth / reverse_normal / separate: face groups", 1
             ),
-            "faces": _faces("the faces (erase_and_fill, delete_faces; or the groups they are in)"),
+            "faces": _faces("the faces (erase_and_fill, delete_faces, move; or the groups they are in)"),
             "edits": array(_EDIT, "direct_edit: the edits, in order", 1),
         },
         ["kind"],
@@ -493,6 +505,7 @@ define(
             "plane_cut": "Plane Cut",
             "shell": "Shell",
             "smooth": "Smooth",
+            "move": "Move",
             "combine": "Combine",
             "separate": "Separate",
             "reverse_normal": "Reverse Normal",
