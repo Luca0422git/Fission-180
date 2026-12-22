@@ -6,7 +6,7 @@ Fusion: UTILITIES > MAKE > 3D Print. Category: Import and export. Writes files. 
 
 ## What it does
 
-Fusion's 3D Print: the bodies as one mesh file for 3D printing. send_to file (default: save it at path, a full path or a folder, in unit) | slicer (the person's slicer: the one picked in Preferences > 3D Print, else the first found on this computer) | prusaslicer | bambustudio | orcaslicer | cura (that one, when installed); a slicer needs the window and the person is asked first. bodies: default every shown body and mesh body. format 3MF (names and unit kept) | STL | OBJ; refinement: how finely curved faces become triangles. Answers the file, the triangles, whether each body is watertight (open edges make a slicer complain) and what the file leaves out. About 10 s for a part of 1,500 faces, twice that at High. A file that exists is not replaced unless the person agrees. export writes other formats (STEP...).
+Fusion's 3D Print: the bodies as one mesh file for 3D printing. send_to file (default: save it at path, a full path or a folder, in unit) | slicer (the person's slicer: the one picked in Preferences > 3D Print, else the first found on this computer) | prusaslicer | bambustudio | orcaslicer | cura (that one, when installed); a slicer needs the window and the person is asked first. bodies: default every shown body and mesh body. format 3MF (names and unit kept) | STL | OBJ; refinement: how finely curved faces become triangles. one_file_per_body (send_to file): a file for each body, laid on z = 0. Answers the file, the triangles, whether each body is watertight (open edges make a slicer complain) and what the file leaves out. About 10 s for a part of 1,500 faces, twice that at High. A file that exists is not replaced unless the person agrees. export writes other formats (STEP...).
 
 ## Arguments
 
@@ -18,6 +18,7 @@ Fusion's 3D Print: the bodies as one mesh file for 3D printing. send_to file (de
 | `format` | `3MF` \| `STL (Binary)` \| `STL (ASCII)` \| `OBJ` |  | `"3MF"` |  | the file type |
 | `unit` | `Millimeter` \| `Centimeter` \| `Meter` \| `Inch` \| `Foot` |  | `"Millimeter"` |  | send_to file: the unit the file counts in |
 | `refinement` | `Low` \| `Medium` \| `High` |  | `"Medium"` |  | how fine the triangles are |
+| `one_file_per_body` | boolean |  |  |  | each on z = 0 |
 | `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer

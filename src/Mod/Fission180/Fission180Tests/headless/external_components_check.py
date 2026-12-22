@@ -534,6 +534,7 @@ def check_in_place_a_save_that_fails():
             half(doc)
             raise OSError("no space left on device")
 
+        here = None
         for name, save in (("half a file", half), ("no space left", full)):
             here = _edit(cart, comp) if not design_insert.in_place(comp) else here
             here["Box"].Length = 20
