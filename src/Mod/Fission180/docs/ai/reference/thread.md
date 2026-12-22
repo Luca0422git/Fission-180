@@ -7,7 +7,7 @@ It builds the design step(s) `thread` (the golden models' step language).
 
 ## What it does
 
-Put a thread on round faces (Fusion's Thread). faces: cylinder faces (a shaft or a hole). The size comes from the face unless designation (e.g. M6x1, 1/4-20 UNC) or size is given; standard iso | ansi; thread_class; direction right | left. modeled: true cuts the real ISO 68-1 groove (false: cosmetic, nothing changes in the solid). full_length, or length (mm) with offset (mm from the start) and from_end.
+Put a thread on round faces (Fusion's Thread). faces: cylinder faces (a shaft or a hole). The size comes from the face unless designation (e.g. M6x1, 1/4-20 UNC) or size is given; standard iso | ansi; thread_class; direction right | left. modeled: true cuts the real ISO 68-1 groove (false: cosmetic, nothing changes in the solid). full_length, or length (mm) with offset (mm from the start) and from_end. The answer gives the diameters cut. PRINTED threads need clearance: afterwards press_pull the thread's faces by -0.1 on bolt and nut both, or -0.2 on one of them (offset_face true; usual for a 0.4 mm nozzle: 0.1 to 0.2 a side). The rim can be chamfered after the thread.
 
 ## Arguments
 
@@ -68,6 +68,7 @@ Done: AI: Thread. Its id is 'Thread1'. Bodies now: Body1: 2177.66 mm3, 10 x 10 x
 
 ## See also
 
+- Recipe: [a jar with a screw lid (3D printed threads with clearance)](fission180://docs/recipes/jar-with-screw-lid.md)
 - Recipe: [threaded fastener (hex bolt M8 x 30)](fission180://docs/recipes/threaded-fastener.md)
 - Golden models built with its steps (read one with docs_read golden/<id>): `book_chamfer_after_modeled_thread`, `book_thread_cosmetic_on_side_plane`, `book_thread_dragged_before_chamfer`, `book_thread_face_offset`, `book_thread_m6_in_6mm_hole`, `book_thread_pipe_g14`, `book_thread_quarter_inch_before_chamfer`, `book_thread_stops_at_chamfer`, `book_thread_survives_deleted_chamfer`, `thread_edit_length`, `thread_hole_modeled`, `thread_second_after_modeled` and 5 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

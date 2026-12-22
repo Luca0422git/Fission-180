@@ -36,21 +36,26 @@ def layer():
 
 
 def slow_start():
-    """Sketch mode takes longer to start than text_ui's one look at it (50 ms): events go on
-    until a timer started after that one has fired."""
-    from fission180 import sketch_mode
+    """Sketch mode takes longer to start than text_ui's look at it (50 ms after it opened):
+    events go on until that look was made."""
+    from fission180 import sketch_mode, text_ui
 
-    real = sketch_mode.repark_keys
+    real, look = sketch_mode.repark_keys, text_ui._session_changed
+    looked = []
+
+    def looking():
+        looked.append(True)
+        look()
 
     def slowly():
         sketch_mode.repark_keys = real
-        fired = []
-        QtCore.QTimer.singleShot(120, lambda: fired.append(True))
-        while not fired:
+        while not looked:
             QtWidgets.QApplication.processEvents(QtCore.QEventLoop.WaitForMoreEvents)
+        text_ui._session_changed = look
         s["slow"] = True
         real()
 
+    text_ui._session_changed = looking
     sketch_mode.repark_keys = slowly
 
 

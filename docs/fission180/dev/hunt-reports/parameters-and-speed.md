@@ -6,7 +6,7 @@ Branch `parity/timeline`.
 
 1. **Needs a full build: the C++ patch below.** Compiled and compared since: `fast-timeline.md` has the patch
    file and the results.
-2. The boxes that still take only a number (list under "Not done").
+2. A sketch pattern's Quantity that follows a parameter (see "Not done").
 3. Text parameters: in an `if` (`Material = 'Steel'`), and the text of a sketch as a model parameter.
 
 ## Needs a full build: long timelines get slower with every step
@@ -103,14 +103,25 @@ model parameters, `Name = value`: worked, checked again (`docs/fission180/parity
 
 ## Not done, not confirmed
 
-- Boxes that still take only a number: the Pipe's Distance, the Start Point of a pattern on a path, a
-  sketch pattern's Quantity, the place of a radius point on a fillet, the isocurve's boxes, a text's
-  Character Spacing.
+- Boxes that still take only a number, on purpose: a sketch pattern's Quantity (its copies are plain sketch
+  curves: another quantity means drawing and tying them again) and the isocurve's boxes (a display, no step of
+  the design; whether Fusion takes parameters there: not found).
+- The Pipe's Distance and the text's Character Spacing are not listed in Change Parameters (their dialogs show
+  the formula).
 - `random()` is refused (every recompute would give another part). `1 micron` and the constant `E` are
   not known. `Width + N` reads N as millimetres.
 - A sketch text pasted into another design does not bring the parameters it names.
 - A parameter renamed in its source design is reported as gone by the Derive, which keeps its value.
 - Whether Fusion takes a text without quotes, and what it does with a text in an `if`: not found.
+
+## Added later the same day
+
+The Pipe's Distance, the Start Point of a Pattern on Path and a text's Character Spacing take a parameter or a
+formula (the fillet's radius point did already, from another branch). A Pipe Distance or Start Point that a
+parameter drives past its range fails the step with the reason; a Start Point below 0 used to mean "nearest the
+objects", a Distance over 1 the whole path, both without a word. New scenario: `params_share_boxes` (41 checks).
+Run with it: all golden models (725 pass, 2 expected failures, 1 error: `hardware_button_head_m4`, which plain
+`develop` 7c95e7df2f has too), 313 unit tests OK, 16 pipe, pattern, text and parameter scenarios passed.
 
 ## Tests run
 
@@ -140,3 +151,6 @@ After merging this branch run `tools/fission180/parity.py` and `make_ai_docs.py`
 - New functions in formulas: and, or, not, sign; log is now base 10 (ln is the natural one).
 - Parameter names may have accents.
 - Sketch texts follow a parameter that is renamed.
+- A parameter or formula works in the Pipe's Distance, Pattern on Path's Start Point and a text's Character Spacing.
+- A sketch whose face is gone goes on a newly picked face from any dialog.
+- Design Advice and the AI's design overview are much faster with many equal bodies or components.

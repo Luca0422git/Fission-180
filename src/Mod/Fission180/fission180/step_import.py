@@ -338,7 +338,15 @@ def read(path):
     return read_tree(path, notes), notes
 
 
-def import_file(
+def import_file(doc, path, *args, **options):
+    """_import_file, told that only steps are added meanwhile."""
+    from . import timeline_ops
+
+    with timeline_ops.adding(doc):
+        return _import_file(doc, path, *args, **options)
+
+
+def _import_file(
     doc, path, mode=core.OPEN, parent=None, label=None, reuse=True, tree=None, finish=True
 ):
     """Bring a STEP / IGES file into `doc` with its structure. mode OPEN: the file's top

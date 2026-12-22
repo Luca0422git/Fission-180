@@ -136,7 +136,8 @@ BRIEF = {
     "emboss": "Raise (emboss) or sink (deboss) a sketch's areas or text on faces, wrapped "
     "round curved ones.",
     "thread": "Thread on cylinder faces (a shaft or a hole). The size comes from the face "
-    "unless given. modeled: true cuts the real groove, false is cosmetic.",
+    "unless given. modeled: true cuts the real groove, false is cosmetic. To print it: then "
+    "press_pull its faces -0.1 to -0.2 (offset_face) for clearance.",
     "primitive": "Box, cylinder, sphere or torus in one call, on an origin plane, a flat face "
     "or a construction plane; offset starts it above that plane. box: x, y (first corner), length, width, height; cylinder / sphere: x, y (centre), "
     "diameter. A negative height goes below the plane.",

@@ -341,8 +341,7 @@ def counts(shape):
 
                 odd = {int(name[4:]) for name, _why in selectors.left_out(shape)}
                 seen = out["edges"] - len(odd | set(seam_edges.hidden(shape)))
-                # (a ball, a ring: only seams. A selector gives those then, never a point)
-                out["edges"] = seen if seen > 0 else out["edges"] - len(odd)
+                out["edges"] = max(0, seen)  # (0: a ball, a ring)
             except Exception:
                 pass
         return out
