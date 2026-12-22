@@ -1477,7 +1477,7 @@ def _in_design(obj):
 # bodies was told whole after every step (one screw put in: the enclosure, the lid and every
 # other screw again). "calls": how deep the call running now is (a call inside a batch).
 _TELLING = {"calls": 0, "seen": {}, "now": {}}
-AS_BEFORE = " as before."
+AS_BEFORE = " are as before."
 LISTED = 3  # so many bodies are all told when one of them changed
 
 
@@ -1554,7 +1554,9 @@ def summary(doc):
             parts.append("%s: %s" % (body.Label, text))
     _TELLING["now"][doc.Name] = now
     if same and same == len(found) == len(seen):  # (a sketch, a plane: the sizes told last still hold)
-        return ("The body is" if same == 1 else "The %d bodies are" % same) + AS_BEFORE
+        # (size and place: a pin turned about its own axis did move, and is told so elsewhere)
+        whose = "The body's size and place" if same == 1 else "The %d bodies' sizes and places" % same
+        return whose + AS_BEFORE
     if same and len(found) > LISTED:
         parts.append("%d other%s as before" % (same, "" if same == 1 else "s"))
     return ("Bodies now: " + "; ".join(parts) + ".") if parts else "No solid body yet."

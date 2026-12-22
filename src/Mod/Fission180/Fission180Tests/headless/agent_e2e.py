@@ -521,12 +521,11 @@ def hinge(agent):
         facts,
     )
     # where a moved part stands, in the design's coordinates
-    drill = {"component": "Leaf", "ground": True}
-    a.call("ground", drill)
+    a.call("ground", {"component": "Pin", "ground": True})
     text = text_of(a.call("drive_joint", {"joint": "Revolute 1", "angle": 0}))
-    told = text.partition("Pin: ")[2].partition(";")[0].partition(" from ")[2]
+    told = text.partition("Leaf: ")[2].partition(";")[0].partition(" from ")[2]
     rows = {b["label"]: b for b in json_of(a.call("inspect_design"))["bodies"]}
-    low = ", ".join("%.4g" % (round(v, 6) + 0.0) for v in rows["Pin"]["bbox_mm"]["min"])
+    low = ", ".join("%.4g" % (round(v, 6) + 0.0) for v in rows["Leaf"]["bbox_mm"]["min"])
     a.check("the answer has the place in the design", told.startswith("(%s)" % low), (text, low))
     slide = {"step": "Revolute 1", "set": {"limits": {"slide": {"max": 3}}}}
     text = text_of(a.call("edit_step", slide, expect_error=True))
@@ -574,12 +573,12 @@ def picks_and_places(agent):
     a.call("new_design", {"name": "Picks"})
     line = {"plane": "XZ", "name": "Rail", "geometry": [{"line": [0, 0, 0, 40]}]}
     a.call("create_sketch", line)
-    pick = {"preset": "PlaneAlongPath", "refs": [{"sketch": "Rail", "at": [0, 0]}], "fraction": 0.5}
+    pick = {"preset": "PlaneAlongPath", "refs": [{"sketch": "Rail", "at": [0, 20]}], "fraction": 0.5}
     a.call("construct_plane", dict(pick, name="Halfway"))
     a.call("create_sketch", {"plane": "Halfway", "name": "Disc", "geometry": [{"circle": [0, 0, 5]}]})
     text = text_of(a.call("extrude", {"profile": "Disc", "distance": 2, "name": "Slice"}))
     a.check("a plane half way along a sketched line", "x 2 mm from (-5, -5, " in text, text)
-    missing = dict(pick, refs=[{"sketch": "Rial", "at": [0, 0]}])
+    missing = dict(pick, refs=[{"sketch": "Rial", "at": [0, 20]}])
     text = text_of(a.call("construct_plane", missing, expect_error=True))
     a.check("a sketch that is not there: the nearest is named", "Rail" in text, text)
     a.call("new_component", {"label": "Arm"})
