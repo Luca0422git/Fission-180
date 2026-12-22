@@ -8,7 +8,7 @@ import math
 import FreeCAD as App
 
 from .. import bridge_core
-from ..executor import UserError
+from ..executor import UserError, json_result
 from . import action
 
 
@@ -295,6 +295,94 @@ def ground(ctx, args):
 
     ctx.change(work)
     return bridge_core.result("%s is %s." % (part.Label, "grounded" if on else "not grounded"))
+
+
+@action("move_to_component")
+def move_to_component(ctx, args):
+    from ... import components, joints, timeline_ops
+
+    doc = ctx.need_doc()
+    moving = []
+    for ident in args["targets"]:
+        obj = ctx.resolve(ident, "body or component")
+        if not components.is_component(obj):
+            obj = _body_of(obj) or obj
+        if not (components.is_component(obj) or components.is_body(obj)):
+            raise UserError("%s is not a body or component." % ident)
+        moving.append(obj)
+    target = None
+    if args.get("component"):
+        target = ctx.resolve(args["component"], "component")
+        if not components.is_component(target):
+            raise UserError("%s is not a component." % args["component"])
+    why = components.why_not_into(target, moving)
+    if why:
+        raise UserError(why)
+
+    def holding():
+        return {j.Name for j in joints.joints(doc) if not getattr(j, "Suppressed", False)}
+
+    before = holding()
+
+    def work():
+        moved = [o.Label for o in moving if components.place(o, target)]
+        if moved:
+            components.keep_root_origin(doc)
+        timeline_ops.recompute(doc)
+        return moved
+
+    moved = ctx.change(work)
+    where = target.Label if target is not None else "the design's top level"
+    if not moved:
+        return bridge_core.result("They are in %s already." % where)
+    text = "%s moved into %s." % (", ".join(moved), where)
+    off = [doc.getObject(n).Label for n in sorted(before - holding()) if doc.getObject(n)]
+    if off:
+        text += " Switched off, as both sides are in one component now: %s." % ", ".join(off)
+    return bridge_core.result(text)
+
+
+def _body_of(obj):
+    from ... import bodies
+
+    try:
+        return bodies.body_of(obj)
+    except Exception:
+        return None
+
+
+@action("find_bodies")
+def find_bodies(ctx, args):
+    import FreeCAD as App
+
+    from ... import components, selection_tools
+
+    doc = ctx.need_doc()
+    found = sorted(selection_tools.sizes(doc), key=lambda row: row[1])
+    if "min_size" in args or "max_size" in args:
+        high = args["max_size"] if "max_size" in args else float("inf")
+        low = args.get("min_size", 0.0)
+        if low > high:
+            raise UserError("min_size is above max_size.")
+        kept = {b.Name for b in selection_tools.between(found, low, high)}
+        found = [row for row in found if row[0].Name in kept]
+    if args.get("inside"):
+        a, b = App.Vector(*args["inside"][:3]), App.Vector(*args["inside"][3:])
+        size = [abs(v) for v in (b - a)]
+        box = selection_tools.Boundary("box", (a + b) / 2.0, size=size)
+        if box.is_empty():
+            raise UserError("inside is a box with no room in it: give two opposite corners.")
+        shapes = [(body, selection_tools.shape_of(body)) for body, _size in found]
+        kept = {b.Name for b in selection_tools.by_boundary(shapes, box)}
+        found = [row for row in found if row[0].Name in kept]
+    rows = []
+    for body, size in found:
+        home = components.container_of(body)
+        row = {"id": body.Name, "label": body.Label, "size_mm": round(size, 3)}
+        if home is not None:
+            row["component"] = home.Label
+        rows.append(row)
+    return json_result({"count": len(rows), "bodies": rows})
 
 
 # -- wave 8 (ai-design): the rest of ASSEMBLE --------------------------------------------------

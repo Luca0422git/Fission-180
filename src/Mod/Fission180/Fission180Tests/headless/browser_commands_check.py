@@ -714,6 +714,53 @@ def front_everywhere():
     App.closeDocument(doc.Name)
 
 
+def ai_find_and_move():
+    """The AI finds the small bodies of a design and puts them into a component."""
+    import json
+
+    from fission180 import components, joints
+
+    call = ai_caller()
+    doc = new_doc("AiMove")
+    box = part(doc, "Box")
+    box.Placement.Base = V(50, 0, 0)
+    block(doc, "Lid", box, size=(30, 30), height=5)
+    other = part(doc, "Pin")
+    pin = block(doc, "PinBody", other, size=(4, 4), height=8)
+    small = block(doc, "Screw", None, size=(3, 4), height=12)
+    block(doc, "Plate", None, at=(0, 60, 0), size=(80, 60), height=4)
+    doc.recompute()
+    doc.UndoMode = 1
+
+    def found(**args):
+        text, error = call("find_bodies", args)
+        return text if error else [r["label"] for r in json.loads(text[text.index("{") :])["bodies"]]
+
+    everything = found()
+    check("ai find: every body, smallest first", everything == ["PinBody", "Screw", "Lid", "Plate"], everything)
+    some = found(max_size=20)
+    check("ai find: the small ones", some == ["PinBody", "Screw"], some)
+    some = found(min_size=13, max_size=13)
+    check("ai find: of one size", some == ["Screw"], some)
+    some = found(inside=[45, -1, -1, 85, 35, 10])
+    check("ai find: inside a box, where it stands in the design", some == ["Lid"], some)
+    text, error = call("find_bodies", {"min_size": 5, "max_size": 2})
+    check("ai find: sizes the wrong way round are refused", error and "min_size" in text, text)
+
+    at = small.getGlobalPlacement().Base
+    undo = doc.UndoCount
+    text, error = call("move_to_component", {"targets": [small.Tip.Name, "Pin"], "component": "Box"})
+    inside = components.container_of(small) is box and components.container_of(other) is box
+    check("ai move: a body (by its step) and a component", not error and inside, text)
+    check("ai move: they stand where they stood", close(small.getGlobalPlacement().Base, at))
+    check("ai move: one undo step", doc.UndoCount == undo + 1, doc.UndoNames[:3])
+    text, error = call("move_to_component", {"targets": ["Box"], "component": "Pin"})
+    check("ai move: not into itself", error and "itself" in text, text)
+    text, error = call("move_to_component", {"targets": ["Pin"]})
+    check("ai move: to the top level", not error and components.container_of(other) is None, text)
+    App.closeDocument(doc.Name)
+
+
 def ai_caller():
     from fission180.ai import headless
 
@@ -726,7 +773,7 @@ def ai_caller():
     return call
 
 
-CASES = [cut_and_paste, redefine_plane, redefine_across, redefine_by_ai, selection_tools, save_copy, save_copy_joints, lock_joint, pin_component, sketch_labels, front_everywhere]
+CASES = [cut_and_paste, redefine_plane, redefine_across, redefine_by_ai, selection_tools, save_copy, save_copy_joints, lock_joint, pin_component, sketch_labels, front_everywhere, ai_find_and_move]
 
 
 def main(only=None):
