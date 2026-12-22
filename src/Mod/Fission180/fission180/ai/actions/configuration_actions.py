@@ -44,6 +44,7 @@ def _column(doc, table, text):
         lambda c: c["id"] == text,
         lambda c: c["name"] == text,
         lambda c: c["name"].lower() == text.lower(),
+        lambda c: c["name"].startswith("%s (" % text),  # ("d1" of "d1 (Extrude 1 Distance)")
         lambda c: c.get("target") == text,
     ):
         hits = [c for c in found if test(c)]

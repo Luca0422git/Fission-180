@@ -57,6 +57,11 @@ An inserted, exported or drawn configuration that is not active is made in a hid
 - **The table's window did not really close and FreeCAD then could not quit** (my own bug; G
   `configurations_table` J, failed before).
 
+- **A narrow window lost every ribbon icon.** With the eighth panel the names alone fill a 1000 px
+  window, and the ribbon took all icons off although each is narrower than its panel's name. Every
+  panel keeps one now where the icons fit (`ribbon_fit.py`; `test_ribbon_fit`, scenario
+  `ribbon_luca_linux`, both failed before).
+
 ## Closed already
 
 Nothing: the panel, the table and the commands were all missing.
@@ -71,7 +76,8 @@ Nothing: the panel, the table and the commands were all missing.
 - An eye, a material or a suppression changed outside the table belongs to the active configuration.
   Fusion's help says so for parameters; for the others it is my reading.
 - Switching an inserted component to a configuration without one of its bodies removes that body, and
-  its joints with it. Undo brings them back; switching back does not bring the joints back.
+  its joints with it. Undo brings them back; switching back should not bring the joints back (read
+  in the code, not tried).
 - The Export dialog of FILE still writes the active configuration only, as in Fusion.
 
 ## Not done, not confirmed
@@ -84,7 +90,25 @@ Nothing: the panel, the table and the commands were all missing.
 - Not tried: Windows, a real headset, a design with hundreds of steps (a switch recomputes it, and an
   export opens a copy and recomputes it once per configuration).
 
-@@TESTS@@
+## Tests run
+
+On the last code, unless it says otherwise:
+
+- `configurations check done 173`, none BAD.
+- Scenarios, the summary lines: `configurations_table: PASS (37 checks)`, `configurations_themes: PASS
+  (16 checks)`, `configurations_insert: PASS (15 checks)`, `configurations_out: PASS (27 checks)`.
+- Around it: exchange_get_latest, versions_link, exchange2_link, insert_reopen, sketch_on_linked_copy,
+  book_params_dialog, parameters_trial, misc_materials, replay_00_basics, book_drawings_exploded,
+  vr_app (439 checks), and after the ribbon fix ribbon_luca_linux, ribbon_customize, book_shell_ribbon:
+  all PASS. Earlier in the work: drawing_new, drawing2_views, drawing_reopen, drawing_update, vr_menus,
+  vr_panels: PASS.
+- `--only gui-base`: `all passed`. `--only golden`: `golden summary: {'pass': 720, 'xfail': 2}`.
+- `--only headless`: @@HEADLESS@@
+- Unit suite without FreeCAD: 7,053 tests, 6 not green, all because generated files are not committed
+  here (`test_ai_docs_contract` 5, `test_parity` 1: the checklist). With the two generators run they
+  passed; the generated files were then put back.
+- Not run: `tools/fission180/xr_check.sh` (the real VR module), the stress runs, the whole scenario list.
+
 ## Change list
 
 - New: CONFIGURE panel. One design can have several variants (configurations) in a table: sizes,
