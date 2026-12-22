@@ -1,0 +1,866 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The loft and surface options of the parity round of 2026-12-22, in real FreeCAD without a
+window (Fission180Tests/unit/test_loft_surface_parity_freecad.py runs it). Every size is worked
+out by hand or summed finely from the formula of the shape, never read from the code.
+
+Prints "loft surface parity OK|BAD <what>" and "loft surface parity done <n>".
+"""
+
+import math
+import os
+import re
+import tempfile
+
+import FreeCAD as App
+import Part
+
+V = App.Vector
+_checks = {"n": 0}
+
+
+def _print(ok, what):
+    _checks["n"] += 1
+    print("loft surface parity %s %s" % ("OK" if ok else "BAD", what), flush=True)
+
+
+def near(got, want, rel, what):
+    _print(abs(got - want) <= rel * abs(want), "%s (%.5f, %.5f)" % (what, got, want))
+
+
+def simpson(f, a, b, n=2000):
+    h = (b - a) / n
+    return h / 3 * sum((1 if i in (0, n) else 4 if i % 2 else 2) * f(a + i * h) for i in range(n + 1))
+
+
+class Design:
+    """A design built with the AI's steps, with the newest rules (as the dialogs build)."""
+
+    def __init__(self, name, rules=None):
+        from Fission180Tests.golden.builder import Builder
+        from fission180.ai.ops import step_rules
+
+        self.doc = App.newDocument(name)
+        self.builder = Builder(self.doc)
+        self.rules = rules or step_rules.RULES
+
+    def __call__(self, op, **step):
+        return self.builder.run(dict(step, op=op, rules=self.rules))
+
+    def refused(self, op, **step):
+        try:
+            self(op, **step)
+        except Exception as exc:
+            return str(exc)
+        return ""
+
+    def close(self):
+        App.closeDocument(self.doc.Name)
+
+
+def solid_of(step):
+    return step.Shape.Solids[0] if step.Shape.Solids else step.Shape
+
+
+def farthest(shape, points):
+    """The farthest any of the points lies from the skin of the shape."""
+    skin = Part.makeCompound(shape.Faces)
+    return max(skin.distToShape(Part.Vertex(p))[0] for p in points)
+
+
+# -- a barrel: circles of radius 10 at z 0 and 40, arc rails bulging to radius 15 ------------------
+R = 42.5  # through (10, 0), (15, 20), (10, 40): sag 5 on a half chord of 20
+HALF = math.degrees(math.asin(20.0 / R))
+
+
+def bulge(z):
+    return 15.0 - R + math.sqrt(R * R - (z - 20.0) ** 2)
+
+
+def barrel(d, rails=4):
+    d("sf_curves", id="a", plane="XY", curves=[{"circle": [0, 0, 10]}])
+    d("sf_curves", id="b", plane="XY", offset=40, curves=[{"circle": [0, 0, 10]}])
+    right = {"arc": [15.0 - R, 20, R, -HALF, HALF]}
+    left = {"arc": [R - 15.0, 20, R, 180 - HALF, 180 + HALF]}
+    d("sf_curves", id="rx", plane="XZ", curves=[right, left])
+    d("sf_curves", id="ry", plane="YZ", curves=[right, left])
+    spots = [("rx", 15), ("ry", 15), ("rx", -15), ("ry", -15)][:rails]
+    return [{"sketch": s, "at": [x, 20]} for s, x in spots]
+
+
+def bulge_points(rails):
+    ways = [(1, 0), (0, 1), (-1, 0), (0, -1)][:rails]
+    return [V(x * bulge(z), y * bulge(z), z) for x, y in ways for z in range(1, 40, 3)]
+
+
+def three_rails():
+    want = simpson(lambda z: math.pi * bulge(z) ** 2, 0, 40)
+    for count in (3, 4):
+        d = Design("Rails%d" % count)
+        rails = barrel(d, count)
+        step = d("sf_loft", id="l", profiles=[{"profile": "a"}, {"profile": "b"}], rails=rails)
+        s = solid_of(step)
+        _print(s.isValid() and len(s.Faces) == 3, "%d rails: a valid solid of 3 faces" % count)
+        near(s.Volume, want, 1e-5, "%d rails: the barrel's volume" % count)
+        off = farthest(s, bulge_points(count))
+        _print(off < 1e-3, "%d rails: they lie on it (%.6f mm off)" % (count, off))
+        d.close()
+    # a bulge on x only: every section an ellipse, half axes bulge(z) and 10
+    d = Design("RailsOval")
+    rails = barrel(d, 1)
+    d("sf_curves", id="st", plane="YZ", curves=[{"line": [10, 0, 10, 40]}, {"line": [-10, 0, -10, 40]}])
+    rails += [{"sketch": "st", "at": [10, 20]}, {"sketch": "st", "at": [-10, 20]}]
+    rails.append({"sketch": "rx", "at": [-15, 20]})
+    step = d("sf_loft", id="l", profiles=[{"profile": "a"}, {"profile": "b"}], rails=rails)
+    want = simpson(lambda z: math.pi * 10 * bulge(z), 0, 40)
+    near(solid_of(step).Volume, want, 1e-5, "4 rails: oval sections")
+    d.close()
+
+
+def rails_edit_and_reopen():
+    from fission180 import loft
+
+    d = Design("RailsKeep")
+    rails = barrel(d, 4)
+    step = d("sf_loft", id="l", profiles=[{"profile": "a"}, {"profile": "b"}], rails=rails)
+    volume = solid_of(step).Volume
+    path = os.path.join(tempfile.mkdtemp(), "rails.FCStd")
+    d.doc.saveAs(path)
+    d.close()
+    doc = App.openDocument(path)
+    step = [o for o in doc.Objects if loft.is_own(o)][0]
+    step.touch()
+    doc.recompute()
+    near(step.Shape.Volume, volume, 1e-9, "rails: the same after save, open and recompute")
+    profiles, rail_refs, _line, options = loft.read(step)
+    _print(len(profiles) == 2 and len(rail_refs) == 4, "rails: the step gives its picks back")
+    # one rail taken away again: 3 rails, the same barrel
+    step = loft.update(step, rail_refs=rail_refs[:3])
+    doc.recompute()
+    want = simpson(lambda z: math.pi * bulge(z) ** 2, 0, 40)
+    near(step.Shape.Volume, want, 1e-5, "rails: an edit to 3 rails")
+    step = loft.update(step, options={"start_condition": "direction", "end_condition": "direction"})
+    doc.recompute()
+    _print(step.Shape.isValid(), "rails: Direction at both ends with 3 rails is a valid solid")
+    off = farthest(step.Shape, bulge_points(3)[3:10])
+    _print(off < 1e-2, "rails: Direction leaves the rails in the middle (%.6f mm off)" % off)
+    slope = _slope_at(step.Shape, 0.01)
+    _print(abs(slope) < 0.02, "rails: Direction leaves the profile square to it (%.4f)" % slope)
+    App.closeDocument(doc.Name)
+
+
+def _slope_at(shape, z):
+    """How fast the radius of the shape grows with z, near z, at y = 0."""
+    radii = []
+    for h in (z, 2 * z):
+        cut = Part.makeLine(V(0, 0, h), V(60, 0, h)).common(shape)
+        radii.append(cut.BoundBox.XMax)
+    return (radii[1] - radii[0]) / z
+
+
+def rails_refused():
+    d = Design("RailsBad")
+    barrel(d, 4)
+    d("sf_curves", id="off", plane="YZ", curves=[{"line": [14, 0, 14, 40]}])
+    three = [{"sketch": "rx", "at": [15, 20]}, {"sketch": "rx", "at": [-15, 20]}]
+    why = d.refused(
+        "sf_loft", id="l", profiles=[{"profile": "a"}, {"profile": "b"}],
+        rails=three + [{"sketch": "off", "at": [14, 20]}],
+    )
+    _print("Rail 3 does not touch profile 1" in why, "rails: one that misses is named: " + why[:80])
+    left = [o for o in d.doc.Objects if getattr(o, "Fission180Type", "") == "Loft"]
+    _print(not left, "rails: a refused loft leaves nothing")
+    d.close()
+
+
+# -- rings: circles of radius 5 round a circle of radius 30 ----------------------------------------
+TORUS = 2 * math.pi**2 * 30 * 25
+
+
+def ring(d, r=5, hole=0):
+    names = []
+    for name, plane, x in (("p0", "XZ", 30), ("p1", "YZ", 30), ("p2", "XZ", -30), ("p3", "YZ", -30)):
+        circles = [{"circle": [x, 0, r]}] + ([{"circle": [x, 0, hole]}] if hole else [])
+        d("sf_curves", id=name, plane=plane, curves=circles)
+        names.append({"profile": name, "region": [x + (r + hole) / 2.0, 0]} if hole else {"profile": name})
+    return names
+
+
+def closed_with_guides():
+    from fission180 import loft
+
+    for count in (1, 2, 3, 4):
+        d = Design("Ring%d" % count)
+        profiles = ring(d)
+        d("sf_curves", id="mid", plane="XY", curves=[{"circle": [0, 0, 35]}, {"circle": [0, 0, 25]}])
+        d("sf_curves", id="up", plane="XY", offset=5, curves=[{"circle": [0, 0, 30]}])
+        d("sf_curves", id="down", plane="XY", offset=-5, curves=[{"circle": [0, 0, 30]}])
+        rails = [
+            {"sketch": "mid", "at": [35, 0]}, {"sketch": "up", "at": [30, 0]},
+            {"sketch": "mid", "at": [25, 0]}, {"sketch": "down", "at": [30, 0]},
+        ][:count]
+        s = solid_of(d("sf_loft", id="l", profiles=profiles, rails=rails, closed=True))
+        _print(s.isValid(), "closed, %d rails: valid" % count)
+        near(s.Volume, TORUS, 2e-5, "closed, %d rails: a torus" % count)
+        points = []
+        for k in range(12):
+            a = 0.2 + k * math.pi / 6
+            for radius, z in ((35, 0), (30, 5), (25, 0), (30, -5))[:count]:
+                points.append(V(radius * math.cos(a), radius * math.sin(a), z))
+        off = farthest(s, points)
+        _print(off < 1e-3, "closed, %d rails: they lie on it (%.6f mm off)" % (count, off))
+        d.close()
+    d = Design("RingLine")
+    profiles = ring(d)
+    d("sf_curves", id="line", plane="XY", curves=[{"circle": [0, 0, 30]}])
+    s = solid_of(d("sf_loft", id="l", profiles=profiles, centerline="line", closed=True))
+    near(s.Volume, TORUS, 2e-5, "closed along a centerline: a torus")
+    _print(s.isValid(), "closed along a centerline: valid")
+    d.close()
+    d = Design("RingTube")
+    profiles = ring(d, 5, 3)
+    d("sf_curves", id="line", plane="XY", curves=[{"circle": [0, 0, 30]}])
+    s = solid_of(d("sf_loft", id="l", profiles=profiles, centerline="line", closed=True))
+    near(s.Volume, 2 * math.pi**2 * 30 * (25 - 9), 3e-5, "closed along a centerline: a hollow ring")
+    d.close()
+    d = Design("RingOpenLine")
+    profiles = ring(d)
+    d("sf_curves", id="line", plane="XY", curves=[{"arc": [0, 0, 30, 0, 270]}])
+    why = d.refused("sf_loft", id="l", profiles=profiles, centerline="line", closed=True)
+    _print("centerline is open" in why, "closed: an open centerline is refused: " + why[:90])
+    why = d.refused(
+        "sf_loft", id="l", profiles=profiles, closed=True, rails=[{"sketch": "line", "at": [0, 30]}]
+    )
+    _print("Rail 1" in why, "closed: an open rail is refused: " + why[:90])
+    d.close()
+
+
+def _crease(shape):
+    """The corner (degrees) the ring's outside turns at the first profile (angle 0)."""
+    step = 1e-3
+    radii = {}
+    for k in (-2, -1, 1, 2):
+        a = k * step
+        out = V(math.cos(a), math.sin(a), 0)
+        radii[k] = max(v.Point.Length for v in Part.makeLine(out * 30, out * 45).common(shape).Vertexes)
+    before, after = (radii[-1] - radii[-2]) / step, (radii[2] - radii[1]) / step
+    return math.degrees(math.atan(before / 35.0) - math.atan(after / 35.0))
+
+
+def closed_is_smooth():
+    from fission180 import loft
+
+    d = Design("Close")
+    step = d("sf_loft", id="l", profiles=ring(d), closed=True)
+    got = _crease(solid_of(step))
+    _print(abs(got) < 0.1, "closed: no corner at the first profile (%.4f degrees)" % got)
+    _print(solid_of(step).isValid() and loft.is_own(step), "closed: valid, Fission 180's own step")
+    d.close()
+    d = Design("CloseOld", rules=8)  # a design from before: it keeps the shape it had
+    step = d("sf_loft", id="l", profiles=ring(d), closed=True)
+    old = _crease(solid_of(step))
+    volume = solid_of(step).Volume
+    _print(abs(old) > 5, "closed, made before: its corner stays (%.2f degrees)" % old)
+    _print(loft.read(step)[3]["smooth_close"] is False, "closed, made before: known as such")
+    step = loft.update(step, options={"merge": False})
+    d.doc.recompute()
+    near(step.Shape.Volume, volume, 1e-9, "closed, made before: an edit keeps its shape")
+    d.close()
+
+
+# -- start points -------------------------------------------------------------------------------------
+SQUARE = {"polyline": [[10, 10], [-10, 10], [-10, -10], [10, -10], [10, 10]]}
+
+
+def squares(d):
+    d("sf_curves", id="a", plane="XY", curves=[SQUARE])
+    d("sf_curves", id="b", plane="XY", offset=40, curves=[SQUARE])
+    return [{"profile": "a"}, {"profile": "b"}]
+
+
+# Corner k of the lower square to corner k + 1 of the upper one: the section at share t of the
+# height is the square turned and shrunk to 400 ((1 - t)^2 + t^2) mm2; summed over 40 mm:
+TWISTED = 40 * 400 * 2.0 / 3.0
+
+
+def start_points():
+    from fission180 import loft
+
+    d = Design("Start")
+    profiles = squares(d)
+    s = solid_of(d("sf_loft", id="l", profiles=profiles, start_points=[[10, 10], [10, 10]]))
+    near(s.Volume, 16000, 1e-9, "start points on the same corner: a straight prism")
+    d.close()
+    d = Design("StartTurn")
+    profiles = squares(d)
+    step = d("sf_loft", id="l", profiles=profiles, start_points=[[10, 10], [-10, 10]])
+    s = solid_of(step)
+    near(s.Volume, TWISTED, 1e-6, "start points a corner apart: a quarter twist")
+    _print(s.isValid() and len(s.Faces) == 6, "start points: valid, 4 sides and 2 ends")
+    got = loft.read(step)[3]["start_points"]
+    _print(got is not None and len(got) == 2, "start points: the step gives them back (%s)" % got)
+    # the sketch below made bigger: the start stays on its corner
+    path = os.path.join(tempfile.mkdtemp(), "start.FCStd")
+    d.doc.saveAs(path)
+    d.close()
+    doc = App.openDocument(path)
+    step = [o for o in doc.Objects if loft.is_own(o)][0]
+    step.touch()
+    doc.recompute()
+    near(step.Shape.Volume, TWISTED, 1e-6, "start points: the same after save, open, recompute")
+    step = loft.update(step, options={"start_points": None})
+    doc.recompute()
+    near(step.Shape.Volume, 16000, 1e-9, "start points: taken away again, a prism")
+    App.closeDocument(doc.Name)
+    # half way along a side
+    d = Design("StartHalf")
+    profiles = squares(d)
+    step = d("sf_loft", id="l", profiles=profiles, start_points=[[10, 0], [0, 10]])
+    near(solid_of(step).Volume, TWISTED, 1e-6, "start points on the middles of two sides: the same twist")
+    d.close()
+    # with a centerline (straight): still the quarter twist
+    d = Design("StartLine")
+    profiles = squares(d)
+    d("sf_curves", id="c", plane="XZ", curves=[{"line": [0, 0, 0, 40]}])
+    step = d("sf_loft", id="l", profiles=profiles, centerline="c", start_points=[[10, 10], [-10, 10]])
+    near(solid_of(step).Volume, TWISTED, 1e-5, "start points with a centerline")
+    d.close()
+
+
+def start_follows_the_sketch():
+    from fission180 import loft
+
+    d = Design("StartEdit")
+    d("sf_curves", id="a", plane="XY", curves=[SQUARE])
+    d("sf_curves", id="b", plane="XY", offset=40, curves=[SQUARE])
+    step = d("sf_loft", id="l", profiles=[{"profile": "a"}, {"profile": "b"}],
+             start_points=[[10, 10], [-10, 10]])
+    for name in ("a", "b"):
+        sketch = d.builder.objects[name]
+        geo = []
+        for g in sketch.Geometry:
+            g = g.copy()
+            geo.append(Part.LineSegment(g.StartPoint * 2.0, g.EndPoint * 2.0))
+        sketch.deleteAllGeometry()
+        sketch.addGeometry(geo, False)
+    d.doc.recompute()
+    step = [o for o in d.doc.Objects if loft.is_own(o)][0]
+    near(step.Shape.Volume, 4 * TWISTED, 1e-6, "start points: both sketches twice as big, the same corners")
+    d.close()
+
+
+# -- the surface loft --------------------------------------------------------------------------------
+def surface_lofts():
+    d = Design("SurfaceRails")
+    rails = barrel(d, 4)
+    step = d("sf_surface", id="l", kind="loft",
+             refs=[{"sketch": "a", "at": [10, 0]}, {"sketch": "b", "at": [10, 0]}], refs2=rails)
+    want = simpson(
+        lambda z: 2 * math.pi * bulge(z) * math.sqrt(1 + ((z - 20) ** 2) / (R * R - (z - 20) ** 2)), 0, 40
+    )
+    near(step.Shape.Area, want, 1e-4, "surface loft, 4 rails: the barrel's side")
+    _print(step.Shape.isValid() and not step.Shape.Solids, "surface loft, 4 rails: a valid surface")
+    d.close()
+    d = Design("SurfaceRing")
+    ring(d)
+    d("sf_curves", id="line", plane="XY", curves=[{"circle": [0, 0, 30]}])
+    refs = [{"sketch": n, "at": [x, 0]} for n, x in (("p0", 35), ("p1", 35), ("p2", -35), ("p3", -35))]
+    step = d("sf_surface", id="l", kind="loft", refs=refs, refs3=[{"sketch": "line", "at": [30, 0]}],
+             options={"guide": "centerline", "closed": True})
+    near(step.Shape.Area, 4 * math.pi**2 * 30 * 5, 1e-4, "surface loft, closed along a line: a torus")
+    d.close()
+    d = Design("SurfaceStart")
+    squares(d)
+    refs = [{"sketch": n, "at": [10, 0], "chain": True} for n in ("a", "b")]
+    step = d("sf_surface", id="l", kind="loft", refs=refs,
+             options={"start_points": [[10, 10, 0], [-10, 10, 40]]})
+    solid = Part.makeSolid(Part.makeShell(
+        step.Shape.Faces + [Part.Face(Part.Wire(Part.sortEdges(d.builder.objects[n].Shape.copy().Edges)[0]))
+                            for n in ("a", "b")]))
+    near(abs(solid.Volume), TWISTED, 1e-5, "surface loft, start points: the quarter twist")
+    twisted = step.Shape.Area
+    step = d("sf_surface_edit", target="l", set={"start_points": [[10, 10, 0], [10, 10, 40]]})
+    near(step.Shape.Area, 4 * 20 * 40, 1e-9, "surface loft, start points edited: straight sides")
+    step = d("sf_surface_edit", target="l", set={"start_points": [[10, 10, 0], [-10, 10, 40]]})
+    near(step.Shape.Area, twisted, 1e-9, "surface loft, start points edited back")
+    d.close()
+
+
+# -- Patch: Tangency Weight -------------------------------------------------------------------------
+def dome(weight, r=10.0, slope=1.0):
+    """The volume under the patch on a round rim of radius r whose wall leans in with `slope`:
+    at x = the share of the radius its slope is slope * c x / sqrt(1 + (c^2 - 1) x^2), c = 2 w."""
+    c = 2.0 * weight
+
+    def tilt(x):
+        return slope * c * x / math.sqrt(1 + (c * c - 1) * x * x)
+
+    # volume = the sum over x of pi (r x)^2 * (how much height is lost at x) = pi r^3 int x^2 tilt
+    return math.pi * r**3 * simpson(lambda x: x * x * tilt(x), 0, 1, 4000)
+
+
+def cone_wall(d):
+    """A cone's side from radius 15 at z 0 to radius 10 at z 5 (45 degrees), a surface."""
+    d("sf_curves", id="s", plane="XZ", curves=[{"line": [15, 0, 10, 5]}])
+    return d("sf_surface", id="w", kind="revolve", refs=[{"sketch": "s", "at": [12.5, 2.5]}],
+             refs2=[{"axis": "Z"}], options={"type": "full", "angle": 360})
+
+
+def rim(shape, z):
+    return [
+        "Edge%d" % (i + 1)
+        for i, e in enumerate(shape.Edges)
+        if all(abs(p.z - z) < 1e-6 for p in e.discretize(5))
+    ]
+
+
+def patch_weight():
+    from fission180 import bodies, surface
+    from fission180 import surface_geom as geom
+
+    frustum = math.pi * 5 / 3.0 * (225 + 150 + 100)
+    disc = Part.Face(Part.Wire(Part.makeCircle(15)))
+    d = Design("Weight")
+    wall = cone_wall(d)
+    refs = {"refs": [(wall, n) for n in rim(wall.Shape, 5)]}
+    step = None
+    for weight in (0.5, 0.25, 0.1, 1.0, 2.0):
+        options = {"continuity": "tangent", "weight": weight}
+        step = surface.build("patch", refs, options, step)
+        d.doc.recompute()
+        _print(step.Shape.isValid() and "Invalid" not in step.State, "weight %g: valid" % weight)
+        solid, _open = geom.stitch([step.Shape, wall.Shape, disc], 0.01)
+        _print(len(solid.Solids) == 1 and solid.isValid(), "weight %g: Stitch closes it" % weight)
+        if weight > 0.1:  # (OpenCASCADE measures the sharp turn at 0.1 0.3 % wrong; heights below)
+            near(solid.Volume, frustum + dome(weight), 5e-5, "weight %g: the dome's volume" % weight)
+        c = 2 * weight
+        worst = 0.0
+        for x in (0.0, 0.3, 0.6, 0.9, 0.95, 0.98, 0.995):
+            line = Part.makeLine(V(10 * x, 0, 4.9), V(10 * x, 0, 40))
+            top = max(v.Z for v in line.section(step.Shape).Vertexes)
+            want = 5 + 10 * simpson(lambda y: c * y / math.sqrt(1 + (c * c - 1) * y * y), x, 1, 400)
+            worst = max(worst, abs(top - want))
+        _print(worst < 1e-3, "weight %g: its height all the way (%.6f mm off)" % (weight, worst))
+    # saved, opened, a parameter in the box
+    step.setExpression("Weight", "0.5 * 2")
+    path = os.path.join(tempfile.mkdtemp(), "weight.FCStd")
+    d.doc.recompute()
+    d.doc.saveAs(path)
+    d.close()
+    doc = App.openDocument(path)
+    step = [o for o in doc.Objects if surface.kind_of(o) == "patch"][0]
+    step.touch()
+    doc.recompute()
+    top = max(v.Z for v in Part.makeLine(V(0, 0, 0), V(0, 0, 40)).section(step.Shape).Vertexes)
+    near(top, 5 + 10 * 2 / 3.0, 1e-4, "weight: a formula, after save and open")
+    # a design from before: its greyed weight did nothing, and still does
+    step.setExpression("Weight", None)
+    meta = bodies.load_meta(step, surface.META)
+    options = dict(meta["options"])
+    options.pop("weighted")
+    bodies.save_meta(step, surface.META, dict(meta, options=options))
+    step.Weight = 1.5
+    step.touch()
+    doc.recompute()
+    top = max(v.Z for v in Part.makeLine(V(0, 0, 0), V(0, 0, 40)).section(step.Shape).Vertexes)
+    near(top, 10, 1e-4, "weight: a patch from before keeps its shape")
+    App.closeDocument(doc.Name)
+
+
+def patch_weight_per_edge():
+    from fission180 import surface
+
+    # four walls leaning in 30 degrees round a 20 x 20 opening
+    d = Design("WeightEdges")
+    out = 10 + 5 * math.sqrt(3)
+    d("sf_curves", id="lo", plane="XY", curves=[{"polyline": [[out, out], [-out, out], [-out, -out], [out, -out], [out, out]]}])
+    d("sf_curves", id="hi", plane="XY", offset=5, curves=[SQUARE])
+    wall = d("sf_surface", id="w", kind="loft",
+             refs=[{"sketch": "lo", "at": [out, 0]}, {"sketch": "hi", "at": [10, 0]}])
+    names = rim(wall.Shape, 5)
+    refs = {"refs": [(wall, n) for n in names]}
+    base = {"continuity": "tangent", "group_edges": False, "edge_continuity": ["tangent"] * 4}
+
+    def height(step, x, y):
+        return max(v.Z for v in Part.makeLine(V(x, y, 0), V(x, y, 40)).section(step.Shape).Vertexes)
+
+    step = surface.build("patch", refs, dict(base, edge_weight=[0.5] * 4))
+    d.doc.recompute()
+    even = {p: height(step, *p) for p in ((6, 0), (-6, 0), (0, 6), (0, -6), (0, 0))}
+    k = [i for i, n in enumerate(names) if wall.Shape.getElement(n).CenterOfMass.x > 9][0]
+    weights = [0.5] * 4
+    weights[k] = 2.0
+    step = surface.build("patch", refs, dict(base, edge_weight=weights), step)
+    d.doc.recompute()
+    got = {p: height(step, *p) for p in even}
+    rise = {p: got[p] - even[p] for p in even}
+    _print(step.Shape.isValid(), "weight per edge: valid")
+    _print(rise[(6, 0)] > 3 * max(abs(rise[(-6, 0)]), 1e-3) and rise[(6, 0)] > 0.05,
+           "weight per edge: fuller beside the edge with weight 2 (%.3f), not across (%.3f)"
+           % (rise[(6, 0)], rise[(-6, 0)]))
+    near(rise[(0, 6)], rise[(0, -6)], 1e-2, "weight per edge: the same on the two sides beside")
+    _kind, _refs, options = surface.read(step)
+    _print(options["edge_weight"] == weights, "weight per edge: read back")
+    d.close()
+
+
+def patch_weight_refused():
+    from fission180 import surface
+    from fission180 import surface_core as core
+
+    d = Design("WeightBad")
+    wall = cone_wall(d)
+    refs = {"refs": [(wall, n) for n in rim(wall.Shape, 5)]}
+    for weight in (0, 0.05, 2.5, -1):
+        why = ""
+        try:
+            surface.build("patch", refs, {"continuity": "tangent", "weight": weight})
+        except core.SurfaceError as exc:
+            why = str(exc)
+        _print("0.1 to 2.0" in why, "weight %g is refused: %s" % (weight, why))
+    d.close()
+
+
+# -- Extrude: a taper from a slanted or curved start ------------------------------------------------
+def on_plane(point, normal):
+    return ("plane", V(*point), V(*normal))
+
+
+def _angles(shape, n=V(0, 0, 1)):
+    """The angles (degrees) of the shape's faces to the direction n, at 5 x 5 places on each."""
+    found = []
+    for face in shape.Faces:
+        u0, u1, v0, v1 = face.ParameterRange
+        for i in range(5):
+            for j in range(5):
+                u, v = u0 + (u1 - u0) * (0.1 + 0.2 * i), v0 + (v1 - v0) * (0.1 + 0.2 * j)
+                if face.isPartOfDomain(u, v):
+                    found.append(math.degrees(math.asin(min(1.0, abs(face.normalAt(u, v).dot(n))))))
+    return found
+
+
+def _tapered(edges, start, **options):
+    from fission180 import surface_core as core
+    from fission180 import surface_geom as geom
+
+    o = dict({"start": "object", "distance": 10.0, "taper": 20.0}, **options)
+    return geom.extrude_curves(edges, V(0, 0, 1), core.with_defaults("extrude", o), start=start)
+
+
+def taper_from_slanted_start():
+    t = math.tan(math.radians(20))
+    line = Part.LineSegment(V(0, 0, 0), V(20, 0, 0)).toShape()
+    # a line along x, a start sloping across it (z = 5 + y / 2): the start stays level along the
+    # line, at z 5; the wall leans to the left (+y) and ends on z = 15 + y / 2:
+    got = _tapered([line], on_plane((0, 0, 5), (0, -0.5, 1)))
+    rise = 10.0 / (1 - t / 2)  # z - 5 = 10 + y / 2 with y = (z - 5) t
+    near(got.Area, 20 * rise / math.cos(math.radians(20)), 1e-9, "taper, start sloping across a line")
+    _print(abs(got.BoundBox.YMax - rise * t) < 1e-6 and len(got.Faces) == 1, "taper: it leans to the left")
+    # a start sloping along the line, z = 5 + x / 2: the wall holds the slanted line
+    # and stands at 20 degrees to z; its ends run along the wall's steepest lines
+    got = _tapered([line], on_plane((0, 0, 5), (-0.5, 0, 1)))
+    angles = _angles(got)
+    _print(max(abs(a - 20) for a in angles) < 1e-6, "taper, start sloping along a line: 20 degrees")
+    points = [v.Point for v in got.Vertexes]
+    ends = sorted(abs(p.z - 5 - p.x / 2) for p in points)
+    _print(max(abs(e) for e in ends[:2]) < 1e-9 and max(abs(e - 10) for e in ends[2:]) < 1e-9,
+           "taper: from the start plane to 10 above it (%s)" % ends)
+    # a square on a sloping start: four flat walls that meet in four corner edges
+    square = Part.makePolygon([V(10, 10, 0), V(-10, 10, 0), V(-10, -10, 0), V(10, -10, 0), V(10, 10, 0)])
+    for taper, what in ((15.0, "out"), (-15.0, "in")):
+        got = _tapered(square.Edges, on_plane((0, 0, 5), (-0.3, 0, 1)), taper=taper)
+        angles = _angles(got)
+        _print(got.isValid() and len(got.Faces) == 4, "taper %s: four walls" % what)
+        _print(max(abs(a - 15) for a in angles) < 1e-6, "taper %s: 15 degrees all round" % what)
+        rims = Part.sortEdges([e for e in got.Edges if len(got.ancestorsOfType(e, Part.Face)) == 1])
+        _print(len(rims) == 2 and all(Part.Wire(r).isClosed() for r in rims),
+               "taper %s: two closed rims" % what)
+        solid = _capped(got, rims)
+        near(solid.Volume, _leaning_prism(15.0 if taper > 0 else -15.0), 1e-6, "taper %s: the volume" % what)
+        solid = None
+    # both ways, a taper each
+    got = _tapered([line], on_plane((0, 0, 5), (0, -0.5, 1)), direction="two_sides", distance2=4.0,
+                   taper2=10.0)
+    _print(len(got.Faces) == 2 and got.isValid(), "taper, Two Sides: two walls")
+    angles = sorted(_angles(got))
+    _print(abs(angles[0] - 10) < 1e-6 and abs(angles[-1] - 20) < 1e-6, "taper, Two Sides: 10 and 20")
+
+
+def _capped(shell, rims):
+    faces = list(shell.Faces) + [Part.Face(Part.Wire(r)) for r in rims]
+    made = Part.makeCompound(faces)
+    made.sewShape(1e-6)
+    solid = Part.makeSolid(made.Shells[0])
+    if solid.Volume < 0:
+        solid.reverse()
+    return solid
+
+
+def _leaning_prism(taper):
+    """The 20 x 20 square's walls from z = 5 + 0.3 x to 10 above it, summed over x and y: every
+    wall is a plane through its slanted (or level) start line at `taper` to z."""
+    s = math.sin(math.radians(taper))
+    planes = []  # (point, outward normal)
+    level = [(V(10, 0, 8), V(1, 0, 0), V(0, 1, 0)), (V(-10, 0, 2), V(-1, 0, 0), V(0, 1, 0))]
+    slope = V(1, 0, 0.3)
+    slope.normalize()
+    level += [(V(0, 10, 5), V(0, 1, 0), slope), (V(0, -10, 5), V(0, -1, 0), slope)]
+    for point, out, along in level:
+        up = V(0, 0, 1) - along * along.z
+        m = out * math.sqrt(1 - (s / up.Length) ** 2) - up * (s / up.Length**2)
+        planes.append((point, m))
+    # the body between the four planes, over z = 5 + 0.3 x and under 10 above it: a box cut
+    box = Part.makeBox(80, 80, 80, V(-40, -40, -30))
+    for point, m in planes + [(V(0, 0, 5), V(0.3, 0, -1)), (V(0, 0, 15), V(-0.3, 0, 1))]:
+        beyond = Part.makeBox(600, 600, 300, V(-300, -300, 0))
+        beyond.Placement = App.Placement(point, App.Rotation(V(0, 0, 1), m))
+        box = box.cut(beyond)
+    return box.Volume
+
+
+def taper_from_curved_start():
+    # a line along the axis of a cylinder of radius 30 lying on y: the start is level, at z 30
+    # above the axis; the wall leans 20 degrees and ends on the cylinder moved up by 10
+    tube = Part.makeCylinder(30, 80, V(0, -40, -30), V(0, 1, 0))
+    side = [f for f in tube.Faces if f.Surface.TypeId == "Part::GeomCylinder"][0]
+    line = Part.LineSegment(V(0, -10, 5), V(0, 10, 5)).toShape()
+    got = _tapered([line], ("shape", side))
+    a = math.radians(20)
+    # the ray from (0, 0) (z over the start) at the angle a meets the circle of radius 30 about (0, -20)
+    far = -20 * math.cos(a) + math.sqrt((20 * math.cos(a)) ** 2 + 500)
+    near(got.Area, 20 * far, 1e-6, "taper, a line along a cylinder")
+    # a line across it: every place of the wall leans 20 degrees
+    line = Part.LineSegment(V(-10, 0, 5), V(10, 0, 5)).toShape()
+    got = _tapered([line], ("shape", side))
+    angles = _angles(got)
+    _print(max(abs(x - 20) for x in angles) < 0.02, "taper, a line across a cylinder: 20 degrees (%.4f .. %.4f)" % (min(angles), max(angles)))
+    # a circle on it, out and in: one smooth wall
+    circle = Part.makeCircle(8, V(0, 0, 5))
+    for taper in (12.0, -12.0):
+        got = _tapered([circle], ("shape", side), taper=taper)
+        angles = _angles(got)
+        _print(got.isValid() and max(abs(x - 12) for x in angles) < 0.05,
+               "taper %g, a circle on a cylinder: 12 degrees (%.4f .. %.4f)" % (taper, min(angles), max(angles)))
+        rims = Part.sortEdges([e for e in got.Edges if len(got.ancestorsOfType(e, Part.Face)) == 1 and not e.isSeam(got.Faces[0])])
+        _print(len(rims) == 2, "taper %g, a circle: two rims" % taper)
+    # a rectangle on it: walls that meet at corners, two flat and two bent
+    box = Part.makePolygon([V(8, 6, 5), V(-8, 6, 5), V(-8, -6, 5), V(8, -6, 5), V(8, 6, 5)])
+    for taper in (10.0, -10.0):
+        got = _tapered(box.Edges, ("shape", side), taper=taper)
+        loose = [e for e in got.Edges if len(got.ancestorsOfType(e, Part.Face)) == 1]
+        rims = Part.sortEdges(loose)
+        _print(got.isValid() and len(rims) == 2 and all(Part.Wire(r).isClosed() for r in rims),
+               "taper %g, a rectangle on a cylinder: two closed rims (%d)" % (taper, len(rims)))
+        angles = _angles(got)
+        _print(max(abs(x - 10) for x in angles) < 0.05, "taper %g, a rectangle: 10 degrees (%.4f .. %.4f)" % (taper, min(angles), max(angles)))
+
+
+def taper_refused():
+    for what, taper, distance in (("in too far", -60.0, 30.0), ("too steep", 80.0, 5.0)):
+        square = Part.makePolygon([V(10, 10, 0), V(-10, 10, 0), V(-10, -10, 0), V(10, -10, 0), V(10, 10, 0)])
+        why = ""
+        try:
+            _tapered(square.Edges, on_plane((0, 0, 5), (-0.5, 0, 1)), taper=taper, distance=distance)
+        except Exception as exc:
+            why = str(exc)
+        _print("smaller angle" in why, "taper %s: refused (%s)" % (what, why[:70]))
+
+
+# -- Extrude, All: the bodies follow the timeline ---------------------------------------------------
+def all_follows():
+    from fission180 import bodies, surface, timeline_ops
+
+    d = Design("All")
+    d("sf_curves", id="s", plane="XY", curves=[{"line": [0, 0, 30, 0]}])
+    d("sf_primitive", id="box1", kind="box", center=[0, 0], length=20, width=20, height=20, operation="new_body")
+    step = d("sf_surface", id="w", kind="extrude", refs=[{"sketch": "s", "at": [15, 0]}], options={"extent": "all"})
+    near(step.Shape.Area, 30 * 20, 1e-9, "All: up to the box, 20 high (no bodies given: the visible ones)")
+    # a body made after it in the timeline does not count (Fusion works from left to right)
+    d("sf_primitive", id="box2", kind="box", center=[60, 0], length=10, width=10, height=50, operation="new_body")
+    d.doc.recompute()
+    near(step.Shape.Area, 30 * 20, 1e-9, "All: a body after it in the timeline does not count")
+    # dragged before it, it does
+    order = timeline_ops.step_order(d.doc)
+    body2 = bodies.body_of(d.builder.objects["box2"])
+    _print(order.index(body2.Tip.Name) > order.index(step.Name), "All: the second box stands after it")
+    timeline_ops.move(d.doc, step.Name, len(order))
+    d.doc.recompute()
+    near(step.Shape.Area, 30 * 50, 1e-9, "All: with the body before it in the timeline: 50 high")
+    # a body put in before it, with the history marker rolled back
+    d("roll", before="w")
+    d("sf_primitive", id="box3", kind="box", center=[90, 0], length=5, width=5, height=70, operation="new_body")
+    d("roll", end=True)
+    timeline_ops.recompute(d.doc)
+    near(step.Shape.Area, 30 * 70, 1e-9, "All: a body put in before it, rolled back: 70 high")
+    path = os.path.join(tempfile.mkdtemp(), "all.FCStd")
+    d.doc.saveAs(path)
+    d.close()
+    doc = App.openDocument(path)
+    step = [o for o in doc.Objects if surface.kind_of(o) == "extrude"][0]
+    step.touch()
+    doc.recompute()
+    near(step.Shape.Area, 30 * 70, 1e-9, "All: the same after save and open")
+    App.closeDocument(doc.Name)
+
+
+def new_body_beside_a_surface():
+    """A New Body made while a surface body is the one worked in leaves the surface alone (it
+    became the surface body's next step: 0 surfaces left)."""
+    from fission180 import bodies, surface
+
+    circle = {"circle": [50, 0, 5]}
+
+    def box(d):
+        d("sf_primitive", id="b", kind="box", center=[60, 0], length=10, width=10, height=5, operation="new_body")
+        return 500.0
+
+    def sketches(d):
+        d("sf_curves", id="p", plane="XY", curves=[circle])
+        d("sf_curves", id="q", plane="XY", offset=20, curves=[circle])
+        d("sf_curves", id="c", plane="XZ", curves=[{"line": [50, 0, 50, 20]}])
+
+    def extrude(d):
+        sketches(d)
+        d("extrude", id="e", profile="p", distance=20, operation="new_body")
+        return math.pi * 500
+
+    def loft(d):
+        sketches(d)
+        d("sf_loft", id="e", profiles=[{"profile": "p"}, {"profile": "q"}])
+        return math.pi * 500
+
+    def sweep(d):
+        sketches(d)
+        d("sf_sweep", id="e", profile="p", path="c")
+        return math.pi * 500
+
+    for case in (box, extrude, loft, sweep):
+        d = Design("Beside")
+        d("sf_curves", id="s", plane="XY", curves=[{"line": [0, 0, 30, 0]}])
+        step = d("sf_surface", id="w", kind="extrude", refs=[{"sketch": "s", "at": [15, 0]}], options={"distance": 10})
+        want = case(d)
+        d.doc.recompute()
+        surfaces = surface.surface_bodies(d.doc)
+        solids = bodies.solid_bodies(d.doc)
+        _print(len(surfaces) == 1 and abs(surfaces[0].Shape.Area - 300) < 1e-6,
+               "%s beside a surface body: the surface is still there" % case.__name__)
+        _print(len(solids) == 1 and abs(solids[0].Shape.Volume - want) < 1e-3 * want,
+               "%s beside a surface body: a body of its own" % case.__name__)
+        _print(bodies.body_of(step) not in solids, "%s: not in the surface's body" % case.__name__)
+        d.close()
+
+
+def lofts_in_a_moved_body():
+    from fission180 import loft
+
+    # the body (and the sketches in it) turned and moved: the loft goes with it
+    d = Design("Moved")
+    rails = barrel(d, 4)
+    step = d("sf_loft", id="l", profiles=[{"profile": "a"}, {"profile": "b"}], rails=rails)
+    body = loft.owner_body(step)
+    body.Placement = App.Placement(V(100, -50, 7), App.Rotation(V(1, 1, 0), 40))
+    step.touch()
+    d.doc.recompute()
+    want = simpson(lambda z: math.pi * bulge(z) ** 2, 0, 40)
+    near(step.Shape.Volume, want, 1e-5, "moved body: 4 rails, the same barrel")
+    points = [body.Placement.multVec(p) for p in bulge_points(4)]
+    off = farthest(body.Shape, points)
+    _print(off < 1e-3, "moved body: the rails moved with it lie on it (%.6f mm off)" % off)
+    d.close()
+    d = Design("MovedStart")
+    step = d("sf_loft", id="l", profiles=squares(d), start_points=[[10, 10], [-10, 10]])
+    loft.owner_body(step).Placement = App.Placement(V(5, 6, 7), App.Rotation(V(0, 1, 1), 70))
+    step.touch()
+    d.doc.recompute()
+    near(step.Shape.Volume, TWISTED, 1e-6, "moved body: the start points hold")
+    d.close()
+
+
+def lofts_that_cut():
+    # the barrel cut out of a block 40 x 40 x 40
+    d = Design("CutBarrel")
+    d("sf_curves", id="bs", plane="XY",
+      curves=[{"polyline": [[20, 20], [-20, 20], [-20, -20], [20, -20], [20, 20]]}])
+    d("extrude", id="box", profile="bs", distance=40)
+    rails = barrel(d, 4)
+    step = d("sf_loft", id="l", profiles=[{"profile": "a"}, {"profile": "b"}], rails=rails, operation="cut")
+    want = 64000 - simpson(lambda z: math.pi * bulge(z) ** 2, 0, 40)
+    near(step.Shape.Volume, want, 1e-5, "Cut with 4 rails: the block less the barrel")
+    _print(step.Shape.isValid() and len(step.Shape.Solids) == 1, "Cut with 4 rails: valid")
+    d.close()
+
+
+def the_ai_uses_them():
+    """The AI's own tools (headless host): start points, four rails, a patch with a weight."""
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost()
+
+    def call(tool, **args):
+        answer = headless.call(tool, args, host)
+        return answer["text"], bool(answer["is_error"])
+
+    def sketch(offset):
+        text, error = call(
+            "create_sketch", plane="XY", offset=offset, geometry=[{"rect": [-10, -10, 10, 10]}]
+        )
+        found = re.search(r"id is '([^']+)'", text)
+        if error or not found:
+            raise RuntimeError(text)
+        call("rename", target=found.group(1), name="Square at %d" % offset)
+        return {"profile": found.group(1)}
+
+    call("new_design", name="AiLoft")
+    profiles = [sketch(0), sketch(40)]
+    text, error = call("loft", profiles=profiles, start_points=[[10, 10], [-10, 10]])
+    _print(not error, "AI: a loft with start points (%s)" % text[:90].replace("\n", " "))
+    solids = [o for o in App.ActiveDocument.Objects if getattr(o, "Fission180Type", "") == "Loft"]
+    near(solids[0].Shape.Volume if solids else 0, TWISTED, 1e-6, "AI: the quarter twist")
+    for _k in range(3):  # (it asks for names first)
+        text, error = call("loft", profiles=profiles, start_points=[[10, 10], None, None])
+        asked = re.search(r"Call rename for .*?id ([\w ]+?)\)", text)
+        if not asked:
+            break
+        call("rename", target=asked.group(1), name="Twisted block %d" % _k)
+    _print(error and "start_points" in text, "AI: three start points for two profiles: %s" % text[:120])
+
+
+CASES = (
+    the_ai_uses_them,
+    lofts_in_a_moved_body,
+    lofts_that_cut,
+    new_body_beside_a_surface,
+    taper_from_slanted_start,
+    taper_from_curved_start,
+    taper_refused,
+    all_follows,
+    patch_weight,
+    patch_weight_per_edge,
+    patch_weight_refused,
+    three_rails,
+    rails_edit_and_reopen,
+    rails_refused,
+    closed_with_guides,
+    closed_is_smooth,
+    start_points,
+    start_follows_the_sketch,
+    surface_lofts,
+)
+
+
+def main():
+    wanted = os.environ.get("CASES", "").split()
+    for case in CASES:
+        if wanted and case.__name__ not in wanted:
+            continue
+        try:
+            case()
+        except Exception as exc:
+            import traceback
+
+            print(traceback.format_exc()[-1500:], flush=True)
+            _print(False, "%s raised %s" % (case.__name__, exc))
+    print("loft surface parity done %d" % _checks["n"], flush=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -1383,6 +1383,20 @@ SKETCH = [
         "contains": ["no kept curve"],
     },
     {
+        "tool": "sketch_in_space",
+        "args": {
+            "sketch": "$k5",
+            "constraints": [{"kind": "parallel", "items": ["l99", "Z"]}],
+        },
+        "expect": "error",
+        "contains": ["there is no 3D point or curve 'l99'"],
+    },
+    {
+        "tool": "sketch_in_space",
+        "args": {"sketch": "$k5", "curves": [{"line": [[50, 50, 1], [50, 50, 21], [65, 50, 21]]}]},
+        "contains": ["2 curve(s) drawn", "left to move"],
+    },
+    {
         "tool": "create_curve_sketch",
         "save": "auto",
         "args": {

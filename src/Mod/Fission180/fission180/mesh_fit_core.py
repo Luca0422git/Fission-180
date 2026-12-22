@@ -527,38 +527,50 @@ class Mesh:
         self.diag = float(np.linalg.norm(self.P.max(axis=0) - self.P.min(axis=0))) if len(
             self.P
         ) else 0.0
-        self.edge_facets = convert.core.edge_facets([tuple(f) for f in self.F.tolist()])
+        self._edge_facets = None
         self.atom = (
             atoms
             if atoms is not None
             else convert.planar_regions(self.P.tolist(), self.F.tolist(), tolerance)
         )
-        members = {}
-        for i, r in enumerate(self.atom):
-            members.setdefault(r, []).append(i)
-        self.atoms = [np.array(m, int) for _r, m in sorted(members.items())]
-        renumber = {r: k for k, (r, _m) in enumerate(sorted(members.items()))}
-        self.atom = np.array([renumber[r] for r in self.atom], int)
-        self.atom_points = [np.unique(self.F[m].ravel()) for m in self.atoms]
-        self.atom_area = np.array([self.area[m].sum() for m in self.atoms])
+        self.atom = np.unique(np.asarray(self.atom, int), return_inverse=True)[1].reshape(-1)
+        count = int(self.atom.max()) + 1 if len(self.atom) else 0
+        order = np.argsort(self.atom, kind="stable")
+        self.atoms = _parts(order, self.atom[order], count)
+        # (each atom's points once, in order; asked atom by atom: 20 s for a million)
+        both = np.unique(np.repeat(self.atom, 3) * max(len(self.P), 1) + self.F.reshape(-1))
+        self.atom_points = _parts(both % max(len(self.P), 1), both // max(len(self.P), 1), count)
+        self.atom_area = np.bincount(self.atom, self.area, count)
+        for k in np.flatnonzero(np.bincount(self.atom, minlength=count) > 7).tolist():
+            self.atom_area[k] = self.area[self.atoms[k]].sum()
         # atom neighbours: {atom: {neighbour: smallest angle (degrees) across their edges}}
         self.neighbours = [dict() for _ in self.atoms]
+        f, g, _u, _v = convert.core.facet_pairs(self.F, len(self.P))
         self.facet_neighbours = [[] for _ in range(len(self.F))]
-        for owners in self.edge_facets.values():
-            if len(owners) != 2:
-                continue
-            f, g = owners
-            self.facet_neighbours[f].append(g)
-            self.facet_neighbours[g].append(f)
-            ra, rb = self.atom[f], self.atom[g]
-            if ra == rb:
-                continue
-            cosang = float(np.clip(self.normal[f] @ self.normal[g], -1.0, 1.0))
-            angle = math.degrees(math.acos(cosang))
+        for x, y in zip(f.tolist(), g.tolist()):
+            self.facet_neighbours[x].append(y)
+            self.facet_neighbours[y].append(x)
+        apart = self.atom[f] != self.atom[g]
+        f, g = f[apart], g[apart]
+        cosine = np.clip((self.normal[f] * self.normal[g]).sum(axis=1), -1.0, 1.0)
+        angles = [math.degrees(math.acos(c)) for c in cosine.tolist()]
+        for ra, rb, angle in zip(self.atom[f].tolist(), self.atom[g].tolist(), angles):
             for x, y in ((ra, rb), (rb, ra)):
                 old = self.neighbours[x].get(y)
                 if old is None or angle < old:
                     self.neighbours[x][y] = angle
+
+    @property
+    def edge_facets(self):
+        if self._edge_facets is None:
+            self._edge_facets = convert.core.edge_facets([tuple(f) for f in self.F.tolist()])
+        return self._edge_facets
+
+
+def _parts(values, owner, count):
+    """[values of owner 0, of owner 1, ...] (`owner` in order)."""
+    ends = np.cumsum(np.bincount(owner, minlength=count))
+    return np.split(values, ends[:-1]) if count else []
 
 
 def noise(mesh):
@@ -1337,7 +1349,26 @@ def _final(grower, reg):
         rms = float(np.sqrt(np.mean(model.distance(X) ** 2)))
         if rms > (EXACT_FIT if grower.organic else TRUE_FIT) * grower.tol:
             return None
+    if model.kind == "plane" and not grower.organic:
+        own = _own_plane(grower, atoms)
+        if own is not None:
+            return {"model": own[0], "sense": own[1], "kind": "plane", "own": True}
     return {"model": model, "sense": sense, "kind": model.kind}
+
+
+def _own_plane(grower, atoms):
+    """(plane, sense) of a flat region's flat face, when one atom (triangles exactly in one
+    plane) is most of the region, else None. The first strips of a round beside it lie within the tolerance
+    too: with their points in the fit a 60 mm plate came out 59.9977 long (2026-12-22)."""
+    if len(atoms) < 2:
+        return None
+    areas = [float(grower.m.area[np.asarray(grower.m.atoms[a])].sum()) for a in atoms]
+    k = int(np.argmax(areas))
+    if areas[k] < 0.8 * sum(areas):
+        return None
+    X, N, _C, facets = grower._data([atoms[k]])
+    own = fit_plane(X, N)
+    return own, grower._sense(own, facets)
 
 
 # -- tidying the models ----------------------------------------------------------------------
@@ -1397,7 +1428,8 @@ def tidy(mesh, region, models, tol):
         info = models[r]
         model = info["model"]
         X, _facets = _region_points(mesh, region, r)
-        new = _with_axis(model, direction, X)
+        # (a flat face with strips of a round beside it is turned about its own middle)
+        new = _with_axis(model, direction, X[:0] if info.get("own") else X)
         if new is not None and _ring_ok(new) and np.abs(new.distance(X)).max() <= max(
             tol, float(np.abs(model.distance(X)).max()) * 1.5
         ):

@@ -210,15 +210,19 @@ def decode_paths(text):
 
 
 def move_target(paths, folder):
-    """The designs of `paths` a drop onto the folder card `folder` moves there: designs and
-    STEP / IGES files not in it already (a folder never moves into itself)."""
+    """What of `paths` a drop onto the folder card `folder` moves there: designs and STEP /
+    IGES files not in it already, and whole folders (a folder never moves into itself, nor
+    where one of its name is)."""
     found = []
     for path in paths:
         if not path or not folder:
             continue
         if store.same_path(os.path.dirname(os.path.abspath(path)), folder):
             continue
-        if store.is_design(path) or store.is_cad_file(path):
+        if os.path.isdir(path):
+            if not folder_refusal(path, folder):
+                found.append(path)
+        elif store.is_design(path) or store.is_cad_file(path):
             found.append(path)
     return found
 

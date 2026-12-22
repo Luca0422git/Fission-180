@@ -52,7 +52,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Refold. Its id is 'Refold1'. Bodies now: Body1: 2283.31 mm3, 60 x 20 x 30 mm.
+Done: AI: Refold. Its id is 'Refold1'. Bodies now: Body1: 2283.31 mm3, 60 x 20 x 30 mm from (0, 0, 0).
 ```
 
 ## More argument examples

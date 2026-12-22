@@ -13,10 +13,11 @@ Create or change a user parameter (Fission 180's Change Parameters). value is a 
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `name` (required) | string |  |  |  | letters, digits and _ |
-| `value` (required) | number or string |  |  |  |  |
+| `name` | string |  |  |  | letters, digits and _ |
+| `value` | number or string |  |  |  |  |
 | `unit` | string |  | `"mm"` |  |  |
 | `comment` | string |  |  |  | a note shown in Change Parameters |
+| `parameters` | object |  |  |  | several at once: {"width": 80, "gap": "width / 4"} |
 
 ## Answer
 
@@ -49,13 +50,15 @@ The call:
 The answer:
 
 ```text
-Done: AI: Parameter thickness = 12. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm. thickness is in mm.
+Done: AI: Parameter thickness = 12. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0). thickness is in mm.
 ```
 
 ## More argument examples
 
 - width follows depth:
   `{"name": "width", "value": "depth * 2", "unit": "mm"}`
+- several in one Undo step:
+  `{"parameters": {"wall": 3, "gap": "wall / 4"}}`
 
 ## See also
 

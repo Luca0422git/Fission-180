@@ -1040,7 +1040,7 @@ SPECS = {
     "Sketcher_Create3PointCircle": _circle_3pt,
     "Fission180_SketchCircle2Tangent": _circle_2tan,
     "Fission180_SketchCircle3Tangent": _circle_3tan,
-    "Sketcher_Create3PointArc": _arc_3pt,
+    "Fission180_SketchArc3Point": _arc_3pt,
     "Sketcher_CreateArc": _arc_center,
     "Fission180_SketchTangentArc": _arc_tangent,
     "Fission180_PolygonCircumscribed": _poly_circ,

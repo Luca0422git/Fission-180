@@ -183,6 +183,22 @@ def b_actual_check():
     h.check("Surface Probes rests meanwhile", not ui.ProbesCommand().IsActive())
 
 
+def b_wire():
+    s.menu("DISPLAY", "Wireframe")
+
+
+def b_wire_check():
+    items = s.results_ui().COMPARE["session"].items
+    shown = [item["display"].wire_shown() for item in items]
+    h.check("Wireframe on both", len(shown) == 2 and all(shown), shown)
+    s.menu("DISPLAY", "Wireframe")
+
+
+def b_wire_off():
+    items = s.results_ui().COMPARE["session"].items
+    h.check("and off again", not any(i["display"].wire_shown() for i in items))
+
+
 def c_finish():
     s.click_widget(_compare().legend.compare_button)
 
@@ -474,6 +490,9 @@ h.run(
         b_stress,
         b_check,
         b_actual_check,
+        b_wire,
+        b_wire_check,
+        b_wire_off,
         c_finish,
         c_check,
         d_third,

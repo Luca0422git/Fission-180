@@ -164,7 +164,7 @@ TIPS = {
         "picture": "sketch_circle_3tan.png",
     },
     # ------------------------------------------------------------------ CREATE: arcs
-    "Sketcher_Create3PointArc": {
+    "Fission180_SketchArc3Point": {
         "summary": "Draw an arc through its start, its end and a point on it.",
         "what": "Draws an arc from a start point to an end point; the third click sets how far "
         "it bulges. Use it to join two points with a curve.",

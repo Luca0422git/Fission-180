@@ -51,7 +51,7 @@ class Formats(unittest.TestCase):
 
     def test_unknown(self):
         with self.assertRaises(core.ReportError):
-            core.format_key("FBX")
+            core.format_key("F3D")
 
 
 class NothingLost(unittest.TestCase):

@@ -57,7 +57,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Rip (face). Its id is 'Rip1'. Bodies now: Body1: 2621.37 mm3, 40 x 30 x 20 mm.
+Done: AI: Rip (face). Its id is 'Rip1'. Bodies now: Body1: 2621.37 mm3, 40 x 30 x 20 mm from (0, 0, 0).
 ```
 
 ## More argument examples
