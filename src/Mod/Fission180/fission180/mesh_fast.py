@@ -612,6 +612,15 @@ def arrays(obj):
     return stored_arrays(obj)
 
 
+def order_of(obj):
+    """The order the body's triangles are drawn in (neighbours together: mesh_fast_core.near_order),
+    or None when it is not drawn by this module as it is now."""
+    drawing = _STATE["drawings"].get((obj.Document.Name, obj.Name))
+    if drawing is None or drawing.stale or drawing.count != obj.Mesh.CountFacets:
+        return None
+    return drawing.order
+
+
 def stored_arrays(obj):
     """The same from the mesh as FreeCAD writes it to a file: a header of 272 bytes, the points
     (3 numbers), the triangles (3 points and 3 neighbours)."""
