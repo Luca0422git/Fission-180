@@ -1,0 +1,216 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Every command's dialog in a design in INCHES: no text in it says millimetres, and no value
+box starts with a crooked number (1 mm shown as 0.04 in).
+
+The part is a round number of inches everywhere (command_sweep, s["inch"]), so every length a
+dialog shows must be one: a thousandth or a sixty-fourth of an inch.
+
+run(name, tabs): the scenarios dialogs_inch_*.py. <name>-report.json has every text and every
+value of every dialog (for a person to page through)."""
+
+import json
+import os
+import re
+
+import FreeCADGui as Gui
+from PySide import QtCore, QtWidgets
+
+from Fission180Tests.gui import command_sweep as sweep
+from Fission180Tests.gui import harness as h
+
+s = sweep.s
+report = []
+METRIC = re.compile(
+    r"(?<![A-Za-z])(?:mm|cm|\u00b5m|\u03bcm|um|MPa|kPa|kg|N|Nm|N\u00b7m)(?![A-Za-z])"
+)
+IN = 25.4
+
+
+def round_inches(mm):
+    """A length a person in an inch design would type: thousandths or 1/64 in."""
+    value = abs(mm) / IN
+    return any(abs(value * n - round(value * n)) < 1e-6 for n in (1000.0, 64.0))
+
+
+def texts(widget):
+    """[(what it is, its text)] of everything visible in a dialog."""
+    found = []
+
+    def put(kind, text):
+        text = re.sub(r"<[^>]*>", "", text or "").strip()
+        if text:
+            found.append((kind, text))
+
+    for w in [widget] + widget.findChildren(QtWidgets.QWidget):
+        try:
+            if not w.isVisible():
+                continue
+            if isinstance(w, QtWidgets.QLabel):
+                put("label", w.text())
+            elif isinstance(w, QtWidgets.QAbstractButton):
+                put("button", w.text())
+            elif isinstance(w, QtWidgets.QComboBox):
+                for i in range(w.count()):
+                    put("list", w.itemText(i))
+            elif isinstance(w, QtWidgets.QGroupBox):
+                put("group", w.title())
+            elif isinstance(w, QtWidgets.QAbstractSpinBox):
+                put("box", w.text())
+            elif isinstance(w, QtWidgets.QLineEdit):
+                put("line", w.text())
+                put("line", w.placeholderText())
+            elif isinstance(w, QtWidgets.QAbstractItemView) and w.model() is not None:
+                model = w.model()
+                top = QtCore.QModelIndex()
+                for r in range(min(200, model.rowCount(top))):
+                    for c in range(model.columnCount(top)):
+                        put("table", str(model.index(r, c).data() or ""))
+            put("tooltip", w.toolTip())
+        except RuntimeError:
+            continue
+    return found
+
+
+def boxes(widget):
+    """[(the row's label, text, value in mm)] of the visible boxes that hold a length."""
+    found = []
+    for w in widget.findChildren(QtWidgets.QAbstractSpinBox):
+        try:
+            if not w.isVisible() or w.property("rawValue") is None:
+                continue
+            held = w.property("value")
+            if held is None or str(held.Unit.Type if held.Unit.Type else "") != "Length":
+                continue
+            found.append((_row(w), w.text(), float(w.property("rawValue"))))
+        except (RuntimeError, AttributeError):
+            continue
+    return found
+
+
+def _row(widget):
+    """The label left of a box, or its own name."""
+    at = widget.mapToGlobal(QtCore.QPoint(0, widget.height() // 2))
+    best, near = "", None
+    for label in widget.window().findChildren(QtWidgets.QLabel):
+        if not label.isVisible() or not label.text():
+            continue
+        p = label.mapToGlobal(QtCore.QPoint(label.width(), label.height() // 2))
+        if abs(p.y() - at.y()) > 10 or p.x() > at.x() + 2:
+            continue
+        if near is None or p.x() > near:
+            best, near = label.text(), p.x()
+    return best or widget.objectName()
+
+
+def in_the_view(form):
+    """The value boxes floating in the 3D view."""
+    main = Gui.getMainWindow()
+    area = main.findChild(QtWidgets.QMdiArea)
+    return [
+        w
+        for w in (area.findChildren(QtWidgets.QAbstractSpinBox) if area is not None else [])
+        if w.isVisible() and not form.isAncestorOf(w)
+    ]
+
+
+def look_at(form, case):
+    h.settle("the dialog to be laid out")
+    entry = {"case": case, "texts": texts(form), "boxes": boxes(form), "wrong": []}
+    for w in in_the_view(form):
+        entry["texts"].append(("in the view", w.text()))
+    entry["wrong"] = [
+        "%s says %r" % (kind, text[:110]) for kind, text in entry["texts"] if METRIC.search(text)
+    ]
+    entry["wrong"] += [
+        "%s starts at %s (%.4f mm, %.5f in)" % (row, text, mm, mm / IN)
+        for row, text, mm in entry["boxes"]
+        if not round_inches(mm)
+    ]
+    report.append(entry)
+    return entry["wrong"]
+
+
+def one(tab, label, resolved, what):
+    from fission180 import ribbon_ui, taskui
+
+    case = "%s > %s, %s selected" % (tab, label, what)
+    if sweep.changed(s["base"], sweep.now()) or sweep.left_open():
+        sweep.clean()
+    sweep._main_window_active()
+    sweep.select(what)
+    h.settle("the selection")
+    windows = []
+
+    def in_modal():
+        window = QtWidgets.QApplication.activeModalWidget()
+        if window is not None:
+            windows.append(look_at(window, case + " (window)"))
+        h.close_menus()
+        h.close_modals()
+
+    with sweep.watched(in_modal, label):
+        ribbon_ui.run(resolved, label)
+        h.settle("%s to start" % label)
+    panel = taskui.current()
+    wrong = [x for found in windows for x in found]
+    if panel is not None and getattr(panel, "form", None) is not None:
+        form = panel.form if isinstance(panel.form, QtWidgets.QWidget) else panel.form[0]
+        wrong += look_at(form, case)
+        panel.reject()
+        h.settle("%s to close" % label)
+    else:
+        own = sweep._window()
+        if own is not None:
+            wrong += look_at(own, case + " (window)")
+    print("[Fission 180] inch dialog: %s -> %s" % (case, wrong or "ok"), flush=True)
+    if wrong:
+        h.check(case, False, wrong)
+    h.close_popups()
+
+
+def run(name, tabs, situations=("nothing", "face"), skip_groups=(), workspace=None):
+    only = [x for x in (os.environ.get("SWEEP_ONLY") or "").split(",") if x]
+
+    def setup():
+        from fission180 import ribbon_config as cfg
+        from fission180 import ribbon_ui
+
+        Gui.activateWorkbench("Fission180Workbench")
+        sweep.no_outside()
+        s["inch"] = True
+        s["workspace"] = workspace
+        sweep.build()
+        available = set(Gui.listCommands())
+        steps, seen = [], set()
+        for tab in cfg.TABS:
+            if tab["id"] not in tabs:
+                continue
+            for grp in tab["groups"]:
+                if grp["title"] in skip_groups:
+                    continue
+                for entry in cfg.iter_items(grp["items"]):
+                    resolved = ribbon_ui.resolve(entry["command"], available)
+                    if not resolved or resolved[0] == "__menu__" or resolved in seen:
+                        continue
+                    seen.add(resolved)
+                    if entry["label"] in sweep.AT_ONCE or (only and entry["label"] not in only):
+                        continue
+                    steps.append(_step(tab["id"], entry["label"], resolved, situations))
+        h.add_steps(steps + [write_report])
+
+    def write_report():
+        h.check("dialogs were looked at", len(report) > (0 if only else 10), len(report))
+        with open(os.path.join(h.OUT_DIR, name + "-report.json"), "w") as f:
+            json.dump(report, f, indent=1)
+
+    h.run(name, [setup], paced_by="state")
+
+
+def _step(tab, label, resolved, situations):
+    def step():
+        for what in situations:
+            one(tab, label, resolved, what)
+
+    step.__name__ = "%s > %s" % (tab, label)
+    step.timeout_s = 60
+    return step
