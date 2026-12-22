@@ -211,3 +211,27 @@ def edit(title):
     """Double-click a step in the timeline, and wait until its dialog or sketch is there."""
     b.step(title, twice=True)
     h.settle()
+
+
+def from_below():
+    """The part seen from below, at the front right corner (the ViewCube's lower corner)."""
+    look = b.V(-1, 1, 1).normalize()
+    right = look.cross(b.V(0, 0, 1)).normalize()
+    h.view().setCameraOrientation(App.Rotation(right, right.cross(look), look * -1, "ZXY"))
+    b.key("f6")
+    h.settle()
+
+
+def from_above():
+    """The home view, everything in it."""
+    h.view().viewIsometric()
+    b.key("f6")
+    h.settle()
+
+
+def eye(label):
+    """A click on the eye of this row of the browser."""
+    from Fission180Tests.gui import timeline_input as ti
+
+    h.check("the browser has %s" % label, ti.click_eye(label))
+    h.settle()

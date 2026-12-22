@@ -411,6 +411,10 @@ def _thick(solid, faces, offset, join, what):
         # The same walls are cut out of the part another way where that is exact (_rim; an
         # outside sharp wall: _outside_sharp).
         rimmed = _rim(solid, faces, offset, join) or _outside_sharp(solid, faces, offset, join)
+        if rimmed is None and offset < 0:
+            from . import shell_between
+
+            rimmed = shell_between.shelled(solid, faces, -offset)
         if rimmed is None:
             rimmed = _by_splitting(solid, faces, offset, join)
         if rimmed is None:
@@ -1430,6 +1434,10 @@ def _offset(solid, offset, join, what):
             other = _inward_rerounded(solid, -offset)
         else:
             other = None
+        if other is None and offset < 0:
+            from . import shell_between
+
+            other = shell_between.inside(solid, -offset)
         if other is None:
             other = _by_splitting(solid, [], offset, join)
         if other is None:

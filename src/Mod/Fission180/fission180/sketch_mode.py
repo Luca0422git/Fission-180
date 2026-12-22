@@ -1733,7 +1733,8 @@ class SketchSession:
         (sketch_draw_helpers.py): a spline's helper constraints are not drawn, a fit point
         spline's control circles neither; an ellipse loses its two focus points, and one
         drawn level or upright is held so (Fusion infers it while drawing: the book's
-        ellipse is fully defined by its dimensions). In a step glued to the shape's own
+        ellipse is fully defined by its dimensions). Sizes of circles round one centre are
+        written apart (sketch_dimension_spread.py). In a step glued to the shape's own
         (one Ctrl+Z). From a timer after FreeCAD's commit."""
         if self.closed:
             return
@@ -1763,7 +1764,11 @@ class SketchSession:
                 splines = [i for i in new if geometry[i].TypeId == helpers.BSPLINE]
             if ELLIPSE_STEP in steps:
                 ellipses = [i for i in new if geometry[i].TypeId == helpers.ELLIPSE]
-            if not splines and not ellipses and not centerlines:
+            from . import sketch_dimension_spread
+
+            # (a size typed for a circle round another one's centre: not written over its size)
+            moves = sketch_dimension_spread.crowded(sketch, set(new))
+            if not splines and not ellipses and not centerlines and not moves:
                 return
             from . import recent
 
@@ -1792,6 +1797,7 @@ class SketchSession:
                     from . import sketch_centerline
 
                     sketch_centerline.set_centerline(sketch, centerlines, True)
+                sketch_dimension_spread.spread(sketch, moves)
                 sketch.solve()
             except Exception:
                 transactions.close(doc, abort=True)
