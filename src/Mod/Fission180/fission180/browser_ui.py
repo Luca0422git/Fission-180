@@ -640,9 +640,27 @@ def _in_place_copy(body):
         base = body.BaseFeature
         if base is None or getattr(base, "Fission180Type", "") != "LinkedCopy":
             return False
-        from . import design_insert
+        return _in_an_edited(body.getParentGeoFeatureGroup())
+    except Exception:
+        return False
 
-        return design_insert.in_place(body.getParentGeoFeatureGroup())
+
+def _in_an_edited(holder):
+    """`holder` is a component edited in place, or a row inside one that shows a component of
+    its design (hidden with the copies in it: what is edited has its own row)."""
+    from . import design_insert
+
+    while design_insert.is_linked_row(holder):
+        holder = holder.getParentGeoFeatureGroup()
+    return holder is not None and design_insert.in_place(holder)
+
+
+def _in_place_row(part):
+    """A row of an inserted design's components while that design is edited in place."""
+    try:
+        if "Fission180LinkedOf" not in part.PropertiesList:
+            return False
+        return _in_an_edited(part)
     except Exception:
         return False
 
@@ -659,6 +677,8 @@ def _never_a_row(obj, origins=None):
         return True
     if tid == "PartDesign::Body" and _in_place_copy(obj):
         return True  # (the copy a component edited in place shows otherwise: hidden)
+    if tid == "App::Part" and _in_place_row(obj):
+        return True
     if tid in ("PartDesign::Plane", "Part::Part2DObjectPython"):
         # (wave 7) a hidden reference to another component's face or plane: what a sketch
         # of the active component hangs on (components.REF_ROLE)

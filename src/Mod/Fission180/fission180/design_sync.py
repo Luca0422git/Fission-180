@@ -358,6 +358,8 @@ def inside(component):
         skip.add(feature.Name)
         if body is not None:
             skip |= {body.Name} | _origin_names(body) | {o.Name for o in body.Group}
+    for row in design_insert.linked_rows(component):  # (its copies stand in them)
+        skip |= {row.Name} | _origin_names(row)
     found, todo = {}, list(component.Group)
     while todo:
         obj = todo.pop()

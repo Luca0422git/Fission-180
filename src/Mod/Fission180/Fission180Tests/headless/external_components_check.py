@@ -638,7 +638,9 @@ def check_in_place_components_inside():
         wheel, bad = _opened(folder)
         _out(
             "a component inside it: at its place while edited, changed and moved in Wheel after",
-            at == ("Hub", (104.0, 4.0, 32.5))
+            # (without the window FreeCAD numbers a name in use: the hidden copy has it)
+            at[0].rstrip("0123456789") == "Hub"
+            and at[1] == (104.0, 4.0, 32.5)
             and not bad
             and abs(wheel.getObject(part).Shape.Volume - 640) < 1e-6
             and wheel.getObject(hub).Placement.Base.z == 50,
