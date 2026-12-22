@@ -259,6 +259,17 @@ def install():
     App.addDocumentObserver(_state["observer"])
 
 
+def size_text(a, b, places=2, doc=None):
+    """"130.79 x 20.00 mm" (two lengths in mm) in the design's units. Never raises."""
+    from . import design_units_core
+
+    try:
+        unit = length_unit(doc)
+    except Exception:
+        unit = "mm"
+    return design_units_core.size_in(a, b, unit, places)
+
+
 def in_design_units(text, doc=None):
     """A message's "<number> mm" lengths in the design's units (design_units_core.mm_texts_in).
     Never raises: the text as it is when anything goes wrong."""

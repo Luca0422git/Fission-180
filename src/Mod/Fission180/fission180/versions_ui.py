@@ -620,7 +620,7 @@ class SaveDialog(QtWidgets.QDialog):
 
     def accept(self):
         try:
-            name = core.clean_name(self.name.text())
+            name = core.typed_name(self.name.text())
             folder = self.location.text().strip()
             if not name:
                 self.message.setText("Give the design a name.")

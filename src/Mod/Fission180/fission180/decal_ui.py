@@ -519,9 +519,8 @@ class DecalPanel(insert_ui._InsertPanel):
             % (
                 obj.PixelWidth,
                 obj.PixelHeight,
-                design_units.in_design_units(
-                    "%.1f mm x %.1f mm"
-                    % (obj.BaseWidth * obj.ScaleX, obj.BaseHeight * obj.ScaleY)
+                design_units.size_text(
+                    obj.BaseWidth * obj.ScaleX, obj.BaseHeight * obj.ScaleY, 1
                 ),
                 {"Plane": "flat", "Cylinder": "cylindrical"}.get(obj.Surface, "curved"),
             )
