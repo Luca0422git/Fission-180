@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Every AI tool in a design in INCHES gives the part it gives in millimetres. In real FreeCAD
 without a window; run by Fission180Tests/unit/test_inch_designs_freecad.py (nine of the tools) and
-by hand for all of them (220 checks: 7 to 8 minutes alone, over 15 on a machine busy with other
-work, so give it half an hour):
+by hand for all of them (218 checks: 6 minutes in one run on a machine shared with other work,
+over 15 in another, so give it half an hour):
 
     freecadcmd -c "from Fission180Tests.headless import ai_inch_check as c; c.main()"
 
