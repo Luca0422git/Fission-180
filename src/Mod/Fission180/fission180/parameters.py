@@ -2875,6 +2875,18 @@ def _sketch_shots(doc):
     return shots
 
 
+def keep_circles(doc, shots):
+    """The circles about one centre that changed places with the parameter, put back in order
+    (sketch_rings) in every sketch of `shots`; the design recomputed when one was."""
+    from . import sketch_rings
+
+    names = [n for n, shot in shots.items() if sketch_rings.keep_order(doc.getObject(n), shot)]
+    for name in names:
+        doc.getObject(name).touch()
+    if names:
+        doc.recompute()
+
+
 def _fixed_moved(doc, shots):
     """[(sketch name, reason)] of the sketches where a curve with a Fix on it is no longer where
     `shots` has it: a size that follows the parameter pulled it along, Fix or not (the sketch
@@ -2900,6 +2912,14 @@ def _fixed_moved(doc, shots):
         except Exception:
             continue
     return out
+
+
+def keep_sketches(doc, shots):
+    """For a change made outside change_checked (the AI's tools): keep_circles, then "" or why
+    the change cannot stand (a fixed curve it pulled along)."""
+    keep_circles(doc, shots)
+    held = _fixed_moved(doc, shots)
+    return "%s: %s." % (doc.getObject(held[0][0]).Label, held[0][1]) if held else ""
 
 
 def _put_back_sketches(doc, shots):
@@ -3064,6 +3084,7 @@ def change_checked(doc, obj, path, apply, what):
         log("parameters: refused %s: %s: %s" % (what, problem[0], reason))
         return explain_core.parameter_refusal(what, [problem])
     doc.recompute()
+    keep_circles(doc, shots)
     new = []
     after = broken_problems(doc, signs, _held_back(obj, path, what), empties.new_empty)
     for name, found in after.items():

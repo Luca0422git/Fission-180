@@ -204,8 +204,7 @@ _POINT_REF = obj(
     {
         "curve": integer(
             "the curve's index (get_sketch); -1 the sketch's x axis, -2 its y "
-            "axis; the origin is curve -1 point start",
-            minimum=-2,
+            "axis; the origin is curve -1 point start; -3, -4... projected curves (their as_curve)"
         ),
         "point": enum(
             ["start", "end", "center", "whole"],

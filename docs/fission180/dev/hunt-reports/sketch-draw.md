@@ -64,15 +64,17 @@ Commits: **A** f6290654, **B** d2980d05, **C** f158a5a1, **D** f98b7cda. Scenari
 14. **Edge Polygon drawn twice on one spot** left a second construction circle on top of the first (A).
     `sketch_same_spot` E.
 
-## Found, not fixed
+## Open list closed 2026-12-22
 
-- Undo half way through a shape takes back the shape *before* it as well as dropping the half-drawn one.
-  Not changed: it is how every tool here works, and I could not check what Fusion does.
-- An ellipse whose third click is on its first axis or its centre draws nothing and says nothing
-  (FreeCAD gives up inside its own tool; nothing is left behind).
-- A circle, arc, slot, ellipse or inscribed / circumscribed polygon drawn exactly on top of itself is
-  there twice (lines and rectangles are merged, as before).
-- FreeCAD's tools say nothing when all clicks are on one spot; they wait for another click.
+Fixed now (scenario `sketch_twice_there`):
+
+- A circle, arc, slot, ellipse or polygon drawn exactly on top of itself adds nothing and says so.
+  A 3-Point Circle or an arc drawn twice even left a sketch that did not solve (`sketch_twice.py`).
+- An ellipse whose third click is on its axis or its middle, and FreeCAD's tools clicked twice on one
+  spot, say why nothing came.
+- Gone already: Ctrl+Z half way through a shape takes only that shape (`sketch-workflows.md`).
+
+Nothing is left.
 
 ## Not reproduced
 

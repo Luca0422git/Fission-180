@@ -268,7 +268,8 @@ def _projected_rows(sketch):
 
     rows = []
     for j, geo in enumerate(list(sketch.ExternalGeo)[2:]):
-        row = {"index": j, "type": geo.TypeId.replace("Part::Geom", "")}
+        # (as_curve: what sketch_constraint and sketch_dimension call it)
+        row = {"index": j, "as_curve": -3 - j, "type": geo.TypeId.replace("Part::Geom", "")}
         try:
             facade = Sketcher.ExternalGeometryFacade(geo)
             ref = facade.Ref or ""
@@ -695,14 +696,17 @@ def _constrain_by_tool(ctx, sketch, tool, refs):
     )
 
 
-def _check_items(sketch, items):
+def _check_items(sketch, items, beside=False):
+    """beside: its projected curves too, -3 and down (get_sketch: as_curve)."""
     count = len(sketch.Geometry)
     for item in items:
         curve = int(item["curve"])
-        if curve >= count or curve < -2:
+        projected = max(0, len(sketch.ExternalGeo) - 2) if beside else 0
+        if curve >= count or curve < -2 - projected:
+            more = ", down to %d its projected curves" % (-2 - projected) if projected else ""
             raise UserError(
                 "The sketch has no curve %d (it has %s; -1 / -2 are its x / y "
-                "axes)." % (curve, _count_said(count))
+                "axes%s)." % (curve, _count_said(count), more)
             )
 
 
@@ -1006,7 +1010,7 @@ def _freedom(sketch):
 @action("sketch_constraint")
 def sketch_constraint(ctx, args):
     sketch = _sketch(ctx, args["sketch"])
-    _check_items(sketch, args["items"])
+    _check_items(sketch, args["items"], beside=True)
     doc = sketch.Document
     if args["kind"] in ("curvature", "unfix"):
 
@@ -1076,7 +1080,7 @@ def sketch_autoconstrain(ctx, args):
     doc = sketch.Document
     datum = (-1, 1)
     if args.get("datum"):
-        _check_items(sketch, [args["datum"]])
+        _check_items(sketch, [args["datum"]], beside=True)
         datum = tuple(_ref(args["datum"]))
         if not datum[1]:
             raise UserError("datum is a point: give the curve's point too (start, end, center).")
@@ -1239,7 +1243,7 @@ def sketch_dimension(ctx, args):
     from ... import parameters
 
     sketch = _sketch(ctx, args["sketch"])
-    _check_items(sketch, args["items"])
+    _check_items(sketch, args["items"], beside=True)
     kind = args["kind"]
     refs = sketch_checks.dimension(sketch, kind, [_ref(i) for i in args["items"]])
     doc = sketch.Document
@@ -1429,6 +1433,8 @@ def _put_all(changes):
 
 @action("set_sketch_dimension")
 def set_sketch_dimension(ctx, args):
+    from ... import parameters
+
     sketch = _sketch(ctx, args["sketch"])
     doc = sketch.Document
     wanted = args["set"] if "set" in args else [args]
@@ -1443,7 +1449,11 @@ def set_sketch_dimension(ctx, args):
         doc.recompute()
         if "Invalid" in list(sketch.State) or (solved_before and sketch.solve() != 0):
             raise changes[-1]["conflict"]()
+        held = parameters.keep_sketches(doc, shots)
+        if held:
+            raise UserError(held)
 
+    shots = parameters._sketch_shots(doc)
     before = _broken(doc)
     were = change_notes.sketch_points(sketch)
     places = change_notes.places(doc)

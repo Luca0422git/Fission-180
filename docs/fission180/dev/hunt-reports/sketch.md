@@ -61,7 +61,7 @@ Check: headless `projected_dimensions_check` (22); 2 failed before.
   the sketch is still open, since they are drawn in it. OK closes it.
 - AutoConstrain looks for 9 seconds at most; 480 lines took about 7 s here. A bigger sketch can get a
   result that is not complete; the panel says so.
-- An ellipse without its axes (only imported ones; Fission 180's tools draw them) stays free.
+- An ellipse without its axes (an imported one): "Fix splines and ellipses in place" holds it (2026-12-22).
 
 ## Tests run
 

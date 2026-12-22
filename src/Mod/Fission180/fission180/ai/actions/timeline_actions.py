@@ -1527,8 +1527,17 @@ def set_model_parameter(ctx, args):
         except parameters_core.ParameterError as exc:
             raise UserError(str(exc))
         doc.recompute()
+        held = parameters.keep_sketches(doc, shots)
+        if held:
+            raise UserError(held)
 
-    ctx.change(work)
+    shots = parameters._sketch_shots(doc)
+    try:
+        ctx.change(work)
+    except BaseException:
+        parameters._put_back_sketches(doc, shots)
+        doc.recompute()
+        raise
     now = [
         r
         for r in parameters.model_parameters(doc)
