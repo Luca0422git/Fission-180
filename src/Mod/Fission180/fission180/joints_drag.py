@@ -238,7 +238,10 @@ class DragSession:
         if self.whole is not None:
             self.kind = "mechanism"
             joints.remember_places(doc, [p for p, _body, _seen in self.whole.parts.values()])
-            pairs = contact.pairs_between(doc, self.whole.bodies())
+            pairs = []  # (it minds its own: mechanism.Mechanism.bumpers)
+            said = contact.ignored_text(self.whole.watch)
+            if said:
+                self._tell(said)
         else:
             moving = contact.moved_by(joint) if joint is not None else {}
             moving.update({p.Name: "dragged" for p in movers})
@@ -257,8 +260,6 @@ class DragSession:
             self.path = joints_reach.LoopPath(
                 joint, self.plan.get("anchor"), self._place, pairs=self.contact
             )
-        elif self.contact and joint is not None and joints.motions_of(joint):
-            self.path = contact.Way(joint, self.contact, self._place)
         log(
             "Component Drag: %s (%s%s)"
             % (part.Label, self.kind, ", %s" % joint.Label if joint is not None else "")
@@ -270,7 +271,7 @@ class DragSession:
         if self.joint is None and not any(tangent.of_part(p) for p in movers):
             return None
         try:
-            whole = mechanism.Mechanism(self.part)
+            whole = mechanism.Mechanism(self.part, push=True)
             return whole if whole.whole() else None
         except Exception as exc:
             warn("Component Drag: one joint at a time: %s" % exc)
@@ -316,7 +317,7 @@ class DragSession:
         pointer as it can (mechanism_core)."""
         whole = self.whole
         goal = whole.core.grab(whole.body, _t(self.grab), o, d)
-        self.blocked_by = whole.go(goal, self.contact)
+        self.blocked_by = whole.go(goal)
         whole.write()
         if self.joint is not None:
             self.values = joints.value(self.joint)
@@ -470,7 +471,11 @@ class DragSession:
             if self.moved:
                 # Fusion's Rest: a joint with a rest position goes back to it once its
                 # component is let go (only the joints this drag moved)
-                back = joints.settle_rest(self.doc, self.rest_before)
+                if self.whole is not None and self.whole.bumpers:
+                    self.whole.let_go()  # (it pushes on its way back, and may be held)
+                    back = []
+                else:
+                    back = joints.settle_rest(self.doc, self.rest_before)
                 if back:
                     self.rested = [j.Name for j in back]
             moved = self.moved and self._changed()

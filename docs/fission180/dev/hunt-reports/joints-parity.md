@@ -5,8 +5,13 @@ Branch `parity/joints`. List: G-05, G-89, G-17, G-39, G-40, G-29. The spec with 
 
 ## Next
 
-Everything on the list is built and pushed; nothing is half done. Possible next step: contact that pushes
-the other part along (see "Not done").
+Round 2 (the parent's second list, 2026-12-22 09:05):
+
+1. Contact that pushes: the solver, drags, Drive Joints, animations and motion studies done
+   (`contact.Bumpers`, `outline_core.py`, `headless/pushing_check.py`); to do: the window scenario, the
+   spec's section.
+2. Ten mechanisms, own report `mechanisms.md`: not begun.
+3. Drag speed with 20, 60 and 150 parts, and which joints fight: not begun.
 
 ## Built
 

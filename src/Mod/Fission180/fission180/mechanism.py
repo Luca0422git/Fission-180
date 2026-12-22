@@ -84,9 +84,10 @@ def _motion_links(doc):
 class Mechanism:
     """The mechanism `part` is in. `held`: joints that keep the value they have. `loose`: the
     tangent relationships are not kept but listed (`touching`), to be closed (settle). `still`:
-    a component that stays where it is, as if it were grounded."""
+    a component that stays where it is, as if it were grounded. `push`: with contact sets on
+    the parts push each other (contact.Bumpers), and a joint with a Rest value has a spring."""
 
-    def __init__(self, part, held=(), loose=False, still=None):
+    def __init__(self, part, held=(), loose=False, still=None, push=False):
         if core is None:
             raise joints.JointError("numpy is missing: no whole mechanism can be moved.")
         doc = part.Document
@@ -137,6 +138,11 @@ class Mechanism:
             for p in pair:
                 if self._body[p.Name] != WORLD:
                     near.join("t:" + name, "p:" + self._body[p.Name])
+        pairs = self._bumping(doc, found) if push else []
+        for a, b in pairs:
+            names = [n for n in (a.Name, b.Name) if self._body.get(n, WORLD) != WORLD]
+            for name in names[1:]:
+                near.join("p:" + self._body[names[0]], "p:" + self._body[name])
         for name, p in found.items():
             for outer in joints.ancestors(p):
                 if outer.Name in found and WORLD not in (
@@ -199,12 +205,96 @@ class Mechanism:
                 core.Link(tie.Joint1.Name, first, tie.Joint2.Name, second, ratio, data["offset"])
             )
         self.touching = [self._touching(t, *sides[t.Name]) for t in self.tangents]
+        self.watch = None  # contact.Watcher: the pairs of parts minded, and those that cannot be
+        self.bumpers = self._bumpers(pairs)
         self.core = core.Mechanism(
-            poses, WORLD, made, tied, contacts=() if loose else self.touching
+            poses,
+            WORLD,
+            made,
+            tied,
+            contacts=() if loose else self.touching,
+            bumpers=self.bumpers,
+            springs=self._springs() if self.bumpers else None,
         )
+        if self.bumpers:
+            self.core.drawn_by(self.body)
+            self.bumpers.look(self.core.poses())
         self.start_angles = {
             j.Name: joints.value(j)[0] for j in self.joints if joints.has_angle(j)
         }
+
+    def _bumping(self, doc, found):
+        """The pairs of parts contact sets keep apart, of which a joint moves at least one."""
+        from . import contact
+
+        moving = {n: b for n, b in self._body.items() if b != WORLD and n in found}
+        return contact.pairs_between(doc, moving)
+
+    def _bumpers(self, pairs):
+        from . import contact
+
+        mine = [(a, b) for a, b in pairs if a.Name in self.parts or b.Name in self.parts]
+        if not mine:
+            return None
+        still = {
+            p.Name: joints.global_placement(p)
+            for pair in mine
+            for p in pair
+            if p.Name not in self.parts
+        }
+
+        def places(poses):
+            out = dict(still)
+            for pair in bumping:
+                for p in pair:
+                    if p.Name not in out:
+                        out[p.Name] = self.place_of(p.Name, poses)
+            return out
+
+        def body_of(name):
+            return self.parts[name][1] if name in self.parts else WORLD
+
+        watch = contact.Watcher(mine)
+        bumping = watch.pairs
+        self.watch = watch
+        return contact.Bumpers(watch, places, body_of, self._plane_axis()) if watch else None
+
+    def _plane_axis(self):
+        """The axis of the plane every joint moves its component in, or None."""
+        axis = None
+        slides = []
+        for joint in self.joints:
+            kind = joints.fusion_type(joint)
+            z = joints.jcs_global(joint, 1).Rotation.multVec(App.Vector(0, 0, 1))
+            if kind == "slider":
+                slides.append(z)
+            elif kind in ("revolute", "planar", "pinslot"):
+                if axis is not None and abs(abs(axis.dot(z)) - 1.0) > 1e-9:
+                    return None
+                axis = axis or z
+            else:
+                return None
+        if axis is None:  # (only slides: across two of them, or any way across one)
+            if not slides:
+                return None
+            for other in slides[1:]:
+                across = slides[0].cross(other)
+                if across.Length > 1e-6:
+                    axis = across.normalize()
+            if axis is None:
+                side = App.Vector(0, 0, 1) if abs(slides[0].z) < 0.9 else App.Vector(1, 0, 0)
+                axis = (side - slides[0] * side.dot(slides[0])).normalize()
+        return axis if all(abs(axis.dot(z)) < 1e-9 for z in slides) else None
+
+    def _springs(self):
+        """{(joint name, motion): value} of the joints that go back to their Rest."""
+        out = {}
+        for joint in self.joints:
+            lim = joints.limits(joint)
+            for motion in joints.motions_of(joint):
+                if lim[motion]["rest"] is not None and not joints.is_locked(joint):
+                    out[(joint.Name, motion)] = lim[motion]["rest"]
+        return out
 
     def _anchors(self, chains, found, poses):
         """What stands in for a joint to the ground: a chain of bodies no joint holds to the
@@ -249,7 +339,7 @@ class Mechanism:
         mech = self.core
         if self.body == WORLD or self.body not in mech.index or not mech.closed:
             return False
-        if mech.closing or self.has_locks or self.tangents:
+        if mech.closing or self.has_locks or self.tangents or self.bumpers:
             return True
         twist = mech.pose_twist(self.body)
         carrying = {
@@ -275,6 +365,9 @@ class Mechanism:
     def go(self, goal, watch=None):
         """mechanism_core's go, stopped where the parts `watch` (contact.Watcher) minds run into
         each other. Returns the pair that touches there, or None."""
+        if self.bumpers:
+            answer = self.core.go(goal, stride=self.bumpers.stride)
+            return self.core.pressed[0] if answer != "there" and self.core.pressed else None
         touched = []
 
         def free(poses):
@@ -287,6 +380,18 @@ class Mechanism:
             goal, free if watch else None, stride=max(0.4 * watch.thin, 0.05) if watch else None
         )
         return touched[0] if answer == "blocked" and touched else None
+
+    def let_go(self):
+        """Nothing pulls any more: the joints with a Rest value go back to it, pushing what is in
+        their way, as far as the parts let them."""
+        self.core.let_go()
+        for _ in range(40):
+            before = self.core.state.q.copy()
+            self.core.go(self.core.nothing(), stride=self.bumpers.stride)
+            if float(np.abs(self.core.state.q - before).max()) < 1e-4:
+                break
+        self.write()
+        self.count_turns()
 
     def write(self):
         """Put the document's parts where the mechanism stands (parents first: a component
@@ -326,10 +431,8 @@ class Path:
         part, _side = joints.driven_part(joint)
         self.joint = joint
         self.hit = None
-        self.mech = Mechanism(part)
-        self.watch = contact.Watcher(
-            contact.pairs_between(joint.Document, self.mech.bodies()) if pairs is None else pairs
-        )
+        self.mech = Mechanism(part, push=pairs is None)
+        self.watch = contact.Watcher(pairs or ())
 
     def go(self, angle=None, slide=None):
         return self.go_all([(self.joint, angle, slide)])
@@ -355,13 +458,15 @@ def path_for(joint, pairs=()):
     """A Path when the joint's mechanism has faces that must stay tangent or a locked joint,
     else None. `pairs`: contact pairs that stop it (None: the design's own contact sets)."""
     doc = joint.Document
+    pushing = pairs is None and joints.contact_mode(doc) != "off"  # (then parts push)
     if core is None or not (
-        tangent.tangents(doc) or any(joints.is_locked(j) for j in joints.joints(doc))
+        pushing or tangent.tangents(doc) or any(joints.is_locked(j) for j in joints.joints(doc))
     ):
         return None
     try:
         path = Path(joint, pairs)
-        return path if path.mech.tangents or path.mech.has_locks else None
+        mech = path.mech
+        return path if mech.tangents or mech.has_locks or mech.bumpers else None
     except joints.JointError:
         raise
     except Exception as exc:

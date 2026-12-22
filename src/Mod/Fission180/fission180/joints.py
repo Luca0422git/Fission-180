@@ -3893,17 +3893,16 @@ def drive_alone(joint, angle=None, slide=None):
 
 def loop_path(joint):
     """For a dialog or an animation that drives the joint again and again: a
-    joints_reach.LoopPath (a closed loop), a mechanism.Path (tangent faces, a locked joint) or a
-    contact.Way (parts it can run into, contact sets on); None when it just goes there."""
-    from . import contact, joints_reach, mechanism
+    joints_reach.LoopPath (a closed loop) or a mechanism.Path (tangent faces, a locked joint, parts
+    it can push or run into with contact sets on); None when it just goes there."""
+    from . import joints_reach, mechanism
 
     path = mechanism.path_for(joint, pairs=None)
     if path is not None:
         return path
     if joint.JointType not in HOLDABLE or not joints_reach.loops(joint):
-        return contact.way_for(joint)
-    pairs = contact.pairs_between(joint.Document, contact.moved_by(joint))
-    return joints_reach.LoopPath(joint, pairs=pairs)
+        return None
+    return joints_reach.LoopPath(joint)
 
 
 def drive_until_contact(joint, angle=None, slide=None, path=None):
