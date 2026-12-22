@@ -112,3 +112,14 @@ requests came with a design made for it (a bracket, a coat hook, a sealed case..
 construction picked at the end of a sketch line means the line where only a line is of use, and asks
 which when two meet; the overlap of a screw's thread is told in one line (2607 to under 1300
 characters).
+
+## Tests
+
+On 87c7cdd6 and 5c6defbc: headless 1155 calls, 0 failed, 234 tools; documentation 268 items, 0
+failed (recorded); AI agent 212; Auto Timeline 178 + 15; AI solid check 584, agent check 215, sketch
+check 207, sheet and plastic 77; golden (on 58a11900) 726 passed, 2 known; 28 window scenarios of
+this area, all passed. New: `unit/test_ai_everyday.py` (over 30 requests), ten cases in
+`headless/ai_solid_check.py`.
+
+Not from here: `unit/test_advice_readings_freecad.py` fails on 5a5322a649's own files. All 32 of its
+checks pass, but its count still says 26.
