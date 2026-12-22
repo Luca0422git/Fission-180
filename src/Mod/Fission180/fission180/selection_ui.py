@@ -344,6 +344,22 @@ def _refused_whole(info):
     return True
 
 
+def _decal_at(info):
+    """The decal lying where a face filtered out was clicked, while decals are not: with Body
+    Faces off a click on the picture selects the decal. (With faces on it is the face's, which
+    can then be worked on; Fusion takes the decal first, and its users look for a way past it.)"""
+    if _kind_of_info(info) != "faces" or not filters().allows("decals"):
+        return None
+    try:
+        from . import decal
+
+        body, point = _solid_owner(_pick_object(info)), _point_of(info)
+        return decal.at_point(body, point) if body is not None and point is not None else None
+    except Exception as exc:
+        warn("selection: decals: %s" % exc)
+        return None
+
+
 def kind_of_whole(obj):
     """The filter kind of a whole object selected: "components", "bodies"..., or None."""
     from . import components
@@ -2520,8 +2536,15 @@ class _ViewFilter(QtCore.QObject):
         if info:
             kind = _kind_of_info(info)
             if kind is not None and not filters().allows(kind):
+                sticker = None if press.in_dialog else _decal_at(info)
+                if sticker is not None:
+                    el = _Element(sticker.Document.Name, sticker.Name, "", sticker, "", "decals")
+                    plan = core.click_plan(shift, ctrl, press.in_dialog, el.is_selected())
+                    if plan != "keep":
+                        QtCore.QTimer.singleShot(0, lambda: _safely(_apply, [el], plan, el.doc))
+                    return True
                 _tell(core.filter_message(kind))
-                # (a canvas, a decal: picked whole, where the gate does not look)
+                # (a canvas: picked whole, where the gate does not look)
                 return kind in WHOLE_KINDS
         if shift and not ctrl:
             if not info:
