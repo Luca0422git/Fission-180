@@ -558,6 +558,47 @@ def joints_of_a_body_that_comes_and_goes():
     check(resting(doc) == [], "Break Link: nothing left to come back", resting(doc))
 
 
+def material_of_a_component():
+    """A Physical Material column for a component: every body in it, but one with its own column."""
+    doc = App.newDocument("Box")
+    doc.UndoMode = 1
+    part = components.new_component(doc, "Case")
+    made = []
+    for name in ("Lid", "Bottom", "Clip"):
+        body = components.new_body_in(doc, part, name)
+        box = body.newObject("PartDesign::AdditiveBox", name + "Box")
+        box.Length = box.Width = box.Height = 10
+        made.append(body)
+    doc.recompute()
+    for body in made:
+        material.assign(body, "steel")
+    conf.create(doc)
+    whole, clip = conf.add_columns(
+        doc, [conf.aspect_for(doc, "material", part), conf.aspect_for(doc, "material", made[2])]
+    )
+    first = conf.load(doc)["active"]
+    printed, soft = conf.add_rows(doc, 2)
+    theme = conf.load(doc)["themes"][0]["id"]
+    head = core.theme_column(conf.load(doc), theme)["id"]
+    pla, petg = conf.add_theme_row(doc, theme), conf.add_theme_row(doc, theme)
+    conf.set_cells(doc, [(pla, whole, "pla"), (petg, whole, "pet"), (petg, clip, "pla")])
+    conf.set_cells(doc, [(printed, head, pla), (soft, head, petg)])
+
+    def keys():
+        return [material.key_of(b) for b in made]
+
+    for row, want in (
+        (printed, ["pla", "pla", "steel"]),
+        (soft, ["pet", "pet", "pla"]),
+        (first, ["steel", "steel", "steel"]),
+        (soft, ["pet", "pet", "pla"]),
+        (printed, ["pla", "pla", "steel"]),
+    ):
+        conf.activate(doc, row)
+        check(keys() == want, "the case of a row", (keys(), want))
+    check(value(doc, printed, whole) == "pla" and value(doc, soft, whole) == "pet", "its cells stay")
+
+
 def linked_material():
     """A plain linked design (no configurations) in PLA weighs what PLA weighs."""
     folder = tempfile.mkdtemp()
@@ -1142,7 +1183,7 @@ def tabulated():
 
 
 def main():
-    for part in (table_and_sizes, suppression, looks, themes, inserted, joints_of_a_body_that_comes_and_goes, linked_material, exported, drawn, by_ai, edited_into_another_kind, assembly_rows, rules, tabulated, undo_across_switches, sketch_sizes_and_counts, copies_and_circles):
+    for part in (table_and_sizes, suppression, looks, themes, inserted, joints_of_a_body_that_comes_and_goes, linked_material, material_of_a_component, exported, drawn, by_ai, edited_into_another_kind, assembly_rows, rules, tabulated, undo_across_switches, sketch_sizes_and_counts, copies_and_circles):
         try:
             part()
         except Exception as exc:

@@ -149,7 +149,9 @@ def corner_pixel():
     gl = h.gl_widget()
     g = gl.mapToGlobal(QtCore.QPoint(30, 30))
     image = QtWidgets.QApplication.primaryScreen().grabWindow(0).toImage()
-    c = image.pixelColor(g.x(), g.y())
+    # (the picture has the screen's own pixels: 1.5 of them to a point at 150 % scaling)
+    scale = image.width() / QtWidgets.QApplication.primaryScreen().geometry().width()
+    c = image.pixelColor(int(g.x() * scale), int(g.y() * scale))
     return c.red(), c.green(), c.blue()
 
 
