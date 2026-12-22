@@ -232,15 +232,15 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:mesh`: Scale Mesh, Delete Faces, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:sheet_metal`: Lofted Flange, Join by Bend, Corner Closure, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
 - `tab:plastic`: Assign Plastic Rule, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Design Advice, Insert Component, Insert STEP, Insert Catalogue Part...
-- `tab:utilities`: Export, Export Everything, Add-on Manager, AI, Add an AI App, AI Chat, AI Activity, Rebuild with Timeline (AI)..., Compare with Reference, Finish Rebuild, Stop Rebuild..., FreeCAD Tools, Project and Recovery Settings, Version History, Recover Documents, Save As, Fission 180 Diagnostics, Report a Problem, Command Search, VR (beta)
-- `tab:sketch`: Isoparametric Curve, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Toggle Construction
-- `tab:drawing`: Title Block Layout, Document Settings, Bend Note, Revision Marker, Revision Cloud, Bend Table, Revision Table
+- `tab:utilities`: Export, Export Everything, Add-on Manager, AI, Add an AI App, AI Chat, AI Activity, Rebuild with Timeline (AI)..., Compare with Reference, Finish Rebuild, Stop Rebuild..., FreeCAD Tools, Project and Recovery Settings, Version History, Recover Documents, Find Design, Save As, Fission 180 Diagnostics, Report a Problem, Command Search, VR (beta)
+- `tab:sketch`: Spun Profile, Isoparametric Curve, Fit Curves to Mesh Section, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Toggle Construction
+- `tab:drawing`: Title Block Layout, Document Settings, Bend Note, Revision Marker, Revision Cloud, Bend Table, Revision Table, Print
 - `tab:mesh_direct`: Grow, Shrink, Invert, Expand To Face Group, Expand To Connected, Clear Selection, Finish Direct Editing
 - `tab:flat_pattern`: Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Export STEP
 - `tab:sim_setup`: Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints
 - `tab:cam_milling`: NC Program, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
-- `file`: Home, Version History, Export Everything, Insert Mesh, Insert STEP, Insert SVG, Insert DXF, Canvas, Insert Design, Project and Recovery Settings, Connect a Cloud or NAS, AI Panel, Add an AI App, AI Activity, AI Chat, FreeCAD Tools
+- `file`: Home, Version History, Export Everything, Print, Insert Mesh, Insert STEP, Insert SVG, Insert DXF, Canvas, Insert Design, Project and Recovery Settings, Connect a Cloud or NAS, AI Panel, Add an AI App, AI Activity, AI Chat, FreeCAD Tools
 - `quick`: Menu, New, Open
 - `nav`: Theme, River Rubicon, Cool Light, Rim Highlights, Ground Plane, Show All, Two Views Horizontal, Two Views Vertical
 - `marking`: Set Orbit Center, Reset Orbit Center
@@ -253,7 +253,7 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `browser:view`: Go to View
 - `browser:direct_feature`: Edit Feature, Rename, Dissolve, Delete
 - `browser:origin`: Create Sketch
-- `browser:component`: Move/Copy, Create Drawing, Remove Appearance Override, Finish Edit In Place, Get Latest, Switch Configuration, Configure, Move to Component
+- `browser:component`: Move/Copy, Create Drawing, Remove Appearance Override, Finish Edit In Place, Find Design, Get Latest, Switch Configuration, Configure, Move to Component
 - `browser:body`: Activate Body, Rebuild with Timeline (AI)..., Ground to Parent, Pin, Paste, Remove Appearance Override, Configure, Move to Component
 - `browser:joint`: Animate Joint Relationships, Rename
 - `browser:rigid_group`: Rename
@@ -263,13 +263,13 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `browser:motion_study`: Edit Motion Study, Rename, Delete
 - `browser:joint_origin`: Rename
 - `browser:sketch_curves`: Edit Feature, Show/Hide, Find in Window, Delete
-- `browser:mesh_body`: Rebuild with Timeline (AI)..., Edit Feature, Selectable/Unselectable, Opacity Control, Find in Timeline, Rename
+- `browser:mesh_body`: Rebuild with Timeline (AI)..., Edit Feature, Selectable/Unselectable, Opacity Control, Find in Timeline, Properties, Rename
 - `browser:canvas`: Rename
 - `browser:analysis`: Rename
 - `browser:decal`: Find in Window, Rename
 - `browser:drawing`: Open Drawing, Document Settings, Rename, Delete
 - `browser:flat_pattern`: Edit Flat Pattern, Export DXF, Show/Hide Bend Lines, Show/Hide Bend Extents, Rename, Delete
-- `timeline:step`: Activate, Unsuppress Features, Configure, Update Derive, Break Link
+- `timeline:step`: Activate, Unsuppress Features, Configure, Update Derive, Find Design, Break Link
 - `timeline:group`: Collapse Group, Unsuppress Features
 - `timeline:settings`: Roll History Marker to End
 - `timeline:playback`: Timeline settings
