@@ -33,7 +33,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 1 | G-01 | timeline | No golden model of "a part edited at step 2 after 20 more steps" (outline 2.3 asks for it); the longest edit chains tested are about five steps (`edit_width_after_fillet_and_hole`, `fillet_qa_part` path 8). Build one from the Pi 5 case | High | S |
 | 2 | G-02 | sketch | Projected curves cannot be dimensioned and have no Break Link; FreeCAD loses some projections when the source edge moves (re-project by hand) | High | M |
 | 3 | G-04 | timeline | After a big change to an early step a later step attached to a face or edge can lose it; the timeline names the step to re-pick (known-issues.md). Fusion keeps more of them | High | L |
-| 4 | G-05 | joints | A drag pulls one joint at a time: no whole-mechanism drag solver | High | L |
 | 5 | G-09 | sketch | No Centerline line type | Medium | S |
 | 6 | G-10 | insert-export | Bodies inside a component come back as Body1, Body2 after a STEP round trip | Medium | S |
 | 7 | G-11 | selection | SELECT > Selection Filters > Components and Select Component Priority are greyed although components exist; no Joint Origins / Canvases filters; no Invert Selection | Medium | S |
@@ -42,7 +41,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 10 | G-14 | components | A copy's nested components are flattened | Medium | M |
 | 11 | G-15 | components | Deleting the original freezes its copies | Medium | M |
 | 12 | G-16 | components | No paste between designs | Medium | M |
-| 13 | G-17 | joints | No contact during Animate | Medium | M |
 | 14 | G-18 | extrude-presspull | Press Pull on a face (an offset) does not snap to a clicked face | Medium | M |
 | 15 | G-19 | extrude-presspull | No snapping to edges or sketch points while dragging an arrow | Medium | M |
 | 16 | G-20 | drawings | No Arrange Dimensions | Medium | M |
@@ -55,7 +53,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 23 | G-26 | hole-thread | Three screw types in the fastener clearance tables | Low | S |
 | 24 | G-27 | patterns | Delete on one copy deletes only that copy (Fusion deletes the whole pattern) | Low | S |
 | 25 | G-28 | patterns | Undo of a marker roll before a step outside the bodies leaves the marker after it | Low | S |
-| 26 | G-29 | components | No "position pending" question | Low | S |
 | 27 | G-30 | shell-draft-scale | No non-uniform scale of a sketch | Low | S |
 | 28 | G-31 | surface | Surface Extrude All counts the bodies visible when the step was made | Low | S |
 | 29 | G-32 | insert-export | DWG needs a free converter (none bundled) | Low | S |
@@ -68,8 +65,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 36 | G-88 | selection | Selection Tools: no Select by Size, no Select Boundary; Selection Filters: no Decals | Low | S |
 | 37 | G-90 | ui-shell | The marking menu's overflow list has no Find in Browser, Find in Window or Select Other; the sketch marking menu's has no Fix/Unfix | Low | S |
 | 38 | G-92 | ui-shell | Display Settings: no Object Shadow, no Anti-Aliasing switch, no Enter Full Screen; the timeline's settings have no Display Component Color Swatches | Low | S |
-| 39 | G-39 | joints | No Motion Study graph | Low | M |
-| 40 | G-40 | joints | No Lock Motion (the browser's joint Lock), no Animate Joint Relationships | Low | M |
 | 41 | G-41 | drawings | No Note and no Welding Symbol | Low | M |
 | 42 | G-42 | drawings | No Export DWG (greyed) | Low | M |
 | 43 | G-43 | drawings | Section depth only on straight cut lines | Low | M |
@@ -94,7 +89,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 62 | G-85 | drawings | TABLES: no Hole Table; Renumber and Align Balloons of the parts list are greyed; EXPORT > Export CSV (the parts list) is greyed | Low | M |
 | 63 | G-86 | drawings | MODIFY > Move and Rotate of a view are greyed (drag the view by its frame instead); GEOMETRY > Center Mark Pattern is greyed; no CREATE > Create Sketch on a sheet | Low | M |
 | 64 | G-87 | sketch | No Project / Include > Intersection Curve; no AutoConstrain | Low | M |
-| 65 | G-89 | joints | ASSEMBLE: no Tangent Relationship | Low | M |
 | 66 | G-91 | browser | A component's right-click menu has no Save Copy As, Open, Edit In Place, Ground to Parent, Rigid Group or Display Detail Control (a body's neither); the Design top node has no Show All Components, Physical Material, Appearance or Properties; a sketch has no Show Profile or Show Dimensions | Low | M |
 | 67 | G-62 | drawings | No Exploded View | Low | L |
 | 68 | G-63 | sketch | 3D curves have no constraints, dimensions, arcs or typed length / angle | Low | L |
@@ -189,3 +183,8 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   older revolve or a pattern from the timeline rolls the design back to it while its dialog
   is open, and forward after OK / Cancel (`edit_rollback.py`; checked by
   `gaps_edit_rollback.py`). What is left of G-07 is the double-click in the 3D view.
+- **joints, components** (2026-12-22, parity/joints): G-05 a drag moves the whole mechanism
+  (`mechanism.py`); G-17 contact stops animations and motion studies too, and nothing jumps through a
+  thin part (`contact.py`); G-29 Create Sketch, CONSTRUCT, Combine and Split Body ask about moved
+  components; G-39 the Motion Study graph (built in wave 7; points are dragged now); G-40 Lock /
+  Unlock (Animate Joint Relationships: wave 7); G-89 Tangent Relationship (`tangent.py`).

@@ -239,9 +239,9 @@ def j1_lock():
 
 
 def j1_locked():
-    from fission180 import joint_lock
+    from fission180 import joints
 
-    h.check("J1 it is locked", joint_lock.is_locked(k.doc().getObject(s["joint"])))
+    h.check("J1 it is locked", joints.is_locked(k.doc().getObject(s["joint"])))
     h.check("J1 one undo step", undo_count() == s["undo"] + 1, k.doc().UndoNames[:2])
     entries = [e for e, _ok in t.row_menu_entries(joint_label())]
     h.check("J1 the menu has Unlock now", "Unlock" in entries and "Lock" not in entries, entries)

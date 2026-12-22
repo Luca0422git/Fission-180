@@ -360,6 +360,11 @@ def _joint_row(row, obj):
         if kind in ("Joint", "AsBuiltJoint"):
             row["joint_type"] = joints.fusion_type(obj)
             row["describe"] = joints.describe(obj)
+            row["locked"] = joints.is_locked(obj)
+        elif kind == "Tangent":
+            from . import tangent
+
+            row["describe"] = tangent.describe(obj)
         if ops.is_suppressed(obj):
             row["suppressed"] = True
         else:
@@ -913,25 +918,6 @@ def _look(node):
         viewcube_ui.look(node["key"].partition(":")[2].lower())
     except Exception:
         Gui.runCommand(node["object"])
-
-
-def _toggle_lock(joint):
-    from . import joint_lock
-
-    if joint_lock.toggle(joint):
-        _joint_refresh()
-
-
-def _joint_refresh():
-    found = widget()
-    if found is not None:
-        found.refresh(force=True)
-
-
-def _is_locked(joint):
-    from . import joint_lock
-
-    return joint is not None and joint_lock.is_locked(joint)
 
 
 def _sketch_show(name, sketch):
@@ -2485,6 +2471,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         "joint",
         "rigid_group",
         "motion_link",
+        "tangent",
         "contact_set",
         "motion_study",
         "flat_pattern",
@@ -2504,6 +2491,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         "joint_origin",
         "drawing",
         "motion_link",
+        "tangent",
         "contact_set",
         "motion_study",
         "flat_pattern",
@@ -2583,6 +2571,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "joint_origin",
             "decal",
             "motion_link",
+        "tangent",
         )
         steps = [n["object"] for n in nodes if n["kind"] in step_kinds]
         body_names = [n["object"] for n in nodes if n["kind"] == "body"]
@@ -2820,7 +2809,6 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Calibrate": lambda: self._run_with(obj, "Fission180_CalibrateCanvas"),
             "Ground to Parent": lambda: _joint_action("toggle_ground", obj),
             "Rigid Group": lambda: self._rigid_group(obj, targets),
-            "Lock": lambda: _toggle_lock(obj),
             "Show Profile": lambda: _sketch_show("toggle_profile", obj),
             "Show Dimensions": lambda: _sketch_show("toggle_dimensions", obj),
             "Move/Copy": lambda: self._run_with(obj, "Fission180_Move"),
@@ -2835,10 +2823,12 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Edit Rigid Group": lambda: _edit_object(obj),
             "Edit Joint Origin": lambda: _edit_object(obj),
             "Edit Motion Link": lambda: _edit_object(obj),
+            "Edit Tangent Relationship": lambda: _edit_object(obj),
             "Edit Contact Set": lambda: _edit_object(obj),
             "Edit Motion Study": lambda: _edit_object(obj),
             "Edit Joint Limits": lambda: _joint_action("edit_joint_limits", obj),
             "Drive Joints": lambda: _joint_action("drive", obj),
+            "Lock": lambda: _joint_action("toggle_lock", obj),
             "Animate Joint": lambda: _joint_action("animate", obj),
             "Animate Joint Relationships": lambda: _joint_action("animate_relationships", obj),
             "Suppress": lambda: self._toggle_suppress(obj),
@@ -2903,8 +2893,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 text = "Exit Isolate"
             if entry == "Ground to Parent" and node.get("grounded"):
                 text = "Unground From Parent"
-            if entry == "Lock" and _is_locked(obj):
-                text = "Unlock"
+            if entry == "Lock":
+                if node.get("joint_type") == "rigid":
+                    continue  # nothing to lock
+                text = "Unlock" if node.get("locked") else "Lock"
             if entry == "Suppress":
                 text = "Unsuppress" if node.get("status") == "suppressed" else "Suppress"
             if entry in ("Activate Body", "Activate") and node["active"]:

@@ -189,6 +189,7 @@ JOINT_TYPES = {
     "Joint": "joint",
     "AsBuiltJoint": "joint",
     "RigidGroup": "rigid_group",
+    "Tangent": "tangent",
     "MotionLink": "motion_link",  # in the Joints folder (Fusion)
 }
 JOINT_ICONS = {
@@ -309,11 +310,22 @@ def _folders(objects, active_body, component):
             icon = (
                 kind
                 if kind in ("rigid_group", "motion_link")
+                else "tangent_relationship"
+                if kind == "tangent"
                 else JOINT_ICONS.get(obj.get("joint_type"), "joint")
             )
             if fission180_type == "AsBuiltJoint":
                 icon = "joint_asbuilt"
-            node = _item("joint:", obj, icon, kind, joint_type=obj.get("joint_type"))
+            if obj.get("locked"):
+                icon = "joint_locked"
+            node = _item(
+                "joint:",
+                obj,
+                icon,
+                kind,
+                joint_type=obj.get("joint_type"),
+                locked=bool(obj.get("locked")),
+            )
             if obj.get("describe"):
                 node["tip"] = node["tip"] or obj["describe"]
             joints.append(node)
@@ -786,8 +798,8 @@ MENUS = {
     "joint": [
         "Edit Joint",
         "Edit Joint Limits",
-        "Lock",  # ("Unlock" when it is: joint_lock)
         "Drive Joints",
+        "Lock",  # (Unlock while it is locked)
         "Animate Joint",
         "Animate Joint Relationships",
         "-",
@@ -800,6 +812,15 @@ MENUS = {
     ],
     "rigid_group": [
         "Edit Rigid Group",
+        "-",
+        "Suppress",
+        "Find in Timeline",
+        "-",
+        "Rename",
+        "Delete",
+    ],
+    "tangent": [
+        "Edit Tangent Relationship",
         "-",
         "Suppress",
         "Find in Timeline",

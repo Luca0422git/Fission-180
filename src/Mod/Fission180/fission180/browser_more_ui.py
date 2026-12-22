@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Commands for right-click entries of the browser that had none, so that Command Search finds
-them too (they act on what is selected): Lock / Unlock a joint (joint_lock.py), Show Profile and
+them too (they act on what is selected): Lock / Unlock a joint, Show Profile and
 Show Dimensions of a sketch (sketch_show.py), Show All Components; and Find in Browser, Find in
 Window for the 3D view's right-click menu."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, joint_lock, joints, sketch_show, ui_icon_path, warn
+from . import commands, joints, sketch_show, ui_icon_path, warn
 
 
 def _selected(wanted):
@@ -39,16 +39,17 @@ class _Command:
 class LockJointCommand(_Command):
     title = "Lock Joint"
     tip = "Hold the selected joint where it stands, or let a locked one move again"
-    icon = "joint"
+    icon = "joint_locked"
 
     def run(self):
         found = _selected(joints.is_joint)
         if not found:
             commands.tell("Select a joint in the browser first.")
             return
+        from . import joints_ui
+
         for joint in found:
-            joint_lock.toggle(joint)
-        refresh()
+            joints_ui.toggle_lock(joint)
 
 
 class _SketchCommand(_Command):

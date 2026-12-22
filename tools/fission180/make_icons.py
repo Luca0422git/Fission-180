@@ -1025,6 +1025,29 @@ def _():
     return _two_blocks() + circle(26, 30, 4, ORANGE) + path("M20 10 L25 15 L34 5", GREEN, 2.4)
 
 
+@icon("joint_locked")
+def _():
+    # a joint that is locked where it stands: a padlock on it
+    return (
+        _two_blocks()
+        + path("M33 32 V28 Q33 23 38 23 Q43 23 43 28 V32", STROKE, 2.4)
+        + poly([(30, 32), (46, 32), (46, 45), (30, 45)], ORANGE)
+        + circle(38, 38, 2, DARK)
+    )
+
+
+@icon("tangent_relationship")
+def _():
+    # a cam and the flat follower that stays on it
+    return (
+        block(0, 0, 0, 14, 8, 8, GREY, 22, 16)
+        + circle(24, 34, 10, "none", STROKE, 2.4)
+        + circle(24, 34, 2.5, ORANGE)
+        + line(10, 23, 38, 23, GREEN, 2.6)
+        + circle(24, 24, 3, POINT)
+    )
+
+
 @icon("joint_origin")
 def _():
     return (

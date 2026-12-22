@@ -453,7 +453,7 @@ def save_copy():
 
 # -- Lock a joint, what a sketch shows -------------------------------------------------------------
 def lock_joint():
-    from fission180 import joint_lock, joints
+    from fission180 import joints, joints_ui
 
     doc = new_doc("Lock")
     doc.openTransaction("setup")
@@ -474,7 +474,7 @@ def lock_joint():
     joints.drive(joint, angle=30)
     stands = b.Placement.copy()
     steps = doc.UndoCount
-    check("lock: done", joint_lock.toggle(joint) and joint_lock.is_locked(joint), said())
+    check("lock: done", joints_ui.toggle_lock(joint) and joints.is_locked(joint), said())
     check("lock: one undo step", doc.UndoCount == steps + 1, doc.UndoNames[:2])
     got = joints.drive(joint, angle=80)
     check("lock: a drive does not turn it", abs(got[0] - 30) < 1e-4, got)
@@ -482,25 +482,26 @@ def lock_joint():
     joints.solve(doc)
     check("lock: ...nor does the solver", b.Placement.isSame(stands, 1e-4), b.Placement)
     check("lock: Drive Joints says why", "Unlock" in joints.past_limits(joint, 80), joints.past_limits(joint, 80))
-    joint_lock.toggle(joint)
+    joints_ui.toggle_lock(joint)
     lim = joints.limits(joint)["angle"]
     check("unlock: the limits it had are back", (lim["min"], lim["max"]) == (-90, 120), lim)
     got = joints.drive(joint, angle=80)
     check("unlock: it turns again", abs(got[0] - 80) < 1e-4, got)
-    joint_lock.toggle(joint)
+    joints_ui.toggle_lock(joint)
     joints.set_limits(joint, angle={"min": 0.0, "max": 100.0, "rest": None})
-    joint_lock.toggle(joint)
+    joints_ui.toggle_lock(joint)
     lim = joints.limits(joint)["angle"]
     check("unlock: limits changed meanwhile stay", (lim["min"], lim["max"]) == (0, 100), lim)
     call = ai_caller()
     text, error = call("drive_joint", {"joint": joint.Name, "angle": 20, "lock": True})
-    check("ai: drive_joint locks", not error and joint_lock.is_locked(joint), text)
+    check("ai: drive_joint locks", not error and joints.is_locked(joint), text)
     text, error = call("drive_joint", {"joint": joint.Name, "angle": 50})
     check("ai: ...then says it is locked", "locked" in text and abs(joints.value(joint)[0] - 20) < 1e-3, text)
     text, error = call("drive_joint", {"joint": joint.Name, "lock": False, "angle": 50})
     check("ai: ...and unlocks", not error and abs(joints.value(joint)[0] - 50) < 1e-3, text)
     joints.set_type(joint, "rigid")
-    check("a rigid joint: why not", "nothing to lock" in joint_lock.why_not(joint), joint_lock.why_not(joint))
+    done = joints_ui.toggle_lock(joint)
+    check("a rigid joint: why not", not done and "no motion to lock" in said(), said())
     App.closeDocument(doc.Name)
 
 

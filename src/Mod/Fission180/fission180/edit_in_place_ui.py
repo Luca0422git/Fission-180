@@ -25,6 +25,7 @@ from . import (
     commands,
     components,
     design_insert,
+    direct_ui,
     log,
     theme,
     transactions,
@@ -212,11 +213,7 @@ class EditInPlaceBar(theme.OwnBackground, QtWidgets.QFrame):
     def __init__(self, parent):
         super().__init__(parent)
         self.setObjectName("Fission180EditInPlaceBar")
-        self.setStyleSheet(
-            "#Fission180EditInPlaceBar { background: rgba(40, 44, 52, 230); border: 1px solid "
-            "#63b3ff; border-radius: 4px; } QLabel { color: #dfe6ee; } QPushButton { "
-            "padding: 3px 10px; }"
-        )
+        self.setStyleSheet(direct_ui.BAR_STYLE.replace("BaseFeatureBar", "EditInPlaceBar"))
         row = QtWidgets.QHBoxLayout(self)
         row.setContentsMargins(10, 4, 6, 4)
         row.setSpacing(10)

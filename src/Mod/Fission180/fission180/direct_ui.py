@@ -430,17 +430,21 @@ def edit(step):
 
 
 # -- the Finish Base Feature bar over the 3D view ----------------------------------------------
+# a bar over the 3D view (Edit In Place has one too: edit_in_place_ui)
+BAR_STYLE = (
+    "#Fission180BaseFeatureBar { background: rgba(40, 44, 52, 230); border: 1px solid "
+    "#63b3ff; border-radius: 4px; } QLabel { color: #dfe6ee; } QPushButton { "
+    "padding: 3px 10px; }"
+)
+
+
 class FinishBar(theme.OwnBackground, QtWidgets.QFrame):
     """Shown while a base feature is open: what is going on, and Finish Base Feature."""
 
     def __init__(self, parent):
         super().__init__(parent)
         self.setObjectName("Fission180BaseFeatureBar")
-        self.setStyleSheet(
-            "#Fission180BaseFeatureBar { background: rgba(40, 44, 52, 230); border: 1px solid "
-            "#63b3ff; border-radius: 4px; } QLabel { color: #dfe6ee; } QPushButton { "
-            "padding: 3px 10px; }"
-        )
+        self.setStyleSheet(BAR_STYLE)
         row = QtWidgets.QHBoxLayout(self)
         row.setContentsMargins(10, 4, 6, 4)
         row.setSpacing(10)

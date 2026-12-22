@@ -1,0 +1,404 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""A design's joints as one mechanism (mechanism_core.py has the maths): which parts move
+together, read from the document and written back to it.
+
+Used where one joint at a time is not enough: Component Drag of a part that hangs on several
+joints or in a closed loop (joints_drag.py), and joints that are locked.
+
+A mechanism is the parts that can move together: chained by joints, tied by motion links, or
+one inside the other. Grounded components are its fixed body (a group nothing grounds is held
+by the part it hangs on, joints.anchor_of); parts held together by rigid joints and rigid
+groups are one body. Joints that are suppressed, rolled back by the history marker or without
+their geometry are not in it. Spec: docs/fission180/parity/joints.md, "Dragging a mechanism"."""
+
+import FreeCAD as App
+
+from . import joints, tangent, warn
+
+try:
+    import numpy as np
+
+    from . import mechanism_core as core
+except Exception as _exc:  # pragma: no cover (numpy comes with every FreeCAD build)
+    np = core = None
+    warn("mechanisms are dragged one joint at a time: %s" % _exc)
+
+WORLD = ""  # the fixed body's name
+
+
+def to_matrix(plc):
+    m = plc.toMatrix()
+    return np.array(
+        [
+            [m.A11, m.A12, m.A13, m.A14],
+            [m.A21, m.A22, m.A23, m.A24],
+            [m.A31, m.A32, m.A33, m.A34],
+            [0.0, 0.0, 0.0, 1.0],
+        ]
+    )
+
+
+def from_matrix(f):
+    return App.Placement(App.Matrix(*[float(v) for v in f.ravel()]))
+
+
+class _Groups:
+    """Which names belong together."""
+
+    def __init__(self):
+        self.up = {}
+
+    def find(self, name):
+        while self.up.get(name, name) != name:
+            name = self.up[name]
+        return name
+
+    def join(self, a, b):
+        a, b = self.find(a), self.find(b)
+        if a != b:
+            self.up[a] = b
+
+
+def _links(doc):
+    return [x for x in joints.active_links(doc) if not _is_slot_helper(x)]
+
+
+def _is_slot_helper(link):
+    return getattr(link, joints.PROPS["role"], "") == joints.HELPER_ROLE
+
+
+def _is_rigid(link):
+    return joints.is_helper(link) or joints.fusion_type(link) == "rigid"
+
+
+def _motion_links(doc):
+    out = []
+    for link in joints.motion_links(doc):
+        if getattr(link, "Suppressed", False) or joints.rolled_back(link):
+            continue
+        if link.Joint1 is not None and link.Joint2 is not None:
+            out.append(link)
+    return out
+
+
+class Mechanism:
+    """The mechanism `part` is in. `held`: joints that keep the value they have. `loose`: the
+    tangent relationships are not kept but listed (`touching`), to be closed (settle). `still`:
+    a component that stays where it is, as if it were grounded."""
+
+    def __init__(self, part, held=(), loose=False, still=None):
+        if core is None:
+            raise joints.JointError("numpy is missing: no whole mechanism can be moved.")
+        doc = part.Document
+        self.doc = doc
+        self.part = part
+        links = _links(doc)
+        ties = _motion_links(doc)
+        self.tangents = tangent.active(doc)
+        sides = {t.Name: (tangent.part(t, 0), tangent.part(t, 1)) for t in self.tangents}
+        found = {}
+        for link in links:
+            for p in (joints.part1(link), joints.part2(link)):
+                found[p.Name] = p
+        for pair in sides.values():
+            for p in pair:
+                found.setdefault(p.Name, p)
+        found.setdefault(part.Name, part)
+        grounded = {
+            g.ObjectToGround.Name for g in joints.grounds(doc) if g.ObjectToGround is not None
+        }
+        if still is not None:
+            grounded.add(still.Name)
+        # one body: what rigid joints hold together; what is held to the ground is the ground
+        stiff = _Groups()
+        for name in grounded & set(found):
+            stiff.join(name, WORLD)
+        for link in links:
+            if _is_rigid(link):
+                stiff.join(joints.part1(link).Name, joints.part2(link).Name)
+        world = stiff.find(WORLD)
+        self._body = {
+            name: (WORLD if stiff.find(name) == world else stiff.find(name)) for name in found
+        }
+        # what moves together: tied by a joint, a motion link, a tangent relationship, or one
+        # inside the other
+        near, chains = _Groups(), _Groups()
+        by_name = {link.Name: link for link in links}
+        for link in links:
+            bodies_ = [self._body[p.Name] for p in (joints.part1(link), joints.part2(link))]
+            chains.join(*bodies_)
+            for body in bodies_:
+                if body != WORLD:
+                    near.join("j:" + link.Name, "p:" + body)
+        for tie in ties:
+            if tie.Joint1.Name in by_name and tie.Joint2.Name in by_name:
+                near.join("j:" + tie.Joint1.Name, "j:" + tie.Joint2.Name)
+        for name, pair in sides.items():
+            for p in pair:
+                if self._body[p.Name] != WORLD:
+                    near.join("t:" + name, "p:" + self._body[p.Name])
+        for name, p in found.items():
+            for outer in joints.ancestors(p):
+                if outer.Name in found and WORLD not in (
+                    self._body[name],
+                    self._body[outer.Name],
+                ):
+                    near.join("p:" + self._body[name], "p:" + self._body[outer.Name])
+        self.body = self._body[part.Name]
+        mine = near.find("p:" + self.body)
+        self.joints = [
+            link for link in links if not _is_rigid(link) and near.find("j:" + link.Name) == mine
+        ]
+        self.tangents = [t for t in self.tangents if near.find("t:" + t.Name) == mine]
+        self.parts = {}  # name -> (part, its body, its place seen from the body)
+        poses = {WORLD: np.eye(4)}
+        for name, p in found.items():
+            body = self._body[name]
+            if body == WORLD or near.find("p:" + body) != mine:
+                continue
+            place = to_matrix(joints.global_placement(p))
+            if body not in poses:
+                poses[body] = place
+            self.parts[name] = (p, body, core.inverse(poses[body]) @ place)
+        made = self._anchors(chains, found, poses)
+        self.has_locks = False
+        names_held = {j.Name for j in held if j is not None}
+        for link in self.joints:
+            a, b = self._body[joints.part1(link).Name], self._body[joints.part2(link).Name]
+            if a == b:
+                continue
+            lim = joints.limits(link)
+            locked = joints.is_locked(link)
+            self.has_locks = self.has_locks or locked
+            made.append(
+                core.Joint(
+                    link.Name,
+                    joints.fusion_type(link),
+                    a,
+                    b,
+                    core.inverse(poses[a]) @ to_matrix(joints.jcs_global(link, 0)),
+                    core.inverse(poses[b]) @ to_matrix(joints.jcs_global(link, 1)),
+                    joints.slide_axis(link),
+                    {k: (lim[k]["min"], lim[k]["max"]) for k in joints.motions_of(link)},
+                    joints.value(link)[0],
+                    locked or link.Name in names_held,
+                )
+            )
+        names = {j.name for j in made}
+        tied = []
+        for tie in ties:
+            if tie.Joint1.Name not in names or tie.Joint2.Name not in names:
+                continue
+            data = joints.link_data(tie)
+            first = data["motion1"] or joints.default_motion(tie.Joint1)
+            second = data["motion2"] or joints.default_motion(tie.Joint2)
+            if tie.Joint1 is tie.Joint2 and first == second:
+                continue
+            ratio = joints.motion_core.link_ratio(data["value1"], data["value2"], data["reverse"])
+            tied.append(
+                core.Link(tie.Joint1.Name, first, tie.Joint2.Name, second, ratio, data["offset"])
+            )
+        self.touching = [self._touching(t, *sides[t.Name]) for t in self.tangents]
+        self.core = core.Mechanism(
+            poses, WORLD, made, tied, contacts=() if loose else self.touching
+        )
+        self.start_angles = {
+            j.Name: joints.value(j)[0] for j in self.joints if joints.has_angle(j)
+        }
+
+    def _anchors(self, chains, found, poses):
+        """What stands in for a joint to the ground: a chain of bodies no joint holds to the
+        ground hangs on the part joints.anchor_of names, which stays where it is; the dragged
+        part itself, when it is that one, goes anywhere."""
+        made, done = [], {chains.find(WORLD)}
+        for name, (p, body, _seen) in self.parts.items():
+            chain = chains.find(body)
+            if chain in done:
+                continue
+            done.add(chain)
+            anchor = joints.anchor_of(p) or p
+            root = self._body.get(anchor.Name, body)
+            if root not in poses or root == WORLD:
+                root = body
+            kind = "float" if root == self.body else "rigid"
+            made.append(core.Joint("(hold %s)" % root, kind, root, WORLD, np.eye(4), poses[root]))
+        return made
+
+    def _touching(self, relation, one, other):
+        """The contact of a tangent relationship as mechanism_core asks for it."""
+        touch = tangent.touch(relation)
+        a, b = self._body[one.Name], self._body[other.Name]
+        seen = {}
+        for p in (one, other):
+            known = self.parts.get(p.Name)
+            # (a part of the fixed body is not in self.parts: it stands where it is)
+            seen[p.Name] = known[2] if known else to_matrix(joints.global_placement(p))
+
+        def contact(poses):
+            fa, fb = poses[a] @ seen[one.Name], poses[b] @ seen[other.Name]
+            gap, point, normal = touch.gap(core.inverse(fa) @ fb)
+            return [(gap, a, b, fa[:3, :3] @ point + fa[:3, 3], fa[:3, :3] @ normal)]
+
+        contact.touch = touch
+        return contact
+
+    # -- what it is ----------------------------------------------------------------------------
+    def whole(self):
+        """True when a drag of the part needs the whole mechanism: it hangs on several joints,
+        or on a closed loop, or a joint is locked."""
+        mech = self.core
+        if self.body == WORLD or self.body not in mech.index or not mech.closed:
+            return False
+        if mech.closing or self.has_locks or self.tangents:
+            return True
+        twist = mech.pose_twist(self.body)
+        carrying = {
+            j.name
+            for j in mech.tree
+            if abs(twist[:, j.first : j.first + j.count]).max(initial=0.0) > 0.0
+        }
+        return len(carrying) > 1
+
+    def held(self):
+        return self.body == WORLD or self.core.freedoms(self.body) == 0
+
+    def place_of(self, name, poses):
+        """Where a part stands (App.Placement, design coordinates) for {body: pose}."""
+        _part, body, seen = self.parts[name]
+        return from_matrix(poses[body] @ seen) if body in poses else None
+
+    # -- moving --------------------------------------------------------------------------------
+    def bodies(self):
+        """{part name: its rigid body} of the parts that can move (contact.pairs_between)."""
+        return {name: body for name, (_p, body, _seen) in self.parts.items()}
+
+    def go(self, goal, watch=None):
+        """mechanism_core's go, stopped where the parts `watch` (contact.Watcher) minds run into
+        each other. Returns the pair that touches there, or None."""
+        touched = []
+
+        def free(poses):
+            pair = watch.blocked({name: self.place_of(name, poses) for name in self.parts})
+            if pair is not None:
+                touched[:] = [pair]
+            return pair is None
+
+        answer = self.core.go(
+            goal, free if watch else None, stride=max(0.4 * watch.thin, 0.05) if watch else None
+        )
+        return touched[0] if answer == "blocked" and touched else None
+
+    def write(self):
+        """Put the document's parts where the mechanism stands (parents first: a component
+        inside another one is placed in its frame)."""
+        poses = self.core.poses()
+        for name, (part, _body, _seen) in sorted(
+            self.parts.items(), key=lambda item: joints._depth(item[1][0])
+        ):
+            there = self.place_of(name, poses)
+            if there is not None and not joints.same_place(
+                joints.global_placement(part), there, 1e-11
+            ):
+                joints.set_global_placement(part, there)
+        self.count_turns(90.0)
+
+    def count_turns(self, far=1e-9):
+        """The joints remember the angle they came to, whole turns included (on the way only
+        those `far` degrees from the one they remember: nearer, joints.value reads right)."""
+        for joint in self.joints:
+            was = self.start_angles.get(joint.Name)
+            if was is None or joint.Name not in self.core.joints:
+                continue
+            now = float(self.core.value(joint.Name, "angle"))
+            if abs(now - was) > far:
+                self.start_angles[joint.Name] = now
+                joints.store_angle(joint, now)
+
+
+# -- driving a joint of a mechanism ----------------------------------------------------------------
+class Path:
+    """A joint driven again and again (Drive Joints, an animation) where tangent faces have to
+    stay together: go(angle, slide) as joints_reach.LoopPath's."""
+
+    def __init__(self, joint, pairs=()):
+        from . import contact
+
+        part, _side = joints.driven_part(joint)
+        self.joint = joint
+        self.hit = None
+        self.mech = Mechanism(part)
+        self.watch = contact.Watcher(
+            contact.pairs_between(joint.Document, self.mech.bodies()) if pairs is None else pairs
+        )
+
+    def go(self, angle=None, slide=None):
+        return self.go_all([(self.joint, angle, slide)])
+
+    def go_all(self, targets):
+        """[(joint, angle or None, slide or None)], within their limits. Returns the first
+        joint's (angle, slide) then."""
+        wanted = []
+        for joint, angle, slide in targets:
+            for motion, asked in (("angle", angle), ("slide", slide)):
+                if asked is not None and joint.Name in self.mech.core.joints:
+                    wanted.append((joint.Name, motion, asked))
+        self.hit = None
+        if wanted:
+            goal = self.mech.core.at_values(wanted)
+            self.hit = self.mech.go(goal, self.watch)
+            self.mech.write()
+            self.mech.count_turns()
+        return joints.value(targets[0][0])
+
+
+def path_for(joint, pairs=()):
+    """A Path when the joint's mechanism has faces that must stay tangent or a locked joint,
+    else None. `pairs`: contact pairs that stop it (None: the design's own contact sets)."""
+    doc = joint.Document
+    if core is None or not (
+        tangent.tangents(doc) or any(joints.is_locked(j) for j in joints.joints(doc))
+    ):
+        return None
+    try:
+        path = Path(joint, pairs)
+        return path if path.mech.tangents or path.mech.has_locks else None
+    except joints.JointError:
+        raise
+    except Exception as exc:
+        warn("%s: %s" % (joint.Label, exc))
+        return None
+
+
+def settle(doc, held=(), moving=None, still=None):
+    """Bring the faces of every tangent relationship together again after something moved
+    (`held`: joints that keep their value; `moving`: the free component that may go anywhere;
+    `still`: a component that stays where it is). Returns 0, or -2 with joints' message about what cannot hold."""
+    apart = tangent.broken(doc)
+    if not apart:
+        return 0
+    done = set()
+    for relation in apart:
+        if relation.Name in done:
+            continue
+        part = moving
+        if part is None:
+            part = next(
+                (
+                    p
+                    for p in (tangent.part(relation, 0), tangent.part(relation, 1))
+                    if not joints.is_grounded(p) and p is not still
+                ),
+                None,
+            )
+        if part is None:
+            break
+        mech = Mechanism(part, held=held, loose=True, still=still)
+        done.update(t.Name for t in mech.tangents)
+        mech.core.go(mech.core.closing_up(mech.touching))
+        mech.write()
+        mech.count_turns()
+    left = tangent.broken(doc)
+    if left:
+        joints.say_broken([t.Label for t in left])
+        return -2
+    return 0
