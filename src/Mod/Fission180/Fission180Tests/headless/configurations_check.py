@@ -621,8 +621,88 @@ def drawn():
     check(len(App.listDocuments()) == 1, "no copy is left open")
 
 
+def by_ai():
+    """The three AI tools, and configuration on import_file and the drawing tools."""
+    import json
+
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost()
+
+    def call(tool, **args):
+        answer = headless.call(tool, args, host)
+        return answer["text"], bool(answer["is_error"])
+
+    folder = tempfile.mkdtemp()
+    doc, block, _second = design("Arm")
+    parameters.set_favorite(doc, "width")
+    check(json.loads(call("list_configurations")[0]) == {"configured": False}, "AI: none yet")
+    text, wrong = call("edit_configurations", action="add", name="Long")
+    check(wrong and "no configurations yet" in text, "AI: add before create says why", text)
+    doc.clearUndos()
+    columns = [
+        {"kind": "parameter", "target": "width"},
+        {"kind": "size", "target": "Pad", "size": "Distance"},
+        {"kind": "suppress", "target": "Pocket"},
+        {"kind": "material", "target": block.Name},
+    ]
+    for args in (
+        {"action": "create"},
+        {"action": "add_columns", "columns": columns},
+        {
+            "action": "add",
+            "name": "Long",
+            "values": {"width": 30, "Pocket": True, "Block: Physical Material": "PLA"},
+        },
+    ):
+        text, wrong = call("edit_configurations", **args)
+        check(not wrong, "AI: %s" % args["action"], text)
+    check(len(doc.UndoNames) == 3, "AI: one undo step a call", doc.UndoNames)
+    data = json.loads(call("list_configurations")[0])
+    long = data["configurations"][1]
+    check(long["name"] == "Long" and not long["active"], "AI: listed", data)
+    check(long["values"]["width"] == "30 mm", "AI: 30 is 30 mm", long)
+    check(long["values"]["Block: Physical Material"] == "pla", "AI: PLA for it only", long)
+    check(data["configurations"][0]["values"]["Block: Physical Material"] == "steel", "AI: steel")
+    near(block.Shape.Volume, 920, "AI: the design did not change")
+    text, wrong = call("edit_configurations", action="activate", configuration="Long")
+    near(block.Shape.Volume, 30 * 15 * 5, "AI: Long is active")
+    text, wrong = call(
+        "edit_configurations", action="set", configuration="Long", values={"Extrude 1 Distance": 0}
+    )
+    check(wrong and "column" in text, "AI: an unknown column says which there are", text)
+    height = [c["name"] for c in data["columns"] if c["kind"] == "size"][0]
+    text, wrong = call(
+        "edit_configurations", action="set", configuration="Long", values={height: 0}
+    )
+    check(wrong, "AI: a height of 0 is refused", text)
+    near(block.Shape.Volume, 30 * 15 * 5, "AI: and changes nothing")
+    text, wrong = call("export_configurations", folder=os.path.join(folder, "out"))
+    files = sorted(os.listdir(os.path.join(folder, "out"))) if not wrong else text
+    check(files == ["Arm-Arm.step", "Arm-Long.step"], "AI: exported", files)
+    text, wrong = call("create_drawing", configuration="Arm")
+    view = [o for o in doc.Objects if o.TypeId == "TechDraw::DrawViewPart"]
+    check(not wrong and len(view) == 1, "AI: a drawing", text)
+    from fission180 import drawing_configuration as dc
+
+    first = rows(doc)[0]["id"]
+    check(bool(view) and dc.configuration_of(view[0]) == first, "AI: of the other configuration")
+    text, wrong = call("edit_drawing_view", view=view[0].Name, configuration="")
+    check(not wrong and dc.configuration_of(view[0]) == "", "AI: back to the active one", text)
+    doc.saveAs(os.path.join(folder, "Arm.FCStd"))
+    holder = App.newDocument("Holder")
+    holder.saveAs(os.path.join(folder, "Holder.FCStd"))
+    text, wrong = call("import_file", path=doc.FileName, configuration="Arm")
+    comp = design_insert.linked_components(holder)
+    check(not wrong and _volumes(comp[0]) == [500, 920], "AI: Arm inserted, Long active", text)
+    text, wrong = call(
+        "edit_configurations", action="switch", component=comp[0].Name, configuration="Long"
+    )
+    check(not wrong and _volumes(comp[0]) == [500, 2250], "AI: switched to Long", text)
+
+
 def main():
-    for part in (table_and_sizes, suppression, looks, themes, inserted, linked_material, exported, drawn):
+    for part in (table_and_sizes, suppression, looks, themes, inserted, linked_material, exported, drawn, by_ai):
         try:
             part()
         except Exception as exc:

@@ -255,6 +255,8 @@ GOALS = (
     ("timeline, history, reorder steps, roll back, suppress",
      ("get_timeline", "roll_timeline", "move_step", "suppress_step")),
     ("named parameters, user parameters, formulas", ("set_parameter", "list_parameters")),
+    ("variants of one design, configurations, sizes S M L, a family of parts",
+     ("list_configurations", "edit_configurations", "export_configurations")),
     ("open, save, new design, file", ("open_design", "save", "save_as", "new_design")),
     ("export STEP, STL, 3MF, IGES, DXF file", ("export",)),
     ("import a file, insert STEP, STL, DXF, SVG", ("import_file",)),

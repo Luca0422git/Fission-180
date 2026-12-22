@@ -489,14 +489,20 @@ def resolve(table, row_id):
 
 def take_live(table, live):
     """The active configuration takes what the design has now, `live` ({column id: value}):
-    what is changed outside the table changes the active configuration only (Fusion). In a
-    theme table that means a theme with these values: one there is already, else the one in
-    use when no other configuration uses it, else a new one. Returns True on a change."""
-    now = resolve(table, table["active"])
-    changed = {k: v for k, v in live.items() if k in now and now[k] != v}
+    what is changed outside the table changes the active configuration only (Fusion).
+    Returns True on a change."""
+    return give(table, table["active"], live)
+
+
+def give(table, row_id, values):
+    """Configuration `row_id`, and no other, gets `values` ({column id: value}). In a theme
+    table that means a theme with these values: one there is already, else the one in use when
+    no other configuration uses it, else a new one. Returns True on a change."""
+    now = resolve(table, row_id)
+    changed = {k: v for k, v in values.items() if k in now and now[k] != v}
     if not changed:
         return False
-    item = active(table)
+    item = row(table, row_id)
     for column in table["columns"]:
         if column["id"] in changed:
             item["cells"][column["id"]] = changed[column["id"]]

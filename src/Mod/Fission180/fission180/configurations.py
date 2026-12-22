@@ -22,7 +22,7 @@ import FreeCAD as App
 
 from . import appearance, bodies, body_visibility, components, log, material, parameters
 from . import configurations_core as core
-from . import parameters_core, timeline_ops, transactions, warn
+from . import parameters_core, timeline_ops, warn
 
 STORE = "Fission180Configurations"  # the hidden object's name (saved in designs: keep it)
 Error = core.ConfigurationError
@@ -133,7 +133,8 @@ def create(doc):
         obj.purgeTouched()
         return table
 
-    table = transactions.step(doc, "Create Configured Design", change)
+    with timeline_ops.joined(doc, "Create Configured Design"):
+        table = change()
     log("configurations: %s is a configured design" % doc.Label)
     return table
 
@@ -146,6 +147,11 @@ def _edit(doc, title, change):
         result = change(table)
         _write(doc, table)
     return result
+
+
+def one_step(doc, title):
+    """`with one_step(doc, title):` several of this module's changes as one undo step."""
+    return timeline_ops.joined(doc, title)
 
 
 # -- what can be configured --------------------------------------------------------------------
@@ -665,13 +671,34 @@ def set_cell(doc, row_id, column_id, value):
 
 
 def set_cells(doc, changes):
-    def change(table):
-        now = core.resolve(table, table["active"])
+    def write(table):
         for row_id, column_id, value in changes:
             _holder, column = core.place_of(table, column_id)
             if column["kind"] != core.THEME:
                 value = checked_value(doc, column, value)
             core.set_cell(table, row_id, column_id, value)
+
+    _write_and_follow(doc, write)
+
+
+def set_values(doc, row_id, values):
+    """Configuration `row_id`, and no other, gets `values` ({column id: value}), also those in
+    a theme table (core.give). Otherwise as set_cell."""
+
+    def write(table):
+        checked = {
+            column_id: checked_value(doc, core.place_of(table, column_id)[1], value)
+            for column_id, value in values.items()
+        }
+        core.give(table, row_id, checked)
+
+    _write_and_follow(doc, write)
+
+
+def _write_and_follow(doc, write):
+    def change(table):
+        now = core.resolve(table, table["active"])
+        write(table)
         then = core.resolve(table, table["active"])
         values = {k: v for k, v in then.items() if now.get(k) != v}
         if values:

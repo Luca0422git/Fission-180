@@ -292,9 +292,10 @@ def switch_configuration(component, row_id):
         doc.recompute()
         _set_stamp(component, stamp(path))
 
-    from . import transactions
+    from . import timeline_ops
 
-    transactions.step(doc, "Switch Configuration", change)
+    with timeline_ops.joined(doc, "Switch Configuration"):
+        change()
     log("%s shows the configuration %s" % (component.Label, name))
 
 

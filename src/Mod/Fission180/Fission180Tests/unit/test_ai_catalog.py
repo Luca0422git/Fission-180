@@ -724,6 +724,7 @@ class DesignWorkspace(unittest.TestCase):
             rc.INSPECT,
             rc.INSERT,
             rc.ASSEMBLE,
+            rc.CONFIGURE,
             rc.SURFACE_CREATE,
             rc.SURFACE_MODIFY,
             rc.SKETCH_CREATE,
