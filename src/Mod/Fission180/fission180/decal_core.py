@@ -260,3 +260,18 @@ def area(points, triangles):
         cr = _cross(_sub(points[b], points[a]), _sub(points[c], points[a]))
         total += 0.5 * math.sqrt(_dot(cr, cr))
     return total
+
+
+def in_triangle(p, corners, reach):
+    """Is the point on the triangle, at most `reach` mm off its plane (and off its sides)?"""
+    a, b, c = [(q[0], q[1], q[2]) for q in corners]
+    normal = _cross(_sub(b, a), _sub(c, a))
+    size = math.sqrt(_dot(normal, normal))
+    if size < 1e-12 or abs(_dot(_sub(p, a), normal)) > reach * size:
+        return False
+    for one, two in ((a, b), (b, c), (c, a)):
+        side = _sub(two, one)
+        length = math.sqrt(_dot(side, side))
+        if _dot(_cross(side, _sub(p, one)), normal) < -reach * length * size:
+            return False
+    return True
