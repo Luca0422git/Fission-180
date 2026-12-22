@@ -44,6 +44,7 @@ open is closed first), and its temporary folder is removed whatever happens.
 
 import hashlib
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -55,6 +56,8 @@ import FreeCAD as App
 
 from . import bodies, log, warn
 from . import simulation_core as core
+from . import simulation_extras as extras
+from . import simulation_extras_core as xcore
 from . import simulation_io as sio
 
 STUDY = "SimStudy"
@@ -487,7 +490,16 @@ def _clean(*objs):
 
 def study_bodies(study):
     """The solid bodies the study simulates, in the design's order: the ones chosen for it
-    (SimBodies), else the design's (design_bodies)."""
+    (SimBodies), else the design's (design_bodies), less the bodies a Point Mass (Auto) stands
+    for."""
+    found = chosen_bodies(study)
+    replaced = extras.replaced_bodies(study)
+    return [b for b in found if b.Name not in replaced] if replaced else found
+
+
+def chosen_bodies(study):
+    """study_bodies with the bodies a Point Mass (Auto) stands for (they are not meshed, but
+    their study material gives the mass)."""
     doc = study.Document
     chosen = [b for b in (getattr(study, "SimBodies", None) or []) if bodies.has_solid(b)]
     if chosen:
@@ -613,17 +625,20 @@ def _bearing_direction(kind, given, opts, refs):
     return opts
 
 
-def add_item(study, category, kind, refs, opts=None, label=None, case=None):
+def add_item(study, category, kind, refs, opts=None, label=None, case=None, roles=None):
     """A new constraint (category "constraint") or load ("load") of `kind` on `refs`, in
-    load case `case` (the study's active one by default)."""
+    load case `case` (the study's active one by default). roles: one word per pick, for the
+    kinds whose picks are for different things (simulation_extras)."""
     info = core.kind_info(category, kind)
     if not info.get("built"):
         raise SimulationError("%s is not in Fission 180 yet." % info["title"])
     given = opts
     opts = _bearing_direction(kind, given, core.options(category, kind, opts), refs)
-    problems = core.check(category, kind, opts, describe_picks(refs))
+    problems = core.check(category, kind, opts, describe_picks(refs), roles)
     if problems:
         raise SimulationError(" ".join(problems))
+    if info.get("roles"):
+        roles = extras.ordered_roles(refs, roles)
     doc = study.Document
     obj = doc.addObject("App::FeaturePython", "SimItem")
     ItemProxy(obj)
@@ -634,6 +649,8 @@ def add_item(study, category, kind, refs, opts=None, label=None, case=None):
     number = _label_number(_all_item_labels(doc, obj), info["title"])
     obj.Label = label or "%s %d" % (info["title"], number)
     data = {"category": category, "kind": kind, "options": opts, "sigs": _signatures(refs)}
+    if info.get("roles"):
+        data["roles"] = roles
     if category != "mesh":
         if case is None:
             case = active_case(study)
@@ -645,17 +662,21 @@ def add_item(study, category, kind, refs, opts=None, label=None, case=None):
     return obj
 
 
-def update_item(item, refs=None, opts=None, suppressed=None):
+def update_item(item, refs=None, opts=None, suppressed=None, roles=None):
     data = item_data(item)
     category, kind = data["category"], data["kind"]
     new_opts = core.options(category, kind, dict(data["options"], **(opts or {})))
     new_refs = refs if refs is not None else item.References
     if kind == "bearing" and (opts or {}).get("vector") is not None:
         _bearing_direction(kind, opts, new_opts, new_refs)
-    problems = core.check(category, kind, new_opts, describe_picks(new_refs))
+    has_roles = bool(core.kind_info(category, kind).get("roles"))
+    new_roles = (roles if refs is not None else extras.roles_of(item)) if has_roles else None
+    problems = core.check(category, kind, new_opts, describe_picks(new_refs), new_roles)
     if problems:
         raise SimulationError(" ".join(problems))
     if refs is not None:
+        if has_roles:
+            data["roles"] = extras.ordered_roles(refs, new_roles)
         item.References = _link_list(refs)
         data["sigs"] = _signatures(refs)
     data["options"] = new_opts
@@ -683,6 +704,11 @@ def _link_list(refs):
     return [(grouped[n][0], grouped[n][1] or [""]) for n in order]
 
 
+def _needs_no_pick(item):
+    data = item_data(item)
+    return bool(core.kind_info(data["category"], data["kind"]).get("optional"))
+
+
 def lost_items(study):
     """Items whose picks are gone (deleted geometry, found nowhere by their shape): the
     pre-check refuses them."""
@@ -691,6 +717,8 @@ def lost_items(study):
         if item.Suppressed:
             continue
         resolved = resolve_picks(item)
+        if not resolved and _needs_no_pick(item):
+            continue
         if not resolved or any(not names for _obj, names, _moved in resolved):
             lost.append(item)
     return lost
@@ -988,10 +1016,13 @@ def repair_picks(study):
             continue
         if any(not names for _obj, names, _moved in resolved):
             continue  # (lost: the pre-check says so, nothing is changed)
-        refs = []
-        for obj, names, _moved in resolved:
+        refs, roles = [], []
+        for word, (obj, names, _moved) in zip(extras.roles_of(item), resolved):
             refs += [(obj, n) for n in names]
+            roles += [word] * len(names)
         data = item_data(item)
+        if data.get("roles"):
+            data["roles"] = extras.ordered_roles(refs, roles)
         item.References = _link_list(refs)
         data["sigs"] = _signatures(refs)
         _save(item, ITEM_PROP, data)
@@ -1368,7 +1399,7 @@ def loose_bodies(study, touching=None, case="active"):
     if touching is None:
         touching = contacts(study)
     held = set()
-    for item in items(study, "constraint", case):
+    for item in extras.holding(study, case):
         if item.Suppressed:
             continue
         for obj, _sub in _picks(item.References):
@@ -1379,6 +1410,10 @@ def loose_bodies(study, touching=None, case="active"):
     for a, b, kind in touching:
         if kind == "no_contact":  # (nothing passes between them)
             continue
+        links.setdefault(a.Name, set()).add(b.Name)
+        links.setdefault(b.Name, set()).add(a.Name)
+    whole, partial = extras.links(study, case)
+    for a, b in whole + [row[:2] for row in partial]:  # (a bolt, a rigid connector)
         links.setdefault(a.Name, set()).add(b.Name)
         links.setdefault(b.Name, set()).add(a.Name)
     reached = set(held)
@@ -1396,7 +1431,7 @@ def _twice(study, case="active"):
     """[(item, item)] of constraints that hold the same face (research 9.6, yellow)."""
     seen = {}
     out = []
-    for item in items(study, "constraint", case):
+    for item in extras.holding(study, case):
         if item.Suppressed:
             continue
         for obj, sub in _picks(item.References):
@@ -1444,7 +1479,7 @@ def _loose_pieces(study, found, case="active"):
     if len(solids) < 2:
         return []
     held = []
-    for item in items(study, "constraint", case):
+    for item in extras.holding(study, case):
         if not item.Suppressed:
             for obj, sub in _picks(item.References):
                 if obj == body or bodies.body_of(obj) == body:
@@ -1589,8 +1624,9 @@ def _held_rows(item):
     return out
 
 
-def _pieces(study, touching=None):
-    """The study's bodies grouped by what touches what (glued pieces move together)."""
+def _pieces(study, touching=None, joined=()):
+    """The study's bodies grouped by what touches what (glued pieces move together); joined:
+    [(body, body)] a connector joins completely."""
     found = study_bodies(study)
     if touching is None:
         touching = contacts(study) if len(found) > 1 else []
@@ -1607,6 +1643,9 @@ def _pieces(study, touching=None):
             # (No Contact passes nothing; Sliding and Separation without friction only push
             # across the contact: _piece_motions takes those as partial holds)
             continue
+        if a.Name in parent and b.Name in parent:
+            parent[root(b.Name)] = root(a.Name)
+    for a, b in joined:
         if a.Name in parent and b.Name in parent:
             parent[root(b.Name)] = root(a.Name)
     groups = {}
@@ -1674,30 +1713,36 @@ def _piece_motions(study, touching=None, case="active"):
     one): `held` is True when a constraint is on the piece, `modes` the movements its
     constraints leave free (every one for a piece nothing holds)."""
     rows = []
-    for item in items(study, "constraint", case):
+    for item in extras.holding(study, case):
         if not item.Suppressed:
             rows += _held_rows(item)
     if touching is None:
         touching = contacts(study) if len(study_bodies(study)) > 1 else []
-    pieces = _pieces(study, touching)
+    whole, hinged = extras.links(study, case)
+    pieces = _pieces(study, touching, whole)
     rows_of = []
     for piece in pieces:
         names = set(b.Name for b in piece)
         rows_of.append([(p, d) for body, p, d in rows if body.Name in names])
     # contacts that only push across (Sliding, Separation without friction): a piece held
     # completely holds its neighbour across them, along the contact's normal only
-    partial = [(a, b) for a, b, kind in touching if not _holds_fully(study, a, b, kind) and kind != "no_contact"]
+    partial = [
+        (a, b, None)
+        for a, b, kind in touching
+        if not _holds_fully(study, a, b, kind) and kind != "no_contact"
+    ]
+    partial += hinged  # (a connector on a corner or an edge: joined there only)
     if partial:
         where = {b.Name: k for k, piece in enumerate(pieces) for b in piece}
         done = set()
         for _round in range(len(pieces)):
             changed = False
-            for a, b in partial:
+            for number, (a, b, joint) in enumerate(partial):
                 ka, kb = where.get(a.Name), where.get(b.Name)
                 if ka is None or kb is None or ka == kb:
                     continue
                 for held_k, other_k, pair in ((ka, kb, (a, b)), (kb, ka, (b, a))):
-                    key = (pair[0].Name, pair[1].Name)
+                    key = (pair[0].Name, pair[1].Name, number)
                     if key in done or not rows_of[held_k]:
                         continue
                     piece = pieces[held_k]
@@ -1705,7 +1750,9 @@ def _piece_motions(study, touching=None, case="active"):
                     if core.free_modes(rows_of[held_k], centre, size):
                         continue  # (not held completely itself)
                     try:
-                        rows_of[other_k] = rows_of[other_k] + _contact_rows(*pair)
+                        rows_of[other_k] = rows_of[other_k] + (
+                            _contact_rows(*pair) if joint is None else list(joint)
+                        )
                     except Exception as exc:
                         warn("simulation: the contact between %s and %s: %s" % (a.Label, b.Label, exc))
                     done.add(key)
@@ -1780,7 +1827,8 @@ def precheck(study, case="active"):
         "materials": {},
         "constraints": [],
         "loads": [],
-        "gravity": bool(opts["gravity"]["on"]) and bool(opts["gravity"]["g"]),
+        "gravity": (bool(opts["gravity"]["on"]) and bool(opts["gravity"]["g"]))
+        or extras.acts_on_mass(study, case),
         "safety_basis": opts["safety_basis"],
         "lost": [i.Label for i in lost_items(study)],
         "remove_rigid": bool(opts["remove_rigid"]),
@@ -1799,7 +1847,8 @@ def precheck(study, case="active"):
         except SimulationError:
             summary.setdefault("unbuilt", []).append(item.Label)
             continue
-        if d["category"] in ("constraint", "load"):
+        if d["category"] in ("constraint", "load") and info.get("family") is None:
+            # (connectors hold nothing; global loads and point masses act on mass: "gravity")
             row = (d["kind"], len(_picks(item.References)), bool(item.Suppressed))
             summary["constraints" if d["category"] == "constraint" else "loads"].append(row)
         if not item.Suppressed and not info.get("built"):
@@ -1833,12 +1882,15 @@ def precheck(study, case="active"):
                     % (", ".join(m.Label for m in meshes), "is" if len(meshes) == 1 else "are"),
                 )
             )
+    checks += [row for row in extras.checks(study, case, touching) if row not in checks]
     names = set(b.Name for b in found)
     for item in items(study):
-        if item.Suppressed:
+        if item.Suppressed or _needs_no_pick(item):
             continue
         outside = []
-        for obj, _sub in _picks(item.References):
+        for word, (obj, _sub) in zip(extras.roles_of(item), _picks(item.References)):
+            if word == "body":
+                continue  # (Point Mass (Auto) leaves its bodies out itself)
             body = obj if bodies.is_body(obj) else bodies.body_of(obj)
             if body is not None and bodies.alive(body) and body.Name not in names:
                 if body.Label not in outside:
@@ -2291,8 +2343,8 @@ def _make_run(study, model_shape, owners, mesh_only=False, straight=False):
                 continue
             if index is None:
                 index = _model_index(model_shape)
-            found = map_picks(item, model_shape, owners, index)
-            if not found:
+            found = extras.map_item(item, model_shape, owners, index)
+            if not found and not _needs_no_pick(item):
                 raise SimulationError(
                     "%s lost what it was on: edit it and pick again." % item.Label
                 )
@@ -3095,7 +3147,7 @@ def _load_forces(item, model, mesh, subs):
     return out
 
 
-def _rigid_rows(study, model, mesh, held_nodes):
+def _rigid_rows(study, model, mesh, held_nodes, joined=()):
     """Remove rigid body modes: 3-2-1 rows for every connected piece of the model that no
     constraint holds."""
     rows = []
@@ -3124,6 +3176,8 @@ def _rigid_rows(study, model, mesh, held_nodes):
                 continue
             if any(fa.isSame(fb) for fa in faces[i] for fb in by_hash[j].get(fa.hashCode(), ())):
                 parent[find(j)] = find(i)
+    for first, second in joined:  # (model solids a connector joins: one piece)
+        parent[find(second)] = find(first)
     groups = {}
     for i in range(len(solids)):
         groups.setdefault(find(i), []).append(i)
@@ -3137,16 +3191,17 @@ def _rigid_rows(study, model, mesh, held_nodes):
     return rows
 
 
-def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=None):
+def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=None, owners=None):
     """The constraints, loads and reaction outputs Fission 180 writes into CalculiX's input:
-    {"model": lines before *STEP, "step": lines inside the step, "reactions": {set name: item
-    label}, "notes": [sentences]}."""
+    {"model": lines before *STEP, "spc": {node: {dof: value}}, "loads": {node: [fx, fy, fz]},
+    "print": the outputs, "connectors": simulation_extras' cards or None, "reactions": {set
+    name: item label}, "notes": [sentences]}."""
     mesh = _MeshData(femmesh, groups, plain)
     rows, reactions, notes = [], {}, []
     held = set()
     directions = {}  # node -> [(constraint label, direction it holds there)]
-    model_lines, step_lines = [], []
-    constraint_items = [i for i in items(study, "constraint", case) if not i.Suppressed]
+    model_lines, print_lines = [], []
+    constraint_items = [i for i in extras.holding(study, case) if not i.Suppressed]
     for index, item in enumerate(constraint_items, 1):
         item_rows, nodes = _constraint_rows(item, model, mesh, subs[item.Name])
         if not nodes:
@@ -3169,7 +3224,9 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         for i in range(0, len(ordered), 16):
             model_lines.append(",".join(str(n) for n in ordered[i : i + 16]))
     if settings(study)["remove_rigid"]:
-        rows += _rigid_rows(study, model, mesh, held)
+        rows += _rigid_rows(
+            study, model, mesh, held, extras.joined_solids(study, case, owners or [])
+        )
     merged = core.node_constraints(rows)
     if merged["conflicts"]:
         pairs = sorted({(b or "?", a) for _n, a, b in merged["conflicts"]})
@@ -3179,25 +3236,30 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
                 % (first, second, first)
             )
     model_lines += core.inp_equations(merged["equations"])
-    boundary = core.inp_boundaries(merged["spc"])
-    if boundary:
-        step_lines.append("*BOUNDARY")
-        step_lines += boundary
+    connectors = extras.connector_cards(study, model, mesh, subs, case, directions)
+    if connectors is not None:
+        model_lines += connectors.model_lines()
+        print_lines += connectors.print_lines()
+        notes += connectors.notes
     loads = {}
     for item in items(study, "load", case):
-        if item.Suppressed or item_data(item)["kind"] == "pressure":
+        kind = item_data(item)["kind"]
+        if item.Suppressed or kind == "pressure":
             continue
-        for node, f in _load_forces(item, model, mesh, subs[item.Name]).items():
+        family = core.kind_info("load", kind).get("family")
+        if family == "global":
+            continue  # (extras.uniform_acceleration, extras.turning_fields)
+        if family == "point_mass":
+            forces = extras.mass_forces(study, item, case, mesh, model, subs[item.Name])
+        else:
+            forces = _load_forces(item, model, mesh, subs[item.Name])
+        for node, f in forces.items():
             acc = loads.setdefault(node, [0.0, 0.0, 0.0])
             for i in range(3):
                 acc[i] += f[i]
-    cloads = core.inp_loads(loads)
-    if cloads:
-        step_lines.append("*CLOAD")
-        step_lines += cloads
     for name in reactions:
-        step_lines.append("*NODE PRINT, NSET=%s, TOTALS=ONLY" % name)
-        step_lines.append("RF")
+        print_lines.append("*NODE PRINT, NSET=%s, TOTALS=ONLY" % name)
+        print_lines.append("RF")
     if held:
         # every held node's force too: the reactions are worked out node by node from them
         # (simulation_core.split_reactions; the totals above are the fallback)
@@ -3205,11 +3267,14 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         ordered = sorted(held)
         for i in range(0, len(ordered), 16):
             model_lines.append(",".join(str(n) for n in ordered[i : i + 16]))
-        step_lines.append("*NODE PRINT, NSET=%s" % HELD_SET)
-        step_lines.append("RF")
+        print_lines.append("*NODE PRINT, NSET=%s" % HELD_SET)
+        print_lines.append("RF")
     return {
         "model": model_lines,
-        "step": step_lines,
+        "spc": merged["spc"],
+        "loads": loads,
+        "print": print_lines,
+        "connectors": connectors,
         "reactions": reactions,
         "held": directions,
         "notes": notes,
@@ -3262,20 +3327,37 @@ def _inject(path, cards):
 HELD_SET = "SFRHELD"  # the node set of every held node (its forces are printed node by node)
 
 
-def _held_reactions(inp_path, dat_path, held, project=()):
+def _held_reactions(inp_path, dat_path, held, project=(), steps=1, connectors=None):
     """({constraint label: [fx, fy, fz]}, None): the force each constraint takes, from the
     solver's forces at the held nodes less the loads acting right at them, each node shared
     among the constraints that hold it (simulation_core.split_reactions); or (None, the reason
-    it could not be worked out). Pure file work, never raises (it runs in the background)."""
+    it could not be worked out). steps: how many of the solver's last tables add up (a bolt's
+    preload and the loads, solved apart); connectors: the bolts and rigid connectors
+    (simulation_extras), whose pull at a held node the solver leaves out of the node's own
+    force. Pure file work, never raises (it runs in the background)."""
     if not held:
         return {}, None
     try:
         with open(dat_path, encoding="utf-8", errors="replace") as handle:
-            forces = core.node_forces_from_dat(handle.read(), HELD_SET)
+            text = handle.read()
+        forces = core.node_forces_from_dat(text, HELD_SET, steps)
         if not forces:
             return None, "the solver printed no forces at the held nodes"
+        passed = connectors.passed if connectors is not None else ()
+        through = [(node, core.node_forces_from_dat(text, name, steps)) for node, name in passed]
+        wanted = set(held)
+        for _node, table in through:
+            wanted.update(table)
         with open(inp_path, encoding="utf-8", errors="replace") as handle:
-            applied = core.inp_loads_at(handle.read(), set(held))
+            applied = core.inp_loads_at(handle.read(), wanted)
+        for node, table in through:
+            for other, force in table.items():
+                own = applied.get(other, (0.0, 0.0, 0.0))
+                if node in forces and other not in held:
+                    forces[node] = [forces[node][k] + force[k] - own[k] for k in range(3)]
+        for (node, dof), pull in extras.bolt_pulls(connectors, dat_path, steps).items():
+            if node in forces:
+                forces[node][dof] -= pull
         return core.split_reactions(forces, applied, held, project), None
     except Exception as exc:
         return None, str(exc) or exc.__class__.__name__
@@ -3723,6 +3805,10 @@ class Job:
         self._contact_info = []  # the contacts other than Bonded (simulation_io.split_contacts)
         self._offset = []  # Offset Bonded across a gap (_offset_plan)
         self._equation_nodes = set()  # nodes in a Sliding contact's equations
+        self._connectors = None  # this load case's connectors (simulation_extras)
+        self._parts = 1  # the solve's steps whose results add up (2: a bolt's preload apart)
+        self._bolts_now = {}  # bolt label -> what it carries, of the load case just solved
+        self._case_bolts = {}
         # load cases: solved one after the other on the same mesh ([ids], which one now,
         # {id: (result object, reactions, arrays)} of the ones done)
         self._cases = [c["id"] for c in load_cases(study)] if not mesh_only else [FIRST_CASE]
@@ -4046,6 +4132,10 @@ class Job:
         dat = os.path.join(self.work, self._input + ".dat")
         held = dict(self._held)
         project = set(self._equation_nodes)
+        # (a tightened bolt without contacts that open: the preload and the loads solved apart
+        # and added up; the last tables and result sets are theirs)
+        steps = self._parts
+        connectors = self._connectors
 
         def work():
             quiet, real = _Quiet(), frd_module.Console
@@ -4054,8 +4144,13 @@ class Job:
                 data = frd_module.read_frd_result(frd)
             finally:
                 frd_module.Console = real
-            self._held_forces, self._held_error = _held_reactions(inp, dat, held, project)
+            self._held_forces, self._held_error = _held_reactions(
+                inp, dat, held, project, steps, connectors
+            )
+            self._bolts_now = extras.read_bolts(connectors, dat, steps)
             sets = sio.last_sets(data)
+            if steps > 1:
+                sets = [sio.add_sets((data.get("Results") or [])[-steps:])]
             if data.get("Nodes") and sets:
                 # (the numbers of every node with numpy, here: the window's turns only make
                 # FreeCAD's objects from them)
@@ -4265,7 +4360,9 @@ class Job:
             groups,
             plain=plain,
             case=case,
+            owners=self._owners,
         )
+        connectors = self._connectors = cards["connectors"]
         yield
         materials = _input_materials(self.study, self._owners, self._model_shape, plain, self._mesh)
         yield
@@ -4275,18 +4372,19 @@ class Job:
         yield
         opts = settings(self.study)
         gravity = None
-        own = case_gravity(self.study, case)
-        if own["on"]:
-            gravity = (float(own["g"]), core.unit_vector(own["direction"]))
+        push = extras.uniform_acceleration(self.study, case)  # (gravity, linear global loads)
+        size = math.sqrt(sum(c * c for c in push)) if push else 0.0
+        if size > 0:
+            gravity = (size, tuple(c / size for c in push))
+        turning = extras.turning_fields(self.study, case)
         extra = {
             "model": "\n".join(["**", "** Fission 180: node sets and equations"] + cards["model"] + ["**"])
             + "\n",
-            "step": "\n".join(
-                ["**", "** Fission 180: constraints, loads and reactions"] + cards["step"] + ["**"]
-            )
-            + "\n",
+            "spc": cards["spc"],
+            "print": "\n".join(cards["print"] + ["**"]) + "\n",
         }
-        self._equation_nodes = set()
+        self._equation_nodes = set(connectors.mesh_nodes) if connectors is not None else set()
+        taken = set(connectors.used) if connectors is not None else set()
         if self._contact_info is None and self._case_index == 0:
             self.notes.append(
                 "Netgen made the mesh, so Fission 180 could not tell the bodies' elements apart: "
@@ -4296,7 +4394,7 @@ class Job:
             youngs = max(m[1] for m in materials)
             penalty = core.contact_penalty(youngs, self.mesh_info.get("size") or 1.0)
             lines, nonlinear = sio.contact_cards(
-                self._contact_info, penalty, cards.get("held", {}), self._equation_nodes
+                self._contact_info, penalty, cards.get("held", {}), self._equation_nodes, taken
             )
             extra["model"] += "\n".join(lines) + "\n"
             extra["nonlinear"] = nonlinear
@@ -4325,6 +4423,11 @@ class Job:
                             "found to glue." % label
                         )
             yield
+        if connectors is not None:
+            extra["held_extra"] = connectors.boundary
+            extra["preload"] = connectors.preload
+            extra["tightened"] = connectors.tightened
+        self._parts = 2 if extra.get("preload") and not extra.get("nonlinear") else 1
         self._reactions = cards["reactions"]
         self._held = cards.get("held", {})
         many = len(self._cases) > 1
@@ -4371,6 +4474,25 @@ class Job:
                 (label, value, sio.element_faces(plain, elements) if elements is not None else found)
                 for label, value, elements, found in pressures
             ]
+            loads = {n: list(f) for n, f in cards["loads"].items()}
+            if turning:
+                # (the force of a part turning about an axis at every node)
+                density = {}
+                for _name, _youngs, _poisson, rho, elements in materials:
+                    for e in plain.volumes if elements is None else elements:
+                        density[e] = rho * 1e-12  # (kg/m3 -> t/mm3)
+                pulled = xcore.field_forces(
+                    plain.nodes,
+                    plain.volumes,
+                    density,
+                    xcore.add_fields(turning),
+                    cancelled=self._cancelled,
+                )
+                for node, f in pulled.items():
+                    acc = loads.setdefault(node, [0.0, 0.0, 0.0])
+                    for k in range(3):
+                        acc[k] += f[k]
+            extra["loads"] = loads
             sio.write_input(path, plain, materials, faces, gravity, extra, self._cancelled_check)
             if spooles:  # (adaptive refinement's later passes: as the pass that needed it)
                 _use_spooles(path)
@@ -4502,6 +4624,7 @@ class Job:
         except Exception as exc:
             warn("simulation: naming the results of a load case: %s" % exc)
         self._case_results[case] = (result, reactions, a)
+        self._case_bolts[case] = dict(self._bolts_now or {})
         self.slice_step = "results: finish"
         yield
         if self._case_index + 1 < len(self._cases):
@@ -4596,6 +4719,7 @@ class Job:
                 reactions,
                 arrays,
                 save=not many,
+                bolts=self._case_bolts.get(case),
             )
         if many:
             done = dict(per_case[self._cases[0]])
@@ -5180,7 +5304,7 @@ def signature(study):
     study's settings and materials, and its items. A study whose fingerprint differs from the
     one saved at its last solve is out of date."""
     h = hashlib.sha1()
-    for body in study_bodies(study):
+    for body in chosen_bodies(study):  # (a body a point mass stands for gives its mass)
         h.update(json.dumps(_shape_key(body)).encode())
         name, props, _source = study_material(study, body)
         h.update(json.dumps([name, props], sort_keys=True, default=str).encode())
@@ -5259,7 +5383,9 @@ def _body_keys(found):
     return out
 
 
-def _finish(study, result, mesh_obj, owners, job, reactions=None, arrays=None, save=True):
+def _finish(
+    study, result, mesh_obj, owners, job, reactions=None, arrays=None, save=True, bolts=None
+):
     """Safety factors into the result, and the study's result summary. `arrays`: the numbers
     simulation_io.result_arrays worked out in the background (read from the result object
     otherwise)."""
@@ -5373,6 +5499,7 @@ def _finish(study, result, mesh_obj, owners, job, reactions=None, arrays=None, s
         "bodies": bodies_out,
         "safety_basis": basis,
         "reactions": reactions or {},
+        "bolts": bolts or {},
         "notes": list(job.notes),
         "results_kept": bool(data["settings"]["keep_results"]),
         "adaptive": (

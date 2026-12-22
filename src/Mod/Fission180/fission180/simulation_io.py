@@ -290,7 +290,14 @@ def write_input(path, mesh, materials, pressures, gravity, extra, cancelled=None
     pressures: [(label, MPa (negative pulls), [(volume, face)])]
     gravity: None or (g mm/s2, (dx, dy, dz))
     extra: {"model": text before the step, "step": text inside the step, "steps": [texts of
-    further steps], "nonlinear": bool} (simulation._solver_cards' and the contacts' cards)."""
+    further steps], "nonlinear": bool} (simulation._solver_cards' and the contacts' cards), or
+    in place of "step": "spc" {node: {dof 0..2: value}}, "loads" {node: [fx, fy, fz]}, "print"
+    (the outputs), "held_extra" (*BOUNDARY lines of the connectors' extra nodes), "preload"
+    (*CLOAD lines that tighten bolts) and "tightened" (the nodes those act on, direction 1).
+    Tightened bolts take a step of their own before the loads: with contacts that open or
+    slide the bolts are then held where they got to (*BOUNDARY, FIXED) and the loads come on
+    top; a linear model solves the two apart and the results are added up (add_sets), because
+    CalculiX does not carry a linear step's state into the next."""
     extra = extra or {}
     with open(path, "w", encoding="utf-8") as f:
         f.write("** written by Fission 180 for CalculiX\n")
@@ -325,18 +332,56 @@ def write_input(path, mesh, materials, pressures, gravity, extra, cancelled=None
             )
         if extra.get("model"):
             f.write(extra["model"])
-        f.write("*STEP, INC=2000\n")
-        f.write("*STATIC\n")
-        f.write(extra.get("static", "1.0,1.0,1e-05,1.0") + "\n")
-        _step_loads(f, pressures, gravity)
-        f.write("*NODE FILE\nU\n*EL FILE\nS, E\n")
-        if extra.get("contact_output"):
-            f.write(extra["contact_output"])
-        f.write(extra.get("step", ""))
-        f.write("*END STEP\n")
+        preload = extra.get("preload") or []
+        if preload:
+            still = {n: {dof: 0.0 for dof in row} for n, row in (extra.get("spc") or {}).items()}
+            _step(f, extra, _boundary(still, extra), ["*CLOAD"] + list(preload))
+            if extra.get("nonlinear"):
+                fixed = ["*BOUNDARY,FIXED"] + ["%d,1,1" % n for n in extra["tightened"]]
+                held = _boundary(extra.get("spc"), extra) + fixed
+                _step(f, extra, held, _cloads(extra), pressures, gravity)
+            else:
+                turned = ["%d,1,1" % n for n in extra["tightened"]]
+                held = _boundary(extra.get("spc"), extra, turned, ", OP=NEW")
+                loads = (_cloads(extra) or ["*CLOAD"]) + ["%d,1,0" % extra["tightened"][0]]
+                loads[0] += ", OP=NEW"
+                _step(f, extra, held, loads, pressures, gravity)
+        else:
+            _step(
+                f, extra, _boundary(extra.get("spc"), extra), _cloads(extra), pressures, gravity
+            )
         for text in extra.get("steps", ()):
             f.write(text)
     return path
+
+
+def _boundary(spc, extra, more=(), option=""):
+    from . import simulation_core as core
+
+    lines = core.inp_boundaries(spc or {}) + list(extra.get("held_extra") or []) + list(more)
+    return ["*BOUNDARY" + option] + lines if lines else []
+
+
+def _cloads(extra):
+    from . import simulation_core as core
+
+    lines = core.inp_loads(extra.get("loads") or {})
+    return ["*CLOAD"] + lines if lines else []
+
+
+def _step(f, extra, boundary, loads, pressures=(), gravity=None):
+    f.write("*STEP, INC=2000\n")
+    f.write("*STATIC\n")
+    f.write(extra.get("static", "1.0,1.0,1e-05,1.0") + "\n")
+    _step_loads(f, pressures, gravity)
+    f.write("*NODE FILE\nU\n*EL FILE\nS, E\n")
+    if extra.get("contact_output"):
+        f.write(extra["contact_output"])
+    if boundary or loads:
+        f.write("**\n** Fission 180: constraints, loads and reactions\n")
+        f.write("\n".join(boundary + loads) + "\n")
+    f.write(extra.get("print", "") + extra.get("step", ""))
+    f.write("*END STEP\n")
 
 
 def _step_loads(f, pressures, gravity):
@@ -502,13 +547,13 @@ def _equation(terms):
     return lines
 
 
-def contact_cards(contacts, penalty, held=(), in_equations=None):
+def contact_cards(contacts, penalty, held=(), in_equations=None, taken=()):
     """(CalculiX lines before the step, nonlinear) for the contacts split_contacts made:
     Separation and Rough as node-to-face penalty contact (the second body's nodes slave to the
     first's faces), Sliding as an equation per node and its twin (they move together across the
     contact, freely along it), No Contact as nothing. `penalty`: MPa per mm of overclosure
     (simulation_core.contact_penalty); `held`: nodes a constraint holds (an equation must not
-    work out a held direction)."""
+    work out a held direction); `taken`: (node, dof) a connector's equation works out."""
     from . import simulation_core as core
 
     # the directions a constraint holds at each node: an equation must not work one out
@@ -520,7 +565,7 @@ def contact_cards(contacts, penalty, held=(), in_equations=None):
                     blocked.add((node, i + 1))
     lines = []
     nonlinear = False
-    used = set()  # (node, dof) worked out by an equation already
+    used = set(taken)  # (node, dof) worked out by an equation already
     if in_equations is None:
         in_equations = set()  # (filled: the nodes in a Sliding contact's equations)
     for k, c in enumerate(contacts, 1):
@@ -659,6 +704,26 @@ def last_sets(frd):
         else:
             out.append(result)
         last_time = t
+    return out
+
+
+def add_sets(sets):
+    """The sum of result sets on the same nodes (displacements, stresses, strains): a linear
+    model's parts solved apart (a bolt's preload, the loads)."""
+    sets = [s for s in sets if s]
+    if len(sets) < 2:
+        return dict(sets[0]) if sets else {}
+    out = dict(sets[-1])
+    for key in ("disp", "stress", "strain"):
+        tables = [s.get(key) or {} for s in sets]
+        if not all(tables):
+            continue
+        count = 3 if key == "disp" else 6
+        out[key] = {
+            node: tuple(sum(t[node][k] for t in tables) for k in range(count))
+            for node in tables[-1]
+            if all(node in t for t in tables)
+        }
     return out
 
 
