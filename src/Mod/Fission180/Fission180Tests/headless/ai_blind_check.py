@@ -157,6 +157,8 @@ def new_sketch():
         "the hole goes with its end",
         middles,
     )
+    text = do("add_to_sketch", sketch="Sketch1", geometry=[{"circle": [60, 0, 4], "name": "bore"}])
+    _print("bore.diameter 8" in text and "link.width" not in text, "what was added, in sizes", text)
     text = do("create_sketch", plane="XY", name="Loose", dimensions="none",
               geometry=[{"polyline": [[0, 0], [50, 3], [40, 40]], "name": "loose"}])  # fmt: skip
     _print("Not locked: it can still move" in text, "a loose outline is said to be loose", text)

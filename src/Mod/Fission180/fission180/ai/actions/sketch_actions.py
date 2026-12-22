@@ -12,7 +12,7 @@ import re
 import FreeCAD as App
 
 from ... import warn
-from .. import bridge_core, change_notes, outlines, reply
+from .. import bridge_core, change_notes, outlines, reply, where_words
 from ..executor import UserError, json_result
 from . import action, sketch_checks
 
