@@ -15,6 +15,19 @@ D  Measure between a free-form face and a curve: never longer than between two p
 E  Insert SVG / DXF: ellipses and their arcs of a mirrored file lie where the file has them, a
    circle drawn as a rational spline keeps its size, the size of a picture is that of its curves.
 F  Canvas and Save As DXF on the slanted wall of a loft (flat, but a spline surface).
+G  Export and Import Parameters: the file read by hand; into an empty design the same values and
+   formulas (also when a line uses one further down); into the same design "Width_1" beside
+   Width, with its formulas on the new ones; "change the one in the design" moves the part; a
+   table program's semicolons, tabs, Windows letters and other column order; what is wrong said,
+   the rest imported; no parameters, no folder, an Excel file: refused.
+H  Insert DXF, files written by hand, each against its number of curves, length and box: blocks
+   (they came in three times), turned, scaled, mirrored, one in another, with a base point, in
+   rows and columns; parts of ellipses (they came in whole); arcs, circles, polylines and blocks
+   AutoCAD mirrored (they lay on the wrong side); and lines, arcs, bulges, splines, units.
+I  Derive: a sketch and a plane derived with their component (nested, moved, turned) stand where
+   they are in the source, with Place Objects At Origin where they are in the component, after an
+   update too; a derived parameter unticked while a box and another parameter use it: both keep
+   their values, and work when changed again.
 Prints "panels check OK|BAD <what>" per check and "panels check done <n>".
 """
 
@@ -286,7 +299,279 @@ def _f_slanted_wall():
     App.closeDocument(doc.Name)
 
 
-PARTS = (_a_nearly_parallel, _b_angles, _c_interference, _d_measure, _e_curves, _f_slanted_wall)
+def _g_parameter_files():
+    from fission180 import parameters, parameters_core, parameters_file as files
+
+    folder = tempfile.mkdtemp()
+    path = os.path.join(folder, "sizes.csv")
+
+    def values(doc):
+        doc.recompute()
+        return {r["name"]: round(r["value"], 6) for r in parameters.user_rows(doc)}
+
+    def refused(fn, what, word):
+        try:
+            fn()
+            _print(False, "G %s: not refused" % what)
+        except parameters_core.ParameterError as exc:
+            _print(word in str(exc), "G %s: %s" % (what, exc))
+
+    doc = App.newDocument("panelsG")
+    refused(lambda: files.export_file(doc, path), "nothing to export", "no user parameters")
+    parameters.add_user(doc, "Width", "mm", "40", 'the "long" side, outside')
+    parameters.add_user(doc, "Inches", "in", "2", "gr\u00f6\u00dfe")
+    parameters.add_user(doc, "Half", "mm", "Width / 2 + 1", favorite=False)
+    parameters.add_user(doc, "Turn", "deg", "30")
+    parameters.add_user(doc, "Count", "", "7")
+    want = {"Width": 40, "Inches": 50.8, "Half": 21, "Turn": 30, "Count": 7}
+    _print(values(doc) == want, "G the design's own %s" % values(doc))
+    made, count = files.export_file(doc, path[:-4])
+    _print(made == path and count == 5, "G five written, .csv added: %s" % made)
+    with open(path, "rb") as handle:
+        text = handle.read().decode("utf-8-sig")
+    lines = text.split("\r\n")
+    _print(lines[0] == "Name,Unit,Expression,Value,Comments,Favorite", "G header %s" % lines[0])
+    _print(
+        lines[1] == 'Width,mm,40 mm,40,"the ""long"" side, outside",true', "G line %s" % lines[1]
+    )
+    _print(lines[3].endswith(",false"), "G no favourite: %s" % lines[3])
+
+    rows = files.read_file(path)
+    other = App.newDocument("panelsG2")
+    done, wrong = files.import_rows(other, list(reversed(rows)))  # (Half before Width)
+    _print(values(other) == want and not wrong, "G empty design: %s %s" % (values(other), wrong))
+    shown = {r["name"]: r for r in parameters.user_rows(other)}
+    _print("Width" in shown["Half"]["shown"], "G still a formula: %s" % shown["Half"]["shown"])
+    _print(
+        shown["Inches"]["comment"] == "gr\u00f6\u00dfe" and shown["Inches"]["unit"] == "in",
+        "G comment and unit",
+    )
+    _print(not shown["Half"]["favorite"] and shown["Width"]["favorite"], "G the stars")
+
+    rows[0]["expression"] = "100 mm"
+    done, wrong = files.import_rows(doc, rows)
+    got = values(doc)
+    _print(got["Width"] == 40 and got["Width_1"] == 100, "G Width_1 beside Width: %s" % got)
+    _print(got["Half"] == 21 and got["Half_1"] == 51, "G Half_1 follows Width_1: %s" % got)
+
+    body = other.addObject("PartDesign::Body", "Body")
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    box.Length = box.Width = box.Height = 10
+    box.setExpression("Length", "Parameters.Width")
+    done, wrong = files.import_rows(other, rows, files.CHANGE)
+    got = values(other)
+    _print(got["Width"] == 100 and got["Half"] == 51 and len(got) == 5, "G changed: %s" % got)
+    _is(body.Shape.Volume, 10000.0, "G the part follows")
+
+    for what, data in (
+        ("semicolons, decimal commas", "Name;Unit;Expression\nA;mm;2,5\nB;mm;A * 2\n".encode()),
+        ("tabs, other order, UTF-16", "Expression\tName\r\n2.5 mm\tA\r\nA * 2\tB".encode("utf-16")),
+        ("Windows letters", "Name,Unit,Expression,Value,Comments\nA,mm,2.5,,\xe9\nB,mm,A*2,,".encode("cp1252")),
+        ("no header", b"A,mm,2.5\nB,mm,A * 2"),
+        ("values only", b"Name,Unit,Value\nA,mm,2.5\nB,mm,5"),
+    ):
+        with open(path, "wb") as handle:
+            handle.write(data)
+        fresh = App.newDocument("panelsG3")
+        done, wrong = files.import_rows(fresh, files.read_file(path))
+        got = values(fresh)
+        _print(got == {"A": 2.5, "B": 5.0} and not wrong, "G %s: %s %s" % (what, got, wrong))
+        App.closeDocument(fresh.Name)
+    bad = files.rows_of(
+        "Name,Unit,Expression\nGood,mm,3\nmm,mm,4\nLost,mm,Nobody * 2\nLoop,mm,Loop + 1\n"
+        "Odd,parsec,1\nGood,mm,5\n2x,mm,1"
+    )
+    fresh = App.newDocument("panelsG4")
+    done, wrong = files.import_rows(fresh, bad)
+    _print(values(fresh) == {"Good": 3.0}, "G the good one comes in: %s" % values(fresh))
+    _print(
+        sorted(n for n, _w in wrong) == ["2x", "Good", "Loop", "Lost", "Odd", "mm"]
+        and all(w for _n, w in wrong),
+        "G the others are said: %s" % wrong,
+    )
+    refused(lambda: files.rows_of(" \n"), "empty file", "empty")
+    refused(lambda: files.rows_of("hello"), "a letter", "no parameters")
+    with open(path, "wb") as handle:
+        handle.write(b"PK\x03\x04\x00\x00")
+    refused(lambda: files.read_file(path), "an Excel file", "CSV")
+    refused(lambda: files.read_file(path + "x"), "no such file", "could not be read")
+    refused(
+        lambda: files.export_file(doc, os.path.join(folder, "none", "a.csv")),
+        "no such folder",
+        "could not be written",
+    )
+    for d in (doc, other, fresh):
+        App.closeDocument(d.Name)
+
+
+def _h_dxf():
+    from fission180 import insert
+
+    circle = 2 * math.pi
+    path = os.path.join(tempfile.mkdtemp(), "curves.dxf")
+
+    def entity(kind, *pairs):
+        return "0\n%s\n8\n0\n" % kind + "".join("%s\n%s\n" % pair for pair in pairs)
+
+    def line(a, b, c, d):
+        return entity("LINE", (10, a), (20, b), (30, 0), (11, c), (21, d), (31, 0))
+
+    def arc(start, end, *more):
+        at = ((10, 0), (20, 0), (30, 0), (40, 10), (50, start), (51, end))
+        return entity("ARC", *at, *more)
+
+    def oval(x, y, start, end, *more):
+        at = ((10, 0), (20, 0), (30, 0), (11, x), (21, y), (31, 0), (40, 0.375))
+        return entity("ELLIPSE", *at, (41, start), (42, end), *more)
+
+    def poly(closed, points, *more):
+        pairs = [(90, len(points)), (70, closed)]
+        for x, y, bulge in points:
+            pairs += [(10, x), (20, y), (42, bulge)]
+        return entity("LWPOLYLINE", *pairs, *more)
+
+    def block(name, base, inside):
+        head = entity("BLOCK", (2, name), (70, 0), (10, base[0]), (20, base[1]), (30, 0))
+        return head + inside + entity("ENDBLK")
+
+    def placed(name, x, y, *more):
+        return entity("INSERT", (2, name), (10, x), (20, y), (30, 0), *more)
+
+    def round_(a, b, n=20000):  # an ellipse's length, summed up
+        steps = (circle * i / n for i in range(n))
+        return sum(math.hypot(a * math.sin(t), b * math.cos(t)) for t in steps) * circle / n
+
+    back = ((210, 0), (220, 0), (230, -1))  # what AutoCAD's MIRROR leaves
+    part = block("B", (0, 0), entity("CIRCLE", (10, 2), (20, 0), (30, 0), (40, 1)) + line(0, 0, 2, 0))
+    outer = part + block("O", (1, 0), placed("B", 5, 0))
+    bar = block("P", (3, 1), line(3, 1, 5, 1))
+    one, quarter, turned = circle + 2, round_(8, 3) / 4, 4 * math.cos(math.pi / 6)
+    eighth = math.tan(math.pi / 8)  # the bulge of a quarter circle
+    vertices = (
+        entity("VERTEX", (10, 0), (20, 0), (30, 0), (42, eighth))
+        + entity("VERTEX", (10, 10), (20, 10), (30, 0))
+        + entity("SEQEND")
+    )
+    cases = (
+        # what, entities, blocks, unit, (curves, length, left, low, right, high)
+        ("line", line(0, 0, 3, 4), "", 4, (1, 5, 0, 0, 3, 4)),
+        ("line in inches", line(0, 0, 3, 4), "", 1, (1, 127, 0, 0, 76.2, 101.6)),
+        ("arc", arc(270, 90), "", 4, (1, circle * 5, 0, -10, 10, 10)),
+        ("slot", poly(1, [(0, 0, 0), (10, 0, 1), (10, 4, 0), (0, 4, 1)]), "", 4, (4, 20 + 2 * circle, -2, 0, 12, 4)),
+        ("ellipse", oval(8, 0, 0, circle), "", 4, (1, 4 * quarter, -8, -3, 8, 3)),
+        ("quarter ellipse", oval(8, 0, 0, circle / 4), "", 4, (1, quarter, 0, 0, 8, 3)),
+        ("upright quarter", oval(0, 8, 0, circle / 4), "", 4, (1, quarter, -3, 0, 0, 8)),
+        ("three quarters", oval(8, 0, circle / 4, circle), "", 4, (1, 3 * quarter, -8, -3, 8, 3)),
+        ("mirrored quarter", oval(8, 0, 0, circle / 4, *back), "", 4, (1, quarter, 0, -3, 8, 0)),
+        ("mirrored arc", arc(0, 90, *back), "", 4, (1, circle * 2.5, -10, 0, 0, 10)),
+        ("mirrored circle", entity("CIRCLE", (10, 5), (20, 6), (30, 0), (40, 2), *back), "", 4, (1, circle * 2, -7, 4, -3, 8)),
+        ("mirrored polyline", poly(0, [(0, 0, eighth), (10, 10, 0)], *back), "", 4, (1, circle * 2.5, -10, 0, 0, 10)),
+        ("mirrored old polyline", entity("POLYLINE", (66, 1), (70, 0), *back) + vertices + line(0, 0, 1, 0), "", 4, (2, circle * 2.5 + 1, -10, 0, 1, 10)),
+        ("block", placed("B", 10, 10), part, 4, (2, one, 10, 9, 13, 11)),
+        ("block twice", placed("B", 10, 10) + placed("b", 20, 10), part, 4, (4, 2 * one, 10, 9, 23, 11)),
+        ("block turned and scaled", placed("B", 10, 10, (41, 2), (42, 2), (43, 2), (50, 90)), part, 4, (2, 2 * one, 8, 10, 12, 16)),
+        ("block flipped", placed("B", 10, 10, (41, -1), (42, 1), (43, 1)), part, 4, (2, one, 7, 9, 10, 11)),
+        ("block pulled long", placed("B", 0, 0, (41, 2), (42, 1), (43, 1)), part, 4, (2, round_(2, 1) + 4, 0, -1, 6, 1)),
+        ("block in a block, base point", placed("O", 10, 0), outer, 4, (2, one, 14, -1, 17, 1)),
+        ("block in rows and columns", placed("B", 0, 0, (70, 3), (71, 2), (44, 10), (45, 10)), part, 4, (12, 6 * one, 0, -1, 23, 11)),
+        ("the same turned, base point", placed("P", 7, 7, (50, 90), (41, 2), (42, 2), (43, 2), (70, 2), (71, 1), (44, 10)), bar, 4, (2, 8, 7, 7, 7, 21)),
+        ("mirrored block", placed("B", 0, 0, (41, 2), (42, 2), (43, 2), (50, 30), *back), part, 4, (2, 2 * one, -turned - 2, 0, 0, 4)),
+    )
+    for what, entities, blocks, unit, want in cases:
+        text = "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n%d\n0\nENDSEC\n" % unit
+        if blocks:
+            text += "0\nSECTION\n2\nBLOCKS\n%s0\nENDSEC\n" % blocks
+        text += "0\nSECTION\n2\nENTITIES\n%s0\nENDSEC\n0\nEOF\n" % entities
+        with open(path, "w") as handle:
+            handle.write(text)
+        edges = [e for _layer, some in insert.read_curves(path) for e in some]
+        made = insert.curves_to_geometry(edges)
+        low, high = insert.curves_bounds(edges)
+        got = (len(made), sum(g.toShape().Length for g in made)) + tuple(low) + tuple(high)
+        got = tuple(round(x, 3) + 0.0 for x in got)
+        fits = all(abs(a - b) < 2e-3 * max(1, abs(b)) for a, b in zip(got, want))
+        _print(fits, "H %s: %s, by hand %s" % (what, got, tuple(round(x, 3) for x in want)))
+
+
+def _i_derive():
+    from fission180 import bodies, components, construct, derive, parameters
+
+    folder = tempfile.mkdtemp()
+
+    def box(body, length, width, height):
+        step = body.newObject("PartDesign::AdditiveBox", "Box")
+        step.Length, step.Width, step.Height = length, width, height
+        return step
+
+    source = App.newDocument("panelsI")
+    parameters.add_user(source, "Wide", "mm", "12")
+    outer = components.new_component(source, "Outer")
+    outer.Placement = App.Placement(V(100, 0, 0), App.Rotation(V(0, 0, 1), 90))
+    inner = components.new_component(source, "Inner", outer)
+    inner.Placement = App.Placement(V(0, 20, 5), App.Rotation(V(1, 0, 0), 90))
+    box(components.new_body_in(source, outer, "Plate"), 30, 20, 5)
+    pin = components.new_body_in(source, inner, "Pin")
+    box(pin, 3, 4, 8)
+    source.recompute()
+    sketch = pin.newObject("Sketcher::SketchObject", "Sketch")
+    sketch.addGeometry(Part.Circle(V(1, 2, 0), V(0, 0, 1), 2))
+    top = next("Face%d" % i for i, f in enumerate(pin.Shape.Faces, 1) if f.normalAt(0, 0).z > 0.9)
+    construct.make(pin, "OffsetPlane", [(pin.Tip, top)], {"distance": 4})
+    source.recompute()
+    path = os.path.join(folder, "Source.FCStd")
+    source.saveAs(path)
+    data = derive.read_source(path)
+    # Inner's x, y, z in the design: x -> +y, y -> +z, z -> +x (turned 90 about X, then about Z)
+    # and its origin (0, 20, 5) of Outer: (100 - 20, 0, 5)
+    design = {"Sketcher::SketchObject": V(80, 0, 5), "PartDesign::Plane": V(80 + 12, 0, 5)}
+    in_outer = {"Sketcher::SketchObject": V(0, 20, 5), "PartDesign::Plane": V(0, 20 - 12, 5)}
+
+    def stand(master, want, normal, what):
+        doc = master.Document
+        doc.recompute()
+        steps = derive.result_steps(master)
+        _is(len(steps), 2, "I %s, two steps" % what)
+        for step in steps:
+            place = step.getGlobalPlacement()
+            # (a plane on a face lies at the face's own middle or corner: along its normal)
+            flat = (place.Base - want[step.TypeId]).dot(normal)
+            _is(flat, 0.0, "I %s, %s" % (what, step.TypeId))
+            _is(place.Rotation.multVec(V(0, 0, 1)).dot(normal), 1.0, "I %s, its direction" % what)
+
+    target = App.newDocument("panelsI2")
+    keys = [k for k in data["items"] if not k.startswith(("body", "parameter"))]
+    master = derive.derive(target, data, keys)
+    stand(master, design, V(1, 0, 0), "with its component")
+    derive.update(master)
+    stand(master, design, V(1, 0, 0), "updated")
+    derive.set_place_at_origin(master, True, data)
+    stand(master, in_outer, V(0, -1, 0), "put at the origin")
+    steps_only = [k for k in keys if not k.startswith("component")]
+    stand(derive.derive(target, data, steps_only), design, V(1, 0, 0), "on their own")
+
+    user = App.newDocument("panelsI3")
+    master = derive.derive(user, data, ["parameter:Wide"])
+    body = bodies.new_body(user)
+    step = box(body, 5, 5, 5)
+    step.setExpression("Length", "Parameters.Wide")
+    parameters.add_user(user, "Double", "mm", "Wide * 2")
+    user.recompute()
+    _is(body.Shape.Volume, 300.0, "I a box on the derived parameter")
+    derive.remove_items(master, ["parameter:Wide"])
+    user.recompute(None, True)
+    _is(body.Shape.Volume, 300.0, "I unticked: the box keeps its size")
+    _print(not step.ExpressionEngine, "I no formula with a parameter that is gone")
+    rows = {r["name"]: r["value"] for r in parameters.user_rows(user)}
+    _print(rows == {"Double": 24.0}, "I the other parameter keeps its value: %s" % rows)
+    parameters.set_user(user, "Double", "30")
+    step.Length = 6
+    user.recompute()
+    _is(body.Shape.Volume, 150.0, "I both can be changed again")
+    for doc in (source, target, user):
+        App.closeDocument(doc.Name)
+
+
+PARTS = (_a_nearly_parallel, _b_angles, _c_interference, _d_measure, _e_curves, _f_slanted_wall, _g_parameter_files, _h_dxf, _i_derive)
 
 
 def main():

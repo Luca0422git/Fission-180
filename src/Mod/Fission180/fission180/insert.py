@@ -14,9 +14,11 @@ Objects made here (all found again by their Fission180Type):
   Canvas       an Image::ImagePlane with the image kept inside the design file.
 """
 
+import contextlib
 import math
 import os
 import re
+import tempfile
 
 from . import log, warn
 from . import merge_faces
@@ -1192,8 +1194,54 @@ def _read_curves_file(path, ext, doc):
         return None
     import importDXF
 
-    with _dxf_dialog_off():
-        return _insert_dxf(importDXF, path, doc.Name)
+    with _dxf_dialog_off(), _tidied(path) as ready:
+        return _insert_dxf(importDXF, ready, doc.Name)
+
+
+@contextlib.contextmanager
+def _tidied(path):
+    """The file to read: `path`, or a copy with what FreeCAD's reader gets wrong put right
+    (dxf_tidy: parts of ellipses, mirrored arcs, blocks), removed again afterwards."""
+    from . import dxf_tidy
+
+    copy = None
+    try:
+        # (latin-1: every byte comes back as it was, whatever letters the file is in)
+        with open(path, "r", encoding="latin-1") as handle:
+            text = dxf_tidy.tidy(handle.read())
+        if text is not None:
+            number, copy = tempfile.mkstemp(suffix=".dxf")
+            with os.fdopen(number, "w", encoding="latin-1") as handle:
+                handle.write(text)
+    except Exception as exc:
+        warn("Insert DXF: read as it is (%s)" % exc)
+        if copy is not None:
+            _forget_file(copy)
+            copy = None
+    try:
+        yield copy or path
+    finally:
+        if copy is not None:
+            _forget_file(copy)
+
+
+def _forget_file(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
+def _block_definitions(doc):
+    """The names of the objects that only say what a DXF's blocks look like. FreeCAD keeps them
+    in a hidden group; they came in as curves of their own, twice, beside the blocks placed."""
+    names = set()
+    for group in doc.Objects:
+        if group.Name.startswith("_BlockDefinitions"):
+            for block in group.Group:
+                names.add(block.Name)
+                names.update(o.Name for o in block.OutListRecursive)
+    return names
 
 
 def read_curves(path, notes=None):
@@ -1238,7 +1286,10 @@ def read_curves(path, notes=None):
                     layers[obj.Label] = members
         found = {}
         order = []
+        blocks = _block_definitions(doc) if ext == ".dxf" else ()
         for obj in doc.Objects:
+            if obj.Name in blocks:
+                continue
             shape = getattr(obj, "Shape", None)
             if shape is None or shape.isNull() or not shape.Edges:
                 continue

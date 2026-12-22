@@ -583,11 +583,8 @@ def set_unit(doc, name, unit):
         set_favorite(doc, name, favorite)
 
 
-def _users_of(doc, name):
-    import re
-
-    prop = core.prop_name(name)
-    needle = "%s.%s" % (core.CONTAINER, prop)
+def _named_in_formulas(prop):
+    """(the parameter as other objects' formulas name it, as the container's own do)."""
     whole = re.compile(
         r"(?:<<%s>>|%s)\.%s(?![A-Za-z0-9_])" % (core.CONTAINER, core.CONTAINER, prop)
     )
@@ -595,6 +592,29 @@ def _users_of(doc, name):
     # FreeCAD writes the reference without the container's name ("w / 2"): look for the bare
     # name there (before, deleting w left half with a broken formula).
     bare = re.compile(r"(?<![A-Za-z0-9_.])%s(?![A-Za-z0-9_])" % re.escape(prop))
+    return whole, bare
+
+
+def keep_values_without(doc, name):
+    """The parameter `name` is about to go (a derived one unticked, its Derive deleted): what a
+    formula with it drove keeps the value it has, as a plain number, like a deleted step's sizes
+    (keep_values_of). It went on naming a parameter that was gone (2026-12-22). How many."""
+    prop = core.prop_name(name)
+    whole, bare = _named_in_formulas(prop)
+    holder = container(doc)
+    count = 0
+    for obj in doc.Objects:
+        for path, expr in obj.ExpressionEngine:
+            if whole.search(expr) or (obj is holder and path != prop and bare.search(expr)):
+                set_expression(obj, path, None)
+                count += 1
+    return count
+
+
+def _users_of(doc, name):
+    prop = core.prop_name(name)
+    needle = "%s.%s" % (core.CONTAINER, prop)
+    whole, bare = _named_in_formulas(prop)
     holder = container(doc)
     labels = _step_names(doc)
     found = []
