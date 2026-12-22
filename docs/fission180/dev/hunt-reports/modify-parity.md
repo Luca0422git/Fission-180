@@ -3,7 +3,7 @@
 ## Next
 
 Done: G-19, G-18, G-49, G-45, G-25, G-26, G-46, G-48.
-G-64 done. Next: Delete Face on one wall of a pocket; merge `origin/develop`, run the area's suites again.
+G-64, Delete Face on one wall. `origin/develop` is merged. Next: the full test runs on the final code.
 
 ## Built
 
@@ -51,14 +51,35 @@ G-64 done. Next: Delete Face on one wall of a pocket; merge `origin/develop`, ru
   engineering director's forum answer, quoted in `parity/direct-modify.md` H4); extrudes and the rest
   can be deleted or dissolved.
 
+- **One wall of a pocket, how it was decided:** no Autodesk page or thread says what Fusion does with it.
+  Known is only that its Delete closes the gap by carrying the neighbouring faces on, and gives an error
+  when they cannot close it. The floor and the side walls beside the deleted wall carried on give an open
+  pocket; filling it would also take away walls nobody clicked. **To confirm in Fusion** (a minute: a
+  box, a pocket, Delete on one wall). An open slot's wall still fills the slot, a hole's wall the hole.
+
 ## Fixed
 
+- **Delete Face on one wall of a pocket** gave two different results by where the pocket sat: a pocket
+  in the middle of the part opened out at the side, one near an end, beside a second pocket, beside a
+  step or cut right through the plate was filled whole, the other walls with it. Now the pocket always
+  opens out through the side the wall stood on (`delete_heal.carried_on`). Checks:
+  `modify_parity_check.py` case wall (9, volumes by hand; 5 of them fail without the fix).
 - A formula typed for the Start or End Radius of a Variable fillet was lost without a word at OK (the
   number stayed). It is kept now.
 
 ## Closed already
 
+- Delete Face on one wall of a pocket in the middle of a part no longer filled it when I came to it: the
+  earlier rule for a deleted floor covered it by chance. The other places were still open (see Fixed).
+
 ## Not done, not confirmed
+
+- Delete Face on one wall of a pocket with rounded corners, a rounded floor or drafted walls is refused
+  with the reason (it was before). Not known whether Fusion can.
+- For the session that merges: the texts of some AI tools changed (fillet, hole, move_copy), so
+  `src/Mod/Fission180/docs/ai/` and the parity checklist have to be made again
+  (`tools/fission180/make_ai_docs.py`); I did not commit generated files.
+- Nothing here needs a full build.
 
 - The AI tools do not know the Features folder of a direct design (they could not edit steps there
   before either): a tool on `direct_features` (prepare_edit, remove, dissolve) is for the AI area.
@@ -84,6 +105,8 @@ G-64 done. Next: Delete Face on one wall of a pocket; merge `origin/develop`, ru
 - Variable fillets take parameters and formulas for every radius and position.
 - Hole, Clearance: button, low, pan, cheese, hex flange and countersunk machine screws can be chosen, and
   their counterbore or countersink is filled in.
+- Delete one wall of a pocket and the pocket opens out through that side, wherever it sits in the part (it
+  could fill the whole pocket).
 - Hole, Taper Tapped: tick Modeled to cut the real NPT or BSPT pipe thread, for printing.
 - Move, Faces: faces of several bodies move together.
 - Without design history the browser now lists the features: double-click a fillet, chamfer or hole to change

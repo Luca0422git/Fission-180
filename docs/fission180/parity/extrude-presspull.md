@@ -721,6 +721,8 @@ sketches, a profile in another body) a hidden SubShapeBinder carries it into the
     healed (now tested). Left: one chamfer of a box chamfered on every edge heals with its two
     corner triangles kept as they were (23372 instead of the 23377.3 of Chamfer on the other
     11 edges); what Fusion makes of those corners is not known.
+  - **Delete Face, one wall of a pocket** (2026-12-22): the pocket opens out through that side, wherever
+    it sits (G: no source says what Fusion does; `dev/hunt-reports/modify-parity.md`, Decisions).
   - **Offset Type Automatic** (known difference, sourced): Fusion's Automatic edits the feature
     that made the face when it can (an extrude's end face pulled: the extrude is longer, no new
     step; Autodesk Community "Press pull behavior changed recently", Autodesk support
