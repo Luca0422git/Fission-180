@@ -2881,6 +2881,9 @@ def open_design(path):
         if existing is not None and not getattr(existing, "Partial", False):
             _to_front(existing.Name)  # (its view gets the keyboard: drawing_ui.show_design)
             return existing
+        if not os.path.isfile(path):
+            commands.tell("%s is not there any more." % os.path.basename(path or "The design"))
+            return None
         from . import save_progress
 
         try:
