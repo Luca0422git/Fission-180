@@ -223,7 +223,9 @@ SLIVER_PIXELS = 2.5  # a rectangle thinner than this on the screen, not typed so
 ARC_SLOT_STEP = "Add sketch arc slot"  # ...and its Center Point Arc Slot tool's
 # how Ctrl+Z names the half drawn shape it takes back (take_back_click), by sketch_infer's kinds
 SHAPE_WORDS = {"line": "Line", "rect": "Rectangle", "rect_center": "Rectangle", "circle": "Circle",
-               "circle3": "Circle", "arc": "Arc", "arc3": "Arc", "slot": "Slot", "polygon": "Polygon"}
+               "circle3": "Circle", "arc": "Arc", "arc3": "Arc", "slot": "Slot", "polygon": "Polygon",
+               "Sketcher_CreateEllipseByCenter": "Ellipse", "Sketcher_CreateEllipseBy3Points": "Ellipse",
+               "Sketcher_CreateArcSlot": "Slot"}
 # FreeCAD's drawing tools an Undo or Redo starts again (SketchSession.restart_tool): the
 # polygons by Fission 180's own commands, the Line tool by its chain (sketch_infer.line_undone)
 RESTARTED = {
@@ -1554,10 +1556,15 @@ class SketchSession:
         else:
             if self.infer is None or not self.drawing_cursor() or self.spline_drawn():
                 return False
-            if not self.infer.current.get("points") or self.line.chain_start is not None:
+            loose = self.infer.loose  # (an ellipse, an arc slot: tools without guides)
+            if loose is not None and loose == self._loose_click():
+                kind = loose[0]
+            elif self.infer.current.get("points") and self.line.chain_start is None:
+                kind = self.infer.kind
+            else:
                 return False
-            title = SHAPE_WORDS.get(self.infer.kind, "")
-            if self.infer.kind == "line":
+            title = SHAPE_WORDS.get(kind, "")
+            if kind == "line":
                 self.infer.line_undone(go_on=False)
             else:
                 self.restart_tool()
@@ -1566,6 +1573,25 @@ class SketchSession:
         what = "what you had picked is let go" if picked else "the shape you had begun is gone"
         commands.tell("%s%s. Click where to start." % (title and title + ": ", what))
         return True
+
+    def _loose_click(self):
+        """(tool, curves, undo steps) while one of FreeCAD's drawing tools the guides do not
+        know runs, else None. As it was at the tool's last click: nothing has been made since,
+        so a shape is half drawn (take_back_click)."""
+        from . import commands, recent, sketch_infer_core
+
+        name = recent.running_tool(commands.KEEPS_SKETCH_TOOL)
+        if name not in RESTARTED or name in sketch_infer_core.TOOLS:
+            return None
+        return name, self.sketch.GeometryCount, len(self.doc.UndoNames)
+
+    def note_click(self):
+        """A left press in the view, before FreeCAD has it."""
+        try:
+            if self.infer is not None:
+                self.infer.loose = self._loose_click() if self.drawing_cursor() else None
+        except Exception as exc:
+            warn("sketch click: %s" % exc)
 
     def restart_tool(self):
         """Undo or Redo while one of FreeCAD's drawing tools runs: the tool keeps the shape
@@ -3394,6 +3420,7 @@ class _ViewFilter(QtCore.QObject):
                 # (a double-click whose release never came: Qt's test clicks send none)
                 session.select.swallow_release = False
                 if event.button() == QtCore.Qt.LeftButton:
+                    session.note_click()
                     session.drag_from = None
                     if not session.tool_running():  # (a drag may begin: _empty_drag)
                         session.drag_from = sketch_geometry.snapshot(session.sketch)

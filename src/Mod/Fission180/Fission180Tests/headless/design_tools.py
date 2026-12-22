@@ -1401,6 +1401,7 @@ SKETCH = [
         "save": "auto",
         "args": {
             "plane": "XY",
+            "dimensions": "none",  # (left free: that is what AutoConstrain is for)
             "curves": [
                 {"line": [5, 5, 45, 5]},
                 {"line": [45, 5, 45, 25]},

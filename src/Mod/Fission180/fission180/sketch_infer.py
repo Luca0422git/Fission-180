@@ -197,6 +197,7 @@ class Inference:
         self.tool_base = session.sketch.GeometryCount  # curves before this tool run
         self.placed = []  # points of the clicks since the shape began (about, see _plan)
         self.current = {"points": []}  # (Result, px) per click of the shape being drawn
+        self.loose = None  # the last click of a tool the guides do not know (sketch_mode.note_click)
         self.pending = []  # records of finished shapes, applied from a timer
         self.seen = session.sketch.GeometryCount
         self.last = None  # last Result (for tests and diagnostics)
@@ -236,6 +237,7 @@ class Inference:
         everything of this command; the next mouse event begins a new tool run (its
         curves count from now)."""
         self.tool_on = False
+        self.loose = None
         try:
             self.tool_base = self.session.sketch.GeometryCount
         except Exception:
@@ -429,7 +431,7 @@ class Inference:
             # is malformed": sketch_spline_luca A. They keep FreeCAD's own grid rule.)
             result = self._curve_before_grid(view, grid, start)
             result = result or self._grid_only(view, grid, hold=self._hold)
-            result = result or self._grid_on_axis(view, grid)
+            result = result or self._grid_on_axis(view, grid, step, start)
         result = self._landed_on_snap(result, view, start)
         result = self._apart_from_start(result, view, grid, step, start)
         if (step and kind in PRESSES and self.kind not in ("line", "spline")
@@ -651,12 +653,14 @@ class Inference:
         result.grid = []  # (FreeCAD's own grid must not pull it off again: grid_off)
         return result
 
-    def _grid_on_axis(self, view, grid):
+    def _grid_on_axis(self, view, grid, step, start):
         """The Result for a point on one of the sketch's axes: at the grid line that crosses
         the axis there, as the grid places every other free point (FreeCAD's own rule, a fifth
         of the spacing, left a bottle's bottom line 33.73 long where the next click beside the
         axis gave 40: the stranger's test, 2026-12-22). None on anything else: a curve of the
-        sketch has priority over the grid (Fusion)."""
+        sketch has priority over the grid (Fusion), and a point the grid would put back on the
+        one the shape starts from stays where it was clicked (a 5 mm circle's edge on a 10 mm
+        grid went to its centre and the click was lost: replay_14_strandbeest)."""
         verts, curves, _lines, _keyed = self._geometry()
         raw, pick = view.raw, _pick_pixels(view.ratio) * view.px
         reach = grid_reach(view.px)
@@ -671,7 +675,18 @@ class Inference:
             return None
         axis = 0 if under[0] == -1 else 1
         at = core.grid_snap(raw[axis], grid, reach)
-        result = core.Result((at, 0.0) if axis == 0 else (0.0, at))
+        point = (at, 0.0) if axis == 0 else (0.0, at)
+        previous = start if start is not None else (self.placed[-1] if self.placed else None)
+        if step and previous is not None and core.dist(point, previous) <= 1e-6 * grid:
+            return None
+        if any(
+            geo not in core.AXES and core.near_curve(point, curve, 0.25 * view.px)
+            for geo, curve in zip(self._curve_geos, curves)
+        ):
+            # (a coarse grid took a hole's edge, 3 mm from its middle, to the plate's side 10 mm
+            # on and tied it to that side's middle: replay_13_tesla_turbine)
+            return None
+        result = core.Result(point)
         result.grid = [(axis, at)]
         return result
 
@@ -1477,6 +1492,13 @@ class Inference:
                         placed = start_exact = at[step]
                         moved = True
                     exact.append((hit[0], placed))
+                elif step == 1 and self.kind == "circle":
+                    # its edge too, should the centre be put exactly on its own point: the
+                    # radius was measured from the pixel (14.09 between two crossings
+                    # 14.14 apart: replay_01_donut)
+                    rim = self._rim(new, geos, at[step], px)
+                    if rim is not None:
+                        rims.append((rim, at[step]))
             if result is None or not px:
                 continue
             hit = core.nearest_vertex(result.point, verts, 1.5 * px)
