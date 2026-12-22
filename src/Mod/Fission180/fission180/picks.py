@@ -42,7 +42,7 @@ code: the golden-model builder installs the watcher too.
 
 import FreeCAD as App
 
-from . import curves, log, pattern_copies, sketch_plane, some_picks
+from . import curves, log, params_recompute, pattern_copies, sketch_plane, some_picks
 
 PICKS = "Fission180Picks"
 BINDER = "PartDesign::SubShapeBinder"
@@ -922,6 +922,7 @@ _keeper = {"observer": None}
 
 def install():
     """Watch every document (once)."""
+    params_recompute.install()  # (only the steps a changed parameter reaches are computed)
     if _keeper["observer"] is None:
         _keeper["observer"] = Keeper()
         App.addDocumentObserver(_keeper["observer"])
