@@ -212,11 +212,34 @@ def _follow_steps_of(doc, workspace, on):
     here = _in_front(doc) if on or known is not None else "design"
     if known is not None and known[0] != here:
         steps = list(doc.UndoNames)
-        _MADE.update(steps[: own_steps(known[1], steps)])
+        _MADE.update(steps[: own_steps(known[1], steps) or 0])
         del _ENTERED[doc.Name]
         known = None
     if on and known is None and here == workspace:
+        _watch_closing()
         _ENTERED[doc.Name] = (workspace, list(doc.UndoNames))
+
+
+class _Closing:
+    """A design that closes is forgotten: another one, or the same opened again, can have its
+    name (its first own step on a sheet was then taken for the design's)."""
+
+    def slotDeletedDocument(self, doc):
+        try:
+            _ENTERED.pop(doc.Name, None)
+        except Exception as exc:
+            warn("workspace undo steps: %s" % exc)
+
+
+_WATCH = []
+
+
+def _watch_closing():
+    if not _WATCH:
+        import FreeCAD as App
+
+        _WATCH.append(_Closing())
+        App.addDocumentObserver(_WATCH[0])
 
 
 FORGOTTEN = 90  # (theme.py sets MaxUndoSize 100: with that many, the old ones may be gone)
@@ -224,12 +247,12 @@ FORGOTTEN = 90  # (theme.py sets MaxUndoSize 100: with that many, the old ones m
 
 def own_steps(before, now):
     """How many of the undo steps `now` (the latest first) came after the steps `before` were
-    there. (FreeCAD forgets the oldest ones when there are too many.) 0 when they do not fit
-    together: the design's then."""
+    there. (FreeCAD forgets the oldest ones when there are too many.) None when they do not fit
+    together: then nobody can tell, and Undo is not held back."""
     for count in range(len(now)):
         if now[count:] == before[: len(now) - count]:
             return count
-    return len(now) if not before or len(now) >= FORGOTTEN else 0
+    return len(now) if not before or len(now) >= FORGOTTEN else None
 
 
 def undo_is_the_designs():
@@ -244,7 +267,7 @@ def undo_is_the_designs():
         if where in ("design", "animation") or doc.Name not in _ENTERED:
             return False
         steps = list(doc.UndoNames)
-        if not steps or steps[0] in _MADE or own_steps(_ENTERED[doc.Name][1], steps):
+        if not steps or steps[0] in _MADE or own_steps(_ENTERED[doc.Name][1], steps) != 0:
             return False
         from . import commands
 

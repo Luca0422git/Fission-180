@@ -208,6 +208,12 @@ class TargetTests(unittest.TestCase):
         self.assertEqual(core.verdict(None, 3, 6)[0], "none")
         self.assertEqual(core.verdict(float("nan"), 3, 6)[0], "none")
 
+    def test_loads_that_do_not_add_up_come_first(self):
+        state, head, advice = core.verdict(9.0, 3, 6, doubt="Half is missing.")
+        self.assertEqual((state, head), ("doubt", "Half is missing."))
+        self.assertIn("As it was solved: Meets", advice[0])
+        self.assertEqual(core.short_verdict(9.0, 3, 6, "x")[0], "doubt")
+
     def test_verdict_names_the_weakest_body(self):
         head = core.verdict(2.0, 3, 6, "Bracket")[1]
         self.assertIn("the lowest safety factor is 2, in Bracket (target 3)", head)

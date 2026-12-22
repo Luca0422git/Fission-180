@@ -194,8 +194,8 @@ class OwnSteps(unittest.TestCase):
         self.assertEqual(ws.own_steps(before, now), 2)
         self.assertEqual(ws.own_steps(before, ["Load"] * 100), 100)
 
-    def test_a_design_step_gone(self):
-        self.assertEqual(ws.own_steps(["Fillet", "Extrude"], ["Extrude"]), 0)
+    def test_steps_that_do_not_fit_hold_nothing_back(self):
+        self.assertIsNone(ws.own_steps(["Fillet", "Extrude"], ["Edit Dimension"]))
 
 
 if __name__ == "__main__":

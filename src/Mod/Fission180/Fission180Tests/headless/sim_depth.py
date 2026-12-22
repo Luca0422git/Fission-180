@@ -8,8 +8,9 @@ import traceback
 import FreeCAD as App
 import Part
 
+from fission180 import configurations as conf
 from fission180 import simulation as sim
-from fission180 import simulation_core as core
+from fission180 import simulation_results as results
 from Fission180Tests.headless.sim_benchmarks import make_body, near, one_face
 
 _count = [0]
@@ -52,29 +53,57 @@ def balance():
     end, top = face(body, "x", 100), face(body, "z", 10)
     cases = [
         # (kind, picks, options, force on the bar, moment about (0, 10, 5))
-        ("force", [end], {"magnitude": 100, "direction": "vector", "vector": [0, 0, -1]},
-         (0, 0, -100), (0, 10000, 0)),
-        ("force", [end, top], {"magnitude": 60, "direction": "normal", "per_entity": True},
-         (-60, 0, -60), (0, 60 * 50, 0)),
+        (
+            "force",
+            [end],
+            {"magnitude": 100, "direction": "vector", "vector": [0, 0, -1]},
+            (0, 0, -100),
+            (0, 10000, 0),
+        ),
+        (
+            "force",
+            [end, top],
+            {"magnitude": 60, "direction": "normal", "per_entity": True},
+            (-60, 0, -60),
+            (0, 60 * 50, 0),
+        ),
         # 0.1 MPa on the top, 100 x 20 mm: 200 N down in the middle
         ("pressure", [top], {"magnitude": 0.1}, (0, 0, -200), (0, 200 * 50, 0)),
-        ("moment", [end], {"magnitude": 500, "direction": "vector", "vector": [1, 0, 0]},
-         (0, 0, 0), (500, 0, 0)),
+        (
+            "moment",
+            [end],
+            {"magnitude": 500, "direction": "vector", "vector": [1, 0, 0]},
+            (0, 0, 0),
+            (500, 0, 0),
+        ),
         # 50 N along Y acting at (100, 10, 105): 50 x 100 about Z, 50 x 100 about X
-        ("remote_force", [end],
-         {"magnitude": 50, "vector": [0, 1, 0], "point": [100, 10, 105]},
-         (0, 50, 0), (-5000, 0, 5000)),
+        (
+            "remote_force",
+            [end],
+            {"magnitude": 50, "vector": [0, 1, 0], "point": [100, 10, 105]},
+            (0, 50, 0),
+            (-5000, 0, 5000),
+        ),
     ]
     for kind, refs, opts, force, moment in cases:
         study = study_of(doc, body)
         load(study, kind, refs, **opts)
         found = sim.solve(study)
-        took = found["reactions"]["Fixed 1"] if "Fixed 1" in found["reactions"] else list(
-            found["reactions"].values())[0]
-        check(found["balance"] and found["balance"]["ok"], "A: %s balances" % kind,
-              found["balance"])
-        close((took["x"], took["y"], took["z"]), [-c for c in force], "A: %s, the force" % kind,
-              1.0, 0.2)
+        took = (
+            found["reactions"]["Fixed 1"]
+            if "Fixed 1" in found["reactions"]
+            else list(found["reactions"].values())[0]
+        )
+        check(
+            found["balance"] and found["balance"]["ok"], "A: %s balances" % kind, found["balance"]
+        )
+        close(
+            (took["x"], took["y"], took["z"]),
+            [-c for c in force],
+            "A: %s, the force" % kind,
+            1.0,
+            0.2,
+        )
         close(took["moment"], [-c for c in moment], "A: %s, the moment" % kind, 2.0, 5.0)
         sim.delete_study(study)
     study = study_of(doc, body)
@@ -114,8 +143,44 @@ def out_of_balance():
     assert block is not None
 
 
+def moves_far():
+    """A 300 x 20 x 1 mm steel strip, 4 N at its tip: F L^3 / (3 E I) with E 210000 and I 20 / 12
+    is 103 mm, a third of its length: no result to call fine."""
+    doc = App.newDocument("SimFar")
+    strip = make_body(doc, Part.makeBox(300, 20, 1))
+    study = study_of(doc, strip)
+    load(study, "force", [face(strip, "x", 300)], magnitude=4, direction="vector", vector=[0, 0, -1])
+    found = sim.solve(study)
+    close(found["stats"]["displacement"]["max"], 102.9, "C: bent as beam theory says", 6.0)
+    check("% of its size" in results.doubt(study), "C: and not called fine", results.doubt(study))
+    App.closeDocument(doc.Name)
+
+
+def of_a_configuration():
+    """A bar with a rib on it that one configuration hides: without the rib it is a 10 mm deep
+    beam, with it glued on a 20 mm one, eight times as stiff."""
+    doc = App.newDocument("SimConfiguration")
+    bar = make_body(doc, Part.makeBox(100, 20, 10), "Bar")
+    rib = make_body(doc, Part.makeBox(100, 20, 10, V(0, 0, 10)), "Rib")
+    study = study_of(doc, bar)
+    load(study, "force", [face(bar, "x", 100)], magnitude=100, direction="vector", vector=[0, 0, -1])
+    conf.create(doc)
+    eye = conf.add_columns(doc, [conf.aspect_for(doc, "visible", rib)])[0]
+    plain = conf.add_rows(doc, 1)[0]
+    conf.set_cell(doc, plain, eye, False)
+    check(len(sim.study_bodies(study)) == 2, "D: the rib is in the study")
+    sim.solve(study)
+    conf.activate(doc, plain)
+    check(sim.study_bodies(study) == [bar], "D: not where the configuration has none")
+    check(sim.out_of_date(study), "D: the other configuration's results are out of date")
+    found = sim.solve(study)
+    # F L^3 / (3 E I), I = 20 x 10^3 / 12, E 210000 MPa: 0.0952 mm
+    close(found["stats"]["displacement"]["max"], 0.0952, "D: the bar alone bends as it should", 5.0)
+    App.closeDocument(doc.Name)
+
+
 def main():
-    for step in (balance, out_of_balance):
+    for step in (balance, out_of_balance, moves_far, of_a_configuration):
         try:
             step()
         except Exception as exc:

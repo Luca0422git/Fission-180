@@ -426,7 +426,16 @@ def targets(lower=None, upper=None):
     return lo, hi
 
 
-def verdict(min_safety, lower, upper, where=None):
+def verdict(min_safety, lower, upper, where=None, doubt=""):
+    """_judged, unless the loads do not add up with the reactions (`doubt`:
+    simulation_balance.sentence): then that is the headline ("doubt"), never a green one."""
+    found = _judged(min_safety, lower, upper, where)
+    if not doubt:
+        return found
+    return "doubt", doubt, ["As it was solved: %s" % found[1]]
+
+
+def _judged(min_safety, lower, upper, where=None):
     """(state, headline, advice) for the lowest safety factor of a study: state "below" /
     "meets" / "above" / "none"; the headline says it in a sentence (Fission 180's words), naming
     the body it is in (`where`) when the study has several; the advice is a list of short
@@ -475,9 +484,11 @@ def verdict(min_safety, lower, upper, where=None):
     )
 
 
-def short_verdict(min_safety, lower, upper):
+def short_verdict(min_safety, lower, upper, doubt=""):
     """(state, text) for the legend: the lowest safety factor against the targets in a few
     words (Results Details has the whole sentence)."""
+    if doubt:
+        return "doubt", "Do not trust these results yet: Results Details says why"
     if min_safety is None or min_safety != min_safety:
         return "none", "No safety factor (no strength)"
     state = target_band(min_safety, lower, upper)
@@ -1466,7 +1477,7 @@ table { border-collapse: collapse; margin: 8px 0 16px 0; }
 th, td { border: 1px solid #c9ced6; padding: 4px 10px; text-align: left; font-size: 13px; }
 th { background: #eef1f5; }
 .verdict { padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
-.below { background: #fde2e1; } .meets { background: #fff3cd; } .above { background: #dbeafe; }
+.below, .doubt { background: #fde2e1; } .meets { background: #fff3cd; } .above { background: #dbeafe; }
 .none { background: #eef1f5; }
 .warning { background: #fff3cd; padding: 8px 12px; border-left: 4px solid #e8a400; }
 .limits { color: #5b6573; font-size: 12px; }
@@ -1648,7 +1659,14 @@ def _study_html(data):
     if data.get("reactions"):
         parts.append("<h3>Reaction force</h3>")
         parts.append(
-            _table(["Constraint", "X (N)", "Y (N)", "Z (N)", "Total (N)"], data["reactions"])
+            _table(
+                ["Constraint"]
+                + [
+                    "%s (%s)" % (c, data.get("reaction_unit") or "N")
+                    for c in ("X", "Y", "Z", "Total")
+                ],
+                data["reactions"],
+            )
         )
     images = data.get("images") or []
     if images:

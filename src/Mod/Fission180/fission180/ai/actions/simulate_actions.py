@@ -431,6 +431,14 @@ def precheck_study(ctx, args):
     return json_result(out, "%s: %s." % (study.Label, words))
 
 
+def _doubted(summary, verdict):
+    """The sentence of a solve whose loads and reactions do not add up starts with that."""
+    from ... import simulation_balance
+
+    doubt = simulation_balance.sentence(summary.get("balance")) or summary.get("moves_far")
+    return "NOT TO BE TRUSTED YET: %s As it was solved: %s" % (doubt, verdict) if doubt else verdict
+
+
 def _verdict(stats, bodies_out, target):
     """(lowest safety factor, body, point, sentence) of a solve summary."""
     core = _core()
@@ -540,6 +548,7 @@ def solve_study(ctx, args):
     summary = job.summary
     stats = summary["stats"]
     low, body, at, verdict = _verdict(stats, summary.get("bodies"), 2.0)
+    verdict = _doubted(summary, verdict)
     vm = stats.get("von_mises", {})
     disp = stats.get("displacement", {})
     text = (
@@ -601,6 +610,7 @@ def study_results(ctx, args):
             "max_at": st.get("max_at"),
         }
     low, body, at, verdict = _verdict(summary["stats"], summary.get("bodies"), target)
+    verdict = _doubted(summary, verdict)
     out = {
         "study": study.Label,
         "id": study.Name,
@@ -611,6 +621,8 @@ def study_results(ctx, args):
         "results": results,
         "bodies": summary.get("bodies", {}),
         "reactions": summary.get("reactions", {}),
+        "loads_total": (summary.get("balance") or {}).get("loads"),
+        "loads_arrived": (summary.get("balance") or {}).get("ok"),
         "mesh": summary.get("mesh", {}),
         "safety_basis": summary.get("safety_basis"),
         "notes": summary.get("notes", []),

@@ -1611,6 +1611,27 @@ def bends_that_far(moved, strain, size):
     return moved <= 1.0e4 * strain * size
 
 
+MOVES_SOME, MOVES_FAR = 0.1, 0.2  # of the model's size (a cantilever's tip: 1 % and 4 % off)
+
+
+def moves_far(moved, size):
+    """(why these results are not to be trusted, a remark), either "": a linear study works out
+    every force and arm on the shape before it bends. The tip of a long strip "went" 107 mm
+    down on a length of 300 and no word was said."""
+    if not moved or not size or not math.isfinite(moved) or moved <= MOVES_SOME * size:
+        return "", ""
+    share = "%s mm, %.0f %% of its size" % (fmt(moved), 100.0 * moved / size)
+    if moved > MOVES_FAR * size:
+        return (
+            "The model moves %s: a linear study is wrong for so much movement (it keeps the "
+            "loads and the shape as they were before it bent). Check the size of the loads and "
+            "the thickness; the real part moves differently." % share
+        ), ""
+    return "", (
+        "The model moves %s: a linear study is a few per cent off for that much movement." % share
+    )
+
+
 OVERLOADED = (
     "The load is far too big for this model: it would bend by %s mm, more than its own size, "
     "and break long before that. Check the size of the loads and their units, the study "

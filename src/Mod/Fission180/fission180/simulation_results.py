@@ -15,9 +15,10 @@ import time
 
 import FreeCAD as App
 
-from . import simulation, warn
+from . import simulation, simulation_balance, warn
 from . import simulation_core as sim
 from . import simulation_results_core as core
+from . import simulation_setup_core as setup_core
 
 SimulationError = sim.SimulationError
 _CACHE = {}  # (document, study) -> ResultData of its last solve
@@ -392,6 +393,42 @@ def weakest_body(study, rows=None, case=None):
     return min(rows, key=lambda r: r["safety_min"])["body"]
 
 
+def balance(study, case=None):
+    """What was asked against what the constraints took (simulation_balance.compare), or None for
+    a study solved before that was checked."""
+    return simulation.summary(study, case).get("balance")
+
+
+def force_unit(doc):
+    """(unit, newtons in one) of the design: N, or lbf in an inch or foot design."""
+    unit = setup_core.unit_set(design_length_unit(doc))["force"]
+    return unit, setup_core.unit_factor("force", unit)
+
+
+def moment_unit(doc):
+    unit = setup_core.unit_set(design_length_unit(doc))["moment"]
+    return unit, setup_core.unit_factor("moment", unit)
+
+
+def doubt(study, case=None):
+    """Why these results are not to be trusted yet: loads and reactions that do not add up, or
+    more movement than a linear study is right for ("" when neither)."""
+    found = balance(study, case)
+    said = simulation_balance.sentence(found, *force_unit(study.Document)) if found else ""
+    return said or simulation.summary(study, case).get("moves_far") or ""
+
+
+def reaction_moments(study, case=None):
+    """{constraint: (mx, my, mz)} N mm, about the middle of what each holds ({} for a study
+    solved before they were worked out)."""
+    found = simulation.summary(study, case).get("reactions") or {}
+    out = {}
+    for label, row in found.items():
+        if isinstance(row, dict) and row.get("moment"):
+            out[str(label)] = tuple(float(c) for c in row["moment"])
+    return core.clean_reactions(out) if out else out
+
+
 def reactions(study, case=None):
     """The reaction force at each constraint, {label: (fx, fy, fz)} in N, when the engine
     worked them out at the solve (summary "reactions"); None when it did not."""
@@ -570,7 +607,9 @@ def report_data(
             )
         )
     reaction_rows = []
-    for label, (fx, fy, fz) in sorted((reactions(study, case) or {}).items()):
+    force, per = force_unit(study.Document)
+    for label, vector in sorted((reactions(study, case) or {}).items()):
+        fx, fy, fz = [c / per for c in vector]
         total = (fx * fx + fy * fy + fz * fz) ** 0.5
         reaction_rows.append((label, core.fmt(fx), core.fmt(fy), core.fmt(fz), core.fmt(total)))
     convergence = None
@@ -590,6 +629,7 @@ def report_data(
             "Solved on this computer by CalculiX (mesh by Gmsh) on %s in %s s."
             % (done["solved"], core.fmt(done.get("seconds")))
         )
+    notes += [str(n) for n in done.get("notes") or [] if n]  # (what the solve said)
     return {
         "title": title or "%s report" % study.Label,
         "author": author,
@@ -613,8 +653,13 @@ def report_data(
         "bodies": bodies_rows,
         "body_units": (stress, length),
         "reactions": reaction_rows,
+        "reaction_unit": force,
         "verdict": core.verdict(
-            min_safety(study, case), lower, upper, weakest_body(study, case=case)
+            min_safety(study, case),
+            lower,
+            upper,
+            weakest_body(study, case=case),
+            doubt(study, case),
         ),
         "out_of_date": out_of_date(study),
         "images": list(images),

@@ -1459,10 +1459,14 @@ class DetailsDialog(QtWidgets.QDialog):
         lower, upper = session.targets
         rows = results_data.body_rows(study)
         state, head, advice = core.verdict(
-            results_data.min_safety(study), lower, upper, results_data.weakest_body(study, rows)
+            results_data.min_safety(study),
+            lower,
+            upper,
+            results_data.weakest_body(study, rows),
+            results_data.doubt(study),
         )
         self.state = state
-        colours = {"below": "#7a2b2b", "meets": "#6b5520", "above": "#24476e", "none": "#4b5262"}
+        colours = {"doubt": "#7a2b2b", "below": "#7a2b2b", "meets": "#6b5520", "above": "#24476e", "none": "#4b5262"}
         self.headline.setText(head)
         self.headline.setStyleSheet(
             "QLabel { background: %s; color: #ffffff; padding: 8px; border-radius: 4px; "
@@ -1769,7 +1773,8 @@ def legend_range(session):
 
 # -- Reaction Force --------------------------------------------------------------------------------
 class ReactionsDialog(QtWidgets.QDialog):
-    """The force each constraint takes to hold the part (as the solve worked it out)."""
+    """The force and the moment each constraint takes to hold the part (as the solve worked
+    them out), and under them what the loads give: together they are nothing, or it says so."""
 
     def __init__(self, session, found):
         super().__init__(_main())
@@ -1777,21 +1782,37 @@ class ReactionsDialog(QtWidgets.QDialog):
         self.setObjectName("Fission180SimReactions")
         self.setWindowTitle("Reaction Force")
         box = QtWidgets.QVBoxLayout(self)
-        table = QtWidgets.QTableWidget(len(found), 5)
-        table.setObjectName("Fission180SimReactionTable")
-        table.setHorizontalHeaderLabels(["Constraint", "X (N)", "Y (N)", "Z (N)", "Total (N)"])
-        table.verticalHeader().setVisible(False)
-        table.horizontalHeader().setStretchLastSection(True)
-        table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
-        for r, (label, (fx, fy, fz)) in enumerate(sorted(found.items())):
-            total = (fx * fx + fy * fy + fz * fz) ** 0.5
-            for c, text in enumerate(
-                (label, core.fmt(fx), core.fmt(fy), core.fmt(fz), core.fmt(total))
-            ):
-                table.setItem(r, c, QtWidgets.QTableWidgetItem(text))
-        table.resizeColumnsToContents()
+        study = session.study
+        units = results_data.force_unit(study.Document), results_data.moment_unit(study.Document)
+        turns = results_data.reaction_moments(study)
+        rows = [(label, force, turns.get(label)) for label, force in sorted(found.items())]
+        table = self._table("Fission180SimReactionTable", "Constraint", rows, units)
         box.addWidget(table)
-        hint = QtWidgets.QLabel("Each constraint's total is shown on the model while this is open.")
+        self.loads = self.sums = None
+        balance = results_data.balance(study)
+        if balance:
+            rows = [
+                (row["label"], row["force"], None)  # (their moments need no place of their own)
+                for row in balance["rows"]
+            ]
+            rows.append(("All loads", balance["loads"], None))
+            rows.append(("All constraints", balance["reactions"], None))
+            box.addWidget(QtWidgets.QLabel("What the loads give"))
+            self.loads = self._table("Fission180SimLoadTable", "Load", rows, units, moments=False)
+            box.addWidget(self.loads)
+            self.sums = QtWidgets.QLabel(
+                results_data.doubt(study)
+                or "The constraints take all of it: the loads arrived as you gave them."
+            )
+            self.sums.setObjectName("Fission180SimBalance")
+            self.sums.setWordWrap(True)
+            if not balance["ok"]:
+                self.sums.setProperty("role", "warning")
+            box.addWidget(self.sums)
+        hint = QtWidgets.QLabel(
+            "Each constraint's total is shown on the model while this is open. A moment is about "
+            "the middle of what the constraint holds."
+        )
         hint.setWordWrap(True)
         hint.setProperty("role", "dim")
         box.addWidget(hint)
@@ -1801,6 +1822,31 @@ class ReactionsDialog(QtWidgets.QDialog):
         box.addWidget(close)
         self.table = table
         self._tags(True)
+
+    def _table(self, name, title, rows, units, moments=True):
+        (force, per), (turning, per_turn) = units
+        heads = [title] + ["%s (%s)" % (c, force) for c in ("X", "Y", "Z", "Total")]
+        if moments:
+            heads += ["Moment %s (%s)" % (c, turning) for c in ("X", "Y", "Z")]
+        table = QtWidgets.QTableWidget(len(rows), len(heads))
+        table.setObjectName(name)
+        table.setHorizontalHeaderLabels(heads)
+        table.verticalHeader().setVisible(False)
+        table.horizontalHeader().setStretchLastSection(True)
+        table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
+        for r, (label, vector, turn) in enumerate(rows):
+            vector = [c / per for c in vector]
+            largest = max([abs(c) for c in vector] + [0.0])
+            vector = [0.0 if abs(c) <= 1e-6 * largest else c for c in vector]
+            total = sum(c * c for c in vector) ** 0.5
+            texts = [label] + [core.fmt(c) for c in vector + [total]]
+            if moments:
+                texts += ["-"] * 3 if turn is None else [core.fmt(c / per_turn) for c in turn]
+            for c, text in enumerate(texts):
+                table.setItem(r, c, QtWidgets.QTableWidgetItem(text))
+        table.resizeColumnsToContents()
+        _fit_rows(table, 6)
+        return table
 
     def _tags(self, on):
         try:

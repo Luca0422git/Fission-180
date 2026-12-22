@@ -514,6 +514,12 @@ def design_bodies(doc):
         used = bodies.consumed(doc)
     except Exception:
         used = set()
+    try:  # (what the active configuration has not: another variant's rib made this one stiff)
+        from . import configurations
+
+        used = set(used) | configurations.hidden_by_table(doc)
+    except Exception as exc:
+        warn("simulation: the configuration's bodies: %s" % exc)
     return [
         b
         for b in bodies.solid_bodies(doc)
@@ -5390,6 +5396,10 @@ def _finish(
             "displacement_max": float(np.max(lengths[idx])),
             "safety_min": float(sf.min()) if sf.size else None,
         }
+    far, some = core.moves_far(
+        stats.get("displacement", {}).get("max"),
+        mesh_obj.Shape.Shape.BoundBox.DiagonalLength if model is not None else None,
+    )
     out = {
         "solved": time.strftime("%Y-%m-%d %H:%M:%S"),
         # (taken when the solve started: a design changed while it ran is out of date)
@@ -5409,7 +5419,9 @@ def _finish(
         "safety_basis": basis,
         "reactions": reactions or {},
         "balance": balance,
-        "notes": [t for t in [simulation_balance.sentence(balance)] if t] + list(job.notes),
+        "notes": [t for t in [simulation_balance.sentence(balance), far, some] if t]
+        + list(job.notes),
+        "moves_far": far,
         "results_kept": bool(data["settings"]["keep_results"]),
         "adaptive": (
             {

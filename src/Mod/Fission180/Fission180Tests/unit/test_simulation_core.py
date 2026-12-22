@@ -1053,5 +1053,17 @@ class BeginnerSlips(unittest.TestCase):
         self.assertEqual(core.precheck(self.summary()), [])
 
 
+class MovesFar(unittest.TestCase):
+    def test_from_a_tenth_of_the_size(self):
+        self.assertEqual(core.moves_far(5.0, 100.0), ("", ""))
+        far, some = core.moves_far(15.0, 100.0)
+        self.assertFalse(far)
+        self.assertIn("15 mm, 15 % of its size", some)
+        far, some = core.moves_far(107.0, 300.7)
+        self.assertIn("36 % of its size", far)
+        self.assertFalse(some)
+        self.assertEqual(core.moves_far(None, 100.0), ("", ""))
+
+
 if __name__ == "__main__":
     unittest.main()

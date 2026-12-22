@@ -914,7 +914,10 @@ class Session:
         info["grey"] = self._grey()
         if self.result == "safety":
             info["verdict"] = core.short_verdict(
-                results_data.min_safety(self.study), self.targets[0], self.targets[1]
+                results_data.min_safety(self.study),
+                self.targets[0],
+                self.targets[1],
+                results_data.doubt(self.study),
             )
         self.legend_info = info
         if self.legend is not None and view_mod._alive(self.legend):
@@ -1079,6 +1082,7 @@ class Session:
         if not found:
             return []
         places = results_data.reaction_places(study)
+        unit, per = results_data.force_unit(study.Document)
         out = []
         for label, (fx, fy, fz) in sorted(found.items()):
             place = places.get(label)
@@ -1091,7 +1095,7 @@ class Session:
                     "kind": "reaction",
                     "value": total,
                     "point": tuple(float(c) for c in point),
-                    "text": "%s: %s N" % (label, core.fmt(total)),
+                    "text": "%s: %s %s" % (label, core.fmt(total / per), unit),
                     "colour": (0.55, 0.78, 1.0),
                 }
             )
