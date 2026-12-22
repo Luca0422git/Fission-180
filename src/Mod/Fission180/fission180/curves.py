@@ -326,7 +326,7 @@ def remember(feature, props, memory=MEMORY):
                 if not short or sub.startswith("?"):
                     continue
                 try:
-                    rec = finder.describe(finder.pool_of(linked.Shape), short)
+                    rec = finder.describe(finder.pool_of(linked.Shape, linked), short)
                 except Exception:
                     rec = None
                 if rec is not None:
@@ -414,8 +414,8 @@ def refind(feature, props, memory=MEMORY, exact=False, copies=False):
                         rec = rows[sum(len(x) for _o, x in fixed) + len(new_subs)][2]
                     found = None
                     if rec:
-                        result = finder.find_again(finder.pool_of(linked.Shape), rec, taken)
-                        if exact and result.why != finder.SAME:
+                        result = finder.find_again(finder.pool_of(linked.Shape, linked), rec, taken)
+                        if exact and result.why not in (finder.SAME, finder.MADE):
                             result.name = None
                         elif not exact or result.name:
                             finder.tell(feature, linked, short, result)

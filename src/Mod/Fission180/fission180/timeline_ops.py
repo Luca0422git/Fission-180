@@ -1967,7 +1967,7 @@ def recompute_kept(doc):
     recompute(doc)
     for _round in range(6):
         with quiet():
-            changed = picks.put_back(doc)
+            changed = picks.put_back(doc) or picks.go_on_without(doc)
         if not changed:
             break
         recompute(doc)
