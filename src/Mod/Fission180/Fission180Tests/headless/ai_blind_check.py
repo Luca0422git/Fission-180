@@ -269,9 +269,9 @@ def steps_together():
             for i in range(24)
         ],
     )
-    _print(
-        ok and "One undo takes back" not in text, "24 changes: one undo reaches them all", text
-    )
+    _print(ok and "One undo" not in text and "not reach" not in text, "24 changes: nothing lost", text)
+    ok, text = call("undo")
+    _print(ok and "(24 steps)" in text, "...one undo takes them all back", text)
 
 
 def where_files_go():

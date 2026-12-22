@@ -6916,7 +6916,7 @@
   "args": {},
   "note": "the camera (needs the Fission 180 window)",
   "answer": {
-   "text": "{\n \"camera\": \"#Inventor V2.1 ascii\\n\\n\\nOrthographicCamera {\\n  viewportMapping ADJUST_CAMERA\\n  position 0 0 1\\n  orientation 0 0 1  0\\n  nearDistance 0.99900001\\n  farDistance 1.001\\n  aspectRatio 1\\n  focalDistance 5\\n  height 4.1421356\\n\\n}\\n\",\n \"projection\": \"Orthographic\",\n \"named_views\": []\n}",
+   "text": "{\"camera\":\"#Inventor V2.1 ascii\\n\\n\\nOrthographicCamera {\\n  viewportMapping ADJUST_CAMERA\\n  position 0 0 1\\n  orientation 0 0 1  0\\n  nearDistance 0.99900001\\n  farDistance 1.001\\n  aspectRatio 1\\n  focalDistance 5\\n  height 4.1421356\\n\\n}\\n\",\n\"projection\":\"Orthographic\",\n\"named_views\":[]}",
    "is_error": false
   }
  },
@@ -11688,7 +11688,7 @@
   },
   "note": "a small video of the explosion",
   "answer": {
-   "text": "Published /home/me/fission180/explode.avi: 37 frames of 320 x 240 at 12 frames a second (Explode).\n{\n \"file\": \"/home/me/fission180/explode.avi\",\n \"format\": \"avi\",\n \"storyboards\": [\"Explode\"],\n \"frames\": 37,\n \"fps\": 12,\n \"width\": 320,\n \"height\": 240,\n \"length_s\": 3.083\n}",
+   "text": "Published /home/me/fission180/explode.avi: 37 frames of 320 x 240 at 12 frames a second (Explode).\n{\"file\":\"/home/me/fission180/explode.avi\",\"format\":\"avi\",\"storyboards\":[\"Explode\"],\"frames\":37,\"fps\":12,\"width\":320,\"height\":240,\"length_s\":3.083}",
    "is_error": false
   }
  },
@@ -11896,7 +11896,7 @@
   },
   "note": "the MESH tab of the DESIGN workspace (needs the Fission 180 window)",
   "answer": {
-   "text": "The window shows DESIGN (MESH tab) now (it showed DESIGN (SOLID tab)). Every tool works from any workspace: this only changes what the person sees.\n{\n \"workspace\": {\"workspace\": \"design\", \"tab\": \"mesh\"},\n \"was\": {\"workspace\": \"design\", \"tab\": \"solid\"}\n}",
+   "text": "The window shows DESIGN (MESH tab) now (it showed DESIGN (SOLID tab)). Every tool works from any workspace: this only changes what the person sees.\n{\"workspace\":{\"workspace\":\"design\",\"tab\":\"mesh\"},\"was\":{\"workspace\":\"design\",\"tab\":\"solid\"}}",
    "is_error": false
   }
  },
@@ -12433,7 +12433,7 @@
   },
   "note": "the stress in the window, the bend drawn twice as big",
   "answer": {
-   "text": "Done: Study 1 - Static Stress shows Stress: Von Mises (MPa) in the window, Adjusted x 2. render or screenshot shows it; study_probe reads the numbers.\n{\n \"study\": \"Study 1 - Static Stress\",\n \"result\": \"von_mises\",\n \"unit\": \"MPa\",\n \"legend\": [0.87046, 163.21],\n \"deformation\": \"adjusted_2\",\n \"drawn_times_true_size\": 34.338,\n \"mesh\": false,\n \"undeformed_model\": false,\n \"loads\": false,\n \"min_max\": true,\n \"slice\": null,\n \"iso_surface\": null,\n \"animate\": false\n}",
+   "text": "Done: Study 1 - Static Stress shows Stress: Von Mises (MPa) in the window, Adjusted x 2. render or screenshot shows it; study_probe reads the numbers.\n{\"study\":\"Study 1 - Static Stress\",\n\"result\":\"von_mises\",\n\"unit\":\"MPa\",\n\"legend\":[0.87046,163.21],\n\"deformation\":\"adjusted_2\",\n\"drawn_times_true_size\":34.338,\n\"mesh\":false,\n\"wireframe\":false,\n\"undeformed_model\":false,\n\"loads\":false,\n\"min_max\":true,\n\"slice\":null,\n\"iso_surface\":null,\n\"animate\":false}",
    "is_error": false
   }
  },
