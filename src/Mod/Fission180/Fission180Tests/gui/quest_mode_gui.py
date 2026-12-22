@@ -163,6 +163,7 @@ from PySide import QtCore, QtWidgets  # noqa: E402
 
 from Fission180Tests.gui import harness as h  # noqa: E402
 from Fission180Tests.gui import quest_hunt_steps  # noqa: E402
+from Fission180Tests.gui import quest_shaky_steps  # noqa: E402
 from Fission180Tests.gui import quest_journey_steps  # noqa: E402
 
 S = {"paints": 0, "xr": None}
@@ -2604,7 +2605,10 @@ STEPS = [a_at_start, b_windows, o_designs, n_no_vr, n_screen, c_vr, c_running, n
          n_export_seen, n_print_open, n_print_seen, n_print_saved, n_folders,
          n_folders_said]
 STEPS += quest_journey_steps.STEPS  # (the Quest journey, in a design of its own)
-STEPS += quest_hunt_steps.STEPS  # (last: what the bug hunt of 2026-12-21 found)
+STEPS += quest_hunt_steps.STEPS  # (what the bug hunt of 2026-12-21 found)
+STEPS += quest_shaky_steps.STEPS  # (last: sketching with a hand that shakes)
 if os.environ.get("FISSION180_QUEST_ONLY") == "hunt":  # (while working on them)
     STEPS = [c_vr] + quest_hunt_steps.STEPS
+if os.environ.get("FISSION180_QUEST_ONLY") == "shaky":
+    STEPS = [c_vr] + quest_shaky_steps.STEPS
 h.run("quest_mode", STEPS, paced_by="state")

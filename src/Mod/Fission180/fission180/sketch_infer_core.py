@@ -620,6 +620,7 @@ def _own(snap):
 # the PC a click 7 pixels beside a line's middle lands there (book_sketch_c_grid B2).
 RELEASE = 1.8
 SWITCH = 0.5
+HOLD_SHARE = 0.16  # a full grid snap holds a point at most this share of the spacing past half way
 FAST = 0.5  # a pointer that moved more than this share of the snap reach since the event before
 
 
@@ -706,7 +707,11 @@ def grid_hold_margin(grid, reach, snap_reach):
     if not grid or grid <= 0 or reach is None:
         return 0.0
     catch = grid / 2.0 if reach == FULL else min(grid / 5.0, reach)
-    return (RELEASE - 1.0) * min(catch, max(float(snap_reach), 0.0))
+    margin = (RELEASE - 1.0) * min(catch, max(float(snap_reach), 0.0))
+    if reach == FULL:
+        # (a laser resting 9 mm from a 10 mm grid's line stayed on it, 1 mm from the next one)
+        margin = min(margin, HOLD_SHARE * grid)
+    return margin
 
 
 def crossings(raw, items, tol):

@@ -90,7 +90,15 @@ class View3D:
 
     def facing(self, local):
         """(right, up, mm per pixel): the screen's directions at sketch point `local`, in
-        sketch coordinates (a snap dot faces the viewer)."""
+        sketch coordinates (a snap dot faces the viewer). In the headset: its own (the 3D
+        view's camera is the laser's, or one nobody sees)."""
+        world = self.place.multVec(_vec(local))
+        axes = pointer.drawn_axes(self.view, world)
+        size = pointer.drawn_pixel_mm(self.view, world)
+        if axes and size:
+            inv = self.inverse.Rotation
+            right, up = (_tuple(inv.multVec(App.Vector(*axis))) for axis in axes)
+            return right, up, size
         try:
             rot = self.view.getCameraOrientation()
             inv = self.inverse.Rotation
@@ -101,9 +109,20 @@ class View3D:
         a = self.screen(local)
         b = self.screen(core.add(local, right))
         d = math.hypot(a[0] - b[0], a[1] - b[1])
-        return right, up, (1.0 / d if d > 1e-9 else self.mm_per_px(local))
+        return right, up, (1.0 / d if d > 1e-9 else self._camera_mm(local))
+
+    def pixel_share(self, local):
+        """How many of the view's pixels one pixel of what is drawn at `local` covers: 1 on the
+        desktop; in the headset things have the headset's size, the laser its own camera."""
+        drawn = pointer.drawn_pixel_mm(self.view, self.place.multVec(_vec(local)))
+        return drawn / self._camera_mm(local) if drawn else 1.0
 
     def mm_per_px(self, local):
+        """Millimetres a pixel covers at `local`, for what is drawn that many pixels big."""
+        drawn = pointer.drawn_pixel_mm(self.view, self.place.multVec(_vec(local)))
+        return drawn or self._camera_mm(local)
+
+    def _camera_mm(self, local):
         a = self.screen(local)
         b = self.screen(core.add(local, (1.0, 0.0, 0.0)))
         c = self.screen(core.add(local, (0.0, 1.0, 0.0)))

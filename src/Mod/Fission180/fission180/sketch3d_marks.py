@@ -250,8 +250,9 @@ class Marks:
 
     def _beside(self, v, line, at, half):
         """The text's place beside its dimension line as seen, not across it."""
-        a, b = v.screen(line[0]), v.screen(line[-1])
-        dx, dy = b[0] - a[0], b[1] - a[1]
+        right, up, mm = v.facing(at)
+        along = core.sub(line[-1], line[0])
+        dx, dy = core.dot(along, right) / mm, -core.dot(along, up) / mm
         n = math.hypot(dx, dy)
         if n < 1.0:
             return at
@@ -259,7 +260,6 @@ class Marks:
         if ny > 1e-6 or (abs(ny) <= 1e-6 and nx < 0):
             nx, ny = -nx, -ny  # above it, or to its right
         away = abs(nx) * half * 0.9 + abs(ny) * TEXT_PX * 0.55 + 2
-        right, up, mm = v.facing(at)
         return core.add(at, core.add(core.mul(right, nx * away * mm), core.mul(up, -ny * away * mm)))
 
     def _sign(self, m, c, number, chosen, v, beside):
@@ -335,10 +335,11 @@ class Marks:
         best = None
         for number, kind, point, half in self.spots:
             x, y = v.screen(point)
+            share = v.pixel_share(point)
             if kind == "text":
-                y -= TEXT_PX / 2.0 - 2  # (the text stands on its point)
+                y -= (TEXT_PX / 2.0 - 2) * share  # (the text stands on its point)
             dx, dy = abs(x - pos.x()), abs(y - pos.y())
-            if dx <= half and dy <= max(9.0, SIGN_PX / 2 + 3):
+            if dx <= half * share and dy <= max(9.0, SIGN_PX / 2 + 3) * share:
                 if best is None or dx + dy < best[0]:
                     best = (dx + dy, number, kind)
         return best[1:] if best else None
