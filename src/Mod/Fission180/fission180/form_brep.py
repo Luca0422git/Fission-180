@@ -168,12 +168,14 @@ class Builder:
         for both in users:
             for other in both[1:]:
                 parent[root(other)] = root(both[0])
+        self.order = []
         open_ones = {root(both[0]) for both in users if len(both) < 2}
         groups = {}
         for number in range(len(lay.regions)):
             groups.setdefault(root(number), []).append((self.faces[number], True))
         tops = []
         for key, faces in groups.items():
+            self.order += [number for number in range(len(lay.regions)) if root(number) == key]
             closed = key not in open_ones
             shell = text.add("Sh", ("", "0101100" if closed else "0101000", faces))
             tops.append(text.add("So", ("", "0100000", [(shell, True)])) if closed else shell)
@@ -181,17 +183,83 @@ class Builder:
             tops = [text.add("Co", ("", "0100000", [(n, True) for n in tops]))]
         return text.write(tops[0])
 
+    def names(self):
+        """{name: "Face1"...} after finish(). The kernel counts faces, edges and corners in the order
+        it meets them walking through the shape; a name comes from the cage: a face's from the lowest
+        of the cage's faces on it, an edge's from the lowest of its lines, a corner's from its point."""
+        s, lay = self.surface, self.layout
+        start = s.quads.faces.ravel()
+        lowest = {}
+        for face, region in enumerate(lay.region_of.tolist()):
+            lowest.setdefault(region, face)
+        out, edges, corners = {}, {}, {}
+        for number in self.order:
+            out["cage_f%d" % lowest[number]] = "Face%d" % (len(out) + 1)
+        for number in self.order:
+            for loop in lay.loops[number]:
+                for chain, _along in loop:
+                    if chain in edges:
+                        continue
+                    edges[chain] = len(edges) + 1
+                    row = lay.chains[chain]
+                    ends = [int(start[g]) for g in row] + [int(start[fp._next(row[-1])])]
+                    a, b = min(tuple(sorted(e)) for e in zip(ends, ends[1:]))
+                    out["cage_e%d_%d" % (a, b)] = "Edge%d" % edges[chain]
+                    for end in (ends[0], ends[-1]):
+                        if end not in corners:
+                            corners[end] = len(corners) + 1
+                            out["cage_v%d" % end] = "Vertex%d" % corners[end]
+        return out
 
-def shape(cage, levels=fp.LEVELS):
-    """The cage's smooth body as a Part shape: a solid when it is closed, a shell when it has a rim,
-    a compound of them when the cage has several pieces. Raises FormError with a plain sentence."""
+
+class Made:
+    """shape: the Part shape. names: {a name of its own: "Face3"} for its faces, edges and corners."""
+
+    def __init__(self, shape, names):
+        self.shape, self.names = shape, names
+
+
+def build(cage, levels=fp.LEVELS):
+    """A Made. Raises FormError with a plain sentence."""
     import Part
 
     wrong = cage.problems()
     if wrong:
         raise fc.FormError(wrong[0])
+    if not cage.faces:
+        raise fc.FormError("The form has no faces.")
+    builder = Builder(_outward(cage), levels)
     made = Part.Shape()
-    made.importBrepFromString(Builder(cage, levels).finish())
+    made.importBrepFromString(builder.finish())
     if made.isNull():
         raise fc.FormError("The form could not be turned into a body.")
-    return made
+    return Made(made, builder.names())
+
+
+def shape(cage, levels=fp.LEVELS):
+    """The cage's smooth body as a Part shape: a solid when it is closed, a shell when it has a rim,
+    a compound of them when the cage has several pieces. Raises FormError with a plain sentence."""
+    return build(cage, levels).shape
+
+
+def _outward(cage):
+    """The cage with every closed piece's faces seen from outside (a form pulled right through itself,
+    or mirrored, is inside out: a solid must not be)."""
+    if cage.rim() and len(cage.bodies()) == 1:
+        return cage
+    rims = {f for e in cage.rim() for f in cage.edges()[e]}
+    turned = set()
+    for faces in cage.bodies():
+        if rims.intersection(faces):
+            continue
+        inside = 0.0
+        for f in faces:
+            p = cage.points[list(cage.faces[f])]
+            inside += float(np.cross(p[1:-1] - p[0], p[2:] - p[0]).sum(axis=0) @ p[0])
+        if inside < 0:
+            turned.update(faces)
+    if not turned:
+        return cage
+    out = cage.copy()
+    out.faces = [f[::-1] if i in turned else f for i, f in enumerate(out.faces)]
+    return out
