@@ -13,8 +13,6 @@ same, so nothing is decided differently: only the waiting goes. A sketch below B
 as always (asking costs more than it saves).
 """
 
-import FreeCAD as App
-
 BIG = 100  # curves
 STILL = 1e-11  # mm: a solve moves the last digit of a number that is not round (a dragged corner)
 WATCHED = ("Geometry", "Constraints", "ExternalGeo", "ExternalGeometry", "ExternalTypes")
@@ -76,6 +74,8 @@ def solve(sketch):
         return sketch.solve()
     try:
         if _state["observer"] is None:
+            import FreeCAD as App  # (here: what plans without FreeCAD imports this file too)
+
             _state["observer"] = _Observer()
             App.addDocumentObserver(_state["observer"])
         key = _key(sketch)

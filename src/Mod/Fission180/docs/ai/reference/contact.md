@@ -56,7 +56,7 @@ The call:
 The answer:
 
 ```text
-Done: contact is on for contact sets (the components of a set stop where they touch). New contact set 'Contact Set 1' (id 'ContactSet'). Contact sets: Contact Set 1 (id ContactSet): Arm, Stop. The 3 bodies' sizes and places are as before.
+Done: contact is on for contact sets (the components of a set stop where they touch). New contact set 'Contact Set 1' (id 'ContactSet'). Contact sets: Contact Set 1 (id ContactSet): Arm, Stop.
 ```
 
 ## More argument examples
