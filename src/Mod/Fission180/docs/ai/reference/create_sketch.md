@@ -75,7 +75,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Sketch on face. Its id is 'Sketch2': 1 closed area. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).
+Done: AI: Sketch on face. Its id is 'Sketch2': 1 closed area. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0). It is on the face at x 0 to 60, y 0 to 40, z 10, facing +Z. Its (0, 0) is at (0, 0, 10), x goes +X, y goes +Y; an extrude goes +Z, out of the part: a cut needs flip true.
 ```
 
 ## More argument examples

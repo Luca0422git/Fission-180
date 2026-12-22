@@ -116,6 +116,8 @@ def main():
         case_compare,
         case_pictures,
         case_plans,
+        case_curve_picks,
+        case_thread_rows,
     ):
         if only and only not in case.__name__:
             continue
@@ -350,7 +352,10 @@ def case_habits():
     ok = "z 30, facing +Z" in text and "not the biggest one" in text and "z 10" in text
     _print(ok, "which top the sketch is on: %s" % text)
     text = do("fillet", {"edges": {"at": {"axis": "z", "value": "max"}}, "radius": 1})
-    _print("4 edges." in text and "At x 0 to 10, y 0 to 40, z 30." in text, "which top edges: %s" % text)
+    _print(
+        "4 edges." in text and "At x 0 to 10, y 0 to 40, z 30." in text,
+        "which top edges: %s" % text,
+    )
 
     # sides and ways on Front, Right and a face
     for plane, words in (
@@ -964,7 +969,9 @@ def case_red_steps():
     _saved_again("corner")
     rows = data("inspect_design", {})["timeline"]
     said = next(r.get("message", "") for r in rows if r["id"] == "Fillet1")
-    _print("1 of its 4 edges is no longer there (last at (0, 50, 5))" in said, "which edge: %s" % said)
+    _print(
+        "1 of its 4 edges is no longer there (last at (0, 50, 5))" in said, "which edge: %s" % said
+    )
     do("edit_step", {"step": "Fillet1", "add_edges": dict(upright, count=5)})
     _print(not _red(), "picked again: %s" % _red())
 
@@ -1411,3 +1418,36 @@ def case_plans():
     tools = [s["tool"] for s in plan["route"]]
     ok = "extrude" in tools and "insert_hardware" not in tools
     _print(ok, "screw holes are holes, not a screw: %s" % tools)
+
+
+def case_curve_picks():
+    """The end of a sketch line, picked where only a curve is of use, is that line."""
+    do("new_design", {"name": "Picks"})
+    do("create_sketch", dict(plane="XZ", name="Rail", geometry=[{"line": [0, 0, 0, 40]}]))
+    end = {"sketch": "Rail", "at": [0, 0]}
+    text = do(
+        "construct_plane", dict(preset="PlaneAlongPath", refs=[end], fraction=0.5, name="Half")
+    )
+    _print("20" in text, "a plane half way along a line picked at its end: %s" % text[:120])
+    text = do("construct_axis", dict(preset="AxisEdge", refs=[end], name="Along"))
+    _print("Along" in text, "an axis along a line picked at its end: %s" % text[:120])
+    text = do("construct_point", dict(preset="PointVertex", refs=[end], name="Corner"))
+    _print("Corner" in text, "a point there is still the corner: %s" % text[:120])
+    lines = [{"line": [0, 0, 30, 0]}, {"line": [30, 0, 30, 20]}]
+    do("create_sketch", dict(plane="XY", name="Elbow", geometry=lines))
+    corner = {"sketch": "Elbow", "at": [30, 0]}
+    text = call("construct_plane", dict(preset="PlaneAlongPath", refs=[corner], fraction=0.5))[0]
+    _print("more than one curve" in text, "where two lines meet it asks which: %s" % text[:200])
+
+
+def case_thread_rows():
+    """A screw's thread in its hole's wall: said in one line, no places to move."""
+    do("new_design", {"name": "Picks"})
+    do("primitive", dict(kind="box", length=20, width=20, height=20, name="Block"))
+    top = {"normal": [0, 0, 1], "count": 1}
+    do("hole", dict(face=top, at=[10, 10, 20], diameter=2.5, depth=15))
+    rim = {"type": "circle", "radius": 1.25, "near": [10, 10, 20], "count": 1}
+    do("insert_hardware", dict(standard="iso4762", size="3", length=10, edge=rim, name="Screw"))
+    rows = data("check_design")["interference"]
+    good = len(rows) == 1 and rows[0].get("thread") and "places" not in rows[0]
+    _print(good, "a thread's overlap in few words: %s" % str(rows)[:200])

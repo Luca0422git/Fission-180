@@ -35,7 +35,7 @@ _PLANE_ROLE = {"XY": "XY_Plane", "XZ": "XZ_Plane", "YZ": "YZ_Plane"}
 _AXIS_ROLE = {"X": "X_Axis", "Y": "Y_Axis", "Z": "Z_Axis"}
 
 
-def _ref(builder, spec, what):
+def _ref(builder, spec, what, curve=False):
     if "plane" in spec:
         return (builder._origin(_PLANE_ROLE[spec["plane"]]), "")
     if "axis" in spec:
@@ -50,7 +50,7 @@ def _ref(builder, spec, what):
             raise exc
         return (obj, "")
     if "sketch" in spec:
-        return _sketch_ref(builder, spec, what)
+        return _sketch_ref(builder, spec, what, curve)
     tip = builder._tip()
     if "face" in spec or "edge" in spec:
         kind = "faces" if "face" in spec else "edges"
@@ -67,9 +67,10 @@ def _ref(builder, spec, what):
     raise BuildError("%s: unknown pick %r" % (what, spec))
 
 
-def _sketch_ref(builder, spec, what):
+def _sketch_ref(builder, spec, what, curve=False):
     """What a pick on a sketch means: the curve with that index (get_sketch's); at [x, y] the
-    corner, end or point there, else the curve through it; neither: its one curve."""
+    corner, end or point there, else the curve through it; neither: its one curve. curve: only
+    a curve is of use here (a path, a line), so the end of one means the curve itself."""
     sketch = builder.objects.get(spec["sketch"])
     if sketch is None or builder.ops.get(spec["sketch"]) not in ("sketch", "sf_curves"):
         raise not_a_sketch(spec["sketch"], sketch is not None, what)
@@ -85,7 +86,7 @@ def _sketch_ref(builder, spec, what):
         return (sketch, "Edge1")
     probe = Part.Vertex(sketch.getGlobalPlacement().multVec(V(spec["at"][0], spec["at"][1], 0)))
     for i, vertex in enumerate(shape.Vertexes, start=1):
-        if vertex.distToShape(probe)[0] < 1e-4:
+        if not curve and vertex.distToShape(probe)[0] < 1e-4:
             return (sketch, "Vertex%d" % i)
     near = sorted((edge.distToShape(probe)[0], i) for i, edge in enumerate(shape.Edges, start=1))
     if not near or near[0][0] > 1e-3:
@@ -99,13 +100,30 @@ def _sketch_ref(builder, spec, what):
                 ": the nearest is %.4g mm away" % near[0][0] if near else "",
             )
         )
+    if curve and len(near) > 1 and near[1][0] < 1e-4:
+        raise BuildError(
+            "%s: more than one curve of %s meets at [%.6g, %.6g]: give at [x, y] on the middle of "
+            "the one meant, or curve (get_sketch's index)"
+            % (what, spec["sketch"], spec["at"][0], spec["at"][1])
+        )
     return (sketch, "Edge%d" % near[0][1])
+
+
+def _curves_only(construct, preset, count):
+    """For each pick of a construction: whether only a curve can be meant (its path, its line)."""
+    slots = construct.SPECS.get(preset, {}).get("inputs", [])
+    wanted = [not slot["kinds"] - {"line", "path", "round", "center"} for slot in slots]
+    return (wanted + [False] * count)[:count]
 
 
 def op_construct(self, step):
     from fission180 import construct
 
-    refs = [_ref(self, spec, "construct %r" % step["id"]) for spec in step["refs"]]
+    curves = _curves_only(construct, step["preset"], len(step["refs"]))
+    refs = [
+        _ref(self, spec, "construct %r" % step["id"], curve)
+        for spec, curve in zip(step["refs"], curves)
+    ]
     points = [V(*p) if p is not None else None for p in step.get("points", [])]
     values = step.get("values")
     if step_rules.front(step):  # (rules 6: an offset from XZ goes +Y, as in the dialog)

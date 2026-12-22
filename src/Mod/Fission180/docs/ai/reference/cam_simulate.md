@@ -50,12 +50,12 @@ The call:
 The answer:
 
 ```text
-Simulated Setup1: no rapid move into the stock, 2:12, 13811.1 mm3 of 73715.1 mm3 removed. No gouge; up to 0 mm of stock is left on the part.
+Simulated Setup1: no rapid move into the stock, 2:13, 13811.1 mm3 of 73715.1 mm3 removed. No gouge; no stock is left on the part.
 {"setup":"Setup1",
-"time_s":132.08,
-"time":"2:12",
-"cut_length_mm":2192.85,
-"rapid_length_mm":42,
+"time_s":132.58,
+"time":"2:13",
+"cut_length_mm":2199.85,
+"rapid_length_mm":49,
 "stock_volume_mm3":73715.09,
 "removed_mm3":13811.09,
 "left_mm3":59904,
@@ -64,9 +64,9 @@ Simulated Setup1: no rapid move into the stock, 2:12, 13811.1 mm3 of 73715.1 mm3
 "collisions":[],
 "holder_collisions":[],
 "gouges":{"cells":0,"area_mm2":0,"deepest_mm":0,"volume_mm3":0},
-"stock_left_on_model":{"max_mm":0,"mean_mm":0,"volume_mm3":0,"at":[0.16653,0.16653,-Infinity]},
+"stock_left_on_model":{"max_mm":0,"mean_mm":0,"volume_mm3":0,"at":null},
 "gouge_tolerance_mm":0.083267,
-"seconds":0.3}
+"seconds":0.6}
 ```
 
 ## More argument examples

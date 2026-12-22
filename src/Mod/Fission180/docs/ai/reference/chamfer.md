@@ -54,7 +54,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Chamfer 1 mm. Its id is 'Chamfer1': 4 edges. Bodies now: Body1: 23901.3 mm3, 60 x 40 x 10 mm from (0, 0, 0).
+Done: AI: Chamfer 1 mm. Its id is 'Chamfer1': 4 edges. Bodies now: Body1: 23901.3 mm3, 60 x 40 x 10 mm from (0, 0, 0). At x 0 to 60, y 0 to 40, z 10.
 ```
 
 ## More argument examples
