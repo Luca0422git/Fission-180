@@ -3507,7 +3507,10 @@ def component_anchor(view, body_names, middle=None):
     names = {b.Name for b in wanted}
     s = scale_of(view) or 1.0
     candidates = []
-    for edge in _visible_edges_local(view):
+    drawn = _cosmetic_keys(view, s)  # (a trail line of an exploded view crossed the Base: its
+    for edge in _visible_edges_local(view):  # balloon pointed at the line, not at the part)
+        if drawn and _edge_key(edge) in drawn:
+            continue
         at = (edge.FirstParameter + edge.LastParameter) / 2.0
         mid = edge.valueAt(at)
         try:
@@ -4413,6 +4416,32 @@ def _cosmetic_layers(view, s):
             except Exception:
                 continue
     return layers
+
+
+def _cosmetic_keys(view, s):
+    """{_edge_key} of the lines Fission 180 drew on a view (trail lines, centre marks, threads),
+    as getVisibleEdges(True) gives them (scaled by s)."""
+    keys = set()
+    if not (_get(view, "CosmeticEdges", None) or _get(view, "CenterLines", None)):
+        return keys
+    for i in range(5000):
+        name = "Edge%d" % i
+        try:
+            edge = view.getEdgeBySelection(name)
+        except Exception:
+            break
+        if edge is None:
+            break
+        try:
+            cosmetic = view.getCosmeticEdgeBySelection(name)
+            if cosmetic is None and view.getCenterLineBySelection(name) is None:
+                continue
+            scaled = edge.copy()
+            scaled.scale(s, V(0, 0, 0))
+            keys.add(_edge_key(scaled))
+        except Exception:
+            continue
+    return keys
 
 
 def _edge_key(edge, digits=4):

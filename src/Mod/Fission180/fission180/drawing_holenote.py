@@ -729,8 +729,8 @@ def sync_thread_marks(view):
     from . import drawing_threads
 
     kinds = (drawing.PART_VIEW, drawing.ITEM, drawing.SECTION, drawing.COMPLEX)
-    if view is None or view.TypeId not in kinds:
-        return False
+    if view is None or view.TypeId not in kinds or not drawing.has_geometry(view):
+        return False  # (TechDraw has not drawn it yet, and refuses lines on it: the next look)
     page = drawing.page_of(view)
     standard = drawing.standard_of(page) if page is not None else "ISO"
     circles, lines = [], []
