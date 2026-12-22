@@ -1181,6 +1181,7 @@ STEP_KEYS["sf_sweep"] = (
         "twist",
         "orientation",
         "scaling",
+        "rail_extent",
         "operation",
         "comment",
     },
@@ -1195,12 +1196,14 @@ SWEEP_SET = {
     "twist",
     "orientation",
     "scaling",
+    "rail_extent",
     "operation",
 }
 SWEEP_CHOICES = {
     "type": ("single", "rail", "surface"),
     "orientation": ("perpendicular", "parallel"),
     "scaling": ("scale", "stretch", "none"),
+    "rail_extent": ("perpendicular", "full"),
     "operation": ("auto", "join", "cut", "intersect", "new_body"),
 }
 CURVE_SKETCHES = ("sketch", "sf_curves")

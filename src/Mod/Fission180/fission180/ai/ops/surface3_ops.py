@@ -23,10 +23,11 @@ def op_sf_surface_modify(self, step):
 
     kind = step["kind"]
     where = "sf_surface_modify %r" % step["id"]
+    try:
+        base = self._tip()
+    except Exception as exc:
+        raise _BuildError("%s: %s" % (where, exc))
     body = self.body
-    base = body.Tip if body is not None else None
-    if base is None:
-        raise _BuildError("%s: no body to work on" % where)
     what = "edges" if "edges" in step else "faces"
     try:
         names = selectors.select(base.Shape, step[what], what)
