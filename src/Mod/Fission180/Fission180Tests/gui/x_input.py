@@ -117,8 +117,11 @@ def _reaches(widget, pos):
     """The click at widget pixel `pos` of the 3D view reaches the view: nothing that takes
     the mouse floats over it there (the Sketch Palette, a dialog). A real pointer clicks
     whatever is on top."""
-    if widget is not h.gl_widget():
-        return
+    try:
+        if widget is not h.gl_widget():
+            return
+    except IndexError:
+        return  # (Home is in front: no 3D view to cover)
     on_top = h.covered(QtCore.QPoint(int(pos.x()), int(pos.y())))
     if on_top is not None and on_top.testAttribute(QtCore.Qt.WA_TransparentForMouseEvents):
         on_top = None  # (a hint beside the pointer: clicks go through it)

@@ -78,7 +78,11 @@ def _open_in():
 
 def left_open():
     """A dialog or a sketch is open in a design that is not the one in front."""
-    return _left(_open_in())
+    try:
+        return _left(_open_in())
+    except Exception as exc:
+        warn("the design in front: %s" % exc)
+        return False
 
 
 def out_of_sight():
