@@ -163,16 +163,19 @@ def e_first():
     s["n"] = len(st.sketch().Geometry)
 
 
-def e_type(texts):
+def e_type(texts, click=False):
     def step():
         st.hover(V(-40, s["y"] + 12, 0))
         for text in texts[:-1]:
             st.keys(text)
             si.key(QtCore.Qt.Key_Tab)
         st.keys(texts[-1])
-        si.key(QtCore.Qt.Key_Return)
+        if click:  # (a click in the view ends it too)
+            st.click(V(-25, s["y"] + 20, 0))
+        else:
+            si.key(QtCore.Qt.Key_Return)
 
-    step.__name__ = "e_type_%d" % len(texts)
+    step.__name__ = "e_%s_%d" % ("click" if click else "type", len(texts))
     return step
 
 
@@ -180,7 +183,10 @@ def e_sizes(width, height):
     def step():
         lines = st.sketch().Geometry[s["n"] :]
         got = sorted(round(g.length() / 25.4, 6) for g in lines[:4])
-        h.check("E %s x %s in" % (width, height), got == sorted([width, height] * 2), got)
+        if height is None:  # (only the width was typed)
+            h.check("E %s in wide" % width, got.count(width) == 2, got)
+        else:
+            h.check("E %s x %s in" % (width, height), got == sorted([width, height] * 2), got)
         st.esc()
         st.esc()
 
@@ -195,6 +201,8 @@ h.run(
     + [fillet, b_corner, b_size, b_paste, b_made]
     + [c_open, c_digits, d_open, d_first, d_second, d_height]
     + [e_tool, e_first, e_type(["1 1/2", "3/4"]), e_sizes(1.5, 0.75)]
-    + [e_tool, e_first, e_type(["7 5", "2 in", "1"]), e_sizes(2.0, 1.0)],
+    + [e_tool, e_first, e_type(["7 5", "2 in", "1"]), e_sizes(2.0, 1.0)]
+    + [e_tool, e_first, e_type(["1 1/2"], click=True), e_sizes(1.5, None)]
+    + [e_tool, e_first, e_type(["1 1/2", "3/4"], click=True), e_sizes(1.5, 0.75)],
     paced_by="state",
 )
