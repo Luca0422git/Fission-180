@@ -1612,6 +1612,7 @@ define(
             "value": {"type": ["number", "string"]},
             "unit": {"type": "string", "default": "mm"},
             "comment": string("a note shown in Change Parameters"),
+            "keep_through": boolean("holes and cuts that went through still do", default=False),
             "parameters": kit.free_object('several at once: {"width": 80, "gap": "width / 4"}'),
         },
     ),

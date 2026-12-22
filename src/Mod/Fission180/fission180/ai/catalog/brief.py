@@ -282,6 +282,8 @@ BRIEF = {
     "check_design": "Is the design sound? Invalid or open solids, bodies in several pieces, "
     "closed voids, failed or suppressed steps, sketch conflicts, overlapping bodies. Call it "
     "at the end, before saving or exporting.",
+    "check_print": "Can it be 3D printed as it stands: faces that need support, the best way up, "
+    "thin walls, loose pieces, closed hollows.",
     "render": "A picture of the design (works without the window). highlight marks what a "
     "selector picks in orange. Numbers from inspect_design and query_geometry are more "
     "exact.",
@@ -531,6 +533,10 @@ BRIEF = {
 
 # Arguments whose own description is long, in a line. "tool.argument" or, for the same argument
 # of several tools, "argument" (used when the full text starts the same way: wire.py).
+_REFS = (
+    'picks, in order: {"face" | "edge": selector}, {"vertex": [x, y, z]}, {"plane": "XY"}, '
+    '{"axis": "X"}, {"origin": true}, {"construct": id}, {"sketch": id, "curve": i | "at": [x, y]}'
+)
 ARGS = {
     "primitive.plane": '"XY" | "XZ" | "YZ", {"face": selector} or {"construct": plane id}',
     "primitive.x": "",
@@ -579,8 +585,37 @@ ARGS = {
     "revolve.regions": "a point [x, y] in each area to use",
     "sweep.regions": "a point [x, y] in each area to use",
     "extrude.operation": "",
-    "extrude.to": 'where it stops: {"plane": "XY"}, {"face": selector (, "of": step id)} or '
-    '{"step": id}',
+    "edit_step.keep_through": "holes that went through still do",
+    "set_parameter.keep_through": "holes that went through still do",
+    "set_sketch_dimension.keep_through": "holes that went through still do",
+    "set_sketch_dimension.constraint": "its name: base.width, d7",
+    "set_sketch_dimension.index": "or its index",
+    "set_sketch_dimension.expression": "a formula",
+    "edit_step.also": "more steps that get the same set",
+    "sketch_text.path": "write along this curve instead (index from get_sketch)",
+    "construct_plane.refs": _REFS,
+    "construct_axis.refs": _REFS,
+    "construct_point.refs": _REFS,
+    "construct_plane.points": "per ref: the clicked point, or null",
+    "construct_axis.points": "per ref: the clicked point, or null",
+    "construct_point.points": "per ref: the clicked point, or null",
+    "sketch_text.spacing": "percent",
+    "sketch_text.angle": "",
+    "sketch_text.sketch": "",
+    "construct_plane.distance": "OffsetPlane",
+    "construct_axis.fraction": "0..1 along a path",
+    "construct_axis.distance": "",
+    "construct_axis.angle": "",
+    "construct_point.distance": "",
+    "construct_point.angle": "",
+    "sketch_text.height": "font size (mm); capitals are 0.7 of it",
+    "sketch_text.corner": "bottom left [x, y]",
+    "sketch_text.width": "frame, 0: fits the text",
+    "sketch_text.frame_height": "0: fits the text",
+    "sketch_text.text": "",
+    "sketch_text.font": "",
+    "extrude.to": 'where it stops: {"plane": "XY"}, {"face": selector (, "of": step id)}, '
+    '{"construct": id} or {"step": id}',
     "extrude.to2": "side two: as to",
     "extrude.start_from": "start object: as to",
     "bodies_auto": '"auto" (every body it passes through) or step ids',

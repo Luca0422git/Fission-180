@@ -15,6 +15,7 @@ import copy
 import time
 
 from .. import bridge_core, geometry_facts, out_of_date, overlap_facts, progress, reply
+from .. import where_words
 from ..executor import UserError, json_result
 from . import action
 
@@ -201,6 +202,9 @@ def _steps(doc, detail="summary"):
             row["component"] = item.component_name or item.component
         if item.name in values:
             row["values"] = values[item.name]
+        where = where_words.spot(obj) if obj is not None else ""
+        if where:
+            row["where"] = where
         if detail == "full" and obj is not None:
             try:
                 kind = step_kind(obj)
@@ -868,6 +872,19 @@ def _being_rebuilt(doc):
         return {}
 
 
+def _first_bad_step(body):
+    """The first step of an invalid body whose own result is invalid ("" when none is): the
+    one to edit. (Read only for a body that is wrong: each step's solid is checked.)"""
+    for obj in body.Group:
+        try:
+            if obj.isDerivedFrom("PartDesign::Feature") and not obj.Shape.isNull():
+                if not obj.Shape.isValid():
+                    return obj.Label
+        except Exception:
+            continue
+    return ""
+
+
 def _threads_biting(doc, solid, pairs):
     """[(screw's label, other's label)] of the overlaps that are only a screw's thread in the
     wall of its hole: a ring as wide as the screw outside and wider than its core inside. One
@@ -940,6 +957,9 @@ def check_design(ctx, args):
                 bop_check(bodies.global_shape(body))
             except Exception as exc:
                 detail = ": " + (str(exc).strip().splitlines() or [""])[0][:200]
+            first = _first_bad_step(body)
+            if first:
+                detail = " since step %s" % first + detail
             problems.append("%s is not a valid solid%s." % (name, detail))
         if row.get("closed") is False:
             problems.append("%s is not closed (it has holes in its skin)." % name)
@@ -1127,6 +1147,88 @@ def _joint_problems(doc, problems, warnings):
             )
     except Exception as exc:
         warnings.append("The joints could not be checked: %s" % exc)
+
+
+# -- check_print ---------------------------------------------------------------------------------
+@action("check_print")
+def check_print(ctx, args):
+    """Whether bodies print as they stand (print_facts): supports, thin walls, the best way up."""
+    from .. import print_facts
+
+    doc = ctx.need_doc()
+    up = tuple(args.get("up") or (0, 0, 1))
+    angle, least = float(args.get("angle", 45)), float(args.get("min_wall", 0.8))
+    rows, said = [], []
+    for body in _chosen(ctx, args, doc):
+        shape = _global(body)
+        if shape is None or not shape.Solids:
+            continue
+        progress.step("looking at %s for printing" % body.Label)
+        row, words = _print_row(print_facts, body, shape, up, angle, least)
+        rows.append(row)
+        said.append("%s: %s." % (body.Label, "; ".join(words)))
+    if not rows:
+        raise UserError("There is no solid body to look at.")
+    return json_result({"bodies": rows}, " ".join(said), compact=True)
+
+
+def _print_row(print_facts, body, shape, up, angle, least):
+    skin = print_facts.Skin(shape)
+    bed, under = skin.supports(up, angle)
+    bridges = dict(skin.bridges)
+    need = sum(area for area, _p in under.values())
+    row = {"id": body.Name, "label": body.Label, "supports_mm2": _r(need, 0)}
+    words = []
+    if under:
+        most = sorted(under, key=lambda i: -under[i][0])[:4]
+        refs = geometry_facts.stable_refs(
+            body.Shape, "faces", wanted={"Face%d" % i for i in most}
+        )
+        geometry_facts.tie_to_body(refs, body.Name)
+        row["overhangs"] = [
+            {
+                "area_mm2": _r(under[i][0], 1),
+                "at": [_r(v, 2) for v in under[i][1]],
+                "face": refs.get("Face%d" % i) or "Face%d" % i,
+            }
+            for i in most
+        ]
+    if under and need < print_facts.SPOTS:
+        words.append("prints as it stands: only small spots hang free, %.0f mm2 in all" % need)
+    elif under:
+        words.append(
+            "needs support as it stands, %.0f mm2 under %d face%s"
+            % (need, len(under), "" if len(under) == 1 else "s")
+        )
+        name, less, _bed = print_facts.best_way(skin, angle)
+        if less < 0.9 * need:
+            row["better"] = {"up": name, "supports_mm2": less}
+            words.append(
+                "with its %s side up %s" % (name, "%d mm2" % less if less else "it needs none")
+            )
+        else:
+            words.append("no way up needs less: a slope of %g degrees under it does" % angle)
+    else:
+        words.append("prints as it stands without support")
+    if bridges:
+        wide = max(bridges.values())
+        row["bridges"] = {"count": len(bridges), "widest_mm": _r(wide, 1)}
+        words.append(
+            "%d flat ceiling%s up to %.3g mm wide print as a bridge"
+            % (len(bridges), "" if len(bridges) == 1 else "s", wide)
+        )
+    row["stands_on_mm2"] = _r(bed, 0)
+    if bed < 20.0:
+        words.append("only %.0f mm2 of it lies on the bed" % bed)
+    thin = skin.thin(least)
+    if thin:
+        row["thin_wall"] = {"mm": _r(thin[0], 2), "at": [_r(v, 2) for v in thin[1]]}
+        words.append("a wall is only %.2g mm thick at (%.4g, %.4g, %.4g)" % (thin[0], *thin[1]))
+    if len(shape.Solids) > 1:
+        words.append("it is %d separate pieces" % len(shape.Solids))
+    if _inside_shells(shape):
+        words.append("it has a closed hollow inside: nothing gets in, support stays in")
+    return row, words
 
 
 # -- render -------------------------------------------------------------------------------------

@@ -12,7 +12,7 @@ import re
 import FreeCAD as App
 
 from ... import warn
-from .. import bridge_core, change_notes, outlines, reply, where_words
+from .. import bridge_core, change_notes, outlines, reply, stretch, where_words
 from ..executor import UserError, json_result
 from . import action, sketch_checks
 
@@ -1433,8 +1433,13 @@ def set_sketch_dimension(ctx, args):
 
     before = _broken(doc)
     were = change_notes.sketch_points(sketch)
+    places = change_notes.places(doc)
     _changed(ctx, sketch, work)
-    moved = change_notes.moved_words(sketch, were, changes[0]["index"]) if len(changes) == 1 else ""
+    moved = ""
+    if len(changes) == 1:
+        index = changes[0]["index"]
+        moved = change_notes.moved_words(sketch, were, index)
+        moved = moved or change_notes.stayed_near_words(doc, places, sketch, index)
     return ctx.done(
         "Done: %s.%s" % (", ".join(c["said"]() for c in changes), moved),
         doc,
@@ -2495,14 +2500,16 @@ def sketch_pattern(ctx, args):
             ids = tools.moving_group(sketch, _once(args["curves"]))
             pivot = _xy2(args.get("about", (0.0, 0.0)))
             mover = tools.SketchMove._copy if args.get("copy") else tools.SketchMove._move
+            by = [float(args.get(key, 0)) for key in ("dx", "dy", "rotate")]
             try:
-                result = mover(
+                result = None
+                if not args.get("copy") and not by[2]:
+                    result = stretch.move(sketch, tool, ids, by[0], by[1])
+                result = result or mover(
                     tool,
                     ids,
                     pivot,
-                    float(args.get("dx", 0)),
-                    float(args.get("dy", 0)),
-                    float(args.get("rotate", 0)),
+                    *by,
                 )
             except RuntimeError as exc:
                 raise UserError("move_copy: %s." % exc)

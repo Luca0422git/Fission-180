@@ -100,6 +100,12 @@ def _sketch_ref(builder, spec, what, points=True):
                 ": the nearest is %.4g mm away" % near[0][0] if near else "",
             )
         )
+    if not points and len(near) > 1 and near[1][0] < 1e-4:
+        raise BuildError(
+            "%s: more than one curve of %s meets at [%.6g, %.6g]: give at [x, y] on the middle of "
+            "the one meant, or curve (get_sketch's index)"
+            % (what, spec["sketch"], spec["at"][0], spec["at"][1])
+        )
     return (sketch, "Edge%d" % near[0][1])
 
 

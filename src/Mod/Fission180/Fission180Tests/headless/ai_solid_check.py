@@ -28,6 +28,7 @@ import re
 import tempfile
 
 import FreeCAD as App
+import Part
 
 _count = [0]
 _HOST = []
@@ -105,12 +106,26 @@ def main():
         case_open_again,
         case_one_change,
         case_left_behind,
+        case_other_peoples_designs,
+        case_red_steps,
+        case_keep_through,
+        case_stayed_near,
         case_driven,
         case_joins,
         case_meshes,
         case_compare,
         case_pictures,
         case_plans,
+        case_curve_picks,
+        case_thread_rows,
+        case_ring_corners,
+        case_check_print,
+        case_bevel,
+        case_bridges,
+        case_same_name,
+        case_plane_offset,
+        case_end_of_a_run,
+        case_gears_mesh,
     ):
         if only and only not in case.__name__:
             continue
@@ -237,13 +252,13 @@ def case_cuts():
     do("create_sketch", {"plane": "XY", "name": "Opening", "geometry": [{"circle": [20, 15, 5]}]})
     do("extrude", {"profile": "Opening", "distance": 8, "operation": "cut"})
     text = do("set_parameter", {"name": "thick", "value": 7.5})
-    _print("came out" not in text, "still through at 7.5: %s" % text)
+    _print("went through" not in text, "still through at 7.5: %s" % text)
     text = do("set_parameter", {"name": "thick", "value": 9})
-    _print("came out of the part before" in text, "blind at 9: %s" % text)
+    _print("went through the part and now stop" in text, "blind at 9: %s" % text)
     near(40 * 30 * 9 - 25 * math.pi * 8, "a 1 mm floor is left")
     text = do("edit_step", {"step": "Extrude2", "set": {"through_all": True}})
     near((40 * 30 - 25 * math.pi) * 9, "through again")
-    _print("came out" not in text, "and nothing to say: %s" % text)
+    _print("went through" not in text, "and nothing to say: %s" % text)
 
 
 def case_harder():
@@ -420,7 +435,7 @@ def case_front():
     text = do("edit_step", {"step": "Pattern1", "set": {"distance": 8}})
     _print("overlap" not in text, "8 apart they do not: %s" % text)
     text = do("set_sketch_dimension", {"sketch": "Block", "constraint": "block.h1", "value": 12})
-    _print("came out of the part before" in text, "its hole is buried under 3 mm: %s" % text)
+    _print("went through the part and now stop" in text, "its hole is buried under 3 mm: %s" % text)
 
 
 def case_plan_on_sides():
@@ -818,6 +833,310 @@ def case_left_behind():
     _print(not error and "free" not in text, "a centred box is not called free: %s" % text)
 
 
+def _free_design():
+    """A part as people make them: default names, no dimensions, holes as circles."""
+    do("new_design", {"name": "Untidy"})
+    loose = {"plane": "XY", "dimensions": "none"}
+    ell = [[0, 0], [60, 0], [60, 8], [8, 8], [8, 40], [0, 40]]
+    do(
+        "create_sketch",
+        {"plane": "XZ", "dimensions": "none", "name": "S1", "geometry": [{"polyline": ell}]},
+    )
+    do("extrude", {"profile": "S1", "distance": 30, "name": "Part"})
+    top = {"normal": [0, 0, 1], "at": {"axis": "z", "value": 8}, "count": 1}
+    for i, x in enumerate((20, 45)):
+        hole = [{"circle": [x, 15, 3]}]
+        do("create_sketch", dict(loose, face=top, offset=8, name="S%d" % (i + 2), geometry=hole))
+        do("extrude", {"profile": "S%d" % (i + 2), "distance": -8, "operation": "cut"})
+
+
+def case_other_peoples_designs():
+    """Changes to a part somebody else made: where each step is, a side moved with its
+    neighbours, one edit for several steps."""
+    _free_design()
+    rows = {r["id"]: r.get("where") for r in data("get_timeline", {})["steps"]}
+    _print(rows["Extrude3"] == "6 across at x 45, y 15, z 0 to 8", "which hole is which: %s" % rows)
+    _print(rows["Extrude1"] == "x 0 to 60, y 0 to 30, z 0 to 40", "the base: %s" % rows["Extrude1"])
+    _print(rows["Sketch1"] is None, "a sketch says nothing")
+    again = {r["id"]: r.get("where") for r in data("inspect_design", {})["timeline"]}
+    _print(again == rows, "inspect_design says the same")
+
+    # the end (curve 1) 10 out: its neighbours follow, the outline stays whole
+    solid = (
+        lambda long, thick: ((long * thick) + thick * (40 - thick)) * 30 - 2 * math.pi * 9 * 8
+    )  # noqa: E731
+    side = {"sketch": "S1", "kind": "move_copy", "curves": [1], "dx": 10, "dy": 0}
+    text = do("sketch_pattern", side)
+    near(solid(70, 8), "10 longer")
+    _print("dropped" not in text and "fail" not in text, "nothing came loose: %s" % text)
+    do("undo", {})
+    # (a move askew: the neighbours slant, and the answer says what no longer holds)
+    text = do("sketch_pattern", dict(side, dy=4))
+    _print("Horizontal" in text and "fail" not in text, "askew: %s" % text)
+    do("undo", {})
+    # a side whose dimension follows a parameter is not moved over its head
+    do("set_parameter", {"name": "long", "value": 60})
+    span = {"sketch": "S1", "kind": "distance_x", "items": [{"curve": 0}], "expression": "long"}
+    do("sketch_dimension", span)
+    text, error = call("sketch_pattern", side)
+    _print(error and "follows a formula" in text, "a formula holds it: %s" % text)
+    near(solid(60, 8), "and nothing moved")
+
+    # thicker: the holes stop inside, one call opens them all
+    text = do(
+        "sketch_pattern", {"sketch": "S1", "kind": "move_copy", "curves": [2], "dx": 0, "dy": 2}
+    )
+    _print("Extrude2, Extrude3 went through the part" in text, "the holes are blind: %s" % text)
+    open_all = {"step": "Extrude2", "also": ["Extrude3"], "set": {"through_all": True}}
+    do("edit_step", open_all)
+    near((60 * 10 + 8 * 30) * 30 - 2 * math.pi * 9 * 10, "both go through again")
+    text = do("edit_step", open_all)
+    _print(text.startswith("No change"), "twice: %s" % text)
+    do("undo", {})
+    near((60 * 10 + 8 * 30) * 30 - 2 * math.pi * 9 * 8, "one undo takes both back")
+    text, error = call("edit_step", dict(open_all, also=["Extrude3", "Nothing"]))
+    _print(error, "a step that is not there: %s" % text)
+    near((60 * 10 + 8 * 30) * 30 - 2 * math.pi * 9 * 8, "then none is changed")
+
+
+def case_keep_through():
+    """Thicker, and the holes still go through: one call, one undo, three ways to ask."""
+    _free_design()
+    solid = lambda thick: ((60 * thick) + 8 * (40 - thick)) * 30  # noqa: E731
+    pins = 2 * math.pi * 9
+    outline = {
+        "sketch": "S1",
+        "kind": "distance_y",
+        "items": [{"curve": 1}],
+        "value": 8,
+        "name": "foot",
+    }
+    do("sketch_dimension", outline)
+    up = {"sketch": "S1", "constraint": "foot", "value": 11}
+    text = do("set_sketch_dimension", dict(up, keep_through=True))
+    near(solid(11) - pins * 11, "by a dimension")
+    _print("stop inside" not in text, "nothing left to say: %s" % text)
+    do("undo", {})
+    near(solid(8) - pins * 8, "one undo takes all of it back")
+
+    do("new_design", {"name": "Lid"})
+    do("set_parameter", {"name": "thick", "value": 6})
+    do("create_sketch", {"plane": "XY", "name": "Lid", "geometry": [{"rect": [0, 0, 40, 30]}]})
+    do("extrude", {"profile": "Lid", "distance": "thick", "name": "Lid"})
+    spot = {"at": [10, 10, 6], "diameter": 4, "depth": 6, "drill_point": "flat"}
+    do("hole", dict(spot, face={"normal": [0, 0, 1], "count": 1}))
+    do("create_sketch", {"plane": "XY", "name": "Dent", "geometry": [{"circle": [30, 20, 3]}]})
+    do("extrude", {"profile": "Dent", "distance": 2, "operation": "cut"})
+    do("set_parameter", {"name": "thick", "value": 9, "keep_through": True})
+    near(1200 * 9 - math.pi * 4 * 9 - math.pi * 9 * 2, "by a parameter; the dent stays a dent")
+    do("undo", {})
+    near(1200 * 6 - math.pi * 4 * 6 - math.pi * 9 * 2, "one undo here too")
+
+    plate(40, 30, 5)
+    do("create_sketch", {"plane": "XY", "name": "Pin", "geometry": [{"circle": [20, 15, 3]}]})
+    do("extrude", {"profile": "Pin", "distance": 5, "operation": "cut"})
+    thicker = {"step": "Extrude1", "set": {"distance": 8}, "keep_through": True}
+    do("edit_step", thicker)
+    near(1200 * 8 - math.pi * 9 * 8, "by editing the step")
+
+
+def _saved_again(name):
+    """The design as somebody opens it: nothing solved yet, only what the file says."""
+    path = os.path.join(tempfile.mkdtemp(prefix="ai_solid_"), name + ".FCStd")
+    App.ActiveDocument.recompute()
+    do("save_as", {"path": path})
+    do("close_design", {})
+    do("open_design", {"path": path})
+
+
+def _red():
+    """{step: message} of the steps in error, as inspect_design tells them."""
+    rows = data("inspect_design", {})["timeline"]
+    return {r["id"]: r["message"] for r in rows if r.get("status") == "error"}
+
+
+def case_red_steps():
+    """A design somebody else broke: the message names the cause, and one call mends it."""
+    import Sketcher
+
+    line = lambda *p: Part.LineSegment(App.Vector(*p[0], 0), App.Vector(*p[1], 0))  # noqa: E731
+    obj = lambda name: App.ActiveDocument.getObject(name)  # noqa: E731
+    upright = {"parallel": [0, 0, 1]}
+
+    # a corner cut off before the fillet that rounded it
+    plate(80, 50, 10)
+    do("fillet", {"edges": dict(upright, count=4), "radius": 5})
+    sketch, ends = obj("Sketch1"), [(0, 0), (80, 0), (80, 50), (40, 50), (0, 20)]
+    sketch.deleteAllGeometry()
+    sketch.addGeometry([line(ends[i], ends[(i + 1) % 5]) for i in range(5)])
+    for i in range(5):
+        sketch.addConstraint(Sketcher.Constraint("Coincident", i, 2, (i + 1) % 5, 1))
+    _saved_again("corner")
+    rows = data("inspect_design", {})["timeline"]
+    said = next(r.get("message", "") for r in rows if r["id"] == "Fillet1")
+    _print(
+        "1 of its 4 edges is no longer there (last at (0, 50, 5))" in said, "which edge: %s" % said
+    )
+    do("edit_step", {"step": "Fillet1", "add_edges": dict(upright, count=5)})
+    _print(not _red(), "picked again: %s" % _red())
+
+    # a dimension that fights another, read from the file
+    plate(80, 50, 10)
+    obj("Sketch1").addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 95.0))
+    _saved_again("fight")
+    said = _red().get("Sketch1", "")
+    last = obj("Sketch1").ConstraintCount - 1
+    ok = "constraints conflict" in said and "and %d)" % last in said and "Remove at" not in said
+    _print(ok, "which constraints, counted as get_sketch does: %s" % said)
+    do("sketch_delete", {"sketch": "Sketch1", "constraints": [last]})
+    _print(not _red(), "it solves again: %s" % _red())
+
+    # a side of the outline deleted
+    plate(80, 50, 10)
+    obj("Sketch1").delGeometry(1)
+    _saved_again("open")
+    said = _red().get("Extrude1", "")
+    _print("open curve at (80, 0) and (80, 50)" in said, "where it is open: %s" % said)
+    do("add_to_sketch", {"sketch": "Sketch1", "geometry": [{"line": [80, 0, 80, 50]}]})
+    near(40000, "closed again")
+    _print(not _red(), "nothing red: %s" % _red())
+
+    # a hole without its circle, a loft without its end
+    plate(80, 50, 10)
+    spot = {"plane": "XY", "offset": 10, "name": "Spot", "geometry": [{"circle": [20, 25, 3]}]}
+    do("create_sketch", spot)
+    do("hole", {"sketch": "Spot", "diameter": 6, "through_all": True})
+    obj("Sketch2").deleteAllGeometry()
+    _saved_again("empty")
+    said = _red().get("Hole1", "")
+    _print("Its sketch Spot is empty" in said, "the hole's sketch: %s" % said)
+    do("add_to_sketch", {"sketch": "Sketch2", "geometry": [{"circle": [20, 25, 3]}]})
+    near(40000 - 90 * math.pi, "the hole is back")
+    do("new_design", {"name": "Neck"})
+    do("create_sketch", {"plane": "XY", "name": "Low", "geometry": [{"rect": [0, 0, 40, 30]}]})
+    high = {"plane": "XY", "offset": 30, "name": "High", "geometry": [{"circle": [20, 15, 8]}]}
+    do("create_sketch", high)
+    do("loft", {"profiles": [{"profile": "Low"}, {"profile": "High"}], "name": "Neck"})
+    obj("Sketch2").deleteAllGeometry()
+    _saved_again("loft")
+    _print("section High is empty" in _red().get("Loft1", ""), "the loft's end: %s" % _red())
+
+    # a shell thicker than the part: nothing is red, the solid is wrong
+    plate(80, 50, 20)
+    up = {"normal": [0, 0, 1], "count": 1}
+    do("shell", {"faces": up, "thickness": 3})
+    obj("Shell1").Value = 45
+    App.ActiveDocument.recompute()
+    said = " ".join(data("check_design", {})["problems"])
+    _print("not a valid solid since step Shell1" in said, "which step spoiled it: %s" % said)
+
+    # a pattern whose hole was deleted: its copies stay, and it says so
+    plate(80, 50, 10)
+    do("create_sketch", dict(spot, geometry=[{"circle": [10, 10, 3]}]))
+    do("extrude", {"profile": "Spot", "distance": -10, "operation": "cut"})
+    row = {"features": ["Extrude2"], "direction": "X", "quantity": 4, "distance": 60}
+    do("rectangular_pattern", row)
+    _print(not data("check_design", {})["warnings"], "a whole pattern: nothing to say")
+    obj("Body").removeObject(obj("Extrude2"))
+    App.ActiveDocument.removeObject("Extrude2")
+    App.ActiveDocument.recompute()
+    said = " ".join(data("check_design", {})["warnings"])
+    _print("What it repeated was deleted" in said, "a pattern of nothing: %s" % said)
+
+    # a formula that names a parameter that is gone
+    do("new_design", {"name": "Formula"})
+    do("set_parameter", {"name": "thick", "value": 12})
+    do("create_sketch", {"plane": "XY", "name": "Flat", "geometry": [{"rect": [0, 0, 80, 50]}]})
+    do("extrude", {"profile": "Flat", "distance": "thick", "name": "Flat"})
+    next(o for o in App.ActiveDocument.Objects if "thick" in o.PropertiesList).removeProperty(
+        "thick"
+    )
+    obj("Extrude1").touch()
+    _saved_again("formula")
+    said = _red().get("Extrude1", "")
+    _print(
+        "Its Distance follows thick, and there is no parameter" in said, "the formula: %s" % said
+    )
+    do("set_parameter", {"name": "thick", "value": 9})
+    near(36000, "it follows again")
+
+    # a pipe whose path was drawn again
+    do("new_design", {"name": "Bar"})
+    way = [{"line": [0, 0, 0, 40]}]
+    do("create_curve_sketch", {"plane": "XZ", "name": "Way", "curves": way, "dimensions": "none"})
+    do("pipe", {"path": {"sketch": "Way", "curve": 0}, "section_size": 10, "name": "Bar"})
+    obj("Sketch1").deleteAllGeometry()
+    _saved_again("pipe")
+    _print("path" in _red().get("Pipe1", ""), "the pipe: %s" % _red())
+    do("add_to_sketch", {"sketch": "Sketch1", "curves": [{"line": [0, 0, 0, 60]}]})
+    near(math.pi * 25 * 60, "drawn again, the pipe is back", 0.05)
+    other = [{"line": [0, 0, 90, 0]}]
+    do("create_curve_sketch", {"plane": "XZ", "name": "Other way", "curves": other})
+    do("edit_step", {"step": "Pipe1", "set": {"path": {"sketch": "Other way"}}})
+    near(math.pi * 25 * 90, "another path", 0.05)
+    _print(not _red(), "nothing red: %s" % _red())
+
+
+def case_stayed_near():
+    """A side that moves away from posts or a groove near it: said, with both distances."""
+    do("new_design", {"name": "Box"})
+    box = [{"center_rect": [0, 0, 77, 67], "name": "box"}]
+    do("create_sketch", {"plane": "XY", "name": "Outline", "geometry": box})
+    do("extrude", {"profile": "Outline", "distance": 5, "name": "Box"})
+    posts = [{"circle": [x, y, 4]} for x in (-30.5, 30.5) for y in (-25.5, 25.5)]
+    posts.append({"circle": [0, 0, 3]})  # (in the middle: near no side)
+    do("create_sketch", {"plane": "XY", "offset": 5, "name": "Posts", "geometry": posts})
+    do("extrude", {"profile": "Posts", "distance": 10})
+    wider = {"sketch": "Outline", "constraint": "box.width"}
+    text = do("set_sketch_dimension", dict(wider, value=87))
+    _print(
+        "4 centres of Posts stay: 8 from the moved side before, 13 now" in text,
+        "the posts: %s" % text,
+    )
+    text = do(
+        "set_sketch_dimension", {"sketch": "Outline", "constraint": "box.height", "value": 67}
+    )
+    _print("stay" not in text, "nothing moved, nothing said: %s" % text)
+
+    do("new_design", {"name": "Pulley"})
+    for tool, args in _pulley():
+        do(tool, args)
+    names = [
+        c.Name
+        for c in App.ActiveDocument.getObject("Sketch1").Constraints
+        if c.Name and abs(c.Value - 37) < 1e-6
+    ]
+    text = do("set_sketch_dimension", {"sketch": "Half", "constraint": names[0], "value": 42})
+    _print("7 from the moved side before, 12 now" in text, "the groove gets deeper: %s" % text)
+    text = do("set_sketch_dimension", {"sketch": "Half", "constraint": "half.y3", "value": 10})
+    _print("moved side" not in text, "the web alone: %s" % text)
+
+    do("new_design", {"name": "Bracket"})
+    for tool, args in _bracket():
+        do(tool, args)
+    text = do("set_sketch_dimension", {"sketch": "Side", "constraint": "side.w1", "value": 9})
+    _print("moved side" not in text, "a thicker wall is what was asked: %s" % text)
+
+    # a thread says whether it is cut
+    do("new_design", {"name": "Bolt"})
+    do("create_sketch", {"plane": "XY", "name": "Rod", "geometry": [{"circle": [0, 0, 4]}]})
+    do("extrude", {"profile": "Rod", "distance": 12, "name": "Rod"})
+    turn = {"faces": {"type": "cylinder", "count": 1}, "designation": "M8x1.25"}
+    was = volume()
+    text = do("thread", turn)
+    _print("not cut" in text and abs(volume() - was) < 1e-6, "a cosmetic thread: %s" % text)
+    do("undo", {})
+    text = do("thread", dict(turn, modeled=True))
+    # (the basic profile: 0.75 P wide on the mean of the groove, 5/8 H deep, at its middle radius)
+    deep = 0.541266 * 1.25
+    want = (0.875 + 0.25) / 2 * 1.25 * deep * 2 * math.pi * (3.934 - deep * 0.42) * 12 / 1.25
+    want += math.pi * (16 - 3.934**2) * 12  # (turned to the middle of class 6g first)
+    _print(
+        "not cut" not in text and abs(was - volume() - want) < 0.1 * want,
+        "a real one: %.1f, about %.1f" % (was - volume(), want),
+    )
+
+
 def case_driven():
     """Corners given as a parameter follow it; what is asked for goes before the outline's own."""
     do("new_design", {"name": "Driven"})
@@ -1104,3 +1423,174 @@ def case_plans():
     tools = [s["tool"] for s in plan["route"]]
     ok = "extrude" in tools and "insert_hardware" not in tools
     _print(ok, "screw holes are holes, not a screw: %s" % tools)
+
+
+def case_curve_picks():
+    """The end of a sketch line, picked where only a curve is of use, is that line."""
+    do("new_design", {"name": "Picks"})
+    do("create_sketch", dict(plane="XZ", name="Rail", geometry=[{"line": [0, 0, 0, 40]}]))
+    end = {"sketch": "Rail", "at": [0, 0]}
+    text = do(
+        "construct_plane", dict(preset="PlaneAlongPath", refs=[end], fraction=0.5, name="Half")
+    )
+    _print("20" in text, "a plane half way along a line picked at its end: %s" % text[:120])
+    text = do("construct_axis", dict(preset="AxisEdge", refs=[end], name="Along"))
+    _print("Along" in text, "an axis along a line picked at its end: %s" % text[:120])
+    text = do("construct_point", dict(preset="PointVertex", refs=[end], name="Corner"))
+    _print("Corner" in text, "a point there is still the corner: %s" % text[:120])
+    lines = [{"line": [0, 0, 30, 0]}, {"line": [30, 0, 30, 20]}]
+    do("create_sketch", dict(plane="XY", name="Elbow", geometry=lines))
+    corner = {"sketch": "Elbow", "at": [30, 0]}
+    text = call("construct_plane", dict(preset="PlaneAlongPath", refs=[corner], fraction=0.5))[0]
+    _print("more than one curve" in text, "where two lines meet it asks which: %s" % text[:200])
+
+
+def case_thread_rows():
+    """A screw's thread in its hole's wall: said in one line, no places to move."""
+    do("new_design", {"name": "Picks"})
+    do("primitive", dict(kind="box", length=20, width=20, height=20, name="Block"))
+    top = {"normal": [0, 0, 1], "count": 1}
+    do("hole", dict(face=top, at=[10, 10, 20], diameter=2.5, depth=15))
+    rim = {"type": "circle", "radius": 1.25, "near": [10, 10, 20], "count": 1}
+    do("insert_hardware", dict(standard="iso4762", size="3", length=10, edge=rim, name="Screw"))
+    rows = data("check_design")["interference"]
+    good = len(rows) == 1 and rows[0].get("thread") and "places" not in rows[0]
+    _print(good, "a thread's overlap in few words: %s" % str(rows)[:200])
+
+
+def case_ring_corners():
+    """All eight corners of a ring rounded at once: what is cut outside is added inside, the
+    solid stays as big as it was, and the step is made all the same."""
+    do("new_design", {"name": "Ring"})
+    rects = [{"center_rect": [0, 0, 60, 40]}, {"center_rect": [0, 0, 56, 36]}]
+    do("create_sketch", {"plane": "XY", "name": "Rim", "geometry": rects})
+    do("extrude", {"profile": "Rim", "distance": 5, "name": "Rim"})
+    corners = {"type": "line", "parallel": [0, 0, 1], "count": 8}
+    _print("8 edges" in do("fillet", {"edges": corners, "radius": 1.8}), "all of them rounded")
+
+
+def case_check_print():
+    """check_print sees what a printer has to hold up, and the way up that needs none."""
+    do("new_design", {"name": "Hook"})
+    foot = {"kind": "box", "length": 30, "width": 30, "height": 5, "x": -15, "y": -15}
+    do("primitive", dict(foot, name="Hook"))
+    do(
+        "create_sketch",
+        {"plane": "XY", "offset": 5, "name": "Stem", "geometry": [{"circle": [0, 0, 5]}]},
+    )
+    do("extrude", {"profile": "Stem", "distance": 35})
+    do(
+        "create_sketch",
+        {"plane": "XY", "offset": 40, "name": "Head", "geometry": [{"circle": [0, 0, 16]}]},
+    )
+    do("extrude", {"profile": "Head", "distance": 5})
+    row = data("check_print")["bodies"][0]
+    under = math.pi * (16**2 - 5**2)
+    _print(abs(row["supports_mm2"] - under) < 10, "the ledge under the head: %s" % row)
+    face = {"normal": [0, 0, 1], "at": {"axis": "z", "value": 5}, "count": 1}
+    hole = {"face": face, "at": [11, 11, 5], "diameter": 4, "through_all": True}
+    do("hole", hole)
+    turned = data("check_print", {"up": [1, 0, 0]})["bodies"][0]
+    holes = [r for r in turned.get("overhangs", []) if "'radius': 2" in str(r)]
+    _print(not holes, "a small hole on its side needs none: %s" % holes)
+    # a lid lies on its flat side: turned over it needs nothing
+    do("new_design", {"name": "Lid"})
+    lid = {"kind": "box", "length": 40, "width": 40, "height": 6, "name": "Lid"}
+    do("primitive", lid)
+    do("shell", {"faces": {"normal": [0, 0, -1], "count": 1}, "thickness": 0.6})
+    row = data("check_print")["bodies"][0]
+    ok = (
+        row["better"] == {"up": "-Z", "supports_mm2": 0}
+        and abs(row["thin_wall"]["mm"] - 0.6) < 0.01
+    )
+    _print(ok, "a lid is printed upside down, and its wall is thin: %s" % row)
+
+
+def case_same_name():
+    do("new_design", {"name": "Tin"})
+    do("primitive", {"kind": "box", "length": 9, "width": 9, "height": 9, "name": "Tin"})
+    do("new_body", {"label": "Lid"})
+    lid = {"plane": "XY", "offset": 20, "name": "Lid outline", "geometry": [{"rect": [0, 0, 9, 9]}]}
+    do("create_sketch", lid)
+    text = do("extrude", {"profile": "Lid outline", "distance": 2, "name": "Lid"})
+    _print("was not used" not in text, "the new body is called that already: %s" % text[-120:])
+
+
+def case_bridges():
+    """A slot's roof held on both sides is a bridge up to 15 mm; a wide one and a ledge are not."""
+    for wide, bridged in ((12, True), (22, False)):
+        do("new_design", {"name": "Gate"})
+        do("primitive", {"kind": "box", "length": 60, "width": 20, "height": 30, "name": "Gate"})
+        slot = [{"rect": [30 - wide / 2, 0, 30 + wide / 2, 15]}]
+        do("create_sketch", {"plane": "XZ", "name": "Slot", "geometry": slot})
+        cut = {"profile": "Slot", "distance": 60, "direction": "symmetric", "operation": "cut"}
+        do("extrude", cut)
+        row = data("check_print")["bodies"][0]
+        ok = row["supports_mm2"] == (0 if bridged else wide * 20) and ("bridges" in row) == bridged
+        _print(ok, "a roof %d wide: %s" % (wide, row))
+
+
+def case_plane_offset():
+    """A sketch's height over its plane is moved with edit_step, as get_step names it."""
+    do("new_design", {"name": "Steps"})
+    top = {"plane": "XY", "offset": 10, "name": "Top", "geometry": [{"rect": [0, 0, 9, 9]}]}
+    do("create_sketch", top)
+    do("extrude", {"profile": "Top", "distance": 4, "name": "Steps"})
+    text = do("edit_step", {"step": "Top", "set": {"offset": 5}})
+    _print("from (0, 0, 5)" in text, "5 mm over XY now: %s" % text[:160])
+    text = do("edit_step", {"step": "Top", "set": {"plane": "XZ", "offset": 7}})
+    where = data("get_step", {"step": "Top"})["where"]
+    _print("fixed 7 mm off XZ" in where and "from (0, 3, 0)" in text, "%s; %s" % (where, text[:160]))
+
+
+def case_bevel():
+    """Which of two distances goes which way is told; a name the body has already is no news."""
+    do("new_design", {"name": "Post"})
+    do("primitive", {"kind": "cylinder", "diameter": 10, "height": 40, "name": "Post"})
+    disc = {"plane": "XY", "offset": 40, "name": "Disc", "geometry": [{"circle": [0, 0, 16]}]}
+    do("create_sketch", disc)
+    do("extrude", {"profile": "Disc", "distance": 5})
+    ring = {"type": "circle", "radius": 5, "at": {"axis": "z", "value": 40}, "count": 1}
+    text = do("chamfer", {"edges": ring, "distance": 12, "distance2": 11})
+    _print("1 edge" in text and "z 28 to 40" in text, "where a bevel lies: %s" % text[-200:])
+    row = data("check_print")["bodies"][0]
+    _print(row["supports_mm2"] == 0, "a cone steeper than 45 needs no support: %s" % row)
+
+
+def case_end_of_a_run():
+    """What a run of steps did to other steps is told once, as things stand at its end."""
+    do("new_design", {"name": "Foot"})
+    do("primitive", {"kind": "box", "length": 60, "width": 40, "height": 10, "name": "Foot"})
+    block = {"plane": "XY", "offset": 10, "name": "Block", "geometry": [{"rect": [20, 10, 45, 30]}]}
+    do("create_sketch", block)
+    do("extrude", {"profile": "Block", "distance": 20})
+    pocket = {"plane": "XY", "offset": 30, "name": "Bore", "geometry": [{"circle": [32, 20, 6]}]}
+    do("create_sketch", pocket)
+    do("extrude", {"profile": "Bore", "distance": 12, "operation": "cut", "flip": True})
+    steps = [
+        {"tool": "edit_step", "args": {"step": "Extrude1", "set": {"distance": 8}}},
+        {"tool": "edit_step", "args": {"step": "Primitive1", "set": {"height": 5}}},
+    ]
+    text = do("run_steps", {"steps": steps})
+    first = text.split("\n")[0]
+    ok = (
+        "fell into 2 pieces" in first and "cuts nothing now" in first and "went through" not in text
+    )
+    _print(ok, "a block left in the air, a pocket left beside it: %s" % first)
+    listed = data("inspect_design")["timeline"]
+    where = {row["id"]: row.get("where", "") for row in listed}
+    _print("fixed 10 mm off XY" in where["Sketch1"], "the sketch says why: %s" % where)
+    do("create_sketch", {"plane": "XY", "name": "Left", "geometry": [{"circle": [-7, 3, 1]}]})
+    text = do("set_model_parameter", {"step": "Left", "label": "g0.x", "value": 9})
+    _print("at -9" in text, "a size measured to the minus side says so: %s" % text[:120])
+
+
+def case_gears_mesh():
+    do("new_design", {"name": "Gears"})
+    do("gear", {"module": 1.5, "teeth": 20, "thickness": 8, "hole": 5, "name": "Drive"})
+    second = {"module": 1.5, "teeth": 40, "thickness": 8, "hole": 5, "x": 45, "name": "Driven"}
+    text = do("gear", second)
+    _print("45 mm apart" in text and "4.5 degrees" in text, "how two gears mesh: %s" % text[-160:])
+    turn = {"bodies": ["Driven"], "move_type": "rotate", "axis": "Z", "angle": 4.5}
+    do("move_copy", dict(turn, pivot=[45, 0, 0]))
+    _print("No bodies overlap" in do("interference"), "and turned like that they do")

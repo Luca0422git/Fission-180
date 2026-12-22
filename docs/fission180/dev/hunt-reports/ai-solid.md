@@ -5,6 +5,12 @@ An AI app making solid parts from what a person really gives it, through the rea
 
 ## Next
 
+Round 3 (from the parent session, 2026-12-22):
+
+- [x] 1. "10 longer" on the box and the pulley says what stayed; the spindle's thread made real.
+- [x] 2. Other people's designs: own report, `ai-other-peoples-designs.md`.
+- [x] 3. Broken designs: ten timelines, same report.
+
 Round 2 (from the parent session, 2026-12-22):
 
 - [x] 1. Outlines the AI draws come fully defined, measured ("Round 2, outlines" below).
@@ -21,6 +27,13 @@ Round 1:
 - [ ] The AI docs must be made again after the merge (`tools/fission180/make_ai_docs.py`): `render` has two
   new arguments. Not committed here, as the brief says.
 - [ ] Ideas not started: "Not done" below, the first one first.
+
+## Round 3, the open items
+
+- A side that moves away from posts or a groove near it: "4 centres of Posts stay: 8 from the moved side before, 13
+  now". Said only when an outermost side moves and the thing sat within a quarter of the sketch's size.
+- The spindle's thread cut for real (`modeled`): 509 mm3 taken, about 500 by hand. A thread that is only drawn says so.
+- Everything else of round 3 is in `ai-other-peoples-designs.md`.
 
 ## Round 2, outlines
 
@@ -40,7 +53,7 @@ The same eight parts and 24 requests, each sent as **one** call, on this code:
 "Make it 10 longer" (new, one call for each part): right for the bracket, hook, bearing block and knob. The
 handle and the lever: the outline is longer, and the answer names the foot / hole in another sketch that stayed
 behind and the dimension that moves it. The box is longer but its posts stay, and the pulley is wider but its
-groove deeper: neither is said. An AI that uses one parameter for both has none of these.
+groove deeper: said since round 3. An AI that uses one parameter for both has none of these.
 
 Found by it and fixed, each with a check:
 

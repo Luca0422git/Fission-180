@@ -413,6 +413,12 @@ EXAMPLES = [
     },
     {"tool": "check_design", "setup": "plate_hole", "args": {}, "note": "is the design sound"},
     {
+        "tool": "check_print",
+        "setup": "plate_hole",
+        "args": {"up": [1, 0, 0]},
+        "note": "printed on its side: what needs support",
+    },
+    {
         "tool": "render",
         "setup": "plate_hole",
         "args": {"width": 400, "height": 300, "highlight": {"faces": {"type": "cylinder"}}},
