@@ -501,11 +501,7 @@ class Builder:
         stays +Y, as on the plane itself (its own normal, -Y, points into the part)."""
         from fission180 import extrude
 
-        if extrude.FRONT not in sketch.PropertiesList:
-            sketch.addProperty("App::PropertyBool", extrude.FRONT, "Fission180",
-                               "Plus is away from the front, as in Fusion", 0)  # fmt: skip
-            sketch.setEditorMode(extrude.FRONT, 2)
-        setattr(sketch, extrude.FRONT, True)
+        extrude.mark_front(sketch)
 
     def op_extrude(self, step):
         """Fission 180's Fusion-style Extrude (fission180/extrude.py), as the E command builds it."""

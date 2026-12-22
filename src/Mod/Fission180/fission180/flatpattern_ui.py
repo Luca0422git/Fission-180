@@ -116,8 +116,9 @@ def enter(fp):
         except Exception:
             pass
         log("flat pattern %s open" % fp.Label)
-        if "Invalid" in list(fp.State):
-            commands.tell("The flat pattern cannot be computed: %s" % fp.getStatusString())
+        wrong = flatpattern.trouble(fp)
+        if wrong:
+            commands.tell(wrong)
         return True
     except Exception as exc:
         warn("flat pattern could not open: %s" % exc)
@@ -500,7 +501,9 @@ class ExportPanel(taskui.Panel):
         except Exception as exc:
             self.message.setText("⚠ The DXF could not be written: %s" % os_files.problem(exc))
             return False
-        commands.tell("Flat pattern saved as %s" % os.path.basename(self.written))
+        said = "Flat pattern saved as %s" % os.path.basename(self.written)
+        wrong = flatpattern.trouble(self.fp)
+        commands.tell("%s. %s" % (said, wrong) if wrong else said)
         return super().accept()
 
 
@@ -556,7 +559,9 @@ class ExportStepPanel(taskui.Panel):
         except Exception as exc:
             self.message.setText("⚠ The STEP file could not be written: %s" % os_files.problem(exc))
             return False
-        commands.tell("Flat pattern saved as %s" % os.path.basename(self.written))
+        said = "Flat pattern saved as %s" % os.path.basename(self.written)
+        wrong = flatpattern.trouble(self.fp)
+        commands.tell("%s. %s" % (said, wrong) if wrong else said)
         return super().accept()
 
 

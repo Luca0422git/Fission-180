@@ -332,6 +332,25 @@ class Design(unittest.TestCase):
                 self.assertIn("new_design", route(r), request)
                 self.assertNotIn("new_design", route(plan(request, EMPTY)), request)
 
+    def test_the_sheet_a_request_names_is_not_asked_for(self):
+        for words, thickness in (
+            ("a box with a lid from sheet steel of 1 mm, 120 mm long", "1 mm"),
+            ("a tray, 100 x 60 x 20 mm, from 1.5 mm galvanised steel", "1.5 mm"),
+            ("a bracket of folded sheet, thickness 2 mm, 60 mm wide", "2 mm"),
+            ("a sheet metal bracket from 1/16 in steel", "0.0625 in"),
+            ("a sheet metal box 120 mm long with 5 mm holes", ""),
+            ("a steel sheet with 3 mm hems", ""),
+        ):
+            self.assertEqual(A.sheet_thickness(words), thickness, words)
+        r = plan("I want to fold a box with a lid from sheet steel of 1 mm, 120 x 80 x 40 mm, at "
+                 "most half a millimetre of room between them, laser cut", NONE)
+        self.assertNotIn("sheet", [q["id"] for q in r["ask_first"]])
+        rule = [row for row in r["route"] if row["tool"] == "sheet_metal_rule"][0]
+        self.assertIn("1 mm", rule["why"])
+        # (the lid as wide as the sheet and the play ask for: the bend's room goes into its height)
+        lid = [row["why"] for row in r["route"] if "lid's plate" in row["why"]][0]
+        self.assertIn("lift the lid", lid)
+
     def test_changes_of_the_open_design_edit_its_steps(self):
         r = plan(
             "In this case move the mounting hole 2 mm to the left, make the walls 3 mm thick and "

@@ -73,14 +73,14 @@ def _look(wire, faces, adj, own, normal, T, walked=()):
         if i in walked:
             return "straight"
         near, deep = _depths(side, origin, normal)
-        if near < -TOL and deep < TOL:
-            return "standing"
         try:
             across = _normal(side, _mid(edge)).dot(normal)
         except Exception:
             return "straight"
         if abs(across) > 1.0 - STRAIGHT:
             return "straight"  # (the round of a bend runs into the wall there)
+        if near < -TOL and deep < TOL:
+            return "standing"
         if deep < T - TOL:
             straight = reaches = False
         elif abs(across) > STRAIGHT or deep > T + TOL:

@@ -380,7 +380,7 @@ class MaterialPanel(BodyPanel):
         rho = material.density_of(key)
         self.copy_density.setText("%.4g" % (rho * 1e6) if rho is not None else "")
         for prop, *_rest in material.COPY_VALUES:
-            value = material.shown_value(key, prop)
+            value = material.box_value(key, prop)
             self.copy_values[prop].setText("%.6g" % value if value is not None else "")
         self.copy_box.setVisible(True)
         self.message.setText("")

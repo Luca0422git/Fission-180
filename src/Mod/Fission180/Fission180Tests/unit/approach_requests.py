@@ -293,7 +293,7 @@ LONG = [
      "down all around, and at most half a millimetre of room between the lid and the box "
      "on each side. Box and lid are two parts, the lid in its place on the box. For the "
      "laser cutter I need the flat shape of both, as they are before folding.",
-     "nothing", "new_design flange flat_pattern", "plastic_rule", {}),
+     "nothing", "new_design flange flat_pattern", "plastic_rule", {"said": "main_sizes sheet"}),
     ("Make me a model of a small winch: a base plate of 120 x 80 mm, 8 mm thick; two "
      "uprights, 8 mm thick, standing on it with 60 mm between them; a round shaft of 10 mm "
      "that goes through both, with its middle 50 mm above the base plate; a round drum of "

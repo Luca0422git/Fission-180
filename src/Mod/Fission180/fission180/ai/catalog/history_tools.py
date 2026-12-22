@@ -75,7 +75,7 @@ define(
     "hardware, emboss, thread, surface, combine, split, move, align, construction planes...; "
     "sheet metal flange: height, angle, distance, position, datum, width_type...; bend, hem, "
     "corner closure, lofted flange, snap fit, lip, surface modify: the options get_step "
-    "lists; joint: limits {angle: {min, max, rest}, slide: {...}}, offset, angle, flip). "
+    "lists; flat pattern: face (a selector); joint: limits {angle: {min, max, rest}, slide: {...}}, offset, angle, flip). "
     "A fillet or chamfer also takes add_edges / add_faces (more edges); a sketch takes plane "
     "(XY, XZ, YZ, a construction plane's id or \"Extrude1.Face6\"), offset (mm off it). The steps after it "
     "update and keep their faces and edges; steps that break are named in the answer. An "

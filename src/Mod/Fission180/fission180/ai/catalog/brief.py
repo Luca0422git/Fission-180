@@ -701,9 +701,11 @@ ARGS = {
     '"point"',
     "reference": "the rebuild (default: the active body's)",
     "flange.edges": "edge: an edge selector, or points [x, y, z], one on each edge",
+    "flange.datum": "height is: outer over all, inner from the inside, tangent above the bend",
+    "flange.position": "inside: outer size stays; outside: a thickness bigger; adjacent: bend on",
     "sheet_edges": "an edge selector, or points [x, y, z], one on each edge",
     "sheet_edge": "an edge selector (one edge) or a point [x, y, z] on it",
-    "plastic_value": "or text in Thickness",
+    "plastic_value": "or text: Thickness, a parameter",
     "boss.side1": "head side, only what differs: shape, diameter, wall, draft, hole (simple | "
     "counterbore | countersink), hole_diameter, hole_depth, extent, step, clearance, ribs, "
     "rib_count, rib_thickness... (all: get_help topic boss)",

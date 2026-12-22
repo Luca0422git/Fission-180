@@ -932,7 +932,7 @@ def _inner(face, radius):
 
 @action("check_design")
 def check_design(ctx, args):
-    from ... import analysis, bodies
+    from ... import analysis, bodies, flatpattern
 
     doc = ctx.need_doc()
     problems, warnings = [], []
@@ -989,6 +989,10 @@ def check_design(ctx, args):
     for s in steps:
         if s.get("status") == "warning":
             warnings.append("Step %s (%s) warns: %s" % (s["name"], s["id"], s.get("message") or ""))
+    for fp in flatpattern.all_of(doc):
+        wrong = flatpattern.trouble(fp)
+        if wrong:
+            problems.append(wrong)
     suppressed = [s["id"] for s in steps if s.get("suppressed")]
     if suppressed:
         warnings.append("Suppressed steps (left out of the result): %s." % ", ".join(suppressed))

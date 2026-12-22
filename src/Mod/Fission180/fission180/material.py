@@ -439,7 +439,7 @@ def _set_values(mat, typed):
         mat.setPhysicalValue(prop, ("%r %s" % (number, unit)).strip())
 
 
-def shown_value(key, prop):
+def box_value(key, prop):
     """A value of a material as the copy's box shows it (COPY_VALUES' scale), or None."""
     for name, unit, _label, _low, _high, _model, scale in COPY_VALUES:
         if name == prop:
@@ -557,7 +557,7 @@ def card_values(key):
     """{property: value as typed (COPY_VALUES' units)} of the values a material's card has."""
     out = {}
     for prop, *_rest in COPY_VALUES:
-        value = shown_value(key, prop)
+        value = box_value(key, prop)
         if value is not None:
             out[prop] = round(value, 9)
     return out

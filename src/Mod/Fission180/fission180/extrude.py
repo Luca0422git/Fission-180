@@ -873,17 +873,32 @@ def is_front_plane(plane):
     return False
 
 
+def from_behind(sketch):
+    """True for a sketch that lies on a flat face of a body and looks the other way than the
+    face: one drawn in an origin plane's axes (create_sketch with plane and face), on a face
+    that looks against that plane."""
+    try:
+        if sketch.MapMode != "FlatFace" or len(sketch.AttachmentSupport) != 1:
+            return False
+        if not str(sketch.AttachmentSupport[0][1][0]).split(".")[-1].lstrip("?").startswith("Face"):
+            return False
+        return sketch.AttachmentOffset.Rotation.multVec(Z).z < -1.0 + 1e-9
+    except Exception:
+        return False
+
+
 def on_front_plane(sketch):
     """True when the sketch lies on the origin's Front (XZ) plane or on a construction plane
     made from it and parallel to it (an offset plane), looking FreeCAD's way (-Y in its
-    body)."""
+    body); or on a face from behind, drawn in that plane's axes (from_behind, marked FRONT
+    when it is made: it stays so when the face tilts)."""
     try:
+        if from_behind(sketch):
+            return getattr(sketch, FRONT, False) is True
         normal = sketch.Placement.Rotation.multVec(Z)
         if (normal - App.Vector(0, -1, 0)).Length > 1e-6:
             return False
         supports = _support_objects(sketch)
-        if getattr(sketch, FRONT, False) and sketch.AttachmentSupport[0][1][0].startswith("Face"):
-            return True  # (the AI's: drawn as on the Front plane, on a face that looks to +Y)
         return bool(supports) and is_front_plane(supports[0])
     except Exception:
         return False
@@ -936,17 +951,23 @@ def adopt_fusion_side(sketch, lead=None):
     try:
         if not adoptable(sketch, lead):
             return False
+        mark_front(sketch)
+        return True
+    except Exception:
+        return False
+
+
+def mark_front(sketch):
+    """Note that the sketch's distances count away from the front (+Y), as on Fusion's Front."""
+    if FRONT not in sketch.PropertiesList:
         sketch.addProperty(
             "App::PropertyBool", FRONT, "Fission180", "Plus is away from the front, as in Fusion", 0
         )
         sketch.setEditorMode(FRONT, 2)
-        touched = "Touched" in sketch.State
-        setattr(sketch, FRONT, True)
-        if not touched:
-            sketch.purgeTouched()  # a note only: the sketch itself is the same
-        return True
-    except Exception:
-        return False
+    touched = "Touched" in sketch.State
+    setattr(sketch, FRONT, True)
+    if not touched:
+        sketch.purgeTouched()  # a note only: the sketch itself is the same
 
 
 def profile_normal(profiles, local=False):
