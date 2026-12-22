@@ -71,7 +71,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 43 | G-43 | drawings | Section depth only on straight cut lines | Low | M |
 | 44 | G-44 | sketch | Suppressing a Move also suppresses a sketch on its face | Low | M |
 | 47 | G-47 | patterns | Compute Option Adjust only re-runs extrudes | Low | M |
-| 48 | G-48 | bodies | Move Object Faces: faces of one body per Move | Low | M |
 | 50 | G-50 | shell-draft-scale | Components are not scaled | Low | M |
 | 51 | G-51 | sweep-loft-rib | Three or more rails are refused; a closed loft with rails or a centerline is refused | Low | M |
 | 52 | G-52 | sweep-loft-rib | No start-point matching for closed lofts | Low | M |
@@ -196,3 +195,5 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   tables.
 - **hole-thread** (2026-12-22, parity/modify): G-46: Taper Tapped holes cut real NPT / BSPT threads with
   Modeled ticked (Fusion only draws them).
+- **bodies** (2026-12-22, parity/modify): G-48: one Move takes faces of several bodies
+  (`move_face.build_all`).

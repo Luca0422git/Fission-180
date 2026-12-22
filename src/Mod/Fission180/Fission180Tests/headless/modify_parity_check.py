@@ -491,7 +491,49 @@ def case_pipe():
     check("through: the thread goes on to the far side", low and max(low) > taper.crest / 2 - 30 / 32.0 - 0.06, low)
 
 
-CASES = [case_pipe, case_variable, case_snap, case_placing, case_round, case_round_holes, case_round_refused, case_round_old]
+# -- Move of faces of several bodies (move_face.build_all) and the AI's op ---------------------------
+def case_faces():
+    from fission180 import move_face
+    from fission180.ai.ops.core import Builder
+
+    doc = App.newDocument("Faces")
+    made = []
+    for i in range(2):
+        body = doc.addObject("PartDesign::Body", "Body%d" % (i + 1))
+        box = body.newObject("PartDesign::AdditiveBox", "Block%d" % (i + 1))
+        box.Length = box.Width = 20
+        box.Height = 10
+        body.Placement = App.Placement(V(30 * i, 0, 0), App.Rotation(V(0, 0, 1), 90 * i))
+        made.append(box)
+    doc.recompute()
+    tops = [(box, [_top(box.Shape)]) for box in made]
+    side = "Face%d" % [i for i, f in enumerate(made[1].Shape.Faces, 1) if f.normalAt(0, 0).y < -0.9][0]
+    options = {"faces": tops[0], "more_faces": [(made[1], [side])], "move_type": "translate", "dx": 5.0}
+    # the second block is turned 90 degrees: its -Y face looks along the design's +X
+    steps = move_face.build_all(options)
+    doc.recompute()
+    got = [round(s.Shape.Volume, 6) for s in steps]
+    check("a top moved sideways stays, a turned block's side goes 5 out", got == [4000.0, 5000.0], got)
+    read, again = move_face.read_all(steps[1])
+    check("read from either step", again == steps and len(move_face.groups(read)) == 2)
+    steps = move_face.build_all(move_face.with_groups(read, [(made[1], [side])]), again)
+    doc.recompute()
+    left = [o for o in doc.Objects if move_face.is_move_face(o)]
+    check("a body dropped loses its step", left == steps and len(steps) == 1, left)
+
+    builder = Builder(App.newDocument("FacesAI"))
+    for sid, x in (("a", 0), ("b", 30)):
+        sketch = {"op": "sketch", "id": "s" + sid, "plane": "XY"}
+        builder.run(dict(sketch, geometry=[{"rect": [x, 0, x + 20, 20]}]))
+        step = {"op": "extrude", "id": sid, "profile": "s" + sid, "distance": 10}
+        builder.run(dict(step, operation="new_body"))
+    move = {"op": "move_face", "id": "m", "faces": {"normal": [0, 0, 1]}, "move": [0, 0, 5]}
+    builder.run(dict(move, more_faces=[{"body": "a", "faces": {"normal": [0, 0, 1]}}]))
+    got = sorted(round(o.Shape.Volume, 6) for o in builder.doc.findObjects("PartDesign::Body"))
+    check("the AI's step moves faces of two bodies", got == [6000.0, 6000.0], got)
+
+
+CASES = [case_faces, case_pipe, case_variable, case_snap, case_placing, case_round, case_round_holes, case_round_refused, case_round_old]
 
 
 def main():

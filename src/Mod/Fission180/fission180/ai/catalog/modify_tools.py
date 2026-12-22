@@ -716,6 +716,10 @@ def _extra_move(args, problems):
         for key in ("copy", "capture", "from_point", "to_point", "px", "py", "pz"):
             if key in args:
                 problems.append("%s does not apply to faces" % key)
+        for i, item in enumerate(args.get("more_faces") or []):
+            kit.check_selector(item.get("faces"), "more_faces[%d]" % i, "faces", problems)
+    elif "more_faces" in args:
+        problems.append("more_faces goes with faces")
     if what == "components":
         for key in ("copy", "from_point", "to_point", "px", "py", "pz"):
             if key in args:
@@ -733,6 +737,8 @@ def _extra_move(args, problems):
 def _steps_move(a, sid):
     if "faces" in a:
         step = {"op": "move_face", "id": sid, "faces": copy.deepcopy(a["faces"])}
+        if a.get("more_faces"):
+            step["more_faces"] = copy.deepcopy(a["more_faces"])
         if a.get("move_type", "translate") == "rotate":
             axis = {"X": [1, 0, 0], "Y": [0, 1, 0], "Z": [0, 0, 1]}[a.get("axis", "Z")]
             step["rotate"] = {
@@ -771,6 +777,16 @@ define(
         {
             "bodies": step_ids("the bodies"),
             "faces": kit.selector("the faces"),
+            "more_faces": array(
+                obj(
+                    {
+                        "body": {"type": "string", "description": "a step id of the body"},
+                        "faces": kit.selector("its faces"),
+                    },
+                    ["body", "faces"],
+                ),
+                "with faces: faces of other bodies that move with them",
+            ),
             "components": step_ids("the components"),
             "move_type": enum(
                 ["free", "translate", "rotate", "point_to_point", "point_to_position"]

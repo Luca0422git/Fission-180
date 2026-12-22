@@ -2202,13 +2202,15 @@ def _move_siblings(obj, path):
     """The other steps of a Move of several bodies (one Fusion feature: a value set on one
     of them is set on all)."""
     try:
-        if getattr(obj, "Fission180Type", "") != "MoveCopy" or not getattr(obj, "MoveId", ""):
+        kind = getattr(obj, "Fission180Type", "")
+        if kind not in ("MoveCopy", "MoveFace") or not getattr(obj, "MoveId", ""):
             return []
-        from . import move
+        from . import move, move_face
 
+        faces = kind == "MoveFace"
         return [
             o
-            for o in move.steps_of(obj.MoveId, obj.Document)
+            for o in (move_face.steps_of(obj) if faces else move.steps_of(obj.MoveId, obj.Document))
             if o is not obj and path in o.PropertiesList
         ]
     except Exception:

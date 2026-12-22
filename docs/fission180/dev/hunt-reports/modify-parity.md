@@ -2,7 +2,7 @@
 
 ## Next
 
-Order of the list: G-19, G-18, G-49, G-45, G-25, G-26, G-46 done; next: G-48, G-64, then Delete Face on
+Order of the list: G-19, G-18, G-49, G-45, G-25, G-26, G-46, G-48 done; next: G-64, then Delete Face on
 one wall of a pocket.
 
 ## Built
@@ -29,6 +29,9 @@ one wall of a pocket.
 6. **Real taper threads (G-46)**: Hole, Taper Tapped, tick Modeled. NPT and BSPT, 1/16 to 3. Checks:
    `modify_parity_check.py` case pipe (21, radii by hand from ASME B1.20.1 / ISO 7-1), scenario
    `hole_pipe_modeled` (24).
+7. **Move faces of several bodies at once (G-48)**: M, Move Object Faces, click faces of any bodies. The
+   AI's move_copy takes `more_faces`. Checks: scenario `move_faces_bodies` (20), `modify_parity_check.py`
+   case faces (4).
 
 ## Decisions
 
@@ -73,3 +76,4 @@ one wall of a pocket.
 - Hole, Clearance: button, low, pan, cheese, hex flange and countersunk machine screws can be chosen, and
   their counterbore or countersink is filled in.
 - Hole, Taper Tapped: tick Modeled to cut the real NPT or BSPT pipe thread, for printing.
+- Move, Faces: faces of several bodies move together.
