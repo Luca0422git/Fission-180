@@ -9,6 +9,8 @@ cam_setup / cam_operation / cam_edit (fission180/ai/ops/manufacture_ops.py: what
 models run). Toolpaths are no part of the undo history (like a solve's results): they are
 generated after the step is closed."""
 
+import math
+
 from .. import bridge_core
 from ..executor import UserError, _clean, _plain, json_result
 from . import action
@@ -166,13 +168,21 @@ def _setup_parts(ctx, args):
     return out
 
 
-def _tool(ctx, spec):
-    """A complete tool dictionary of the tool an AI describes (a library tool or sizes)."""
+def _tool(ctx, spec, op=None):
+    """A complete tool dictionary of the tool an AI describes (a library tool or sizes).
+    `op`: the operation it is for when there is one: without a type, the sizes given are laid
+    over the tool it has. A described tool without a number gets one of its own."""
     core = _core()
     if spec is None:
         return None
     spec = dict(spec)
+    given = spec.get("number")
     try:
+        now = _cam().op_data(op)["options"].get("tool") if op is not None else None
+        if now and "library" not in spec and "type" not in spec:
+            if "diameter" not in spec:
+                return _numbered(ctx, core.tool(core.merge(now, spec)), given, op)
+            spec["type"] = now["type"]
         if "library" in spec:
             from ... import manufacture_tools as library
 
@@ -196,9 +206,31 @@ def _tool(ctx, spec):
         made = core.make_tool(kind, diameter, **spec)
         if cutting:
             made = core.tool(core.merge(made, {"cutting": cutting}))
-        return made
+        return _numbered(ctx, made, given, op)
     except (core.CamError, TypeError) as exc:
         raise UserError("tool: %s" % str(exc).rstrip("."))
+
+
+def _numbered(ctx, tool, given, op=None):
+    """`tool` with the number `given`; without one, the number the same cutter has in this
+    design's other operations, else the first free one (every described tool was number 1, and
+    Post Process refuses two cutters of one number)."""
+    if given is not None:
+        return tool
+    cam, core = _cam(), _core()
+    used = {}
+    for setup in cam.setups(ctx.doc):
+        for other in cam.operations(setup):
+            theirs = cam.op_data(other)["options"].get("tool")
+            if theirs and other is not op:
+                used.setdefault(int(theirs.get("number") or 1), []).append(theirs)
+    for number, cutters in sorted(used.items()):
+        if all(core.same_cutter(tool, t) for t in cutters):
+            return dict(tool, number=number)
+    number = int(tool.get("number") or 1)
+    if op is None or number in used:
+        number = next(n for n in range(1, len(used) + 2) if n not in used)
+    return dict(tool, number=number)
 
 
 def _tool_step(tool):
@@ -332,6 +364,185 @@ def _pick_keys(ctx, args, step):
         step["of"] = _body_name(ctx, args["of"])
 
 
+# operations that may cut below the model on purpose: an engraving or a chamfer nobody drew
+_MARKS = ("engrave", "trace", "chamfer2d", "slot")
+_MOST_MOVES = 60000  # (a longer program is not simulated in every answer: cam_simulate)
+
+
+def _on_purpose(op):
+    data = _cam().op_data(op)
+    return data["kind"] in _MARKS or (data["options"].get("tool") or {}).get("type") == "spot"
+
+
+def _play(setup, play, model):
+    """Play a setup's operations one after the other: [{"name", "id", "removed_mm3", and with
+    `model` (the part's heights) "new_gouge_mm2", "deepest_gouge_mm", "gouge_at" of what
+    the operation itself cut into the part}]."""
+    from .. import workspaces_core as wc
+
+    rows = []
+    last = 0.0
+    for at, item in enumerate(play.operations):
+        wc.safe_point("simulating %s" % item["label"], at, len(play.operations))
+        before = play.stock.heights.copy() if model is not None else None
+        while not play.done() and play.steps[play.at][0] <= at:
+            play.step_moves(1)
+        removed = play.stock.start_volume() - play.stock.volume()
+        row = {"name": item["label"], "id": item["name"], "removed_mm3": _r(removed - last, 1)}
+        last = removed
+        if model is not None:
+            found = _cam().compare_with_part(play.stock, model, before)["gouges"]
+            if found["cells"]:
+                row["new_gouge_mm2"] = found["area_mm2"]
+                row["deepest_gouge_mm"] = found["deepest_mm"]
+                row["gouge_at"] = found["at"]
+        rows.append(row)
+    return rows
+
+
+def _against_part(setup, ops):
+    """What the toolpaths of `ops` do to the part, played after the setup's operations
+    before them: {operation id: {"said": [sentences], "wrong": [those that are a mistake
+    whatever was meant], "numbers"}} of the ones with something to say; None when that
+    could not be worked out (the answers then say so)."""
+    cam, core = _cam(), _core()
+    names = [o.Name for o in ops]
+    every = [o for o in cam.operations(setup) if cam.state(o, setup) == "valid"]
+    asked = [i for i, o in enumerate(every) if o.Name in names]
+    if not asked:
+        return {}
+    every = every[: asked[-1] + 1]
+    try:
+        play = cam.playback(setup, every)
+        if len(play.steps) > _MOST_MOVES:
+            return None
+        model = _model_heights(setup, play.stock)
+        rows = _play(setup, play, model)
+    except Exception as exc:
+        from ... import warn
+
+        warn("manufacture: the toolpaths were not checked against the part: %s" % exc)
+        return None
+    out = {}
+    fr = cam.frame(setup)
+    for index, (op, row) in enumerate(zip(every, rows)):
+        if op.Name not in names:
+            continue
+        said, wrong, numbers = [], [], {}
+        data = cam.op_data(op)
+        tool = data["options"].get("tool") or {}
+        if row.get("new_gouge_mm2"):
+            numbers = {
+                "gouge_mm2": row["new_gouge_mm2"],
+                "deepest_gouge_mm": row["deepest_gouge_mm"],
+                "gouge_at": row["gouge_at"],
+            }
+            text = (
+                "%s cuts into the part: %s mm2 of it, up to %s mm deep at %s (setup coordinates)"
+                % (
+                    op.Label,
+                    core.fmt(row["new_gouge_mm2"]),
+                    core.fmt(row["deepest_gouge_mm"]),
+                    row["gouge_at"],
+                )
+            )
+            if _on_purpose(op):
+                said.append(
+                    text + ". Right only if that mark is meant and is not drawn in the model; "
+                    "else raise its Bottom Height or pick a smaller tool."
+                )
+            else:
+                wrong.append(text + ": check its picks, Bottom Height, tool and stock to leave.")
+        crashes = [c for c in play.collisions if c["operation"] == index]
+        if crashes:
+            deepest = max(crashes, key=lambda c: c["depth"])
+            numbers["rapids_into_stock"] = len(crashes)
+            wrong.append(
+                "%s moves into the stock at rapid speed (%s mm deep at %s): raise its Retract / "
+                "Feed Height or change the order."
+                % (op.Label, core.fmt(deepest["depth"]), deepest["point"])
+            )
+        hits = [c for c in play.hits if c["operation"] == index]
+        if hits:
+            deepest = max(hits, key=lambda c: c["depth"])
+            numbers["holder_hits"] = len(hits)
+            wrong.append(
+                "%s: the tool's %s runs into the stock, %s mm deep at %s (only the flutes cut): "
+                "use a longer tool, or clear the stock above first."
+                % (op.Label, deepest["part"], core.fmt(deepest["depth"]), deepest["point"])
+            )
+        if tool.get("type") == "tap" and row["removed_mm3"] > 0:
+            radius = float(tool["diameter"]) / 2.0
+            # (more than a turn's depth of solid metal: a tap cannot drill)
+            if row["removed_mm3"] > math.pi * radius * radius * float(tool.get("pitch") or 1.0):
+                numbers["tap_into_solid_mm3"] = row["removed_mm3"]
+                wrong.append(
+                    "%s runs into solid material: its hole is not drilled as wide or as deep "
+                    "before it (a tap breaks). Drill it first, deeper than the tap goes." % op.Label
+                )
+        if data["kind"] == "drill":
+            lowest = ((cam.result(op).get("stats") or {}).get("min_cut_z")) or 0.0
+            under = fr.stock_box[2] - lowest
+            if under > 0.01:
+                said.append(
+                    "%s goes %s mm below the stock: keep that clear (a board under it, no vise "
+                    "parallels there)." % (op.Label, core.fmt(under))
+                )
+        if said or wrong:
+            out[op.Name] = {"said": said, "wrong": wrong, "numbers": numbers}
+    return out
+
+
+def _deep_pass(op):
+    """A sentence when an operation takes more than its tool's stepdown in one pass."""
+    core = _core()
+    data = _cam().op_data(op)
+    options = data["options"]
+    if data["kind"] not in ("face", "contour2d", "pocket2d", "pocket3d", "slot"):
+        return ""
+    if options["passes"].get("multiple_depths") or not options.get("tool"):
+        return ""
+    heights = _cam().op_heights(op)
+    depth, step = heights["top"] - heights["bottom"], core.stepdown(options)
+    if depth <= step + 1e-6:
+        return ""
+    return (
+        "%s cuts %s mm deep in one pass and its tool's stepdown is %s mm: "
+        "passes.multiple_depths true (options) takes it in steps."
+        % (op.Label, core.fmt(depth), core.fmt(step))
+    )
+
+
+def _checked(setup, ops, rows):
+    """The warning text of generated toolpaths (" WARNING: ..." or ""); every sentence is added
+    to its operation's row too."""
+    found = _against_part(setup, ops)
+    texts = []
+    for op in ops:
+        row = next((r for r in rows if r["id"] == op.Name), {})
+        if row.get("state") != "valid":
+            continue
+        seen = (found or {}).get(op.Name) or {"said": [], "wrong": [], "numbers": {}}
+        deep = _deep_pass(op)
+        sentences = seen["wrong"] + seen["said"] + ([deep] if deep else [])
+        if sentences:
+            row["warnings"] = row.get("warnings", []) + sentences
+            texts += sentences
+        if seen["numbers"]:
+            row["part_check"] = seen["numbers"]
+    if found is None:
+        texts.append("Not compared with the part here: cam_simulate does it.")
+    clashes = _core().tool_number_clashes(
+        [
+            (_cam().op_data(o)["options"]["tool"], o.Label)
+            for o in _cam().operations(setup)
+            if _cam().op_data(o)["options"].get("tool")
+        ]
+    )
+    texts += clashes
+    return " WARNING: " + " ".join(texts) if texts else ""
+
+
 def _after_generate(ctx, op, setup, lead):
     """The answer of a call that made or changed an operation and generated its toolpath."""
     cam = _cam()
@@ -355,7 +566,23 @@ def _after_generate(ctx, op, setup, lead):
         core.time_text(stats.get("time_s") or 0.0),
         core.fmt(stats.get("min_cut_z")),
     )
+    text += _checked(setup, [op], [row])
     return json_result(row, text, compact=True)
+
+
+def _through(options, tool):
+    """A break-through depth asked for is one meant (before: without tip_through it was kept
+    and did nothing, without a word). A drill gets Drill Tip Through Bottom; a tap has no
+    such tip: its Bottom Height goes that much under the hole's."""
+    passes = options.get("passes") if isinstance(options, dict) else None
+    if not isinstance(passes, dict) or not passes.get("break_through"):
+        return options
+    if (tool or {}).get("type") != "tap":
+        return dict(options, passes=dict({"tip_through": True}, **passes))
+    more = {k: v for k, v in passes.items() if k not in ("tip_through", "break_through")}
+    bottom = {"from": "hole_bottom", "offset": -abs(float(passes["break_through"]))}
+    heights = dict({"bottom": bottom}, **(options.get("heights") or {}))
+    return dict(options, passes=more, heights=heights)
 
 
 @action("cam_operation")
@@ -370,6 +597,8 @@ def cam_operation(ctx, args):
     if "options" in args:
         step["options"] = args["options"]
     tool = _tool(ctx, args.get("tool"))
+    if "options" in step:
+        step["options"] = _through(step["options"], tool)
     if tool is not None:
         step["tool"] = _tool_step(tool)
     step["generate"] = False
@@ -426,7 +655,10 @@ def cam_edit(ctx, args):
     else:
         if "options" in args:
             step["options"] = args["options"]
-        tool = _tool(ctx, args.get("tool"))
+        tool = _tool(ctx, args.get("tool"), target)
+        if "options" in step:
+            now = cam.op_data(target)["options"].get("tool")
+            step["options"] = _through(step["options"], tool or now)
         if tool is not None:
             step["tool"] = _tool_step(tool)
     picks = {}
@@ -533,6 +765,7 @@ def cam_generate(ctx, args):
             setup.Label,
             ", ".join(o.Label for o in todo),
         )
+        text += _checked(setup, todo, rows)
     return json_result(data, text, compact=True)
 
 
@@ -549,26 +782,7 @@ def cam_simulate(ctx, args):
 
     began = time.time()
     model = _model_heights(setup, play.stock)  # (wave 8, ai-workspaces: gouges)
-    per_op = []
-    last = 0.0
-    gouged = 0
-    from .. import workspaces_core as wc
-
-    for at, item in enumerate(play.operations):
-        wc.safe_point("simulating %s" % item["label"], at, len(play.operations))
-        while not play.done() and play.steps[play.at][0] <= at:
-            play.step_moves(1)
-        removed = play.stock.start_volume() - play.stock.volume()
-        row = {"name": item["label"], "id": item["name"], "removed_mm3": _r(removed - last, 1)}
-        if model is not None:
-            found = _compare(play.stock, model)["gouges"]
-            if found["cells"] > gouged:  # (this operation cut into the part where none had)
-                cell = play.stock.cell
-                row["new_gouge_mm2"] = _r((found["cells"] - gouged) * cell * cell, 2)
-                row["deepest_gouge_mm"] = found["deepest_mm"]  # (the deepest after it)
-            gouged = found["cells"]
-        per_op.append(row)
-        last = removed
+    per_op = _play(setup, play, model)
     play.finish()
     stats = play.statistics()
     data = {
@@ -873,6 +1087,16 @@ def cam_post(ctx, args):
     except core.CamError as exc:
         raise UserError("Not posted: %s" % exc)
     check = posted["check"]
+    # the toolpaths against the part (before: "no problem" for a program that cuts into it)
+    chosen = cam.postable(setup, _ops(ctx, setup, args.get("operations")))
+    against = _against_part(setup, chosen)
+    for seen in (against or {}).values():
+        check["problems"] = list(check["problems"]) + seen["wrong"]
+        check["notes"] = list(check["notes"]) + seen["said"]
+    if against is None:
+        check["notes"] = list(check["notes"]) + [
+            "Not compared with the part: cam_simulate does that."
+        ]
     data = {
         "file": posted["file"],
         "post": core.post_title(post),
@@ -896,6 +1120,9 @@ def cam_post(ctx, args):
         if check["problems"]
         else "the checker found no problem"
     )
+    said = [s for seen in (against or {}).values() for s in seen["wrong"] + seen["said"]]
+    if said:
+        verdict += ". " + " ".join(said).rstrip(".")
     text = "Posted %s to %s (%s, %d lines, %d operation%s): %s. %s" % (
         setup.Label,
         posted["file"],

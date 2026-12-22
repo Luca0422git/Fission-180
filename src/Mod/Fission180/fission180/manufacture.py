@@ -1015,6 +1015,9 @@ def resolve(op, fr=None):
         for bottom in sorted(parts, reverse=True):
             part = parts[bottom]
             part["base"] = [[i, subs] for i, subs in sorted(part["base"].items())]
+            if part.get("side") == "inside":
+                reach = float((options.get("tool") or {}).get("diameter") or 0.0) / 2.0 + 1.0
+                part["open"] = _open_sides(fr, chosen, bottom, reach)
             out["parts"].append(part)
     elif kind in ("adaptive3d", "parallel", "contour3d"):
         out["parts"] = [{"base": []}]
@@ -1034,6 +1037,49 @@ def resolve(op, fr=None):
             out["parts"] = (
                 [{"base": _group(chosen), "bottom": out["selection"]}] if chosen else []
             )
+    return out
+
+
+def _open_sides(fr, chosen, bottom, reach):
+    """[[model index, "FaceN", "EdgeM"]] of the straight sides of the picked floors at the
+    height `bottom` where nothing stands: the open end of a groove, a step's outer edges. A
+    side counts only when the part has no material above the floor within `reach` outside
+    it (the tool runs out over it)."""
+    import Part
+
+    out = []
+    top = max(s.BoundBox.ZMax for s in fr.shapes) + 1.0
+    for index, sub, face in chosen:
+        if not sub.startswith("Face") or _horizontal(face) is None:
+            continue
+        if abs(face.BoundBox.ZMin - bottom) > 1e-4:
+            continue
+        for edge in face.OuterWire.Edges:
+            if edge.Curve.TypeId != "Part::GeomLine" or edge.Length < 1e-6:
+                continue
+            a, b = (v.Point for v in edge.Vertexes)
+            side = (b - a).cross(V(0, 0, 1))
+            side.normalize()
+            middle = (a + b) * 0.5
+            if face.isInside(middle + side * 1e-3, 1e-6, True):
+                side = side * -1.0
+            if face.isInside(middle + side * 1e-3, 1e-6, True):
+                continue  # (an edge inside the floor)
+            low = V(0, 0, 1e-3)
+            strip = Part.Face(
+                Part.makePolygon(
+                    [a + low, b + low, b + low + side * reach, a + low + side * reach, a + low]
+                )
+            ).extrude(V(0, 0, top - bottom))
+            try:
+                if any(strip.common(shape).Volume > 1e-6 for shape in fr.shapes):
+                    continue
+            except Exception:
+                continue
+            shape = fr.shapes[index]
+            name = next((n for n, e in enumerate(shape.Edges, 1) if e.isSame(edge)), None)
+            if name is not None:
+                out.append([index, sub, "Edge%d" % name])
     return out
 
 
@@ -2102,6 +2148,9 @@ def _with_feeds(found, planned_parts):
             leadin=lead,
             before_leads=item.get("before_leads"),
         )
+        if planned.get("from_outside"):
+            spec = planned["from_outside"]
+            text = manufacture_leads.from_outside(text, spec["box"], spec["reach"])
         if planned.get("wall_steps"):
             # (parallel: no straight cut across a wall's edge between two samples)
             text = core.wall_steps(text, planned["wall_steps"])
@@ -2552,13 +2601,13 @@ def part_heights(setup, stock):
     return wc.model_heights(stock.box, stock.cell, stock.nx, stock.ny, triangles)
 
 
-def compare_with_part(stock, model):
+def compare_with_part(stock, model, before=None):
     """What a simulation left against the part (ai/workspaces_core.compare_stock): gouges
     (the tool cut into the part) and the stock left on it."""
     from .ai import workspaces_core as wc
 
     return wc.compare_stock(
-        stock.heights, model, stock.box, stock.cell, max(0.05, 0.25 * stock.cell)
+        stock.heights, model, stock.box, stock.cell, max(0.05, 0.25 * stock.cell), before
     )
 
 

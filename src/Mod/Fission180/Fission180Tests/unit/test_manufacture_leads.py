@@ -376,6 +376,46 @@ class Ramps(unittest.TestCase):
         self.assertGreaterEqual(nearest, RT - CHORD)
 
 
+class FaceFromOutside(unittest.TestCase):
+    """A face mill goes down beside the stock (84 x 54, so 42 and 27 from the middle)."""
+
+    BOX = [-42.0, -27.0, -20.0, 42.0, 27.0, 0.0]
+
+    def _path(self, *lines):
+        text = leads.from_outside("\n".join(("G0 Z5", "G0 X42 Y3") + lines), self.BOX, 27.0)
+        return [m for m in leads.read(text) if isinstance(m, leads.Move)]
+
+    def test_down_beside_the_nearest_side_then_in(self):
+        moves = self._path("G1 F2 X42 Y3 Z-4", "G1 F7 X42 Y27 Z-4")
+        self.assertEqual(
+            [(m.cmd, m.end, m.feed) for m in moves[:3]],
+            [
+                ("G0", (69.0, 3.0, 5.0), None),
+                ("G1", (69.0, 3.0, -4.0), 2.0),
+                ("G1", (42.0, 3.0, -4.0), 7.0),
+            ],
+        )
+
+    def test_the_next_level_goes_out_at_the_cutting_feed(self):
+        """Down again at the end of the first level: at Z -2 it is fed out, not at rapid speed."""
+        moves = self._path(
+            "G1 F2 X42 Y3 Z-2", "G1 F7 X-42 Y3 Z-2", "G1 F2 X-42 Y3 Z-4", "G1 F7 X42 Y3 Z-4"
+        )
+        level = [(m.cmd, m.end, m.feed) for m in moves[4:7]]
+        self.assertEqual(
+            level,
+            [
+                ("G1", (-69.0, 3.0, -2.0), 7.0),
+                ("G1", (-69.0, 3.0, -4.0), 2.0),
+                ("G1", (-42.0, 3.0, -4.0), 7.0),
+            ],
+        )
+
+    def test_already_outside_stays(self):
+        text = "G0 Z5\nG0 X70 Y3\nG1 F2 X70 Y3 Z-4\nG1 F7 X-70 Y3 Z-4"
+        self.assertEqual(len(leads.read(leads.from_outside(text, self.BOX, 27.0))), 4)
+
+
 class EntryPositions(unittest.TestCase):
     """Before: the contour started where FreeCAD's engine began it."""
 

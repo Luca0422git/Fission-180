@@ -53,6 +53,10 @@ def tool_profile(tool, distance):
     """How far above its tip the tool's cutting surface is at `distance` from its axis (mm);
     None outside the tool."""
     radius = float(tool["diameter"]) / 2.0
+    if tool.get("type") == "tap":
+        # what a tap clears is its thread's core (ISO 68-1: the diameter - 1.0825 pitch): the
+        # thread itself is cut into the wall round the hole, which is no cut into the part
+        radius = max(radius - 0.541266 * float(tool.get("pitch") or 0.0), 0.0)
     d = float(distance)
     if d > radius + 1e-9:
         return None
@@ -199,7 +203,8 @@ class Stock:
         cells = self.heights[window]
         depth = 0.0
         if check:
-            over = cells - surface
+            # (a column cut right through is empty: a drill comes back up out of its own hole)
+            over = np.where(cells > self.bottom + 1e-9, cells - surface, -np.inf)
             over = over[np.isfinite(over)]
             if over.size:
                 depth = max(float(over.max()), 0.0)
@@ -223,7 +228,7 @@ class Stock:
                 continue
             m = mask[y0 - (cy - n) : y1 - (cy - n), x0 - (cx - n) : x1 - (cx - n)]
             cells = self.heights[y0:y1, x0:x1][m]
-            if cells.size:
+            if cells.size and float(cells.max()) > self.bottom + 1e-9:
                 depth = float(cells.max()) - (z + bottom)
                 if depth > COLLISION_TOL:
                     out.append((name, depth, (x, y, z)))

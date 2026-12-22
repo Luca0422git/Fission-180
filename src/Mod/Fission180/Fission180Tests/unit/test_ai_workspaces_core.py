@@ -176,6 +176,33 @@ class Stock(unittest.TestCase):
         )
         self.assertEqual(int(np.isfinite(inner).sum()), 14 * 4)
 
+    def test_a_wall_beside_a_floor_is_no_stock_left(self):
+        """A 8 x 4 pocket, floor at -6, in a block with its top at -1, cut exactly: nothing is
+        left (before: 5 mm, the wall beside the floor)."""
+        model = np.full((10, 20), -1.0)
+        model[3:7, 6:14] = -6.0
+        out = wc.compare_stock(model, model, self.BOX, self.CELL)
+        self.assertEqual(out["left"]["max_mm"], 0.0)
+        self.assertIsNone(out["left"]["at"])  # (nowhere: it was at Z -Infinity, no JSON)
+        heights = model.copy()
+        heights[5, 10] = -4.0  # 2 mm left in the middle of the floor
+        out = wc.compare_stock(heights, model, self.BOX, self.CELL)
+        self.assertEqual(out["left"]["max_mm"], 2.0)
+        self.assertEqual(out["left"]["at"][:2], [10.5, 5.5])
+
+    def test_only_what_an_operation_cut_itself(self):
+        model = np.full((10, 20), -1.0)
+        before = model.copy()
+        before[4, 4] = -2.0  # an earlier operation went 1 mm into the part here
+        heights = before.copy()
+        self.assertEqual(
+            wc.compare_stock(heights, model, self.BOX, self.CELL, before=before)["gouges"]["cells"],
+            0,
+        )
+        heights[6, 6] = -1.5
+        found = wc.compare_stock(heights, model, self.BOX, self.CELL, before=before)["gouges"]
+        self.assertEqual((found["cells"], found["deepest_mm"]), (1, 0.5))
+
     def test_a_tolerance(self):
         model = wc.model_heights(self.BOX, self.CELL, 20, 10, self._block(2, 2, 18, 8, -1.0))
         heights = np.where(np.isfinite(model), -1.03, -11.0)  # (3 hundredths: rounding)

@@ -696,6 +696,19 @@ TOOL_SHAPE = (
 )
 
 
+def same_cutter(a, b):
+    """Are two tools the same cutter (every size that shapes it: TOOL_SHAPE)?"""
+    a, b = tool(a), tool(b)
+    return all(
+        (
+            round(float(a[k]), 4) == round(float(b[k]), 4)
+            if isinstance(a[k], (int, float)) and isinstance(b[k], (int, float))
+            else a[k] == b[k]
+        )
+        for k in TOOL_SHAPE
+    )
+
+
 def tool_number_clashes(uses):
     """Tool numbers given to different cutters in one program: `uses` are (tool, operation
     label) pairs. The machine loads one cutter for a number, so the other's toolpath would be
@@ -1850,8 +1863,22 @@ def lead_problems(kind, options):
     return out
 
 
+FACE_CLEAR = 2.0  # mm between a face mill's edge and the stock where it goes down
+
+
 def percent(part, whole):
     return int(max(1, min(100, round(100.0 * float(part) / max(float(whole), EPS)))))
+
+
+def _run_out(part, source, diameter, radial):
+    """A pocket's open sides (manufacture._open_sides): the tool runs out over them, so
+    that nothing is left at the open end of a groove. FreeCAD does it with a pocket's
+    Extensions; half a millimetre more than the tool's radius."""
+    if source.get("open"):
+        part["extensions"] = {
+            "edges": [list(e) for e in source["open"]],
+            "length": diameter / 2.0 + abs(radial) + 0.5,
+        }
 
 
 def engine_plan(kind, options, env):
@@ -1960,6 +1987,12 @@ def engine_plan(kind, options, env):
                 },
                 source,
             )
+            if env.get("stock"):
+                # (down beside the stock, not into it: manufacture_leads.from_outside)
+                parts[-1]["from_outside"] = {
+                    "box": list(env["stock"]),
+                    "reach": d / 2.0 + FACE_CLEAR,
+                }
     elif kind in ("adaptive2d", "adaptive3d"):
         helix = linking.get("helix_diameter")
         for source in given:
@@ -1984,6 +2017,7 @@ def engine_plan(kind, options, env):
                 props["Side"] = "Outside"
                 props["UseOutline"] = False
             part(props, source)
+            _run_out(parts[-1], source, d, radial)
             if kind == "adaptive3d":
                 # (FreeCAD's gives no toolpath while the stock is less than about a sixth of
                 # the tool wider than the part: manufacture_engine._wide_scan)
@@ -2003,6 +2037,7 @@ def engine_plan(kind, options, env):
                 source,
                 ramp_dressup(),
             )
+            _run_out(parts[-1], source, d, radial)
     elif kind == "contour2d":
         tabs = geometry["tabs"]
         for source in given:
