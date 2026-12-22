@@ -6,7 +6,7 @@ import re
 
 import FreeCAD as App
 
-from ... import undo_groups, warn
+from ... import undo_depth, undo_groups, warn
 from .. import approach_core, bridge_core, catalog, executor, naming, progress
 from ..catalog import batch_tools
 from . import action
@@ -57,13 +57,13 @@ def _take_back(done, count):
         _settle_after_undo(doc)
 
 
-def _out_of_reach(count):
+def _out_of_reach(count, kept):
     """The sentence for steps Undo no longer reaches ("" for none)."""
     if count <= 0:
         return ""
     return (
-        " One undo takes back its last 20 changes, not the first %d (FreeCAD keeps 20): at most "
-        "20 changes in one call to have all of it in one undo." % count
+        " One undo takes back the last %d changes, not the first %d change%s: fewer steps in one "
+        "call to have all of it in one undo." % (kept, count, "" if count == 1 else "s")
     )
 
 
@@ -71,7 +71,7 @@ def _added(tool, now, before):
     """How many Undo steps a call added. In a full list of steps of one name ("AI: Box", again
     and again) one more changes nothing to see: a call that changes the design counts as one."""
     added = len(progress.added_steps(now, before))
-    if not added and now and len(now) == len(before) and len(now) >= 20:
+    if not added and now and len(now) == len(before) and len(now) >= undo_depth.FREECADS:
         return 0 if catalog.is_read_only(tool) or now != before else 1
     return added
 
@@ -117,6 +117,7 @@ def run_steps(ctx, args):
                     before.setdefault(name, names if tool == "open_design" else [])
         doc = App.ActiveDocument
         lost = count.get(doc.Name, 0) - len(doc.UndoNames) if doc is not None else 0
+        kept = undo_depth.of(doc) if doc is not None else undo_depth.STEPS
         if failed and args.get("on_error") == "undo":
             _take_back(before, count)
     finally:  # (also when the run was stopped in the middle: what stands is one Undo step)
@@ -130,7 +131,13 @@ def run_steps(ctx, args):
             except Exception as exc:
                 warn("AI: the undo of a run of steps: %s" % exc)
     return _answer(
-        args, rows, pictures[-batch_tools.PICTURES :], failed, total, hint, _out_of_reach(lost)
+        args,
+        rows,
+        pictures[-batch_tools.PICTURES :],
+        failed,
+        total,
+        hint,
+        _out_of_reach(lost, kept),
     )
 
 

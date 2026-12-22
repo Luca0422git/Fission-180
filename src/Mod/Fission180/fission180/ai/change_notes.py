@@ -85,12 +85,18 @@ def _overlap_words(feature, o):
     )
 
 
+_ENDS = {}  # (a cut's own shape, the part before it) -> through()'s number for them
+
+
 def through(doc):
     """{name of a cut or hole: how many points of its ends lie inside the material there is
-    before it (0: it goes all the way through)}."""
-    from .. import pattern
+    before it (0: it goes all the way through)}. A cut the last change did not touch is not
+    asked again (_ENDS, as the design is now): asking all of them before and after each edit
+    was a third of an edit's time in a case of 13 cuts (2026-12-22)."""
+    global _ENDS
+    from .. import pattern, shape_id
 
-    out = {}
+    out, known, _ENDS = {}, _ENDS, {}
     try:
         cuts = [o for o in doc.Objects if o.TypeId in ("PartDesign::Pocket", "PartDesign::Hole")]
         for cut in cuts[-MAX_CUTS:]:
@@ -102,6 +108,13 @@ def through(doc):
                 solid = base.Shape
                 if solid.isNull() or solid.countSubElements("Face") > MAX_FACES:
                     continue
+                place = cut.Placement
+                where = tuple(round(v, 9) for v in (*place.Base, *place.Rotation.Q))
+                key = (shape_id.of(tool), where, shape_id.of(solid))
+                if key in known:
+                    out[cut.Name] = _ENDS[key] = known[key]
+                    continue
+                box = solid.BoundBox
                 # (its own shape is in the step's frame: a part begun on Front has it turned)
                 tool = pattern.add_sub_shape(cut)
                 axis = _axis(cut)
@@ -112,8 +125,9 @@ def through(doc):
                     for point, normal in _inside(face):
                         if abs(abs(normal.dot(axis)) - 1) > 1e-6:
                             break
-                        inside += bool(solid.isInside(point + normal * STEP, 1e-6, False))
-                out[cut.Name] = inside
+                        beyond = point + normal * STEP
+                        inside += box.isInside(beyond) and solid.isInside(beyond, 1e-6, False)
+                out[cut.Name] = _ENDS[key] = inside
             except Exception:
                 continue
     except Exception:
@@ -164,21 +178,6 @@ def text_words(obj, sketch):
         box = shape.optimalBoundingBox(False)
         return " Its letters lie from (%s, %s) to (%s, %s) in the sketch." % tuple(
             "%.3g" % (round(v, 2) + 0.0) for v in (box.XMin, box.YMin, box.XMax, box.YMax)
-        )
-    except Exception:
-        return ""
-
-
-def plane_words(made):
-    """ " It goes through (43.5, 23.5, 28) and faces (0.12, -0.14, 0.98)." (a construction
-    plane at an angle can lean either way: only a picture told which)"""
-    try:
-        if made.TypeId != "PartDesign::Plane":
-            return ""
-        put = made.getGlobalPlacement()
-        n = put.Rotation.multVec(App.Vector(0, 0, 1))
-        return " It goes through (%s, %s, %s) and faces (%s, %s, %s)." % tuple(
-            [_num(v) for v in put.Base] + [_num(v) for v in n]
         )
     except Exception:
         return ""

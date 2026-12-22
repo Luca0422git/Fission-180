@@ -16,7 +16,7 @@ import sys
 
 import FreeCAD as App
 
-from .. import log, warn
+from .. import log, undo_depth, undo_fast, warn
 from . import bridge_core, catalog, executor, reply
 
 
@@ -34,6 +34,10 @@ class HeadlessHost(executor.Host):
         from .. import doc_epoch
 
         doc_epoch.install()
+        # (as with the window: Undo puts the shapes back instead of building them again, and
+        # goes back as far, 2026-12-22)
+        undo_fast.install()
+        undo_depth.install()
         _watch_designs()
 
 

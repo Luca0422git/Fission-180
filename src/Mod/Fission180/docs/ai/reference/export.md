@@ -98,6 +98,8 @@ Not kept in this file:
   `{"format": "stl", "path": "/home/me/part.stl"}`
 - Sketch1 as a DXF for a laser cutter:
   `{"format": "dxf", "path": "/home/me/outline.dxf", "sketch": "Sketch1"}`
+- a flat plate for a laser cutter: its top face:
+  `{"format": "dxf", "path": "/home/me/plate.dxf", "face": {"normal": [0, 0, 1], "count": 1}}`
 
 ## See also
 

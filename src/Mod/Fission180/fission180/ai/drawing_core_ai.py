@@ -208,6 +208,49 @@ def dimension_place(dim_type, infos, extent, scale, taken=()):
     return tuple(place)
 
 
+def dimension_spots(dim_type, infos, extent, scale, first):
+    """Where a dimension's text may go when its first place (`first`, a local point) is taken:
+    the same line further out, then the other side; round ones all round their circle."""
+    hw, hh = extent
+    gap, step = GAP / (scale or 1.0), STACK / (scale or 1.0)
+    spots = [tuple(first)]
+    if dim_type in ("DistanceX", "DistanceY"):
+        axis = 1 if dim_type == "DistanceX" else 0
+        half = hh if axis else hw
+        out = _sign(first[axis])
+        for side in (out, -out):
+            for n in range(6):
+                spot = list(first)
+                spot[axis] = side * (half + gap + n * step)
+                spots.append(tuple(spot))
+    elif dim_type in ("Diameter", "Radius"):
+        info = infos[0]
+        cx, cy = info.get("center", (0.0, 0.0))
+        r = float(info.get("radius", 0.0))
+        way = math.atan2(first[1] - cy, first[0] - cx)
+        for far in (1.0, 1.8, 2.8, 4.0):
+            for turn in (0, 20, -20, 40, -40, 65, -65, 90, -90, 120, -120, 150, -150, 180):
+                a = way + math.radians(turn)
+                spots.append((cx + math.cos(a) * (r + gap * far), cy + math.sin(a) * (r + gap * far)))
+    else:
+        for far in (1.3, 1.6, 2.0, -1.0, -1.3):
+            spots.append((first[0] * far, first[1] * far))
+    return spots
+
+
+def symbol_spots(start, first):
+    """Where a symbol or a note may go when its first place is taken: round its edge point,
+    nearest to that first place, then further out."""
+    reach = math.hypot(first[0] - start[0], first[1] - start[1]) or GAP
+    way = math.atan2(first[1] - start[1], first[0] - start[0])
+    spots = [tuple(first)]
+    for far in (1.0, 1.5, 2.1, 3.0):
+        for turn in (0, 25, -25, 50, -50, 75, -75, 105, -105, 135, -135, 165, -165):
+            a = way + math.radians(turn)
+            spots.append((start[0] + math.cos(a) * reach * far, start[1] + math.sin(a) * reach * far))
+    return spots
+
+
 def baseline_start(points, targets):
     """Which end of a base dimension Baseline measures from: the one farther from the new
     points (so each new dimension spans the old one); Chain goes on from the nearer one.
