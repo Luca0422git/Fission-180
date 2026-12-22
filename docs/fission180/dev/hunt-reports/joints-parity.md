@@ -5,8 +5,8 @@ Branch `parity/joints`. List: G-05, G-89, G-17, G-39, G-40, G-29. The spec with 
 
 ## Next
 
-Everything on the list is built. In work: the wide run of the window scenarios that touch joints and
-components (see "Tests run").
+Everything on the list is built and pushed; nothing is half done. Possible next step: contact that pushes
+the other part along (see "Not done").
 
 ## Built
 
@@ -60,7 +60,19 @@ components (see "Tests run").
 
 ## Tests run
 
-(being filled)
+On FreeCAD 1.1.4, `origin/develop` merged (nothing new had come in):
+
+- Unit: `Ran 7057 tests in 2791.781s`, `FAILED (failures=6, errors=1, skipped=24)`: all seven are the
+  generated files that are not committed (`test_ai_docs_contract` six, `test_parity`'s committed checklist).
+  In a copy with `parity.py`, then `make_ai_docs.py` run, those two files: `Ran 59 tests`, `OK`.
+- `mechanism_check`: `mechanism done 97`, `joints_reach_check`: `joints reach done 24`,
+  `assembly_hunt_check`: `assembly hunt done 74`, none BAD.
+- Window scenarios: 215 different ones that touch joints, components, sketches on faces or replays, all PASS
+  (among them `tangent_cam` 65 checks, `joints_chain_lock` 43, `position_question` 23, `book_joints_study` 64,
+  `joints2_drag` 80, `replay_14_strandbeest`, `replay_15_gear_train`, `replay_16_robotic_hand`, `vex_robot`).
+  Not run: the other scenarios (drawings, simulation, VR, most sketch ones).
+- `check_waits`: 0 fixed waits.
+- `--only headless`: HEADLESS
 
 ## Change list
 
