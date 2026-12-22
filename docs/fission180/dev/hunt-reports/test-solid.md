@@ -131,7 +131,25 @@ fails there. No check of its own: 10, 11 (no Undo case was made to show the stal
 
 ## Tests run
 
-Second round, on `develop` 09528dd1f5 plus this branch:
+After the merge of `develop` 199be0cfec (what this branch touches, not everything):
+
+```
+[Fission 180] golden: all passed (2 expected failures)
+[Fission 180] headless summary: 1216 calls, 0 failed, 239 tools called, 0 missing
+[Fission 180] docs summary: 282 items, 0 failed, 2157 calls
+[Fission 180] agent summary: 212 checks, 0 failed
+[Fission 180] check_waits: fixed waits 0 (allowed 0)
+```
+
+- Merged by hand: the live value box is `develop`'s version (the one of this branch is gone); exact measuring has both the
+  second direction of the loft work and the oval solids of this branch (`loft_surface_parity_check` and
+  `solid_open_lists_check` both pass).
+- Unit: 40 files, not the whole suite: 39 pass (`test_edge_kinds`, `test_thread_faces` too). `test_ai_docs_contract`
+  fails: generated pages, to be made again.
+- 53 GUI scenarios: 51 pass (`book_cam_orientation` too). Red: `surface2_extrude`, `surface3_offset_patch`, in the same
+  way on plain `develop` 199be0cfec: they ask that no dialog opens in an empty design, and one does.
+
+Before that merge, on `develop` 09528dd1f5 plus this branch:
 
 ```
 [Fission 180] golden summary: {'pass': 726, 'xfail': 2}
