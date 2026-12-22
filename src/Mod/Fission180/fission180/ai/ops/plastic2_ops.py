@@ -238,7 +238,10 @@ def op_sf_lip(self, step):
             source, names, dict(step.get("options", {})), mate=mate, name=step["id"]
         )
     except plastic_lip.LipError as exc:
-        raise BuildError("sf_lip %r: %s" % (step["id"], exc))
+        why = str(exc)
+        if "outer or the inner outline" in why:
+            why += ' rim: "inner" or "outer" instead of edges does it.'
+        raise BuildError("sf_lip %r: %s" % (step["id"], why))
     self.objects[step["id"]] = feature
     self.ops[step["id"]] = "sf_lip"
     _stay(self, step, feature, was)

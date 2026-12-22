@@ -65,6 +65,11 @@ def active_page():
     return page_of_window(sub)
 
 
+def _is_hidden_copy(doc):
+    """True for a copy derive._Copy opened hidden (derive_core.copy_name)."""
+    return os.path.basename(doc.FileName or "").startswith(".fission180-")
+
+
 def page_of_window(sub):
     """The drawing shown in an MDI sub-window (TechDraw names the tab after the page)."""
     try:
@@ -78,6 +83,10 @@ def page_of_window(sub):
     docs = [App.ActiveDocument] if App.ActiveDocument is not None else []
     docs += [d for d in App.listDocuments().values() if d not in docs]
     for doc in docs:
+        # (a hidden copy being read holds the same drawing, but has no tab: taken for the page
+        # in front, it ended the dialog open on the real one)
+        if _is_hidden_copy(doc):
+            continue
         for page in drawing.all_pages(doc):
             if page.Label == title:
                 return page
@@ -1004,6 +1013,13 @@ def default_double_click(page, point):
     except Exception as exc:
         warn("revision table: %s" % exc)
     try:
+        from . import drawing_configtable_ui
+
+        if drawing_configtable_ui.edit_at(page, point):
+            return True
+    except Exception as exc:
+        warn("configuration table: %s" % exc)
+    try:
         from . import drawing_breakout_ui
 
         if drawing_breakout_ui.edit_at(page, point):
@@ -1841,7 +1857,7 @@ class BaseViewPanel(DrawingPanel):
         # Fusion's Representation: the design as it is (Model) or one of its animation
         # storyboards, shown at its end: an exploded view
         boards = drawing_exploded.storyboards(page.Document)
-        shown = drawing_exploded.storyboard_of(view)
+        shown = drawing_exploded.shown_name(view)
         if shown and shown not in boards:
             boards = boards + [shown]  # (its storyboard cannot be read now: it stays)
         self.representation = _combo([drawing_exploded.MODEL] + boards, shown or None)
@@ -1858,7 +1874,14 @@ class BaseViewPanel(DrawingPanel):
         self.configuration = _configuration_combo(page.Document, "" if not self.editing else chosen)
         if self.configuration.count() > 1:
             self.layout.addRow("Configuration", self.configuration)
+        # Fusion's Switch Configuration > Scope: this view (with the ones projected from it) or
+        # every view of the drawing
+        self.scope = _combo(["View Set", "Drawing"])
+        self.scope.setObjectName("Fission180DrawingConfigurationScope")
+        if self.configuration.count() > 1 and self.editing:
+            self.layout.addRow("Scope", self.scope)
         self.configuration.currentIndexChanged.connect(lambda *_: self._configuration())
+        self.scope.currentIndexChanged.connect(lambda *_: self._configuration())
         self.layout.addRow("Orientation", self.orientation)
         self.layout.addRow("Style", self.style)
         self.layout.addRow("Scale", self.scale)
@@ -1919,9 +1942,11 @@ class BaseViewPanel(DrawingPanel):
         from . import drawing_configuration
 
         try:
-            changed = drawing_configuration.set_configuration(
-                self.view, self.configuration.currentData()
-            )
+            chosen = self.configuration.currentData()
+            if self.scope.currentText() == "Drawing":
+                changed = bool(drawing_configuration.set_for_drawing(self.page, chosen))
+            else:
+                changed = drawing_configuration.set_configuration(self.view, chosen)
         except drawing.DrawingError as exc:
             self.message.setText(str(exc))
             return

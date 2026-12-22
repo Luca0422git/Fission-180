@@ -39,6 +39,8 @@ SELECTOR_KEYS = (
     "on_faces",
     "not_on_faces",
     "at",
+    "loop",
+    "near",
     "all",
     "count",
     "any_of",
@@ -64,6 +66,10 @@ SELECTOR_HELP = "\n".join(
         "of them: keeps the elements whose centre lies at the extreme (or at that coordinate)"
         " along the axis, among those the filters above kept; a list applies each condition "
         "in turn.",
+        '  loop: "outer" or "inner" (edges, with on_faces): only the outside outline of those '
+        "faces, or only the edges round the openings in them (a box's inner rim).",
+        "  near: [x, y, z]: the one nearest to this point, among those the filters above kept "
+        "(with count: that many).",
         "  all: true: every edge or face (combine with nothing else except count).",
         "  count: a whole number: the pick must contain exactly this many, or the tool fails "
         "instead of changing the wrong geometry. Always give it.",
@@ -128,7 +134,8 @@ MORE_GEOMETRY_HELP = (
 PICK_HELP = (
     'A pick is one of {"plane": "XY"|"XZ"|"YZ"}, {"axis": "X"|"Y"|"Z"}, {"origin": true}, '
     '{"face": face selector}, {"edge": edge selector}, {"vertex": [x, y, z]} (a corner of the '
-    'part) or {"construct": id} (a construction plane, axis or point made earlier). Face and '
+    'part), {"construct": id} (a construction plane, axis or point made earlier) or {"sketch": '
+    'id, "at": [x, y]} (the sketch curve or point there; at not needed for its one curve). Face and '
     "edge selectors must pick exactly one element of the current body."
 )
 
@@ -346,6 +353,8 @@ def _selector_properties():
         "at": {
             "description": '{"axis": "x"|"y"|"z", "value": "max"|"min"|number} or a list ' "of them"
         },
+        "loop": {"type": "string", "enum": ["outer", "inner"]},
+        "near": dict(numbers(3), description="[x, y, z]: the nearest to this point"),
         "all": {"type": "boolean"},
         "count": {"type": "integer", "minimum": 1},
         "any_of": {"type": "array", "items": {"type": "object"}, "minItems": 1},
@@ -360,7 +369,8 @@ def _selector_properties():
 FULL_SELECTOR_SUMMARY = (
     "A selector picks faces or edges by their geometry, never by names like \"Edge7\": type, "
     "normal [x, y, z], parallel [x, y, z], along [x, y, z], radius, on_faces / not_on_faces "
-    '(a face selector), at {"axis": "x"|"y"|"z", "value": "max"|"min"|mm} (or a list), all, '
+    '(a face selector), at {"axis": "x"|"y"|"z", "value": "max"|"min"|mm} (or a list), '
+    "loop outer | inner (with on_faces), near [x, y, z] (the nearest one), all, "
     "any_of [selectors], count (always give it: the tool refuses a different number). Example: "
     'the 4 top edges of a box {"type": "line", "at": {"axis": "z", "value": "max"}, "count": '
     '4}. The full rules: the server\'s instructions (Selectors) or get_help topic selectors.'
@@ -394,6 +404,8 @@ def pick(description="what is picked"):
             "edge": {"type": "object"},
             "vertex": numbers(3),
             "construct": {"type": "string"},
+            "sketch": {"type": "string"},
+            "at": numbers(2),
         },
         "additionalProperties": False,
     }
@@ -570,6 +582,13 @@ def check_selector(spec, path, element, problems):
             if element != "edges":
                 problems.append("%s.%s only applies to edges" % (path, key))
             check_selector(spec[key], "%s.%s" % (path, key), "faces", problems)
+    if "loop" in spec:
+        if spec["loop"] not in ("outer", "inner"):
+            problems.append("%s.loop must be outer or inner" % path)
+        elif element != "edges" or "on_faces" not in spec:
+            problems.append("%s.loop goes with on_faces (the face whose outline it is)" % path)
+    if "near" in spec and not are_numbers(spec["near"], 3):
+        problems.append("%s.near must be [x, y, z]" % path)
     if "at" in spec:
         check_at(spec["at"], path, problems)
 
@@ -587,7 +606,7 @@ def check_at(value, path, problems):
             problems.append("%s.value must be max, min or a number" % where)
 
 
-PICK_KINDS = ("plane", "axis", "origin", "face", "edge", "vertex", "construct")
+PICK_KINDS = ("plane", "axis", "origin", "face", "edge", "vertex", "construct", "sketch")
 
 
 def check_pick(spec, path, problems, kinds=PICK_KINDS):
@@ -596,7 +615,7 @@ def check_pick(spec, path, problems, kinds=PICK_KINDS):
         problems.append("%s must be a pick object (%s)" % (path, ", ".join(kinds)))
         return
     found = [k for k in kinds if k in spec]
-    extra = [k for k in spec if k not in kinds]
+    extra = [k for k in spec if k not in kinds and not (k == "at" and "sketch" in found)]
     if len(found) != 1 or extra:
         problems.append("%s must have exactly one of %s" % (path, ", ".join(kinds)))
         return
@@ -618,6 +637,8 @@ def check_pick(spec, path, problems, kinds=PICK_KINDS):
         problems.append("%s.vertex must be [x, y, z]" % path)
     elif kind == "construct" and not isinstance(value, str):
         problems.append("%s.construct must be the id of a construction step" % path)
+    elif kind == "sketch" and not isinstance(value, str):
+        problems.append("%s.sketch must be the id of a sketch" % path)
 
 
 def check_body_pick(spec, path, problems):

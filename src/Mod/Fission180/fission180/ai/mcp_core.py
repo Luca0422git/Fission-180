@@ -384,16 +384,16 @@ def _call(request_id, params, call_tool, log):
         if wrapped:  # (the call is right, what it asks for is not: the model can correct it)
             return _result(request_id, tool_result(core_set.unknown(name), is_error=True))
         return error_response(request_id, INVALID_PARAMS, "Unknown tool: %s" % name)
-    problems = tools_core.validate(name, args)
+    read, problems = catalog.spellings.check(name, args, tools_core.validate)  # ("Top" is XY)
     if problems:
         text = "The %s arguments are not right: %s." % (name, "; ".join(problems))
         text += wire.rules_text(entry, problems) + _rules_hint(name)
         return _result(request_id, tool_result(text, is_error=True))
     if name in docs_core.TOOLS:  # the documentation is read here: works with Fission 180 closed
-        text, is_error = docs_core.tool_answer(name, args)
+        text, is_error = docs_core.tool_answer(name, read)
         return _result(request_id, tool_result(text, is_error=is_error))
     if name == "ask_person":  # (wave 8: the AI app's own form, asked from here)
-        text, is_error = ask_person(args, request_id)
+        text, is_error = ask_person(read, request_id)
         return _result(request_id, tool_result(text, is_error=is_error))
     try:
         answer = call_tool(name, args)

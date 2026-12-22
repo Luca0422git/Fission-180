@@ -51,7 +51,7 @@ The answer:
 "bodies":[{"id":"Body","label":"Body1","volume_mm3":24000,"area_mm2":6800,"bbox_mm":[0,0,0,60,40,10],"solids":1,"faces":6,"tip":"Extrude1","material":"Steel (default)","mass_g":189.6}],
 "workspace":null,
 "history_marker":2,
-"timeline":[{"id":"Sketch1","label":"Sketch1","type":"Sketcher::SketchObject","name":"Sketch 1"},{"id":"Extrude1","label":"Extrude1","type":"PartDesign::Pad","name":"Extrude 1"}],
+"timeline":[{"id":"Sketch1","type":"SketchObject","name":"Sketch 1","what":"1 closed area"},{"id":"Extrude1","type":"Pad","name":"Extrude 1","what":"10 mm"}],
 "parameters":[],
 "sketches":[{"id":"Sketch1","label":"Sketch1","closed_areas":1}]}
 ```

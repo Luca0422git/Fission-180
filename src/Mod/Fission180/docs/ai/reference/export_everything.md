@@ -58,7 +58,7 @@ Exported 5 files to /home/me/fission180/plate-export (3mf, obj, readme, step, st
 "stl":["the timeline (2 steps): the file holds the finished shapes only","1 sketch"],
 "3mf":["the timeline (2 steps): the file holds the finished shapes only","1 sketch"],
 "obj":["the timeline (2 steps): the file holds the finished shapes only","1 sketch"]},
-"seconds":0.1}
+"seconds":0.2}
 ```
 
 ## More argument examples

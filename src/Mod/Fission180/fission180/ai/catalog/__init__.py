@@ -26,7 +26,7 @@ imports it).
 import copy
 
 from .. import approach_core
-from . import kit, registry
+from . import kit, registry, spellings  # noqa: F401  (spellings: arguments as they are meant)
 from . import core_tools  # noqa: F401  (the first sixteen first: tools/list keeps their order)
 
 # wave 8, ai-behaviour: how an AI decides, asks and shows its work (right after the sixteen:
@@ -60,6 +60,7 @@ from . import design2_tools  # noqa: F401,E402
 from . import mesh_tools  # noqa: F401,E402
 # gap G-66: the CONFIGURE panel (list / edit / export_configurations)
 from . import configuration_tools  # noqa: F401,E402
+from . import batch_tools  # noqa: F401,E402  (run_steps: several calls in one)
 from .kit import (  # noqa: F401  (the shared texts, re-exported)
     BODY_PICK_HELP,
     CURVES_HELP,
@@ -492,7 +493,8 @@ APPROACH_HELP = (
     "shows them as a form where the AI app can; otherwise ask in your reply), and wait. Never "
     "ask what you can measure or read (sizes, units, what the design has: inspect_design, "
     "measure). 3. Before a step that takes minutes (a big study, a big mesh), say how long it "
-    "will take. Then build one step at a time."
+    "will take. Then build: run_steps takes the steps you already know in one call (one undo "
+    "step; it says which one failed)."
 )
 CHEAPEST_HELP = (
     "Pick the cheapest tool that does the job: a mesh becomes a solid with convert_mesh in one "
@@ -655,10 +657,10 @@ ESSENTIAL_LIMIT = 4000
 SHARED_HELP = (
     "What every tool shares. Lengths are mm, angles degrees; a length may also be a text with "
     'its unit ("1 1/2 in") or a parameter\'s name or formula ("width / 2"). Steps, '
-    "sketches, bodies and components go by the ids the answers give (Sketch1, Extrude2); a "
-    "body also by any step in it. A face or edge selector picks by geometry, never by names "
+    "sketches, bodies and components go by the ids the answers give (Sketch1, Extrude2) or "
+    "the name you gave them; a body also by any step in it. A face or edge selector picks by geometry, never by names "
     'like "Edge7": {"type", "normal", "parallel", "along", "radius", "on_faces", '
-    '"at": {"axis": "z", "value": "max"}, "count"}, always with count; query_geometry gives '
+    '"at": {"axis": "z", "value": "max"}, "near": [x, y, z], "count"}, always with count; query_geometry gives '
     "one (ref) for each face or edge. Origin planes: XY (Top, plus is +Z), XZ (Front, plus is "
     "+Y), YZ (Right, plus is +X). Left out: the body is the active one, bodies are all shown "
     "ones, a study, setup, storyboard or drawing is the newest; operation auto is what the "

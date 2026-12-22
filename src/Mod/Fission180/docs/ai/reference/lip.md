@@ -63,7 +63,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Lip (lip). Its id is 'Lip1'. Bodies now: Body1: 2056.92 mm3, 16 x 16 x 11 mm. On Body1: lip 1 wide x 1 high (mm).
+Done: AI: Lip (lip). Its id is 'Lip1'. Bodies now: Body1: 2056.92 mm3, 16 x 16 x 11 mm from (-8, -8, 0). On Body1: lip 1 wide x 1 high (mm).
 ```
 
 ## More argument examples

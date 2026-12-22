@@ -9,7 +9,7 @@ later steps keep their faces and edges (follow.py)."""
 import time
 
 from ... import warn
-from .. import bridge_core, change_notes, executor, reply, value_fit
+from .. import bridge_core, change_notes, executor, reply, step_words, value_fit
 from ..executor import UserError, _broken, json_result, jsonable, summary
 from . import action
 
@@ -277,7 +277,7 @@ def _read(obj, kind):
 
 @action("get_step")
 def get_step(ctx, args):
-    from ... import timeline_ops
+    from ... import joints, timeline_ops
 
     obj = ctx.resolve(args["step"])
     doc = obj.Document
@@ -297,7 +297,12 @@ def get_step(ctx, args):
         info["uses"] = sorted(timeline_ops.uses(obj))
     except Exception:
         pass
-    if kind == "sketch":
+    if joints.is_joint(obj):
+        from .assemble_actions import joint_facts
+
+        info.update(kind="joint", definition=joint_facts(obj))
+        info["note"] = "edit_step changes its limits, offset, angle, flip; drive_joint moves it."
+    elif kind == "sketch":
         info["note"] = "A sketch: read it with get_sketch."
     else:
         try:
@@ -609,11 +614,14 @@ def _redefine_sketch_plane(ctx, sketch, plane):
 
 @action("edit_step")
 def edit_step(ctx, args):
-    from ... import parameters_core
+    from ... import joints, parameters_core
     from .. import formulas
+    from .assemble_actions import edit_joint
 
     obj = ctx.resolve(args["step"])
     doc = obj.Document
+    if joints.is_joint(obj):
+        return edit_joint(ctx, obj, dict(args.get("set") or {}))
     kind = step_kind(obj)
     changes = dict(args.get("set") or {})
     if kind is None:
@@ -641,6 +649,7 @@ def edit_step(ctx, args):
     builder = ctx.builder(doc)
     before = _broken(doc)
     state = _edit_state(doc, obj, kind)
+    name = obj.Name
 
     def work(changes=changes):
         target = obj.Name
@@ -735,9 +744,14 @@ def edit_step(ctx, args):
         raise UserError(
             "Not done (%s): %s%s%s" % (ctx.title, text, "" if text.endswith(".") else ".", extra)
         )
-    words = change_notes.hole_words(obj) if kind == "hole" else ""
-    if kind == "fusion_pattern":
-        words = change_notes.pattern_words(builder.objects.get(obj.Name) or obj)
+    made = builder.objects.get(name)  # (some edits make the step anew: a Shell's)
+    words = ""
+    if made is not None and executor._alive(made):
+        obj = made
+        if made.Name != name:
+            words = " The step was made anew: its id is now %r." % made.Name
+    facts = step_words.words(obj) if executor._alive(obj) else ""
+    words += (" It is now: %s." % facts if facts else "") + change_notes.pattern_words(obj)
     return ctx.done("Done: %s.%s" % (ctx.title, words), doc, before)
 
 

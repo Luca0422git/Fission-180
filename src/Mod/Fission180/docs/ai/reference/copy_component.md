@@ -56,7 +56,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Paste Wheel. Its id is 'Component002' (shown as 'Wheel:2'). Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm.
+Done: AI: Paste Wheel. Its id is 'Component002' (shown as 'Wheel:2'). Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); Body1: 3534.29 mm3, 30 x 30 x 5 mm from (25, -15, 20).
 ```
 
 ## More argument examples

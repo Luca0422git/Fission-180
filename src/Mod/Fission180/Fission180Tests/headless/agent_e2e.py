@@ -457,6 +457,268 @@ def script(agent, out_dir=None):
     return a.results
 
 
+UP = {"normal": "+z", "at": "top", "count": 1}  # (as AI apps write it: read as meant)
+
+
+def bracket_steps(radius=5):
+    return [
+        {"tool": "set_parameter", "args": {"parameters": {"half": "wall / 2", "wall": 6, "long": 80}}},
+        {
+            "tool": "create_sketch",
+            "args": {
+                "plane": "Top",
+                "geometry": [{"rect": [0, 0, "long", 40]}],
+                "name": "Plate outline",
+            },
+        },
+        {"tool": "extrude", "args": {"sketch": "Plate outline", "distance": "wall", "name": "Plate"}},
+        {
+            "tool": "hole",
+            "args": {"face": UP, "at": [40, 20, 6], "diameter": 6, "through": True, "name": "Bolt"},
+        },
+        {"tool": "fillet", "args": {"edges": {"parallel": "z", "count": 4}, "radius": radius}},
+        {"tool": "check_design"},
+        {"tool": "render", "args": {"width": 200, "height": 150}},
+    ]
+
+
+def bracket_volume(length=80.0, wall=6.0, radius=5.0):
+    corners = (4 - math.pi) * radius**2 if radius else 0.0
+    return (length * 40.0 - corners - math.pi * 9.0) * wall
+
+
+def hinge(agent):
+    """A joint with its limits, in one call: they could not be set by an AI at all (2026-12-22)."""
+    a = agent
+    a.call("new_design", {"name": "Hinge"})
+    a.call("set_parameter", {"name": "open", "value": "120 deg"})
+    leaf = {"kind": "box", "length": 40, "width": 20, "height": 4}
+    pin = {"kind": "cylinder", "diameter": 6, "height": 20, "x": 0, "y": -10}
+    for name, args in (("Leaf", leaf), ("Pin", pin)):
+        a.call("primitive", dict(args, operation="new_component", name=name))
+    round_face = {"type": "cylinder", "count": 1}
+    joint = {"type": "revolute", "components": ["Leaf", "Pin"], "limits": [0, 180]}
+    joint["position"] = {"component": "Pin", "face": round_face}
+    text = text_of(a.call("as_built_joint", joint))
+    a.check("a joint is made with its limits", "Limits 0 to 180 degrees" in text, text)
+    text = text_of(a.call("drive_joint", {"joint": "Revolute 1", "angle": 200}))
+    a.check("... and stops at them", "at angle 180 degrees." in text and "slide" not in text, text)
+    change = {"step": "Revolute 1", "set": {"limits": {"angle": {"max": "open"}}}}
+    text = text_of(a.call("edit_step", change))
+    a.check("edit_step changes them", "limits 0 to 120 degrees" in text and "Moved" in text, text)
+    a.call("set_parameter", {"name": "open", "value": "90 deg"})
+    facts = (json_of(a.call("get_step", {"step": "Revolute 1"})) or {}).get("definition") or {}
+    a.check(
+        "... and they follow a parameter",
+        facts.get("limits") == {"angle": {"min": 0, "max": 90}} and facts.get("angle") == 90,
+        facts,
+    )
+    a.call("undo"), a.call("undo")
+    facts = (json_of(a.call("get_step", {"step": "Revolute 1"})) or {}).get("definition") or {}
+    a.check(
+        "undo gives the limits and the place back",
+        facts.get("limits") == {"angle": {"min": 0, "max": 180}} and facts.get("angle") == 180,
+        facts,
+    )
+    # where a moved part stands, in the design's coordinates
+    drill = {"component": "Leaf", "ground": True}
+    a.call("ground", drill)
+    text = text_of(a.call("drive_joint", {"joint": "Revolute 1", "angle": 0}))
+    told = text.partition("Pin: ")[2].partition(";")[0].partition(" from ")[2]
+    rows = {b["label"]: b for b in json_of(a.call("inspect_design"))["bodies"]}
+    low = ", ".join("%.4g" % (round(v, 6) + 0.0) for v in rows["Pin"]["bbox_mm"]["min"])
+    a.check("the answer has the place in the design", told.startswith("(%s)" % low), (text, low))
+    slide = {"step": "Revolute 1", "set": {"limits": {"slide": {"max": 3}}}}
+    text = text_of(a.call("edit_step", slide, expect_error=True))
+    a.check("limits a joint cannot have are refused", "takes no slide limits" in text, text)
+
+
+def screwed(agent):
+    """A screw in its pilot hole is no clash; one without a hole is (2026-12-22)."""
+    a = agent
+    a.call("new_design", {"name": "Screwed"})
+    steps = [
+        {"kind": "box", "length": 40, "width": 40, "height": 20, "name": "Block"},
+        {"face": dict(UP), "at": [10, 10, 20], "diameter": 2.5, "depth": 15},
+        {"face": dict(UP), "at": [10, 30, 20], "diameter": 2.5, "depth": 15},
+        {"standard": "iso4762", "size": "3", "length": 10, "similar": True, "name": "Screw"},
+    ]
+    steps[3]["edge"] = {"type": "circle", "radius": 1.25, "near": [10, 10, 20], "count": 1}
+    tools = ("primitive", "hole", "hole", "insert_hardware")
+    calls = [{"tool": t, "args": s} for t, s in zip(tools, steps)]
+    a.call("run_steps", {"steps": calls})
+    text = text_of(a.call("check_design"))
+    data = json_of(a.call("check_design")) or {}
+    a.check("a screw in its pilot hole is no clash", data.get("ok") is True, data.get("problems"))
+    a.check("... and it is said", "Screw in Block" in str(data.get("notes")), data.get("notes"))
+    screws = [b for b in data.get("bodies") or () if "Screw" in b["label"]]
+    a.check("both holes have their screw", len(screws) == 2, [b["label"] for b in screws])
+    rows = (json_of(a.call("physical_properties")) or {}).get("bodies") or []
+    kinds = {b.get("material") for b in rows if "Screw" in b["label"]}
+    a.check("a screw's copies are of its material", kinds == {"Steel"}, sorted(map(str, kinds)))
+    a.check("... in few words", len(text) < 1300, len(text))
+    clash = {"kind": "box", "x": 30, "y": 30, "length": 30, "width": 30, "height": 30}
+    a.call("primitive", dict(clash, operation="new_body", name="Clash"))
+    data = json_of(a.call("check_design")) or {}
+    a.check(
+        "a real clash still is one",
+        len(data.get("problems") or ()) == 1 and "Clash" in data["problems"][0],
+        data.get("problems"),
+    )
+
+
+def picks_and_places(agent):
+    """A sketch's curve as a construction pick; a step made anew tells its new id; the tree
+    gives a moved component's body where it stands (2026-12-22)."""
+    a = agent
+    a.call("new_design", {"name": "Picks"})
+    line = {"plane": "XZ", "name": "Rail", "geometry": [{"line": [0, 0, 0, 40]}]}
+    a.call("create_sketch", line)
+    pick = {"preset": "PlaneAlongPath", "refs": [{"sketch": "Rail", "at": [0, 0]}], "fraction": 0.5}
+    a.call("construct_plane", dict(pick, name="Halfway"))
+    a.call("create_sketch", {"plane": "Halfway", "name": "Disc", "geometry": [{"circle": [0, 0, 5]}]})
+    text = text_of(a.call("extrude", {"profile": "Disc", "distance": 2, "name": "Slice"}))
+    a.check("a plane half way along a sketched line", "x 2 mm from (-5, -5, " in text, text)
+    missing = dict(pick, refs=[{"sketch": "Rial", "at": [0, 0]}])
+    text = text_of(a.call("construct_plane", missing, expect_error=True))
+    a.check("a sketch that is not there: the nearest is named", "Rail" in text, text)
+    a.call("new_component", {"label": "Arm"})
+    a.call("primitive", {"kind": "box", "length": 10, "width": 10, "height": 10, "name": "Fist"})
+    a.call("move_copy", {"components": ["Arm"], "dx": 100})
+    rows = [r for r in _rows(json_of(a.call("get_design")) or {}) if r.get("label") == "Fist"]
+    box = (rows or [{}])[0].get("bbox_mm") or [0]
+    a.check("the tree gives a moved part where it stands", abs(box[0] - 100) < 0.01, rows)
+
+
+def _rows(node):
+    """Every row of an answer, however deep."""
+    if isinstance(node, dict):
+        yield node
+        node = list(node.values())
+    if isinstance(node, list):
+        for child in node:
+            yield from _rows(child)
+
+
+def long_run(agent):
+    """More steps than FreeCAD's Undo list keeps without a window: said, not hidden."""
+    a = agent
+    a.call("new_design", {"name": "Long"})
+    box = {"kind": "box", "length": 5, "width": 5, "height": 5, "operation": "new_body"}
+    steps = [{"tool": "primitive", "args": dict(box, x=10 * i, name="B%d" % i)} for i in range(23)]
+    text = text_of(a.call("run_steps", {"steps": steps}))
+    a.check("a run longer than the Undo list says so", "the first 3 changes" in text, text[:300])
+    text = text_of(a.call("undo"))
+    a.check("... and one undo takes what it can", "(20 steps)" in text, text)
+
+
+def plastic_part(agent):
+    """A body made after the plastic rule was given weighs as that plastic (it was Steel)."""
+    a = agent
+    a.call("new_design", {"name": "Plastic"})
+    a.call("plastic_rule", {"rule": "ABS 2 mm"})
+    a.call("primitive", {"kind": "box", "length": 30, "width": 30, "height": 30, "name": "Cube"})
+    later = {"kind": "box", "x": 50, "length": 10, "width": 10, "height": 10, "name": "Later"}
+    a.call("primitive", dict(later, operation="new_body"))
+    rows = (json_of(a.call("physical_properties")) or {}).get("bodies") or [{}]
+    rows = [r for r in rows if "Later" in str(r)] or [{}]  # (made after the rule was given)
+    a.check("a new part has its rule's plastic", "ABS" in str(rows[0].get("material")), rows)
+    top = {"normal": [0, 0, 1], "count": 1}
+    a.call("shell", {"faces": top, "thickness": 2, "name": "Hollow"})
+    rim = {"on_faces": {"normal": [0, 0, 1], "at": {"axis": "z", "value": "max"}, "count": 1}}
+    lip = {"of": "Hollow", "edges": rim, "lip_width": 1, "lip_height": 1.5}
+    text = text_of(a.call("lip", lip, expect_error=True))
+    a.check("two outlines: the refusal says how to pick one", 'rim: "inner"' in text, text)
+    a.call("lip", dict(lip, kind="lip", edges=dict(rim, loop="inner")))
+    # a name taken a second time is told at once, not at the first call that uses it
+    ring = {"plane": "XY", "geometry": [{"circle": [60, 0, 5]}], "name": "Ring"}
+    a.call("create_sketch", ring)
+    text = text_of(a.call("create_sketch", ring))
+    a.check("a name given twice is told", "is called 'Ring' too" in text, text)
+
+
+def one_call(agent):
+    """A part in one call (run_steps), in the words an AI app uses, and what an AI needs to get
+    the next call right: one Undo, a refusal that says which step and what there is (2026-12-22:
+    a plain bracket took 24 calls)."""
+    a = agent
+    a.call("new_design", {"name": "OneCall"})
+    r = a.call("run_steps", {"name": "Bracket", "steps": bracket_steps()})
+    text = text_of(r)
+    a.check("run_steps: every step has its line", "\n5. Fillet1 = " in text, text[:600])
+    a.check("... the hole says what it is", "1 hole, 6 mm across, through" in text, text[:600])
+    a.check("... the bodies are told once", text.count("Bodies now: ") == 1, text[:600])
+    pictures = [c for c in r.get("content", []) if c["type"] == "image"]
+    a.check("... and its picture comes with it", len(pictures) == 1, len(pictures))
+    a.volume_is("the bracket is right", bracket_volume())
+    text = text_of(a.call("undo"))
+    a.check("one undo takes the whole call back", "No solid body yet" in text, text)
+    left = (json_of(a.call("get_timeline")) or {}).get("steps")
+    a.check("... and nothing of it is left", left == [], left)
+    a.call("redo")
+    a.volume_is("one redo brings it back", bracket_volume())
+    # several parameters at once, one Undo
+    a.call("set_parameter", {"parameters": {"long": 100, "wall": "half * 2 + 2", "half": 3}})
+    a.volume_is("three parameters in one call", bracket_volume(100.0, 8.0))
+    a.call("undo")
+    a.volume_is("... are one Undo step", bracket_volume())
+    # the names given work as ids, whatever their capitals
+    a.call("suppress_step", {"step": "bolt"})
+    a.volume_is("a step found by the name it was given", bracket_volume() + math.pi * 9.0 * 6.0)
+    a.call("suppress_step", {"step": "Bolt", "suppress": False})
+    # a step that fails: which one, what stands, one undo
+    pin = [
+        {"tool": "create_sketch", "args": {"plane": "XY", "geometry": [{"circle": [130, 0, 5]}]}},
+        {
+            "tool": "extrude",
+            "args": {"profile": "$1", "distance": 10, "operation": "new_body", "name": "Pin"},
+        },
+        {"tool": "fillet", "args": {"edges": {"near": [130, 0, 10]}, "radius": 50}},
+        {"tool": "render"},
+    ]
+    text = text_of(a.call("run_steps", {"steps": pin}, expect_error=True))
+    a.check("the step that failed is named", "Stopped at step 3 of 4 (fillet)" in text, text)
+    a.check("... with the value that fits", "Largest radius that fits here" in text, text)
+    a.check("... and what to give again", "give only steps 3 to 4 again" in text, text)
+    a.check("... the steps before it stand", "Pin: 785.398 mm3" in text, text)
+    a.call("undo")
+    text = text_of(a.call("run_steps", {"steps": pin, "on_error": "undo"}, expect_error=True))
+    a.check("on_error undo leaves nothing", "Everything was taken back" in text, text)
+    a.check("... no pin", "Pin" not in text.partition("taken back")[2], text)
+    pin[1]["args"]["wibble"] = 1
+    text = text_of(a.call("run_steps", {"steps": pin}, expect_error=True))
+    a.check("wrong arguments are found before anything runs", "step 2 (extrude)" in text, text)
+    a.volume_is("the bracket stands as it was", bracket_volume())
+    # nothing is taken for something else without a word: a point off the face, a name twice
+    beside = {"face": dict(UP), "at": [220, 20, 6], "diameter": 6, "through_all": True}
+    text = text_of(a.call("hole", beside, expect_error=True))
+    a.check("a hole beside the part is refused", "is not on that face" in text, text)
+    twin = {"plane": "XY", "geometry": [{"rect": [200, 0, 240, 40]}], "name": "Plate outline"}
+    a.call("create_sketch", twin)
+    text = text_of(
+        a.call("extrude", {"profile": "Plate outline", "distance": 5}, expect_error=True)
+    )
+    a.check("a name two sketches have gets both ids", "Sketch1" in text and "Sketch2" in text, text)
+    a.call("undo")
+    # picking: the openings' edges, the nearest one, and refusals that say what there is
+    a.call(
+        "fillet",
+        {"edges": {"on_faces": dict(UP), "loop": "inner", "count": 1}, "radius": 0.5},
+    )
+    text = text_of(a.call("undo"))
+    r = a.call("chamfer", {"edges": {"near": [0, 20, 6], "type": "line"}, "size": 1})
+    a.check("the edge nearest a point", "1 edge" in text_of(r), text_of(r))
+    a.call("undo")
+    r = a.call("fillet", {"edges": {"type": "circle", "radius": 4}, "radius": 1}, expect_error=True)
+    a.check("a count left out is no trap", r.get("isError"), text_of(r))
+    edges = {"parallel": [0, 0, 1], "at": {"axis": "x", "value": 41}, "count": 2}
+    text = text_of(a.call("fillet", {"edges": edges, "radius": 1}, expect_error=True))
+    a.check("the filter that left nothing is named", "centre at x = 41 (theirs:" in text, text)
+    text = text_of(a.call("edit_step", {"step": "Bolts", "diameter": 5}, expect_error=True))
+    a.check("a wrong name gets the near ones", "Hole1 (Bolt)" in text, text)
+    return a.results
+
+
 def command_line(agent, path, out_dir):
     """The saved part checked and drawn from the command line (fission180-cli check / render)."""
     cli = os.path.join(REPO, "tools", "fission180", "fission180-cli")
@@ -494,6 +756,20 @@ def command_line(agent, path, out_dir):
         "fission180-cli convert over an existing file says to add --force",
         done.returncode == 1 and "add --force" in out and "--allow-overwrite" not in out,
         (done.returncode, out[:300]),
+    )
+    # an existing design opened and edited by a Fission 180 that has built nothing yet: the
+    # steps were half loaded then, and stayed so (2026-12-22)
+    edit = 'edit_step {"step": "Extrude1", "set": {"distance": 7}}'
+    done = subprocess.run(
+        [cli, "run", path, "--tool", edit, "--tool", "get_timeline"],
+        capture_output=True,
+        timeout=TIMEOUT,
+    )
+    out = done.stdout.decode("utf-8", "replace")
+    agent.check(
+        "an edit is the first thing done to an opened design",
+        done.returncode == 0 and "Edit" in out,
+        (done.returncode, out[:300], done.stderr.decode()[-300:]),
     )
     done = subprocess.run(
         [cli, "run", "--tool", "extrude {bad json"], capture_output=True, timeout=TIMEOUT
@@ -568,6 +844,12 @@ def run_over_mcp(command, out_dir=None):
             str(docs)[:200],
         )
         script(agent, out_dir)
+        one_call(agent)
+        hinge(agent)
+        screwed(agent)
+        picks_and_places(agent)
+        plastic_part(agent)
+        long_run(agent)
         if agent.ids.get("file"):
             client.close()
             command_line(agent, agent.ids["file"], out_dir)

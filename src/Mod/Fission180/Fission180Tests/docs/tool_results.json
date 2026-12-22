@@ -36,7 +36,7 @@
   "args": {},
   "note": "the plate as JSON",
   "answer": {
-   "text": "{\"design\":\"Example\",\n\"id\":\"Example\",\n\"file\":null,\n\"units\":\"mm\",\n\"design_units\":\"mm\",\n\"active_body\":\"Body\",\n\"bodies\":[{\"id\":\"Body\",\"label\":\"Body1\",\"volume_mm3\":24000,\"area_mm2\":6800,\"bbox_mm\":[0,0,0,60,40,10],\"solids\":1,\"faces\":6,\"tip\":\"Extrude1\",\"material\":\"Steel (default)\",\"mass_g\":189.6}],\n\"workspace\":null,\n\"history_marker\":2,\n\"timeline\":[{\"id\":\"Sketch1\",\"label\":\"Sketch1\",\"type\":\"Sketcher::SketchObject\",\"name\":\"Sketch 1\"},{\"id\":\"Extrude1\",\"label\":\"Extrude1\",\"type\":\"PartDesign::Pad\",\"name\":\"Extrude 1\"}],\n\"parameters\":[],\n\"sketches\":[{\"id\":\"Sketch1\",\"label\":\"Sketch1\",\"closed_areas\":1}]}",
+   "text": "{\"design\":\"Example\",\n\"id\":\"Example\",\n\"file\":null,\n\"units\":\"mm\",\n\"design_units\":\"mm\",\n\"active_body\":\"Body\",\n\"bodies\":[{\"id\":\"Body\",\"label\":\"Body1\",\"volume_mm3\":24000,\"area_mm2\":6800,\"bbox_mm\":[0,0,0,60,40,10],\"solids\":1,\"faces\":6,\"tip\":\"Extrude1\",\"material\":\"Steel (default)\",\"mass_g\":189.6}],\n\"workspace\":null,\n\"history_marker\":2,\n\"timeline\":[{\"id\":\"Sketch1\",\"type\":\"SketchObject\",\"name\":\"Sketch 1\",\"what\":\"1 closed area\"},{\"id\":\"Extrude1\",\"type\":\"Pad\",\"name\":\"Extrude 1\",\"what\":\"10 mm\"}],\n\"parameters\":[],\n\"sketches\":[{\"id\":\"Sketch1\",\"label\":\"Sketch1\",\"closed_areas\":1}]}",
    "is_error": false
   }
  },
@@ -894,7 +894,7 @@
   },
   "note": "a 60 x 40 rectangle on XY whose dimensions are named base.width / base.height",
   "answer": {
-   "text": "Done: AI: Sketch on XY. Its id is 'Sketch1'. No solid body yet.",
+   "text": "Done: AI: Sketch on XY. Its id is 'Sketch1': 1 closed area. No solid body yet.",
    "is_error": false
   }
  },
@@ -957,7 +957,7 @@
   },
   "note": "a circle on the plate's top face",
   "answer": {
-   "text": "Done: AI: Sketch on face. Its id is 'Sketch2'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Sketch on face. Its id is 'Sketch2': 1 closed area. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -995,7 +995,7 @@
   },
   "note": "an open path: a line up and a quarter arc (a sweep path)",
   "answer": {
-   "text": "Done: AI: Sketch of curves on XZ. Its id is 'Sketch1'. No solid body yet.",
+   "text": "Done: AI: Sketch of curves on XZ. Its id is 'Sketch1': no closed area, not fully constrained. No solid body yet.",
    "is_error": false
   }
  },
@@ -1222,7 +1222,7 @@
   },
   "note": "make the plate 80 mm wide (the extrude follows)",
   "answer": {
-   "text": "Done: base.width = 80.00 mm. Bodies now: Body1: 32000 mm3, 80 x 40 x 10 mm.",
+   "text": "Done: base.width = 80.00 mm. Bodies now: Body1: 32000 mm3, 80 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -1436,7 +1436,7 @@
   },
   "note": "a 10 mm plate",
   "answer": {
-   "text": "Done: AI: Extrude 10 mm. Its id is 'Extrude1'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Extrude 10 mm. Its id is 'Extrude1'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -1492,7 +1492,7 @@
   },
   "note": "pull the top face up 5 mm with a 10 degree taper",
   "answer": {
-   "text": "Done: AI: Extrude 5 mm. Its id is 'Extrude2'. Bodies now: Body1: 36446 mm3, 61.76 x 41.76 x 15 mm.",
+   "text": "Done: AI: Extrude 5 mm. Its id is 'Extrude2'. Bodies now: Body1: 36446 mm3, 61.76 x 41.76 x 15 mm from (-0.8816, -0.8816, 0).",
    "is_error": false
   }
  },
@@ -1528,7 +1528,7 @@
   },
   "note": "a full turn about Z: a ring",
   "answer": {
-   "text": "Done: AI: Revolve 360 degrees. Its id is 'Revolve1'. Bodies now: Body1: 9424.78 mm3, 40 x 40 x 10 mm.",
+   "text": "Done: AI: Revolve 360 degrees. Its id is 'Revolve1'. Bodies now: Body1: 9424.78 mm3, 40 x 40 x 10 mm from (-20, -20, 0).",
    "is_error": false
   }
  },
@@ -1589,7 +1589,7 @@
   },
   "note": "a single 6 mm hole, 8 mm deep, on the top face",
   "answer": {
-   "text": "Done: AI: Hole 6 mm. Its id is 'Hole1'. Bodies now: Body1: 23773.8 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Hole 6 mm. Its id is 'Hole1': 1 hole, 6 mm across, 8 deep. Bodies now: Body1: 23773.8 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -1654,7 +1654,7 @@
   },
   "note": "a counterbored hole for an M5 socket head screw",
   "answer": {
-   "text": "Done: AI: Hole 5.5 mm. Its id is 'Hole1'. Bodies now: Body1: 23461.1 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Hole 5.5 mm. Its id is 'Hole1': 1 hole, 5.5 mm across, through, head 10 mm wide and 5.5 deep. Bodies now: Body1: 23461.1 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -1726,7 +1726,7 @@
   },
   "note": "three bosses 20 mm apart",
   "answer": {
-   "text": "Done: AI: Rectangular pattern x3. Its id is 'Pattern1'. Bodies now: Body1: 25178.1 mm3, 60 x 40 x 15 mm. The pattern: 3 in a row, 20 mm apart (40 mm from first to last).",
+   "text": "Done: AI: Rectangular pattern x3. Its id is 'Pattern1'. Bodies now: Body1: 25178.1 mm3, 60 x 40 x 15 mm from (0, 0, 0). The pattern: 3 in a row, 20 mm apart (40 mm from first to last).",
    "is_error": false
   }
  },
@@ -1798,7 +1798,7 @@
   },
   "note": "three bosses spread over 40 mm",
   "answer": {
-   "text": "Done: AI: Rectangular pattern. Its id is 'Pattern1'. Bodies now: Body1: 25178.1 mm3, 60 x 40 x 15 mm. The pattern: 3 in a row, 20 mm apart (40 mm from first to last).",
+   "text": "Done: AI: Rectangular pattern. Its id is 'Pattern1'. Bodies now: Body1: 25178.1 mm3, 60 x 40 x 15 mm from (0, 0, 0). The pattern: 3 in a row, 20 mm apart (40 mm from first to last).",
    "is_error": false
   }
  },
@@ -1868,7 +1868,7 @@
   },
   "note": "four bosses around the Z axis",
   "answer": {
-   "text": "Done: AI: Circular pattern. Its id is 'Pattern1'. Bodies now: Body1: 25570.8 mm3, 85 x 65 x 15 mm.",
+   "text": "Done: AI: Circular pattern. Its id is 'Pattern1'. Bodies now: Body1: 25570.8 mm3, 85 x 65 x 15 mm from (-25, -25, 0).",
    "is_error": false
   }
  },
@@ -1959,7 +1959,7 @@
   },
   "note": "three bosses along a line, 20 mm apart",
   "answer": {
-   "text": "Done: AI: Pattern on path. Its id is 'Pattern1'. Bodies now: Body1: 25178.1 mm3, 60 x 40 x 15 mm.",
+   "text": "Done: AI: Pattern on path. Its id is 'Pattern1'. Bodies now: Body1: 25178.1 mm3, 60 x 40 x 15 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -2028,7 +2028,7 @@
   },
   "note": "mirror the boss about the XZ plane (y = 0: the copy lands outside the plate)",
   "answer": {
-   "text": "Done: AI: Mirror. Its id is 'Mirror1'. Bodies now: Body1: 24785.4 mm3, 60 x 65 x 15 mm.",
+   "text": "Done: AI: Mirror. Its id is 'Mirror1'. Bodies now: Body1: 24785.4 mm3, 60 x 65 x 15 mm from (0, -25, 0).",
    "is_error": false
   }
  },
@@ -2088,7 +2088,7 @@
   },
   "note": "a circle swept along a line and an arc",
   "answer": {
-   "text": "Done: AI: Sweep. Its id is 'Sweep1'. Bodies now: Body1: 2019.24 mm3, 23 x 6 x 63 mm.",
+   "text": "Done: AI: Sweep. Its id is 'Sweep1'. Bodies now: Body1: 2019.24 mm3, 23 x 6 x 63 mm from (-3, -3, 0).",
    "is_error": false
   }
  },
@@ -2146,7 +2146,7 @@
   },
   "note": "from a square to a circle 25 mm higher",
   "answer": {
-   "text": "Done: AI: Loft. Its id is 'Loft1'. Bodies now: Body1: 14619.6 mm3, 30 x 30 x 25 mm.",
+   "text": "Done: AI: Loft. Its id is 'Loft1'. Bodies now: Body1: 14619.6 mm3, 30 x 30 x 25 mm from (-15, -15, 0).",
    "is_error": false
   }
  },
@@ -2226,7 +2226,7 @@
   },
   "note": "a 2 mm rib in the corner of an L profile",
   "answer": {
-   "text": "Done: AI: Rib. Its id is 'Rib1'. Bodies now: Body1: 7900 mm3, 40 x 20 x 40 mm.",
+   "text": "Done: AI: Rib. Its id is 'Rib1'. Bodies now: Body1: 7900 mm3, 40 x 20 x 40 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -2304,7 +2304,7 @@
   },
   "note": "a 2 mm wall across the tray",
   "answer": {
-   "text": "Done: AI: Web. Its id is 'Web1'. Bodies now: Body1: 13728 mm3, 60 x 40 x 20 mm.",
+   "text": "Done: AI: Web. Its id is 'Web1'. Bodies now: Body1: 13728 mm3, 60 x 40 x 20 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -2354,7 +2354,7 @@
   },
   "note": "raise a small rectangle 0.5 mm on the round face",
   "answer": {
-   "text": "Done: AI: Emboss. Its id is 'Emboss1'. Bodies now: Body1: 2368.79 mm3, 10 x 10.5 x 30 mm.",
+   "text": "Done: AI: Emboss. Its id is 'Emboss1'. Bodies now: Body1: 2368.79 mm3, 10 x 10.5 x 30 mm from (-5, -5.5, 0).",
    "is_error": false
   }
  },
@@ -2389,7 +2389,7 @@
   },
   "note": "a 12 mm modeled M10 thread on the 10 mm shaft",
   "answer": {
-   "text": "Done: AI: Thread. Its id is 'Thread1'. Bodies now: Body1: 2177.66 mm3, 10 x 10 x 30 mm.",
+   "text": "Done: AI: Thread. Its id is 'Thread1'. Bodies now: Body1: 2177.66 mm3, 10 x 10 x 30 mm from (-5, -5, 0).",
    "is_error": false
   }
  },
@@ -2412,7 +2412,7 @@
   },
   "note": "a 40 x 20 x 10 box",
   "answer": {
-   "text": "Done: AI: Box. Its id is 'Primitive1'. Bodies now: Body1: 8000 mm3, 40 x 20 x 10 mm.",
+   "text": "Done: AI: Box. Its id is 'Primitive1'. Bodies now: Body1: 8000 mm3, 40 x 20 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -2435,7 +2435,7 @@
   },
   "note": "a 4-turn spring, 20 mm tall",
   "answer": {
-   "text": "Done: AI: Coil. Its id is 'Coil1'. Bodies now: Body1: 710.612 mm3, 20 x 20 x 22 mm.",
+   "text": "Done: AI: Coil. Its id is 'Coil1'. Bodies now: Body1: 710.612 mm3, 20 x 20 x 22 mm from (-10, -10, -1).",
    "is_error": false
   }
  },
@@ -2474,7 +2474,7 @@
   },
   "note": "a 4 mm pipe along a line",
   "answer": {
-   "text": "Done: AI: Pipe. Its id is 'Pipe1'. Bodies now: Body1: 502.655 mm3, 4 x 40 x 4 mm.",
+   "text": "Done: AI: Pipe. Its id is 'Pipe1'. Bodies now: Body1: 502.655 mm3, 4 x 40 x 4 mm from (-2, 0, -2).",
    "is_error": false
   }
  },
@@ -2496,7 +2496,7 @@
   },
   "note": "a 20-tooth spur gear, module 1.5",
   "answer": {
-   "text": "Done: AI: Gear. Its id is 'Gear1'. Bodies now: Body1: 5131.56 mm3, 33 x 33 x 8 mm.",
+   "text": "Done: AI: Gear. Its id is 'Gear1'. Bodies now: Body1: 5131.56 mm3, 33 x 33 x 8 mm from (-16.5, -16.5, 0).",
    "is_error": false
   }
  },
@@ -2558,7 +2558,7 @@
   },
   "note": "an M3 x 10 socket head screw with its hole",
   "answer": {
-   "text": "Done: AI: Hardware iso4762. Its id is 'Hardware'. Bodies now: Body1: 23827.3 mm3, 60 x 40 x 10 mm; Body1: 134.924 mm3, 5.5 x 5.5 x 13 mm.",
+   "text": "Done: AI: Hardware iso4762. Its id is 'Hardware'. Bodies now: Body1: 23827.3 mm3, 60 x 40 x 10 mm from (0, 0, 0); Body1: 134.924 mm3, 5.5 x 5.5 x 13 mm from (7.25, 7.25, -3.4).",
    "is_error": false
   }
  },
@@ -2610,7 +2610,7 @@
   },
   "note": "round the four vertical corners",
   "answer": {
-   "text": "Done: AI: Fillet 5 mm. Its id is 'Fillet1'. Bodies now: Body1: 23785.4 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Fillet 5 mm. Its id is 'Fillet1': 4 edges. Bodies now: Body1: 23785.4 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -2661,7 +2661,7 @@
   },
   "note": "a 1 mm chamfer on the four top edges",
   "answer": {
-   "text": "Done: AI: Chamfer 1 mm. Its id is 'Chamfer1'. Bodies now: Body1: 23901.3 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Chamfer 1 mm. Its id is 'Chamfer1': 4 edges. Bodies now: Body1: 23901.3 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -2716,7 +2716,7 @@
   },
   "note": "hollow the plate, open at the top, 2 mm walls",
   "answer": {
-   "text": "Done: AI: Shell 2 mm. Its id is 'Shell1'. Bodies now: Body1: 7872 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Shell 2 mm. Its id is 'Shell1'. Bodies now: Body1: 7872 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -2771,7 +2771,7 @@
   },
   "note": "pull the top face up 5 mm",
   "answer": {
-   "text": "Done: AI: Press Pull 5 mm. Its id is 'PressPull1'. Bodies now: Body1: 36000 mm3, 60 x 40 x 15 mm.",
+   "text": "Done: AI: Press Pull 5 mm. Its id is 'PressPull1'. Bodies now: Body1: 36000 mm3, 60 x 40 x 15 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -2838,7 +2838,7 @@
   },
   "note": "two radii in one step",
   "answer": {
-   "text": "Done: AI: Fillet (2 sets). Its id is 'Fillet1'. Bodies now: Body1: 23744.6 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Fillet (2 sets). Its id is 'Fillet1'. Bodies now: Body1: 23744.6 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -2908,7 +2908,7 @@
   },
   "note": "round every edge of the boss",
   "answer": {
-   "text": "Done: AI: Rule fillet. Its id is 'Fillet1'. Bodies now: Body1: 24393.3 mm3, 60 x 40 x 15 mm.",
+   "text": "Done: AI: Rule fillet. Its id is 'Fillet1'. Bodies now: Body1: 24393.3 mm3, 60 x 40 x 15 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -2946,7 +2946,7 @@
   },
   "note": "round the top of a wall completely (the wall is made first)",
   "answer": {
-   "text": "Done: AI: Full round fillet. Its id is 'Fillet1'. Bodies now: Body1: 3131.33 mm3, 40 x 4 x 20 mm.",
+   "text": "Done: AI: Full round fillet. Its id is 'Fillet1'. Bodies now: Body1: 3131.33 mm3, 40 x 4 x 20 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -2999,7 +2999,7 @@
   },
   "note": "3 degrees of draft on the four side walls",
   "answer": {
-   "text": "Done: AI: Draft 3 degrees. Its id is 'Draft1'. Bodies now: Body1: 23479.6 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Draft 3 degrees. Its id is 'Draft1'. Bodies now: Body1: 23479.6 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -3042,7 +3042,7 @@
   },
   "note": "half as big",
   "answer": {
-   "text": "Done: AI: Scale. Its id is 'Scale1'. Bodies now: Body1: 3000 mm3, 30 x 20 x 5 mm.",
+   "text": "Done: AI: Scale. Its id is 'Scale1'. Bodies now: Body1: 3000 mm3, 30 x 20 x 5 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -3102,7 +3102,7 @@
   },
   "note": "cut the box out of the plate",
   "answer": {
-   "text": "Done: AI: Combine (cut). Its id is 'Combine'. Bodies now: Body1: 20000 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Combine (cut). Its id is 'Combine'. Bodies now: Body1: 20000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -3145,7 +3145,7 @@
   },
   "note": "split a cylinder in two halves at the YZ plane",
   "answer": {
-   "text": "Done: AI: Split body. Its id is 'SplitBody'. Bodies now: Body1: 3141.59 mm3, 10 x 20 x 20 mm; Body2: 3141.59 mm3, 10 x 20 x 20 mm.",
+   "text": "Done: AI: Split body. Its id is 'SplitBody'. Bodies now: Body1: 3141.59 mm3, 10 x 20 x 20 mm from (-10, -10, 0); Body2: 3141.59 mm3, 10 x 20 x 20 mm from (0, -10, 0).",
    "is_error": false
   }
  },
@@ -3191,7 +3191,7 @@
   },
   "note": "split the cylinder's round face in two at the XZ plane",
   "answer": {
-   "text": "Done: AI: Split face. Its id is 'SplitFace'. Bodies now: Body1: 6283.19 mm3, 20 x 20 x 20 mm.",
+   "text": "Done: AI: Split face. Its id is 'SplitFace'. Bodies now: Body1: 6283.19 mm3, 20 x 20 x 20 mm from (-10, -10, 0).",
    "is_error": false
   }
  },
@@ -3220,7 +3220,7 @@
   },
   "note": "split a ball into its top and bottom halves (its outline seen from Z)",
   "answer": {
-   "text": "Done: AI: Silhouette split. Its id is 'SilhouetteSplit'. Bodies now: Body1: 2094.4 mm3, 20 x 20 x 10 mm; Body2: 2094.4 mm3, 20 x 20 x 10 mm.",
+   "text": "Done: AI: Silhouette split. Its id is 'SilhouetteSplit'. Bodies now: Body1: 2094.4 mm3, 20 x 20 x 10 mm from (-10, -10, -10); Body2: 2094.4 mm3, 20 x 20 x 10 mm from (-10, -10, 0).",
    "is_error": false
   }
  },
@@ -3288,7 +3288,7 @@
   },
   "note": "raise the low box's top to the high box's top",
   "answer": {
-   "text": "Done: AI: Replace face. Its id is 'ReplaceFace'. Bodies now: Body1: 6000 mm3, 20 x 20 x 15 mm; Body2: 6000 mm3, 20 x 20 x 15 mm.",
+   "text": "Done: AI: Replace face. Its id is 'ReplaceFace'. Bodies now: Body1: 6000 mm3, 20 x 20 x 15 mm from (0, 0, 0); Body2: 6000 mm3, 20 x 20 x 15 mm from (30, 0, 0).",
    "is_error": false
   }
  },
@@ -3358,7 +3358,7 @@
   },
   "note": "delete the hole (the solid heals)",
   "answer": {
-   "text": "Done: AI: Delete face. Its id is 'DeleteFace'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Delete face. Its id is 'DeleteFace'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -3416,7 +3416,7 @@
   },
   "note": "remove the box (a timeline step)",
   "answer": {
-   "text": "Done: AI: Remove. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Remove. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -3474,7 +3474,7 @@
   },
   "note": "delete the box's body and its steps",
   "answer": {
-   "text": "Done: AI: Delete bodies. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Delete bodies. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -3534,7 +3534,7 @@
   },
   "note": "move the box 30 mm along X",
   "answer": {
-   "text": "Done: AI: Move. Its id is 'Move'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm; Body2: 16000 mm3, 40 x 20 x 20 mm.",
+   "text": "Done: AI: Move. Its id is 'Move'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0); Body2: 16000 mm3, 40 x 20 x 20 mm from (70, 10, 0).",
    "is_error": false
   }
  },
@@ -3600,7 +3600,7 @@
   },
   "note": "put the high box on top of the low one",
   "answer": {
-   "text": "Done: AI: Align. Its id is 'Align'. Bodies now: Body1: 4000 mm3, 20 x 20 x 10 mm; Body2: 6000 mm3, 20 x 20 x 15 mm.",
+   "text": "Done: AI: Align. Its id is 'Align'. Bodies now: Body1: 4000 mm3, 20 x 20 x 10 mm from (0, 0, 0); Body2: 6000 mm3, 20 x 20 x 15 mm from (0, 0, 10).",
    "is_error": false
   }
  },
@@ -3794,7 +3794,7 @@
   },
   "note": "a plane 25 mm above XY",
   "answer": {
-   "text": "Done: AI: Construction plane. Its id is 'Plane'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Construction plane. Its id is 'Plane'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -3869,7 +3869,7 @@
   },
   "note": "an axis through the hole",
   "answer": {
-   "text": "Done: AI: Construction axis. Its id is 'Axis'. Bodies now: Body1: 23497.3 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Construction axis. Its id is 'Axis'. Bodies now: Body1: 23497.3 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -3948,7 +3948,7 @@
   },
   "note": "a point at the centre of the hole's top edge",
   "answer": {
-   "text": "Done: AI: Construction point. Its id is 'Point'. Bodies now: Body1: 23497.3 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Construction point. Its id is 'Point'. Bodies now: Body1: 23497.3 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -4026,7 +4026,7 @@
   },
   "note": "the box's body becomes the component Block",
   "answer": {
-   "text": "Done: AI: Components from bodies. Its id is 'Component' (shown as 'Block'). Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm; Body2: 16000 mm3, 40 x 20 x 20 mm.",
+   "text": "Done: AI: Components from bodies. Its id is 'Component' (shown as 'Block'). Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0); Body2: 16000 mm3, 40 x 20 x 20 mm from (40, 10, 0).",
    "is_error": false
   }
  },
@@ -4104,7 +4104,7 @@
   },
   "note": "a linked copy of the wheel 40 mm along X",
   "answer": {
-   "text": "Done: AI: Paste Wheel. Its id is 'Component002' (shown as 'Wheel:2'). Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm.",
+   "text": "Done: AI: Paste Wheel. Its id is 'Component002' (shown as 'Wheel:2'). Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); Body1: 3534.29 mm3, 30 x 30 x 5 mm from (25, -15, 20).",
    "is_error": false
   }
  },
@@ -4308,7 +4308,7 @@
   },
   "note": "the wheel sits on the base and turns about the joint's axis",
   "answer": {
-   "text": "Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [0, 0, -10]). Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm.",
+   "text": "Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [0, 0, -10]). Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 10).",
    "is_error": false
   }
  },
@@ -4420,7 +4420,7 @@
   },
   "note": "turn the joint 45 degrees (the joint is made first)",
   "answer": {
-   "text": "Done: Revolute 1 at angle 45 degrees, slide 0 mm. Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm.",
+   "text": "Done: Revolute 1 at angle 45 degrees. Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 10).",
    "is_error": false
   }
  },
@@ -4577,7 +4577,91 @@
   },
   "note": "three wheels around Z",
   "answer": {
-   "text": "Done: AI: Pattern of components. Its id is 'CircularPattern'. Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm.",
+   "text": "Done: AI: Pattern of components. Its id is 'CircularPattern'. Bodies now: Body1: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); Body1: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); 2 others as before.",
+   "is_error": false
+  }
+ },
+ "run_steps#1": {
+  "setup": "empty",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   }
+  ],
+  "args": {
+   "name": "Plate with a hole",
+   "steps": [
+    {
+     "tool": "create_sketch",
+     "args": {
+      "plane": "XY",
+      "geometry": [
+       {
+        "rect": [
+         0,
+         0,
+         60,
+         40
+        ]
+       }
+      ],
+      "name": "Plate outline"
+     }
+    },
+    {
+     "tool": "extrude",
+     "args": {
+      "profile": "Plate outline",
+      "distance": 10,
+      "name": "Plate"
+     }
+    },
+    {
+     "tool": "hole",
+     "args": {
+      "face": {
+       "normal": [
+        0,
+        0,
+        1
+       ],
+       "at": {
+        "axis": "z",
+        "value": "max"
+       },
+       "count": 1
+      },
+      "at": [
+       30,
+       20,
+       10
+      ],
+      "diameter": 8,
+      "through_all": true
+     }
+    },
+    {
+     "tool": "fillet",
+     "args": {
+      "edges": {
+       "parallel": [
+        0,
+        0,
+        1
+       ],
+       "count": 4
+      },
+      "radius": 5
+     }
+    }
+   ]
+  },
+  "note": "a plate, its hole and rounded corners in one call and one Undo step",
+  "answer": {
+   "text": "Done: all 4 steps. Bodies now: Plate: 23282.7 mm3, 60 x 40 x 10 mm from (0, 0, 0).\n1. Sketch1 = Sketch on XY: 1 closed area.\n2. Extrude1 = Extrude 10 mm.\n3. Hole1 = Hole 8 mm: 1 hole, 8 mm across, through.\n4. Fillet1 = Fillet 5 mm: 4 edges.",
    "is_error": false
   }
  },
@@ -4779,7 +4863,7 @@
   },
   "note": "make the plate 15 mm thick (the hole follows)",
   "answer": {
-   "text": "Done: AI: Edit Extrude1. Bodies now: Body1: 35497.3 mm3, 60 x 40 x 15 mm. Look: Hole1 came out of the part before this change and now stops inside it. If it should still go through, edit_step it (an extrude: through_all true; a hole: extent all).",
+   "text": "Done: AI: Edit Extrude1. Bodies now: Body1: 35497.3 mm3, 60 x 40 x 15 mm from (0, 0, 0). Look: Hole1 came out of the part before this change and now stops inside it. If it should still go through, edit_step it (an extrude: through_all true; a hole: extent all).",
    "is_error": false
   }
  },
@@ -4846,7 +4930,7 @@
   },
   "note": "roll the history marker back to just after the extrude",
   "answer": {
-   "text": "History marker moved: after Extrude 1 (Extrude1), 2 step(s) rolled back. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "History marker moved: after Extrude 1 (Extrude1), 2 step(s) rolled back. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -4915,7 +4999,7 @@
   },
   "note": "switch the hole off without deleting it",
   "answer": {
-   "text": "Suppressed Hole1. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "Suppressed Hole1. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -4984,7 +5068,7 @@
   },
   "note": "delete the hole step",
   "answer": {
-   "text": "Deleted Hole1 (undo brings them back). Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "Deleted Hole1 (undo brings them back). Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -5066,7 +5150,7 @@
   },
   "note": "move the fillet before the hole",
   "answer": {
-   "text": "Moved Fillet1 after Extrude1. Bodies now: Body1: 23328.7 mm3, 60 x 40 x 10 mm.",
+   "text": "Moved Fillet1 after Extrude1. Bodies now: Body1: 23328.7 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -5224,7 +5308,7 @@
   },
   "note": "stop recording steps (direct modelling)",
   "answer": {
-   "text": "Done: AI: Do not capture design history. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Do not capture design history. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -5269,7 +5353,7 @@
   },
   "note": "a user parameter",
   "answer": {
-   "text": "Done: AI: Parameter thickness = 12. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm. thickness is in mm.",
+   "text": "Done: AI: Parameter thickness = 12. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0). thickness is in mm.",
    "is_error": false
   }
  },
@@ -5422,7 +5506,7 @@
   },
   "note": "drive the plate's thickness from the parameter gap",
   "answer": {
-   "text": "Done: Extrude1 Distance = 12.0. Bodies now: Body1: 28800 mm3, 60 x 40 x 12 mm.",
+   "text": "Done: Extrude1 Distance = 12.0. Bodies now: Body1: 28800 mm3, 60 x 40 x 12 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -5478,7 +5562,7 @@
   "args": {},
   "note": "take back the fillet",
   "answer": {
-   "text": "Undo: AI: Fillet 5 mm. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "Undo: AI: Fillet 5 mm. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -5538,7 +5622,7 @@
   "args": {},
   "note": "redo the fillet after an undo",
   "answer": {
-   "text": "Redo: AI: Fillet 5 mm. Bodies now: Body1: 23785.4 mm3, 60 x 40 x 10 mm.",
+   "text": "Redo: AI: Fillet 5 mm. Bodies now: Body1: 23785.4 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -5599,7 +5683,7 @@
   },
   "note": "open a saved design (already open here: it is switched to)",
   "answer": {
-   "text": "Opened /home/me/fission180/plate.FCStd as design 'plate' (id 'Example'). Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "Opened /home/me/fission180/plate.FCStd as design 'plate' (id 'Example'). Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -5835,7 +5919,7 @@
   },
   "note": "make another open design the active one",
   "answer": {
-   "text": "The active design is now Example. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "The active design is now Example. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -6013,7 +6097,7 @@
   },
   "note": "insert a STEP file (written first by the setup)",
   "answer": {
-   "text": "Inserted part.step: part.step: 1 component, 1 body. Its id is 'Component'. Bodies now: Body1: 1000 mm3, 10 x 10 x 10 mm.",
+   "text": "Inserted part.step: part.step: 1 component, 1 body. Its id is 'Component'. Bodies now: Body1: 1000 mm3, 10 x 10 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -6332,7 +6416,7 @@
   },
   "note": "a note on the sheet",
   "answer": {
-   "text": "Done: text 'Text' on Example Drawing at [20, 40].",
+   "text": "Done: text 'Text' on Example Drawing at [49.5625, 40].",
    "is_error": false
   }
  },
@@ -6670,7 +6754,7 @@
   },
   "note": "the pick rules",
   "answer": {
-   "text": "A pick is one of {\"plane\": \"XY\"|\"XZ\"|\"YZ\"}, {\"axis\": \"X\"|\"Y\"|\"Z\"}, {\"origin\": true}, {\"face\": face selector}, {\"edge\": edge selector}, {\"vertex\": [x, y, z]} (a corner of the part) or {\"construct\": id} (a construction plane, axis or point made earlier). Face and edge selectors must pick exactly one element of the current body.",
+   "text": "A pick is one of {\"plane\": \"XY\"|\"XZ\"|\"YZ\"}, {\"axis\": \"X\"|\"Y\"|\"Z\"}, {\"origin\": true}, {\"face\": face selector}, {\"edge\": edge selector}, {\"vertex\": [x, y, z]} (a corner of the part), {\"construct\": id} (a construction plane, axis or point made earlier) or {\"sketch\": id, \"at\": [x, y]} (the sketch curve or point there; at not needed for its one curve). Face and edge selectors must pick exactly one element of the current body.",
    "is_error": false
   }
  },
@@ -6695,7 +6779,7 @@
   },
   "note": "find how to hollow a part",
   "answer": {
-   "text": "3 of 1173 matching sections (read one with docs_read and its path):\n{\"query\":\"shell open top wall thickness\",\n\"results\":[\n{\"uri\":\"fission180://docs/examples/golden-models.md#shell-22\",\"path\":\"examples/golden-models.md\",\"anchor\":\"shell-22\",\"document\":\"Golden models by feature\",\"section\":\"shell (22)\",\"score\":18.614,\"snippet\":\"... hollow] - `sf_shell_open_box`: Box 40x30x10, Shell: top face taken away, 2 mm inside [fission180-shell] - `sf_shell_outside_rounded`: Box, Shell Outside 1 mm (top taken away), Shell Type Rounded [fission180-shell] - `sf_shell_outside_sharp`: Box, Shell Outside 1 mm (top taken away), sharp corners ...\"},\n{\"uri\":\"fission180://docs/user/parity/shell-draft-scale.md#shell-modify--shell\",\"path\":\"user/parity/shell-draft-scale.md\",\"anchor\":\"shell-modify--shell\",\"document\":\"Parity spec: Shell, Draft and Scale (outline 7.6)\",\"section\":\"Shell (MODIFY > Shell)\",\"score\":17.372,\"snippet\":\"... and without an error (found by plastic-1): `shelling.build` treats a wall that comes back as the part itself as a failure. Scenario `shell_draft_qa_sharp` | | A box with rounded edges, open where a round meets the opening smoothly (rounded top ...\"},\n{\"uri\":\"fission180://docs/reference/shell.md#example-1-hollow-the-plate-open-at-the-top-2-mm-walls\",\"path\":\"reference/shell.md\",\"anchor\":\"example-1-hollow-the-plate-open-at-the-top-2-mm-walls\",\"document\":\"`shell`: Shell\",\"section\":\"Example 1: hollow the plate, open at the top, 2 mm walls\",\"score\":17.209,\"snippet\":\"... \\\"geometry\\\": [{\\\"rect\\\": [0, 0, 60, 40], \\\"name\\\": \\\"base\\\"}]}}, {\\\"tool\\\": \\\"extrude\\\", \\\"args\\\": {\\\"profile\\\": \\\"Sketch1\\\", \\\"distance\\\": 10}} ] ``` The call: ```json {\\\"tool\\\": \\\"shell\\\", \\\"args\\\": {\\\"faces\\\": {\\\"normal\\\": [0, 0, 1], \\\"at\\\": {\\\"axis\\\": \\\"z\\\", \\\"value\\\": \\\"max\\\"}, \\\"count\\\": 1}, \\\"thickness\\\": 2}} ``` The answer: ...\"}],\n\"total\":1173}",
+   "text": "3 of 1177 matching sections (read one with docs_read and its path):\n{\"query\":\"shell open top wall thickness\",\n\"results\":[\n{\"uri\":\"fission180://docs/examples/golden-models.md#shell-22\",\"path\":\"examples/golden-models.md\",\"anchor\":\"shell-22\",\"document\":\"Golden models by feature\",\"section\":\"shell (22)\",\"score\":18.656,\"snippet\":\"... hollow] - `sf_shell_open_box`: Box 40x30x10, Shell: top face taken away, 2 mm inside [fission180-shell] - `sf_shell_outside_rounded`: Box, Shell Outside 1 mm (top taken away), Shell Type Rounded [fission180-shell] - `sf_shell_outside_sharp`: Box, Shell Outside 1 mm (top taken away), sharp corners ...\"},\n{\"uri\":\"fission180://docs/user/parity/shell-draft-scale.md#shell-modify--shell\",\"path\":\"user/parity/shell-draft-scale.md\",\"anchor\":\"shell-modify--shell\",\"document\":\"Parity spec: Shell, Draft and Scale (outline 7.6)\",\"section\":\"Shell (MODIFY > Shell)\",\"score\":17.41,\"snippet\":\"... and without an error (found by plastic-1): `shelling.build` treats a wall that comes back as the part itself as a failure. Scenario `shell_draft_qa_sharp` | | A box with rounded edges, open where a round meets the opening smoothly (rounded top ...\"},\n{\"uri\":\"fission180://docs/reference/shell.md#example-1-hollow-the-plate-open-at-the-top-2-mm-walls\",\"path\":\"reference/shell.md\",\"anchor\":\"example-1-hollow-the-plate-open-at-the-top-2-mm-walls\",\"document\":\"`shell`: Shell\",\"section\":\"Example 1: hollow the plate, open at the top, 2 mm walls\",\"score\":17.209,\"snippet\":\"... \\\"geometry\\\": [{\\\"rect\\\": [0, 0, 60, 40], \\\"name\\\": \\\"base\\\"}]}}, {\\\"tool\\\": \\\"extrude\\\", \\\"args\\\": {\\\"profile\\\": \\\"Sketch1\\\", \\\"distance\\\": 10}} ] ``` The call: ```json {\\\"tool\\\": \\\"shell\\\", \\\"args\\\": {\\\"faces\\\": {\\\"normal\\\": [0, 0, 1], \\\"at\\\": {\\\"axis\\\": \\\"z\\\", \\\"value\\\": \\\"max\\\"}, \\\"count\\\": 1}, \\\"thickness\\\": 2}} ``` The answer: ...\"}],\n\"total\":1177}",
    "is_error": false
   }
  },
@@ -7078,7 +7162,7 @@
   },
   "note": "a finer mesh and gravity on",
   "answer": {
-   "text": "Done: Study 1 - Static Stress's settings changed.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"mesh_size\":5,\n\"mesh_size_mm\":0,\n\"element_order\":\"parabolic\",\n\"curved_elements\":true,\n\"gravity\":true,\n\"gravity_direction\":[0,0,-1],\n\"remove_rigid_body_modes\":false,\n\"contact_tolerance\":0.1,\n\"contact_type\":\"bonded\",\n\"offset_search\":1,\n\"contacts\":[],\n\"thin_walls\":true,\n\"safety_basis\":\"yield\",\n\"keep_results\":true,\n\"adaptive_refinement\":\"none\",\n\"local_mesh_controls\":[]}",
+   "text": "Done: Study 1 - Static Stress's settings changed.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"mesh_size\":5,\n\"mesh_size_mm\":0,\n\"element_order\":\"parabolic\",\n\"curved_elements\":true,\n\"gravity\":true,\n\"gravity_direction\":[0,0,-1],\n\"remove_rigid_body_modes\":false,\n\"contact_tolerance\":0.1,\n\"contact_type\":\"bonded\",\n\"offset_search\":1,\n\"contacts\":[],\n\"thin_walls\":true,\n\"safety_basis\":\"yield\",\n\"keep_results\":true,\n\"adaptive_refinement\":\"none\",\n\"local_mesh_controls\":[],\n\"simplify\":\"nothing\"}",
    "is_error": false
   }
  },
@@ -7345,7 +7429,7 @@
   "args": {},
   "note": "solve it",
   "answer": {
-   "text": "Done: Study 1 - Static Stress solved (1137 nodes, 528 elements; took 0.4 s). Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. Largest von Mises stress 163.2 MPa, largest displacement 0.212 mm. study_results has every number, study_probe the values at points, on faces and on a section.",
+   "text": "Done: Study 1 - Static Stress solved (1137 nodes, 528 elements; took 1.0 s). Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. Largest von Mises stress 163.2 MPa, largest displacement 0.212 mm. study_results has every number, study_probe the values at points, on faces and on a section.",
    "is_error": false
   }
  },
@@ -7444,7 +7528,7 @@
   },
   "note": "three results and the verdict",
   "answer": {
-   "text": "Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"solved\":true,\n\"out_of_date\":false,\n\"verdict\":\"Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.\",\n\"safety\":{\"lowest\":1.2682905880492759,\"at\":[6.121,26.1309,10],\"body\":\"Body1\",\"target\":2},\n\"results\":{\"safety\":{\"title\":\"Safety Factor\",\"unit\":\"\",\"min\":1.2682905880492759,\"min_at\":[6.121,26.1309,10],\"max\":15,\"max_at\":[60,0,0]},\n\"von_mises\":{\"title\":\"Stress: Von Mises\",\"unit\":\"MPa\",\"min\":0.8704580045044562,\"min_at\":[0,26.5958,5.0118],\"max\":163.21180804343996,\"max_at\":[6.121,26.1309,10]},\n\"displacement\":{\"title\":\"Displacement: Total\",\"unit\":\"mm\",\"min\":0,\"min_at\":[0,0,0],\"max\":0.21201575620458465,\"max_at\":[60,20,0]}},\n\"bodies\":{\"Body1\":{\"displacement_max\":0.21201575620458465,\"material\":\"Steel-Generic\",\"name\":\"Body\",\"safety_min\":1.2682905880492759,\"von_mises_max\":163.21180804343996}},\n\"reactions\":{\"Fixed 1\":{\"total\":1999.9997520000024,\"x\":-2.3900000201138027e-05,\"y\":0.00010369999988313339,\"z\":1999.9997519999997}},\n\"mesh\":{\"elements\":528,\"largest\":13.167346157534286,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"size\":7.280109889280518,\"smallest\":4.296612122541806,\"worst_aspect\":5.295692544936329},\n\"safety_basis\":\"yield\",\n\"notes\":[],\n\"units\":\"mm, N, MPa\",\n\"solver\":{\"Mesh\":{\"Nodes\":\"1,137\",\n\"Degrees of freedom\":\"3,411\",\n\"Elements\":\"528\",\n\"Element order\":\"Parabolic (10-node tetrahedra)\",\n\"Element size\":\"7.28 mm\",\n\"Smallest element edge\":\"4.297 mm\",\n\"Largest element edge\":\"13.17 mm\",\n\"Worst aspect ratio\":\"5.3\",\n\"Elements over the aspect ratio limit\":\"0\",\n\"Mesher\":\"Gmsh\"}},\n\"solve_seconds\":0.4}",
+   "text": "Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"solved\":true,\n\"out_of_date\":false,\n\"verdict\":\"Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.\",\n\"safety\":{\"lowest\":1.2682905880492759,\"at\":[6.121,26.1309,10],\"body\":\"Body1\",\"target\":2},\n\"results\":{\"safety\":{\"title\":\"Safety Factor\",\"unit\":\"\",\"min\":1.2682905880492759,\"min_at\":[6.121,26.1309,10],\"max\":15,\"max_at\":[60,0,0]},\n\"von_mises\":{\"title\":\"Stress: Von Mises\",\"unit\":\"MPa\",\"min\":0.8704580045044562,\"min_at\":[0,26.5958,5.0118],\"max\":163.21180804343996,\"max_at\":[6.121,26.1309,10]},\n\"displacement\":{\"title\":\"Displacement: Total\",\"unit\":\"mm\",\"min\":0,\"min_at\":[0,0,0],\"max\":0.21201575620458465,\"max_at\":[60,20,0]}},\n\"bodies\":{\"Body1\":{\"displacement_max\":0.21201575620458465,\"material\":\"Steel-Generic\",\"name\":\"Body\",\"safety_min\":1.2682905880492759,\"von_mises_max\":163.21180804343996}},\n\"reactions\":{\"Fixed 1\":{\"total\":1999.9997520000024,\"x\":-2.3900000201138027e-05,\"y\":0.00010369999988313339,\"z\":1999.9997519999997}},\n\"mesh\":{\"elements\":528,\"largest\":13.167346157534286,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"size\":7.280109889280518,\"smallest\":4.296612122541806,\"worst_aspect\":5.295692544936329},\n\"safety_basis\":\"yield\",\n\"notes\":[],\n\"units\":\"mm, N, MPa\",\n\"solver\":{\"Mesh\":{\"Nodes\":\"1,137\",\n\"Degrees of freedom\":\"3,411\",\n\"Elements\":\"528\",\n\"Element order\":\"Parabolic (10-node tetrahedra)\",\n\"Element size\":\"7.28 mm\",\n\"Smallest element edge\":\"4.297 mm\",\n\"Largest element edge\":\"13.17 mm\",\n\"Worst aspect ratio\":\"5.3\",\n\"Elements over the aspect ratio limit\":\"0\",\n\"Mesher\":\"Gmsh\"}},\n\"solve_seconds\":0.8}",
    "is_error": false
   }
  },
@@ -7577,7 +7661,7 @@
   },
   "note": "the imported plate becomes the reference; Body002 is made for the rebuild",
   "answer": {
-   "text": "Done: AI: Start rebuild of Body001. Body1 is the reference now (id 'RebuildReference': frozen, drawn faint; 7 faces, 23497.35 mm3, 60 x 40 x 10 mm). The new empty body 'Body1 (rebuilt)' is active: build the rebuild there. Its id is 'Body002'. Next: describe_reference (the part's features and a plan of tool calls), build the plan step by step, compare_to_reference after every feature, finish_rebuild when it says done. Bodies now: Body1: 23497.3 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Start rebuild of Body001. Body1 is the reference now (id 'RebuildReference': frozen, drawn faint; 7 faces, 23497.35 mm3, 60 x 40 x 10 mm). The new empty body 'Body1 (rebuilt)' is active: build the rebuild there. Its id is 'Body002'. Next: describe_reference (the part's features and a plan of tool calls), build the plan step by step, compare_to_reference after every feature, finish_rebuild when it says done. Bodies now: Body1: 23497.3 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -7917,7 +8001,7 @@
   "args": {},
   "note": "the rebuild matches: it takes the original's name and place",
   "answer": {
-   "text": "Done: AI: Finish rebuild. Body1 is now the rebuilt part (id 'Body002') with 4 timeline steps; the original was deleted, the reference removed. Bodies now: Body1: 23497.3 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Finish rebuild. Body1 is now the rebuilt part (id 'Body002') with 4 timeline steps; the original was deleted, the reference removed. Bodies now: Body1: 23497.3 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -7992,7 +8076,7 @@
   },
   "note": "15 mm walls on the four top edges of a 1 mm plate: an open tray",
   "answer": {
-   "text": "Done: AI: Flange (edge). Its id is 'Flange2'. Bodies now: Body1: 3619.36 mm3, 50 x 30 x 16 mm. Inside bend radius 1 mm (rule Steel (mm), 1 mm thick); the wall is 16 mm high over the outside, 15 mm inside (datum inner).",
+   "text": "Done: AI: Flange (edge). Its id is 'Flange2'. Bodies now: Body1: 3619.36 mm3, 50 x 30 x 16 mm from (0, 0, 0). Inside bend radius 1 mm (rule Steel (mm), 1 mm thick); the wall is 16 mm high over the outside, 15 mm inside (datum inner).",
    "is_error": false
   }
  },
@@ -8045,7 +8129,7 @@
   },
   "note": "a square-to-round transition, its facets within 0.5 mm of the circle",
   "answer": {
-   "text": "Done: AI: Lofted flange. Its id is 'LoftedFlange1'. Bodies now: Body2: 3867.85 mm3, 41.81 x 41.86 x 30 mm.",
+   "text": "Done: AI: Lofted flange. Its id is 'LoftedFlange1'. Bodies now: Body2: 3867.85 mm3, 41.81 x 41.86 x 30 mm from (-20.93, -20.96, 0).",
    "is_error": false
   }
  },
@@ -8110,7 +8194,7 @@
   },
   "note": "fold the right half of a plate up along the line x = 50",
   "answer": {
-   "text": "Done: AI: Bend 90 deg. Its id is 'Bend1'. Bodies now: Body1: 4003.77 mm3, 50.87 x 40 x 50.87 mm.",
+   "text": "Done: AI: Bend 90 deg. Its id is 'Bend1'. Bodies now: Body1: 4003.77 mm3, 50.87 x 40 x 50.87 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -8173,7 +8257,7 @@
   },
   "note": "an open hem on the top edge of a 20 mm wall",
   "answer": {
-   "text": "Done: AI: Hem (open). Its id is 'Hem1'. Bodies now: Body1: 2196.37 mm3, 51.5 x 30 x 21 mm. The hem curls over the side of the sheet with the picked edges. Bend position: inside.",
+   "text": "Done: AI: Hem (open). Its id is 'Hem1'. Bodies now: Body1: 2196.37 mm3, 51.5 x 30 x 21 mm from (0, 0, 0). The hem curls over the side of the sheet with the picked edges. Bend position: inside.",
    "is_error": false
   }
  },
@@ -8249,7 +8333,7 @@
   },
   "note": "join a standing plate to a flat one with one bend",
   "answer": {
-   "text": "Done: AI: Join by bend. Its id is 'JoinByBend1'. Bodies now: Body2: 3887.12 mm3, 61 x 60 x 45 mm.",
+   "text": "Done: AI: Join by bend. Its id is 'JoinByBend1'. Bodies now: Body2: 3887.12 mm3, 61 x 60 x 45 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -8349,7 +8433,7 @@
   },
   "note": "close the corner between two flanges, 1 mm apart",
   "answer": {
-   "text": "Done: AI: Corner closure. Its id is 'CornerClosure1'. Bodies now: Body1: 9041.44 mm3, 100 x 60 x 21 mm.",
+   "text": "Done: AI: Corner closure. Its id is 'CornerClosure1'. Bodies now: Body1: 9041.44 mm3, 100 x 60 x 21 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -8400,7 +8484,7 @@
   },
   "note": "round the plate's four corners",
   "answer": {
-   "text": "Done: AI: Sheet metal fillet 5 mm. Its id is 'SheetMetalFillet1'. Bodies now: Body1: 1478.54 mm3, 50 x 30 x 1 mm.",
+   "text": "Done: AI: Sheet metal fillet 5 mm. Its id is 'SheetMetalFillet1'. Bodies now: Body1: 1478.54 mm3, 50 x 30 x 1 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -8451,7 +8535,7 @@
   },
   "note": "chamfer the plate's four corners",
   "answer": {
-   "text": "Done: AI: Sheet metal chamfer 3 mm. Its id is 'SheetMetalChamfer1'. Bodies now: Body1: 1482 mm3, 50 x 30 x 1 mm.",
+   "text": "Done: AI: Sheet metal chamfer 3 mm. Its id is 'SheetMetalChamfer1'. Bodies now: Body1: 1482 mm3, 50 x 30 x 1 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -8571,7 +8655,7 @@
   },
   "note": "an even 1 mm U channel becomes sheet metal",
   "answer": {
-   "text": "Done: AI: Convert to sheet metal. Its id is 'ConvertToSheetMetal1'. Bodies now: Body1: 2334.25 mm3, 60 x 20 x 30 mm.",
+   "text": "Done: AI: Convert to sheet metal. Its id is 'ConvertToSheetMetal1'. Bodies now: Body1: 2334.25 mm3, 60 x 20 x 30 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -8710,7 +8794,7 @@
   },
   "note": "lay both bends of the channel flat, its floor staying where it is",
   "answer": {
-   "text": "Done: AI: Unfold. Its id is 'Unfold1'. Bodies now: Body1: 2330.48 mm3, 116.5 x 20 x 1 mm. Laid flat, the bends lie between these pairs of lines (design coordinates, mm): 1) from [58, 0, 1]-[58, 20, 1] to [60.262, 0, 1]-[60.262, 20, 1]; 2) from [2, 0, 1]-[2, 20, 1] to [-0.262, 0, 1]-[-0.262, 20, 1].",
+   "text": "Done: AI: Unfold. Its id is 'Unfold1'. Bodies now: Body1: 2330.48 mm3, 116.5 x 20 x 1 mm from (-28.26, 0, 0). Laid flat, the bends lie between these pairs of lines (design coordinates, mm): 1) from [58, 0, 1]-[58, 20, 1] to [60.262, 0, 1]-[60.262, 20, 1]; 2) from [2, 0, 1]-[2, 20, 1] to [-0.262, 0, 1]-[-0.262, 20, 1].",
    "is_error": false
   }
  },
@@ -8880,7 +8964,7 @@
   },
   "note": "fold the channel up again, carrying the slot cut while it was flat",
   "answer": {
-   "text": "Done: AI: Refold. Its id is 'Refold1'. Bodies now: Body1: 2283.31 mm3, 60 x 20 x 30 mm.",
+   "text": "Done: AI: Refold. Its id is 'Refold1'. Bodies now: Body1: 2283.31 mm3, 60 x 20 x 30 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -8998,7 +9082,7 @@
   },
   "note": "cut one round corner out of a closed tube so it can be laid flat",
   "answer": {
-   "text": "Done: AI: Rip (face). Its id is 'Rip1'. Bodies now: Body1: 2621.37 mm3, 40 x 30 x 20 mm.",
+   "text": "Done: AI: Rip (face). Its id is 'Rip1'. Bodies now: Body1: 2621.37 mm3, 40 x 30 x 20 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -9067,7 +9151,7 @@
   },
   "note": "the tray laid flat from its floor",
   "answer": {
-   "text": "Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 mm, 4 bends. Bodies now: Body1: 3619.36 mm3, 50 x 30 x 16 mm.\n{\"id\":\"FlatPattern1\",\n\"label\":\"Flat Pattern\",\n\"body\":\"Body\",\n\"stationary_face\":\"Face5\",\n\"flat_size_mm\":[78.5239,58.5239],\n\"bbox_mm\":[0,0,-1,78.5239,58.5239,0],\n\"thickness_mm\":1,\n\"k_factor\":0.44,\n\"volume_mm3\":3553.4912,\n\"openings\":{\"cut_through\":0},\n\"fold_lines\":4,\n\"bends\":[\n{\"fold_line\":1,\"angle_deg\":90,\"inside_radius_mm\":1,\"direction\":\"up\",\"allowance_mm\":2.261947,\"centre_line_mm\":[[63.3929,41.7434],[63.3929,16.7805]]},\n{\"fold_line\":2,\"angle_deg\":90,\"inside_radius_mm\":1,\"direction\":\"up\",\"allowance_mm\":2.261947,\"centre_line_mm\":[[61.7434,15.131],[16.7805,15.131]]},\n{\"fold_line\":3,\"angle_deg\":90,\"inside_radius_mm\":1,\"direction\":\"up\",\"allowance_mm\":2.261947,\"centre_line_mm\":[[15.131,16.7805],[15.131,41.7434]]},\n{\"fold_line\":4,\"angle_deg\":90,\"inside_radius_mm\":1,\"direction\":\"up\",\"allowance_mm\":2.261947,\"centre_line_mm\":[[16.7805,43.3929],[61.7434,43.3929]]}]}",
+   "text": "Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 mm, 4 bends. Bodies now: Body1: 3619.36 mm3, 50 x 30 x 16 mm from (0, 0, 0).\n{\"id\":\"FlatPattern1\",\n\"label\":\"Flat Pattern\",\n\"body\":\"Body\",\n\"stationary_face\":\"Face5\",\n\"flat_size_mm\":[78.5239,58.5239],\n\"bbox_mm\":[0,0,-1,78.5239,58.5239,0],\n\"thickness_mm\":1,\n\"k_factor\":0.44,\n\"volume_mm3\":3553.4912,\n\"openings\":{\"cut_through\":0},\n\"fold_lines\":4,\n\"bends\":[\n{\"fold_line\":1,\"angle_deg\":90,\"inside_radius_mm\":1,\"direction\":\"up\",\"allowance_mm\":2.261947,\"centre_line_mm\":[[63.3929,41.7434],[63.3929,16.7805]]},\n{\"fold_line\":2,\"angle_deg\":90,\"inside_radius_mm\":1,\"direction\":\"up\",\"allowance_mm\":2.261947,\"centre_line_mm\":[[61.7434,15.131],[16.7805,15.131]]},\n{\"fold_line\":3,\"angle_deg\":90,\"inside_radius_mm\":1,\"direction\":\"up\",\"allowance_mm\":2.261947,\"centre_line_mm\":[[15.131,16.7805],[15.131,41.7434]]},\n{\"fold_line\":4,\"angle_deg\":90,\"inside_radius_mm\":1,\"direction\":\"up\",\"allowance_mm\":2.261947,\"centre_line_mm\":[[16.7805,43.3929],[61.7434,43.3929]]}]}",
    "is_error": false
   }
  },
@@ -9268,7 +9352,7 @@
   },
   "note": "M3 bosses at two corners where the lid sits on the box",
   "answer": {
-   "text": "Done: AI: Boss. Its id is 'Boss'. Bodies now: Body1: 13345.6 mm3, 60 x 40 x 20.85 mm; Body2: 8531.15 mm3, 60 x 40 x 10 mm. Head side in Body2 (step Boss): 10 mm across, hole 3.4 mm through, counterbore 6.5 mm. Thread side in Body1 (step Boss_Side2): 7.5 mm across, hole 2.4 mm, down to 1 mm above the end.",
+   "text": "Done: AI: Boss. Its id is 'Boss'. Bodies now: Body1: 13345.6 mm3, 60 x 40 x 20.85 mm from (0, 0, 0); Body2: 8531.15 mm3, 60 x 40 x 10 mm from (0, 0, 20). Head side in Body2 (step Boss): 10 mm across, hole 3.4 mm through, counterbore 6.5 mm. Thread side in Body1 (step Boss_Side2): 7.5 mm across, hole 2.4 mm, down to 1 mm above the end.",
    "is_error": false
   }
  },
@@ -9381,7 +9465,7 @@
   },
   "note": "pan head screws in the bosses",
   "answer": {
-   "text": "Done: AI: Boss fastener. Its id is 'Fastener'. Bodies now: Body1: 13345.6 mm3, 60 x 40 x 20.85 mm; Body2: 8531.15 mm3, 60 x 40 x 10 mm; Screw: 392.306 mm3, 46 x 26 x 22.35 mm.",
+   "text": "Done: AI: Boss fastener. Its id is 'Fastener'. Bodies now: Body1: 13345.6 mm3, 60 x 40 x 20.85 mm from (0, 0, 0); Body2: 8531.15 mm3, 60 x 40 x 10 mm from (0, 0, 20); Screw: 392.306 mm3, 46 x 26 x 22.35 mm from (7, 7, 1.5).",
    "is_error": false
   }
  },
@@ -9457,7 +9541,7 @@
   },
   "note": "a pad 3 mm below the floor of a hollow box",
   "answer": {
-   "text": "Done: AI: Rest. Its id is 'Rest1'. Bodies now: Body1: 16176 mm3, 60 x 40 x 23 mm.",
+   "text": "Done: AI: Rest. Its id is 'Rest1'. Bodies now: Body1: 16176 mm3, 60 x 40 x 23 mm from (0, 0, -3).",
    "is_error": false
   }
  },
@@ -9547,7 +9631,7 @@
   },
   "note": "a hook under the lid catching in the box's right-hand wall",
   "answer": {
-   "text": "Done: AI: Snap fit (parallel). Its id is 'SnapFit1'. Bodies now: Body1: 11690.2 mm3, 60 x 40 x 20 mm; Body2: 4953.18 mm3, 60 x 40 x 14 mm. 1 hook on Body2: beam 12 long x 6 wide x 2 thick, catch 1 deep (mm). 1 groove in Body1.",
+   "text": "Done: AI: Snap fit (parallel). Its id is 'SnapFit1'. Bodies now: Body1: 11690.2 mm3, 60 x 40 x 20 mm from (0, 0, 0); Body2: 4953.18 mm3, 60 x 40 x 14 mm from (0, 0, 8). 1 hook on Body2: beam 12 long x 6 wide x 2 thick, catch 1 deep (mm). 1 groove in Body1.",
    "is_error": false
   }
  },
@@ -9585,7 +9669,7 @@
   },
   "note": "a 1 x 1 mm lip on the cylinder's top rim",
   "answer": {
-   "text": "Done: AI: Lip (lip). Its id is 'Lip1'. Bodies now: Body1: 2056.92 mm3, 16 x 16 x 11 mm. On Body1: lip 1 wide x 1 high (mm).",
+   "text": "Done: AI: Lip (lip). Its id is 'Lip1'. Bodies now: Body1: 2056.92 mm3, 16 x 16 x 11 mm from (-8, -8, 0). On Body1: lip 1 wide x 1 high (mm).",
    "is_error": false
   }
  },
@@ -10347,7 +10431,7 @@
   "args": {},
   "note": "play the facing and the contour against the stock",
   "answer": {
-   "text": "Simulated Setup1: no rapid move into the stock, 2:12, 13811.1 mm3 of 73715.1 mm3 removed. No gouge; up to 0 mm of stock is left on the part.\n{\"setup\":\"Setup1\",\n\"time_s\":132.08,\n\"time\":\"2:12\",\n\"cut_length_mm\":2192.85,\n\"rapid_length_mm\":42,\n\"stock_volume_mm3\":73715.09,\n\"removed_mm3\":13811.09,\n\"left_mm3\":59904,\n\"grid_cell_mm\":0.3331,\n\"operations\":[{\"name\":\"Face1\",\"id\":\"CamOp\",\"removed_mm3\":6701.4},{\"name\":\"2D Contour1\",\"id\":\"CamOp001\",\"removed_mm3\":7109.7}],\n\"collisions\":[],\n\"holder_collisions\":[],\n\"gouges\":{\"cells\":0,\"area_mm2\":0,\"deepest_mm\":0,\"volume_mm3\":0},\n\"stock_left_on_model\":{\"max_mm\":0,\"mean_mm\":0,\"volume_mm3\":0,\"at\":[0.16653,0.16653,-Infinity]},\n\"gouge_tolerance_mm\":0.083267,\n\"seconds\":0.2}",
+   "text": "Simulated Setup1: no rapid move into the stock, 2:12, 13811.1 mm3 of 73715.1 mm3 removed. No gouge; up to 0 mm of stock is left on the part.\n{\"setup\":\"Setup1\",\n\"time_s\":132.08,\n\"time\":\"2:12\",\n\"cut_length_mm\":2192.85,\n\"rapid_length_mm\":42,\n\"stock_volume_mm3\":73715.09,\n\"removed_mm3\":13811.09,\n\"left_mm3\":59904,\n\"grid_cell_mm\":0.3331,\n\"operations\":[{\"name\":\"Face1\",\"id\":\"CamOp\",\"removed_mm3\":6701.4},{\"name\":\"2D Contour1\",\"id\":\"CamOp001\",\"removed_mm3\":7109.7}],\n\"collisions\":[],\n\"holder_collisions\":[],\n\"gouges\":{\"cells\":0,\"area_mm2\":0,\"deepest_mm\":0,\"volume_mm3\":0},\n\"stock_left_on_model\":{\"max_mm\":0,\"mean_mm\":0,\"volume_mm3\":0,\"at\":[0.16653,0.16653,-Infinity]},\n\"gouge_tolerance_mm\":0.083267,\n\"seconds\":0.5}",
    "is_error": false
   }
  },
@@ -11428,7 +11512,7 @@
   },
   "note": "the route, the questions and the cost for a mesh",
   "answer": {
-   "text": "Plan: turn the mesh into a solid (mesh 'plate': 208 triangles).\nRoute: inspect_mesh -> mesh_prepare (if needed) -> convert_mesh -> check_design; under a second in all.\nAsk the person first, in one message (2 questions, with the defaults): (1) Do you need an editable timeline (steps you can change later, many calls and much slower), or is a solid you can cut, fillet, measure and print enough? (2) Keep the original (hidden in the design) or replace it?\nNext: inspect_mesh (its arguments: next.args).\n{\"request\":\"make this mesh a solid\",\n\"goals\":[{\"id\":\"mesh_to_solid\",\"goal\":\"turn the mesh into a solid\"}],\n\"workspaces\":[{\"workspace\":\"design\",\"title\":\"DESIGN\",\"tab\":\"mesh\"}],\n\"route\":[\n{\"step\":1,\"tool\":\"inspect_mesh\",\"why\":\"how many triangles, closed or open, flipped or loose triangles: what to repair first\",\"args\":{\"body\":\"MeshBody\"},\"where\":\"MESH > PREPARE > Repair (its analysis), Properties of a mesh body\",\"seconds\":0.1,\"for\":\"mesh_to_solid\"},\n{\"step\":2,\"tool\":\"mesh_prepare\",\"why\":\"repair: close holes, turn flipped triangles, drop loose pieces\",\"args\":{\"body\":\"MeshBody\",\"kind\":\"repair\"},\"when\":\"only when inspect_mesh says it is open or broken\",\"where\":\"MESH > PREPARE > Repair, Generate Face Groups, Create Face Group, Combine Face Groups; MESH > MODIFY > Make Closed Mesh\",\"seconds\":0.3,\"for\":\"mesh_to_solid\"},\n{\"step\":3,\"tool\":\"convert_mesh\",\"why\":\"one call: the closed mesh becomes a solid body (prismatic merges the triangles that lie in one plane into single faces; faceted keeps one face per triangle)\",\"args\":{\"body\":\"MeshBody\",\"method\":\"prismatic\"},\"where\":\"MESH > CONVERT > Convert Mesh\",\"seconds\":0.6,\"for\":\"mesh_to_solid\"},\n{\"step\":4,\"tool\":\"check_design\",\"why\":\"one valid, closed solid\",\"where\":\"INSPECT > Interference + the timeline's warnings\",\"seconds\":0.2,\"for\":\"mesh_to_solid\"}],\n\"ask_first\":[\n{\"id\":\"editable\",\"question\":\"Do you need an editable timeline (steps you can change later, many calls and much slower), or is a solid you can cut, fillet, measure and print enough?\",\"default\":\"a solid now; a timeline can still be made from it later\"},\n{\"id\":\"keep_original\",\"question\":\"Keep the original (hidden in the design) or replace it?\",\"default\":\"keep it, hidden\"}],\n\"cost\":{\"seconds\":0.9,\"about\":\"under a second\",\"slow_steps\":[]},\n\"avoid\":[\"Never copy a mesh facet by facet (or triangle by triangle) into sketches and features: thousands of calls for a worse result. convert_mesh makes the solid in one call.\"],\n\"notes\":[],\n\"about\":{\"id\":\"MeshBody\",\"label\":\"plate\",\"kind\":\"mesh\",\"triangles\":208,\"closed\":true},\n\"next\":{\"tool\":\"inspect_mesh\",\"args\":{\"body\":\"MeshBody\"}},\n\"design\":{\"open\":true,\"name\":\"Relic\",\"units\":\"mm\",\"workspace\":null,\"meshes\":[{\"id\":\"MeshBody\",\"label\":\"plate\",\"triangles\":208,\"closed\":true}],\"solids\":[]}}",
+   "text": "Plan: turn the mesh into a solid (mesh 'plate': 208 triangles).\nRoute: inspect_mesh -> mesh_prepare (if needed) -> convert_mesh -> check_design; under a second in all.\nAsk the person first, in one message (2 questions, with the defaults): (1) Do you need an editable timeline (steps you can change later, many calls and much slower), or is a solid you can cut, fillet, measure and print enough? (2) Keep the original (hidden in the design) or replace it?\nNext: inspect_mesh (its arguments: next.args).\n{\"goals\":[{\"id\":\"mesh_to_solid\",\"goal\":\"turn the mesh into a solid\"}],\n\"workspaces\":[{\"workspace\":\"design\",\"title\":\"DESIGN\",\"tab\":\"mesh\"}],\n\"route\":[\n{\"step\":1,\"tool\":\"inspect_mesh\",\"why\":\"how many triangles, closed or open, flipped or loose triangles: what to repair first\",\"args\":{\"body\":\"MeshBody\"}},\n{\"step\":2,\"tool\":\"mesh_prepare\",\"why\":\"repair: close holes, turn flipped triangles, drop loose pieces\",\"args\":{\"body\":\"MeshBody\",\"kind\":\"repair\"},\"when\":\"only when inspect_mesh says it is open or broken\"},\n{\"step\":3,\"tool\":\"convert_mesh\",\"why\":\"one call: the closed mesh becomes a solid body (prismatic merges the triangles that lie in one plane into single faces; faceted keeps one face per triangle)\",\"args\":{\"body\":\"MeshBody\",\"method\":\"prismatic\"}},\n{\"step\":4,\"tool\":\"check_design\",\"why\":\"one valid, closed solid\"}],\n\"ask_first\":[\n{\"id\":\"editable\",\"question\":\"Do you need an editable timeline (steps you can change later, many calls and much slower), or is a solid you can cut, fillet, measure and print enough?\",\"default\":\"a solid now; a timeline can still be made from it later\"},\n{\"id\":\"keep_original\",\"question\":\"Keep the original (hidden in the design) or replace it?\",\"default\":\"keep it, hidden\"}],\n\"cost\":{\"about\":\"under a second\"},\n\"avoid\":[\"Never copy a mesh facet by facet (or triangle by triangle) into sketches and features: thousands of calls for a worse result. convert_mesh makes the solid in one call.\"],\n\"about\":{\"id\":\"MeshBody\",\"label\":\"plate\",\"kind\":\"mesh\",\"triangles\":208,\"closed\":true},\n\"next\":{\"tool\":\"inspect_mesh\",\"args\":{\"body\":\"MeshBody\"}},\n\"design\":{\"open\":true,\"name\":\"Relic\",\"units\":\"mm\",\"workspace\":null,\"meshes\":[{\"id\":\"MeshBody\",\"label\":\"plate\",\"triangles\":208,\"closed\":true}],\"solids\":[]}}",
    "is_error": false
   }
  },
@@ -11471,7 +11555,7 @@
   },
   "note": "a Static Stress study, planned",
   "answer": {
-   "text": "Plan: find out whether it is strong enough (Static Stress).\nRoute: create_study -> set_study_material -> add_constraint -> add_load -> precheck_study -> solve_study -> study_results -> study_probe (if needed); about 9 s in all.\nAsk the person first, in one message (4 questions, with the defaults): (1) Which material? (2) Where is it held or bolted down (which faces or holes do not move)? (3) What load must it carry: how much (N, or a mass in kg), where and in which direction? (4) What safety factor is enough?\nNext: create_study.\n{\"request\":\"will this plate break if I stand on it?\",\n\"goals\":[{\"id\":\"strength\",\"goal\":\"find out whether it is strong enough (Static Stress)\"}],\n\"workspaces\":[{\"workspace\":\"simulation\",\"title\":\"SIMULATION\",\"tab\":null}],\n\"route\":[\n{\"step\":1,\"tool\":\"create_study\",\"why\":\"a Static Stress study of the design\",\"where\":\"SIMULATION > SETUP > STUDY > New Simulation Study (Static Stress)\",\"seconds\":0.3,\"for\":\"strength\"},\n{\"step\":2,\"tool\":\"set_study_material\",\"why\":\"the material the part is made of (its stiffness and yield strength set the safety factor)\",\"where\":\"SIMULATION > SETUP > MATERIALS > Study Materials\",\"seconds\":0.3,\"for\":\"strength\"},\n{\"step\":3,\"tool\":\"add_constraint\",\"why\":\"fixed where it is held or bolted\",\"args\":{\"kind\":\"fixed\"},\"where\":\"SIMULATION > SETUP > CONSTRAINTS > Structural Constraints\",\"seconds\":0.3,\"for\":\"strength\"},\n{\"step\":4,\"tool\":\"add_load\",\"why\":\"the force or pressure, where and in which direction\",\"where\":\"SIMULATION > SETUP > LOADS > Structural Loads\",\"seconds\":0.3,\"for\":\"strength\"},\n{\"step\":5,\"tool\":\"precheck_study\",\"why\":\"everything the solve needs, before the long part\",\"where\":\"SIMULATION > SETUP > SOLVE > Pre-check\",\"seconds\":0.3,\"for\":\"strength\"},\n{\"step\":6,\"tool\":\"solve_study\",\"why\":\"mesh and solve (CalculiX); the window waits meanwhile\",\"where\":\"SIMULATION > SETUP > SOLVE > Solve\",\"seconds\":6.8,\"for\":\"strength\"},\n{\"step\":7,\"tool\":\"study_results\",\"why\":\"safety factor, stress and displacement with where they are\",\"where\":\"SIMULATION > RESULTS (legend, Show Min / Max, Reaction Force, Results Details)\",\"seconds\":0.3,\"for\":\"strength\"},\n{\"step\":8,\"tool\":\"study_probe\",\"why\":\"the numbers at the places that matter (a hole's edge, a face)\",\"when\":\"when the person asks about a place\",\"where\":\"SIMULATION > RESULTS > INSPECT > Surface Probes / Point Probes / Slice Plane\",\"seconds\":0.3,\"for\":\"strength\"}],\n\"ask_first\":[\n{\"id\":\"material\",\"question\":\"Which material?\",\"default\":\"aluminium 6061\"},\n{\"id\":\"fixed_where\",\"question\":\"Where is it held or bolted down (which faces or holes do not move)?\",\"default\":\"the mounting holes or the face it is bolted to\"},\n{\"id\":\"load\",\"question\":\"What load must it carry: how much (N, or a mass in kg), where and in which direction?\"},\n{\"id\":\"safety\",\"question\":\"What safety factor is enough?\",\"default\":\"2\"}],\n\"cost\":{\"seconds\":8.6,\"about\":\"about 9 s\",\"slow_steps\":[{\"tool\":\"solve_study\",\"seconds\":6.8,\"about\":\"about 7 s\"}]},\n\"avoid\":[\"Every tool works from any workspace: do not switch workspaces to use a tool (show_workspace only shows the person where you work).\"],\n\"notes\":[\"Fission 180 has Static Stress studies (linear, small deformation): no modal, thermal, buckling or drop tests.\"],\n\"next\":{\"tool\":\"create_study\",\"args\":{}},\n\"design\":{\"open\":true,\"name\":\"Example\",\"units\":\"mm\",\"workspace\":null,\"meshes\":[],\"solids\":[{\"id\":\"Body\",\"label\":\"Body1\",\"faces\":6,\"steps\":1,\"base\":\"features\",\"sheet_metal\":false,\"thin\":false}]}}",
+   "text": "Plan: find out whether it is strong enough (Static Stress).\nRoute: create_study -> set_study_material -> add_constraint -> add_load -> precheck_study -> solve_study -> study_results -> study_probe (if needed); about 9 s in all.\nAsk the person first, in one message (4 questions, with the defaults): (1) Which material? (2) Where is it held or bolted down (which faces or holes do not move)? (3) What load must it carry: how much (N, or a mass in kg), where and in which direction? (4) What safety factor is enough?\nNext: create_study.\n{\"goals\":[{\"id\":\"strength\",\"goal\":\"find out whether it is strong enough (Static Stress)\"}],\n\"workspaces\":[{\"workspace\":\"simulation\",\"title\":\"SIMULATION\",\"tab\":null}],\n\"route\":[\n{\"step\":1,\"tool\":\"create_study\",\"why\":\"a Static Stress study of the design\"},\n{\"step\":2,\"tool\":\"set_study_material\",\"why\":\"the material the part is made of (its stiffness and yield strength set the safety factor)\"},\n{\"step\":3,\"tool\":\"add_constraint\",\"why\":\"fixed where it is held or bolted\",\"args\":{\"kind\":\"fixed\"}},\n{\"step\":4,\"tool\":\"add_load\",\"why\":\"the force or pressure, where and in which direction\"},\n{\"step\":5,\"tool\":\"precheck_study\",\"why\":\"everything the solve needs, before the long part\"},\n{\"step\":6,\"tool\":\"solve_study\",\"why\":\"mesh and solve (CalculiX); the window waits meanwhile\"},\n{\"step\":7,\"tool\":\"study_results\",\"why\":\"safety factor, stress and displacement with where they are\"},\n{\"step\":8,\"tool\":\"study_probe\",\"why\":\"the numbers at the places that matter (a hole's edge, a face)\",\"when\":\"when the person asks about a place\"}],\n\"ask_first\":[\n{\"id\":\"material\",\"question\":\"Which material?\",\"default\":\"aluminium 6061\"},\n{\"id\":\"fixed_where\",\"question\":\"Where is it held or bolted down (which faces or holes do not move)?\",\"default\":\"the mounting holes or the face it is bolted to\"},\n{\"id\":\"load\",\"question\":\"What load must it carry: how much (N, or a mass in kg), where and in which direction?\"},\n{\"id\":\"safety\",\"question\":\"What safety factor is enough?\",\"default\":\"2\"}],\n\"cost\":{\"about\":\"about 9 s\",\"slow_steps\":[{\"tool\":\"solve_study\",\"seconds\":6.8,\"about\":\"about 7 s\"}]},\n\"avoid\":[\"Every tool works from any workspace: do not switch workspaces to use a tool (show_workspace only shows the person where you work).\"],\n\"notes\":[\"Fission 180 has Static Stress studies (linear, small deformation): no modal, thermal, buckling or drop tests.\"],\n\"next\":{\"tool\":\"create_study\",\"args\":{}},\n\"design\":{\"open\":true,\"name\":\"Example\",\"units\":\"mm\",\"workspace\":null,\"meshes\":[],\"solids\":[{\"id\":\"Body\",\"label\":\"Body1\",\"faces\":6,\"steps\":1,\"base\":\"features\",\"sheet_metal\":false,\"thin\":false}]}}",
    "is_error": false
   }
  },
@@ -12215,7 +12299,7 @@
   },
   "note": "a 1/8 in single-flute end mill in the Local library, tool 12",
   "answer": {
-   "text": "Done: #12 - 3.175 mm flat end mill added to local:Local.\n{\"library\":\"local:Local\",\n\"tool\":{\"id\":\"d62ac483-5106-4fad-93ed-6f6b1c4d736f\",\n\"name\":\"3.175 mm flat end mill\",\n\"number\":12,\n\"type\":\"flat\",\n\"title\":\"Flat end mill\",\n\"diameter\":3.175,\n\"flutes\":1,\n\"flute_length\":9.525,\n\"overall_length\":38,\n\"unit\":\"mm\",\n\"cutting\":{\"spindle_speed\":20050,\"cutting_feed\":510,\"leadin_feed\":510,\"plunge_feed\":170,\"ramp_feed\":260,\"stepdown\":1.587,\"stepover\":1.27,\"coolant\":\"disabled\"}}}",
+   "text": "Done: #12 - 3.175 mm flat end mill added to local:Local.\n{\"library\":\"local:Local\",\n\"tool\":{\"id\":\"6e748c45-cff3-48f6-97b7-53e17aec870e\",\n\"name\":\"3.175 mm flat end mill\",\n\"number\":12,\n\"type\":\"flat\",\n\"title\":\"Flat end mill\",\n\"diameter\":3.175,\n\"flutes\":1,\n\"flute_length\":9.525,\n\"overall_length\":38,\n\"unit\":\"mm\",\n\"cutting\":{\"spindle_speed\":20050,\"cutting_feed\":510,\"leadin_feed\":510,\"plunge_feed\":170,\"ramp_feed\":260,\"stepdown\":1.587,\"stepover\":1.27,\"coolant\":\"disabled\"}}}",
    "is_error": false
   }
  },
@@ -12442,7 +12526,7 @@
   },
   "note": "the plate as a 3MF print file",
   "answer": {
-   "text": "Saved /home/me/fission180/Body1.3mf (3MF, 12 triangles, in mm). Every body is watertight.\n{\"file\":\"/home/me/fission180/Body1.3mf\",\"format\":\"3MF\",\"unit\":\"Millimeter\",\"triangles\":12,\"bodies\":[\"Body1\"],\"watertight\":{\"Body1\":true},\"bytes\":1116,\"leaves_out\":[],\"seconds\":0}",
+   "text": "Saved /home/me/fission180/Body1.3mf (3MF, 12 triangles, in mm). Every body is watertight.\n{\"file\":\"/home/me/fission180/Body1.3mf\",\"format\":\"3MF\",\"unit\":\"Millimeter\",\"triangles\":12,\"bodies\":[\"Body1\"],\"watertight\":{\"Body1\":true},\"bytes\":1116,\"leaves_out\":[],\"seconds\":0.1}",
    "is_error": false
   }
  },
@@ -12485,7 +12569,7 @@
   },
   "note": "STEP, STL, 3MF, OBJ and a README in one folder",
   "answer": {
-   "text": "Exported 5 files to /home/me/fission180/plate-export (3mf, obj, readme, step, stl); no picture (needs the window).\n{\"folder\":\"/home/me/fission180/plate-export\",\n\"files\":{\"step\":{\"file\":\"/home/me/fission180/plate-export/Example.step\",\"bytes\":6805},\n\"stl\":{\"file\":\"/home/me/fission180/plate-export/Example.stl\",\"bytes\":684},\n\"3mf\":{\"file\":\"/home/me/fission180/plate-export/Example.3mf\",\"bytes\":1116},\n\"obj\":{\"file\":\"/home/me/fission180/plate-export/Example.obj\",\"bytes\":873},\n\"readme\":{\"file\":\"/home/me/fission180/plate-export/README.txt\",\"bytes\":601}},\n\"bodies\":[\"Body1\"],\n\"leaves_out\":{\"step\":[\"the timeline (2 steps): the file holds the finished shapes only\",\"1 sketch\"],\n\"stl\":[\"the timeline (2 steps): the file holds the finished shapes only\",\"1 sketch\"],\n\"3mf\":[\"the timeline (2 steps): the file holds the finished shapes only\",\"1 sketch\"],\n\"obj\":[\"the timeline (2 steps): the file holds the finished shapes only\",\"1 sketch\"]},\n\"seconds\":0.1}",
+   "text": "Exported 5 files to /home/me/fission180/plate-export (3mf, obj, readme, step, stl); no picture (needs the window).\n{\"folder\":\"/home/me/fission180/plate-export\",\n\"files\":{\"step\":{\"file\":\"/home/me/fission180/plate-export/Example.step\",\"bytes\":6805},\n\"stl\":{\"file\":\"/home/me/fission180/plate-export/Example.stl\",\"bytes\":684},\n\"3mf\":{\"file\":\"/home/me/fission180/plate-export/Example.3mf\",\"bytes\":1116},\n\"obj\":{\"file\":\"/home/me/fission180/plate-export/Example.obj\",\"bytes\":873},\n\"readme\":{\"file\":\"/home/me/fission180/plate-export/README.txt\",\"bytes\":601}},\n\"bodies\":[\"Body1\"],\n\"leaves_out\":{\"step\":[\"the timeline (2 steps): the file holds the finished shapes only\",\"1 sketch\"],\n\"stl\":[\"the timeline (2 steps): the file holds the finished shapes only\",\"1 sketch\"],\n\"3mf\":[\"the timeline (2 steps): the file holds the finished shapes only\",\"1 sketch\"],\n\"obj\":[\"the timeline (2 steps): the file holds the finished shapes only\",\"1 sketch\"]},\n\"seconds\":0.2}",
    "is_error": false
   }
  },
@@ -12625,7 +12709,7 @@
   },
   "note": "a third variant, 4 mm thick (the design does not change)",
   "answer": {
-   "text": "Added the configuration 'Thin'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "Added the configuration 'Thin'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -12695,7 +12779,7 @@
   },
   "note": "the design becomes a configuration",
   "answer": {
-   "text": "Thick is the active configuration. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "Thick is the active configuration. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -13590,7 +13674,7 @@
   },
   "note": "the arm turns on the base about its round hole, where it stands",
   "answer": {
-   "text": "Done: as-built revolute joint between Arm and Base, where they stand. Its id is 'Joint'. Its origin is at [0, 0, 15]. It holds. Next: drive_joint Joint to move it. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm; Body1: 2608.63 mm3, 55 x 10 x 5 mm; Body1: 500 mm3, 10 x 10 x 5 mm.",
+   "text": "Done: as-built revolute joint between Arm and Base, where they stand. Its id is 'Joint'. Its origin is at [0, 0, 15]. It holds. Next: drive_joint Joint to move it. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm from (-40, -40, 0); Body1: 2608.63 mm3, 55 x 10 x 5 mm from (-5, -5, 10); Body1: 500 mm3, 10 x 10 x 5 mm from (20, -20, 10).",
    "is_error": false
   }
  },
@@ -13744,7 +13828,7 @@
   },
   "note": "a joint origin 5 mm above the middle of the stop's top face",
   "answer": {
-   "text": "Done: joint origin 'Joint Origin 1' on Stop at [25, -15, 20], its Z along [0, 0, 1]. Its id is 'JointOrigin'; use it in joint or as_built_joint as {\"component\": \"Component002\", \"joint_origin\": \"JointOrigin\"}. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm; Body1: 2608.63 mm3, 55 x 10 x 5 mm; Body1: 500 mm3, 10 x 10 x 5 mm.",
+   "text": "Done: joint origin 'Joint Origin 1' on Stop at [25, -15, 20], its Z along [0, 0, 1]. Its id is 'JointOrigin'; use it in joint or as_built_joint as {\"component\": \"Component002\", \"joint_origin\": \"JointOrigin\"}. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm from (-40, -40, 0); Body1: 2608.63 mm3, 55 x 10 x 5 mm from (-5, -5, 10); Body1: 500 mm3, 10 x 10 x 5 mm from (20, -20, 10).",
    "is_error": false
   }
  },
@@ -13905,7 +13989,7 @@
   },
   "note": "the stop now turns with the arm",
   "answer": {
-   "text": "Done: rigid group 'Rigid Group 1' (id 'RigidGroup') locks Arm, Stop together where they stand; they now move as one. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm; Body1: 2608.63 mm3, 55 x 10 x 5 mm; Body1: 500 mm3, 10 x 10 x 5 mm.",
+   "text": "Done: rigid group 'Rigid Group 1' (id 'RigidGroup') locks Arm, Stop together where they stand; they now move as one. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm from (-40, -40, 0); Body1: 2608.63 mm3, 55 x 10 x 5 mm from (-5, -5, 10); Body1: 500 mm3, 10 x 10 x 5 mm from (20, -20, 10).",
    "is_error": false
   }
  },
@@ -14133,7 +14217,7 @@
   },
   "note": "a turn of the arm slides the block 36 mm",
   "answer": {
-   "text": "Done: motion link 'Motion Link 1' (id 'MotionLink'): when Revolute 1 moves 1 degree (angle), Slider 1 moves 0.1 mm (slide). Next: drive_joint Joint and check that Joint001 follows. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm; Body1: 2608.63 mm3, 55 x 10 x 5 mm; Body1: 500 mm3, 10 x 10 x 5 mm; Body1: 1000 mm3, 10 x 10 x 10 mm.",
+   "text": "Done: motion link 'Motion Link 1' (id 'MotionLink'): when Revolute 1 moves 1 degree (angle), Slider 1 moves 0.1 mm (slide). Next: drive_joint Joint and check that Joint001 follows. The 4 bodies are as before.",
    "is_error": false
   }
  },
@@ -14295,7 +14379,7 @@
   },
   "note": "the arm stops where it hits the stop",
   "answer": {
-   "text": "Done: contact is on for contact sets (the components of a set stop where they touch). New contact set 'Contact Set 1' (id 'ContactSet'). Contact sets: Contact Set 1 (id ContactSet): Arm, Stop. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm; Body1: 2608.63 mm3, 55 x 10 x 5 mm; Body1: 500 mm3, 10 x 10 x 5 mm.",
+   "text": "Done: contact is on for contact sets (the components of a set stop where they touch). New contact set 'Contact Set 1' (id 'ContactSet'). Contact sets: Contact Set 1 (id ContactSet): Arm, Stop. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm from (-40, -40, 0); Body1: 2608.63 mm3, 55 x 10 x 5 mm from (-5, -5, 10); Body1: 500 mm3, 10 x 10 x 5 mm from (20, -20, 10).",
    "is_error": false
   }
  },
@@ -14460,7 +14544,7 @@
   },
   "note": "keep the arm turned 20 degrees as the assembly's position",
   "answer": {
-   "text": "Done: captured the positions as 'Position 1' (id 'Position') in the timeline. Components: Base at [0, 0, 0]; Arm at [0, 0, 0]; Stop at [0, 0, 0]. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm; Body1: 2608.63 mm3, 55 x 10 x 5 mm; Body1: 500 mm3, 10 x 10 x 5 mm.",
+   "text": "Done: captured the positions as 'Position 1' (id 'Position') in the timeline. Components: Base at [0, 0, 0]; Arm at [0, 0, 0]; Stop at [0, 0, 0]. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm from (-40, -40, 0); Body1: 2608.63 mm3, 55.1 x 28.21 x 5 mm from (-6.409, -6.409, 10); Body1: 500 mm3, 10 x 10 x 5 mm from (20, -20, 10).",
    "is_error": false
   }
  },
@@ -14690,7 +14774,7 @@
   },
   "note": "a second pin in the other hole, joined like the first",
   "answer": {
-   "text": "Done: 1 duplicate of Pin joined like Rigid 1: Pin:2 (id Component004) at [0, -60, 0]. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm; Body1: 2608.63 mm3, 55 x 10 x 5 mm; Body1: 500 mm3, 10 x 10 x 5 mm; Body1: 100.531 mm3, 4 x 4 x 8 mm; Body1: 100.531 mm3, 4 x 4 x 8 mm.",
+   "text": "Done: 1 duplicate of Pin joined like Rigid 1: Pin:2 (id Component004) at [0, -60, 0]. Bodies now: Body1: 100.531 mm3, 4 x 4 x 8 mm from (78, -32, 10); 4 others as before.",
    "is_error": false
   }
  },
@@ -14998,7 +15082,7 @@
   },
   "note": "an 80 x 40 pixel label, 30 mm wide, on the plate's top",
   "answer": {
-   "text": "Done: decal 'label' (id 'Decal'), 80 x 40 pixels, 30 x 15 mm on the flat face Face6 of Body1, its middle at [30, 20, 10]; it covers 450 mm2. Only the look changed (no geometry). Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: decal 'label' (id 'Decal'), 80 x 40 pixels, 30 x 15 mm on the flat face Face6 of Body1, its middle at [30, 20, 10]; it covers 450 mm2. Only the look changed (no geometry). Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -15129,7 +15213,7 @@
   },
   "note": "the master's body and parameter into the child design, linked",
   "answer": {
-   "text": "Done: derived 1 body and 1 parameter from master into child as 'Derive' (id 'Derive'), linked: it updates when master is saved again. Made: Housing (id Body001, 24000 mm3); width. Bodies now: Housing: 24000 mm3, 40 x 30 x 20 mm.",
+   "text": "Done: derived 1 body and 1 parameter from master into child as 'Derive' (id 'Derive'), linked: it updates when master is saved again. Made: Housing (id Body001, 24000 mm3); width. Bodies now: Housing: 24000 mm3, 40 x 30 x 20 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -15182,7 +15266,7 @@
   },
   "note": "a frame on the plate's end whose Z points along X",
   "answer": {
-   "text": "Done: user coordinate system 'End frame' (id 'CoordinateSystem') in Body1: origin [60, 0, 0], X [0, 1, 0], Y [0, 0, 1], Z [1, 0, 0]. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: user coordinate system 'End frame' (id 'CoordinateSystem') in Body1: origin [60, 0, 0], X [0, 1, 0], Y [0, 0, 1], Z [1, 0, 0]. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -15290,7 +15374,7 @@
   "args": {},
   "note": "everything computed again",
   "answer": {
-   "text": "Compute All: 4 steps in 0.0 s, all computed. Bodies now: Body1: 23497.3 mm3, 60 x 40 x 10 mm.",
+   "text": "Compute All: 4 steps in 0.1 s, all computed. Bodies now: Body1: 23497.3 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -15359,7 +15443,7 @@
   },
   "note": "the faces without draft for a mould opening along Z",
   "answer": {
-   "text": "Draft along [0, 0, 1]: 5 faces under 1 degree(s) (no draft), 0 between 1 and 3 degrees. Next: draft with those faces (refs) and the pull direction.\n{\"pull\":[0,0,1],\n\"draft_min_deg\":1,\n\"draft_ok_deg\":3,\n\"classes\":{\"along\":\"draft >= draft_ok along the pull (green)\",\n\"against\":\"draft >= draft_ok against the pull: the other mould half (blue)\",\n\"under_min\":\"|draft| < draft_min: no draft, will not release (red)\",\n\"between\":\"draft_min <= |draft| < draft_ok (yellow)\"},\n\"bodies\":[\n{\"body\":\"Body\",\n\"label\":\"Body1\",\n\"faces_by_worst_class\":{\"along\":1,\"against\":1,\"under_min\":5,\"between\":0},\n\"area_mm2_by_class\":{\"along\":2349.735,\"against\":2349.735,\"under_min\":2251.327,\"between\":0},\n\"flagged_faces\":[\n{\"face\":\"Face1\",\"type\":\"plane\",\"area_mm2\":600,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[0,-1,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face6\",\"type\":\"plane\",\"area_mm2\":600,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[0,1,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face2\",\"type\":\"plane\",\"area_mm2\":400,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[-1,0,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face3\",\"type\":\"plane\",\"area_mm2\":400,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[1,0,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face7\",\"type\":\"cylinder\",\"area_mm2\":251.327,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"cylinder\",\"radius\":4,\"count\":1,\"body\":\"Body\"}}],\n\"more\":0}],\n\"kind\":\"draft\",\n\"seconds\":0.014}",
+   "text": "Draft along [0, 0, 1]: 5 faces under 1 degree(s) (no draft), 0 between 1 and 3 degrees. Next: draft with those faces (refs) and the pull direction.\n{\"pull\":[0,0,1],\n\"draft_min_deg\":1,\n\"draft_ok_deg\":3,\n\"classes\":{\"along\":\"draft >= draft_ok along the pull (green)\",\n\"against\":\"draft >= draft_ok against the pull: the other mould half (blue)\",\n\"under_min\":\"|draft| < draft_min: no draft, will not release (red)\",\n\"between\":\"draft_min <= |draft| < draft_ok (yellow)\"},\n\"bodies\":[\n{\"body\":\"Body\",\n\"label\":\"Body1\",\n\"faces_by_worst_class\":{\"along\":1,\"against\":1,\"under_min\":5,\"between\":0},\n\"area_mm2_by_class\":{\"along\":2349.735,\"against\":2349.735,\"under_min\":2251.327,\"between\":0},\n\"flagged_faces\":[\n{\"face\":\"Face1\",\"type\":\"plane\",\"area_mm2\":600,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[0,-1,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face6\",\"type\":\"plane\",\"area_mm2\":600,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[0,1,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face2\",\"type\":\"plane\",\"area_mm2\":400,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[-1,0,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face3\",\"type\":\"plane\",\"area_mm2\":400,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[1,0,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face7\",\"type\":\"cylinder\",\"area_mm2\":251.327,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"cylinder\",\"radius\":4,\"count\":1,\"body\":\"Body\"}}],\n\"more\":0}],\n\"kind\":\"draft\",\n\"seconds\":0.038}",
    "is_error": false
   }
  },
@@ -15569,7 +15653,7 @@
   },
   "note": "the plate's top outline into the sketch above it",
   "answer": {
-   "text": "Done: AI: Project: 4 curves into Sketch2. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Project: 4 curves into Sketch2. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -15649,7 +15733,7 @@
   },
   "note": "one projected edge of the plate's outline becomes the sketch's own line",
   "answer": {
-   "text": "Done: Break Link in Sketch2: 1 projected curve(s) became its own curves (curve 1); they no longer follow the model. Indexes have moved: call get_sketch again. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: Break Link in Sketch2: 1 projected curve(s) became its own curves (curve 1); they no longer follow the model. Indexes have moved: call get_sketch again. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -15819,7 +15903,7 @@
   },
   "note": "a solid body from the mesh, flat faces merged",
   "answer": {
-   "text": "Done: AI: Convert Mesh. The solid body 'Plate solid' (id 'Body001'): 7 faces from 208 triangles (flat faces merged, round areas fitted; 6 big flat faces, 1 round or smooth faces fitted, 0 small flat facets of unfitted areas), 23497.3 mm3 against the mesh's 23498.8 mm3 (0.0061 % apart: fitted round faces follow the true surface, not the triangles cutting across it). The mesh body plate is hidden and kept (parametric: an edit of the mesh's steps updates the solid). Next: the solid takes fillet, chamfer, hole, press_pull, shell and combine like any body; for a timeline of real features instead (editable sizes), start_rebuild. Bodies now: Plate solid: 23497.3 mm3, 60 x 40 x 10 mm.\nTook under a second.",
+   "text": "Done: AI: Convert Mesh. The solid body 'Plate solid' (id 'Body001'): 7 faces from 208 triangles (flat faces merged, round areas fitted; 6 big flat faces, 1 round or smooth faces fitted, 0 small flat facets of unfitted areas), 23497.3 mm3 against the mesh's 23498.8 mm3 (0.0061 % apart: fitted round faces follow the true surface, not the triangles cutting across it). The mesh body plate is hidden and kept (parametric: an edit of the mesh's steps updates the solid). Next: the solid takes fillet, chamfer, hole, press_pull, shell and combine like any body; for a timeline of real features instead (editable sizes), start_rebuild. Bodies now: Plate solid: 23497.3 mm3, 60 x 40 x 10 mm from (0, 0, 0).\nTook under a second.",
    "is_error": false
   }
  },

@@ -30,6 +30,7 @@ file") does Insert and Break Link in one go, and keeps the other design's compon
 top-level components and bodies are copied with everything in them into one new component.
 """
 
+import contextlib
 import json
 import os
 
@@ -221,6 +222,7 @@ def insert_linked(doc, other, parent=None, label=None, configuration=None):
     if parts is not None:
         _set_configuration(comp, configuration, row_name)
         _take_parts(comp, other, parts)
+        _take_properties(comp, other, configuration)
     doc.recompute()
     log("inserted %s as a linked component (%d bodies)" % (name, len(sources)))
     return comp
@@ -251,9 +253,28 @@ def configuration_parts(path, row_id):
                 "That configuration of %s has no bodies to insert." % design_name(path)
             )
         _PARTS[key] = found
-        while len(_PARTS) > PARTS_KEPT:
+        while len(_PARTS) > PARTS_KEPT and not _HELD:
             _PARTS.pop(next(iter(_PARTS)))
     return [dict(part, shape=part["shape"].copy()) for part in _PARTS[key]]
+
+
+_HELD = []  # not empty: every configuration read stays in _PARTS (made_ready)
+
+
+@contextlib.contextmanager
+def made_ready(wanted):
+    """The configurations `wanted` ([(component, row id)]) read from their designs before the
+    block, which then opens no file: opening a design inside an undo step ends that step, and
+    what came after could not be undone. Raises ValueError with the reason."""
+    _HELD.append(1)
+    try:
+        for component, row_id in wanted:
+            path = source_path(component)
+            whole_source(path)
+            configuration_parts(path, row_id)
+        yield
+    finally:
+        _HELD.pop()
 
 
 def configuration_name(other, row_id):
@@ -275,6 +296,23 @@ def _configured_label(design, row_name):
     return design if design == row_name else "%s - %s" % (design, row_name)
 
 
+def _take_properties(comp, other, row_id):
+    """The Part Number and Description its configuration has in the other design's table: the
+    parts list of a drawing here shows them. Typed over here they stay as typed."""
+    from . import configurations, instances
+
+    for name, prop in (("part_number", instances.NUMBER_PROP), ("description", "Label2")):
+        value = configurations.property_of(other, row_id, name)
+        kept = "Fission180Configured_" + name  # what came from there last time
+        bodies.add_prop(comp, "App::PropertyString", kept, "Fission180", "", True)
+        if name == "part_number":
+            bodies.add_prop(comp, "App::PropertyString", prop, "Fission180", "Part number", True)
+        if getattr(comp, prop, "") in ("", getattr(comp, kept)) and getattr(comp, prop) != value:
+            setattr(comp, prop, value)
+        if getattr(comp, kept) != value:
+            setattr(comp, kept, value)
+
+
 def _set_configuration(comp, row_id, name):
     for prop, value in ((LINKED_CONFIGURATION, row_id), (LINKED_CONFIGURATION_NAME, name)):
         bodies.add_prop(comp, "App::PropertyString", prop, "Fission180", "", True)
@@ -289,7 +327,9 @@ def _take_parts(comp, other, parts):
     wanted = {p["name"]: p for p in parts}
     for feature in copy_features(comp):
         name = getattr(feature, "SourceName", "") or (feature.Source.Name if feature.Source else "")
-        if name not in wanted:
+        source = feature.Source
+        moved = source is not None and bodies.alive(source) and not _in_its_row(comp, feature, source)
+        if name not in wanted or moved:  # (moved: in another component of its design since)
             old = copy_body(feature)
             if old is not None:
                 bodies.remove_body(old)
@@ -303,13 +343,12 @@ def _take_parts(comp, other, parts):
     for part in parts:
         feature = have.get(part["name"])
         if feature is None:
-            _add_copy(doc, comp, other.getObject(part["name"]))
-            feature = [f for f in copy_features(comp) if f.Source is not None][-1]
+            feature = _add_copy(doc, comp, other.getObject(part["name"])).BaseFeature
         bodies.add_prop(feature, "App::PropertyString", "SourceName", "Linked", "", True)
         bodies.add_prop(feature, "App::PropertyBool", CHOSEN, "Linked", "", True)
         feature.SourceName = part["name"]
         setattr(feature, CHOSEN, True)
-        feature.Shape = part["shape"]
+        feature.Shape = _in_row(comp, feature, part["shape"])
         body = copy_body(feature)
         if body is None:
             continue
@@ -320,6 +359,22 @@ def _take_parts(comp, other, parts):
             setattr(body, appearance.PROP, part["look"])
         for step in body.Group:
             step.touch()
+    _drop_empty_rows(comp)
+
+
+def _in_row(comp, feature, shape):
+    """`shape`, in the coordinates of the other design, as the copy feature has to hold it: in
+    those of the row it is in. (The rows of a configured design stay where they were made: where
+    a configuration has the component is in its solids.)"""
+    place, holder = App.Placement(), components.container_of(feature)
+    while holder is not None and holder is not comp:
+        place = holder.Placement.multiply(place)
+        holder = components.container_of(holder)
+    if place.isIdentity():
+        return shape
+    moved = shape.copy()
+    moved.Placement = place.inverse().multiply(moved.Placement)
+    return bodies.baked(moved)
 
 
 def switch_configuration(component, row_id):
@@ -338,6 +393,7 @@ def switch_configuration(component, row_id):
         design, old = design_name(path), configuration_of(component)[1]
         _set_configuration(component, row_id, name)
         _take_parts(component, other, parts)
+        _take_properties(component, other, row_id)
         if component.Label.startswith(_configured_label(design, old)):
             tail = component.Label[len(_configured_label(design, old)) :]
             component.Label = _configured_label(design, name) + tail
@@ -531,11 +587,17 @@ def sync_bodies(component, other):
             _add_copy(doc, component, source)
             log("%s: %s came in" % (component.Label, source.Label))
             changed = True
+    return _drop_empty_rows(component) or changed
+
+
+def _drop_empty_rows(component):
+    """Rows with nothing left in them go. True when one went."""
+    gone = False
     for row in linked_rows(component):  # deepest first
         if not list(row.Group):
-            doc.removeObject(row.Name)
-            changed = True
-    return changed
+            component.Document.removeObject(row.Name)
+            gone = True
+    return gone
 
 
 # -- the other design's components, as rows ------------------------------------------------------
@@ -585,9 +647,11 @@ def _in_its_row(comp, feature, source):
 
 def _sync_rows(comp):
     """The rows named and placed like the components they show. A design FreeCAD read in part
-    (only the bodies linked) has no components: the rows stay as they are. True when one
-    changed."""
+    (only the bodies linked) has no components: the rows stay as they are, and so do those of a
+    component that shows one configuration (_in_row). True when one changed."""
     changed = False
+    if configuration_of(comp) is not None:
+        return False
     done = set()
     for feature in copy_features(comp):
         source = feature.Source
@@ -646,6 +710,7 @@ def get_latest(component, undo=True):
                     name = configuration_name(other, chosen[0])
                     _take_parts(comp, other, configuration_parts(path, chosen[0]))
                     _set_configuration(comp, chosen[0], name)
+                    _take_properties(comp, other, chosen[0])
                 except ValueError as exc:  # (its row was deleted there: it stays as it was)
                     lost.append((comp, exc))
                 continue

@@ -7,13 +7,13 @@ It builds the design step(s) `anim_storyboard`, `anim_reverse` (the golden model
 
 ## What it does
 
-Make or manage a storyboard, one animation of the design (Fusion's storyboard tabs under the ANIMATION TIMELINE). action: new (default; name: its name, default Storyboard1, Storyboard2...; clean true: components where the design has them, false: Start from end of previous, they start as the active storyboard ends) | duplicate | reverse (it plays backwards from now on: an explode becomes an assemble) | rename (name: the new name) | delete | activate (the storyboard later calls use by default). storyboard: which one (default: the active one). Answers the storyboards and the active one. An animation moves a display copy of the design's components: the design itself never changes (a design of plain bodies has nothing to animate: components_from_bodies first).
+Make or manage a storyboard, one animation of the design (Fusion's storyboard tabs under the ANIMATION TIMELINE). action: new (default; name: its name, default Storyboard1, Storyboard2...; clean true: components where the design has them, false: Start from end of previous, they start as the active storyboard ends) | duplicate | copy, then paste (in a configured design each configuration has storyboards of its own: copy, activate_configuration, paste brings one over) | reverse (it plays backwards from now on: an explode becomes an assemble) | rename (name: the new name) | delete | activate (the storyboard later calls use by default). storyboard: which one (default: the active one). Answers the storyboards and the active one. An animation moves a display copy of the design's components: the design itself never changes (a design of plain bodies has nothing to animate: components_from_bodies first).
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `action` | `new` \| `duplicate` \| `reverse` \| `rename` \| `delete` \| `activate` |  | `"new"` |  | what to do |
+| `action` | `new` \| `duplicate` \| `copy` \| `paste` \| `reverse` \| `rename` \| `delete` \| `activate` |  | `"new"` |  | what to do |
 | `storyboard` | string |  |  |  | the storyboard's name (default: the active one) |
 | `name` | string |  |  |  | new: its name; rename: the new name |
 | `clean` | boolean |  |  |  | new: start as the design is (true) or as the previous ends |

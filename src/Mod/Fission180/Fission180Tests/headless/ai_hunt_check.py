@@ -117,7 +117,7 @@ def case_refusals_are_answers():
     _print(error and "picked 4 edges, expected 2" in text, "a fillet's selector of 4 edges for 2: %s" % text[:120])
     _print(not warned, "... a refusal, not a warning of Fission 180's: %s" % warned)
     _print(
-        "Narrow it to 2" in text and "count 4" in text and "query_geometry" in text,
+        "Narrow it to 2" in text and "count 4" in text and "They are at (0, 0, 5)" in text,
         "... it says how to fix it: %s" % text[-200:],
     )
     text, error, warned = call("fillet", {"edges": {"type": "circle", "radius": 99}, "radius": 1})
@@ -125,15 +125,15 @@ def case_refusals_are_answers():
     text, error, warned = call(
         "measure", {"a": {"face": {"normal": [0, 0, 1], "count": 1, "at": {"axis": "z", "value": 7}}}}
     )
-    _print(error and "Nothing on the part matches it" in text, "measure: a face selector that picks nothing: %s" % text[-160:])
+    _print(error and "has its centre at z = 10, not 7" in text, "measure: a face selector that picks nothing: %s" % text[-160:])
     _print(not warned, "... a refusal, not a warning (it went to the executor's catch-all): %s" % warned)
     text, error, warned = call("set_parameter", {"name": "u", "value": "nosuch * 2"})
     _print(error and "list_parameters" in text, "a formula with an unknown parameter points to list_parameters: %s" % text)
     _print(not warned, "... a refusal, not a warning: %s" % warned)
     text, error, warned = call("set_parameter", {"name": "loop", "value": "loop + 1"})
     _print(error and not warned, "a parameter worked out from itself: a refusal, not a warning: %s" % warned)
-    text, error, _w = call("delete_step", {"step": "Extrude1"})
-    _print(error and "did you mean steps?" in text, "step for steps: the right name is suggested: %s" % text)
+    text, error, _w = call("delete_step", {"step": "Extrude1", "steps": ["Extrude1"]})
+    _print(error and "step is not a known argument" in text, "step beside steps: refused: %s" % text)
 
 
 def case_used_up_body():

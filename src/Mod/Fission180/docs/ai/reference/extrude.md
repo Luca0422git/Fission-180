@@ -77,7 +77,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Extrude 10 mm. Its id is 'Extrude1'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.
+Done: AI: Extrude 10 mm. Its id is 'Extrude1'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).
 ```
 
 ## Example 2: pull the top face up 5 mm with a 10 degree taper
@@ -101,7 +101,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Extrude 5 mm. Its id is 'Extrude2'. Bodies now: Body1: 36446 mm3, 61.76 x 41.76 x 15 mm.
+Done: AI: Extrude 5 mm. Its id is 'Extrude2'. Bodies now: Body1: 36446 mm3, 61.76 x 41.76 x 15 mm from (-0.8816, -0.8816, 0).
 ```
 
 ## More argument examples

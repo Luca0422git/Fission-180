@@ -51,7 +51,7 @@ The call:
 The answer:
 
 ```text
-Inserted part.step: part.step: 1 component, 1 body. Its id is 'Component'. Bodies now: Body1: 1000 mm3, 10 x 10 x 10 mm.
+Inserted part.step: part.step: 1 component, 1 body. Its id is 'Component'. Bodies now: Body1: 1000 mm3, 10 x 10 x 10 mm from (0, 0, 0).
 ```
 
 ## More argument examples

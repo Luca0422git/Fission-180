@@ -58,7 +58,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Mirror. Its id is 'Mirror1'. Bodies now: Body1: 24785.4 mm3, 60 x 65 x 15 mm.
+Done: AI: Mirror. Its id is 'Mirror1'. Bodies now: Body1: 24785.4 mm3, 60 x 65 x 15 mm from (0, -25, 0).
 ```
 
 ## More argument examples

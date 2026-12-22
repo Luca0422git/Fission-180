@@ -46,3 +46,5 @@ from . import analysis_actions  # noqa: E402,F401
 from . import mesh_actions  # noqa: E402,F401
 # gap G-66: the CONFIGURE panel
 from . import configuration_actions  # noqa: E402,F401
+# (last: it runs all the others)
+from . import batch_actions  # noqa: E402,F401  (run_steps: several calls in one)

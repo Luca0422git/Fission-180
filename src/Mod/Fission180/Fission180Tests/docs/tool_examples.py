@@ -897,6 +897,36 @@ EXAMPLES = [
         "note": "three wheels around Z",
     },
     # -- timeline, parameters -------------------------------------------------------------------
+    {
+        "tool": "run_steps",
+        "setup": "empty",
+        "args": {
+            "name": "Plate with a hole",
+            "steps": [
+                {
+                    "tool": "create_sketch",
+                    "args": {
+                        "plane": "XY",
+                        "geometry": [{"rect": [0, 0, 60, 40]}],
+                        "name": "Plate outline",
+                    },
+                },
+                {
+                    "tool": "extrude",
+                    "args": {"profile": "Plate outline", "distance": 10, "name": "Plate"},
+                },
+                {
+                    "tool": "hole",
+                    "args": {"face": TOP, "at": [30, 20, 10], "diameter": 8, "through_all": True},
+                },
+                {
+                    "tool": "fillet",
+                    "args": {"edges": {"parallel": [0, 0, 1], "count": 4}, "radius": 5},
+                },
+            ],
+        },
+        "note": "a plate, its hole and rounded corners in one call and one Undo step",
+    },
     {"tool": "get_timeline", "setup": "plate_hole", "args": {}, "note": "the steps in order"},
     {
         "tool": "get_step",

@@ -4,25 +4,22 @@ Branch `parity/configurations`, 2026-12-22.
 
 ## Next
 
-Everything on the list is built. What could come after it, in this order:
+The first list and the follow-up list are built. What could come after, in this order:
 
-1. An **Insert column** (Fusion: tick Insert for an inserted configured component; each row of the
-   assembly's own table then picks its configuration). `design_insert.switch_configuration` does the
-   work already; missing: a column kind "insert" in `configurations.py` / `configurations_core.py`.
-2. A drawing's **configuration table** and Switch Configuration for a whole drawing at once.
-3. Sheet metal and plastic rules, part number and description as columns.
-4. Dragging rows and columns (Move Up / Down / Left / Right are in the right-click menus).
+1. Materials per component (now per body).
+2. A drawing's configuration table with a column order of its own (now the design table's order).
+3. Joints of a body that a Switch Configuration removed and brings back (see "Choices").
 
-For the parent session, when merging: run `make_ai_docs.py` and `parity.py` (three new AI tools, three
-new commands; not committed here, as the brief says) and mark row 71 (G-66) of
-`dev/remaining-gaps.md` closed.
+For the parent session, when merging: run `make_ai_docs.py` and `parity.py` (new AI tools, new
+arguments, four new commands; not committed here, as the brief says) and mark row 71 (G-66) of
+`dev/remaining-gaps.md` closed. The Animation workspace has its own report, `animation-depth.md`.
 
 ## Built (closes G-66)
 
 Code: `configurations_core.py` (the table, no FreeCAD), `configurations.py` (the table on the design),
 `configurations_ui.py` (windows), `configurations_export.py`, `drawing_configuration.py`; the inserted
 side is in `design_insert.py`. The CONFIGURE panel is in SOLID, SURFACE, SHEET METAL and PLASTIC.
-Checks: H = `headless/configurations_check.py` (173 checks, volumes worked out by hand), G = a GUI
+Checks: H = `headless/configurations_check.py` (206 checks, volumes worked out by hand), G = a GUI
 scenario with real clicks.
 
 | What | Try it | Check |
@@ -34,6 +31,12 @@ scenario with real clicks.
 | Insert with a chosen configuration; Switch Configuration | Data Panel > Insert into Current Design; right-click the component > Switch Configuration | H `inserted`, G `configurations_insert` |
 | Export of some or all, a file each | CONFIGURE > Export Configurations | H `exported`, G `configurations_out` |
 | Drawing of a configuration, active or not | New Drawing > Configuration; double-click a base view to change it | H `drawn`, G `configurations_out` |
+| **Insert column**: each row of an assembly picks the configuration of a part inserted in it | Configure..., "Bracket: Insert"; pick from the list in the cell | H `assembly_rows`, G `configurations_assembly` A |
+| **Part number and description** per configuration, also in the parts list and title block | Configure..., "This Configuration" | H, G `configurations_assembly` B |
+| **Sheet metal and plastic rules** per configuration | Configure..., "Sheet Metal Rule", "Plastic Rule" | H `rules` |
+| **Rows and columns dragged** (the first row and the name column stay) | drag a row's number or a column's title | G `configurations_assembly` C |
+| **Configuration table on a drawing**, with the columns you tick; follows the design; in PDF, DXF, CSV | drawing: TABLES > Configuration Table; double-click it to edit | H `tabulated`, G `configurations_assembly` D |
+| **Switch Configuration for a whole drawing** | double-click a base view, Scope: Drawing | H, G `configurations_assembly` D |
 | Theme tables of your own | select cells, Create Theme Table; right-click a title to move columns in and out | H `themes`, G `configurations_themes` |
 | AI | `list_configurations`, `edit_configurations`, `export_configurations`; `configuration` on `import_file`, `create_drawing`, `edit_drawing_view` | H `by_ai`, four recorded tool examples |
 
@@ -62,15 +65,25 @@ An inserted, exported or drawn configuration that is not active is made in a hid
   panel keeps one now where the icons fit (`ribbon_fit.py`; `test_ribbon_fit`, scenario
   `ribbon_luca_linux`, both failed before).
 
+- **A drawing's dialog could close by itself, and crash Fission 180**, while a configuration was being
+  made (`configurations_assembly` crashed once in three runs). The configuration is made in a hidden
+  copy of the design, which holds the same drawing: a look at the tab in front then found the copy's
+  page, took it for another tab, and closed the dialog in the middle of its own work
+  (`drawing_ui.page_of_window` leaves hidden copies out; the check failed every time before, 3 of 3
+  runs pass after).
+- **Activating a row that swaps an inserted part lost its Undo step** (my own, H, failed before): the
+  part's design was opened inside the step, which ended it.
+- **A column of the second extrude was named "Extrude 1"** (my own, H, failed before).
+
 ## Closed already
 
 Nothing: the panel, the table and the commands were all missing.
 
 ## Choices, and what to look at
 
-- **VR palette.** The new panel's name needs room on the ring. To keep every icon at its full 2 cm, the
-  ring's inner radius went from 16.3 to 18.25 cm, and the number pad inside it grows with it. VR's
-  scenarios pass; nobody has looked at it in a headset.
+- **VR palette.** The ring has the size Luca knows (16.3 cm inside, 21.9 cm outside). CONFIGURE has no
+  place of its own there: its tool stands beside New Component under ASSEMBLE, and its commands come
+  after ASSEMBLE's in the fanned-out list (`vr_menus_core.GUESTS`). The first version had widened the ring by 2 cm.
 - `theme_identity.json` got the two new icons (added only, no existing entry changed).
 - Deleting the active configuration makes the original one active first.
 - An eye, a material or a suppression changed outside the table belongs to the active configuration.
@@ -82,7 +95,7 @@ Nothing: the panel, the table and the commands were all missing.
 
 ## Not done, not confirmed
 
-- Not done: the four things under Next. Materials are per body, not per component.
+- Not done: what is under Next.
 - Autodesk's help was blocked, so these are not confirmed: the words in the suppress and visibility
   cells, the name of the first configuration (here: the design's name), what happens when the active row
   is deleted, and the panel's exact command names (one summary calls them Configure and Display
@@ -92,7 +105,17 @@ Nothing: the panel, the table and the commands were all missing.
 
 ## Tests run
 
-On the last code, unless it says otherwise:
+The follow-up list (Insert column to the VR ring):
+
+- `configurations check done 206`, none BAD.
+- `configurations_assembly`: 3 of 3 runs (26 checks). configurations_table, _themes, _insert, _out,
+  vr_menus, vr_panels, drawing_hole_table, book_drawings_export, drawing_views, drawing2_views,
+  book_drawings_exploded, drawing_new, drawing_reopen, drawing_update, ribbon_luca_linux,
+  ribbon_customize, versions_link, insert_reopen: all PASS.
+- `tools/fission180/xr_check.sh`: passed, with the pretend headset (the Android characters were
+  skipped there: no Android Qt in the sandbox).
+
+The first list, on its last code, unless it says otherwise:
 
 - `configurations check done 173`, none BAD.
 - Scenarios, the summary lines: `configurations_table: PASS (37 checks)`, `configurations_themes: PASS
@@ -108,7 +131,7 @@ On the last code, unless it says otherwise:
 - Unit suite without FreeCAD: 7,053 tests, 6 not green, all because generated files are not committed
   here (`test_ai_docs_contract` 5, `test_parity` 1: the checklist). With the two generators run they
   passed; the generated files were then put back.
-- Not run: `tools/fission180/xr_check.sh` (the real VR module), the stress runs, the whole scenario list.
+- Not run: the stress runs, the whole scenario list.
 
 ## Change list
 
@@ -119,8 +142,14 @@ On the last code, unless it says otherwise:
 - New: a drawing, or a single base view, can show any configuration, not only the active one.
 - New: theme tables group columns (materials and appearances have theirs by themselves).
 - New: Claude and other AI apps can list, make, change, insert, draw and export configurations.
+- New: an assembly's table can pick the configuration of each inserted part, row by row.
+- New: part number, description, and sheet metal and plastic rules can differ per configuration.
+- New: rows and columns of the table can be dragged.
+- New: a drawing can show the design's configuration table (TABLES > Configuration Table), and a whole
+  drawing can be switched to another configuration at once.
+- Fixed: a drawing's dialog no longer closes by itself while a configuration is being prepared.
 - Fixed: a part inserted from another design now weighs what its own material weighs, not steel.
-- Changed: the VR palette's ring is about 2 cm larger, to make room for the new panel.
+- VR: the CONFIGURE commands are in the palette under ASSEMBLE; the ring is as big as before.
 
 ## How Fusion does it (the plan I built from)
 
@@ -139,5 +168,5 @@ named, not from reading them whole. What no summary said is under "not confirmed
 | Materials and appearances go into theme tables by themselves; the top table has one theme column with a drop-down | CFG-APPEARANCE, CFG-CONFIGURATIONS | the same |
 | Custom theme tables: columns moved out of the top table into a child table | CFG-CUSTOMIZE, API ConfigurationCustomThemeTables.add | the same |
 | Insert asks for the configuration (Select Configuration, with a search); right-click the component > Switch Configuration | CFG-DESIGN-INSERT | the same |
-| Create Drawing picks the configuration; right-click a view > Switch Configuration (scope View Set or Drawing) | CFG-DRAWING | the same per base view (its projected views follow); the whole drawing at once is not built |
+| Create Drawing picks the configuration; right-click a view > Switch Configuration (scope View Set or Drawing) | CFG-DRAWING | the same, both scopes |
 | Export takes the active configuration; no built-in "all of them" was found | CFG-EXPORT-CD, forum | Export Configurations: any or all rows, a file each |

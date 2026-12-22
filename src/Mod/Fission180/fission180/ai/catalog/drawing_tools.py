@@ -58,6 +58,7 @@ ANNOTATION_KINDS = (
     "hole_note",
     "hole_table",
     "revision_table",
+    "configuration_table",
 )
 GEOMETRY_KINDS = ("center_mark", "centerline", "center_mark_pattern", "edge_extension")
 SYMBOL_KINDS = (
@@ -678,7 +679,8 @@ def _extra_annotation(args, problems):
         problems.append("%s needs text" % kind)
     if (kind == "sketch") != ("shapes" in args):
         problems.append("sketch needs shapes (and only sketch takes them)")
-    if kind not in ("text", "sketch", "revision_table", None) and "view" not in args:
+    on_the_sheet = ("text", "sketch", "revision_table", "configuration_table", None)
+    if kind not in on_the_sheet and "view" not in args:
         problems.append("%s needs view" % kind)
     if kind == "leader" and "pick" not in args:
         problems.append("leader needs pick: the edge the arrow goes on")
@@ -703,16 +705,17 @@ define(
     "Add drawing annotation",
     "drawing",
     "DRAWING > TEXT (Text, Leader, Hole and Thread Note, Bend Note) and TABLES (Table / Parts "
-    "List, Hole Table, Bend Table, Revision Table, Balloon), GEOMETRY > Center Mark on every "
-    "circle",
+    "List, Hole Table, Bend Table, Revision Table, Configuration Table, Balloon), "
+    "GEOMETRY > Center Mark on every circle",
     "Add to a drawing: kind text (lines at [x, y]), leader (view, pick: the edge its arrow is on, "
     "at: the text's place, text), hole_note (view, pick: a hole's or thread's circle; it writes "
     "size, depth or THRU, counterbore, thread and count itself), hole_table (a view looking into "
     "the holes: tag, X, Y, size of each; origin: the 0 corner, default bottom left), "
-    "revision_table (revisions: [{description, by, date}] are added; one a sheet), bend_note (a "
+    "revision_table (revisions: [{description, by, date}] are added; one a sheet), "
+    "configuration_table (a row for each configuration of the design), bend_note (a "
     "flat pattern view: along bends, default all), parts_list (the view's components, with "
-    "balloons), bend_table (a flat pattern view), balloon (view, component: a part number or body "
-    "id), center_marks (on every circle that has none) or sketch (shapes of your own on the sheet, "
+    "balloons), bend_table (a flat pattern view), balloon (view, component: part number or body "
+    "id), center_marks (on every circle without one) or sketch (shapes of your own on the sheet, "
     "or in a view's own mm with view). at: a table's top-left corner. Notes and tables follow the "
     "design. Answers the ids.",
     schema(

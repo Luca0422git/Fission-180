@@ -26,7 +26,7 @@ from .kit import (
     step_ids,
     string,
 )
-from .more_tools import _JOINT_SIDE
+from .more_tools import _JOINT_SIDE, JOINT_LIMITS
 from .registry import define, example
 
 JOINT_TYPES = ("rigid", "revolute", "slider", "cylindrical", "pinslot", "planar", "ball")
@@ -73,6 +73,7 @@ define(
             "type": enum(JOINT_TYPES, default="rigid"),
             "components": array(step_id(), "the two components, as they stand", 2, 2),
             "position": _JOINT_SIDE,
+            "limits": JOINT_LIMITS,
         },
         ["components"],
     ),
