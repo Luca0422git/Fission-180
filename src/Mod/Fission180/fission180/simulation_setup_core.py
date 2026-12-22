@@ -289,7 +289,7 @@ def item_icon(category, kind):
         return ITEM_ICONS.get((category, kind), "sim_constraints")
     if category == "load":
         return ITEM_ICONS.get((category, kind), "sim_loads")
-    return "sim_local_mesh"
+    return "sim_simplify" if category == "simplify" else "sim_local_mesh"
 
 
 def _item_node(study_name, item):
@@ -434,7 +434,7 @@ def study_node(study, active):
             study=name,
             tip=study.get("materials_text", "The material of each body in this study"),
         ),
-    ] + case_nodes + [
+    ] + [_item_node(name, i) for i in study.get("simplify", [])] + case_nodes + [
         bcore._node(
             "sim_contacts:" + name,
             "Contacts",

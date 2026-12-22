@@ -567,7 +567,7 @@ SIMULATION RESULTS [in=tab:sim_results]
     Adjusted x 5?
   DISPLAY
     Show Mesh?
-    Wireframe?
+    Wireframe
   INSPECT
     Surface Probes
     Point Probes

@@ -1100,6 +1100,10 @@ def edit_item(item):
     if not info.get("built"):
         commands.tell("%s is not in Fission 180 yet: suppress or delete it." % info["title"])
         return None
+    if data["category"] == "simplify":
+        from . import simulation_simplify_ui
+
+        return simulation_simplify_ui.open_simplify(study)
     if info.get("family"):
         from . import simulation_extras_ui
 

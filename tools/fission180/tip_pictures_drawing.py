@@ -703,6 +703,28 @@ def _stack(chain):
     return picture
 
 
+def p_arrange_dimensions(c):
+    from fission180 import drawing, drawing_annot, drawing_arrange
+
+    view = c.base()
+    yield "wait"
+    corner = drawing_annot.vertex_at(view, (-40.0, -25.0))
+    places = (
+        (drawing.center_vertex(view, HOLE1), (-30.0, -33.0)),
+        (drawing.center_vertex(view, HOLE2), (4.0, -58.0)),
+        (drawing_annot.vertex_at(view, (40.0, -25.0)), (-8.0, -46.0)),
+    )
+    dims = [
+        drawing.add_dimension(view, [corner, name], "DistanceX", c.at(view, *at))
+        for name, at in places
+    ]
+    c.doc.recompute()
+    yield "before"
+    drawing_arrange.arrange(dims[0], dims[1:], "stack", 8.0)
+    c.doc.recompute()
+    yield
+
+
 p_baseline_dimension = _stack(False)
 p_chain_dimension = _stack(True)
 
@@ -869,6 +891,7 @@ PICTURES = {
     "Fission180_DrawingOrdinateDimension": ("plate", p_ordinate_dimension),
     "Fission180_DrawingBaselineDimension": ("plate", p_baseline_dimension),
     "Fission180_DrawingChainDimension": ("plate", p_chain_dimension),
+    "Fission180_DrawingArrangeDimensions": ("plate", p_arrange_dimensions),
     "Fission180_DrawingEditDimension": ("plate", p_edit_dimension),
     "Fission180_DrawingText": ("plate", p_text),
     "Fission180_DrawingLeader": ("plate", p_leader),

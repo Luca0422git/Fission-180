@@ -454,6 +454,12 @@ define(
             "mesh_size_mm": number("average element size in mm (0: use mesh_size)", minimum=0),
             "element_order": enum(("parabolic", "linear"), "element order"),
             "curved_elements": boolean("parabolic elements follow curved faces"),
+            "simplify": {
+                "type": "array",
+                "items": {"type": "object"},
+                "description": "SIMPLIFY: what this study does without (the design keeps it): "
+                '[{"step": id}, {"face": selector, "of": body}]; [] = nothing',
+            },
             "gravity": boolean("switch gravity on or off"),
             "gravity_direction": dict(kit.vector3("which way gravity pulls [x, y, z]")),
             "remove_rigid_body_modes": boolean("hold free pieces whose loads balance"),
@@ -905,7 +911,7 @@ define(
     "Show a solved study's results in the window as the RESULTS tab does, so the person (and "
     "render / screenshot) sees them; the part is fitted when this opens them. result: the "
     "legend's result; deformation (adjusted: Fusion's default, the largest movement drawn at "
-    "5 % of the model); mesh, undeformed_model (a ghost), loads, min_max: true / false; "
+    "5 % of the model); mesh, wireframe, undeformed_model (a ghost), loads, min_max: true / false; "
     "legend_range [min, max] or null (not for safety); slice {axis | normal, offset | point, "
     "flip, style clip | slice} or null; iso_surface: a value, true (half way) or null; animate "
     "true / false; compare: studies side by side on one scale; view: a standard view, fitted; "
@@ -917,6 +923,7 @@ define(
             "result": enum(PROBE_KEYS, "the result the legend shows"),
             "deformation": enum(DEFORMATIONS, "how much the bend is drawn"),
             "mesh": boolean("the element edges drawn"),
+            "wireframe": boolean("the result as coloured lines, no faces"),
             "undeformed_model": boolean("the unloaded part drawn as a ghost"),
             "loads": boolean("the loads and constraints drawn"),
             "min_max": boolean("the min / max tags"),
