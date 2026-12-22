@@ -524,7 +524,7 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
                 occluder=self._occluder,
                 skip=lambda position: self.active == "bodies"
                 or self._origin_dot(position) is not None
-                or curve_pick.line_under_mouse(self.doc, position),
+                or curve_pick.line_meant(self, position),
             )
             # a shown sketch's profile wins over the body in front of it (Fusion)
             self.picker.set_through()

@@ -29,8 +29,8 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies_row_ui, commands, drag_guard, extrude, extrude_bodies, extrude_finish
-from . import handle_look
+from . import bodies_row_ui, commands, curve_pick, drag_guard, extrude, extrude_bodies
+from . import extrude_finish, handle_look
 from . import handles3d, log, preview
 from . import origin_look, profile_pick, protractor, revolve, taskui, ui_icon_path
 from . import value_limits, warn
@@ -66,7 +66,7 @@ ON_LINE_PIXELS = 4.0  # this near, the drawn axis wins over what else is under t
 # An area that is not picked yet wins over a line unless the click is right on the line: the
 # book's nozzle has profiles a few pixels wide along the axis, and after the first profile
 # every click meant for the next one went to the axis.
-EXACT_PIXELS = 1.5
+EXACT_PIXELS = curve_pick.EXACT_PIXELS
 
 
 def _combo(pairs, current):
@@ -1544,30 +1544,7 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
         return self._edge_on_border(position, info)
 
     def _right_on(self, position, info):
-        """True when the mouse is within EXACT_PIXELS of the sketch line FreeCAD found
-        under it (`info` of getObjectInfo)."""
-        try:
-            if not info or not str(info.get("Component", "")).startswith("Edge"):
-                return False
-            obj = self.doc.getObject(str(info.get("Object", "")))
-            if not extrude.is_sketch(obj):
-                return False
-            # (the point FreeCAD reports lies under the mouse, wherever the line is: the
-            # line itself is measured, on the screen)
-            edge = revolve.to_global(obj.Shape.getElement(str(info["Component"])), obj)
-            view = Gui.ActiveDocument.ActiveView
-            px, py = float(position[0]), float(position[1])
-            points = [view.getPointOnViewport(p) for p in edge.discretize(24)]
-            for (ax, ay), (bx, by) in zip(points, points[1:]):
-                dx, dy = bx - ax, by - ay
-                length2 = dx * dx + dy * dy
-                t = 0.0 if length2 < 1e-12 else ((px - ax) * dx + (py - ay) * dy) / length2
-                t = max(0.0, min(1.0, t))
-                if math.hypot(px - (ax + dx * t), py - (ay + dy * t)) <= EXACT_PIXELS:
-                    return True
-            return False
-        except Exception:
-            return False
+        return curve_pick.right_on(self.doc, position, info)
 
     def _new_area_at(self, position):
         """True when the mouse is inside a profile area that is not picked yet."""

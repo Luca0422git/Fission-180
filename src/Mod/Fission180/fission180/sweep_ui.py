@@ -539,7 +539,7 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
             return True
         if any(handle.hit(position) for handle in self.handles.values()):
             return True
-        return curve_pick.line_under_mouse(self.doc, position)
+        return curve_pick.line_meant(self, position)
 
     def _occluder(self):
         """The part before this step; None while its body is hidden."""

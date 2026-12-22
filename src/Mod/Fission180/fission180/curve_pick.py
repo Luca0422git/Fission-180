@@ -97,6 +97,57 @@ def line_under_mouse(doc, position, sketch_only=False):
     return obj.isDerivedFrom("Sketcher::SketchObject") or not sketch_only
 
 
+EXACT_PIXELS = 1.5  # a click this near a line is on it, also inside an area
+
+
+def right_on(doc, position, info):
+    """True when the mouse is within EXACT_PIXELS of the sketch line FreeCAD found under it
+    (`info` of getObjectInfo)."""
+    from . import curves, extrude
+
+    try:
+        if not info or not str(info.get("Component", "")).startswith("Edge"):
+            return False
+        obj = doc.getObject(str(info.get("Object", "")))
+        if not extrude.is_sketch(obj):
+            return False
+        # (the point FreeCAD reports lies under the mouse, wherever the line is: the
+        # line itself is measured, on the screen)
+        edge = curves.to_global(obj.Shape.getElement(str(info["Component"])), obj)
+        view = Gui.ActiveDocument.ActiveView
+        px, py = float(position[0]), float(position[1])
+        points = [view.getPointOnViewport(p) for p in edge.discretize(24)]
+        for (ax, ay), (bx, by) in zip(points, points[1:]):
+            dx, dy = bx - ax, by - ay
+            length2 = dx * dx + dy * dy
+            t = 0.0 if length2 < 1e-12 else ((px - ax) * dx + (py - ay) * dy) / length2
+            t = max(0.0, min(1.0, t))
+            if math.hypot(px - (ax + dx * t), py - (ay + dy * t)) <= EXACT_PIXELS:
+                return True
+        return False
+    except Exception:
+        return False
+
+
+def line_meant(dialog, position):
+    """line_under_mouse for a dialog whose Profiles box may be the one filling: inside an area
+    not picked yet the sketch lines beside the mouse are its outline, and the area is meant
+    unless the click is right on one, as in Revolve (Loft took the outline of a thin ellipse,
+    clicked in its middle, for a rail; Sweep for a path)."""
+    if not line_under_mouse(dialog.doc, position):
+        return False
+    if dialog.active != "profiles" or dialog.picker is None:
+        return True
+    info = info_at(position)
+    obj = dialog.doc.getObject(str(info.get("Object", "")))
+    if obj is None or not obj.isDerivedFrom("Sketcher::SketchObject"):
+        return True
+    area = dialog.picker.region_at(position)
+    if area is None or (area[0].Name, area[1]) in dialog.picker.selected:
+        return True
+    return right_on(dialog.doc, position, info)
+
+
 class RegionPicker(profile_pick.ProfilePicker):
     """Extrude's profile picker; a click on a line or a handle is left to the dialog."""
 

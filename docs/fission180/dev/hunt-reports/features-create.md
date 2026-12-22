@@ -104,6 +104,11 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
 25. **A hole on a curved face** lost what keeps it on the face when its sketch was made again: a mistake
     in fix 11 here, found by the golden models and put right (also found on `develop` by another hunt).
 
+26. **Loft and Sweep: a click in the middle of a thin area took its outline** for a rail or a path (an
+    ellipse some 10 pixels high on the screen: "Rail 1 does not touch profile 1"). Inside an area that is
+    not picked yet the area is meant now, unless the click is right on a line, as Revolve did already.
+    `replay_03_surfboard` failed on `develop` because of it. Check: scenario `create_thin_areas`.
+
 ## Found, not fixed
 
 - **Emboss over a hole in the face** closes the hole, as it should, but with a skin that reaches 0.005 mm
@@ -122,8 +127,8 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
   The last two were seen on `develop` of 22:25 and pass on the later one.
 - `first_hours_name_tag` failed twice on a very busy machine and passes on a quiet one: it types a size
   right after the double click on Sketch 1, without waiting for the sketch to open.
-- `docs/ai` has to be made again after merging (`tools/fission180/make_ai_docs.py`): the parity page
-  `extrude-presspull.md` changed, so two tests of `test_ai_docs_contract` fail until then.
+- `test_big_part_speed_freecad`: "the seams of ring ([1, 2, 3, 4], [2, 4])", on `develop` since its last
+  merges too (`seam_edges.py` was changed there).
 
 ## Not reproduced
 
@@ -156,6 +161,12 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
 - After 18, all PASS: create_formulas_kept, units_inch_commands/decimals/hunt, value_box_units,
   vex_qa_inch, value_box_dialogs, book_params_units, limits_presspull.
 
+- Last run, on `develop` of the night merged in: 128 scenarios of the area (extrude, revolve, sweep, loft,
+  rib, web, emboss, coil, thread, hole, shapes, pipe, value boxes and the replays near them): 127 PASS,
+  `replay_03_surfboard` failed and led to 26. After 26: it and 22 more of sweep, loft and revolve PASS.
+  Golden models: 720 pass, 2 expected failures. Unit tests: 7029, all OK but the big part one above.
+  Before that, a wide run over 252 scenarios of other areas too.
+
 ## Change list
 
 - Typing a division by zero (`10/0`) in a size box no longer freezes Fission.
@@ -175,3 +186,4 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
 - Extrude, Two Sides: the second arrow can be dragged past the sketch.
 - Loft: profiles in one plane, or a centerline that stops short, say so instead of making a wrong step.
 - Revolve, Sweep, Loft and Pipe start in a new, empty component and take a sketch of the design.
+- Loft and Sweep: a click inside a thin area picks the area, not its outline.
