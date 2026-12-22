@@ -99,7 +99,7 @@ def against_part(setup, ops, tick=None):
         whole = _mark(setup, every)
         done = [_mark(setup, every[:n]) for n in range(asked[0] + 1)]
         n = next((n for n in range(asked[0], 0, -1) if done[n] in _PLAYED), 0)
-        playing = cam.playback(setup, every[n:])
+        playing = cam.playback(setup, every[n:], before=every[n - 1] if n else None)
         if len(playing.steps) > MOST_MOVES:
             return None
         every = every[n:]
@@ -123,13 +123,13 @@ def against_part(setup, ops, tick=None):
             continue
         crashes = [c for c in playing.collisions if c["operation"] == index]
         hits = [c for c in playing.hits if c["operation"] == index]
-        seen = _sentences(op, row, crashes, hits, bottom)
+        seen = _sentences(op, row, crashes, hits, bottom, playing.loads.get(index))
         if seen["said"] or seen["wrong"]:
             out[op.Name] = seen
     return out
 
 
-def _sentences(op, row, crashes, hits, bottom):
+def _sentences(op, row, crashes, hits, bottom, load):
     said, wrong, numbers = [], [], {}
     data = cam.op_data(op)
     tool = data["options"].get("tool") or {}
@@ -177,9 +177,16 @@ def _sentences(op, row, crashes, hits, bottom):
                 "%s goes %s mm below the stock: keep that clear (a board under it, no vise "
                 "parallels there)." % (op.Label, core.fmt(bottom - lowest))
             )
-    deep = _deep_pass(op, row["removed_mm3"])
+    deep = _deep_pass(op, row["removed_mm3"]) or _heavy_pass(op, load)
     if deep:
         said.append(deep)
+    if load is not None and load.down is not None and load.down[0] > 2.0 * load.d + 0.05:
+        said.append(
+            "%s goes straight down %s mm into solid material, and its tool is %s mm wide: an end "
+            "mill cuts badly downwards and breaks. Take the stock above away first (Face), use "
+            "Multiple Depths, or a Helix ramp."
+            % (op.Label, core.fmt(load.down[0], 1), core.fmt(load.d))
+        )
     return {"said": said, "wrong": wrong, "numbers": numbers}
 
 
@@ -204,6 +211,25 @@ def _deep_pass(op, removed):
     return (
         "%s cuts %s mm deep in one pass and its tool's stepdown is %s mm: Multiple Depths "
         "(passes.multiple_depths) takes it in steps." % (op.Label, core.fmt(depth), core.fmt(step))
+    )
+
+
+def _heavy_pass(op, load):
+    """A sentence when a pass takes more material at once than an end mill stands, whatever the
+    options say (a Bore under 16 mm of stock, a Parallel with nothing cleared before)."""
+    if load is None or load.pass_ is None:
+        return ""
+    deep, wide, at = load.pass_
+    return (
+        "%s cuts %s mm deep and %s mm wide in one pass at (%s), and its tool is %s mm wide: it may "
+        "break. Take the material away first (Face, 2D or 3D Adaptive Clearing) or cut in steps."
+        % (
+            op.Label,
+            core.fmt(deep, 1),
+            core.fmt(wide, 1),
+            ", ".join(core.fmt(c, 1) for c in at),
+            core.fmt(load.d),
+        )
     )
 
 

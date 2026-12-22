@@ -1951,21 +1951,20 @@ def engine_plan(kind, options, env):
             made["ramp_feed"] = float(speeds["ramp_feed"])
         parts.append(made)
 
-    def ramp_dressup():
-        method = {"helix": "Helix", "profile": "RampMethod1", "zigzag": "RampMethod3"}.get(
-            linking["ramp"]
-        )
-        if method is None:
-            return []
-        angle = max(0.5, min(89.0, float(linking.get("ramp_angle") or 2.0)))
-        props = {
-            "Method": method,
-            "Angle": angle,
-            # the Ramp Feedrate (FreeCAD: the ramp's own "Custom" feed rate)
-            "RampFeedRate": "Custom",
-            "CustomFeedRate": "%.6f mm/min" % float(speeds["ramp_feed"]),
+    def ramped():
+        """The last part goes down on ramps of Fission 180's own (manufacture_leads.ramp_rings:
+        FreeCAD's ramp dress-up takes the angle from the vertical, its helix ignores it)."""
+        if linking["ramp"] not in ("helix", "profile", "zigzag"):
+            return
+        wide = stepover(options) if kind != "contour2d" else 0.0
+        parts[-1]["ramps"] = {
+            "kind": linking["ramp"],
+            "angle": max(0.5, min(89.0, float(linking.get("ramp_angle") or 2.0))),
+            "feed": float(speeds["ramp_feed"]),  # mm/min
+            "top": float(parts[-1]["props"]["StartDepth"]),
+            "size": d,
+            "near": min(1.5 * float(wide), 0.9 * d),
         }
-        return [{"module": "RampEntry", "props": props}]
 
     if kind == "face":
         over = percent(stepover(options), d)
@@ -2035,8 +2034,8 @@ def engine_plan(kind, options, env):
                     "KeepToolDown": bool(linking.get("keep_down")),
                 },
                 source,
-                ramp_dressup(),
             )
+            ramped()
             _run_out(parts[-1], source, d, radial)
     elif kind == "contour2d":
         tabs = geometry["tabs"]
@@ -2072,8 +2071,6 @@ def engine_plan(kind, options, env):
                     }
                 )
             ours = own_leads(kind, options)
-            if not ours:
-                dressups += ramp_dressup()
             finishing = max(0, int(passes.get("finishing_passes") or 0))
             # outside, climb milling goes clockwise around the part (spindle turning
             # clockwise); inside a pocket or hole it goes anticlockwise
@@ -2135,6 +2132,8 @@ def engine_plan(kind, options, env):
             )
             if leads is not None:
                 parts[-1]["leads"] = leads
+            else:
+                ramped()
     elif kind == "slot":
         for source in given:
             part({"StepDown": down, "LayerMode": "Multi-pass", "CutPattern": "ZigZag"}, source)
@@ -2415,6 +2414,20 @@ def _arc_points(p0, p1, centre, clockwise, tol=0.02):
         )
     out[-1] = tuple(p1)
     return out, math.hypot(r * sweep, p1[2] - p0[2])
+
+
+def way_in(commands, start):
+    """The rapid moves of a toolpath before its place is fully known (moves() leaves them out:
+    "G0 Z-14.5", then "G0 X20 Y-10"), from the place `start` the tool is at before it: the
+    operation before it ended there."""
+    first, seen = [], set()
+    for command, params, line in commands:
+        first.append((command, params, line))
+        if command in MOTION or command in CYCLES or command == "":
+            seen |= {a for a in "XYZ" if a in params}
+        if len(seen) == 3 or command in CYCLES:
+            break
+    return [m for m in moves(first, start=start) if m["kind"] == "rapid"]
 
 
 def moves(commands, feed_scale=1.0, start=None):

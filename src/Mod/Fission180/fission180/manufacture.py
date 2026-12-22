@@ -1449,7 +1449,14 @@ def plan(op, fr=None):
     depth = heights["top"] - heights["bottom"]
     if kind == "drill":
         start = core.drill_start(heights, fr.stock_box)
-        if start > heights["feed"] + 1e-6:
+        if start < fr.stock_box[5] - 1e-6:
+            warnings.append(
+                "The Retract Height (%s mm) is inside the stock (its top is at %s mm): the drill "
+                "goes down to it at rapid speed, into material unless an operation before took "
+                "it away. Raise the Retract Height over the stock."
+                % (core.fmt(heights["retract"]), core.fmt(fr.stock_box[5]))
+            )
+        elif start > heights["feed"] + 1e-6:
             warnings.append(
                 "The Feed Height (%s mm) is inside the stock (its top is at %s mm): each hole "
                 "is drilled from %s mm, so the drill does not go down into material at rapid "
@@ -1487,6 +1494,10 @@ def plan(op, fr=None):
                     word,
                 )
             )
+    # (Face in steps: nothing stands beside the tool above the step)
+    stepped = kind == "face" and options["passes"].get("multiple_depths")
+    if stepped:
+        depth = min(depth, core.stepdown(options))
     if kind not in ("drill", "chamfer2d") and depth > tool["flute_length"] + 1e-6:
         warnings.append(
             "The cut is %s mm deep but the tool's flutes are %s mm long."
@@ -1754,6 +1765,11 @@ def fingerprint(op, setup=None):
     kind = data.get("kind") if isinstance(data, dict) else None
     if kind in KIND_VERSIONS:
         parts.append("%s-%d" % (kind, KIND_VERSIONS[kind]))
+    if kind in core.RAMP_KINDS:
+        # (Fission 180's own ramps, 2026-12-22: only the toolpaths that have one are made again)
+        options = core.op_options(kind, data.get("options"))
+        if options["linking"].get("ramp") != "plunge" and not core.own_leads(kind, options):
+            parts.append("ramp-2")
     return core.digest(parts)
 
 
@@ -2188,6 +2204,9 @@ def _with_feeds(found, planned_parts):
         if planned.get("from_outside"):
             spec = planned["from_outside"]
             text = manufacture_leads.from_outside(text, spec["box"], spec["reach"])
+        if planned.get("ramps"):
+            spec = dict(planned["ramps"], feed=float(planned["ramps"]["feed"]) / 60.0)
+            text = manufacture_leads.ramp_rings(text, spec)
         if planned.get("wall_steps"):
             # (parallel: no straight cut across a wall's edge between two samples)
             text = core.wall_steps(text, planned["wall_steps"])
@@ -2648,10 +2667,23 @@ def compare_with_part(stock, model, before=None):
     )
 
 
-def playback(setup, ops=None, max_cells=None):
+def _way_in(op, before, box):
+    """How the tool gets to an operation's first place: from where the operation `before` it
+    ended; without one from high over the middle of the stock (the machine may stand anywhere:
+    a program that goes down inside the stock before it goes sideways is a crash)."""
+    made = segments(before) if before is not None else []
+    if made:
+        start = made[-1]["points"][-1]
+    else:
+        start = ((box[0] + box[3]) / 2.0, (box[1] + box[4]) / 2.0, box[5] + 50.0)
+    return core.way_in(core.iter_gcode(toolpath(op)), start)
+
+
+def playback(setup, ops=None, max_cells=None, before=None):
     """Fusion's Simulate for `setup` (or some of its operations): a manufacture_sim.Playback
     of their toolpaths against the setup's stock. Operations without an up-to-date toolpath
-    are refused by name (generate them first)."""
+    are refused by name (generate them first). `before`: the operation the program did just
+    before `ops`, when they are the rest of one."""
     from . import manufacture_sim
 
     chosen = postable(setup, ops)
@@ -2677,8 +2709,10 @@ def playback(setup, ops=None, max_cells=None):
                 "name": op.Name,
                 "tool": data["options"]["tool"],
                 "segments": segments(op),
+                "way_in": _way_in(op, before, fr.stock_box),
             }
         )
+        before = op
     kwargs = {"max_cells": max_cells} if max_cells else {}
     round_stock = fr.options["stock"]["mode"] in core.CYLINDER_MODES
     if (fr.rest or round_stock) and fr.stock_solid is not None:
