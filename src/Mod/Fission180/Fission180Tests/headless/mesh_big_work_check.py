@@ -8,6 +8,7 @@ redo     Undo and Redo of a mesh step, and of Suppress, put the meshes back that
 combine  how two bodies touch is not looked for when the exact way gives the answer (47 s)
 convert  a flat face is made once, however many rounds it takes; too many faces are refused with
          words, not tried; Cancel in each part stops the whole conversion
+scan     so is the cleaning of a noisy scan and the try with its small rounded edges sharp
 ai       its Direct Edit picks faces of a body of 5,000 faces and more
 cancel   the numbers of a long step are worked out beside the window, and Cancel leaves the body as
          it was"""
@@ -160,6 +161,17 @@ def check_convert():
                "too many faces are refused with what to do", (str(exc), sewn.calls))
     finally:
         insert.MOST_FLAT = most
+    most, insert.MOST_TRIANGLES = insert.MOST_TRIANGLES, 1000
+    try:
+        with Counted(mesh, "is_closed") as looked, Counted(insert, "_untangled") as crossed:
+            insert.solid_from_mesh(rough, "Prismatic")
+        _print(False, "a mesh of too many triangles is refused")
+    except insert.InsertError as exc:
+        _print("too many to convert" in str(exc) and "Reduce" in str(exc)
+               and not looked.calls and not crossed.calls,
+               "a mesh of too many triangles is refused at once", (str(exc), looked.calls))
+    finally:
+        insert.MOST_TRIANGLES = most
     said = []
 
     def go_on(fraction):
@@ -219,6 +231,58 @@ def check_beside():
     whole.asked = -1000000
     _print(mesh_fit.beside(work, mesh_fit.Share(whole, 0.0, 1.0)) is not threading.main_thread(),
            "the numbers are worked out beside the window")
+
+
+def check_scan():
+    """A noisy scan: its cleaning, its faces and the try with sharp edges are worked out beside
+    the window, and each can be stopped."""
+    import threading
+
+    from Fission180Tests.headless import scan_samples
+    from fission180 import mesh_denoise_core, mesh_scan_core
+
+    scan = scan_samples.bracket_scan(patch=False, place=False)
+    main, seen = threading.main_thread(), {}
+
+    class Whole:
+        window, stop = object(), None
+
+        def __call__(self, _fraction):
+            return self.stop is None or self.stop not in seen
+
+    def noted(owner, name):
+        real = getattr(owner, name)
+
+        def call(*args, **kwargs):
+            seen[name] = threading.current_thread() is not main
+            return real(*args, **kwargs)
+
+        setattr(owner, name, call)
+        return lambda: setattr(owner, name, real)
+
+    parts = ((mesh_denoise_core, "denoised"), (mesh_fit_core, "segment"),
+             (mesh_scan_core, "sharpened"))
+    back = [noted(owner, name) for owner, name in parts]
+    whole = mesh_fit.PROGRESS = Whole()
+    try:
+        solid = insert.solid_from_mesh(scan, "Prismatic")
+        _print(solid.isValid() and len(solid.Faces) < 20 and "noise" in insert.convert_note(),
+               "a noisy scan becomes a clean solid, and says so",
+               (len(solid.Faces), insert.convert_note()))
+        _print(seen == {name: True for _owner, name in parts},
+               "cleaned, taken apart and made sharp beside the window", seen)
+        for _owner, name in parts:
+            seen.clear()
+            whole.stop = name
+            try:
+                insert.solid_from_mesh(scan, "Prismatic")
+                _print(False, "Cancel in %s" % name)
+            except insert.ConvertStopped:
+                _print(True, "Cancel in %s stops it all" % name)
+    finally:
+        mesh_fit.PROGRESS = None
+        for undo in back:
+            undo()
 
 
 def check_cancel():
@@ -286,7 +350,7 @@ def check_ai():
 def main():
     from fission180 import memory_back
 
-    for check in (check_redo, check_combine, check_convert, check_cancel, check_ai):
+    for check in (check_redo, check_combine, check_convert, check_scan, check_cancel, check_ai):
         try:
             check()
         except Exception as exc:

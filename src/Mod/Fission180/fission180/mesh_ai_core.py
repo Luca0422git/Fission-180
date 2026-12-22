@@ -24,16 +24,33 @@ SECONDS_PER_1000 = {"prismatic": 0.25, "faceted": 0.75, "organic": 1.5}
 # again as triangles: 23,000 triangles of a turned part with 0.01 mm noise about 40 s). Added
 # per 1,000 triangles at full roughness (mesh_fit_core.roughness):
 ROUGH_PER_1000 = {"prismatic": 1.5, "organic": 2.0, "faceted": 0.0}
+# A dense noisy scan is cleaned first (mesh_denoise_core) and then takes no longer than a CAD
+# export: 170,000 triangles of a bracket with 0.05 mm noise 41 s. (Its noise tilts the triangles
+# by 8 degrees or more: 0.05 mm on triangles of 0.6 mm. On coarser ones the fitting copes with
+# the noise as it is.)
+SCAN_ROUGH = 4.2
+SCAN_FROM = 5000  # triangles
 SLOW = 60.0  # seconds: a conversion estimated longer than this is refused unless allowed
 BIG = 200000  # triangles: inspect_mesh leaves out the slow counts above this
 
 
+def is_scan(triangles, rough):
+    """Whether a mesh is a dense noisy scan, which Convert Mesh cleans first."""
+    return triangles >= SCAN_FROM and float(rough or 0.0) >= SCAN_ROUGH
+
+
+def _rate(method, rough, triangles):
+    """Seconds per 1,000 triangles."""
+    rate = SECONDS_PER_1000.get(method, SECONDS_PER_1000["faceted"])
+    if method == "prismatic" and is_scan(triangles, rough):
+        return rate
+    return rate + ROUGH_PER_1000.get(method, 0.0) * max(0.0, min(1.0, float(rough or 0.0)))
+
+
 def estimate_seconds(triangles, method="prismatic", rough=0.0):
     """About how long Convert Mesh takes on this many triangles (at least 0.2 s); rough: the
-    mesh's roughness, 0 (a CAD export) to 1 (a noisy scan)."""
-    rate = SECONDS_PER_1000.get(method, SECONDS_PER_1000["faceted"])
-    rate += ROUGH_PER_1000.get(method, 0.0) * max(0.0, min(1.0, float(rough or 0.0)))
-    return max(0.2, rate * triangles / 1000.0)
+    mesh's roughness (mesh_fit_core.roughness), 0 (a CAD export), 1 (a noisy scan), more."""
+    return max(0.2, _rate(method, rough, triangles) * triangles / 1000.0)
 
 
 def seconds_words(seconds):
@@ -47,9 +64,9 @@ def seconds_words(seconds):
 def triangles_for(seconds, method="prismatic", rough=0.0):
     """About how many triangles Convert Mesh turns into a solid in `seconds` (a round
     number, at least 1,000): the face_count to reduce a big mesh to first."""
-    rate = SECONDS_PER_1000.get(method, SECONDS_PER_1000["faceted"])
-    rate += ROUGH_PER_1000.get(method, 0.0) * max(0.0, min(1.0, float(rough or 0.0)))
-    return max(1000, int(seconds / rate) * 1000)
+    if is_scan(SCAN_FROM, rough) and int(seconds / _rate(method, rough, SCAN_FROM)) * 1000 >= SCAN_FROM:
+        return int(seconds / _rate(method, rough, SCAN_FROM)) * 1000
+    return max(1000, int(seconds / _rate(method, rough, 0)) * 1000)
 
 
 # -- what to do with a mesh ---------------------------------------------------------------------
@@ -96,6 +113,16 @@ def advice(info, triangles, label="The mesh body", rough=0.0):
     if shells > 1:
         text += "; it has %d separate shells (mesh_modify kind separate splits them)" % shells
     return text + "."
+
+
+def scan_words(size, rough, edge):
+    """What the overview says of a dense noisy scan, whose noise hides its faces from it."""
+    return (
+        "A part %s mm: a scan with about %.2g mm of noise, which hides its flat and round faces "
+        "from this quick look. convert_mesh cleans the noise and finds them: its solid says "
+        "what the part is made of."
+        % (" x ".join("%.4g" % float(s) for s in size), 0.02 * rough * edge)
+    )
 
 
 # -- the shapes a mesh is made of ------------------------------------------------------------

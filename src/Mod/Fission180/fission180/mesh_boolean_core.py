@@ -304,8 +304,8 @@ class _Engine:
     def _pairs(self):
         """Pairs (i, j) of triangles that may share more than a point: one of each mesh,
         and two of one mesh that share no edge (a body that cuts itself)."""
-        P, F, ma = self.P, self.F, self.ma
-        tri = P[F]
+        F, ma = self.F, self.ma
+        tri = self.P[F]
         lo, hi = tri.min(axis=1), tri.max(axis=1)
         a, b = np.arange(ma), np.arange(ma, len(F))
         found = [_box_pairs(lo, hi, a, b, False)]
@@ -315,6 +315,17 @@ class _Engine:
         ib = np.concatenate([f[1] for f in found])
         if not len(ia):
             return ia, ib
+        kept = []
+        for begin in range(0, len(ia), PAIRS_AT_ONCE):
+            self._tick(0.1 * begin / len(ia))
+            part = slice(begin, begin + PAIRS_AT_ONCE)
+            kept.append(self._meeting(tri, ia[part], ib[part]))
+        return np.concatenate([k[0] for k in kept]), np.concatenate([k[1] for k in kept])
+
+    def _meeting(self, tri, ia, ib):
+        """_pairs' answer for some of the pairs whose boxes meet (each pair by itself)."""
+        F, ma = self.F, self.ma
+
         def share(ia, ib):
             Fi, Fj = F[ia], F[ib]
             si = np.zeros(Fi.shape, dtype=bool)  # corner k of i is a corner of j
@@ -925,6 +936,9 @@ class _Engine:
 
 
 # ----------------------------------------------------------------------------- pairs
+PAIRS_AT_ONCE = 2000000  # pairs of triangles looked at in one go (about 500 MB)
+
+
 def _box_pairs(lo, hi, sa, sb, same):
     """Pairs (i, j) of triangles (from sa and sb; i < j when both are from one set) whose
     boxes meet, found on a grid of cells about one triangle big."""
@@ -979,12 +993,26 @@ def _box_pairs(lo, hi, sa, sb, same):
         first = np.searchsorted(kb, ka, side="left")
         last = np.searchsorted(kb, ka, side="right")
         count = last - first
-        owner = np.repeat(np.arange(len(ka)), count)
-        idx = np.repeat(first, count) + (
-            np.arange(int(count.sum())) - np.repeat(np.cumsum(count) - count, count)
-        )
-        found_a.append(ta[owner])
-        found_b.append(tb[idx])
+        # (in portions, only the pairs whose boxes meet kept of each: all at once took 6 GB for
+        # a mesh of a million triangles)
+        total = np.cumsum(count)
+        cuts = np.searchsorted(total, np.arange(0, int(total[-1]), PAIRS_AT_ONCE)[1:], "right")
+        for begin, end in zip([0] + cuts.tolist(), cuts.tolist() + [len(ka)]):
+            many = count[begin:end]
+            if not many.sum():
+                continue
+            one = np.repeat(ta[begin:end], many)
+            two = tb[
+                np.repeat(first[begin:end], many)
+                + np.arange(int(many.sum()))
+                - np.repeat(np.cumsum(many) - many, many)
+            ]
+            if same:  # (both ways round here: once is enough)
+                once = one < two
+                one, two = one[once], two[once]
+            meet = np.all(lo[one] <= hi[two], axis=1) & np.all(lo[two] <= hi[one], axis=1)
+            found_a.append(one[meet])
+            found_b.append(two[meet])
     # triangles over many cells: against every triangle of the other set
     for i in sa[big_a]:
         hit = np.nonzero(np.all(lo[sb] <= hi[i], axis=1) & np.all(hi[sb] >= lo[i], axis=1))[0]
