@@ -204,6 +204,9 @@ def _menu_class():
             from .marking_menu import CANCEL_SLOT, OK_SLOT, RADIUS, STYLE, _last_menu
             from .ribbon_ui import build_menu
 
+            from . import pointer
+
+            self.asked_at, self.asked_spot = QtCore.QPoint(center), pointer.spot()
             self.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
             self.setObjectName("Fission180MarkingMenu")
             self.setProperty("sketch", True)

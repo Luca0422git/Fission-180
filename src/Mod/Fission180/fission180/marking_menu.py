@@ -53,6 +53,9 @@ def asked_spot():
 
 class MarkingMenu(QtWidgets.QWidget):
     taken = None  # what the right click itself selected (right_click.take)
+    # (here too: a menu with an __init__ of its own, the sketch's, had none, and every row of its
+    # list ended in an error instead of its command)
+    asked_at = asked_spot = None
 
     def __init__(self, center, parent=None, taken=None):
         super().__init__(parent, window_flags())
