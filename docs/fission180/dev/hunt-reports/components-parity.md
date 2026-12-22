@@ -2,7 +2,8 @@
 
 ## Next
 
-Built and specified; the final suites are running on the merged code (see "Tests run"). Nothing half done.
+Nothing left of this list, nothing half done. **For the merge: run `tools/fission180/make_ai_docs.py`** (two unit
+checks fail until then; the brief forbids committing its files here).
 
 ## Built
 
@@ -32,6 +33,8 @@ Built and specified; the final suites are running on the merged code (see "Tests
 - An original and its linked copy scaled together: the copy was scaled twice.
 - Paste New of a component with components in it: an inner component's timeline step stood after its own
   features.
+- STEP written without the window (AI command line): the design's own bodies went out as a part
+  "Name001" and came back inside an extra component.
 
 ## Closed already
 
@@ -66,7 +69,27 @@ Part 6 and `parity/shell-draft-scale.md` S2b).
 
 ## Tests run
 
-(filled in below)
+`origin/develop` had nothing newer to merge. On the final code (6859e10fee):
+
+```
+golden summary: {'pass': 720, 'xfail': 2}          (the 2 expected failures are older)
+Ran 7044 tests in 1900.508s  FAILED (failures=2, skipped=24)
+  test_every_generated_file_is_current, test_generator_script_agrees: generated docs/ai out of date.
+  With make_ai_docs.py run (not committed): test_ai_docs_contract.py 29 passed
+components_between_designs: PASS (236 checks)      exchange2_export: PASS (89 checks)
+exchange2_link: PASS (42 checks)                   exchange2_step_insert: PASS (76 checks)
+exchange2_step_open: PASS (80 checks)              export_formats: PASS (54 checks)
+export_report: PASS (62 checks)                    import_report: PASS (39 checks)
+insert_step: PASS (38 checks)                      vex_insert_many: PASS (37 checks)
+(the AI tools suite is running on this commit: line to follow)
+```
+
+One commit earlier (only the STEP naming without the window changed since), 30 scenarios of the area, all
+passed, among them components2_copy, _move, _pattern, _marker, components_handover, component_mirror_edit,
+exchange_get_latest, versions_link, data_panel_fusion, files_partly_read, sketch_on_linked_copy,
+shell_draft_scale, shell_draft_qa_scale, modify2_scale, drawing_assembly, joints_components.
+`headless/assembly_hunt_check.py`: 74 checks, none bad (its Break Link and Get Latest cases now look inside
+the tree). `component_parity_check.py`: 43 checks; on the old code it fails in every group.
 
 ## Change list
 
