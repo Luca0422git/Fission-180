@@ -74,8 +74,10 @@ class Need:
 
 class Option:
     """One row of the dialog. kind: number, count, choice or check. shown(values): whether the row
-    is there for these values (None: always). handle: "arrow" gives a number an arrow on the
-    picks, along their normal (form_ui); a tool with handles of its own has Tool.handles."""
+    is there for these values (None: always). handle: a number's arrow in the 3D view: "arrow": on
+    the picks, out of the surface; or a function (cage, picks, values, context) -> (origin, direction)
+    in the form's coordinates, or None (no arrow now). A tool with handles of another kind has
+    Tool.handles."""
 
     def __init__(self, name, label, kind, default, unit="", choices=(), low=None, high=None,
                  shown=None, handle=None, tip=""):  # fmt: skip

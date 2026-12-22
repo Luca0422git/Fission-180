@@ -387,7 +387,7 @@ class ToolPanel(taskui.Panel):
         self.boxes = {n.name: nothing() for n in self.tool.needs}
         self.fields, self.rows = {}, {}
         self.touched, self.result, self.active = set(), None, None
-        self.handles = None
+        self.handles, self.arrows, self._still = None, {}, None
         self.value_boxes = taskui.ValueBoxes(self)
         self._take_first_picks()
         for need in self.tool.needs:
@@ -584,8 +584,76 @@ class ToolPanel(taskui.Panel):
             self.result = (cage, after)
             self.message.setText(after.get("note", ""))
             self.session.show(self.session.visit.with_cage(cage), after)
+        self._place_arrows()
         if self.handles is not None:
             self.handles.update()
+
+    # -- its arrows (Option.handle) -------------------------------------------------------------------
+    def _place_arrows(self):
+        for option in self.tool.options:
+            if option.handle is None:
+                continue
+            at, arrow = None, self.arrows.get(option.name)
+            if arrow is not None and arrow.dragging():
+                continue  # (it stays where the hand has it)
+            if self.tool.waiting(self.boxes) is None and option.is_shown(self.values):
+                try:
+                    at = self._arrow_at(option)
+                except Exception as exc:
+                    log("Form, %s: no arrow (%s)" % (self.title, exc))
+            if at is None:
+                if arrow is not None:
+                    arrow.remove()
+                    del self.arrows[option.name]
+                continue
+            stand = self.session.placement
+            origin = stand.multVec(App.Vector(*map(float, at[0])))
+            way = stand.Rotation.multVec(App.Vector(*map(float, at[1])))
+            if arrow is None:
+                self.arrows[option.name] = self._arrow(option, origin, way)
+            else:
+                arrow.set_line(origin, way)
+                if abs(arrow.value() - self.values[option.name]) > 1e-9:
+                    arrow.set_value(self.values[option.name])
+
+    def _arrow_at(self, option):
+        picks = self.picks()
+        if callable(option.handle):
+            return option.handle(self.session.cage, picks, self.values, self.session.context())
+        from . import form_edit
+
+        if self._still is None:  # (the picture may show the preview: the arrow starts from before it)
+            self._still = form_look.Look(self.session.cage, self.session.view.mode, quick=True)
+        look = self._still
+        frame = form_edit.frame(self.session.cage, picks, form_edit.SELECTION, look.points[look.verts])
+        return None if frame is None else (frame.centre, frame.axes[2])
+
+    def _arrow(self, option, origin, way):
+        from . import handles3d
+
+        name, view = option.name, self.session.view3d
+
+        def dragged(value):
+            low, high = option.low, option.high
+            value = max(value, low) if low is not None else value
+            self.set_value(name, round(min(value, high) if high is not None else value, 3))
+
+        def typed(text):
+            field = self.rows[name][3].__self__
+            try:
+                field.take(field.parse(text.strip().lstrip("=")))
+                return True
+            except ValueError as exc:
+                self.message.setText("⚠ %s" % exc)
+                return False
+
+        arrow = handles3d.LinearHandle(origin, way, self.values[name], taskui.handle_size_at(view, origin),
+                                       on_drag=dragged, view=view)  # fmt: skip
+        self.value_boxes.attach(arrow, name, lambda: self.rows[name][1].text(), typed)
+        return arrow
+
+    def on_handle(self, pixel):
+        return any(arrow.hit(pixel) for arrow in self.arrows.values())
 
     def accept(self):
         self._timer.stop()
@@ -606,6 +674,9 @@ class ToolPanel(taskui.Panel):
             if part is not None:
                 part.remove()
         self.handles = self.outside = None
+        for arrow in self.arrows.values():
+            arrow.remove()
+        self.arrows = {}
         self.value_boxes.discard()
         if self.session.panel is self:
             self.session.panel = None

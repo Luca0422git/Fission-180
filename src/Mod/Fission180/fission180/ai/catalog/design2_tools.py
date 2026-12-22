@@ -863,6 +863,7 @@ COVERAGE = {
             "Pipe": "pipe",
             "Thicken": "surface (thicken)",
             "Boundary Fill": "surface (boundary_fill)",
+            "Create Form": "create_form, edit_form, get_form",
             "Create Base Feature": "base_feature (start)",
             "Finish Base Feature": "base_feature (finish)",
             "Joint Origin": "joint_origin",

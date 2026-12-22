@@ -16,10 +16,12 @@ SHARP = {"dark": (0.02, 0.03, 0.05), "light": (0.05, 0.07, 0.10)}
 FRAME = {"dark": (0.80, 0.84, 0.90), "light": (0.30, 0.35, 0.42)}
 PICK = Live((0.16, 0.50, 0.93), "pick")
 HOVER = Live((0.45, 0.78, 1.0), "hover")
-MIRROR = Live((0.20, 0.75, 0.40), "rail")  # what a symmetry moves along
+MIRROR = Live((0.20, 0.75, 0.40), "alert")  # what a symmetry moves along
 FROZEN = Live((0.55, 0.80, 0.95), "preview")
 WRONG = Live((0.92, 0.30, 0.25), "cut")
-NEARER = 0.9992
+# Lines and dots are drawn a hair nearer than the body they lie on (else a wide line sinks half into
+# it), and what is picked nearer than the plain lines it covers.
+LINE, SHARPER, SIDE, PICKED, HOVERED = 0.9992, 0.9990, 0.9988, 0.9984, 0.9980
 NEON_ROLES = {"BODY": "ghost_glow", "LINES": "primary", "SHARP": "bright", "FRAME": "text_dim"}
 
 
@@ -59,7 +61,7 @@ def _put_int(field, numbers):
 class _Lines:
     """Some of the edges, in one colour."""
 
-    def __init__(self, coin, parent, coords, colour, width):
+    def __init__(self, coin, parent, coords, colour, width, near=LINE):
         self.node = coin.SoSeparator()
         self.colour = coin.SoBaseColor()
         self.colour.rgb.setValue(*colour)
@@ -69,7 +71,7 @@ class _Lines:
         light.model = coin.SoLightModel.BASE_COLOR
         self.lines = coin.SoIndexedLineSet()
         front = coin.SoDepthBuffer()  # (a hair nearer: a wide line would sink half into the body)
-        front.range.setValue(0.0, NEARER)
+        front.range.setValue(0.0, near)
         for node in (front, light, self.colour, style, coords, self.lines):
             self.node.addChild(node)
         parent.addChild(self.node)
@@ -103,7 +105,7 @@ class _Faces:
 class _Dots:
     """Some of the points, as square dots of a size in pixels."""
 
-    def __init__(self, coin, parent, colour, size):
+    def __init__(self, coin, parent, colour, size, near=LINE):
         self.node = coin.SoSeparator()
         self.colour = coin.SoBaseColor()
         self.colour.rgb.setValue(*colour)
@@ -113,7 +115,7 @@ class _Dots:
         light.model = coin.SoLightModel.BASE_COLOR
         self.coords, self.dots = coin.SoCoordinate3(), coin.SoPointSet()
         front = coin.SoDepthBuffer()
-        front.range.setValue(0.0, NEARER)
+        front.range.setValue(0.0, near)
         for node in (front, light, self.colour, style, self.coords, self.dots):
             self.node.addChild(node)
         parent.addChild(self.node)
@@ -173,16 +175,16 @@ class FormView:
         self.hover_faces = _Faces(*shared, self.normals, self.bind, HOVER, 0.45)
         self.partner_faces = _Faces(*shared, self.normals, self.bind, MIRROR, 0.55)
         self.lines = _Lines(*shared, LINES["dark"], 1.3)
-        self.sharp = _Lines(*shared, SHARP["dark"], 3.0)
-        self.mirror = _Lines(*shared, MIRROR, 2.6)
-        self.held = _Lines(*shared, FROZEN, 2.6)
+        self.sharp = _Lines(*shared, SHARP["dark"], 3.0, SHARPER)
+        self.mirror = _Lines(*shared, MIRROR, 2.6, SIDE)
+        self.held = _Lines(*shared, FROZEN, 2.6, SIDE)
         self.dots = _Dots(coin, self.root, FRAME["dark"], 5.0)
-        self.partner_lines = _Lines(*shared, MIRROR, 4.0)
-        self.partner_dots = _Dots(coin, self.root, MIRROR, 7.0)
-        self.picked_lines = _Lines(*shared, PICK, 5.0)
-        self.hover_line = _Lines(*shared, HOVER, 5.0)
-        self.picked_dots = _Dots(coin, self.root, PICK, 9.0)
-        self.hover_dot = _Dots(coin, self.root, HOVER, 9.0)
+        self.partner_lines = _Lines(*shared, MIRROR, 4.0, SIDE)
+        self.partner_dots = _Dots(coin, self.root, MIRROR, 7.0, SIDE)
+        self.picked_lines = _Lines(*shared, PICK, 5.0, PICKED)
+        self.hover_line = _Lines(*shared, HOVER, 5.0, HOVERED)
+        self.picked_dots = _Dots(coin, self.root, PICK, 9.0, PICKED)
+        self.hover_dot = _Dots(coin, self.root, HOVER, 9.0, HOVERED)
         for part in (self.lines, self.sharp, self.mirror, self.held, self.dots) if bare else ():
             self.root.removeChild(part.node)
         self.colours()
