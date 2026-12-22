@@ -28,6 +28,8 @@ I  Derive: a sketch and a plane derived with their component (nested, moved, tur
    they are in the source, with Place Objects At Origin where they are in the component, after an
    update too; a derived parameter unticked while a box and another parameter use it: both keep
    their values, and work when changed again.
+J  Curvature Map and Minimum Radius read a ball of radius 8 as 1/8 everywhere, its two poles too
+   (flat there: a green dot), also imported as splines and as a hollow; a shaft and a hole.
 Prints "panels check OK|BAD <what>" per check and "panels check done <n>".
 """
 
@@ -571,7 +573,35 @@ def _i_derive():
         App.closeDocument(doc.Name)
 
 
-PARTS = (_a_nearly_parallel, _b_angles, _c_interference, _d_measure, _e_curves, _f_slanted_wall, _g_parameter_files, _h_dxf, _i_derive)
+def _j_curvature():
+    from fission180 import surface_analysis
+
+    doc = App.newDocument("panelsJ")
+    block = Part.makeBox(30, 30, 30, V(-15, -15, -15))
+    for what, shape, kind, want in (
+        ("ball", Part.makeSphere(8), "Sphere", (-0.125, -0.125)),
+        ("ball of splines", Part.makeSphere(8).toNurbs(), "BSplineSurface", (-0.125, -0.125)),
+        ("hollow ball", block.cut(Part.makeSphere(8)), "Sphere", (0.125, 0.125)),
+        ("shaft", Part.makeCylinder(5, 20), "Cylinder", (-0.2, 0)),
+        ("hole", block.cut(Part.makeCylinder(5, 60, V(0, 0, -30))), "Cylinder", (0, 0.2)),
+    ):
+        body = _body(doc, shape)
+        names = [
+            "Face%d" % i
+            for i, f in enumerate(body.Shape.Faces, 1)
+            if type(f.Surface).__name__ == kind
+        ]
+        found = surface_analysis.mesh(body, names, curvature=True).curvatures
+        wrong = {
+            tuple(round(k, 4) for k in sorted(pair))
+            for pair in found
+            if max(abs(a - b) for a, b in zip(sorted(pair), want)) > 1e-3
+        }
+        _print(found and not wrong, "J %s: %d points (wrong: %s)" % (what, len(found), wrong))
+    App.closeDocument(doc.Name)
+
+
+PARTS = (_a_nearly_parallel, _b_angles, _c_interference, _d_measure, _e_curves, _f_slanted_wall, _g_parameter_files, _h_dxf, _i_derive, _j_curvature)
 
 
 def main():
