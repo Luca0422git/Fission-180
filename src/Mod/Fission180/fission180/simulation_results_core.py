@@ -85,7 +85,12 @@ SHAKE_LEGEND = tuple(
 # A study solved step by step keeps every moment: of the strain only its size, and what stays of it
 _STEP_STRAIN = ("strain", "Strain", (("strain", "Equivalent"), ("plastic_strain", "Equivalent Plastic")))
 STEP_LEGEND = tuple(_STEP_STRAIN if group[0] == "strain" else group for group in LEGEND)
-ALL_LEGENDS = LEGEND + MODE_LEGEND + HEAT_LEGEND + (_STEP_STRAIN,)
+# An Event Simulation: how fast each place moves, and how fast that changes
+EVENT_ONLY = (
+    ("velocity", "Velocity", (("velocity", "Total"),)),
+    ("acceleration", "Acceleration", (("acceleration", "Total"),)),
+)
+ALL_LEGENDS = LEGEND + MODE_LEGEND + HEAT_LEGEND + (_STEP_STRAIN,) + EVENT_ONLY
 
 
 def legend_of(kind):
@@ -98,6 +103,8 @@ def legend_of(kind):
         return HEAT_LEGEND
     if kind == "thermal_stress":
         return LEGEND + HEAT_LEGEND
+    if kind == nl.EVENT:
+        return STEP_LEGEND + EVENT_ONLY
     if nl.stepped(kind):
         return STEP_LEGEND
     return LEGEND
@@ -202,6 +209,8 @@ UNIT_CHOICES = {
     "temperature": ("°C", "K", "°F"),
     "heat_flux": ("kW/m²", "W/m²", "W/mm²", "BTU/(h ft²)"),
     "gradient": ("°C/mm", "K/m", "°F/in"),
+    "velocity": ("mm/s", "m/s", "in/s", "ft/s"),
+    "acceleration": ("mm/s²", "m/s²", "g", "ft/s²"),
 }
 # how many of each unit make one of the base unit (MPa, mm)
 _PER_BASE = {
@@ -225,6 +234,14 @@ _PER_BASE = {
     "°C/mm": 1.0,
     "K/m": 1000.0,
     "°F/in": 45.72,
+    "mm/s": 1.0,
+    "m/s": 0.001,
+    "in/s": 1.0 / 25.4,
+    "ft/s": 1.0 / 304.8,
+    "mm/s²": 1.0,
+    "m/s²": 0.001,
+    "g": 1.0 / 9806.65,
+    "ft/s²": 1.0 / 304.8,
 }
 _ZERO_AT = {"K": 273.15, "°F": 32.0}  # what 0 °C is in the other temperature units
 
@@ -259,6 +276,8 @@ def to_base(value, unit):
 
 
 _IMPERIAL = {"temperature": "°F", "heat_flux": "BTU/(h ft²)", "gradient": "°F/in"}
+# (of an event: m/s and how many times its weight, not a million mm/s2)
+_EVENT_UNITS = {"velocity": ("m/s", "ft/s"), "acceleration": ("g", "g")}
 
 
 def design_unit(result, length):
@@ -276,6 +295,8 @@ def design_unit(result, length):
         return "psi" if imperial else "MPa"
     if imperial and kind in _IMPERIAL:
         return _IMPERIAL[kind]
+    if kind in _EVENT_UNITS:
+        return _EVENT_UNITS[kind][imperial]
     return base_unit(result)
 
 
@@ -343,6 +364,14 @@ def fmt_mm(value):
     text = "%.3f" % float(value)
     text = text.rstrip("0").rstrip(".")
     return "0" if text in ("-0", "") else text
+
+
+def quiet(value, most):
+    """`value`, or 0 when it is only the rounding left over beside `most`, the largest one of the
+    whole run (a part that is back shows 0 mm, not 1.3e-13 mm)."""
+    if value is None or not most or abs(value) >= 1e-9 * abs(most):
+        return value
+    return 0.0
 
 
 def with_unit(value, unit, digits=4):
@@ -445,6 +474,7 @@ def legend(result, stats, unit=None, count=9, banded=False, targets=None, span=N
     custom = span is not None and result != "safety"
     if custom:
         lo, hi = span_ok(span, lo, hi)
+    most = max(abs(lo or 0.0), abs(hi or 0.0)) if custom else None
     if result == "safety":
         count = 11  # 0, 1.5, 3 ... 15: round numbers on the capped scale
     ticks = []
@@ -463,8 +493,8 @@ def legend(result, stats, unit=None, count=9, banded=False, targets=None, span=N
         "ticks": ticks,
         "min": convert(lo_v, unit),
         "max": convert(hi_v, unit),
-        "min_text": with_unit(convert(lo_v, unit), unit),
-        "max_text": with_unit(convert(hi_v, unit), unit),
+        "min_text": with_unit(convert(quiet(lo_v, most), unit), unit),
+        "max_text": with_unit(convert(quiet(hi_v, most), unit), unit),
         "lo": lo,
         "hi": hi,
         "reverse": reverse,

@@ -81,6 +81,12 @@ def share_at(points, time):
     return points[-1][1]
 
 
+def falls(points, before, time):
+    """Whether less of the load is on at `time` than at `before` (a load turned round, -40 % after
+    -20 %, grows)."""
+    return abs(share_at(points, time)) < abs(share_at(points, before))
+
+
 def result_times(count, curves=(), end=1.0, most=MOST_RESULTS):
     """The times the results are kept at: 0, `count` even steps to the end, and every corner of a curve
     (the full load of one that comes off again is looked at, wherever it lies)."""
@@ -158,7 +164,7 @@ MODELS = (
     ("auto", "From the material"),
     ("elastic", "Elastic"),
     ("plastic", "Elastic, then yields"),
-    ("curve", "Elastic, then a stress-strain table"),
+    ("curve", "Stress-strain table"),
     ("neo_hooke", "Rubber: Neo-Hookean"),
     ("mooney", "Rubber: Mooney-Rivlin"),
 )
@@ -412,6 +418,32 @@ def kept_moments(found, times, reached):
     return out
 
 
+# A solver can settle into a balance that is none: at a contact it squashed one element of a steel post
+# to 1 % of its volume, where the elastic law pushes back with nothing, and went on from there
+# (2026-12-23: 150 000 MPa in a post that was let go). That law holds down to 0.58 of a length
+# (1 / sqrt 3); no solid here loses half its volume, and rubber none.
+LEAST_VOLUME = 0.5
+
+
+def volumes_left(xyz, moved, elements):
+    """What is left of each tetrahedron's volume (its corners'), as a share of the start's: 1 when it
+    only moved or turned, 0 or less turned inside out. xyz, moved: numpy (nodes, 3), the start and the
+    movements; elements: numpy (elements, 4 or more), rows of xyz, corners first."""
+    import numpy as np
+
+    def six(points):
+        c = points[elements[:, :4]]
+        return np.einsum(
+            "ei,ei->e", c[:, 1] - c[:, 0], np.cross(c[:, 2] - c[:, 0], c[:, 3] - c[:, 0])
+        )
+
+    before = six(xyz)
+    out = np.ones(len(elements))
+    good = np.abs(before) > 0.0
+    out[good] = six(xyz + moved)[good] / before[good]
+    return out
+
+
 def reactions_over(text):
     """{node set: [(time, (fx, fy, fz))]} of the solver's printed totals, in the order of time."""
     out, head = {}, None
@@ -471,6 +503,17 @@ def moment_label(kind, row):
     return event.time_text(row["seconds"])
 
 
+CRUSHED = (
+    "The results stop at %s: after it the solver squashed a piece of the mesh to less than half its "
+    "volume, which no part does, so what it found from there on is left out. Make the mesh finer where "
+    "the parts meet, or keep results at more moments."
+)
+CRUSHED_AT_ONCE = (
+    "The solver squashed a piece of the mesh to less than half its volume right at the start, which no "
+    "part does: there is no result. Make the mesh finer where the parts meet."
+)
+
+
 def strain_text(value):
     """A strain in percent: "0.32 %"."""
     return "%s %%" % fmt(100.0 * value, 3)
@@ -498,6 +541,14 @@ def stopped_sentence(kind, reached, end, yielding, contact):
     )
 
 
+def past_yield(done):
+    """Whether a stress goes past a yield strength though nothing yields: a body told to stay elastic."""
+    if done.get("safety_basis") == "ultimate":
+        return False  # (its factor is about breaking)
+    factors = [r["safety"] for r in done.get("moments") or [] if r.get("safety") is not None]
+    return bool(factors) and min(factors) < 0.99
+
+
 def sentences(kind, done, length=None, stress=None):
     """What a solve found, in words. done: its summary ("moments": [{"seconds", "share", "falling",
     "displacement", "von_mises", "plastic"}], "yields_at", "reached", "end", ...). length, stress:
@@ -509,7 +560,9 @@ def sentences(kind, done, length=None, stress=None):
     if not rows:
         return out
     end, reached = done.get("end", 1.0), done.get("reached", 1.0)
-    if reached < end * (1 - 1e-6):
+    if done.get("crushed"):
+        out.append(CRUSHED % moment_label(kind, rows[-1]).lower())
+    elif reached < end * (1 - 1e-6):
         out.append(
             stopped_sentence(kind, reached, end, bool(done.get("yields_at")), bool(done.get("contact")))
         )
@@ -528,7 +581,13 @@ def sentences(kind, done, length=None, stress=None):
             )
         else:
             high = max(r["von_mises"] for r in rows)
-            out.append("Nothing yields: the highest stress is %s." % stress(high))
+            if past_yield(done):
+                out.append(
+                    "The highest stress is %s: past the yield strength, in a body that was told to stay "
+                    "elastic. A real one would stay bent." % stress(high)
+                )
+            else:
+                out.append("Nothing yields: the highest stress is %s." % stress(high))
     if last.get("off") and reached >= end * (1 - 1e-6):
         if plastic > PERMANENT:
             out.append("With the load off, %s of the movement stays." % length(last["displacement"]))
@@ -555,5 +614,5 @@ def short(kind, done, length=None):
     if plastic > PERMANENT:
         return "meets", "Yields: %s permanent strain" % strain_text(plastic)
     if done.get("can_yield"):
-        return "above", "Nothing yields"
+        return ("meets", "Past the yield strength") if past_yield(done) else ("above", "Nothing yields")
     return "none", "Moves %s" % length(max(r["displacement"] for r in rows))

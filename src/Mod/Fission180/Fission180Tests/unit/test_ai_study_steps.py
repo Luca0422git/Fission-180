@@ -41,8 +41,12 @@ def _steps():
     engine.end_of = lambda study: 1.0
     executor = types.ModuleType("fission180.ai.executor")
     executor.UserError = type("UserError", (Exception,), {})
+    moves = types.ModuleType("fission180.simulation_motion")
+    moves.rigid_names = lambda study: list(study.rigid)
+    moves.pairs = lambda study: study.pairs
     stand_ins = {
         "fission180.ai.actions": package,
+        "fission180.simulation_motion": moves,
         "fission180.simulation_nonlinear": engine,
         "fission180.ai.executor": executor,
     }
@@ -179,7 +183,7 @@ class WhatIsRefused(unittest.TestCase):
 
     def setUp(self):
         self.kind = nl.NONLINEAR
-        self.study = types.SimpleNamespace(Label="Study 1", Name="Study")
+        self.study = types.SimpleNamespace(Label="Study 1", Name="Study", rigid=[], pairs=[])
         self.done = _solved(reached=0.8)
         sim = types.SimpleNamespace(
             study_data=lambda study: {"type": self.kind},
@@ -235,6 +239,98 @@ class WhatIsRefused(unittest.TestCase):
             "contacts", self.refused(STEPS.refuse_item, self.study, "constraint", "bolt_connector")
         )
         STEPS.refuse_item(self.study, "constraint", "fixed")
+
+    def test_a_movement_of_the_event_studies(self):
+        said = self.refused(STEPS.refuse_item, self.study, "constraint", "prescribed_translation")
+        self.assertIn("use kind displacement", said)
+
+    def test_the_settings_of_the_other_kind(self):
+        self.assertIn(
+            "steps is its setting",
+            self.refused(STEPS.refuse_settings, self.study, {"step_intervals": 5}),
+        )
+        self.assertIn(
+            "contacts sets", self.refused(STEPS.refuse_settings, self.study, {"friction": 0.2})
+        )
+        STEPS.refuse_settings(self.study, {"steps": 5, "load_curve": "ramp"})
+        self.kind = nl.QUASI
+        self.assertIn(
+            "step_intervals", self.refused(STEPS.refuse_settings, self.study, {"steps": 5})
+        )
+        self.assertIn(
+            "contacts changes one pair",
+            self.refused(STEPS.refuse_settings, self.study, {"contact_type": "bonded"}),
+        )
+        STEPS.refuse_settings(self.study, {"step_intervals": 5, "friction": 0.2})
+
+
+class PartsThatMeet(unittest.TestCase):
+    """A Quasi-Static Event Simulation study."""
+
+    def setUp(self):
+        self.pin, self.plate, self.far = (
+            types.SimpleNamespace(Name=n, Label=n) for n in ("Pin", "Plate", "Far")
+        )
+        met = {"type": "separation", "friction": 0.1}
+        self.study = types.SimpleNamespace(
+            Label="Press",
+            Name="Study",
+            rigid=["Pin"],
+            pairs=[(self.pin, self.plate, met), (self.pin, self.far, met)],
+        )
+        sim = types.SimpleNamespace(
+            study_data=lambda study: {"type": nl.QUASI},
+            _contact_data=lambda study: ([(self.pin, self.plate, "bonded")], [], []),
+        )
+        patch = mock.patch.object(STEPS, "_sim", lambda: sim)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def choose(self, *args):
+        return STEPS.pair_choice(self.study, *args)
+
+    def test_a_pair(self):
+        self.assertEqual(self.choose(self.pin, self.plate, "bonded", None, None), "bonded")
+        self.assertEqual(self.choose(self.pin, self.far, "separation", 0.3, None), "separation")
+        # (0 would be no friction at all: without a number the study's counts)
+        self.assertIsNone(self.choose(self.pin, self.far, "separation", None, None))
+        for asked, word in (
+            (("bonded", None, None), "do not touch"),
+            (("rough", None, None), "glued"),
+        ):
+            with self.assertRaises(STEPS.UserError) as caught:
+                self.choose(self.pin, self.far, *asked)
+            self.assertIn(word, str(caught.exception))
+
+    def test_the_pairs_and_the_rigid_ones(self):
+        self.study.rigid = ["Pin", "Far"]
+        rows = STEPS.pairs(self.study)
+        self.assertEqual((rows[0]["type"], rows[0]["friction"]), ("separation", 0.1))
+        self.assertEqual(rows[1]["type"], "no_contact")
+        self.assertIn("rigid", rows[1]["why"])
+
+    def test_a_curve_counts_steps(self):
+        kind = "prescribed_translation"
+        self.assertEqual(
+            STEPS.curve(self.study, "constraint", kind, "unload"), [[0, 0], [1, 1], [2, 0]]
+        )
+        own = [[0, 0], [1, 0], [2, 1]]
+        self.assertEqual(STEPS.curve(self.study, "constraint", kind, own), own)
+        self.assertIsNone(STEPS.curve(self.study, "constraint", kind, None))
+        with self.assertRaises(STEPS.UserError):
+            STEPS.curve(self.study, "constraint", kind, [[0, 0], [30, 1]])
+
+    def test_the_force_it_takes(self):
+        done = _solved(count=4)
+        done.update(stepped=nl.QUASI, end=2.0)
+        for r, force in zip(done["moments"], (0, 20, 35, 5, -8)):
+            r.update(seconds=2.0 * r["seconds"], reactions={"Push": (0.0, 0.0, float(force))})
+            r["label"] = nl.moment_label(nl.QUASI, r)
+        row = STEPS.forces(done["moments"])["Push"]
+        self.assertEqual((row["largest"], row["at"], row["xyz"]), (35, "Step 1", [0, 0, 35]))
+        self.assertEqual(row["over_the_moments"], [0, 20, 35, 5, 8])
+        self.assertIn("The largest force it takes: Push 35 N (step 1).", STEPS.verdict(done, 2.0))
+        self.assertNotIn("share", STEPS.moment_rows(done["moments"], share=False)[0])
 
 
 if __name__ == "__main__":

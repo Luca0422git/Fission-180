@@ -71,10 +71,14 @@ class SimStudies(unittest.TestCase):
     def test_contacts_that_open_and_using_it(self):
         self._steps("sim_nonlinear_check", "nonlinear", "pressed", "leaves", "used", "loose")
 
+    def test_loads_on_what_is_held(self):
+        self._steps("sim_nonlinear_check", "nonlinear", "pushed_where_held", "swings_unheld")
+
     def test_parts_that_meet_slowly(self):
         self._steps(
-            "sim_quasi_check", "quasi", "friction", "pin_pushes", "turned", "rigid_slider", "glued", "used"
+            "sim_quasi_check", "quasi", "friction", "pin_pushes", "turned", "rigid_slider"
         )
+        self._steps("sim_quasi_check", "quasi", "glued", "used", "pressed", "edge_on")
 
     def test_what_the_solver_makes_of_an_event(self):
         self._check("sim_event_solver_check", "event solver", 4)
@@ -89,7 +93,10 @@ class SimStudies(unittest.TestCase):
         self._steps("sim_event_check", "event", "on_a_beam", "used")
 
     def test_an_ai_follows_a_part_step_by_step(self):
-        self._check("sim_nonlinear_ai_check", "nonlinear ai", 1)
+        self._check("sim_nonlinear_ai_check", "nonlinear ai", 50)
+
+    def test_an_ai_pushes_parts_together(self):
+        self._check("sim_quasi_ai_check", "quasi ai", 45)
 
     def test_printed_bodies(self):
         self._check("sim_print_check", "print", 6)

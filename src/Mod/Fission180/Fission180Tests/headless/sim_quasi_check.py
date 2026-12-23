@@ -7,6 +7,7 @@ unit/test_sim_studies_freecad.py.
 Prints the same rows as sim_nonlinear_check; "quasi done <n>" at the end. QUASI_ONLY="friction" runs only
 those."""
 
+import math
 import os
 import shutil
 import tempfile
@@ -24,10 +25,16 @@ from Fission180Tests.headless.sim_nonlinear_check import materials
 
 KIND = "quasi_static"
 CASES = []
+OPEN = []  # what does not pass yet: runs only when QUASI_ONLY names it
 
 
 def case(function):
     CASES.append(function)
+    return function
+
+
+def still_open(function):
+    OPEN.append(function)
     return function
 
 
@@ -94,6 +101,48 @@ def pin_pushes(doc):
 
 
 @case
+def bent_onto(doc):
+    """A beam that a force bends 30 mm down comes to rest on a block 8 mm under it: the two carry the
+    force, and the beam does not pass through."""
+    beam = block(doc, "Beam", (100, 6, 2), (0, 0, 20))
+    under = block(doc, "Block", (6, 6, 12), (60, 0, 0))
+    study = study_of(doc, [beam, under], 6.0, friction=0.0, step_intervals=4)
+    steps.set_choice(study, beam, {"model": "elastic"})
+    root, foot = hold(study, [flat(beam, 0, 0.0)]), hold(study, [flat(under, 2, 0.0)])
+    base.push(
+        study, "force", [flat(beam, 0, 100.0)], magnitude=75.0, direction="vector", vector=[0, 0, -1]
+    )
+    last = solve(study)["moments"][-1]
+    up = [last["reactions"][item.Label][2] for item in (root, foot)]
+    check("Beam bent onto a block: both carry, N", 75.0, sum(up), 0.1)
+    if not up[1] > 10.0:
+        bad("the block carries %s N of the beam that lies on it" % up[1])
+    res = sim.results(study, "t4")
+    low = min(d.z for p, d in zip(res.points, res.displacements()) if abs(p.z - 20) < 1e-4 and 59 < p.x < 67)
+    if low < -8.5:
+        bad("the beam went %s mm down, into the block 8 mm under it" % -low)
+
+
+@case
+def moved_only(doc):
+    """A rigid body nothing holds but Prescribed Translations, with a force and its weight on it."""
+    part = block(doc, "Part", (10, 10, 10), (5, 5, 2))
+    study = study_of(doc, [part], 10.0, step_intervals=1, gravity={"on": True})
+    motion.set_rigid(study, [part])
+    weight = base.material(study, part)["density"] * 1e-12 * 1000.0 * 9806.65
+    sides = sim.add_item(
+        study, "constraint", "prescribed_translation", [(part, "")], {"x": 0.0, "y": 0.0, "z": None}
+    )
+    lift = sim.add_item(
+        study, "constraint", "prescribed_translation", [(part, "")], {"x": None, "y": None, "z": 1.0}
+    )
+    base.push(study, "force", [flat(part, 2, 12.0)], magnitude=100.0, direction="vector", vector=[0, 3, -4])
+    last = solve(study)["moments"][-1]["reactions"]
+    check("Rigid body with 100 N on it: sideways, N", -60.0, last[sides.Label][1], 0.1)
+    check("Rigid body with 100 N on it: what lifts it, N", 80.0 + weight, last[lift.Label][2], 0.1)
+
+
+@case
 def turned(doc):
     """A rigid bar turned by a quarter about an axis at its end, and one held in part that slides."""
     bar = block(doc, "Bar", (40, 6, 6), (0, -3, -3))
@@ -136,6 +185,88 @@ def rigid_slider(doc):
 
 
 @case
+def pressed(doc):
+    """A column of two halves under 10 MPa: 10 MPa between them, shown on both; and it shortens by p L / E."""
+    low = block(doc, "Low", (10, 10, 20), (0, 0, -20))
+    top = block(doc, "Top", (10, 10, 20), (0, 0, 0), "aluminium_6061")
+    study = study_of(doc, [low, top], 4.0, friction=0.0, step_intervals=1)
+    hold(study, [flat(low, 2, -20.0)], "frictionless")
+    sim.add_item(
+        study, "constraint", "prescribed_translation", [flat(low, 2, -20.0)], {"x": 0.0, "y": 0.0, "z": None}
+    )
+    held = sim.add_item(
+        study, "constraint", "prescribed_translation", [flat(top, 2, 20.0)], {"x": 0.0, "y": 0.0, "z": -0.02}
+    )
+    last = solve(study)["moments"][-1]
+    youngs = [base.material(study, b)["youngs_mpa"] for b in (low, top)]
+    stress = 0.02 / (20.0 / youngs[0] + 20.0 / youngs[1])
+    check("Two halves pressed 0.02 mm: force, N", 100.0 * stress, abs(last["reactions"][held.Label][2]), 3.0)
+    felt = base.in_plane(study, "t1", "contact_pressure", (2, 0.0))
+    check("Two halves: contact pressure on both, MPa", stress, sum(felt) / len(felt), 3.0)
+    if min(felt) < 0.8 * stress:
+        bad("a node between the two shows only %.1f of %.1f MPa" % (min(felt), stress))
+
+
+@still_open
+def ring(doc):
+    """A shaft with a chamfer pushed into a ring too small for it by 0.1 mm (Lame). A quarter of both: the
+    push grows evenly to mu p pi d L; the ring's inside is pulled round by p (D2 + d2) / (D2 - d2)."""
+    d, outer, length, over, mu = 20.0, 40.0, 20.0, 0.1, 0.15
+    size = float(os.environ.get("QUASI_RING_MM", "3.0"))
+    r, r2 = d / 2.0, d / 2.0 + over / 2.0
+    hub = Part.makeCylinder(outer / 2.0, length, V(0, 0, 0), V(0, 0, 1), 90)
+    hub = hub.cut(Part.makeCylinder(r, length, V(0, 0, 0), V(0, 0, 1), 90)).Solids[0]
+    hub = make_body(doc, hub, "Hub")
+    # (from below; its tip, 0.15 mm thinner than the hole, starts 1 mm in front of it)
+    outline = [V(0, 0, -31), V(r2, 0, -31), V(r2, 0, -3), V(r2 - 0.2, 0, -1), V(0, 0, -1), V(0, 0, -31)]
+    shaft = Part.Face(Part.makePolygon(outline)).revolve(V(0, 0, 0), V(0, 0, 1), 90)
+    shaft = make_body(doc, shaft.Solids[0] if shaft.Solids else shaft, "Shaft")
+    study = study_of(doc, [hub, shaft], size, friction=mu, step_intervals=8)
+    for body in (hub, shaft):
+        materials.assign(body, "steel")
+        steps.set_choice(study, body, {"model": "elastic"})
+        hold(study, [flat(body, 0, 0.0)], "frictionless")
+        hold(study, [flat(body, 1, 0.0)], "frictionless")
+    hold(study, [flat(hub, 2, length)], x=False, y=False, z=True)
+    travel = 24.0
+    push = sim.add_item(
+        study, "constraint", "prescribed_translation", [flat(shaft, 2, -31.0)], {"x": None, "y": None, "z": travel}
+    )
+    rows = solve(study)["moments"]
+    young = base.material(study, hub)["youngs_mpa"]
+    squeeze = over / d * young * (outer**2 - d**2) / (2.0 * outer**2)
+    whole = mu * squeeze * math.pi * d * length
+    for row in rows[1:]:
+        way = travel * row["seconds"]
+        inside = min(max(way - 3.0, 0.0), length)
+        print("  way %.2f in %.2f: push %.0f N, formula %.0f" % (way, inside, 4 * abs(row["reactions"][push.Label][2]), whole * inside / length), flush=True)
+    check("Shaft pushed in: the force, N", whole, 4.0 * abs(rows[-1]["reactions"][push.Label][2]), 5.0)
+
+
+@case
+def edge_on(doc):
+    """A rigid square bar on its edge pressed into a plate with elements far wider than the edge: it does
+    not sink in between the nodes, and by symmetry nothing pushes it sideways."""
+    plate = block(doc, "Plate", (18, 12, 6), (-9, -6, -6))
+    shape = Part.makeBox(6, 12, 6, V(0, -6, 0))
+    shape.rotate(V(0, 0, 0), V(0, 1, 0), -45)
+    shape.translate(V(0, 0, 0.02 - shape.BoundBox.ZMin))
+    tool = make_body(doc, shape, "Tool")
+    materials.assign(tool, "steel")
+    study = study_of(doc, [plate, tool], 3.0, friction=0.0, step_intervals=1)
+    motion.set_rigid(study, [tool])
+    hold(study, [flat(plate, 2, -6.0)])
+    down = sim.add_item(
+        study, "constraint", "prescribed_translation", [(tool, "")], {"x": 0.0, "y": 0.0, "z": -0.07}
+    )
+    x, y, z = solve(study)["moments"][-1]["reactions"][down.Label]
+    if abs(z) < 5000.0:
+        bad("the edge sinks in: only %.0f N" % abs(z))
+    if max(abs(x), abs(y)) > 0.06 * abs(z):
+        bad("the edge is pushed sideways: %.0f and %.0f N of %.0f" % (x, y, z))
+
+
+@case
 def glued(doc):
     """Two halves of a beam glued in the Contact Manager bend as one beam: F = 3 E I d / L3."""
     parts = [block(doc, "Root", (50, 10, 5), (0, -5, 0)), block(doc, "Tip", (50, 10, 5), (50, -5, 0))]
@@ -175,6 +306,12 @@ def used(doc):
     doc.redo()
     if motion.rigid_names(study) != [tool.Name]:
         bad("redo lost the rigid body")
+    motion.set_rigid(study, [plate, tool])
+    way = sim.add_item(study, "constraint", "prescribed_translation", [(tool, "")], {"z": -1.0})
+    if not any("both rigid" in t for _level, t in sim.precheck(study)):
+        bad("two rigid bodies pass through each other and nobody says so: %s" % sim.precheck(study))
+    doc.removeObject(way.Name)
+    motion.set_rigid(study, [tool])
     turn = sim.add_item(study, "constraint", "prescribed_rotation", [(plate, "")], {"angle": 5.0})
     if not said("turns rigid bodies only"):
         bad("a soft body can be turned: %s" % sim.precheck(study))
@@ -222,4 +359,6 @@ def tool_name(doc):
 
 
 def main():
-    base.run(CASES, "quasi", KIND, os.environ.get("QUASI_ONLY", ""))
+    only = os.environ.get("QUASI_ONLY", "")
+    cases = CASES + [f for f in OPEN if f.__name__ in only.split()]
+    base.run(cases, "quasi", KIND, only)

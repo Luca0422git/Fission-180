@@ -163,6 +163,56 @@ class Results(unittest.TestCase):
         self.assertEqual(nl.short(KIND, done, steps.writers("in", "psi")[0]), ("none", "Moves 1 in"))
         self.assertEqual(nl.short(KIND, done), ("none", "Moves 25.4 mm"))
 
+    def test_an_event(self):
+        kind = nl.EVENT
+        done = {
+            "moments": [
+                {"seconds": 0.0, "displacement": 0.0, "von_mises": 0.0, "velocity": 3000.0},
+                {"seconds": 2e-5, "displacement": 0.1, "von_mises": 9.0, "velocity": 2500.0},
+            ],
+            "forces": {"Fixed 1": [[1e-5, 0, 0, 3.0], [1.5e-5, 0, 4.0, 3.0], [2e-5, 0, 0, 0]]},
+            "peak": {"label": "Fixed 1", "force": 6.0, "seconds": 1.4e-5},
+            "energy": {"drift": 0.001, "at": 2e-5, "rows": [
+                {"seconds": 1e-5, "kinetic": 8.0, "internal": 1.0, "contact": 1.0, "friction": 0.0, "damping": 0.0},
+                {"seconds": 2e-5, "kinetic": 5.0, "internal": 3.0, "contact": 0.0, "friction": -2.0, "damping": 0.0},
+            ]},
+        }  # fmt: skip
+        table = steps.moment_table(kind, done)
+        self.assertEqual(table[0][-1], "Highest speed (m/s)")
+        self.assertEqual(table[1][-1], "2.5")
+        self.assertEqual(steps.reaction_names(done), ["Fixed 1"])
+        self.assertEqual(steps.reaction_over(done, "Fixed 1")[0], [3.0, 5.0, 0.0])
+        self.assertEqual(steps.highest_force(done, "Fixed 1"), (6.0, 1.4e-5))
+        done.pop("peak")
+        self.assertEqual(steps.highest_force(done, "Fixed 1"), (5.0, 1.5e-5))
+        lines = dict(steps.energy_lines(done))
+        self.assertEqual(lines["Sum"], [10.0, 10.0])
+        self.assertEqual(lines["Lost"], [0.0, 2.0])
+        self.assertIn("within 3 %", steps.energy_said(done))
+        self.assertEqual(steps.x_unit(kind, done["moments"])[0], "µs")
+        self.assertEqual(steps.x_text(kind, done["moments"])(1.5e-5), "15 µs")
+        rows = dict(steps.setting_rows(kind, core.settings({"event_duration": 2e-5})))
+        self.assertEqual(rows["Total event duration"], "20 µs")
+        self.assertEqual(rows["Damping"], "none")
+
+    def test_units_of_an_event(self):
+        self.assertEqual(rcore.result_keys(nl.EVENT)[-2:], ["velocity", "acceleration"])
+        self.assertNotIn("velocity", rcore.result_keys(nl.QUASI))
+        self.assertEqual(rcore.design_unit("velocity", "mm"), "m/s")
+        self.assertEqual(rcore.design_unit("velocity", "in"), "ft/s")
+        self.assertAlmostEqual(rcore.convert(9806.65, rcore.design_unit("acceleration", "mm")), 1.0)
+        self.assertAlmostEqual(rcore.convert(304.8, "ft/s"), 1.0)
+
+    def test_rounding_left_over_shows_as_nothing(self):
+        done = _done()
+        most = max(m["displacement"] for m in done["moments"])
+        done["moments"][-1]["displacement"] = most * 1e-13
+        self.assertEqual(steps.moment_table(KIND, done)[-1][1], "0")
+        self.assertEqual(rcore.quiet(1e-6, 1.0), 1e-6)
+        self.assertIsNone(rcore.quiet(None, 1.0))
+        info = rcore.legend("displacement", {"min": 0.0, "max": 1e-13}, span=(0.0, 2.0))
+        self.assertEqual(info["max_text"], "0 mm")
+
     def test_moment_table(self):
         rows = steps.moment_table(KIND, _done(), "in", "MPa")
         self.assertEqual(

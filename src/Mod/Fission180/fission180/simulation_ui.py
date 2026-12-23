@@ -938,6 +938,71 @@ class BoltConnectorCommand(_ExtraCommand):
     WHAT = ("constraint", "bolt_connector")
 
 
+class RigidBodiesCommand(_SetupCommand):
+    TEXT = "Rigid Bodies"
+    TIP = "Bodies that move and turn but do not bend: a tool, a table (event studies)"
+    ICON = "sim_rigid_bodies"
+
+    def run(self):
+        from . import simulation_motion_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_motion_ui.open_rigid(study)
+
+
+class _MotionCommand(_ExtraCommand):
+    """A movement or a starting speed (simulation_motion_ui)."""
+
+    def run(self):
+        from . import simulation_motion_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_motion_ui.open_item(study, *self.WHAT)
+
+
+class PrescribedTranslationCommand(_MotionCommand):
+    TEXT = "Prescribed Translation"
+    TIP = "Move a part by a distance, or hold it, step by step (event studies)"
+    ICON = "sim_translation"
+    WHAT = ("constraint", "prescribed_translation")
+
+
+class PrescribedRotationCommand(_MotionCommand):
+    TEXT = "Prescribed Rotation"
+    TIP = "Turn a rigid body by an angle about an axis, step by step (event studies)"
+    ICON = "sim_rotation"
+    WHAT = ("constraint", "prescribed_rotation")
+
+
+class LinearVelocityCommand(_MotionCommand):
+    TEXT = "Initial Linear Velocity"
+    TIP = "The speed bodies have when an event starts (Event Simulation)"
+    ICON = "sim_linear_velocity"
+    WHAT = ("load", "linear_velocity")
+
+
+class AngularVelocityCommand(_MotionCommand):
+    TEXT = "Initial Angular Velocity"
+    TIP = "How fast bodies turn when an event starts (Event Simulation)"
+    ICON = "sim_angular_velocity"
+    WHAT = ("load", "angular_velocity")
+
+
+class DropTestCommand(_SetupCommand):
+    TEXT = "Drop Test"
+    TIP = "Set up a fall from a height: the speed, the gravity and the floor (Event Simulation)"
+    ICON = "sim_drop_test"
+
+    def run(self):
+        from . import simulation_event_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_event_ui.open_drop(study)
+
+
 def dof_on():
     """True while DOF View is on (the menu's tick)."""
     return bool(STATE["dof"] and STATE["on"])
@@ -1173,6 +1238,12 @@ COMMANDS = {
     "Fission180_SimPointMassManual": PointMassManualCommand,
     "Fission180_SimRigidConnector": RigidConnectorCommand,
     "Fission180_SimBoltConnector": BoltConnectorCommand,
+    "Fission180_SimRigidBodies": RigidBodiesCommand,
+    "Fission180_SimPrescribedTranslation": PrescribedTranslationCommand,
+    "Fission180_SimPrescribedRotation": PrescribedRotationCommand,
+    "Fission180_SimLinearVelocity": LinearVelocityCommand,
+    "Fission180_SimAngularVelocity": AngularVelocityCommand,
+    "Fission180_SimDropTest": DropTestCommand,
     "Fission180_SimAutoContacts": AutoContactsCommand,
     "Fission180_SimManualContacts": ManualContactsCommand,
     "Fission180_SimContactManager": ContactManagerCommand,

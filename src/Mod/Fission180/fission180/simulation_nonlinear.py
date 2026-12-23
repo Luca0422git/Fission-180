@@ -15,12 +15,14 @@ on what may be left over; if it stops again, the study keeps what it reached and
 import os
 import time
 
+from . import log
 from . import simulation_core as core
 from . import simulation_io as sio
 from . import simulation_motion_core as motion
 from . import simulation_nonlinear_core as nl
 from . import simulation_studies as studies
 from . import simulation_studies_core as rules
+from . import simulation_touch_core as touch
 
 SimulationError = core.SimulationError
 WATCH_SECONDS = 0.5
@@ -77,12 +79,17 @@ def set_choice(study, body, choice):
 
 
 def behaviour_of(study, body):
+    from . import simulation_results, simulation_steps_core
+
     sim = studies._sim()
     name, props, _source = sim.study_material(study, body)
-    wrong = nl.material_problem(name, props, choice_of(study, body))
+    name = sim.material_label(name)
+    # (the sentences in the design's units)
+    stress = simulation_steps_core.stress_text(simulation_results._step_units(study)[1])
+    wrong = nl.material_problem(name, props, choice_of(study, body), stress)
     if wrong:
         raise SimulationError(wrong)
-    return nl.behaviour(name, props, choice_of(study, body))
+    return nl.behaviour(name, props, choice_of(study, body), stress)
 
 
 def item_curve(item):
@@ -144,11 +151,13 @@ class Steps(studies.Side):
         self.later = []  # constraints that become stiff pieces once the others are known
         self.stiff = set()  # the nodes of stiff pieces
         self.pins = {}  # node set of a pin's middle -> its label
+        self.carried = {}  # the same set -> the nodes that middle carries
         self.lines = []  # *RIGID BODY and what holds it
         self.inside = []  # what the step itself holds of them
         self.touching = False  # whether bodies can meet
         self.next = None  # number of the next node that is only the solver's
         self.fields = None
+        self.crushed = False  # whether moments were left out: a mesh element lost its volume there
         self.reached = 0.0
 
     def begin(self):
@@ -270,10 +279,11 @@ class Steps(studies.Side):
                 out.append([[sub], centre, axis, nodes])
         return [row[:3] for row in out]
 
-    def _held_middle(self, item, middle):
+    def _held_middle(self, item, middle, nodes):
         name = "SFPIN%d" % middle
         self.lines += ["*NSET,NSET=%s" % name, "%d" % middle]
         self.pins[name] = item.Label
+        self.carried[name] = set(nodes)
 
     def _pin(self, item, opts, nodes, mesh, centre, axis):
         points = [mesh.point(n) for n in nodes]
@@ -283,7 +293,7 @@ class Steps(studies.Side):
         across = list(self._across(axis))
         self._hold(middle, across + [axis] if opts["axial"] else across)
         self._hold(turn, across + [axis] if opts["tangential"] else across)
-        self._held_middle(item, middle)
+        self._held_middle(item, middle, nodes)
 
     def _remote(self, item, opts, nodes, mesh):
         middle, turn = self._rigid(mesh, nodes, opts["point"])
@@ -291,7 +301,7 @@ class Steps(studies.Side):
             for k, name in enumerate(names):
                 if opts[name]:
                     self.lines += ["*BOUNDARY", "%d,%d,%d" % (node, k + 1, k + 1)]
-        self._held_middle(item, middle)
+        self._held_middle(item, middle, nodes)
         self.note(FACE_STIFF % item.Label)
 
     def forces(self, item, model, mesh, subs):
@@ -541,19 +551,59 @@ class Steps(studies.Side):
             wrong = SimulationError(NO_START)
             wrong.whole = True
             raise wrong
+        self._leave_out_crushed()
         self.pin_forces = nl.reactions_over(self.text())
         self._applied()
         self.ready = True
 
+    def _leave_out_crushed(self):
+        """The moments from the first one on where an element lost its volume are no results."""
+        import numpy as np
+
+        plain = self.job._plain
+        at = {n: i for i, n in enumerate(self.node_ids)}
+        xyz = np.array([plain.nodes[n] for n in self.node_ids], dtype=float)
+        rows = [[at.get(n, -1) for n in nodes[:4]] for nodes in plain.volumes.values()]
+        elements = np.array([r for r in rows if min(r) >= 0], dtype=int).reshape(-1, 4)
+        if not len(elements):
+            return
+        for k, row in enumerate(self.fields):
+            left = float(nl.volumes_left(xyz, row["displacement"], elements).min())
+            if left >= nl.LEAST_VOLUME:
+                continue
+            log(
+                "simulation: at %.4g a mesh element has %.3g of its volume: left out from there"
+                % (row["seconds"], left)
+            )
+            if not k:
+                wrong = SimulationError(nl.CRUSHED_AT_ONCE)
+                wrong.whole = True
+                raise wrong
+            self.crushed = True
+            self.fields = self.fields[:k]
+            self.reached = self.fields[-1]["seconds"]
+            return
+
     def _applied(self):
-        """[(curve, {node: force})] of the loads that act right at held nodes: the solver's force there
-        is the reaction plus those."""
+        """[(curve, {node: force})] of the loads that act right at held nodes, and at those a held middle
+        carries: the solver's force there is the reaction plus those."""
         with open(self.base(self.job._input + ".inp"), encoding="utf-8", errors="replace") as f:
             text = f.read()
+        wanted = set(self.held).union(*self.carried.values())
         self.at_held = [
-            (points, core.inp_loads_at(text, set(self.held), name))
+            (points, core.inp_loads_at(text, wanted, name))
             for name, points in nl.amplitudes(text).items()
         ]
+
+    def _applied_to(self, nodes, t):
+        """The sum of the loads that act right at these nodes at a time."""
+        total = [0.0, 0.0, 0.0]
+        for points, table in self.at_held:
+            share = nl.share_at(points, t)
+            for node in table.keys() & nodes if share else ():
+                for k in range(3):
+                    total[k] += share * table[node][k]
+        return total
 
     def _reactions(self, row):
         """{constraint label: {"x", "y", "z", "total"}} at a moment."""
@@ -574,11 +624,13 @@ class Steps(studies.Side):
                 out[label] = [x, y, z]
         for name, label in self.pins.items():
             near = [f for when, f in self.pin_forces.get(name, ()) if abs(when - t) < 1e-5 * self.end]
+            # (loads right on the held piece, a bearing load in a pin's bore: the solver's force has them)
+            there = self._applied_to(self.carried.get(name) or (), t) if near else None
             for k in range(3) if near else ():
                 # (a rigid body can be held by one constraint in X and moved by another in Z)
                 whose = label if isinstance(label, str) else label[k]
                 if whose:
-                    out.setdefault(whose, [0.0, 0.0, 0.0])[k] += near[0][k]
+                    out.setdefault(whose, [0.0, 0.0, 0.0])[k] += near[0][k] - there[k]
         return {
             label: {"x": v[0], "y": v[1], "z": v[2], "total": sum(c * c for c in v) ** 0.5}
             for label, v in out.items()
@@ -657,8 +709,29 @@ class Steps(studies.Side):
                 for i, n in enumerate(ids):
                     if n in at and values.shape[1] >= 4:
                         pressure[at[n]] = max(values[i][3], 0.0)
+                pressure = touch.pressure(self._points + row["displacement"], pressure, self._meet)
             props[sim.CONTACT_PRESSURE_PROP] = keys["contact_pressure"] = pressure
         return props, keys
+
+    def sides_that_meet(self):
+        """[(element faces of one side, of the other)] of the contacts that open and close."""
+        return [
+            (c["a_faces"], c["b_faces"])
+            for c in self.job._contact_info or ()
+            if c["type"] in core.CONTACT_NONLINEAR
+        ]
+
+    def _face_rows(self, faces):
+        """The rows (in node_ids) of the nodes of element faces [(volume, CalculiX face number)]."""
+        out = []
+        for volume, number in faces:
+            nodes = self.job._plain.volumes[volume]
+            turns = sio.CCX_TET_FACES[number - 1]
+            if len(nodes) == 10:
+                turns = turns + sio._TET10_MIDS[number - 1]
+            if all(nodes[k] in self._at for k in turns):
+                out.append([self._at[nodes[k]] for k in turns])
+        return out
 
     def _at_start(self, start):
         """What else the start has (its field, before any load)."""
@@ -673,6 +746,9 @@ class Steps(studies.Side):
         case = job._cases[job._case_index]
         self._at = {n: k for k, n in enumerate(self.node_ids)}
         self._touches = any(r["contact"] is not None for r in self.fields)
+        if self._touches:
+            self._points = np.array([job._plain.nodes[n] for n in self.node_ids], dtype=float)
+            self._meet = [tuple(self._face_rows(s) for s in sides) for sides in self.sides_that_meet()]
         strengths = self._strengths()
         count = len(self.node_ids)
         start = {"seconds": 0.0, "forces": None, "contact": None, "displacement": np.zeros((count, 3))}
@@ -689,7 +765,7 @@ class Steps(studies.Side):
                 "number": k,
                 "seconds": t,
                 "share": share,
-                "falling": bool(k and t > 0 and share < nl.share_at(self.curve, fields[k - 1]["seconds"])),
+                "falling": bool(k) and nl.falls(self.curve, fields[k - 1]["seconds"], t),
                 "off": bool(k and self._all_off(t, full)),
             }
             row["label"] = nl.moment_label(self.kind, row)
@@ -740,6 +816,7 @@ class Steps(studies.Side):
             "can_yield": any(b["yield"] for b in self.behaviours.values()),
             "contact": self._touches,
             "tries": len(self.tries),
+            "crushed": self.crushed,
             "safety_basis": sim.study_basis(job.study),
         }
         self._whole(load)

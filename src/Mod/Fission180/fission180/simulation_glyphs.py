@@ -698,6 +698,10 @@ def _extra(sep, doc, kind, opts, refs, roles, color):
                 sep.addChild(_polyline([tuple(at), tuple(p)], color, 1.5))
             count += 1
         return count
+    if kind in ("prescribed_translation", "linear_velocity"):
+        return _movement(sep, doc, kind, opts, picks)
+    if kind in ("prescribed_rotation", "angular_velocity"):
+        return _turn(sep, kind, opts, picks, color, size)
     if kind == "bolt_connector" and of("head") and of("nut"):
         frame = simulation_extras.frame_of(opts, of("head"), of("nut"))
         coin = _coin()
@@ -712,6 +716,75 @@ def _extra(sep, doc, kind, opts, refs, roles, color):
         sep.addChild(_place(end, axis, model, scaled=False))
         return 1
     return 0
+
+
+def _outside(pick, way):
+    """Where the line from a body's middle along `way` (length 1) leaves its box."""
+    from . import bodies
+
+    centre = _centroid([pick])
+    if centre is None:
+        return None
+    box = bodies.global_shape(pick[0], copy=False).BoundBox
+    half = (box.XLength / 2.0, box.YLength / 2.0, box.ZLength / 2.0)
+    reach = min([h / abs(c) for h, c in zip(half, way) if abs(c) > 1e-9] or [0.0])
+    return centre + way * reach
+
+
+def _movement(sep, doc, kind, opts, picks):
+    """Arrows the way a Prescribed Translation or a starting speed goes; where it only holds (0), the
+    ground of a Fixed. A whole body has one long arrow, behind it."""
+    if kind == "linear_velocity":
+        way = App.Vector(*opts["vector"])
+    else:
+        way = App.Vector(*[float(opts.get(a) or 0.0) for a in "xyz"])
+    moves = way.Length > 0
+    way = way.normalize() if moves else App.Vector(0, 0, -1)
+    count = 0
+    for pick in (p for p in picks if not p[1]):
+        at = _outside(pick, way * -1.0)
+        if at is not None:
+            sep.addChild(_place(at, way, _model("big_arrow" if moves else "ground")))
+            count += 1
+    for at, normal, _k in _anchors([p for p in picks if p[1]], _spacing(doc)):
+        if moves:
+            sep.addChild(_push(at, normal, way, "arrow", 1.0))
+        else:
+            sep.addChild(_place(at, normal * -1.0 if normal else way, _model("ground")))
+        count += 1
+    return count
+
+
+def _turn(sep, kind, opts, picks, color, size):
+    """The axis a body turns about, and the way it turns, at both its ends (the body hides one)."""
+    axis = App.Vector(*opts["axis"])
+    whole = [p for p in picks if not p[1]]
+    if axis.Length == 0 or not whole:
+        return 0
+    axis.normalize()
+    out, back = _outside(whole[0], axis), _outside(whole[0], axis * -1.0)
+    if out is None:
+        return 0
+    if opts.get("point"):  # (beside the body: as long as the body is along it)
+        point, half = App.Vector(*opts["point"]), (out - back).Length / 2.0
+        middle = (out + back) * 0.5
+        point = point + axis * (middle - point).dot(axis)
+        out, back = point + axis * half, point - axis * half
+    turns = opts["angle"] if kind == "prescribed_rotation" and opts["by"] == "angle" else opts["velocity"]
+    ends = (back - axis * size * 0.4, out + axis * size * 0.4)
+    sep.addChild(_polyline([tuple(p) for p in ends], color, 1.5))
+    way = axis if float(turns or 0) >= 0 else axis * -1.0
+    radius = min(1.25 * _girth(whole[0], axis), 3.0 * size)
+    return sum(_moment(sep, end, way, radius) for end in ends)
+
+
+def _girth(pick, axis):
+    """How far a body reaches sideways from an axis through its middle (its box's half size)."""
+    from . import bodies
+
+    box = bodies.global_shape(pick[0], copy=False).BoundBox
+    sides = zip((box.XLength, box.YLength, box.ZLength), axis)
+    return max(0.5 * long * (1.0 - min(1.0, c * c)) ** 0.5 for long, c in sides)
 
 
 def _inward(point, normal, centre, axis):
@@ -776,9 +849,10 @@ def _first_normal(refs):
     return None
 
 
-def _moment(sep, centre, axis):
+def _moment(sep, centre, axis, radius=0.0):
+    """A turning arrow about an axis; radius: at least this wide (round a body)."""
     size = STATE["size"] or 5.0
-    pts = score.arc_points(tuple(centre), tuple(axis), size * 0.8, 270.0, 24)
+    pts = score.arc_points(tuple(centre), tuple(axis), max(size * 0.8, radius), 270.0, 24)
     sep.addChild(_polyline(pts, PUSH, 3.0))
     end = App.Vector(*pts[-1])
     tangent = App.Vector(*(score.arc_tangent(tuple(axis), pts[-1], tuple(centre)) or (1, 0, 0)))

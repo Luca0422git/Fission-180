@@ -96,6 +96,13 @@ def moved(study, moment, where, tolerance=1e-4):
     return [sum(d[k] for d in rows) / len(rows) for k in range(3)]
 
 
+def in_plane(study, moment, key, where, tolerance=1e-4):
+    """A result at every node of a plane (axis, place) of the undeformed model."""
+    res = sim.results(study, moment)
+    axis, at = where
+    return [v for v, p in zip(res.values(key), res.points) if abs(p[axis] - at) < tolerance]
+
+
 def at_point(study, moment, key, point):
     """A result at the node nearest a point."""
     res = sim.results(study, moment)
@@ -168,6 +175,49 @@ def swings(doc):
     check("Lever on a pin: y", 50 * math.sin(turn), y)
     if done["stats"]["von_mises"]["max"] > 1.0:
         bad("a lever that turns freely has a stress of %s MPa" % done["stats"]["von_mises"]["max"])
+
+
+@case
+def pushed_where_held(doc):
+    """Loads right on the bore a Pin holds and on the face a Remote holds: the reactions carry them."""
+    shape = Part.makeBox(60, 10, 6, V(-10, -5, -3)).cut(Part.makeCylinder(3, 6, V(0, 0, -3)))
+    for kind, options in (
+        ("pin", {"radial": True, "axial": True, "tangential": True}),
+        ("remote", {"point": [-20.0, 0.0, 0.0]}),
+    ):
+        body = make_body(doc, shape, "Lug")
+        materials.assign(body, "steel")
+        study = study_of(doc, [body], 6.0, steps=2, gravity={"on": True})
+        bore = (body, one_face(body, lambda f: f.Surface.TypeId == "Part::GeomCylinder"))
+        there = bore if kind == "pin" else flat(body, 0, -10.0)
+        held = hold(study, [there], kind, **options)
+        load = "bearing" if kind == "pin" else "force"
+        push(study, load, [there], magnitude=100.0, direction="vector", vector=[1, 0, 0])
+        for row in solve(study)["moments"][1:]:
+            x, _y, z = row["reactions"][held.Label]
+            check("Load on what a %s holds, N" % kind, -100.0 * row["share"], x, 0.1)
+            weight = material(study, body)["density"] * 1e-12 * body.Shape.Volume * 9806.65
+            check("The weight a %s carries, N" % kind, weight * row["share"], z, 0.1)
+
+
+@case
+def swings_unheld(doc):
+    """"Remove rigid body modes" left on does not hold a lever that a Pin holds already."""
+    shape = Part.makeBox(60, 10, 6, V(-10, -5, -3)).cut(Part.makeCylinder(3, 6, V(0, 0, -3)))
+    body = make_body(doc, shape, "Lever")
+    materials.assign(body, "steel")
+    study = study_of(doc, [body], 6.0, steps=2, remove_rigid=True)
+    bore = (body, one_face(body, lambda f: f.Surface.TypeId == "Part::GeomCylinder"))
+    hold(study, [bore], "pin", radial=True, axial=True, tangential=False)
+    edge = next(
+        "Edge%d" % i
+        for i, e in enumerate(body.Shape.Edges, 1)
+        if near(e.CenterOfMass.x, 50) and near(e.CenterOfMass.y, 5) and near(e.CenterOfMass.z, 0)
+    )
+    hold(study, [(body, edge)], "displacement", x=None, y=5.0, z=None)
+    high = solve(study)["stats"]["von_mises"]["max"]
+    if high > 1.0:
+        bad("the lever is held by nothing but its pin and has a stress of %s MPa" % high)
 
 
 # -- yielding --------------------------------------------------------------------------------------
@@ -319,6 +369,10 @@ def pressed(doc):
     youngs = [material(study, b)["youngs_mpa"] for b in parts]
     short = 100.0 * (20.0 / youngs[0] + 30.0 / youngs[1])
     check("Steel on aluminium, 100 MPa: how much shorter, mm", short, -moved(study, "t2", (0, 50.0))[0])
+    felt = in_plane(study, "t2", "contact_pressure", (0, 20.0))  # (the nodes of both bodies there)
+    check("Steel on aluminium: contact pressure, MPa", 100.0, sum(felt) / len(felt), 2.0)
+    if min(felt) < 70.0:
+        bad("a node between the two shows only %.1f MPa" % min(felt))
     check("Steel on aluminium: stress, MPa", 100.0, at_point(study, "t2", "von_mises", (40.0, 0.0, 0.0)))
 
 

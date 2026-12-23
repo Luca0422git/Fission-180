@@ -415,16 +415,22 @@ BRIEF = {
     "create_study": "Make a study: " + study_kinds.short_text() + "; then add_constraint (where it is held), add_load, solve_study, study_results. "
     "A lattice counts as a softer solid: pick faces of the solid it came from.",
     "add_constraint": "Hold part of the model in a study: fixed, pin (round faces), "
-    "frictionless, displacement, remote. The part must not be free to move or spin.",
+    "frictionless, displacement, remote"
+    + study_kinds.when("quasi_static", "; quasi_static: prescribed_translation, prescribed_rotation")
+    + ". The part must not be free to move or spin.",
     "add_load": "Push on part of the model: force (N), pressure (MPa), moment (N mm), bearing "
     "(N, round faces), remote_force (N at point), remote_moment, hydrostatic. Several picks "
     "share a force unless per_entity. Heat: applied_temperature, heat_source (W), convection, "
     "radiation, internal_heat.",
     "local_mesh_control": "Finer mesh on picked faces, edges or bodies of a study.",
     "set_study_material": "Choose a body's material in one study only: steel, stainless, "
-    "aluminium_6061, abs, pla, petg... or same_as_model; or as 3D-printed (infill, walls); how it yields.",
+    "aluminium_6061, abs, pla, petg... or same_as_model; or as 3D-printed (infill, walls); how it yields"
+    + study_kinds.when("quasi_static", "; rigid or not")
+    + ".",
     "study_settings": "Read or change a study's settings: mesh size, gravity, contacts, "
-    "safety basis, adaptive refinement, number of modes, how the load comes on.",
+    "safety basis, adaptive refinement, number of modes, how the load comes on"
+    + study_kinds.when("quasi_static", ", friction")
+    + ".",
     "load_case": "Load cases of a study: list, new, clone, rename, delete, activate.",
     "precheck_study": "Check a study before solving: ready, caution or cannot solve, and what "
     "to fix.",
@@ -434,7 +440,9 @@ BRIEF = {
     "stress, movement (or frequency, load factor, temperature), the worst and the lightest "
     "that is strong enough.",
     "study_results": "A solved study's numbers: lowest safety factor, largest stress and "
-    "displacement with where, reactions; frequencies, load factors or temperatures; the verdict.",
+    "displacement with where, reactions"
+    + study_kinds.when("quasi_static", ", the force it takes to push a part in")
+    + "; frequencies, load factors or temperatures; the verdict.",
     "delete_study": "Delete a study with everything in it.",
     "study_probe": "Results at points, on picks or on a section plane of a solved study.",
     "study_report": "Write a solved study's report as an HTML file.",
@@ -783,7 +791,8 @@ ARGS = {
     "study_settings.stress_free_temperature": "thermal_stress: °C without stress",
     "study_results.load_case": "its name (default: the active one)",
     "study_results.mode": "modal / buckling: which one",
-    "study_results.time": "heat over time: s after the start; nonlinear: 0..1 of the way",
+    "study_results.time": "heat over time: s after the start; nonlinear: 0..1 of the way"
+    + study_kinds.when("quasi_static", "; quasi_static: in steps"),
     "study_results.reaches": "heat over time: also when it reaches this (°C)",
     "study_results.at_hz": "solved with shake: the swing at these frequencies",
     "study_probe.mode": "modal / buckling: which one",
@@ -794,11 +803,18 @@ ARGS = {
     "show_study_results.time": "as study_results",
     "study_settings.steps": "nonlinear: moments kept (10)",
     "study_settings.load_curve": "nonlinear: ramp, unload or [[time 0..1, share], ...]",
-    "add_load.curve": "nonlinear: as study_settings load_curve; study: that one",
-    "add_constraint.curve": "displacement, nonlinear: as add_load",
+    "add_load.curve": "nonlinear: as study_settings load_curve; study: that one"
+    + study_kinds.when("quasi_static", "; quasi_static: time in steps"),
+    "add_constraint.curve": "of a movement: as add_load",
     "edit_study_item.curve": "as add_load; null: the study's",
     "set_study_material.behaviour": "nonlinear: {model: auto | elastic | plastic | curve | neo_hooke | "
-    "mooney, yield, tangent, c10, c01, d1, table}",
+    "mooney, yield, tangent, c10, c01, d1, table}"
+    + study_kinds.when("quasi_static", "; quasi_static also rigid"),
+    **(
+        {"study_settings.step_intervals": "quasi_static: results kept per step (10)"}
+        if study_kinds.available("quasi_static")
+        else {}
+    ),
     "add_constraint.y": "as x",
     "add_constraint.z": "as x",
     "study_report.title": "",
@@ -817,9 +833,9 @@ ARGS = {
     "study_report.author": "",
     "study_report.approver": "",
     "study_report.summary": "for the cover",
-    "edit_study_item.radial": "pin",
-    "edit_study_item.axial": "pin",
-    "edit_study_item.tangential": "pin",
+    "edit_study_item.radial": "",
+    "edit_study_item.axial": "",
+    "edit_study_item.tangential": "",
     "edit_study_item.per_entity": "as add_load",
     "edit_study_item.flip": "",
     "edit_study_item.label": "",
@@ -869,8 +885,13 @@ ARGS = {
     "study_settings.simplify": "SIMPLIFY: what this study leaves out",
     "study_settings.remove_rigid_body_modes": "",
     "study_settings.contact_type": "of touching bodies",
-    "study_settings.contacts": "for a pair of bodies",
-    "study_settings.friction": "separation only",
+    "study_settings.contacts": "[{bodies: [a, b], type}]",
+    "study_settings.bodies": "",
+    "study_settings.damping": "% (2)",
+    "study_settings.modes": "modal / buckling: how many",
+    "study_settings.safety_basis": "",
+    "study_settings.friction": "separation only"
+    + study_kinds.when("quasi_static", "; quasi_static: of all bodies (0.1)"),
     "study_settings.keep_results": "",
     "study_settings.mesh_size": "% of the model size",
     "study_settings.mesh_size_mm": "0: use mesh_size",
