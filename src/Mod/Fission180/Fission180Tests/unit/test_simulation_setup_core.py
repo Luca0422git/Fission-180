@@ -21,12 +21,12 @@ class StudyRows(unittest.TestCase):
 
     def test_the_study_types_it_solves(self):
         available = [r[0] for r in s.study_rows() if r[2]]
-        self.assertEqual(available, ["static_stress", "modal", "thermal", "thermal_stress", "buckling", "electronics_cooling"])
+        self.assertEqual(available, ["static_stress", "modal", "thermal", "thermal_stress", "buckling"])
 
     def test_greyed_types_say_so(self):
         for key, _title, available, text in s.study_rows():
             if not available:
-                self.assertIn("Not in Fission 180 yet", text, key)
+                self.assertIn(s.core.not_available_text(key), text, key)
 
     def test_limits_sentence(self):
         for word in ("linear", "3D-printed", "guide"):

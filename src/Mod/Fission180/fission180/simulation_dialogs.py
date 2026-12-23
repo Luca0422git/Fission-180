@@ -367,7 +367,7 @@ class NewStudyDialog(FocusBack, QtWidgets.QDialog):
         try:
             kind = self.kind()
             if kind is None or not core.study_type_available(kind):
-                self.message.setText(core.NOT_AVAILABLE)
+                self.message.setText(core.not_available_text(kind))
                 return
             doc = self.doc
             if not _design_open(_design_of(self)):
