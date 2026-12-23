@@ -173,9 +173,9 @@ def mates():
         started = time.process_time()
         text = do("interference", bodies=[a.Name, b.Name])
         took = time.process_time() - started
-        # (a machine with other work on every core counts twice the processor time: 16.2 s once, 2026-12-23. What this
-        # guards against, cutting one modeled thread with the other, takes minutes.)
-        check(took < 45.0, "it took %.1f s" % took)
+        # (16.2 s once on a machine with work on every core, 2026-12-23. What this guards against, cutting one modeled
+        # thread with the other, took about 35 s for each question: overlap_facts.py)
+        check(took < 30.0, "it took %.1f s" % took)
         row = (data(text).get("threads") or [{}])[0]
         return text, row
 
