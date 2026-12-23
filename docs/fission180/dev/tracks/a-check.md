@@ -27,20 +27,30 @@ Loud, but needless, and gone: a corner's round given up when its side became an 
 
 ## The numbers
 
-@NUMBERS@
+| Check (all in `Fission180Tests/`) | Tried | Wrong |
+|---|---|---|
+| 29 designs, 193 edits, each with Undo and Redo (`person_edits.py`) | 801 looks | 0 |
+| ...the first sketch on another plane | 60 looks | 0 |
+| ...the Extrude turned round, and back | 26 designs | 0 silent; 1 stays red after turning back (below) |
+| What hangs on eight of them (`hanging_check.py`) | 10,202 looks | 0 |
+| An assembly of ten, and configurations (`whole_design_check.py`) | 83 | 0 |
+| By real clicks (two `person_..._window.py`) | 129 | 0 |
+| The builder's own 27 parts, quick set; the golden models | 171 looks; 731 | 0; 2 known ones |
 
-Held without repair: configurations (42 switches), milling contours, sections, drawing dimensions, driven sizes, and in the window
-(129 checks by real clicks) every edit with Undo and Redo, Esc half way, Cancel, saving and opening again.
+Held without repair: configurations (42 switches), drawing dimensions, driven sizes; in the window Esc half way, Cancel, saving and
+opening again. Not tried: links to parts exported to another design file, Measure results kept on screen.
 
 ## Speed (a part of 100 steps, against `develop`, side by side)
 
-@SPEED@
+The first sketch wider 40.5 s and 40.6 s; thicker 44.8 and 41.7; a pocket in the middle 28.3 and 30.1; a round switched off 196 and
+132; a boss switched off 159 and 118. **At the limit you set (a fifth):** Redo of that middle pocket, 18 to 22 % slower (22 s, now 27).
+Undo and Redo that need no building take up to 0.4 s longer, about 1 s at most.
 
 ## What is still not as you might want it (all of it says so)
 
 - **An Extrude turned round mirrors the sketches on its end** (the builder's decision, with a yellow note). A cut drawn off centre
   can miss the part then, and a Full Round on such a part (`gadget`) stays red after turning back until its faces are picked again.
-- **A side deleted and drawn anew at more than 30 degrees** loses the round on its corner. The Fillet says which.
+- **A side deleted and drawn anew at more than 30 degrees, its corner moved too,** loses the round there. The Fillet says which.
 - **What needs a flat face** (a decal, a load, a section) does not follow a side that became an arc; a colour, a set, a joint do.
 
 ## What I decided

@@ -363,6 +363,10 @@ def an_end(origin):
 
 def extruded_way(doc, origin):
     """1 or -1 when the extrudes of the sketch an origin began in go to one side, all the same way; else 0."""
+    if ":" in sketch(origin):
+        from . import taken_over
+
+        return taken_over.extruded_way(doc, sketch(origin))
     made = _extruded(doc.getObject(sketch(origin)))
     if not made or any(getattr(one, "SideType", "") != "One side" for one in made):
         return 0
@@ -403,7 +407,15 @@ _ROOT = re.compile(r"\.g(\d+)(?:&(\d+))*$")
 
 
 def newest_curve(doc, name):
-    """The highest number a curve of the sketch `name` has (a new curve gets a higher one); 0: no sketch."""
+    """The highest number a curve of the sketch `name` has (a new curve gets a higher one); 0: no sketch.
+    Of a sketch in another design ("Holder:design:Sketch1", taken_over.py): the highest one that made a face."""
+    holder, _colon, there = name.partition(":")
+    if there:
+        from . import taken_over
+
+        made = getattr(doc.getObject(holder), taken_over.MADE_BY, None) or ()
+        ones = [one for text in made for one in either(text) if sketch(one) == there]
+        return max((k for one in ones for k in _curves(one)), default=0)
     drawn = doc.getObject(name)
     if drawn is None or drawn.TypeId != "Sketcher::SketchObject":
         return 0

@@ -2,7 +2,7 @@
 """Things people make, their first sketch changed as a person changes it: every later step stays on its face
 and edge or says that it is gone (gaps G-01, G-04), and so does what hangs on the design besides its timeline: looks, decals,
 loads, sets, sections, milling, joints, dimensions. Runs a few of the edits of
-Fission180Tests/headless/person_edits.py and hanging_check.py without a window, two FreeCADs side by side; those
+Fission180Tests/headless/person_edits.py, linked_edits.py (a body from another design file) and hanging_check.py without a window, two FreeCADs side by side; those
 files say how to run all of them. Skipped when FreeCAD is not found (FISSION180_FC_CMD)."""
 
 import os
@@ -17,6 +17,8 @@ MODULE = os.path.dirname(os.path.dirname(HERE))
 RUNS = [  # (the check, what it is told)
     ("person_edits", {"FISSION180_PERSON_QUICK": "1"}),
     ("person_edits", {"FISSION180_PERSON_PLANE": "1", "FISSION180_PERSON": "motor_mount,pipe_flange"}),
+    ("linked_edits", {"FISSION180_LINKED": "shelf_bracket", "FISSION180_LINKED_EDITS": "corner_gone"}),
+    ("linked_edits", {"FISSION180_LINKED": "motor_mount"}),
     ("hanging_check", {"FISSION180_HANGING": "enclosure", "FISSION180_HANGING_EDITS": "arc"}),
     ("hanging_check", {"FISSION180_HANGING": "shelf_bracket", "FISSION180_HANGING_EDITS": "hole"}),
     ("hanging_check", {"FISSION180_HANGING": "motor_mount", "FISSION180_HANGING_EDITS": "drag"}),
@@ -49,7 +51,7 @@ class PersonEdits(unittest.TestCase):
 
     def test_every_run_ended(self):
         for (name, env), text in zip(RUNS, self.outputs):
-            done = r"hard done parts [1-9]" if name == "person_edits" else r"hanging done [1-9]\d\d"
+            done = r"hard done parts [1-9]" if name != "hanging_check" else r"hanging done [1-9]\d\d"
             self.assertTrue(re.search(done, text), "%s %s: %s" % (name, env, text[-2000:]))
 
     def test_everything_is_on_its_own_face(self):

@@ -93,6 +93,28 @@ def origin(doc, steps, name):
     return "|".join("%s:%s" % (holder.Name, one) for one in lineage.either(text))
 
 
+def extruded_way(doc, name):
+    """1 or -1, the way the extrude of a sketch in the other design goes ("Holder:design:Sketch1"), told by the
+    way its flat ends look here; 0 when they do not tell it."""
+    from . import lineage
+
+    holder, _colon, there = name.partition(":")
+    holder = doc.getObject(holder)
+    ways = set()
+    for i, text in enumerate(getattr(holder, MADE_BY, None) or ()):
+        ends = [one for one in lineage.either(text) if lineage.an_end(one) and lineage.sketch(one) == there]
+        if not ends or i >= len(holder.Shape.Faces):
+            continue
+        face = holder.Shape.Faces[i]
+        if face.Surface.TypeId != "Part::GeomPlane":
+            return 0
+        out = face.normalAt(*face.ParameterRange[::2])
+        side = next((1 if value > 0 else -1 for value in out if abs(value) > 1e-6), 0)
+        for one in ends:  # (an extrude's start looks back)
+            ways.add(side if one.partition("/")[2].startswith("FAC/G0XTR") else -side)
+    return ways.pop() if len(ways) == 1 else 0
+
+
 def _nameless(shape):
     """A copy without FreeCAD's names (ElementMap = {} leaves every element an empty one)."""
     import Part
