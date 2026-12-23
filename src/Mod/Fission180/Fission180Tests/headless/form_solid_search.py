@@ -401,3 +401,90 @@ def shrink(seed, edits=None):
     print("  " + str(apart(lambda: judge(replay(edits)))[1]))
     sys.stdout.flush()
     return edits
+
+
+# What the search found and what was put right: (what, what must come out, the edits)
+KNOWN = (
+    (
+        "a face with two corners left by Bevel Edge: the smoothing there threw the faces 1e12 mm away",
+        "good",
+        [
+            {
+                "do": "extrude",
+                "curves": [
+                    [18.9, 21.7, 0],
+                    [13.6, 19.0, 0],
+                    [3.3, 25.1, 0],
+                    [-8.0, 21.7, 0],
+                    [-12.5, -6.8, 0],
+                    [3.7, -14.1, 0],
+                    [18.9, 21.7, 0],
+                ],
+                "distance": 12.8,
+                "faces": 10,
+                "front_faces": 2,
+            },
+            {"do": "fill_hole", "pick": {"edges": {"rim": [18.9, 21.7, 0]}}, "mode": "Fill Star"},
+            {"do": "fill_hole", "pick": {"edges": {"rim": [18.9, 21.7, 12.8]}}, "mode": "Fill Star"},
+            {"do": "bevel_edge", "pick": {"edges": {"loop": [-4.214, -9.989, 3.402]}}, "at": 0.8, "segments": 1},
+        ],
+    ),
+    (
+        "two picked faces that meet at a corner only (a ball's pole, mirrored) pulled out",
+        "good",
+        [
+            {"do": "sphere", "diameter": 34.3, "longitude_faces": 6, "latitude_faces": 4, "symmetry": "Mirror"},
+            {"do": "smooth", "pick": {"faces": [[7.439, 4.295, -15.123]]}},
+            {"do": "pull_out", "pick": {"faces": [[6.188, 3.505, -13.561]]}, "out": -4.98},
+            {"do": "move", "pick": {"points": [[-5.314, 9.144, -11.024]]}, "out": 2.44},
+        ],
+    ),
+    (
+        "a box of long narrow faces, one pulled aside: FreeCAD's own volume is 0.2 % off, the shape is not",
+        "good",
+        [
+            {
+                "do": "box",
+                "length": 43.6,
+                "width": 68.8,
+                "height": 13.1,
+                "length_faces": 3,
+                "width_faces": 3,
+                "height_faces": 3,
+            },
+            {"do": "move", "pick": {"faces": [[21.206, -22.394, 10.814]]}, "by": [8.94, -3.8, -4.44]},
+        ],
+    ),
+    (
+        "a face that folds through itself by 0.2 mm",
+        "said",
+        [
+            {
+                "do": "pipe",
+                "curves": [[30.6, 2.3, 19.2], [35.7, 19.7, 43.7], [39.7, 28.0, 14.9]],
+                "diameter": 8.4,
+                "end_type": "Spike",
+                "segments": 0,
+            },
+            {
+                "do": "move",
+                "pick": {"points": [[35.674, 9.439, 35.825], [41.659, 24.237, 14.088], [32.896, 20.935, 45.107]]},
+                "by": [-3.88, 1.11, 8.08],
+            },
+            {"do": "pull_out", "pick": {"faces": [[36.247, 24.076, 44.353]]}, "out": -2.94, "scale": 1.0},
+        ],
+    ),
+)
+
+
+def main():
+    """The cases that once went wrong, and a few seeds more; `search` does hundreds."""
+    done = 0
+    for what, want, edits in KNOWN:
+        wrong, more = apart(lambda: judge(replay(edits)))[:2]  # noqa: B023
+        done += 1
+        if wrong or str(more).split(":")[0] != want:
+            print("form search BAD %s: %s (%s)" % (what, wrong, more))
+    kinds = search(1000, 25)
+    print("form search all done %d" % (done + sum(kinds.values())))
+    sys.stdout.flush()
