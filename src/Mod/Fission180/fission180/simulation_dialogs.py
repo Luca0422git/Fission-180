@@ -1138,6 +1138,8 @@ class MaterialsPanel(_SimPanel):
         self.table.resizeColumnsToContents()
         self.table.horizontalHeader().setStretchLastSection(True)  # (no blank header end)
         self.table.setMinimumHeight(60 + 28 * min(len(self.bodies), 6))
+        if len(self.bodies) <= 6:  # (no empty rows: the print settings are below it)
+            self.table.setMaximumHeight(self.table.minimumHeight() + 12)
         self.table.currentCellChanged.connect(lambda r, *_a: self._show_props(r))
         self.table.cellDoubleClicked.connect(lambda r, *_a: self._show_props(r))
         self.layout.addRow(self.table)

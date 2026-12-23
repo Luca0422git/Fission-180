@@ -6,7 +6,7 @@ The settings and the numbers are in simulation_print.py and simulation_print_cor
 import math
 
 import FreeCAD as App
-from PySide import QtWidgets
+from PySide import QtCore, QtWidgets
 
 from . import bodies, warn
 from . import simulation_core as core
@@ -137,16 +137,26 @@ class TallLabel(QtWidgets.QLabel):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self._fit()
+        # (not at once: the form is placing its rows now and would not hear of another height)
+        QtCore.QTimer.singleShot(0, self._fit)
 
     def setText(self, text):
         super().setText(text)
         self._fit()
 
     def _fit(self):
-        height = self.heightForWidth(self.width())
-        if height > 0 and height != self.minimumHeight():
-            self.setMinimumHeight(height)
+        try:
+            height = self.heightForWidth(self.width())
+            if height > 0 and height != self.minimumHeight():
+                self.setMinimumHeight(height)
+                self.updateGeometry()
+            form = self.parentWidget()
+            rows = form.layout() if form is not None else None
+            if rows is not None and form.width() > 0:  # (the task panel gave it too little for them all)
+                rows.invalidate()
+                form.setMinimumHeight(max(rows.totalHeightForWidth(form.width()), 0))
+        except RuntimeError:
+            pass  # (the dialog closed meanwhile)
 
 
 def words(props):

@@ -87,6 +87,16 @@ def a_tick():
 
 
 def a_look():
+    label = s.panel_field("Fission180SimMaterialProps", QtWidgets.QLabel)
+    h.check("its text is not cut off", label.height() >= label.heightForWidth(label.width()))
+    mine = label.geometry()
+    over = [
+        w.text()[:40]
+        for w in label.parentWidget().findChildren(QtWidgets.QLabel)
+        if w is not label and w.parentWidget() is label.parentWidget() and w.isVisible()
+        and w.text() and w.geometry().intersects(mine)
+    ]
+    h.check("nothing is written over it", not over, over)
     h.shot("dialog")
 
 
