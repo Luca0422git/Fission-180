@@ -197,11 +197,11 @@ def _parts(design, nets, refs, chosen):
             one["fitted"] = False
         fp = where.get(name)
         if fp is not None:
-            one["on_board"] = script_board.told(fp.x, fp.y) + [fp.angle, fp.side]
+            one["on_board"] = script_board.told(design, fp.x, fp.y) + [fp.angle, fp.side]
         out[name] = one
     for name, fp in where.items():
         if name and name not in nets.parts and (not refs or name in refs) and not chosen:
-            out[name] = {"footprint": fp.name, "on_board": script_board.told(fp.x, fp.y) + [fp.angle, fp.side], "only_on_the_board": True}
+            out[name] = {"footprint": fp.name, "on_board": script_board.told(design, fp.x, fp.y) + [fp.angle, fp.side], "only_on_the_board": True}
     return _cut(out, "refs")
 
 
@@ -226,7 +226,7 @@ def _pins(design, nets, refs, chosen):
                 if pad.number:
                     from ...ecad import place
 
-                    pads[(fp.reference, pad.number)] = script_board.told(*place.pad_position(fp, pad))
+                    pads[(fp.reference, pad.number)] = script_board.told(design, *place.pad_position(fp, pad))
     out = {}
     for name in refs:
         part = nets.parts.get(name)
@@ -252,7 +252,7 @@ def _board(design, nets, refs, chosen):
         "cutouts": max(0, len([1 for _u, _p, closed in board_ops.edge_loops(board) if closed]) - 1),
         "pours": [{"net": script_sch.shown(z.net), "layers": z.layers, "filled": bool(z.fresh)} for z in board.zones if z.keepout is None],
         "keepouts": len([z for z in board.zones if z.keepout is not None]),
-        "holes": {f.reference or f.name: script_board.told(f.x, f.y) for f in board.footprints if f.board_only},
+        "holes": {f.reference or f.name: script_board.told(design, f.x, f.y) for f in board.footprints if f.board_only},
         "outside_the_board": script_board.outside_board(design),
     }
 
@@ -262,10 +262,10 @@ def _routing(design, nets, refs, chosen):
     for t in design.board.tracks:
         if t.net and (not chosen or t.net in chosen):
             row = out.setdefault(script_sch.shown(t.net), {"tracks": [], "vias": []})
-            row["tracks"].append([t.layer, mm(t.width)] + script_board.told(t.x1, t.y1) + script_board.told(t.x2, t.y2))
+            row["tracks"].append([t.layer, mm(t.width)] + script_board.told(design, t.x1, t.y1) + script_board.told(design, t.x2, t.y2))
     for v in design.board.vias:
         if v.net and (not chosen or v.net in chosen):
-            out.setdefault(script_sch.shown(v.net), {"tracks": [], "vias": []})["vias"].append(script_board.told(v.x, v.y) + [mm(v.size), mm(v.drill)])
+            out.setdefault(script_sch.shown(v.net), {"tracks": [], "vias": []})["vias"].append(script_board.told(design, v.x, v.y) + [mm(v.size), mm(v.drill)])
     if not chosen:
         out = {net: {"tracks": len(row["tracks"]), "vias": len(row["vias"])} for net, row in out.items()}
     left = script_board.open_connections(design)
@@ -559,7 +559,7 @@ def _finding(design, kind, one):
     row = {"check": kind, "rule": one.rule, "is": one.severity, "text": one.text}
     if one.place is not None:
         if kind == "drc":
-            row["at"] = script_board.told(*one.place)
+            row["at"] = script_board.told(design, *one.place)
         else:
             use = next((u for u in netlist.uses(design.schematic) if u.path == one.sheet), None)
             sheet = use.sheet if use is not None else design.schematic.sheets[design.schematic.root]
@@ -701,6 +701,7 @@ def electronics_to_design(ctx, args):
 
     obj = the_design(ctx, args.get("design"))
     elec, how, done = _elec(), args.get("outline"), ""
+    zero = list(elec.read(obj).link.origin)
     try:
         if how == "own":
             if electronics_sketch.linked(obj) is None:
@@ -720,8 +721,12 @@ def electronics_to_design(ctx, args):
     design = elec.read(obj)
     board = electronics_board3d.component(obj)
     out = {"component": board.Name, "label": board.Label, "parts": len(electronics_board3d.parts_in(board)), "for_a_case": _for_a_case(design, board)}
-    if report.words:
-        out["notes"] = report.words
+    notes = list(report.words or [])
+    if list(design.link.origin) != zero and design.board.footprints:
+        notes.append("The board's zero is now %s: places of electronics_board count from there." % (
+            "the sketch's own" if done else "its lower left corner"))
+    if notes:
+        out["notes"] = notes
     return json_result(out, "The board is in the 3D design%s, and follows every change from now on.%s" % ("" if report or done else " already", done))
 
 
