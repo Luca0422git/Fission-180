@@ -266,6 +266,30 @@ class BrandingFilesTest(unittest.TestCase):
         languages = _read("package", "WindowsInstaller", "lang", "TranslatedLanguages.nsh")
         self.assertIn('!insertmacro LANG "english"', languages)
 
+    def test_the_installer_installs_every_folder_of_the_bundle(self):
+        """The installer names each folder: one that only the bundle script knew (the renderer, 2026-12-23)
+        was in the portable build and not in the installed program, and nothing said so."""
+        bundle = _read("package", "rattler-build", "windows", "create_bundle.sh")
+        install = _read("package", "WindowsInstaller", "setup", "install.nsh")
+        folders = set(re.findall(r"^\s*cp -a \S+ \$\{copy_dir\}/([\w-]+)", bundle, re.M))
+        self.assertIn("fission180-renderer", folders)
+        folders.discard("share")  # (FreeCAD leaves it out of its installer on purpose)
+        for folder in sorted(folders):
+            self.assertIn('File /r "${FILES_FREECAD}\\%s\\*.*"' % folder, install)
+            self.assertIn('SetOutPath "$INSTDIR\\%s"' % folder, install)
+
+    def test_the_build_makes_the_renderer_before_it_packs_it(self):
+        workflow = _read(".github", "workflows", "fission180-build.yml")
+        order = ["- name: The renderer, from the cache", "- name: The renderer\n",
+                 "- name: Save the renderer to the cache", "- name: Package",
+                 "- name: The packed renderer renders"]  # fmt: skip
+        places = [workflow.index(step) for step in order]
+        self.assertEqual(places, sorted(places))
+        self.assertIn("continue-on-error: true", workflow[places[1] : places[2]])
+        for system in ("windows", "linux"):
+            script = _read("package", "rattler-build", system, "create_bundle.sh")
+            self.assertIn("../renderer/fission180-renderer", script)
+
     def test_build_workflow_ships_the_installer(self):
         workflow = _read(".github", "workflows", "fission180-build.yml")
         self.assertIn('MAKE_INSTALLER: "true"', workflow)
