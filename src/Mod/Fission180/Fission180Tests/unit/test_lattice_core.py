@@ -440,6 +440,25 @@ class TooMuch(unittest.TestCase):
         found = core.estimate(pattern, "Low", 0.3, 0.3, False, 0.0, 6.24e6, (400, 400, 400), 1.0, area=area)[1]
         self.assertLess(abs(found / 2448992 - 1), 0.4)  # (what it came to)
 
+    def test_the_count_told_before(self):
+        """Within a factor of 1.5 of what comes out: flat, round and slanted, with and without a skin."""
+        for name, (points, faces) in (("box", box(20, 16, 12)), ("askew", (turned(box(20, 16, 12)[0]), box(1, 1, 1)[1])),
+                                      ("ball", ball(9.0, 16))):
+            for shape in ("Gyroid", "Octet"):
+                for skin in (0.0, 1.0):
+                    pattern = core.Pattern(shape, (5.0,) * 3)
+                    _p, f, _facts = core.make(points, faces, pattern, core.Even(0.3), skin, "Low")
+                    told = core.estimate(pattern, "Low", 0.3, 0.3, False, skin, volume(points, faces),
+                                         np.ptp(points, axis=0), 0.0 if skin else 1.0,
+                                         area=core._areas(points, faces).sum())[1]
+                    self.assertLess(max(told / len(f), len(f) / told), 1.5, (name, shape, skin, told, len(f)))
+
+    def test_lumps(self):
+        a, f = box(5, 5, 5)
+        b, g = box(5, 5, 5, (9, 0, 0))
+        inner, h = box(2, 2, 2, (1, 1, 1))
+        self.assertEqual(core.lumps(np.concatenate([a, b, inner]), np.concatenate([f, g + 8, h[:, ::-1] + 16])), 2)
+
 
 class Tidy(unittest.TestCase):
     def test_no_shortest_edges_are_left_where_they_can_go(self):

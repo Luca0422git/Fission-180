@@ -105,6 +105,8 @@ class LeaveOut:
         self.workspaces = tuple(workspaces)
         self.tabs = tuple(tabs)
         self.commands = frozenset(commands)
+        # (the command that enters a workspace goes with it: the search finds it from everywhere)
+        self.workspace_commands = frozenset("Fission180_%sWorkspace" % w.capitalize() for w in self.workspaces)
         self.of_tabs = bool(of_tabs)
         self.export_types_left_out = tuple(export_types)
         self.browser = tuple(browser)
@@ -112,13 +114,14 @@ class LeaveOut:
 
     def command_names(self):
         """Every command left out."""
+        named = self.commands | self.workspace_commands
         if not self.of_tabs:
-            return self.commands
+            return named
         if self._tabs_commands is None:
             from . import ribbon_config
 
             self._tabs_commands = tab_commands(ribbon_config.TABS, self.tabs)
-        return self.commands | self._tabs_commands
+        return named | self._tabs_commands
 
     def left_out_command(self, name):
         return str(name or "").partition("#")[0] in self.command_names()

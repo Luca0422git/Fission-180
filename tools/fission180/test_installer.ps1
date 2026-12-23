@@ -65,6 +65,21 @@ try {
     Check ($code -eq 0 -and (Complete)) "a first install into $Dir (exit $code)"
     if (-not (Complete)) { throw "the first install did not work: nothing else can be checked" }
     $files = File-Count
+    # the RENDER workspace's renderer (docs/fission180/core-patches.md #37): what the folder the installer was
+    # made from has, the installed program has too, and it starts there
+    $bundle = Get-ChildItem -LiteralPath (Split-Path -Parent (Resolve-Path $Installer)) -Directory -Filter "Fission180_*" |
+        Where-Object { Test-Path "$($_.FullName)\fission180-renderer\cycles.exe" } | Select-Object -First 1
+    if ($bundle) {
+        $made = @(Get-ChildItem -LiteralPath "$($bundle.FullName)\fission180-renderer" -Recurse -File -Force).Count
+        $there = @(Get-ChildItem -LiteralPath "$Dir\fission180-renderer" -Recurse -File -Force -ErrorAction SilentlyContinue).Count
+        Check ($there -eq $made) "the renderer is installed ($there of $made files)"
+        if ($there) {
+            $said = & "$Dir\fission180-renderer\cycles.exe" --version 2>&1 | Out-String
+            Check ($LASTEXITCODE -eq 0) "the installed renderer starts (exit $LASTEXITCODE): $($said.Trim())"
+        }
+    } else {
+        Write-Host "     (no renderer beside this installer: not checked)"
+    }
 
     # -- A: over a running AI connector
     Forget-Installed

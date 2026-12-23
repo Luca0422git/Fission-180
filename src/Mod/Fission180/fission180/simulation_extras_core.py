@@ -135,6 +135,123 @@ def average_terms(nodes, points, weights, at):
     return [terms(r) for r in moves], [terms(r) for r in turns]
 
 
+def conductor(ends, places, conductance, first, element, name):
+    """CalculiX lines of a bolt as a path for heat (dof 11) between two patches of nodes: a small
+    brick whose two end faces have the mean temperature of the patches. ends: two {node: weight};
+    places: the middles of the two; conductance: W/K; first, element: free numbers (8 nodes, 1
+    element). Its heat reaches the patches' nodes by their weights."""
+    axis = [b - a for a, b in zip(*places)]
+    length = math.sqrt(sum(c * c for c in axis)) or 1.0
+    axis = [c / length for c in axis]
+    side = [0.0, 0.0, 0.0]
+    side[min(range(3), key=lambda k: abs(axis[k]))] = 1.0
+    u = core.unit_vector(core._cross(axis, side))
+    v = core._cross(axis, u)
+    h = length / 10.0  # (half its width; its conductivity makes up for the size)
+    nodes, lines = [], []
+    for at in places:
+        for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            nodes.append(tuple(at[k] + h * (a * u[k] + b * v[k]) for k in range(3)))
+    lines.append("*NODE")
+    lines += ["%d,%.13g,%.13g,%.13g" % ((first + k,) + p) for k, p in enumerate(nodes)]
+    lines += ["*ELEMENT,TYPE=C3D8,ELSET=%s" % name]
+    lines.append(",".join(str(n) for n in [element] + list(range(first, first + 8))))
+    through = conductance * 1000.0 * length / (4.0 * h * h)  # (mW/K over mm)
+    lines += ["*MATERIAL,NAME=%s" % name, "*CONDUCTIVITY", "%.13g" % through]
+    lines += ["*DENSITY", "1e-20", "*SPECIFIC HEAT", "1."]  # (it stores nothing)
+    lines += ["*SOLID SECTION,ELSET=%s,MATERIAL=%s" % (name, name)]
+    for end, weights in enumerate(ends):
+        whole = sum(weights.values())
+        for k in range(4):
+            node = first + 4 * end + k
+            shares = [(n, 11, -w / whole) for n, w in sorted(weights.items()) if w]
+            lines += equation([(node, 11, 1.0)] + shares)
+    lines += ["*INITIAL CONDITIONS,TYPE=TEMPERATURE"]
+    return lines, [first + k for k in range(8)]
+
+
+MANY_TIED = 150  # nodes: an equation over more of them is written as small sums (small_sums)
+GROUP = 12  # nodes of one such sum
+BRANCH = 8  # sums added up at a time
+
+
+def small_sums(nodes, points, rows, blocked, first, tails=None):
+    """The equations `rows` (term lists over many `nodes`, each: sum = 0, or sum + tails[r] = 0) as
+    many short ones that say exactly the same: each small group of neighbouring nodes has its share
+    of every sum in extra nodes, and the shares are added up in a tree. One equation over 1000 nodes
+    ties each to each other, and CalculiX's solver took minutes to put such a matrix in order (a
+    20 mm ring at 4 mm elements: 16 s, so 1 s, with the same result to the last digit).
+
+    Returns (extra nodes [(number from `first` on, place)], [equations as term lists], {(node, dof)
+    worked out}), or None when a group has nothing free to solve its sums for."""
+    import numpy as np
+
+    count = len(rows)
+    index = {n: i for i, n in enumerate(nodes)}
+    table = np.zeros((count, len(nodes), 3))
+    for r, terms in enumerate(rows):
+        for node, dof, coef in terms:
+            table[r, index[node], dof - 1] += coef
+    top = np.abs(table).max(axis=(1, 2))
+    table /= top[:, None, None]
+    places = np.asarray(points, dtype=float)
+    groups, left = [], [np.arange(len(nodes))]
+    while left:
+        part = left.pop()
+        if len(part) <= GROUP:
+            groups.append(part)
+            continue
+        spread = np.ptp(places[part], axis=0)
+        part = part[np.argsort(places[part][:, int(spread.argmax())], kind="stable")]
+        left += [part[len(part) // 2 :], part[: len(part) // 2]]
+    extra, out, used = [], [], set()
+
+    def shares(place):
+        """`count` movements of extra nodes, one per equation."""
+        number = first + len(extra)
+        extra.extend((number + k, tuple(place)) for k in range((count + 2) // 3))
+        return [(number + r // 3, r % 3 + 1) for r in range(count)]
+
+    level = []
+    for part in groups:
+        keys = [(nodes[i], d + 1) for i in part for d in range(3)]
+        free = np.array([key not in blocked for key in keys])
+        mine = shares(places[part].mean(axis=0))
+        a = np.hstack([table[:, part, :].reshape(count, -1), -np.eye(count)])
+        scale = np.abs(a[:, : len(keys)]).max()
+        keys += mine
+        todo, pivots = list(range(count)), []
+        while todo:
+            size = np.abs(a[todo][:, : len(free)]) * free
+            r, pivot = np.unravel_index(int(size.argmax()), size.shape)
+            if size[r, pivot] <= 1e-6 * scale:
+                return None
+            r = todo.pop(int(r))
+            a[r] /= a[r, pivot]
+            for other in range(count):
+                if other != r:
+                    a[other] -= a[other, pivot] * a[r]
+            pivots.append((r, int(pivot)))
+        for r, pivot in pivots:
+            others = [c for c in np.flatnonzero(np.abs(a[r]) > 1e-14) if c != pivot]
+            out.append([keys[pivot] + (1.0,)] + [keys[c] + (float(a[r, c]),) for c in others])
+            used.add(keys[pivot])
+        level.append(mine)
+    while len(level) > BRANCH:
+        above = []
+        for start in range(0, len(level), BRANCH):
+            some = level[start : start + BRANCH]
+            whole = shares(places.mean(axis=0))
+            for r in range(count):
+                out.append([s[r] + (1.0,) for s in some] + [whole[r] + (-1.0,)])
+            above.append(whole)
+        level = above
+    for r in range(count):
+        tail = [(n, d, c / float(top[r])) for n, d, c in (tails[r] if tails else ())]
+        out.append([s[r] + (1.0,) for s in level] + tail)
+    return extra, out, used
+
+
 def held_as_a_whole(nodes, points, weights, at, moves, turns, blocked=()):
     """([equations as term lists], {(node, dof) worked out}): the patch of nodes, taken as a
     whole and carried to the place `at`, does not move along `moves` nor turn about `turns`
@@ -177,6 +294,44 @@ def held_as_a_whole(nodes, points, weights, at, moves, turns, blocked=()):
         ]
         out.append(terms)
     return out, {keys[c] for c in used}
+
+
+def solve_equations(rows, blocked, first_choice):
+    """[terms] of the equations `rows` [(label, terms)] solved for one movement each that is in
+    no other of them (as held_as_a_whole): a free one of a node in `first_choice` (the mesh's),
+    another node's only where a constraint holds all of those. An equation left without anything
+    free says nothing and is dropped."""
+    import numpy as np
+
+    keys = sorted({(n, d) for _label, terms in rows for n, d, _c in terms})
+    column = {key: c for c, key in enumerate(keys)}
+    a = np.zeros((len(rows), len(keys)))
+    for r, (_label, terms) in enumerate(rows):
+        for node, dof, coef in terms:
+            a[r, column[(node, dof)]] += coef
+    free = np.array([key not in blocked and key[0] in first_choice for key in keys])
+    rest = np.array([key not in blocked and key[0] not in first_choice for key in keys])
+    used = {}
+    for r in range(len(rows)):
+        for choice in (free, rest):
+            size = np.abs(a[r]) * choice
+            pivot = int(size.argmax())
+            if size[pivot] > 1e-9:
+                break
+        else:
+            continue
+        a[r] /= a[r, pivot]
+        for other in range(len(rows)):
+            if other != r:
+                a[other] -= a[other, pivot] * a[r]
+        used[r] = pivot
+    out = []
+    for r, pivot in used.items():
+        others = np.flatnonzero(np.abs(a[r]) > 1e-12)
+        out.append(
+            [keys[pivot] + (1.0,)] + [keys[c] + (float(a[r, c]),) for c in others if c != pivot]
+        )
+    return out
 
 
 def combine(parts):

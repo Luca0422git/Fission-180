@@ -52,6 +52,13 @@ runs on every push.
 Linux: the same run uploads `Fission180-Linux-...` with an `.AppImage`: make it executable and
 run it (`./Fission180_....AppImage`; `--appimage-extract` unpacks it when FUSE is missing).
 
+### The renderer: built once, kept, and put into every full build
+
+The RENDER workspace ([render.md](render.md)) needs the program `cycles`. The full build makes it with
+`tools/fission180/render/build_renderer.py` before the packages are made and keeps the result: it is built again
+(about ten minutes) only when that script or the files beside it change. The workflow **Fission 180 renderer** makes the
+same folder alone, for Windows and Linux, and tests it with a picture whose brightness is known.
+
 ### pivy: built by the full build, with two fixes
 
 pivy is the library through which Python (FreeCAD's and Fission 180's code) talks to Coin, the

@@ -6,7 +6,7 @@ Fusion: SIMULATION > browser > constraint / load / mesh control > Edit / Suppres
 
 ## What it does
 
-Change a constraint, load or local mesh control of a study (what its browser row's Edit, Suppress and Delete do), one undo step. item: its id or label (study_setup lists them). on: picks again (they replace the old ones); magnitude, direction, vector, point, flip, per_entity (loads), x / y / z, radial / axial / tangential (constraints), size (mesh controls): only what changes, with add_constraint's and add_load's meanings and units; suppressed true leaves it out of the solve (false brings it back); label; delete true removes it. A study solved before shows out of date: solve it again. on: where it acts, a list of picks: {"face": selector}, {"edge": selector} or {"vertex": {"at": ...}} on a body, with "of": the body (or a step in it; default the active body). Every face / edge / corner a selector picks is used (give count).
+Change a constraint, load or local mesh control of a study (what its browser row's Edit, Suppress and Delete do), one undo step. item: its id or label (study_setup lists them). on: picks again (they replace the old ones); magnitude, direction, vector, point, flip, per_entity (loads), options (thermal loads), x / y / z, radial / axial / tangential (constraints), size (mesh controls): only what changes, with add_constraint's and add_load's meanings and units; suppressed true leaves it out of the solve (false brings it back); label; delete true removes it. A study solved before shows out of date: solve it again. on: where it acts, a list of picks: {"face": selector}, {"edge": selector} or {"vertex": {"at": ...}} on a body, with "of": the body (or a step in it; default the active body). Every face / edge / corner a selector picks is used (give count).
 
 ## Arguments
 
@@ -17,7 +17,8 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 | `study` | string |  |  |  | the study the item is in (default: any) |
 | `item` (required) | string |  |  |  | the constraint's, load's or mesh control's id or label |
 | `on` | array of objects |  |  | at least 1 item(s) | where it acts now |
-| `magnitude` | number or string |  |  |  | a load's size: N, MPa or N mm |
+| `magnitude` | number or string |  |  |  | a load's size: N, MPa, N mm or W |
+| `options` | object |  |  |  | a thermal load's options (add_load) |
 | `direction` | `normal` \| `vector` |  |  |  | a force / moment's direction |
 | `vector` | array of 3 numbers |  |  |  | a load's direction [x, y, z] |
 | `point` | array of 3 numbers | mm |  |  | a remote force's point (mm) |

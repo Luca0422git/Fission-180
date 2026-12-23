@@ -19,9 +19,9 @@ class StudyRows(unittest.TestCase):
         self.assertEqual([r[0] for r in rows], [k for k, _t, _a in core.STUDY_TYPES])
         self.assertTrue(all(r[3] for r in rows), "every type has a description")
 
-    def test_only_static_stress_available(self):
+    def test_the_study_types_it_solves(self):
         available = [r[0] for r in s.study_rows() if r[2]]
-        self.assertEqual(available, ["static_stress"])
+        self.assertEqual(available, ["static_stress", "modal", "thermal", "thermal_stress", "buckling"])
 
     def test_greyed_types_say_so(self):
         for key, _title, available, text in s.study_rows():
@@ -416,6 +416,7 @@ class LoadCases(unittest.TestCase):
         self.assertNotIn("Delete Load Case", entries)  # (a study keeps one)
         self.assertNotIn("Activate Load Case", entries)
         self.assertIn("New Load Case", entries)
+        self.assertIn("New Load Case", s.menu_for(dict(row, study_type="thermal")))
 
     def test_menus(self):
         rows = [n for n in _walk(self._tree()) if n["kind"] == "sim_loadcase"]

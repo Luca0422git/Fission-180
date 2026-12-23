@@ -6,7 +6,7 @@ Fusion: SIMULATION > SETUP browser > Load Case (right-click). Category: Simulati
 
 ## What it does
 
-Fusion's load cases: one Static Stress study can hold several sets of constraints and loads (load cases) that share its bodies, materials, contacts and mesh; solve_study solves every one, study_results answers one at a time. action: list (the cases, which is active, their constraints and loads), new (an empty case, made active: add_constraint and add_load then go into it), clone (a copy of load_case with its constraints and loads), rename (load_case to name), delete (load_case with its items; a study keeps one), activate (load_case becomes the active one: the window's setup and results show it). study: the study's id or name (create_study answers it; default the newest study).
+Fusion's load cases: one study can hold several sets of constraints and loads (load cases) that share its bodies, materials, contacts and mesh; solve_study solves every one, study_results answers one at a time. action: list (the cases, which is active, their constraints and loads), new (an empty case, made active: add_constraint and add_load then go into it), clone (a copy of load_case with its constraints and loads), rename (load_case to name), delete (load_case with its items; a study keeps one), activate (load_case becomes the active one: the window's setup and results show it). study: the study's id or name (create_study answers it; default the newest study).
 
 ## Arguments
 

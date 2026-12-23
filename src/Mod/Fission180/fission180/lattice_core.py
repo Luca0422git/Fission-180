@@ -804,11 +804,11 @@ def thick(pattern, density, thickness, step, part=1.0):
 
 
 def estimate(pattern, refinement, low, high, thickness, skin, volume, sides, open_=0.0, hollow=False,
-             area=None, blend=0.0):
+             area=None, outside=None, blend=0.0):
     """About how many (grid points, triangles) a lattice in a body of this volume and these sides
     comes to, before it is made; `low`, `high`: its density; `open_`: the part of the body's surface
     that has no skin. `hollow`: it goes into a closed hollow (fill_hollows). `area`: the body's surface
-    (None: as if it were about a box)."""
+    (None: as if it were about a box); `outside`: the density at the faces (the middle one)."""
     step = grid_step(pattern, refinement, _thinnest(pattern, low, thickness), skin, blend)
     levels = Levels(pattern, step)
     at = 0.25 * (low + high) if thickness else float(levels.level_of(0.5 * (low + high)))
@@ -824,14 +824,18 @@ def estimate(pattern, refinement, low, high, thickness, skin, volume, sides, ope
     else:
         region = volume * float(np.prod(inner / sides))
         round_ = 2.0 * (a * b + b * c + c * a) * (region / float(np.prod(sides))) ** (2.0 / 3.0)
-    share = float(levels.share_of(at))
-    surface = grown * region + (1.0 - open_) * round_ * (1.0 - share)
-    cut = open_ * round_ * (CUT_A_STEP[0] * (1.0 - share if hollow else share) + CUT_A_STEP[1])
-    return float(np.prod(sides / step)), (FACES_A_STEP * surface + cut) / step**2
+    share = float(levels.share_of(at if outside is None else 0.5 * outside if thickness else levels.level_of(outside)))
+    inside = (IN_A_STEP[0] + (IN_A_STEP[1] - IN_A_STEP[0]) * open_) * grown * region
+    behind = SKIN_A_STEP[1 if open_ else 0] * (1.0 - open_) * round_ * (1.0 - share)
+    cut = open_ * round_ * (CUT_A_STEP[0] * (1.0 - share if hollow else share) + CUT_A_STEP[1] * grown * step)
+    return float(np.prod(sides / step)), (inside + behind + cut) / step**2
 
 
-FACES_A_STEP = 3.1  # triangles that marching cubes make of a surface of one step by one step
-CUT_A_STEP = (9.0, 6.0)  # and where the body cuts the lattice: on its face, and in the cubes beside it
+# Triangles for a piece of surface of one step by one step, measured on 119 lattices in 20 bodies, flat, round
+# and slanted (2026-12-23): right within a factor of 1.5 for all of more than 15,000 triangles.
+IN_A_STEP = (3.0, 2.65)  # the walls and struts themselves, with a skin and without
+SKIN_A_STEP = (1.3, 4.5)  # the skin's inner side: all round, and where some faces are open
+CUT_A_STEP = (9.0, 12.5)  # the body's faces where they cut the lattice off, and along the walls' edges there
 
 
 def make(points, faces, pattern, density, skin, refinement="Medium", thickness=False,
@@ -984,6 +988,15 @@ def hollows(points, faces):
     if not within.any():
         return None
     return _used(p, f[within][:, ::-1]), _used(p, f[~within])
+
+
+def lumps(points, faces):
+    """How many separate bodies a closed mesh is (a hollow in one is none)."""
+    from . import mesh_fast_core
+
+    p, f = np.asarray(points), np.asarray(faces, dtype=np.int64)
+    of, _many = mesh_fast_core.parts(len(p), f)
+    return int(np.sum(np.bincount(of, weights=mesh_fast_core.six_volumes(p, f, p.mean(axis=0))) > 0))
 
 
 def _used(points, faces):

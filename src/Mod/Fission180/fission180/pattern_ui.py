@@ -35,7 +35,7 @@ from . import design_units
 from . import shape_id, transactions
 from . import preview, ui_icon_path, warn
 from . import hole_common as common
-from . import edge_kind, profile_pick
+from . import edge_kind, profile_pick, selection_ui
 from .compat import QtCore, QtGui, QtWidgets
 from .pattern_core import PatternError, default_distance
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
@@ -363,6 +363,7 @@ class AxisPicker:
             key = self.axis_at(position)
             if key is not None:
                 self.last_click = time.time()
+                selection_ui.press_used()
                 self.on_pick(self.axes[key][0])  # the panel defers the work
         except Exception as exc:
             warn("axis pick: %s" % exc)
@@ -442,6 +443,7 @@ def front_planes():
                     return
                 role = self.front_plane_at(position)
                 if role is not None:
+                    selection_ui.press_used()
                     self.on_pick(self.objects[role])
             except Exception as exc:
                 warn("plane pick: %s" % exc)
@@ -506,6 +508,7 @@ class InstanceDots:
                 return
             index = self.dot_at(position)
             if index is not None:
+                selection_ui.press_used()
                 self.on_toggle(index)  # the panel defers the work
         except Exception as exc:
             warn("suppression dot: %s" % exc)

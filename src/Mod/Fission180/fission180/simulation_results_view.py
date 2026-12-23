@@ -1064,12 +1064,14 @@ class Legend(QtWidgets.QFrame):
     component drop-downs), the unit, the colour bar with its values, the min and the max, the
     Results Details button, the deformation drawn, and the out-of-date warning with Solve."""
 
-    def __init__(self, gl, callbacks):
+    def __init__(self, gl, callbacks, groups=None, kind=None):
+        """groups: simulation_results_core.groups of the study's type."""
         super().__init__(overlay_parent(gl))
         self.setObjectName("Fission180SimLegend")
         self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
         self.gl = gl
         self.callbacks = callbacks
+        self.kind = kind  # (the study type whose results the lists offer)
         self._filling = False
         self.setStyleSheet(LEGEND_STYLE)
         box = QtWidgets.QVBoxLayout(self)
@@ -1088,7 +1090,7 @@ class Legend(QtWidgets.QFrame):
         row = QtWidgets.QHBoxLayout()
         self.group_box = QtWidgets.QComboBox()
         self.group_box.setObjectName("Fission180SimResultGroup")
-        for key, name in core.groups():
+        for key, name in groups or core.groups():
             self.group_box.addItem(name, key)
         self.group_box.currentIndexChanged.connect(self._group_chosen)
         row.addWidget(self.group_box, 1)
@@ -1195,16 +1197,27 @@ class Legend(QtWidgets.QFrame):
         finally:
             self._filling = False
 
-    def set_cases(self, cases, active):
-        """The Load Case selector: [(id, label)] of the solved load cases, `active` chosen;
-        hidden with one case."""
+    def set_cases(self, cases, active, what="load case"):
+        """The Load Case selector: [(id, label)] of the solved load cases (or of the modes:
+        `what`), `active` chosen; hidden with one load case."""
         self._filling = True
         try:
+            self.case_box.setToolTip("The %s whose results are shown" % what)
             self.case_box.clear()
             for case, label in cases:
                 self.case_box.addItem(label, case)
             self.case_box.setCurrentIndex(max(self.case_box.findData(active), 0))
-            self.case_box.setVisible(len(cases) > 1)
+            self.case_box.setVisible(len(cases) > (0 if what == "mode" else 1))
+        finally:
+            self._filling = False
+
+    def show_case(self, case):
+        """The selector follows the result set drawn."""
+        self._filling = True
+        try:
+            index = self.case_box.findData(case)
+            if index >= 0:
+                self.case_box.setCurrentIndex(index)
         finally:
             self._filling = False
 
@@ -1248,7 +1261,7 @@ class Legend(QtWidgets.QFrame):
             i = self.group_box.findData(group)
             if i >= 0 and i != self.group_box.currentIndex():
                 self.group_box.setCurrentIndex(i)
-            parts = core.components(group)
+            parts = core.components(group, self.kind)
             self.part_box.clear()
             for key, name in parts:
                 self.part_box.addItem(name, key)
@@ -1302,6 +1315,7 @@ class Legend(QtWidgets.QFrame):
             self.bar.set_info(info)
             self.study_label.setText(study_label)
             self.deform_label.setText(deformation_text)
+            self.deform_label.setVisible(bool(deformation_text))
             self.warning.setVisible(bool(out_of_date))
             self.solve_button.setVisible(bool(out_of_date))
         finally:
@@ -1312,7 +1326,7 @@ class Legend(QtWidgets.QFrame):
         if self._filling:
             return
         try:
-            parts = core.components(self.group_box.currentData())
+            parts = core.components(self.group_box.currentData(), self.kind)
         except Exception as exc:
             warn("results legend: %s" % exc)
             return

@@ -5,7 +5,7 @@ the 3D view, its values typed, and OK. On a box of 40 mm with 2 faces along each
 A  Insert Edge: the line round the middle (a double click picks its 8 edges), at 0.25: 32 faces, the
    new points 5 mm from it; Ctrl+Z takes it back.
 B  Bevel Edge: the same line with 2 segments: 40 faces; Esc leaves nothing; again,
-   with its own 1 segment, OK: 32 faces; Ctrl+Z.
+   with its own 1 segment, its arrow dragged, OK: 32 faces; Ctrl+Z.
 C  Crease: two edges.
 D  Delete with the key: the four faces of the lid; Fill Hole from one edge: 24 faces, closed again.
 E  Bridge: a face on the right side and the one beside it: refused in words, they touch. With one on
@@ -101,6 +101,24 @@ def b_again():
     h.check("Esc: nothing", f.panel() is None and f.cage().to_text() == keep["box"])
     h.check("the line is still picked", len(f.picked("edges")) == 8, f.picked("edges"))
     s.menu("MODIFY", "Bevel Edge")
+
+
+def b_drag():
+    """Its arrow stands half way to the next edge, 20 mm away; pushed back by 4 mm, the value goes to 0.3."""
+    arrow = f.panel().arrows.get("at")
+    h.check("Bevel Edge has an arrow", arrow is not None)
+    if arrow is not None:
+        grab = arrow.base_point() + arrow.direction * arrow.size * 0.5
+        h.uncover(grab)
+        h.drag(h.screen_point(grab), h.screen_point(grab - arrow.direction * 4))
+
+
+def b_dragged():
+    value = f.panel().values["at"]
+    h.check("dragged to about 0.3 of the way", 0.25 < value < 0.35, value)
+    c = shown()
+    far = abs(np.asarray(c.points)[:, 2])
+    h.check("the new lines go along", np.isclose(far, 20 * value, atol=0.01).any(), (value, set(far.round(2))))
 
 
 def b_ok():
@@ -311,6 +329,7 @@ def g_solid():
 
 h.run("form_modify",
       [i.new_design("FormModify"), a_open, a_put, a_box, a_loop, a_type, a_ok, a_undo, b_pick, b_segments, b_esc,
-       b_again, b_ok, b_undo, c_pick, c_click, c_ok, d_lid, d_delete, d_fill, d_edge, d_ok, e_bridge, e_one,
+       b_again, b_drag, b_dragged, b_ok, b_undo, c_pick, c_click, c_ok, d_lid, d_delete, d_fill, d_edge, d_ok,
+       e_bridge, e_one,
        e_two, e_touching, e_refused, e_front, e_first, e_ok, e_undo, f_point, f_clicks, f_ok, f_undo, g_finish, g_done, g_sheet,
        g_thicken, g_body, g_type, g_ok, g_end, g_solid], paced_by="state")  # fmt: skip

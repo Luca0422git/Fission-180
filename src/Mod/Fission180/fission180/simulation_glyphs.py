@@ -33,6 +33,10 @@ WEIGHT = (0.58, 0.40, 0.88)  # gravity
 LOST = (0.85, 0.15, 0.15)
 MESH = (0.30, 0.80, 0.35)  # local mesh controls: green dots (Fusion previews them so)
 DOF = (0.86, 0.26, 0.66)  # DOF View: the ways a body can still move
+HEAT = (0.92, 0.20, 0.14)  # thermal loads: heat, a temperature
+COOL = (0.20, 0.50, 0.92)  # air or a liquid that takes heat, a temperature below the room's
+GLOW = (0.96, 0.74, 0.12)  # radiation
+ROOM = 20.0  # °C
 
 STATE = {
     "root": None,  # SoSeparator in the view's scene graph
@@ -492,6 +496,8 @@ def glyphs_for(
             sep.addChild(_place(p, App.Vector(0, 0, -1), _model("dot")))
             count += 1
         return sep, count
+    if core.kind_info(category, kind).get("family") == "thermal":
+        return _thermal(sep, kind, opts, refs, spacing, LOST if lost else color, transparency)
     if core.kind_info(category, kind).get("family"):
         look = LOST if lost else (color or (JOIN if category == "constraint" else PUSH))
         sep.addChild(_material(look, transparency))
@@ -596,6 +602,36 @@ def glyphs_for(
             if kind == "bearing" and n is not None and n.dot(d) > -0.2:
                 continue  # a bearing load only pushes on the side it presses on
             sep.addChild(_push(p, n, d, "arrow", 1.0))
+        count += 1
+    return sep, count
+
+
+def _thermal(sep, kind, opts, refs, spacing, color, transparency):
+    """A thermal load: balls where a temperature is kept, arrows in where heat goes in, arrows
+    out where air or radiation takes it, dots all over a body that makes heat."""
+    from . import simulation
+
+    look, model, inwards, count = HEAT, "short_arrow", True, 0
+    if kind == "applied_temperature":
+        model = "ball"
+        look = COOL if opts["temperature"] < ROOM else HEAT
+    elif kind == "internal_heat":
+        model = "dot"
+    elif kind == "heat_source":
+        inwards = opts["flux" if opts["spread"] == "area" else "magnitude"] >= 0
+    else:
+        look, inwards = COOL if kind == "convection" else GLOW, False
+    sep.addChild(_material(color or look, transparency))
+    spots = _anchors(refs, spacing)
+    for obj, sub in simulation._picks(refs):
+        if not sub:  # (a whole body: the middle of its faces)
+            for face in bodies.global_shape(obj, copy=False).Faces[:60]:
+                spots += [(p, n, "face") for p, n in _face_samples(face, spacing, 1)]
+    for p, n, _k in spots:
+        if model == "short_arrow" and n is not None:
+            sep.addChild(_push(p, n, n * (-1.0 if inwards else 1.0), model, 0.55))
+        else:
+            sep.addChild(_place(p, App.Vector(0, 0, -1), _model(model)))
         count += 1
     return sep, count
 
@@ -811,7 +847,7 @@ def refresh(doc, study, force=False):
         STATE["counts"] = {}
         if study is None:
             return
-        from . import simulation, simulation_extras, simulation_simplify
+        from . import simulation, simulation_extras, simulation_print, simulation_simplify
 
         lost = {i.Name for i in simulation.lost_items(study)}
         for item in simulation.items(study, case="active"):
@@ -842,6 +878,12 @@ def refresh(doc, study, force=False):
         if rows:
             content.addChild(_primitives(doc, rows))
             STATE["counts"]["primitives"] = len(rows)
+        prints = simulation_print.printed_bodies(study)
+        if prints:
+            from . import simulation_print_ui
+
+            sep, STATE["counts"]["layers"] = simulation_print_ui.draw(prints)
+            content.addChild(sep)
         gravity = simulation.settings(study)["gravity"]
         if gravity.get("on"):
             coin = _coin()
@@ -999,6 +1041,26 @@ def preview_removed(doc, plan):
     if root is None or not count:
         return 0
     holder = _removed({k: v for k, v in plan.items() if v[1]})
+    root.addChild(holder)
+    STATE["preview"], STATE["preview_count"] = holder, count
+    return count
+
+
+def preview_layers(doc, rows):
+    """The layers of 3D-printed bodies an open Study Materials would make; rows: [(body, settings)]."""
+    from . import simulation_print_ui
+
+    clear_preview()
+    content = _content()
+    for k in reversed(range(content.getNumChildren() if content is not None else 0)):
+        if content.getChild(k).getName().getString() == "SimGlyph_layers":
+            content.removeChild(k)  # (what the study has now: drawn again when the dialog closes)
+            STATE["key"] = None
+    root = _ensure_root(doc) if doc is not None and rows else None
+    if root is None:
+        return 0
+    _set_size(doc)
+    holder, count = simulation_print_ui.draw(rows)
     root.addChild(holder)
     STATE["preview"], STATE["preview_count"] = holder, count
     return count

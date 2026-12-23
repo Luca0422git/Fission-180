@@ -1,0 +1,992 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The RENDER workspace's dialogs: Render (a picture file) and Scene Settings (saved in the
+design), and the window that shows a finished picture. The work is in render.py; what is read
+and typed here goes through its checks. Never lets an exception out of a timer or a handler."""
+
+import json
+import os
+import tempfile
+import time
+
+import FreeCADGui as Gui
+
+from . import commands, layout_items, log, os_files, render, render_surroundings, screens, taskui, ui_icon, warn
+from . import render_core as core
+from . import render_images as images
+from .compat import QtCore, QtGui, QtWidgets
+from .number_box import NumberBox, WholeBox
+
+PREFIX = "Fission180Render_"
+HINT_STYLE = "color: #b8c4d0;"
+POLL_MS = 40
+SAVE_PICKER = [None]  # tests: a function(proposed path) -> path, instead of the file dialog
+PICTURE_KINDS = "PNG picture (*.png);;JPEG picture (*.jpg *.jpeg)"
+OPEN_PICKER = [None]  # tests: a function() -> path of a picture to open
+LONG_SIDES = (  # Picture Size: (name, pixels of the longer side; None: as the 3D view)
+    ("As the 3D View", None),
+    ("Small", 800),
+    ("Medium", 1280),
+    ("Large", 1920),
+    ("Very Large (4K)", 3840),
+    ("Custom", "custom"),
+)
+ENVIRONMENT_NAMES = {key: row[0] for key, row in images.ENVIRONMENTS.items()}
+CAMERA_NAMES = {
+    "view": "As the 3D View",
+    "orthographic": "Orthographic",
+    "perspective": "Perspective",
+}
+BACKGROUND_NAMES = {"color": "Solid Color", "environment": "Environment"}
+SHAPE_NAMES = {"view": "As the 3D View", "1:1": "Square 1:1"}
+PREVIEW_WAIT = 0.35  # seconds without a change before the little picture is made again
+PREVIEW_TRIANGLES = 600000  # more: no little picture (it would take too long each time)
+PREVIEW_SIZE = (300, 200)  # the most it fills, in points
+_LAST = {"size": "Medium", "quality": "standard", "transparent": False}  # this session's choices
+_GOING = {"jobs": [], "timer": None}  # pictures whose dialog went
+_WINDOW = [None]  # the finished picture's window
+
+
+def view_of(doc):
+    """The design's 3D view, or None."""
+    try:
+        gdoc = Gui.getDocument(doc.Name)
+        view = gdoc.ActiveView
+        if hasattr(view, "getCameraNode"):
+            return view
+        found = gdoc.mdiViewsOfType("Gui::View3DInventor")
+        return found[0] if found else None
+    except Exception:
+        return None
+
+
+def view_size(doc):
+    try:
+        width, height = view_of(doc).getSize()
+        return max(16, int(width)), max(16, int(height))
+    except Exception:
+        return 1280, 720
+
+
+def ask_where(start):
+    """The file dialog for a picture; "" when it was cancelled. A name typed without an ending gets the
+    one of the kind chosen."""
+    chosen, kind = QtWidgets.QFileDialog.getSaveFileName(
+        Gui.getMainWindow(), "Save the Picture", start, PICTURE_KINDS
+    )
+    if chosen and kind.startswith("JPEG") and not os.path.splitext(chosen)[1]:
+        chosen += ".jpg"
+    return chosen
+
+
+def current_panel(kind=None):
+    """The workspace's dialog open now (of a class, when given), or None."""
+    panel = taskui.current()
+    if panel is None or getattr(panel, "_closed", True) or not getattr(panel, "render_dialog", False):
+        return None
+    return panel if kind is None or isinstance(panel, kind) else None
+
+
+def _open(panel_class, doc):
+    from . import bodies_panel
+
+    if not commands.finish_open_dialog():
+        return None
+    try:
+        return bodies_panel._open(panel_class, doc)
+    except render.RenderError as exc:
+        commands.tell(str(exc))
+    except Exception as exc:
+        warn("%s could not open: %s" % (panel_class.title, exc))
+    return None
+
+
+def open_render(doc):
+    return _open(RenderPanel, doc)
+
+
+def open_scene(doc):
+    return _open(ScenePanel, doc)
+
+
+class _Dialog(taskui.Panel):
+    render_dialog = True
+    DESIGN_UNIT_TEXTS = False  # (pixels, a lens in mm: nothing here is a length of the design)
+
+    def named(self, widget, key):
+        widget.setObjectName(PREFIX + key)
+        return widget
+
+    def feature(self):
+        return None
+
+    def choice(self, key, rows, current):
+        """A list to choose from: rows of (value, name, tip)."""
+        box = self.named(QtWidgets.QComboBox(), key)
+        for value, name, tip in rows:
+            box.addItem(name, value)
+            if tip:
+                box.setItemData(box.count() - 1, tip, QtCore.Qt.ToolTipRole)
+        box.setCurrentIndex(max(0, box.findData(current)))
+        return box
+
+
+# -- Render ----------------------------------------------------------------------------------------
+class RenderPanel(_Dialog):
+    title = "Render"
+    icon = "render_picture"
+
+    def __init__(self, doc):
+        super().__init__(doc, self.title)
+        self.job = None
+        self._replace = None  # the file that is there already and may be replaced
+        self.scene = render.scene_settings(doc)
+        self._threads = None  # the bodies with a thread the picture does not show
+        self.size = self.choice("size", [(n, n, "") for n, _side in LONG_SIDES], _LAST["size"])
+        self.size.currentIndexChanged.connect(lambda *_a: self._size_changed())
+        self.layout.addRow("Picture Size", self.size)
+        self.width, self.height = self._pixels("width"), self._pixels("height")
+        self.layout.addRow("Width", self.width)
+        self.layout.addRow("Height", self.height)
+        self.lock = self.named(QtWidgets.QCheckBox(), "lock")
+        self.lock.setChecked(True)
+        self.layout.addRow("Lock Aspect Ratio", self.lock)
+        self.width.valueChanged.connect(lambda *_a: self._side_changed("width"))
+        self.height.valueChanged.connect(lambda *_a: self._side_changed("height"))
+        self.quality = self.choice(
+            "quality", [(key, name, tip) for key, name, _n, tip in core.QUALITIES], _LAST["quality"]
+        )
+        self.layout.addRow("Quality", self.quality)
+        self.transparent = self.named(QtWidgets.QCheckBox(), "transparent")
+        self.transparent.setChecked(_LAST["transparent"])
+        self.transparent.setToolTip("The background is left out: the picture can be laid on another one")
+        self.layout.addRow("Transparent Background", self.transparent)
+        self.more_fields = self._more_rows() or []
+        self.path = self.named(QtWidgets.QLineEdit(self._default_path()), "path")
+        browse = self.named(QtWidgets.QPushButton("Browse..."), "browse")
+        browse.clicked.connect(lambda *_a: self._safely(self._browse))
+        row = QtWidgets.QWidget()
+        box = QtWidgets.QHBoxLayout(row)
+        box.setContentsMargins(0, 0, 0, 0)
+        self.path.setToolTip(self.path.text())  # (longer than the box: its end shows, this the whole)
+        self.path.textChanged.connect(self.path.setToolTip)
+        box.addWidget(self.path, 1)
+        box.addWidget(browse)
+        self.layout.addRow("Save As", row)
+        self.info = self.named(QtWidgets.QLabel(""), "info")
+        self.info.setWordWrap(True)
+        self.info.setStyleSheet(HINT_STYLE)
+        self.layout.addRow(self.info)
+        self.progress = self.named(QtWidgets.QProgressBar(), "progress")
+        self.progress.setRange(0, 1000)
+        self.stop_button = self.named(QtWidgets.QPushButton("Stop"), "stop")
+        self.stop_button.setToolTip("Stop making the picture: nothing is saved")
+        self.stop_button.clicked.connect(lambda *_a: self._safely(self.stop))
+        self.working = QtWidgets.QWidget()
+        box = QtWidgets.QHBoxLayout(self.working)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.addWidget(self.progress, 1)
+        box.addWidget(self.stop_button)
+        self.layout.addRow(self.working)
+        self.working.setVisible(False)
+        self.fields = [self.size, self.width, self.height, self.lock, self.quality]
+        self.fields += [self.transparent, self.path, browse] + self.more_fields
+        self.poller = QtCore.QTimer()
+        self.poller.setInterval(POLL_MS)
+        self.poller.timeout.connect(lambda: self._safely(self._poll))
+        self.finish_layout()
+        self._size_changed()
+        going = _taken_back(doc)
+        if going is not None:  # (the picture whose dialog went is shown again, with its Stop)
+            self.path.setText(going.path)
+            self._watch(going)
+
+    def _safely(self, work, *args):
+        try:
+            return work(*args)
+        except RuntimeError:
+            return None  # (the dialog is gone)
+        except Exception as exc:
+            warn("Render: %s" % exc)
+            return None
+
+    def _more_rows(self):
+        """Rows of a dialog made of this one (render_turntable_ui), before the file; their fields."""
+
+    def _default_path(self):
+        return render.default_path(self.doc)
+
+    def _pixels(self, key):
+        box = self.named(WholeBox(), key)
+        box.setRange(core.MIN_PIXELS, core.MAX_PIXELS)
+        box.setSuffix(" px")
+        box.setKeyboardTracking(False)
+        return box
+
+    # -- its size
+    def _set_sides(self, width, height):
+        for box, value in ((self.width, width), (self.height, height)):
+            box.blockSignals(True)
+            box.setValue(max(core.MIN_PIXELS, min(core.MAX_PIXELS, int(round(value)))))
+            box.blockSignals(False)
+        self._ratio = float(width) / max(1.0, float(height))
+
+    def _size_changed(self):
+        long_side = dict(LONG_SIDES)[self.size.currentData()]
+        custom = long_side == "custom"
+        for box in (self.width, self.height, self.lock):
+            box.setEnabled(custom)
+        if not custom:
+            view = view_size(self.doc)
+            shape = core.SHAPES[self.scene["shape"]] or view
+            if long_side is None:  # as big as the view shows it
+                long_side = max(view)
+            scale = long_side / float(max(shape))
+            self._set_sides(shape[0] * scale, shape[1] * scale)
+        self._ratio = self.width.value() / float(max(1, self.height.value()))
+        self._say()
+
+    def _side_changed(self, which):
+        self.message.setText("")  # (what was wrong with the number before)
+        if self.lock.isChecked():
+            ratio = self._ratio
+            if which == "width":
+                self._set_sides(self.width.value(), self.width.value() / ratio)
+            else:
+                self._set_sides(self.height.value() * ratio, self.height.value())
+            self._ratio = ratio
+        else:
+            self._ratio = self.width.value() / float(max(1, self.height.value()))
+        self._say()
+
+    def _say(self):
+        text = (
+            "The picture shows the bodies as the 3D view shows them now, with the light and "
+            "background of Scene Settings (%s)." % ENVIRONMENT_NAMES.get(self.scene["environment"], "")
+        )
+        if self._threads is None:
+            self._threads = render.plain_threads(render.visible(self.doc))
+        if self._threads:
+            names = ", ".join(self._threads[:3]) + ("..." if len(self._threads) > 3 else "")
+            text += (
+                " A thread that is not modeled looks smooth in it (%s): to see the thread, edit its "
+                "step and tick Modeled." % names
+            )
+        self.info.setText(text)
+
+    def _browse(self):
+        start = self.path.text().strip() or render.default_path(self.doc)
+        picker = SAVE_PICKER[0]
+        if picker is not None:
+            chosen = picker(start)
+        else:
+            chosen = ask_where(start)
+        if chosen:
+            path = render.checked_path(chosen)
+            self.path.setText(path)
+            self._replace = path  # (the file dialog asked about a file of that name)
+
+    # -- the picture
+    def options(self):
+        view = view_of(self.doc)
+        if view is None:
+            raise render.RenderError("The design's 3D view is not open.")
+        return {
+            "path": self.path.text().strip(),
+            "width": self.width.value(),
+            "height": self.height.value(),
+            "quality": self.quality.currentData(),
+            "transparent": self.transparent.isChecked(),
+            "camera": render.camera_of_view(view),
+        }
+
+    def accept(self):
+        """OK starts the picture; the dialog closes when it is saved."""
+        if self.job is not None:
+            return False
+        try:
+            options = self.options()
+            path = render.checked_path(options["path"])
+            if os.path.exists(path) and self._replace != path:
+                self._replace = path
+                self.message.setText(
+                    "⚠ There is a file with this name already. Click OK again to replace it."
+                )
+                return False
+            job = render.Job(self.doc, options)
+        except (render.RenderError, OSError) as exc:
+            self.message.setText("⚠ %s" % exc)
+            return False
+        except Exception as exc:
+            self.message.setText("⚠ %s" % exc)
+            warn("Render: %s" % exc)
+            return False
+        _LAST.update(
+            size=self.size.currentData(),
+            quality=options["quality"],
+            transparent=options["transparent"],
+        )
+        self._watch(job)
+        return False
+
+    def _watch(self, job):
+        self.job = job
+        self.message.setText("")
+        self.progress.setValue(0)
+        self.working.setVisible(True)
+        for widget in self.fields:
+            widget.setEnabled(False)
+        self._limit_ok(False)
+        self.poller.start()
+
+    def _limit_ok(self, allow):
+        """OK greyed while a picture is being made."""
+        try:
+            button = taskui.dialog_button("accept", enabled_only=False)
+            if button is not None:
+                button.setEnabled(bool(allow))
+        except Exception as exc:
+            warn("Render: %s" % exc)
+
+    def _poll(self):
+        job = self.job
+        if job is None:
+            self.poller.stop()
+            return
+        done = job.poll()
+        self.progress.setValue(int(round(job.progress * 1000)))
+        seconds = int(job.elapsed)
+        self.info.setText("%s... %d:%02d" % (job.message, seconds // 60, seconds % 60))
+        if done:
+            self._finished(job)
+
+    def _finished(self, job):
+        self.job = None
+        self.poller.stop()
+        if self._closed:
+            return
+        if job.state == "done":
+            super().reject()  # (nothing of the design changed: the undo step is dropped)
+            show_result(job)
+            return
+        self._limit_ok(True)
+        self.working.setVisible(False)
+        for widget in self.fields:
+            widget.setEnabled(True)
+        self._size_changed()
+        self.message.setText("⚠ %s" % job.message if job.state == "failed" else job.message)
+
+    def stop(self):
+        """The Stop button: the picture is given up, the dialog stays."""
+        if self.job is not None:
+            self.job.cancel()
+            self.job.wait(10.0)
+            self._finished(self.job)
+
+    def reject(self):
+        job, self.job = self.job, None
+        self.poller.stop()
+        if job is not None:
+            job.cancel()
+            job.wait(10.0)
+        return super().reject()
+
+    def keep_rendering(self):
+        """Another design or command takes the dialog's place: it goes, its picture goes on
+        being made and says when it is saved. True when one was being made."""
+        job, self.job = self.job, None
+        self.poller.stop()
+        if job is None or job.finished:
+            return False
+        while job.stage == "model" and not job.poll():  # (the design is read before it can change)
+            pass
+        _go_on(job)
+        super().reject()
+        commands.tell("The picture goes on being made; you are told when it is saved.")
+        return True
+
+    def undo_inside(self):
+        """Ctrl+Z while a picture is made: the dialog goes, the picture is finished and shown (it was
+        given up without a question). True: that was it, nothing else is undone."""
+        return self.keep_rendering()
+
+    def finish(self):
+        if not self.keep_rendering():
+            self.reject()
+
+    def cleanup(self):
+        """The design is being closed (hole_common.abandon), or something was undone under the dialog
+        (the Undo button): its picture is finished when the design
+        was read already, and given up when not. (It went on with nobody looking: no picture,
+        no word, the renderer busy until its end, its files left.)"""
+        super().cleanup()
+        job, self.job = self.job, None
+        self.poller.stop()
+        if job is None or job.finished:
+            return
+        if job.stage == "model":
+            job.cancel()
+        _go_on(job)
+        if job.stage != "model":
+            commands.tell("The picture goes on being made and is shown when it is saved.")
+
+
+def _go_on(job):
+    _GOING["jobs"].append(job)
+    if _GOING["timer"] is None:
+        _GOING["timer"] = QtCore.QTimer()
+        _GOING["timer"].setInterval(100)
+        _GOING["timer"].timeout.connect(_going_poll)
+    _GOING["timer"].start()
+
+
+def _taken_back(doc):
+    """This design's job whose dialog went, for the dialog opened now (None: there is none).
+    Another design's goes on by itself."""
+    for job in _GOING["jobs"]:
+        if job.doc_name == doc.Name and job.made_of is doc and not job.finished:
+            _GOING["jobs"].remove(job)
+            return job
+    return None
+
+
+def _going_poll():
+    try:
+        if not _GOING["jobs"]:
+            _GOING["timer"].stop()
+        for job in list(_GOING["jobs"]):
+            if not job.poll():
+                continue
+            _GOING["jobs"].remove(job)
+            if job.state == "done":
+                show_result(job)
+            else:
+                commands.tell("The picture was not made: %s" % job.message)
+    except Exception as exc:
+        warn("Render: %s" % exc)
+
+
+def show_result(job):
+    """What a job made: a picture's window, or a turntable's."""
+    if hasattr(job, "frames"):
+        from . import render_turntable_ui
+
+        return render_turntable_ui.show_turntable(job)
+    window = show_picture(job.path)
+    if job.note:  # (it is not where it was asked for)
+        commands.tell(job.note)
+    return window
+
+
+# -- the finished picture -------------------------------------------------------------------------
+class PictureWindow(QtWidgets.QDialog):
+    """A finished picture, as big as the screen allows (never bigger than it is)."""
+
+    def __init__(self, path):
+        super().__init__(Gui.getMainWindow())
+        self.setObjectName("Fission180RenderPicture")
+        self.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+        self.setWindowTitle(os.path.basename(path))
+        self.setWindowIcon(ui_icon("workspace_render"))
+        self.path = path
+        outer = QtWidgets.QVBoxLayout(self)
+        picture = QtGui.QPixmap(path)
+        self.picture = QtWidgets.QLabel()
+        self.picture.setObjectName(PREFIX + "picture")
+        self.picture.setAlignment(QtCore.Qt.AlignCenter)
+        size = (picture.width(), picture.height())
+        if not picture.isNull():
+            room = screens.of(self.parentWidget() or self).availableGeometry().size() * 0.7
+            sharp = self.devicePixelRatioF()
+            fits = picture.size().scaled(room * sharp, QtCore.Qt.KeepAspectRatio)
+            if fits.width() < picture.width():
+                picture = picture.scaled(
+                    fits, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation
+                )
+            picture.setDevicePixelRatio(sharp)
+            self.picture.setPixmap(picture)
+        outer.addWidget(self.picture, 1)
+        self.words = QtWidgets.QLabel("%s\n%d x %d pixels" % (path, size[0], size[1]))
+        self.words.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+        self.words.setWordWrap(True)
+        outer.addWidget(self.words)
+        row = QtWidgets.QHBoxLayout()
+        row.addStretch(1)
+        folder = QtWidgets.QPushButton("Show in Folder")
+        folder.setObjectName(PREFIX + "folder")
+        folder.clicked.connect(lambda *_a: self._folder())
+        close = QtWidgets.QPushButton("Close")
+        close.setDefault(True)
+        close.clicked.connect(lambda *_a: self.close())
+        row.addWidget(folder)
+        row.addWidget(close)
+        layout_items.add_layout(outer, row)
+
+    def _folder(self):
+        try:
+            from . import versions_ui
+
+            versions_ui._show_in_folder(self.path)
+        except Exception as exc:
+            warn("Render: %s" % exc)
+
+
+def show_picture(path):
+    """The window with a finished picture (one: a new picture takes the place of the last)."""
+    log("picture saved: %s" % path)
+    try:
+        old, _WINDOW[0] = _WINDOW[0], None
+        if old is not None:
+            try:
+                old.close()
+            except RuntimeError:
+                pass  # (closed by the person)
+        window = PictureWindow(path)
+        _WINDOW[0] = window
+        window.show()
+        return window
+    except Exception as exc:
+        warn("Render: the picture's window: %s" % exc)
+        commands.tell("Picture saved: %s" % path)
+        return None
+
+
+# -- Scene Settings --------------------------------------------------------------------------------
+class ScenePanel(_Dialog):
+    title = "Scene Settings"
+    icon = "render_scene"
+
+    def __init__(self, doc):
+        super().__init__(doc, "Scene Settings")
+        self.values = render.scene_settings(doc)
+        v = self.values
+        self._head("Environment")
+        self.environment = self.choice(
+            "environment",
+            [(key, row[0], row[1]) for key, row in images.ENVIRONMENTS.items()]
+            + [(core.OWN_PICTURE, "Own Picture", "Light and surroundings from a picture of yours")],
+            v["environment"],
+        )
+        self.layout.addRow("Environment", self.environment)
+        self.choose = self.named(QtWidgets.QPushButton("Choose Picture..."), "choose_picture")
+        self.choose.setToolTip(
+            "A picture of all that is around (.hdr, .exr), a panorama or a photo. It is kept in the design"
+        )
+        self.choose.clicked.connect(lambda *_a: self._safely(self._choose_picture))
+        self.layout.addRow("Picture", self.choose)
+        self.strip = render_surroundings.Strip(self._turned_by_hand)
+        self.strip.setObjectName(PREFIX + "strip")
+        self.layout.addRow(self.strip)
+        self.picture_chosen = None  # the file of a picture chosen here, not in the design yet
+        self._folder = None  # where such files are until OK
+        self._environment_before = v["environment"]
+        self.rotation = self._number("rotation", " deg", 1, 15.0)
+        self.layout.addRow("Rotation", self.rotation)
+        self.brightness = self._number("brightness", " %", 0, 10.0)
+        self.layout.addRow("Brightness", self.brightness)
+        self.background = self.choice(
+            "background", [(k, n, "") for k, n in BACKGROUND_NAMES.items()], v["background"]
+        )
+        self.layout.addRow("Background", self.background)
+        self.color = self.named(QtWidgets.QPushButton(), "color")
+        self.color.setToolTip("The background's color")
+        self.color.clicked.connect(lambda *_a: self._safely(self._pick_color))
+        self.layout.addRow("Color", self.color)
+        self.ground = self._switch("ground", "The design stands on a floor that shows its shadow")
+        self.layout.addRow("Ground Plane", self.ground)
+        self.reflections = self._switch("reflections", "The floor is polished: it mirrors the design")
+        self.layout.addRow("Reflections", self.reflections)
+        self.relief = self._switch(
+            "relief", "Wood, knurls, carbon, leather and brushed metal have real heights, not only colors"
+        )
+        self.layout.addRow("Surface Relief", self.relief)
+        self._head("Camera")
+        self.camera = self.choice(
+            "camera", [(k, n, "") for k, n in CAMERA_NAMES.items()], v["camera"]
+        )
+        self.layout.addRow("Camera", self.camera)
+        self.focal_length = self._number("focal_length", " mm", 1, 5.0)
+        self.focal_length.setToolTip("Short: a wide angle, strong perspective. Long: a flat, calm picture")
+        self.layout.addRow("Focal Length", self.focal_length)
+        self.exposure = self._number("exposure", " EV", 2, 0.25)
+        self.exposure.setToolTip("One more: the picture is twice as bright")
+        self.layout.addRow("Exposure", self.exposure)
+        self.blur = self._switch("blur", "Only what is as far away as the point in focus is sharp")
+        self.layout.addRow("Depth of Field", self.blur)
+        self.focus = self.named(QtWidgets.QLabel(""), "focus")
+        self.focus.setWordWrap(True)
+        self.focus.setStyleSheet(HINT_STYLE)
+        self.layout.addRow("Focus", self.focus)
+        self.f_number = self._number("f_number", "", 1, 1.0)
+        self.f_number.setToolTip(
+            "The lens' opening: 2 blurs much, 16 little. A real lens: near and small things blur more"
+        )
+        self.layout.addRow("F-Number", self.f_number)
+        self.shape = self.choice(
+            "shape", [(k, SHAPE_NAMES.get(k, k), "") for k in core.SHAPES], v["shape"]
+        )
+        self.layout.addRow("Aspect Ratio", self.shape)
+        self._picture_row()
+        self.defaults = self.named(QtWidgets.QPushButton("Reset to Default"), "reset")
+        self.defaults.clicked.connect(lambda *_a: self._safely(self._reset))
+        self.layout.addRow(self.defaults)
+        for box in (self.environment, self.background, self.camera, self.shape):
+            box.currentIndexChanged.connect(lambda *_a: self._safely(self._changed))
+        for box in (self.rotation, self.brightness, self.focal_length, self.exposure, self.f_number):
+            box.valueChanged.connect(lambda *_a: self._safely(self._changed))
+        for box in (self.ground, self.reflections, self.relief, self.blur):
+            box.toggled.connect(lambda *_a: self._safely(self._changed))
+        self._start_preview()
+
+    def _picture_row(self):
+        self.picture = self.named(QtWidgets.QLabel(""), "preview")
+        self.picture.setAlignment(QtCore.Qt.AlignCenter)
+        self.picture.setWordWrap(True)
+        self.picture.setMinimumHeight(PREVIEW_SIZE[1])
+        self.picture.setStyleSheet(HINT_STYLE)
+        # (first in the dialog: on a low window it was below the edge, and it is what the dialog is for)
+        self.layout.insertRow(0, self.picture)
+
+    def _start_preview(self):
+        self.job = None
+        self.parts = None  # the bodies, read by the first little picture
+        self._marks, self._epoch = None, None  # what of the design they show
+        self.shown = None  # what the little picture shows (_key)
+        self._seen, self._since = None, 0.0
+        self.no_preview = ""
+        self.poller = QtCore.QTimer()
+        self.poller.setInterval(POLL_MS)
+        self.poller.timeout.connect(lambda: self._safely(self._tick))
+        self.finish_layout()
+        self._show()
+        self._observe()
+        self.poller.start()
+
+    # -- its fields
+    def _safely(self, work, *args):
+        try:
+            return work(*args)
+        except RuntimeError:
+            return None  # (the dialog is gone)
+        except Exception as exc:
+            warn("Scene Settings: %s" % exc)
+            return None
+
+    def _head(self, text):
+        label = QtWidgets.QLabel("<b>%s</b>" % text)
+        self.layout.addRow(label)
+
+    def _number(self, key, suffix, decimals, step):
+        box = self.named(NumberBox(), key)
+        box.setRange(*core.LIMITS[key])
+        box.setDecimals(decimals)
+        box.setSingleStep(step)
+        box.setSuffix(suffix)
+        box.setKeyboardTracking(False)
+        box.setValue(self.values[key])
+        return box
+
+    def _switch(self, key, tip):
+        box = self.named(QtWidgets.QCheckBox(), key)
+        box.setToolTip(tip)
+        box.setChecked(self.values[key])
+        return box
+
+    def _show(self):
+        """The fields that mean something now, and the color on its button."""
+        own = self.environment.currentData() == core.OWN_PICTURE
+        name = self.values["picture"].get("name", "")
+        self.choose.setText(name if own and name else "Choose Picture...")
+        self.strip.show_light(
+            self.environment.currentData(),
+            self._picture_file(),
+            self.rotation.value(),
+            self.values["picture"].get("show", 1.0) if own else 1.0,
+        )
+        self.color.setEnabled(self.background.currentData() == "color")
+        self.reflections.setEnabled(self.ground.isChecked())
+        self.focal_length.setEnabled(self.camera.currentData() == "perspective")
+        blur, point = self.blur.isChecked(), self.values["focus"]
+        self.f_number.setEnabled(blur)
+        from . import design_units
+
+        where = ", ".join(design_units.length_text(c, self.doc) for c in point) if point else "The design's middle"
+        self.focus.setText("%s. Click a point of the design to focus on it." % where if blur else "Everything is sharp.")
+        swatch = QtGui.QPixmap(48, 16)
+        swatch.fill(QtGui.QColor.fromRgbF(*self.values["color"]))
+        self.color.setIcon(QtGui.QIcon(swatch))
+        self.color.setIconSize(QtCore.QSize(48, 16))
+        self.color.setText(QtGui.QColor.fromRgbF(*self.values["color"]).name())
+
+    # -- a picture of one's own
+    def _picture_file(self):
+        return self.picture_chosen or render.picture_file(self.doc)
+
+    def _choose_picture(self):
+        """The file dialog, then the picture made ready; the design gets it with OK."""
+        picker = OPEN_PICKER[0]
+        if picker is not None:
+            chosen = picker()
+        else:
+            chosen, _filter = QtWidgets.QFileDialog.getOpenFileName(
+                Gui.getMainWindow(), "The Design's Surroundings", "", render_surroundings.FILTER
+            )
+        if not chosen:
+            return False
+        if self._folder is None:
+            self._folder = tempfile.mkdtemp(prefix=render.TEMPORARY + "surroundings-")
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
+        try:
+            made, facts = render.read_picture(chosen, self._folder)
+        except render.RenderError as exc:
+            self.message.setText("⚠ %s" % exc)
+            return False
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        self.picture_chosen, self.values["picture"] = made, facts
+        self.environment.blockSignals(True)
+        self.environment.setCurrentIndex(self.environment.findData(core.OWN_PICTURE))
+        self.environment.blockSignals(False)
+        self._changed()
+        return True
+
+    def _turned_by_hand(self, degrees):
+        """The strip was dragged: the light turns with it."""
+        turned = (self.rotation.value() + degrees + 180.0) % 360.0 - 180.0
+        self.rotation.setValue(round(turned, 1))
+
+    def _changed(self):
+        if self.environment.currentData() == core.OWN_PICTURE and self._picture_file() is None:
+            if not self._choose_picture():  # (nothing chosen: the light from before)
+                self.environment.setCurrentIndex(self.environment.findData(self._environment_before))
+            return
+        self._environment_before = self.environment.currentData()
+        self.values.update(
+            environment=self.environment.currentData(),
+            rotation=self.rotation.value(),
+            brightness=self.brightness.value(),
+            background=self.background.currentData(),
+            ground=self.ground.isChecked(),
+            reflections=self.reflections.isChecked(),
+            relief=self.relief.isChecked(),
+            blur=self.blur.isChecked(),
+            f_number=self.f_number.value(),
+            camera=self.camera.currentData(),
+            focal_length=self.focal_length.value(),
+            exposure=self.exposure.value(),
+            shape=self.shape.currentData(),
+        )
+        self.message.setText("")
+        self._show()
+
+    def _reset(self):
+        values = core.settings()
+        for box in (self.environment, self.background, self.camera, self.shape):
+            key = box.objectName()[len(PREFIX) :]
+            box.setCurrentIndex(max(0, box.findData(values[key])))
+        for box in (self.rotation, self.brightness, self.focal_length, self.exposure, self.f_number):
+            box.setValue(values[box.objectName()[len(PREFIX) :]])
+        self.ground.setChecked(values["ground"])
+        self.reflections.setChecked(values["reflections"])
+        self.relief.setChecked(values["relief"])
+        self.blur.setChecked(values["blur"])
+        self.values["focus"] = values["focus"]
+        self.values["color"] = values["color"]
+        self._changed()  # (the lamps stay: they have a dialog of their own)
+
+    # -- a click on the design
+    def _observe(self):
+        panel = self
+
+        class Observer:
+            def addSelection(self, doc, _obj, _sub, pnt):
+                point = tuple(float(c) for c in pnt) if pnt is not None else None
+                if doc == panel.doc.Name and point is not None:
+                    QtCore.QTimer.singleShot(0, lambda: panel._safely(panel._clicked, point))
+
+        self.observer = Observer()
+        Gui.Selection.addObserver(self.observer)
+
+    def _clicked(self, point):
+        if not self._closed:
+            Gui.Selection.clearSelection()
+            self.clicked_point(point)
+
+    def clicked_point(self, point):
+        """A click on the design: the point that is sharp."""
+        if self.blur.isChecked():
+            self.values["focus"] = [round(float(c), 4) for c in point]
+            self._show()
+
+    def set_color(self, name):
+        color = QtGui.QColor(name)
+        if color.isValid():
+            self.values["color"] = [round(c, 4) for c in (color.redF(), color.greenF(), color.blueF())]
+            self._show()
+
+    def _pick_color(self):
+        before = list(self.values["color"])
+        picker = QtWidgets.QColorDialog(QtGui.QColor.fromRgbF(*before), self.form)
+        picker.setObjectName(PREFIX + "picker")
+        picker.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+        picker.setOption(QtWidgets.QColorDialog.DontUseNativeDialog, True)
+        picker.setWindowTitle("Background Color")
+        picker.currentColorChanged.connect(lambda c: self._safely(self.set_color, c.name()))
+
+        def done(result):
+            if result != QtWidgets.QDialog.Accepted:
+                self.values["color"] = before
+                self._show()
+
+        picker.finished.connect(lambda result: self._safely(done, result))
+        self._picker = picker
+        picker.open()
+
+    # -- the little picture
+    def _key(self, camera):
+        place = [camera.kind, camera.extent, list(camera.position), list(camera.forward), list(camera.up)]
+        chosen = getattr(self, "picture_chosen", None)
+        return json.dumps([self.values, chosen, self._marks, place, view_size(self.doc)], sort_keys=True)
+
+    def _tick(self):
+        """Every turn: the little picture's job goes on; a change (a field, the 3D view turned)
+        that has rested makes a new one."""
+        if self._closed:
+            return
+        self._design_changed()
+        if self.no_preview:
+            return
+        if self._in_canvas():
+            return
+        view = view_of(self.doc)
+        if view is None:
+            return
+        now = time.monotonic()
+        key = self._key(render.camera_of_view(view))
+        if key != self._seen:
+            self._seen, self._since = key, now
+            if self.job is not None and self.job.stage != "model":
+                self.job.cancel()
+        if self.job is not None:
+            if self.job.poll():
+                self._picture_made(self.job)
+            return
+        if key != self.shown and now - self._since >= PREVIEW_WAIT:
+            self._start(key, render.camera_of_view(view))
+
+    def _design_changed(self):
+        """A body shown, hidden, moved or colored while the dialog is open: read again."""
+        from . import doc_epoch, render_live
+
+        doc_epoch.install()
+        epoch = doc_epoch.value()
+        if epoch == self._epoch or getattr(self.doc, "Recomputing", False):
+            return
+        self._epoch, marks = epoch, render_live.marks(self.doc)
+        if marks != self._marks:
+            self._marks, self.parts, self.no_preview = marks, None, ""
+
+    def _in_canvas(self):
+        """In-canvas Render shows these settings already, big: no small picture beside it."""
+        from . import render_canvas
+
+        if render_canvas.canvas(self.doc) is None:
+            return False
+        if self.job is not None:
+            self.job.cancel()
+            self.job.wait(5.0)
+            self.job = None
+        if self.shown != "canvas":
+            self.shown = "canvas"
+            self.picture.setPixmap(QtGui.QPixmap())
+            self.picture.setText("The 3D view shows these settings (In-canvas Render).")
+        return True
+
+    def _start(self, key, camera):
+        reason = render.problem()
+        if reason is not None:
+            self._no_picture(reason)
+            return
+        shape = core.SHAPES[self.values["shape"]] or view_size(self.doc)
+        sharp = self.form.devicePixelRatioF()
+        scale = min(PREVIEW_SIZE[0] / float(shape[0]), PREVIEW_SIZE[1] / float(shape[1])) * sharp
+        self.asked, self._read_of = key, self._marks
+        try:
+            self.job = render.Job(
+                self.doc,
+                {
+                    "preview": True,
+                    "parts": self.parts,
+                    "scene": dict(self.values),
+                    "picture": getattr(self, "picture_chosen", None),
+                    "camera": camera,
+                    "width": max(core.MIN_PIXELS, shape[0] * scale),
+                    "height": max(core.MIN_PIXELS, shape[1] * scale),
+                },
+            )
+        except render.RenderError as exc:
+            self._no_picture(str(exc))
+            return
+        if self.picture.pixmap().isNull():
+            self.picture.setText("Making a small picture...")
+
+    def _picture_made(self, job):
+        self.job = None
+        if job.parts and self._read_of == self._marks:  # (else: read before the design changed)
+            self.parts = job.parts
+            if sum(p.triangles for p in self.parts) > PREVIEW_TRIANGLES:
+                self.parts = None
+                self._no_picture(
+                    "This design is too detailed for a small picture here: Render shows the settings."
+                )
+                return
+        if job.state == "failed":
+            self._no_picture(job.message)
+            return
+        if job.state != "done":
+            return  # (a newer one is asked for)
+        self.shown = self.asked
+        pixels = job.pixels
+        height, width = pixels.shape[:2]
+        image = QtGui.QImage(
+            pixels.tobytes(), width, height, 3 * width, QtGui.QImage.Format_RGB888
+        ).copy()
+        image.setDevicePixelRatio(self.form.devicePixelRatioF())
+        self.picture.setPixmap(QtGui.QPixmap.fromImage(image))
+
+    def _no_picture(self, why):
+        self.no_preview = why
+        self.picture.setPixmap(QtGui.QPixmap())
+        self.picture.setText(why)
+
+    def cleanup(self):
+        super().cleanup()
+        self._end_preview()
+
+    # -- OK / Cancel
+    def _end_preview(self):
+        self.poller.stop()
+        job, self.job = self.job, None
+        if job is not None:
+            job.cancel()
+            job.wait(10.0)
+        observer, self.observer = getattr(self, "observer", None), None
+        if observer is not None:
+            Gui.Selection.removeObserver(observer)
+        folder, self._folder = getattr(self, "_folder", None), None
+        if folder is not None:
+            os_files.drop_folder(folder)
+
+    def accept(self):
+        self._changed()
+        try:
+            render.change_scene(self.doc, self.values, step=None, picture=self.picture_chosen)
+        except render.RenderError as exc:
+            self.message.setText("⚠ %s" % exc)
+            return False
+        self._end_preview()
+        return super().accept()
+
+    def reject(self):
+        self._end_preview()
+        return super().reject()
+

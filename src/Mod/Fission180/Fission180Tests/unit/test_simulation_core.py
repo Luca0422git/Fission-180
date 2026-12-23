@@ -15,11 +15,11 @@ from fission180 import simulation_core as core  # noqa: E402
 
 
 class StudyTypes(unittest.TestCase):
-    def test_only_static_stress_is_available(self):
+    def test_the_study_types_it_solves(self):
         available = [k for k, _t, ok in core.STUDY_TYPES if ok]
-        self.assertEqual(available, ["static_stress"])
+        self.assertEqual(available, ["static_stress", "modal", "thermal", "thermal_stress", "buckling"])
         self.assertTrue(core.study_type_available("static_stress"))
-        self.assertFalse(core.study_type_available("modal"))
+        self.assertFalse(core.study_type_available("nonlinear_static"))
         self.assertEqual(core.study_type_title("static_stress"), "Static Stress")
 
 
@@ -658,7 +658,11 @@ class ProgramText(unittest.TestCase):
         # a solver already named, or no static step: left as it is
         named = "*STATIC, SOLVER=PASTIX\n"
         self.assertEqual(core.with_spooles(named), (named, False))
-        self.assertEqual(core.with_spooles("*FREQUENCY\n10\n"), ("*FREQUENCY\n10\n", False))
+        self.assertEqual(core.with_spooles("*NODE FILE\nU\n"), ("*NODE FILE\nU\n", False))
+        # (the steps of the other study types)
+        for card in ("*FREQUENCY", "*BUCKLE", "*HEAT TRANSFER"):
+            text, changed = core.with_spooles("%s\n10\n" % card)
+            self.assertEqual((text, changed), ("%s, SOLVER=SPOOLES\n10\n" % card, True))
 
     def test_a_stop_without_a_reason_is_tried_up_to_three_times(self):
         # (CI #94, #166, #182: on Windows the SPOOLES retry crashed too, exit 0xC0000005, and
@@ -1078,6 +1082,32 @@ class PlainWords(unittest.TestCase):
         self.assertIn("LOADS", core.next_step(["Fixed 1"], []))
         self.assertIn("SOLVE", core.next_step(["Fixed 1"], ["Force 1"]))
 
+
+class CoarseWalls(unittest.TestCase):
+    def test_what_was_measured(self):
+        # (clamped plates and a housing: % too stiff, against a fine mesh)
+        for size, wall, span, off in (
+            (12, 2, 200, 2.4), (20, 2, 200, 10.8), (20, 4, 200, 6.1), (40, 3, 400, 14.4),
+        ):
+            said = core.too_stiff(size, wall, span)
+            self.assertTrue(0.7 * off < said < 2.2 * off, (size, wall, said))
+
+    def test_no_harm(self):
+        self.assertEqual(core.too_stiff(8, 2, 200), 0.0)  # (4 times the wall)
+        self.assertEqual(core.too_stiff(40, 2, 19), 0.0)  # (a strip)
+
+    def test_the_size_it_proposes_is_good(self):
+        for wall, span, around in ((2, 200, True), (3, 150, True), (1, 60, True), (2, 133, False)):
+            size = core.size_for_walls(wall, span, around)
+            self.assertLess(core.too_stiff(size, wall, span, around), core.STIFF_SAID)
+            self.assertGreater(size, 1.8 * wall)
+
+    def test_words(self):
+        said = core.coarse_walls("modal", "Lid", 2.0, 12.0, 4.1, False)
+        self.assertIn("frequencies come out too high", said)
+        self.assertIn("4.1 mm or less", said)
+        self.assertIn("thin walls", said)
+        self.assertNotIn("switch on", core.coarse_walls("buckling", "Lid", 2.0, 12.0, 4.1, True))
 
 if __name__ == "__main__":
     unittest.main()

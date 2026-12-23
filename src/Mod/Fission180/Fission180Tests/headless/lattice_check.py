@@ -683,7 +683,7 @@ def check_ai():
         ok, text = call("mesh_modify", kind="separate", body="Handle")
         _print(not ok and "one piece" in text, text)
         ok, text = call("edit_step", step=step.Name, set={"solidity": 40})
-        _print(not ok and "The lattice tool changes this step" in text, text)
+        _print(ok and step.Solidity == 40, "edit_step does it with the lattice tool: %s" % text)
         # a shelled body, filled
         ok, text = call("primitive", kind="box", length=30, width=26, height=20, name="Case")
         call("physical_material", body="Case", material="PLA")
@@ -1059,8 +1059,8 @@ def check_drain():
 
 
 def check_told():
-    """Nothing is missing or solid without a word: a lattice that can no longer be made, a linked copy of
-    its component, a lattice on a lattice, one that would take too much memory."""
+    """Nothing is missing or solid without a word: a lattice that can no longer be made, a lattice on a
+    lattice, one that would take too much memory. A linked copy has the lattice (mesh_copies_check)."""
     doc = App.newDocument("Told")
     doc.UndoMode = 1
     try:
@@ -1072,11 +1072,11 @@ def check_told():
         ok, text = call("lattice", body=step.Name, cell_size=12, refinement="low")
         _print(not ok and "has a lattice already" in text, "a second lattice: %s" % text)
         ok, text = call("copy_component", component="Arm", dx=60)
-        _print(ok and "without its mesh body Light" in text, "a linked copy: %s" % text)
+        _print(ok and "without" not in text and len(mesh.mesh_bodies(doc)) == 2, "a linked copy: %s" % text)
         folder = tempfile.mkdtemp()
         try:
             ok, text = call("export", path=os.path.join(folder, "a.3mf"))
-            _print(ok and "1 mesh body in linked copies" in text, "and its export: %s" % text)
+            _print(ok and "lack" not in text and "(%d triangles)" % (2 * step.Mesh.CountFacets) in text, "and its export: %s" % text)
             ok, text = call("edit_step", step=box, set={"length": 1.5})
             _print(ok and "now fail" in text and "no room" in text, "the body too thin: %s" % text)
             ok, text = call("export", path=os.path.join(folder, "b.3mf"))

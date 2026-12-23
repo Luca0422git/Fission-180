@@ -66,7 +66,7 @@ def after(name, edge, radius, rect, depth, pull, view="viewIsometric", shell=Non
     keep = {}
 
     def finish():
-        h.ribbon("Finish Form")
+        h.ribbon("Finish Form") if f.session() else None
 
     def lines():
         """Of the lines of the body only creases are drawn, and the edges of what came after."""

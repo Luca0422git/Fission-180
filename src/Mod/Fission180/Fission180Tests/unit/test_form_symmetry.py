@@ -7,7 +7,7 @@ import unittest
 
 import numpy as np
 
-from fission180 import form_cage as fc, form_create as create, form_symmetry as symmetry
+from fission180 import form_cage as fc, form_create as create, form_symmetry as symmetry, form_tools as ft
 
 EVERY = {"length": True, "width": True, "height": True}
 
@@ -224,6 +224,18 @@ class NewFaces(Alike):
                 self.alike(out)
                 self.assertGreater(len(out.faces), len(shape.faces))
 
+    def test_a_line_beside_the_middle(self):
+        """Insert Edge on an edge in the mirror: one side only is refused with what to do, Both works."""
+        cage = create.box(100, 60, 30, (2, 2, 1), symmetry={"length": True})
+        middle = [e for e in cage.edges() if all(abs(cage.points[p][0]) < 1e-9 for p in e)
+                  and all(cage.points[p][2] > 0 for p in e)]  # fmt: skip
+        tool, picks = ft.TOOLS["InsertEdge"], {"edges": middle[:1]}
+        with self.assertRaisesRegex(fc.FormError, "Insertion Side to Both"):
+            tool(cage, picks)
+        out, _ = tool(cage, picks, {"side": "Both"})
+        self.alike(out)
+        self.assertGreater(len(out.faces), len(cage.faces))
+
     def test_ten_in_a_row(self):
         """The same ten tools, chance picks: alike after each, on four kinds of symmetry."""
         for name, cage in (
@@ -351,6 +363,20 @@ class SeveralBodies(unittest.TestCase):
         )
         for place in ((11, 10, 20), (-11, 10, 20), (11, 150, 20), (-11, 150, 20)):
             at(out, place)
+
+
+class Holes(Alike):
+    def test_a_hole_that_no_reduced_star_fills_alike(self):
+        """A round form alike six ways, open at its top: the sentence names what does work."""
+        cage = create.cylinder(20, 30, (12, 2), symmetry={"circular": 6})
+        self.assertEqual(cage.symmetry[0]["count"], 6)
+        picks = {"edges": [e for e in cage.rim() if cage.points[list(e), 2].min() > 1][:1]}
+        with self.assertRaisesRegex(fc.FormError, "Choose Fill Star or Collapse"):
+            ft.load()["FillHole"](cage, picks)
+        for mode in ("Fill Star", "Collapse"):
+            out, _ = ft.load()["FillHole"](cage, picks, {"mode": mode})
+            self.alike(out)
+            self.assertEqual((len(cage.rim()), len(out.rim())), (24, 12))
 
 
 class Commands(Alike):

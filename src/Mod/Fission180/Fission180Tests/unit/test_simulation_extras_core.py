@@ -129,5 +129,63 @@ class Checks(unittest.TestCase):
         self.assertIn("pick one", core.check("load", "linear_global", opts, [])[0])
 
 
+class SmallSums(unittest.TestCase):
+    """small_sums: many short equations that allow just the movements the long ones allow."""
+
+    def _check(self, count, blocked=(), tails=None):
+        import random
+
+        import numpy as np
+
+        rng = random.Random(count)
+        nodes = [7 * k + 3 for k in range(count)]
+        points = [(rng.uniform(0, 30), rng.uniform(0, 20), rng.uniform(0, 1)) for _n in nodes]
+        weights = [rng.uniform(0.1, 1.0) for _n in nodes]
+        moves, turns = x.average_terms(nodes, points, weights, (5.0, 60.0, 9.0))
+        rows = moves + ([] if tails else turns)
+        extra, found, used = x.small_sums(nodes, points, rows, set(blocked), 10000, tails)
+        self.assertLess(max(len(terms) for terms in found), 50)
+        firsts = [terms[0][:2] for terms in found]
+        self.assertEqual(len(set(firsts)), len(found))  # (each worked out once)
+        self.assertFalse(used & set(blocked))
+        keys = [(n, d) for n in nodes for d in (1, 2, 3)]
+        more = [(n, d) for n in sorted({n for n, _p in extra} | ({5} if tails else set()))
+                for d in (1, 2, 3)]
+        column = {key: c for c, key in enumerate(keys + more)}
+        a = np.zeros((len(found), len(column)))
+        for r, terms in enumerate(found):
+            for node, dof, coef in terms:
+                a[r, column[(node, dof)]] += coef
+        _u, sizes, vt = np.linalg.svd(a)
+        self.assertGreater(sizes.min(), 1e-6)
+        allowed = vt[len(found) :]  # (every movement the short ones allow)
+        long = np.zeros((len(rows), len(column)))
+        for r, terms in enumerate(rows):
+            for node, dof, coef in list(terms) + list(tails[r] if tails else ()):
+                long[r, column[(node, dof)]] += coef
+        long /= np.abs(long).max(axis=1, keepdims=True)
+        self.assertLess(np.abs(long @ allowed.T).max(), 1e-9)
+        # (and none too few: what is free of the mesh's own nodes)
+        self.assertEqual(len(found), len(rows) + len({(n, d) for t in found for n, d, _c in t
+                                                      if n >= 10000}))
+
+    def test_as_the_long_ones(self):
+        self._check(160)
+        self._check(900)
+
+    def test_held_corners_are_left_alone(self):
+        nodes = [7 * k + 3 for k in range(200)]
+        self._check(200, [(n, 3) for n in nodes[::3]])
+
+    def test_a_point_mass_goes_along(self):
+        self._check(300, tails=[[(5, k + 1, -1.0)] for k in range(3)])
+
+    def test_nothing_free(self):
+        nodes = list(range(1, 41))
+        points = [(n % 7, n // 7, 0.0) for n in nodes]
+        moves, _turns = x.average_terms(nodes, points, [1.0] * 40, (0, 0, 0))
+        blocked = {(n, d) for n in nodes for d in (1, 2, 3)}
+        self.assertIsNone(x.small_sums(nodes, points, moves, blocked, 100))
+
 if __name__ == "__main__":
     unittest.main()

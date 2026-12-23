@@ -267,10 +267,11 @@ def _at(container, point):
 
 
 def hollow_volume(body):
-    """How much the closed hollows of a body hold, and the box round them; (0.0, None): it has none."""
+    """How much the closed hollows of a body hold, the box round them, their surface; (0.0, None, 0.0): it has
+    none."""
     from . import mesh
 
-    volume, box = 0.0, None
+    volume, box, area = 0.0, None, 0.0
     try:
         if mesh.is_mesh(body):
             found = core.hollows(*mesh._arrays(body.Mesh))
@@ -278,6 +279,7 @@ def hollow_volume(body):
                 points, faces = found[0]
                 size = points.max(axis=0) - points.min(axis=0)
                 volume, box = core._volume(points, faces), tuple(size)
+                area = float(core._areas(points, faces).sum())
         else:
             for solid in body.Shape.Solids:
                 outer = solid.OuterShell
@@ -286,12 +288,13 @@ def hollow_volume(body):
                         import Part
 
                         volume += abs(Part.Solid(shell).Volume)
+                        area += shell.Area
                         b = shell.BoundBox
                         size = (b.XLength, b.YLength, b.ZLength)
                         box = size if box is None else tuple(max(x) for x in zip(box, size))
     except Exception:
-        return 0.0, None
-    return volume, box
+        return 0.0, None, 0.0
+    return volume, box, area
 
 
 def _skinned(obj, groups, solid):
@@ -498,8 +501,8 @@ def _size(obj, refinement=None):
         sides = (box.XLength, box.YLength, box.ZLength)
         bare = 1.0 if obj.SkinOn == BARE else 0.0
         if fills_hollow(obj):
-            volume, sides = hollow_volume(source)
-            bare, area = 1.0, None  # (the hollow's own surface is not looked up)
+            volume, sides, area = hollow_volume(source)
+            bare = 1.0
             if not volume:
                 return None
         elif obj.SkinOn == OPEN and area > 0:
@@ -508,18 +511,23 @@ def _size(obj, refinement=None):
         low, high = (first, first) if obj.Grading == EVEN else sorted((first, last))
         points, triangles = core.estimate(
             pattern_of(obj), refinement or refinement_of(obj), low, high, by_thickness(obj),
-            wall_of(obj), volume, sides, bare, fills_hollow(obj), area, blend_of(obj))
+            wall_of(obj), volume, sides, bare, fills_hollow(obj), area,
+            first if obj.Grading == INWARD else None, blend_of(obj))
         said = core.too_big(points, triangles, pattern_of(obj), bool(bare))
         if (refinement or refinement_of(obj)) == "Draft" and core.LOOK < triangles and not said:
             return core.LOOK, 1.5, ""  # (only a slice of it is made)
-        each = SECONDS_A_TRIANGLE[1 if bare else 0]
-        return triangles, 0.5 + SECONDS_A_POINT * points + each * triangles, said
+        draft = (refinement or refinement_of(obj)) == "Draft"
+        inside = points * volume / max(sides[0] * sides[1] * sides[2], 1e-9)  # (the grid's points in the body)
+        each = SECONDS_A_TRIANGLE[0 if not bare else 1 if draft else 2]
+        return triangles, 0.4 + SECONDS_A_POINT[0] * points + SECONDS_A_POINT[1] * inside + each * triangles, said
     except Exception:
         return None
 
 
-SECONDS_A_POINT = 0.5e-6  # (measured 2026-12-23: 3.7 million points and 4.7 million triangles in 10 s)
-SECONDS_A_TRIANGLE = (1.5e-6, 3e-6)  # with a skin all round, and where the faces cut the lattice off
+# Measured 2026-12-23 on 119 lattices, one at a time on one core. Right within a factor of 2: where the faces cut
+# the lattice off it is worked out one to three times, until the solidity is right and no triangle is too thin.
+SECONDS_A_POINT = (0.25e-6, 2e-6)  # of the grid, and once more for those in the body
+SECONDS_A_TRIANGLE = (0.8e-6, 3e-6, 9e-6)  # with a skin all round; cut off by the faces: a quick look, the result
 
 
 def seconds(obj):
@@ -536,6 +544,8 @@ def compute(obj):
         raise MeshError(str(exc) + (" " + FILLED if _filled_before(obj) else ""))
 
 
+STOPPED = ("Cancelled: the lattice is not worked out, and the body stays solid until it is. To do it, press OK in this "
+           "step's dialog (a double-click on it in the timeline opens it).")
 FILLED = "This body has a lattice already: to change that one, double-click its step in the timeline."
 
 
@@ -605,6 +615,9 @@ def _compute(obj):
         raise MeshError("The lattice's triangles could not all be kept: try another refinement.")
     if moved:
         result.transform(container.toMatrix())
+    facts["lumps"] = core.lumps(*body)
+    if in_hollow or skinned is None and wall > 0:  # (each in its skin, whole)
+        facts["pieces"] = facts["lumps"]
     facts["whole"] = whole + (facts["region"] if in_hollow else 0.0)  # (solid through and through)
     facts["volume"] = facts["whole"] - facts["empty"] - facts.get("bored", 0.0)
     facts["triangles"], facts["thickness"] = len(faces), thickness
@@ -643,7 +656,8 @@ def words(facts, draft=False, doc=None):
         100.0 * facts["volume"] / facts["whole"], size_words(facts, doc)
     )
     if facts["pieces"] > 1:
-        text += ", %d separate pieces" % facts["pieces"]
+        text += ", %d separate pieces%s" % (
+            facts["pieces"], " as the body is" if facts["pieces"] == facts["lumps"] else "")
     if facts["loose"]:
         text += ", %d loose crumb%s left out" % (facts["loose"], "" if facts["loose"] == 1 else "s")
     asked = facts["asked"]

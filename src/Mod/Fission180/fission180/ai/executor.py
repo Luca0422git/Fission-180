@@ -97,12 +97,32 @@ class Host:
             working = None
         return working if working is not None else bodies.find_body(doc)
 
-    def ensure_body(self, doc):
-        from .. import bodies
+    def solid_body(self, doc):
+        """The body for a sketch or a solid step. As in the window (commands.find_body) a surface body takes
+        none: an extrude became its next step, and an open form was gone without a word."""
+        from .. import components, surface
 
         body = self.find_body(doc)
+        if body is not None and surface.is_surface_body(body):
+            there = components.bodies_in(doc, components.container_of(body))
+            body = next((b for b in reversed(there) if not surface.is_surface_body(b)), None)
+            body = body or self._new_body(doc)
+            self.set_active_body(body)
+        return body
+
+    def _new_body(self, doc):
+        """An empty one, in the component of the body that was worked in last."""
+        from .. import bodies, components
+
+        last = doc.getObject(self._active.get(doc.Name) or "")
+        if last is None or not bodies.alive(last):
+            return bodies.new_body(doc)
+        return components.new_body_in(doc, components.container_of(last))
+
+    def ensure_body(self, doc):
+        body = self.find_body(doc)
         if body is None:
-            body = bodies.new_body(doc)
+            body = self._new_body(doc)
         self.set_active_body(body)
         return body
 
@@ -208,8 +228,15 @@ class Host:
     def after_change(self, doc):
         """After a change: the design has unsaved changes (the window also refreshes its
         panels: the GUI host)."""
-        if doc is not None:
-            MODIFIED.add(doc.Name)
+        if doc is None:
+            return
+        MODIFIED.add(doc.Name)
+        if not self.gui:
+            # (the window's own watch does this: a body a step used up is hidden, one that is free
+            # again, its step suppressed or undone, shows and is exported)
+            from .. import bodies
+
+            bodies.sync_consumed(doc)
 
 
 def _doc_name(label):
@@ -529,6 +556,15 @@ def _where_rebuild(why):
     return why
 
 
+def _note_used_up(doc):
+    """Without a window: which bodies are used up before a change (after_change compares; what an
+    earlier design of the same name left is no answer)."""
+    from .. import bodies
+
+    bodies.forget(doc.Name)
+    bodies.sync_consumed(doc, initial=True)
+
+
 def _run(tool, args, host, found=None, step_name=None):
     try:
         problems = catalog.validate(tool, args)
@@ -536,6 +572,9 @@ def _run(tool, args, host, found=None, step_name=None):
             return bridge_core.error_result("Not done: " + "; ".join(problems) + ".")
         entry = catalog.tool(tool)
         ok, why = catalog.availability(tool, state(host))
+        if not ok and tool == "create_drawing" and args.get("configuration"):
+            # (another configuration than the shown one, which may be all lattice)
+            ok = bool(state(host).get("design"))
         if not ok:
             return bridge_core.error_result(_where_rebuild(why))
         args, left = formulas.into_arguments(entry, args, found or {})
@@ -549,6 +588,8 @@ def _run(tool, args, host, found=None, step_name=None):
         doc = App.ActiveDocument
         from . import naming
 
+        if entry["changes_design"] and doc is not None and not host.gui:
+            _note_used_up(doc)
         if entry["changes_design"] and tool not in naming.FREE_TOOLS and naming.enforced():
             owed = naming.owed(doc)
             if owed:
@@ -720,7 +761,9 @@ class Context:
         from .ops import core
 
         doc = doc or self.need_doc()
-        body = self.host.find_body(doc) or self.host.ensure_body(doc)
+        solid = (catalog.tool(self.tool) or {}).get("category") in ("sketch", "create")
+        find = getattr(self.host, "solid_body", self.host.find_body) if solid else self.host.find_body
+        body = find(doc) or self.host.ensure_body(doc)
         builder = _BUILDERS.get(doc.Name)
         if builder is None or builder.doc is not doc or not _alive(builder.body):
             builder = _BUILDERS[doc.Name] = core.Builder.attach(doc, body)
@@ -913,6 +956,12 @@ class Context:
                 said += change_notes.pattern_words(made) + where_words.words(self.tool, made)
                 if self.tool == "create_sketch":
                     said += where_words.size_words(made, said)
+            if made is not None and _alive(made):  # (what the timeline shows in yellow at the new step)
+                yellow = str(getattr(made, "Fission180Warning", "") or "").strip()
+                if yellow and yellow.rstrip(".").lower() not in said.lower():
+                    said += " Look at it: %s." % yellow.rstrip(".")
+            if self.tool == "set_parameter":
+                said += change_notes.own_value_words(doc, {s.get("name") for s in steps})
             said += _look(doc, through, places, pieces)
         except Exception as exc:  # (the step is made: never "Not done" for want of a sentence)
             warn("AI tool %s: the notes of its answer: %s" % (self.tool, exc))
@@ -955,6 +1004,7 @@ class Context:
                     progress.step("building %s" % step.get("op", "a step"), n, len(steps))
                 builder.run(step)
             self._follow_formulas(doc, builder, steps, step_id, names_before)
+            self._link_to_rules(builder, steps)
             if self.args.get("keep_through"):
                 self._open_again(doc, through)
             self._name_step(builder.objects.get(step_id))
@@ -1030,6 +1080,20 @@ class Context:
             warn("AI %s: a value was not tied to its parameter: %s" % (self.tool, exc))
         self.untied = left
 
+    def _link_to_rules(self, builder, steps):
+        """What a dialog does at OK: a wall as thick as the body's plastic rule says follows the
+        rule (a configuration's other rule changed nothing in a part an AI had shelled,
+        2026-12-23), and one given another thickness no longer does."""
+        from .. import plastic
+
+        for step in steps:
+            for key in ("id", "target"):
+                name = step.get(key)
+                made = builder.objects.get(name) if isinstance(name, str) else None
+                tool = plastic.tool_of(made) if made is not None else None
+                if tool is not None:
+                    plastic.remember_links(made, tool)
+
     def _name_step(self, made):
         """The step called what the call's "name" says (in the call's own Undo step): the
         timeline shows it, and the next calls can use it for its id."""
@@ -1060,7 +1124,7 @@ class Context:
         tl = _timeline(doc)  # (one read for both questions; this is before the commit and the
         if not _marker_at_end(doc, tl):  # recompute after it, so not shared with build's)
             return False
-        if broke_text(doc, before, tl):
+        if breaks(doc, before, tl):
             return False
         return _volumes(shape_signature(doc)) == _volumes(shapes_before)
 
@@ -1080,7 +1144,7 @@ class Context:
             for step in [_prepared(doc, builder, s) for s in steps]:
                 builder.run(step)
             ok = (
-                not broke_text(doc, before)
+                not breaks(doc, before)
                 and not self._changed_nothing(doc, before, shapes_before)
                 and _solids_valid(doc, shapes_before)
             )
@@ -1474,6 +1538,9 @@ def resolve(doc, ident, what="step, body or component"):
     found = [o for o in doc.Objects if o.Label == ident]
     if len(found) > 1:  # (Tessellate and Volumetric Lattice give their mesh body the name of the solid)
         found = [o for o in found if not _gone(o)] or found
+        from .. import mesh_copies  # (a mesh body in linked copies: the original is meant, they follow it)
+
+        found = [o for o in found if not mesh_copies.is_copy(o)] or found
     if len(found) == 1:
         return _in_design(found[0])
     # A body by its name with its component, "Body1 (Bracket)": bodies are numbered per
@@ -1710,7 +1777,7 @@ def _meshes_only(doc, own):
                 unit,
             )
             if body.Mesh.CountFacets < 3e6:  # (a bigger one takes too long for every answer)
-                text += ", %.6g %s3" % (abs(body.Mesh.Volume) / per**3, unit)
+                text += ", %.6g %s3" % (mesh.volume(body.Mesh) / per**3, unit)
             parts.append(text)
     except Exception:
         return ""
@@ -1811,14 +1878,17 @@ def shape_signature(doc):
 
 def corners(doc):
     """Per body its corner points: a round part turned about its axis (a lid screwed on by half
-    a turn) keeps its volume and its box, and has moved all the same."""
+    a turn) keeps its volume and its box, and has moved all the same. As they stand in the
+    design: a moved component's bodies keep their own coordinates."""
     from .. import bodies
 
     try:
-        return {
-            body.Name: {tuple(round(c, 4) for c in v.Point) for v in body.Shape.Vertexes}
-            for body in bodies.solid_bodies(doc)
-        }
+        out = {}
+        for body in bodies.solid_bodies(doc):
+            points, place = [v.Point for v in body.Shape.Vertexes], _place_of(body)
+            points = points if place is None else [place.multVec(p) for p in points]
+            out[body.Name] = {tuple(round(c, 4) for c in p) for p in points}
+        return out
     except Exception:
         return None
 
@@ -1831,14 +1901,25 @@ def _broken(doc, tl=None):
             tl = timeline_ops.timeline(doc)
         # (and a joint that lost its face: a new size left the part where it was, and only
         # check_design said so)
-        return {
-            i.name: i.message
-            for i in tl.items
-            if i.status == "error"
-            or (i.status == "warning" and (_lost_joint(doc, i.name) or _mesh_failed(doc, i.name)))
-        }
+        found = _Broken(
+            {
+                i.name: i.message
+                for i in tl.items
+                if i.status == "error"
+                or (i.status == "warning" and (_lost_joint(doc, i.name) or _mesh_failed(doc, i.name)))
+            }
+        )
+        found.steps = {i.name for i in tl.items}
+        found.warned = {i.name: i.message for i in tl.items if i.status == "warning" and i.name not in found}
+        return found
     except Exception:
         return {}
+
+
+class _Broken(dict):
+    """{step: why it fails}, with every step there is and what the others warn of."""
+
+    steps, warned = (), {}
 
 
 def _lost_joint(doc, name):
@@ -1857,18 +1938,31 @@ def _mesh_failed(doc, name):
     return mesh.is_step(obj) and bool(mesh.problem(obj))
 
 
+def breaks(doc, before, tl=None):
+    """Whether a step fails that did not before."""
+    return any(k not in (before or {}) for k in _broken(doc, tl))
+
+
 def broke_text(doc, before, tl=None, words="These steps now fail"):
     """ " These steps now fail: ..." for steps that broke with this change. tl: the timeline
     just read (the design unchanged since)."""
     now = _broken(doc, tl)
     new = {k: v for k, v in now.items() if k not in (before or {})}
+    warned = ""
+    if isinstance(now, _Broken) and isinstance(before, _Broken):
+        # (a step made by this very call says so itself; one from before that cuts nothing any more, or
+        # whose snap hooks find no wall now, was silent until check_design)
+        fresh = ["%s (%s)" % (getattr(doc.getObject(k), "Label", k), v) for k, v in now.warned.items()
+                 if k in before.steps and before.warned.get(k) != v]  # fmt: skip
+        if fresh:
+            warned = " Look at: %s." % "; ".join(w.rstrip(".") for w in fresh)
     if not new:
-        return ""
+        return warned
     names = []
     for name, why in new.items():
         obj = doc.getObject(name)
         names.append("%s (%s)" % (obj.Label if obj is not None else name, why))
-    return " %s: %s." % (words, "; ".join(names))
+    return " %s: %s.%s" % (words, "; ".join(names), warned)
 
 
 # -- JSON helpers -----------------------------------------------------------------------------

@@ -832,6 +832,16 @@ def _hole(args, _notes):
     return out
 
 
+def _shell(args, _notes):
+    """shell {"body": "Box"}: that body's shell ("body" alone means closed all round)."""
+    name = args.get("body")
+    if not isinstance(name, str) or _plain(name) in ("true", "false", "yes", "no") or "bodies" in args:
+        return args
+    out = {k: v for k, v in args.items() if k not in ("body", "faces")}
+    out["bodies"] = [dict({"body": name}, **({"faces": args["faces"]} if "faces" in args else {}))]
+    return out
+
+
 def _set_parameter(args, _notes):
     if "value" in args and "expression" in args and args["value"] in (None, "", 0):
         return dict({k: v for k, v in args.items() if k != "expression"}, value=args["expression"])
@@ -1047,6 +1057,7 @@ BEFORE = {
     "as_built_joint": _joint,
     "edit_step": _edit_step,
     "hole": _hole,
+    "shell": _shell,
     "primitive": _primitive,
     "set_parameter": _set_parameter,
     "extrude": _extrude,

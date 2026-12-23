@@ -597,6 +597,9 @@ def remove_user(doc, name):
             "'%s' is used by: %s. Change those first." % (name, ", ".join(users))
         )
     _forget(doc, name)
+    from . import configurations
+
+    configurations.forget_deleted(doc)  # (its column of the configuration table)
 
 
 def rename_user(doc, name, new):
@@ -2264,6 +2267,10 @@ def _props_of(obj):
     kind = getattr(obj, "Fission180Type", "")
     if "JointType" in obj.PropertiesList:
         return _joint_props(obj)
+    if kind == "Code":  # (the values its program asks for, by the program's names for them)
+        from . import code_step
+
+        return code_step.sizes(obj)
     if known is None:
         known = FISSION180_PROPS.get(kind)
     if known is not None:
@@ -2693,9 +2700,12 @@ def broken_problems(doc, signs=None, typed=None, empty=None):
     at 0 (a length is never negative to it), for the formulas that use it. `empty`
     (change_checked): what tells whether a solid step is empty, given the step and its shape
     (by default its volume)."""
+    from . import made_bodies
+
     out = {}
+    away = made_bodies.empty_steps(doc)
     for obj in doc.Objects:
-        if obj.TypeId in SKIP_TYPES:
+        if obj.TypeId in SKIP_TYPES or obj.Name in away:
             continue
         try:
             found = _problems(obj, signs, typed, empty)

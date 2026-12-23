@@ -518,7 +518,7 @@ DRAWING [in=tab:drawing]
     Rename Sheet
     Delete Sheet
 
-# SIMULATION workspace, Static Stress study (beta 3; docs/fission180/dev/research/fusion-simulation.md
+# SIMULATION workspace, linear studies (beta 3; docs/fission180/dev/research/fusion-simulation.md
 # 3.1, 5.13, 9.2 and 9.3). INSPECT and SELECT are as in DESIGN (listed once, under SOLID); the
 # RESULTS tab's MANAGE repeats SETUP's.
 SIMULATION SETUP [in=tab:sim_setup]
@@ -536,6 +536,7 @@ SIMULATION SETUP [in=tab:sim_setup]
     Rigid Body Connector
   LOADS
     Structural Loads
+    Thermal Loads
     Linear Global Load
     Angular Global Load
     Toggle Gravity On/Off

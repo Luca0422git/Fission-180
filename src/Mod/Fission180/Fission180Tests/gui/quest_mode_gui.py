@@ -1656,8 +1656,8 @@ def n_menu_main():
     quick = [label for action, label, _c in entries if action[0] in ("quick", "file_menu", "recent_page")]
     h.check("N the ≡ menu's quick-access row has Recent where Home was", quick == list(core.QUICK), quick)
     workspaces = [action[1] for action, _l, _c in entries if action[0] == "workspace"]
-    h.check("N ... no Simulation or Manufacture workspace (Design, Animation and View stay)",
-            workspaces == ["design", "animation", "view"], workspaces)
+    h.check("N ... no Simulation or Manufacture workspace (Design, Render, Animation and View stay)",
+            workspaces == ["design", "render", "animation", "view"], workspaces)
     tabs = [action[1] for action, _l, _c in entries if action[0] == "tab"]
     h.check("N ... no drawing, simulation or manufacture toolbar tab", bool(tabs)
             and not any(core.left_out_tab(t) for t in tabs), tabs)

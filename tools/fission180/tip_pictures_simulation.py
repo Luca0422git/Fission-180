@@ -56,13 +56,13 @@ def hole_face(body):
     return faces(body, lambda f: f.Surface.__class__.__name__ == "Cylinder")
 
 
-def bracket(constraint=True, load=True, extra=None):
+def bracket(constraint=True, load=True, extra=None, kind="static_stress"):
     """A new design with the bracket and a study (the design's own first body is empty)."""
     from fission180 import simulation as sim
 
     tp.new_design("Bracket")
     body = body_of_shape(bracket_shape(), "Bracket")
-    study = sim.create_study(tp.doc())
+    study = sim.create_study(tp.doc(), kind)
     if constraint:
         sim.add_item(study, "constraint", "fixed", [(body, n) for n in wall_face(body)])
     if load:
@@ -222,8 +222,9 @@ def view_picture(body, margin=0.1):
     return image.crop(crop).resize(tp.SIZE, Image.LANCZOS)
 
 
-def solved(extra=None):
-    body, study = bracket(extra=extra)
+def solved(extra=None, kind="static_stress"):
+    static = kind == "static_stress"
+    body, study = bracket(constraint=static, load=static, extra=extra, kind=kind)
     enter()
     solve(study)
     session = results(study)
@@ -290,6 +291,27 @@ def constraints():
 @tp.picture("sim_loads.png")
 def loads():
     body, study = bracket(constraint=False)
+    enter()
+    try:
+        return glyph_picture(body, end_face(body))
+    finally:
+        leave()
+
+
+@tp.picture("sim_thermal_loads.png")
+def thermal_loads():
+    """Heat into the plate's end, air over the plate that takes it away."""
+
+    def heat(study, body):
+        from fission180 import simulation as sim
+
+        for kind, names, opts in (
+            ("heat_source", end_face(body), {"magnitude": 25.0}),
+            ("convection", _top(body), {"film": 25.0, "ambient": 20.0}),
+        ):
+            sim.add_item(study, "load", kind, [(body, n) for n in names], opts)
+
+    body, study = bracket(constraint=False, load=False, extra=heat, kind="thermal")
     enter()
     try:
         return glyph_picture(body, end_face(body))
@@ -873,6 +895,60 @@ def point_probes():
         tp.settle()
         shot = tp.render()
         return tp.with_dialog(shot, ws.trim_panel(tp.grab(widget)), width=165)
+    finally:
+        leave()
+
+
+@tp.picture("simr_heat_curve.png")
+def heat_curve():
+    """Two points of a plate that warms up from its end, drawn over the time."""
+    import FreeCAD as App
+
+    from fission180 import simulation as sim
+    from fission180 import simulation_time_ui
+
+    def heat(study, body):
+        for name in end_face(body):
+            sim.add_item(study, "load", "applied_temperature", [(body, name)], {"temperature": 90.0})
+        sim.set_settings(study, {"over_time": True, "duration": 300.0, "moments": 15})
+
+    body, study, session = solved(kind="thermal", extra=heat)
+    try:
+        panel = simulation_time_ui.open_curve(session)
+        widget = tp.wait_for_panel()
+        for at in ((70, 10, 3), (20, 10, 3)):
+            session.add_point(App.Vector(*at))
+        panel.refresh()
+        tp.settle()
+        shot = tp.render()
+        return tp.with_dialog(shot, ws.trim_panel(tp.grab(widget)), width=150)
+    finally:
+        leave()
+
+
+@tp.picture("simr_shake_curve.png")
+def shake_curve():
+    """The end of the bracket's plate, how far it swings over the frequency."""
+    import FreeCAD as App
+
+    from fission180 import simulation as sim
+    from fission180 import simulation_shake_ui
+
+    def swing(study, body):
+        sim.add_item(study, "constraint", "fixed", [(body, n) for n in wall_face(body)])
+        push = {"direction": "vector", "vector": [0, 0, -1], "magnitude": 20.0}
+        sim.add_item(study, "load", "force", [(body, n) for n in end_face(body)], push)
+        sim.set_settings(study, {"shake": True, "shake_hz": 200.0, "modes": 4})
+
+    body, study, session = solved(kind="modal", extra=swing)
+    try:
+        panel = simulation_shake_ui.open_curve(session)
+        widget = tp.wait_for_panel()
+        session.add_point(App.Vector(75, 10, 3))
+        panel.refresh()
+        tp.settle()
+        shot = tp.render()
+        return tp.with_dialog(shot, ws.trim_panel(tp.grab(widget)), width=150)
     finally:
         leave()
 

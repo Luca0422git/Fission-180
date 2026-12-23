@@ -11,7 +11,10 @@ FISSION180_DOCS_RECORD the runner checks that every answer is still what the pag
 "{tmp}" in a path is a fresh temporary folder (shown as /home/me/fission180 on the pages).
 An example with "gui": True needs the Fission 180 window and is recorded by the GUI scenario
 ai_docs_gui; one with "volatile": True answers about the documentation itself, so only its
-first line (numbers masked) is compared. Plain Python data.
+first line (numbers masked) is compared; one with "view_sized": True shows a picture as big as the
+3D view happens to be: only that there is one is compared; one with "program" needs a program that is not in every
+Fission 180 (render_picture's renderer) and is skipped, in words, where it is missing. Plain
+Python data.
 """
 
 TOP = {"normal": [0, 0, 1], "at": {"axis": "z", "value": "max"}, "count": 1}
@@ -91,6 +94,36 @@ SIM_READY = SIM_HELD + [
     )
 ]
 SIM_SOLVED = SIM_READY + [call("solve_study")]
+# ... and the plate as a Thermal study (hot at one end, air over its top) and a Modal one
+SIM_WARM = PLATE + [
+    call("create_study", type="thermal"),
+    call(
+        "add_load",
+        kind="applied_temperature",
+        on=[{"face": {"normal": [-1, 0, 0], "count": 1}}],
+        options={"temperature": 80},
+    ),
+]
+SIM_WARM_SOLVED = SIM_WARM + [
+    call(
+        "add_load",
+        kind="convection",
+        on=[{"face": {"normal": [0, 0, 1], "count": 1}}],
+        options={"film": 25, "ambient": 20},
+    ),
+    call("solve_study"),
+]
+# ... and that study over 10 minutes from 20 °C on
+SIM_SOON_SOLVED = SIM_WARM_SOLVED + [
+    call("study_settings", heat_over_time={"duration": 600, "moments": 6}),
+    call("solve_study"),
+]
+SIM_HUM_SOLVED = PLATE + [
+    call("create_study", type="modal"),
+    call("add_constraint", kind="fixed", on=[{"face": {"normal": [-1, 0, 0], "count": 1}}]),
+    call("study_settings", modes=3),
+    call("solve_study"),
+]
 
 # --- SHEET METAL, PLASTIC, SURFACE > MODIFY: the parts of their golden models -------------------
 TOP_Z_MIN = {"type": "plane", "normal": [0, 0, 1], "at": {"axis": "z", "value": "min"}, "count": 1}
@@ -272,6 +305,19 @@ SETUPS = {
         ),
         call("edit_configurations", action="add", name="Thick"),
     ],
+    "table_damaged": [call("open_design", path="{tmp}/plates.FCStd")],
+    "table_in_a_file": PLATE
+    + [
+        call("edit_configurations", action="create"),
+        call(
+            "edit_configurations",
+            action="add_columns",
+            columns=[{"kind": "size", "target": "Extrude1", "size": "Distance"}],
+        ),
+        call("edit_configurations", action="add", name="Thick", values={"d1": 15}),
+        call("export_configuration_table", path="{tmp}/plates.csv"),
+        call("edit_configurations", action="set", configuration="Thick", values={"d1": 20}),
+    ],
     "parameter": PLATE + [call("set_parameter", name="gap", value=2, unit="mm")],
     "surface_line": EMPTY
     + [call("create_curve_sketch", plane="XY", curves=[{"line": [0, 0, 30, 0]}])],
@@ -284,6 +330,10 @@ SETUPS = {
     "grouped": PLATE_HOLE + [call("fillet", edges=TOP4, radius=2)],
     # --- sim-core (beta 3)
     "sim_study": SIM_STUDY,
+    "sim_warm": SIM_WARM,
+    "sim_warm_solved": SIM_WARM_SOLVED,
+    "sim_soon_solved": SIM_SOON_SOLVED,
+    "sim_hum_solved": SIM_HUM_SOLVED,
     "sim_held": SIM_HELD,
     "sim_ready": SIM_READY,
     "sim_solved": SIM_SOLVED,
@@ -1220,6 +1270,12 @@ EXAMPLES = [
     # --- sim-core (beta 3): Static Stress simulation --------------------------------------------
     {"tool": "create_study", "setup": "plate", "args": {}, "note": "a study of the plate"},
     {
+        "tool": "create_study",
+        "setup": "plate",
+        "args": {"type": "modal", "label": "Hum"},
+        "note": "at which frequencies the plate vibrates",
+    },
+    {
         "tool": "add_constraint",
         "setup": "sim_study",
         "args": {"kind": "fixed", "on": [{"face": {"normal": [-1, 0, 0], "count": 1}}]},
@@ -1238,6 +1294,16 @@ EXAMPLES = [
         "note": "2 kN down on its right end",
     },
     {
+        "tool": "add_load",
+        "setup": "sim_warm",
+        "args": {
+            "kind": "convection",
+            "on": [{"face": {"normal": [0, 0, 1], "count": 1}}],
+            "options": {"film": 25, "ambient": 20},
+        },
+        "note": "room air over the top of a plate that is hot at one end (a Thermal study)",
+    },
+    {
         "tool": "local_mesh_control",
         "setup": "sim_held",
         "args": {"on": [{"face": {"normal": [-1, 0, 0], "count": 1}}], "size": 2},
@@ -1248,6 +1314,12 @@ EXAMPLES = [
         "setup": "sim_study",
         "args": {"body": "Extrude1", "material": "aluminium"},
         "note": "the study in aluminium (the design stays steel)",
+    },
+    {
+        "tool": "set_study_material",
+        "setup": "sim_study",
+        "args": {"body": "Extrude1", "material": "petg", "printed": {"infill": 30, "walls": 4}},
+        "note": "printed in PETG with 30 % infill and 4 walls: an estimate",
     },
     {
         "tool": "study_settings",
@@ -1268,6 +1340,24 @@ EXAMPLES = [
         "setup": "sim_solved",
         "args": {"results": ["safety", "von_mises", "displacement"], "target": 2},
         "note": "three results and the verdict",
+    },
+    {
+        "tool": "study_results",
+        "setup": "sim_hum_solved",
+        "args": {"results": ["mode"]},
+        "note": "the modes of a Modal Frequencies study",
+    },
+    {
+        "tool": "study_results",
+        "setup": "sim_warm_solved",
+        "args": {"results": ["temperature"]},
+        "note": "the temperatures of a Thermal study, and where the heat goes",
+    },
+    {
+        "tool": "study_results",
+        "setup": "sim_soon_solved",
+        "args": {"results": ["temperature"], "reaches": 60},
+        "note": "a Thermal study solved with heat over time: when it gets to 60 °C",
     },
     {
         "tool": "delete_study",
@@ -1794,10 +1884,47 @@ EXAMPLES += [
         "note": "the design becomes a configuration",
     },
     {
+        "tool": "edit_theme_tables",
+        "setup": "configured",
+        "args": {"action": "make", "columns": ["c2"], "name": "Thickness"},
+        "note": "the column moves into a theme table; every configuration keeps its value",
+    },
+    {
         "tool": "export_configurations",
         "setup": "configured",
         "args": {"folder": "{tmp}/plates"},
         "note": "a STEP file of each configuration",
+    },
+    {
+        "tool": "add_configuration_series",
+        "setup": "configured",
+        "args": {"series": [{"column": "d1", "from": 12, "to": 20, "step": 4}], "name": "Plate {d1}"},
+        "note": "three more thicknesses, 4 mm apart",
+    },
+    {
+        "tool": "check_configurations",
+        "setup": "configured",
+        "args": {},
+        "note": "each one built aside and measured",
+    },
+    {
+        "tool": "export_configuration_table",
+        "setup": "configured",
+        "args": {"path": "{tmp}/plates.xlsx"},
+        "note": "the table as a spreadsheet",
+    },
+    {
+        "tool": "import_configuration_table",
+        "setup": "table_in_a_file",
+        "args": {"path": "{tmp}/plates.csv", "preview": True},
+        "note": "what a file would change; nothing is done yet",
+    },
+    {
+        "tool": "repair_configuration_table",
+        "setup": "table_damaged",
+        "files": {"plates.FCStd": "configurations_damaged.FCStd"},
+        "args": {"preview": True},
+        "note": "a design whose table lost a value and its end: what can be kept",
     },
 ]
 
@@ -2309,6 +2436,19 @@ EXAMPLES += [
         "note": "a gyroid fills 30 % of the plate's inside, under a skin of 1 mm",
     },
     {
+        "tool": "code_part",
+        "setup": "empty",
+        "args": {
+            "code": 'w = param("width", 60, "mm")\nn = param("holes", 4, min=1, max=20)\n'
+            "part = rectangle(w, 40, round=5).extrude(6)\n"
+            "part -= cylinder(4, 6).move(x=-w / 2 + 6).repeat(n, x=(w - 12) / max(n - 1, 1))\n"
+            'make(part.fillet(1, "top"))',
+            "values": {"width": 80},
+            "name": "Hole strip",
+        },
+        "note": "a rounded strip with a row of holes, its width changed from 60 to 80",
+    },
+    {
         "tool": "mesh_section_sketch",
         "setup": "mesh_plate",
         "args": {"plane": "XY", "distance": 5},
@@ -2319,5 +2459,49 @@ EXAMPLES += [
         "setup": "mesh_plate_section",
         "args": {},
         "note": "four lines and a circle on that section, ready to extrude",
+    },
+    {
+        "tool": "scene_settings",
+        "setup": "plate_boss",
+        "args": {"environment": "day", "rotation": 40, "camera": "perspective", "focal_length": 85},
+        "note": "sunlight, turned 40 degrees, seen through a long lens",
+    },
+    {
+        "tool": "render_lamp",
+        "setup": "plate_boss",
+        "args": {"action": "add", "kind": "spot", "azimuth": 60, "elevation": 35, "angle": 30, "brightness": 150},
+        "note": "a spot from the right, half as bright again as white paper needs",
+    },
+    {
+        "tool": "render_turntable",
+        "setup": "plate_boss",
+        "program": "renderer",
+        "volatile": True,  # (it says how long it takes)
+        "args": {"only_time": True, "view": "iso", "width": 320, "height": 240, "quality": "draft"},
+        "note": "how long 36 small pictures of the plate turning would take: asked before making them",
+    },
+    {
+        "tool": "canvas_render",
+        "setup": "plate_boss",
+        "program": "renderer",
+        "volatile": True,  # (it says how long it took)
+        "view_sized": True,
+        "args": {"action": "start", "light_paths": 4},
+        "note": "a first look at the picture in the 3D view (needs the Fission 180 window)",
+        "gui": True,
+    },
+    {
+        "tool": "render_picture",
+        "setup": "plate_boss",
+        "program": "renderer",
+        "volatile": True,  # (it says how long it took)
+        "args": {
+            "path": "{tmp}/plate.png",
+            "view": "iso",
+            "width": 640,
+            "height": 480,
+            "quality": "draft",
+        },
+        "note": "a first look at the plate, from the front right and above",
     },
 ]

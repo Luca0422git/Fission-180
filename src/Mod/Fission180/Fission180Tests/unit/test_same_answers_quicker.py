@@ -489,8 +489,11 @@ class EmptyStepsLater(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        with with_fake_freecad(fake_freecad()):
-            cls.parameters = importlib.import_module("fission180.parameters")
+        # (for the whole class: broken_problems loads made_bodies, which needs FreeCAD, when it is called)
+        fake = with_fake_freecad(fake_freecad())
+        fake.__enter__()
+        cls.addClassCleanup(fake.__exit__, None, None, None)
+        cls.parameters = importlib.import_module("fission180.parameters")
 
     def _fresh(self, before, after):
         return sorted(

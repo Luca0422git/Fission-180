@@ -128,7 +128,7 @@ class LeftOutTest(unittest.TestCase):
     def test_workspaces(self):
         self.assertTrue(core.left_out_workspace("simulation"))
         self.assertTrue(core.left_out_workspace("manufacture"))
-        for workspace in ("design", "animation", "view"):
+        for workspace in ("design", "render", "animation", "view"):
             self.assertFalse(core.left_out_workspace(workspace))
 
     def test_browser_menus_lose_create_drawing(self):
@@ -162,6 +162,13 @@ class PhoneTest(unittest.TestCase):
             self.assertTrue(self.phone.left_out_workspace(workspace), workspace)
         for workspace in ("design", "animation", "view", "drawing"):
             self.assertFalse(self.phone.left_out_workspace(workspace), workspace)
+
+    def test_the_command_that_enters_a_left_out_workspace_goes_with_it(self):
+        # (the search finds a command that is in no tab too: "vibration" offered it on a phone, 2026-12-23)
+        for device in (self.phone, core.QUEST):
+            self.assertTrue(device.left_out_command("Fission180_SimulationWorkspace"))
+        for name in ("Fission180_RenderWorkspace", "Fission180_DesignWorkspace"):
+            self.assertFalse(self.phone.left_out_command(name), name)
 
     def test_tabs(self):
         ids = [t["id"] for t in cfg.TABS]
@@ -241,7 +248,8 @@ class QuestUnchangedTest(unittest.TestCase):
         self.assertEqual(quest.ON_THE_PC, core.ON_THE_PC)
         self.assertEqual(quest.workspaces, core.LEFT_OUT_WORKSPACES)
         self.assertEqual(quest.tabs, core.LEFT_OUT_TABS)
-        self.assertEqual(quest.command_names(), core.LEFT_OUT_COMMANDS)
+        enter = {"Fission180_SimulationWorkspace", "Fission180_ManufactureWorkspace"}  # (go with their workspaces)
+        self.assertEqual(quest.command_names(), core.LEFT_OUT_COMMANDS | enter)
         self.assertEqual(quest.export_types_left_out, core.LEFT_OUT_EXPORT_TYPES)
         self.assertEqual(quest.browser, core.LEFT_OUT_BROWSER)
         self.assertEqual(core.ON_THE_PC, "Drawings, Simulation and Manufacture are on the PC")

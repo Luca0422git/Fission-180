@@ -339,6 +339,10 @@ def get_step(ctx, args):
         info["note"] = "drive_joint moves it." + (" " + way if way else "")
     elif kind == "sketch":
         info["note"] = "A sketch: read it with get_sketch."
+    elif getattr(obj, "Fission180Type", "") == "Code":
+        from .code_actions import told
+
+        info.update(told(obj))
     elif flatpattern.is_flat_pattern(obj):
         from .sheetmetal_actions import flat_definition
 
@@ -579,6 +583,9 @@ def _checked_changes(obj, kind, changes):
         return changes
     if kind == "hole":
         keys = list(keys) + ["fastener_head"]  # (the hole tool's: sizes the head's pocket)
+        if "through_all" in changes:  # (the hole tool's word for it)
+            changes = dict(changes)
+            changes.setdefault("extent", "all" if changes.pop("through_all") else "distance")
     known = {_norm(k): k for k in keys}
     out = {}
     unknown = []
@@ -743,6 +750,30 @@ def _redefine_sketch_plane(ctx, sketch, plane, offset=0.0):
 MOVES_IT = " (edit_step offset moves it)"
 
 
+def _by_its_tool(ctx, obj, changes):
+    """A Code step's values and a lattice's sizes set by edit_step: done by the tool that made the
+    step, when that takes them as they are given (else None: the refusal names the tool)."""
+    from ... import code_step, mesh
+    from .. import catalog
+
+    if code_step.is_code(obj):
+        from .code_actions import code_part
+
+        own = ("code", "operation", "body", "name", "values")
+        given = {k: v for k, v in changes.items() if k in own}
+        values = dict(given.pop("values", None) or {}, **{k: v for k, v in changes.items() if k not in own})
+        return code_part(ctx, dict(given, step=obj.Name, **({"values": values} if values else {})))
+    if mesh.kind(obj) == "Lattice":
+        from .lattice_actions import lattice
+
+        given = {str(k).strip().lower().replace(" ", "_"): v for k, v in changes.items()}
+        given = {"skin" if k == "skin_thickness" else k: v for k, v in given.items()}
+        given["lattice"] = obj.Name
+        if not catalog.validate("lattice", given):
+            return lattice(ctx, given)
+    return None
+
+
 @action("edit_step")
 def edit_step(ctx, args):
     from ... import flatpattern, joints
@@ -760,6 +791,10 @@ def edit_step(ctx, args):
         return edit_joint(ctx, obj, changes)
     if flatpattern.is_flat_pattern(obj) and not others:
         return edit_flat(ctx, obj, changes)
+    if changes and not others:
+        done = _by_its_tool(ctx, obj, changes)
+        if done is not None:
+            return done
     if step_kind(obj) == "sketch" and changes and set(changes) <= {"plane", "offset"}:
         plane = changes.get("plane") or where_words.own_plane(obj)
         if plane:
@@ -816,6 +851,10 @@ def _edit_plan(ctx, args, obj):
             raise UserError(
                 "The lattice tool changes this step: lattice with lattice: %r and the new values "
                 "(set_model_parameter ties one of its numbers to a formula)." % obj.Name)
+        from ... import code_step
+
+        if code_step.is_code(obj):
+            raise UserError("The code_part tool changes this step: code_part with step: %r and values or code." % obj.Name)
         raise UserError("Fission 180 cannot edit a %s step here." % obj.TypeId.split("::")[-1])
     if kind == "sketch":
         raise UserError(
@@ -1033,7 +1072,7 @@ def _largest_edit(ctx, doc, kind, changes, work, per_try=0.0):
         doc.openTransaction("AI: trying a value")
         try:
             work(new)
-            return not executor.broke_text(doc, before)
+            return not executor.breaks(doc, before)
         except Exception:
             return False
         finally:

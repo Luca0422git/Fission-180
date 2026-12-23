@@ -8,11 +8,13 @@ hidden copy of the design: the design itself does not change and stays on its co
 """
 
 import os
+import time
 
 from . import configurations as conf
 from . import configurations_core as core
 from . import export, log
 
+TELL_EVERY = 2.0  # seconds: opening the hidden copy again takes a part of one
 FORMATS = [label for label, _ending, _kind in export.FORMATS]
 
 
@@ -43,7 +45,7 @@ def export_configurations(
 ):
     """Write each configuration of `row_ids` to `folder`. Returns {"files": [path],
     "failed": [(name, reason)]}: one that cannot be made does not stop the others.
-    `progress(done, count, name)` may return False to stop."""
+    `progress(done, count, name)`, asked every TELL_EVERY seconds, may return False to stop."""
     if not row_ids:
         raise conf.Error("Tick at least one configuration to export.")
     if not folder:
@@ -54,19 +56,34 @@ def export_configurations(
     except OSError as exc:
         raise conf.Error("The folder %s cannot be used: %s" % (folder, exc.strerror or exc))
     files, failed = [], []
-    with conf.Variants(doc=doc) as variants:
+    variants, told = None, None
+    try:
         for i, (row_id, name, path) in enumerate(todo):
-            if progress is not None and progress(i, len(todo), name) is False:
-                break
+            if progress is not None and (told is None or time.monotonic() - told > TELL_EVERY):
+                # (the window draws and takes clicks now: without the hidden copy, which came up
+                # as a tab of its own and in the timeline)
+                variants = _closed(variants)
+                if progress(i, len(todo), name) is False:
+                    break
+                told = time.monotonic()
             try:
-                broken = variants.use(row_id)
-                if broken:
-                    raise conf.Error(broken)
+                if variants is None:
+                    variants = conf.Variants(doc=doc)
+                    variants.__enter__()
+                variants.use(row_id)
                 files += _write(variants.doc, path, fmt, level, surface, normal, unit)
             except Exception as exc:
                 failed.append((name, str(exc) or exc.__class__.__name__))
+    finally:
+        _closed(variants)
     log("configurations: %d exported to %s, %d not" % (len(files), folder, len(failed)))
     return {"files": files, "failed": failed}
+
+
+def _closed(variants):
+    if variants is not None:
+        variants.__exit__(None, None, None)
+    return None
 
 
 def _write(doc, path, fmt, level, surface, normal, unit):

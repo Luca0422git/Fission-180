@@ -215,6 +215,89 @@ COPY_VALUES = (
         1e6,
     ),
 )
+# Thermal conductivity (W/m·K) and thermal expansion (µm/m·K) at room temperature where the
+# card has none, or has one that is not the material's: an own row takes its card from another
+# material (Lead's is Copper's: 398 W/m·K). Typical values of public tables: EN 10088-1 (stainless
+# 1.4301; FreeCAD's card says 11, a value of steels without nickel), EN 1561 (grey cast iron, 20 to
+# 200 °C; the card's 10 is the one below 20 °C), EN 572-1 (glass), ISO 10456 (concrete; wood across
+# the grain by its density; rubbers and plastics), engineering handbooks (the metals; Magnesium as
+# the alloy AZ31, whose strength this library's Magnesium has). None: no one value fits (wood grows
+# differently along and across the grain, a carbon fibre part conducts differently in and across
+# its layers), or none was found worth stating.
+THERMAL = {
+    "stainless": (15.0, 16.0),
+    "cast_iron": (50.0, 11.7),
+    "glass": (1.0, 9.0),
+    "concrete": (2.0, 10.0),
+    "wood": (0.13, None),
+    "brass": (120.0, 20.5),
+    "bronze": (67.0, 18.5),
+    "gold": (318.0, 14.2),
+    "silver": (429.0, 18.9),
+    "zinc": (116.0, 30.2),
+    "lead": (35.0, 28.9),
+    "magnesium": (96.0, 26.0),
+    "nickel": (91.0, 13.4),
+    "tungsten": (174.0, 4.5),
+    "aluminium_anodized_clear": (167.0, 23.6),
+    "aluminium_anodized_black": (167.0, 23.6),
+    "aluminium_anodized_red": (167.0, 23.6),
+    "aluminium_anodized_blue": (167.0, 23.6),
+    "aluminium_anodized_gold": (167.0, 23.6),
+    "aluminium_anodized_green": (167.0, 23.6),
+    "fibreglass": (0.3, None),
+    "rubber": (0.24, None),
+    "rubber_soft": (0.13, None),
+    "silicone": (0.35, None),
+    "polystyrene": (0.16, 70.0),
+    "polystyrene_foam": (0.035, None),
+    "hdpe": (0.5, 150.0),
+    "oak": (0.18, None),
+    "pine": (0.13, None),
+    "mahogany": (0.15, None),
+    "walnut": (0.16, None),
+}
+THERMAL_PROPS = (  # (name in simulation, property, unit on the card, in THERMAL's unit)
+    ("conductivity", "ThermalConductivity", "W/m/K", 1.0),
+    ("expansion", "ThermalExpansionCoefficient", "1/K", 1e6),
+)
+# Specific heat (J/kg·K) of the materials whose card has none or another material's (Brass is built on
+# Copper's), for a thermal study over time. EN 10088-1 (stainless 1.4301), EN 1561 (grey cast iron),
+# EN 572-1 (glass), ISO 10456 (concrete, wood, rubber as butyl, soft rubber as natural, silicone,
+# polystyrene, HDPE), engineering handbooks (the metals; Magnesium as AZ31). None: glass or carbon
+# fibre in a resin differs with its share of fibre.
+SPECIFIC_HEAT = {
+    "stainless": 500.0,
+    "cast_iron": 460.0,
+    "glass": 720.0,
+    "concrete": 1000.0,
+    "wood": 1600.0,
+    "brass": 380.0,
+    "bronze": 377.0,
+    "gold": 129.0,
+    "silver": 235.0,
+    "zinc": 388.0,
+    "lead": 129.0,
+    "magnesium": 1000.0,
+    "nickel": 444.0,
+    "tungsten": 134.0,
+    "aluminium_anodized_clear": 896.0,
+    "aluminium_anodized_black": 896.0,
+    "aluminium_anodized_red": 896.0,
+    "aluminium_anodized_blue": 896.0,
+    "aluminium_anodized_gold": 896.0,
+    "aluminium_anodized_green": 896.0,
+    "rubber": 1400.0,
+    "rubber_soft": 1100.0,
+    "silicone": 1000.0,
+    "polystyrene": 1300.0,
+    "polystyrene_foam": 1450.0,
+    "hdpe": 1800.0,
+    "oak": 1600.0,
+    "pine": 1600.0,
+    "mahogany": 1600.0,
+    "walnut": 1600.0,
+}
 FAVORITES = "MaterialFavorites"
 
 
@@ -728,6 +811,76 @@ def search(text, rows=None):
     return [r for r in rows if all(w in (r["label"] + " " + r["group"]).lower() for w in words)]
 
 
+def _card_thermal(mat):
+    """[conductivity, expansion] as FreeCAD's card gives them (None where it does not)."""
+    out = []
+    for _name, prop, unit, scale in THERMAL_PROPS:
+        try:
+            value = float(mat.getPhysicalValue(prop).getValueAs(unit)) * scale
+            out.append(value if value == value else None)
+        except Exception:
+            out.append(None)
+    return out
+
+
+def _library_origin(mat):
+    """(key, FreeCAD's card) of the library row a material is, or was made from as a copy; an
+    own row's card is the one it is built on. (None, None): not from the library."""
+    for _step in range(6):
+        if mat is None:
+            break
+        if str(getattr(mat, "Description", "") or "") == OWN_MARK:
+            for row in OWN:
+                if row[1] == mat.Name:
+                    return row[0], library_material(entry(row[2])["freecad"])
+        for row in LIBRARY:
+            if row[2] == mat.Name:
+                return row[0], mat
+        try:
+            parent = str(getattr(mat, "Parent", "") or "")
+            mat = _manager().getMaterial(parent) if parent else None
+        except Exception:
+            mat = None
+    return None, None
+
+
+def thermal_values(mat):
+    """{"conductivity": W/m·K, "expansion": µm/m·K, None where the material has none} of a
+    FreeCAD material: what its card says, a value typed on a copy, and THERMAL's for the
+    library's materials whose card has none or another material's."""
+    own = {row[0] for row in OWN}
+    values = _card_thermal(mat)
+    key, card = _library_origin(mat)
+    if key is not None and (key in THERMAL or key in own):
+        inherited = _card_thermal(card) if card is not None else [None, None]
+        for k, (value, was, known) in enumerate(
+            zip(values, inherited, THERMAL.get(key, (None, None)))
+        ):
+            if value is None or (was is not None and abs(value - was) <= 1e-6 * abs(was)):
+                values[k] = known
+    return {row[0]: value for row, value in zip(THERMAL_PROPS, values)}
+
+
+def specific_heat(mat):
+    """The specific heat (J/kg·K) of a FreeCAD material, None where it has none: as
+    thermal_values, with SPECIFIC_HEAT."""
+
+    def on_card(one):
+        try:
+            value = float(one.getPhysicalValue("SpecificHeat").getValueAs("J/kg/K"))
+            return value if value == value and value > 0 else None
+        except Exception:
+            return None
+
+    value = on_card(mat)
+    key, card = _library_origin(mat)
+    if key is not None and (key in SPECIFIC_HEAT or key in {row[0] for row in OWN}):
+        was = on_card(card) if card is not None else None
+        if value is None or (was is not None and abs(value - was) <= 1e-6 * was):
+            value = SPECIFIC_HEAT.get(key)
+    return value
+
+
 def value_of(key, prop, unit):
     """A physical value of an entry in `unit` ("GPa", "MPa", "g/cm^3", "" for a plain
     number), or None. Fission 180's own rows answer from what is stated here; the others
@@ -735,6 +888,10 @@ def value_of(key, prop, unit):
     row = entry(key)
     if row is None:
         return None
+    for k, (_name, thermal, on_card, scale) in enumerate(THERMAL_PROPS):
+        if prop == thermal and key in THERMAL and unit == on_card:
+            value = THERMAL[key][k]
+            return None if value is None else value / scale
     if row.get("own"):
         return own_value(row, prop)
     mat = material_of(row)
@@ -918,6 +1075,9 @@ def assign(body, key):
     if row is None:
         raise MaterialError("Unknown material %r." % key)
     if _is_mesh(body):
+        from . import mesh_copies
+
+        body = mesh_copies.original(body)  # (the linked copies are the same part)
         if MESH_MATERIAL not in body.PropertiesList:
             body.addProperty("App::PropertyString", MESH_MATERIAL, "Base", "Physical Material", 4)
         setattr(body, MESH_MATERIAL, key)

@@ -29,7 +29,17 @@ time you start it, but treat that as a safety net, not a plan.
   The details are in [parity/sheet-metal.md](parity/sheet-metal.md),
   [parity/sheet-metal-flat.md](parity/sheet-metal-flat.md) and
   [parity/plastic-2.md](parity/plastic-2.md).
-- **Simulation has Fusion's Static Stress study only.** A study can hold several load cases
+- **Simulation has Fusion's linear studies only**: Static Stress, Modal Frequencies, Structural
+  Buckling, Thermal and Thermal Stress. Structural Buckling has no adaptive mesh refinement. A
+  Thermal study finds the temperatures after a long time, or over time (Study Settings > Heat over Time)
+  under loads that stay the same; the stress over time is not worked out. Parts that touch pass it freely, and
+  faces that glow (Radiation) do it to their surroundings, not to each other. A buckling factor is that
+  of a perfectly straight part: real ones give way earlier, so 3 or more is a usual margin. Many modes
+  (50 and more) of a small part take minutes.
+- **3D-printed bodies in a study are an estimate** (Study Materials > 3D-printed): the infill's pattern and the
+  printer's quality are not known, the numbers come from published tests of other prints, and a print with
+  walls thinner than the mesh's elements bends 10 to 25 % too much (a note says so).
+- **Static Stress**: a study can hold several load cases
   (right-click a Load Case in the browser: New Load Case), each with its own gravity. Bodies
   that touch are glued (Bonded) unless you pick
   another contact type: Separation, Sliding, Rough, No Contact and Offset Bonded (glued across a
@@ -113,10 +123,11 @@ time you start it, but treat that as a safety net, not a plan.
 
 - **Not all of Fusion's features.** Fission 180 covers the Design workspace: sketches, solid and
   surface modeling, patterns, components and joints, mesh, drawings, 3D printing, and more;
-  the Simulation workspace's Static Stress study; Animation; and Manufacture's milling. It
-  does **not** have Render (rendered pictures), sculpting (T-splines),
-  the other simulation studies (thermal, vibration modes, buckling, nonlinear, event, shape
-  optimization), turning, multi-axis or additive CAM, electronics, Generative
+  the Form workspace (sculpting: [sculpting.md](sculpting.md));
+  the Simulation workspace's linear studies (Static Stress, Modal Frequencies, Structural Buckling,
+  Thermal, Thermal Stress); Render ([render.md](render.md): its renderer comes with the next full build);
+  Animation; and Manufacture's milling. It does **not** have
+  the other simulation studies (nonlinear, event, shape optimization), turning, multi-axis or additive CAM, electronics, Generative
   Design, or cloud collaboration. Some options inside the tools that do exist are shown greyed
   out with the reason. For example, the Fillet options Setback corners and Curvature (G2)
   continuity, and the Chamfer corner types Miter and Blend, need work
@@ -162,6 +173,17 @@ time you start it, but treat that as a safety net, not a plan.
   can have one face per turn after the blend. *Workaround:* Offset Face and Press Pull take the whole thread with one click;
   an old thread gets one face per side when One Face Per Side is ticked in its properties
   (steps after it made on its faces may need their faces picked again).
+- **The flat end of a loft or of a sculpted body, pulled out by Press Pull, goes straight on**, with a
+  small edge where it starts; Fusion lets the sides run on as they were (OpenCASCADE never finishes
+  that sum). The dialog says so. Pushing in is exact. Deleting such an end, or a rounding round it, may
+  be refused after a minute (there is a Cancel). *Workaround:* change the loft or the form itself (double
+  click its step), or delete the rounding's step in the timeline.
+- **Shell on a sculpted body: do it right after the form.** Where the form bends more tightly than the
+  wall is thick there is no wall; the dialog names the thickest that goes. After a hole or a rounding
+  Shell is often refused (the dialog says so and what helps), and on a form with a sharp line that runs
+  out into a smooth face a curved face cannot be taken away. Where many sharp lines meet, the wall can be a
+  few hundredths of its thickness off; the timeline says it then. *Workaround:* drag the marker at the end of the timeline back to just after the
+  form, make the Shell there, and drag the marker to the end again.
 - **Symmetric patterns count differently.** A sketch pattern's Quantity is all the instances (5
   gives 5, as in the book); a pattern of features, bodies or components counts each side (3
   gives 5; Fusion's rule there is not documented). *Workaround:* for 5 in all, type 3.

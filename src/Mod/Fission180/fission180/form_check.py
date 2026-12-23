@@ -1,62 +1,170 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Form: does a form's smooth surface cross itself (no Qt, no FreeCAD: numpy only).
+"""Form: does a form's smooth surface cross or touch itself (no Qt, no FreeCAD: numpy only).
 
-crossings(cage) -> the cage's faces whose surface runs through another part of the same body, or
-folds back through the face beside it. Two bodies may overlap: that is not a crossing.
-note(cage) says it in a sentence ('' when all is well)."""
+crossings(cage) -> the cage's faces whose surface runs through another part of the same body, folds back
+through the face beside it or through itself. Two bodies may overlap: that is not a crossing.
+touches(cage) -> the faces that only lie against another part of a closed body (a wall of no thickness).
+note(cage) says it in a sentence ('' when all is well).
+
+First a quick look over the whole surface finds pairs of faces that may cross: those apart whose small
+triangles come near each other, and neighbours (and faces alone) round which the surface turns by more than
+a right angle, since only there it can come back to itself. Then those faces alone are looked at
+closely. So a thin wall is not taken for a crossing because of coarse triangles, and a small fold is
+found."""
 
 import numpy as np
 
 from . import form_cage as fc
 from . import form_subdiv as fs
 
+QUICK, CLOSE = 2, 4  # how fine: every face as 16 small ones, a suspected one as 256
+MANY = 600  # faces to look at closely: with more of them a step coarser
+TURNED = 0.1  # the cosine of the angle from the middle direction above which a face has turned away
+CLOSER = 1e-7  # of the body's size: nearer than this two faces touch
 
 
-def crossings(cage):
-    """A sorted list of face numbers ([]: the surface does not cross itself)."""
+def crossings(cage, together=False):
+    """A sorted list of face numbers ([]: the surface does not cross itself). together: bodies that run
+    through each other count too."""
+    return _found(cage, together)[0]
+
+
+def touches(cage):
+    """The same for faces that lie against another part of the same closed body without going through."""
+    return _found(cage, False)[1]
+
+
+def _found(cage, together=False):
     if not cage.faces:
-        return []
+        return [], []
+    pairs, source = _suspects(cage, together)
+    if not len(pairs):
+        return [], []
+    return _looked_at(cage, pairs, source, not together and cage.is_closed())
+
+
+def _pieces(cage, together):
+    piece = np.zeros(len(cage.faces), dtype=np.int64)
+    if not together:
+        for number, faces in enumerate(cage.bodies()):
+            piece[faces] = number
+    return piece
+
+
+def _suspects(cage, together):
+    """(m, 2) small faces (of the surface QUICK steps finer) that may cross, and the cage's face under
+    each small face."""
+    count, touching, piece = len(cage.faces), _touching(cage), _pieces(cage, together)
+    made = fs.Refined(cage, QUICK)
+    corner, source = made.points[made.quads], made.source
+    order = np.argsort(source, kind="stable")  # (a face's small ones may lie apart, with T points)
+    first = np.searchsorted(source[order], np.arange(count + 1))
+    low, high = corner.min(axis=1), corner.max(axis=1)
+    size = float(np.ptp(made.points, axis=0).max()) or 1.0
+    # neighbours, and each face with itself: only where the surface turns far round
+    a, b = np.arange(count), np.arange(count)
+    if len(touching):
+        a, b = np.concatenate([a, touching // count]), np.concatenate([b, touching % count])
+    turned = _turned(corner, source, order, first, a, b, size)
+    near = np.stack([a[turned], b[turned]], axis=1)
+    # all others: where small faces come nearer than the coarseness of both
+    room = np.minimum(0.08 * (high - low).max(axis=1), 0.01 * size)[:, None] + CLOSER * size
+    low, high = (low - room)[order], (high + room)[order]
+    far = _boxes_meet(np.minimum.reduceat(low, first[:-1]), np.maximum.reduceat(high, first[:-1]), piece, touching)
+    rows = np.concatenate([near, far])
+    out = [np.zeros((0, 2), dtype=np.int64)]
+    for start in range(0, len(rows), 4000):
+        t, u = _blocks_meet(rows[start : start + 4000], first, low, high)
+        out.append(np.stack([order[t], order[u]], axis=1))
+    return np.concatenate(out), source
+
+
+def _turned(corner, source, order, first, a, b, size):
+    """For each pair of faces: does the surface over both turn away from their middle direction."""
+    way = np.cross(corner[:, 2] - corner[:, 0], corner[:, 3] - corner[:, 1])[order]
+    whole = np.add.reduceat(way, first[:-1])
+    long = np.linalg.norm(way, axis=1)
+    flat = long > 1e-12 * size**2  # (one of no size has no direction)
+    way = way / np.where(flat, long, 1.0)[:, None]
+    out = np.zeros(len(a), dtype=bool)
+    for start in range(0, len(a), 20000):
+        one, two = a[start : start + 20000], b[start : start + 20000]
+        middle = whole[one] + np.where((one != two)[:, None], whole[two], 0.0)
+        middle = middle / np.maximum(np.linalg.norm(middle, axis=1), 1e-300)[:, None]
+        for face in (one, two):
+            n = np.diff(first)[face]
+            row = np.repeat(np.arange(len(face)), n)
+            at = np.repeat(first[face] - np.cumsum(n) + n, n) + np.arange(n.sum())
+            off = flat[at] & (np.einsum("ij,ij->i", way[at], middle[row]) < TURNED)
+            out[start + row[off]] = True
+    return out
+
+
+def _looked_at(cage, pairs, source, touch):
+    """(faces that cross, faces that only touch) of these pairs of small faces, looked at closely."""
+    count, blocks = len(cage.faces), np.unique(pairs)
+    keep, part, number = _round_about(cage, np.unique(source[blocks]), source)
+    deep = CLOSE if len(keep) <= MANY else CLOSE - 1
+    made = fs.Refined(part, deep)
+    many = 4 ** (deep - QUICK)
+    # the small faces of `pairs` are, in `part`, the ones of these numbers: `many` finer ones under each
+    q = made.quads[(number[blocks][:, None] * many + np.arange(many)).ravel()]
+    tri = np.stack([q[:, [0, 1, 2]], q[:, [0, 2, 3]]], axis=1).reshape(-1, 3)
+    corner = made.points[tri]
+    size = float(np.ptp(cage.points, axis=0).max()) or 1.0
+    low, high = corner.min(axis=1) - CLOSER * size, corner.max(axis=1) + CLOSER * size
+    first = 2 * many * np.arange(len(blocks) + 1)
+    pairs = np.searchsorted(blocks, pairs)
+    under = source[blocks]
+    ok = ((np.minimum.reduceat(low, first[:-1])[pairs[:, 0]] < np.maximum.reduceat(high, first[:-1])[pairs[:, 1]])
+          & (np.minimum.reduceat(low, first[:-1])[pairs[:, 1]] < np.maximum.reduceat(high, first[:-1])[pairs[:, 0]])
+          ).all(axis=1)  # fmt: skip
+    pairs = pairs[ok]
+    crossed, against = np.zeros(count, dtype=bool), np.zeros(count, dtype=bool)
+    for start in range(0, len(pairs), 1000):
+        a, b = _triangle_pairs(pairs[start : start + 1000], first, low, high)
+        # (triangles that share a point always touch there)
+        apart = ~(tri[a][:, :, None] == tri[b][:, None, :]).any(axis=(1, 2))
+        a, b = a[apart], b[apart]
+        if not len(a):
+            continue
+        hit = _cross(corner, a, b, size)
+        crossed[under[np.concatenate([a[hit], b[hit]]) // (2 * many)]] = True
+        if touch:
+            lies = _against(corner, a, b, CLOSER * size)
+            against[under[np.concatenate([a[lies], b[lies]]) // (2 * many)]] = True
+    return np.nonzero(crossed)[0].tolist(), np.nonzero(against & ~crossed)[0].tolist()
+
+
+def _round_about(cage, faces, source):
+    """(the cage's faces that say how the surface runs over `faces`, a cage of them alone, the number each
+    small face of the whole has there)."""
+    from . import form_tools
+
     count = len(cage.faces)
-    piece = np.zeros(count, dtype=np.int64)
-    for number, faces in enumerate(cage.bodies()):
-        piece[faces] = number
-    touching = _touching(cage)
-    bad = set()
-    # faces that touch are compared more coarsely: there are many such pairs, and a fold is large
-    for levels, near in ((2, False), (1, True)):
-        made = fs.Refined(cage, levels)
-        p, q = made.points, made.quads
-        tri = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
-        source = np.concatenate([made.source, made.source])
-        order = np.argsort(source, kind="stable")
-        tri, source = tri[order], source[order]
-        first = np.searchsorted(source, np.arange(count + 1))
-        size = float(np.ptp(p, axis=0).max()) or 1.0
-        eps = 1e-9 * size
-        corner = p[tri]
-        low, high = corner.min(axis=1) + eps, corner.max(axis=1) - eps
-        face_low = np.minimum.reduceat(low, first[:-1])
-        face_high = np.maximum.reduceat(high, first[:-1])
-        pairs = _boxes_meet(face_low, face_high, piece, touching, near)
-        for start in range(0, len(pairs), 4000):
-            a, b = _triangle_pairs(pairs[start : start + 4000], first, low, high)
-            if near and len(a):  # (triangles that share a point always touch there)
-                shared = (tri[a][:, :, None] == tri[b][:, None, :]).any(axis=(1, 2))
-                a, b = a[~shared], b[~shared]
-            if len(a):
-                hit = _cross(corner, a, b, size)
-                bad.update(source[a[hit]].tolist())
-                bad.update(source[b[hit]].tolist())
-    return sorted(bad)
+    everything = np.arange(count), cage, np.arange(len(source))
+    if cage.tees or cage.knots:  # (a line of one face may run on over the others)
+        return everything
+    around, keep = cage.around(), set(faces.tolist())
+    for _ in range(2):
+        keep = {g for f in keep for p in cage.faces[f] for g in around[p]}
+    if 2 * len(keep) > count:
+        return everything
+    keep, bare = np.array(sorted(keep)), cage.copy()
+    bare.symmetry = []
+    own = np.isin(source, keep)
+    number = np.cumsum(own) - 1  # (small faces come in the order of the cage's faces)
+    return keep, form_tools.part(bare, keep.tolist())[0], number
 
 
 def note(cage):
-    """What the timeline says about a form that crosses itself ('': it does not)."""
-    found = crossings(cage)
-    if not found:
+    """What the timeline says about a form that crosses or touches itself ('': it does not)."""
+    found, against = _found(cage)
+    if not found and not against:
         return ""
-    return ("The form crosses itself at %d of its faces. It is kept as it is, but steps after it may "
-            "fail: edit the form and pull those faces apart." % len(found))  # fmt: skip
+    return ("The form %s itself at %d of its faces, so it is no solid but a surface body. Edit the "
+            "form and pull those faces apart: then it is a solid again."
+            % ("crosses" if found else "touches", len(found or against)))  # fmt: skip
 
 
 def _touching(cage):
@@ -73,14 +181,9 @@ def _touching(cage):
     return np.array(sorted(found), dtype=np.int64)
 
 
-def _boxes_meet(low, high, piece, touching, near):
-    """(m, 2) faces a < b of one body whose boxes meet; near: only those that touch, else only the
-    others."""
+def _boxes_meet(low, high, piece, touching):
+    """(m, 2) faces a < b of one body whose boxes meet and that have no point in common."""
     count = len(low)
-    if near:
-        a, b = touching // count, touching % count
-        ok = ((low[a] < high[b]) & (low[b] < high[a])).all(axis=1)
-        return np.stack([a[ok], b[ok]], axis=1)
     out = []
     for start in range(0, count, 500):
         stop = min(start + 500, count)
@@ -92,6 +195,13 @@ def _boxes_meet(low, high, piece, touching, near):
         out.append(np.stack([a[keep], b[keep]], axis=1))
     pairs = np.concatenate(out)
     return pairs[~np.isin(pairs[:, 0] * count + pairs[:, 1], touching)]
+
+
+def _blocks_meet(pairs, first, low, high):
+    """The small faces of the paired faces whose own boxes meet, each two once."""
+    a, b = _triangle_pairs(pairs, first, low, high)
+    once = a <= b
+    return np.concatenate([a[once], b[~once]]), np.concatenate([b[once], a[~once]])
 
 
 def _triangle_pairs(pairs, first, low, high):
@@ -132,4 +242,21 @@ def _cross(corner, a, b, size):
             y = np.einsum("ij,ij->i", np.cross(u[k], at), normal[k]) / whole
             # (its border counts: a form pushed straight down meets lines exactly over its own)
             hit[k[(x > -1e-9) & (y > -1e-9) & (x + y < 1 + 1e-9)]] = True
+    return hit
+
+
+def _against(corner, a, b, near):
+    """Which pairs of triangles lie against each other: a corner of one on the other."""
+    hit = np.zeros(len(a), dtype=bool)
+    for one, two in ((a, b), (b, a)):
+        t = corner[two]
+        u, v = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+        normal = np.cross(u, v)
+        whole = np.maximum(np.einsum("ij,ij->i", normal, normal), 1e-300)
+        for i in range(3):
+            at = corner[one][:, i] - t[:, 0]
+            off = np.abs(np.einsum("ij,ij->i", at, normal)) / np.sqrt(whole)
+            x = np.einsum("ij,ij->i", np.cross(at, v), normal) / whole
+            y = np.einsum("ij,ij->i", np.cross(u, at), normal) / whole
+            hit |= (off < near) & (x > -1e-9) & (y > -1e-9) & (x + y < 1 + 1e-9)
     return hit

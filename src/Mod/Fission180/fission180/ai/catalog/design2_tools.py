@@ -867,6 +867,7 @@ COVERAGE = {
             "Coil": "coil",
             "Gear": "gear",
             "Pipe": "pipe",
+            "Code": "code_part",
             "Thicken": "surface (thicken)",
             "Boundary Fill": "surface (boundary_fill)",
             "Create Form": "create_form, edit_form, get_form",
@@ -947,7 +948,9 @@ COVERAGE = {
     },
     "configure": {
         "Create Configured Design": "edit_configurations (create)",
-        "Configuration Table": "list_configurations / edit_configurations",
+        "Configuration Table": "list_configurations / edit_configurations / edit_theme_tables / "
+        "add_configuration_series / check_configurations / export_configuration_table / "
+        "import_configuration_table / repair_configuration_table",
         "Export Configurations": "export_configurations",
     },
     "assemble": {
