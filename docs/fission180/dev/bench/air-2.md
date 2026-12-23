@@ -11,11 +11,13 @@ Cases that changed between the two commits: the step (step_back) now has the pub
 
 ## Rows that moved by more than 1 % against air.md
 
-Measured on our own number (new / old), not on the difference from the published one. 11 rows so far; 10 moved by 1 % or less.
+Measured on our own number (new / old), not on the difference from the published one. 14 rows so far; 11 moved by 1 % or less.
 
 - quick, Warm and cold side, cube, Ra 1e+06: Nusselt number: 8.119 -> 8.793 (+8.3 %; published 8.641)
+- quick, Square duct, Re 500: friction times Re: -0 -> 56.66 (no percentage: the old number was 0 or nan; published 56.91)
+- quick, Square duct, walls at one temperature: Nusselt number: 77.84 -> 3.007 (-96.1 %; published 2.976)
 
-In air.md but not (yet) here: 100 rows.
+In air.md but not (yet) here: 97 rows.
 
 Jobs:
 
@@ -24,20 +26,20 @@ Jobs:
 | quick | running | 2026-12-23T22:41:05Z |  |  | 1.00 1.18 1.43 |  |
 | fine-cavity_warm | running | 2026-12-23T22:41:05Z |  |  | 1.00 1.18 1.43 |  |
 | fine-cube_warm | running | 2026-12-23T22:41:05Z |  |  | 1.00 1.18 1.43 |  |
-| fine-gaps | not started (paused at the coordinator's request) |  |  |  |  |  |
-| fine-heat_sink_upright | not started (paused at the coordinator's request) |  |  |  |  |  |
-| fine-heat_sink_blown | not started (paused at the coordinator's request) |  |  |  |  |  |
-| fine-step_back | not started (paused at the coordinator's request) |  |  |  |  |  |
-| fine-cavity_lid | not started (paused at the coordinator's request) |  |  |  |  |  |
-| fine-channels | not started (paused at the coordinator's request) |  |  |  |  |  |
-| fine-block_in_channel | not started (paused at the coordinator's request) |  |  |  |  |  |
-| fine-plates | not started (paused at the coordinator's request) |  |  |  |  |  |
-| fine-small | not started (paused at the coordinator's request) |  |  |  |  |  |
-| fine-closed_cabinet | not started (paused at the coordinator's request) |  |  |  |  |  |
+| fine-gaps | waiting |  |  |  |  |  |
+| fine-heat_sink_upright | waiting |  |  |  |  |  |
+| fine-heat_sink_blown | waiting |  |  |  |  |  |
+| fine-step_back | waiting |  |  |  |  |  |
+| fine-cavity_lid | waiting |  |  |  |  |  |
+| fine-channels | waiting |  |  |  |  |  |
+| fine-block_in_channel | waiting |  |  |  |  |  |
+| fine-plates | waiting |  |  |  |  |  |
+| fine-small | waiting |  |  |  |  |  |
+| fine-closed_cabinet | waiting |  |  |  |  |  |
 
 ## Quick set
 
-11 rows so far, 0 marked MISS.
+14 rows so far, 0 marked MISS.
 
 | | Benchmark | What | Ours | Published | Difference | Tolerance | Source (how read) | Settled | Seconds |
 |---|---|---|---|---|---|---|---|---|---|
@@ -52,6 +54,9 @@ Jobs:
 | ok | cube_warm | Warm and cold side, cube, Ra 1e+06: Nusselt number | 8.793 | 8.641 | +1.8 % | 3.5 % | Tric, Labrosse, Betrouni, Int. J. Heat Mass Transfer 43 (2000) 4043 (in arXiv 1903.08882, table 2) (copied) | settled | 5.6 |
 | ok | channel_slow | Two plates, Re 500: friction times Re | 95.26 | 96 | -0.8 % | 1.5 % | Shah, London, Laminar Flow Forced Convection in Ducts (1978); the numbers as in Incropera, table 8.1 (formula) | settled | 1.0 |
 | ok | channel_slow | Two plates, walls at one temperature: Nusselt number | 7.545 | 7.541 | +0.1 % | 1.5 % | Shah, London, Laminar Flow Forced Convection in Ducts (1978); the numbers as in Incropera, table 8.1 (formula) | settled | 0.0 |
+| ok | channel_slow | Two plates, even heating: Nusselt number | 8.258 | 8.235 | +0.3 % | 2 % | Shah, London, Laminar Flow Forced Convection in Ducts (1978); the numbers as in Incropera, table 8.1 (formula) | settled | 1.3 |
+| ok | channel_slow | Square duct, Re 500: friction times Re | 56.66 | 56.91 | -0.4 % | 1.5 % | Shah, London, Laminar Flow Forced Convection in Ducts (1978); the numbers as in Incropera, table 8.1 (formula) | settled | 3.5 |
+| ok | channel_slow | Square duct, walls at one temperature: Nusselt number | 3.007 | 2.976 | +1.0 % | 2 % | Shah, London, Laminar Flow Forced Convection in Ducts (1978); the numbers as in Incropera, table 8.1 (formula) | settled | 0.0 |
 
 ## Fine
 
