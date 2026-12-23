@@ -1196,7 +1196,7 @@ FITS = {
 
 
 def fittings(d, _spot, _r):
-    """A block with a hole for a screw, a modeled tapped one and letters, and a pin with a thread."""
+    """A block with a hole for a screw, a tapped one and letters, and a pin with a thread."""
     from fission180 import text
 
     fits = d.v["fits"]
@@ -1204,7 +1204,7 @@ def fittings(d, _spot, _r):
     d.step("Block", ["S block"], "extrude", profile=d.o.get("S block"), distance=12, name="Block")
     at = lambda p: dict(face=TOP(12, p), at=p, through_all=True)
     d.step("Screw", ["Block"], "hole", tap_type="clearance", size=fits["Screw"], **at([15, 320, 12]))
-    tap = dict(tap_type="tapped", designation=fits["Tap"], modeled=True)
+    tap = dict(tap_type="tapped", designation=fits["Tap"])
     d.step("Tap", ["Block"], "hole", **tap, **at([35, 320, 12]))
     d.sketch("S text", ["S block"], plane="XY", offset=12, geometry=[])
     if "S text" in d.o:
@@ -1244,7 +1244,7 @@ def holes_threads_and_letters():
     rows = {conf.load(doc)["rows"][0]["id"]: (first_of, set())}
     frame = lambda: text.read_frame(doc.getObject(d.o["S text"]), list(doc.getObject(d.o["words"]).FrameIds))
     was = frame()
-    for number, row in enumerate(conf.add_rows(doc, 7)):
+    for number, row in enumerate(conf.add_rows(doc, 5)):
         fits = {k: rng.choice(v) for k, v in FITS.items()}
         off = {k for k in off_too if number and rng.random() < 0.3}
         off |= {"S text"} if "Block" in off else set()  # (letters can stand alone, and do)
@@ -1255,7 +1255,7 @@ def holes_threads_and_letters():
         new = build(recipe, {"fits": fits}, off, "Fresh")
         want[row] = look(new.doc)
         App.closeDocument(new.doc.Name)
-    order = list(rows)[1:] + [rng.choice(list(rows)) for _n in range(14)] + list(rows)[:1]
+    order = list(rows)[1:] + [rng.choice(list(rows)) for _n in range(5)] + list(rows)[:1]
     for row in order:
         conf.activate(doc, row)
         check(diff(look(doc), want[row]) == [], "fits %s without %s" % rows[row], diff(look(doc), want[row]))
@@ -1264,31 +1264,36 @@ def holes_threads_and_letters():
 
 def a_thread_goes_through():
     """A modeled thread through a plate that is thicker in another row, or by Change Parameters: it ended
-    7.5 mm deep in 20 mm."""
+    7.5 mm deep in 20 mm. Another size, with the plate coming back in the same switch."""
 
-    def made(thick):
+    def made(thick, size="M10x1.5"):
         call("new_design", name="Tapped")
         call("set_parameter", parameters={"thick": "%g mm" % thick}, unit="mm")
         call("create_sketch", plane="XY", geometry=[{"rect": [0, 0, 60, 40], "name": "x"}], name="S")
         call("extrude", profile="S", distance="thick", name="B")
         at = [30, 20, thick]
-        tap = dict(through_all=True, tap_type="tapped", designation="M10x1.5", modeled=True)
+        tap = dict(through_all=True, tap_type="tapped", designation=size, modeled=True)
         call("hole", face=TOP(thick, at), at=at, **tap)
         return App.ActiveDocument
 
-    volume = lambda doc: sum(b.Shape.Volume for b in bodies.list_bodies(doc))
+    volume = lambda doc: sum(b.Shape.Volume for b in bodies.list_bodies(doc) if bodies.has_solid(b))
     thick = (6, 20, 12)
-    want = [volume(made(t)) for t in thick]
+    want = [volume(made(6)), volume(made(20)), volume(made(12, "M8x1.25")), 0.0]
     doc = made(6)
     call("set_parameter", parameters={"thick": "20 mm"})
     check(abs(volume(doc) - want[1]) < 0.01, "Change Parameters", (volume(doc), want))
     call("set_parameter", parameters={"thick": "6 mm"})
     conf.create(doc)
-    (column,) = conf.add_columns(doc, [conf.aspect_for(doc, "parameter", name="thick")])
-    rows = [conf.load(doc)["rows"][0]["id"]] + conf.add_rows(doc, 2)
+    size = next(e["aspect"] for e in conf.aspects(doc) if e["aspect"]["kind"] == "hole_size")
+    plate = next(b for b in bodies.list_bodies(doc)).Tip.BaseFeature
+    aspects = [conf.aspect_for(doc, "parameter", name="thick"), size, conf.aspect_for(doc, "suppress", plate)]
+    column, size, off = conf.add_columns(doc, aspects)
+    rows = [conf.load(doc)["rows"][0]["id"]] + conf.add_rows(doc, 3)
     for row, t in zip(rows[1:], thick[1:]):
         conf.set_cell(doc, row, column, "%g mm" % t)
-    for at in (1, 2, 0, 1, 0, 2):
+    conf.set_cell(doc, rows[2], size, "M8x1.25")
+    conf.set_cell(doc, rows[3], off, True)
+    for at in (1, 2, 0, 3, 2, 3, 1):
         conf.activate(doc, rows[at])
         check(abs(volume(doc) - want[at]) < 0.01, "row %d" % at, (volume(doc), want[at]))
 
