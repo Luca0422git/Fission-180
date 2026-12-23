@@ -605,6 +605,17 @@ test there only checks that the border is asked for.
 - **Every push to any branch starts the full test run on GitHub** (`on: push`, no branch filter; 75
   minutes, 14 jobs). Helpers on their own branches put `[skip ci]` in every commit message.
 
+- **A design that closes takes the keyboard from whatever box has it, and the box then takes its
+  number.** (2026-12-23) `MDIView::canClose` gives the closing view the focus; the value box beside
+  Extrude's arrow took the number still being typed and asked the half-deleted view for its camera:
+  a crash with every open design. A dialog now goes before its design's views
+  (`taskui._design_closing`, a GUI document observer: called before the views go; the App observer
+  comes after). Python's stack at such a crash: `faulthandler.enable(open(path, "w"))` in the
+  script under test (FreeCAD's own trace shows only C++).
+- **A press in VR that does nothing: ask `vr_panels.last_presses()`** (it is in the GUI tests' failure
+  messages). To hit a race of a few milliseconds, tie the late event to the pretend hand's frames
+  ("13 frames before the pull") and make pictures slow (60 ms each); load alone never hit it.
+
 ## Changing files
 
 - **Agents' edits can turn a FreeCAD file's CRLF line endings into LF** (2026-12-14: Mesher.cpp,

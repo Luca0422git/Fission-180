@@ -6,7 +6,7 @@ value box beside the arrow lost it and took its number, and the arrow asked the 
 for its camera. The dialog now goes before the view does (taskui._design_closing).
 
 A  Extrude, Fillet, Chamfer, Press Pull, Offset Face, Hole, Move, Shell, Measure, Section
-   Analysis, New Component, Create Sketch, a sketch with a line begun, Create Form: opened in a
+   Analysis, New Component, Create Sketch, a sketch with a line begun, a form's Box: opened in a
    design of its own, 7 typed where it has a number box (first the one beside the arrow, then the
    dialog's own), the design closed from code (Don't Save, Quest mode as Meta's menu quits it): no
    crash, no dialog left, the other open design as it was.
@@ -31,7 +31,7 @@ S = {}
 OPENED = (("Extrude", "sketch"), ("Fillet", "Edge1"), ("Chamfer", "Edge1"), ("PressPull", "Face6"),
           ("OffsetFace", "Face6"), ("Hole", "Face6"), ("Move", "body"), ("Shell", "Face6"), ("Measure", "Face6"),
           ("SectionAnalysis", "Face6"), ("NewComponent", None), ("NewSketch", None), ("sketch", None),
-          ("CreateForm", None))
+          ("FormBox", None))
 
 
 def design():
@@ -111,7 +111,11 @@ def opened(name, what, first):
             h.wait_for(lambda: h.in_sketch() is not None, "the sketch is open")
             Gui.runCommand("Fission180_SketchLine")
         else:
+            if name == "FormBox":
+                Gui.runCommand("Fission180_CreateForm")
+                h.settle()
             Gui.runCommand("Fission180_" + name)
+        h.wait_for(Gui.Control.activeDialog, "%s's dialog" % name)
         h.settle()
         if name in ("Extrude", "Fillet", "Chamfer", "PressPull", "OffsetFace"):
             h.wait_for(lambda: number_boxes()[0], "%s's number beside its arrow" % name)
