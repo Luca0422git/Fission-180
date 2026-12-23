@@ -5,6 +5,7 @@ older_version_check.py), and that every kind of step made in Python since then c
 
 import os
 import re
+import subprocess
 import unittest
 
 from Fission180Tests.unit.test_configurations_freecad import _Check, _command
@@ -17,6 +18,16 @@ PACKAGE = os.path.join(os.path.dirname(os.path.dirname(HERE)), "fission180")
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class OlderVersion(_Check, unittest.TestCase):
     module, words, least = "older_version_check", "older version", 40
+
+
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class Ends(unittest.TestCase):
+    def test_a_program_that_opened_a_design_ends_well(self):
+        path = os.path.join(os.path.dirname(HERE), "fixtures", "saved_by_beta5_code.FCStd")
+        code = "import FreeCAD as App; App.closeDocument(App.openDocument(%r).Name); print('all done')" % path
+        run = subprocess.run(_command() + ["-c", code], capture_output=True, text=True, timeout=300)
+        self.assertIn("all done", run.stdout)
+        self.assertEqual(run.returncode, 0, (run.stdout + run.stderr)[-1500:])
 
 
 class Known(unittest.TestCase):
