@@ -99,7 +99,7 @@ class SimStudies(unittest.TestCase):
         self._check("sim_quasi_ai_check", "quasi ai", 45)
 
     def test_an_ai_drops_a_part(self):
-        self._check("sim_event_ai_check", "event ai", 38)
+        self._check("sim_event_ai_check", "event ai", 35)
 
     def test_printed_bodies(self):
         self._check("sim_print_check", "print", 6)

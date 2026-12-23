@@ -571,6 +571,8 @@ def verdict(summary, target, touched=None):
             )
         elif found["ended"] or not summary.get("hits"):  # (else event.sentences has said it)
             said.append(impact_core.said(label, found, event.time_text))
+        if impact_core.sharp(found, (summary.get("peak") or {}).get("seconds")):
+            said.append(impact_core.SHARP)
     doubt = core.linear_doubt(summary.get("mesh"))
     text = " ".join(said)
     return "NOT TO BE TRUSTED YET: %s As it was solved: %s" % (doubt, text) if doubt else text

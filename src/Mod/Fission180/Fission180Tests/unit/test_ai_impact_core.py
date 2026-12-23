@@ -51,6 +51,13 @@ class Hits(unittest.TestCase):
         """The weight of the part (far below 1 % of the hit) is not taken for the hit going on."""
         self.assertTrue(impact.hit([[0, 0, 0, 0], [1, 0, 0, 5000], [2, 0, 0, 0.3]])["ended"])
 
+    def test_a_peak_in_the_first_instant_is_not_to_be_trusted(self):
+        found = {"from": 1.0, "to": 41.0, "touching": 40.0, "times": 1, "ended": True}
+        self.assertTrue(impact.sharp(found, 3.0))
+        self.assertFalse(impact.sharp(found, 21.0))  # (a part that bends: the peak is in the middle)
+        self.assertFalse(impact.sharp(found, None))
+        self.assertFalse(impact.sharp(None, 3.0))
+
     def test_fewer_rows_keep_the_highest(self):
         rows = [(k, 1.0) for k in range(200)]
         rows[77] = (77, 50.0)

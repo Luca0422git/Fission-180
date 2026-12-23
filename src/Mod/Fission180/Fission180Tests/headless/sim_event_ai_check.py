@@ -48,6 +48,10 @@ def _hit(youngs, density):
                 return data["verdict"]
         if abs(data["energy"]["off_by_percent"]) > 3 or "kinetic" not in data["energy"]:
             return "energy %s" % data["energy"]
+        print(
+            "hits at %.1f mm/s (%.1f), touches %.2f us (%.2f), push %.4f N s (%.4f)"
+            % (data["moments"][0]["velocity"], speed, 1e6 * found["touching"], 1e6 * crossing, got, push)
+        )
         # (5 %: the steps of time are 1/50 of the crossing, and a bar this thick is not a line)
         return (
             _off("the speed it hits with (mm/s)", speed, data["moments"][0]["velocity"], 0.001)
@@ -147,9 +151,9 @@ def session(youngs, density):
         _call("study_settings", event_duration=6e-5, event_intervals=20, mesh_size_mm=5),
         _call("drop_test", height=FALL),
         _call("set_study_material", "springs back", body="$bar", behaviour={"model": "elastic"}),
-        _call("study_setup", check=_set_up),
+        _call("study_setup", "free to fly", check=_set_up),
         _call("precheck_study"),
-        _call("solve_study", ["The highest force on", "Floor is touched"]),
+        _call("solve_study", ["The highest force on", "Floor is touched", "a third too high"]),
         _call("study_results", check=_hit(youngs, density)),
         _refused("study_results", {"time": 1}, "60 µs"),
         _call("study_probe", "over_time", points=[[SIDE / 2, SIDE / 2, LENGTH]], results=["dz", "velocity"]),
@@ -158,7 +162,7 @@ def session(youngs, density):
         _call("create_study", "drop_test", type=KIND, label="Thrown", bodies=["$bar"]),
         _refused("add_load", dict(up, curve="ramp"), "no curve"),
         _refused("add_load", {"kind": "angular_velocity", "on": [{"body": "$bar"}]}, "velocity"),
-        _call("add_load", "Initial Linear Velocity 981 mm/s", **up),
+        _call("add_load", "Initial Linear Velocity 980.7 mm/s", **up),
         _call(
             "study_settings", study="Thrown", gravity=True, event_duration=FLIGHT, event_intervals=10, mesh_size_mm=20
         ),

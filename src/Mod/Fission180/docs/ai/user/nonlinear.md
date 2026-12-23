@@ -154,7 +154,8 @@ Fission 180 works out a great many tiny moments one after the other. To keep tha
 
 ### What to read
 
-- **The highest force, and when.** Step Curve shows the force over the whole hit.
+- **The highest force, and when.** Step Curve shows the force over the whole hit. When something hard lands flat, the very first peak reads
+  up to a third too high: go by the force that follows it.
 - **Strain: Equivalent Plastic** at the last moment: the dent that stays.
 - **Stress: Von Mises** at the moment of the highest force: past the strength of the material it breaks.
 - **The energies**: movement turns into bending and back. When the result says that energy came from nowhere or got lost, do not trust it: use a finer mesh.

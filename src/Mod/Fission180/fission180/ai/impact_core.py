@@ -66,6 +66,20 @@ def said(label, found, time_text):
     )
 
 
+# (measured on a bar that flies flat against a wall: docs/fission180/dev/research/calculix-dynamics.md)
+SHARP = (
+    "The highest force is in the first instant of the hit, where a hard, flat touch reads up to a third too "
+    "high: judge by the force that follows (forces over_time)."
+)
+
+
+def sharp(found, peak):
+    """Whether the highest force (at `peak` s) belongs to the first tenth of the hit."""
+    if found is None or peak is None:
+        return False
+    return 0 <= peak - found["from"] <= 0.1 * found["touching"]
+
+
 def fewer(rows, most=MOST_ROWS):
     """At most `most` of [(seconds, size)]: the first, the last, the largest and others evenly between."""
     if len(rows) <= most:

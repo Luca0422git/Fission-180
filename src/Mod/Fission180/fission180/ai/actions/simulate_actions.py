@@ -2166,6 +2166,9 @@ def study_setup(ctx, args):
     held = (
         "every body is held"
         if not motions
+        else "%d piece%s free to fly, as an event allows (free_motions)"
+        % (len(motions), " is" if len(motions) == 1 else "s are")
+        if out["type"] == _steps().nl.EVENT
         else "%d piece%s can still move (free_motions)"
         % (
             len(motions),
