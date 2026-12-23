@@ -1,0 +1,357 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The engine of Shape Optimization and Generative Design: the grid, the solver on cubes, the optimizer, the ways of
+making. Formulas and exact properties here; published results: headless/shape_opt_benchmarks.py.
+
+Needs NumPy and SciPy; where they are not, test_shape_opt_freecad.py runs these tests in FreeCAD's own Python."""
+
+import itertools
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+try:
+    import numpy as np
+except ImportError:
+    np = None
+try:
+    import scipy
+except ImportError:
+    scipy = None
+
+if np is not None:
+    from fission180 import shape_make_core as making
+    from fission180 import shape_opt_core as opt
+    from fission180 import voxel_fem_core as fem
+    from fission180.voxel_core import (
+        Case, Cut, Grid, Mill, Options, Print, Problem, Stopped, VoxelError, axis_of,
+    )
+
+
+def cantilever(shape=(24, 10, 14), force=(0, 0, -100.0), **more):
+    """Held on the left wall, pushed on a small kept block in the middle of the right one."""
+    grid = Grid((5, -3, 2), 2.0, shape)
+    nx, ny, nz = shape
+    keep = np.zeros(shape, bool)
+    keep[-2:, ny // 2 - 1 : ny // 2 + 1, nz // 2 - 1 : nz // 2 + 1] = True
+    i, j, k = np.indices(grid.node_shape).reshape(3, -1)
+    wall = np.flatnonzero(i == 0)
+    tip = np.flatnonzero((i == nx) & (abs(j - ny // 2) <= 1) & (abs(k - nz // 2) <= 1))
+    case = Case("tip").push(tip, force).hold(wall)
+    return Problem(grid, np.ones(shape, bool), keep, 70000.0, 0.3, 2.7e-9, 250.0, [case], **more)
+
+
+@unittest.skipIf(np is None, "NumPy is not here")
+class TheGrid(unittest.TestCase):
+    def test_places(self):
+        grid = Grid((1, 2, 3), 0.5, (2, 3, 4))
+        self.assertEqual(grid.node_count, 3 * 4 * 5)
+        self.assertEqual(grid.centers()[1, 2, 3].tolist(), [1.75, 3.25, 4.75])
+        self.assertEqual(grid.nodes()[grid.node_index([1, 2, 3])].tolist(), [1.5, 3.0, 4.5])
+        self.assertEqual(grid.cell_of([1.75, 3.25, 4.75]).tolist(), [1, 2, 3])
+        with self.assertRaises(VoxelError):
+            grid.node_index([3, 0, 0])
+        with self.assertRaises(VoxelError):
+            Grid((0, 0, 0), 0, (1, 1, 1))
+
+    def test_a_shared_force_adds_up(self):
+        case = Case().push([3, 4, 5], (0, 0, -9), [1, 1, 4]).push([3], (1, 0, 0))
+        self.assertEqual(case.forces.sum(axis=0).tolist(), [1, 0, -9])
+        self.assertEqual(case.forces[2].tolist(), [0, 0, -6])
+
+    def test_directions(self):
+        self.assertEqual(axis_of((0, -3, 0)), (1, -1))
+        with self.assertRaises(VoxelError):
+            axis_of((1, 1, 0))
+
+
+@unittest.skipIf(scipy is None, "SciPy is not here")
+class TheSolver(unittest.TestCase):
+    def test_the_quick_product_is_the_assembled_matrix(self):
+        random = np.random.default_rng(0)
+        shape, nodes = (3, 4, 5), (4, 5, 6)
+        for kind in ("plain", "bending"):
+            brick = fem.Brick(0.3, kind)
+            bricks = fem.Bricks(shape, brick)
+            e, u = random.random(shape), random.random((3, *nodes))
+            whole = np.zeros((360, 360))
+            for cell in np.ndindex(shape):
+                corners = np.ravel_multi_index(tuple((np.array(cell) + fem.CORNERS).T), nodes)
+                dof = (3 * corners[:, None] + np.arange(3)).reshape(-1)
+                whole[np.ix_(dof, dof)] += e[cell] * brick.matrix
+            wanted = np.moveaxis((whole @ np.moveaxis(u, 0, -1).reshape(-1)).reshape(*nodes, 3), -1, 0)
+            self.assertLess(abs(bricks.apply(u, e) - wanted).max(), 1e-13)
+            self.assertAlmostEqual(float((bricks.energy(u) * e).sum()), float((u * wanted).sum()), 10)
+            self.assertLess(abs(bricks.diagonal(e).reshape(-1) - np.diag(whole)[1::3]).max(), 1e-13)
+
+    def test_going_to_the_coarser_grid_is_the_transpose_of_coming_back(self):
+        random = np.random.default_rng(1)
+        for nodes in ((6, 7, 8), (2, 5, 9)):
+            big = tuple(-(-(n - 1) // 2) + 1 for n in nodes)
+            a, b = random.random((3, *nodes)), random.random((3, *big))
+            self.assertAlmostEqual(float((fem.coarser(a) * b).sum()), float((a * fem.finer(b, nodes)).sum()), 10)
+
+    def test_even_strain_comes_out_exactly(self):
+        """The patch test: the outside moved as in a block under even strain, the inside follows, whatever is asked."""
+        grid = Grid((0, 0, 0), 0.7, (5, 4, 6))
+        strain = np.array([[1.0, 0.3, -0.2], [0.3, -0.5, 0.4], [-0.2, 0.4, 0.8]]) * 1e-3
+        wanted = grid.nodes() @ strain
+        ijk = np.indices(grid.node_shape).reshape(3, -1).T
+        skin = np.flatnonzero(((ijk == 0) | (ijk == np.array(grid.shape))).any(axis=1))
+        case = Case(held=skin, moved=wanted[skin])
+        problem = Problem(grid, np.ones(grid.shape, bool), e=200000.0, nu=0.3, cases=[case])
+        moves, stresses = fem.solve(problem, np.ones(grid.shape), 1e-12)
+        self.assertLess(abs(moves[0].reshape(3, -1).T - wanted).max(), 1e-12)
+        sigma = 200000 / 1.3 * (strain + 0.3 / 0.4 * np.trace(strain) * np.eye(3))
+        away = sigma - np.trace(sigma) / 3 * np.eye(3)
+        self.assertLess(abs(stresses[0] - np.sqrt(1.5 * (away**2).sum())).max(), 1e-3)
+
+    def test_a_beam_bends_as_the_formula_says(self):
+        """40 x 4 x 4, held at one end: P L^3 / 3 E I + 6 P L / 5 G A, with only 4 cubes across. The ordinary brick is
+        several percent too stiff here, that is why it is not used."""
+        grid = Grid((0, 0, 0), 1.0, (40, 4, 4))
+        i, j, k = np.indices(grid.node_shape).reshape(3, -1)
+        end = np.flatnonzero(i == 40)
+        share = np.where(np.isin(j[end], (0, 4)), 0.5, 1) * np.where(np.isin(k[end], (0, 4)), 0.5, 1)
+        case = Case().push(end, (0, 0, -1.0), share).hold(np.flatnonzero(i == 0), (True, False, False))
+        case.hold(np.flatnonzero((i == 0) & (k == 2)), (False, False, True))
+        case.hold(np.flatnonzero((i == 0) & (j == 2)), (False, True, False))
+        problem = Problem(grid, np.ones(grid.shape, bool), e=1000.0, nu=0.3, cases=[case])
+        moves, stresses = fem.solve(problem, np.ones(grid.shape))
+        inertia = 4 * 4**3 / 12
+        wanted = 40**3 / (3 * 1000 * inertia) + 6 * 40 / (5 * 1000 / 2.6 * 16)
+        self.assertAlmostEqual(-moves[0][2].reshape(-1)[end].mean() / wanted, 1, delta=0.01)
+        # the stress at the skin 10 from the wall: M z / I (the grid gives the middle of a cube's side)
+        self.assertAlmostEqual(stresses[0][10, 1:3, 0].mean() / (29.5 * 2 / inertia), 1, delta=0.02)
+
+    def test_guides_and_given_movements(self):
+        """A block pulled by a movement, free to get thinner; and one held by slanted guides instead of the axes."""
+        grid = Grid((0, 0, 0), 1.0, (6, 4, 4))
+        i, j, k = np.indices(grid.node_shape).reshape(3, -1)
+        case = Case().hold(np.flatnonzero(i == 0), (True, False, False)).hold([0], (False, True, True))
+        case.hold(np.flatnonzero((i == 0) & (j == 4) & (k == 0)), (False, False, True))
+        case.hold(np.flatnonzero(i == 6), (True, False, False), (0.006, 0, 0))
+        problem = Problem(grid, np.ones(grid.shape, bool), e=1000.0, nu=0.3, cases=[case])
+        _moves, stresses = fem.solve(problem, np.ones(grid.shape))
+        self.assertLess(abs(stresses[0] - 1.0).max(), 1e-3)
+        r = np.sqrt(0.5)
+        wall = np.flatnonzero(i == 0)
+        plain = Case().push(np.flatnonzero(i == 6), (3.0, 2.0, 1.0)).hold(wall)
+        guided = Case().push(np.flatnonzero(i == 6), (3.0, 2.0, 1.0))
+        for way in ((r, r, 0), (r, -r, 0), (0, 0, 2)):
+            guided.guide(wall, way)
+        one = fem.solve(Problem(grid, np.ones(grid.shape, bool), e=1000.0, cases=[plain]), np.ones(grid.shape))
+        two = fem.solve(Problem(grid, np.ones(grid.shape, bool), e=1000.0, cases=[guided]), np.ones(grid.shape))
+        self.assertLess(abs(one[0][0] - two[0][0]).max(), 2e-3 * abs(one[0][0]).max())
+
+    def test_own_weight(self):
+        """A column under its own weight gets shorter by density g H^2 / 2 E (free to get wider at the foot)."""
+        grid = Grid((0, 0, 0), 5.0, (3, 3, 20))
+        i, j, k = np.indices(grid.node_shape).reshape(3, -1)
+        case = Case(pull=(0, 0, -9810.0)).hold(np.flatnonzero(k == 0), (False, False, True))
+        case.hold([grid.node_index([0, 0, 0])]).hold([grid.node_index([3, 0, 0])], (False, True, False))
+        problem = Problem(grid, np.ones(grid.shape, bool), e=1000.0, density=7.85e-9, cases=[case])
+        moves, _stresses = fem.solve(problem, np.ones(grid.shape))
+        wanted = 7.85e-9 * 9810 * 100**2 / 2 / 1000
+        self.assertAlmostEqual(-moves[0][2][:, :, -1].mean() / wanted, 1, delta=0.01)
+
+    def test_empty_cells_do_not_slow_it_down(self):
+        problem = cantilever((32, 16, 16))
+        density = np.zeros(problem.grid.shape)
+        density[:, 5:11, 2:6] = density[:, 5:11, 10:14] = density[-4:, 5:11] = 1
+        loads = opt.Loads(problem, fem.Brick(0.3))
+        loads.solve(density, opt.Tuning(tolerance=1e-6))
+        self.assertLess(loads.solvers[0].iterations, 60)
+
+
+@unittest.skipIf(scipy is None, "SciPy is not here")
+class TheSlope(unittest.TestCase):
+    """d goal / d numbers against differences, through blur, step, mirror, the way of making, several load cases, own
+    weight, a slanted guide and a given movement."""
+
+    def test_against_differences(self):
+        shape = (9, 7, 8)
+        grid = Grid((0, 0, 0), 1.0, shape)
+        random = np.random.default_rng(2)
+        design = np.ones(shape, bool)
+        design[:3, :, 5:] = False
+        keep = np.zeros(shape, bool)
+        keep[-1, 2:5, 3:5] = True
+        i, j, k = np.indices(grid.node_shape).reshape(3, -1)
+        wall, tip = np.flatnonzero((i == 0) & (k <= 5)), np.flatnonzero((i == 9) & (j == 3))
+        cases = [
+            Case("a").push(tip, (0, 0, -100)).hold(wall),
+            Case("b", 2.0, pull=(0, 0, -9.81e8)).push(tip[:3], (30, 20, 0)).hold(wall[:12]).guide(tip[5:7], (1, 2, 3)),
+            Case("c").hold(wall).hold(tip, (False, False, True), (0, 0, 0.01)),
+        ]
+        problem = Problem(grid, design, keep, e=1000.0, cases=cases)
+        loads = opt.Loads(problem, fem.Brick(0.3))
+        tuning = opt.Tuning(tolerance=1e-12)
+        for make in (
+            None, Print((0, 0, 1), 45), Print((-1, 0, 0), 30), Print((0, 1, 0), 62), Mill([(0, 0, -1)]),
+            Mill([(0, 0, -1), (1, 0, 0)], 4, 6), Cut((0, 1, 0)),
+        ):
+            with self.subTest(make=type(make).__name__):
+                mirrors = opt.Mirrors(grid, problem.design, (False, True, False), None)
+                blur = opt.Blur(problem.solid, 1.9)
+                chain = opt.Chain(problem.design, problem.keep, mirrors, blur, opt._made(Options(make=make), problem))
+                x = random.random(shape) * 0.6 + 0.2
+                way = random.standard_normal(shape) * problem.design
+
+                def goal(x, chain=chain):
+                    part = chain.part(chain.blurred(x), 0.6, 3.0)
+                    value, slope, _each, _moves = loads.solve(part.density, tuning)
+                    return value, chain.back(part.back(slope)), part
+
+                _value, slope, part = goal(x)
+                cost = chain.back(part.back(np.ones(shape)))
+                (up, _s, more), (down, _s, less) = goal(x + 1e-5 * way), goal(x - 1e-5 * way)
+                self.assertAlmostEqual((up - down) / 2e-5 / float((slope * way).sum()), 1, delta=2e-4)
+                share = (more.density.sum() - less.density.sum()) / 2e-5
+                self.assertAlmostEqual(share / float((cost * way).sum()), 1, delta=1e-5)
+
+
+@unittest.skipIf(scipy is None, "SciPy is not here")
+class TheOptimizer(unittest.TestCase):
+    def check(self, problem, options, result):
+        full = result.density >= 0.5
+        self.assertAlmostEqual(result.part, options.part, delta=0.02 * options.part)
+        self.assertEqual(float(result.density[problem.keep].min()), 1.0)
+        self.assertEqual(float(abs(result.density[~problem.solid]).sum()), 0.0)
+        self.assertEqual(scipy.ndimage.label(full)[1], 1)
+        self.assertLess(float((4 * result.density * (1 - result.density)).mean()), 0.12)
+        self.assertGreater(result.compliance, result.full)
+
+    def test_the_stiffest_part(self):
+        import scipy.ndimage  # noqa: F401
+
+        problem = cantilever()
+        options = Options(part=0.3, mirror=(False, True, True))
+        said = []
+        result = opt.optimize(problem, options, lambda *a: said.append(a[0]))
+        self.check(problem, options, result)
+        self.assertTrue(result.met)
+        for axis in (1, 2):
+            self.assertEqual(float(abs(result.density - np.flip(result.density, axis)).max()), 0.0)
+        self.assertEqual(said, sorted(said))
+        # far better than the same material spread evenly over the whole height, as a plate standing on edge
+        plate = np.zeros(problem.grid.shape)
+        plate[:, 4:7] = 1
+        plate[problem.keep] = 1
+        even = opt.Loads(problem, fem.Brick(0.3)).solve(plate, opt.Tuning())[0]
+        self.assertLess(result.compliance, even)
+
+    def test_a_kept_area_without_a_load_is_joined(self):
+        problem = cantilever()
+        keep = problem.keep.copy()
+        keep[10:13, :2, -2:] = True
+        problem = Problem(
+            problem.grid, np.ones(keep.shape, bool), keep, 70000.0, yield_=250.0, cases=problem.cases
+        )
+        options = Options(part=0.3)
+        result = opt.optimize(problem, options)
+        self.check(problem, options, result)
+        self.assertTrue(any("rib" in n for n in result.notes))
+
+    def test_ways_of_making_are_obeyed(self):
+        for make in (Print((0, 0, 1)), Mill([(0, 0, -1), (0, 0, 1)]), Cut((0, 1, 0))):
+            with self.subTest(make=type(make).__name__):
+                problem = cantilever()
+                options = Options(part=0.35, make=make, mirror=(False, True, False))
+                result = opt.optimize(problem, options)
+                found = making.broken(make, problem, result.density)
+                self.assertLessEqual(found["cells"].sum() - found["kept"], 0.01 * (result.density >= 0.5).sum())
+                self.assertEqual(float(abs(result.density - result.density[:, ::-1]).max()), 0.0)
+
+    def test_stopping(self):
+        with self.assertRaises(Stopped):
+            opt.optimize(cantilever(), Options(), lambda fraction, words, density: len(words) < 0)
+
+    def test_what_cannot_work_says_why(self):
+        base = cantilever()
+        wall, tip = base.cases[0].held, base.cases[0].nodes
+        gap = np.ones(base.grid.shape, bool)
+        gap[10:12] = False
+        whole = np.ones(base.grid.shape, bool)
+        for words, design, case, options in (
+            ("Nothing is held", whole, Case().push(tip, (0, 0, -1)), {}),
+            ("load is 0", whole, Case().push(tip, (0, 0, 0)).hold(wall), {}),
+            ("slide along Z", whole, Case().push(tip, (0, 0, -1)).hold(wall, (True, True, False)), {}),
+            ("turn around", whole, Case().push(tip, (0, 0, -1)).hold(wall[:1]), {}),
+            ("a gap", gap, Case().push(tip, (0, 0, -1)).hold(wall), {}),
+            ("no load case", whole, None, {}),
+            ("already", whole, Case().push(tip, (0, 0, -1)).hold(wall), {"part": 0.002}),
+            ("more than 0", whole, Case().push(tip, (0, 0, -1)).hold(wall), {"part": 0}),
+            ("weighs less", whole, Case().push(tip, (0, 0, -1)).hold(wall), {"mass": 1.0}),
+            ("safety factor of about", whole, Case().push(tip, (0, 0, -1e6)).hold(wall), {"goal": "light"}),
+        ):
+            with self.subTest(words=words):
+                problem = Problem(base.grid, design, base.keep, yield_=250.0, cases=[case] if case else [])
+                with self.assertRaisesRegex(VoxelError, words):
+                    opt.optimize(problem, Options(**options))
+
+    def test_the_lightest_part(self):
+        problem = cantilever(force=(0, 0, -1500.0))
+        result = opt.optimize(problem, Options(goal="light", safety=2.0))
+        self.assertGreaterEqual(result.safety, 2.0)
+        self.assertLess(result.part, 0.6)
+        self.assertTrue(result.met)
+
+
+@unittest.skipIf(scipy is None, "SciPy is not here")
+class TheChecker(unittest.TestCase):
+    """broken() on parts whose answer is known."""
+
+    def setUp(self):
+        self.grid = Grid((0, 0, 0), 1.0, (12, 12, 12))
+        self.problem = Problem(self.grid, np.ones((12, 12, 12), bool))
+
+    def count(self, make, v):
+        return int(making.broken(make, self.problem, v)["cells"].sum())
+
+    def test_print(self):
+        table = np.zeros((12, 12, 12))
+        table[4:8, 4:8, :] = 1
+        table[:, :, -1] = 1
+        # the plate on the leg: all but the leg and the cells right beside it hang in the air
+        self.assertEqual(self.count(Print(), table), 144 - 16 - 16)
+        self.assertEqual(self.count(Print((0, 0, -1)), table), 0)
+        stairs = np.zeros((12, 12, 12))
+        for n in range(12):
+            stairs[n, :, n] = 1
+        self.assertEqual(self.count(Print(), stairs), 0)
+        self.assertEqual(self.count(Print(angle=60), stairs), 12 * 10)
+
+    def test_mill(self):
+        box = np.ones((12, 12, 12))
+        box[3:9, 3:9, 4:8] = 0
+        self.assertEqual(self.count(Mill(), box), 144)
+        self.assertEqual(self.count(Mill([(0, 0, -1), (0, 0, 1)]), box), 144)
+        box[3:9, 3:9, 4:] = 0
+        self.assertEqual(self.count(Mill(), box), 0)
+        self.assertEqual(self.count(Mill(depth=6), box), 36 * 2)
+        # the four corners of the pocket are too tight for a round tool: 6 across, 4 cells missing a corner each
+        self.assertGreater(self.count(Mill(tool=5), box), 0)
+        self.assertEqual(self.count(Mill(tool=5), box) % 32, 0)
+
+    def test_the_smooth_rule_agrees(self):
+        """What the rules let through is let through by the checker too."""
+        random = np.random.default_rng(3)
+        for make in (Print(), Print(angle=60), Print(angle=30), Mill(), Mill([(1, 0, 0), (0, 0, 1)]), Mill(tool=5), Cut()):
+            v = scipy.ndimage.gaussian_filter(random.standard_normal((12, 12, 12)), 1.2)
+            v = (v > 0).astype(float)
+            out = making.rule(make, self.problem).forward(v)[0]
+            with self.subTest(make=vars(make)):
+                self.assertEqual(self.count(make, out), 0)
+                self.assertGreater(out.sum(), 0)
+
+
+@unittest.skipIf(np is None, "NumPy is not here")
+class Shape(unittest.TestCase):
+    def test_corners(self):
+        self.assertEqual(fem.CORNERS.tolist(), [list(c) for c in itertools.product((0, 1), repeat=3)])
+
+
+if __name__ == "__main__":
+    unittest.main()
