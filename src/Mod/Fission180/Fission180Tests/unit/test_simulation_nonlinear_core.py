@@ -187,6 +187,41 @@ class Sentences(unittest.TestCase):
         self.assertEqual(label(seconds=1.0, share=0.0, falling=True), "Load off")
 
 
+class Crushed(unittest.TestCase):
+    """A solver's false balance: a mesh element squashed to nothing."""
+
+    def left(self, move):
+        import numpy as np
+
+        xyz = np.array([[0, 0, 0], [2, 0, 0], [0, 2, 0], [0, 0, 2]], dtype=float)
+        moved = np.array([move(*p) for p in xyz], dtype=float) - xyz
+        return float(nl.volumes_left(xyz, moved, np.array([[0, 1, 2, 3]]))[0])
+
+    def test_what_is_left_of_a_volume(self):
+        self.assertAlmostEqual(self.left(lambda x, y, z: (x + 5, y, z)), 1.0)
+        self.assertAlmostEqual(self.left(lambda x, y, z: (-y, x, z)), 1.0)  # a quarter turn
+        self.assertAlmostEqual(self.left(lambda x, y, z: (x, y, 0.01 * z)), 0.01)
+        self.assertAlmostEqual(self.left(lambda x, y, z: (x, y, -z)), -1.0)  # inside out
+
+    def test_rubber_and_yielded_steel_keep_theirs(self):
+        thin = 1 / math.sqrt(2.0)
+        got = self.left(lambda x, y, z: (2 * x, thin * y, thin * z))  # twice as long
+        self.assertGreater(got, nl.LEAST_VOLUME)
+        self.assertAlmostEqual(got, 1.0)
+
+    def test_it_is_said_in_place_of_the_usual_reason(self):
+        rows = [
+            {"seconds": s, "share": s, "falling": False, "displacement": d, "von_mises": 1, "plastic": 0}
+            for s, d in ((0.0, 0.0), (0.5, 1.0), (1.0, 2.0))
+        ]
+        done = {"moments": rows, "reached": 1.0, "end": 2.0, "contact": True, "crushed": True}
+        text = " ".join(nl.sentences(nl.QUASI, done))
+        self.assertIn("The results stop at step 1", text)
+        self.assertNotIn("lost its contact", text)
+        done["crushed"] = False
+        self.assertIn("lost its contact", " ".join(nl.sentences(nl.QUASI, done)))
+
+
 class Settings(unittest.TestCase):
     def test_new_settings_do_not_age_old_studies(self):
         for key in ("steps", "load_curve", "load_table"):

@@ -350,6 +350,8 @@ def _stopped(kind, done):
         return ""
     if done["reached"] >= done["end"] * (1.0 - 1e-6):
         return ""
+    if done.get("crushed"):
+        return nl.CRUSHED % nl.moment_label(kind, done["moments"][-1]).lower()
     return nl.stopped_sentence(
         kind, done["reached"], done["end"], bool(done.get("yields_at")), bool(done.get("contact"))
     )
