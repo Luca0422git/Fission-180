@@ -368,9 +368,43 @@ def grid_words(note, grid):
             "The grid is too coarse for the narrowest gaps (slots, fins, parts close together): up to %d %% too much air can go "
             "through them, so the parts there may really be warmer than shown.%s" % (min(100, round(200.0 / cells**2)), finer)
         )
+    if _THIN.search(note):
+        return lost_part_words([_THIN.search(note).group(1)])
     if narrow:
         return "%s is small for the grid: the air through it is a rough guess.%s" % (narrow.group(1), finer)
     return note
+
+
+_THIN = re.compile(r"^(.*) is thinner than the cells")
+LOST_WALLS, LOST_PARTS, LOST_GAPS = "too thin for the grid: the air would", "too thin for the grid: their", "as if they touched"
+
+
+def _named(labels):
+    return ", ".join(labels[:4]) + (" and others" if len(labels) > 4 else "")
+
+
+def lost_wall_words(labels, opened):
+    """A wall that is drawn and missing on the grid: nothing is solved with it."""
+    return "The walls of %s are %s go straight through them%s. Airflow Settings: choose a finer Grid, or draw them thicker." % (
+        _named(labels), LOST_WALLS, ", and the case would be open where it is drawn closed" if opened else "")
+
+
+def lost_part_words(labels):
+    return "Small or thin parts (%s) are %s own temperature and the air just beside them are only a rough guess." % (
+        _named(labels), LOST_PARTS)
+
+
+def lost_gap_words(near):
+    """near: [(one, other, mm)] of drawn air gaps that the grid does not have."""
+    said = ["%s and %s" % (a, b) if a != b else "the faces of a slot in %s" % a for a, b, _wide in near]
+    return ("The gap between %s is too narrow for the grid: heat passes there %s, so the parts may really be much warmer "
+            "than shown. Airflow Settings: choose a finer Grid, or draw a wider gap (or none, if they really touch)." % (_named(said), LOST_GAPS))
+
+
+def said_by_lost(note, lost):
+    """The solver's own note on a thin body, when the sentences of `lost` already name that body."""
+    thin = _THIN.search(note)
+    return bool(thin) and any(thin.group(1) in text for _level, text in lost)
 
 
 def grid_doubt(notes):
@@ -381,11 +415,12 @@ def grid_doubt(notes):
 
 
 _TURBULENT = "Part of the air is turbulent"
-# measured against published numbers (parity/electronics-cooling.md): ducts give off up to 9 % too much heat, which makes parts
-# look cooler than they are; a bar and fins in fast air come out clearly too hot. Only the first is a doubt when a part is judged.
-TURBULENT_DOUBT = 0.10
+# the solver knows the heat taken up by turbulent air to about 20 %, up or down (air_heat_core._judge). Against published numbers
+# (parity/electronics-cooling.md) ducts gave off up to 9 % too much, a bar and fins in fast air far too little: only a part that
+# looks cooler than it is counts as a doubt, and it gets the solver's whole 20 %.
+TURBULENT_DOUBT = 0.20
 FAST_AIR = (
-    "Part of the air is turbulent, which is worked out roughly: parts may really be warmer by up to 10 % of their rise over the room."
+    "Part of the air is turbulent, which is worked out roughly: parts may really be warmer by up to 20 % of their rise over the room."
 )
 
 

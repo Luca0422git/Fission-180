@@ -186,6 +186,16 @@ class Window(unittest.TestCase):
                                "for a surer result.")
         self.assertEqual(cool.grid_words("Vent 1 is closed off by a body right behind it.", "fast"),
                          "Vent 1 is closed off by a body right behind it.")
+        # a body the grid cannot hold is said, not kept quiet, and only once
+        thin = "Case is thinner than the cells; it was made one cell thick."
+        self.assertIn("Case", cool.grid_words(thin, "fast"))
+        self.assertIn("rough guess", cool.grid_words(thin, "fast"))
+        lost = [("error", cool.lost_wall_words(["Case"], True))]
+        self.assertTrue(cool.said_by_lost(thin, lost))
+        self.assertFalse(cool.said_by_lost(thin, []))
+        self.assertFalse(cool.said_by_lost("Vent 1 is closed off by a body right behind it.", lost))
+        self.assertIn("a slot in Sink", cool.lost_gap_words([("Sink", "Sink", 0.4)]))
+        self.assertIn("Lid and Can", cool.lost_gap_words([("Lid", "Can", 0.4)]))
 
     def test_coarse_gaps_count_as_doubt(self):
         self.assertEqual(cool.grid_doubt(["A gap of 8 mm has only 2 cells across it (6 are wanted): up to 50 % too much."]), 0.5)
