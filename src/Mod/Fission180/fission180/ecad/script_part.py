@@ -155,7 +155,7 @@ class Script:
                 if any(pads != [pin] for pin, pads in joined.items()):
                     one["pin_to_pads"] = joined
                 one["model"] = bool(footprint.models)
-            one["license"], one["source"] = license_ or "nobody said", source or "nobody said"
+            one["license"], one["source"] = license_ or "not stated", source or "not stated"
             gaps = lib_ops.gaps(self.design, part)
             one["can_be_placed"] = not any(serious for serious, _text in gaps)
             if gaps:

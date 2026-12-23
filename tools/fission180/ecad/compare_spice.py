@@ -90,6 +90,14 @@ def _ours_name(name):
     return "v(%s)" % name
 
 
+def with_library(deck):
+    """The line ".fission NE555 DIP-8" becomes the model text of that part of our library: the decks compare what people get."""
+    from fission180.ecad import parts
+
+    ours = {part.name: part for part in parts.library().parts}
+    return "\n".join(ours[line.split(None, 1)[1].strip()].spice["card"] if line.lower().startswith(".fission") else line for line in deck.splitlines())
+
+
 def compare(deck):
     """(rows, seconds ours, seconds ngspice): rows = [(curve, largest difference, its size, share)]."""
     from fission180.ecad import spice
@@ -132,7 +140,7 @@ def main():
         if wanted and path.stem not in wanted:
             continue
         try:
-            rows, mine, theirs = compare(path.read_text())
+            rows, mine, theirs = compare(with_library(path.read_text()))
         except Exception as problem:  # noqa: BLE001 (each circuit is to be told of)
             print("%-14s FAILED: %s" % (path.stem, problem))
             bad += 1

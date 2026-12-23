@@ -89,7 +89,7 @@ Adafruit's libraries and with the makers' data sheets, mostly as other pages quo
 real part says under "Checked with" what its pins were compared with.
 
 **What a person brings in** (a KiCad library of their own, a STEP file from a maker) stays under its own license. The import asks for
-license and source, keeps them with the part, shows them and writes them on export; where nobody said, the part says "nobody said". Fission
+license and source, keeps them with the part, shows them and writes them on export; where they are missing, the part says "not stated". Fission
 180 never fills them in by itself.
 
 ### KiCad, for our checks only (electronics)

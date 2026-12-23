@@ -552,7 +552,7 @@ class Diode(Part):
         self.inside = self.own[0] if self.series else self.nodes[0]
 
     def _all(self, run):
-        v = run.limited((self.name, 0), run.across(self.inside, self.nodes[1]), self.junction.limit)
+        v = run.limited((self.name, 0), 1, self.inside, self.nodes[1], self.junction.limit)
         i, g = self.junction.current(v)
         charge, c = _depletion(v, *self.space)
         return v, i, g, charge + self.transit * i, c + self.transit * g
@@ -608,8 +608,8 @@ class Transistor(Part):
     def _all(self, run):
         c, b, e = self.inside
         sign = self.sign
-        vbe = run.limited((self.name, 0), sign * run.across(b, e), self.forward.limit)
-        vbc = run.limited((self.name, 1), sign * run.across(b, c), self.reverse.limit)
+        vbe = run.limited((self.name, 0), sign, b, e, self.forward.limit)
+        vbc = run.limited((self.name, 1), sign, b, c, self.reverse.limit)
         i_f, g_f = self.forward.current(vbe)
         i_r, g_r = self.reverse.current(vbc)
         # the base's charge
@@ -703,9 +703,9 @@ class Mosfet(Part):
         def step(new, old):
             return max(old - 1.0, min(old + 1.0, new)) if run.careful else new
 
-        vgs = run.limited((self.name, "g"), sign * run.across(g, s), step)
-        vds = run.limited((self.name, "d"), sign * run.across(d, s), lambda new, old: max(old - 4, min(old + 4, new)) if run.careful else new)
-        vbs = run.limited((self.name, "b"), sign * run.across(b, s), lambda new, old: min(new, old + 1.0))
+        vgs = run.limited((self.name, "g"), sign, g, s, step)
+        vds = run.limited((self.name, "d"), sign, d, s, lambda new, old: max(old - 4, min(old + 4, new)) if run.careful else new)
+        vbs = run.limited((self.name, "b"), sign, b, s, lambda new, old: min(new, old + 1.0))
         turned = vds < 0
         gate, drain, bulk = (vgs - vds, -vds, vbs - vds) if turned else (vgs, vds, vbs)
         threshold = self.threshold
@@ -741,7 +741,7 @@ class Mosfet(Part):
         for index, end in enumerate((d, s)):
             if anode == end:
                 continue
-            v = run.limited((self.name, index), self.sign * run.across(anode, end), self.diode.limit)
+            v = run.limited((self.name, index), self.sign, anode, end, self.diode.limit)
             i, slope = self.diode.current(v)
             charge, c = _depletion(v, *self.space[index])
             out.append((index, anode, end, v, i + GMIN * v, slope + GMIN, charge, c))
@@ -802,13 +802,14 @@ class Result:
         import bisect
 
         curve = self[name]
-        index = bisect.bisect_left(self.x, x)
+        falls = len(self.x) > 1 and self.x[-1] < self.x[0]  # (a source that went down)
+        index = bisect.bisect_left(self.x, -x, key=lambda one: -one) if falls else bisect.bisect_left(self.x, x)
         if index <= 0:
             return curve[0]
         if index >= len(self.x):
             return curve[-1]
         x1, x2 = self.x[index - 1], self.x[index]
-        part = (x - x1) / (x2 - x1) if x2 > x1 else 1.0
+        part = (x - x1) / (x2 - x1) if x2 != x1 else 1.0
         return curve[index - 1] + (curve[index] - curve[index - 1]) * part
 
 
@@ -902,7 +903,7 @@ class Run:
         self.step, self.trapezoid = 0.0, False
         self.scale, self.pull = 1.0, 0.0
         self.old, self.new = {}, {}
-        self.limits, self.changed = {}, False
+        self.limits, self.changed, self.junctions = {}, False, []
         self.careful, self.start_values, self.from_zero = True, False, False
         self.omega = 0.0
 
@@ -943,7 +944,9 @@ class Run:
     def flow(self, a, b, i, slopes):
         self.flow_at(a, b, i, [(p, m, g, self.across(p, m)) for p, m, g in slopes])
 
-    def limited(self, key, new, rule):
+    def limited(self, key, sign, a, b, rule):
+        """The voltage from a to b (times `sign`) that a junction is worked out at: no further from the last one than `rule` lets it."""
+        new = sign * self.across(a, b)
         if self.omega:
             return new
         old = self.limits.get(key)
@@ -954,6 +957,7 @@ class Run:
         if abs(value - new) > 1e-9 + 1e-6 * abs(new):
             self.changed = True
         self.limits[key] = value
+        self.junctions.append((value, sign, a, b))
         return value
 
     def charge(self, key, a, b, charge, c, v=None):
@@ -1003,7 +1007,7 @@ class Run:
         nodes = self.nodes
         for attempt in range(tries):
             matrix.clear()
-            self.changed, self.held, self.coils = False, [], []
+            self.changed, self.held, self.coils, self.junctions = False, [], [], []
             for part in circuit.parts:
                 part.stamp(self)
             pull = self.pull + GMIN
@@ -1011,6 +1015,11 @@ class Run:
                 matrix.add(node, node, pull)
             for node in circuit.loose:
                 matrix.add(node, node, 1e-9)
+            if self.anchor:
+                hold, places = self.anchor
+                for node in range(nodes):
+                    matrix.add(node, node, hold)
+                    matrix.add_right(node, hold * places[node])
             if self.start_values:
                 for node, value in circuit.starts.items():
                     matrix.add(node, node, 1e3)
@@ -1024,6 +1033,9 @@ class Run:
                 if abs(new - old) > RELTOL * max(abs(new), abs(old)) + (VNTOL if index < nodes else ABSTOL):
                     settled = settled and self.linear
                     break
+            if settled and self.junctions:  # (at 40 V the nodes' tolerance is wider than a junction's whole knee)
+                volts = [*answer, 0.0]  # (node -1 is ground)
+                settled = all(abs(sign * (volts[a] - volts[b]) - v) <= RELTOL * abs(v) + 10 * VNTOL for v, sign, a, b in self.junctions)
             if not self.linear and self.careful:
                 biggest = max((abs(new - old) for new, old in zip(answer[:nodes], self.x)), default=0.0)
                 if attempt > 25 and biggest > 1.0:  # (it swings: take half the way)
@@ -1047,6 +1059,7 @@ class Run:
         return found
 
     lost = False
+    anchor = None  # (what _wait holds the nets with: a conductance and the voltages they had)
 
     def rest(self):
         """The resting state, by stronger and stronger help where it does not settle by itself."""
@@ -1058,6 +1071,8 @@ class Run:
             self.x, self.limits = [0.0] * self.size, {}
             if self._creep(way):
                 return
+        if self._wait():
+            return
         raise Problem(self._why_not() if self.lost else "The circuit's resting state was not found: the calculation does not settle.")
 
     def _creep(self, way):
@@ -1084,6 +1099,26 @@ class Run:
                     return False
         self.scale = 1.0
         return True
+
+    def _wait(self):
+        """As if every net had a capacitor to where it stood a moment ago: the circuit moves to its rest by itself. The moments
+        get longer as long as the calculation can follow. A circuit that holds its state (a flip-flop) needs this."""
+        self.x, self.limits = [0.0] * self.size, {}
+        hold, found = 1.0, False
+        for _moment in range(400):
+            before, limits = list(self.x), dict(self.limits)
+            self.anchor = hold, before
+            found = self.newton(40)
+            self.anchor = None
+            if found:
+                hold /= 3
+                if hold < 1e-13:
+                    return self.newton(100)
+            else:
+                self.x, self.limits, hold = before, limits, hold * 20
+                if hold > 1e9:
+                    break
+        return False
 
     def _why_not(self):
         sources = [part for part in self.circuit.parts if isinstance(part, (VoltageSource, Inductor))]
