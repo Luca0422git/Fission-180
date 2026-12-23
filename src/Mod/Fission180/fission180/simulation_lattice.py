@@ -20,11 +20,25 @@ from . import bodies, lattice_stiffness, log, warn
 from .simulation_core import SimulationError
 
 INSTEAD = " Or suppress it in the timeline and solve the solid part: that is heavier and stiffer."
+TOO_FEW = ("%s: most of its inside is only %.2g cells thick, and a study can work out %s from %g cell%s on: with fewer, "
+           "the skin holds the lattice stiffer than that. Smaller cells%s will do." + INSTEAD)
+TOO_LIGHT = ("%s: its Blend Distance takes so much of a lattice this light that the walls in the middle get thin, and a "
+             "study would call it stiffer than it is. A smaller Blend Distance or a higher Solidity will do." + INSTEAD)
 STATIC_ONLY = ("%s: a lattice can be in a Static Stress study only. Or suppress it in the timeline and solve "
                "the solid part: that is heavier and stiffer.")
 PRINTED = ("%s: 3D-printed in Study Materials makes the body one with a printer's own infill, and a lattice "
            "is one already: a study takes one of the two. Untick 3D-printed there.")
 LEAST_SKIN = 10  # (a skin of a tenth of a cell: thinner ones were up to 16 % off)
+# How many cells the inside must be thick, for most of it. A strut that ends in a skin nearby cannot turn there, so
+# in a flat block it is stiffer than in a lattice without end, and the whole block with it: with 1 cell of Cross 20 %,
+# of X-Cell 18 %, with half a cell of Octet 23 %, of Schwarz P 17 %; with these numbers of cells 14.5 % at most.
+LEAST_CELLS = {"Cross": 2.0, "X-Cell": 2.0, "Octet": 1.0, "Schwarz P": 1.0}
+LEAST = 0.5  # (the other shapes: 9 % off at most)
+MOST_BLEND = 8  # (a Blend Distance of an eighth of a cell; larger ones: 18 % off)
+# In a light lattice the round at the skin takes so much of the solidity that the walls in the middle get thin, and the
+# block is softer than a study says: Schwarz D, 20 % filled, an eighth of a cell: 20 %. So a cell times this much of
+# the solidity, at most.
+LIGHT_BLEND = 1 / 2.2
 MARGIN = "about 15 %"  # how far the movement was from really meshed lattices (docs: tracks/together.md)
 # A wall that bends by itself wants elements twice as long as it is thick (simulation_core.thin_wall_sizes);
 # a skin leans on the lattice behind it and may have this many times that. Measured on a beam with a
@@ -32,6 +46,7 @@ MARGIN = "about 15 %"  # how far the movement was from really meshed lattices (d
 # became 4,600.
 SKIN_ELEMENTS = 3.0
 _KEPT = {}  # {key: the inside of a body}: the last 16
+_THICK = {}  # {key: how thick most of that is (mm)}
 
 
 def is_lattice(obj):
@@ -93,6 +108,12 @@ def problem(step):
             return "its cells are not the same size along X, Y and Z (Uniform is worked out)"
         if skin_of(step) < min(size) / LEAST_SKIN * (1 - 1e-9):
             return "its skin is thinner than a tenth of a cell (a thicker skin or smaller cells will do)"
+        blend = lattice.blend_of(step)
+        if blend > 0 and step.CellShape == "Cross":
+            return ("it has a Blend Distance, and Cross struts with one are up to a fifth stiffer than a study "
+                    "says (a Blend Distance of 0 or another Cell Shape will do)")
+        if blend > min(size) / MOST_BLEND * (1 + 1e-9):
+            return "its Blend Distance is more than an eighth of a cell (a smaller one or bigger cells will do)"
     except Exception as exc:
         return str(exc)
     return ""
@@ -150,8 +171,8 @@ def said(step, facts):
         "%s is solved as a softer solid with the stiffness of its cells: how far it moves is right "
         "to %s, but the stress in the lattice's own walls or struts is not worked out."
         % (step.Label, MARGIN)
-    ) + (" It is less than one cell thick somewhere, so it may be farther off."
-         if facts["cells"] < 1.0 else "")
+    ) + (" Its drain holes are not in the study: the skin is weaker beside them than the colors show."
+         if facts["drained"] else "")
 
 
 # -- the inside ------------------------------------------------------------------------------------
@@ -193,6 +214,25 @@ def room(study, body, step):
             "two skins, or from faces that cannot be moved inward. A thinner skin may do it." % step.Label
         )
     return _KEPT[key]
+
+
+def cells_across(study, body, step):
+    """How many cells fit across most of the inside: how thick it is there (thickness_core), whatever the box
+    round it says: an L of two thin plates is thin."""
+    import numpy as np
+
+    from . import lattice, thickness_core
+
+    key = _key(body, _shape(study, body), skin_of(step))
+    cell = min(lattice.cell_size(step))
+    solids = room(study, body, step)
+    if key not in _THICK:
+        if len(_THICK) >= 16:
+            _THICK.pop(next(iter(_THICK)))
+        _THICK[key] = min(
+            thickness_core.mostly(np.array([tuple(p) for p in points]), np.array(faces))
+            for points, faces in (s.tessellate(cell / 50.0) for s in solids))
+    return _THICK[key] / cell
 
 
 def _without_skin(solid, skin):
@@ -273,8 +313,9 @@ def _own_room(body, own, skin, study, step):
 
 def inside(study, body, step=None):
     """What the study makes of the lattice in a body: {"step", "shape", "cell" (mm), "cells" (how many
-    fit across the thinnest way), "share", "skin", "E", "G", "nu" (lattice_stiffness.constants of the
-    study's material), "axes" (the cell's x and y in the design), "density" kg/m3 or None}."""
+    fit across most of it), "share", "skin", "E", "G", "nu" (lattice_stiffness.constants of the
+    study's material), "axes" (the cell's x and y in the design), "density" kg/m3 or None, "drained":
+    whether it has drain holes}."""
     from . import lattice, mesh, simulation
 
     step = of(body) if step is None else step
@@ -290,14 +331,22 @@ def inside(study, body, step=None):
     turn = mesh.container_placement(step).Rotation
     own = lattice.pattern_of(step).turn
     axes = [turn.multVec(App.Vector(*(float(own[k][n]) for k in range(3)))) for n in (0, 1)]
-    cell = min(lattice.cell_size(step))
-    thin = min(min(s.BoundBox.XLength, s.BoundBox.YLength, s.BoundBox.ZLength) for s in room(study, body, step))
+    cell, cells = min(lattice.cell_size(step)), cells_across(study, body, step)
+    least = LEAST_CELLS.get(step.CellShape, LEAST)
+    if lattice.blend_of(step) > 0:
+        least = max(least, 1.0)
+    if cells < 0.96 * least:  # (cells_across is right to 4 %)
+        raise SimulationError(TOO_FEW % (step.Label, cells, step.CellShape, least, "s" if least > 1 else "",
+                                         "" if step.CellShape not in LEAST_CELLS else ", or Gyroid as the Cell Shape,"))
+    if lattice.blend_of(step) > cell * share * LIGHT_BLEND:
+        raise SimulationError(TOO_LIGHT % step.Label)
     density = props.get("density")
     return dict(
         lattice_stiffness.constants(numbers, young),
-        step=step.Name, shape=step.CellShape, cell=cell, cells=thin / cell, share=share,
+        step=step.Name, shape=step.CellShape, cell=cell, cells=cells, share=share,
         skin=skin_of(step), axes=[tuple(a) for a in axes],
         density=float(density) * share if density and density > 0 else None,
+        drained=lattice.drain_of(step, mesh.container_placement(step)) is not None,
     )
 
 
@@ -333,8 +382,9 @@ def key(body, users=None):
     try:
         volume = float("%.7g" % step.Mesh.Volume)
         turns = [round(float(getattr(step, "Turn" + a)), 6) for a in "XYZ"]
+        blend = lattice.blend_of(step)
         return [step.CellShape, [round(v, 6) for v in lattice.cell_size(step)], turns, step.SkinOn,
-                round(skin_of(step), 6), volume, problem(step)]
+                round(skin_of(step), 6), volume, problem(step)] + ([round(blend, 6)] if blend else [])
     except Exception as exc:
         warn("simulation: the lattice of %s: %s" % (body.Label, exc))
         return [step.Name]
