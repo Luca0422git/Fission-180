@@ -695,15 +695,14 @@ def drained(points, faces, drain, cell, step, off=0.05, look=False, progress=Non
     """The mesh with a drain hole into each closed empty space: (points, faces, holes, facts): `spaces`: how many
     there were, `left`: how many are closed still, `why`: {reason: how many of these}. `look`: only where the holes
     would go; the mesh stays."""
-    start, holes = (points, faces), []
+    start, holes, whole = (points, faces), [], None
     facts = {"spaces": 0, "left": 0, "why": {}, "holes": 0}
     fine = min(drain.radius / 3.0, cell / 10.0, FINE)
     for again in range(3):
         places = Places(points, faces, fine)
-        if again:
-            places.whole = whole
-        else:
-            whole = places
+        whole = whole or places
+        places.whole = whole
+        if not again:
             facts["spaces"] = facts["left"] = len(places.spaces)
         order = np.argsort(-places.held, kind="stable")
         wanted = (order[: MOST - len(holes)] + SPACE).tolist()
