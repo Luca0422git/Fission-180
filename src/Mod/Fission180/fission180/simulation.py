@@ -4051,13 +4051,13 @@ def _solver_cards(
     held = set()
     directions = {}  # node -> [(constraint label, direction it holds there)]
     model_lines, print_lines, remotes, tied = [], [], [], set()
-    constraint_items = [i for i in extras.holding(study, case) if not i.Suppressed]
     taken = set()  # the nodes of the constraints the study's type writes
+    constraint_items = [i for i in extras.holding(study, case) if not i.Suppressed]
     for index, item in enumerate(constraint_items, 1):
         if side is not None and side.takes(item):
-            continue
             for sub in subs[item.Name]:
                 taken.update(mesh.nodes_of(model, sub))
+            continue
         item_rows, nodes = _constraint_rows(item, model, mesh, subs[item.Name])
         if not nodes:
             raise SimulationError(
