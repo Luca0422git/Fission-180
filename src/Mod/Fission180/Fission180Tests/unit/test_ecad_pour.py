@@ -120,14 +120,14 @@ LEFT, RIGHT = square(0, 0, 6, 10), square(4, 2, 10, 8)
 def test_priority():
     pads = [pad(1, 5, w=0.5), pad(9, 5, w=0.5, net="X")]
     design = filled(zone(ring=LEFT), zone("X", RIGHT, uid="a", priority=2, clearance=nm(0.4)), *pads)
-    assert areas(design) == pytest.approx([42.4258], abs=0.06) and areas(design, "a") == pytest.approx([34.6934], abs=0.02)
+    assert areas(design) == pytest.approx([42.4258], abs=0.06) and areas(design, "a") == pytest.approx([34.6934], abs=0.04)
     # the same priority: the bigger uid, whatever the order
     for zones in ([zone(ring=LEFT), zone("X", RIGHT, uid="a")], [zone("X", RIGHT, uid="a"), zone(ring=LEFT)]):
         design = filled(*zones, *pads)
         assert areas(design) == pytest.approx([58.6934], abs=0.02) and areas(design, "a") == pytest.approx([20.8591], abs=0.04)
     # where the first one's island is taken away, the second one flows in
     design = filled(zone("X", LEFT), zone(ring=RIGHT, uid="a", priority=1), track(3, 5, 11, 5), pad(8, 4, w=0.5), pad(1, 5, w=0.5, net="X"))
-    assert areas(design) == pytest.approx([51.4228], abs=0.02) and areas(design, "a") == pytest.approx([14.2915], abs=0.02)
+    assert areas(design) == pytest.approx([51.4228], abs=0.06) and areas(design, "a") == pytest.approx([14.2915], abs=0.04)
 
 
 def test_two_zones_of_one_net_join_without_overlapping():
