@@ -529,10 +529,14 @@ def case_plans_say_what_is_missing():
             "turn this shaft on a lathe, with a groove and a thread, and give me the program",
             "turning",
         ),
-        ("a heat sink with 9 fins for a 10 W chip: will it stay under 70 degrees", "thermal"),
     ):
         text = call("plan_approach", {"request": request})
         head = text[: text.index("{")]
         _print(word in head, "%s: %s" % (request[:30], head[:400]))
+    # and what it does have now is planned: the Thermal study (2026-12-23)
+    request = "a heat sink with 9 fins for a 10 W chip: will it stay under 70 degrees"
+    text = call("plan_approach", {"request": request})
+    head = text[: text.index("{")]
+    _print("(Thermal)" in head, "a heat sink's temperature is a Thermal study: %s" % head[:400])
     text = call("plan_approach", {"request": "model a heat sink 60 x 40 with 9 fins"})
     _print("thermal" not in text, "only a heat sink's shape: no word about temperatures")
