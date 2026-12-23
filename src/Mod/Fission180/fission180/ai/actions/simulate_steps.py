@@ -569,7 +569,7 @@ def verdict(summary, target, touched=None):
                 "NOTHING TOUCHES %s in this event: the parts start too far from it for so short a time "
                 "(event_duration, drop_test)." % label
             )
-        else:
+        elif found["ended"] or not summary.get("hits"):  # (else event.sentences has said it)
             said.append(impact_core.said(label, found, event.time_text))
     doubt = core.linear_doubt(summary.get("mesh"))
     text = " ".join(said)

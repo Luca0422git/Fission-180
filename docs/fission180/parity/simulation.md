@@ -2,8 +2,8 @@
 
 Fusion's Simulation workspace: first its linear studies, Static Stress (beta 3), and since
 2026-12-23 Modal Frequencies, Structural Buckling, Thermal and Thermal Stress (their own section,
-"Modal, buckling and thermal studies", says where they part from the rest); then Nonlinear Static Stress
-and Quasi-Static Event Simulation ("Nonlinear studies"). Fusion's behaviour with
+"Modal, buckling and thermal studies", says where they part from the rest); then Nonlinear Static Stress,
+Quasi-Static Event Simulation and Event Simulation ("Nonlinear studies"). Fusion's behaviour with
 sources: `docs/fission180/dev/research/fusion-simulation.md`. Plan: `docs/fission180/plan-beta3.md`.
 Fission 180 solves on the person's own computer (FreeCAD's FEM module: Gmsh meshes, CalculiX
 solves); Fusion has solved Static Stress only in Autodesk's cloud since September 2022, so local
@@ -159,7 +159,7 @@ G = guess (the Fission 180 choice when the sources are silent).
 | S3 | First visit without a study: the New Study dialog opens by itself; with studies the active one | Same (the last active study, else the newest) | T[104]; G |
 | S4 | Each open document keeps its own workspace | Each design remembers it; switching design tabs shows that design's workspace; closing a design forgets it (a SETUP dialog of it ends without touching it, and its undo step is closed: it no longer went on in the next design nor held a solve there; its Solve, Pre-check, Load Case Attributes and Contact Manager windows close with it); a reopened design opens in DESIGN | G (mem) |
 | S5 | Leaving: Design in the same drop-down; studies and results stay | Same; the command or sketch open is finished first (as when a command starts), the selection is cleared | A[71] A[65] |
-| S6 | New Study: study types as pictures, the picked one described, Settings gear, Create Study | Tiles of all 11 types; seven can be made (Static Stress, Modal Frequencies, Structural Buckling, Thermal, Thermal Stress, Nonlinear Static Stress, Quasi-Static Event Simulation); the others greyed "Not in Fission 180 yet"; the gear opens Study Settings for the new study; the limits sentence (linear, isotropic, a guide) | A[79] A[6]; outline 7.18 |
+| S6 | New Study: study types as pictures, the picked one described, Settings gear, Create Study | Tiles of all 11 types; eight can be made (Static Stress, Modal Frequencies, Structural Buckling, Thermal, Thermal Stress, Nonlinear Static Stress, Quasi-Static Event Simulation, Event Simulation); the others greyed "Not in Fission 180 yet"; the gear opens Study Settings for the new study; the limits sentence (linear, isotropic, a guide) | A[79] A[6]; outline 7.18 |
 | S7 | Study named "Study 1 - Static Stress", renamed in the browser | Same (the engine numbers it); F2 / Rename in the browser | G (mem) |
 | S8 | Study Settings: General (Remove rigid body modes, off), Mesh (Average Element Size 10 %, Parabolic, curved, turn angle, adjacent ratio, aspect ratio, minimum size, Scale Mesh Size Per Part), Adaptive Mesh Refinement (None), contacts tolerance | All of these, plus an absolute element size and "keep the results in the design file"; Adaptive Mesh Refinement: None / Low / Medium / High (their numbers shown) / Custom (refinements, convergence tolerance, portion refined, the result watched) | A[6] A[37] A[39] T[107] |
 | S9 | Study Materials: a row per body, "(Same as Model)" default, a material for this study only, safety factor on Yield (default) or Ultimate; double-click shows the properties | A row per body (a body inside a component named "<component> / <body>": a design of inserted parts has a "Body1" in every component; the same in the browser's Simulation Model; VEX journey) with In Study, the model's material and the study material; the properties used (E, nu, density, yield, UTS) shown, saying which value Fission 180 filled in where FreeCAD's card had none; the basis is per study (see gaps) | A[9] A[29] A[30] |
@@ -786,6 +786,38 @@ where an element has less than half its volume are no results: they are left out
 **Known gaps**: no speeds, no mass (Event Simulation); no Remote constraints and loads, Point Masses, Rigid Body and Bolt Connectors (refused, with what to do instead);
 nothing cracks or wears; a hook that catches on a sharp edge can stop the solve, which then keeps what it reached.
 
+### Event Simulation
+
+(2026-12-23; research `docs/fission180/dev/research/fusion-event.md`; rules `simulation_event_core.py`, the
+solve `simulation_event.py`, on top of the Quasi-Static one's.) The same bodies that move and meet, now with mass and speed.
+
+| # | Fusion behaviour | Fission 180 |
+|---|---|---|
+| V1 | Total Event Duration, Number of Result Intervals | The same: 0.001 s and 20 at first (1 µs to 10 s) |
+| V2 | Initial Linear Velocity, Initial Angular Velocity | The same, on whole bodies |
+| V3 | Rayleigh damping, Alpha and Beta | The same, off at first. Beta is left out, with a note, where the solver's explicit way cannot take it |
+| V4 | Results over time: Velocity, Acceleration, stress, strain | The same |
+| V5 | Solved in Autodesk's cloud | On this computer: it can take many minutes |
+| V6 | - | **Drop Test**: a height gives the speed, a stiff floor and gravity in one step **(Fission 180)** |
+| V7 | - | **The highest force and when**, the force over the whole hit, and the energies as a check of the solve **(Fission 180)** |
+
+Proof, `Fission180Tests/headless/sim_event_check.py`, through a study as a person makes it:
+
+| Case | Formula | Fission 180 | Off |
+|---|---|---|---|
+| Load at once on a bar: the mean force on its hold | 10000 N | 9991.7 N | -0.08 % |
+| ... energy lost on the way | 0 % | 0.40 % | |
+| Body thrown up: speed at the start; its acceleration there | 980.66 mm/s; 9806.6 mm/s2 | 980.66; 9806.6 | 0.00 % |
+| Drop Test from 2 m: the speed it sets (not a force) | 6263.1 mm/s | 6263.1 | 0.00 % |
+| Body thrown up: how high; load at once: how far the bar stretches | v^2 / 2 g; twice the slow load's | **open** | |
+| Bar flies against a wall: force, how long it touches | rho c v A; 2 L / c | **open** | |
+| Bar dropped upright (Drop Test): force, push | rho c v A; 2 m v | **open** | |
+| Mass falls on a beam; ball bounces; block slides to rest; bar past its yield strength; body that spins | `fusion-event.md` part 7 | **open** | |
+
+**Known gaps**: no parts that break (Fusion's element deletion), no material that is stronger when it is hit fast, no air. No Remote constraints and loads,
+Point Masses, Rigid Body and Bolt Connectors, as in the Quasi-Static study. How long an event has to be is not worked out beforehand: the result says when a held rigid
+body is still pushed on at its end.
+
 ### In the window
 
 - **Nonlinear Static Stress**: steps and load curve in Study Settings (`simulation_steps_settings.py`), a curve on a load, the behaviour
@@ -813,6 +845,11 @@ yielding or rubber, and Static Stress's own answers point to it. The types offer
 `create_study` type quasi_static: `add_constraint` prescribed_translation / prescribed_rotation with a curve in steps, `set_study_material` behaviour
 `{model: rigid}`, `study_settings` friction, step_intervals and contacts (separation with its friction, bonded, no_contact; contact_type is refused).
 `study_results` time counts steps; forces has every constraint's force over the moments, the largest and when. What is specific to them is in `ai/actions/simulate_steps.py`, by `nl.stepped`, for the event studies too.
+
+`drop_test` (height, direction, floor, event_duration) sets a whole drop up in one undo step, with the study when there is none. By hand: `create_study` type
+event, `add_load` linear_velocity / angular_velocity, `study_settings` event_duration, event_intervals, event_damping and friction. `study_results` answers forces
+(over the time, the highest and when), contact (when a rigid, fixed body is touched and for how long), the energies in mJ, velocity and acceleration. `plan_approach` says when Static Stress with a braking load is enough
+and how to keep the solve short. Through the AI's tools: `sim_event_ai_check.py`.
 
 ## A study solved for every configuration
 

@@ -6,7 +6,7 @@ Fusion: SIMULATION > SETUP > SOLVE > Generate Mesh (and DISPLAY > Show Mesh). Ca
 
 ## What it does
 
-Make a study's mesh now, without solving (Fusion's Generate Mesh): its nodes, elements, smallest and largest element edge (mm), worst aspect ratio and how long it took; no constraint or load needed. Use it before a long solve to see how big it will be (a solve takes about 1 s per 10,000 nodes) and after study_settings / local_mesh_control to check the mesh got finer where it matters. show true: the mesh is drawn on the model in the window (Show Mesh). Seconds; tens of seconds for thousands of faces. Not an undo step. study: the study's id or name (create_study answers it; default the newest study).
+Make a study's mesh now, without solving (Fusion's Generate Mesh): its nodes, elements, smallest and largest element edge (mm), worst aspect ratio and how long it took; no constraint or load needed. Use it before a long solve to see how big it will be (a solve takes about 1 s per 10,000 nodes) and after study_settings / local_mesh_control to check the mesh got finer where it matters. show true: the mesh is drawn on the model in the window (Show Mesh). Seconds; tens of seconds for thousands of faces. Not an undo step.
 
 ## Arguments
 

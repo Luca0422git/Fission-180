@@ -17,6 +17,8 @@ Fission 180 (render_picture's renderer) and is skipped, in words, where it is mi
 Python data.
 """
 
+from fission180.ai import study_kinds
+
 TOP = {"normal": [0, 0, 1], "at": {"axis": "z", "value": "max"}, "count": 1}
 TOP4 = {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}
 VERTICAL4 = {"type": "line", "parallel": [0, 0, 1], "count": 4}
@@ -2553,3 +2555,15 @@ EXAMPLES += [
         "note": "a picture of every configuration, all at one scale",
     },
 ]
+
+# drop_test comes with Event Simulation: its example is recorded once that study type is switched on
+# (FISSION180_DOCS_FILTER=drop_test FISSION180_DOCS_RECORD=1, then tools/fission180/make_ai_docs.py)
+if study_kinds.available("event"):
+    EXAMPLES.append(
+        {
+            "tool": "drop_test",
+            "setup": "plate",
+            "args": {"height": 1000},
+            "note": "a fall of the plate from 1 m onto a hard floor, ready to solve",
+        }
+    )

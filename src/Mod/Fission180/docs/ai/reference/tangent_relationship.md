@@ -13,13 +13,13 @@ Keep a face of one component touching a face of another while they move (Fusion'
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `first` (required) | object |  |  |  | the component (or body) and its face |
-| `first.component` (required) | string |  |  |  | the component or body this side is on (a step in it works) |
-| `first.face` (required) | object |  |  |  | the face clicked (on that component) (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
-| `first.point` | array of 3 numbers | mm |  |  | where on the element (design coordinates) |
+| `first.component` (required) | string |  |  |  | the component or body (or a step in it) of this side |
+| `first.face` (required) | object |  |  |  | its face (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
+| `first.point` | array of 3 numbers | mm |  |  | where on it (design coordinates) |
 | `second` (required) | object |  |  |  | the component (or body) and its face |
-| `second.component` (required) | string |  |  |  | the component or body this side is on (a step in it works) |
-| `second.face` (required) | object |  |  |  | the face clicked (on that component) (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
-| `second.point` | array of 3 numbers | mm |  |  | where on the element (design coordinates) |
+| `second.component` (required) | string |  |  |  | the component or body (or a step in it) of this side |
+| `second.face` (required) | object |  |  |  | its face (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
+| `second.point` | array of 3 numbers | mm |  |  | where on it (design coordinates) |
 | `flip` | boolean |  | `false` |  | the other side of the face |
 
 ## Answer

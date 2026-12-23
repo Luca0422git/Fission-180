@@ -420,6 +420,11 @@ class AnEvent(unittest.TestCase):
         self.assertIn("Floor is touched for", said)
         self.assertEqual(said.count("90 N"), 1)
         self.assertIn("NOTHING TOUCHES Floor", STEPS.verdict(done, 2.0, {"Floor": None}))
+        # (an event cut short is said once: by the engine, when it looked for it)
+        short = dict(hit, ended=False)
+        self.assertIn("Floor is still pushed on", STEPS.verdict(done, 2.0, {"Floor": short}))
+        done["hits"] = {"Fixed 1": short}
+        self.assertNotIn("Floor is still pushed on", STEPS.verdict(done, 2.0, {"Floor": short}))
 
 
 if __name__ == "__main__":
