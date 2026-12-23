@@ -88,7 +88,7 @@ def electronics_design(ctx, args):
             "parts and their nets." % (obj.Label, len(made.board.copper)))
     told = dict({"name": obj.Label}, **told)
     told.update(_summary(made))
-    return json_result(told, "The design is open as %s. The files themselves stay as they are." % obj.Label)
+    return json_result(told, "It is open as %s. The files themselves stay as they are." % obj.Label)
 
 
 def _opened(ctx, args):

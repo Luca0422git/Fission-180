@@ -62,8 +62,6 @@ KNOWN_NOT_CHECKED = {
     "thermal_relief_gap": "the gap of a thermal pad comes from the pad and the zone",
     "thermal_spoke_width": "the width of the spokes comes from the pad and the zone",
     "track_angle": "the angle between tracks is not checked",
-    "track_segment_length": "the length of single track pieces is not checked",
-    "diff_pair_uncoupled": "how far a differential pair runs apart is not checked",
     "via_dangling": "it only changes how bad a loose via is",
     "assertion": "free assertions are not checked",
     "bridged_mask": "solder mask bridges follow the board's setting",
@@ -72,7 +70,7 @@ KNOWN_NOT_CHECKED = {
     "solder_paste_rel_margin": "the paste's margin comes from the pad, the footprint and the board",
     "creepage": "the way along the surface (creepage) is not checked",
 }
-SEVERITIES = {"error": "error", "warning": "warning", "ignore": "ignore", "exclusion": "ignore"}
+SEVERITIES = {"error": "error", "warning": "warning", "ignore": "ignore", "exclusion": "accepted"}  # (accepted: found, but not told as a mistake)
 DISALLOW = (
     "track", "via", "through_via", "blind_via", "buried_via", "micro_via", "pad", "zone", "text", "graphic", "hole", "footprint",
 )
@@ -204,7 +202,9 @@ def _constraint(kind, parts):
         if word in ("min", "opt", "max") and len(part) > 1:
             text = "".join(str(x) for x in part[1:])
             setattr(made, word, _amount(text, plain=kind in ("min_resolved_spokes", "via_count", "track_angle")))
-        elif word != "within_diff_pairs":
+        elif word == "within_diff_pairs":
+            made.words.append(word)
+        else:
             raise NotUnderstood('"%s" is not understood.' % word)
     if kind == "min_resolved_spokes" and made.words:
         made.min = _amount(made.words[0], plain=True)
@@ -473,6 +473,8 @@ PROPERTIES = {
     "net_name": lambda n, layer, env: n.net,
     "netclass": lambda n, layer, env: ClassNames(",".join(env.classes(n.net))),
     "net_class": lambda n, layer, env: ClassNames(",".join(env.classes(n.net))),
+    "componentclass": lambda n, layer, env: ClassNames(",".join(component_classes(n.owner or n.obj))),
+    "component_class": lambda n, layer, env: ClassNames(",".join(component_classes(n.owner or n.obj))),
     "layer": _layer,
     "width": _of("width"),
     "track_width": _of("width"),
@@ -539,6 +541,19 @@ def _has_class(node, layer, env, name):
     return any(fnmatchcase(one.lower(), name.lower()) for one in env.classes(node.net))
 
 
+def component_classes(footprint):
+    """The component classes that the board's file gives a package."""
+    out = []
+    for piece in getattr(footprint, "extra", None) or ():
+        if isinstance(piece, str) and piece.startswith("(component_classes"):
+            out += [str(one[1]) for one in sexpr.parse_all(piece)[0][1:] if isinstance(one, list) and len(one) > 1]
+    return out
+
+
+def _has_component_class(node, layer, env, name):
+    return any(fnmatchcase(one.lower(), name.lower()) for one in component_classes(node.owner or node.obj))
+
+
 FUNCTIONS = {
     # the older names (inside...) mean "touches", as KiCad's manual says since 7.0
     "insidearea": (lambda n, layer, env, name: env.in_area(n, layer, name, False), 1),
@@ -563,5 +578,6 @@ FUNCTIONS = {
     "indiffpair": (_in_pair, 1),
     "hasnetclass": (_has_class, 1),
     "hasexactnetclass": (lambda n, layer, env, name: ",".join(env.classes(n.net)).lower() == name.lower(), 1),
+    "hascomponentclass": (_has_component_class, 1),
     "getfield": (_field, 1),
 }

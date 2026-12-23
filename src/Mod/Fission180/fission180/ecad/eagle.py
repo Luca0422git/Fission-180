@@ -2,11 +2,11 @@
 """Opens EAGLE designs (EAGLE 6 and newer, and what Fusion exports as .sch and .brd).
 
     design, report = eagle.read_design("Board.sch", "Board.brd")     # or only one of them
-    design, report = eagle.open_design("Board.brd")                  # finds the other one beside it
+    design, report = eagle.open_design("Board.brd")                  # finds the other one beside it, fills the pours
     library, report = eagle.read_library("Parts.lbr")
 
 `Report.notes`: sentences for the person: what looks or works otherwise than in EAGLE. Raises EagleFileError (a ValueError) with
-a sentence when a file cannot be read. The pours come without their copper, as in the file: pour.fill(design) makes it.
+a sentence when a file cannot be read. From read_design the pours come without their copper, as in the file: pour.fill(design) makes it.
 
 What our design has no place for is in design.extra["eagle"]: the design rules by their names in EAGLE, the autorouter's
 settings, and what each net was called. Read after EAGLE's published eagle.dtd; how it is done: eagle_xml.py (the
@@ -14,7 +14,7 @@ file), eagle_draw.py (drawings, layers, rules), eagle_lib.py, eagle_sch.py, eagl
 
 from pathlib import Path
 
-from . import eagle_brd, eagle_lib, eagle_sch, model
+from . import eagle_brd, eagle_lib, eagle_sch, model, pour
 from .eagle_xml import MOST_BYTES, EagleFileError, Report, number_of, parse, some
 
 ENDINGS = (".sch", ".brd", ".lbr")
@@ -70,8 +70,15 @@ def partner(path):
 
 
 def open_design(path):
-    """(Design, Report) of an EAGLE .sch or .brd file together with the other one of the same name beside it."""
-    return read_design(*partner(path))
+    """(Design, Report) of an EAGLE .sch or .brd file together with the other one of the same name beside it, its pours filled
+    (an EAGLE file has only their outlines)."""
+    design, report = read_design(*partner(path))
+    if design.board.zones:
+        done = pour.fill(design)
+        report.notes = [one for one in report.notes if one != eagle_brd.NOT_POURED]
+        for one in done.notes:
+            report.say(one)
+    return design, report
 
 
 def read_design(sch_path=None, brd_path=None):

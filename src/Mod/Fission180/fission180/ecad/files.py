@@ -114,7 +114,9 @@ def _call(work, path):
 
 
 def read(path, tell=None):
-    """(Design, report) of a design's file, or of the project it belongs to. Raises FileError."""
+    """(Design, report) of a design's file, of the project it belongs to, or of a KiCad project's folder. Raises FileError."""
+    if Path(path).is_dir() and not is_library(path):
+        path = project_in(path) or path
     if is_library(path):
         raise FileError("%s is a library, not a design." % Path(path).name)
     work = reader(path)

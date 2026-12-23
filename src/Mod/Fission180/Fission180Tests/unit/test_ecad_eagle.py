@@ -6,7 +6,7 @@ import math
 
 import pytest
 
-from fission180.ecad import eagle, eagle_xml, items, model, netlist, place, sync
+from fission180.ecad import drc, eagle, eagle_xml, items, model, netlist, place, sync
 from fission180.ecad.units import nm
 
 HEAD = '<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE eagle SYSTEM "eagle.dtd">\n<eagle version="7.7.0"><drawing>%s</drawing></eagle>'
@@ -155,6 +155,7 @@ def test_files_that_are_refused():
     assert "declares an entity" in bad('<!DOCTYPE eagle [<!ENTITY x SYSTEM "file:///etc/passwd">]><eagle>&x;</eagle>')
     assert "declares an entity" in bad('<!DOCTYPE eagle [<!ENTITY % x SYSTEM "http://a.b/c">%x;]><eagle/>')
     assert "not declared" in bad('<!DOCTYPE eagle SYSTEM "eagle.dtd"><eagle>&x;</eagle>') or "damaged" in bad('<!DOCTYPE eagle SYSTEM "eagle.dtd"><eagle>&x;</eagle>')
+    assert "unknown encoding" in bad('<?xml version="1.0" encoding="utf-9"?><eagle/>')
     assert "nested" in bad("<eagle>" + "<a>" * 100 + "</a>" * 100 + "</eagle>")
 
 
@@ -345,6 +346,29 @@ def test_what_differs_is_said(tmp_path):
     said = " ".join(report.notes)
     assert "not on the board: R1" in said and "not on the schematic: R7" in said and "R2 pad 1, R3 pad 1" in said
     assert next(one for one in design.board.footprints if one.reference == "R7").board_only
+
+
+def test_names_without_a_number_and_later_versions_of_a_package(tmp_path):
+    parts = part("PWR") + part("R2")
+    page = sheet(put("PWR", 10.16, 0) + put("R2", 30.48, 0), net("A", pin("PWR", 2) + wire(15.24, 0, 25.4, 0) + pin("R2", 1)))
+    brd = board(element("PWR", 5, 10) + element("R2", 15, 10, package="R0603@1"), signal("A", [("PWR", 2), ("R2", 1)]), EDGE)
+    later = PACKAGES.split("</package>")[0].replace("R0603", "R0603@1") + "</package>"
+    design, _report = both(tmp_path, schematic(parts, page), brd.replace("<packages>", "<packages>" + later))
+    assert netlist.build(design.schematic).parts["R2"].footprint == "lib:R0603@1"
+    assert not sync.board_from_schematic(design).texts
+
+
+def test_a_jumper_that_is_closed_on_the_board(tmp_path):
+    closed = PACKAGES.replace('<rectangle x1="-0.2"', '<wire x1="-0.8" y1="0" x2="0.8" y2="0" width="0.2" layer="1"/><rectangle x1="-0.2"')
+    brd = BOARD.replace(PACKAGES, closed)
+    pour_ = '<polygon width="0.2" layer="1"><vertex x="1" y="1"/><vertex x="29" y="1"/><vertex x="29" y="19"/><vertex x="1" y="19"/></polygon></signal>'
+    design, report = both(tmp_path, brd=brd.replace('pad="2"/></signal><signal name="GND"', 'pad="2"/>%s<signal name="GND"' % pour_))
+    r1, _spots = where(design, "R1")
+    assert r1.net_ties == ["1, 2"] and any("net ties" in one for one in report.notes)
+    r3, _spots = where(design, "R3")  # (its pad 1 is on no net)
+    assert {one.net for one in r3.graphics if one.layer == "F.Cu"} == {"~{SIG}"} and not r3.net_ties
+    assert design.board.zones[0].filled and not any("pour them" in one for one in report.notes)  # (open_design has poured)
+    assert not [one for one in drc.check(design) if one.rule in ("clearance", "shorting_items") and "R1" in one.text]
 
 
 # ----------------------------------------------------------------------------------------------- the library

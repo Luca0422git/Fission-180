@@ -80,7 +80,7 @@ def test_files_of_one_design_open_once(tmp_path):
     _project(tmp_path)
     given = ["/x/a.kicad_pcb", "/x/a.kicad_sch", "/x/b.step", "/x/a.kicad_pro", "/y/a.kicad_sch", "/x/c.brd", "/x/c.sch"]
     assert files.one_each(given) == ["/x/b.step", "/x/a.kicad_pro", "/y/a.kicad_sch", "/x/c.sch"]
-    assert files.project_in(tmp_path).endswith("Lamp.kicad_pro")
+    assert files.project_in(tmp_path).endswith("Lamp.kicad_pro") and files.read(tmp_path)[0].name == "Lamp"
     (tmp_path / "Two.kicad_pro").write_text("{}")
     assert files.project_in(tmp_path) == "" == files.project_in(tmp_path / "nowhere")
 
