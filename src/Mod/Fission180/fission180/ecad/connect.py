@@ -41,7 +41,7 @@ class Piece:
         if kind == "zone":
             points = shape.points
             return list(points[:: max(1, len(points) // 60)])
-        if kind == "pad" and len(self.items) == 1 or len(shape.points) < 3:
+        if kind == "pad" or len(shape.points) < 3:  # (a pad through the board: on each layer the same)
             points = shape.points
             if shape.filled or len(points) == 2:
                 return [(sum(p[0] for p in points) // len(points), sum(p[1] for p in points) // len(points))]
