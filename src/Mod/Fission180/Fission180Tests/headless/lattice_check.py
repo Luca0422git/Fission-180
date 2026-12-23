@@ -301,7 +301,8 @@ def check_values():
 
 def check_unclean():
     """FreeCAD's mesher does not always give clean triangles (faces that meet at a very flat angle): here
-    one that leaves a gap, one whose triangles cross at Low, and one that leaves a gap too big to close."""
+    one that leaves a gap, one whose triangles cross at Low, one that
+    lays two sheets on one edge, and one that leaves a gap too big to close."""
     doc = App.newDocument("Unclean")
     real = mesh.tessellate_shape
     try:
@@ -341,6 +342,18 @@ def check_unclean():
         doc.recompute()
         _print(not mesh.problem(step) and clean(step) and len(asked) == 2 and asked[1][0] < asked[0][0],
                "triangles that cross: finer ones are taken: %s" % (mesh.problem(step) or asked))
+        boxes = [Part.makeBox(12, 12, 12), Part.makeBox(12, 12, 12, V(12, 12, 0))]
+        del asked[:]
+
+        def sheets(shape, *values):
+            asked.append(values)
+            return real(Part.makeCompound(boxes) if len(asked) == 1 else shape, *values)
+
+        mesh.tessellate_shape = sheets
+        step.Solidity = 31.5
+        doc.recompute()
+        _print(not mesh.problem(step) and clean(step) and len(asked) == 2,
+               "four triangles on one edge: finer ones are taken: %s" % (mesh.problem(step) or asked))
         mesh.tessellate_shape = torn
         step.Solidity = 32
         doc.recompute()
@@ -350,7 +363,6 @@ def check_unclean():
         step.Solidity = 33
         doc.recompute()
         _print(not mesh.problem(step) and clean(step), "clean ones again: %s" % (mesh.problem(step) or step.StepInfo))
-        boxes = [Part.makeBox(12, 12, 12), Part.makeBox(12, 12, 12, V(12, 12, 0))]
         two = fill(doc, solid(doc, Part.makeCompound(boxes)), CellSize=5, Solidity=30, Skin=1)
         want = 2 * (12**3 - 0.7 * 10**3)
         _print(two.Mesh.isSolid() and abs(volume(two) - want) < 0.02 * want,

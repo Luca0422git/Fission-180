@@ -128,8 +128,9 @@ MANY = 100000  # triangles: a body of more is not looked over for triangles that
 
 def _tessellated(shape, level, look_over=True):
     """The solid's triangles, and which of its faces each is of. Where faces meet at a very flat angle,
-    FreeCAD's mesher can leave a gap or let triangles cross: then the finer ones, or the gap closed."""
-    from . import export, mesh, mesh_core
+    FreeCAD's mesher can leave a gap, lay two sheets on one edge, or let triangles cross: then finer ones,
+    or the gap closed."""
+    from . import export, mesh, mesh_core, mesh_fast_core
 
     levels, best = list(export.REFINEMENT), None
     # (a little finer can do: it is a matter of where the points happen to be)
@@ -138,7 +139,8 @@ def _tessellated(shape, level, look_over=True):
     for turn, values in enumerate(tries):
         found, groups = _solid_by_solid(shape, values)
         points, faces = mesh._arrays(found)
-        loops = mesh_core.boundary_loops(faces)
+        crowded = mesh_fast_core.check(points, faces)["crowded"]
+        loops = [] if crowded else mesh_core.boundary_loops(faces)
         if loops:
             try:
                 new = [three for loop in loops for three in mesh_core.fill_loop(points, loop)]
@@ -150,16 +152,20 @@ def _tessellated(shape, level, look_over=True):
                     shape, points[new].mean(axis=1), 2.0 * values[0]):
                 continue
             points, faces = mesh._arrays(found)
-        crossed = 0 if not look_over or len(faces) > MANY else len(cut_core.crossing_corners(points, faces))
-        if best is None or crossed < best[0]:
-            best = crossed, found, groups
-        if not crossed:
+        crossed = 0
+        if look_over and not crowded and len(faces) <= MANY:
+            crossed = len(cut_core.crossing_corners(points, faces))
+        if best is None or (crowded, crossed) < best[0]:
+            best = (crowded, crossed), found, groups
+        if not crowded and not crossed:
             break
     if best is None:
         raise MeshError(NOT_CLOSED)
-    if best[0] or turn or loops:
-        log("lattice: FreeCAD's triangles of the body were not clean at %s: %d tries, %d gaps closed, "
-            "%d corners cross" % (level, turn + 1, len(loops), best[0]))
+    if any(best[0]) or turn or loops:
+        log("lattice: FreeCAD's triangles of the body were not clean at %s: %d tries, %d gaps closed, %d edges "
+            "with two sheets, %d corners cross" % ((level, turn + 1, len(loops)) + best[0]))
+    if best[0][0]:
+        raise MeshError(TOUCHES)
     return best[1:]
 
 
@@ -195,7 +201,7 @@ def _on(shape, places, near):
 CROSSED = ("The body's own triangles cross each other somewhere, so the lattice cannot be cut off at its faces. "
            "Choose Skin: All Faces, or repair the body first (a mesh body: MESH > Repair).")
 TOUCHES = ("The body touches itself along an edge (more than two of its faces meet there), so it is not clear what "
-           "is inside. Move the parts that touch a little into each other, or apart.")
+           "is inside. Make it a little thicker or thinner there.")
 NOT_CLOSED = ("FreeCAD leaves gaps in this body when it makes triangles of it, so it has no inside to fill. That "
               "comes from faces that meet at a very flat angle: change the body a little there. Or go by MESH: "
               "Tessellate, Repair (it closes the gaps flat), then fill the mesh body.")
@@ -481,8 +487,6 @@ def _compute(obj):
         skin.transform(container.inverse().toMatrix())
     points, faces = mesh._arrays(skin)
     found = mesh_fast_core.check(points, faces)
-    if found["crowded"] and not found["open_edges"]:
-        raise MeshError(TOUCHES)
     if not found["closed"]:
         raise MeshError("The body is not closed (it has gaps), so it has no inside to fill. MESH > Repair "
                         "can close a mesh body.")

@@ -37,7 +37,7 @@ the other tests (`lattice_check`, `test_lattice_core`), and 103 more with real c
 | **Skin** all round, with open faces, or none | The outside stays the body's own, to the last digit; sharp edges stay sharp without a skin too |
 | The **closed hollow** of a shelled body (Shell with no face picked) filled: a row "Fill" shows up | 12,788 mm3, by hand 12,768; the wall Shell made is untouched |
 | **3MF and STL** | Read back by a second reader: same triangles, volume and size |
-| **Watertight, and nothing crosses itself** | Looked for by separate code, exact to the last digit: 463 random simple shapes and 160 random CAD bodies (balls, rings, cones and wedges joined and cut), all closed. Crossing triangles in two of them, both times already in the triangles FreeCAD makes of the body itself |
+| **Watertight, and nothing crosses itself** | Looked for by separate code, exact to the last digit: 463 random simple shapes and 212 random CAD bodies (boxes, balls, rings, cones and wedges joined, cut and filleted). 2 of the 212 were refused in words, all others came out closed; in 1 some triangles cross, and they do so already in what FreeCAD makes of the body itself |
 | Undo, redo, save and open, suppress, the body changed, a moved and turned component, inches, two bodies, a parameter as cell size | `lattice_check` |
 | After it: the MESH tools (Plane Cut, Combine, Reduce, Repair, Move), Section Analysis, its weight | `lattice_check`, part `after` |
 | The AI connector: a new tool `lattice` | Called in the headless run, with an example in the AI docs |
@@ -69,8 +69,8 @@ says what to change. For most parts a cell of 8 mm or more is kinder to your sli
 - **No blend at the skin** (Fusion's Blend Distance). "From the Skin Inward" gets near it: dense at the skin, light in the middle.
 - **Closed on all sides, resin and powder stay inside.** Leave a face open, or drill it afterwards: a cylinder, MESH > Tessellate,
   MESH > Combine > Cut (tried). For filament it does not matter. A gyroid has two separate empty spaces, so it needs two holes.
-- **A rare body cannot be filled** (1 in 171 random ones): where faces meet at a very flat angle FreeCAD itself leaves gaps when it
-  makes triangles. Small gaps are closed; else it refuses, and says why.
+- **A rare body cannot be filled** (2 of 212 random ones): where faces meet at a very flat angle FreeCAD itself makes faulty triangles.
+  Finer ones are tried and small gaps closed; if that does not help it refuses, and says why.
 - **Walls are not exactly even**: a few hundredths of a millimetre up and down (above); at Low a tenth.
 - Cells that bend with the shape of the part, and cells you draw yourself: not there.
 - Never tried: a real print, Windows, a real headset.
