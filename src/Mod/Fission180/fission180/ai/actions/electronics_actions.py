@@ -791,7 +791,7 @@ def electronics_export(ctx, args):
             if "drawing" in makers:
                 from ...electronics_fab_drawing import drawing_pdf
 
-                pdf = drawing_pdf(fab_view.read(order.files(house, ("gerber", "drill"))[0]), order.name)
+                pdf = drawing_pdf(order.sheets(house), order.name)
                 if pdf:
                     made["%s-drawing.pdf" % fab.gerber.safe_name(order.name)] = pdf
             _check_overwrite(ctx, [os.path.join(folder, name) for name in made])

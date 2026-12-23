@@ -4,8 +4,6 @@ board are changed by lists of operations, one undo step for a call, all of them 
 fission180/ai/actions/electronics_actions.py, on the code the editors use (fission180/ecad/, electronics*.py). Pure Python
 (the MCP server imports it)."""
 
-import os
-
 from .kit import array, boolean, enum, integer, number, numbers, obj, positive, schema, string
 from .registry import define, example
 
@@ -558,7 +556,7 @@ def _extra_export(args, problems):
         problems.append("zip packs what gerber writes: ask for gerber too")
 
 
-def define_export(kinds):
+def define_export(kinds=("gerber", "bom", "positions", "drawing", "kicad")):
     words = {
         "gerber": "gerber (the copper, mask, silkscreen and outline layers with the drill files: what a board maker needs; zip true packs them into the one file most makers take)",
         "bom": "bom (the parts list, CSV)",
@@ -660,25 +658,13 @@ def define_3d():
     )
 
 
-# ------------------------------------------------------------------------------------------ what this copy can do
-def _there(*path):
-    """Whether a part of the program is in this copy (looked at as a file: nothing is imported)."""
-    here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    return os.path.exists(os.path.join(here, *path))
-
-
-define_design(opens=_there("ecad", "kicad", "project.py"))
+define_design()
 define_info()
 define_library()
 define_schematic()
-define_board(autoroute=_there("ecad", "autoroute.py"))
-_checks = tuple(kind for kind in ("erc", "drc") if _there("ecad", kind + ".py"))
-if _checks:
-    define_check(_checks)
-if _there("ecad", "spice_design.py"):
-    define_simulate()
-if _there("electronics_pcb_draw.py") and _there("electronics_sch_draw.py"):
-    define_picture()
-if _there("electronics_board3d.py"):
-    define_3d()
-define_export(["gerber", "bom", "positions", "drawing"] + (["kicad"] if _there("ecad", "kicad", "project.py") else []))
+define_board()
+define_check()
+define_simulate()
+define_picture()
+define_3d()
+define_export()
