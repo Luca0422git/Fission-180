@@ -196,6 +196,8 @@ def settle(doc):
                 doc.recompute()
             if mend_drafts(doc):
                 doc.recompute()
+            if _follow_holes(doc):
+                doc.recompute()
             _pass_through_failures(doc)
             _clear_empty_bodies(doc)
             remember_references(doc)
@@ -330,6 +332,16 @@ def _follow_axis_sizes(doc):
         from . import sketch_include3d
 
         return bool(sketch_include3d.follow_sizes(doc))
+    except Exception:
+        return False
+
+
+def _follow_holes(doc):
+    """A modeled thread through the part follows how thick it is (hole.follow_through)."""
+    try:
+        from . import hole
+
+        return hole.follow_through(doc)
     except Exception:
         return False
 
@@ -991,8 +1003,13 @@ def uses(obj):
     for helper in _own_sketches(obj):
         names.discard(helper.Name)
         names |= uses(helper)
-    from . import made_bodies
+    from . import made_bodies, text
 
+    # (a text is no step of its own: letters stood on their own without the sketch they are in)
+    for name in list(names):
+        sketch = text.sketch_of(obj.Document.getObject(name))
+        if sketch is not None and sketch is not obj:
+            names.add(sketch.Name)
     names |= made_bodies.makers_used(obj, [obj.Document.getObject(n) for n in names])
     names.discard(obj.Name)
     return names
@@ -2426,6 +2443,71 @@ def dependents(doc, names, soft=()):
                 found.add(user)
                 todo.append(user)
     return found
+
+
+MAKERS = ("PartDesign::Pad", "PartDesign::Revolution", "PartDesign::Additive", "PartDesign::FeatureBase")
+
+
+class StandsOn:
+    """What each step stands on, read once, to say which steps go off with others (the configuration
+    table's cells): what it is made from, what made the edges and faces it picked on its body, and
+    a solid before it to work on. The design itself, once it is switched, is always right
+    (suppressed_along); this is for the rows not shown yet."""
+
+    def __init__(self, doc, names, known=None):
+        """names: the steps that may be switched off; known: `needs` as they were while a step that is
+        off now was on (what it picked is not there to be asked)."""
+        from . import picks
+
+        soft = set(_soft_links(doc))
+        for name in names:
+            if not is_suppressed(doc.getObject(name)):
+                soft |= _faces_that_stay(doc, {name})
+        self.needs, self.solids = {}, {}
+        inside = {}
+        for name in names:
+            for one in _inside_components(doc, [name]):
+                inside.setdefault(one, set()).add(name)
+        before = {}  # {body: the steps so far in it that make a solid by themselves}
+        for obj, body in steps(doc):
+            needs = {n for n in uses(obj) if (obj.Name, n) not in soft} | inside.get(obj.Name, set())
+            base = getattr(obj, "BaseFeature", None)
+            kept = _own_picks(obj)[0] if is_suppressed(obj) else {}
+            for prop, _kind in _link_props(obj) if base is not None and not kept else ():
+                if prop in ("Base", "Faces", "Edges", "Picks", "Picks2"):
+                    for linked, subs in picks.curves._items(getattr(obj, prop)):
+                        if linked is base and subs and not any(x.startswith("?") for x in subs):
+                            needs |= step_makers.makers(obj, prop, linked, list(subs))
+            if is_suppressed(obj):
+                needs |= set((known or {}).get(obj.Name, ()))
+            self.needs[obj.Name] = needs - {obj.Name}
+            if body is None or not _is_solid_step(obj):
+                continue
+            there = before.setdefault(body.Name, [])
+            if obj.TypeId.startswith(MAKERS) or not there:
+                there.append(obj.Name)
+            else:
+                self.solids[obj.Name] = list(there)
+
+    def off(self, named):
+        """{step: the one of `named` (steps switched off) it goes off with}."""
+        why = {}
+        cause = lambda n: n if n in named else why.get(n)
+        for _round in range(len(self.needs)):
+            fresh = {}
+            for name, needs in self.needs.items():
+                if name in named or name in why:
+                    continue
+                gone = sorted(n for n in needs if cause(n))
+                solids = self.solids.get(name)
+                if gone:
+                    fresh[name] = cause(gone[0])
+                elif solids and all(cause(n) for n in solids):
+                    fresh[name] = cause(solids[0])
+            if not fresh:
+                break
+            why.update(fresh)
+        return why
 
 
 def _soft_links(doc):

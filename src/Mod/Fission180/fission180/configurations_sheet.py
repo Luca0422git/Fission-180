@@ -313,7 +313,9 @@ def _match(columns, text):
     for column in columns:
         if wanted in (_folded(column.heading), _folded(column.label)):
             return (column, column.unit), ""
-    found = re.fullmatch(r"(.*\S)\s*\(([^()]*)\)", text.strip())
+    found = re.fullmatch(r"(.*\S)\s*[(\[]([^()\[\]]*)[)\]]", text.strip()) or re.fullmatch(
+        r"(.*\S)\s+in\s+(\S+)", text.strip()
+    )
     if found is not None:
         for column in columns:
             if column.size and _folded(found.group(1)) == _folded(column.label):
@@ -339,6 +341,7 @@ class Plan:
 
     def __init__(self):
         self.changes, self.new, self.renamed, self.missing, self.unread = [], [], [], [], []
+        self.note = ""  # which sheet of the file it is, when there was a choice
 
     def anything(self, delete_missing=False):
         gone = delete_missing and any(not m["original"] for m in self.missing)
@@ -387,6 +390,7 @@ def plan(doc, sheet):
     table = conf.need(doc)
     columns = _columns(doc, table)
     made = Plan()
+    made.note = sheet.note
     top = _heading_line(sheet.lines)
     name_at = id_at = None
     places, seen = [], {}
@@ -524,7 +528,7 @@ def words(made, delete_missing=False):
     said = "; ".join(parts) + "." if parts else "Nothing changes: the table has what the file says."
     if made.unread:
         said += " %s cannot be read." % count(len(made.unread), "place", "places")
-    return said
+    return "%s %s" % (made.note, said) if made.note else said
 
 
 def default_path(doc):

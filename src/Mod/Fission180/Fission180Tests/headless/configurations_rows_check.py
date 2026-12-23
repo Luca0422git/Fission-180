@@ -167,8 +167,29 @@ def unsaved_change():
     check(not glob.glob(os.path.join(tempfile.gettempdir(), "fission180_rows_*")), "no folder is left")
 
 
+def the_design_stays_in_front():
+    """Row by row in this window (a headset): between two rows a person works on. The hidden copy was the
+    active design then, and what they did went into it."""
+    doc, _block, _ids = bad_table()
+    here, cr.HERE[0] = cr.HERE[0], True
+    every = list(App.listDocuments())
+    try:
+        one = cr.Check(doc)
+        fronts, rounds = {App.ActiveDocument.Name}, 0
+        while one.poll() and rounds < 50:
+            rounds += 1
+            fronts.add(App.ActiveDocument.Name)
+            check(list(App.listDocuments()) == every, "no copy between two rows", App.listDocuments())
+        one.stop()
+        check(fronts == {doc.Name}, "the design stays the active one", fronts)
+        check(rounds > 1, "in more than one go", rounds)
+    finally:
+        cr.HERE[0] = here
+    App.closeDocument(doc.Name)
+
+
 def main():
-    for part in (every_way, stopped_and_broken_off, unsaved_change):
+    for part in (every_way, stopped_and_broken_off, unsaved_change, the_design_stays_in_front):
         try:
             part()
         except Exception:

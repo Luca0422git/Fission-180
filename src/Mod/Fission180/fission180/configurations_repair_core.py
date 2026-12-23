@@ -227,19 +227,11 @@ def _columns(items, ids, found, where, top):
     columns = []
     for item in _dicts(items):
         kind = item.get("kind")
-        whole = kind in core.ASPECTS or (top and kind == core.THEME)
-        needs = {
-            core.THEME: ("theme",),
-            "parameter": ("name",),
-            "property": ("name",),
-            "plastic_rule": (),
-            "model": ("object", "path"),
-            "joint_limit": ("object", "path"),
-            "joint_value": ("object", "path"),
-        }.get(kind, ("object",))
+        whole = isinstance(kind, str) and (kind in core.ASPECTS or (top and kind == core.THEME))
+        needs = core.NEEDS.get(kind, ("object",)) if whole else ()
         if not whole or any(not _word(item.get(k)) for k in needs):
             found.lost.append(
-                "A column of %s cannot be read (%s)." % (where, _word(item.get("label")) or kind or "no name")
+                "A column of %s cannot be read (%s)." % (where, _word(item.get("label")) or _word(kind) or "no name")
             )
             continue
         old = item.get("id")

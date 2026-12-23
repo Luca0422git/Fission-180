@@ -1529,7 +1529,9 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
                 info = text.resolve_font(self.spec["font"], self.spec["bold"], self.spec["italic"])[
                     0
                 ]
-                sample = self.spec["text"].strip() or "Text"
+                # (what it says, not what was typed: a formula's quotes made the frame too wide)
+                typed = self.spec["text"].strip() or "Text"
+                sample = core.evaluate(typed, text.parameter_lookup(self.sketch.Document))
                 width, height = core.text_extent(
                     sample, info, self.spec["height"], self.spec["spacing"]
                 )

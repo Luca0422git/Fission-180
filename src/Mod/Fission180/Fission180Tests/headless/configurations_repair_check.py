@@ -145,6 +145,37 @@ def nonsense_and_gone():
     App.closeDocument(doc.Name)
 
 
+def reads_but_is_not_whole():
+    """One value of another kind, one key gone: the text is still a table to a computer. It was used, and
+    every command answered with an error of the program's own."""
+    changes = (
+        lambda t: t["rows"][1].update(name=5),
+        lambda t: t["rows"][1].update(id=t["rows"][0]["id"]),
+        lambda t: t["columns"][0].update(kind=["parameter"]),
+        lambda t: t["columns"][0].pop("name", None) or t["columns"][0].pop("object", None),
+        lambda t: t["rows"][1]["cells"].update({t["columns"][0]["id"]: 7}),
+        lambda t: t.pop("next"),
+    )
+    for number, change in enumerate(changes):
+
+        def damage(text, change=change):
+            table = json.loads(text)
+            change(table)
+            return json.dumps(table)
+
+        doc = damaged(damage)[0]
+        check(cr.is_damaged(doc), "kind %d is found" % number)
+        cr.repair(doc)
+        conf.add_rows(doc, 1)
+        rows = conf.load(doc)["rows"]
+        check(conf.activate(doc, rows[-1]["id"]) == "" and len(rows) > 1, "kind %d can be used" % number)
+        App.closeDocument(doc.Name)
+    doc = damaged(lambda text: json.dumps(dict(json.loads(text), home=5, signs=[1], next=2)))[0]
+    check(not cr.is_damaged(doc), "what is only remembered is not missed")
+    check(len({r["id"] for r in conf.load(doc)["rows"]} | set(conf.add_rows(doc, 2))) >= 5, "new ids")
+    App.closeDocument(doc.Name)
+
+
 def nothing_and_newer():
     doc, block, _ids = damaged(lambda t: "\x01\x02 nothing")
     found = cr.repair(doc)
@@ -210,7 +241,7 @@ sc.check = check  # (its near() counts here)
 
 
 def main():
-    for part in (one_cell, cut_off, which_is_active, nonsense_and_gone, nothing_and_newer, from_a_file):
+    for part in (one_cell, cut_off, which_is_active, nonsense_and_gone, reads_but_is_not_whole, nothing_and_newer, from_a_file):
         try:
             part()
         except Exception:

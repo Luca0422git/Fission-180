@@ -1673,9 +1673,9 @@ def sketch_text(ctx, args):
     if not spec.get("width") or not spec.get("frame_height"):
         try:
             info = text.resolve_font(spec["font"], spec["bold"], spec["italic"])[0]
-            width, height = text_core.text_extent(
-                spec["text"], info, spec["height"], spec["spacing"]
-            )
+            # (what it says, not what was typed: a formula's quotes made the frame too wide)
+            words = text_core.evaluate(spec["text"], text.parameter_lookup(doc))
+            width, height = text_core.text_extent(words, info, spec["height"], spec["spacing"])
         except Exception:
             width, height = 10.0 * spec["height"], 1.5 * spec["height"]
         spec["width"] = spec.get("width") or width

@@ -78,17 +78,17 @@ class ConfigurationsMore(_Check, unittest.TestCase):
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class ConfigurationsRows(_Check, unittest.TestCase):
-    module, words, least = "configurations_rows_check", "configurations rows", 54
+    module, words, least = "configurations_rows_check", "configurations rows", 58
 
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class ConfigurationsRepair(_Check, unittest.TestCase):
-    module, words, least = "configurations_repair_check", "configurations repair", 41
+    module, words, least = "configurations_repair_check", "configurations repair", 54
 
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class ConfigurationsJudge(_Check, unittest.TestCase):
-    module, words, least = "configurations_judge_check", "configurations judge", 60
+    module, words, least = "configurations_judge_check", "configurations judge", 90
 
 
 if __name__ == "__main__":

@@ -2726,6 +2726,13 @@ def signs_of(doc):
     return out
 
 
+def _right_way_round(obj, index, value):
+    """The formula of a size gives more than 0, whatever sign it had until now: a width of -20 mm that
+    becomes 60 is put right, not turned. (-(...) in front of all of it: drawn leftwards.)"""
+    expr = expressions_of(obj).get(".Constraints[%d]" % index)
+    return bool(expr) and (value < 0) == (core.without_minus(expr) != str(expr).strip())
+
+
 def _formula_value(obj, index, value, typed=None):
     """The value a sketch dimension's formula gives (FreeCAD stores 0 for a length whose
     formula gives less: the message says what it gave, with the values `typed`)."""
@@ -2784,6 +2791,7 @@ def _problems(obj, signs=None, typed=None, empty=None):
                 and c.Type in SIGNED
                 and (obj.Name, i) in signs
                 and value * signs[(obj.Name, i)] < 0
+                and not _right_way_round(obj, i, value)
             )
             if flipped or explain_core.bad_size(c.Type, value, offset):
                 info = sketch_explain.constraint_info(obj, i, c)
@@ -2950,10 +2958,17 @@ def _fixed_moved(doc, shots):
     return out
 
 
-def keep_sketches(doc, shots):
+def keep_sketches(doc, shots, signs=None):
     """For a change made outside change_checked (the AI's tools): keep_circles, then "" or why
-    the change cannot stand (a fixed curve it pulled along)."""
+    the change cannot stand (a fixed curve it pulled along; with `signs`, of signs_of before it, a
+    size that is less than 0 now: the sketch is turned inside out)."""
     keep_circles(doc, shots)
+    for name in sorted({name for name, _i in signs or ()}):
+        obj = doc.getObject(name)
+        turned = [why for key, why in _problems(obj, signs) if key[0] == "size"] if obj else []
+        turned = [why for why in turned if why not in [w for k, w in _problems(obj) if k[0] == "size"]]
+        if turned:
+            return "%s: %s." % (_step_names(doc).get(name) or obj.Label, turned[0])
     held = _fixed_moved(doc, shots)
     return "%s: %s." % (doc.getObject(held[0][0]).Label, held[0][1]) if held else ""
 
