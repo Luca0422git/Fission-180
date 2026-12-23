@@ -19,6 +19,7 @@ from PySide import QtGui, QtWidgets
 
 from Fission180Tests.gui import harness as h
 
+
 def open_file():
     QtWidgets.QFileDialog.getOpenFileName(Gui.getMainWindow(), "Open")
 
@@ -46,35 +47,39 @@ def setup():
     h.check("nobody's at the start", owner() == "", owner())
 
 
+def _open(open_it, kind):
+    """The window, held in a loop of references that nothing here holds once this is left."""
+    loop = {}
+    loop["loop"] = loop  # (as a closure or a kept error holds what it saw)
+
+    def up():
+        window = loop["window"] = QtWidgets.QApplication.activeModalWidget()  # (held from now)
+        return window is not None
+
+    def looked():
+        from fission180 import dialog_fit
+
+        return bool(loop["window"].property(dialog_fit.LOOKED))
+
+    def look():
+        from fission180 import dialog_fit
+
+        h.check("A %s: the screen is no part of it" % kind, owner() == "", owner())
+        window = loop["window"]
+        window.move(-window.width() // 2, 50)
+        dialog_fit._check()
+        h.check("C %s: left where it was moved" % kind, window.x() < 0, window.x())
+        window.reject()
+
+    h.when(up, lambda: h.when(looked, look, "Fission 180's look at it"), "the window: %s" % kind)
+    open_it()
+
+
 def shows(open_it):
     kind = open_it.__name__
 
     def step():
-        loop = {}
-        loop["loop"] = loop  # (as a closure or a kept error holds what it saw)
-
-        def up():
-            window = loop["window"] = QtWidgets.QApplication.activeModalWidget()  # (held from now)
-            return window is not None
-
-        def looked():
-            from fission180 import dialog_fit
-
-            return bool(loop["window"].property(dialog_fit.LOOKED))
-
-        def look():
-            from fission180 import dialog_fit
-
-            h.check("A %s: the screen is no part of it" % kind, owner() == "", owner())
-            window = loop["window"]
-            window.move(-window.width() // 2, 50)
-            dialog_fit._check()
-            h.check("C %s: left where it was moved" % kind, window.x() < 0, window.x())
-            window.reject()
-
-        h.when(up, lambda: h.when(looked, look, "Fission 180's look at it"), "the window: %s" % kind)
-        open_it()
-        loop = up = looked = look = None  # (nothing here holds them any more: only the loop does)
+        _open(open_it, kind)
         gc.collect()
         QtWidgets.QApplication.processEvents()
         area = QtGui.QGuiApplication.primaryScreen().geometry()
