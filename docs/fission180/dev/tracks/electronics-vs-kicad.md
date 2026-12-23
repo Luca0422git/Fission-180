@@ -183,6 +183,31 @@ lines, as KiCad's.
 Footprints: all 30,887 of KiCad 9.0.9's and 10.0.9's libraries go through ours without a refusal; for 606 of them (300 of each,
 chosen by chance, and the Raspberry Pi Picos) KiCad opened ours and saved the same footprint as from the original.
 
+## Schematic and symbol files (`ecad/kicad/sch.py`, `sym.py`, `project.py`)
+
+Each file is read, written again and given to KiCad: its netlist and its ERC of our copy against those of the original
+(`python3 tools/fission180/ecad/kicad_files.py FILE_OR_FOLDER...`). A whole way through the program (open, change, save as
+`.FCStd`, open again, export) is `Fission180Tests/headless/elec_files_check.py`; with `FISSION180_ELEC_FILES` it takes real projects.
+
+| What | Result |
+|---|---|
+| the examples of KiCad 9 and 10 (71 schematics, 59 symbol files) | netlist and ERC the same in all |
+| the libraries of KiCad 9 and 10 (446 files) | the same symbols, all open in KiCad |
+| the open-source projects as published (21 files) | 18 the same, 3 with the differences below; the nets are the same in all |
+| the whole way: cynthion, glasgow, hackrf-one | 375, 598 and 379 nets, the same as KiCad's of the original |
+
+What is different:
+
+| Difference | Why |
+|---|---|
+| ERC: a coil "doesn't match copy in library" (hackrf-one 13 times, view_base once) | KiCad 6 drew its arcs through 0.635 mm, today's library through 0.6323 mm. We write what the file says; KiCad lets it pass only in a file of the old format. A warning, nothing is lost |
+| ERC: of two findings about the same pair another one is reported (castor, cynthion, launch, pico-ice, hackrf-one, view_base) | KiCad drops the second of two findings that it takes for the same, and which one is second depends on the order in the file. Written in the original's order, castor, cynthion, launch and pico-ice are the same; the tool checks that by itself |
+| netlist: a part has a description more (kopflos) | up to KiCad 7 it was a text beside the part, since KiCad 8 it is the part's own: the same words |
+| power symbols are renamed in files of KiCad 6 and 7 ("ground" becomes GND on launch) | there the hidden pin's name decided the net, since KiCad 8 the name on the sheet does. Renamed, the nets stay as they were; the report says so |
+
+Not read: schematics of KiCad 5 and older (`.sch`); the board of such a project opens. KiCad's description of that format was not
+to be had when this was made (the site is not on the list of allowed ones). A newer KiCad opens and saves them.
+
 ## Netlist (`ecad/netlist.py`)
 
 Compared with `tools/fission180/ecad/compare_netlist.py --keep <folder> <folder or .kicad_sch>...`: kicad-cli 10.0.9 exports
