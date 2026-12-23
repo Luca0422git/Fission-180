@@ -3,8 +3,6 @@
 Branch `track/e2-simulation`. Nothing of it is in `develop`. Spec: [briefs/track-e2.md](../briefs/track-e2.md); every number and
 source: [parity/simulation.md](../../parity/simulation.md), from "Heat over time" on.
 
-All four parts of the order are done:
-
 | New | The question it answers |
 |---|---|
 | **Heat over Time** | How long until it is hot? A slider plays the time; a clicked point gets its curve and "reaches 60 °C after 12 min" |
@@ -23,8 +21,6 @@ All four parts of the order are done:
    Frequency**, 150 Hz. Solve: "Swings 0.169 mm at 150 Hz". RESULT > INSPECT > **Shake Curve** shows the peak at 204 Hz.
 6. New study, **Thermal**: 100 °C on one end; Convection of 50 on the top. Settings: **Heat over Time**, 1 hour. Solve, drag the time
    slider, then INSPECT > **Heat Curve** and click the cold end.
-
-With Claude connected: "How long until the far end of this bar is at 40 °C?" or "Is this bracket strong enough printed in PETG with 30 % infill?"
 
 ## The proof (numbers from outside, beside Fission 180's)
 
@@ -62,4 +58,3 @@ Contact Manager, Pre-check, Interference and the AI. The same contacts, gaps and
 - The branch is joined with `track/all` (2026-12-23) and has both sides: the 13 repairs of track e-check also work in load cases,
   heat over time, shaking and prints (`sim_cases_check`: a bolt warm in one case only, numbers of a millionth, a Remote on a fine face).
 - An inch design tells stored heat in BTU. The look pictures (`look_baseline`) show no simulation: they still match, none was taken again.
-- No new library, no change to FreeCAD's own files.
