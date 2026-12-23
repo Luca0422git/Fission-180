@@ -33,7 +33,7 @@ import uuid
 
 import FreeCAD as App
 
-from . import bodies, log, warn
+from . import bodies, carried, lineage, log, warn
 from . import derive_core as core
 from . import parameters_core, parameters_text, text_core
 
@@ -186,9 +186,11 @@ def read_doc(doc):
         )
         solid = shape.copy()
         solid.Placement = App.Placement()  # the body's own frame; placed below
+        solid = _without_names(solid)
         items[key] = {
             "label": body.Label,
             "shape": solid,
+            "made_by": lineage.of_body(body),
             "global": glob,
             "local": local,
             "material": _material_of(body),
@@ -277,6 +279,13 @@ def read_doc(doc):
     for master in masters(doc):
         derives.append(master.SourceFile)
     return {"rows": rows, "items": items, "derives": derives}
+
+
+def _without_names(shape):
+    """The solids of a body as FreeCAD has them from a file: its elements go by number."""
+    import Part
+
+    return Part.Compound([Part.Solid(one) for one in shape.Solids])
 
 
 def _parameter_rows(doc):
@@ -550,7 +559,12 @@ def _new_body(doc, label, component):
 
 def _solid_shape(data, at_origin):
     """The derived solid in design coordinates, its placement baked into the geometry
-    (PartDesign's base feature drops a shape's own placement)."""
+    (PartDesign's base feature drops a shape's own placement).
+
+    It comes without the names FreeCAD gave its elements in the source (read_doc): they are written
+    in codes of that design ("#16e"), which are other names in this one. A pick on a derived face was
+    told by another sketch's curve here, and after an update FreeCAD could follow it to any face
+    (2026-12-23). What made each face is kept in words instead (_keep_origins)."""
     shape = data["shape"].copy()
     place = _place_for(data, at_origin)
     if not place.isIdentity():
@@ -567,6 +581,7 @@ def _build_body(master, data, component, structured=False):
     bodies.hide_from_timeline(holder)
     _mark_derived(holder, master)
     holder.Shape = _solid_shape(data, True if structured else master.PlaceAtOrigin)
+    _keep_origins(holder, data)
     body = _new_body(doc, data["label"], component)
     _mark_derived(body, master)
     body.BaseFeature = holder
@@ -581,6 +596,14 @@ def _build_body(master, data, component, structured=False):
         except Exception:
             pass
     return body
+
+
+def _keep_origins(holder, data):
+    """What drew each face in the source design, so that a round, a sketch, a hole made on it here
+    stays on it when the source is changed (carried.py)."""
+    prop = carried.MADE_BY
+    bodies.add_prop(holder, "App::PropertyStringList", prop, "Derive", "What made its faces", True)
+    setattr(holder, prop, list(data.get("made_by") or ()))
 
 
 def _copy_look(body, data):
@@ -1037,6 +1060,7 @@ def update(master, data=None):
             if holder is not None:
                 structured = key in inside or _in_derived_component(master, body)
                 holder.Shape = _solid_shape(item, True if structured else master.PlaceAtOrigin)
+                _keep_origins(holder, item)
                 holder.touch()
                 _copy_look(body, item)
         elif kind == "sketch":

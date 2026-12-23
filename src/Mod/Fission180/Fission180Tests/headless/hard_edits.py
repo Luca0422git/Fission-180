@@ -29,6 +29,7 @@ import itertools
 import json
 import os
 import random
+import shutil
 import time
 import traceback
 
@@ -87,6 +88,15 @@ def build(name, steps):
             App.closeDocument(builder.doc.Name)
             raise RuntimeError("step %s of %s: %s" % (one.get("id"), name, exc))
     return builder
+
+
+def shut(b):
+    """Close a built part, and the other design it was derived from."""
+    App.closeDocument(b.doc.Name)
+    there = getattr(b, "there", None)
+    if there is not None:
+        there.close()
+        shutil.rmtree(os.path.dirname(there.path), ignore_errors=True)
 
 
 def _on_its_face(b, step):
@@ -347,7 +357,7 @@ class Bench:
             steps, gone = standing(self.part, p)
             b = build("Fresh", steps)
             self.fresh[key] = (look(b), gone)
-            App.closeDocument(b.doc.Name)
+            shut(b)
         return self.fresh[key]
 
     def start(self, p):
@@ -359,7 +369,7 @@ class Bench:
 
     def close(self):
         if self.b is not None:
-            App.closeDocument(self.b.doc.Name)
+            shut(self.b)
             self.b = None
 
     def edit(self, p, title):
@@ -367,15 +377,14 @@ class Bench:
         from fission180 import timeline_ops
 
         b, was = self.b, self.p
+        changes = [self.part.change[n] for n in p if n not in ("off", "moved") and p[n] != was.get(n)]
+        for f in dict.fromkeys(changes):
+            if hasattr(f, "before"):
+                f.before(b, p)  # (what is done elsewhere: in another design)
         with timeline_ops.joined(b.doc, title):
-            names = [n for n in p if n not in ("off", "moved") and p[n] != was.get(n)]
-            done = set()
-            for name in names:
-                f = self.part.change[name]
-                if f not in done:
-                    done.add(f)
-                    f(b, p)
-            if names:
+            for f in dict.fromkeys(changes):
+                f(b, p)
+            if changes:
                 timeline_ops.recompute(b.doc)
             switch(b, self.part, was, p)
             if p.get("off") != was.get("off") or p.get("moved") != was.get("moved"):
@@ -547,6 +556,7 @@ def main():
     part, parts = (int(x) for x in os.environ.get("FISSION180_HARD_PART", "1/1").split("/"))
     chosen = [q for q in hard_parts.PARTS if not names or q.name in names]
     for one in itertools.islice(chosen, part - 1, None, parts):
+        began = time.time()
         if walks:
             length, _colon, seeds = walks.partition(":")
             for seed in (seeds or "1").split("+"):
@@ -555,6 +565,7 @@ def main():
             there_and_back(one, count, edits, os.environ.get("FISSION180_HARD_UNDO", "1") == "1")
         for doc in list(App.listDocuments()):
             App.closeDocument(doc)
+        print("\nhard time %s %.0f s" % (one.name, time.time() - began), flush=True)
     print("\nhard done parts %d edits %d looks %d %s in %.0f s" % (
         count.parts, count.edits, count.looks,
         " ".join("%s %d" % (k.lower(), count.of(k)) for k in KINDS), time.time() - since),

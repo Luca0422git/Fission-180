@@ -8,12 +8,16 @@ before it, or an edit of one, it stood on whatever was nearest. Here a face of t
 of the step before it on the same surface, at the same spot. One that was moved (the face that was
 pushed) is the one between the same neighbours. A body that was only moved or scaled has its faces in
 the same order. What cannot be told without doubt is "". lineage.py asks; no GUI code.
+
+A derived body (derive.py) keeps what made each of its faces in the design it is from (MADE_BY): its
+number there says nothing, once that design was changed and the body updated.
 """
 
 from . import lineage
 
 _KEPT = {}  # (document, step) -> _Step
 TOL = 1e-6
+MADE_BY = "Fission180MadeBy"  # on a derived solid: the origin of each of its faces in its own design
 INSIDE, OUTSIDE = "/WALL", "/OUT"  # after an origin: that face again, on the far side of a Shell's wall
 # An imported body (Insert's too), and the shapes with faces in a fixed order: "Box.f3".
 SOURCES = ("Part::Feature",) + tuple(
@@ -36,7 +40,7 @@ def origin(owner, name, steps, began, sketches):
     if steps and steps[-1][0]:
         maker = _by_number(owner.Document, steps[-1][0])
         if maker is not None and maker.TypeId in SOURCES:
-            return "%s.f%s" % (maker.Name, began[4:]) if began[4:].isdigit() else ""
+            return _of_source(maker, int(began[4:])) if began[4:].isdigit() else ""
     step, seen = owner, 0
     while step is not None and seen < 10000:
         seen += 1
@@ -47,6 +51,15 @@ def origin(owner, name, steps, began, sketches):
                 return here.origin(index, sketches)
         step = getattr(step, "BaseFeature", None)
     return ""
+
+
+def _of_source(maker, index):
+    """The origin of a face of an imported or derived solid."""
+    known = getattr(maker, MADE_BY, None)
+    if known is None:
+        return "%s.f%d" % (maker.Name, index)
+    made = known[index - 1] if 0 < index <= len(known) else ""
+    return "%s:%s" % (maker.Name, made) if made else ""
 
 
 def _by_number(doc, number):
@@ -124,7 +137,7 @@ class _Step:
         if self._names is None:
             self._names = {}
             count = self.shape.countElement("Face")
-            if self.shape.ElementMapSize == 0:
+            if self.shape.ElementMapSize == 0 or not self.shape.getElementMappedName("Face1"):
                 self._names = {"Face%d" % i: i for i in range(1, count + 1)}
             else:
                 twice = set()
@@ -142,7 +155,7 @@ class _Step:
     def origin(self, index, sketches):
         if self.base is None or self.before is None or self.before.isNull():
             if self.step.TypeId in SOURCES:
-                return "%s.f%d" % (self.step.Name, index)
+                return _of_source(self.step, index)
             return ""
         if index not in self._origins:
             if self._befores is None:

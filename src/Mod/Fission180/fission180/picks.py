@@ -510,7 +510,9 @@ def _numbering(shape):
     """(has element names, faces, edges) of a shape, None for no shape."""
     if shape is None or shape.isNull():
         return None
-    return (shape.ElementMapSize > 0, shape.countElement("Face"), shape.countElement("Edge"))
+    named = shape.ElementMapSize > 0 and bool(shape.getElementMappedName("Face1"))
+    # (a shape whose names were taken off, sheetmetal_relief.unnamed, has a map of empty names)
+    return (named, shape.countElement("Face"), shape.countElement("Edge"))
 
 
 def _renumbered(obj, before, skip=None, below=None, renamed=()):

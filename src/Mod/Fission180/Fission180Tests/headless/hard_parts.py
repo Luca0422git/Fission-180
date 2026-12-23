@@ -421,7 +421,7 @@ HEATSINK = Part(
 def block(p):
     """A block, a round tower made as a body of its own and joined, a third body cut out of both."""
     w, h, r, tall = p["w"], p["h"], p["r"], p["tall"]
-    top = h + tall
+    top, left = h + tall, 0 if "pp" in p.get("off", ()) else -2
     return [
         sketch("s1", "XY", [rect("base", 0, 0, w, 50)]),
         extrude("e1", "s1", h, "new_body"),
@@ -433,7 +433,7 @@ def block(p):
         extrude("e3", "s3", 36, "cut", flip=True),
         {"op": "combine", "id": "k1", "target": "e1", "tools": ["e2"], "operation": "join"},
         fillet("f3", circle(r, z=h), 3),
-        {"op": "sf_primitive", "id": "pipe", "kind": "cylinder", "plane": "XZ", "x": 30, "y": h + 12,
+        {"op": "sf_primitive", "id": "pipe", "kind": "cylinder", "plane": "XZ", "x": 30, "y": 32,
          "diameter": 6, "height": 60, "operation": "new_body"},
         {"op": "combine", "id": "k2", "target": "e1", "tools": ["pipe"], "operation": "cut"},
         sketch("s4", "XY", [disc("screw", 58, 12, 2), disc("other", 58, 38, 2)], h,
@@ -444,7 +444,7 @@ def block(p):
         {"op": "hole_at", "id": "h1", "face": face(X, x=w), "at": [w, 25, 8], "depth": 12,
          "diameter": 5, "hole_type": "countersink", "csink_diameter": 9, "csink_angle": 90},
         {"op": "press_pull", "id": "pp", "distance": 2, "faces": face(LEFT, x=0)},
-        dict(chamfer("c3", line(Y, x=-2, z=0), 1), needs=["pp"]),
+        chamfer("c3", line(Y, x=left, z=0), 1),
         sketch("s5", "XY", [rect("groove", 8, 8, 12, 42)], h, near(face(UP, z=h), 60, 40, h)),
         extrude("e5", "s5", 2, "cut", flip=True),
         fillet("f4", line(UP, 4, z=h - 1), 1),
@@ -1256,5 +1256,158 @@ FRAMED = Part(
     ],
 )  # fmt: skip
 
+
+# ---- an imported body cut, joined and hollowed out (G-04)
+def machined(p):
+    """The bracket from a file: a post joined to it, its end sawn off, then hollowed from below, and
+    worked on from every side."""
+    w, top = p["saw"], 12
+    x = p["post"]
+    return [
+        {"op": "import", "id": "imp", "run": _import_bracket},
+        sketch("s0", "XY", [disc("post", x, 25, 4)], top),
+        dict(extrude("e0", "s0", p["tall"], "new_body")),
+        {"op": "combine", "id": "cb", "target": "imp", "tools": ["e0"], "operation": "join"},
+        sketch("s9", "XY", [rect("saw", p["saw"], -20, 200, 90)], 0),
+        {"op": "split_body", "id": "sp", "body": "imp", "tool": {"sketch": "s9", "edge": 4}},
+        {"op": "sf_shell", "id": "sh", "faces": face(DOWN, z=0), "inside": p["t"]},
+        dict(fillet("f1", circle(4, z=top), 1), needs=["cb"]),
+        chamfer("c1", circle(12, z=26), 1),
+        dict(chamfer("c3", circle(4, z=top + p["tall"]), 0.5), needs=["cb"]),
+        fillet("f2", circle(12, z=top), 0.8),
+        sketch("s1", "XY", [rect("slot", 8, 42, 30, 46)], top, face(UP, z=top)),
+        extrude("e1", "s1", 1, "cut", flip=True),
+        dict(sketch("s2", "YZ", [rect("pad", 32, 3, 44, 9)], w, face(X, x=w)), needs=["sp"]),
+        extrude("e2", "s2", 4),
+        dict(fillet("f3", line(Y, 2, x=w + 4), 0.8), needs=["e2"]),
+        sketch("s3", "XZ", [disc("screw", -20, 6, 2)], 0, face(FRONT, y=0)),
+        extrude("e3", "s3", 5, "cut", flip=True),
+    ]  # fmt: skip
+
+
+MACHINED = Part(
+    "machined", machined, {"post": 52, "tall": 9, "saw": 70, "t": 2},
+    {"post": size("s0", post_x="post"), "tall": deep("e0", "tall"),
+     "t": edit("sf_shell_edit", "sh", inside="t"), "saw": size("s9", saw_x="saw")},
+    [
+        ("tall", {"tall": 25}), ("low", {"tall": 4}), ("post_away", {"post": 47}),
+        ("post_far", {"post": 54, "saw": 71}), ("saw_less", {"saw": 72}), ("saw_more", {"saw": 68}),
+        ("thin", {"t": 1.2}), ("thick", {"t": 2.2}), ("no_post", {"off": ("cb",)}),
+        ("no_saw", {"off": ("sp",)}), ("no_shell", {"off": ("sh",)}),
+        ("all", {"tall": 14, "post": 50, "saw": 69, "t": 1.5}),
+        ("saw_early", {"moved": (("s9", "before", "s0"), ("sp", "after", "s9"))}),
+    ],
+)  # fmt: skip
+
+
+# ---- a body from another saved design, which is changed there and saved (Derive, then Update)
+def derived(p):
+    """A bracket drawn in a design of its own and worked on here."""
+    w, h, r = p["w"], p["h"], p["r"]
+    return [
+        {"op": "derive", "id": "imp", "run": _derive(p)},
+        fillet("f1", line(UP, 2, x=w), 3),
+        chamfer("c1", circle(r, z=h + 14), 1),
+        fillet("f2", circle(r, z=h), 0.8),
+        sketch("s1", "XY", [disc("through", 70, 6, 2.5)], h, face(UP, z=h)),
+        extrude("e1", "s1", 80, "cut", flip=True),
+        chamfer("c2", circle(2.5, z=h), 0.5),
+        {"op": "hole_at", "id": "h1", "face": face(FRONT, y=0), "at": [30, 0, 5], "depth": 6,
+         "diameter": 3},
+        sketch("s2", "YZ", [rect("pad", 12, 2, 24, 8)], w, face(X, x=w)),
+        extrude("e2", "s2", 5),
+        fillet("f3", line(Y, 2, x=w + 5), 1),
+        sketch("s3", "XY", [rect("mark", 30, 1, 40, 4)], 0, face(DOWN, z=0)),
+        extrude("e3", "s3", 1, "cut"),
+        chamfer("c3", circle(5, z=h + 14), 0.6),
+    ]  # fmt: skip
+
+
+def _drawn_there(p):
+    """The design the bracket is drawn in. "anew": the same bracket drawn another way."""
+    w, h = p["w"], p["h"]
+    corner = [("a", (0, 50)), ("b", (0, 38)), ("c", (12, 50))]
+    boss = [sketch("s1", "XY", [disc("boss", 25, 25, p["r"])], h, face(UP, z=h)),
+            extrude("e1", "s1", 14)]  # fmt: skip
+    cut = [sketch("s3", "XY", [poly("cut", corner)]), extrude("e3", "s3", 80, "cut")]
+    slot = [sketch("s4", "XY", [rect("slot", 40, 20, 50, 30)]),
+            extrude("e4", "s4", 80, "cut")]  # fmt: skip
+    if p.get("anew"):
+        around = [("n", (w, 50)), ("w", (0, 50)), ("s", (0, 0)), ("e", (w, 0))]
+        plate = sketch("s0", "XY", [poly("plate", around), disc("b", 60, 38, 3), disc("a", 60, 12, 3)])
+        bore = sketch("s2", "XY", [disc("bore", 25, 25, 5)])
+        return [plate, extrude("e0", "s0", h), *slot, *boss, *cut, bore,
+                extrude("e2", "s2", 80, "cut")]  # fmt: skip
+    bore = sketch("s2", "XY", [disc("bore", 25, 25, 5)])
+    holes = sketch("s5", "XY", [disc("a", 60, 12, 3), disc("b", 60, 38, 3)])
+    return [sketch("s0", "XY", [rect("plate", 0, 0, w, 50)]), extrude("e0", "s0", h), *boss,
+            bore, extrude("e2", "s2", 80, "cut"), *cut, *slot,
+            holes, extrude("e5", "s5", 80, "cut")]  # fmt: skip
+
+
+DRAWN_THERE = Part("there", _drawn_there, {}, {
+    "w": size("s0", plate_width="w"), "h": deep("e0", "h"), "r": size("s1", boss_diameter=lambda p: 2 * p["r"]),
+}, [])  # fmt: skip
+
+
+def _save_there(bench, p):
+    """Bring the other design to the values `p` and save it."""
+    mine = {k: p[k] for k in ("w", "h", "r")} | {"off": p["there"]}
+    if p["anew"]:
+        bench.start(dict(mine, anew=True, off=()))  # (e3 and e4 are in it either way)
+    elif bench.b is None or bench.p.get("anew"):
+        bench.start(mine)
+    else:
+        bench.edit(mine, "changed there")
+    if not bench.path:
+        import tempfile
+
+        bench.path = tempfile.mkdtemp() + "/Bracket.FCStd"
+    bench.b.doc.saveAs(bench.path)
+
+
+
+def _derive(p):
+    def run(b, _step):
+        from fission180 import derive
+        from Fission180Tests.headless.hard_edits import Bench
+
+        b.there = Bench(DRAWN_THERE)
+        b.there.path = ""
+        _save_there(b.there, p)
+        data = derive.read_source(b.there.path)
+        keys = [k for k in data["items"] if k.startswith("body:")]
+        b.derive = derive.derive(b.doc, data, keys)
+        b.doc.recompute()
+        b.body = derive.result_bodies(b.derive)[0]
+        b.objects["imp"], b.ops["imp"] = b.body.Tip, "import"
+
+    return run
+
+
+def _update_from_there(b, p):
+    from fission180 import derive
+
+    derive.update(derive.masters(b.doc)[0])
+
+
+_update_from_there.before = lambda b, p: _save_there(b.there, p)
+
+
+DERIVED = Part(
+    "derived", derived, {"w": 80, "h": 12, "r": 12, "there": ("e4",), "anew": False},
+    dict.fromkeys(("w", "h", "r", "there", "anew"), _update_from_there),
+    [
+        ("longer", {"w": 160}), ("a_bit_shorter", {"w": 76}), ("thick", {"h": 30}),
+        ("thin", {"h": 9}), ("big_boss", {"r": 18}), ("small_boss", {"r": 8}),
+        ("slot", {"there": ()}), ("no_corner", {"there": ("e4", "e3")}),
+        ("no_small_holes", {"there": ("e4", "e5")}),
+        ("all", {"w": 120, "h": 20, "r": 10, "there": ("e3",)}),
+        ("drawn_anew", {"anew": True}), ("drawn_anew_thicker", {"anew": True, "h": 18}),
+        ("foot_off", {"off": ("f2",)}),
+    ],
+)  # fmt: skip
+
+
 PARTS = [BRACKET, BOX, PULLEY, HEATSINK, BLOCK, ELBOW, COVER, CLAMP, KNOB, CHASSIS, IMPORTED, FORMED,
-         BOTTLE, VISE, PROJECTED, FRAMED]  # fmt: skip
+         BOTTLE, VISE, PROJECTED, FRAMED, MACHINED, DERIVED]  # fmt: skip

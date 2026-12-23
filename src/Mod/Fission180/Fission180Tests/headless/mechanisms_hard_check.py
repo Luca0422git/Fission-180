@@ -485,7 +485,80 @@ def changed_under_the_joints():
     m.drive([turned + 30, turned - 60])
 
 
-# -- 8 any four-bar linkage ----------------------------------------------------------------------------------------
+# -- 8 a body from a file ---------------------------------------------------------------------------------------------
+def joints_on_an_import():
+    """A pin bolted into a hole of a bracket that came from a STEP file (no sketch made its faces);
+    then the bracket is pressed, moved, scaled, cut, joined to a post and its hole bevelled."""
+    from Fission180Tests.golden.builder import Builder
+    from Fission180Tests.headless import hard_parts as h
+    from fission180 import components, timeline_ops
+
+    joints = J()
+    doc = design("Imported")
+    b = Builder(doc)
+    h._import_bracket(b, None)
+    casting = components.from_bodies(doc, [b.body], label="Casting")[0]
+    joints.ground(casting)
+    pin = disc(doc, "Pin", 3, (120, 90), 35, 30, 20)
+    other = disc(doc, "Knob", 9, (-60, 90), 0, 10, 5)
+    joint(doc, "rigid", rim(pin, 0, top=False), rim(casting, 60, 12, z=12))
+    joint(doc, "revolute", rim(other, 0, top=False), rim(casting, 25, 25, z=26))
+    body = b.body
+    want = {"pin": [60.0, 12.0, 12.0], "knob": [25.0, 25.0, 26.0]}
+
+    def stands(what, pin=None, knob=None):
+        want.update({k: v for k, v in (("pin", pin), ("knob", knob)) if v})
+        far = [(at(called(doc, n), 0) - V(*want[n.lower()])).Length for n in ("Pin", "Knob")]
+        broken = [j.Label for j in joints.broken_joints(doc)] + [
+            j.Label for j in joints.lost_joints(doc)] + sorted(timeline_ops._errors(doc))  # fmt: skip
+        check("imported: %s" % what, max(far) < 0.01 and not broken, (far, want, broken))
+
+    def step(what, one, **expected):
+        doc.openTransaction(what)
+        b.body = body
+        b.run(one)
+        after_rebuild(doc)
+        doc.commitTransaction()
+        stands(what, **expected)
+
+    stands("bolted together")
+    top, side = h.face(h.UP, z=12), h.face(h.X, x=80)
+    step("its top pressed 3 up", {"op": "press_pull", "id": "p1", "distance": 3, "faces": top},
+         pin=[60, 12, 15])  # fmt: skip
+    step("its side pressed 25 out", {"op": "press_pull", "id": "p2", "distance": 25, "faces": side})
+    step("another hole deleted", {"op": "delete_face", "id": "d1", "faces": h.cylinder(3, x=60, y=38)})
+    step("moved 4 along", {"op": "move_bodies", "id": "m1", "bodies": ["imp"],
+                           "move_type": "translate", "dx": 4}, pin=[64, 12, 15], knob=[29, 25, 26])  # fmt: skip
+    step("made 1.25 times as big", {"op": "sf_scale", "id": "k1", "factor": 1.25},
+         pin=[80, 15, 18.75], knob=[36.25, 31.25, 32.5])  # fmt: skip
+    b.run(h.sketch("s1", "XY", [h.disc("post", 88, 44, 4)], 0))
+    b.run(h.extrude("e1", "s1", 40, "new_body"))
+    step("a post joined to it", {"op": "combine", "id": "c1", "target": "imp", "tools": ["e1"],
+                                 "operation": "join"})  # fmt: skip
+    b.body = body
+    b.run(h.sketch("s2", "XY", [h.rect("saw", 100, -20, 200, 90)], 0))
+    step("its end sawn off", {"op": "split_body", "id": "x1", "body": "imp",
+                              "tool": {"sketch": "s2", "edge": 4}})  # fmt: skip
+    step("the hole's rim bevelled", h.chamfer("b1", h.circle(3.75, x=80, z=18.75), 0.5))
+    b.run({"op": "sf_scale_edit", "target": "k1", "set": {"factor": 1.1}})
+    after_rebuild(doc)
+    stands("only 1.1 times as big", pin=[70.4, 13.2, 16.5], knob=[31.9, 27.5, 28.6])
+
+    def without(name, what, **expected):
+        timeline_ops.suppress(doc, [b.objects[name].Name])
+        after_rebuild(doc)
+        stands("%s switched off" % what, **expected)
+
+    without("b1", "the bevel")
+    without("p1", "the press on its top", pin=[70.4, 13.2, 13.2])
+    without("k1", "the scale", pin=[64, 12, 12], knob=[29, 25, 26])
+    without("m1", "the move", pin=[60, 12, 12], knob=[25, 25, 26])
+    timeline_ops.unsuppress(doc, [b.objects[n].Name for n in ("p1", "k1", "m1")])
+    after_rebuild(doc)
+    stands("all on again", pin=[70.4, 13.2, 16.5], knob=[31.9, 27.5, 28.6])
+
+
+# -- 9 any four-bar linkage ----------------------------------------------------------------------------------------
 def linkages():
     text = os.environ.get("FISSION180_LINKAGES", "6:1")
     many, seed = (int(x) for x in text.split(":"))
@@ -593,7 +666,7 @@ def _linkage(k, rnd):
 
 
 CASES = (jansen_leg, coupled_wheels, machine_in_a_component, crane, planet_gears, pushed_to_the_wall,
-         changed_under_the_joints, linkages)  # fmt: skip
+         changed_under_the_joints, joints_on_an_import, linkages)  # fmt: skip
 
 
 def main(only=None):

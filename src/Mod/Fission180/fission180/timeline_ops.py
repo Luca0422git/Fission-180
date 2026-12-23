@@ -2222,9 +2222,9 @@ def roll(doc, tips, title="Roll History Marker", before=None):
             _set_marker_note(doc, before)
             show_marker_state(doc)
         except Exception:
-            transactions.close(doc, abort=True)
+            end_transaction(doc, abort=True)
             raise
-        transactions.close(doc)
+        end_transaction(doc)
         return True
     _transaction(doc, title)
     try:
@@ -2232,9 +2232,9 @@ def roll(doc, tips, title="Roll History Marker", before=None):
         _set_tips(doc, tips)
         recompute(doc)
     except Exception:
-        transactions.close(doc, abort=True)
+        end_transaction(doc, abort=True)
         raise
-    transactions.close(doc)
+    end_transaction(doc)
     return True
 
 
@@ -3225,10 +3225,10 @@ def move(doc, name, slot):
             if body is not None and getattr(body, "Tip", None) is not None:
                 _show_only_tip(body, body.Tip)
     except Exception:
-        transactions.close(doc, abort=True)
+        end_transaction(doc, abort=True)
         recompute(doc)
         raise
-    transactions.close(doc)
+    end_transaction(doc)
     return True
 
 
@@ -3359,10 +3359,10 @@ def move_group(doc, gid, slot):
             what = item.display if item is not None else name
             raise TimelineError(_fails_there(doc, name, what))
     except Exception:
-        transactions.close(doc, abort=True)
+        end_transaction(doc, abort=True)
         recompute(doc)
         raise
-    transactions.close(doc)
+    end_transaction(doc)
     return True
 
 
@@ -3814,9 +3814,9 @@ def group(doc, names, title=None):
         for n in names:
             _set_group(doc.getObject(n), gid, title)
     except Exception:
-        transactions.close(doc, abort=True)
+        end_transaction(doc, abort=True)
         raise
-    transactions.close(doc)
+    end_transaction(doc)
     return gid
 
 
@@ -3833,9 +3833,9 @@ def ungroup(doc, gid):
         for n in members:
             _set_group(doc.getObject(n), "", "")
     except Exception:
-        transactions.close(doc, abort=True)
+        end_transaction(doc, abort=True)
         raise
-    transactions.close(doc)
+    end_transaction(doc)
     return True
 
 
@@ -3851,9 +3851,9 @@ def rename_group(doc, gid, text):
             with _untouched(obj):
                 setattr(obj, GROUP_NAME, text)
     except Exception:
-        transactions.close(doc, abort=True)
+        end_transaction(doc, abort=True)
         raise
-    transactions.close(doc)
+    end_transaction(doc)
     return True
 
 
@@ -3895,7 +3895,7 @@ def rename(doc, name, text):
         else:
             obj.Label = text
     except Exception:
-        transactions.close(doc, abort=True)
+        end_transaction(doc, abort=True)
         raise
-    transactions.close(doc)
+    end_transaction(doc)
     return True

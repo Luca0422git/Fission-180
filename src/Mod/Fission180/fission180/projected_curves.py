@@ -204,11 +204,10 @@ def _apart(lay, geo):
     return sum(abs(x - y) for x, y in zip(lay[1:], now[1:]))
 
 
-def find(sketch, numbers, made, lay, count, was):
-    """The curve among `numbers` (projected from one element) that is the one remembered: its number,
-    None when its edge is gone, or 0 when that cannot be told."""
-    geos = sketch.ExternalGeo
-    known = _made_by(sketch, _facade(geos[-numbers[0] - 1]).Ref, numbers)
+def find(geos, known, made, lay, count, was):
+    """The curve among those of `known` ({number: what made it}, projected from one element) that is
+    the one remembered: its number, None when its edge is gone, or 0 when that cannot be told."""
+    numbers = list(known)
     if made and "" not in made:
         same = [n for n in numbers if known[n] == made]
         if same:
@@ -239,13 +238,17 @@ def check(sketch, drop=False):
     geos = sketch.ExternalGeo
     constraints = list(sketch.Constraints)
     changed, gone = False, set()
+    known = {}  # first number of a group -> what made its curves
     for i, ons in noted.items():
         for attr, end, made, lay, count, was in ons:
             number = getattr(constraints[i], attr)
             numbers = group_of.get(number) or group_of.get(was) or []
             if not numbers or _facade(geos[-numbers[0] - 1]).testFlag("Missing"):
                 continue
-            now = find(sketch, numbers, made, lay, count, was)
+            if numbers[0] not in known:
+                ref = _facade(geos[-numbers[0] - 1]).Ref
+                known[numbers[0]] = _made_by(sketch, ref, numbers)
+            now = find(geos, known[numbers[0]], made, lay, count, was)
             if now is None:
                 gone.add(i)
             if not now:

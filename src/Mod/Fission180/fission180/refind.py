@@ -673,7 +673,10 @@ def _stayed(pool, kind, rec, lost_others, alike, scale, taken):
             return None
     was, are = origins_of(rec), pool.origins(kind, here[0])
     if was and are and "" not in was and "" not in are and not set(was) & set(are):
-        return None  # (made by something else)
+        from . import lineage
+
+        if lineage.designs(was) == lineage.designs(are):
+            return None  # (made by something else)
     return "%s%d" % (kind, here[0])
 
 

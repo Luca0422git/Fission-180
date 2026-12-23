@@ -92,65 +92,76 @@ def settle(sketch):
 
 
 # -- sides -----------------------------------------------------------------------------------------
-def _geo(sketch, number):
-    return sketch.Geometry[number] if number >= 0 else sketch.ExternalGeo[-number - 1]
+class _Drawn:
+    """The sketch's curves and constraints, read once (each read copies all of them)."""
 
+    def __init__(self, sketch):
+        self.own, self.external = list(sketch.Geometry), list(sketch.ExternalGeo)
+        self.constraints = list(sketch.Constraints)
 
-def _is_line(geo):
-    return geo.TypeId == "Part::GeomLineSegment"
+    def curve(self, number):
+        if number >= 0:
+            return self.own[number] if number < len(self.own) else None
+        return self.external[-number - 1] if number > -1 - len(self.external) else None
 
-
-def _middle(geo):
-    """The middle of a circle or an arc, None for anything else."""
-    return App.Vector(geo.Center) if geo.TypeId in ("Part::GeomCircle", "Part::GeomArcOfCircle") else None
-
-
-def _ends(sketch, constraint):
-    """((number of the point's curve, which point of it), number of the line) of a size that has two
-    sides, or None. Which point 3: the middle (of a circle that touches the line, too)."""
-    if constraint.Type not in ("Distance", "Tangent") or constraint.Second < -len(sketch.ExternalGeo):
+    def ends(self, constraint):
+        """((number of the point's curve, which point of it), number of the line) of a size that has
+        two sides, or None. Which point 3: the middle (of a circle that touches the line, too)."""
+        if constraint.Type not in ("Distance", "Tangent"):
+            return None
+        one = (constraint.First, constraint.FirstPos)
+        two = (constraint.Second, constraint.SecondPos)
+        for point, line in ((one, two), (two, one)):
+            if constraint.Type == "Distance" and line[1] != 0:
+                continue
+            curve, other = self.curve(line[0]), self.curve(point[0])
+            if curve is None or other is None or curve.TypeId != "Part::GeomLineSegment":
+                continue
+            if constraint.Type == "Distance" and point[1] != 0:
+                return point, line[0]
+            if other.TypeId in ROUND and (constraint.Type == "Tangent" or point[1] == 0):
+                return (point[0], 3), line[0]
         return None
-    one = (constraint.First, constraint.FirstPos)
-    two = (constraint.Second, constraint.SecondPos)
-    for point, line in ((one, two), (two, one)):
-        if constraint.Type == "Distance" and line[1] != 0:
-            continue
-        if not _is_line(_geo(sketch, line[0])):
-            continue
-        round_ = _middle(_geo(sketch, point[0])) is not None
-        if constraint.Type == "Distance" and point[1] != 0:
-            return point, line[0]
-        if round_ and (constraint.Type == "Tangent" or point[1] == 0):
-            return (point[0], 3), line[0]
-    return None
+
+    def across(self, ends):
+        """(how far the point is from the line, below 0 on its right; the line's normal)."""
+        (curve, which), line = ends
+        geo = self.curve(line)
+        start = App.Vector(geo.StartPoint)
+        way = App.Vector(geo.EndPoint) - start
+        if way.Length < NEAR:
+            return 0.0, App.Vector()
+        way.normalize()
+        normal = App.Vector(-way.y, way.x, 0)
+        return (_point_of(self.curve(curve), which) - start).dot(normal), normal
 
 
-def _across(sketch, ends):
-    """(how far the point is from the line, below 0 on its right; the line's normal)."""
-    (curve, which), line = ends
-    geo = _geo(sketch, line)
-    start = App.Vector(geo.StartPoint)
-    way = App.Vector(geo.EndPoint) - start
-    if way.Length < NEAR:
-        return 0.0, App.Vector()
-    way.normalize()
-    normal = App.Vector(-way.y, way.x, 0)
-    return (App.Vector(sketch.getPoint(curve, which)) - start).dot(normal), normal
+ROUND = ("Part::GeomCircle", "Part::GeomArcOfCircle")
+
+
+def _point_of(geo, which):
+    if geo.TypeId == "Part::GeomPoint":
+        return App.Vector(geo.X, geo.Y, 0)
+    if which == 3:
+        return App.Vector(geo.Center)
+    return App.Vector(geo.StartPoint if which == 1 else geo.EndPoint)
 
 
 def sides_of(sketch):
     """{number of a constraint: _Side} of the sizes that could be answered on either side."""
-    found = {}
-    for i, constraint in enumerate(sketch.Constraints):
+    if not any(c.Type in ("Distance", "Tangent") for c in sketch.Constraints):
+        return {}
+    drawn, found = _Drawn(sketch), {}
+    for i, constraint in enumerate(drawn.constraints):
         if constraint.Type not in ("Distance", "Tangent"):
             continue
         try:
-            if not constraint.Driving or not sketch.getActive(i):
+            if not constraint.Driving or not constraint.IsActive:
                 continue
-            ends = _ends(sketch, constraint)
+            ends = drawn.ends(constraint)
             if ends is None:
                 continue
-            far, normal = _across(sketch, ends)
+            far, normal = drawn.across(ends)
         except Exception:
             continue
         if abs(far) > NEAR:
@@ -160,32 +171,33 @@ def sides_of(sketch):
 
 def _turned(sketch, sides):
     """The numbers of the constraints that are on another side now."""
-    turned = []
-    constraints = sketch.Constraints
+    drawn, turned = _Drawn(sketch), []
     for i, side in sides.items():
-        if i >= len(constraints) or constraints[i].Type != side.kind:
+        if i >= len(drawn.constraints) or drawn.constraints[i].Type != side.kind:
             continue
-        ends = _ends(sketch, constraints[i])
+        ends = drawn.ends(drawn.constraints[i])
         if ends is None or ends[0] != side.ends[0]:
             continue
-        far, normal = _across(sketch, ends)
+        far, normal = drawn.across(ends)
         if abs(far) > NEAR and (far > 0) != (side.now(ends, normal) > 0):
             turned.append(i)
     return turned
 
 
 # -- where to solve from -----------------------------------------------------------------------------
-def _together(sketch):
+def _together(drawn):
     """{number of a drawn curve: the first of those it is joined to by any constraint}"""
-    lead = list(range(len(sketch.Geometry)))
+    lead = list(range(len(drawn.own)))
 
     def first(i):
         while lead[i] != i:
+            lead[i] = lead[lead[i]]
             i = lead[i]
         return i
 
-    for constraint in sketch.Constraints:
-        mine = [n for n in (constraint.First, constraint.Second, constraint.Third) if 0 <= n < len(lead)]
+    for constraint in drawn.constraints:
+        ends = (constraint.First, constraint.Second, constraint.Third)
+        mine = [n for n in ends if 0 <= n < len(lead)]
         for other in mine[1:]:
             lead[first(other)] = first(mine[0])
     return {i: first(i) for i in range(len(lead))}
@@ -194,45 +206,36 @@ def _together(sketch):
 def _moved_along(sketch, before, sides, turned):
     """What was drawn, as it was `before` this recompute, each group that hangs together moved so
     that its sizes from edges are right (the least move that does it)."""
-    groups = _together(sketch)
-    constraints = sketch.Constraints
-    wanted = {}  # group -> [(normal, how far to go along it)]
-    now = list(sketch.Geometry)
-    for i in set(sides):
-        ends = _ends(sketch, constraints[i]) if i < len(constraints) else None
-        if ends is None or ends[0] != sides[i].ends[0]:
+    now = _Drawn(sketch)
+    groups = _together(now)
+    wanted, again = {}, set()  # group -> [(normal, how far to go along it)]; those to solve anew
+    for i, side in sides.items():
+        constraint = now.constraints[i] if i < len(now.constraints) else None
+        ends = now.ends(constraint) if constraint is not None else None
+        if ends is None or ends[0] != side.ends[0]:
             continue
         (curve, which), line = ends
+        if i in turned:
+            again |= {groups[n] for n in (curve, line) if n >= 0}
         if curve < 0 or line >= 0:
             continue
-        far, normal = _across(sketch, ends)
-        size = abs(constraints[i].Value) if constraints[i].Type == "Distance" else abs(far)
-        if which == 3 and constraints[i].Type == "Distance" and 0 in (
-            constraints[i].FirstPos, constraints[i].SecondPos) and constraints[i].FirstPos == constraints[i].SecondPos:  # fmt: skip
-            size += float(now[curve].Radius)
-        stood = App.Vector(_point_of(before[curve], which))
-        geo = _geo(sketch, line)
-        was = (stood - App.Vector(geo.StartPoint)).dot(normal)
-        wanted.setdefault(groups[curve], []).append((normal, sides[i].now(ends, normal) * size - was))
-    moves = {group: _least(rows) for group, rows in wanted.items()}
-    turned_groups = {groups[e] for i in turned for e in (sides[i].ends[0][0], sides[i].ends[1]) if e >= 0}
+        far, normal = now.across(ends)
+        size = abs(constraint.Value) if constraint.Type == "Distance" else abs(far)
+        if constraint.Type == "Distance" and constraint.FirstPos == constraint.SecondPos == 0:
+            size += float(now.own[curve].Radius)  # (from the circle's rim)
+        was = (_point_of(before[curve], which) - now.curve(line).StartPoint).dot(normal)
+        wanted.setdefault(groups[curve], []).append(
+            (normal, side.now(ends, normal) * size - was)
+        )
     drawn = []
-    for n, geo in enumerate(now):
-        if groups[n] in turned_groups:
+    for n, geo in enumerate(now.own):
+        if groups[n] in again:
             geo = before[n].copy()
-            move = moves.get(groups[n])
+            move = _least(wanted[groups[n]]) if groups[n] in wanted else None
             if move is not None:
                 geo.translate(move)
         drawn.append(geo)
     return drawn
-
-
-def _point_of(geo, which):
-    if which == 3:
-        return geo.Center
-    if which == 1 and geo.TypeId == "Part::GeomPoint":
-        return App.Vector(geo.X, geo.Y, 0)
-    return geo.StartPoint if which == 1 else geo.EndPoint
 
 
 def _least(rows):
