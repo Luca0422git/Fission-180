@@ -333,6 +333,7 @@ def _numbers(study):
         "state": "done",
         "why": "",
         "doubt": doubt or "",
+        "lattice": bool(results.lattice_words(study)),
         "note": note,
         "mass": mass(study),
         "numbers": found,
@@ -348,7 +349,9 @@ def mass(study):
         density = sim.study_material(study, body)[1].get("density")
         if not density or density != density:
             return None
-        total += float(bodies.global_shape(body, copy=False).Volume) * float(density) * 1e-9
+        shape = bodies.global_shape(body, copy=False)
+        volume = sum(solid.Volume * part for solid, part in sim.lattices.weighed(study, body, shape))
+        total += float(volume) * float(density) * 1e-9
     return total
 
 

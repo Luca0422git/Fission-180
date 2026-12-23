@@ -268,6 +268,7 @@ def _apply(on, tab=None):
             simulation_glyphs.clear()
     except Exception as exc:
         warn("simulation glyphs: %s" % exc)
+    _lattices(_doc() if on else None)
     if on:
         _start_timer()
     else:
@@ -281,6 +282,20 @@ def _apply(on, tab=None):
             "%s workspace%s"
             % ("simulation" if on else "design", (": %s" % doc.Label) if doc is not None else "")
         )
+
+
+def _lattices(doc, changed=True):
+    """A body with a lattice in it shows as the solid it was made of (simulation_lattice_ui), but not
+    under results, which hide the design. doc None: the workspace is left; changed: the design may
+    have changed."""
+    from . import simulation_lattice_ui, simulation_results_ui as results
+
+    if doc is not None and (results.is_shown() or results.compare_on()):
+        return
+    if changed:
+        simulation_lattice_ui.sync(doc, doc is not None)
+    else:
+        simulation_lattice_ui.keep(doc)
 
 
 def _hold_design_keys(on):
@@ -514,6 +529,7 @@ def _tick():
         epoch = doc_epoch.key()
         key = (epoch, study.Name if study is not None else None)
         simulation_glyphs.follow_zoom()
+        _lattices(doc, key != STATE["glyph_key"])
         if key != STATE["glyph_key"]:
             STATE["glyph_key"] = key
             simulation_glyphs.refresh(doc, study)

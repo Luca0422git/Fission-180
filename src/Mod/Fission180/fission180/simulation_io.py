@@ -364,6 +364,15 @@ def element_faces(mesh, face_elements):
     return out
 
 
+class Soft(tuple):
+    """A row of write_input's `materials` for the inside of a lattice, a softer solid: its youngs and
+    poisson are only about right; elastic: its *ELASTIC cards; turned: None, or its own x and y
+    direction in the design (ax, ay, az, bx, by, bz)."""
+
+    elastic = ""
+    turned = None
+
+
 def write_input(path, mesh, materials, pressures, gravity, extra, cancelled=None):
     """CalculiX's input, as FreeCAD's writer made it for Fission 180's studies (the same cards
     and the same numbers), from a PlainMesh:
@@ -411,20 +420,22 @@ def write_input(path, mesh, materials, pressures, gravity, extra, cancelled=None
         for k, row in enumerate(materials, 1):
             name, youngs, poisson, density, _elements = row
             f.write("** %s\n" % name.replace("\n", " "))
+            if getattr(row, "turned", None):
+                f.write("*ORIENTATION, NAME=SimTurned%d, SYSTEM=RECTANGULAR\n" % k)
+                f.write("%.12g,%.12g,%.12g,%.12g,%.12g,%.12g\n" % tuple(row.turned))
             f.write("*MATERIAL, NAME=SimMaterial%d\n" % k)
             if extra.get("material"):
                 f.write(extra["material"](row))
                 continue
-            f.write("*ELASTIC\n%r,%r\n" % (youngs, poisson))
+            f.write(getattr(row, "elastic", "") or "*ELASTIC\n%r,%r\n" % (youngs, poisson))
             if gravity is not None or extra.get("density"):
                 # kg/m3 -> t/mm3
                 f.write("*DENSITY\n%.13e\n" % (float(density) * 1e-12))
             if extra.get("expansion"):
                 f.write(extra["expansion"](row))
-        for k in range(1, len(materials) + 1):
-            f.write(
-                "*SOLID SECTION, ELSET=SimMaterial%dSolid, MATERIAL=SimMaterial%d\n" % (k, k)
-            )
+        for k, row in enumerate(materials, 1):
+            f.write("*SOLID SECTION, ELSET=SimMaterial%dSolid, MATERIAL=SimMaterial%d" % (k, k))
+            f.write(", ORIENTATION=SimTurned%d\n" % k if getattr(row, "turned", None) else "\n")
         if extra.get("model"):
             f.write(extra["model"])
         preload = extra.get("preload") or []
@@ -1019,6 +1030,83 @@ def add_sets(sets):
     return out
 
 
+def _of_stress(s):
+    """(von Mises, the three principal stresses from the largest, the largest shear) of the stress
+    at every node (xx yy zz xy xz yz); NaN where it is not known."""
+    import numpy as np
+
+    normal, shear = s[:, :3], s[:, 3:]
+    pressure = normal.mean(axis=1, keepdims=True)
+    vm = np.sqrt(1.5 * ((normal - pressure) ** 2).sum(axis=1) + 3.0 * (shear**2).sum(axis=1))
+    bad = np.isnan(s).any(axis=1)
+    t = np.where(bad[:, None], 0.0, s)
+    n = len(s)
+    sigma = np.empty((n, 3, 3))
+    sigma[:, 0, 0], sigma[:, 1, 1], sigma[:, 2, 2] = t[:, 0], t[:, 1], t[:, 2]
+    sigma[:, 0, 1] = sigma[:, 1, 0] = t[:, 3]
+    sigma[:, 0, 2] = sigma[:, 2, 0] = t[:, 4]
+    sigma[:, 1, 2] = sigma[:, 2, 1] = t[:, 5]
+    eig = np.linalg.eigvalsh(sigma) if n else np.zeros((0, 3))
+    big, mid, small = eig[:, 2].copy(), eig[:, 1].copy(), eig[:, 0].copy()
+    for values in (big, mid, small):
+        values[bad] = np.nan
+    return vm, big, mid, small, (big - small) / 2.0
+
+
+def leave_out_inside(arrays, mesh, materials):
+    """What result_arrays gave, without the stress and the strain inside a lattice (the softer solid's
+    are no lattice's). Where its solid skin (or another body) begins, CalculiX gives the mean of the
+    two materials: there the strain is worked out again from the moves of the solid elements alone, and
+    the stress from it."""
+    import numpy as np
+
+    ids = arrays["old_node_ids"]
+    at = {n: k for k, n in enumerate(ids)}
+    soft = np.zeros(len(ids), dtype=bool)
+    left = {}  # {element: (Young's modulus, Poisson's ratio)} of the solid elements
+    for row in materials:
+        for element in mesh.volumes if row[4] is None else row[4]:
+            if isinstance(row, Soft):
+                soft[[at[n] for n in mesh.volumes[element] if n in at]] = True
+            else:
+                left[element] = row[1], row[2]
+    edge = {n for n, inside in zip(ids, soft.tolist()) if inside}
+    near = {e: mesh.volumes[e] for e in left if not edge.isdisjoint(mesh.volumes[e])}
+    s, strain = arrays["stress"].copy(), arrays["strain"].copy()
+    s[soft], strain[soft] = np.nan, np.nan
+    by_material = {}
+    for element in near:
+        by_material.setdefault(left[element], []).append(element)
+    total, count = np.zeros((len(ids), 12)), np.zeros(len(ids))
+    for (young, poisson), elements in by_material.items():
+        nodes = sorted({n for e in elements for n in near[e] if n in at})
+        rows = np.array([at[n] for n in nodes])
+        part = PlainMesh()
+        part.nodes, part.volumes = mesh.nodes, {e: near[e] for e in elements}
+        d = arrays["displacement"][rows]
+        g = np.stack([slopes(part, nodes, d[:, c]) for c in range(3)], axis=1)  # d(u_c)/d(x_k)
+        e = (g + g.transpose(0, 2, 1)) / 2.0
+        mu = young / 2.0 / (1.0 + poisson)
+        lam = young * poisson / (1.0 + poisson) / (1.0 - 2.0 * poisson)
+        t = 2.0 * mu * e + lam * np.trace(e, axis1=1, axis2=2)[:, None, None] * np.eye(3)
+        six = lambda m: np.stack(  # noqa: E731
+            [m[:, 0, 0], m[:, 1, 1], m[:, 2, 2], m[:, 0, 1], m[:, 0, 2], m[:, 1, 2]], axis=1)
+        many = np.zeros(len(ids))
+        for element in elements:
+            many[[at[n] for n in near[element] if n in at]] += 1.0
+        total[rows] += np.hstack([six(t), six(e)]) * many[rows, None]
+        count[rows] += many[rows]
+    again = soft & (count > 0)
+    s[again] = total[again, :6] / count[again, None]
+    strain[again] = total[again, 6:] / count[again, None]
+    arrays["stress"], arrays["strain"] = s, strain
+    names = ("von_mises", "principal_max", "principal_med", "principal_min", "max_shear")
+    arrays.update(zip(names, _of_stress(s)))
+    for k, name in enumerate(names):  # (after the three moves and their length)
+        known = arrays[name][~np.isnan(arrays[name])]
+        arrays["stats"][8 + 2 * k : 10 + 2 * k] = [float(known.min()), float(known.max())] if known.size else [0.0, 0.0]
+
+
 def result_arrays(frd, result_set, cancelled=None):
     """Everything a result object holds, worked out with numpy from one parsed result set:
     nodes numbered 1..N in the solve's node order (FreeCAD's compact_result), elements 1..M,
@@ -1044,22 +1132,8 @@ def result_arrays(frd, result_set, cancelled=None):
     strain = result_set.get("strain") or {}
     s = np.array([stress.get(n, (0.0,) * 6) for n in node_ids], dtype=float).reshape(-1, 6)
     e = np.array([strain.get(n, (0.0,) * 6) for n in node_ids], dtype=float).reshape(-1, 6)
-    normal, shear = s[:, :3], s[:, 3:]
-    pressure = normal.mean(axis=1, keepdims=True)
-    vm = np.sqrt(1.5 * ((normal - pressure) ** 2).sum(axis=1) + 3.0 * (shear**2).sum(axis=1))
-    bad = np.isnan(s).any(axis=1)
-    t = np.where(bad[:, None], 0.0, s)
+    vm, big, mid, small, shear_max = _of_stress(s)
     n = len(node_ids)
-    sigma = np.empty((n, 3, 3))
-    sigma[:, 0, 0], sigma[:, 1, 1], sigma[:, 2, 2] = t[:, 0], t[:, 1], t[:, 2]
-    sigma[:, 0, 1] = sigma[:, 1, 0] = t[:, 3]
-    sigma[:, 0, 2] = sigma[:, 2, 0] = t[:, 4]
-    sigma[:, 1, 2] = sigma[:, 2, 1] = t[:, 5]
-    eig = np.linalg.eigvalsh(sigma) if n else np.zeros((0, 3))
-    big, mid, small = eig[:, 2].copy(), eig[:, 1].copy(), eig[:, 0].copy()
-    for values in (big, mid, small):
-        values[bad] = np.nan
-    shear_max = (big - small) / 2.0
 
     def lo_hi(a):
         a = np.asarray(a, dtype=float)

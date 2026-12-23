@@ -234,7 +234,7 @@ class _State(dict):
 
     def __missing__(self, key):
         doc = self._doc
-        if key not in ("solid", "mesh", "drawing", "reference"):
+        if key not in ("solid", "study_body", "mesh", "drawing", "reference"):
             raise KeyError(key)
         if doc is None:
             value = False
@@ -255,6 +255,12 @@ class _State(dict):
                     o.TypeId == "PartDesign::Body" and not o.Shape.isNull() and o.Shape.Solids
                     for o in doc.Objects
                 )
+        elif key == "study_body":  # (a solid body, or one with a lattice in it)
+            value = self["solid"]
+            if not value and self["mesh"]:
+                from .. import simulation_lattice
+
+                value = bool(simulation_lattice.solid_bodies(doc))
         elif key == "drawing":
             value = any(o.TypeId == "TechDraw::DrawPage" for o in doc.Objects)
         else:  # (beta 3, at-tools: a rebuild going on: rebuild_tools)

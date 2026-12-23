@@ -513,13 +513,18 @@ def targets(lower=None, upper=None):
     return lo, hi
 
 
-def verdict(min_safety, lower, upper, where=None, doubt=""):
+def verdict(min_safety, lower, upper, where=None, doubt="", lattice=""):
     """_judged, unless the loads do not add up with the reactions (`doubt`:
-    simulation_balance.sentence): then that is the headline ("doubt"), never a green one."""
+    simulation_balance.sentence): then that is the headline ("doubt"), never a green one. The same
+    with a lattice in the study (`lattice`: what is not known of it), whose walls nobody judged."""
     found = _judged(min_safety, lower, upper, where)
-    if not doubt:
+    if doubt:
+        return "doubt", doubt, ["As it was solved: %s" % found[1]] + ([lattice] if lattice else [])
+    if not lattice:
         return found
-    return "doubt", doubt, ["As it was solved: %s" % found[1]]
+    if min_safety is None or min_safety != min_safety:
+        return "doubt", lattice, []
+    return "doubt", lattice, ["Of the solid parts alone (its skin too): %s" % found[1]]
 
 
 def _judged(min_safety, lower, upper, where=None):
@@ -571,11 +576,13 @@ def _judged(min_safety, lower, upper, where=None):
     )
 
 
-def short_verdict(min_safety, lower, upper, doubt=""):
+def short_verdict(min_safety, lower, upper, doubt="", lattice=""):
     """(state, text) for the legend: the lowest safety factor against the targets in a few
     words (Results Details has the whole sentence)."""
     if doubt:
         return "doubt", "Do not trust these results yet: Results Details says why"
+    if lattice:
+        return "doubt", "Not of the lattice itself: Results Details says more"
     if min_safety is None or min_safety != min_safety:
         return "none", "No safety factor (no strength)"
     state = target_band(min_safety, lower, upper)

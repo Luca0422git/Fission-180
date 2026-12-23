@@ -226,7 +226,7 @@ define(
             "copy_of": string("a study (id or name) to copy instead of starting empty"),
         }
     ),
-    needs=("solid",),
+    needs=("study_body",),
     id_base="Study",
     title_fn=lambda a: "AI: %s"
     % (

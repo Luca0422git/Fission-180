@@ -109,6 +109,9 @@ def about(data, supports, bodies, target=2.0):
         part = centres[start : start + 256]
         gaps = np.linalg.norm(data.points[:, None, :] - part[None, :, :], axis=2)
         far &= gaps.min(axis=1) > away
+    far &= np.isfinite(stress)  # (inside a lattice there is none: simulation_lattice)
+    if safety is not None:
+        far &= np.isfinite(safety)
     if far.any():
         order = np.where(far, stress, -np.inf)
         node = int(np.argmax(order))

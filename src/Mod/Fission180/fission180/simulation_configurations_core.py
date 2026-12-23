@@ -6,6 +6,7 @@ simulation_configurations_ui.py. Spec: docs/fission180/dev/briefs/track-together
 A row (what the study keeps of one configuration):
     {"id": the configuration's id in the table, "state": "done" | "failed", "why": the reason of a
      failed one, "doubt": why its numbers are not to be trusted ("" when they are), "note": a remark,
+     "lattice": True when it has a lattice, whose own walls no study judges,
      "mass": kg or None, "numbers": {key of COLUMNS: number or None}, "case": the load case the
      lowest safety factor is of ("" with one), "signature": the study's fingerprint as it was
      solved, "values": {column id of the table: what it was}, "solved", "seconds", "nodes"}
@@ -158,7 +159,7 @@ def _same(a, b):
 def reaches(kind, row, target):
     """True / False: the row has what is asked; None: nothing is asked, or it cannot be told."""
     value = _value(row, wish(kind)[0])
-    if target is None or value is None or not counts(row) or row.get("doubt"):
+    if target is None or value is None or not counts(row) or row.get("doubt") or row.get("lattice"):
         return None
     return value <= target if kind == "thermal" else value >= target
 
@@ -231,6 +232,13 @@ def answer(kind, rows, target, shown):
     doubted = [r for r in known if r.get("doubt")]
     if doubted:
         out.append("Not to be trusted yet: %s." % _names(doubted))
+    inside = [r for r in known if r.get("lattice")]
+    if inside:
+        out.append(
+            "%s: how far %s is known, but not the stress in the lattice's own walls or struts. So nobody "
+            "says it is strong enough; the stress and the safety factor are its solid parts'."
+            % (_names(inside), "it moves" if len(inside) == 1 else "they move")
+        )
     failed = [r for r in rows if r.get("state") == "failed" and r.get("fresh") is not False]
     if failed:
         out.append("Not solved: %s." % _names(failed))
@@ -275,7 +283,8 @@ def status(row, said=""):
         return "Could not be solved: %s" % row.get("why", "")
     if row.get("doubt"):
         return "Not to be trusted: %s" % row["doubt"]
-    words = [w for w in (said, row.get("note"), row.get("case") and "worst in %s" % row["case"]) if w]
+    inside = "the lattice itself is not judged" if row.get("lattice") else ""
+    words = [w for w in (said, inside, row.get("note"), row.get("case") and "worst in %s" % row["case"]) if w]
     return "Solved" + (": " + "; ".join(words) if words else "")
 
 

@@ -398,10 +398,10 @@ def availability(tool_name, state):
     if item is None:
         return False, "There is no tool called %r." % tool_name
     for need in item["needs"]:
-        if need == "solid" and not state.get("design"):
+        if need in ("solid", "study_body") and not state.get("design"):
             return False, NEEDS["design"]
         if not state.get(need):
-            if need == "solid" and state.get("mesh"):
+            if need in ("solid", "study_body") and state.get("mesh"):
                 return False, NEEDS[need] + registry.ONLY_MESHES
             return False, NEEDS[need]
     return True, ""
