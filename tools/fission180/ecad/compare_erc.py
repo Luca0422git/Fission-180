@@ -54,7 +54,7 @@ class Spy(erc._Check):
             if rule == "endpoint_off_grid":
                 self.found[-1].things = [one.symbol.uid if one in pins else one.uid for one in items]
             if rule == "net_not_bus_member":
-                self.found[-1].things = [text.split('"')[1]]
+                self.found[-1].things = [next(g.net for g in self.nets.groups if items[0] in g.entries)]
             if rule in NAMES:
                 self.found[-1].things = [one.power_name if one in pins else one.text for one in items]
 
@@ -82,8 +82,9 @@ def ours(path):
     spy = Spy(design, footprints=False)
     found = spy.run()
     names = {use.path: use.name for use in spy.nets.uses}
+    files_ = {use.path: use.file for use in spy.nets.uses}
     took = time.perf_counter() - start
-    out = [(f.rule, f.severity, names[f.sheet], tuple(sorted(set(f.things))), f.text, f.place) for f in found]
+    out = [(f.rule, f.severity, names[f.sheet], tuple(sorted(set(f.things))), f.text, f.place, files_[f.sheet]) for f in found]
     return _once(out), took, spy.powers_of(spy)
 
 
@@ -120,7 +121,7 @@ def kicads(path, keep=None, powers=None):
                 thing = (powers or {}).get((thing, round(one["x"], 3), round(one["y"], 3)), thing)
             things.append(thing)
         if f["type"] == "net_not_bus_member":  # (which of the places where the net leaves the bus is named, too)
-            things = [f["text"].split(" is graphically")[0][4:].rsplit("/", 1)[-1]]
+            things = [f["text"].split(" is graphically")[0][4:]]
         place = (f["items"][0]["x"], f["items"][0]["y"]) if f["items"] else None
         text = f["text"] + " " + str([one["text"] for one in f["items"]])
         out.append((f["type"], f["severity"], f["sheet"], tuple(sorted(set(things))), text, place))
@@ -151,7 +152,8 @@ def compare(path, keep=None):
             extra.remove(same)
     # (and it says a thing on a sheet that is used several times once, we say it for each place)
     told = {(f[0], f[3]) for f in theirs if f[0] not in NAMES}
-    extra = [f for f in extra if (f[0], f[3]) not in told]
+    same = {(f[0], f[5], f[6]) for f in mine if f not in extra}  # (the nets have another name at each place)
+    extra = [f for f in extra if (f[0], f[3]) not in told and (f[0], f[5], f[6]) not in same]
     return missing, extra, len(theirs) - len(missing), took
 
 
