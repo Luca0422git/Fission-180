@@ -610,7 +610,7 @@ Proof against closed formulas, on Fission 180's own meshes (`headless/sim_moldin
 | 3 mm wall, then 2 mm: elements of 4 mm; of 1.2 mm | 7.491 | 7.683; 7.536 | +2.6; +0.6 % |
 | Disc filled from its middle: pressure | 5.651 | 6.008 | +6.3 % |
 | Disc: the front after 0.5, 1 and 2 s (mm) | 39.94, 56.45, 79.81 | 39.36, 56.31, 79.71 | -1.5, -0.3, -0.1 % |
-| Clamp force of the strip; of the disc (kN) | 25.14; 46.09 | 25.74; 46.9 | +2.4; +1.8 % |
+| Clamp force of the strip; of the disc (kN) | 25.14; 46.09 | 24.97; 44.87 | -0.7; -2.6 % |
 | Round bar, 4 mm thick, elements of 0.6 mm: power law; Newtonian (MPa) | 9.153; 15.92 | 9.30; 16.67 | +1.6; +4.7 % |
 | The same, elements of 1.2 mm | 9.153; 15.92 | 9.490; 17.52 | +3.7; +10.0 % |
 | Two legs of 3 and 2 mm: how much further the thick one is | 1.5 | 1.517 | +1.1 % |
