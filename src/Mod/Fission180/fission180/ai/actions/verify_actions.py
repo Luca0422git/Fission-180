@@ -1032,6 +1032,33 @@ def _inner(face, radius):
     return _is_cylinder(face) and 0.7 * radius <= face.Surface.Radius < 0.999 * radius
 
 
+def _lost_sizes(doc, names, problems):
+    """The sizes on drawings whose edge is gone after a change, said sheet by sheet; the names left."""
+    from ... import drawing
+
+    sheets, left = {}, []
+    for name in names:
+        obj = doc.getObject(name)
+        page = None
+        if obj is not None and obj.TypeId == drawing.DIMENSION:
+            try:
+                page = drawing.page_of(obj)
+            except Exception:
+                page = None
+        if page is None:
+            left.append(name)
+        else:
+            sheets.setdefault(page.Label, []).append(name)
+    for label, lost in sheets.items():
+        one = len(lost) == 1
+        problems.append(
+            "On the drawing %s %d size%s lost the edge %s: %s (modify_drawing deletes one, "
+            "add_drawing_dimension measures again)."
+            % (label, len(lost), " has" if one else "s have", "it measured" if one else "they measured",
+               ", ".join(lost)))
+    return left
+
+
 @action("check_design")
 def check_design(ctx, args):
     from ... import analysis, bodies, flatpattern
@@ -1180,6 +1207,7 @@ def check_design(ctx, args):
             if any(user.Name in {s["id"] for s in steps} for user in obj.InList):
                 continue  # (a pipe's hidden path: said as the pipe's own problem)
             others.append(obj.Name)
+    others = _lost_sizes(doc, others, problems)
     if others:
         problems.append("These objects are in error: %s." % ", ".join(others))
     out = {

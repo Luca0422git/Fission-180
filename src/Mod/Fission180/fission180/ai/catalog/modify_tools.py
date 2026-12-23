@@ -991,7 +991,8 @@ define(
     "modify",
     "SOLID > MODIFY > Appearance (A) / Texture Map Controls",
     "Fusion's Appearance: colour a body, or some faces of it, without changing its material. "
-    "body: a step of it (default: the current body); faces: a selector (only these faces); "
+    "body: a step of it, or a mesh body (a lattice shows the look of its solid until it gets "
+    "its own; one look, no faces); default: the current body; faces: a selector (only these faces); "
     "look: a library key (list_materials) or color [r, g, b] (0..1) with shininess (0..1) and "
     "transparency (0..1). When the body has faces with looks of their own, keep_face_looks "
     "must be given: true keeps them over the new look, false gives the whole body the "
@@ -1027,6 +1028,7 @@ define(
     ),
     extra=_extra_appearance,
     own_id=False,
+    needs=("design",),  # (a mesh body takes a look too)
     title_fn=lambda a: "AI: Appearance",
     examples=[
         example({"look": "plastic_red"}, "the current body in glossy red"),

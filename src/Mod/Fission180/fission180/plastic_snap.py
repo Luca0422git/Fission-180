@@ -803,6 +803,15 @@ class SnapGrooveFollower(modify_bodies._Follower):
         return result
 
 
+HOLDS = 0.5  # of the catch's depth has to be in the wall
+
+
+def _to_the_wall(tool, shape, origin, way):
+    """mm from the beam's catch side to where the other body begins, along the catch."""
+    points = [v.Point for v in tool.common(shape).Vertexes]
+    return max(0.0, min((p - origin).dot(way) for p in points)) if points else 0.0
+
+
 def other_side(lead, options, shape):
     """(the other body's solid with the grooves cut / loops joined, design coordinates; note)."""
     placed = list(enumerate(frames(lead.Sketch, options, indices_of(lead))))
@@ -810,8 +819,8 @@ def other_side(lead, options, shape):
         skipped = skipped_of(lead)
         placed = [(k, frame) for k, frame in placed if k not in skipped]
     result = shape
-    missed = 0
-    for _k, (origin, axes) in placed:
+    missed, loose = 0, []
+    for k, (origin, axes) in placed:
         if options["type"] == "loop":
             reach = loop_reach(origin, axes, options, shape)
             if reach is None:
@@ -823,6 +832,10 @@ def other_side(lead, options, shape):
             if tool.common(shape).Volume < 1e-9:
                 missed += 1
                 continue
+            if options["type"] == "parallel" and options["hook"]:
+                gap = _to_the_wall(tool, shape, origin, axes[0])
+                if options["catch_depth"] - gap < HOLDS * options["catch_depth"]:
+                    loose.append((k, gap))
             result = result.cut(tool)
     result = room_for_fillets(lead, placed, options, result)
     try:
@@ -835,6 +848,15 @@ def other_side(lead, options, shape):
             missed,
             len(placed),
             "stand the loop on" if options["type"] == "loop" else "cut the groove in",
+        )
+    if loose:
+        # (a lid whose catches only touched the wall: "4 grooves in Box", and it fell off, 2026-12-23)
+        gap = max(g for _k, g in loose)
+        note = (note + "; " if note else "") + (
+            "the catch of snap fit %s does not hold: it reaches %.3g mm into the wall, not its %.3g. Move the "
+            "point %.3g mm toward the wall (a point is the middle of the beam's catch side)"
+            % (", ".join(str(k + 1) for k, _g in loose), round(max(0.0, options["catch_depth"] - gap), 3) + 0.0,
+               options["catch_depth"], gap - options["clearance"])
         )
     clashes = hooks_into(placed, options, result) if options["hook"] else []
     if clashes:

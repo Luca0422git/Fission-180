@@ -2275,6 +2275,10 @@ def edge_info(view, name):
         return {"kind": "line", "p1": (a.x, a.y), "p2": (b.x, b.y), "name": name}
     if isinstance(curve, Part.Circle):
         c = curve.Center
+        from . import drawing_rounds
+
+        if not drawing_rounds.real(view, name, curve.Radius):
+            return {"kind": "curve", "name": name}  # (a free curve TechDraw took for a circle)
         full = edge.isClosed() or abs(edge.Length - 2 * math.pi * curve.Radius) < 1e-6
         return {
             "kind": "circle" if full else "arc",

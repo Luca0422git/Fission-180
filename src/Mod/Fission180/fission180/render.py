@@ -317,6 +317,9 @@ def looks_of(body, step, faces):
     """(the look of the whole body, [look or None per face] or None): what the 3D view draws
     it with, asked of the design, not of the view."""
     if _is_mesh(body):
+        look = appearance.mesh_look(body)
+        if look is not None:  # (as shiny or clear as it is, not only its colour)
+            return look, None
         try:
             vobj = body.ViewObject
             # (what Opacity Control does to it is said by _opacity)
