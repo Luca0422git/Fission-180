@@ -141,7 +141,7 @@ def late():
     bottom = {"type": "plane", "normal": [0, 0, -1], "count": 1}
     it.do("fillet", "fillet", edges={"on_faces": bottom}, radius=1)
     text, bad = after.call("shell", thickness=1.5, faces=bottom)
-    check("after a rounding: refused with what helps", bad and "just after the Form step" in text, text)
+    check("after a rounding: refused with what helps", bad and "Put the Shell before that rounding in the timeline" in text, text)
     it.do("marker back", "roll_timeline", after=it.step.Name)
     it.do("shell", "shell", thickness=1.5, faces=bottom)
     it.do("marker to the end", "roll_timeline", to="end")

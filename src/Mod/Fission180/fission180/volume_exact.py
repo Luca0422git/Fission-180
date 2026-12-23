@@ -19,12 +19,15 @@ import math
 
 import numpy as np
 
+from . import face_facts
+
 PLACES = 8  # Gauss points in a stretch
 SUMS = 14  # volume, area, 3 for the middle, 6 for the moments, 3 for the direction
 OPEN = 1e-5  # of the area: directions that add up to more than this are not those of a closed solid (a
 # piece cut off a form is 2e-6 off: OpenCASCADE draws the line of the cut to a ten-thousandth of a mm)
 WIDE = 1e-3  # of the area: at most so much more for edges the kernel left open
 FINER = 4  # pieces of a stretch of a rational surface
+SANE = 0.03  # (FreeCAD's own area is up to 1 % off on a stretched face)
 STEPS = 16  # an outline's curve in so many stretches, at least
 ROUND = ("Cylinder", "Cone", "Sphere", "Toroid")
 OTHERS = ("SurfaceOfExtrusion", "SurfaceOfRevolution", "BezierSurface")
@@ -49,7 +52,8 @@ class Measured:
     """volume, area, center (x, y, z), inertia (3 x 3 rows, density 1, about the center, with
     OpenCASCADE's signs)."""
 
-    def __init__(self, sums, origin):
+    def __init__(self, sums, origin, sane=False):
+        self.sane = sane  # (each face's area is that of FreeCAD's own number, nearly: _sane)
         volume, area = float(sums[0]), float(sums[1])
         middle = sums[2:5] / volume
         square, mixed = sums[5:8], sums[8:11]  # (x2, y2, z2; xy, yz, zx)
@@ -62,18 +66,22 @@ class Measured:
 
 def measure(solid):
     try:
-        middle = solid.BoundBox.Center
-        origin = np.array([middle.x, middle.y, middle.z])
-        total = np.zeros(SUMS)
-        for face in solid.Faces:
+        faces = solid.Faces
+        origin = _origin(solid, faces)
+        total, sane = np.zeros(SUMS), True
+        for face in faces:
             if face.Orientation not in BOUNDS:
                 continue
-            share = _share(face, origin)
+            share = _kept_share(face, origin)
             if share is None:
                 return None
             total += share
+            sane = sane and face_facts.kept(face, "sane", lambda: _sane(face, share))
+        # (counted from the solid's own middle: an outline drawn to a ten-thousandth of a mm does not quite close)
+        middle = solid.BoundBox.Center
+        total[0] -= float((np.array([middle.x, middle.y, middle.z]) - origin) @ total[11:]) / 3.0
         good = np.isfinite(total).all() and total[0] > 0 and np.linalg.norm(total[11:]) < _open(solid, total[1])
-        return Measured(total, origin) if good else None
+        return Measured(total, origin, sane) if good else None
     except Exception:
         return None
 
@@ -83,6 +91,40 @@ def _open(solid, area):
     0.09 mm wide), as no number of such a solid is surer than that."""
     wide = sum(e.Tolerance * e.Length for e in solid.Edges if e.Tolerance > 2e-6 and not e.Degenerated)
     return OPEN * area + min(wide, WIDE * area)
+
+
+def _origin(solid, faces):
+    """Where places are counted from: the middle of the solid, or the one that most of its faces were summed
+    from before when that is about as near (then only the faces a step changed are summed)."""
+    box = solid.BoundBox
+    middle = np.array([box.Center.x, box.Center.y, box.Center.z])
+    votes = {}
+    for face in faces:
+        was = face_facts.known(face, "origin")
+        if was is not None:
+            votes[was] = votes.get(was, 0) + 1
+    if votes:
+        best = np.array(max(votes, key=votes.get))
+        if np.linalg.norm(best - middle) <= 0.5 * box.DiagonalLength:
+            return best
+    return middle
+
+
+def _kept_share(face, origin):
+    """_share, kept for the face (face_facts). (A face where two bodies met is turned round: another print.)"""
+    at = tuple(origin.tolist())
+
+    def work():
+        face_facts.put(face, "origin", at)
+        return _share(face, origin)
+
+    return face_facts.kept(face, ("sums", at), work)
+
+
+def _sane(face, share):
+    """The face's area is FreeCAD's within SANE: its outline was read right. (With the directions that add up to
+    nothing this stands for comparing the whole with FreeCAD's volume, which sums every face again.)"""
+    return abs(float(share[1]) - face.Area) <= SANE * abs(face.Area)
 
 
 def volume(solid):
@@ -104,8 +146,7 @@ def lost(whole, pieces):
     """How much of the volume of `whole` the `pieces` it was cut into lack (mm3; below 0: they hold more), or
     None when a face is of a kind this cannot read. Only the faces the cut changed are read: a face that went
     into a piece as it was counts the same in both, and one that lies between two pieces counts to neither."""
-    middle = whole.BoundBox.Center
-    origin = np.array([middle.x, middle.y, middle.z])
+    origin = _origin(whole, whole.Faces)
     left = {}
     for way, faces in ((1.0, whole.Faces), (-1.0, [f for piece in pieces for f in piece.Faces])):
         for face in faces:
@@ -120,7 +161,7 @@ def lost(whole, pieces):
     total = np.zeros(SUMS)
     try:
         for way, face in (one for same in left.values() for one in same):
-            share = _share(face, origin)
+            share = _kept_share(face, origin)
             if share is None:
                 return None
             total += way * share
@@ -143,6 +184,7 @@ def _share(face, origin):
         return None
     patch = _Patch(face, origin)
     if kind != "Plane" and _whole(face, patch):
+        face_facts.put(face, "sane", True)  # (no outline to read)
         return _way(face) * patch.all()
     return _summed(face, patch)
 
@@ -251,23 +293,25 @@ def _far_sides(face, edges, patch):
 
 
 def _whole(face, patch):
-    """The face is its whole patch: four edges along the patch's own ends."""
-    if len(face.Wires) != 1 or len(face.Edges) != 4:
+    """The face is its whole patch: its edges run along the patch's own ends and cover each of them once (more
+    than four where smaller patches lie beside it, as on a form)."""
+    if len(face.Wires) != 1 or len(face.Edges) < 4:
         return False
     u0, u1, v0, v1 = patch.ends
-    seen = set()
+    covered = {"u0": 0.0, "u1": 0.0, "v0": 0.0, "v1": 0.0}
     for edge in face.Wires[0].Edges:
         found = face.curveOnSurface(edge)
         if not found or not type(found[0]).__name__.startswith("Line"):
             return False
         curve, a, b = found
         p, q = curve.value(a), curve.value(b)
-        for name, side in (("u0", (p.x, q.x, u0)), ("u1", (p.x, q.x, u1)), ("v0", (p.y, q.y, v0)),
-                           ("v1", (p.y, q.y, v1))):  # fmt: skip
-            span = (u1 - u0) if name[0] == "u" else (v1 - v0)
-            if abs(side[0] - side[2]) < 1e-9 * span and abs(side[1] - side[2]) < 1e-9 * span:
-                seen.add(name)
-    return len(seen) == 4
+        on = [name for name, x, y, end, span in (
+            ("u0", p.x, q.x, u0, u1 - u0), ("u1", p.x, q.x, u1, u1 - u0), ("v0", p.y, q.y, v0, v1 - v0),
+            ("v1", p.y, q.y, v1, v1 - v0)) if abs(x - end) < 1e-9 * span and abs(y - end) < 1e-9 * span]  # fmt: skip
+        if len(on) != 1:
+            return False
+        covered[on[0]] += abs(q.y - p.y) / (v1 - v0) if on[0][0] == "u" else abs(q.x - p.x) / (u1 - u0)
+    return all(abs(part - 1.0) < 1e-8 for part in covered.values())
 
 
 class _Round:

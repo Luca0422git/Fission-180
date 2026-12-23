@@ -73,7 +73,7 @@ def after(name, edge, radius, rect, depth, pull, view="viewIsometric", shell=Non
         from fission180 import form_lines, seam_view
 
         gone, shape = seam_view.hidden_lines(solid()), solid().Shape
-        smooth = {seen: form_lines._normals(a, b, form_lines._places(e)) is not None
+        smooth = {seen: form_lines._normals(a, b, e, form_lines._places(e)) is not None
                   for e, a, b in form_lines._pairs(shape)
                   for seen in [next(n for n, x in enumerate(shape.Edges, 1) if x.isSame(e))]}  # fmt: skip
         return gone, smooth

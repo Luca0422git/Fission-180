@@ -48,11 +48,12 @@ def _places(edge):
     return [edge.valueAt(first + (last - first) * part) for part in ALONG]
 
 
-def _normals(one, two, places):
+def _normals(one, two, edge, places):
     """The normals at the places when both faces run on into each other all along, else None."""
-    out = []
-    for p in places:
-        a, b = seam_edges._normal(one, p), seam_edges._normal(two, p)
+    out, ways = [], (seam_edges._way(one, edge), seam_edges._way(two, edge))
+    first, last = edge.FirstParameter, edge.LastParameter
+    for p, part in zip(places, ALONG):
+        a, b = (seam_edges._normal(f, p, w, first + (last - first) * part) for f, w in zip((one, two), ways))
         if a is None or b is None or a.dot(b) < 1.0 - SMOOTH:
             return None
         out.append(a)
@@ -76,7 +77,7 @@ def joins_of(step):
     key, now = (step.Document.Name, step.Name), shape_id.of(step.Shape)
     kept = _JOINS.get(key)
     if kept is None or kept[0] != now:
-        found = [e for e, a, b in _pairs(step.Shape) if _normals(a, b, _places(e)) is not None]
+        found = [e for e, a, b in _pairs(step.Shape) if _normals(a, b, e, _places(e)) is not None]
         kept = _JOINS[key] = (now, found)
     return kept[1]
 
@@ -85,10 +86,14 @@ def hidden(obj, shape):
     """The numbers of the edges of `shape` (obj's) that are smooth joins of its body's forms."""
     import Part
 
-    lines, here = [], shape.Placement
+    from . import face_facts
+
+    lines, here, which = [], shape.Placement, []
     for step in steps_of(obj):
         move = here.multiply(step.Shape.Placement.inverse())
-        for line in joins_of(step):
+        joins = joins_of(step)
+        which.append((_JOINS[step.Document.Name, step.Name][0], tuple(round(x, 9) for x in move.toMatrix().A)))
+        for line in joins:
             if not move.isIdentity():
                 line = line.copy()
                 line.transformShape(move.toMatrix())
@@ -96,10 +101,21 @@ def hidden(obj, shape):
     if not lines:
         return set()
     numbers, whole, out = seam_edges._Numbers(shape), Part.Compound(lines), set()
+    which = tuple(which)
+
+    def is_join(edge, one, two, places):
+        normals = _normals(one, two, edge, places)
+        return normals is not None and _follows(whole, places, normals)
+
     for edge, one, two in _pairs(shape):
         places = _places(edge)
-        normals = _normals(one, two, places)
-        if normals is not None and _follows(whole, places, normals):
+        other = face_facts.print_of(two)
+        if other is None:
+            join = is_join(edge, one, two, places)
+        else:  # (two faces that came through the step as they were: known from the shape before)
+            at = tuple(round(x, 6) for x in places[1])
+            join = face_facts.kept(one, ("join", other, at, which), lambda: is_join(edge, one, two, places))
+        if join:
             number = numbers.of(edge)
             if number is not None:
                 out.add(number)
@@ -126,6 +142,8 @@ def sunk_corners(shape, hidden_edges):
     hidden, in the shape's own space (without its placement): drawn there they are out of sight, and
     every corner keeps its number."""
     import FreeCAD as App
+
+    from . import face_facts
 
     shape = shape.copy(False)
     shape.Placement = App.Placement()
@@ -154,7 +172,9 @@ def sunk_corners(shape, hidden_edges):
     for n, face in beside.items():
         if n in drawn:
             continue
-        normal = seam_edges._normal(face, corners[n].Point)
+        place = corners[n].Point
+        normal = face_facts.kept(
+            face, ("normal", *(round(x, 9) for x in place)), lambda: seam_edges._normal(face, place))  # fmt: skip
         if normal is not None:
-            out[n] = corners[n].Point - normal * deep
+            out[n] = place - normal * deep
     return out

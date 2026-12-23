@@ -32,7 +32,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, log, warn
+from . import bodies, log, shape_checks, warn
 from .extrude import (
     FOLLOWER_ROLE,
     INTERSECT_TYPE,
@@ -718,7 +718,7 @@ def _shared_volume(shape, tool):
         return 0.0
     if not any(_enters(box, tbox) for _face, box in face_boxes(shape)):
         return tool.Volume if _inside(shape, tbox.Center, 1e-7, False) else 0.0
-    return shape.common(tool).Volume
+    return shape_checks.common_volume(shape, tool)
 
 
 def _overlaps(shape, tool, contact=False, volume=VOLUME_TOL):

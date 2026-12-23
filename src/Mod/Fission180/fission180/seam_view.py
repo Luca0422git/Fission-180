@@ -217,9 +217,9 @@ def _sunk_lines(index, shape, hidden, sunk):
     """The shrunk lines of a form drawn at the sunk corner they end in: a line of no length is a dot on
     the screen all the same, and a smooth body was sprinkled with them. (One that ends in two corners
     where a drawn line begins has its dot on that line.)"""
-    corners = {}
+    corners, vertexes = {}, shape.Vertexes
     for n in sunk:
-        vertex = shape.Vertexes[n]
+        vertex = vertexes[n]
         corners.setdefault(vertex.hashCode(), []).append((vertex, sunk[n]))
     edges, out = shape.Edges, []
     for k, line in enumerate(seam_edges.polylines(index)):
