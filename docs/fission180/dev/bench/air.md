@@ -27,7 +27,7 @@ Jobs:
 
 ## Quick set
 
-36 rows so far, 6 marked MISS.
+37 rows so far, 6 marked MISS.
 
 | | Benchmark | What | Ours | Published | Difference | Tolerance | Source (how read) | Settled | Seconds |
 |---|---|---|---|---|---|---|---|---|---|
@@ -51,8 +51,8 @@ Jobs:
 | ok | channel_fast | Two plates, Re 30000: Nusselt number | 75.68 | 70.82 | +6.9 % | 20 % | Gnielinski, Int. Chem. Eng. 16 (1976) 359, with Petukhov's friction (formula) | settled | 0.0 |
 | ok | channel_fast | Two plates, Re 100000: friction factor | 0.01905 | 0.01642 | +16.0 % | 28 % | Dean, J. Fluids Eng. 100 (1978) 215 (formula) | settled | 1.3 |
 | ok | channel_fast | Two plates, Re 100000: Nusselt number | 193.2 | 180.2 | +7.2 % | 20 % | Gnielinski, Int. Chem. Eng. 16 (1976) 359, with Petukhov's friction (formula) | settled | 0.0 |
-| **MISS** | channel_fast | Square duct, Re 10000: friction factor | -0 | 0.03148 | -100.0 % | 20 % | Petukhov (1970) on the hydraulic diameter (formula) | settled | 8.6 |
-| ok | channel_fast | Square duct, Re 10000: Nusselt number | 26.2 | 30.03 | -12.7 % | 25 % | Gnielinski (1976) (formula) | settled | 0.0 |
+| **MISS** | channel_fast | Square duct, Re 10000: friction factor | -0 | 0.03148 | -100.0 % | 20 % | Petukhov (1970) on the hydraulic diameter (formula) | settled; the solver's own words: "Not settled: 61 % of the heat is unaccounted for. Do not rely on the numbers. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down." | 8.6 |
+| ok | channel_fast | Square duct, Re 10000: Nusselt number | 26.2 | 30.03 | -12.7 % | 25 % | Gnielinski (1976) (formula) | settled; the solver's own words: "Not settled: 61 % of the heat is unaccounted for. Do not rely on the numbers. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down." | 0.0 |
 | ok | wall_only | Layered wall with an air film: W through it | 0.09972 | 0.09972 | +0.0 % | 0.1 % | resistances in a row (formula) | settled | 0.3 |
 | ok | plate_upright | Upright plate 100 mm, 40 K warmer, Ra 3.1e+06: Nusselt number | 22.2 | 22.2 | -0.0 % | 10 % | Churchill, Chu, Int. J. Heat Mass Transfer 18 (1975) 1323 (formula) | settled | 7.6 |
 | ok | gap_narrow | Gap of 1 mm between warm plates, 4 cells across: speed of the air (mm/s) | 6.932 | 6.165 | +12.4 % | 13 % | flow between parallel plates, g b dT s^2 / (12 nu); the heat follows it (Nu = Ra'/24) (formula) | settled | 0.2 |
@@ -67,13 +67,15 @@ Jobs:
 | **MISS** | step_back | Step, Re 800: eddy behind the step ends | 4.969 | 6.1 | -18.5 % | 15 % | Gartling, Int. J. Numer. Methods Fluids 11 (1990) 953 (in arXiv 2511.18820, table 3) (copied) | settled | 6.3 |
 | **MISS** | step_back | Step, Re 800: eddy at the top begins | 3.785 | 4.85 | -22.0 % | 15 % | Gartling, Int. J. Numer. Methods Fluids 11 (1990) 953 (in arXiv 2511.18820, table 3) (copied) | settled | 0.0 |
 | ok | step_back | Step, Re 800: eddy at the top ends | 9.459 | 10.48 | -9.7 % | 15 % | Gartling, Int. J. Numer. Methods Fluids 11 (1990) 953 (in arXiv 2511.18820, table 3) (copied) | settled | 0.0 |
+| ok | block_in_channel | Heated bar in a channel, Re 800: Nusselt number | 18.48 | 19.12 | -3.4 % | 25 % | measured: Young, Vafai, J. Heat Transfer 121 (1999) 34, equation 13 (+-4 to 9 %) (original) | settled | 9.7 |
 
 ## Fine
 
-12 rows so far, 0 marked MISS.
+13 rows so far, 0 marked MISS.
 
 | | Benchmark | What | Ours | Published | Difference | Tolerance | Source (how read) | Settled | Seconds |
 |---|---|---|---|---|---|---|---|---|---|
+| ok | cube_warm | Warm and cold side, cube, Ra 1e+05: Nusselt number | 4.341 | 4.337 | +0.1 % | 1.5 % | Tric, Labrosse, Betrouni, Int. J. Heat Mass Transfer 43 (2000) 4043 (in arXiv 1903.08882, table 2) (copied) | settled | 130.4 |
 | ok | gap_narrow | Gap of 1 mm between warm plates, 4 cells across: speed of the air (mm/s) | 6.932 | 6.165 | +12.4 % | 13 % | flow between parallel plates, g b dT s^2 / (12 nu); the heat follows it (Nu = Ra'/24) (formula) | settled | 0.3 |
 | ok | gap_narrow | Gap of 1 mm between warm plates, 6 cells across: speed of the air (mm/s) | 6.504 | 6.165 | +5.5 % | 6.06 % | flow between parallel plates, g b dT s^2 / (12 nu); the heat follows it (Nu = Ra'/24) (formula) | settled | 0.3 |
 | ok | gap_narrow | Gap of 1 mm between warm plates, 8 cells across: speed of the air (mm/s) | 6.354 | 6.165 | +3.1 % | 3.62 % | flow between parallel plates, g b dT s^2 / (12 nu); the heat follows it (Nu = Ra'/24) (formula) | settled | 0.8 |
