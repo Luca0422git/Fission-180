@@ -866,7 +866,7 @@ def read_fields(path, wanted, cancelled=None, times=None):
                     if times is not None:
                         times.append(now)
                 name = None
-            elif line.startswith("  100C"):
+            elif times is not None and line.startswith("  100C"):
                 now = float(line[12:24])
             elif line.startswith("    1PSTEP"):
                 step = int(line.split()[-1]) if line.split()[-1].isdigit() else step

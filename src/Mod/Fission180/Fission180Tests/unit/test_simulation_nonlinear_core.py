@@ -41,6 +41,12 @@ class Curves(unittest.TestCase):
         self.assertEqual([nl.share_at(nl.UNLOAD, t) for t in (-1, 0, 0.25, 0.5, 0.75, 1, 9)], [0, 0, 0.5, 1, 0.5, 0, 0])
         self.assertEqual(nl.share_at([[0.2, 3], [0.4, 5]], 0), 3)
 
+    def test_a_load_turned_round_grows(self):
+        down = ((0.0, 0.0), (1.0, -1.0))
+        self.assertFalse(nl.falls(down, 0.2, 0.4))
+        self.assertTrue(nl.falls(nl.UNLOAD, 0.5, 0.75))
+        self.assertFalse(nl.falls(nl.UNLOAD, 0.0, 0.5))
+
     def test_a_bad_table_is_the_even_ramp(self):
         self.assertEqual(nl.curve_points("table", [[0, 0]]), nl.RAMP)
         self.assertEqual(nl.curve_points("table", [[0, 0], [1, 2]]), ((0.0, 0.0), (1.0, 2.0)))
