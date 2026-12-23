@@ -54,7 +54,7 @@ _BOARD_LIGHT = {
 _COMMON = {"error": "#ff5a4d", "warning": "#ffb02e", "accepted": "#8a94a3", "probe": "#ffd84d"}
 DARK = dict(
     _BOARD, **_COMMON,
-    paper="#23262b", grid="#454b55", grid_major="#5c6470", frame="#5f6875", text="#e8ebef", text_dim="#a9b1bd",
+    board="#2d323a", paper="#23262b", grid="#454b55", grid_major="#5c6470", frame="#5f6875", text="#e8ebef", text_dim="#a9b1bd",
     wire="#4fc47f", bus="#5a9bf0", junction="#4fc47f", symbol="#e08a7a", symbol_fill="#2f333a", pin="#e08a7a",
     pin_name="#8fc7d9", pin_number="#c39a92", pin_open="#e08a7a", reference="#e8ebef", value="#cfd6df", field="#97a1af",
     label="#e8ebef", label_global="#f0a35c", label_sheet="#c8b45a", label_class="#8fc7d9", power="#e08a7a", sheet="#c98fe0",
@@ -63,7 +63,7 @@ DARK = dict(
 )
 LIGHT = dict(
     dict(_BOARD, **_BOARD_LIGHT), **dict(_COMMON, error="#d32f2f", warning="#c77700", probe="#b07a00"),
-    paper="#ffffff", grid="#c6ccd5", grid_major="#a5adb9", frame="#a5adb9", text="#1f2329", text_dim="#5b6573",
+    board="#f3f5f2", paper="#ffffff", grid="#c6ccd5", grid_major="#a5adb9", frame="#a5adb9", text="#1f2329", text_dim="#5b6573",
     wire="#1e8a48", bus="#2460c4", junction="#1e8a48", symbol="#a8392c", symbol_fill="#fff7e0", pin="#a8392c",
     pin_name="#1c6f86", pin_number="#9a5b50", pin_open="#a8392c", reference="#1f2329", value="#3d4551", field="#6a7482",
     label="#1f2329", label_global="#b05a00", label_sheet="#7a6500", label_class="#1c6f86", power="#a8392c", sheet="#8a3fae",
@@ -82,7 +82,7 @@ def _neon(colours):
     dim, body = mix(text, back, 0.35), mix(back, first, 0.10)
     made = dict(DARK)
     made.update(
-        paper=back, grid=mix(back, second, 0.30), grid_major=mix(back, second, 0.48), frame=mix(back, second, 0.55), text=text, text_dim=dim,
+        board=body, paper=back, grid=mix(back, second, 0.30), grid_major=mix(back, second, 0.48), frame=mix(back, second, 0.55), text=text, text_dim=dim,
         wire=second, bus=mix(second, "#ffffff", 0.45), junction=second, symbol=first, symbol_fill=body, pin=first, pin_open=first,
         pin_name=mix(second, text, 0.5), pin_number=dim, reference=text, value=mix(text, back, 0.15), field=dim, label=text, label_global=alert,
         label_sheet=mix(alert, text, 0.4), label_class=mix(second, text, 0.5), power=first, sheet=mix(first, second, 0.5), sheet_fill=body,

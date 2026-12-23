@@ -151,6 +151,7 @@ class World:
     def copper_at(self, x, y, layer=None, reach=0):
         """The Item of copper that a click there means: a pad before a via before a trace, the active layer first."""
         order = {"pad": 0, "via": 1, "track": 2, "arc": 2}
+        x, y, reach = int(x), int(y), int(reach)
         best = None
         for one in ([layer] if layer else []) + [n for n in self.copper if n != layer]:
             for item in self.items.at(one, x, y, reach):
@@ -308,6 +309,7 @@ class Router:
 
     def snapped(self, x, y, reach=0):
         """(the place a trace to (x, y) goes to, the Item of its net there or None)."""
+        x, y, reach = int(x), int(y), int(reach)
         best = None
         for item in self.world.items.at(self.layer, x, y, reach):
             if item.kind not in ("pad", "via", "track", "arc") or not self.world.mine(item, self.net, ()):
