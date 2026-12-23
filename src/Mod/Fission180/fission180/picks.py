@@ -341,6 +341,21 @@ def _remember_picks(obj):
         projected_curves.remember(obj)
 
 
+def _noted_late(obj):
+    """The picks of `obj` were noted when the edit had begun: the part is still the one of before, the
+    sketch and the Extrude under it are not. What the notes say of those two is taken out (its newest
+    curve was the one just drawn, so the plate's top was taken for another face that had been there)."""
+    import json
+
+    kept = json.loads(getattr(obj, PICKS, "") or "{}")
+    late = [row[2] for rows in kept.values() for row in rows if row[2] and {"mi", "way"} & set(row[2])]
+    for rec in late:
+        rec.pop("mi", None)
+        rec.pop("way", None)
+    if late:
+        setattr(obj, PICKS, json.dumps(kept, sort_keys=True))
+
+
 def _remember_projected(sketch):
     """{"object.EdgeN": [FreeCAD's references of the curves projected from it]}: which
     curves of the sketch a projected element made (to find them when its name is lost)."""
@@ -1316,6 +1331,7 @@ class Keeper:
                         break
                     if PICKS not in user.PropertiesList or _of_before(user):
                         _remember_picks(user)
+                        _noted_late(user)
         except Exception:
             pass
 

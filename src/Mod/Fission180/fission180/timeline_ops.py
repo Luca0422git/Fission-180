@@ -288,7 +288,7 @@ def goes_along(doc, sketch, before, turn):
     sketches on its faces lie on them as they did (`before`: frames()): OpenCASCADE turns the axes of
     some of these faces by a quarter or a half on the way, and the drawing with them. (A box drawn on
     the wrong plane and put right had its vents beside it and lost its rounds; 2026-12-23.)"""
-    from . import picks
+    from . import log, picks
 
     try:
         picks.moved_along(sketch, turn)
@@ -2650,7 +2650,7 @@ class StandsOn:
         for obj, body in steps(doc):
             needs = {n for n in uses(obj) if (obj.Name, n) not in soft} | inside.get(obj.Name, set())
             base = getattr(obj, "BaseFeature", None)
-            kept = _own_picks(obj)[0] if is_suppressed(obj) else {}
+            kept = _own_links(obj) if is_suppressed(obj) else {}
             for prop, _kind in _link_props(obj) if base is not None and not kept else ():
                 if prop in ("Base", "Faces", "Edges", "Picks", "Picks2"):
                     for linked, subs in picks.curves._items(getattr(obj, prop)):
