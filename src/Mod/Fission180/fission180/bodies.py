@@ -26,7 +26,7 @@ it again while it is used up (keep_hidden).
 import json
 
 import FreeCAD as App
-from . import merge_faces
+from . import log, merge_faces
 
 BODY = "PartDesign::Body"
 TOL = 1e-7
@@ -151,6 +151,13 @@ def named(doc, text, editing=None):
 def used_up_text(body, step):
     """Why a body that a step used up cannot be named: it is not in the design any more."""
     what = getattr(step, "Label", "") or "a step"
+    if kind(step) in MAKERS:
+        if is_suppressed(step):
+            return "%s is not in the design now: %s, which made it, is suppressed." % (
+                clear_name(body),
+                what,
+            )
+        return "%s is not in the design now: %s does not make it any more." % (clear_name(body), what)
     if kind(step) == "Combine":
         back = "edit %s (Keep Tools, or its Tool Bodies) to bring it back" % what
     else:
@@ -733,6 +740,7 @@ def mass(body):
 
 # -- bodies used up by a step (Combine without Keep Tools) ---------------------------------------
 CONSUMERS = {}  # Fission180Type -> function(step) -> [bodies it uses up while active]
+MAKERS = {}  # Fission180Type -> function(step, active) -> [bodies it made that are not there now]
 # A step that uses up its own body (a multi-body extrude's cut that takes all of a body,
 # extrude_bodies.py) says so in this hidden property.
 USED_UP = "Fission180UsedUp"
@@ -747,7 +755,9 @@ COPY_KIND = "InstanceCopy"  # a body's copy in a copy of a component (instances.
 
 
 def consumers(doc):
-    """{body name: the step that uses it up} for the bodies active steps use up."""
+    """{body name: the step that uses it up} for the bodies active steps use up, and for those a
+    step made that is off (a suppressed Split Body: its other piece stayed, a second time over the
+    whole body)."""
     found = {}
     copies = []
     for obj in doc.Objects:
@@ -762,6 +772,13 @@ def consumers(doc):
         k = kind(obj)
         if k == COPY_KIND:
             copies.append(obj)
+            continue
+        if k in MAKERS:
+            try:
+                for body in MAKERS[k](obj, is_active_step(obj)):
+                    found.setdefault(body.Name, obj)
+            except Exception as exc:
+                log("%s: its bodies: %s" % (getattr(obj, "Label", "?"), exc))
             continue
         user = CONSUMERS.get(k)
         if user is None:

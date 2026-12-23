@@ -204,10 +204,21 @@ def _apart(lay, geo):
     return sum(abs(x - y) for x, y in zip(lay[1:], now[1:]))
 
 
+def _lies_there(lay, geos, number):
+    apart = _apart(lay, geos[-number - 1]) if 0 <= -number - 1 < len(geos) else None
+    return apart is not None and apart < 1e-6
+
+
 def find(geos, known, made, lay, count, was):
     """The curve among those of `known` ({number: what made it}, projected from one element) that is
     the one remembered: its number, None when its edge is gone, or 0 when that cannot be told."""
+    from . import lineage
+
     numbers = list(known)
+    here = lineage.designs({one for k in known.values() for one in k if one})
+    if made and "" not in made and here and here != lineage.designs(made):
+        made, known = [], dict.fromkeys(numbers, [])  # (drawn anew in another file: by place)
+        count = 0
     if made and "" not in made:
         same = [n for n in numbers if known[n] == made]
         if same:
@@ -249,8 +260,8 @@ def check(sketch, drop=False):
                 ref = _facade(geos[-numbers[0] - 1]).Ref
                 known[numbers[0]] = _made_by(sketch, ref, numbers)
             now = find(geos, known[numbers[0]], made, lay, count, was)
-            if now is None:
-                gone.add(i)
+            if now is None or (now == 0 and not _lies_there(lay, geos, number)):
+                gone.add(i)  # (0: which one it is cannot be told, and FreeCAD only counted)
             if not now:
                 continue
             if end in (1, 2) and _same_way(lay, geos[-now - 1]) < 0:

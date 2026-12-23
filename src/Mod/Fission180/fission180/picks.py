@@ -204,7 +204,9 @@ def watched(obj, also_off=False):
             return False
         if _off(obj) and not also_off:
             return False
-        return obj.isDerivedFrom("PartDesign::Feature") or curves.is_sketch(obj) or _is_helper(obj)
+        if obj.isDerivedFrom("PartDesign::Feature") or curves.is_sketch(obj) or _is_helper(obj):
+            return True
+        return obj.isDerivedFrom("Part::Datum")  # (a plane, axis or point standing on a face)
     except Exception:
         return False
 

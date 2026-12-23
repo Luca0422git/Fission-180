@@ -37,7 +37,7 @@ import shutil
 
 import FreeCAD as App
 
-from . import bodies, components, log, warn
+from . import bodies, components, log, taken_over, warn
 
 LINKED_FILE = "Fission180LinkedFile"
 LINKED_STAMP = "Fission180LinkedStamp"  # a digest of the other design's file when last taken
@@ -79,7 +79,7 @@ class LinkedCopy:
             return  # the other design is not there: the copy keeps its last shape
         if source.Shape.isNull() or not source.Shape.Solids:
             return
-        obj.Shape = _shown_shape(obj, source)
+        taken_over.put(obj, _shown_shape(obj, source), taken_over.origins(source))
 
     def dumps(self):
         return None
@@ -447,7 +447,8 @@ def _take_parts(comp, other, parts):
         feature.SourceName = part["name"]
         setattr(feature, CHOSEN, True)
         row = components.container_of(feature)
-        feature.Shape = part["local"] if is_linked_row(row) else part["shape"]
+        shape = part["local"] if is_linked_row(row) else part["shape"]
+        taken_over.put(feature, shape, part.get("made_by"))
         body = copy_body(feature)
         if body is None:
             continue

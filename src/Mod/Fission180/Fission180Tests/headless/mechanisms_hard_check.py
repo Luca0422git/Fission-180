@@ -558,7 +558,70 @@ def joints_on_an_import():
     stands("all on again", pin=[70.4, 13.2, 16.5], knob=[31.9, 27.5, 28.6])
 
 
-# -- 9 any four-bar linkage ----------------------------------------------------------------------------------------
+# -- 9 a part drawn in another design ------------------------------------------------------------------------------------
+def tied_to_a_linked_design():
+    """A bracket inserted from its own design (linked): a pin in one of its holes, a knob on its boss,
+    and a post drawn here on its top, 12 mm from its right edge and 9 mm from its front one. The
+    bracket is changed in its design and saved, then Get Latest."""
+    from Fission180Tests.golden.builder import Builder
+    from Fission180Tests.headless import hard_parts as h
+    from Fission180Tests.headless.hard_edits import Bench
+    from fission180 import components, design_insert, timeline_ops
+
+    joints = J()
+    there = Bench(h.DRAWN_THERE)
+    there.path = ""
+    base = {"w": 80, "h": 12, "r": 12, "there": ("e4",), "anew": False}
+    h._save_there(there, base)
+    doc = design("Assembly")
+    doc.saveAs(os.path.join(os.path.dirname(there.path), "Assembly.FCStd"))
+    casting = design_insert.insert_linked(doc, there.b.doc)
+    joints.ground(casting)
+    pin = disc(doc, "Pin", 3, (120, 90), 35, 30, 20)
+    knob = disc(doc, "Knob", 9, (-60, 90), 0, 10, 5)
+    joint(doc, "rigid", rim(pin, 0, top=False), rim(casting, 60, 12, z=12))
+    joint(doc, "revolute", rim(knob, 0, top=False), rim(casting, 25, 25, z=26))
+    b = Builder(doc)
+    b.objects["e1"] = body_of(casting).Tip
+    b.body = components.new_body_in(doc, None, "Post")
+    edges = h.line(h.Y, 1, x=80, z=12), 12, 9
+    h._sized_across("s1", "e1", 12, *edges)(b, {"id": "s1"})
+    b.run(h.extrude("p1", "s1", 7, "join"))
+
+    def stands(what, p, told=False):
+        after_rebuild(doc)
+        want = {"Pin": V(60, 12, p["h"]), "Knob": V(25, 25, p["h"] + 14)}
+        far = {n: round((at(called(doc, n), 0) - w).Length, 6) for n, w in want.items()}
+        box = b.objects["p1"].Shape.BoundBox
+        far["Post"] = round((box.Center - V(p["w"] - 12, 9, p["h"] + 3.5)).Length, 6)
+        broken = [j.Label for j in joints.broken_joints(doc) + joints.lost_joints(doc)]
+        broken += sorted(timeline_ops._errors(doc))
+        if told and "went with an edge" in timeline_ops.problem(b.objects["s1"])[1]:
+            far["Post"] = 0.0  # (which edge it was measured from cannot be told, and it says so)
+        check("linked: %s" % what, max(far.values()) < 0.01 and not broken, (far, broken))
+
+    stands("put together", base)
+    for what, values in (
+        ("longer", {"w": 150}), ("a slot more", {"there": ()}), ("its corner whole", {"there": ("e4", "e3")}),
+        ("shorter and thicker", {"w": 76, "h": 30}), ("a slim boss", {"r": 9.5}), ("as it was", {}),
+        ("all of it", {"w": 120, "h": 20, "r": 10, "there": ("e3",)}),
+        ("drawn again from nothing", {"anew": True}), ("and back", {}),
+    ):  # fmt: skip
+        p = dict(base, **values)
+        h._save_there(there, p)
+        App.setActiveDocument(doc.Name)
+        names, body = {k: o.Name for k, o in there.b.objects.items()}, there.b.body.Name
+        design_insert.get_latest(casting)
+        other = next(d for d in App.listDocuments().values() if d.FileName == there.path)
+        there.b.doc, there.b.body = other, other.getObject(body)  # (it was read again)
+        there.b.objects = {k: other.getObject(n) for k, n in names.items()}
+        stands(what, p, told=p["anew"] or what == "and back")
+    doc.undo()
+    stands("undone", dict(base, anew=True), told=True)
+    there.close()
+
+
+# -- 10 any four-bar linkage ----------------------------------------------------------------------------------------
 def linkages():
     text = os.environ.get("FISSION180_LINKAGES", "6:1")
     many, seed = (int(x) for x in text.split(":"))
@@ -666,7 +729,7 @@ def _linkage(k, rnd):
 
 
 CASES = (jansen_leg, coupled_wheels, machine_in_a_component, crane, planet_gears, pushed_to_the_wall,
-         changed_under_the_joints, joints_on_an_import, linkages)  # fmt: skip
+         changed_under_the_joints, joints_on_an_import, tied_to_a_linked_design, linkages)  # fmt: skip
 
 
 def main(only=None):

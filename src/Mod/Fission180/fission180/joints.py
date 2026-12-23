@@ -24,7 +24,8 @@ import math
 
 import FreeCAD as App
 
-from . import bodies, edge_kind, flat_faces, joints_core as core, log, motion_core, seam_edges, warn
+from . import bodies, edge_kind, flat_faces, joints_core as core, log, motion_core, seam_edges
+from . import taken_over, warn
 
 ASSEMBLY_NAME = "Fission180Assembly"
 ASSEMBLY_LABEL = "Assembly"
@@ -1443,6 +1444,32 @@ def repair_side(joint, index):
     return moved
 
 
+def _followed(shape, name):
+    """True when FreeCAD follows this element by a name of its own, through its body's history."""
+    try:
+        text = shape.getElementMappedName(name)
+        return isinstance(text, str) and text not in ("", name) and not text.startswith("?")
+    except Exception:
+        return False
+
+
+def _told(shape, record, subs, sigs):
+    """{the element the side was made on: the one FreeCAD followed it to}, when the reference names
+    another element now than the record does and nothing stands where that one was. The record's own
+    name is another element's by then: looked for by place, the pin in the top of a hole went to its
+    bottom when a linked part came back thicker, without a word (2026-12-23)."""
+    old = record.get("element", "")
+    new = element_name(subs[0]) if subs else ""
+    if not old or not new or new == old or new in sigs or old not in sigs:
+        return {}
+    if not _followed(shape, new) or not _same_kind(shape, new, sigs[old]):
+        return {}
+    there = find_element(shape, sigs[old])
+    if there not in (None, new) and not taken_over.knows(shape, new):
+        return {}
+    return {old: new}
+
+
 def _repair_side(joint, index):
     """Make one side of a joint name the elements it was made on, on the shape as it is now
     (see above), and remember where they are now for the next edit. An element whose name
@@ -1481,17 +1508,15 @@ def _repair_side(joint, index):
         name = element_name(sub).lstrip("?")
         if name and name not in wanted:
             wanted.append(name)
-    rename, changed, gone = {}, False, False
-    try:  # FreeCAD follows element names through a body's own history when it has them
-        mapped = int(getattr(shape, "ElementMapSize", 0) or 0) > 0
-    except Exception:
-        mapped = False
+    rename, changed, gone = _told(shape, record, subs, sigs), False, False
     # a part with as many faces, edges and corners as before is the same part with other sizes:
     # its elements kept their names (a primitive box has no history FreeCAD follows: made
     # twice as high, its top face was "gone" and the joint on it lost)
     counts = _counts(shape)
     same_count = record.get("count") == counts
     for name in wanted:
+        if name in rename:
+            continue
         sig = sigs.get(name)
         lost = any(element_name(s) == "?" + name for s in subs)
         if sig is None:
@@ -1509,7 +1534,7 @@ def _repair_side(joint, index):
         if found is None:
             if not lost and (
                 likeness(shape, name, sig) is not None
-                or (mapped and _same_kind(shape, name, sig))
+                or (_followed(shape, name) and _same_kind(shape, name, sig))
                 or (same_count and _same_way(shape, name, sig))
             ):
                 # the same element, changed by an edit: FreeCAD kept its name (it follows

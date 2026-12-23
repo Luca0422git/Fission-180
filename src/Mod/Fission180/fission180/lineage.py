@@ -21,7 +21,6 @@ loft made: "" (looked for by place and size, as always). No GUI code.
 """
 
 import re
-import time
 
 _CURVE = re.compile(r"^g(\d+)(v[12])?;SKT$")
 _CODE = re.compile(r"^#([0-9a-f]+)(?::([0-9a-f]+))?$")
@@ -152,6 +151,8 @@ def _keep(known, seen, steps, began, reads):
 def origin(owner, name, sketches):
     """The origin of face `name` of `owner`'s shape, or "". `sketches`: {ID: name} of the design's
     sketches (sketches_of)."""
+    from . import taken_over
+
     doc = owner.Document
     tails = _tails.get(doc.Name)
     if tails is None and doc.Recomputing:
@@ -163,6 +164,8 @@ def origin(owner, name, sketches):
         from . import carried
 
         return _after(carried.origin(owner, name, steps, began, sketches), steps)
+    if began.startswith(taken_over.FACE):
+        return _after(taken_over.origin(doc, steps, began), steps)
     flat = next((i for i, (_tag, did, _kind) in enumerate(steps) if did.startswith(_FLAT)), None)
     if flat:
         return _after(_revolved(doc, steps[flat - 1][0], (tuple(steps[flat:]), began)), steps[:flat])
@@ -213,8 +216,8 @@ def root(origin):
 
 
 def designs(origins):
-    """The designs some origins speak of: "" this one, else the derived solid and the design it is
-    from ("DerivedSolid:8a21bd29", of_body). Origins of two designs cannot be compared."""
+    """The designs some origins speak of: "" this one, else the solid taken over and the design it is
+    from ("DerivedSolid:8a21bd29", taken_over.py). Origins of two designs cannot be compared."""
     return {o.rpartition(":")[0] for o in origins}
 
 
@@ -308,33 +311,24 @@ def _flat_sides(revolve, shape):
     return {key: made for key, made in sides.items() if key not in doubled}
 
 
-def of_body(body, seconds=5.0):
-    """[origin of each face of `body`], for a design that takes the body over (carried.MADE_BY), with
-    the design it is in: the same names in another file are not the same sketches. Never raises; a
-    face read later than `seconds` from now has none."""
+def all_of(owner, until):
+    """[origin of each face of `owner`'s shape]; a face not read by `until` (time.monotonic) has
+    none."""
+    import time
+
+    doc = owner.Document
+    sketches = sketches_of(doc)
+    mine = _tails.get(doc.Name) is None
+    if mine:
+        _tails[doc.Name] = Tails()
     try:
-        owner = body.Tip
-        count = owner.Shape.countElement("Face")
-        if count != body.Shape.countElement("Face"):
-            return []
-        doc, until = body.Document, time.monotonic() + seconds
-        sketches, tails = sketches_of(doc), Tails()
-        was, _tails[doc.Name] = _tails.get(doc.Name), tails
-        found = []
-        try:
-            for i in range(1, count + 1):
-                made = ""
-                if time.monotonic() < until:
-                    made = origin(owner, "Face%d" % i, sketches)
-                found.append("%s:%s" % (doc.Uid[:8], made) if made else "")
-        finally:
-            if was is None:
-                _tails.pop(doc.Name, None)
-            else:
-                _tails[doc.Name] = was
-        return found
-    except Exception:
-        return []
+        return [
+            origin(owner, "Face%d" % i, sketches) if time.monotonic() < until else ""
+            for i in range(1, owner.Shape.countElement("Face") + 1)
+        ]
+    finally:
+        if mine:
+            _tails.pop(doc.Name, None)
 
 
 def sketches_of(doc):

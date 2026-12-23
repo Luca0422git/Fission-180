@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""A body taken over from another design (Derive, a linked component): its faces, edges and corners are
+called after what made them there, so that what is built on them here stays on them.
+
+FreeCAD writes the names of a shape's elements in codes of its own design ("#16e:4"), and hands the
+codes over with the shape. In this design they are other names, or none: a pick on a taken-over face
+was told by a curve of some sketch here, and after the other design was changed FreeCAD followed it
+to any face that had got the code. A pin jumped from the top of its hole to the bottom, silently
+(2026-12-23). So the shape gets names of its own (put): a face is called after what drew it in the
+other design (lineage.origin there), an edge after the two faces it lies between, a corner after the
+faces that meet in it. What two elements would share is no name; those go by number, and picks.py
+looks after them by place. No GUI code."""
+
+import collections
+import hashlib
+import time
+
+from . import bodies, log
+
+MADE_BY = "Fission180MadeBy"  # on the solid taken over: the origin of each of its faces over there
+FACE, EDGE, CORNER = "tF", "tE", "tV"  # what the names begin with
+SECONDS = 5.0  # at most, to read one body's faces; those left have no name
+KEPT = 60  # bodies whose origins are remembered
+_ORIGINS = []  # [(shape, [origin of each face])] of the bodies read, the newest last
+
+
+def is_one(obj):
+    return MADE_BY in obj.PropertiesList
+
+
+def origins(body):
+    """[origin of each face of `body` in its design] with the design they are of: the same names in
+    another file are not the same sketches. [] when they cannot be told. Never raises."""
+    from . import lineage
+
+    try:
+        owner, shape = body.Tip, body.Shape
+        for kept, found in _ORIGINS:
+            if kept.isEqual(shape):
+                return list(found)
+        count = shape.countElement("Face")
+        if owner is None or owner.Shape.countElement("Face") != count:
+            return []
+        design = body.Document.Uid[:8]
+        found = [
+            "%s:%s" % (design, made) if made else ""
+            for made in lineage.all_of(owner, time.monotonic() + SECONDS)
+        ]
+        _ORIGINS.append((shape, found))
+        del _ORIGINS[:-KEPT]
+        return list(found)
+    except Exception as exc:
+        log("%s: what made its faces is not known: %s" % (getattr(body, "Label", "?"), exc))
+        return []
+
+
+def put(holder, shape, made):
+    """`shape` as the shape of `holder`, its elements called after `made` (origins)."""
+    made = list(made or ())
+    bodies.add_prop(
+        holder, "App::PropertyStringList", MADE_BY, "Linked", "What made its faces", True
+    )
+    shape = _nameless(shape)
+    try:
+        names = _names(shape, made)
+        if names:
+            shape.ElementMap = names
+    except Exception as exc:  # (they go by number then, as those of an imported file)
+        log("%s: its faces have no names: %s" % (holder.Label, exc))
+    if getattr(holder, MADE_BY) != made:
+        setattr(holder, MADE_BY, made)
+    holder.Shape = shape
+
+
+def knows(shape, name):
+    """True when element `name` is called after what made it in the other design: FreeCAD follows it
+    to that very element, whatever stands where it was."""
+    text = shape.getElementMappedName(name)
+    return isinstance(text, str) and text.startswith((FACE, EDGE, CORNER))
+
+
+def origin(doc, steps, name):
+    """The origin of the face that was called `name` when it was taken over (lineage.origin)."""
+    tags = {tag for tag, _did, _kind in steps[-2:] if tag}  # (the first may be without one)
+    holder = next((o for o in doc.Objects if o.ID in tags and is_one(o)), None)
+    if holder is None:
+        return ""
+    text = next(
+        (text for text in getattr(holder, MADE_BY) if text and _call(FACE, text) == name), ""
+    )
+    return "%s:%s" % (holder.Name, text) if text else ""
+
+
+def _nameless(shape):
+    """A copy without FreeCAD's names (ElementMap = {} leaves every element an empty one)."""
+    import Part
+
+    if shape.ShapeType == "Solid":
+        return Part.Solid(shape)
+    return Part.Compound([Part.Solid(one) for one in shape.Solids])
+
+
+def _call(kind, text):
+    return kind + hashlib.sha1(text.encode()).hexdigest()[:14]
+
+
+def _names(shape, made):
+    """{name: element} of the elements that can be told apart."""
+    faces = shape.Faces
+    if len(made) != len(faces):
+        return {}
+    often = collections.Counter(made)
+    known = [text if often[text] == 1 else "" for text in made]
+    names = {_call(FACE, text): "Face%d" % i for i, text in enumerate(known, 1) if text}
+    for kind, parts, letter in (("Edge", "Edges", EDGE), ("Vertex", "Vertexes", CORNER)):
+        beside = {}  # an element -> the faces around it
+        for i, face in enumerate(faces):
+            for part in getattr(face, parts):
+                beside.setdefault(part.hashCode(), []).append((part, i))
+        called = {}
+        for number, one in enumerate(getattr(shape, parts), 1):
+            around = {i for part, i in beside.get(one.hashCode(), ()) if part.isSame(one)}
+            if around and all(known[i] for i in around):
+                text = "&".join(sorted(known[i] for i in around))
+                called.setdefault(_call(letter, text), []).append("%s%d" % (kind, number))
+        names.update({name: found[0] for name, found in called.items() if len(found) == 1})
+    return names

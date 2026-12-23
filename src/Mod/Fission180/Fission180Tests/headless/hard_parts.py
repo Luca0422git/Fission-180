@@ -597,7 +597,7 @@ def clamp(p):
         extrude("e3", "s3", 300, "cut", flip=True),
         sketch("s4", "XY", [disc("n1", 9, 12, 4), disc("n2", 51, 12, 4)], h, face(UP, z=h)),
         extrude("e4", "s4", 4, "cut", flip=True),
-        chamfer("c2", circle(4, 2, z=h), 0.5),
+        dict(chamfer("c2", circle(4, 2, z=h), 0.5), needs=["e4"]),
         {"op": "construct", "id": "cutter", "preset": "OffsetPlane",
          "refs": [{"face": face(DOWN, z=0)}], "values": {"distance": -mid}},
         {"op": "split_on", "id": "x1", "run": _split("x1", "e1", "cutter"), "needs": ["cutter"]},
@@ -617,6 +617,9 @@ def _split(name, body, plane):
                                        "tools": [(b.objects[plane], "")], "extend": True})  # fmt: skip
         b.ops[name] = "split_body"
         b.doc.recompute()
+        # (the body that was split keeps the bigger piece: here it goes on with the lower one)
+        b.body = min((o for o in b.doc.Objects if o.isDerivedFrom("PartDesign::Body")),
+                     key=lambda body: bodies.global_shape(body).BoundBox.ZMin)  # fmt: skip
 
     return run
 
@@ -1268,7 +1271,7 @@ def machined(p):
         sketch("s0", "XY", [disc("post", x, 25, 4)], top),
         dict(extrude("e0", "s0", p["tall"], "new_body")),
         {"op": "combine", "id": "cb", "target": "imp", "tools": ["e0"], "operation": "join"},
-        sketch("s9", "XY", [rect("saw", p["saw"], -20, 200, 90)], 0),
+        sketch("s9", "XY", [rect("saw", p["saw"], -20, p["saw"] + 130, 90)], 0),
         {"op": "split_body", "id": "sp", "body": "imp", "tool": {"sketch": "s9", "edge": 4}},
         {"op": "sf_shell", "id": "sh", "faces": face(DOWN, z=0), "inside": p["t"]},
         dict(fillet("f1", circle(4, z=top), 1), needs=["cb"]),
@@ -1292,7 +1295,7 @@ MACHINED = Part(
     [
         ("tall", {"tall": 25}), ("low", {"tall": 4}), ("post_away", {"post": 47}),
         ("post_far", {"post": 54, "saw": 71}), ("saw_less", {"saw": 72}), ("saw_more", {"saw": 68}),
-        ("thin", {"t": 1.2}), ("thick", {"t": 2.2}), ("no_post", {"off": ("cb",)}),
+        ("thin", {"t": 1.2}), ("thick", {"t": 2.1}), ("no_post", {"off": ("cb",)}),
         ("no_saw", {"off": ("sp",)}), ("no_shell", {"off": ("sh",)}),
         ("all", {"tall": 14, "post": 50, "saw": 69, "t": 1.5}),
         ("saw_early", {"moved": (("s9", "before", "s0"), ("sp", "after", "s9"))}),

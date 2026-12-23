@@ -22,7 +22,7 @@ import FreeCAD as App
 
 from . import appearance, bodies, body_visibility, components, log, material, parameters
 from . import configurations_core as core
-from . import parameters_core, primitive_sizes, timeline_ops, warn
+from . import parameters_core, primitive_sizes, taken_over, timeline_ops, warn
 
 STORE = "Fission180Configurations"  # the hidden object's name (saved in designs: keep it)
 Error = core.ConfigurationError
@@ -1163,6 +1163,7 @@ class Variants:
                     "label": body.Label,
                     "shape": bodies.global_shape(body).copy(),
                     "local": bodies.baked(body.Shape).copy(),
+                    "made_by": taken_over.origins(body),
                     "inside": [
                         (c.Name, c.Label, App.Placement(c.Placement))
                         for c in design_insert._chain(body)

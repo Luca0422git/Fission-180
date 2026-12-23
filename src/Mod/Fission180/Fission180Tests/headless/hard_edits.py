@@ -189,6 +189,7 @@ def _drawn_in(obj):
 
 def look(b):
     """What the design is now, in plain numbers: {"steps": {id: ...}, "bodies": {...}}."""
+    from fission180 import bodies as all_bodies
     from fission180 import timeline_ops
 
     steps = {}
@@ -211,8 +212,8 @@ def look(b):
                    and o is not getattr(obj, "BaseFeature", None)],
         }
     bodies = {}
-    for body in b.doc.Objects:
-        if body.TypeId != "PartDesign::Body" or body.Shape.isNull() or not body.Shape.Solids:
+    for body in all_bodies.present_bodies(b.doc):
+        if body.Shape.isNull() or not body.Shape.Solids:
             continue
         shape = body.Shape
         c = App.Vector(shape.CenterOfGravity)
