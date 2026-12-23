@@ -255,3 +255,19 @@ def test_saving_leaves_libraries_alone_that_nobody_changed(folder):
     design.library.symbols[0].in_bom = False
     assert "lib/own.kicad_sym" in project.save_project(design, folder).files
     assert not project.open_project(folder)[0].library.symbols[0].in_bom
+
+
+def test_a_save_that_fails_changes_nothing(folder, monkeypatch):
+    design, _report = project.open_project(folder)
+    before = {one: one.read_bytes() for one in folder.rglob("*") if one.is_file()}
+    count = []
+
+    def full(*given):
+        count.append(given)
+        if len(count) == 3:
+            raise OSError("no space left")
+
+    monkeypatch.setattr(project.os, "chmod", full)
+    with pytest.raises(OSError, match="no space"):
+        project.save_project(design, folder)
+    assert {one: one.read_bytes() for one in folder.rglob("*") if one.is_file()} == before

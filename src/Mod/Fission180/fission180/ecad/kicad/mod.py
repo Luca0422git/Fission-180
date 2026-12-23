@@ -623,11 +623,11 @@ def _shape_part(rd, out, one, key):
         out.width = length(one[1])
         out.height = length(one[2]) if len(one) > 2 else out.width
     elif key == "roundrect_rratio":
-        out.corner = round(number(one[1]), 10)
+        out.corner = round(number(one[1]), 12)
     elif key == "rect_delta":
         out.delta_y, out.delta_x = length(one[1]), length(one[2])
     elif key == "chamfer_ratio":
-        out.chamfer = round(number(one[1]), 10)
+        out.chamfer = round(number(one[1]), 12)
     elif key == "chamfer":
         out.chamfers = [str(x) for x in one[1:]]
     elif key == "options":

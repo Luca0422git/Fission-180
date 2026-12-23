@@ -64,8 +64,8 @@ def rank(zone):
     return zone.priority, zone.uid
 
 
-def _corner(ring, kind, radius, error, sharp=None):
-    """The ring with its outer corners cut or rounded, but for those where `sharp(x, y)` is true."""
+def _corner(ring, kind, radius, error):
+    """The ring with its outer corners cut or rounded."""
     if poly.ring_area(ring) < 0:
         ring = ring[::-1]
     points = [tuple(p) for n, p in enumerate(ring) if tuple(p) != tuple(ring[n - 1])]
@@ -74,7 +74,7 @@ def _corner(ring, kind, radius, error, sharp=None):
         (ax, ay), (x, y), (bx, by) = points[n - 1], points[n], points[(n + 1) % count]
         ux, uy, vx, vy = ax - x, ay - y, bx - x, by - y
         long1, long2 = math.hypot(ux, uy), math.hypot(vx, vy)
-        if vx * uy - vy * ux <= 0 or (sharp is not None and sharp(x, y)):  # a hollow corner stays
+        if vx * uy - vy * ux <= 0:  # a hollow corner stays
             out.append((x, y))
             continue
         cosine = max(-1.0, min(1.0, (ux * vx + uy * vy) / long1 / long2))
@@ -104,17 +104,19 @@ def _corner(ring, kind, radius, error, sharp=None):
     return out
 
 
-def area_of(zone, error=5_000, sharp=None):
-    """The zone's outline as proper polygons, with its corners chamfered or rounded where it says so (`sharp`: see
-    _corner())."""
+def area_of(zone, error=5_000, beside=()):
+    """The zone's outline as proper polygons, with its corners chamfered or rounded where it says so. `beside`: the net's
+    zones that touch it: a corner that lies in one of them is no corner of the copper and stays."""
     found = []
     for rings in zone.outline:
         found += poly.clean([ring for ring in rings if len(ring) > 2], "odd")
     if len(found) > 1:
         found = poly.union(found)
     if zone.corners and zone.corner_radius > 0:
-        found = [[_corner(ring, zone.corners, zone.corner_radius, error, sharp) if not n else ring
-                  for n, ring in enumerate(polygon)] for polygon in found]
+        whole = poly.union(found, *[area_of(dataclasses.replace(one, corners="")) for one in beside]) if beside else found
+        whole = [[_corner(ring, zone.corners, zone.corner_radius, error) if not n else ring
+                  for n, ring in enumerate(polygon)] for polygon in whole]
+        found = poly.intersection(whole, found) if beside else whole
     return found
 
 
@@ -221,15 +223,11 @@ class _Job:
 
     def outline(self, zone):
         if zone.uid not in self.areas:
-            sharp = None
+            beside = []
             if zone.corners and zone.corner_radius > 0 and zone.net and zone.uid not in self.part_of:
-                # a corner that lies in another pour of the net is no corner of the copper
-                beside = [geom.area(polygon) for one in self.zones
-                          if one is not zone and one.net == zone.net and set(one.layers) & set(zone.layers) and one.uid not in self.part_of
-                          for polygon in area_of(dataclasses.replace(one, corners=""))]
-                if beside:
-                    sharp = lambda x, y: any(one.contains(x, y) for one in beside)  # noqa: E731
-            self.areas[zone.uid] = self.placed(zone, area_of(zone, self.error, sharp))
+                beside = [one for one in self.zones if one is not zone and one.net == zone.net
+                          and set(one.layers) & set(zone.layers) and one.uid not in self.part_of]
+            self.areas[zone.uid] = self.placed(zone, area_of(zone, self.error, beside))
         return self.areas[zone.uid]
 
     def placed(self, zone, polygons, back=False):
@@ -291,7 +289,7 @@ class _Job:
             if not geom._boxes_apart(one.shape.bounds, bounds, by):
                 cut(geom.polygon(one.shape.grown(by), self.error))
         # copper and holes
-        own_pads, texts = [], set()
+        own_pads, texts, discs = [], set(), {}
         shapes = [geom.area(polygon) for polygon in area]
         for one in self.items.near(layer, bounds, margin):
             same = one.net == zone.net and bool(zone.net)
@@ -310,11 +308,16 @@ class _Job:
                     texts.add(id(one.thing))
                     cut([self.text_box(one, by, half)])
                 continue
-            cut(geom.polygon(self.around(one).grown(by), self.error))
+            around = self.around(one)
+            if len(around.points) == 1:
+                discs[around.points[0]] = max(discs.get(around.points[0], 0), around.radius + by)
+            cut(geom.polygon(around.grown(by), self.error))
         for one in self.items.near("holes", bounds, margin):
             if one.net == zone.net and zone.net and one.kind != "npth" or not self.reaches(one, layer):
                 continue
             by = self.beside_hole(zone, one, layer) + SAFE + half
+            if len(one.shape.points) == 1 and one.shape.radius + by <= discs.get(one.shape.points[0], 0):
+                continue  # (its ring needs more)
             cut(geom.polygon(one.shape.grown(by), self.error))
         for layers, polygons in self.keepouts:
             if layer in layers:
