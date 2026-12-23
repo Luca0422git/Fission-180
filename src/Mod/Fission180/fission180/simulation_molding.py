@@ -63,6 +63,17 @@ def begin(study):
             sim.set_study_material(study, body, molding.DEFAULT_PLASTIC)
 
 
+def material_text(doc, body, key):
+    """The words under Study Materials for a body made of `key` (None: its own material)."""
+    from . import material
+    from . import simulation_results as results_data
+
+    key = key or material.key_of(body) or material.default_key()
+    say = results_data.mold_units(doc)[0]
+    entry = material.entry(key) or {}
+    return "\n".join(molding.material_lines(key, entry.get("label", str(key)), say))
+
+
 def density(study, body):
     """kg/m3 of the cold plastic, None when its card has none."""
     from . import material
@@ -108,6 +119,20 @@ def checks(study, case):
         out += molding.checks(
             sim.settings(study)["molding"], plastic, len(locations(study, case)), len(found)
         )
+    return out
+
+
+def missing(study):
+    """What the solve dialog's Repair opens first (simulation_setup_core.repair_step)."""
+    sim = _sim()
+    out = {}
+    for body in sim.study_bodies(study):
+        if plastic_of(study, body)[1] is None:
+            name = sim.material_label(sim.study_material(study, body)[0])
+            out["no_flow"] = (body.Label, "%s: %s" % (body.Label, molding.no_data(name)))
+            break
+    if not locations(study, sim.active_case(study)):
+        out["no_location"] = molding.NO_LOCATION
     return out
 
 
@@ -162,6 +187,19 @@ def place_on(obj, sub, at):
     point = element.valueAt(u0 + float(at[0]) * (u1 - u0), v0 + float(at[1]) * (v1 - v0))
     # (a place whose spot was cut away since is the nearest one that is left)
     return point if element.isInside(point, 1e-4, True) else _nearest(element, point)
+
+
+def nearest(body, point):
+    """((body, face name), shares) of the point of a body that is nearest to `point`."""
+    import Part
+
+    shape = bodies.global_shape(body, copy=False)
+    spot = Part.Vertex(point)
+    name = min(
+        range(1, len(shape.Faces) + 1), key=lambda k: shape.Faces[k - 1].distToShape(spot)[0]
+    )
+    name = "Face%d" % name
+    return (body, name), at_of(body, name, point)
 
 
 def place_of(item):

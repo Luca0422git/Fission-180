@@ -64,7 +64,7 @@ class SimStudies(unittest.TestCase):
         self._check("sim_time_check", "time", 7)
 
     def test_injection_molding(self):
-        self._check("sim_molding_check", "molding", 15)
+        self._check("sim_molding_check", "molding", 16)
 
     def test_the_second_round(self):
         self._check("sim_second_check", "second", 14)

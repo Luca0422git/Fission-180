@@ -148,6 +148,21 @@ def softens(plastic, celsius):
     return warms / (HEAT_COUNTS * n * steep)
 
 
+def material_lines(key, name, say=None):
+    """What a study knows of a plastic, for Study Materials. say(°C): as the design shows it."""
+    say = say or (lambda t: "%s °C" % fmt(t))
+    row = PLASTICS.get(key)
+    if row is None:
+        return [no_data(name)]
+    return [
+        "Material: %s" % row["name"],
+        "Melt Temperature: usual " + _span(row["melt"], say),
+        "Mold Surface Temperature: usual " + _span(row["mold"], say),
+        "Stiff enough to push out below %s." % say(row["eject"]),
+        "Typical values of this kind of plastic, not of one grade. From: %s." % row["source"],
+    ]
+
+
 # -- the settings ----------------------------------------------------------------------------------------
 # A study's "molding" settings (simulation_core.DEFAULT_SETTINGS); 0: what the plastic or the solver says
 SETTINGS = core.DEFAULT_SETTINGS["molding"]
@@ -247,6 +262,7 @@ NO_WARP = (
     "Warping and packing are not estimated: they need how the plastic shrinks under pressure, which this "
     "estimate does not follow."
 )
+SETTINGS_ELSEWHERE = "Temperatures, time and the machine's pressure: MANAGE > Process Settings."
 NEEDS_SCIPY = (
     "Injection Molding needs numpy and SciPy, which this installation does not have (they come with the "
     "program on Windows and Linux)."
@@ -508,7 +524,6 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
         lambda share: say(0.05 + 0.9 * share, "Filling: %d %%" % round(100.0 * share)),
     ).run()
     say(0.96, "Looking for weld lines and shut-in air")
-    n = len(cavity.points)
     here = cavity.own > 0
     got = np.isfinite(fill.times)
     times = np.where(got, fill.times, np.nan)
@@ -589,7 +604,6 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
     }
     for name in columns:
         columns[name] = np.where(here, columns[name], np.nan)
-    assert all(len(v) == n for v in columns.values())
     return done, columns, fill.fields
 
 

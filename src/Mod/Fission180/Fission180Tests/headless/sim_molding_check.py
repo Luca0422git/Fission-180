@@ -7,6 +7,7 @@ study. Real FreeCAD, no window; run by unit/test_sim_studies_freecad.py.
 Prints "| case | formula | Fission 180 | off |" rows, "molding BAD <what>" for what is wrong and
 "molding done <n>". MOLDING_ONLY="strip disc" runs only those."""
 
+import json
 import math
 import os
 import tempfile
@@ -378,6 +379,74 @@ def people(doc):
     expect(any("unusual" in text for text in said), "300 °C melt: %s" % said)
     make_body(doc, Part.makeBox(10, 10, 10, V(200, 0, 0)), "Other")
     refused(lambda: sim.solve(study), "for one part")
+
+
+def _json(text):
+    return json.loads(text[text.index("{") :])
+
+
+@case
+def by_ai(_doc):
+    """An AI's whole way, with the tools it has: a plate, two gates, a slow machine, the numbers, the
+    report, Undo, a gate moved and left out, and an inch design."""
+    from Fission180Tests.headless import configurations_matrix_check as m
+
+    m.new("MoldAI")
+    m.plate(80, 2)
+    m.call("create_study", type="injection_molding")
+    refuse = lambda words, tool, **args: refused(lambda: m.call(tool, **args), words)  # noqa: E731
+    refuse("no way in", "solve_study")
+    refuse("Only molten plastic", "add_load", kind="force", on=[{"face": {"normal": [0, 0, 1], "count": 1}}], magnitude=5)
+    refuse("Only molten plastic", "study_settings", gravity=True)
+    refuse("needs point", "add_load", kind="injection_location")
+    refuse("does not apply", "add_load", kind="injection_location", point=[1, 1, 2], magnitude=3)
+    m.call("add_load", kind="injection_location", point=[10, 20, 9])
+    m.call("add_load", kind="injection_location", on=[{"face": {"normal": [0, 0, 1], "count": 1}}], point=[70, 20, 2])
+    setup = _json(m.call("study_setup"))
+    places = [row["at_mm"] for row in setup["items"]]
+    expect(places == [[10.0, 20.0, 2.0], [70.0, 20.0, 2.0]], "the gates are at %s" % places)
+    now = _json(m.call("study_settings", molding={"injection_time": 1.0, "melt_temperature": 250}))["molding"]
+    expect(now["injection_time"] == 1.0 and now["used"]["mold"] == 45.0, "settings: %s" % now)
+    m.call("solve_study")
+    text = m.call("study_results")
+    found = _json(text)
+    done = found["molding"]
+    expect("Estimate" in found["verdict"] and "30 %" in done["estimate"], "not called an estimate: %s" % text[:300])
+    expect(done["filled_percent"] > 99.9 and abs(done["injection_time_s"] - 1.0) < 0.05, "filled: %s" % done)
+    lines = done["weld_lines"]
+    expect(len(lines) == 1 and abs(lines[0]["at"][0] - 40) < 3, "one weld line in the middle: %s" % lines)
+    half = _json(m.call("study_results", time=0.5))["molding"]["shown_moment"]
+    expect(40 < half["filled_percent"] < 60, "half way: %s" % half)
+    refuse("heat over time", "study_results", reaches=50)
+    spot = _json(m.call("study_probe", points=[[40, 20, 1]]))
+    expect(0.7 < spot["points"][0]["values"]["fill_time"] <= 1.05, "the middle fills last: %s" % spot)
+    path = os.path.join(tempfile.mkdtemp(prefix="fission180_molding_"), "report.html")
+    m.call("study_report", path=path)
+    with open(path, encoding="utf-8") as handle:
+        page = handle.read()
+    for words in ("Fill Estimate", "Clamp Force", "off by 30 %", "Injection Location"):
+        expect(words in page, "the report does not say %s" % words)
+    for words in ("CalculiX", "afety factor", "nan"):
+        expect(words not in page, "the report says %s" % words)
+    os.remove(path)
+    items = sim.items(sim.studies(App.ActiveDocument)[0], "load")
+    m.call("edit_study_item", item=items[1].Name, suppressed=True)
+    expect(_json(m.call("study_results"))["out_of_date"], "a gate left out: still up to date")
+    m.call("edit_study_item", item=items[0].Name, point=[40, 20, 2])
+    m.call("solve_study")
+    one = _json(m.call("study_results"))["molding"]
+    expect(not one["weld_lines"], "one gate in the middle: %s" % one["weld_lines"])
+    m.call("undo")
+    m.call("undo")
+    m.call("undo")
+    expect(side.place_of(items[0]).x == 10 and not items[1].Suppressed, "undone")
+    m.reopened("MoldAI")
+    m.call("design_units", units="in")
+    m.call("solve_study")
+    words = _json(m.call("study_results"))["verdict"]
+    expect("ksi" in words or "psi" in words, "an inch design in MPa: %s" % words)
+    print("inches: %s" % words.encode("ascii", "replace").decode())
+    App.closeDocument(App.ActiveDocument.Name)
 
 
 @case

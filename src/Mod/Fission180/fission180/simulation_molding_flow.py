@@ -804,6 +804,7 @@ class Fill:
 
 # -- what the times say --------------------------------------------------------------------------------
 MEET_ANGLE = 60.0  # degrees between two flows from where they count as two fronts that met
+PAST, APART = 4.0, 1.5  # two fronts were apart so far when they were so far back (times `back`)
 LATER = 0.03  # of the fill time: a place that fills so much later than all ways out of it is a last place
 
 
@@ -853,6 +854,9 @@ def welds(cavity, times, back, angle=MEET_ANGLE):
     lead = np.minimum((came[a] * way).sum(axis=1), -(came[b] * way).sum(axis=1))
     met = known[a] & known[b] & (between >= angle) & (ahead > 0.5) & (lead > -0.2)
     met &= np.isfinite(times[a]) & np.isfinite(times[b])
+    # (a ragged front closes on itself: such melt went by the same place a little earlier)
+    from_ = c.points[upstream(c, times, PAST * back)]
+    met &= np.linalg.norm(from_[a] - from_[b], axis=1) > APART * back
     out = np.zeros(n)
     np.maximum.at(out, a[met], between[met])
     np.maximum.at(out, b[met], between[met])
@@ -1059,11 +1063,11 @@ def at_edge(cavity, direction, cells=300):
     return away[here[:, 0], here[:, 1]] <= np.maximum(0.6 * c.thickness, 2.0 * size) + size
 
 
-def easiest_seconds(cavity, melt, far, fastest_rate, shortest=0.05, longest=60.0):
+def easiest_seconds(cavity, melt, far, fastest_rate, shortest=0.05, longest=10.0):
     """The injection time with the least pressure for a channel as long as the way to the last place
     and, at every part of the way, with the section and the wall the part has there. Slower, the melt
     gets cold; faster, it has to be pushed harder. Not so fast that the shear rate at the wall is above
-    fastest_rate (1/s). Returns (seconds, MPa, [(seconds, MPa)] of all that were tried)."""
+    fastest_rate (1/s), nor slower than machines are run (`longest`: in thick parts hardly anything sets). Returns (seconds, MPa, [(seconds, MPa)] of all that were tried)."""
     import numpy as np
 
     c = cavity
