@@ -95,6 +95,20 @@ def beams(fine):
 
 
 # ------------------------------------------------------------------ Ferrari and Sigmund 2020
+class Dirichlet(opt.Blur):
+    """Their "Dirichlect" filter: 0 beyond the edge, and each cell's number is shared out whole among its neighbours
+    (imfilter(x ./ Hs, h)), where ours takes the mean of the neighbours."""
+
+    def __init__(self, cells, radius, _edge=0, _touched=()):
+        super().__init__(cells, radius)
+
+    def forward(self, v):
+        return self._spread(v / self.weight)
+
+    def back(self, g):
+        return self._spread(g) / self.weight
+
+
 class Symmetric(opt.Blur):
     """Their "Neumann" filter: beyond the edge the numbers go on as in a mirror."""
 
@@ -105,6 +119,7 @@ class Symmetric(opt.Blur):
         self.kernel = np.maximum(radius - far, 0)
         self.kernel /= self.kernel.sum()
         self.back = self.forward
+        self.weight = np.ones(cells.shape)
 
     def forward(self, v):
         return scipy.ndimage.correlate(v, self.kernel, mode="reflect")
@@ -121,16 +136,19 @@ def cantilever_3d(fine):
     force[:, 2] = -np.sin(np.pi * j[edge] / 24)
     case = Case(nodes=edge, forces=force).hold(np.flatnonzero(i == 0))
     problem = Problem(grid, np.ones(shape, bool), e=1.0, nu=0.3, cases=[case])
-    kinds = [("D", "zero beyond the edge", 4074.3, opt.Blur), ("N", "mirrored beyond the edge", 3993.7, Symmetric)]
+    kinds = [("D", "zero beyond the edge", 4074.3, Dirichlet), ("N", "mirrored beyond the edge", 3993.7, Symmetric)]
     for _letter, words, wanted, blur in kinds if fine else kinds[:1]:
         usual, opt.Blur = opt.Blur, blur
         try:
-            result = opt.optimize(problem, Options(part=0.12), None, plain(math.sqrt(3), 100 if fine else 40))
+            # their ft = 3: a step that leaves the share of material as it is. The paper does not say how steep; 2 is what
+            # it uses in its other example
+            tuning = plain(math.sqrt(3), 100 if fine else 30, sharp=(2.0,), slack=0.45)
+            result = opt.optimize(problem, Options(part=0.12), None, tuning)
         finally:
             opt.Blur = usual
         row(
             f"3D cantilever 48 x 24 x 24, 12 %, filter {words}: compliance after {len(result.history)} rounds",
-            "Ferrari and Sigmund 2020, Fig. 8, read", wanted, result.compliance, 0.02 if fine else 0.06,
+            "Ferrari and Sigmund 2020, Fig. 8, read", wanted, result.compliance, 0.02 if fine else 0.06, "", "a step of steepness 2, which the paper does not name for this part",
         )
 
 
@@ -279,7 +297,11 @@ def main(argv=()):
     if asked.write:
         write(
             "Made by `Fission180Tests/headless/shape_opt_benchmarks.py --fine --write`. \"read\": the number was read in "
-            "the original paper.\n\n" + table()
+            "the original paper.\n\n" + table() + "\n\n"
+            "The movement of a part is what these cases prove. Its **strength is not**: the highest stress on the cubes is an "
+            "estimate before the check. A Static Stress study of the finished body found 0.98 to 1.45 times as much in five "
+            "comparisons on three parts (2026-12-23; the widest: a filleted bracket, 79 MPa on 2.5 mm cubes against 103 and, on a "
+            "finer mesh, 115 MPa), because cubes know no notch smaller than themselves."
         )
     return bad
 

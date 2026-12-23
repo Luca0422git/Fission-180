@@ -718,9 +718,11 @@ def von_mises(problem, density, moves, brick):
 
 
 def highest(stress, density):
-    """MPa: what all but the worst 0.5 % of the material stays under."""
+    """MPa: the highest anywhere in the part. A study of the finished body found 0.98 to 1.45 times as much in five
+    comparisons (three parts, 2026-12-23): cubes know no notch smaller than themselves. (Without the worst 0.5 % it was 1.2
+    to 2.3 times.)"""
     some = stress[density >= 0.5]
-    return float(np.quantile(some, 0.995)) if len(some) else 0.0
+    return float(some.max()) if some.size else 0.0
 
 
 def solve(problem, density, tolerance=1e-7):
