@@ -531,6 +531,10 @@ def _size(obj, refinement=None):
         if blend_of(obj) and not by_thickness(obj):
             step = core.first_step(pattern_of(obj), blend_of(obj), sides)
             took += SECONDS_A_GUESS * float(np.prod(sides)) / step**3
+        if obj.Drain and has_wall(obj) and not draft:
+            size = cell_size(obj)
+            pipes = 2.0 * sides[0] * sides[1] / (size[0] * size[1]) if obj.CellShape == "2.5D X-Cell" else 2.0
+            took += SECONDS_A_DRAIN[0] * triangles + SECONDS_A_DRAIN[1] * min(pipes, 400.0)
         return triangles, took, said
     except Exception:
         return None
@@ -573,6 +577,7 @@ def _part_left(obj, low, high, volume, area, bare, box, sides, look):
 # Measured 2026-12-23 on 119 lattices, one at a time on one core. Right within a factor of 2: where the faces cut
 # the lattice off it is worked out one to three times, until the solidity is right and no triangle is too thin.
 SECONDS_A_POINT = (0.25e-6, 2e-6)  # of the grid, and once more for those in the body
+SECONDS_A_DRAIN = (1.3e-6, 0.2)  # with drain holes: for each triangle (which space is where), and for each hole
 SECONDS_A_GUESS = 6e-6  # of the first look at how much of the solidity the blend takes
 SECONDS_A_TRIANGLE = (0.8e-6, 3e-6, 9e-6)  # with a skin all round; cut off by the faces: a quick look, the result
 

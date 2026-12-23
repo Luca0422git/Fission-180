@@ -138,16 +138,17 @@ class Places:
 def _crossed(p, f, grid, weight):
     """Like lattice_core.winding, with a weight for each face: [k, j, i]."""
     q = (p - grid.start) / grid.step
+    flat = q[:, :2]
     nx, ny, nz = grid.n
     steps = np.zeros((nz + 1) * ny * nx, dtype=np.int32)
     for first in range(0, len(f), 1 << 18):
         g, w = f[first : first + (1 << 18)], weight[first : first + (1 << 18)]
-        t = q[g]
-        lo = np.maximum(np.ceil(t[:, :, :2].min(axis=1)), 0).astype(np.int64)
-        hi = np.minimum(np.floor(t[:, :, :2].max(axis=1)), (nx - 1, ny - 1)).astype(np.int64)
-        wide = np.clip(hi - lo + 1, 0, None)
-        some = np.flatnonzero(wide.prod(axis=1))
-        t, lo, wide, w = t[some], lo[some], wide[some], w[some]
+        a, b, c = flat[g[:, 0]], flat[g[:, 1]], flat[g[:, 2]]  # (min(axis=1) of all three takes four times as long)
+        lo = np.maximum(np.ceil(np.minimum(np.minimum(a, b), c)), 0).astype(np.int64)
+        hi = np.minimum(np.floor(np.maximum(np.maximum(a, b), c)), (nx - 1, ny - 1)).astype(np.int64)
+        wide = hi - lo + 1
+        some = np.flatnonzero((wide[:, 0] > 0) & (wide[:, 1] > 0))
+        t, lo, wide, w = q[g[some]], lo[some], wide[some], w[some]
         count = wide.prod(axis=1)
         ends = np.cumsum(count)
         begin = 0
@@ -312,7 +313,8 @@ def _best(places, drain, space, at, way, deep, far, holes):
     if len(some) > TRIED:
         some = np.concatenate([some[: TRIED // 2], some[TRIED // 2 :: max(1, 2 * len(some) // TRIED)]])
     at, way, deep, far = at[some], way[some], deep[some], far[some]
-    one, two = (np.stack(x) for x in zip(*(across(w) for w in way)))
+    ways, which = np.unique(way, axis=0, return_inverse=True)  # (from below they are all the same)
+    one, two = (np.stack(x)[which.reshape(-1)] for x in zip(*(across(w) for w in ways)))
     turn = 2.0 * math.pi * np.arange(12) / 12
     disc = np.concatenate([[(0.0, 0.0)], *(part * r * np.stack([np.cos(turn), np.sin(turn)], axis=1)
                                            for part in (0.5, 0.95))])
@@ -346,12 +348,11 @@ def _best(places, drain, space, at, way, deep, far, holes):
     free = free & np.concatenate([free[:, 1:], free[:, -1:]], axis=1)
     begin = free.argmax(axis=1)
     good = ~out & (most >= 0.3) & free.any(axis=1)
-    for hole in holes:
-        a = at[:, None] + np.linspace(0.0, 1.0, 9)[None, :, None] * (long[:, None] * way)[:, None]
-        b = hole.start + np.linspace(0.0, 1.0, 9)[:, None] * hole.length * hole.way
-        off = a[:, :, None] - b[None, None]
+    along = at[:, None] + np.linspace(0.0, 1.0, 9)[None, :, None] * (long[:, None] * way)[:, None]
+    for hole in holes:  # (how far from its axis)
+        off = along - hole.start
         off = off - (off @ hole.way)[..., None] * hole.way
-        good &= np.linalg.norm(off, axis=-1).min(axis=(1, 2)) >= r + hole.radius + wall
+        good &= np.einsum("ijk,ijk->ij", off, off).min(axis=1) >= (r + hole.radius + wall) ** 2
     some = np.flatnonzero(good)
     if not len(some):
         return None, NARROW
@@ -428,18 +429,25 @@ def _parted(points, faces, holes):
     return np.concatenate([points, *new]), np.concatenate([faces[stay], *out])
 
 
+def _near(points, faces, lo, hi):
+    """Which triangles have a box round them that meets this one: those whose corners do not all lie beyond the
+    same one of its sides."""
+    beyond = np.zeros(len(points), dtype=np.uint8)
+    for k in range(3):
+        beyond |= (points[:, k] > hi[k]).astype(np.uint8) << (2 * k)
+        beyond |= (points[:, k] < lo[k]).astype(np.uint8) << (2 * k + 1)
+    return np.flatnonzero((beyond[faces[:, 0]] & beyond[faces[:, 1]] & beyond[faces[:, 2]]) == 0)
+
+
 def bored(points, faces, holes, step, off=0.05, progress=None):
     """The mesh with the holes cut into it: (points, faces). The points and faces away from them stay."""
     faces = np.asarray(faces, dtype=np.int64)
     # (only what is near the holes, and what has a corner with it)
     kept = np.asarray(points, dtype=np.float32).astype(float)
-    low, high = kept[faces].min(axis=1), kept[faces].max(axis=1)
     mark = np.zeros(len(points), dtype=bool)
     for hole in holes:
-        lo, hi = hole.box(0.2 * hole.radius + 0.1 * step)
-        mark[faces[np.all((low <= hi) & (high >= lo), axis=1)]] = True
-    part = mark[faces].any(axis=1)
-    del low, high, mark
+        mark[faces[_near(kept, faces, *hole.box(0.2 * hole.radius + 0.1 * step))]] = True
+    part = mark[faces[:, 0]] | mark[faces[:, 1]] | mark[faces[:, 2]]
     own = np.unique(faces[part])
     number = np.zeros(len(points), dtype=np.int64)
     number[own] = np.arange(len(own))
