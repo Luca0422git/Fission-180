@@ -926,8 +926,7 @@ class Run:
                 sure = bool(found) and found.get("safety") is not None
                 log("%s: outcome %d, checked again with a finer mesh: safety factor %s, before %s" % (
                     self.label, task.number, core.fmt(found.get("safety"), 3), core.fmt(first["safety"], 3)))
-                found = shape_study_core.lower_of(first, found) if sure else dict(first, notes=[shape_study_core.ONCE] + list(first.get("notes") or []))
-                self._box["unsure"] = not sure
+                found = shape_study_core.lower_of(first, found) if sure else dict(first, once=getattr(check, "message", "") or "")
             self._judge(task, found, check)
 
     def _start(self, task, new=None):
@@ -1051,8 +1050,7 @@ class Run:
         box, goal = self._box, task.wish["goal"]
         if found:
             row = {"shape": box["shape"], "wanted": box["wanted"], "found": found.get("safety"), "moved": found.get("movement"), "mass": found.get("mass")}
-            row["unsure"] = bool(box.get("unsure"))
-            row["good"] = core.good(goal, found) and not row["unsure"]
+            row["good"] = core.good(goal, found)
             row.update(found=found.get("safety"), result=found, made=box["made"], density=box["result"], searched=box.get("searched"))
             row["apart"] = _apart(found, box["result"])
             high = getattr(box["result"], "highest", None)
@@ -1113,12 +1111,12 @@ class Run:
     def _finish(self, task):
         best, box, wish = self._best, self._box, task.wish
         found, material = best["result"], wish["material"]
-        state = core.UNCHECKED if not found or best.get("unsure") else core.MEETS if best["good"] else core.BELOW
+        state = core.UNCHECKED if not found or found.get("once") is not None else core.MEETS if best["good"] else core.BELOW
         notes = task.notes + ([best["apart"]] if best.get("apart") else []) + list(getattr(best["density"], "notes", None) or []) + list(found.get("notes") or []) + self.space.notes
         notes = _thickened(best) + notes
         why = ""
         if state == core.UNCHECKED:
-            why = shape_study_core.ONCE if found else "The Static Stress check could not be done: %s" % best.get("why", "")
+            why = shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[1] if found else "The Static Stress check could not be done: %s" % best.get("why", "")
         elif state == core.BELOW:
             why = " ".join(x for x in (_below(wish["goal"], found), self._weakest(found)) if x)
         row = {

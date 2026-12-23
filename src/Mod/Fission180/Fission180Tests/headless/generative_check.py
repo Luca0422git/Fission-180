@@ -399,7 +399,7 @@ def corrected():
     core.TRIES, tries = 1, core.TRIES
     run, row = go(1.05)
     core.TRIES = tries
-    check(row["state"] == core.UNCHECKED and "guess" in row["why"] and core.reasons([row])[0] is None, "no second check, no pass", (row["state"], row["why"]))
+    check(row["state"] == core.UNCHECKED and row["why"].startswith("Not checked well enough: safety factor 2.1, wanted 2,") and "no answer" in row["why"] and core.reasons([row])[0] is None, "no second check, no pass", (row["state"], row["why"]))
     STATE.update(finer=1.0, blind=True)
     run, row = go(1.3)
     check(row["state"] == core.MEETS and STATE["options"][-1].goal == "stiff" and "1.2" not in str(row["why"]) + str(row["notes"]), "the search's own guess of the strength stops nothing and is not shown", (row["state"], row["notes"]))
