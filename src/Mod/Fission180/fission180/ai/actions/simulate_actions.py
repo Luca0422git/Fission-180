@@ -351,7 +351,7 @@ def _slow_fill(done):
         return {}
     return {
         "pressure_is": "a lower bound: a fill this slow comes out up to %d %% too low"
-        % round(100.0 * rules.TOO_LOW)
+        % round(100.0 * rules.too_low(done))
     }
 
 

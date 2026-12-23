@@ -19,7 +19,7 @@ LOCATION = "injection_location"
 
 ESTIMATE = "Estimate"
 LIMITS = (
-    "This is an estimate: a pressure can easily be off by 30 %. "
+    "This is an estimate: a pressure or a cooling time can easily be off by 30 %. "
     "It follows typical values of a kind of plastic, not of one grade, and leaves out the runner and the gate, "
     "packing, shrinkage and warping. Ask the molder before a mold is made."
 )
@@ -31,7 +31,9 @@ LEFT_OUT = (
 # -- the plastics ----------------------------------------------------------------------------------------
 # By the key of the material library. viscosity: Cross-WLF n, τ* (Pa), D1 (Pa s), D2 (K), A1, A2 (K).
 # conducts W/(m K), heat J/(kg K) and dense kg/m3 of the melt; eject: °C at which it is stiff enough to be
-# pushed out (it counts as set below that). stress (MPa) and rate (1/s): the usual limits before the
+# pushed out (it counts as set below that, or below `sets` where that is another). cools (mm2/s): how fast
+# heat leaves a wall that sets, where that is not conducts / (dense x heat): polypropylene crystallizes, and
+# the heat of that has to go too. stress (MPa) and rate (1/s): the usual limits before the
 # plastic is damaged. source: the research's letters.
 PLASTICS = {
     "abs": {
@@ -52,14 +54,19 @@ PLASTICS = {
         "viscosity": (0.26, 34523.77, 5645.56, 497.53, 7.08, 249.86),
         "melt": (200.0, 280.0),
         "mold": (20.0, 80.0),
-        "eject": 108.0,
+        "eject": 95.0,
+        "sets": 108.0,
+        "cools": 0.083,
         "conducts": 0.22,
         "heat": 2667.0,
         "dense": 784.0,
         "stress": 0.25,
         "rate": 100000.0,
-        "source": "viscosity: PP505P, PAMM 2024, 202400101; ejection temperature: a filled grade "
-        "(Isofil H 40 C2 F); the rest: LyondellBasell's PP primer; limits: Moldex3D",
+        # (cools: 0.083 in engicalchub.com's cooling guide, 0.07 to 0.10 in calculatorlib.com's; eject: 80 to
+        # 100 °C in both. The melt's own numbers and a filled grade's 108 °C gave 5.5 s for a 2 mm wall, less than
+        # ABS; now 8.2 s)
+        "source": "viscosity: PP505P (a stiff-flowing grade), PAMM 2024, 202400101; sets at: a filled grade "
+        "(Isofil H 40 C2 F); cooling: engicalchub.com, calculatorlib.com; limits: Moldex3D",
     },
     "polystyrene": {
         "name": "Polystyrene",
@@ -72,7 +79,7 @@ PLASTICS = {
         "dense": 936.0,
         "stress": 0.25,
         "rate": 40000.0,
-        "source": "viscosity: Styron 615, University of Michigan; the rest: data sheet of Styrolution PS 158N; "
+        "source": "viscosity: Styron 615 (an easy-flowing grade), University of Michigan; the rest: data sheet of Styrolution PS 158N; "
         "limits: Moldex3D",
     },
 }
@@ -99,6 +106,11 @@ def middle(span):
 def spread(plastic):
     """How fast heat goes through the melt (mm2/s)."""
     return plastic["conducts"] / (plastic["dense"] * plastic["heat"]) * 1e6
+
+
+def cools(plastic):
+    """How fast a wall gives its heat to the mold until it can be pushed out (mm2/s)."""
+    return plastic.get("cools") or spread(plastic)
 
 
 def _log_still(plastic, celsius):
@@ -220,7 +232,7 @@ def checks(opts, plastic, locations, bodies, degrees=None):
                 "Surface Temperature lower." % (say(now["mold"]), name, say(plastic["eject"])),
             )
         )
-    if now["melt"] <= plastic["eject"]:
+    if now["melt"] <= max(plastic["eject"], plastic.get("sets", 0.0)):
         out.append(
             (
                 "error",
@@ -328,10 +340,10 @@ def verdict(filled, pressure_share, set_share):
     return "easy"
 
 
-# A fill slower than SLOW times the Automatic one comes out too low, by up to this share: measured
-# against our own full solution of a slot (Fission180Tests/unit/molding_reference.py; the parity page has
-# the numbers). Every sentence with its pressure says so (is_slow).
-SLOW, TOO_LOW = 1.5, 0.25
+# A fill slower than SLOW times the Automatic one comes out too low, and the more so the slower it is:
+# by up to too_low. Measured against our own full solution of a slot (Fission180Tests/unit/molding_reference.py;
+# the parity page has the numbers). Every sentence with its pressure says so (is_slow).
+SLOW = 1.5
 FILLED = 0.995  # (what is left are the last corners of the mesh)
 
 
@@ -340,6 +352,18 @@ def is_slow(fill):
     return bool(
         fill.get("typed") and fill.get("automatic") and fill["typed"] > SLOW * fill["automatic"]
     )
+
+
+def too_low(fill):
+    """The share by which the pressure of a slow fill can be too low, 0 for one that is not slow."""
+    if not is_slow(fill):
+        return 0.0
+    return min(0.12 + 0.2 * math.log(fill["typed"] / fill["automatic"]), 0.75)
+
+
+def most_pressure(fill):
+    """MPa: what the injection pressure of a slow fill can really be; the pressure itself for others."""
+    return fill["pressure"] / (1.0 - too_low(fill))
 
 
 def pressure_text(fill, say):
@@ -354,9 +378,9 @@ def slow_text(fill, say):
         % (
             fmt(fill["typed"] / fill["automatic"], 2),
             seconds(fill["automatic"]),
-            round(100.0 * TOO_LOW),
+            round(100.0 * too_low(fill)),
             say(fill["pressure"]),
-            say(fill["pressure"] / (1.0 - TOO_LOW)),
+            say(most_pressure(fill)),
         )
     )
 
@@ -548,7 +572,11 @@ def melt_of(plastic, now):
     from . import simulation_molding_flow as flow
 
     cold = flow.Cold(
-        now["melt"], now["mold"], plastic["eject"], spread(plastic), thicker(plastic, now["melt"])
+        now["melt"],
+        now["mold"],
+        plastic.get("sets", plastic["eject"]),
+        spread(plastic),
+        thicker(plastic, now["melt"]),
     )
     return flow.Melt(viscosity(plastic, now["melt"]), cold, softens(plastic, now["melt"]))
 
@@ -597,8 +625,7 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
     clock, _shares, pushed, _flow = np.array(fill.history).T
     when = np.interp(np.where(got, fill.times, clock[-1]), clock, np.maximum.accumulate(pushed))
     # (a slow fill needs up to so much more than what comes out: is_slow)
-    slow = is_slow({"typed": now["seconds"], "automatic": automatic})
-    more = 1.0 / (1.0 - TOO_LOW) if slow else 1.0
+    more = 1.0 / (1.0 - too_low({"typed": now["seconds"], "automatic": automatic}))
     sure = confidence(more * when / now["highest"], fill.frozen)
     sure = np.where(got, sure, np.nan)
     thick = float(np.average(cavity.thickness[here], weights=cavity.own[here]))
@@ -614,7 +641,7 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
     )
     until = cavity.to_points(
         flow.cooling(
-            cavity.half, cavity.d, spread(plastic), now["melt"], now["mold"], plastic["eject"]
+            cavity.half, cavity.d, cools(plastic), now["melt"], now["mold"], plastic["eject"]
         )
     )
     volume = float(cavity.own.sum())
