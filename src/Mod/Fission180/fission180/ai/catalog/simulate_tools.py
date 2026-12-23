@@ -7,7 +7,7 @@ study_settings, precheck_study, solve_study, study_results, delete_study. The wo
 fission180/ai/actions/simulate_actions.py, on the same engine as the workspace
 (fission180/simulation.py). Pure Python."""
 
-from . import kit
+from . import kit, shape_tools
 from .kit import array, boolean, enum, free_object, number, positive, schema, step_ids, string
 from .registry import define, example
 from . import cooling_tools  # (Electronics Cooling: its study type, loads and settings)
@@ -25,7 +25,8 @@ LOAD_KINDS = (
     "hydrostatic",
 ) + MASS_LOADS
 THERMAL_LOADS = ("applied_temperature", "heat_source", "convection", "radiation", "internal_heat")
-STUDY_KINDS = ("static_stress", "modal", "buckling", "thermal", "thermal_stress") + cooling_tools.STUDY_KINDS
+STUDY_KINDS = ("static_stress", "modal", "buckling", "thermal", "thermal_stress")
+STUDY_KINDS += shape_tools.STUDY_KINDS + cooling_tools.STUDY_KINDS
 RESULT_KEYS = (
     "safety",
     "von_mises",
@@ -231,6 +232,7 @@ define(
     "stressed), modal (the frequencies it vibrates at; needs no load, may be free), buckling "
     "(how many times its loads make it suddenly give way), thermal (how hot it gets, steady "
     "state) or thermal_stress (that, and the stress of it growing, with constraints and loads). "
+    + shape_tools.CREATE
     + cooling_tools.CREATE
     + "Then where a part is held "
     "(add_constraint), what pushes on it or heats it (add_load, or gravity in study_settings), "
@@ -601,7 +603,7 @@ define(
     "thermal study finds how the temperatures change from the start on instead of where they end up (it "
     "then needs no way out for the heat; tens of seconds to minutes to solve); shake: a modal study also "
     "answers how far the held part swings, and its stress, at one frequency (a motor's turns a minute / "
-    "60). " + cooling_tools.SETTINGS + STUDY_HELP,
+    "60). " + shape_tools.SETTINGS + cooling_tools.SETTINGS + STUDY_HELP,
     schema(
         {
             "study": _study(),
@@ -749,6 +751,7 @@ define(
                     "direction": dict(kit.vector3("holding: which way it shakes")),
                 },
             },
+            **shape_tools.SETTING,
             "heat_over_time": {
                 "type": ["object", "boolean"],
                 "description": "thermal: the temperatures over time, with what is given of these; "
@@ -773,6 +776,7 @@ define(
             },
         }
     ),
+    extra=shape_tools.check_shape,
     id_base="StudySettings",
     title_fn=lambda a: "AI: Study settings",
     examples=[
@@ -842,7 +846,7 @@ define(
     "lowest safety factor and where, the largest von Mises stress and displacement, the mesh "
     "size; for the other types the frequencies, load factors or temperatures; study_results has "
     "everything. A solve is not an undo step; the last results stay "
-    "when it fails. " + STUDY_HELP,
+    "when it fails. " + shape_tools.SOLVE + STUDY_HELP,
     schema(
         {
             "study": _study(),

@@ -6,7 +6,7 @@ undo step per call; a solve is none (its results are not part of the design's hi
 
 from .. import bridge_core
 from ..executor import UserError, json_result
-from . import action, cooling_actions
+from . import action, cooling_actions, shape_actions
 
 
 def _sim():
@@ -269,6 +269,8 @@ _NEXT = {
     "it), add_constraint (where it is held)",
     cooling_actions.KIND: "add_load (part_heat on every chip, fan and vent where the case has them, circuit_board), "
     "study_settings airflow (the room)",
+    shape_actions.KIND: "add_constraint (where it is held), add_load (what pushes on it), study_settings shape (the "
+    "weight wanted), preserve_region",
 }
 
 
@@ -485,6 +487,7 @@ def _settings_fit(study, args):
         ("heat_over_time", ("thermal",)),
         ("shake", ("modal",)),
         ("airflow", (cooling_actions.KIND,)),
+        ("shape", (shape_actions.KIND,)),
     ):
         if key in args and kind not in kinds:
             raise UserError(
@@ -518,6 +521,8 @@ def study_settings(ctx, args):
     _settings_fit(study, args)
     if _type(study) == cooling_actions.KIND:
         return cooling_actions.settings(ctx, study, args)
+    if _type(study) == shape_actions.KIND:
+        return shape_actions.settings(ctx, study, args)
     if "frequency_range" in args:
         change["frequency_min"], change["frequency_max"] = (
             float(v) for v in args["frequency_range"]
@@ -922,6 +927,8 @@ def solve_study(ctx, args):
     if state != "done":
         raise UserError("Not solved (after %s s): %s" % (_seconds(start), job.message))
     summary = job.summary
+    if _type(study) == shape_actions.KIND:
+        return bridge_core.result("Done: %s solved (took %s s). %s" % (study.Label, _seconds(start), shape_actions.solved(study)))
     stats = summary["stats"]
     if not _rules().has_safety(_type(study)):
         _state, head, words = _results_module().verdict(study)
@@ -1070,6 +1077,8 @@ def study_results(ctx, args):
     if not sim.summary(study):
         raise UserError("%s has not been solved yet: call solve_study first." % study.Label)
     kind, rules = _type(study), _rules()
+    if kind == shape_actions.KIND:
+        return shape_actions.results(study)
     case = _shown(study, args)
     summary = sim.summary(study, case)
     if not rules.is_set(case):
@@ -1889,6 +1898,8 @@ def study_setup(ctx, args):
     }
     if out["type"] == cooling_actions.KIND:
         return cooling_actions.setup(study, out)
+    if out["type"] == shape_actions.KIND:
+        out["shape"] = shape_actions.criteria(study)
     held = (
         "every body is held"
         if not motions

@@ -435,6 +435,91 @@ TIPS = {
         ],
         "picture": "sim_local_mesh.png",
     },
+    "Fission180_SimPreserveRegion": {
+        "summary": "Mark material that Shape Optimization must leave as it is.",
+        "what": (
+            "Shape Optimization takes away what a part does not need. Preserve Region keeps an area out of that: "
+            "picked faces with some depth, or a box, cylinder or sphere about a hole, an edge or a corner. What is "
+            "held or loaded stays by itself."
+        ),
+        "steps": [
+            "Click Preserve Region.",
+            "Choose a shape: Faces, Box, Cylinder or Sphere.",
+            "Click the faces, or the one hole, edge or corner it goes round.",
+            "Type its size, or leave the fields empty to take it from the pick.",
+            "Click OK.",
+        ],
+        "tips": [
+            "Keep a ring round every bolt hole with Cylinder.",
+        ],
+        "picture": "sim_shape_preserve.png",
+    },
+    "Fission180_SimShapeSymmetry": {
+        "summary": "Make the optimized shape the same on both sides of a middle plane.",
+        "what": (
+            "Choose one, two or three planes through the middle of the part. They are drawn on the part. The new "
+            "shape then has the same material on both sides, also when the load is not even."
+        ),
+        "steps": [
+            "Click Symmetry.",
+            "Tick the planes.",
+            "Click OK.",
+        ],
+        "tips": [
+            "Use it when the part may be mounted either way round.",
+        ],
+        "picture": "sim_shape_symmetry.png",
+    },
+    "Fission180_SimShapeCriteria": {
+        "summary": "Say how light and how strong the optimized part shall be.",
+        "what": (
+            "The goal of a Shape Optimization study: the stiffest part at a weight you choose, or the lightest that is "
+            "still strong enough. Also the thinnest rib, how fine the shape is worked out, and how it will be made."
+        ),
+        "steps": [
+            "Click Shape Criteria.",
+            "Choose the goal and type the weight (percent or grams) or the safety factor.",
+            "Choose how it will be made.",
+            "Click OK, then Solve.",
+        ],
+        "tips": [
+            "Start with Detail: Coarse. It is several times quicker than Medium.",
+            "Too weak afterwards? The result offers a heavier part.",
+        ],
+        "picture": "sim_shape_criteria.png",
+    },
+    "Fission180_SimShapeCreate": {
+        "summary": "Put the optimized shape into the design as a body.",
+        "what": (
+            "Makes a body of the shape a Shape Optimization study found, as one step in the timeline, and the Static "
+            "Stress study that checks it. The original body is hidden, not changed."
+        ),
+        "steps": [
+            "Solve a Shape Optimization study.",
+            "Click Create Body.",
+            "Go on with the body in DESIGN, or export it to print.",
+        ],
+        "tips": [
+            "Undo takes the body and its study away again.",
+        ],
+        "picture": "sim_shape_result.png",
+    },
+    "Fission180_SimShapeCreateMesh": {
+        "summary": "Put the optimized shape into the design as a smooth mesh body.",
+        "what": (
+            "The same shape as Create Body, as the fine smooth surface the program worked out: right for a 3D "
+            "printer. A mesh body has no flat faces to sketch on; use Create Body for that."
+        ),
+        "steps": [
+            "Solve a Shape Optimization study.",
+            "Open the SHAPE OPTIMIZATION menu and click Create Mesh Body.",
+            "Export it as 3MF or STL.",
+        ],
+        "tips": [
+            "The original body is hidden, not changed.",
+        ],
+        "picture": "sim_shape_result.png",
+    },
     "Fission180_SimAttributes": {
         "summary": "List every constraint and load of the study, with where it is and how big.",
         "what": (

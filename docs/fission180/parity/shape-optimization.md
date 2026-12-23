@@ -1,0 +1,34 @@
+# Parity spec: Shape Optimization (outline 7.18)
+
+A study type of the Simulation workspace (`parity/simulation.md`). Spec: `docs/fission180/dev/briefs/next-shape.md`; for people:
+`docs/fission180/shape-optimization.md`. Fusion's behaviour is from Autodesk's public help and lessons, read through search
+results (autodesk.com cannot be opened from the build machine): rows marked G are guesses.
+
+Files: rules `shape_study_core.py`; the study's setup as geometry `shape_setup.py`; study, job and result `shape_study.py`; the
+check `shape_study_check.py`; the body in a program beside this one `shape_study_make.py`; Create Body `shape_study_body.py`;
+dialogs and commands `shape_study_ui.py`; the 3D view and the card `shape_study_view.py`; AI tools `ai/catalog/shape_tools.py`,
+`ai/actions/shape_actions.py`. Engine: `voxel_core.py`, `shape_opt_core.py`; smooth body: `voxelize_core.py`, `voxel_body_core.py`,
+`voxel_solid.py`. Tests: `test_shape_study_core.py`, `headless/shape_study_check.py`, `gui/scenarios/sim_shape_optimization.py`.
+
+| # | Fusion | Fission 180 | |
+|---|---|---|---|
+| S1 | A study type of its own; materials, constraints, loads, load cases as in Static Stress | Same dialogs and items. Refused with the reason: Remote constraint, connectors, thermal loads, a prescribed movement other than 0, Angular Global Load, point masses | |
+| S2 | Works on one body or several | One body: the one that is held and loaded; more are refused with a sentence | G |
+| S3 | Preserve Region: box, cylinder, sphere, placed with a click on a face, edge or corner, sized by hand | Same, the size taken from the pick when nothing is typed; also **faces with a depth** | |
+| S4 | A switch keeps what is held or loaded | "Keep what is held or loaded" in Shape Criteria, on; how deep: two cubes unless typed | |
+| S5 | Symmetry planes, up to three | The three middle planes of the part, each on or off, drawn on the part | G |
+| S6 | Criteria: a target mass in %, the stiffest shape for it; 30 % at first | Same; also a weight in g / kg / oz / lb, or the lightest part with a safety factor (and a largest movement) | |
+| S7 | Maximum member size, minimum member size | Thinnest rib; no thickest one | G |
+| S8 | Mesh size | Detail: Coarse, Medium, Fine: about 15,000, 60,000, 200,000 cubes of material | G |
+| S9 | Solves in the cloud, for tokens | On this computer, free, Cancel at any moment; the material is seen going away on the model | |
+| S10 | Load Path Criticality, 0 to 1, with a slider that takes elements away; the mass ratio | **No slider**: nearly every cube ends as material or none, there is no honest scale between. Another weight is another solve. The colours are the stress estimated on the cubes, said so | |
+| S11 | Promote: a rough mesh to draw a new part over | A closed smooth solid with the original's own flat and round faces, as one step of the timeline; or the fine surface as a mesh body | |
+| S12 | The help says the result carries no stresses and needs a stress study of its own | That study is run by the solve itself (Gmsh, CalculiX, the same loads found on the new body by where they are, never by face name) and given to the person with Create Body | |
+| S13 | Results out of date after a change | Same; Create Body then asks for a new solve; a body made before stays | |
+| S14 | (Generative Design: how it is made) | Made: any way, 3D printed without supports, milled, cut through | |
+
+## How the numbers are proven
+
+The forces and moments the cubes get against statics for every kind of load, straight and askew, within 2e-3; the check against a study
+made by hand (the same numbers) and against beam formulas; the whole chain on a bar of 100 x 20 x 40 mm: see
+`headless/shape_study_check.py` (`FISSION180_SHAPE_ONLY=whole`). The engine's published benchmarks are in its own tests.

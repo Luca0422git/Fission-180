@@ -168,7 +168,7 @@ class Check:
                 study = self.job.study
                 self.result = dict(numbers(study), volume=self.shape.Volume)
                 self.result["mass"] = self.shape.Volume * float(self.setup.material.get("density") or 0.0) * 1e-9
-                self.result["notes"] = self.notes + list(self.job.notes)
+                self.result["notes"] = self.notes + self._worth_saying()
                 self.result["seconds"] = round(self.job.elapsed, 1)
                 mesh = (self.job.summary or {}).get("mesh") or {}
                 self.result["nodes"] = mesh.get("nodes")
@@ -208,6 +208,13 @@ class Check:
                 thread.join(20.0)
             job.poll()
         self._end("cancelled", "Cancelled.")
+
+    def _worth_saying(self):
+        """The solve's notes. A few stretched elements in a free-formed body are nothing a person can or need do something
+        about; many are."""
+        mesh = (self.job.summary or {}).get("mesh") or {}
+        few = int(mesh.get("over_limit") or 0) * 50 < int(mesh.get("elements") or 0)
+        return [n for n in self.job.notes if not (few and "mesh elements are stretched" in n)]
 
     def wait(self, timeout=None):
         import time

@@ -116,6 +116,7 @@ class CriteriaPanel(dialogs._SimPanel):
         self.up.setToolTip("Which side of the part looks up in the printer")
         add("Printed with", self.up)
         self.overhang = panels._number_field("overhang", now["overhang"], "angle", "The flattest underside your printer makes without support")
+        self.overhang.setObjectName("Fission180Shape_overhang")
         add("Steepest overhang", self.overhang)
         self.ways = QtWidgets.QWidget()
         grid = QtWidgets.QGridLayout(self.ways)
@@ -488,12 +489,12 @@ def open_region(study, item=None):
     return _open(RegionPanel, study, item, initial)
 
 
-def try_again(study, percent):
-    """The button under a weak result: the stiffest part at this weight, solved at once."""
+def try_again(study, percent, detail=None):
+    """The button under a weak result: the stiffest part at this weight (or the same on finer cubes), solved at once."""
     from . import simulation_solve_dialog
 
-    dialogs._transaction(study.Document, "Shape Criteria", lambda: shape_study.set_criteria(
-        study, {"goal": "stiff", "target": "percent", "percent": float(percent)}))
+    new = {"detail": detail} if detail else {"goal": "stiff", "target": "percent", "percent": float(percent)}
+    dialogs._transaction(study.Document, "Shape Criteria", lambda: shape_study.set_criteria(study, new))
     simulation_solve_dialog.start([study])
 
 
@@ -506,13 +507,9 @@ def create_body(study, kind="solid"):
         return None
     body, checked = shape_study_body.create(study, kind)
     if checked is not None:
-        STARTED[checked.Name] = study.Name
         simulation_solve_dialog.start([checked])
     commands.tell("%s is in the design; the original is hidden." % body.Label)
     return body
-
-
-STARTED = {}
 
 
 # -- commands (in simulation_ui.COMMANDS) ----------------------------------------------------------------------

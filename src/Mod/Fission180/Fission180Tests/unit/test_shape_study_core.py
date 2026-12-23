@@ -58,6 +58,39 @@ class Verdict(unittest.TestCase):
         self.assertEqual(score.verdict(None, 2)[0], "unknown")
         self.assertEqual(score.verdict({"safety": None}, 2)[0], "unknown")
 
+    @unittest.skipIf(np is None, "needs NumPy and SciPy")
+    def test_the_least_that_can_carry(self):
+        from fission180 import voxel_core as vc
+
+        grid = vc.Grid((0, 0, 0), 1.0, (20, 6, 6))
+        solid = np.ones(grid.shape, bool)
+        keep = np.zeros(grid.shape, bool)
+        keep[0] = keep[-1] = True
+        n = np.arange(grid.node_count).reshape(grid.node_shape)
+        end = n[-1].ravel()
+        case = vc.Case("", 1.0, end, np.tile((0, 0, 1.0), (len(end), 1)), n[0].ravel())
+        problem = vc.Problem(grid, solid, keep, e=1.0, nu=0.3, density=1.0, yield_=1.0, cases=[case])
+        # both ends (36 each) and a rib of 9 through what is between (18 cubes and the step onto the far end)
+        self.assertAlmostEqual(score.least_share(problem), (72 + 9 * 19) / 720)
+        self.assertIn("at least 34 %", score.too_little(0.1, score.least_share(problem), 1.0, "medium"))
+
+    def test_the_check_and_the_estimate_disagree(self):
+        near = {"safety": 9.15, "movement": 0.0228}
+        self.assertEqual(score.disagree(near, {"safety": 9.16, "movement": 0.0237}), "")
+        self.assertEqual(score.disagree(near, {"safety": None, "movement": 0.0237}), "")
+        said = score.disagree({"safety": 0.23, "movement": 1.254}, {"safety": 3.0, "movement": 0.07})
+        self.assertIn("movement 1.25 mm, estimated 0.07 mm", said)
+        self.assertIn("safety factor 0.23, estimated 3", said)
+        self.assertNotIn("safety", score.disagree({"safety": 2, "movement": 1.0}, {"safety": 3, "movement": 0.5}))
+        self.assertEqual(score.finer(score.options({"detail": "coarse"})), "medium")
+        self.assertIsNone(score.finer(score.options({"detail": "fine"})))
+        self.assertEqual(score.advice(0.12, {"safety": 0.2}, {"safety": 15}, 2, detail="medium")["detail"], "medium")
+
+    def test_a_rib_thinner_than_promised_is_said(self):
+        self.assertIn("only 0.93 mm (at 53.6, 19.5, 31.2)", score.too_thin(0.932, (53.615, 19.534, 31.203), 5.0))
+        self.assertEqual(score.too_thin(4.0, (0, 0, 0), 5.0), "")
+        self.assertEqual(score.too_thin(None, (0, 0, 0), 5.0), "")
+
     def test_advice(self):
         self.assertEqual(score.advice(0.3, {"safety": 1.5}, {"safety": 5}, 2)["percent"], 45)
         self.assertEqual(score.advice(0.3, {"safety": 1.99}, {"safety": 5}, 2)["percent"], 35)
@@ -131,6 +164,26 @@ class Cubes(unittest.TestCase):
         np.testing.assert_allclose(stress, [1, 2, 3, 400])
         with self.assertRaises(core.SimulationError):
             score.unpack_mesh("1:abc")
+
+
+class Tools(unittest.TestCase):
+    def test_the_ai_tools_know_the_same_words(self):
+        from fission180 import simulation_core
+        from fission180.ai.catalog import shape_tools as tools
+
+        self.assertEqual((tools.KIND, tools.GOALS, tools.MAKES, tools.SIDES, tools.DETAILS),
+                         (score.KIND, score.GOALS, score.MAKES, score.SIDES, tuple(score.DETAILS)))
+        self.assertEqual(set(tools.shape()["properties"]) - {"mass_g"}, set(score.DEFAULTS) - {"mass", "target"})
+        for key in tools.shape()["properties"]:
+            self.assertIn(key, tools.SHORT)
+        self.assertIn(tools.KIND, [row[0] for row in simulation_core.STUDY_TYPES])
+
+    def test_a_wrong_criterion_is_refused(self):
+        from fission180.ai import catalog
+
+        self.assertEqual(catalog.validate("study_settings", {"shape": {"percent": 35, "mirror": ["y"], "cube": 2.5}}), [])
+        for wrong in ({"percent": 400}, {"weight": 3}, {"make": "cast"}, {"mirror": ["up"]}, {"safety": "high"}):
+            self.assertTrue(catalog.validate("study_settings", {"shape": wrong}), wrong)
 
 
 if __name__ == "__main__":

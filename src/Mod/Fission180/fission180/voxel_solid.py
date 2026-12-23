@@ -33,6 +33,11 @@ def solid(grid, density, shape, keep=(), volume=None, known=None, faces=FACES, s
     """The material of `density` as a Solid. `shape`: the original (one solid); `keep`: Part shapes: faces of the
     original that stay, or solids that are part of the result whatever the density says. The rest as in
     voxel_body_core.body. Raises VoxelError with a sentence for the person, or Stopped."""
+    volumes = [k for k in keep if k.Solids]
+    # (a kept volume that sticks out of the original belongs to it from here on: walls they share become one)
+    out_of_it = [k for k in volumes if k.cut(shape).Volume > 1e-6 * k.Volume]
+    if out_of_it:
+        shape = shape.fuse(out_of_it).removeSplitter()
     inside = mesh_of(shape, grid.step)
     kept = [mesh_of(k, grid.step) for k in keep]
 
@@ -47,10 +52,11 @@ def solid(grid, density, shape, keep=(), volume=None, known=None, faces=FACES, s
             raise core.Stopped()
 
     say(0.7)
-    volumes = [k for k in keep if k.Solids]
     # (the first try is off by what the bigger, flat facets cut away: the second one makes up for it)
     out, off = None, 0.0
-    for turn in range(2):
+    if facts["pieces"] == 1 and abs(facts["volume"] / core._volume(*core._closed(*inside, "The part")) - 1.0) < 1e-9:
+        out = shape.Solids[0] if len(shape.Solids) == 1 else shape  # (nothing is taken away)
+    for turn in range(0 if out is not None else 2):
         made = _common(_facetted(*coarse(work, faces, off)), shape, volumes, facts["pieces"])
         say(0.8 + 0.05 * turn)
         if out is None or abs(made.Volume - facts["volume"]) < abs(out.Volume - facts["volume"]):
@@ -86,12 +92,16 @@ def coarse(work, faces, off=0.0):
     middle = corners.mean(axis=1)
     inner = ((middle > 0) & (middle < np.array(work.grid.shape))).all(axis=1)  # (what the original will cut off is free)
     work.free_area = float(area[inner].sum()) * work.step**2
-    edge = max(0.6, math.sqrt(float(area[inner].sum()) / (0.433 * max(faces, 50))))
+    # (a body that nearly fills its original has little of its surface in there: then the rest must not cost the time)
+    enough = max(float(area[inner].sum()), float(area.sum()) / 3.0)
+    edge = max(0.6, math.sqrt(enough / (0.433 * max(faces, 50))))
     whole = np.ones(len(t), dtype=bool)
     q, f = mesh_region_core.remesh_region(p, t, whole, edge=edge, uniform=True)[:2]
     if off:
         q = q + off / work.step * core.normals(q, f)
-    return work.in_mm(core.clear_of(q, f, work.around(), 0.2 * edge)), f
+    original = work.around()
+    q = core.clear_of(q, f, original, 0.2 * edge)
+    return work.in_mm(core.clear_of_edges(q, f, original, 0.12 * edge)), f
 
 
 def _facetted(p, f):
@@ -109,6 +119,10 @@ def _common(free, shape, volumes, pieces):
     out = free.common(shape)
     if volumes:
         out = out.fuse(volumes) if out.Solids else volumes[0].fuse(volumes[1:]) if volumes[1:] else volumes[0].copy()
+        # (a hole that a kept volume and the original share is one round face again, not a piece from each)
+        whole = out.removeSplitter()
+        if whole.isValid() and abs(whole.Volume - out.Volume) < 1e-6 * abs(out.Volume):
+            out = whole
     solids = sorted(out.Solids, key=lambda s: -s.Volume)[: max(1, pieces)]
     if not solids:
         raise VoxelError("Nothing is left of the body.")

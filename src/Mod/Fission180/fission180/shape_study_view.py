@@ -233,6 +233,7 @@ class Card(QtWidgets.QFrame):
         self.title = self._label(box, study.Label, "dim")
         self.verdict = self._label(box, "")
         self.verdict.setObjectName("Fission180ShapeVerdict")
+        self.doubt = self._label(box, "", "warning")
         self.table = QtWidgets.QGridLayout()
         self.table.setHorizontalSpacing(14)
         self.table.setVerticalSpacing(3)
@@ -295,14 +296,16 @@ class Card(QtWidgets.QFrame):
         self.colours.setVisible(self.overlay.highest > 0)
         from . import simulation
 
-        notes = simulation.summary(study).get("notes") or []
+        self.doubt.setText(done.get("doubt") or "")
+        self.doubt.setVisible(bool(done.get("doubt")))
+        notes = [n for n in simulation.summary(study).get("notes") or [] if n != done.get("doubt")]
         self.notes.setText("\n".join(notes))
         self.notes.setVisible(bool(notes))
         self.advice = done.get("advice") or {}
-        percent = self.advice.get("percent")
-        self.again.setText(self.advice.get("text", "").rstrip(".") if percent else "")
-        self.again.setVisible(bool(percent))
-        if self.advice and not percent:
+        offer = self.advice.get("percent") or self.advice.get("detail")
+        self.again.setText(self.advice.get("text", "").rstrip(".") if offer else "")
+        self.again.setVisible(bool(offer))
+        if self.advice and not offer:
             self.verdict.setText("%s %s" % (done["text"], self.advice["text"]))
         self.refresh()
 
@@ -324,10 +327,10 @@ class Card(QtWidgets.QFrame):
             self.place()
 
     def _again(self):
-        """The heavier part the advice names, solved at once."""
+        """The heavier part, or the finer detail, the advice names, solved at once."""
         from . import shape_study_ui
 
-        shape_study_ui.try_again(self.study, self.advice["percent"])
+        shape_study_ui.try_again(self.study, self.advice.get("percent"), self.advice.get("detail"))
 
     def place(self):
         self.layout().activate()

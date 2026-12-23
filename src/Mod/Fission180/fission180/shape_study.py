@@ -198,7 +198,7 @@ def browser_rows(study):
     lost = {i.Name for i in _sim().lost_items(study)}
     name = study.Name
     rows = [setup_core._item_node(name, browser._item_row(i, lost, units)) for i in regions(study)]
-    words = score.words(criteria(study), lambda kg: setup_core.format_quantity(kg, "mass", 3, units.get("mass")),
+    words = score.words(criteria(study), lambda kg: score.weight_text(kg, units.get("mass") == "lb"),
                         lambda mm: setup_core.format_quantity(mm, "length", 3, units.get("length")))
     node = setup_core.bcore._node
     return [
@@ -327,6 +327,11 @@ class ShapeJob(own.OwnJob):
         self.problem = shape_setup.problem_of(self.setup, self.grid, solid, keep)
         self.solid = solid
         self.density = solid.astype(np.float32)
+        if self.opts["goal"] == "stiff":
+            asked = score.share(self.opts, self.setup.mass)
+            least = score.least_share(self.problem)
+            if asked < least:
+                raise SimulationError(score.too_little(asked, least, self.grid.step, score.finer(self.opts)))
 
     # -- the shape
     def stage_shape(self):
@@ -440,6 +445,8 @@ class ShapeJob(own.OwnJob):
         log("%s: %s %s" % (self.study.Label, shape["text"], shape["facts"]))
 
     def _summary(self):
+        import numpy as np
+
         opts, setup, new = self.opts, self.setup, dict(self.answer or {})
         density = float(setup.material["density"]) * 1e-9
         new["mass"], new["volume"] = self.new.Volume * density, self.new.Volume
@@ -449,16 +456,26 @@ class ShapeJob(own.OwnJob):
         if self.answer is None and self.unchecked:
             text += " The Static Stress study said: %s" % self.unchecked
         part = self.new.Volume / max(setup.volume, 1e-9)
-        advice = score.advice(part, self.answer, self.original, opts["safety"], opts["goal"]) if state == score.WEAK else None
+        estimate = {"safety": self.found.safety, "movement": self.found.movement}
+        doubt = score.disagree(self.answer, estimate)
+        if doubt and state == score.GOOD:
+            state = score.UNKNOWN
+            text = "The check says safety factor %s, wanted %s, but do not rely on it yet." % (
+                core.fmt(self.answer["safety"], 3), core.fmt(opts["safety"], 3))
+        advice = None
+        if state == score.WEAK or doubt:
+            advice = score.advice(part, self.answer, self.original, opts["safety"], opts["goal"], score.finer(opts) if doubt else None)
         facts = dict(self.made["facts"])
-        notes = list(self.notes) + list(getattr(self.found, "notes", [])) + list(facts.pop("notes", []) or [])
-        notes += list((self.answer or {}).get("notes", []))
+        notes = ([doubt] if doubt else []) + list(self.notes) + list(getattr(self.found, "notes", [])) + list(facts.pop("notes", []) or [])
+        thin_at = [float(v) for v in (np.asarray(facts.get("thinnest_at") or (0, 0, 0)) @ np.asarray(setup.frame, float))]
+        thin = score.too_thin(facts.get("thinnest"), thin_at, max(opts["thinnest"], score.LEAST_ACROSS * self.grid.step))
+        notes += ([thin] if thin else []) + list((self.answer or {}).get("notes", []))
         shape = {
             "state": state, "text": text, "advice": advice, "body": self.body.Name, "body_label": self.body.Label,
             "original": dict(self.original or {}, mass=setup.mass, volume=setup.volume), "target": target, "new": new,
             "part": part, "wanted": opts["safety"], "criteria": opts, "material": setup.material.get("name"),
             "cube": self.grid.step, "cubes": int(self.solid.sum()), "tries": self.tries, "facts": facts,
-            "estimate": {"safety": self.found.safety, "movement": self.found.movement}, "met": bool(self.found.met),
+            "estimate": estimate, "doubt": doubt, "met": bool(self.found.met),
         }
         return {
             "solved": time.strftime("%Y-%m-%d %H:%M:%S"),
