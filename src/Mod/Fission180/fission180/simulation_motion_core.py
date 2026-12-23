@@ -203,7 +203,7 @@ def contact_cards(number, sides, youngs, sizes, friction, rigid, kind):
     of the bodies that bend; sizes: mm, of each side's elements; rigid: which side does not bend.
 
     One side's nodes ("slave") are kept out of the other's faces ("master"): the finer side of the two,
-    and never the rigid one."""
+    and never the rigid one; a second line looks at the same contact the other way round."""
     slave = 0 if sizes[0] <= sizes[1] else 1
     if rigid[slave]:
         slave = 1 - slave
@@ -219,6 +219,8 @@ def contact_cards(number, sides, youngs, sizes, friction, rigid, kind):
     way = CONTACT_TYPE[kind]
     lines += ["*CONTACT PAIR,INTERACTION=SFMEET%d,TYPE=%s" % (number, way)]
     lines += ["SFS%d,SFM%d" % (number, number)]
+    # (and the other way round: an edge of the coarser or rigid side does not sink in between the nodes)
+    lines += ["SFM%d,SFS%d" % (number, number)]
     return lines
 
 

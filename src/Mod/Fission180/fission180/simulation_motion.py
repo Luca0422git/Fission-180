@@ -194,6 +194,7 @@ class Moving(steps.Steps):
         super()._fresh()
         self.whole = {}  # rigid body name -> its driven directions (_drive)
         self.rigid_items = []  # the items that hold or move a rigid body
+        self.meet = []  # [(element faces of one side, of the other)]
         self.contacts = []  # [(label, faces of one side, faces of the other, options)]
 
     def times(self, count):
@@ -386,6 +387,9 @@ class Moving(steps.Steps):
                         ways[k] = (min(shares + [low]), max(shares + [high]))
         return ways if all(ways) else None
 
+    def sides_that_meet(self):
+        return self.meet
+
     def _contact_cards(self, cards):
         """The pairs of faces that can meet, as the solver takes them."""
         job, plain = self.job, self.job._plain
@@ -419,6 +423,7 @@ class Moving(steps.Steps):
             near_a, near_b = self._near(a.Name, b.Name, outer, boxes)
             if not near_a or not near_b:
                 continue
+            self.meet.append((near_a, near_b))
             self.contacts.append(("%s and %s" % (a.Label, b.Label), a.Name, b.Name))
             soft = [n for n in (a.Name, b.Name) if n not in self.rigid]
             lines += motion.contact_cards(

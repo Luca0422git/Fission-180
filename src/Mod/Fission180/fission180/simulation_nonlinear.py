@@ -21,6 +21,7 @@ from . import simulation_motion_core as motion
 from . import simulation_nonlinear_core as nl
 from . import simulation_studies as studies
 from . import simulation_studies_core as rules
+from . import simulation_touch_core as touch
 
 SimulationError = core.SimulationError
 WATCH_SECONDS = 0.5
@@ -648,8 +649,29 @@ class Steps(studies.Side):
                 for i, n in enumerate(ids):
                     if n in at and values.shape[1] >= 4:
                         pressure[at[n]] = max(values[i][3], 0.0)
+                pressure = touch.pressure(self._points + row["displacement"], pressure, self._meet)
             props[sim.CONTACT_PRESSURE_PROP] = keys["contact_pressure"] = pressure
         return props, keys
+
+    def sides_that_meet(self):
+        """[(element faces of one side, of the other)] of the contacts that open and close."""
+        return [
+            (c["a_faces"], c["b_faces"])
+            for c in self.job._contact_info or ()
+            if c["type"] in core.CONTACT_NONLINEAR
+        ]
+
+    def _face_rows(self, faces):
+        """The rows (in node_ids) of the nodes of element faces [(volume, CalculiX face number)]."""
+        out = []
+        for volume, number in faces:
+            nodes = self.job._plain.volumes[volume]
+            turns = sio.CCX_TET_FACES[number - 1]
+            if len(nodes) == 10:
+                turns = turns + sio._TET10_MIDS[number - 1]
+            if all(nodes[k] in self._at for k in turns):
+                out.append([self._at[nodes[k]] for k in turns])
+        return out
 
     def gather(self):
         import numpy as np
@@ -658,6 +680,9 @@ class Steps(studies.Side):
         case = job._cases[job._case_index]
         self._at = {n: k for k, n in enumerate(self.node_ids)}
         self._touches = any(r["contact"] is not None for r in self.fields)
+        if self._touches:
+            self._points = np.array([job._plain.nodes[n] for n in self.node_ids], dtype=float)
+            self._meet = [tuple(self._face_rows(s) for s in sides) for sides in self.sides_that_meet()]
         strengths = self._strengths()
         count = len(self.node_ids)
         start = {"seconds": 0.0, "forces": None, "contact": None, "displacement": np.zeros((count, 3))}
