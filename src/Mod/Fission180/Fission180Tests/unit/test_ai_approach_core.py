@@ -6,6 +6,7 @@ a drawing...), the questions it asks and the ones it does not, the cost of big p
 list_tools' search by goal, the guard against the same small step again and again, and the
 question form for AI apps that can show one. Pure Python: no FreeCAD."""
 
+import contextlib
 import json
 import os
 import sys
@@ -15,8 +16,24 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, ROOT)
 
 from Fission180Tests.headless import work_clock  # noqa: E402
+from fission180 import simulation_core  # noqa: E402
 from fission180.ai import approach_core as A  # noqa: E402
 from fission180.ai import catalog  # noqa: E402
+
+
+@contextlib.contextmanager
+def only_study_types(*more):
+    """Only the small movement studies can be solved, and these."""
+    kept = simulation_core.STUDY_TYPES
+    types = TOOLS["create_study"]["input_schema"]["properties"]["type"]
+    known = types["enum"]
+    first = ("static_stress", "modal", "thermal", "thermal_stress", "buckling")
+    simulation_core.STUDY_TYPES = tuple((k, t, k in first + more) for k, t, _ok in kept)
+    types["enum"] = list(first + more)
+    try:
+        yield
+    finally:
+        simulation_core.STUDY_TYPES, types["enum"] = kept, known
 
 
 def _catalogue():
@@ -556,8 +573,46 @@ class Workspaces(unittest.TestCase):
                 self.assertNotIn("strength", goals(plan(text, PLATE_FACTS)))
 
     def test_other_studies_are_not_there(self):
-        r = plan("do a drop test simulation under load", PLATE_FACTS)
-        self.assertTrue(any("no drop, impact" in n for n in r["notes"]))
+        with only_study_types():
+            r = plan("do a drop test simulation under load", PLATE_FACTS)
+            self.assertTrue(any("no drop, impact" in n for n in r["notes"]))
+            self.assertTrue(any("do not call the part safe to drop" in n for n in r["notes"]))
+            r = plan("simulate it with nonlinear large deflections", PLATE_FACTS)
+            self.assertTrue(any("nonlinear" in n and "has no" in n for n in r["notes"]))
+            self.assertIn("cannot follow the part further yet", " ".join(r["notes"]))
+            made = [s for s in r["route"] if s["tool"] == "create_study"][0]
+            self.assertNotIn("args", made)
+
+    def test_what_bends_far_or_yields_is_followed_step_by_step(self):
+        with only_study_types("nonlinear_static"):
+            for text in (
+                "simulate it with nonlinear large deflections",
+                "will the clip stay bent, or does it go past its yield point under 50 N?",
+                "how much force does it take to squash this rubber foot by 3 mm?",
+            ):
+                with self.subTest(text=text):
+                    r = plan(text, PLATE_FACTS)
+                    self.assertEqual(goals(r), ["strength"])
+                    made = [s for s in r["route"] if s["tool"] == "create_study"][0]
+                    self.assertEqual(made["args"], {"type": "nonlinear_static"})
+                    self.assertFalse(any("has no" in n for n in r["notes"]))
+            # a small question stays with Static Stress, which says when it is not enough
+            r = plan("will this bracket hold 50 kg?", PLATE_FACTS)
+            made = [s for s in r["route"] if s["tool"] == "create_study"][0]
+            self.assertNotIn("args", made)
+            self.assertIn("half the thickness of a thin plate", " ".join(r["notes"]))
+            self.assertIn("make a nonlinear_static study instead", " ".join(r["notes"]))
+            # ... and nobody promises a fall
+            r = plan("will it survive a drop from 1 m?", PLATE_FACTS)
+            told = " ".join(r["notes"])
+            self.assertIn("has no drop, impact, fatigue or flow studies", told)
+            self.assertIn("Nonlinear Static Stress", told)
+            for text in ("make a box with a rubber gasket", "make a holder for my impact driver"):
+                self.assertNotIn("strength", goals(plan(text, PLATE_FACTS)))
+        with only_study_types("nonlinear_static", "quasi_static", "event"):
+            r = plan("will it survive a drop from 1 m?", PLATE_FACTS)
+            made = [s for s in r["route"] if s["tool"] == "create_study"][0]
+            self.assertEqual(made["args"], {"type": "event"})
 
     def test_cnc(self):
         r = plan("make it on my CNC", PLATE_FACTS)
