@@ -248,6 +248,36 @@ def follower_stops_its_leader():
     check("played alone, the leader is not stopped", abs(joints.value(hinge)[0] - 90) < 1e-6)
 
 
+def origin_follows_a_parameter():
+    """A joint origin whose Offset Z is a parameter goes along when it changes, with the part on it, also without a
+    window (until 2026-12-23 only the window's own watch moved it: an AI's design kept the old place)."""
+    from fission180 import joints, parameters
+
+    doc, (b,) = boxes(1)
+    a = doc.addObject("PartDesign::Body", "Body")
+    box = a.newObject("PartDesign::AdditiveBox", "Box")
+    a.Placement.Base = V(50, 0, 0)
+    doc.recompute()
+    parameters.add_user(doc, "gap", "mm", "5")
+    joints.assembly(doc, create=True)
+    top = joints.Pick(a, box, "Face6")
+    origin = joints.create_joint_origin(doc, top, joints.snap_candidates(top)[0], offset={"z": 5.0})
+    joints.set_offset_formulas(origin, {"z": "gap"}, {"z": 5.0})
+    doc.recompute()
+    first = origin.getGlobalPlacement().Base.z
+    on_it = joints.Pick(a, origin, "")
+    joint = joints.create_joint(doc, "rigid", *pick(b), on_it, joints.snap_candidates(on_it)[0])
+    joints.solve(doc)
+    doc.recompute()
+    part = b.getGlobalPlacement().Base
+    parameters.set_user(doc, "gap", "17")
+    doc.recompute()
+    now = origin.getGlobalPlacement().Base.z
+    check("the joint origin follows its parameter", abs(now - first - 12) < 1e-6, (first, now))
+    moved = b.getGlobalPlacement().Base - part
+    check("and the part on it too", abs(moved.Length - 12) < 1e-6, (moved, joint.Label))
+
+
 CASES = (
     rocker_past_its_reach,
     there_and_back_one_way,
@@ -256,6 +286,7 @@ CASES = (
     limit_inside_the_loop,
     study_past_the_reach,
     follower_stops_its_leader,
+    origin_follows_a_parameter,
 )
 
 

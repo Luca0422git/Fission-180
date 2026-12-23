@@ -98,11 +98,14 @@ installer (on Linux, the new AppImage), not the small update.
 - **F6 (Fit)** fits the part, not the grid. **Small windows:** when OK is refused, the reason scrolls into view. **Greyed
   commands** say why they are grey in the first line of their tip. The **search** knows words like clay, vibration and realistic.
   A command started from the search with Enter was finished before you saw it.
+- **Split Face** refused any outline made of lines and arcs on a round face ("The splitting tool ends in the middle of the face"), a
+  plain rectangle on a cylinder too. It takes them now, and outlines made of several splines.
+- **A joint origin with a parameter in its offset** stayed where it was when an AI app changed the parameter without a window.
 - **Data Panel:** a file dropped on the panel right after it opened was opened instead of copied into the project.
 - **Headset:** a press on a button counts also when the dialog has just changed its size.
 - **Shell, Press Pull, Delete Face and Split** next to smooth, free-form faces no longer hang, and Shell on them is up to
   three times faster.
-- **Weight, volume and area** of some smooth and rounded parts were up to 0.3 % wrong. Now they are right, and steps after a sculpted
+- **Weight, volume and area** of some smooth and rounded parts were wrong, by up to 0.3 %, and by up to 3 % with more than 400 faces. Now they are right, and steps after a sculpted
   form are quicker.
 
 ### Good to know

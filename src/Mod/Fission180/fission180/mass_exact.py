@@ -35,6 +35,7 @@ COUNTS = (4, 8, 16)  # pieces tried, until two counts agree
 WRONG_WAY = 1e-6  # relative: cuts in both directions say something else than in one
 AGREE = 1e-8  # relative (numbers are shown to 6 digits)
 MAX_FACES = 400  # (each count is a General Fuse of the whole shape)
+MOST_FACES = 5000  # read along its knots, face by face (a housing of 450 faces: FreeCAD's own number 3 % off)
 FEW_FACES = 8  # a solid with at most so many free-form faces has only those cut (a gear's
 # 82 took 1.2 s one by one, 0.25 s in one piece)
 SLOW_S = 2.0  # a count that took longer than this is the last one tried
@@ -75,9 +76,9 @@ def _free_edge(shape):
     return False
 
 
-def _worth_it(shape):
+def _worth_it(shape, most=MAX_FACES):
     try:
-        return not shape.isNull() and shape.countElement("Face") <= MAX_FACES and free_form(shape)
+        return not shape.isNull() and shape.countElement("Face") <= most and free_form(shape)
     except Exception:
         return False
 
@@ -339,7 +340,7 @@ def _by_knots(solid, plain=None):
 
 
 def _solid_area(solid):
-    own = _by_knots(solid) if _worth_it(solid) else None
+    own = _by_knots(solid) if _worth_it(solid, MOST_FACES) else None
     if own is not None:
         return own.area
     plain = solid.Area
@@ -357,7 +358,7 @@ def _solid_area(solid):
 
 
 def _solid_volume(solid):
-    own = _by_knots(solid) if _worth_it(solid) else None
+    own = _by_knots(solid) if _worth_it(solid, MOST_FACES) else None
     if own is not None:  # (FreeCAD's own numbers are only asked for where they are needed: 0.3 s on 40 patches)
         return own.volume
     plain = solid.Volume
@@ -415,7 +416,7 @@ def _rows(matrix):
 def solid_properties(solid):
     """{volume, area, center (x, y, z), inertia (3 x 3 rows, mm^5: density 1, about the
     centre, OpenCASCADE's signs)} of one solid, exact for a free-form one."""
-    own = _by_knots(solid) if _worth_it(solid) else None
+    own = _by_knots(solid) if _worth_it(solid, MOST_FACES) else None
     if own is not None:
         return {"volume": own.volume, "area": own.area, "center": own.center, "inertia": own.inertia}
     plain = {
