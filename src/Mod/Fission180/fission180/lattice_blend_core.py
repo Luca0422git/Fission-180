@@ -34,7 +34,7 @@ class Blend:
 
     def layers(self, source):
         """`source`: (a, [b of each empty space], or None: nothing here) for each layer of the grid, bottom to
-        top; this: the formulas [f of each empty space] (None) for each, one layer later."""
+        top; this: the formulas [f of each empty space] (or a alone, where nothing is) for each, one layer later."""
         before = here = None
         for after in source:
             if here is not None:
@@ -46,7 +46,7 @@ class Blend:
     def _layer(self, before, here, after):
         a, spaces = here
         if spaces is None:
-            return None
+            return a
         under = before if before is not None and before[1] is not None else here
         over = after if after is not None and after[1] is not None else here
         high = max(1, (under is not here) + (over is not here))

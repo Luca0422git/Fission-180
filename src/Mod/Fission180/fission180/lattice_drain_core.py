@@ -40,9 +40,11 @@ class Drain:
 
 
 class Hole:
-    """From `start` (outside) along `way`, `length` far; `space`: the empty space it was made for."""
+    """From `start` (outside) along `way`, `length` far; `space`: the empty space it was made for; `mouth`: where it
+    goes through the outside."""
 
-    def __init__(self, start, way, length, radius, space, turn=0.0):
+    def __init__(self, start, way, length, radius, space, turn=0.0, mouth=None):
+        self.mouth = start if mouth is None else mouth
         self.start, self.way = np.asarray(start, dtype=float), np.asarray(way, dtype=float)
         self.length, self.radius, self.space, self.turn = float(length), float(radius), int(space), turn
 
@@ -64,7 +66,6 @@ class Hole:
             np.stack([np.zeros(n - 2, dtype=int), inner + 1, inner], axis=1),
             np.stack([np.full(n - 2, n), n + inner, n + inner + 1], axis=1)])
         return points, faces.astype(np.int64), n
-
 
     def box(self, more):
         """The (low, high) corners of the box round it, `more` bigger on all sides."""
@@ -353,7 +354,7 @@ def _best(places, drain, space, at, way, deep, far, holes):
     rank = np.where(others | (most < 0.7), 2, np.where(most < 0.95, 1, 0))
     k = some[np.lexsort((far[some], np.round((long[some] - long[some].min()) / r), rank[some]))[0]]
     back = up[begin[k]] + max(1.5 * places.step, 0.2 * r)
-    return Hole(at[k] - back * way[k], way[k], back + long[k] + 0.5 * h, r, space), None
+    return Hole(at[k] - back * way[k], way[k], back + long[k] + 0.5 * h, r, space, mouth=at[k]), None
 
 
 # ------------------------------------------------------------------ the cut
@@ -445,7 +446,7 @@ def bored(points, faces, holes, step, off=0.05, progress=None):
         some = holes[first : first + AT_ONCE]
         for again in range(8):
             try:
-                q, g = _bored(q, g, some, step, off)
+                q, g = _bored(q, g, some, step, off, 0.1 * off * 0.5**again)
                 break
             except Unclean as found:  # (a point of the mesh just on a hole's wall or end: a little aside, then)
                 for k in found.which:
@@ -461,7 +462,7 @@ NOT_CUT = ("The drain holes could not be cut cleanly into this lattice. Try anot
            "for them.")
 
 
-def _bored(kept, faces, holes, step, off):
+def _bored(kept, faces, holes, step, off, short):
     """`kept`: the points with the digits a file and FreeCAD's meshes keep; the new ones come after them."""
     tools, corners, near = [], [], []
     low, high = kept[faces].min(axis=1), kept[faces].max(axis=1)
@@ -507,10 +508,16 @@ def _bored(kept, faces, holes, step, off):
     to = np.zeros(len(kept) + len(new), dtype=np.int64)
     to[own] = np.arange(len(own))
     to[len(kept) :] = len(own) + np.arange(len(new))
-    result = names[g]
-    _look_over(local, to[result], len(own), holes, step)
     rest = np.ones(len(faces), dtype=bool)
     rest[part] = False
+    rim = np.zeros(len(kept), dtype=bool)
+    rim[faces[rest]] = True
+    result = _tidied(local, to[names[g]], len(own), short, set(np.flatnonzero(rim[own]).tolist()))
+    _look_over(local, result, len(own), holes, step)
+    used = np.zeros(len(local), dtype=bool)
+    used[result] = True
+    fresh = fresh[used[len(own) :]]
+    result = np.concatenate([own, len(kept) + np.cumsum(used[len(own) :]) - 1])[result]
     return np.concatenate([kept, fresh]), np.concatenate([faces[rest], result])
 
 
@@ -555,12 +562,106 @@ def _outward(q, holes, sides):
     return wind, sure
 
 
+def _tidied(points, faces, old, short, rim):
+    """The faces without the slivers a cut leaves: an edge shorter than `short` with a new end (they come after the
+    `old` ones) is drawn together to its other end, and a triangle that is a line loses its long side. The next hole
+    is cut into triangles that have a shape, and a file's digits tell all points apart. `rim`: the points that have
+    faces besides these."""
+    least = _least(points)
+    xyz = points.tolist()
+    tris = {n: tuple(t) for n, t in enumerate(faces.tolist())}
+    round_ = {}
+    for n, t in tris.items():
+        for v in t:
+            round_.setdefault(v, set()).add(n)
+
+    def shape(t):
+        """(normal, the height over the longest side)"""
+        a, b, c = (xyz[v] for v in t)
+        u, w = [b[k] - a[k] for k in range(3)], [c[k] - a[k] for k in range(3)]
+        n = (u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0])
+        size = math.sqrt(n[0] ** 2 + n[1] ** 2 + n[2] ** 2)
+        side = max(math.dist(a, b), math.dist(b, c), math.dist(c, a))
+        return tuple(x / (size or 1.0) for x in n), size / (side or 1.0)
+
+    def agree(m, n):
+        return m[0] * n[0] + m[1] * n[1] + m[2] * n[2] > 0.7
+
+    def put(n, t):
+        for v in tris.pop(n, ()):
+            round_[v].discard(n)
+        if t is not None:
+            tris[n] = t
+            for v in t:
+                round_[v].add(n)
+
+    def drawn(u, v):
+        """The point u drawn into v, if that leaves every triangle with a shape and facing as it did."""
+        both = round_[u] & round_[v]
+        if len(both) != 2 or v in rim:
+            return False
+        ends = {w for n in both for w in tris[n]} - {u, v}
+        if {w for n in round_[u] for w in tris[n]} & {w for n in round_[v] for w in tris[n]} - {u, v} != ends:
+            return False
+        after = {n: tuple(v if w == u else w for w in tris[n]) for n in round_[u] - both}
+        for n, t in after.items():
+            (was, high), (now, higher) = shape(tris[n]), shape(t)
+            if higher < 2 * least or (high > least and not agree(was, now)):
+                return False
+        for n in both:
+            put(n, None)
+        for n, t in after.items():
+            put(n, t)
+        return True
+
+    def turned(n):
+        """A triangle that is a line, gone with the triangle on its long side: two others cover both."""
+        t = tris[n]
+        k = max(range(3), key=lambda i: math.dist(xyz[t[i]], xyz[t[(i + 1) % 3]]))
+        a, b, c = t[k], t[(k + 1) % 3], t[(k + 2) % 3]
+        other = [m for m in round_[a] & round_[b] if m != n]
+        if len(other) != 1:
+            return False
+        d = next(v for v in tris[other[0]] if v not in (a, b))
+        if d == c or round_[c] & round_[d] or (c in rim and d in rim):
+            return False
+        new = (a, d, c), (d, b, c)
+        was = shape(tris[other[0]])[0]
+        if any(high < 2 * least or not agree(was, now) for now, high in map(shape, new)):
+            return False
+        for m, one in zip((n, other[0]), new):
+            put(m, one)
+        return True
+
+    for _again in range(4):
+        edges = {(min(u, v), max(u, v)) for t in tris.values() for u, v in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0]))
+                 if max(u, v) >= old}
+        close = sorted((math.dist(xyz[u], xyz[v]), u, v) for u, v in edges)
+        done = 0
+        for far, u, v in close:
+            if far > short:
+                break
+            if round_[u] & round_[v]:  # (the edge is still there; the newer end goes)
+                done += drawn(v, u) or (u >= old and drawn(u, v))
+        for n in list(tris):
+            if n in tris and max(tris[n]) >= old and shape(tris[n])[1] < least:
+                done += turned(n)
+        if not done:
+            break
+    return np.array(list(tris.values()), dtype=np.int64)
+
+
+def _least(points):
+    """Lengths under this are lost in the digits of a file."""
+    return 16 * 1.2e-7 * float(np.abs(points).max())
+
+
 def _look_over(points, faces, old, holes, step):
     """Raises Unclean where, with the digits a file keeps, two points are in one place, a triangle is a line, or
     two cross, near the holes."""
     from . import lattice_cut_core as cutting
 
-    least = 16 * 1.2e-7 * float(np.abs(points).max())
+    least = _least(points)
     look = np.arange(old, len(points))
     changed = np.zeros(len(points), dtype=bool)
     changed[old:] = True
@@ -612,7 +713,7 @@ def drained(points, faces, drain, cell, step, off=0.05, look=False, progress=Non
         facts["why"] = {reason: list(why.values()).count(reason) for reason in sorted(set(why.values()))}
         if look or not found or facts["left"] <= len(why):
             break
-    facts["holes"] = len(holes)
+    facts["holes"], facts["holes_at"] = len(holes), [tuple(float(v) for v in hole.mouth) for hole in holes]
     return points, faces, holes, facts
 
 

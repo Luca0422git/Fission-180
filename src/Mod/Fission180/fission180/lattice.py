@@ -259,6 +259,13 @@ def drain_of(obj, container):
                           tuple(back.Rotation.multVec(App.Vector(0, 0, 1))))
 
 
+def _at(container, point):
+    """A point of the component, in the design."""
+    import FreeCAD as App
+
+    return tuple(container.multVec(App.Vector(*point)))
+
+
 def hollow_volume(body):
     """How much the closed hollows of a body hold, and the box round them; (0.0, None): it has none."""
     from . import mesh
@@ -579,6 +586,7 @@ def _compute(obj):
     facts["triangles"], facts["thickness"] = len(faces), thickness
     facts["sizes"], facts["walls"] = core.thick(
         pattern, density, thickness, facts["step"], facts["part"]), pattern.walls
+    facts["holes_at"] = [_at(container, q) for q in facts.get("holes_at", ())]
     facts["drain"] = None if drain is None else (2.0 * drain.radius, drain.faces is not None)
     mesh._cache(obj)["lattice"] = facts
     return result, None, words(facts, refinement == "Draft", obj.Document)

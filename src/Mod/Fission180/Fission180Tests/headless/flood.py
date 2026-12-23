@@ -5,7 +5,8 @@ nothing of the code that made the mesh (used by the lattice's checks).
 Many parallel lines run through the mesh along x; between two hits of a line lies material or nothing. Two empty
 pieces of neighbouring lines that lie side by side belong together. What does not hang together with the outside
 is closed. The lines must stand closer than the thinnest wall, or water runs through between two of them: count a
-mesh whose number of closed spaces is known with the same `pitch` first."""
+mesh whose number of closed spaces is known with the same `pitch` first; and a narrow end of a space can look cut
+off, so tiny ones do not count."""
 
 import numpy as np
 
@@ -57,25 +58,20 @@ def closed_spaces(points, faces, pitch):
     skipped = (np.cumsum(amount) - amount)[line]
     last[place < amount[line] // 2] = at[(skipped + 2 * place)[place < amount[line] // 2]]
     first[place > 0] = at[(skipped + 2 * place - 1)[place > 0]]
-    # side by side: the pieces of a line and of the next one along y, along z
+    # side by side: the pieces of a line and of the next one along y, along z (all lines in one row of numbers, so
+    # that one search finds, for each piece, the first and the last one beside it)
+    wide = 4.0 * far
+    ends, begins = line * wide + last, line * wide + first
     one, two = [], []
-    for y in range(count[1]):
-        for z in range(count[2]):
-            n = z * count[1] + y
-            for m, there in ((n + 1, y + 1 < count[1]), (n + count[1], z + 1 < count[2])):
-                if not there:
-                    continue
-                i, j, end, stop = start[n], start[m], start[n] + pieces[n], start[m] + pieces[m]
-                while i < end and j < stop:
-                    if min(last[i], last[j]) > max(first[i], first[j]):
-                        one.append(i)
-                        two.append(j)
-                    if last[i] < last[j]:
-                        i += 1
-                    else:
-                        j += 1
+    for step, there in ((1, line % count[1] < count[1] - 1), (count[1], line // count[1] < count[2] - 1)):
+        own = np.flatnonzero(there)
+        low = np.searchsorted(ends, begins[own] + step * wide, side="right")
+        high = np.searchsorted(begins, ends[own] + step * wide, side="left")
+        beside = np.maximum(high - low, 0)
+        one.append(np.repeat(own, beside))
+        two.append(np.arange(beside.sum()) - np.repeat(np.cumsum(beside) - beside, beside) + np.repeat(low, beside))
+    one, two = np.concatenate(one), np.concatenate(two)
     of = np.arange(len(line))
-    one, two = np.array(one), np.array(two)
     while True:  # (the lowest number of what hangs together)
         low = np.minimum(of[one], of[two])
         before = of.copy()

@@ -94,7 +94,7 @@ WORDS = {
     "SurfaceMerge": "join, combine faces",
     "MeshTessellate": "make a mesh, stl, triangles",
     "VolumetricLattice": "gyroid, infill, honeycomb, lightweight, lighter, foam, sponge, truss, octet, "
-    "tpms, implicit, fill a body, 3d print",
+    "tpms, implicit, fill a body, 3d print, drain hole, blend",
     "MeshRepair": "fix, heal, close holes",
     "MeshReduce": "simplify, fewer triangles, decimate, smaller file",
     "MeshRemesh": "even triangles",

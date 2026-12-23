@@ -923,7 +923,7 @@ def _check_density(density, thickness):
 def _check_blend(blend):
     blend = float(blend)
     if not 0.0 <= blend < math.inf:
-        raise LatticeError("The blend distance must be 0 or more.")
+        raise LatticeError("The Blend Distance must be 0 or more.")
     return blend
 
 
@@ -1018,7 +1018,8 @@ def fill_hollows(points, faces, pattern, density, refinement="Medium", thickness
         all_points, all_faces, count = [outer], [outer_faces], len(outer)
         empty = loose = spaces = 0
         for result in results:
-            q, g, parts, _pockets, crumbs = without_loose(*result.mesh(), POCKET * cell, LOOSE * share * cell)
+            q, g, parts, _pockets, crumbs = without_loose(
+                *result.mesh(), pocket(pattern, own.blend), LOOSE * share * cell)
             if not len(g):
                 continue
             empty += _volume(q, g)
@@ -1196,7 +1197,7 @@ def _reaching(p, f, pattern, density, skin, refinement, thickness, progress, ski
             continue
         cell = float(np.prod(pattern.size))
         points, faces, pieces, loose, _closed, spaces = without_loose(
-            points, faces, LOOSE * facts["share"] * cell, POCKET * cell, True)
+            points, faces, LOOSE * facts["share"] * cell, pocket(pattern, own.blend), True)
         if not pieces:
             raise LatticeError(NOTHING_LEFT)
         empty = volume - _volume(points, faces)
@@ -1417,9 +1418,15 @@ def _empty_spaces(pattern, density, levels, depth, own, progress):
     else:
         all_ = (some and [np.minimum(deep, s) for s in some] for deep, some in layers())
     for some in all_:
-        for space, f in zip(spaces, some or [nothing] * len(spaces)):
+        if some is None:
+            # (this puts the skin's inner side at the top and the bottom up to a quarter of a step further in than
+            # asked. It stays so without a blend, for the lattices there are; with one the depth itself is taken)
+            some = [nothing] * len(spaces)
+        elif isinstance(some, np.ndarray):
+            some = [some] * len(spaces)
+        for space, f in zip(spaces, some):
             space.layer(f)
-    small = POCKET * pattern.size[0] * pattern.size[1] * pattern.size[2] / grid.step**3
+    small = pocket(pattern, own.blend) / grid.step**3
     results = [without_pockets(*space.result(), small) for space in spaces]
     count = sum(many for _q, _g, many in results)
     results = [(q, g) for q, g, _many in results]
@@ -1437,6 +1444,14 @@ def _empty_spaces(pattern, density, levels, depth, own, progress):
 
 POCKET = 0.02  # an empty space of less than this part of a cell is filled in: closed on all sides, no
 # use to anybody (tips of the cells that the skin cuts off)
+
+
+POCKET_BLENDED = 0.1  # with a blend: it closes the narrow ways into the corners that the skin cuts off the cells
+
+
+def pocket(pattern, blend=0.0):
+    """The size (mm3) from which an empty space counts."""
+    return (POCKET_BLENDED if blend else POCKET) * float(np.prod(pattern.size))
 
 
 def without_pockets(points, faces, small):

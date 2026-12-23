@@ -238,6 +238,12 @@ def lattice(ctx, args):
     drains = lattices.drain_words(made, doc) if made else ""
     if drains:
         text += " %s." % drains
+        spots = made.get("holes_at") or []
+        if spots:
+            text += " %s at %s%s." % (
+                "The hole is" if len(spots) == 1 else "The holes are",
+                ", ".join("(%s)" % ", ".join(_num(v, 3) for v in q) for q in spots[:8]),
+                " and %d more" % (len(spots) - 8) if len(spots) > 8 else "")
     if made.get("spaces") and made.get("left"):
         text += (" Loose powder or resin stays inside a closed space (%s lets it out); for filament printing that is "
                  "no matter." % ("a smaller drain diameter, other faces or open_faces" if step.Drain
