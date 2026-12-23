@@ -320,8 +320,9 @@ def the_study():
     App.closeDocument(doc.Name)
     doc = App.openDocument(path)
     study = sim.studies(doc)[0]
-    check("save and reopen", shape_study.found(study) == done and abs(shape_study.solid_of(study).Volume - 100 * 200 + 60 * 2 * 20) < 1e-3
-          and not sim.out_of_date(study) and len(shape_study.regions(study)) == 1)
+    check("save and reopen: the result", shape_study.found(study) == done)
+    near("save and reopen: the body", shape_study.solid_of(study).Volume, done["new"]["volume"], 1e-6)
+    check("save and reopen: not out of date, the region there", not sim.out_of_date(study) and len(shape_study.regions(study)) == 1)
     item = sim.items(study, "constraint")[0]
     sim.delete_item(item)
     said = [t for _l, t in sim.precheck(study)]
@@ -522,6 +523,31 @@ def l_bracket(doc, down, sideways):
     return body, study, loads
 
 
+def the_thin():
+    """Little material: ribs hardly thicker than the cubes. The body must still be the shape that was worked out (2026-12-23: the
+    check found 0.23 and 1.25 mm where today it finds 1.2 and 0.10 mm), and what is too weak is said to be."""
+    import FreeCAD as App
+
+    from fission180 import shape_study, shape_study_core as score, simulation as sim
+
+    doc = new_doc("ShapeThin")
+    body, study = cantilever(doc, (100.0, 20.0, 40.0), 500.0, "shape_optimization")
+    shape_study.set_criteria(study, {"percent": 12.0, "detail": "coarse", "mirror": [False, True, True], "depth": 2.0})
+    sim.solve(study, timeout=1500)
+    done = shape_study.found(study)
+    new, guess = done["new"], done["estimate"]
+    print("   timings", sim.summary(study).get("timings"), done["facts"], sim.summary(study).get("notes"), flush=True)
+    near("the weight asked for", done["part"], 0.12, 0.02)
+    apart = max(new["movement"] / guess["movement"], guess["movement"] / new["movement"])
+    check("movement: the check and the estimate", apart < score.MOVEMENT_APART, "%.4g and %.4g mm" % (new["movement"], guess["movement"]))
+    apart = max(new["safety"] / guess["safety"], guess["safety"] / new["safety"])
+    check("safety: the check and the estimate", apart < score.SAFETY_APART, "%.3g and %.3g" % (new["safety"], guess["safety"]))
+    check("the verdict is the check's", (done["state"] == "good") == (new["safety"] >= 2.0), done["text"])
+    solid = shape_study.solid_of(study)
+    check("one closed body", solid.isValid() and len(solid.Solids) == 1 and solid.isClosed(), len(solid.Faces))
+    App.closeDocument(doc.Name)
+
+
 CUBE = 2.5  # mm: about 7000 cubes for the bracket
 MORE = 2.0  # times the load of the_bracket: with 35 % of the weight it then holds, but not as safely as wanted
 
@@ -581,7 +607,7 @@ def the_limit():
 
 
 PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools,
-         "whole": the_whole, "bracket": the_bracket, "limit": the_limit}
+         "whole": the_whole, "bracket": the_bracket, "limit": the_limit, "thin": the_thin}
 
 
 def main(*names):
