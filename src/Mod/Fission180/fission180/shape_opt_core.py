@@ -34,7 +34,12 @@ try:
 except ImportError:
     scipy = None
 
-FEWEST = 3.0  # cells across the thinnest rib
+FEWEST = 2.0  # cells across the thinnest rib that a grid can show at all
+USUAL = 3.0  # and when nobody said how thin
+
+
+class TooLittle(VoxelError):
+    """The material that may stay is not enough for ribs that thick."""
 
 
 class Tuning:
@@ -45,14 +50,23 @@ class Tuning:
         self.empty = fem.EMPTY
         self.brick = "bending"  # or "plain"
         self.radius = None  # cells; None = from the thinnest rib
+        # the same in the first stages (half full is worth more: fewer dead ends). The first one ends near the best spread
+        # of the material, whatever the ribs do later: a good part ends at 0.4 to 1 times that goal
+        self.powers = (1.5, 2.0, 2.5)
+        self.weak = 1.8  # a part so many times softer than that is poor: ribs this thick are too few for the job
+        self.poor = 0.25  # the same where that point is not known: Result.efficiency under this
+        self.hopeless = 20.0  # and so many times while the step is still soft: not worth going on. 0 = go on always
+        self.thin = (1.0,)  # and what part of `erode` is taken off in them
+        self.edge = 0.9  # how much of the emptiness beyond the edge of the part counts in the blur (see Blur)
         self.erode = 0.2  # the judged part is cut at 0.5 + this; 0 = the part itself
         self.sharp = (1.0, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0)  # steepness, one stage after the other; 0 = no step at all
-        self.stage = 10  # rounds in each stage at most (Options.rounds shares them out evenly)
-        self.settled = 0.002  # a stage ends when the goal changed less than this part of itself twice in a row
+        self.slack = 0.3  # the cut may be this much under 0.5 in the first stage (less and less, 0 in the last one)
+        self.stage = 6  # rounds in each stage at most (Options.rounds shares them out evenly)
+        self.settled = 0.002  # a stage ends when the goal changed less than this part of itself twice in a row; 0 = never
         self.move = 0.2  # the most a number changes in one round
-        self.tolerance = 1e-3  # of the forces left over in each round (the last look is finer)
+        self.tolerance = 3e-3  # of the forces left over in each round (the last look is finer)
         self.big = 20000  # more cells than this start on a grid of cubes twice as big
-        self.refine = (4.0, 8.0, 16.0, 32.0)  # and then go on with this steepness
+        self.refine = (8.0, 32.0)  # and then go on with this steepness
         self.join = True  # kept areas nothing is attached to get a rib
         self.start = None  # cells to start from
         for name, value in changes.items():
@@ -63,9 +77,13 @@ class Tuning:
 
 # ------------------------------------------------------------------ from numbers to a part, and back
 class Blur:
-    """Every cell the mean of its neighbours among `cells`, the near ones more: weight radius - distance."""
+    """Every cell the mean of its neighbours among `cells`, the near ones more: weight radius - distance.
 
-    def __init__(self, cells, radius):
+    edge 0: what lies beyond the part's edge is left out of the mean (the published codes). Then a sheet lying at the edge
+    counts as if it went on outside and may be half as thick as asked for. edge 0.9: beyond the edge is empty, up to nine
+    tenths of the largest mean near by: a full wall still stands (0.8), a sheet one cube thin does not (0.5)."""
+
+    def __init__(self, cells, radius, edge=0.0):
         self.cells = cells
         self.radius = max(float(radius), 1.0)
         self.reach = int(math.ceil(self.radius)) - 1
@@ -76,7 +94,10 @@ class Blur:
         full = np.zeros(self.size)
         np.add.at(full, tuple(np.meshgrid(line, line, line, indexing="ij")), kernel)  # negative places wrap around
         self.wave = scipy.fft.rfftn(full, workers=fem.THREADS).real
-        self.weight = np.where(cells, np.maximum(self._spread(cells.astype(float)), 1e-9), 1.0)
+        weight = np.where(cells, np.maximum(self._spread(cells.astype(float)), 1e-9), 0.0)
+        if edge and self.reach:
+            weight = np.maximum(weight, edge * scipy.ndimage.maximum_filter(weight, 2 * self.reach + 1, mode="constant"))
+        self.weight = np.where(cells, weight, 1.0)
 
     def _spread(self, v):
         if not self.reach:
@@ -329,6 +350,7 @@ class Loads:
         p = self.problem
         power = tuning.power
         solid = p.solid
+        density = np.maximum(density, 0.0)  # (a rounding under 0 has no root)
         stiff = np.where(solid, p.e * (tuning.empty + (1 - tuning.empty) * density**power), 0.0)
         for solver in self.solvers:
             solver.stiffness(stiff)
@@ -342,7 +364,7 @@ class Loads:
             energy = solver.bricks.energy(u) * p.grid.step
             worth = -p.e * (1 - tuning.empty) * power * density ** (power - 1) * energy
             # force times movement, less what the given movements take: 2 f.u - u'Ku
-            value = 2 * float(np.vdot(f, u)) - float((stiff * energy).sum()) - self._sprung(solver, u)
+            value = 2 * fem.dot(f, u) - float((stiff * energy).sum()) - self._sprung(solver, u)
             if self.pulls[n] is not None:
                 worth += 2 * self._weigh(u, self.pulls[n])
             each.append(value)
@@ -381,8 +403,12 @@ def _radius(options, grid, tuning):
     Appl. Mech. Eng. 253, 15)."""
     if tuning.radius:
         return tuning.radius
-    thin = max((options.thinnest or 0) / grid.step, FEWEST)
-    return max(thin / (2 * math.sqrt(tuning.erode or 0.2)), 1.5)
+    return max(_across(options, grid) / (2 * math.sqrt(tuning.erode or 0.2)), 1.5)
+
+
+def _across(options, grid):
+    """Cells across the thinnest rib."""
+    return max(options.thinnest / grid.step, FEWEST) if options.thinnest else USUAL
 
 
 def better(x, slope, cost, target, now, move, free):
@@ -398,7 +424,7 @@ def better(x, slope, cost, target, now, move, free):
     for _ in range(80):
         middle = math.sqrt(low * high)
         new = np.clip(base * (worth / middle), under, over)
-        if now + float(price @ (new - start)) > target:
+        if now + fem.dot(price, new - start) > target:
             low = middle
         else:
             high = middle
@@ -435,7 +461,7 @@ def _pieces(density, level=0.5):
     return scipy.ndimage.label(density >= level)
 
 
-def _main(problem, density):
+def _carrying(problem, density):
     """(bool cells: the pieces that carry something: they touch a load and a constraint; one bool: every load hangs
     together with a constraint)."""
     labels, count = _pieces(density)
@@ -462,12 +488,52 @@ def _main(problem, density):
     return carry[labels], joined
 
 
+def thick(full, cells=2):
+    """The cells of `full` (bool) that lie in some full block of `cells` cubes each way."""
+    room = tuple(n - cells + 1 for n in full.shape)
+    out = np.zeros(full.shape, bool)
+    if min(room) < 1:
+        return out
+    whole = np.ones(room, bool)
+    windows = [tuple(slice(a, a + m) for a, m in zip(at, room)) for at in np.ndindex(cells, cells, cells)]
+    for window in windows:
+        whole &= full[window]
+    for window in windows:
+        out[window] |= whole
+    return out
+
+
+def thinner(density, cells):
+    """0..1: how much of the material (cells at least half full) is thinner than `cells` cubes. Measured with an opening:
+    whatever no ball of that size, wholly inside the part, reaches (for 2 cubes a block of 2 x 2 x 2). A slanted rib made
+    of cubes is a little thinner between its steps: a third of a cube is let through."""
+    full = density >= 0.5
+    count = int(full.sum())
+    if not count:
+        return 0.0
+    if cells < 2.5:
+        good = thick(full)
+    else:
+        # on half cubes, where a rib of an even number of cubes has cells in its middle too
+        half = np.pad(full, 1)
+        for axis in range(3):
+            half = np.repeat(half, 2, axis=axis)
+        size = cells - 0.7
+        core = scipy.ndimage.distance_transform_edt(half) >= size
+        if not core.any():
+            return 1.0
+        near = half & (scipy.ndimage.distance_transform_edt(~core) < size)
+        shape = tuple(n + 2 for n in full.shape)
+        good = near.reshape(shape[0], 2, shape[1], 2, shape[2], 2).any(axis=(1, 3, 5))[1:-1, 1:-1, 1:-1]
+    return float((full & ~good).sum()) / count
+
+
 def _ribs(problem, blurred, density, width):
     """Cells that join every kept area (and every carrying piece) with the biggest piece: the way of the most
     material through design cells, `width` cells thick. bool cells, and how many areas it joined."""
     labels, count = _pieces(np.where(problem.keep, 1.0, density))
     ribs = np.zeros(density.shape, bool)
-    main, _joined = _main(problem, density)
+    main, _joined = _carrying(problem, density)
     wanted = np.unique(labels[(problem.keep | main) & (labels > 0)])
     if len(wanted) < 2:
         return ribs, 0
@@ -531,10 +597,115 @@ def optimize(problem, options=None, progress=None, tuning=None):
     if options.goal not in (STIFF, LIGHT):
         raise VoxelError(f"The goal is {STIFF} or {LIGHT}.")
     if options.goal == LIGHT:
-        raise VoxelError("The lightest part is not worked out yet.")
+        if not problem.yield_:
+            raise VoxelError("The lightest part needs a material with a yield strength.")
+        if not options.safety > 0:
+            raise VoxelError("The safety factor has to be more than 0.")
+        return _lightest(problem, options, tuning, progress)
     _target(problem, options)
     loads = Loads(problem, fem.Brick(problem.nu, tuning.brick))
     return _stiffest(problem, options, tuning, loads, progress)
+
+
+def _strain(problem, options, result):
+    """How near the limits a part is: 1 = just there, more = too weak or too soft."""
+    ratio = options.safety * result.highest / problem.yield_
+    if options.movement:
+        ratio = max(ratio, result.movement / options.movement)
+    return ratio
+
+
+def _lightest(problem, options, tuning, progress):
+    """The least material that keeps the safety factor and the movement asked for, as far as cubes can tell: the
+    stiffest part is worked out for one share after the other. The stiffest part of a given weight is a near relation of
+    the strongest one (every bit works about as hard), so its highest stress falls about as its share grows."""
+    whole = float(problem.solid.sum())
+    loads = Loads(problem, fem.Brick(problem.nu, tuning.brick))
+    whole_part = np.where(problem.solid, 1.0, 0.0)
+    value, _slope, _each, moves = loads.solve(whole_part, tuning, 1e-5)
+    stress = fem.von_mises(problem, whole_part, moves, loads.brick)
+    full = Result(
+        whole_part.astype(np.float32), [], value, 1.0, stress, full=value, mass=problem.mass,
+        highest=fem.highest(stress, whole_part), movement=loads.furthest(moves),
+    )
+    ratio = _strain(problem, options, full)
+    if ratio > 1:
+        if options.safety * full.highest / problem.yield_ > 1:
+            raise VoxelError(
+                f"Even the whole part only reaches a safety factor of about {problem.yield_ / full.highest:.2g}, not "
+                f"{options.safety:.3g}: use a stronger material, a smaller load or more room."
+            )
+        raise VoxelError(
+            f"Even the whole part moves about {full.movement:.3g} mm, more than the {options.movement:.3g} mm allowed: "
+            "use a stiffer material, a smaller load or more room."
+        )
+    least = max(1.05 * float(problem.keep.sum()) / whole, 0.02)
+    known = [(1.0, ratio)]  # (share, how near the limit)
+    share = min(max(ratio**0.8, least, 0.05), 0.9)
+    best, history = full, []
+    turns = 7
+    start = tuning.start
+    fine = bool(options.thinnest or tuning.radius)
+    for turn in range(turns):
+        ask = copy.copy(options)
+        if fine and not (options.thinnest or tuning.radius):
+            ask.thinnest = FEWEST * problem.grid.step
+        ask.mass, ask.part = None, share
+        inside = copy.copy(tuning)
+        if start is not None:
+            inside.start, inside.sharp, inside.stage = start, tuning.refine[1:], max(tuning.stage * 2 // 3, 3)
+
+        def tell(fraction, words, density, turn=turn, share=share):
+            done = 0.0 if not turn else 0.4 + 0.6 * (turn - 1) / (turns - 1)
+            size = 0.4 if not turn else 0.6 / (turns - 1)
+            return progress is None or progress(
+                done + size * fraction, f"Try {turn + 1}, {share * 100:.1f} % of the material: {words}", density
+            )
+
+        try:
+            run = _rounds(problem, ask, inside, loads, tell)
+            result = _finish(problem, ask, inside, loads, run)
+            if not fine and (result.thin > 0.2 or _softness(result, run.least, tuning) > 1):
+                fine, start = True, None  # thinner ribs, the same share again
+                continue
+            ratio = _strain(problem, options, result)
+            start = np.where(run.chain.keep, 1.0, run.x)
+            history += result.history
+            known.append((result.part, ratio))
+            if ratio <= 1 and result.part < best.part:
+                best = result
+                best.notes = [n for n in result.notes if "asked for" not in n]
+        except VoxelError:  # too little to join anything
+            if not fine:
+                fine, start = True, None
+                continue
+            result, ratio, start = None, math.inf, None
+            known.append((share, ratio))
+        if 0.95 <= ratio <= 1 or (ratio <= 1 and share <= least * 1.001):
+            break
+        good = min(s for s, r in known if r <= 1)
+        bad = max((s for s, r in known if r > 1 and s < good), default=0.0)
+        if good - bad < 0.01 * good:
+            break
+        if math.isfinite(ratio):
+            # the slope in logarithms between the two nearest tries; -1 with only one
+            near = sorted((abs(math.log(max(r, 1e-6))), s, r) for s, r in known if math.isfinite(r))[:2]
+            power = -1.0
+            if len(near) == 2 and abs(math.log(near[0][1] / near[1][1])) > 0.01:
+                power = math.log(near[0][2] / near[1][2]) / math.log(near[0][1] / near[1][1])
+            power = min(max(power, -3.0), -0.6)
+            share = near[0][1] * (0.975 / near[0][2]) ** (1 / power)
+        else:
+            share = (good + bad) / 2
+        if not bad < share < good:
+            share = math.sqrt(good * max(bad, least / 2))
+        share = min(max(share, least), 1.0)
+    best.history = [(n + 1, *h[1:]) for n, h in enumerate(history)]
+    best.met = True
+    best.notes.append(
+        "The least material is an estimate on cubes: the stress and the movement have to be checked with a study."
+    )
+    return best
 
 
 def _tell(progress, fraction, words, density):
@@ -581,7 +752,7 @@ def _start(problem, options, tuning, progress):
     """(numbers from a run on bigger cubes, or None; its history)."""
     grid = problem.grid
     if tuning.start is not None or problem.solid.sum() <= tuning.big or min(grid.shape) < 4:
-        return tuning.start, []
+        return tuning.start, [], 0.0
     small = _halved(problem)
     more = copy.copy(tuning)
     more.radius = max(_radius(options, grid, tuning) / 2, 1.2)
@@ -595,18 +766,102 @@ def _start(problem, options, tuning, progress):
     try:
         loads = Loads(small, fem.Brick(problem.nu, tuning.brick))
         out = _rounds(small, ask, more, loads, lambda f, w, d: progress is None or progress(0.4 * f, w, d))
+    except TooLittle:
+        raise
     except VoxelError:
-        return None, []
+        return None, [], 0.0
     x = np.where(out.chain.keep, 1.0, out.x)
     for axis in range(3):
         x = np.repeat(x, 2, axis=axis)
     x = scipy.ndimage.uniform_filter(x, 3, mode="nearest")
-    return x[tuple(slice(0, n) for n in grid.shape)], out.history
+    return x[tuple(slice(0, n) for n in grid.shape)], out.history, out.least
 
 
 def _stiffest(problem, options, tuning, loads, progress):
-    out = _rounds(problem, options, tuning, loads, progress)
-    return _finish(problem, options, tuning, loads, out)
+    """One run; when it ends in a poor shape (ribs far too thin, or far softer than so much material can be) once more with
+    ribs as thin as the cubes can show (if nobody said how thin), then once more slowly. The best of them."""
+    step = problem.grid.step
+    asked = options.thinnest or tuning.radius
+    best, bad, failed, finer = None, 0.0, None, False
+    at = 0.0  # (the bar of progress goes on where it stood)
+
+    def tell(fraction, words, density):
+        nonlocal at
+        at = max(at, fraction if best is None and failed is None else 0.97)
+        return progress is None or progress(at, words, density)
+
+    def run(ask, more):
+        nonlocal best, bad, failed
+        try:
+            out = _rounds(problem, ask, more, loads, tell)
+            result = _finish(problem, ask, more, loads, out)
+        except TooLittle as error:
+            failed = failed or error
+            return None
+        soft = _softness(result, out.least, tuning)
+        if best is None or result.compliance < best.compliance:
+            best, bad = result, soft
+        return result
+
+    first = copy.copy(tuning)
+    first.hopeless = 0.0 if asked else tuning.hopeless
+    result = run(options, first)
+    more = copy.copy(tuning)
+    more.hopeless = 0.0
+    ask = options
+    if not asked and (result is None or bad > 1 or result.thin > 0.2):
+        ask = copy.copy(options)
+        ask.thinnest = FEWEST * step
+        if result is not None and result.thin > 0.2:
+            best = None  # (stiffer perhaps, but not what was promised)
+        second = run(ask, more)
+        finer = best is second and second is not None
+    if best is None or bad > 1:
+        more.stage, more.move, more.big = tuning.stage * 5 // 3, tuning.move / 2, 10**9
+        slow = run(ask, more)
+        finer = finer or (ask is not options and best is slow and slow is not None)
+    if best is None:
+        if options.thinnest and options.thinnest > 2.5 * step:
+            share = _target(problem, options) / problem.solid.sum()
+            raise TooLittle(
+                f"Ribs {options.thinnest:.3g} mm thick cannot join the loads with the constraints when only {share * 100:.3g} % "
+                f"stays: {_advice(problem, options)}"
+            ) from failed
+        raise failed
+    if finer:
+        best.notes.append(
+            f"So little material only makes ribs about two cubes ({FEWEST * step:.2g} mm) thick. Cubes of {step * 2 / 3:.2g} mm "
+            "show them better."
+        )
+    if bad > 1:
+        best.met = False
+        advice = (
+            _advice(problem, options)
+            if options.thinnest and options.thinnest > 2.5 * step
+            else "let more material stay, or use smaller cubes."
+        )
+        best.notes.append(
+            f"This shape is poor: {best.part * 100:.3g} % of the material carries only {best.full / best.compliance * 100:.2g} % of "
+            f"the load that the whole part does at the same movement. To do better, {advice}"
+        )
+    return best
+
+
+def _softness(result, least, tuning):
+    """How bad a shape is; over 1 is poor. It is held against the first, soft stage (Tuning.powers), and where that is not known against the usual stiffness for its weight."""
+    if not tuning.weak or not result.compliance > 0:
+        return 0.0
+    if least > 0:
+        return result.compliance / least / tuning.weak
+    return tuning.poor / result.efficiency if result.efficiency else 0.0
+
+
+def _advice(problem, options):
+    share = _target(problem, options) / problem.solid.sum()
+    return (
+        f"allow ribs of about {max(options.thinnest * 0.65, 2 * problem.grid.step):.2g} mm, or let about "
+        f"{min(share * 160, 100):.0f} % stay."
+    )
 
 
 class _Run:
@@ -622,12 +877,12 @@ def _rounds(problem, options, tuning, loads, progress):
     kept = float(keep.sum())
     radius = _radius(options, grid, tuning)
     mirrors = Mirrors(grid, design, options.mirror, options.planes)
-    chain = Chain(design, keep, mirrors, Blur(problem.solid, radius), _made(options, problem))
+    chain = Chain(design, keep, mirrors, Blur(problem.solid, radius, tuning.edge), _made(options, problem))
     notes = []
 
     full = loads.solve(np.where(problem.solid, 1.0, 0.0), tuning)[0]
     even = float(np.clip((target - kept) / max(design.sum(), 1), 0.0, 1.0))
-    begin, history = _start(problem, options, tuning, progress)
+    begin, history, least = _start(problem, options, tuning, progress)
     before = 0.4 if history else 0.0
     if begin is not None:
         x = np.where(design, np.clip(begin, 0, 1), 0.0)
@@ -655,19 +910,38 @@ def _rounds(problem, options, tuning, loads, progress):
         if tuning.join and now and stage and stage == max(len(stages) - 2, 1):
             _join(problem, chain, x, sharp, radius, notes)
         sharp = now
+        step_back = None
+        move = tuning.move
+        early = stage if begin is None else len(tuning.powers) + len(tuning.thin)
+        inside = copy.copy(tuning)
+        inside.power = tuning.powers[early] if early < len(tuning.powers) else tuning.power
+        thinner = tuning.erode * (tuning.thin[early] if early < len(tuning.thin) else 1.0)
         for turn in range(each):
             if len(history) >= most:
                 break
             blurred = chain.blurred(x)
-            part = chain.part(blurred, 0.5, sharp)
-            judged = chain.part(blurred, 0.5 + tuning.erode, sharp) if tuning.erode and sharp else part
-            value, slope, _each, _moves = loads.solve(judged.density, tuning)
+            # a cut at 0.5 kills every bar that is not yet full, and it does not come back: so at first the cut is where
+            # the share comes out right
+            slack = tuning.slack * (1 - stage / max(len(stages) - 1, 1))
+            at = _cut(chain, blurred, sharp, target, 0.5 - slack, 0.5) if sharp and slack else 0.5
+            part = chain.part(blurred, at, sharp)
+            judged = chain.part(blurred, at + thinner, sharp) if thinner and sharp else part
+            value, slope, _each, _moves = loads.solve(judged.density, inside)
             share = float(part.density.sum())
-            slope = chain.back(judged.back(slope))
-            cost = chain.back(part.back(np.ones_like(x)))
-            scale = scale or abs(value) or 1.0
-            new = better(x, slope / scale, cost, target, share, tuning.move, chain.design)
-            new = chain.even(np.where(chain.design, new, 0.0))
+            merit = value * max(share / target, 1.0) ** 2 if value > 0 else value
+            if turn and step_back is not None and merit > step_back[0] + 0.05 * abs(step_back[0]) and move > 0.03:
+                # worse than before: half the step from there
+                move /= 2
+                _merit, last, slope, cost, share_then = step_back
+                new = chain.even(np.where(chain.design, better(last, slope, cost, target, share_then, move, chain.design), 0))
+            else:
+                slope = chain.back(judged.back(slope))
+                scale = scale or abs(value) or 1.0
+                slope /= scale
+                cost = chain.back(part.back(np.ones_like(x)))
+                step_back = merit, x, slope, cost, share
+                new = chain.even(np.where(chain.design, better(x, slope, cost, target, share, move, chain.design), 0))
+                move = min(move * 1.2, tuning.move)
             change = float(np.abs(new - x).max())
             still = turn and abs(value - history[-1][1]) < tuning.settled * abs(value) and abs(share - target) < 0.01 * target
             calm = calm + 1 if still else 0
@@ -678,12 +952,31 @@ def _rounds(problem, options, tuning, loads, progress):
                 f"Round {len(history)}: {share / whole * 100:.1f} % of the material",
                 part.density.astype(np.float32),
             )
-            if calm >= 2 or change < 1e-3:
+            if tuning.settled and (calm >= 2 or change < 1e-3):
                 calm = 0
                 break
+        if begin is None and stage == 0 and inside.power < 2 and len(stages) > 4:
+            least = history[-1][1]
+        elif tuning.hopeless and least > 0 and stage == 3 and history[-1][1] > tuning.hopeless * least:
+            raise TooLittle("Ribs this thick cannot carry the load with so little material.")
     out.chain, out.x, out.sharp, out.radius, out.target = chain, x, sharp, radius, target
-    out.full, out.history, out.notes = full, history, notes
+    out.full, out.history, out.notes, out.least = full, history, notes, least
     return out
+
+
+def _cut(chain, blurred, sharp, target, low, high, turns=8):
+    """The cut between low and high at which the share is right, or the nearest end."""
+    if chain.part(blurred, high, sharp).density.sum() >= target:
+        return high
+    if chain.part(blurred, low, sharp).density.sum() <= target:
+        return low
+    for _ in range(turns):
+        at = (low + high) / 2
+        if chain.part(blurred, at, sharp).density.sum() > target:
+            low = at
+        else:
+            high = at
+    return (low + high) / 2
 
 
 def _join(problem, chain, x, sharp, radius, notes):
@@ -707,20 +1000,13 @@ def _finish(problem, options, tuning, loads, out):
     chain, x, sharp, radius, target, notes = out.chain, out.x, out.sharp, out.radius, out.target, out.notes
     whole = float(problem.solid.sum())
     blurred = chain.blurred(x)
-    low, high = 0.02, 0.98
-    for _ in range(30 if sharp else 0):
-        at = (low + high) / 2
-        if chain.part(blurred, at, sharp).density.sum() > target:
-            low = at
-        else:
-            high = at
-    density = chain.part(blurred, (low + high) / 2, sharp).density
+    density = chain.part(blurred, _cut(chain, blurred, sharp, target, 0.02, 0.98, 30) if sharp else 0.5, sharp).density
     met = True
     if sharp:
         density = np.where(density < 1e-3, 0.0, np.where(density > 0.999, 1.0, density))
-        main, joined = _main(problem, density)
+        main, joined = _carrying(problem, density)
         if not joined:
-            raise VoxelError(
+            raise TooLittle(
                 "This little material cannot join the loads with the constraints: let more stay, or allow "
                 "thinner ribs."
             )
@@ -729,7 +1015,7 @@ def _finish(problem, options, tuning, loads, out):
             if orphans:
                 ribs = chain.mirrors.even(ribs.astype(float)) > 0
                 density = np.where(ribs, 1.0, density)
-                main, joined = _main(problem, density)
+                main, joined = _carrying(problem, density)
         labels, _count = _pieces(density)
         home = np.unique(labels[main])
         loose = (labels > 0) & ~np.isin(labels, home)
@@ -751,9 +1037,19 @@ def _finish(problem, options, tuning, loads, out):
         notes.append(
             f"{share / whole * 100:.3g} % of the material stayed, not the {target / whole * 100:.3g} % asked for."
         )
+    across = _across(options, problem.grid)
+    free = np.where(problem.keep, 0.0, density)  # (a kept plate may be as thin as it likes)
+    thin = thinner(free, across) if sharp and not tuning.radius and thick(problem.solid).any() else 0.0
+    if thin > 0.05:
+        met = met and thin < 0.2
+        size = problem.grid.step
+        notes.append(
+            f"{thin * 100:.0f} % of the shape is thinner than {across * size:.3g} mm: let more material stay, or use cubes "
+            f"smaller than {size:.3g} mm."
+        )
     return Result(
         density.astype(np.float32), out.history, value, share / whole, stress, full=out.full,
         mass=share * problem.grid.cell_volume * problem.density, highest=highest,
         safety=problem.yield_ / highest if problem.yield_ and highest > 0 else None,
-        movement=loads.furthest(moves), met=met, notes=notes,
+        movement=loads.furthest(moves), met=met, notes=notes, thin=thin,
     )
