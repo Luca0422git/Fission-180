@@ -317,6 +317,52 @@ def grown(start, first, ratio, end):
 
 
 @bench
+def plate_blown(rows, fine):
+    """Air along a thin flat plate."""
+    air = ag.air_at(25.0)
+    for re in (3000, 30000):
+        speed = re * air.viscosity / air.density / 0.05
+        layer = 250.0 / math.sqrt(re)
+        n = 14 if not fine else 28
+        y = grown(0.0, layer / n, 1.12, max(12 * layer, 60.0))
+        x = np.concatenate([grown(40.0, 0.5, 1.25, 0.0), 40 + np.cumsum(0.5 * 1.07 ** np.arange(40))])
+        x = np.concatenate([x[x < 89.5], [90.0, 100.0]])
+        case = ag.Case((0, 0, 0), (100, y[-1], 10), ambient=25.0, gravity=(0, 0, 0), air=air)
+        case.sides = {"x+": ag.Side("open"), "y+": ag.Side("open"), "y-": ag.Side("slip"), "z-": ag.Side("slip"), "z+": ag.Side("slip")}
+        case.solids = [ag.Solid("Plate", boxes=[((40, 0, 0), (90, y[1], 10))], held=35.0)]
+        case.fans = [ag.Fan("Fan", (0, 0, 0), (0, y[-1], 10), flow=speed * y[-1] * 10e-6)]
+        r = ah.solve(case, options((x, y, [0, 10]), tolerance=1e-4))
+        ours = r.solid_result("Plate").to_air / (10 * 0.05 * 0.01) * 0.05 / air.conductivity
+        pr = air.viscosity * air.heat / air.conductivity
+        rows.add(f"Air along a plate, Re {re}: Nusselt number", ours, 0.664 * math.sqrt(re) * pr ** (1 / 3), 0.03,
+                 "Pohlhausen's boundary layer, 0.664 Re^1/2 Pr^1/3", "formula", r.converged)
+
+
+@bench
+def step_back(rows, fine):
+    """Air over a step down, twice the height behind it: where the eddies begin and end (in channel heights)."""
+    high, up, n = 100.0, 800.0, 40 if fine else 20
+    y = np.linspace(0, high, n + 1)
+    x = np.concatenate([grown(up, 1.5 * high / n, 1.2, 0.0), up + np.linspace(0, 1500, 5 * n + 1)[1:], grown(up + 1500, 30.0, 1.2, up + 3000)[1:]])
+    case = ag.Case((0, 0, 0), (x[-1], high, 10), gravity=(0, 0, 0), air=ag.Air(1.0, 0.1 / 800, 1.0, 1.0, 1.0))
+    case.sides = {"x+": ag.Side("open"), "z-": ag.Side("slip"), "z+": ag.Side("slip")}
+    case.solids = [ag.Solid("Step", boxes=[((0, 0, 0), (up, high / 2, 10))])]
+    case.fans = [ag.Fan("Fan", (0, high / 2, 0), (0, high, 10), flow=1e-3)]
+    r = ah.solve(case, options((x, y, [0, 10]), tolerance=1e-4))
+    middle = 0.5 * (x[1:] + x[:-1])
+
+    def turns(u):
+        k = [i for i in range(len(u) - 1) if middle[i] > up + 5 and u[i] * u[i + 1] < 0]
+        return [(middle[i] + (middle[i + 1] - middle[i]) * u[i] / (u[i] - u[i + 1]) - up) / high for i in k] + [math.nan] * 3
+
+    low, top = turns(r.velocity[:, 0, 0, 0]), turns(r.velocity[:, -1, 0, 0])
+    source = "Gartling, Int. J. Numer. Methods Fluids 11 (1990) 953 (in arXiv 2511.18820, table 3)"
+    for what, ours, theirs in (("eddy behind the step ends", max(low[:3], key=lambda v: -1 if math.isnan(v) else v), 6.10),
+                               ("eddy at the top begins", top[0], 4.85), ("eddy at the top ends", top[1], 10.48)):
+        rows.add(f"Step, Re 800: {what}", ours, theirs, 0.05 if fine else 0.15, source, "copied", r.converged)
+
+
+@bench
 def block_in_channel(rows, fine):
     """A heated aluminium bar across the floor of a channel with a fan's air over it, as measured."""
     long, bar, high, wide = 28.6, 25.4, 1.57 * 28.6, 305.0
@@ -366,6 +412,30 @@ def heat_sink_blown(rows, fine):
         if fins == 7:
             rows.add("The same with 7 fins: K/W against the measurement", (base - 21.5) / 25.0, 1.04 * 1.08, 0.25,
                      "measured: 8 % above the finer calculation, arXiv 2612.24937 (with 2 mm of plate and paste more; +-5 to 7 %)", "original", r.converged)
+
+
+@bench
+def closed_cabinet(rows, fine):
+    """A closed sheet aluminium cabinet with eight warm boards in a room, as measured. Assumed, as
+    the paper does not say it: the boards radiate with 0.9 and stand 180 mm high, the inside of the sheet radiates like
+    its outside."""
+    if not fine:
+        return  # too long for the quick form
+    source = "measured: Wankhede and others, THERMINIC 2007 (arXiv 0801.1043), figure 15a, read off the chart (+-1 K)"
+    for name, outside, rise in (("bare", 0.09, 81.0), ("black", 0.88, 59.0)):
+        wall = [((0, 0, 0), (304, 300, 1)), ((0, 0, 399), (304, 300, 400)), ((0, 0, 0), (1, 300, 400)),
+                ((303, 0, 0), (304, 300, 400)), ((0, 0, 0), (304, 1, 400)), ((0, 299, 0), (304, 300, 400))]
+        lo, hi = ag.open_air((0, 0, 0), (304, 300, 400))
+        case = ag.Case(lo, hi, ambient=25.0)
+        case.sides = {k: ag.Side("open") for k in ag.SIDES}
+        case.solids = [ag.Solid("Cabinet", boxes=wall, conductivity=200.0, emissivity=outside)]
+        for i in range(8):
+            at = 35.0 + i * 33.0
+            case.solids.append(ag.Solid(f"Board {i + 1}", boxes=[((at, 30, 110), (at + 3, 270, 290))], conductivity=(0.3, 20, 20),
+                                        power=12.5, emissivity=0.9))
+        r = ah.solve(case, ag.Options(cells=300000))
+        rows.add(f"Closed cabinet, 100 W, {name}: warmest middle board above the room (K)",
+                 r.solid_result("Board 4").mean - 25.0, rise, 0.25, source, "original", r.converged)
 
 
 @bench
