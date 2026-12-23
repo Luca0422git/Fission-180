@@ -418,3 +418,12 @@ def test_a_damaged_embedded_file_is_kept():
     text = '(kicad_sch (version 20250114) (uuid "t") (paper "A4") (lib_symbols) (embedded_files (file (data (x) |aa| |bb| |cc|))))'
     made = sch.write(sch.read({"t": text}, "t"))["t"]
     assert "|aa|" in made and "|cc|" in made
+
+
+def test_a_tables_cells_can_be_drawn():
+    cell = '(table_cell "%s" (at %d 2 0) (size 5 3) (margins 1 1 1 1) (span %s) (effects (font (size 1.27 1.27))) (uuid "%s"))'
+    text = '(kicad_sch (version 20250114) (uuid "t") (paper "A4") (lib_symbols) (table (column_count 2) (cells %s %s (table_cell))))' % (
+        cell % ("a", 1, "2 1", "u1"), cell % ("b", 6, "0 0", "u2"))  # fmt: skip
+    sheet = sch.read({"t": text}, "t").top
+    (found,) = pieces.table_cells(sheet.graphics[0])
+    assert (found.kind, found.text, found.points, found.margins) == ("textbox", "a", [(MM, 2 * MM), (6 * MM, 5 * MM)], [MM] * 4)
