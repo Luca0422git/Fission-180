@@ -948,7 +948,6 @@ def _tree(cavity, times, gates):
     fixed[list(starts)] = True
     if not fixed[root].all():
         near = sparse.csr_matrix((np.ones(len(a)), (a, b)), shape=(n, n))
-        joined = sparse.csr_matrix((np.ones(n), (np.arange(n), root)), shape=(n, n))
         known = fixed[root]
         while not known.all():
             edge = np.flatnonzero(known[a] & ~known[b])
@@ -966,7 +965,6 @@ def _tree(cavity, times, gates):
                 before[b[k]] = a[k]
             root = _root(before)
             known = fixed[root]
-        del joined
     for row, k in starts.items():
         own[root == row] = k
     return before, own
