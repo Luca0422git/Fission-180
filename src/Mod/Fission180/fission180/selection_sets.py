@@ -118,7 +118,7 @@ def _signature(obj, element):
     if shape is None:
         return None
     try:
-        return joints.element_signature(shape, element)
+        return joints.made_signature(obj, shape, element)
     except Exception:
         return None
 
@@ -198,10 +198,20 @@ def _found_again(obj, name, sig):
     try:
         found = joints.find_element(shape, sig)
         if not found:
-            found = joints.find_alike(shape, sig)
+            found = joints.find_alike(shape, sig, obj)
         return found or ""
     except Exception:
         return ""
+
+
+def _says_gone(obj):
+    """True when the set says that something it held is gone."""
+    from . import timeline_ops
+
+    try:
+        return timeline_ops.problem(obj)[0] != ""
+    except Exception:
+        return False
 
 
 def members(obj):
@@ -216,6 +226,9 @@ def members(obj):
         signatures = json.loads(getattr(obj, SIGNATURES, "") or "{}")
     except Exception:
         signatures = {}
+    from . import picks
+
+    watched = bool(getattr(obj, picks.PICKS, "")) and _says_gone(obj)
     stored = list(getattr(obj, ELEMENTS, []) or [])
     for o, names in stored:
         if o is None:
@@ -234,7 +247,8 @@ def members(obj):
             if lost:
                 was = short.lstrip("?")
                 sig = known.get(was) or (known.get(old[i]) if i < len(old) else None)
-                short = _found_again(o, was, sig)
+                # (picks.py watches the set: what it did not find is gone, and the set says so)
+                short = _found_again(o, was, sig) if not watched else ""
                 if not short:
                     _gone(obj, o, was)
                     continue
