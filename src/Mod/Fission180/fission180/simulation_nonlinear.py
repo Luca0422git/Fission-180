@@ -751,6 +751,8 @@ class Steps(studies.Side):
             for body in body_rows.values():
                 made = self.behaviours.get(body["name"]) or {}
                 body["model"], body["yield"] = made.get("model"), made.get("yield")
+                if not made.get("yield"):  # (a node it shares with a body that yields has that one's)
+                    body["plastic_max"] = 0.0
         first = next((r["seconds"] for r in rows if (r["plastic"] or 0.0) > nl.PERMANENT), None)
         load = {
             "moments": rows,

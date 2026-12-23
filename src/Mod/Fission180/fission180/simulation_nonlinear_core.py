@@ -339,7 +339,13 @@ def behaviour(name, props, choice=None, stress=_mpa):
             cards = "*HYPERELASTIC,NEO HOOKE\n%.13g,%.13g\n" % (c10, d1)
             said = "%s stretches as a Neo-Hookean rubber (C10 %s)." % (name, stress(c10))
         return {"model": model, "cards": cards, "yield": None, "said": said}
-    return {"model": "elastic", "cards": elastic, "yield": None, "said": ""}
+    said = ""
+    if choice.get("model", "auto") == "auto" and core.breaks_first(props):
+        said = (
+            "%s breaks at %s, before it yields: it is followed as if it never broke. Where the safety factor "
+            "is below 1 it would have broken." % (name, stress(props["ultimate_mpa"]))
+        )
+    return {"model": "elastic", "cards": elastic, "yield": None, "said": said}
 
 
 # -- the steps -------------------------------------------------------------------------------------
