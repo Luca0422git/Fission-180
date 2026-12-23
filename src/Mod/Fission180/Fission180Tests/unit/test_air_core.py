@@ -122,6 +122,23 @@ class Air(unittest.TestCase):
         self.assertTrue(r.converged, r.words)
         self.assertAlmostEqual(float(r.velocity[16, 16, 0, 0]), -0.20581, delta=0.006)  # Ghia 1982, y = 0.5
 
+    def test_the_eddy_behind_a_step_stands_still(self):
+        """Gartling's step (1990). With too few sweeps per round the eddies wandered for ever, and their mean was
+        called settled. The grid is rough, so the place where the eddy ends (6.1) is only near."""
+        high, up, n = 100.0, 400.0, 20
+        y = np.linspace(0, high, n + 1)
+        x = np.concatenate([np.linspace(0, up, 21), up + np.linspace(0, 1500, 101)[1:], np.linspace(1950, 2900, 20)])
+        case = ag.Case((0, 0, 0), (x[-1], high, 10), gravity=(0, 0, 0), air=ag.Air(1.0, 0.1 / 800, 1.0, 1.0, 1.0))
+        case.sides = {"x+": ag.Side("open"), "z-": ag.Side("slip"), "z+": ag.Side("slip")}
+        case.solids = [ag.Solid("Step", boxes=[((0, 0, 0), (up, high / 2, 10))])]
+        case.fans = [ag.Fan("Fan", (0, high / 2, 0), (0, high, 10), flow=0.5e-3)]
+        r = ah.solve(case, ag.Options(edges=(x, y, [0, 10]), check=False, turbulence="laminar", tolerance=1e-3, rounds=800))
+        self.assertTrue(r.converged, r.words)
+        floor = r.velocity[21:120, 0, 0, 0]
+        turns = np.flatnonzero(floor[:-1] * floor[1:] < 0)
+        self.assertEqual(len(turns), 1, "one eddy on the floor, not a row of them")
+        self.assertAlmostEqual((x[21 + turns[0] + 1] - up) / high, 5.3, delta=0.9)
+
     def test_too_few_rounds_are_not_called_settled(self):
         r = ah.solve(box(), ag.Options(cells=4000, check=False, rounds=5))
         self.assertFalse(r.converged)
