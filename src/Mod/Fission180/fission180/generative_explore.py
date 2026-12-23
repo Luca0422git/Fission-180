@@ -123,6 +123,7 @@ class GenerateDialog(FocusBack, QtWidgets.QDialog):
     def _button(self, row, text, fn):
         button = QtWidgets.QPushButton(text)
         button.setObjectName("Fission180Gen_" + text.replace(" ", ""))
+        _grey_words(button)
         button.clicked.connect(lambda *_a: self._guard(fn))
         row.addWidget(button)
         return button
@@ -556,6 +557,7 @@ class ExplorePanel(QtWidgets.QWidget):
     def _button(self, row, text, fn, tip=""):
         button = QtWidgets.QPushButton(text)
         button.setObjectName("Fission180Gen_" + text.replace(" ", ""))
+        _grey_words(button)
         button.setToolTip(tip)
         button.setAutoDefault(False)
 
@@ -758,6 +760,13 @@ class ExplorePanel(QtWidgets.QWidget):
         except Exception as exc:
             warn("explore: %s" % exc)
         give_back_focus()
+
+
+def _grey_words(button):
+    """The dark and the light look grey only a push button's icon: its words too, so that it is seen it cannot be used."""
+    from .value_limits import _disabled_color
+
+    button.setStyleSheet("QPushButton:disabled { color: %s; }" % _disabled_color())
 
 
 def _put_away(panel):
