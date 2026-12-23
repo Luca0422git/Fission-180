@@ -110,11 +110,6 @@ def pages(doc=None):
     return found
 
 
-def open_tabs():
-    """The open tabs themselves (`page`, `sub`: its window in the row of tabs, `key`)."""
-    return [tab for tab in list(_open.values()) if _valid(tab.page) and _valid(tab.sub)]
-
-
 def count(doc):
     """How many tabs of the document are open."""
     return sum(1 for tab in _open.values() if tab.key[0] == doc.Name and _valid(tab.page))
@@ -322,3 +317,9 @@ def _watch():
     if area is not None and _state["area"] is not area:
         area.subWindowActivated.connect(_activated)
         _state["area"] = area
+    try:
+        from . import electronics_ui
+
+        electronics_ui._connect()  # (the ribbon follows the tab in front, whoever opened it)
+    except Exception as exc:
+        warn("electronics tabs, workspace: %s" % exc)

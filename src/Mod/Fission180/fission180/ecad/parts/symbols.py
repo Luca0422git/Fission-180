@@ -301,6 +301,7 @@ def _bent(s, kind):
 
 
 def _tvs(s):
+    s.line((-1.27, 0), (1.27, 0), width=THIN)
     s.line((0, 1.27), (0, -1.27))
     s.line((-2.54, 1.27), (-2.54, -1.27), (0, 0), closed=True)
     s.line((2.54, 1.27), (2.54, -1.27), (0, 0), closed=True)
@@ -452,8 +453,8 @@ def _single(name, letter, title, keywords, draw, pin=True, **more):
         draw(s)
         if pin:
             s.pin(1, "1", 0, 0 if name == "TestPoint" else -2.54, 90, 2.54 if name == "TestPoint" else 1.27, "passive")
-        s.at("Reference", 0, 5.715)
-        s.at("Value", 0, 3.81)
+        s.at("Reference", 0, 6.6)
+        s.at("Value", 0, 4.7)
         return s.finish(names=False, numbers=False, offset=1.016, **more)
 
     MAKERS[name] = build
@@ -659,8 +660,9 @@ def _amp(s, plus, minus, out, kind="output"):
     s.pin(out, "~", 7.62, 0, 180, 2.54, kind)
 
 
-def amps(name, title, keywords, units, plus, minus, kind="output"):
-    """An IC of amplifiers: units [(+, -, out)], the supply pins in a unit of their own (or with the only one)."""
+def amps(name, title, keywords, units, plus, minus, kind="output", more=()):
+    """An IC of amplifiers: units [(+, -, out)], the supply pins in a unit of their own (or with the only one).
+    more: (number, name, x, y, angle, length, kind) of further pins."""
 
     def build():
         s = Sketch(name, "U", title, keywords)
@@ -672,14 +674,17 @@ def amps(name, title, keywords, units, plus, minus, kind="output"):
             s.unit = len(units) + 1
         s.pin(plus, "V+", -2.54, 7.62, 270, 3.81, "power_in")
         s.pin(minus, "V-", -2.54, -7.62, 90, 3.81, "power_in")
-        s.at("Reference", 0, 5.08, "left")
-        s.at("Value", 0, -5.08, "left")
+        for one in more:
+            s.pin(*one)
+        s.at("Reference", 0 if not more else 5.08, 5.08, "left")
+        s.at("Value", 0 if not more else 5.08, -5.08, "left")
         return s.finish(offset=0.127, units_locked=len(units) > 1)
 
     MAKERS[name] = build
 
 
-amps("OpAmp_Single_741", "Operational amplifier, one, pins of the 741 (1, 5: offset, 8: free)", "opamp amplifier", [(3, 2, 6)], 7, 4)
+amps("OpAmp_Single_741", "Operational amplifier, one, pins of the 741 (1, 5: offset, 8: free)", "opamp amplifier", [(3, 2, 6)], 7, 4,
+     more=((1, "NULL", 0, -7.62, 90, 5.08, "passive"), (5, "NULL", 2.54, -7.62, 90, 6.35, "passive"), (8, "NC", 2.54, 7.62, 270, 6.35, "no_connect")))
 amps("OpAmp_Single_SOT-23-5", "Operational amplifier, one, SOT-23-5 (1 out, 2 V-, 3 +, 4 -, 5 V+)", "opamp amplifier", [(3, 4, 1)], 5, 2)
 amps("OpAmp_Dual", "Operational amplifiers, two, the usual pins of 8", "opamp amplifier dual", [(3, 2, 1), (5, 6, 7)], 8, 4)
 amps("OpAmp_Quad", "Operational amplifiers, four, the usual pins of 14", "opamp amplifier quad", [(3, 2, 1), (5, 6, 7), (10, 9, 8), (12, 13, 14)], 4, 11)
@@ -735,7 +740,7 @@ def gates(name, title, keywords, draw, units, inverted=False, plus=14, minus=7, 
         s.rect(-3.81, 5.08, 3.81, -5.08)
         s.pin(plus, "VCC", 0, 7.62, 270, 2.54, "power_in")
         s.pin(minus, "GND", 0, -7.62, 90, 2.54, "power_in")
-        s.at("Reference", 0, 5.715)
+        s.at("Reference", 1.27, 5.08 + 1.27, "left")
         s.at("Value", 5.08, -5.08, "left")
         return s.finish(offset=0.762)
 

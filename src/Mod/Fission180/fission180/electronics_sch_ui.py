@@ -15,7 +15,7 @@ import json
 
 import FreeCAD as App
 
-from . import commands, electronics, electronics_probe, electronics_ui, log, warn
+from . import commands, electronics, electronics_probe, electronics_tabs, electronics_ui, log, warn
 from . import electronics_sch_draw as sch_draw
 from . import electronics_sch_tools as tools
 from .compat import QtCore, QtGui, QtWidgets
@@ -32,13 +32,12 @@ _keep = {"scope": "all"}  # what a tool was set to last
 
 def page_of(obj):
     """The open page of a design, or None."""
-    return next((tab.editor for _sub, tab in electronics_ui.tabs(obj.Document) if tab.kind == KIND and tab.object_name == obj.Name), None)
+    return electronics_tabs.page_of(obj, electronics_ui.EDITORS[KIND][1])
 
 
 def open_editor(obj):
     """The schematic of an electronics design, in its tab. Returns the page."""
-    tab = electronics_ui.open_tab(obj, KIND, lambda: SchematicPage(obj))
-    return tab.editor if tab is not None else None
+    return electronics_ui.open_tab(obj, KIND, lambda: SchematicPage(obj))
 
 
 def current():
@@ -1228,7 +1227,7 @@ class SchematicPage(EditorPage):
         self.finder.look()
 
     # -- as a tab --------------------------------------------------------------------------------------------
-    def in_front(self, yes):
+    def front(self, yes):
         """The tab came to the front, or went behind."""
         if yes and self.alive():
             self.unit = design_unit(self.obj.Document)

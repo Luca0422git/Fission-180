@@ -477,6 +477,7 @@ class RouteTool(BoardTool):
         if router.layer != layer:
             editor.set_active(router.layer)
         self.left = self._targets()
+        self.canvas.hover(None)
         editor.light_net(router.net)
         self._say()
         editor.options_changed()
@@ -833,8 +834,9 @@ class ShapeTool(BoardTool):
 
     keys = ("Backspace", "Enter", "/", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "-")
 
-    def __init__(self, editor, name, done, closed=True, layer=None, rows=None, hint=""):
+    def __init__(self, editor, name, done, closed=True, layer=None, rows=None, hint="", most=0):
         super().__init__(editor)
+        self.most = most  # it ends by itself with so many corners
         self.name, self.done, self.closed, self.layer, self.rows = name, done, closed, layer, rows
         self.points, self.at = [], None
         self.free = False
@@ -865,6 +867,9 @@ class ShapeTool(BoardTool):
         if not self.points or spot != self.points[-1]:
             self.points.append(spot)
         self.at = spot
+        if self.most and len(self.points) == self.most:
+            self._end()
+            return
         self.say("Click the next corner; / for any angle, a number for the length, Backspace takes one back, %s" % (
             "Enter or a click on the first one closes it" if self.closed else "Enter or a double click ends it"))
 

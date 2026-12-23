@@ -386,6 +386,8 @@ class _Board:
             more.update(one.net for one in board.zones)
             more.update(one.net for one in board.graphics)
             board.nets = list(self.seen) + sorted(more - set(self.seen) - {""})
+        if OLDEST < rd.version < 20231000 and any("(teardrop " in x for one in board.zones for x in one.extra):
+            board.extra.insert(0, "(general (legacy_teardrops yes))")  # (KiCad 7's, which later ones make in another way)
         _sort_copper(board, _used_nets(board))
         rules = None
         if rd.version <= OLDEST:

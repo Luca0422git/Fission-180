@@ -416,6 +416,7 @@ class Canvas(QtWidgets.QWidget):
         self.menu = None  # (x, y, keys there) -> [(text, function or None[, enabled or why not[, ticked]])]; None: a line
         self.on_key = None  # (name) -> True: taken: the editor's own keys, those named in `keys`
         self.keys = set()  # key names that belong to the editor while the picture has the keyboard
+        self.over_alpha = None  # how solid what is chosen or under the pointer is painted over the picture (None: wholly)
         self.overlays = []  # functions (painter, view, palette) that paint over the picture, under the tool (airwires, marks)
         self._fit_wanted = True
         self._picture = None  # (image, view, stamp, size, lifted, palette)
@@ -691,18 +692,24 @@ class Canvas(QtWidgets.QWidget):
         painter.save()
         painter.setTransform(view.transform(), True)
         scene, lifted = self.scene, self.lifted
+        shown = {layer.name for layer in scene.layers if layer.visible}
+
+        def seen(key):
+            """Its items on the layers that show."""
+            return [item for item in scene.lit(key) if item.layer in shown]
+
         for overlay in self.overlays:
             painter.save()
             overlay(painter, view, palette)
             painter.restore()
         for one in self.lit:
             key, role = one if isinstance(one, tuple) and len(one) == 2 and one[1] in palette.roles else (one, "probe")
-            draw.paint_items(painter, scene.lit(key), palette, view.scale, role, 2.0)
+            draw.paint_items(painter, seen(key), palette, view.scale, role, 2.0)
         for key in self.selection:
             if key not in lifted:
-                draw.paint_items(painter, scene.lit(key), palette, view.scale, "select", 1.5)
+                draw.paint_items(painter, seen(key), palette, view.scale, "select", 1.5, self.over_alpha)
         if self.under is not None and self.under not in self.selection and self.under not in lifted:
-            draw.paint_items(painter, scene.lit(self.under), palette, view.scale, "hover", 1.0)
+            draw.paint_items(painter, seen(self.under), palette, view.scale, "hover", 1.0, self.over_alpha)
         self.tool.paint(painter, view, palette)
         painter.restore()
         if self.crosshair and self.at is not None and self.tool is not self.idle and self.tool.cursor == QtCore.Qt.CrossCursor:
