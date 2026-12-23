@@ -642,7 +642,9 @@ class Job:
 
     options: "path" (a .png), "width", "height", "quality", "transparent" (leave the
     background open), "camera" (render_core.Camera; needed), "scene" (Scene Settings to use
-    instead of the design's), "denoise".
+    instead of the design's), "denoise", "fit" (a number: the camera, one of the standard views,
+    is moved until what the picture shows fills it and stands in its middle, then that many
+    times closer).
     A preview (the Scene Settings dialog's little picture): "preview" True, no path; its pixels
     are in `pixels` when it is done. "parts": the bodies as an earlier job read them (its
     `parts`), so that they are read once."""
@@ -678,6 +680,7 @@ class Job:
         self.camera = view.changed(
             self.scene["camera"], self.scene["focal_length"], self.made.middle, box, self.size
         )
+        self.fit = options.get("fit")
         self.tolerance = self._tolerance()
         self.parts = list(options.get("parts") or [])
         if self.parts:
@@ -831,6 +834,8 @@ class Job:
                     return
         if not self.made.triangles:
             raise RenderError("There is nothing to render: the visible bodies are empty.")
+        if self.fit:
+            self._fit_camera(float(self.fit))
         sky = images.environment(self.scene["environment"], rotation=self.scene["rotation"])
         images.write_exr(self._file("environment.exr"), sky)
         self._sky = sky * float(self.scene["brightness"] / 100.0)
@@ -850,6 +855,14 @@ class Job:
         self.made.meshes = []  # (the memory is the renderer's now)
         if not self.preview:
             self.parts = []
+
+    def _fit_camera(self, zoom):
+        import numpy as np
+
+        points = np.concatenate([m[0][np.unique(m[1])] for m in self.made.meshes])
+        self.camera = self.camera.fitted(points, self.size)
+        if zoom != 1.0:
+            self.camera = self.camera.zoomed(zoom, points.mean(axis=0))
 
     def _texture(self, look, name):
         """The look's pattern in its colours as a picture file; its name."""
