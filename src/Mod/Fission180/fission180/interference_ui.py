@@ -11,7 +11,7 @@ Esc leave nothing.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import analysis, bodypick, commands, hole_common, log, measure, preview, warn
+from . import analysis, bodypick, commands, contact_progress, hole_common, log, measure, preview, warn
 from . import ui_icon_path
 from .compat import QtCore, QtWidgets
 from .neon_scene_core import Live
@@ -235,7 +235,8 @@ class InterferencePanel(bodypick.BodyPickPanel):
             analysis.set_bodies(self.target, self.picked)
             if bool(self.target.IncludeCoincident) != self.coincident.isChecked():
                 self.target.IncludeCoincident = self.coincident.isChecked()
-        preview.recompute(self.doc)
+        with contact_progress.window():
+            preview.recompute(self.doc)
         problem = analysis.problem(self.target) or preview.failure(self.target)
         if problem:
             self.table.clear()

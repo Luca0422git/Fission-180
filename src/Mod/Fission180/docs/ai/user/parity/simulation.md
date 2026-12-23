@@ -867,5 +867,5 @@ Proof (`headless/sim_print_check.py`):
 | Weight held, hum, heat through infill, heat taken up, heat stress | formulas | | 0 to 0.2 % |
 
 The published test's number of walls is not known here (2 were taken). Elements larger than the walls
-smear them inwards, so a thin-walled print bends 10 to 25 % too much: automatic sizes follow the walls up to 40,000 elements,
+smear them inwards, so a thin-walled print bends 10 to 35 % too much, and more with a very coarse mesh: automatic sizes follow the walls up to 40,000 elements,
 and a note says how far off it can be. The colours of the safety factor are grainy by about 10 % for the same reason.
