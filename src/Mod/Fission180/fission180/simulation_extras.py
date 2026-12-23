@@ -434,9 +434,10 @@ class _Cards:
         return out
 
 
-def connector_cards(study, model, mesh, subs, case, held, spc=None):
+def connector_cards(study, model, mesh, subs, case, held, spc=None, taken=0):
     """_Cards of the connectors of a load case, or None when it has none. held: {node: [(label,
-    direction)]} of the constraints; spc: {node: {dof 0..2: mm}} what they keep them at."""
+    direction)]} of the constraints; spc: {node: {dof 0..2: mm}} what they keep them at; taken:
+    how many numbers after the mesh's own are other extra nodes' already."""
     items = [
         i for i in _sim().items(study, "constraint", case) if not i.Suppressed and is_connector(i)
     ]
@@ -447,6 +448,7 @@ def connector_cards(study, model, mesh, subs, case, held, spc=None):
         for b in _sim().study_bodies(study)
     )
     out = _Cards(mesh, model, held, youngs)
+    out.next_node = out.first = out.first + taken
     out.moved = {
         (n, dof + 1): mm for n, row in (spc or {}).items() for dof, mm in row.items() if mm
     }

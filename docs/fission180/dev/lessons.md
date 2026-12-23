@@ -101,6 +101,10 @@ test there only checks that the border is asked for.
   `%.13g`. And in a linear solve it gets **springs wrong whose equations hold a corner that is moved some way**
   (*BOUNDARY with a value not 0): a bolted pair moved as a whole got -12 kN in its bolt. Give such a movement as
   forces (`simulation_extras.bolt_offset`). `sim_mistakes_check.py` holds both.
+- **CalculiX hangs after "Decascading the MPC's"**: an equation (*EQUATION) over hundreds of nodes ties each to each other, and
+  its solver SPOOLES needs minutes to put such a matrix in order. Write it as small sums in extra nodes, added up in a tree
+  (`simulation_extras_core.small_sums`): the same result to the last digit, 16 s became 1 s. Found with `gdb -p <ccx> -batch -ex bt`
+  after two wrong guesses; look where a slow program is before changing anything.
 - **No fixed waits** in GUI tests (`tools/fission180/check_waits.py`: 0 allowed). Behaviour that
   depends on time must read a clock the test can drive (in VR: the frame's time), never the
   wall clock: then the test moves the clock instead of sleeping.

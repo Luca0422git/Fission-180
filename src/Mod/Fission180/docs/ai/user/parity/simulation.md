@@ -485,8 +485,6 @@ hand with "thin walls" off does not.
 ### Known gaps
 
 - **Symmetry planes** in Modal and Buckling hide the modes that differ on the two sides: a warning and a note say so.
-- **Remote on a face with some hundred mesh nodes** (every study type): the solve takes minutes (a 20 mm ring at 3 mm elements:
-  not done after 50 s; at 5 mm: 4 s). CalculiX ties every node of the face to every other. Cancel works.
 - **Load cases, adaptive refinement, a safety factor** (but in Thermal Stress): refused or greyed with the reason.
 - **Separation and Rough contacts, a bolt's preload** in Modal and Buckling: contacts that open have no single
   stiffness (the pre-check says so); a bolt counts with its stiffness, a note says that its tightening is left out.
