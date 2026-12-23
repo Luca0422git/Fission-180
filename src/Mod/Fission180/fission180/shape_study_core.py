@@ -108,13 +108,31 @@ def share(opts, part_mass):
     return opts["percent"] / 100.0
 
 
-def words(opts, weight=None):
-    """The criteria in a line, for the browser. weight(kg): a weight as the design shows it."""
+def engine_options(opts, part_mass, safety=None):
+    """voxel_core.Options for the criteria. safety: another one to aim at than the one asked for."""
+    from . import voxel_core
+
+    make = None
+    if opts["make"] == "print":
+        make = voxel_core.Print(direction(opts["up"]), opts["overhang"])
+    elif opts["make"] == "mill":  # (the person says where the cutter comes from, the engine wants which way it goes)
+        make = voxel_core.Mill([tuple(-c + 0.0 for c in direction(w)) for w in opts["ways"]], opts["tool"])
+    elif opts["make"] == "cut":
+        make = voxel_core.Cut(direction(opts["along"]))
+    more = {"mirror": opts["mirror"], "thinnest": opts["thinnest"], "make": make}
+    if opts["goal"] == "light":
+        return voxel_core.Options(voxel_core.LIGHT, safety=safety or opts["safety"], movement=opts["movement"], **more)
+    return voxel_core.Options(voxel_core.STIFF, part=share(opts, part_mass), **more)
+
+
+def words(opts, weight=None, length=None):
+    """The criteria in a line, for the browser. weight(kg), length(mm): as the design shows them."""
     weight = weight or (lambda kg: "%s g" % fmt(kg * 1000.0, 3))
+    length = length or (lambda mm: "%s mm" % fmt(mm, 3))
     if opts["goal"] == "light":
         out = "Lightest with a safety factor of %s" % fmt(opts["safety"], 3)
         if opts["movement"] > 0:
-            out += ", moving %s mm at most" % fmt(opts["movement"], 3)
+            out += ", moving %s at most" % length(opts["movement"])
     elif opts["target"] == "mass":
         out = "Stiffest at %s" % weight(opts["mass"])
     else:
@@ -408,8 +426,8 @@ def heavier(part, safety, wanted):
     return int(min(max(math.ceil(percent * factor / 5.0) * 5, math.ceil((percent + 5.0) / 5.0) * 5), 100))
 
 
-def advice(part, found, original, wanted):
-    """What to do about a weak body: {"percent": to try, "text"}."""
+def advice(part, found, original, wanted, goal="stiff"):
+    """What to do about a weak body: {"percent": to try (as the stiffest part at that weight), "text"}."""
     safety = (found or {}).get("safety")
     whole = (original or {}).get("safety")
     if whole is not None and whole < wanted:
@@ -421,7 +439,8 @@ def advice(part, found, original, wanted):
     percent = heavier(part, safety, wanted)
     if percent >= 100:
         return {"percent": None, "text": "There is nothing to take away here: the part needs all its material."}
-    return {"percent": percent, "text": "Try again with %d %% of the weight." % percent}
+    text = "Try again with %d %% of the weight." if goal == "stiff" else "Try the stiffest part at %d %% of the weight instead."
+    return {"percent": percent, "text": text % percent}
 
 
 def compare(original, target, new):
@@ -458,3 +477,144 @@ def unpack(text, shape):
 
     data = np.frombuffer(zlib.decompress(base64.b64decode(text)), np.uint8)
     return data.reshape(shape).astype(np.float32) / 255.0
+
+
+GRAIN = 1e-4  # mm: a surface is kept on a raster this fine
+
+
+def pack_mesh(points, triangles, stress=None):
+    """A closed surface with a number at each point (MPa) as text."""
+    import base64
+    import zlib
+
+    import numpy as np
+
+    p = np.asarray(points, float).reshape(-1, 3)
+    t = np.asarray(triangles, np.int64).reshape(-1, 3)
+    values = np.zeros(len(p), np.float32) if stress is None else np.asarray(stress, np.float32)
+    whole = np.round(p / GRAIN).astype(np.int64)
+    first = whole.min(axis=0) if len(p) else np.zeros(3, np.int64)
+    head = json.dumps({"p": len(p), "t": len(t), "o": first.tolist()}).encode()
+    raw = b"".join(_planes(np.diff(a, prepend=0)) for a in list((whole - first).T) + list(t.T))
+    raw += values.astype("<f2").tobytes()
+    return "1:" + base64.b64encode(zlib.compress(head + b"\n" + raw, 6)).decode("ascii")
+
+
+def _planes(values):
+    """Whole numbers as four rows of bytes: small ones compress well."""
+    import numpy as np
+
+    v = values.astype("<i4")
+    return ((v << 1) ^ (v >> 31)).astype("<u4").view(np.uint8).reshape(-1, 4).T.tobytes()
+
+
+def unpack_mesh(text):
+    """(points, triangles, stress) of pack_mesh's text; SimulationError when it is damaged."""
+    import base64
+    import zlib
+
+    import numpy as np
+
+    try:
+        head, _, raw = zlib.decompress(base64.b64decode(text.partition(":")[2])).partition(b"\n")
+        head = json.loads(head)
+        n, m, at, columns = int(head["p"]), int(head["t"]), 0, []
+        for count in (n, n, n, m, m, m):
+            v = np.frombuffer(raw, np.uint8, 4 * count, at).reshape(4, count).T.copy().view("<u4").reshape(-1).astype(np.int64)
+            columns.append(np.cumsum((v >> 1) ^ -(v & 1)))
+            at += 4 * count
+        points = (np.stack(columns[:3], axis=1) + np.asarray(head["o"])) * GRAIN
+        return points, np.stack(columns[3:], axis=1), np.frombuffer(raw, "<f2", n, at).astype(np.float32)
+    except Exception as exc:
+        raise SimulationError("The kept shape is damaged (%s): solve again." % exc)
+
+
+def at_points(grid, values, points):
+    """The value of the cell with material nearest to each point (a surface point lies between cells)."""
+    import numpy as np
+    from scipy.spatial import cKDTree
+
+    if values is None:
+        return np.zeros(len(points), np.float32)
+    cells = np.argwhere(np.asarray(values) > 0)
+    if not len(cells):
+        return np.zeros(len(points), np.float32)
+    _d, nearest = cKDTree(grid.origin + grid.step * (cells + 0.5)).query(points)
+    return np.asarray(values)[tuple(cells[nearest].T)].astype(np.float32)
+
+
+# -- what the simulation's shared code asks (simulation_own.py) -------------------------------------------
+FAMILIES = {CATEGORY: "Preserve Region is for a Shape Optimization study (New Simulation Study)."}
+_NOT_HERE = {
+    "ThermalLoads": "A shape is worked out for forces, not for heat.",
+    "BoltConnector": "Connectors join bodies, and a shape is worked out for one.",
+    "RigidConnector": "Connectors join bodies, and a shape is worked out for one.",
+    "AngularLoad": "A turning part loads itself by where its material is, which is not worked out yet.",
+    "PointMassAuto": "Point masses are not worked out yet: use a Remote Force of their weight.",
+    "PointMassManual": "Point masses are not worked out yet: use a Remote Force of their weight.",
+    "AutoContacts": "One body: nothing touches.",
+    "ManualContacts": "One body: nothing touches.",
+    "ContactManager": "One body: nothing touches.",
+    "LocalMesh": "This study has a grid of cubes: how fine is in Shape Criteria.",
+    "GenerateMesh": "This study makes its own grid when it solves: use Solve.",
+    "ShowMesh": "This study has a grid of cubes, not a mesh.",
+    "Simplify": "The shape is worked out for the part as it is.",
+    "Primitives": "The shape is worked out for the part as it is.",
+    "ReplacePrimitives": "The shape is worked out for the part as it is.",
+}
+
+
+def refuses(command):
+    """Why a SETUP command ("Fission180_SimLoads") is greyed in a Shape Optimization study."""
+    return _NOT_HERE.get(str(command).replace("Fission180_Sim", "", 1), "")
+
+
+def refused_item(category, family):
+    if family == "thermal":
+        return _NOT_HERE["ThermalLoads"]
+    return ""
+
+
+def next_step(held, pushed, heated=False):
+    if not held:
+        return "Next: CONSTRAINTS, to click where the part is held."
+    if not pushed:
+        return "Next: LOADS, to click where it is pushed or pulled."
+    return "Next: Shape Criteria, for the weight you want, and Preserve Region for what must stay. Then SOLVE."
+
+
+def no_rigid():
+    return "Every part of a Shape Optimization has to be held."
+
+
+def results_of():
+    return ()
+
+
+def default_result():
+    return ""
+
+
+_STATES = {GOOD: "above", WEAK: "below", UNKNOWN: "below"}
+
+
+def headline(done):
+    """(state, headline, [sentences]) of a solved study (as simulation_studies_core.headline)."""
+    shape = done.get("shape") or {}
+    if not shape:
+        return "none", "", []
+    part = "The new body has %s %% of the weight (%s of %s g)." % (
+        fmt(shape["part"] * 100.0, 3), fmt(shape["new"]["mass"] * 1000.0, 3), fmt(shape["original"]["mass"] * 1000.0, 3))
+    rest = [part] + ([shape["advice"]["text"]] if shape.get("advice") else [])
+    return _STATES[shape["state"]], shape["text"], rest
+
+
+def short_headline(done):
+    shape = done.get("shape") or {}
+    if not shape:
+        return "none", ""
+    safety = shape["new"].get("safety")
+    words = "%s %% of the weight" % fmt(shape["part"] * 100.0, 3)
+    if safety is None:
+        return _STATES[shape["state"]], words + ", not checked"
+    return _STATES[shape["state"]], "%s, safety factor %s%s" % (words, fmt(safety, 3), "" if shape["state"] == GOOD else ": too weak")

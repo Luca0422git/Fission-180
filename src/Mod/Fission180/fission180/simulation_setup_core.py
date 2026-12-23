@@ -296,6 +296,7 @@ STUDY_ICONS = {
     "buckling": "sim_buckling",
     "thermal": "sim_thermal",
     "thermal_stress": "sim_thermal_stress",
+    "shape_optimization": "sim_shape",
 }
 ITEM_ICONS = {
     ("constraint", "fixed"): "sim_fixed",
@@ -325,6 +326,8 @@ ITEM_ICONS = {
 
 
 def item_icon(category, kind):
+    if category == "preserve":
+        return "sim_preserve"
     if category == "constraint":
         return ITEM_ICONS.get((category, kind), "sim_constraints")
     if category == "load":
@@ -1029,6 +1032,10 @@ def describe(category, kind, opts, units=None):
             return "%s %s" % (
                 title,
                 format_quantity(opts.get("magnitude", 0.0), family, 4, units.get(family)),
+            )
+        if category == "preserve":
+            return core._shape_rules().describe_region(
+                opts, lambda mm: format_quantity(mm, "length", 4, units.get("length"))
             )
         if category == "mesh":
             return "%s %s" % (

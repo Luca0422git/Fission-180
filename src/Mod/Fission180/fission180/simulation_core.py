@@ -697,6 +697,12 @@ def next_step(held, pushed):
     return "Ready: SOLVE works out how it bends and whether it holds."
 
 
+def _shape_rules():
+    from . import shape_study_core
+
+    return shape_study_core
+
+
 def check(category, kind, opts, picks, roles=None):
     """Problems with a constraint or load, as sentences (an empty list when it is fine).
     `picks`: [(element kind "faces"/"edges"/"vertices"/"bodies", surface "plane"/
@@ -722,6 +728,8 @@ def check(category, kind, opts, picks, roles=None):
         elif element == "faces" and info.get("faces") == "flat" and surface != "plane":
             problems.append("%s needs flat faces." % title)
     opts = options(category, kind, opts)
+    if category == "preserve":
+        return problems + _shape_rules().region_problems(opts, picks)
     if info.get("family") == "thermal":
         return problems + _check_thermal(title, kind, opts, picks)
     if category == "load":
@@ -993,6 +1001,8 @@ def describe(category, kind, opts):
         if kind == "bolt_connector" and opts.get("preload") == "torque":
             return "%s (tightened with %s N mm)" % (title, fmt(opts["torque"]))
         return title
+    if category == "preserve":
+        return _shape_rules().describe_region(opts)
     if category == "mesh":
         return "%s %s mm" % (title, fmt(opts.get("size", 0.0)))
     if kind == "angular_global":

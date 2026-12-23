@@ -104,6 +104,8 @@ def _study_row(study, units=None):
     by_id = {c["id"]: c for c in cases}
     for item in sim.items(study):
         row = _item_row(item, lost, units)
+        if row["category"] == "preserve":
+            continue  # (shape_study.browser_rows)
         if row["category"] in ("constraint", "load"):
             case = by_id.get(sim.case_of(item)) or cases[0]
             case["constraints" if row["category"] == "constraint" else "loads"].append(row)
