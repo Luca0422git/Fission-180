@@ -11,7 +11,8 @@ FISSION180_DOCS_RECORD the runner checks that every answer is still what the pag
 "{tmp}" in a path is a fresh temporary folder (shown as /home/me/fission180 on the pages).
 An example with "gui": True needs the Fission 180 window and is recorded by the GUI scenario
 ai_docs_gui; one with "volatile": True answers about the documentation itself, so only its
-first line (numbers masked) is compared; one with "program" needs a program that is not in every
+first line (numbers masked) is compared; one with "view_sized": True shows a picture as big as the
+3D view happens to be: only that there is one is compared; one with "program" needs a program that is not in every
 Fission 180 (render_picture's renderer) and is skipped, in words, where it is missing. Plain
 Python data.
 """
@@ -2466,6 +2467,7 @@ EXAMPLES += [
         "setup": "plate_boss",
         "program": "renderer",
         "volatile": True,  # (it says how long it took)
+        "view_sized": True,
         "args": {"action": "start", "light_paths": 4},
         "note": "a first look at the picture in the 3D view (needs the Fission 180 window)",
         "gui": True,
