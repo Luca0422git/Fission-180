@@ -554,6 +554,11 @@ def the_thin():
     check("movement: the check and the estimate", apart < score.MOVEMENT_APART, "%.4g and %.4g mm" % (new["movement"], guess["movement"]))
     apart = max(new["safety"] / guess["safety"], guess["safety"] / new["safety"])
     check("safety: the check and the estimate", apart < score.SAFETY_APART, "%.3g and %.3g" % (new["safety"], guess["safety"]))
+    # a shape the optimizer stopped at too early agrees with its check as well (2026-12-23: 1.02 mm): so against a plain solid bar
+    # of that weight, 12 % as wide
+    e = 210000.0
+    plain = 500 * 100.0**3 / (3 * e * 0.12 * 20 * 40**3 / 12.0) + 500 * 100.0 / (5 / 6.0 * e / 2.6 * 0.12 * 800)
+    check("not much softer than a plain bar of that weight", new["movement"] < 2.0 * plain, "%.4f, plain bar %.4f mm" % (new["movement"], plain))
     check("the verdict is the check's", (done["state"] == "good") == (new["safety"] >= 2.0), done["text"])
     solid = shape_study.solid_of(study)
     check("one closed body", solid.isValid() and len(solid.Solids) == 1 and solid.isClosed(), len(solid.Faces))
@@ -627,7 +632,7 @@ def the_bracket():
     from fission180 import shape_setup, shape_study, shape_study_check
 
     doc = new_doc("ShapeBracket")
-    body, study, loads = l_bracket(doc, 2000.0, 700.0)
+    body, study, loads = l_bracket(doc, 800.0, 280.0)
     shape_study.set_criteria(study, {"percent": 35.0, "cube": CUBE, "mirror": [False, True, False]})
     first = solve(study)
     near("the weight asked for", first["part"], 0.35, 0.02)
@@ -656,7 +661,7 @@ def the_limit():
     from fission180 import shape_study
 
     doc = new_doc("ShapeLimit")
-    body, study, loads = l_bracket(doc, 2000.0 * MORE, 700.0 * MORE)
+    body, study, loads = l_bracket(doc, 800.0 * MORE, 280.0 * MORE)
     shape_study.set_criteria(study, {"percent": 35.0, "cube": CUBE, "mirror": [False, True, False]})
     weak = solve(study)
     check("near its limit", 1.0 < weak["new"]["safety"] < 2.0, (weak["new"], weak["estimate"]))
