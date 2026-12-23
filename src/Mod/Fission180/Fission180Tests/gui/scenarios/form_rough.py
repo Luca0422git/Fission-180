@@ -6,7 +6,8 @@ B  Two moves, Ctrl+Z twice inside the dialog, Cancel: as before.
 C  A move, then Simulation from the workspace menu, Animation, a new drawing: each is refused in one
    sentence, the move is kept, the form stays in sight (before, it came back unseen).
 D  A second design in front and back again: the form is there. Finish Form: a sound solid without dots of
-   its hidden lines on its skin."""
+   its hidden lines on its skin.
+E  The form again, a face deleted, Finish Form: it says that the body is open now. Ctrl+Z: a solid again."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -168,9 +169,48 @@ def d_solid():
     h.shot("solid")
 
 
+def e_again():
+    s.timeline_double_click(f.steps_made()[0])
+
+
+def e_face():
+    f.session().clear()
+    h.fit()
+    f.click("faces", f.nearest("faces", 10, -10, 20))
+    h.press(QtCore.Qt.Key_Delete)
+
+
+def e_finish():
+    h.check("a face less", len(f.cage().faces) == 23, len(f.cage().faces))
+    h.ribbon("Finish Form")
+
+
+def e_told():
+    said = QtWidgets.QToolTip.text()
+    h.check("told that it is open", QtWidgets.QToolTip.isVisible() and "surface body" in said, said)
+    h.check("a surface body", not fb.solid().Shape.Solids and len(fb.solid().Shape.Faces) > 0)
+    h.shot("open")
+    h.press(QtCore.Qt.Key_Z, f.CTRL)
+
+
+def e_undone():
+    h.check("Ctrl+Z: back in the form", f.session() is not None and len(f.cage().faces) == 23)
+    h.press(QtCore.Qt.Key_Z, f.CTRL)
+
+
+def e_whole():
+    h.check("the face is back", len(f.cage().faces) == 24, len(f.cage().faces))
+    h.ribbon("Finish Form")
+
+
+def e_solid():
+    h.check("a solid again", len(fb.solid().Shape.Solids) == 1 and not fb.wrong_steps(), fb.wrong_steps())
+
+
 h.run("form_rough", [
     s.new_design("Rough"), a_open, *f.make("Box", {"length": 40.0, "width": 40.0}),
     edit, face, a_esc, a_as_before,
     edit, face, move, move, b_undo, b_undo, b_cancel, b_cancelled,
     edit, face, move, c_simulation, c_animation, c_drawing, d_second, d_back, d_there, d_solid,
+    e_again, e_face, e_finish, e_told, e_undone, e_whole, e_solid,
 ], paced_by="state")  # fmt: skip

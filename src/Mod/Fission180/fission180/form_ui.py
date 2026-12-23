@@ -367,10 +367,23 @@ def finish_form():
         QtWidgets.QApplication.restoreOverrideCursor()
     sync()
     # (no solid came of it: said here too, not by the timeline's yellow step alone)
-    trouble = next((text for text in map(form.problem, made) if text), "")
+    trouble = next((text for text in map(form.problem, made) if text), "") or _open_words(made)
     if trouble:
         commands.tell(trouble)
     return True
+
+
+def _open_words(made):
+    """What to say of finished bodies with a hole or an open rim ('': all are closed)."""
+    from . import bodies
+
+    names = [bodies.body_of(step).Label for step in made if not form.cage_of(step).is_closed()]
+    if not names:
+        return ""
+    return "%s %s open, so %s, not %s. To close it: double-click the Form "
+            "step, then Fill Hole, or Thicken for a sheet." % (
+        ", ".join(names), *(("is", "it is a surface body", "a solid") if len(names) == 1 else
+                            ("are", "they are surface bodies", "solids")))  # fmt: skip
 
 
 def cancel_form():
