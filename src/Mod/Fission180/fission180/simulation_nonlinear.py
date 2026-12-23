@@ -125,6 +125,8 @@ def study_curve(study, opts=None):
 class Steps(studies.Side):
     """The moments of a study that follows its model step by step."""
 
+    TABLES = ("DISP", "STRESS", "TOSTRAIN", "PE", "FORC", "CONTACT")  # of the solver's result file
+
     def __init__(self, job):
         super().__init__(job)
         self.opts = studies._sim().settings(job.study)
@@ -480,17 +482,28 @@ class Steps(studies.Side):
         job.message = "Reading the results"
         return True
 
+    def _blocks(self, path, times):
+        """The tables of the solver's result file; times: gets the time of each."""
+        return sio.read_fields(path, self.TABLES, self.job._cancelled_check, times)
+
+    def _moments(self, stamps):
+        """[(index into `stamps`, time)] of the solver's result sets that are kept."""
+        moments = nl.kept_moments(stamps, self.kept, self.reached)
+        if len(self.kept) > len(self.shown):
+            # (the times asked for, and the last one it came to)
+            asked = [t for _k, t in moments if any(abs(t - s) < 1e-9 * self.end for s in self.shown)]
+            moments = [(k, t) for k, t in moments if t in asked or t == moments[-1][1]]
+        return moments
+
+    def _more(self, row, tables, at):
+        """(background) what else a study keeps of a moment. at: {node: its row}."""
+
     def _read(self):
         import numpy as np
 
         job, plain = self.job, self.job._plain
         times = []
-        blocks = sio.read_fields(
-            self.base(job._input + ".frd"),
-            ("DISP", "STRESS", "TOSTRAIN", "PE", "FORC", "CONTACT"),
-            job._cancelled_check,
-            times,
-        )
+        blocks = self._blocks(self.base(job._input + ".frd"), times)
         found = {}  # time -> {name: (ids, values)}
         for (name, _step, ids, values), t in zip(blocks, times):
             found.setdefault(t, {}).setdefault(name, (ids, values))
@@ -499,12 +512,7 @@ class Steps(studies.Side):
         for nodes in plain.volumes.values():
             used.update(nodes)
         self.fields, self.node_ids = [], []
-        moments = nl.kept_moments(stamps, self.kept, self.reached)
-        if len(self.kept) > len(self.shown):
-            # (the times asked for, and the last one it came to)
-            asked = [t for _k, t in moments if any(abs(t - s) < 1e-9 * self.end for s in self.shown)]
-            moments = [(k, t) for k, t in moments if t in asked or t == moments[-1][1]]
-        for k, t in moments:
+        for k, t in self._moments(stamps):
             tables = found[stamps[k]]
             if "DISP" not in tables or "STRESS" not in tables:
                 continue
@@ -527,6 +535,7 @@ class Steps(studies.Side):
                 continue
             row["forces"] = tables.get("FORC")
             row["contact"] = tables.get("CONTACT")
+            self._more(row, tables, at)
             self.fields.append(row)
         if not self.fields:
             wrong = SimulationError(NO_START)
@@ -651,6 +660,12 @@ class Steps(studies.Side):
             props[sim.CONTACT_PRESSURE_PROP] = keys["contact_pressure"] = pressure
         return props, keys
 
+    def _at_start(self, start):
+        """What else the start has (its field, before any load)."""
+
+    def _whole(self, load):
+        """What else the summary says of the whole solve."""
+
     def gather(self):
         import numpy as np
 
@@ -662,6 +677,7 @@ class Steps(studies.Side):
         count = len(self.node_ids)
         start = {"seconds": 0.0, "forces": None, "contact": None, "displacement": np.zeros((count, 3))}
         start.update(stress=np.zeros((count, 6)), strain=np.zeros((count, 6)), plastic=np.zeros((count, 1)))
+        self._at_start(start)
         fields = [start] + self.fields
         self.fields = None
         full = max(abs(m) for _t, m in self.curve) or 1.0
@@ -685,6 +701,8 @@ class Steps(studies.Side):
                 plastic=stats["plastic_strain"]["max"],
                 safety=(stats.get("safety") or {}).get("min"),
             )
+            if "velocity" in stats:
+                row["velocity"] = stats["velocity"]["max"]
             for key, st in stats.items():
                 low, high = spans.get(key, (st["min"], st["max"]))
                 spans[key] = (min(low, st["min"]), max(high, st["max"]))
@@ -724,6 +742,7 @@ class Steps(studies.Side):
             "tries": len(self.tries),
             "safety_basis": sim.study_basis(job.study),
         }
+        self._whole(load)
         ids = list(by_case)
         self.part = {
             "sets": sets,

@@ -1,0 +1,514 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Event Simulation in a solve: parts with mass and speed, followed moment by moment.
+
+Built on simulation_motion.Moving (bodies that keep faces of their own, contacts, rigid bodies, driven
+movements). What is new here:
+- the step is a dynamic one: CalculiX's implicit way or its explicit one (simulation_event_core.plan says
+  which, and how long its steps are); when the implicit one loses its balance it is tried again with
+  shorter steps, then the explicit way;
+- the speeds bodies start with, damping;
+- every moment has the speed and the acceleration of each place; the forces on what holds the parts and
+  the energies are kept over the whole event, finer than the moments.
+
+The rules are simulation_event_core.py's; spec: docs/fission180/dev/briefs/track-h.md (H3); what CalculiX
+does with each card: docs/fission180/dev/research/calculix-dynamics.md."""
+
+import os
+import re
+
+from . import bodies
+from . import simulation_core as core
+from . import simulation_event_core as event
+from . import simulation_io as sio
+from . import simulation_motion as moving
+from . import simulation_motion_core as motion
+from . import simulation_nonlinear as steps
+from . import simulation_nonlinear_core as nl
+from . import simulation_studies as studies
+
+SimulationError = core.SimulationError
+
+NO_NODES = "%s found no mesh of the body it is on: make the mesh finer."
+TAIL = 6000  # bytes at the end of the solver's output file, looked at for how far it is
+
+
+class Event(moving.Moving):
+    """The moments of a short event."""
+
+    TABLES = steps.Steps.TABLES + ("VELO",)
+
+    def _fresh(self):
+        super()._fresh()
+        self.plan = None  # how it is followed (simulation_event_core.plan)
+        self.speeds = {}  # node -> (vx, vy, vz) at the start
+        self.spin = 0.0  # the fastest turning, rad/s
+        self.watched = {}  # node set whose force is written -> label
+
+    # -- the input
+    def forces(self, item, model, mesh, subs):
+        kind = studies._sim().item_data(item)["kind"]
+        if core.kind_info("load", kind).get("family") == motion.START:
+            return {}  # (_start_speeds)
+        return super().forces(item, model, mesh, subs)
+
+    def cards(self, cards):
+        super().cards(cards)
+        self._start_speeds(cards)
+        self.watched = {name: label for name, label in (cards.get("reactions") or {}).items()}
+        for name in self.watched:
+            cards["print"] += ["*NODE PRINT,NSET=%s,%s,TOTALS=ONLY" % (name, nl.OUTPUT), "RF"]
+        # (CalculiX says the energies while it runs only when one of them is asked for)
+        cards["print"] += ["*EL PRINT,ELSET=Eall,%s,TOTALS=ONLY" % nl.OUTPUT, "ELSE,ELKE"]
+        self.pushed = bool(any(self.groups)) or bool(cards.get("spc")) or bool(self.inside)
+
+    def _start_speeds(self, cards):
+        """The speeds the bodies start with: of the items, and of the rigid bodies that are driven (one
+        that is told to go 1 m/s goes that fast from the start, so that it does not shake)."""
+        sim, job = studies._sim(), self.job
+        plain, rows = job._plain, []
+        for item in sim.items(job.study, "load", job._cases[job._case_index]):
+            data = sim.item_data(item)
+            if item.Suppressed or data["kind"] not in ("linear_velocity", "angular_velocity"):
+                continue
+            opts = core.options("load", data["kind"], data["options"])
+            for name in self._bodies_of(item):
+                nodes = self.nodes_by_body.get(name)
+                if not nodes:
+                    raise SimulationError(NO_NODES % item.Label)
+                middle, turn = getattr(self, "middles", {}).get(name, (None, None))
+                if data["kind"] == "linear_velocity":
+                    vector = tuple(float(c) for c in opts["vector"])
+                    rows.append((name, "linear", vector, nodes, middle, turn))
+                    continue
+                axis = core.unit_vector(opts["axis"])
+                speed = float(opts["velocity"])
+                point = tuple(float(c) for c in opts["point"] or self.middle_of(name))
+                rows.append((name, "angular", (speed, axis, point), nodes, middle, turn))
+                self.spin = max(self.spin, abs(speed))
+        points = plain.nodes
+        speeds = event.start_speeds([(k, v, nodes) for _b, k, v, nodes, _m, _t in rows], points)
+        for name, kind, value, _nodes, middle, turn in rows:
+            if middle is None:
+                continue
+            place = {middle: self.middle_of(name)}
+            for node, v in event.start_speeds([(kind, value, [middle])], place).items():
+                was = speeds.get(node, (0.0, 0.0, 0.0))
+                speeds[node] = tuple(a + b for a, b in zip(was, v))
+            if kind == "angular":
+                was = speeds.get(turn, (0.0, 0.0, 0.0))
+                speeds[turn] = tuple(a + value[0] * c for a, c in zip(was, value[1]))
+        for name, row in self.whole.items():  # (driven in all its directions: its nodes go along)
+            middle, turn = getattr(self, "middles", {}).get(name, (None, None))
+            own, spin = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
+            for k, (label, value) in ((k, v) for k, v in row.items() if k != "point"):
+                points_ = self.curve_of(label)[1]
+                at = value * (points_[1][1] - points_[0][1]) / (points_[1][0] - points_[0][0])
+                (own if k < 3 else spin)[k % 3] = at if value else 0.0
+            if middle is None:
+                speeds.update({n: tuple(own) for n in self.nodes_by_body[name]})
+                continue
+            speeds[middle] = tuple(own)
+            speeds[turn] = tuple(spin)
+            self.spin = max(self.spin, max(abs(c) for c in spin))
+        self.speeds = speeds
+        if speeds:
+            cards["model"] += event.speed_cards(speeds)
+
+    def _made(self, way=None):
+        """How this event is followed."""
+        import numpy as np
+
+        job, plain = self.job, self.job._plain
+        model = job._model_shape
+        young = {}
+        for row, _text in self.materials:
+            for index, body in enumerate(job._owners, 1):
+                groups = plain.groups.get("Solid") or {}
+                own = groups.get(index, ((),))[0]
+                if row[4] is None or set(row[4]) & set(own):
+                    young[index] = row
+        parts = []
+        for index, solid in enumerate(model.Solids, 1):
+            body = job._owners[index - 1]
+            if body.Name in self.rigid or index not in young:
+                continue
+            _name, e, nu, density, _elements = young[index]
+            ids = (plain.groups.get("Solid") or {}).get(index)
+            ids = list(ids[0]) if ids else list(plain.volumes)
+            corners = np.array([[plain.nodes[n] for n in plain.volumes[v][:4]] for v in ids])
+            box = solid.BoundBox
+            parts.append(
+                (
+                    max(box.XLength, box.YLength, box.ZLength),
+                    event.wave_speed(e, density),
+                    event.least_height(corners),
+                    event.wave_speed(e, density, nu),
+                )
+            )
+        calm = self.calm = not self.touching and not self.pushed
+        return event.plan(
+            self.end,
+            self.count,
+            parts,
+            len(plain.volumes),
+            plain.node_count,
+            self.touching,
+            calm=calm,
+            spin=self.spin,
+            way=way or self.opts.get("event_way"),
+        )
+
+    def write(self, path, plain, materials, faces, gravity, extra):
+        self.plan = self._made()
+        self._damp()
+        self.shown = self.times(self.count)
+        self.kept = self._finer(self.shown)
+        self._given = (plain, faces, gravity, extra)
+        self._write(path)
+
+    def _damp(self):
+        o = self.opts
+        self.damping, said = event.damping_cards(
+            o["rayleigh"], o["rayleigh_alpha"], o["rayleigh_beta"], self.plan["way"]
+        )
+        self.note(said)
+
+    def _write(self, path):
+        plain = self.materials
+        self.materials = [(row, text + self.damping) for row, text in plain]
+        try:
+            super()._write(path)
+        finally:
+            self.materials = plain
+
+    def _finer(self, times):
+        """`times` with moments between them, for the curves."""
+        if self.calm:
+            return times  # (nothing pushes on anything)
+        parts = event.finer(self.count, self.job._plain.node_count)
+        out = [times[0]]
+        for a, b in zip(times, times[1:]):
+            out += [a + (b - a) * k / parts for k in range(1, parts)] + [b]
+        return out
+
+    def step(self, inner, plastic, contact):
+        output = nl.OUTPUT
+        if self.plan["way"] == event.EXPLICIT:
+            # (its *TIME POINTS are not kept to: every step is written)
+            output = "FREQUENCY=%d" % max(1, self.plan["steps"] // (len(self.kept) - 1))
+            inner = inner.replace(nl.OUTPUT, output)
+        return event.dynamic_step(self.plan, self.end, inner, output, plastic, contact)
+
+    # -- while it solves
+    def _sta(self):
+        if self.plan is None or self.plan["way"] != event.EXPLICIT:
+            return super()._sta()
+        try:
+            with open(self.base(self.job._input + ".dat"), "rb") as handle:
+                handle.seek(0, os.SEEK_END)
+                handle.seek(max(0, handle.tell() - TAIL))
+                found = re.findall(rb"time\s+([0-9.E+-]+)\s", handle.read())
+            return (float(found[-1]), int(self.plan["steps"] * float(found[-1]) / self.end)) if found else (0.0, 0)
+        except (OSError, ValueError):
+            return 0.0, 0
+
+    def watch(self):
+        super().watch()
+        if self.plan and not self.job.message.startswith("Step by step"):
+            self.job.message = "Following the event: %s on one processor" % event.minutes(
+                self.plan["seconds"]
+            )
+
+    # -- the results
+    def solved(self):
+        job = self.job
+        out = job._output or ""
+        reached, count = self._sta()
+        if self.plan["way"] == event.EXPLICIT and "Job finished" in out:
+            reached = self.end
+        if reached < self.end * (1 - 1e-6):
+            if not reached and not self.tries and not nl.gave_up(out) and not count:
+                if self.plan["way"] != event.EXPLICIT:
+                    return self.failed()  # (it never came to solving)
+            self.tries.append((job._input, self.kept, reached, self.plan, out))
+            other = event.shorter(self.plan, len(self.tries))
+            if other is None and self.plan["way"] != event.EXPLICIT:
+                other = self._made(event.EXPLICIT)
+                if other["steps"] > event.MOST_EXPLICIT:
+                    other = None
+            if other is not None:
+                self.plan = other
+                self._damp()
+                self.run(job._input + "B", job.message, self._write)
+                return True
+            job._input, self.kept, reached, self.plan, out = max(self.tries, key=lambda row: row[2])
+            if not reached:
+                raise SimulationError(steps.NO_START)
+        self.reached = min(reached, self.end)
+        self.told = out
+        job._background_call(self._read, "results")
+        job.message = "Reading the results"
+        return True
+
+    def _blocks(self, path, times):
+        """Only the moments kept, and the speeds right before and after each."""
+        stamps = sio.frd_times(path)
+        if self.plan["way"] == event.EXPLICIT:
+            self._chosen = event.nearest(stamps, self.shown, self.end)
+        else:
+            self._chosen = [(k, t) for k, t in super()._moments(stamps)]
+        whole = {stamps[k] for k, _t in self._chosen}
+        beside = {stamps[k + d] for k, _t in self._chosen for d in (-1, 1) if 0 <= k + d < len(stamps)}
+        self.stamps, self.velocities = stamps, {}
+
+        def wanted(name, t):
+            return t in whole or (name == "VELO" and t in beside)
+
+        blocks = sio.read_fields(path, self.TABLES, self.job._cancelled_check, times, wanted)
+        for (name, _step, ids, values), t in zip(blocks, times):
+            if name == "VELO":
+                self.velocities[stamps.index(t)] = (ids, values[:, :3])
+        return blocks
+
+    def _moments(self, stamps):
+        """(the tables read hold neighbours of the moments too: their places in that list)"""
+        at = {t: k for k, t in enumerate(stamps)}
+        return [(at[self.stamps[k]], t) for k, t in self._chosen if self.stamps[k] in at]
+
+    def _more(self, row, tables, at):
+        import numpy as np
+
+        count = len(self.node_ids)
+        near = [i for i, (_k, t) in enumerate(self._chosen) if t == row["seconds"]]
+        k = self._chosen[near[0]][0]
+        made, times = {}, {}
+        for j in (k - 1, k, k + 1):
+            if j not in self.velocities and not (j == -1 and k == 0):
+                continue
+            table = np.zeros((count, 3))
+            if j == -1:  # (the start)
+                for n, v in self.speeds.items():
+                    if n in at:
+                        table[at[n]] = v
+                made[j], times[j] = table, 0.0
+                continue
+            ids, values = self.velocities[j]
+            where = [(at[n], i) for i, n in enumerate(ids) if n in at]
+            to, frm = zip(*where)
+            table[list(to)] = values[list(frm)]
+            made[j], times[j] = table, self.stamps[j]
+        row["velocity"] = made.get(k, np.zeros((count, 3)))
+        row["acceleration"] = event.acceleration(times, made, k) if k in made else row["velocity"] * 0
+
+    def _at_start(self, start):
+        import numpy as np
+
+        table = np.zeros((len(self.node_ids), 3))
+        for n, v in self.speeds.items():
+            if n in self._at:
+                table[self._at[n]] = v
+        start["velocity"] = table
+        first = self.fields[0]
+        start["acceleration"] = (first["velocity"] - table) / first["seconds"]
+
+    def columns_of(self, row, strengths):
+        import numpy as np
+
+        sim = studies._sim()
+        props, keys = super().columns_of(row, strengths)
+        for key in ("velocity", "acceleration"):
+            size = np.sqrt((row[key] ** 2).sum(axis=1))
+            props[sim.EVENT_PROPS[key]] = keys[key] = size
+        return props, keys
+
+    def _whole(self, load):
+        rows = event.energies(self.told)
+        share, at = event.losing(rows)
+        load["energy"] = {
+            "rows": event.thinned(rows),
+            "drift": share,
+            "at": at,
+        }
+        load["forces"], best = {}, None
+        for name, label in {**self.watched, **self.pins}.items():
+            own = self.pin_forces.get(name) or []
+            if not own:
+                continue
+            label = label if isinstance(label, str) else next((x for x in label if x), "")
+            if not label:
+                continue
+            load["forces"][label] = [[t] + list(f) for t, f in event.thinned(own)]
+            size, when = event.peak(own)
+            if best is None or size > best["force"]:
+                best = {"label": label, "force": size, "seconds": when}
+        load["peak"] = best
+        load["coarse"] = self.plan["coarse"]
+        load["way"] = self.plan["way"]
+        load["time_step"] = self.plan["step"]
+
+
+# -- Drop Test -------------------------------------------------------------------------------------
+DROP = "drop"  # in the study's data: {"height", "floor", "own", "items": [names]}
+
+
+def drop_of(study):
+    """What the last Drop Test of this study made ({} when there was none)."""
+    return dict(studies._sim().study_data(study).get(DROP) or {})
+
+
+def drop_test(study, height, floor=None):
+    """Set the study up as a fall from `height` mm: only the hit is followed, never the fall. Every body
+    of the study starts with the speed sqrt(2 g height) in the direction of gravity, just above a rigid
+    floor that is held; gravity is on. floor: a body to use as the floor (None: a plate is made under the
+    lowest point). One undo step; done again, it replaces what it made before. Returns the floor."""
+    sim = studies._sim()
+    data = sim.study_data(study)
+    if data["type"] != motion.EVENT:
+        raise SimulationError(motion.FOR_EVENT % "Drop Test")
+    wrong = event.drop_problem(height)
+    if wrong:
+        raise SimulationError(wrong)
+    doc, before = study.Document, drop_of(study)
+    old = doc.getObject(before.get("floor") or "")
+    falling = [b for b in sim.chosen_bodies(study) if b is not floor and b is not old]
+    if not falling:
+        raise SimulationError(event.DROP_NOTHING)
+    own = not doc.HasPendingTransaction  # (inside a command: its undo step)
+    if own:
+        doc.openTransaction("Drop Test")
+    try:
+        found = _drop(study, float(height), floor, falling, before, old)
+    except Exception:
+        if own:
+            doc.abortTransaction()
+        raise
+    if own:
+        doc.commitTransaction()
+    return found
+
+
+def _drop(study, height, floor, falling, before, old):
+    sim = studies._sim()
+    doc = study.Document
+    for name in before.get("items") or ():
+        item = doc.getObject(name)
+        if item is not None:
+            sim.delete_item(item)
+    gravity = dict(sim.settings(study)["gravity"])
+    down = core.unit_vector(gravity["direction"])
+    speed = motion.drop(height, float(gravity["g"]))
+    made = False
+    if floor is None:
+        plate = event.floor_under(
+            [_extent(b, down) for b in falling], speed * moving.end_of(study)
+        )
+        made = True
+        floor = old if old is not None and before.get("own") else None
+        floor = _plate(doc, plate, down, floor)
+    elif old is not None and before.get("own"):
+        _forget(study, old)
+    chosen = list(getattr(study, "SimBodies", []) or [])
+    if chosen and floor not in chosen:
+        study.SimBodies = chosen + [floor]
+    rigid = [doc.getObject(n) for n in moving.rigid_names(study)]
+    if floor not in rigid:
+        moving.set_rigid(study, [b for b in rigid if b is not None] + [floor])
+    hold = sim.add_item(study, "constraint", "fixed", [(floor, "")], {})
+    fall = sim.add_item(
+        study,
+        "load",
+        "linear_velocity",
+        [(b, "") for b in falling],
+        {"vector": [speed * c for c in down]},
+    )
+    sim.set_settings(study, {"gravity": {"on": True}})
+    data = sim.study_data(study)
+    data[DROP] = {
+        "height": height,
+        "floor": floor.Name,
+        "own": made,
+        "items": [hold.Name, fall.Name],
+    }
+    sim._save(study, sim.STUDY_PROP, data)
+    return floor
+
+
+def _turned(down):
+    """The rotation that turns -Z into `down`."""
+    import FreeCAD as App
+
+    return App.Rotation(App.Vector(0, 0, -1), App.Vector(*down))
+
+
+def _extent(body, down):
+    """A body's box (x0, y0, z0, x1, y1, z1) where `down` is -Z."""
+    import FreeCAD as App
+
+    shape = bodies.global_shape(body).copy()
+    shape.Placement = App.Placement(App.Vector(), _turned(down).inverted()).multiply(shape.Placement)
+    box = shape.optimalBoundingBox(False, False)
+    return (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
+
+
+def _plate(doc, plate, down, body):
+    """The floor: a Box in a body of its own, or the one of before moved there."""
+    import FreeCAD as App
+
+    from . import components
+
+    (x, y, z), (length, width, thick) = plate
+    box = None
+    if body is not None:
+        box = next((o for o in body.Group if o.TypeId == "PartDesign::AdditiveBox"), None)
+    if box is None:
+        body = components.new_body_in(doc, None, "Floor")
+        box = body.newObject("PartDesign::AdditiveBox", "Box")
+    box.Length, box.Width, box.Height = length, width, thick
+    turn = _turned(down)
+    box.Placement = App.Placement(turn.multVec(App.Vector(x, y, z)), turn)
+    doc.recompute()
+    return body
+
+
+def _forget(study, body):
+    """The plate an earlier Drop Test made leaves the study (the body stays in the design)."""
+    sim = studies._sim()
+    chosen = list(getattr(study, "SimBodies", []) or [])
+    if not chosen:
+        chosen = sim.design_bodies(study.Document)
+    study.SimBodies = [b for b in chosen if b is not body]
+    doc = study.Document
+    rigid = [doc.getObject(n) for n in moving.rigid_names(study)]
+    moving.set_rigid(study, [b for b in rigid if b is not None and b is not body])
+
+
+def checks(study, case):
+    """[(level, sentence)] of what an Event Simulation lacks, besides what every event study does."""
+    sim = studies._sim()
+    out, happens = [], bool(sim.settings(study)["gravity"]["on"])
+    for item in sim.items(study, case=case):
+        if item.Suppressed:
+            continue
+        data = sim.item_data(item)
+        if data["category"] == "load":
+            happens = True
+        elif core.kind_info(data["category"], data["kind"]).get("family") == motion.MOTION:
+            happens = True
+        if data["kind"] != "linear_velocity":
+            continue
+        opts = core.options("load", data["kind"], data["options"])
+        speed = sum(float(c) ** 2 for c in opts["vector"]) ** 0.5
+        for obj, _sub in sim._picks(item.References):
+            body = obj if bodies.is_body(obj) else bodies.body_of(obj)
+            if body is None:
+                continue
+            _name, props, _source = sim.study_material(study, body)
+            try:
+                c = event.wave_speed(props["youngs_mpa"], props["density"])
+            except (KeyError, TypeError, ValueError, ZeroDivisionError):
+                continue
+            if speed > event.SHARE_OF_SOUND * c:
+                out.append(("warning", event.FAST_SAID % body.Label))
+    if not happens:
+        out.append(("error", event.NOTHING_HAPPENS))
+    return out

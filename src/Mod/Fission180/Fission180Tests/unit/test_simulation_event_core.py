@@ -1,0 +1,198 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Event Simulation's rules (fission180/simulation_event_core.py) without FreeCAD."""
+
+import math
+import os
+import sys
+import unittest
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
+
+from fission180 import simulation_event_core as event  # noqa: E402
+from fission180 import simulation_nonlinear_core as nl  # noqa: E402
+
+STEEL = event.wave_speed(210000.0, 7850.0)
+
+
+def bar(length=100.0, height=1.5):
+    return [(length, STEEL, height, STEEL * 1.16)]
+
+
+class Waves(unittest.TestCase):
+    def test_speed_of_sound(self):
+        self.assertAlmostEqual(STEEL / 5.172e6, 1.0, delta=1e-3)
+        # (steel in the middle of a thick part: 6.0 km/s)
+        self.assertAlmostEqual(event.wave_speed(210000.0, 7850.0, 0.3) / 6.001e6, 1.0, delta=1e-3)
+        self.assertLess(event.wave_speed(1.0, 1000.0, 0.5), 1e7)  # (rubber: no endless speed)
+
+    def test_there_and_back(self):
+        self.assertAlmostEqual(event.crossing(100.0, STEEL) * 1e6, 38.67, delta=0.01)
+
+    def test_smallest_height(self):
+        one = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]]  # (its big face is 1/sqrt(3) from the corner)
+        flat = [[0, 0, 0], [5, 0, 0], [0, 5, 0], [1, 1, 0.1]]
+        self.assertAlmostEqual(event.least_height([one]), 1 / math.sqrt(3))
+        self.assertAlmostEqual(event.least_height([one, flat]), 0.1)
+
+
+class Plans(unittest.TestCase):
+    def test_a_throw_takes_long_steps(self):
+        made = event.plan(0.2, 20, bar(20.0), 500, 1000, False, calm=True)
+        self.assertEqual((made["way"], made["steps"]), (event.IMPLICIT, event.FEWEST_STEPS))
+        self.assertAlmostEqual(made["step"], 0.004)
+        self.assertFalse(made["coarse"])
+
+    def test_turning_shortens_them(self):
+        made = event.plan(0.2, 20, bar(20.0), 500, 1000, False, calm=True, spin=100.0)
+        self.assertLessEqual(made["step"] * 100.0, event.TURN * 1.0001)
+
+    def test_a_wave_is_followed(self):
+        there = event.crossing(100.0, STEEL)
+        made = event.plan(1.5 * there, 30, bar(), 500, 1000, True, way=event.IMPLICIT)
+        self.assertGreaterEqual(made["per_crossing"], event.PER_CROSSING * 0.999)
+        self.assertAlmostEqual(made["least"], made["step"] / 4)
+        quick = event.plan(1.5 * there, 30, bar(), 500, 1000, True, way=event.EXPLICIT)
+        self.assertLess(quick["step"], made["step"] / 5)
+
+    def test_a_long_event_says_it_is_coarse(self):
+        made = event.plan(0.1, 20, bar(20.0), 500, 1000, True, way=event.IMPLICIT)
+        self.assertEqual(made["steps"], event.MOST_STEPS)
+        self.assertTrue(made["coarse"])
+
+    def test_the_way_follows_the_cost(self):
+        # few steps per wave and a big mesh: the implicit way's equations are dear
+        self.assertEqual(event.plan(1e-4, 20, bar(), 40000, 60000, True)["way"], event.EXPLICIT)
+        # slow swinging of a small model: nothing is gained by a hundred thousand steps
+        self.assertEqual(event.plan(5e-3, 20, bar(300.0, 0.2), 300, 700, False)["way"], event.IMPLICIT)
+
+    def test_only_rigid_bodies(self):
+        made = event.plan(1e-3, 20, [], 500, 1000, False)
+        self.assertGreaterEqual(made["steps"], event.FEWEST_STEPS)
+
+    def test_tries(self):
+        made = event.plan(1e-3, 20, bar(), 500, 1000, True, way=event.IMPLICIT)
+        second = event.shorter(made, 1)
+        self.assertAlmostEqual(second["step"], made["step"] / 4)
+        self.assertIsNotNone(event.shorter(second, 2))
+        self.assertIsNone(event.shorter(second, 3))
+        self.assertIsNone(event.shorter(dict(made, way=event.EXPLICIT), 1))
+
+
+class Cards(unittest.TestCase):
+    def test_speeds(self):
+        points = {1: (1.0, 0.0, 0.0), 2: (0.0, 2.0, 0.0)}
+        found = event.start_speeds(
+            [("linear", (0, 0, -5.0), [1, 2]), ("angular", (10.0, (0, 0, 1.0), (0, 0, 0)), [1, 2])], points
+        )
+        self.assertEqual(found, {1: (0.0, 10.0, -5.0), 2: (-20.0, 0.0, -5.0)})
+        self.assertEqual(
+            event.speed_cards(found),
+            ["*INITIAL CONDITIONS,TYPE=VELOCITY", "1,2,10", "1,3,-5", "2,1,-20", "2,3,-5"],
+        )
+        self.assertEqual(event.speed_cards({1: (0, 0, 0)}), [])
+
+    def test_damping(self):
+        self.assertEqual(event.damping_cards(False, 1.0, 1.0, event.IMPLICIT), ("", ""))
+        text, said = event.damping_cards(True, 2.0, 1e-7, event.IMPLICIT)
+        self.assertEqual((text, said), ("*DAMPING,ALPHA=2,BETA=1e-07\n", ""))
+        text, said = event.damping_cards(True, 2.0, 1e-7, event.EXPLICIT)
+        self.assertEqual((text, said), ("*DAMPING,ALPHA=2,BETA=0\n", event.NO_BETA))
+
+    def test_the_step(self):
+        made = event.plan(1e-3, 20, bar(), 500, 1000, True, way=event.IMPLICIT)
+        text = event.dynamic_step(made, 1e-3, "INNER\n", "TIME POINTS=T", contact=True)
+        self.assertIn("*DYNAMIC\n", text)
+        self.assertNotIn("DIRECT", text)
+        self.assertIn("INNER\n*NODE FILE,TIME POINTS=T\nU,V,RF\n", text)
+        made = event.plan(1e-3, 20, bar(), 500, 1000, True, way=event.EXPLICIT)
+        self.assertIn("*DYNAMIC,EXPLICIT\n", event.dynamic_step(made, 1e-3, "", "FREQUENCY=7"))
+
+
+SAID = """
+ actual total time=1.000000e-03
+
+ initial energy (at start of step) = 1.000000e+01
+
+ since start of the step: 
+ external work = 2.000000e+00
+ work performed by the damping forces = 0.000000e+00
+ netto work = 2.000000e+00
+
+ actual energy: 
+ internal energy = 4.000000e+00
+ kinetic energy = 7.000000e+00
+ elastic contact energy = 5.000000e-01
+ energy lost due to friction = %s
+ total energy  = 1.150000e+01
+"""
+
+
+class Energies(unittest.TestCase):
+    def test_read(self):
+        text = SAID % "5.0e-01" + SAID.replace("=1.0", "=2.0") % "0.0"
+        rows = event.energies(text)
+        self.assertEqual([r["seconds"] for r in rows], [1e-3, 2e-3])
+        self.assertEqual(rows[0]["work"], 2.0)
+        self.assertEqual(rows[0]["contact"], 0.5)
+        shares = event.drift(rows)
+        self.assertAlmostEqual(shares[0], 0.0)
+        self.assertAlmostEqual(shares[1], -0.5 / 11.5)
+        self.assertEqual(event.losing(rows)[1], 2e-3)
+
+    def test_a_step_tried_again_counts_once(self):
+        rows = event.energies(SAID % "0.1" + SAID % "0.2")
+        self.assertEqual([r["friction"] for r in rows], [0.2])
+
+    def test_nothing_said(self):
+        self.assertEqual(event.energies(""), [])
+        self.assertEqual(event.losing([]), (0.0, 0.0))
+        self.assertEqual(event.energies(SAID % "nan"), [])
+
+    def test_words(self):
+        self.assertEqual(event.energy_sentence(0.02, 1e-3), "")
+        self.assertIn("5 % of the energy got lost", event.energy_sentence(-0.05, 1e-3))
+        self.assertIn("Do not trust", event.energy_sentence(0.2, 1e-3))
+
+    def test_thinned(self):
+        rows = list(range(1000))
+        out = event.thinned(rows, 11)
+        self.assertEqual((len(out), out[0], out[-1]), (11, 0, 999))
+
+
+class OverTime(unittest.TestCase):
+    def test_nearest(self):
+        stamps = [0.9e-4, 2.1e-4, 2.9e-4, 4e-4]
+        found = event.nearest(stamps, [0.0, 1e-4, 2e-4, 3e-4, 4e-4], 4e-4)
+        self.assertEqual(found, [(0, 0.9e-4), (1, 2.1e-4), (2, 2.9e-4), (3, 4e-4)])
+
+    def test_acceleration(self):
+        times = {0: 0.0, 1: 1.0, 2: 2.0}
+        speeds = {k: np.array([[0.0, 0.0, -9.0 * t]]) for k, t in times.items()}
+        self.assertEqual(event.acceleration(times, speeds, 1).tolist(), [[0.0, 0.0, -9.0]])
+        self.assertEqual(event.acceleration(times, speeds, 2).tolist(), [[0.0, 0.0, -9.0]])
+
+    def test_peak(self):
+        self.assertEqual(event.peak([(1.0, (3.0, 4.0, 0.0)), (2.0, (1.0, 0.0, 0.0))]), (5.0, 1.0))
+
+    def test_a_big_mesh_writes_fewer_moments(self):
+        self.assertEqual(event.finer(20, 5000), 5)
+        self.assertEqual(event.finer(20, 500000), 1)
+
+    def test_times_in_words(self):
+        for seconds, said in ((0, "0 s"), (3.867e-5, "38.7 µs"), (1e-3, "1 ms"), (0.0123, "12.3 ms"), (0.2, "0.2 s")):
+            self.assertEqual(event.time_text(seconds), said)
+        self.assertEqual(nl.moment_label(nl.EVENT, {"seconds": 5e-4}), "500 µs")
+        self.assertEqual(event.speed_text(1401.0), "1.4 m/s")
+
+    def test_sentences(self):
+        done = {"peak": {"label": "Fixed 1", "force": 20300.0, "seconds": 2e-5}, "energy": {}, "coarse": True}
+        said = event.sentences(done)
+        self.assertIn("Fixed 1 is 20300 N, at 20 µs", said[0])
+        self.assertEqual(said[1], event.COARSE_SAID)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -57,6 +57,19 @@ def crossing(length, speed):
     return 2.0 * length / speed
 
 
+def least_height(corners):
+    """The smallest height of tetrahedra. corners: an array (elements, 4, 3)."""
+    import numpy as np
+
+    c = np.asarray(corners, float)
+    volume = np.abs(np.einsum("ij,ij->i", np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]), c[:, 3] - c[:, 0]))
+    areas = [
+        np.linalg.norm(np.cross(c[:, b] - c[:, a], c[:, d] - c[:, a]), axis=1)
+        for a, b, d in ((0, 1, 2), (0, 1, 3), (0, 2, 3), (1, 2, 3))
+    ]
+    return float((volume / np.max(areas, axis=0)).min())
+
+
 def plan(duration, intervals, parts, elements, nodes, touches, calm=False, spin=0.0, way=None):
     """How an event is followed: {"way", "step" (s, the longest), "least", "first", "steps", "seconds"
     (a guess, one processor), "per_crossing" (None: nothing sends a wave), "coarse"}.
@@ -195,6 +208,35 @@ def dynamic_step(made, duration, inner, results, plastic=True, contact=False):
     return out + "*END STEP\n"
 
 
+# -- Drop Test -------------------------------------------------------------------------------------
+HIGHEST_DROP = 1e6  # mm: a kilometre (the air is not worked out)
+DROP_NOTHING = "Drop Test needs a body that falls besides the floor."
+GAP_SHARE = 0.02  # of the event is the last bit of the fall
+ROUND_ABOUT = 0.25  # of what falls: how far the floor reaches past it on each side
+PLATE = 0.1  # its thickness, as a share of its longer side
+
+
+def drop_problem(height):
+    """What is wrong with the height of a drop ("" when nothing is)."""
+    if not core._number_ok(height) or float(height) <= 0:
+        return "Drop Test needs a height above 0."
+    if float(height) > HIGHEST_DROP:
+        return "Drop Test goes up to 1 km: the air, which slows a longer fall, is not worked out."
+    return ""
+
+
+def floor_under(boxes, way):
+    """((x, y, z), (length, width, thickness)) of the plate under what falls. boxes: [(x0, y0, z0, x1, y1,
+    z1)] with Z up; way: how far the bodies would go in the whole event (mm)."""
+    low = [min(b[k] for b in boxes) for k in range(3)]
+    high = [max(b[k + 3] for b in boxes) for k in range(3)]
+    reach = max(high[k] - low[k] for k in range(2))
+    room = ROUND_ABOUT * reach
+    length, width = (high[k] - low[k] + 2 * room for k in range(2))
+    thick = PLATE * max(length, width)
+    return (low[0] - room, low[1] - room, low[2] - GAP_SHARE * way - thick), (length, width, thick)
+
+
 # -- the energies ----------------------------------------------------------------------------------
 _ENERGY = {
     "initial energy (at start of step)": "start",
@@ -254,3 +296,147 @@ def drift(rows):
         off = there + abs(r["friction"]) + abs(r.get("damping") or 0.0) - r["start"] - r["work"]
         out.append(off / most if most > 0 else 0.0)
     return out
+
+
+def losing(rows):
+    """(share that came or went, time it was worst) over a whole event."""
+    shares = drift(rows)
+    if not shares:
+        return 0.0, 0.0
+    k = max(range(len(shares)), key=lambda i: abs(shares[i]))
+    return shares[k], rows[k]["seconds"]
+
+
+def thinned(rows, most=200):
+    """At most `most` rows, evenly, with the first and the last."""
+    if len(rows) <= most:
+        return list(rows)
+    return [rows[int(round(k * (len(rows) - 1) / (most - 1)))] for k in range(most)]
+
+
+# -- the results over time -------------------------------------------------------------------------
+SET_BYTES = 520  # of the solver's result file per node and moment
+MOST_BYTES = 600e6  # of the whole file
+FINER = 5  # so many moments between two results, for the curves (forces, accelerations)
+
+
+def finer(count, nodes):
+    """How many times as many moments the solver writes as results are kept: the force of an impact is
+    looked for in all of them. A big mesh gets fewer (its file grows with each)."""
+    room = MOST_BYTES / (SET_BYTES * max(nodes, 1) * max(count, 1))
+    return max(1, min(FINER, int(room)))
+
+
+def nearest(stamps, times, end):
+    """[(index into `stamps`, its own time)] of the solver's moments nearest to `times` (its explicit way
+    writes where its steps end, not where it was asked); each once."""
+    out, used = [], set()
+    for t in times:
+        if t <= 0 or not stamps:
+            continue
+        k = min(range(len(stamps)), key=lambda i: abs(stamps[i] - t))
+        if k not in used and abs(stamps[k] - t) <= 0.5 * end:
+            used.add(k)
+            out.append((k, stamps[k]))
+    return sorted(out)
+
+
+def acceleration(times, velocities, k):
+    """The acceleration at moment k: the change of the speed from the moment before to the one after
+    (at an end: to its neighbour). velocities: {moment: array}."""
+    a, b = k - 1 if k - 1 in velocities else k, k + 1 if k + 1 in velocities else k
+    if a == b or times[b] <= times[a]:
+        return 0.0 * velocities[k]
+    return (velocities[b] - velocities[a]) / (times[b] - times[a])
+
+
+def peak(rows):
+    """(size, time) of the largest force in [(time, (fx, fy, fz))]."""
+    best = (0.0, 0.0)
+    for t, f in rows:
+        size = math.sqrt(sum(c * c for c in f))
+        if size > best[0]:
+            best = (size, t)
+    return best
+
+
+# -- the sentences ---------------------------------------------------------------------------------
+def time_text(seconds):
+    """ "0.4 ms", "38.7 µs", "0.25 s": an event's times are short."""
+    s = float(seconds)
+    if s <= 0:
+        return "0 s"
+    if s < 0.9995e-3:
+        return "%s µs" % fmt(s * 1e6, 3)
+    if s < 0.09995:
+        return "%s ms" % fmt(s * 1e3, 3)
+    return "%s s" % fmt(s, 3)
+
+
+def speed_text(value):
+    """A speed in mm/s, from 1 m/s on in m/s."""
+    return "%s m/s" % fmt(value / 1000.0, 3) if abs(value) >= 1000 else "%s mm/s" % fmt(value, 3)
+
+
+LIMITS = (
+    "A short event followed moment by moment, with every part's mass and speed. The material is the same "
+    "in every direction, does not tear or crack, and is not stronger when it is hit fast (real metals and "
+    "plastics are). Results are a guide, not a guarantee."
+)
+DRIFT_SAID, DRIFT_BAD = 0.03, 0.10
+COARSE_SAID = (
+    "The event is long for parts this small: the time steps are longer than sound needs to cross them, so "
+    "movements and forces are followed but the first sharp stress peak of a hit is smoothed out. A shorter "
+    "Total Event Duration shows it."
+)
+FAST_SAID = (
+    "%s starts at more than a tenth of the speed of sound in it: real materials break or heat up then, "
+    "which is not worked out here."
+)
+NOTHING_HAPPENS = (
+    "Nothing happens in this event: give a body an Initial Linear or Angular Velocity, a load or a "
+    "movement, or switch Gravity on."
+)
+STOPPED = "The solver came only to %s of %s; what it found up to there is kept."
+
+
+def energy_sentence(share, at):
+    """What the energy check says ("" when it is fine)."""
+    if abs(share) < DRIFT_SAID:
+        return ""
+    much = "%s %% of the energy" % fmt(100.0 * abs(share), 2)
+    if share > 0:
+        text = "%s came from nowhere by %s: the time steps are too long there." % (much, time_text(at))
+    else:
+        text = "%s got lost in the arithmetic by %s." % (much, time_text(at))
+    if abs(share) >= DRIFT_BAD:
+        return text + " Do not trust this result: use a finer mesh."
+    return text + " Speeds after a hit are off by about half of that share."
+
+
+def sentences(done, length=None):
+    """What an event's solve found besides what every stepped study says. done: its summary ("peak"
+    {"label", "force", "seconds"}, "energy" {"drift", "at"}, "coarse")."""
+    out = []
+    top = done.get("peak")
+    if top and top["force"] > 0:
+        out.append(
+            "The highest force on %s is %s N, at %s."
+            % (top["label"], fmt(top["force"], 4), time_text(top["seconds"]))
+        )
+    energy = done.get("energy") or {}
+    said = energy_sentence(energy.get("drift", 0.0), energy.get("at", 0.0))
+    if said:
+        out.append(said)
+    if done.get("coarse"):
+        out.append(COARSE_SAID)
+    return out
+
+
+def minutes(seconds):
+    """A guess in words: "about 5 minutes"."""
+    if seconds < 90:
+        return "about a minute"
+    if seconds < 5400:
+        return "about %d minutes" % max(2, int(round(seconds / 60.0)))
+    return "about %d hours" % max(2, int(round(seconds / 3600.0)))

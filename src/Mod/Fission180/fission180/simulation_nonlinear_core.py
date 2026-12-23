@@ -12,6 +12,7 @@ load that is on: it goes from 0 to 1."""
 import math
 
 from . import simulation_core as core
+from . import simulation_event_core as event
 
 fmt = core.fmt
 
@@ -446,6 +447,7 @@ LIMITS = {
         "A slow movement followed step by step: nothing swings, whatever the time is. The material does "
         "not tear or crack, and friction is the same at any speed. Results are a guide, not a guarantee."
     ),
+    EVENT: event.LIMITS,
 }
 
 
@@ -466,9 +468,7 @@ def moment_label(kind, row):
         if row.get("falling"):
             return "Back to %s" % share_text(share) if share else "Load off"
         return "%s of the load" % share_text(share)
-    from . import simulation_time_core as time_core
-
-    return time_core.time_text(row["seconds"])
+    return event.time_text(row["seconds"])
 
 
 def strain_text(value):
@@ -481,12 +481,7 @@ def stopped_sentence(kind, reached, end, yielding, contact):
     if kind in (NONLINEAR, QUASI):
         head = "It could be followed only up to %s of the way." % share_text(reached / end)
     else:
-        from . import simulation_time_core as time_core
-
-        head = "It could be followed only up to %s of %s." % (
-            time_core.time_text(reached),
-            time_core.time_text(end),
-        )
+        return event.STOPPED % (event.time_text(reached), event.time_text(end))
     if yielding:
         return head + (
             " Often that is the moment the part gives way: more load than this only stretches it. Look at "
@@ -541,6 +536,8 @@ def sentences(kind, done, length=None, stress=None):
             out.append("With the load off it still sits %s away." % length(last["displacement"]))
         else:
             out.append("With the load off it goes back to where it was.")
+    if kind == EVENT:
+        out += event.sentences(done, length)
     return out
 
 

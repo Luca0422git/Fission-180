@@ -261,6 +261,8 @@ def results_of(kind):
         return core.HEAT_RESULTS
     if kind == "thermal_stress":
         return core.RESULTS + core.HEAT_RESULTS
+    if kind == nl.EVENT:
+        return core.RESULTS + core.STEP_RESULTS + core.EVENT_RESULTS
     if nl.stepped(kind):
         return core.RESULTS + core.STEP_RESULTS
     return core.RESULTS
