@@ -144,7 +144,7 @@ What our copy says differently, on purpose:
 | `(layers "F&B.Cu")`, `(layers "F.Cu")` on zones | the layers by name, `(layer "F.Cu")` | the same meaning |
 | `(version 20241030)` (a test version of KiCad 9) | `20241229` | the format of KiCad 9.0 |
 | via `(tenting (front none) (back none))` | left out | it says "as the board" |
-| a missing bracket before `filter_ratio` (some KiCad 9 wrote it; KiCad does not open the file) | repaired | otherwise nobody could open it |
+| a missing bracket before `filter_ratio` (some KiCad 9 wrote it, and KiCad reads over it) | written | it is what was meant |
 | ids missing on zones of KiCad 10 | added | |
 
 Boards of KiCad 5 to 8, against KiCad's own upgrade of the same file:
