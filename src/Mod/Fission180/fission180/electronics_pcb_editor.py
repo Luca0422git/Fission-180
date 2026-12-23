@@ -753,7 +753,7 @@ class BoardEditor(EditorPage):
     # -- drawing
     def start_outline(self, shape="rectangle", radius=0, cutout=False):
         """The board's edge, or a hole through the board: "rectangle", "circle", "polygon"."""
-        if self.design.link.outline:
+        if self.design.link.outline and self.design.link.options.get("outline_uids") is None:
             self.edit("Board Outline", lambda design: board_ops._outline_free(design, (), force=True))
             return None
         how = {"radius": radius}
