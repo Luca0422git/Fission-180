@@ -146,6 +146,25 @@ def test_names_from_pins():
     assert ("D1", "2") in netlist.build(page.all).no_connects
 
 
+def test_a_cross_shows_in_the_kind_of_a_pin_that_is_alone_on_its_net():
+    page = Page(None)
+    page.part("R", "R1", 10, 17), page.cross(10, 20), page.part("R", "R2", 30, 17), page.cross(30, 20), page.part("R", "R3", 30, 23)
+    found = netlist.build(page.all)
+    kinds = {pin[:2]: pin[2] for pins in found.nets.values() for pin in pins}
+    assert kinds["R1", "2"] == "passive+no_connect" and kinds["R2", "2"] == kinds["R1", "1"] == "passive"
+    assert found.no_connects == {("R1", "2"), ("R2", "2"), ("R3", "1")}
+
+
+def test_the_unit_on_the_lowest_page_stands_for_the_part():
+    top = Page(None)
+    a, b = top.inside("A", "a", 0, []), top.inside("B", "b", 40, [])
+    a.part("MU", "U1", 0, 0, 1), b.part("MU", "U1", 0, 0, 3), b.part("MU", "U1", 20, 0, 2)
+    for box, page in zip(top.sheet.sheets, ("10", "2")):
+        box.pages[top.paths[0]] = page
+    part = netlist.build(top.all).parts["U1"]
+    assert part.sheet_name == "/B/" and part.path.endswith(b.sheet.symbols[1].uid) and len(part.paths) == 3
+
+
 def test_sheets():
     top = Page(None)
     a = top.inside("A", "a", 10, [("OUT", 12), ("IO", 14), ("LOC", 16), ("GG", 18)])

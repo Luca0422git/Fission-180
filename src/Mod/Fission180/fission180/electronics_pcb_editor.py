@@ -18,7 +18,7 @@ from . import electronics_pcb_draw as picture_
 from . import electronics_pcb_tools as tools
 from . import warn
 from .compat import QtCore, QtWidgets
-from .ecad import board_ops, drc, model, place
+from .ecad import board_ops, drc, model, outline, place
 from .electronics_canvas import Canvas, EditorPage, length_text
 from .electronics_pcb_draw import title
 from .electronics_pcb_panels import MIXED, Errors, Inspector, Layers, Row
@@ -826,7 +826,7 @@ class BoardEditor(EditorPage):
     # -- drawing
     def start_outline(self, shape="rectangle", radius=0, cutout=False):
         """The board's edge, or a hole through the board: "rectangle", "circle", "polygon"."""
-        if self.design.link.outline:
+        if self.design.link.outline and self.design.link.options.get("outline_uids") is None:
             self.edit("Board Outline", lambda design: board_ops._outline_free(design, (), force=True))
             return None
         how = {"radius": radius}
@@ -1057,7 +1057,8 @@ class BoardEditor(EditorPage):
 
     def _board_rows(self):
         board = self.board
-        box = board_ops.outline_box(self.design)
+        found = [outline.box(one) for one in outline.loops(board) if one.closed]
+        box = draw.join(found) if found else None  # (the edge is the middle of its line)
         size = "%s x %s" % (self._length(box[2] - box[0]), self._length(box[3] - box[1])) if box else "none yet: draw one with Board Shape"
         waiting = sum(1 for wire in self.live.wires.airwires())
         return [

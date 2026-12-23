@@ -7,7 +7,9 @@
 File names are written with "/", from the folder of the root's file. What a sheet of KiCad has and the model has no place
 for stays in an `extra`. Written is KiCad 9's notation; a file that came from a newer KiCad keeps its version."""
 
+import heapq
 import posixpath
+import re
 
 from .. import model
 from ..units import mm_text
@@ -55,8 +57,14 @@ def clean(name):
     return posixpath.normpath(str(name).replace("\\", "/")) if name else ""
 
 
+_HERE = re.compile(r"\$[{(]KIPRJMOD[})][/\\]+")  # the project's folder
+
+
 def file_key(owner, name):
     """The key of the sheet file `name` as it stands in the file `owner` (KiCad: from that file's folder)."""
+    here = _HERE.match(str(name or ""))
+    if here:
+        return clean(name[here.end() :])
     return clean(posixpath.join(posixpath.dirname(owner), str(name).replace("\\", "/"))) if name else ""
 
 
@@ -485,13 +493,17 @@ def _sheet_node(schematic, name, sheet, how):
     for one in sheet.entries:
         node = ["bus_entry", at(one.x, one.y), ["size", mm_text(one.dx), mm_text(one.dy)], pieces.stroke(one), _uid(one)]
         tree.append(node + kept(one.extra, without=("stroke",)))
+    wires = []
     for one in sheet.wires:
         ends = ["pts"] + [["xy", mm_text(x), mm_text(y)] for x, y in one.points]
         node = ["bus" if one.bus else "wire", ends, pieces.stroke(one), _uid(one)]
-        tree.append(node + kept(one.extra, without=("stroke",)))
-    tree += [pieces.graphic(one, how) for one in _in_order(sheet.graphics, 1)]
-    tree += [_label_node(one, how) for one in _in_order(sheet.labels, 0)]
+        wires.append((one.uid, node + kept(one.extra, without=("stroke",))))
+    lines = [(one.uid, pieces.graphic(one, how)) for one in _in_order(sheet.graphics, 1)]
+    # (KiCad has them in one row, by their ids; merged, so that each list keeps its own order)
+    tree += [node for _uid_of, node in heapq.merge(wires, lines, key=lambda one: one[0])]
     tree += [pieces.graphic(one, how) for one in _in_order(sheet.graphics, 2)]
+    tree += [_label_node(one, how) for one in _in_order(sheet.labels, 0)]
+    tree += [pieces.graphic(one, how) for one in _in_order(sheet.graphics, 3)]
     tree += [_label_node(one, how) for one in _in_order(sheet.labels, 1)]
     tree += [_symbol_node(schematic, one, drawn, how) for one in sheet.symbols]
     tree += [_box_node(schematic, name, one, how) for one in sheet.sheets]
@@ -502,7 +514,7 @@ def _sheet_node(schematic, name, sheet, how):
 
 
 _ORDER = {}  # kind of drawing or label: (group, place in it)
-for _group, _names in enumerate(("rect circle arc curve text textbox", "line polyline poly image other", "rule_area")):
+for _group, _names in enumerate(("rect circle arc curve text textbox", "line polyline poly", "image other", "rule_area")):
     _ORDER.update((_name, (_group, _place)) for _place, _name in enumerate(_names.split()))
 for _place, _name in enumerate(("local", "global", "sheet")):
     _ORDER[_name] = (0, _place)
