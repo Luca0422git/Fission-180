@@ -862,7 +862,7 @@ def read_zone(rd, node):
             wide = [poly.offset(poly.clean(rings, "nonzero"), out.min_width // 2, 1_000, outside=False) for rings in polygons]
             if layer not in out.island_marks or any(len(one) != 1 for one in wide):
                 out.island_marks.pop(layer, None)
-            out.filled[layer] = [polygon for one in wide for polygon in one]
+            out.filled[layer] = [[_one_ring(polygon)] for one in wide for polygon in one]  # (as newer files have them)
     in_order(out.extra)
     return out
 
@@ -1210,7 +1210,12 @@ class Writing:
 def in_order(extra):
     """The kept pieces as the writer brings them out: those that go back into a part of the object first."""
     if len(extra) > 1:
-        extra.sort(key=lambda text: text[1:].split(None, 1)[0].rstrip(")") not in _INTO)
+        extra.sort(key=_order)
+
+
+def _order(text):
+    head = text[1:].split(None, 1)[0].rstrip(")")
+    return 0 if head in _INTO else 1 if head in ("polygon", "pts") else 2
 
 
 def put(wr, node, extra):
@@ -1616,7 +1621,8 @@ def zone_node(wr, zone):
         node.append(wr.net(zone.net))
     if zone.locked:
         node.append(["locked", "yes"])
-    node.append((["layer"] if len(zone.layers) == 1 else ["layers"]) + [Quoted(x) for x in zone.layers])
+    single = len(zone.layers) == 1 and zone.layers[0][0] != "*" and "&" not in zone.layers[0]
+    node.append((["layer"] if single else ["layers"]) + [Quoted(x) for x in zone.layers])
     node.append(wr.uid(zone.uid))
     if zone.name:
         node.append(["name", Quoted(zone.name)])
@@ -1675,14 +1681,33 @@ def zone_node(wr, zone):
 
 def _one_ring(rings):
     """An area with holes as one ring, the holes joined to the edge by cuts of no width, as KiCad's files want it."""
-    ring = list(rings[0])
-    # each hole is reached from its leftmost point straight to the left, the leftmost holes first
-    for hole in sorted((list(h) for h in rings[1:] if len(h) > 2), key=min):
-        start = hole.index(min(hole))
-        hx, hy = hole[start]
-        best = None
+    if len(rings) == 1:
+        return list(rings[0])
+    # each hole is reached from its leftmost point straight to the left, the leftmost holes first: what is met there is
+    # the edge or a hole that is joined already
+    holes = sorted((list(hole) for hole in rings[1:] if len(hole) > 2), key=min)
+    for turn, hole in enumerate(holes):
+        first = hole.index(min(hole))
+        holes[turn] = hole[first:] + hole[:first]
+    every = [list(rings[0])] + holes
+    ys = [y for _x, y in every[0]]
+    step = max((max(ys) - min(ys)) // (len(holes) + 16), 1)
+    bands = {}  # {number of a strip: [edges that reach into it]}
+
+    def enter(ring_number):
+        ring = every[ring_number]
         for index, (x1, y1) in enumerate(ring):
-            x2, y2 = ring[(index + 1) % len(ring)]
+            x2, y2 = ring[index + 1 - len(ring)]
+            edge = (x1, y1, x2, y2, ring_number, index)
+            for band in range(min(y1, y2) // step, max(y1, y2) // step + 1):
+                bands.setdefault(band, []).append(edge)
+
+    enter(0)
+    joins = {}  # {(ring, edge): [(how far along, the place, the hole that hangs there)]}
+    for turn, hole in enumerate(holes, 1):
+        hx, hy = hole[0]
+        best = None
+        for x1, y1, x2, y2, ring_number, index in bands.get(hy // step, ()):
             if y1 == y2:
                 if y1 != hy or min(x1, x2) > hx:
                     continue
@@ -1692,19 +1717,28 @@ def _one_ring(rings):
             else:
                 continue
             if x <= hx and (best is None or x > best[0]):
-                best = (x, index)
+                best = (x, ring_number, index, abs(hy - y1) + abs(x - x1))
         if best is None:
             raise BoardFileError("a filled area has a hole outside of its edge")
-        x, index = best
-        cut = (int(round(x)), hy)
-        loop = hole[start:] + hole[:start] + [hole[start]]
-        join = [cut] + loop + [cut]
-        if ring[index] == cut:
-            join = join[1:]
-        if ring[(index + 1) % len(ring)] == cut:
-            join = join[:-1]
-        ring[index + 1 : index + 1] = join
-    return ring
+        joins.setdefault(best[1:3], []).append((best[3], (int(round(best[0])), hy), turn))
+        enter(turn)
+    out = []
+    waiting = [("ring", 0)]
+    while waiting:
+        kind, what = waiting.pop()
+        if kind == "point":
+            if not out or out[-1] != what:
+                out.append(what)
+            continue
+        ring, todo = every[what], []
+        for index, point in enumerate(ring):
+            todo.append(("point", point))
+            for _far, cut, hole_number in sorted(joins.get((what, index), ())):
+                todo += [("point", cut), ("ring", hole_number), ("point", every[hole_number][0]), ("point", cut)]
+        waiting += reversed(todo)
+    if len(out) > 1 and out[0] == out[-1]:
+        out.pop()
+    return out
 
 
 # ------------------------------------------------------------------------------------------------- writing: footprints
