@@ -1,5 +1,7 @@
 # Generative Design: light parts between the places that matter
 
+**Not switched on yet:** the workspace is grey until its results are checked and reviewed.
+
 You say what the part must have, what it must stay clear of, what pushes on it and how you can make it. Fission 180 works
 out several parts, checks each of them, and shows them side by side. You choose one and it becomes a body in your design.
 

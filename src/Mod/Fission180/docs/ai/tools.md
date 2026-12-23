@@ -26,7 +26,7 @@ Fission 180 offers 258 tools to AI apps (through MCP, the built-in chat panel an
 | [`export`](fission180://docs/reference/export.md) | Export | Import and export | File > Export | writes files | an open design |
 | [`plan_approach`](fission180://docs/reference/plan_approach.md) | Plan the approach | Help | (Fission 180's advice for AI models: the route, the questions, the cost) | read-only | nothing |
 | [`ask_person`](fission180://docs/reference/ask_person.md) | Ask the person | Help | (the AI app's question form: MCP elicitation) | read-only | nothing |
-| [`show_workspace`](fission180://docs/reference/show_workspace.md) | Show workspace | View | WORKSPACE menu (DESIGN, SIMULATION, MANUFACTURE, ANIMATION, DRAWING, VIEW) and the ribbon's tabs | read-only | an open design, the Fission 180 window |
+| [`show_workspace`](fission180://docs/reference/show_workspace.md) | Show workspace | View | WORKSPACE menu (DESIGN, SIMULATION, MANUFACTURE, ANIMATION, GENERATIVE DESIGN, DRAWING, VIEW) and the ribbon's tabs | read-only | an open design, the Fission 180 window |
 | [`create_curve_sketch`](fission180://docs/reference/create_curve_sketch.md) | Create sketch of curves | Sketch | SOLID > CREATE > Create Sketch (lines, arcs, points) | changes the design (one undo step) | nothing |
 | [`add_to_sketch`](fission180://docs/reference/add_to_sketch.md) | Add to sketch | Sketch | SKETCH > CREATE (Line, Rectangle, Circle, Arc, Polygon, Slot, Spline, Point) | changes the design (one undo step) | an open design |
 | [`get_sketch`](fission180://docs/reference/get_sketch.md) | Get sketch | Sketch | BROWSER > Sketches (and the Sketch Palette) | read-only | an open design |
@@ -612,7 +612,7 @@ Before you build (any job bigger than one step): 1. Call plan_approach with the 
 
 ### workspaces
 
-Workspaces, as in Fusion: DESIGN (the SOLID, SURFACE, MESH, SHEET METAL, PLASTIC and UTILITIES tabs), SIMULATION (stress, vibration, buckling and heat: create_study, add_constraint, add_load, solve_study, study_results), MANUFACTURE (milling: cam_setup, cam_operation, cam_generate, cam_post), ANIMATION (anim_storyboard, anim_explode, anim_publish_video) and DRAWING (create_drawing, add_drawing_view, add_drawing_dimension, export_drawing). Every tool works from any workspace: never switch first. show_workspace shows one in the window so the person sees where you work; inspect_design says which is shown. To find a tool: list_tools with goal in plain words ("round the edges", "make it hollow", "turn a mesh into a solid") or with workspace; get_help topic tools lists them all.
+Workspaces, as in Fusion: DESIGN (the SOLID, SURFACE, MESH, SHEET METAL, PLASTIC and UTILITIES tabs), SIMULATION (stress, vibration, buckling and heat: create_study, add_constraint, add_load, solve_study, study_results), MANUFACTURE (milling: cam_setup, cam_operation, cam_generate, cam_post), ANIMATION (anim_storyboard, anim_explode), and DRAWING (create_drawing, add_drawing_view, add_drawing_dimension, export_drawing). Every tool works from any workspace: never switch first. show_workspace shows one in the window so the person sees where you work; inspect_design says which is shown. To find a tool: list_tools with goal in plain words ("round the edges", "make it hollow", "turn a mesh into a solid") or with workspace; get_help topic tools lists them all.
 
 <a id="help-selectors"></a>
 

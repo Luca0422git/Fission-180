@@ -5,6 +5,7 @@ DESIGN workspace (fission180/generative.py)."""
 import time
 
 from .. import bridge_core
+from ..catalog import generative_tools
 from ..executor import UserError, json_result
 from . import action
 from .simulate_actions import _body_of, _wait_turns
@@ -107,7 +108,26 @@ def _wish(wish):
     return "%s, %s, %s" % (_core().way_text(wish["making"]), goal, wish["material"]["name"])
 
 
-@action("generative_study")
+_WAITING = []
+
+
+def _action(name):
+    """`action`, but for a tool that is not offered yet (catalog/generative_tools.READY)."""
+    if generative_tools.READY:
+        return action(name)
+    return lambda handler: _WAITING.append((name, handler)) or handler
+
+
+def switch_on():
+    """The tools are there although the workspace is grey: for the checks."""
+    generative_tools.switch_on()
+    while _WAITING:
+        name, handler = _WAITING.pop(0)
+        action(name)(handler)
+
+
+
+@_action("generative_study")
 def generative_study(ctx, args):
     gen = _gen()
     doc = ctx.need_doc()
@@ -150,7 +170,7 @@ def _follow():
     generative_ui.refresh()
 
 
-@action("generate_outcomes")
+@_action("generate_outcomes")
 def generate_outcomes(ctx, args):
     gen = _gen()
     study = study_of(ctx, args.get("study"))
@@ -234,7 +254,7 @@ def _table(study, rows):
     return out
 
 
-@action("list_outcomes")
+@_action("list_outcomes")
 def list_outcomes(ctx, args):
     gen = _gen()
     study = study_of(ctx, args.get("study"))
@@ -282,7 +302,7 @@ def _show(ctx, study, names):
     return " Shown side by side: %s." % ", ".join(o.Label for o in found)
 
 
-@action("make_outcome")
+@_action("make_outcome")
 def make_outcome(ctx, args):
     gen = _gen()
     study = study_of(ctx, args.get("study"))

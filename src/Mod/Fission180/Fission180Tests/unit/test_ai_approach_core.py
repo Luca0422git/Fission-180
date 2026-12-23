@@ -502,6 +502,24 @@ class SheetMetal(unittest.TestCase):
         self.assertEqual(r["route"][0]["args"], {"target": "Plate2"})
 
 
+class GenerativeDesign(unittest.TestCase):
+    ASKED = "use generative design to grow a light bracket between two bolts"
+
+    def test_not_offered_while_its_workspace_is_grey(self):
+        from unittest import mock
+
+        from fission180.ai import catalog
+        from fission180.ai.catalog import generative_tools
+
+        offered = {t["name"] for t in catalog.TOOLS} & {"generative_study", "generate_outcomes", "list_outcomes", "make_outcome"}
+        self.assertEqual(len(offered), 4 if generative_tools.READY else 0)
+        for ready in (False, True):
+            with mock.patch.object(generative_tools, "READY", ready):
+                plan = str(A.plan(self.ASKED))
+            self.assertEqual("generate_outcomes" in plan, ready)
+            self.assertEqual("not switched on yet" in plan, not ready)
+
+
 class Workspaces(unittest.TestCase):
     def test_will_it_break(self):
         r = plan("will this bracket break if I hang 20 kg on it?", PLATE_FACTS)
