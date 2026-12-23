@@ -10,7 +10,18 @@ from fission180.ecad import model as m
 from fission180.ecad import parts
 from fission180.ecad.parts import draft, packages, packages3d, symbols
 
-ALL = list(packages.NAMED)
+ROWS = ("header", "socket", "jst", "terminal_block")  # the same package 2 to 40 times as long: three lengths will do
+
+
+def _names():
+    lengths = {}
+    for name, (family, values) in packages.NAMED.items():
+        kind = (family, tuple(sorted((key, value) for key, value in values.items() if key not in ("pins", "columns", "per_row", "count")))) if family in ROWS else name
+        lengths.setdefault(kind, []).append(name)
+    return [name for names in lengths.values() for name in (names if len(names) < 4 else [names[0], names[1], names[-1]])]
+
+
+ALL = _names()  # (all of them, through KiCad: tools/fission180/ecad/compare_parts.py opens and board)
 
 
 def boxes(footprint):
@@ -130,8 +141,58 @@ def test_parts_point_at_what_is_there():
             for pin in symbol.pins:
                 for number in one.pads.get(pin.number, [pin.number]):
                     assert number in pads, (one.name, pin.number)
+            # a pad without a pin is only there to hold the part
+            assert pads - {pin.number for pin in symbol.pins} <= {"MP"}, one.name
         if one.spice:
+            assert one.spice["device"] in "RCLDQMX" and (one.spice.get("value") or one.spice["model"] in one.spice["card"]), one.name
             assert set(one.spice["pins"]) <= {pin.number for pin in symbol.pins}, one.name
+
+
+# Pins as the makers' data sheets have them, typed in here a second time: a slip in symbols.py does not pass both
+PINS = {
+    "NE555 DIP-8": "GND TRIG OUT ~{RESET} CONT THRES DISCH VCC",
+    "LM358 DIP-8": "~ - + V- + - ~ V+",
+    "LM324 SOIC-14": "~ - + V+ + - ~ ~ - + V- + - ~",
+    "AMS1117-3.3": "GND OUT IN",
+    "LM7805": "IN GND OUT",
+    "LM7905": "GND IN OUT",
+    "LM317 TO-220": "ADJ OUT IN",
+    "2N3904": "E B C",
+    "BC547B": "C B E",
+    "MMBT3904": "B E C",
+    "TIP31C": "B C E",
+    "2N7002": "G S D",
+    "2N7000": "S G D",
+    "BS170": "D G S",
+    "IRF540N": "G D S",
+    "1N4148": "K A",
+    "ATtiny85-20PU": "~{RESET}/PB5 PB3 PB4 GND PB0 PB1 PB2 VCC",
+    "74HC595 DIP-16": "QB QC QD QE QF QG QH GND QH' ~{SRCLR} SRCLK RCLK ~{OE} SER QA VCC",
+    "MAX232 DIP-16": "C1+ VS+ C1- C2+ C2- VS- T2OUT R2IN R2OUT T2IN T1IN R1OUT R1IN T1OUT GND VCC",
+    "MCP73831-2": "STAT VSS VBAT VDD PROG",
+    "TP4056": "TEMP PROG GND VCC BAT ~{STDBY} ~{CHRG} CE EP",
+    "DS18B20": "GND DQ VDD",
+}
+
+
+@pytest.mark.parametrize("name", PINS)
+def test_pins_of_real_parts(name):
+    one = parts.part(name)
+    names = {pin.number: pin.name for pin in parts.symbol(one.symbol).pins}
+    assert [names[str(k + 1)] for k in range(len(names))] == PINS[name].split()
+
+
+def test_real_parts_say_where_their_pins_are_from():
+    real = [one for one in parts.library().parts if one.fields.get("MPN") and not one.fields["MPN"].startswith("B")]
+    assert len(real) > 100
+    assert all("KiCad 10's library and with" in one.source for one in real)
+
+
+def test_units():
+    one = parts.symbol("74x00")
+    assert one.units == 5
+    assert [sorted(int(pin.number) for pin in one.pins if pin.unit == k) for k in range(1, 6)] == [[1, 2, 3], [4, 5, 6], [8, 9, 10], [11, 12, 13], [7, 14]]
+    assert parts.symbol("OpAmp_Dual").units == 3 and parts.symbol("NE555").units == 1
 
 
 def test_find():

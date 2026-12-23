@@ -175,9 +175,9 @@ real("1N5819", "Diodes", "D_Schottky", "D_DO-41_P10.16mm", "Schottky diode, 40 V
 real("SS14", "Diodes", "D_Schottky", "D_SMA", "Schottky diode, 40 V, 1 A, SMA", spice=_5819)
 real("SS34", "Diodes", "D_Schottky", "D_SMC", "Schottky diode, 40 V, 3 A, SMC", spice=_diode("SS34", "IS=2e-6 N=1.05 RS=0.02 BV=40 IBV=1m CJO=500p VJ=0.4 M=0.45 EG=0.69 XTI=2"))
 for _name, _volt in (("BZT52C3V3", 3.3), ("BZT52C5V1", 5.1), ("BZT52C12", 12.0)):
-    real(_name, "Diodes", "D_Zener", "D_SOD-123", "Zener diode, %g V, 0.5 W, SOD-123" % _volt, spice=_diode(_name, "IS=1e-14 N=1.05 RS=1 BV=%g IBV=5m NBV=%g CJO=200p" % (_volt, 25 if _volt < 5 else 4)))
+    real(_name, "Diodes", "D_Zener", "D_SOD-123", "Zener diode, %g V, 0.5 W, SOD-123" % _volt, spice=_diode(_name, "IS=1e-14 N=1.05 RS=1 BV=%g IBV=5m NBV=%g CJO=200p" % (_volt, 15 if _volt < 5 else 4)))
 for _name, _volt in (("1N4728A", 3.3), ("1N4733A", 5.1), ("1N4742A", 12.0)):
-    real(_name, "Diodes", "D_Zener", "D_DO-41_P10.16mm", "Zener diode, %g V, 1 W" % _volt, spice=_diode(_name, "IS=1e-14 N=1.05 RS=0.5 BV=%g IBV=%s NBV=%g CJO=300p" % (_volt, {3.3: "76m", 5.1: "49m", 12.0: "21m"}[_volt], 25 if _volt < 5 else 4)))
+    real(_name, "Diodes", "D_Zener", "D_DO-41_P10.16mm", "Zener diode, %g V, 1 W" % _volt, spice=_diode(_name, "IS=1e-14 N=1.05 RS=0.5 BV=%g IBV=%s NBV=%g CJO=300p" % (_volt, {3.3: "76m", 5.1: "49m", 12.0: "21m"}[_volt], 13 if _volt < 5 else 4)))
 real("SMAJ5.0CA", "Protection", "D_TVS", "D_SMA", "Suppressor diode for both directions, 5 V, 400 W, SMA")
 real("SMBJ12CA", "Protection", "D_TVS", "D_SMB", "Suppressor diode for both directions, 12 V, 600 W, SMB")
 real("USBLC6-2SC6", "Protection", "USBLC6-2", "SOT-23-6", "ESD protection for a USB pair and its supply", maker="STMicroelectronics")
