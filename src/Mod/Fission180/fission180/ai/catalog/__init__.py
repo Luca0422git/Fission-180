@@ -517,9 +517,9 @@ CHEAPEST_HELP = (
 WORKSPACES_HELP = (
     "Workspaces, as in Fusion: DESIGN (the SOLID, SURFACE, MESH, SHEET METAL, PLASTIC and "
     "UTILITIES tabs), SIMULATION (stress, vibration, buckling and heat: create_study, "
-    "add_constraint, add_load, solve_study, study_results), MANUFACTURE (milling: cam_setup, "
-    "cam_operation, cam_generate, cam_post), ANIMATION (anim_storyboard, anim_explode, anim_publish_video), "
-    "ELECTRONICS (electronics_design, electronics_schematic, electronics_board, electronics_check, electronics_export) and "
+    "add_constraint, add_load, solve_study), MANUFACTURE (milling: cam_setup, "
+    "cam_operation, cam_post), ANIMATION (anim_storyboard, anim_explode, anim_publish_video), "
+    "ELECTRONICS (electronics_design) and "
     "DRAWING (create_drawing, add_drawing_view, add_drawing_dimension, export_drawing). Every "
     "tool works from any workspace: never switch first. show_workspace shows one in the window "
     "so the person sees where you work; inspect_design says which is shown. To find a tool: "

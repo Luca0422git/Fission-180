@@ -2553,3 +2553,122 @@ EXAMPLES += [
         "note": "a picture of every configuration, all at one scale",
     },
 ]
+
+# -- ELECTRONICS: a circuit and its board --------------------------------------------------------
+_LAMP_CIRCUIT = [
+    {"do": "place", "part": "Pin header 1x02", "ref": "J1", "nets": {"1": "+5V", "2": "GND"}},
+    {"do": "place", "part": "Resistor 0805", "ref": "R1", "value": "330", "nets": {"1": "+5V", "2": "LED_A"}},
+    {"do": "place", "part": "LED 0805", "ref": "D1", "nets": {"A": "LED_A", "K": "GND"}},
+]
+_LAMP_BOARD = [
+    {"do": "outline", "size": [30, 20], "radius": 2},
+    {"do": "arrange"},
+    {"do": "pour", "net": "GND", "layers": ["B.Cu"]},
+    {"do": "autoroute"},
+]
+SETUPS["lamp_empty"] = EMPTY + [call("electronics_design", action="new", name="Lamp")]
+SETUPS["lamp_circuit"] = SETUPS["lamp_empty"] + [call("electronics_schematic", ops=_LAMP_CIRCUIT)]
+SETUPS["lamp_sketch"] = SETUPS["lamp_circuit"] + [
+    call("create_sketch", plane="XY", name="Board outline", geometry=[{"rect": [0, 0, 40, 25]}])
+]
+SETUPS["lamp_board"] = SETUPS["lamp_circuit"] + [call("electronics_board", ops=_LAMP_BOARD)]
+EXAMPLES += [
+    {
+        "tool": "electronics_design",
+        "setup": "empty",
+        "args": {"action": "new", "name": "Lamp"},
+        "note": "an empty schematic and a board of two copper layers",
+    },
+    {
+        "tool": "electronics_library",
+        "setup": "lamp_empty",
+        "args": {"words": "led 0805"},
+        "note": "the names of parts, for electronics_schematic",
+    },
+    {
+        "tool": "electronics_library",
+        "setup": "lamp_empty",
+        "args": {"action": "show", "part": "LED 0805"},
+        "note": "its pins (A and K), its pads and its size",
+    },
+    {
+        "tool": "electronics_schematic",
+        "setup": "lamp_empty",
+        "args": {"ops": _LAMP_CIRCUIT},
+        "note": "a whole circuit given as nets: placed and wired by itself, and on the board",
+    },
+    {
+        "tool": "electronics_board",
+        "setup": "lamp_circuit",
+        "args": {"ops": _LAMP_BOARD},
+        "note": "a board of 30 x 20 mm, its parts placed, ground on the back, all routed",
+    },
+    {
+        "tool": "electronics_board",
+        "setup": "lamp_circuit",
+        "args": {
+            "ops": [
+                {"do": "outline", "size": [30, 20]},
+                {"do": "place", "refs": ["J1"], "at": [4, 10], "angle": 90},
+                {"do": "place", "refs": ["R1"], "at": [14, 13]},
+                {"do": "place", "refs": ["D1"], "at": [22, 13]},
+                {"do": "route", "from": "R1.2", "to": "D1.A", "width": 0.4},
+            ]
+        },
+        "note": "the same by hand: every place given, one track from pad to pad",
+    },
+    {
+        "tool": "electronics_info",
+        "setup": "lamp_board",
+        "args": {},
+        "note": "the summary",
+    },
+    {
+        "tool": "electronics_info",
+        "setup": "lamp_board",
+        "args": {"show": ["pins", "routing"], "refs": ["R1"], "nets": ["LED_A"]},
+        "note": "the pins of a part and the copper of a net",
+    },
+    {
+        "tool": "electronics_check",
+        "setup": "lamp_circuit",
+        "args": {"which": "drc", "limit": 3},
+        "note": "a board nobody has routed yet: what is open, and what helps",
+    },
+    {
+        "tool": "electronics_simulate",
+        "setup": "lamp_circuit",
+        "args": {},
+        "note": "at rest: the LED gets 9.5 mA",
+    },
+    {
+        "tool": "electronics_simulate",
+        "setup": "lamp_circuit",
+        "args": {"analysis": "dc +5V 0 5 0.1", "curves": ["I(R1)"], "points": 8},
+        "note": "the current while the supply rises from 0 to 5 V",
+    },
+    {
+        "tool": "electronics_picture",
+        "setup": "lamp_board",
+        "args": {"view": "board", "width": 600},
+        "note": "the board as an image",
+    },
+    {
+        "tool": "electronics_to_design",
+        "setup": "lamp_board",
+        "args": {},
+        "note": "the board with its parts as a component, to build a case round it",
+    },
+    {
+        "tool": "electronics_to_design",
+        "setup": "lamp_sketch",
+        "args": {"outline": "Board outline"},
+        "note": "the board's edge from a sketch, and following it from now on",
+    },
+    {
+        "tool": "electronics_export",
+        "setup": "lamp_board",
+        "args": {"folder": "{tmp}/lamp", "zip": True},
+        "note": "everything a board maker asks for",
+    },
+]

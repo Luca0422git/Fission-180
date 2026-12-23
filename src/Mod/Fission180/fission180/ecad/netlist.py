@@ -20,7 +20,7 @@ import re
 from dataclasses import dataclass, field
 
 from . import model as m
-from . import place
+from . import place, textvars
 
 # who names a net: the lowest number wins, then the name's order in the alphabet
 GLOBAL, GLOBAL_POWER, LOCAL_POWER, LOCAL, SHEET_LABEL, SHEET_PIN, PIN, NOTHING = range(8)
@@ -711,8 +711,14 @@ def _name_nets(result, sets, names, drivers, aliases):
 def _collect(result, schematic):
     """The parts, and the pins of every net."""
     nodes, seen = {}, set()
+    count, crossed = {}, set()
+    for group in result.groups:
+        count.setdefault(group.net, set()).update((group.use.path, pin.symbol.uid, pin.x, pin.y) for pin in group.pins)
+        if group.no_connects:
+            crossed.add(group.net)
     for group in result.groups:
         flagged = bool(group.no_connects)
+        open_ = group.net in crossed and len(count[group.net]) == 1  # (wherever the cross is on the net)
         if group.bus:
             for label in group.labels:
                 if label.kind != "class":
@@ -735,7 +741,7 @@ def _collect(result, schematic):
                     result.pads.setdefault((pin.reference, number), group.net)
                     if not pin.symbol.on_board:
                         continue
-                    kind = pin.kind + ("+no_connect" if flagged else "")
+                    kind = pin.kind + ("+no_connect" if open_ else "")
                     nodes.setdefault(group.net, []).append((pin.reference, number, kind, pin.name))
     result.classes = {net: many for net, many in result.classes.items() if many and net}
     for name in sorted(nodes, key=natural):
@@ -757,7 +763,8 @@ def _parts(result, schematic):
             placed.setdefault(reference, []).append((use, symbol, unit_of(symbol, use.path), drawn))
     for reference in sorted(placed, key=natural):
         many = sorted(placed[reference], key=lambda one: one[2])
-        use, symbol, _unit, _drawn = many[0]
+        # (units on several sheets: the one on the lowest page stands for the part, as in KiCad)
+        use, symbol, _unit, _drawn = min(many, key=lambda one: (natural(one[0].page), one[2]))
         base = use.short.rstrip("/")
         part = PartInfo(
             reference,
@@ -773,7 +780,7 @@ def _parts(result, schematic):
             in_positions=all(one[1].in_positions for one in many),
         )
         for _use, one, _unit, _drawn in many:
-            part.value = part.value or m.field_value(one, "Value")
+            part.value = part.value or textvars.expand(m.field_value(one, "Value"), None, one)
             part.footprint = part.footprint or m.field_value(one, "Footprint")
             part.datasheet = part.datasheet or m.field_value(one, "Datasheet")
             part.description = part.description or m.field_value(one, "Description")

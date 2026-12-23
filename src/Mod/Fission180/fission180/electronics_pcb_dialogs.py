@@ -546,7 +546,7 @@ class StackWindow(Window):
         self.table.setRowCount(len(self.stack))
         for row, one in enumerate(self.stack):
             kind = {"copper": "Copper", "core": "Core", "prepreg": "Prepreg"}.get(one.kind, one.kind)
-            name = title(self.editor.design.board, one.name) if one.name.endswith(".Cu") else one.name
+            name = title(self.editor.design.board, one.name) if "." in one.name else one.name.capitalize()
             for column, text in enumerate((name, kind, length_text(one.thickness, "mm") if one.thickness else "", one.material)):
                 item = QtWidgets.QTableWidgetItem(text)
                 if column < 2:

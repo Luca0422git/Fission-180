@@ -1253,6 +1253,7 @@ class EditorPage(QtWidgets.QWidget):
     def add_panel(self, title, widget, front=False):
         """A panel to the right, under a tab `title`."""
         self.panels.addTab(widget, title)
+        self._tabs_fit()
         if front:
             self.show_panel(widget)
         return widget
@@ -1267,6 +1268,18 @@ class EditorPage(QtWidgets.QWidget):
             wide = max(self.width(), 900)
             self.split.setSizes([wide - 320, 320])
 
+    def _tabs_fit(self):
+        """The panels are never narrower than their tabs (Neon Lights writes them wider)."""
+        try:
+            self.panels.setMinimumWidth(max(270, self.panels.tabBar().sizeHint().width() + 4))
+        except RuntimeError:  # (closed meanwhile)
+            pass
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QtCore.QEvent.StyleChange and getattr(self, "panels", None) is not None:
+            QtCore.QTimer.singleShot(0, self._tabs_fit)
+
     def hide_panels(self):
         self.panels.hide()
         self.canvas.setFocus()
@@ -1278,6 +1291,7 @@ class EditorPage(QtWidgets.QWidget):
             "#Fission180ElecFoot QToolButton { border: none; padding: 1px 14px 1px 4px; }"
             "#Fission180ElecFoot QToolButton:hover { background: #56647a; }"
             "#Fission180ElecPanels QTabBar::tab { padding-left: 9px; padding-right: 9px; min-width: 0px; }"
+            "#Fission180ElecPanels QPushButton:disabled, #Fission180ElecSimResults QToolButton:disabled { color: #8a94a3; }"
             "#Fission180ElecHint[told=\"true\"] { color: #ffb74d; }"
             "#Fission180ElecInline { background: #2f3540; color: #f5f5f5; border: 1px solid #3fa9f5; padding: 1px 3px; }"
         )
