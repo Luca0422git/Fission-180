@@ -544,6 +544,17 @@ class WorkspaceCommand(Command):
         enter_workspace()
 
 
+def show_design(obj, kind="elec_schematic"):
+    """The Electronics workspace with this design's editor in front (a file was opened or imported). True when it shows."""
+    from . import workspace_switch
+
+    if not _finish_open() or not workspace_switch.leave_others(NAME):
+        return False
+    _connect()
+    STATE["docs"][obj.Document.Name], STATE["used"][obj.Document.Name] = True, obj.Name
+    return open_editor(kind, obj)
+
+
 def new_design(name=None):
     """New Electronics Design: in the design in front (a new design when there is none); its Schematic opens."""
     if not _finish_open():

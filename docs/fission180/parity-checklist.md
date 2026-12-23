@@ -9,9 +9,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 791 / 857 (92.3%)**
+**Fusion commands present: 812 / 857 (94.7%)**
 
-In the areas Fission 180 builds (without the 16 entries left out on purpose, see the end): **790 / 841 (93.9%)**.
+In the areas Fission 180 builds (without the 16 entries left out on purpose, see the end): **811 / 841 (96.4%)**.
 
 What the number means:
 
@@ -168,7 +168,7 @@ What the number means:
 | | VIEW | 1 | 1 | 100.0% |
 | | PUBLISH | 1 | 1 | 100.0% |
 | **ELECTRONICS DESIGN** | all | **4** | **2** | **50.0%** |
-| **ELECTRONICS SCHEMATIC** | all | **49** | **43** | **87.8%** |
+| **ELECTRONICS SCHEMATIC** | all | **49** | **44** | **89.8%** |
 | | SWITCH | 1 | 1 | 100.0% |
 | | PLACE | 3 | 2 | 66.7% |
 | | CONNECT | 9 | 9 | 100.0% |
@@ -177,9 +177,9 @@ What the number means:
 | | VALIDATE | 3 | 3 | 100.0% |
 | | SIMULATE | 5 | 5 | 100.0% |
 | | AUTOMATE | 2 | 1 | 50.0% |
-| | LIBRARY | 2 | 1 | 50.0% |
+| | LIBRARY | 2 | 2 | 100.0% |
 | | SELECT | 5 | 5 | 100.0% |
-| **ELECTRONICS 2D PCB** | all | **60** | **38** | **63.3%** |
+| **ELECTRONICS 2D PCB** | all | **60** | **41** | **68.3%** |
 | | SWITCH | 3 | 2 | 66.7% |
 | | PLACE | 5 | 5 | 100.0% |
 | | ROUTE | 9 | 4 | 44.4% |
@@ -189,17 +189,17 @@ What the number means:
 | | MODIFY | 12 | 6 | 50.0% |
 | | DOCUMENT | 7 | 6 | 85.7% |
 | | RULES | 6 | 5 | 83.3% |
-| | MANUFACTURING | 5 | 0 | 0.0% |
+| | MANUFACTURING | 5 | 3 | 60.0% |
 | **ELECTRONICS 3D PCB** | all | **7** | **6** | **85.7%** |
 | | PCB | 4 | 3 | 75.0% |
 | | CREATE | 1 | 1 | 100.0% |
 | | MODIFY | 2 | 2 | 100.0% |
-| **ELECTRONICS LIBRARY** | all | **19** | **0** | **0.0%** |
-| | CREATE | 5 | 0 | 0.0% |
-| | SYMBOL | 2 | 0 | 0.0% |
-| | FOOTPRINT | 5 | 0 | 0.0% |
-| | PACKAGE | 2 | 0 | 0.0% |
-| | CONNECT | 5 | 0 | 0.0% |
+| **ELECTRONICS LIBRARY** | all | **19** | **17** | **89.5%** |
+| | CREATE | 5 | 5 | 100.0% |
+| | SYMBOL | 2 | 2 | 100.0% |
+| | FOOTPRINT | 5 | 5 | 100.0% |
+| | PACKAGE | 2 | 1 | 50.0% |
+| | CONNECT | 5 | 4 | 80.0% |
 
 ## Not in Fission 180 yet
 
@@ -215,16 +215,15 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 - CREATE > Reference a Schematic (greyed)
 - CREATE > Reference a PCB (greyed)
 
-### ELECTRONICS SCHEMATIC (6)
+### ELECTRONICS SCHEMATIC (5)
 
 - PLACE > Insert Electronic Design (greyed, not sure)
 - MODIFY > Pin Swap (greyed)
 - MODIFY > Miter (greyed)
 - MODIFY > Split (greyed)
 - AUTOMATE > Run ULP (greyed)
-- LIBRARY > Update Design from All Libraries (greyed)
 
-### ELECTRONICS 2D PCB (22)
+### ELECTRONICS 2D PCB (19)
 
 - SWITCH > Push to 3D PCB with Options (greyed)
 - ROUTE > Route Differential Pair (greyed)
@@ -243,37 +242,17 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 - MODIFY > Slice (greyed)
 - DOCUMENT > Dimension (greyed)
 - RULES > Design Preferences (greyed, not sure)
-- MANUFACTURING > CAM Preview (greyed)
 - MANUFACTURING > CAM Processor (greyed)
-- MANUFACTURING > Export Gerber, NC Drill, Assembly and Drawing Outputs (greyed)
 - MANUFACTURING > Export ODB++ (greyed)
-- MANUFACTURING > Bill of Materials (greyed, not sure)
 
 ### ELECTRONICS 3D PCB (1)
 
 - PCB > Re-associate Derived Outline (greyed, not sure)
 
-### ELECTRONICS LIBRARY (19)
+### ELECTRONICS LIBRARY (2)
 
-- CREATE > Create New Component (greyed)
-- CREATE > Create New Symbol (greyed)
-- CREATE > Create New Footprint (greyed)
-- CREATE > Create New Package (greyed)
-- CREATE > Package Generator (greyed)
-- SYMBOL > Pin (greyed)
-- SYMBOL > Pin Array (greyed)
-- FOOTPRINT > SMD Pad (greyed)
-- FOOTPRINT > SMD Pad Array (greyed)
-- FOOTPRINT > PTH Pad (greyed)
-- FOOTPRINT > PTH Pad Array (greyed)
-- FOOTPRINT > Hole (greyed)
-- PACKAGE > Align Package (greyed)
 - PACKAGE > Finish (greyed)
 - CONNECT > Add Part (greyed)
-- CONNECT > Connect (greyed)
-- CONNECT > New Variant (greyed, not sure)
-- CONNECT > Prefix (greyed)
-- CONNECT > Attribute (greyed)
 
 ## Present in another place
 
@@ -334,10 +313,10 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints, Heat Curve, Shake Curve
 - `tab:cam_milling`: NC Program, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:rnd_render`: Scene Settings, Lamps, Texture Map Controls, In-canvas Render, Render, Turntable
-- `tab:elec_schematic`: 3D PCB, No Connect
-- `tab:elec_pcb`: Update from Schematic, Align Left, Align Right, Align Top, Align Bottom, Align in a Column, Align in a Row, Distribute Across, Distribute Down, Array, View from Below
-- `tab:elec_pcb3d`: Schematic, 2D PCB, Create Enclosure from Board, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
-- `file`: Home, Version History, Export Everything, Print, Insert Mesh, Insert STEP, Insert SVG, Insert DXF, Canvas, Insert Design, Project and Recovery Settings, Connect a Cloud or NAS, AI Panel, Add an AI App, AI Activity, AI Chat, FreeCAD Tools
+- `tab:elec_schematic`: 3D PCB, Import Electronics, Export KiCad Project, No Connect
+- `tab:elec_pcb`: Update from Schematic, Import Electronics, Export KiCad Project, Align Left, Align Right, Align Top, Align Bottom, Align in a Column, Align in a Row, Distribute Across, Distribute Down, Array, Pick-and-Place List, View from Below
+- `tab:elec_pcb3d`: Import Electronics, Export KiCad Project, Schematic, 2D PCB, Create Enclosure from Board, Pick-and-Place List, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
+- `file`: Home, Version History, Export Everything, Export KiCad Project, Print, Insert Mesh, Insert STEP, Insert SVG, Insert DXF, Canvas, Insert Design, Import Electronics, Project and Recovery Settings, Connect a Cloud or NAS, AI Panel, Add an AI App, AI Activity, AI Chat, FreeCAD Tools
 - `quick`: Menu, New, Open
 - `nav`: Theme, River Rubicon, Cool Light, Rim Highlights, Ground Plane, Show All, Two Views Horizontal, Two Views Vertical
 - `marking`: Select Other, Set Orbit Center, Reset Orbit Center

@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 
 import FreeCAD as App
 
-from . import component_move, components, electronics, extrude, log, parameters, sketch_geometry, warn
+from . import components, electronics, extrude, log, parameters, sketch_geometry, warn
 from . import electronics_board3d as board3d
 from .ecad import outline
 
@@ -397,9 +397,9 @@ def make(obj, values=None, chosen=None, label=None):
         prefix = next(p for p in ["Case"] + ["Case%d" % n for n in range(2, 999)] if not any(one.lower() in taken for one in _names(p).values()))
         for name, words, _value in VALUES:
             parameters.add_user(doc, _names(prefix)[name], "mm", "%.6g mm" % start[name], words, favorite=name in ("Wall", "Clearance", "Radius", "Above", "Split"))
-        part = components.new_component(doc, label or "%s Enclosure" % design.name)
         board = board3d.component_in(obj, design)
-        part.Placement = component_move.container_placement(board).multiply(board.Placement) if board.getParentGeoFeatureGroup() else board.Placement
+        part = components.new_component(doc, label or "%s Enclosure" % design.name, components.container_of(board))
+        part.Placement = board.Placement
         base, lid = components.new_body_in(doc, part, "Base"), components.new_body_in(doc, part, "Lid")
         data = {"of": obj.Name, "prefix": prefix, "base": base.Name, "lid": lid.Name, "steps": {}, "openings": {}, "chosen": dict(chosen or {}), "key": ""}
         board3d._text(part, CASE, json.dumps(data))

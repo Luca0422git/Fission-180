@@ -260,7 +260,9 @@ MANUFACTURING tab: CAM Preview (board seen as made), CAM Processor (jobs), Expor
 | BOM | Text from the schematic, `<design>.txt` [B4]; EAGLE's: by part, or by value with Qty, Value, Device, Package, Parts [E4] | CSV by value: Qty, Value, Component, Footprint, Parts, then attributes (MPN). Power symbols left out; "Do not populate" left out |
 | Pick and place | `<design>_front.txt`, `_back.txt` [B4]; Name, X, Y, angle, value, package; through-hole parts are **left out** unless another script is run, units and side column are a steady complaint [E4 F14] | CSV front and back: Designator, X, Y, Layer, Rotation, Value, Footprint; option Include Through-Hole (on). The unit is in the header. mm, from the board's origin; angle counter-clockwise from above |
 | ODB++ | .tgz / .zip / .tar [A11] | Greyed: later |
-| Before export | The page advises: run DRC, look at the preview, ask the fab [A11] | DRC runs by itself; errors are shown and need a yes. Pours refilled first |
+| Before export | The page advises: run DRC, look at the preview, ask the fab [A11] | DRC runs by itself (it can be skipped, which is said); errors stand in red beside the preview and never block. Pours are refilled for the files, the design stays as it is |
+| Preview | CAM Preview: the board seen as made [A11] | The same window as the export: each file read back by a reader of its own (`ecad/gerber_read.py`), and the board put together from them, from above and below |
+| Drawing | Assembly and drawing outputs | One PDF: both sides at 1:1 with a 50 mm line to measure (smaller only when A3 has no room; then it says so) |
 
 Neither the layer stack nor the thickness is in Fusion's Gerbers [B4]: we write a small `README.txt` / Gerber job file.
 Mask Gerbers are **negative by meaning** (drawn = opening). Silkscreen is cut where the mask opens (Guess). Compare each file with `kicad-cli`.

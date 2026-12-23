@@ -50,12 +50,26 @@ about 9 mA, right for a small LED.
 
 ### 4. The files for the maker
 
-15. Ask the assistant: *"Write the files for the board maker into a folder on my desktop, with a zip."* You get the Gerber and drill files,
-    the parts list and the places of the parts; the **zip** is what a board maker asks you to upload. (The button
-    **MANUFACTURING > Export Gerber, NC Drill, Assembly and Drawing Outputs** is grey: it has no window yet.)
+15. In the 2D PCB (or the 3D PCB), **MANUFACTURING > Export Gerber, NC Drill, Assembly and Drawing Outputs**. A window opens:
+    - On the left: your **board maker** (it sets how the columns of the two lists are called; "Any board house" is always right
+      for the board itself) and **which files** you want.
+    - Below that: **what the checks still find.** In red stands what keeps the board from being made or from working, such as a
+      connection without copper. You can save all the same; nothing is hidden and nothing is blocked. Under it is what the
+      maker's order page will ask: size, layers, thickness, the narrowest trace, the smallest hole.
+    - On the right: **the board as it will come back**, from above and from below, and every single layer. These pictures are
+      read back from the finished files, so you see what the maker sees. Ctrl+click puts several layers over each other.
+16. Choose the **folder**, then **Save Files**. The line below says how many files went where; **Open Folder** shows them.
+    `...-gerbers.zip` is the one file you upload at the maker's. ("One zip with everything" packs all of it, lists and drawing
+    too, into one file: good for sending to a friend.)
 
-**Before you order:** look at the maker's own preview of your files, and compare the board's size with what you drew.
-Print the board at 1:1 on paper and lay your parts on it: that finds most mistakes for nothing.
+**Before you order:** print the file `...-drawing.pdf` without "fit to page" and lay your parts on it. It shows both sides in real
+size, and a line of 50 mm to check your printer with. That finds most mistakes for nothing.
+
+The two lists also have a place of their own in the same menu, as tables to look at first:
+
+- **Bill of Materials**: which parts to buy and how many. Copy it into a spreadsheet, or save it.
+- **Pick-and-Place List**: where each part sits and how it is turned. Only for a maker who also solders the parts on.
+  How the makers call their columns is our best guess where the window says so: compare with the sample on their website.
 
 ## What is what
 
@@ -74,15 +88,69 @@ Print the board at 1:1 on paper and lay your parts on it: that finds most mistak
 ## Good to know
 
 - **The library** has the usual parts: resistors, capacitors, LEDs, transistors, regulators, connectors, some chips. What
-  is missing you make from its data sheet, or bring in from a KiCad library. Check the size of the pads against the data sheet
+  is missing you make from its data sheet ("A part of your own", below), or bring in from a KiCad or EAGLE library. Check the size of the pads against the data sheet
   before you order: a footprint that is a little wrong is the most common reason for a board that does not work.
-- **KiCad** projects open and are saved again. What Fission 180 does not understand in them it keeps and says so.
 - **Each side undoes the other:** `Ctrl+Z` in the schematic also takes back what it did to the board.
 - **Try it first:** SIMULATE > Simulate in the schematic calculates the voltages and currents, at rest or over time. It knows
   resistors, capacitors, coils, diodes and transistors; for a part it has no model of, such as the NE555, it says so and leaves it out.
 - **More layers:** RULES > Layer Stack Manager, 2 or 4 copper layers.
 - **Net classes** (RULES > Net Classes) give a group of nets wider traces: 0.5 mm for supplies is a good habit.
 - **Mains voltage** is not for a first board. The checks here know distances, not what keeps a person safe.
+
+## A part of your own
+
+In the schematic's or the board's ribbon: `LIBRARY > Open Library Manager`. On the left is the list of all parts: yours under "In this design", then Fission 180's.
+
+1. **New Part.** Give it a name and the letter its numbers begin with (`U` for a chip, `J` for a connector).
+2. **Symbol.** Type the pins into the table: number, name, kind (input, output, power...), side. The box draws itself around them. You can
+   also paste a whole table from a data sheet. Move a pin or draw something by hand and the box stops drawing itself; `Draw Box Again` brings it back.
+3. **Footprint.** `Package Generator` makes it from the sizes in the data sheet, with its 3D model. Or take one that exists, or place
+   the pads one by one.
+4. **Connect.** Says which pin goes to which pad. `Connect by Name` does all that have the same number. What is missing is listed.
+5. **3D model.** The generator's, a STEP file, or a body you drew in the same design. Move and turn it until it sits on the pads. It is
+   kept in your design; the STEP file is no longer needed.
+6. **License and source.** Write down where the drawing is from. If nobody says it, the part shows "nobody said".
+7. `Place` hangs it on the pointer in the schematic.
+
+**Change one of Fission 180's parts:** choose it, then `Edit a Copy`. The original stays as it is.
+
+**Parts you have placed already** do not change by themselves. `Update Placed` brings the newer drawing to the schematic and the board. Then
+look at the wires and traces, for they stay where they were. The message names every pin that has left its wire; for the board run the DRC.
+
+**There is no Save button.** Every step is in your design at once, and `Ctrl+Z` takes it back.
+
+**Give parts to somebody:** `More > Export as KiCad Library` writes KiCad files, with the 3D models as STEP.
+
+Not possible yet: a part with several symbols, such as a chip with four amplifiers drawn one by one. You can bring one in
+from a KiCad library, but not make one here.
+
+## Files of KiCad and EAGLE
+
+**Open one.** `File > Open`, or drag the file (or the project's folder) onto the window. You get a new design with the schematic
+in front, or the board when you chose the board's file. The other files of the project come along by themselves.
+
+| Program | Files | Good to know |
+|---|---|---|
+| KiCad 6 to 10 | `.kicad_pro`, `.kicad_sch`, `.kicad_pcb` | sheets, rules, net classes and the project's own libraries come along |
+| KiCad 5 | `.kicad_pcb` | the board only. For the schematic: open the project in a newer KiCad, save it there, then open it here |
+| EAGLE 6 and newer, Fusion | `.sch`, `.brd` | both files of the same name in one folder belong together |
+
+**Put one into the design you have open.** `File > Import Electronics`. The circuit board then stands next to the case
+you draw for it. It is one step of Undo.
+
+**A library** (`.kicad_sym`, `.kicad_mod`, EAGLE's `.lbr`): the same command opens the Library tab and shows what is in the file. Mark
+what you want, and say which license it has and where it is from. `Place Component` offers the parts at once. A part of the same
+name stays as it is unless you tick `Replace`.
+
+**Go back to KiCad.** `File > Export KiCad Project`, then choose a folder. When files are there already, you see which ones would be
+replaced, and nothing is written before you say so. Export into the folder the project came from and the files that did not
+change are left alone. The files are for KiCad 9, or for KiCad 10 when the design uses something only KiCad 10 has.
+
+**Nothing gets lost in silence.** After opening, importing or exporting, a card in the corner lists in plain words what is worth
+knowing: what Fission 180 does not understand and keeps for KiCad, what cannot be written, which files were missing. The whole
+list is in the Report view.
+
+A big project takes a few seconds. A small window shows how far it is, and `Cancel` stops it.
 
 ## Let the AI do it
 
