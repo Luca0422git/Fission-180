@@ -23,20 +23,20 @@ _SHEET = "%s, as quoted by a web search"
 SECOND = {
     "1N": "the cathode band is pin 1 (IEC 60617, IPC-7351)", "M7": "the cathode band is pin 1", "SS": "the cathode band is pin 1", "BZT52": "the cathode band is pin 1", "SMAJ": "a part that is the same both ways", "SMBJ": "a part that is the same both ways",
     "USBLC6-2SC6": _SHEET % "ST's data sheet of the USBLC6-2SC6Y",
-    "2N3904": _SF % "DiscreteSemi", "2N3906": "the family of the 2N3904: E B C (DigiKey's article on it)", "PN2222A": _AF % "2N2222, TO92-EBC; the P2N2222A is the other way round",
-    "BC547B": "DigiKey's article on BC107/BC547/BC847 and Wikipedia on the BC548: C B E", "BC557B": "DigiKey's article on BC107/BC547/BC847: C B E",
+    "2N3904": _SF % "DiscreteSemi", "2N3906": _SHEET % "a maker's data sheet (1 emitter, 2 base, 3 collector)", "PN2222A": _AF % "2N2222, TO92-EBC; the P2N2222A is the other way round",
+    "BC547B": "DigiKey's article on BC107/BC547/BC847 and Wikipedia on the BC548: C B E", "BC557B": "components101 and a Motorola data sheet, as quoted by a web search: C B E (Philips counts the same leads from the other end)",
     "MMBT3904": _SF % "DiscreteSemi, SOT23-3: B E C", "MMBT3906": _SF % "DiscreteSemi", "MMBT2222A": _SF % "DiscreteSemi", "BC847B": _SHEET % "Nexperia's data sheet", "BC857B": _SHEET % "onsemi's data sheet BC856ALT1/D",
-    "TIP31C": _SHEET % "onsemi's data sheet TIP31C/D", "TIP32C": _SHEET % "onsemi's data sheet TIP31C/D (both types)",
+    "TIP31C": _SHEET % "onsemi's data sheet TIP31C/D", "TIP32C": _SHEET % "Central Semiconductor's data sheet",
     "2N7002": _SF % "DiscreteSemi", "BSS138": _SF % "DiscreteSemi", "AO3400A": _SF % "DiscreteSemi, AO3404A; components101", "AO3401A": _SF % "DiscreteSemi, the P-channel types in SOT23-3; components101",
     "2N7000": _SHEET % "onsemi's data sheet 2N7000/D", "BS170": _SHEET % "onsemi's data sheet BS170/D",
     "IRF540N": _SHEET % "Fairchild's data sheet", "IRLZ44N": _SF % "DiscreteSemi, TO220V: G D S", "IRF9540N": _SF % "DiscreteSemi, NDP6020P, TO220V: G D S",
-    "LM358": _SF % "IC-Amplifiers", "LM324": _AF % "QUAD_OPAMP", "TL072": _SF % "IC-Amplifiers, OPAMP-DUAL", "TL074": _AF % "QUAD_OPAMP", "NE5532": _SF % "IC-Amplifiers, OPAMP-DUAL", "MCP6001": _SHEET % "Microchip's data sheet", "MCP6002": _SF % "IC-Amplifiers, OPAMP-DUAL",
+    "LM358": _SF % "IC-Amplifiers", "LM324": _AF % "QUAD_OPAMP", "TL072": _SF % "IC-Amplifiers, OPAMP-DUAL", "TL074": _AF % "QUAD_OPAMP", "NE5532": _SF % "IC-Amplifiers, OPAMP-DUAL", "MCP6001": _SHEET % "Microchip's data sheet (MCP6001R and MCP6001U have other pins)", "MCP6002": _SF % "IC-Amplifiers, OPAMP-DUAL",
     "LM741": _SHEET % "TI's data sheet SNOSC25D", "LM339": _SF % "IC-Amplifiers", "LM393": _SF % "IC-Amplifiers, OPAMP-DUAL",
     "AMS1117": _SF % "IC-Power, LD1117 / LM1117 in SOT223", "LM78": _SHEET % "TI's data sheet LM340", "LM79": "components101 and circuits-diy: 1 ground, 2 input, 3 output", "LM317": _SF % "IC-Power, V_REG_317",
     "AP2112K": _SF % "IC-Power", "LM2596S": _SHEET % "onsemi's data sheet LM2596/D", "TL431": _SF % "DiscreteSemi", "MCP73831": _SF % "IC-Power", "TP4056": _SHEET % "UMW's data sheet",
-    "74HC00": "WikiChip's list of the 7400 series", "74HC02": _SHEET % "TI's data sheet SCLS076", "74HC04": _SHEET % "NESdev's page and TI's data sheet CD74HC04", "74HC08": "WikiChip's list of the 7400 series", "74HC14": _SF % "IC-Logic, 74*7014, the same pins",
-    "74HC32": "WikiChip's list of the 7400 series", "74HC74": _SHEET % "TI's data sheet SCLS094F", "74HC86": "build-electronic-circuits.com, all pins", "74HC125": _SF % "IC-Logic", "74HC138": _SHEET % "TI's data sheet SCLS107G", "74HC165": _SF % "IC-Logic",
-    "74HC595": _SF % "IC-Logic", "74HC245": _AF % "74*245", "NE555": _SF % "IC-Special-Function", "DS1307": _SF % "Clocks", "ULN2003A": _SHEET % "TI's data sheet SLRS027", "L293D": _SHEET % "TI's data sheet SLRS008D", "PC817": "reversepcb.com and components101",
+    "74HC00": "WikiChip's and OpenHW Studio's pages on the 7400, as quoted by a web search", "74HC02": "build-electronic-circuits.com and TI's data sheet SCHS125, as quoted by a web search", "74HC04": _SHEET % "NESdev's page and TI's data sheet CD74HC04", "74HC08": "NESdev's and build-electronic-circuits.com's pages, as quoted by a web search: all pins", "74HC14": _SF % "IC-Logic, 74*7014, the same pins",
+    "74HC32": "TI's data sheet of the SN74HC32 and Futurlec's page, as quoted by a web search", "74HC74": _SHEET % "TI's data sheet SCLS094F", "74HC86": "build-electronic-circuits.com, all pins", "74HC125": _SF % "IC-Logic", "74HC138": _SHEET % "TI's data sheet SCLS107G", "74HC165": _SF % "IC-Logic",
+    "74HC595": _SF % "IC-Logic", "74HC245": _AF % "74*245", "NE555": _SF % "IC-Special-Function", "DS1307": _SF % "Clocks", "ULN2003A": _SHEET % "TI's data sheet SLRS027", "L293D": _SHEET % "TI's data sheet SLRS008D (outputs 3, 6, 11, 14; supplies 8, 16) and components101", "PC817": "web pages on the PC817: 1 anode, 2 cathode, 3 emitter, and so 4 collector",
     "ATmega328P": _SF % "IC-Microcontroller", "ATtiny85": _SF % "IC-Microcontroller", "STM32F103C8T6": "ST's own pin data (STM32_open_pin_data, STM32F103C(8-B)Tx.xml)", "RP2040": _SF % "IC-Microcontroller", "ESP32-WROOM-32E": "Espressif's own library (ESP32-WROOM-E)",
     "24LC256": _SF % "IC-Memory", "W25Q128JVS": _SF % "IC-Memory", "CH340": _SF % "IC-Comms", "FT232RL": _SF % "IC-Comms", "MAX232": _SF % "IC-Comms, MAX2323", "PCF8574": _SHEET % "NXP's data sheet", "MCP3008": _AF % "MCP3008",
     "LM35": _SHEET % "TI's data sheet SNIS159", "TMP36": _SHEET % "Analog Devices' data sheet TMP35_36_37", "DS18B20": _SF % "Sensors", "USB-C receptacle": _SF % "Connectors, USB_C",
@@ -56,7 +56,8 @@ def add(name, category, symbol, footprint="", value="", description="", spice=No
 def real(name, category, symbol, footprint, description, value="", maker="", spice=None, sheet=""):
     """A real part whose pins count: one entry for each package {suffix: footprint} or one footprint."""
     packages = footprint if isinstance(footprint, dict) else {"": footprint}
-    source = "Pins compared with KiCad 10's library and with %s." % SECOND[max((one for one in SECOND if name.startswith(one)), key=len)]
+    first = "Adafruit's EAGLE library (TIP30)" if name.startswith("TIP") else "KiCad 10's library"  # (KiCad has no TIP31C, TIP32C)
+    source = "Pins compared with %s and with %s." % (first, SECOND[max((one for one in SECOND if name.startswith(one)), key=len)])
     for suffix, package in packages.items():
         fields = {"MPN": name}
         if maker:
