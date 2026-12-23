@@ -458,13 +458,14 @@ class ShapeJob(own.OwnJob):
         part = self.new.Volume / max(setup.volume, 1e-9)
         estimate = {"safety": self.found.safety, "movement": self.found.movement}
         doubt = score.disagree(self.answer, estimate)
-        if doubt and state == score.GOOD:
+        damaged = score.damaged(self.answer, estimate)
+        if damaged and state == score.GOOD:
             state = score.UNKNOWN
             text = "The check says safety factor %s, wanted %s, but do not rely on it yet." % (
                 core.fmt(self.answer["safety"], 3), core.fmt(opts["safety"], 3))
         advice = None
-        if state == score.WEAK or doubt:
-            advice = score.advice(part, self.answer, self.original, opts["safety"], opts["goal"], score.finer(opts) if doubt else None)
+        if state == score.WEAK or damaged:
+            advice = score.advice(part, self.answer, self.original, opts["safety"], opts["goal"], score.finer(opts) if damaged else None)
         facts = dict(self.made["facts"])
         notes = ([doubt] if doubt else []) + list(self.notes) + list(getattr(self.found, "notes", [])) + list(facts.pop("notes", []) or [])
         thin_at = [float(v) for v in (np.asarray(facts.get("thinnest_at") or (0, 0, 0)) @ np.asarray(setup.frame, float))]

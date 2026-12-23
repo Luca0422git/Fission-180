@@ -78,10 +78,17 @@ class Verdict(unittest.TestCase):
         near = {"safety": 9.15, "movement": 0.0228}
         self.assertEqual(score.disagree(near, {"safety": 9.16, "movement": 0.0237}), "")
         self.assertEqual(score.disagree(near, {"safety": None, "movement": 0.0237}), "")
-        said = score.disagree({"safety": 0.23, "movement": 1.254}, {"safety": 3.0, "movement": 0.07})
-        self.assertIn("movement 1.25 mm, estimated 0.07 mm", said)
-        self.assertIn("safety factor 0.23, estimated 3", said)
-        self.assertNotIn("safety", score.disagree({"safety": 2, "movement": 1.0}, {"safety": 3, "movement": 0.5}))
+        self.assertFalse(score.damaged(near, {"safety": 9.16, "movement": 0.0237}))
+        cut, fine = {"safety": 0.23, "movement": 1.254}, {"safety": 3.0, "movement": 0.07}
+        self.assertTrue(score.damaged(cut, fine))
+        self.assertIn("movement 1.25 mm, estimated 0.07 mm", score.disagree(cut, fine))
+        # an L bracket's sharp inside corner, 2026-12-23: the same movement, less than half the safety factor
+        corner = {"safety": 1.85, "movement": 0.0551, "at": [20.0, 10.98, 20.0]}
+        said = score.disagree(corner, {"safety": 4.19, "movement": 0.0554})
+        self.assertFalse(score.damaged(corner, {"safety": 4.19, "movement": 0.0554}))
+        self.assertIn("at 20, 11, 20", said)
+        self.assertNotIn("cut through", said)
+        self.assertIn("stronger", score.disagree({"safety": 9, "movement": 1}, {"safety": 3, "movement": 1}))
         self.assertEqual(score.finer(score.options({"detail": "coarse"})), "medium")
         self.assertIsNone(score.finer(score.options({"detail": "fine"})))
         self.assertEqual(score.advice(0.12, {"safety": 0.2}, {"safety": 15}, 2, detail="medium")["detail"], "medium")

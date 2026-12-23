@@ -464,20 +464,33 @@ def verdict(found, wanted, movement=0.0):
     return GOOD, "Strong enough: safety factor %s, wanted %s." % (fmt(safety, 3), fmt(wanted, 3))
 
 
+def _apart(found, estimate, key, most):
+    new, old = (found or {}).get(key), (estimate or {}).get(key)
+    return bool(new and old and new > 0 and old > 0 and max(new / old, old / new) > most)
+
+
+def damaged(found, estimate):
+    """True when the body moves very differently from the shape it was made of: then it is not that shape."""
+    return _apart(found, estimate, "movement", MOVEMENT_APART)
+
+
 def disagree(found, estimate):
-    """A sentence when the check of the body and the estimate on the cubes do not tell the same story (movement more than
-    MOVEMENT_APART times apart, safety factor more than SAFETY_APART), "" when they do. The estimate is about the shape as it was
-    worked out, the check about the body that was made of it: far apart, one of them is wrong."""
-    said = []
-    for key, most, words in (("movement", MOVEMENT_APART, "movement %s mm, estimated %s mm"),
-                             ("safety", SAFETY_APART, "safety factor %s, estimated %s")):
-        new, old = (found or {}).get(key), (estimate or {}).get(key)
-        if new and old and new > 0 and old > 0 and max(new / old, old / new) > most:
-            said.append(words % (fmt(new, 3), fmt(old, 3)))
-    if not said:
+    """A sentence when the check of the body and the estimate on the cubes do not tell the same story ("" when they do). The
+    movement comes from the whole body: more than MOVEMENT_APART times apart, the body is not the shape that was worked out.
+    The safety factor comes from one place: more than SAFETY_APART times apart with the same movement, that place is a sharp
+    corner or a narrow spot the cubes are too big to see."""
+    if damaged(found, estimate):
+        return ("The check does not agree with the estimate the shape was worked out by (movement %s mm, estimated %s mm). Do not "
+                "rely on this body: a rib may be nearly cut through." % (fmt(found["movement"], 3), fmt(estimate["movement"], 3)))
+    if not _apart(found, estimate, "safety", SAFETY_APART):
         return ""
-    return ("The check does not agree with the estimate the shape was worked out by (%s). Do not rely on this body: a rib may "
-            "be nearly cut through." % "; ".join(said))
+    at = found.get("at")
+    if found["safety"] > estimate["safety"]:
+        return "The check finds the body stronger than estimated: safety factor %s, estimated %s." % (
+            fmt(found["safety"], 3), fmt(estimate["safety"], 3))
+    return ("The body as a whole is as stiff as worked out, but one small place%s works much harder than estimated (safety factor "
+            "%s, estimated %s): often a sharp inside corner. Round it in the original with a fillet." % (
+                " (at %s)" % ", ".join(fmt(v, 3) for v in at) if at else "", fmt(found["safety"], 3), fmt(estimate["safety"], 3)))
 
 
 def too_thin(thinnest, at, wanted):
