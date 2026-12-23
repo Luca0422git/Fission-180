@@ -11,23 +11,24 @@ The step (step_back) is now worked out until it stands stiller (tolerance 1e-6 i
 
 ## Rows that moved by more than 2 % against air-2.md (commit ecf9da2942c)
 
-Measured on our own number (new / old), not on the difference from the published one. 34 rows so far; 34 moved by 2 % or less.
+Measured on our own number (new / old), not on the difference from the published one. 70 rows so far; 69 moved by 2 % or less.
 
+- quick, Heated bar in a channel, Re 10000: Nusselt number: 46.75 -> 47.82 (+2.3 %; published 79.01)
 
-In air-2.md but not (yet) here: 87 rows.
+In air-2.md but not (yet) here: 51 rows.
 
 Jobs:
 
 | Job | State | Started | Ended | Seconds | Load at start (1, 5, 15 min) | Load at end |
 |---|---|---|---|---|---|---|
-| quick | running | 2026-12-23T23:06:19Z |  |  | 1.00 1.13 1.59 |  |
-| fine-cavity_warm | running | 2026-12-23T23:06:19Z |  |  | 1.00 1.13 1.59 |  |
-| fine-cube_warm | running | 2026-12-23T23:06:19Z |  |  | 1.00 1.13 1.59 |  |
-| fine-gaps | running | 2026-12-23T23:07:01Z |  |  | 2.62 1.53 1.71 |  |
-| fine-heat_sink_upright | waiting |  |  |  |  |  |
-| fine-heat_sink_blown | waiting |  |  |  |  |  |
-| fine-step_back | waiting |  |  |  |  |  |
-| fine-cavity_lid | waiting |  |  |  |  |  |
+| quick | finished | 2026-12-23T23:06:19Z | 2026-12-23T23:08:47Z | 148.6 | 1.00 1.13 1.59 | 3.80 2.31 1.97 |
+| fine-cavity_warm | finished | 2026-12-23T23:06:19Z | 2026-12-23T23:10:29Z | 250.1 | 1.00 1.13 1.59 | 3.96 2.79 2.18 |
+| fine-cube_warm | finished | 2026-12-23T23:06:19Z | 2026-12-23T23:10:07Z | 228.1 | 1.00 1.13 1.59 | 3.95 2.71 2.14 |
+| fine-gaps | finished | 2026-12-23T23:07:01Z | 2026-12-23T23:08:27Z | 85.5 | 2.62 1.53 1.71 | 3.72 2.19 1.93 |
+| fine-heat_sink_upright | running | 2026-12-23T23:08:27Z |  |  | 3.72 2.19 1.93 |  |
+| fine-heat_sink_blown | running | 2026-12-23T23:08:47Z |  |  | 3.80 2.31 1.97 |  |
+| fine-step_back | running | 2026-12-23T23:10:07Z |  |  | 3.95 2.71 2.14 |  |
+| fine-cavity_lid | running | 2026-12-23T23:10:29Z |  |  | 3.96 2.79 2.18 |  |
 | fine-channels | waiting |  |  |  |  |  |
 | fine-block_in_channel | waiting |  |  |  |  |  |
 | fine-plates | waiting |  |  |  |  |  |
@@ -36,7 +37,7 @@ Jobs:
 
 ## Quick set
 
-30 rows so far, 0 marked MISS.
+52 rows so far, 2 marked MISS.
 
 | | Benchmark | What | Ours | Published | Difference | Tolerance | Source (how read) | Settled | Seconds |
 |---|---|---|---|---|---|---|---|---|---|
@@ -70,14 +71,78 @@ Jobs:
 | ok | gap_narrow | Gap of 1 mm between warm plates, 4 cells across: speed of the air (mm/s) | 6.932 | 6.165 | +12.4 % | 13 % | flow between parallel plates, g b dT s^2 / (12 nu); the heat follows it (Nu = Ra'/24) (formula) | settled | 0.2 |
 | ok | gap_narrow | Gap of 1 mm between warm plates, 6 cells across: speed of the air (mm/s) | 6.504 | 6.165 | +5.5 % | 6.06 % | flow between parallel plates, g b dT s^2 / (12 nu); the heat follows it (Nu = Ra'/24) (formula) | settled | 0.3 |
 | ok | gap_narrow | Gap of 1 mm between warm plates, 8 cells across: speed of the air (mm/s) | 6.354 | 6.165 | +3.1 % | 3.62 % | flow between parallel plates, g b dT s^2 / (12 nu); the heat follows it (Nu = Ra'/24) (formula) | settled | 0.5 |
+| ok | gap_narrow | Gap of 1 mm between warm plates, 12 cells across: speed of the air (mm/s) | 6.247 | 6.165 | +1.3 % | 1.89 % | flow between parallel plates, g b dT s^2 / (12 nu); the heat follows it (Nu = Ra'/24) (formula) | settled | 0.8 |
+| ok | plates_channel | Upright plates 4 mm apart, Ra' 7.9: Nusselt number | 0.293 | 0.3116 | -6.0 % | 15 % | Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116 (formula) | settled | 2.1 |
+| ok | plates_channel | Upright plates 8 mm apart, Ra' 126.1: Nusselt number | 1.853 | 1.85 | +0.2 % | 15 % | Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116 (formula) | settled | 1.4 |
+| ok | plates_channel | Upright plates 16 mm apart, Ra' 2017.4: Nusselt number | 4.152 | 3.95 | +5.1 % | 15 % | Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116 (formula) | settled | 1.0 |
+| ok | plate_blown | Air along a plate, Re 3000: Nusselt number | 32.97 | 32.42 | +1.7 % | 3 % | Pohlhausen's boundary layer, 0.664 Re^1/2 Pr^1/3 (formula) | settled | 0.9 |
+| ok | plate_blown | Air along a plate, Re 30000: Nusselt number | 101.7 | 102.5 | -0.8 % | 3 % | Pohlhausen's boundary layer, 0.664 Re^1/2 Pr^1/3 (formula) | settled | 1.0 |
+| ok | step_back | Step, Re 800: eddy behind the step ends | 5.433 | 6.1 | -10.9 % | 15 % | Gartling, Int. J. Numer. Methods Fluids 11 (1990) 953 (in arXiv 2511.18820, table 3) (copied) | settled | 8.2 |
+| ok | step_back | Step, Re 800: eddy at the top begins | 4.194 | 4.85 | -13.5 % | 15 % | Gartling, Int. J. Numer. Methods Fluids 11 (1990) 953 (in arXiv 2511.18820, table 3) (copied) | settled | 0.0 |
+| ok | step_back | Step, Re 800: eddy at the top ends | 9.796 | 10.48 | -6.5 % | 15 % | Gartling, Int. J. Numer. Methods Fluids 11 (1990) 953 (in arXiv 2511.18820, table 3) (copied) | settled | 0.0 |
+| ok | block_in_channel | Heated bar in a channel, Re 800: Nusselt number | 18.48 | 19.12 | -3.3 % | 25 % | measured: Young, Vafai, J. Heat Transfer 121 (1999) 34, equation 13 (+-4 to 9 %) (original) | settled | 6.3 |
+| **MISS** | block_in_channel | Heated bar in a channel, Re 3000: Nusselt number | 24.64 | 40.17 | -38.7 % | 25 % | measured: Young, Vafai, J. Heat Transfer 121 (1999) 34, equation 13 (+-4 to 9 %) (original) | settled; the solver's own words: "Settled: the air still moves a little, but the highest temperatures with it by 0.4 degrees at most. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 14.1 |
+| **MISS** (not settled) | block_in_channel | Heated bar in a channel, Re 10000: Nusselt number | 47.82 | 79.01 | -39.5 % | 25 % | measured: Young, Vafai, J. Heat Transfer 121 (1999) 34, equation 13 (+-4 to 9 %) (original) | NOT SETTLED; the solver's own words: "Not settled: the numbers were still moving when the calculation ended. Do not rely on them. Bar went up and down between 97.6 and 105.1 degrees. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 31.0 |
+| ok | heat_sink_blown | Heat sink with 4 fins, air at 3.7 m/s: K/W | 1.692 | 1.48 | +14.3 % | 25 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | settled | 6.1 |
+| ok | heat_sink_blown | Heat sink with 4 fins: pressure drop in Pa | 9.027 | 9.3 | -2.9 % | 40 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | settled | 0.0 |
+| ok | heat_sink_blown | Heat sink with 7 fins, air at 3.7 m/s: K/W | 1.091 | 1.04 | +4.9 % | 25 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | settled | 4.7 |
+| ok | heat_sink_blown | Heat sink with 7 fins: pressure drop in Pa | 11.11 | 11.2 | -0.8 % | 40 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | settled | 0.0 |
+| ok | heat_sink_blown | The same with 7 fins: K/W against the measurement | 1.091 | 1.123 | -2.9 % | 25 % | measured: 8 % above the finer calculation, arXiv 2612.24937 (with 2 mm of plate and paste more; +-5 to 7 %) (original) | settled | 0.0 |
+| ok | heat_sink_upright | Upright heat sink, fins 25 mm, 25 W: degrees above the room | 23.66 | 20.6 | +14.9 % | 15 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 8, read off the chart (original) | settled | 25.6 |
+| ok | heat_sink_upright | Upright heat sink, fins 25 mm, 25 W: W given to the air | 19.7 | 18.35 | +7.3 % | 15 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 8, read off the chart (original) | settled | 0.0 |
+| ok | fan_and_grille | Fan against a grille: m3/h | 8.668 | 8.668 | -0.0 % | 1 % | hand calculation: fan line = grille loss (Idelchik) (formula) | settled | 0.3 |
+| ok | fan_and_grille | Fan against a grille: Pa | 11.94 | 11.94 | +0.0 % | 1 % | the same (formula) | settled | 0.0 |
+| ok | fan_and_grille | Slow air through a grille with 2 mm holes: Pa | 0.1086 | 0.1086 | -0.0 % | 1 % | Ishizuka's fit to his measurements, 40 (Re b^2 / (1 - b))^-0.63 (original) | settled | 0.3 |
 
 ## Fine
 
-4 rows so far, 0 marked MISS.
+18 rows so far, 0 marked MISS.
 
 | | Benchmark | What | Ours | Published | Difference | Tolerance | Source (how read) | Settled | Seconds |
 |---|---|---|---|---|---|---|---|---|---|
+| ok | cavity_warm | Warm and cold side, square, Ra 1e+03: Nusselt number | 1.118 | 1.118 | -0.0 % | 1 % | de Vahl Davis, Int. J. Numer. Methods Fluids 3 (1983) 249 (copied) | settled | 112.3 |
+| ok | cavity_warm | Warm and cold side, square, Ra 1e+04: Nusselt number | 2.245 | 2.243 | +0.1 % | 1 % | de Vahl Davis, Int. J. Numer. Methods Fluids 3 (1983) 249 (copied) | settled | 80.6 |
+| ok | cavity_warm | Warm and cold side, square, Ra 1e+05: Nusselt number | 4.523 | 4.519 | +0.1 % | 1 % | de Vahl Davis, Int. J. Numer. Methods Fluids 3 (1983) 249 (copied) | settled | 44.6 |
+| ok | cavity_warm | Warm and cold side, square, Ra 1e+06: Nusselt number | 8.836 | 8.8 | +0.4 % | 1 % | de Vahl Davis, Int. J. Numer. Methods Fluids 3 (1983) 249 (copied) | settled | 12.3 |
+| ok | cube_warm | Warm and cold side, cube, Ra 1e+05: Nusselt number | 4.341 | 4.337 | +0.1 % | 1.5 % | Tric, Labrosse, Betrouni, Int. J. Heat Mass Transfer 43 (2000) 4043 (in arXiv 1903.08882, table 2) (copied) | settled | 123.8 |
+| ok | cube_warm | Warm and cold side, cube, Ra 1e+06: Nusselt number | 8.668 | 8.641 | +0.3 % | 1.5 % | Tric, Labrosse, Betrouni, Int. J. Heat Mass Transfer 43 (2000) 4043 (in arXiv 1903.08882, table 2) (copied) | settled | 103.5 |
 | ok | gap_narrow | Gap of 1 mm between warm plates, 4 cells across: speed of the air (mm/s) | 6.932 | 6.165 | +12.4 % | 13 % | flow between parallel plates, g b dT s^2 / (12 nu); the heat follows it (Nu = Ra'/24) (formula) | settled | 0.1 |
 | ok | gap_narrow | Gap of 1 mm between warm plates, 6 cells across: speed of the air (mm/s) | 6.504 | 6.165 | +5.5 % | 6.06 % | flow between parallel plates, g b dT s^2 / (12 nu); the heat follows it (Nu = Ra'/24) (formula) | settled | 0.4 |
 | ok | gap_narrow | Gap of 1 mm between warm plates, 8 cells across: speed of the air (mm/s) | 6.354 | 6.165 | +3.1 % | 3.62 % | flow between parallel plates, g b dT s^2 / (12 nu); the heat follows it (Nu = Ra'/24) (formula) | settled | 0.6 |
 | ok | gap_narrow | Gap of 1 mm between warm plates, 12 cells across: speed of the air (mm/s) | 6.247 | 6.165 | +1.3 % | 1.89 % | flow between parallel plates, g b dT s^2 / (12 nu); the heat follows it (Nu = Ra'/24) (formula) | settled | 0.8 |
+| ok | gap_narrow | Gap of 1 mm between warm plates, 24 cells across: speed of the air (mm/s) | 6.183 | 6.165 | +0.3 % | 0.847 % | flow between parallel plates, g b dT s^2 / (12 nu); the heat follows it (Nu = Ra'/24) (formula) | settled | 3.7 |
+| ok | plates_channel | Upright plates 3 mm apart, Ra' 2.5: Nusselt number | 0.1002 | 0.1029 | -2.6 % | 15 % | Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116 (formula) | settled | 18.3 |
+| ok | plates_channel | Upright plates 4 mm apart, Ra' 7.9: Nusselt number | 0.2917 | 0.3116 | -6.4 % | 15 % | Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116 (formula) | settled | 15.1 |
+| ok | plates_channel | Upright plates 6 mm apart, Ra' 39.9: Nusselt number | 1.031 | 1.107 | -6.8 % | 15 % | Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116 (formula) | settled | 12.1 |
+| ok | plates_channel | Upright plates 8 mm apart, Ra' 126.1: Nusselt number | 1.85 | 1.85 | -0.0 % | 15 % | Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116 (formula) | settled | 12.7 |
+| ok | plates_channel | Upright plates 12 mm apart, Ra' 638.3: Nusselt number | 3.093 | 2.947 | +4.9 % | 15 % | Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116 (formula) | settled | 6.3 |
+| ok | plates_channel | Upright plates 16 mm apart, Ra' 2017.4: Nusselt number | 4.115 | 3.95 | +4.2 % | 15 % | Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116 (formula) | settled | 8.0 |
+| ok | plates_channel | Upright plates 24 mm apart, Ra' 10213.1: Nusselt number | 6.002 | 5.93 | +1.2 % | 15 % | Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116 (formula) | settled | 7.2 |
+
+## Totals as printed
+
+- quick: cavity_lid: 11.1 s
+- quick: cavity_warm: 11.8 s
+- quick: cube_warm: 7.2 s
+- quick: channel_slow: 4.0 s
+- quick: channel_fast: 3.6 s
+- quick: wall_only: 0.2 s
+- quick: radiation: 1.1 s
+- quick: plate_upright: 4.7 s
+- quick: gap_narrow: 1.8 s
+- quick: plates_channel: 4.5 s
+- quick: plate_blown: 1.9 s
+- quick: step_back: 8.2 s
+- quick: block_in_channel: 51.4 s
+- quick: heat_sink_blown: 10.8 s
+- quick: heat_sink_upright: 25.6 s
+- quick: closed_cabinet: 0.0 s
+- quick: fan_and_grille: 0.6 s
+- quick: 50 of 52 within their tolerance, 148 s
+- fine-cavity_warm: cavity_warm: 249.8 s
+- fine-cavity_warm: 4 of 4 within their tolerance, 250 s
+- fine-cube_warm: cube_warm: 227.3 s
+- fine-cube_warm: 2 of 2 within their tolerance, 227 s
+- fine-gaps: gap_narrow: 5.6 s
+- fine-gaps: plates_channel: 79.7 s
+- fine-gaps: 12 of 12 within their tolerance, 85 s
