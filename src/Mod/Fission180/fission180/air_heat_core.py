@@ -16,6 +16,7 @@ from . import air_grid_core as ag
 
 STEFAN = 5.670374e-8  # W/(m2 K4)
 NOTHING = 1e30  # m2 K/W: no heat goes through
+THROUGH = 0.01  # m2 K/W: a tenth of what the still air on a wall holds back
 
 
 class Heat:
@@ -31,10 +32,16 @@ class Heat:
         body = lab >= 0
         self.body = body
         self.k = []
+        inside = tuple(slice(p, p + m) for p, m in zip(space.pad, space.n))
+        shares = ag.thickened(case, space.grid, space.label.reshape(space.S)[inside])
         for a in range(3):
             table = np.array([_direction(s.conductivity, a) for s in case.solids] + [0.0])
             k = table[np.where(body, lab, len(case.solids))]
             k[space.air] = air.conductivity
+            for i, share in enumerate(shares):
+                if share < 1:  # a sheet thicker than drawn: less along it, but as good as nothing in the way through it
+                    m = np.flatnonzero(lab == i)
+                    k[m] = np.maximum(share * k[m], np.minimum(k[m], space.full(a, space.w1).ravel()[m] / THROUGH))
             self.k.append(k)
         self.known = ~(space.air | body)
         for i, s in enumerate(case.solids):

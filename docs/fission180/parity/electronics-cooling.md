@@ -44,7 +44,8 @@ the simulate_* tools say and do for this type), `simulation_own.py` (the hook fo
 
 - `unit/test_cooling_core.py`: options, units, sentences, a board's conductivity, the verdicts.
 - `headless/cooling_setup_check.py` (a quick stand-in for the solver): what a click on a hole, face or body means, a turned
-  design, the pre-check's sentences, results kept, copied, undone, out of date, saved and reopened, Cancel, inches.
+  design, the pre-check's sentences, results kept, copied, undone, out of date, saved and reopened, Cancel, inches; grilles that are not drawn, on walls,
+  a lid and in front of a rib; walls and gaps that a grid cannot hold.
 - `headless/cooling_check.py` (the real solver, from a design): the table below.
 - `gui/scenarios/sim_cooling.py`: the study from the ribbon to its results with real clicks and the real solver.
 - `docs/ai/recipes/electronics-cooling.md`: a vented case with a fan, drawn, solved and read with the AI tools alone.
@@ -72,4 +73,4 @@ The small grid shows the chip with the fan 9 °C hotter than the Normal one does
 together, and use Normal for numbers.
 
 What the results count as doubt when a part is held against its limit: how much the second grid changed, how much the air
-swings, 2 / n² of the rise over the room where only n < 6 cells fit across a gap, and 10 % of the rise in turbulent air.
+swings, 2 / n² of the rise over the room where only n < 6 cells fit across a gap, and 20 % of the rise in turbulent air.

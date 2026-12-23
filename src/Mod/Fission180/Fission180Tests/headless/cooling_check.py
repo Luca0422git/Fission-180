@@ -157,6 +157,55 @@ def fan():
            "%.2f, by hand %.2f" % (leaves, by_hand))
 
 
+@case
+def big():
+    """A 300 x 200 x 100 case of 1 mm steel with a grille low in one end and one in the lid: thin walls in a big space
+    are still walls, the room gets the heat through them and the grilles, and the air inside stays warmer than they are."""
+    import numpy as np
+
+    size = (300.0, 200.0, 100.0)
+    doc = App.newDocument("Big")
+    parts = designs.boxed(doc, size=size, wall=1.0)
+    holes = {"case": Part.makeBox(3, 80, 25, V(-1, 60, 10)), "lid": Part.makeBox(80, 80, 3, V(200, 60, 98))}
+    for key, hole in holes.items():
+        shape = parts[key].Shape.cut(hole).removeSplitter()
+        doc.removeObject(parts[key].Name)
+        parts[key] = make_body(doc, shape, key.title())
+        designs.set_material(parts[key], "steel")
+    doc.recompute()
+    study = sim.create_study(doc, cooling_core.KIND)
+    sim.add_item(study, "load", "part_heat", [(parts["chip"], "")], {"power": 10.0})
+    sim.add_item(study, "load", "circuit_board", [(parts["board"], "")])
+    low = [f for f in ("Face%d" % n for n in range(1, len(parts["case"].Shape.Faces) + 1))
+           if (lambda b: b.XMax < 1.01 and b.XLength > 0.9 and b.YMin > 59 and b.YMax < 141)(parts["case"].Shape.getElement(f).BoundBox)]
+    top = [f for f in ("Face%d" % n for n in range(1, len(parts["lid"].Shape.Faces) + 1))
+           if (lambda b: b.ZLength > 0.9 and b.XMin > 199 and b.XMax < 281 and b.YMin > 59 and b.YMax < 141)(parts["lid"].Shape.getElement(f).BoundBox)]
+    expect("the holes' sides", (len(low), len(top)) == (4, 4), "%s %s" % (low, top))
+    for body, faces in ((parts["case"], low), (parts["lid"], top)):
+        sim.add_item(study, "load", "vent", [(body, f) for f in faces], {"free": 40.0, "hole": 2.0})
+    doc.recompute()
+    done = DONE["big"] = solve(study, 60000)
+    balanced(done, 10.0)
+    result = cooling.air_result(study)
+    made = cooling.plan(study)
+    volume = np.einsum("i,j,k->ijk", *(np.diff(e) for e in result.grid.edges))
+    for part in made.parts:
+        there = float(volume[result.solid == part.index].sum())
+        near("%s has its volume" % part.key, there / part.shape.Volume, 1.0, 0.1)
+    wall, lid = done["vents"]
+    come, leave = wall["flow_in"] - wall["flow_out"], lid["flow_out"] - lid["flow_in"]
+    near("in by the wall, out by the lid", leave, come, 0.03 * abs(come))
+    expect("air goes in below", come > 0, str(done["vents"]))
+    rows = {p["label"]: p for p in done["parts"]}
+    walls = (rows["Case"]["mean"] * parts["case"].Shape.Volume + rows["Lid"]["mean"] * parts["lid"].Shape.Volume) / (
+        parts["case"].Shape.Volume + parts["lid"].Shape.Volume)
+    inside = float(result.temperature_at(np.array([[60.0, 100.0, 90.0], [150.0, 40.0, 90.0], [150.0, 160.0, 90.0]])).mean())
+    print("cooling    big: walls %.1f, air under the lid %.1f, the lid's air leaves at %s" % (walls, inside, lid["temperature"]), flush=True)
+    # 0.22 m2 of wall giving off at most all 10 W, at about 4 + 0.3 x 5.9 .. 5 + 0.9 x 5.9 W/(m2 K)
+    expect("the walls are warm, not more than by hand", 25.5 < walls < 25.0 + 10.0 / (0.2 * 5.5), "%.1f" % walls)
+    expect("the air inside is warmer than the walls", inside > walls + 0.5, "%.1f, walls %.1f" % (inside, walls))
+
+
 # -- a published benchmark, as a design ------------------------------------------------------------------
 GAP, HIGH, WIDE = 8.0, 80.0, 120.0  # mm
 

@@ -102,10 +102,16 @@ def openings():
 
 @case
 def grille_not_drawn():
-    """A Vent on a plain wall and one on the lid: only the wall goes, and no air gets in beside them."""
+    """A Vent on a plain wall and one on the lid: only the wall goes, not a rib behind it, and no air gets in beside
+    them."""
     import numpy as np
 
     doc, parts = new()
+    ribbed = parts["case"].Shape.fuse(Part.makeBox(16, 3, 36, V(2, 60, 2))).removeSplitter()
+    doc.removeObject(parts["case"].Name)
+    parts["case"] = designs.make_body(doc, ribbed, "Case")
+    designs.set_material(parts["case"], "abs")
+    doc.recompute()
     study = study_of(doc, parts)
     low = designs.face_of(parts["case"], lambda f: abs(f.CenterOfMass.x) < 1e-6)
     top = designs.face_of(parts["lid"], lambda f: f.CenterOfMass.z > 39.999)
@@ -115,7 +121,8 @@ def grille_not_drawn():
     ag = cooling._grid()
     names = [s.name for s in made.case.solids]
     # (the walls at the vents' edges, near them and far behind)
-    whole = {"Case": [(1, 1, 20), (60, 1, 20), (60, 79, 20), (1, 40, 1), (60, 40, 1), (119, 40, 20)],
+    whole = {"Case": [(1, 1, 20), (60, 1, 20), (60, 79, 20), (1, 40, 1), (60, 40, 1), (119, 40, 20),
+                      (4, 61.5, 20), (17, 61.5, 20)],
              "Lid": [(60, 1, 39), (60, 79, 39), (1, 40, 39), (119, 40, 39)]}
     for key in ("fast", "normal"):
         grid = ag.make_grid(made.case, ag.Options(cells=cooling_core.cells_of(key)))
@@ -132,6 +139,105 @@ def grille_not_drawn():
         region = cooling.regions(label < 0, openings)
         inside, room = at(region, (20, 40, 30)), at(region, (-50, 40, 100))
         expect("%s grid, no way past the grilles" % key, inside >= 0 and inside != room, "%s %s" % (inside, room))
+
+
+@case
+def lost_on_the_grid():
+    """What is drawn and not there on the grid is said, and nothing is solved with a wall missing. The grids are made
+    by hand and the solver's own care for thin walls is switched off: the pre-check does not lean on it."""
+    ag = cooling._grid()
+    kept = ag.rasterize, ag._lost_walls
+    ag.rasterize = lambda case, grid, openings=True, thin=True: kept[0](case, grid, openings, thin=False)
+    ag._lost_walls = lambda *_of: []
+    try:
+        _lost_on_the_grid(ag)
+    finally:
+        ag.rasterize, ag._lost_walls = kept
+
+
+def _lost_on_the_grid(ag):
+    import numpy as np
+
+    def lost(made, *edges):
+        grid = ag.Grid(*[np.asarray(e, float) for e in edges])
+        label, openings, _notes = ag.rasterize(made.case, grid)
+        return cooling._lost(made.case, grid, openings, label)
+
+    def around(made, *inner):
+        return [np.unique(np.concatenate([np.linspace(made.case.lo[n], made.case.hi[n], 7), inner[n]])) for n in range(3)]
+
+    def lines(low, high, wall=2.0, step=7.0):
+        return np.concatenate([[low, low + wall, high - wall, high], np.arange(low + 5.0, high - 5.0, step)])
+
+    # a closed box: right with its walls' own lines, open with one wall between the lines
+    doc, parts = new()
+    made = cooling.plan(study_of(doc, parts))
+    x, y, z = lines(0, 120), lines(0, 80), np.concatenate([lines(0, 40), [10.0, 11.6, 13.6]])
+    expect("every wall is there", lost(made, *around(made, x, y, z)) == [], str(lost(made, *around(made, x, y, z))))
+    said = lost(made, *around(made, x[x != 118.0], y, z))
+    expect("one wall is gone", len(said) == 1 and said[0][0] == "error" and "walls of Case" in said[0][1]
+           and "open where it is drawn closed" in said[0][1], str(said))
+    rough = np.arange(-5.0, 130.0, 10.0)
+    said = lost(made, *around(made, rough, rough, rough))
+    expect("all the walls are gone", said and said[0][0] == "error" and "Lid" in said[0][1], str(said))
+    # the pre-check says it and the job does not start
+    kept = ag.make_grid
+    ag.make_grid = lambda case, options: ag.Grid(*around(made, x[x != 118.0], y, z))
+    try:
+        study = doc.getObject(sim.studies(doc)[0].Name)
+        expect("the pre-check refuses", any("walls of Case" in text for text in errors(study)), str(errors(study)))
+        try:
+            sim.solve(study, timeout=60)
+            bad("a study with a missing wall was solved")
+        except Exception as exc:
+            expect("the job says why", "walls of Case" in str(exc), str(exc))
+    finally:
+        ag.make_grid = kept
+    App.closeDocument(doc.Name)
+
+    # a fan's hole and slots are no missing wall; a missing wall beside them is still one
+    doc, parts = new(vents=True, fan=True)
+    study = study_of(doc, parts)
+    sim.add_item(study, "load", "fan", [(parts["case"], designs.round_hole(parts["case"]))], {"flow": 3.0})
+    made = cooling.plan(study)
+    expect("holes are holes", lost(made, *around(made, x, y, z)) == [], str(lost(made, *around(made, x, y, z))))
+    said = lost(made, *around(made, x, y[y != 78.0], z))
+    expect("gone, though not closed as drawn", len(said) == 1 and "walls of Case" in said[0][1]
+           and "open where it is drawn closed" not in said[0][1], str(said))
+    App.closeDocument(doc.Name)
+
+    # two blocks 0.4 mm apart: two bodies on one grid, one lump on the other; drawn touching: nothing to say
+    for gap, line, wanted in ((0.4, True, False), (0.4, False, True), (0.0, False, False)):
+        doc = App.newDocument("Gap")
+        blocks = {"chip": designs.make_body(doc, Part.makeBox(30, 30, 10), "Chip"),
+                  "sink": designs.make_body(doc, Part.makeBox(30, 30, 10, V(0, 0, 10 + gap)), "Sink")}
+        for body in blocks.values():
+            designs.set_material(body, "aluminium_6061")
+        doc.recompute()
+        made = cooling.plan(study_of(doc, blocks))
+        side = np.linspace(0.0, 30.0, 7)
+        said = lost(made, *around(made, side, side, [0, 5, 10, 15, 20] + ([10.4, 20.4] if line else [])))
+        expect("gap %g, line %s" % (gap, line),
+               (len(said) == 1 and said[0][0] == "warning" and "gap between" in said[0][1]) if wanted else said == [], str(said))
+        App.closeDocument(doc.Name)
+
+    # round, slanted and finned bodies on the grids people use: nothing is missing
+    doc, parts = new()
+    fins = Part.makeBox(30, 30, 2, V(20, 45, 11.6))
+    for k in range(7):
+        fins = fins.fuse(Part.makeBox(1.0, 30, 12, V(20 + k * 29 / 6.0, 45, 13.6)))
+    leaning = Part.makeBox(20, 3.0, 15, V(80, 30, 11.6))
+    leaning.rotate(V(80, 30, 12), V(0, 0, 1), 30)
+    more = {"Sink": fins.removeSplitter(), "Can": Part.makeCylinder(4, 12, V(80, 55, 11.6)), "Bead": Part.makeSphere(3, V(35, 25, 20)),
+            "Leaning": leaning}
+    for name, shape in more.items():
+        designs.set_material(designs.make_body(doc, shape, name), "aluminium_6061")
+    doc.recompute()
+    study = study_of(doc, parts)
+    for key in ("fast", "normal"):
+        cooling.set_settings(study, {"grid": key})
+        said = [text for _level, text in sim.precheck(study) if "too thin" in text or "too narrow" in text]
+        expect("%s grid, all there" % key, said == [], str(said))
 
 
 @case
