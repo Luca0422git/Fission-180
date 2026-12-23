@@ -33,7 +33,7 @@ Open the workspace menu (DESIGN, top left) > **Generative Design**.
 |---|---|
 | **Unrestricted** | Any shape. The lightest, and often the hardest to make. |
 | **3D print** | No overhang flatter than the angle you type (45° suits most printers), so it needs no supports inside. Tick several build directions to compare them. |
-| **Milling** | The tool reaches every place from the sides you tick, and nothing is narrower than the tool. |
+| **Milling** | The tool reaches every place from the sides you tick, and nothing is narrower than the tool. Inside corners are as round as the tool. |
 | **Cutting** | The same outline all the way through, for a laser or a waterjet. |
 
 ## Generate
@@ -44,7 +44,7 @@ The cross beside a part cancels that one only.
 
 At the end every part is checked with an **ordinary Static Stress study** of the finished body. The safety factor you read in
 Explore is that study's answer, not the search's own guess. When the study says too weak, its ribs get a little
-thicker, or another shape is searched, and it is checked again, five times at most; when it says much too strong, lighter. The
+thicker, or another shape is searched, and it is checked again, six times at most; when it says much too strong, lighter. The
 lightest one that passed stays. When none passes, the
 part says so and is never recommended.
 
@@ -55,6 +55,9 @@ part says so and is never recommended.
 - The line at the top recommends one and says why.
 - Click a part to see it in the 3D view. Ctrl+click up to four to see them side by side.
 - A part that did not reach what you asked stays in the list and says so. It is never recommended.
+- **Makeable** is measured on the finished part. A milled part whose surface the cutter does not reach everywhere (more than
+  1 %) says how much is left, and is not recommended. What only the bodies you keep are to blame for is named apart. Round holes in
+  them are taken as drilled.
 - "Out of date" means that you changed the study or a body since. Generate again.
 
 ## Into your design

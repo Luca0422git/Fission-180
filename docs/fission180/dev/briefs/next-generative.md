@@ -36,10 +36,13 @@ reach. An outcome whose check fails, or could not be done, stays in the list mar
   are the kept ones. An outcome is an object of its own with its numbers and its mesh (0.0001 mm steps, compressed, about 0.3 MB).
 - The job: reads the design once on the window's thread, then per outcome in the background: grid (`voxelize_core`), optimizer
   (`shape_opt_core`), body (`voxel_body_core`, `voxel_solid`), check (`shape_study_check`, C's), measures. Objective "lightest": when
-  the real study finds the part weaker or much stronger than asked, the next mass is read off the answers so far. Near it (15 % of
-  the grown material) the same shape is made with its ribs evenly thicker or thinner (only body and check: its strength then rises
+  the real study finds the part weaker or much stronger than asked, the next mass is read off the answers so far. Near it (60 % of
+  the grown material, 30 % in the first go) the same shape is made with its ribs evenly thicker or thinner (only body and check: its strength then rises
   steadily with its weight); farther off the optimizer looks for the stiffest part of that mass (at most three searches and six
   bodies in all). The lightest one that passed is kept.
+- Milling: the optimizer keeps the rule on its cubes, but smoothing closes corners again. `generative_mill.py` keeps it once more on
+  the finer field, each time before the surface is taken from it (`voxel_body_core`'s `rule`). Avoided bodies are widened by what a
+  round tool needs to cut their square corners clear. Kept bodies are counted apart; over 1 % out of reach is never recommended.
 - No starting shape: the box round the kept bodies and a margin, less the avoided bodies (and a clearance).
 - Out of date: a fingerprint of everything the outcomes depend on; a changed study says so on each outcome, and they stay to look at.
 

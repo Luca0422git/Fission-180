@@ -495,7 +495,7 @@ def makeability(points, triangles, making, kept=()):
     level = (0 if share <= EASY else 1 if share <= HARD else 2) if way == PRINT else 0 if share <= REACHED else 2
     words = none if share < 0.002 else "%s %% %s." % (fmt(100.0 * share, 2), what)
     if own >= 0.002:
-        words += " The bodies you keep: %s %% more." % fmt(100.0 * own, 2)
+        words += " The bodies you keep and their holes: %s %% more." % fmt(100.0 * own, 2)
     return {"share": share, "area": float(area[bad & ~yours].sum()), "level": level, "kept": own, "words": words}
 
 
