@@ -54,7 +54,9 @@ def rims(points, own, faces):
 
 def corners(values, faces):
     """`values` with the corners of curved element faces taken from the middles next to them: of the
-    faces that are pressed (two middles at least), not of one round the edge that shares one."""
+    faces that are pressed (two middles at least), not of one round the edge that shares one. A corner
+    with no pressed middle beside it keeps its own number: a round part on a coarse mesh can rest on
+    corners alone, and 0 would say that nothing touches."""
     curved = [f for f in faces if len(f) == 6]
     if not curved:
         return values
@@ -66,7 +68,8 @@ def corners(values, faces):
             np.add.at(total, f[:, corner], values[f[:, mid]])
             np.add.at(count, f[:, corner], 1.0)
     out = np.array(values, dtype=float)
-    out[every[:, :3]] = 0.0
+    beside = every[(values[every[:, 3:]] > 0).any(axis=1)]
+    out[beside[:, :3]] = 0.0  # (a pin that rests on corners only: theirs is all there is)
     out[count > 0] = total[count > 0] / count[count > 0]
     return out
 
