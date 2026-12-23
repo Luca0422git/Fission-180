@@ -47,7 +47,7 @@ CHAIN_PROPS = {"BaseFeature", "_Body", "Origin", "Tip", "Group"}
 RANK = "Fission180Rank"  # creation-order key after a move between bodies
 SUPPRESSED = "Fission180Suppressed"  # sketches/datums: FreeCAD cannot suppress them
 SUPPRESS_INFO = "Fission180SuppressInfo"
-SUPPRESS_LINKS = "Fission180SuppressLinks"  # the edges and faces a step picked, kept while it is off
+SUPPRESS_LINKS = "Fission180SuppressLinks"  # what a step picked, kept while it is off
 WARNING = "Fission180Warning"
 ROLE = "Fission180Role"  # set on helpers made for a step (extrude.py, revolve.py, hole.py)
 GROUP = "Fission180Group"  # timeline group id of a step
@@ -2755,7 +2755,8 @@ def _under(doc, names):
     if not off:
         return []
     group = set(names) | {n for n, roots in along.items() if roots & set(names)}
-    needed = {n for n in off if is_component(doc.getObject(n)) and _inside_components(doc, [n]) & group}
+    parts = [n for n in off if is_component(doc.getObject(n))]
+    needed = {n for n in parts if _inside_components(doc, [n]) & group}
     seen, queue = set(group), [doc.getObject(n) for n in group]
     while queue:
         step = queue.pop()
@@ -2818,6 +2819,19 @@ def _keep_own_picks(obj, links, places=""):
     setattr(obj, SUPPRESS_LINKS, text)
     if fresh:
         obj.purgeTouched()
+
+
+def _expect(doc, own):
+    """The steps back on that are called back to what they picked (`own`: {step: _own_picks()})
+    look for it where it was, by picks.put_back. Not one that FreeCAD kept on its edges by
+    another name, or that got others while it was off."""
+    from . import picks
+
+    for name, (links, places) in own.items():
+        obj = doc.getObject(name)
+        same = [_entries(getattr(obj, p, None)) == entries for p, (_kind, entries) in links.items()]
+        if same and all(same):
+            picks.expect(obj, places, whole=not _under(doc, [name]))
 
 
 def suppressed_along(doc):
@@ -2886,22 +2900,20 @@ def unsuppress(doc, names, hold=False):
                     _set_suppressed(obj, False)
         recompute(doc)
         restored = _put_on(doc, pressed, back=True) | _restore_links(doc, links, group)
-        for n, (_kept, places) in own.items():
-            picks.expect(doc.getObject(n), places)
+        _expect(doc, own)
         for _round in range(4):  # (a face named while the step under it still misses its own)
             if not restored:
                 break
             recompute(doc)
             restored = _restore_links(doc, links, group)
+            _expect(doc, own)
         with quiet():
             for obj in objs:
                 if "Suppressed" not in obj.PropertiesList:
                     _set_suppressed(obj, False)
         recompute_kept(doc)
         if _restore_links(doc, links, group):
-            recompute_kept(doc)
-        some = [n for n, (kept, _places) in own.items() if kept and _under(doc, [n])]
-        if [n for n in some if picks.not_another(doc.getObject(n))]:
+            _expect(doc, own)
             recompute_kept(doc)
         if any(rolls_back(obj) for obj in objs):
             _follow_root_steps(doc)  # a move of a component counts again
@@ -2922,7 +2934,6 @@ def unsuppress(doc, names, hold=False):
             obj = doc.getObject(n)
             if not is_suppressed(obj) and not picks.lost(obj):
                 _keep_own_picks(obj, None)
-        picks.as_picked_now(doc)
     except Exception:
         end_transaction(doc, abort=True)
         recompute(doc)

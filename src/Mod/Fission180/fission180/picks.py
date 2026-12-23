@@ -334,7 +334,8 @@ def lost_projected(sketch):
 # during a timeline operation: what each step had picked when it began. What a step rests on half
 # way through is not remembered as picked (remember); recompute_kept settles it first.
 _DURING = {}
-_EXPECTED = {}  # {design name: {steps that came back on in it, with the picks of expect()}}
+# {design name: {step that came back on in it, with the picks of expect(): on the whole part}}
+_EXPECTED = {}
 
 
 def operation_begins(doc):
@@ -449,22 +450,10 @@ def _wrong(obj, prop, records, only=None, skip=None, strict=False, near=False, a
     return found
 
 
-def not_another(obj):
-    """`obj` is on again (expect), on a part without a step it stood on: a pick that is another
-    element than its own, which is nowhere, is lost, so that the step says so and does not go on
-    with the wrong one. True when one was."""
-    records = (_DURING.get(obj.Document.Name) or ({}, None))[0].get(obj.Name, {})
-    changed = False
-    try:
-        for prop in records if obj.Name in _EXPECTED.get(obj.Document.Name, ()) else ():
-            if prop != "ExternalGeometry" and not _is_binder(obj):
-                changed = _another_is_lost(obj, prop, records[prop]) or changed
-    except Exception as exc:
-        log("%s: its picks stay as they are: %s" % (obj.Label, exc))
-    return changed
-
-
 def _another_is_lost(obj, prop, records):
+    """A pick that is another element than its own, which is nowhere (the part is without a step
+    `obj` stood on), is lost, so that the step says so and does not go on with the wrong one.
+    True when one was."""
     from . import refind as finder
 
     entries = [(linked, list(subs)) for linked, subs in _entries(obj, prop)]
@@ -502,11 +491,8 @@ def _put_right(obj, prop, records, **how):
 
 
 def places(obj):
-    """Where what `obj` picks is, to give expect() when it is on again ("" : not kept here)."""
-    try:
-        return getattr(obj, PICKS, "") if watched(obj) and not lost(obj) else ""
-    except Exception:
-        return ""
+    """Where what `obj` picks is, to give expect() when it is on again ("": not kept here)."""
+    return getattr(obj, PICKS, "") if watched(obj) else ""
 
 
 def lost(obj):
@@ -517,10 +503,10 @@ def lost(obj):
         return False
 
 
-def expect(obj, kept):
+def expect(obj, kept, whole=True):
     """In the middle of a timeline operation: `obj` is on again, and what it picked was at the
     places `kept` (places()). put_back points its picks there, whatever its edges are called
-    now. Never raises."""
+    now. `whole`: every step it stood on is there. Never raises."""
     during = _DURING.get(obj.Document.Name)
     if during is None or not kept:
         return
@@ -528,31 +514,10 @@ def expect(obj, kept):
         setattr(obj, PICKS, kept)
         found = {prop: _in_order(obj, prop) for prop in _link_props(obj)}
         during[0][obj.Name] = {prop: records for prop, records in found.items() if records}
-        _EXPECTED.setdefault(obj.Document.Name, set()).add(obj.Name)
+        _EXPECTED.setdefault(obj.Document.Name, {})[obj.Name] = whole
+        during[1].add(obj.Name)  # (remember_now: also when nothing of it is computed again)
     except Exception as exc:
         log("%s: its picks stay as they are: %s" % (obj.Label, exc))
-
-
-def as_picked_now(doc):
-    """The picks on parts whose elements FreeCAD keeps no names of (a Press Pull's) are set again,
-    the same ones. It holds on to a name they had while that step was off: the next time it goes
-    off a bevel stood on without it, and in a design that never had it off before the bevel goes
-    off too."""
-    for obj in _steps_of_bodies(doc):
-        try:
-            if not watched(obj) or _is_binder(obj):
-                continue
-            for prop in _link_props(obj):
-                found = _picks(obj, prop)
-                nameless = any(linked.Shape.ElementMapSize == 0 for linked, _sub in found)
-                if prop == "ExternalGeometry" or not nameless or _lost(found):
-                    continue
-                fresh = not any(s in obj.State for s in ("Touched", "Invalid", "Error"))
-                setattr(obj, prop, getattr(obj, prop))
-                if fresh:
-                    obj.purgeTouched()
-        except Exception as exc:
-            log("%s: its picks stay as they are: %s" % (obj.Label, exc))
 
 
 def _numbering(shape):
@@ -623,10 +588,13 @@ def put_back(doc):
     for obj in _steps_of_bodies(doc):
         try:
             if watched(obj):
-                again = obj.Name in _EXPECTED.get(doc.Name, ())
+                whole = _EXPECTED.get(doc.Name, {}).get(obj.Name)
                 for prop, records in before.get(obj.Name, {}).items():
                     if prop != "ExternalGeometry":  # (read-only: refind projects it again)
+                        again = whole is not None
                         changed = _put_right(obj, prop, records, again=again) or changed
+                        if again and not whole and not _is_binder(obj):
+                            changed = _another_is_lost(obj, prop, records) or changed
                 changed = some_picks.bring_back(obj) or changed
             changed = refind(obj, exact=True) or changed
             changed = sketch_kept.back(obj) or changed

@@ -98,7 +98,12 @@ def housing(sizes=None, name="Housing"):
     call("new_component", label="Lid")
     lid = [{"rect": [100, 0, "100 mm + width", "depth"], "name": "lid"}]
     call("create_sketch", plane="XY", geometry=lid, name="Lid Sketch")
-    call("extrude", profile=_last(doc, "Sketcher::SketchObject").Name, distance="wall", name="Lid Body")
+    call(
+        "extrude",
+        profile=_last(doc, "Sketcher::SketchObject").Name,
+        distance="wall",
+        name="Lid Body",
+    )
     found["LidPlate"] = _step(doc)
     call("chamfer", edges=dict(UPRIGHT), distance=1.5)
     found["Chamfer"] = _step(doc)
@@ -136,9 +141,11 @@ def look(doc):
             "volume": shape.Volume if solid else 0.0,
             "area": shape.Area if solid else 0.0,
             "faces": len(shape.Faces) if solid else 0,
-            "box": [getattr(box, k) for k in ("XMin", "YMin", "ZMin", "XMax", "YMax", "ZMax")]
-            if solid
-            else [],
+            "box": (
+                [getattr(box, k) for k in ("XMin", "YMin", "ZMin", "XMax", "YMax", "ZMax")]
+                if solid
+                else []
+            ),
             "centre": _centre(shape) if solid else [],
             "mass": material.mass(b) if solid else 0.0,
             "valid": bool(shape.isValid()) if solid else True,
@@ -257,7 +264,12 @@ def fifty_switches():
         active = core.active(conf.load(doc))["name"]
         ok = check(not bad and active == now, "%s: %s" % (what, now), (active, bad[:6]))
         same = cells()
-        moved = [(n, k, same[n][k], typed[n][k]) for n in typed for k in typed[n] if same[n][k] != typed[n][k]]
+        moved = [
+            (n, k, same[n][k], typed[n][k])
+            for n in typed
+            for k in typed[n]
+            if same[n][k] != typed[n][k]
+        ]
         ok = check(not moved, "%s: %s: every cell says what was typed" % (what, now), moved) and ok
         if not ok:
             print("  trail:", " ".join(trail[-12:]), flush=True)
@@ -309,7 +321,9 @@ def fifty_switches():
 def tower(sizes=None, name="Tower"):
     """Steps that hang on each other: a plate, its top pressed up, a corner cut off, a boss on that top, a round at
     its foot, a hole down from its top, a pattern of a pocket, and a second plate."""
-    values = dict({"width": "50 mm", "thick": "6 mm", "press": "3 mm", "bore": "4 mm"}, **(sizes or {}))
+    values = dict(
+        {"width": "50 mm", "thick": "6 mm", "press": "3 mm", "bore": "4 mm"}, **(sizes or {})
+    )
     call("new_design", name=name)
     doc = App.ActiveDocument
     call("set_parameter", parameters=values, unit="mm")
@@ -347,8 +361,12 @@ def tower(sizes=None, name="Tower"):
         distance=12,
         distribution="spacing",
     )
-    other = sketch("Other Sketch", plane="XY", geometry=[{"rect": [80, 0, "80 mm + width / 2", 10]}])
-    step("Other", "extrude", profile=other, distance="thick", operation="new_body", name="Other Body")
+    other = sketch(
+        "Other Sketch", plane="XY", geometry=[{"rect": [80, 0, "80 mm + width / 2", 10]}]
+    )
+    step(
+        "Other", "extrude", profile=other, distance="thick", operation="new_body", name="Other Body"
+    )
     return doc, found
 
 
@@ -358,6 +376,118 @@ TOWER_SIZES = {
     "press": ("3 mm", "5 mm"),
     "bore": ("4 mm", "5.5 mm"),
 }
+TOWER_STEPS = (  # (every step but its first sketch: tower()'s names, in order)
+    *("Plate", "Press", "Corner", "Boss Sketch", "Boss", "Round"),
+    *("Hole", "Slot Sketch", "Slot", "Slots", "Other Sketch", "Other"),
+)
+
+
+def _alone(rows):
+    """{row: (look, steps told as failing)}: each row as a design of its own, with the row's
+    sizes and those steps suppressed, no table."""
+    wanted = {}
+    for name, (sizes, off) in rows.items():
+        other, there = tower(sizes, "Fresh")
+        if off:
+            timeline_ops.suppress(other, [there[k].Name for k in off])
+        other.recompute()
+        broken = parameters.broken_problems(other)
+        on = [n for n in broken if conf._told_at(other, other.getObject(n), True)]
+        wanted[name] = look(other), on
+        App.closeDocument(other.Name)
+    return wanted
+
+
+def _tower_table(rows):
+    """A tower with `rows` ({name: (sizes, suppressed steps)}, "R0" first: as it was drawn) as its
+    configurations: (design, {row: id}, {what: column id})."""
+    doc, found = tower()
+    steps = list(TOWER_STEPS)
+    conf.create(doc)
+    aspects = [conf.aspect_for(doc, "parameter", name=n) for n in TOWER_SIZES]
+    aspects += [conf.aspect_for(doc, "suppress", found[k]) for k in steps]
+    column = dict(zip(list(TOWER_SIZES) + steps, conf.add_columns(doc, aspects)))
+    ids = {"R0": conf.load(doc)["rows"][0]["id"]}
+    ids.update(zip(list(rows)[1:], conf.add_rows(doc, len(rows) - 1)))
+    for name, (sizes, off) in rows.items():
+        if name != "R0":
+            values = {column[k]: v for k, v in sizes.items()}
+            values.update({column[k]: k in off for k in steps})
+            conf.set_values(doc, ids[name], values)
+    return doc, ids, column
+
+
+# (tables and trails the random ones found, 2026-12-23: a round came back on a corner of the
+# plate, a boss at the height of another row, a bevel that was there or not by the row before)
+FOUND = [
+    (
+        {
+            "R0": ("", ""),
+            "R1": ("64 mm|9 mm|3 mm|4 mm", "Boss Sketch|Other Sketch|Other"),
+            "R3": ("50 mm|1/4 in|5 mm|5.5 mm", "Plate|Boss|Round"),
+            "R4": ("thick * 8|6 mm|5 mm|4 mm", "Hole|Other Sketch"),
+            "R5": ("64 mm|1/4 in|3 mm|4 mm", "Plate|Press|Hole|Slot Sketch|Other"),
+        },
+        "R3 R1 R5 R4",
+    ),
+    (
+        {
+            "R0": ("", ""),
+            "R2": ("64 mm|9 mm|3 mm|4 mm", "Press|Boss Sketch"),
+            "R3": ("50 mm|9 mm|5 mm|4 mm", "Round"),
+        },
+        "R3 R2 R0",
+    ),
+    (
+        {
+            "R0": ("", ""),
+            "R1": ("50 mm|6 mm|3 mm|4 mm", "Corner"),
+            "R2": ("64 mm|1/4 in|5 mm|4 mm", "Slots"),
+            "R5": ("64 mm|1/4 in|5 mm|5.5 mm", "Press|Boss|Slot Sketch|Slot|Other"),
+        },
+        "R1 R5 R2 R5 R1 R5",
+    ),
+    (
+        {
+            "R0": ("", ""),
+            "R1": ("64 mm|6 mm|3 mm|5.5 mm", "Slot Sketch|Slot"),
+            "R2": ("thick * 8|1/4 in|5 mm|4 mm", "Corner|Boss Sketch|Slot|Slots|Other"),
+            "R4": ("thick * 8|9 mm|3 mm|4 mm", "Plate|Hole"),
+            "R5": ("64 mm|9 mm|3 mm|4 mm", "Press|Boss Sketch|Slot|Other Sketch"),
+            "R6": ("64 mm|9 mm|5 mm|5.5 mm", "Plate|Press|Boss Sketch|Slot Sketch|Other"),
+        },
+        "R1 R2 R5 R0 R5 R2 R6 R4",
+    ),
+    (
+        {
+            "R0": ("", ""),
+            "R1": ("50 mm|1/4 in|3 mm|5.5 mm", "Corner|Slots|Other Sketch"),
+            "R4": ("64 mm|9 mm|3 mm|4 mm", "Plate|Boss|Slots|Other Sketch"),
+        },
+        "R1 R4 R0",
+    ),
+]
+
+
+def trails_found():
+    """FOUND: every row is the part it is alone, and its cells stay as typed."""
+    for number, (rows, trail) in enumerate(FOUND):
+        split = lambda text: text.split("|") if text else []
+        rows = {n: (dict(zip(TOWER_SIZES, split(s))), split(off)) for n, (s, off) in rows.items()}
+        wanted = _alone(rows)
+        doc, ids, column = _tower_table(rows)
+        for name in trail.split():
+            conf.activate(doc, ids[name])
+            bad = differences(look(doc), wanted[name][0])
+            check(
+                not bad, "found %d: %s in %s is what it is alone" % (number, name, trail), bad[:5]
+            )
+            table = conf.load(doc)
+            cells = {n: core.resolve(table, i) for n, i in ids.items()}
+            off = {n: [k for k in TOWER_STEPS if cells[n][column[k]]] for n in rows}
+            same = all(set(off[n]) == set(rows[n][1]) for n in rows)
+            check(same, "found %d: every cell as typed after %s" % (number, name), off)
+        App.closeDocument(doc.Name)
 
 
 def random_tables():
@@ -365,35 +495,13 @@ def random_tables():
     compared with the same design with the row's sizes and those steps suppressed, no table."""
     for table_no in range(int(os.environ.get("FISSION180_TABLES", "3"))):
         rng = random.Random(SEED * 100 + table_no)
-        doc, found = tower()
-        steps = [k for k in found if k not in ("Base Sketch",)]
         rows = {}
         for number in range(6):
-            off = [k for k in steps if rng.random() < 0.22] if number else []
+            off = [k for k in TOWER_STEPS if rng.random() < 0.22] if number else []
             sizes = {k: rng.choice(v) for k, v in TOWER_SIZES.items()} if number else {}
             rows["R%d" % number] = (sizes, off)
-        wanted = {}
-        for name, (sizes, off) in rows.items():
-            other, there = tower(sizes, "Fresh")
-            if off:
-                timeline_ops.suppress(other, [there[k].Name for k in off])
-            other.recompute()
-            broken = parameters.broken_problems(other)
-            on = [n for n in broken if conf._told_at(other, other.getObject(n), True)]
-            wanted[name] = look(other), on
-            App.closeDocument(other.Name)
-        App.setActiveDocument(doc.Name)
-        conf.create(doc)
-        aspects = [conf.aspect_for(doc, "parameter", name=n) for n in TOWER_SIZES]
-        aspects += [conf.aspect_for(doc, "suppress", found[k]) for k in steps]
-        column = dict(zip(list(TOWER_SIZES) + steps, conf.add_columns(doc, aspects)))
-        ids = {"R0": conf.load(doc)["rows"][0]["id"]}
-        ids.update(zip(list(rows)[1:], conf.add_rows(doc, len(rows) - 1)))
-        for name, (sizes, off) in rows.items():
-            if name != "R0":
-                values = {column[k]: v for k, v in sizes.items()}
-                values.update({column[k]: k in off for k in steps})
-                conf.set_values(doc, ids[name], values)
+        wanted = _alone(rows)
+        doc, ids, column = _tower_table(rows)
         table = conf.load(doc)
         typed = {n: core.resolve(table, i) for n, i in ids.items()}
         trail, now = ["R0"], "R0"
@@ -401,9 +509,13 @@ def random_tables():
         def stands(what, name, said=None):
             shape, broken = wanted[name]
             bad = differences(look(doc), shape)
-            good = check(not bad, "table %d, %s is what it is alone (%s)" % (table_no, name, what), bad[:5])
+            good = check(
+                not bad, "table %d, %s is what it is alone (%s)" % (table_no, name, what), bad[:5]
+            )
             if said is not None:
-                good &= check(bool(said) == bool(broken), "%s says what fails" % name, (said, broken))
+                good &= check(
+                    bool(said) == bool(broken), "%s says what fails" % name, (said, broken)
+                )
             table = conf.load(doc)
             moved = [
                 (n, k, core.resolve(table, i)[column[k]], typed[n][column[k]])
@@ -438,7 +550,7 @@ def by_hand_and_back():
     rng = random.Random(SEED + 3)
     doc, found = tower()
     whole = look(doc)
-    steps = [k for k in found if k != "Base Sketch"]
+    steps = list(TOWER_STEPS)
     for run in range(ROUNDS // 5):
         trail = []
         for _n in range(rng.randint(2, 7)):
@@ -527,8 +639,11 @@ def parameters_changed():
             for old, new in renamed.items():
                 if "= " + new in got:
                     got["= " + old] = got.pop("= " + new)
-            check(not said and not differences(got, want[name]), "%s: %s" % (what, name),
-                  (said, differences(got, want[name])[:4]))
+            check(
+                not said and not differences(got, want[name]),
+                "%s: %s" % (what, name),
+                (said, differences(got, want[name])[:4]),
+            )
 
     renamed = {}
     right("as made")
@@ -565,7 +680,9 @@ def parameters_changed():
     got = core.resolve(conf.load(doc), ids["Wide"]).get(spare)
     check(got is None, "a new parameter of that name takes nothing over", got)
     # spelled in inches in a mm design
-    check(core.resolve(conf.load(doc), ids["Inch"])[column["width"]] == "2 1/2 in", "2 1/2 in stays")
+    check(
+        core.resolve(conf.load(doc), ids["Inch"])[column["width"]] == "2 1/2 in", "2 1/2 in stays"
+    )
     conf.set_cell(doc, ids["Wide"], column["bore"], "1/2 in")
     conf.activate(doc, ids["Wide"])
     value = parameters.container(doc).getPropertyByName(parameters.core.prop_name("bore"))
@@ -582,7 +699,7 @@ def cannot_be_built():
     ids, column = configured(doc, found, ["First", "Wide", "Thick", "Plain", "Small"])
     want = {n: fresh(n) for n in ("First", "Wide", "Thick", "Plain", "Small")}
     App.setActiveDocument(doc.Name)
-    (bad, worse) = conf.add_rows(doc, 2)
+    bad, worse = conf.add_rows(doc, 2)
     conf.rename_row(doc, bad, "Bad")
     conf.rename_row(doc, worse, "Worse")
     radius = conf.add_columns(doc, [_size(doc, found["Fillet"], "Radius")])[0]
@@ -799,7 +916,9 @@ def older_designs():
         ("export_configurations", {"folder": folder}),
     ):
         answer = headless.call(tool, args, HOST)
-        check(answer["is_error"] and "no configurations yet" in answer["text"], tool, answer["text"])
+        check(
+            answer["is_error"] and "no configurations yet" in answer["text"], tool, answer["text"]
+        )
     call("edit_configurations", action="create")
     check(conf.is_configured(doc), "it takes one")
     good = conf.store(doc).Table
@@ -828,6 +947,7 @@ def older_designs():
 
 PARTS = (
     by_hand_and_back,
+    trails_found,
     fifty_switches,
     random_tables,
     deleted_and_taken_back,
@@ -853,5 +973,7 @@ def main():
             check(False, part.__name__, "%s\n%s" % (exc, traceback.format_exc()))
         for name in list(App.listDocuments()):
             App.closeDocument(name)
-        print("configurations search %s %.1f s" % (part.__name__, time.time() - started), flush=True)
+        print(
+            "configurations search %s %.1f s" % (part.__name__, time.time() - started), flush=True
+        )
     print("configurations search done %d" % _count[0], flush=True)
