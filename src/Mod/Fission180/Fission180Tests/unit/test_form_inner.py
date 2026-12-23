@@ -90,7 +90,7 @@ class Inside(unittest.TestCase):
         self.assertLess(high, 1.06)
 
     def test_uneven_is_told(self):
-        """Between two hundredths and six of its thickness off, a wall is made and said to be."""
+        """Between two hundredths and a tenth of its thickness off, a wall is made and said to be."""
         walls = fi.Walls(cage(BALL))
         walls.inside(3.0)
         self.assertIsNone(walls.uneven(3.0))

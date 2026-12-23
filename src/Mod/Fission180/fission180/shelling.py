@@ -171,6 +171,9 @@ def _native_breaks(shape, names, options):
         if offset < 0 and _smooth_faces(solid) >= SMOOTH_MANY and _skin(solid, faces, offset) is not None:
             _BREAKS[key] = True  # (OpenCASCADE takes twenty times as long over all of a finished form)
             return True
+        if plan is not None and _skin_folds(solid, offset):
+            _BREAKS[key] = True
+            return True
         if collapse(_kept(solid, faces), offset) is not None or (
             offset < 0 and _small_rounds(solid, faces, -offset)
         ):
@@ -185,6 +188,8 @@ def _native_breaks(shape, names, options):
             or _unchanged(solid, result)
             or misplaced(solid, _kept(solid, faces), result, offset, False, faces) is not None
         )
+        if plan is not None and not broken:
+            _not_folded(result)
     except Exception:
         broken = True
     if len(_BREAKS) > 16:
@@ -397,7 +402,10 @@ def _thick(solid, faces, offset, join, what, first=False):
         if built is not None:
             return built
     _refuse_collapse(_kept(solid, faces), offset, what)  # (before OpenCASCADE: see collapse)
-    built = _skin(solid, faces, offset) or _past(solid, faces, offset) or _free_form(solid, faces, offset)
+    built = _skin(solid, faces, offset)
+    if first and built is None and _skin_folds(solid, offset):
+        raise ShellError(FOLDS)  # (a form makes its own wall then: see _walls)
+    built = built or _past(solid, faces, offset) or _free_form(solid, faces, offset)
     if built is not None:
         return built
     try:
@@ -1731,13 +1739,19 @@ def _skin(solid, faces, offset):
     for known, gone, wall, result in _SKINS:
         if known.isSame(solid) and wall == offset and len(gone) == len(faces):
             if all(a.isSame(b) for a, b in zip(gone, faces)):
-                return result
+                return None if result is FOLDED else result
     result = _skin_made(solid, faces, offset)
     _SKINS.insert(0, (solid, list(faces), offset, result))
     del _SKINS[2:]
-    return result
+    return None if result is FOLDED else result
 
 
+def _skin_folds(solid, offset):
+    """Did _skin, asked last, find that the wall folds over itself?"""
+    return bool(_SKINS) and _SKINS[0][0].isSame(solid) and _SKINS[0][2:] == (offset, FOLDED)
+
+
+FOLDED = "folded"
 _SKINS = []  # [(a part, the faces taken away, the wall, what _skin said)]: asked for by two in a row
 
 
@@ -1756,6 +1770,10 @@ def _skin_made(solid, faces, offset):
         result = result.Solids[0]
         if _unchanged(solid, result) or shape_checks.grown(solid, result) >= 0:
             return None
+        from . import form_shell
+
+        if form_shell.folds_over(result):  # (before it is measured: that took 43 s on a bottle with a handle)
+            return FOLDED
         if misplaced(solid, kept, result, offset, False, faces) is not None:
             return None
         if thin_spot(solid, kept, faces, result, -offset) is not None:
@@ -2137,10 +2155,38 @@ def build(shape, names, options, tags=None, explain=True):
     return walls
 
 
+GAP_PLACES = 24  # in each piece of an edge's curve: they get shorter towards its ends, and there the gaps are
+
+
 def _lasting(shape):
-    """The edges' and corners' tolerances a thousandth wider. OpenCASCADE's offset gives an edge exactly the
-    gap it measured, a saved file keeps eleven digits of it, and a sound knob was a faulty part (isValid False)
-    once its design was closed and opened. Those of the least size (1e-7) are no measured gaps."""
+    """The edges' and corners' tolerances as wide as their gaps, and a thousandth wider. OpenCASCADE's offset
+    measures the gap between an edge and its line on a face in few places (0.0000026 mm written, 0.000024
+    there: its check of a part for booleans finds fault), and writes exactly that: a saved file keeps eleven
+    digits of it, and a sound knob was a faulty part (isValid False) once its design was closed and opened.
+    Off its moved faces, those of the least size (1e-7) are no measured gaps."""
+    try:
+        for face in shape.Faces:
+            surface = face.Surface
+            moved = surface.TypeId == "Part::GeomOffsetSurface"
+            for edge in face.Edges:
+                size = edge.Tolerance
+                found = face.curveOnSurface(edge) if moved or size > 1.5e-7 else None
+                if found is None:
+                    continue
+                line, first, last = found[0], found[-2], found[-1]
+                curve, gap = edge.Curve, 0.0
+                knots = curve.getKnots() if hasattr(curve, "getKnots") else ()
+                ends = [first, *(t for t in knots if first < t < last), last]
+                for t in [a + (b - a) * k / GAP_PLACES for a, b in zip(ends, ends[1:]) for k in range(GAP_PLACES + 1)]:
+                    at = line.value(t)
+                    gap = max(gap, (surface.value(at.x, at.y) - edge.valueAt(t)).Length)
+                if max(size, 1e-7) < 1.1 * gap < 1e-3:  # (a wider one is no small fault to be written over)
+                    for part in [edge] + edge.Vertexes:
+                        part.limitTolerance(max(part.Tolerance, 1.1 * gap))
+    except Exception as exc:
+        from . import warn
+
+        warn("the gaps along the shell's edges were not measured: %s" % exc)
     for part in shape.Edges + shape.Vertexes:
         size = part.Tolerance
         if size > 1.5e-7:
@@ -2240,6 +2286,7 @@ FORM_LATE = (
     "before them: drag the timeline's marker back to just after the Form step, make it there, and drag the "
     "marker to the end again."
 )
+FOLDS = "The form bends more tightly than this wall is thick."
 FORM_FIRST = " Of a finished form: put the Shell right after the form, before its holes and roundings."
 _PROBED = {}  # (part, faces, join, walls) -> True when OpenCASCADE gave up at PROBE as well
 PROBED_KEPT = 16
@@ -2330,6 +2377,14 @@ def _form_plan(solid, faces, opts):
     return form_shell.plan(solid, faces, inside, outside, _join(opts) != 2)
 
 
+def _not_folded(walls):
+    from . import form_shell
+
+    if form_shell.folds_over(walls):
+        raise ShellError(FOLDS)
+    return walls
+
+
 def _walls(shape, solid, faces, names, opts, join, tags, explain=True):
     """The shell. A finished form that OpenCASCADE does not offset gets walls made from its own cage."""
     plan = _form_plan(solid, faces, opts)
@@ -2337,7 +2392,7 @@ def _walls(shape, solid, faces, names, opts, join, tags, explain=True):
         return _cut_walls(shape, solid, faces, names, opts, join, tags, explain)
     if not plan.fades:
         try:
-            return _cut_walls(shape, solid, faces, names, opts, join, tags, False, True)
+            return _not_folded(_cut_walls(shape, solid, faces, names, opts, join, tags, False, True))
         except ShellError:
             pass
     why = plan.folds()
@@ -2352,7 +2407,7 @@ def _walls(shape, solid, faces, names, opts, join, tags, explain=True):
         except (ShellError, ValueError) as exc:
             why = plan.stuck or str(exc)
         try:  # (the ways round about, as for any other part)
-            return _cut_walls(shape, solid, faces, names, opts, join, tags, False)
+            return _not_folded(_cut_walls(shape, solid, faces, names, opts, join, tags, False))
         except ShellError:
             raise FormFolds(why)
     try:

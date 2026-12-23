@@ -26,7 +26,7 @@ from . import form_subdiv as fs
 NEAR = 0.01  # mm: how far the wall may be from its thickness somewhere...
 SHARE = 0.01  # ... or this much of the thickness (twice that where a finer inside would have too many faces)
 MOST = 10000  # faces of the inside at most
-ROUGH = 0.06  # of the thickness: a wall further off somewhere is none; one between that and twice NEAR is said
+ROUGH = 0.1  # of the thickness: a wall further off somewhere is none; one between that and twice NEAR is said
 TIGHT = "The form bends more tightly than this wall is thick."
 FLAT = 0.02  # the sine of the angle at a face's corner under which it is none
 ROOM = 4  # how far beside a crease the points still make room, in times it moves along the face

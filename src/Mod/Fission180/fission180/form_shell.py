@@ -220,6 +220,34 @@ class Plan:
         return self.own.walls(self.solid, self.numbers, self.opening, self.inside, self.outside, tags)
 
 
+def folds_over(shape):
+    """Does a moved face of a shell OpenCASCADE made fold over itself: is the form bent more tightly there than
+    the wall is thick? Neither isValid nor the check for booleans looks inside one face: a knob 1.5 mm thick
+    whose top bends at 0.98 mm passed both, and its 3MF file had 19,724 triangles through each other."""
+    for face in shape.Faces:
+        moved = face.Surface
+        if moved.TypeId != "Part::GeomOffsetSurface" or moved.BasisSurface.TypeId != "Part::GeomBSplineSurface":
+            continue
+        own, off = moved.BasisSurface, moved.OffsetValue
+        u0, u1, v0, v1 = face.ParameterRange
+        across, along = _spots(own.getUKnots(), u0, u1), _spots(own.getVKnots(), v0, v1)
+        for u in across:
+            for v in along:
+                try:
+                    bend = max(off * own.curvature(u, v, "Max"), off * own.curvature(u, v, "Min"))
+                except Exception:  # (no curvature at a star's own point)
+                    continue
+                if bend > 1.0 and face.isPartOfDomain(u, v):
+                    return True
+    return False
+
+
+def _spots(knots, first, last):
+    """Where a spline bends most: just inside both ends of each of its spans, and half way."""
+    ends = [first, *(k for k in knots if first < k < last), last]
+    return [a + (b - a) * share for a, b in zip(ends, ends[1:]) for share in (0.02, 0.5, 0.98)]
+
+
 def plan(solid, faces, inside, outside, rounded):
     """The Plan of a shell of `solid` without `faces`, or None: no form, or not this way (a curved face taken
     away, or round corners asked for where they differ from sharp ones)."""

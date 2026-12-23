@@ -181,9 +181,9 @@ time you start it, but treat that as a safety net, not a plan.
 - **Shell on a sculpted body: do it right after the form.** Where the form bends more tightly than the
   wall is thick there is no wall; the dialog names the thickest that goes. After a hole or a rounding
   Shell is often refused (the dialog says so and what helps), and on a form with a sharp line that runs
-  out into a smooth face a curved face cannot be taken away. Where many sharp lines meet, the wall can be a
-  few hundredths of its thickness off; the timeline says it then. *Workaround:* drag the marker at the end of the timeline back to just after the
-  form, make the Shell there, and drag the marker to the end again.
+  out into a smooth face a curved face cannot be taken away. Where many sharp lines meet, the wall can be
+  up to a tenth of its thickness off; the timeline says it then. *Workaround:* drag the marker at the end
+  of the timeline back to just after the form, make the Shell there, and drag the marker to the end again.
 - **Symmetric patterns count differently.** A sketch pattern's Quantity is all the instances (5
   gives 5, as in the book); a pattern of features, bodies or components counts each side (3
   gives 5; Fusion's rule there is not documented). *Workaround:* for 5 in all, type 3.
