@@ -66,7 +66,7 @@ class Melt:
 
     softens (MPa, or None): shearing heats the melt by the pressure it has lost since the gate, over its
     density x specific heat, and that makes it thinner: the slope of the pressure falls to
-    exp(-pressure lost / softens) of what it would be (soft)."""
+    exp(-pressure lost / softens) of what it would be (Fill._soft_now)."""
 
     ACROSS = 160
     STRESSES = 700
@@ -167,16 +167,8 @@ class Melt:
         apparent = np.atleast_1d(np.asarray(apparent, dtype=float))
         return self._read(self.backs, self.first, self.pace, apparent, d, layer)
 
-    def soft(self, lost):
-        """How thick the melt still is (1: as at the gate) after the shearing of so many MPa."""
-        import numpy as np
-
-        if self.softens is None:
-            return np.ones(np.shape(lost))
-        return np.exp(-np.maximum(lost, 0.0) / self.softens)
-
     def softened(self, needs):
-        """The MPa a way needs that would need `needs` without that heat (soft, added up along it)."""
+        """The MPa a way needs that would need `needs` without that heat (added up along it)."""
         if self.softens is None:
             return needs
         return self.softens * math.log(1.0 + needs / self.softens)
@@ -607,6 +599,24 @@ class Fill:
 
         return np.sqrt((np.einsum("ei,eik->ek", pressure[self.tets], self.slopes) ** 2).sum(axis=1))
 
+    def _soft_now(self, lost, empty):
+        """How thick the melt still is in every element, exp(-lost / softens), 1 at the gate. lost: MPa
+        since the gate in the last solve, with the melt as thin as it was taken to be then.
+
+        That of the last solve's `lost` swings ever wider once more than `softens` is lost: too thin a melt
+        needs too little pressure, then it comes out too thick. So go by the MPa it would have lost without
+        that heat (cold_push): lost / cold_push is ln(1 + x) / x at x = cold_push / softens (softened), which
+        gives cold_push from this solve at once, and with it the melt."""
+        import numpy as np
+
+        softens = self.melt.softens
+        if softens is None:
+            return np.ones(len(lost))
+        x = self.cold_push / softens
+        share = np.where(x > 1e-6, np.log1p(x) / np.maximum(x, 1e-6), 1.0)
+        self.cold_push = np.where(empty, 0.0, np.maximum(lost, 0.0) / share)
+        return 1.0 / (1.0 + self.cold_push / softens)
+
     def _ease_now(self, ease, pressure, wet, layer):
         """The eases that go with the flow of the last solve: between what its slope and what its speed
         say. (Each alone settles only where melt flows one after the other, or side by side.) Where
@@ -623,8 +633,7 @@ class Fill:
         slope = np.where(there == 0, usual / ease, slope)
         slope = np.maximum(slope, SLOWEST * self.usual / ease)
         # (speed = ease x slope / viscosity, viscosity = stress / rate, stress = length x slope)
-        soft = melt.soft(pressure[0] - pressure[self.tets].mean(axis=1))
-        soft = np.where(there == 0, 1.0, soft)
+        soft = self._soft_now(pressure[0] - pressure[self.tets].mean(axis=1), there == 0)
         stress = self.length * slope
         by_slope = self.ease * melt.apparent(stress / soft, d, layer) / stress
         speed = ease * slope
@@ -664,7 +673,8 @@ class Fill:
         self.steps = 0
         nothing, recent = np.zeros(count), []
         self.solver = _Again(count, self.cancelled)
-        warm = [_Again(count, self.cancelled), ease, pressure]  # (_warm_rate)
+        self.cold_push = np.zeros(len(self.tets))  # (_soft_now)
+        warm = [_Again(count, self.cancelled), ease, pressure, self.cold_push]  # (_warm_rate)
         while True:
             _go_on(self.cancelled)
             self.steps += 1
@@ -781,18 +791,19 @@ class Fill:
 
     def _warm_rate(self, warm, wet, nothing, rate):
         """The shear rates (1/s) of the same front without cold layers. warm: what is kept from step to
-        step (its solver, eases and pressures)."""
+        step (its solver, eases, pressures and cold_push)."""
         own, self.solver = self.solver, warm[0]
-        kept = self.rate
+        kept, push = self.rate, self.cold_push
+        self.cold_push = warm[3]
         try:
             pressure = self._solve(
                 self._matrix(warm[1]), wet, nothing, 1.0, rate, None, warm[2], 1e-3
             )[0]
             warm[1] = self._ease_now(warm[1], pressure, wet, 0.0)
-            warm[2] = pressure
+            warm[2], warm[3] = pressure, self.cold_push
             return self.rate
         finally:
-            self.solver, self.rate = own, kept
+            self.solver, self.rate, self.cold_push = own, kept, push
 
     def _layer(self, now, at, step):
         """The cold layer (Cold.layer) in every element. What counts is how fast the melt has gone by on
@@ -1253,15 +1264,34 @@ def opening_force(cavity, pressure, direction):
     return float((pressure[cavity.skin].mean(axis=1) * seen).sum())
 
 
+CALM, SURE = (0.75, 0.95), 0.95  # (most_force: shares of the part that are filled)
+
+
 def most_force(cavity, fill, direction):
     """The largest opening_force while the machine fills the part (what it presses after the switch-over,
-    to pack it, is left out)."""
+    to pack it, is left out).
+
+    In the last few per cent the front is only some corners of the mesh, and each that fills throws the
+    pressure of the whole part up: on a coarse mesh that doubled the force. The share of the pressure at the
+    gate that the part feels on average grows evenly before, so there it is carried on along that line."""
+    import numpy as np
+
     end = fill.switched if fill.switched is not None else fill.seconds_taken
-    return max(
-        opening_force(cavity, pressure, direction)
-        for seconds, pressure in fill.fields
+    rows = [
+        (row[1], float(pressure.max()), opening_force(cavity, pressure, direction))
+        for row, (seconds, pressure) in zip(fill.history, fill.fields)
         if seconds <= end or not seconds
-    )
+    ]
+    share, gate, force = np.array(rows).T
+    late = share > SURE
+    before = (share >= CALM[0]) & (share <= CALM[1]) & (gate > 0)
+    if late.any() and before.sum() >= 4:
+        x, felt = share[before], force[before] / gate[before]
+        a, b = np.triu_indices(len(x), 1)
+        slope = float(np.median((felt[b] - felt[a]) / np.maximum(x[b] - x[a], 1e-9)))
+        start = float(np.median(felt - slope * x))
+        force = np.where(late, np.minimum(force, gate * (start + slope * share)), force)
+    return float(force.max())
 
 
 def seen_area(cavity, direction):
@@ -1270,6 +1300,36 @@ def seen_area(cavity, direction):
 
     d = np.asarray(direction, dtype=float)
     return float(np.maximum(cavity.skin_areas @ (d / np.linalg.norm(d)), 0.0).sum())
+
+
+def closed_hollow(cavity):
+    """Whether the part has a hollow without a way out: a piece of its skin that is turned inwards."""
+    import numpy as np
+    from scipy import sparse
+    from scipy.sparse.csgraph import connected_components
+
+    c, n = cavity, len(cavity.points)
+    a, b = c.skin[:, [0, 1]].T.ravel(), c.skin[:, [1, 2]].T.ravel()
+    graph = sparse.csr_matrix((np.ones(len(a)), (a, b)), shape=(n, n))
+    _count, piece = connected_components(graph, directed=False)
+    inside = (c.points[c.skin].mean(axis=1) * c.skin_areas).sum(axis=1) / 3.0
+    volumes = np.bincount(piece[c.skin[:, 0]], inside)
+    return bool(volumes.min() < -1e-6 * c.volume)
+
+
+def largest_side(cavity):
+    """The direction (length 1) square to the largest flat side of the part, its two faces counted together."""
+    import numpy as np
+
+    size = np.linalg.norm(cavity.skin_areas, axis=1)
+    way = cavity.skin_areas / np.maximum(size, 1e-300)[:, None]
+    first = np.argmax(np.abs(way) > 1e-3, axis=1)
+    way *= np.sign(way[np.arange(len(way)), first])[:, None]  # (one sign for both faces)
+    _ways, group = np.unique(np.round(way, 2) + 0.0, axis=0, return_inverse=True)
+    group = group.ravel()
+    best = group == int(np.argmax(np.bincount(group, size)))
+    out = (way[best] * size[best, None]).sum(axis=0)
+    return out / np.linalg.norm(out)
 
 
 def at_edge(cavity, direction, cells=300):

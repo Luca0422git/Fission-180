@@ -352,8 +352,8 @@ def _slow_fill(done):
     if not rules.is_slow(done):
         return {}
     return {
-        "pressure_is": "a lower bound: a fill this slow comes out up to %d %% too low"
-        % round(100.0 * rules.TOO_LOW)
+        "pressure_is": "a lower bound: a fill this slow comes out up to about %d %% too low"
+        % round(100.0 * rules.too_low(done))
     }
 
 
@@ -1385,6 +1385,10 @@ def _filled(study, summary):
         **_slow_fill(done),
         "max_pressure_mpa": done["highest"],
         "clamp_force_kn": wc.sig(done["clamp"] / 1000.0),
+        "clamp_force_is": "while it fills only; packing presses much harder and is not estimated",
+        "machine_clamp_force_rule_of_thumb_kn": [
+            wc.sig(f / 1000.0) for f in _molding().machine_force(done) or ()
+        ],
         "weight_g": wc.sig(done["mass"]),
         "cooling_time_s": wc.sig(done["cooling"]),
         "thickest_wall": {"mm": wc.sig(done["thickest"]), "at": spot(done["thickest_at"])},
