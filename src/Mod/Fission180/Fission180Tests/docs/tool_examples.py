@@ -1824,6 +1824,12 @@ EXAMPLES += [
         "note": "three more thicknesses, 4 mm apart",
     },
     {
+        "tool": "check_configurations",
+        "setup": "configured",
+        "args": {},
+        "note": "each one built aside and measured",
+    },
+    {
         "tool": "export_configuration_table",
         "setup": "configured",
         "args": {"path": "{tmp}/plates.xlsx"},

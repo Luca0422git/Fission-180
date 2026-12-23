@@ -306,6 +306,8 @@ GOALS = (
      ("list_configurations", "edit_configurations", "edit_theme_tables", "export_configurations")),
     ("many configurations at once, a range of sizes, every combination, size series",
      ("add_configuration_series",)),
+    ("check every configuration, which variants can be built, mass of each size",
+     ("check_configurations",)),
     ("configurations in a spreadsheet, Excel, CSV, XLSX, design table",
      ("export_configuration_table", "import_configuration_table")),
     ("open, save, new design, file", ("open_design", "save", "save_as", "new_design")),

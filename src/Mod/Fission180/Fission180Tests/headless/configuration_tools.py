@@ -120,6 +120,8 @@ SESSION = [
      "series": [{"column": "d1", "values": [5, "2 cm", 5]}]}, "contains": ["T5, T2 cm", "as before"]},
     {"tool": "add_configuration_series", "args": {"series": [{"column": "d1", "from": 5}]},
      "expect": "error", "contains": ["to is missing"]},
+    {"tool": "check_configurations", "args": {"configurations": ["T5", "T2 cm"]},
+     "contains": ["2 of 2 configurations can be built", '"volume_mm3": 12000', '"volume_mm3": 48000']},
     dict(_edit("activate", configuration="T2 cm"), contains=["48000 mm3"]),
 ]  # fmt: skip
 

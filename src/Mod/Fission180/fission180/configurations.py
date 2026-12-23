@@ -26,6 +26,7 @@ from . import parameters_core, parameters_text, primitive_sizes, text_core, time
 
 STORE = "Fission180Configurations"  # the hidden object's name (saved in designs: keep it)
 Error = core.ConfigurationError
+ACTIVATING = set()  # the same, until the undo step is closed (configurations_rows.py)
 SWITCHING = set()  # names of the designs that are changing to another configuration now
 
 
@@ -972,11 +973,14 @@ def activate(doc, row_id):
         _switch(doc, table, row_id)
 
     now, then = core.resolve(table, table["active"]), core.resolve(table, row_id)
+    ACTIVATING.add(doc.Name)
     try:
         with _inserts_ready(doc, table, now, then):
             _edit(doc, "Activate Configuration", change)
     except ValueError as exc:
         raise Error(str(exc))
+    finally:
+        ACTIVATING.discard(doc.Name)
     log("configurations: %s is active" % item["name"])
     return _broken_words(doc, item["name"])
 

@@ -395,3 +395,21 @@ define(
         ),
     ],
 )
+
+define(
+    "check_configurations",
+    "Check configurations",
+    "parameters",
+    "SOLID > CONFIGURE > Configuration Table > Check All",
+    "Build every configuration (or those named) aside, on a copy: the design is not touched and "
+    "stays on the one it shows. For each: can_be_built, else why (the step that fails and the "
+    "reason), its volume, mass, size (the box around all shown bodies) and number of bodies. Use it "
+    "after changing the table or the design, before an export, and to compare variants.",
+    schema(
+        {"configurations": array(string("a configuration's name"), "default: all", min_items=1)},
+    ),
+    changes=False,
+    needs=("design",),
+    title_fn=lambda a: "AI: Check Configurations",
+    examples=[example({}, "every configuration, built and measured")],
+)

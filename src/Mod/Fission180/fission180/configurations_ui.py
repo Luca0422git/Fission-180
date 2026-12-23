@@ -16,7 +16,8 @@ from . import appearance, commands, components, doc_epoch, layout_items, materia
 from . import configurations as conf
 from . import configurations_core as core
 from . import configurations_more as more
-from . import configurations_series_ui, configurations_sheet_ui, parameters_complete
+from . import configurations_rows_ui, configurations_series_ui, configurations_sheet_ui
+from . import parameters_complete
 from . import ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtWidgets
 from .parameters_ui import ERROR_STYLE
@@ -150,6 +151,10 @@ class Grid(QtWidgets.QTableWidget):
             font = name.font()
             font.setBold(True)
             name.setFont(font)
+        why = self.owner.marks.get(item["id"])
+        if why:
+            name.setIcon(configurations_rows_ui.warning_icon(self))
+            name.setToolTip(why)
         for c, column in enumerate(holder["columns"]):
             value = item["cells"].get(column["id"])
             if column["kind"] == core.THEME:
@@ -444,6 +449,7 @@ class ConfigurationTable(QtWidgets.QDialog):
         self.setAttribute(QtCore.Qt.WA_DeleteOnClose)
         self.resize(900, 420)
         self._shown = None
+        self.marks = {}  # {configuration's id: why it cannot be built} (Check All)
         self._gate = doc_epoch.Gate()
         self._choices = {}
         layout = QtWidgets.QVBoxLayout(self)
@@ -487,6 +493,14 @@ class ConfigurationTable(QtWidgets.QDialog):
             lambda: None,
         )
         self.sheet_button.setMenu(configurations_sheet_ui.menu(self))
+        self.check_button = self._button(
+            head,
+            "Check All",
+            "Build every configuration aside, the design untouched: which ones have a step that "
+            "fails, and the volume, mass and size of the others",
+            lambda: configurations_rows_ui.open_check(self),
+        )
+        self.checker = None
         head.addStretch(1)
         self.export_button = self._button(
             head,
@@ -565,6 +579,7 @@ class ConfigurationTable(QtWidgets.QDialog):
         self._shown = shown
         self._choices = {}
         self.setWindowTitle("Configuration Table: %s" % self.doc.Label)
+        self.marks = self.checker.marks() if self.checker is not None else {}
         self.top.fill(table)
         wanted = [t["id"] for t in table["themes"]]
         if [g.theme_id for g in self.grids()] != wanted:
@@ -676,6 +691,8 @@ class ConfigurationTable(QtWidgets.QDialog):
         calling close(): Qt's closeEvent calls reject(), took the close for refused, and the
         window stayed and kept FreeCAD from quitting.)"""
         self.timer.stop()
+        if self.checker is not None:
+            self.checker.close()
         if _open["dialog"] is self:
             _open["dialog"] = None
         super().done(result)

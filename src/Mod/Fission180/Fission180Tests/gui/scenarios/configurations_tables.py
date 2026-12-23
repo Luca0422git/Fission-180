@@ -170,6 +170,60 @@ def b_done():
     h.check("B: one more undo step", len(doc().UndoNames) == 2, doc().UndoNames)
 
 
+def c_open():
+    from fission180 import configurations as conf
+
+    s["steps"] = len(doc().UndoNames)
+    long_ = [r["id"] for r in table()["rows"] if r["name"] == "Long"][0]
+    conf.set_cell(doc(), long_, s["ids"]["width"], "3 mm - 3 mm")
+    w.click(cs.table().check_button)
+
+
+def checker():
+    return cs.table().checker
+
+
+c_open.done = lambda: checker() is not None and not checker().check.running
+c_open.done_what = "every configuration is checked"
+c_open.timeout_s = 120
+
+
+def c_seen():
+    window = checker()
+    rows = {i.text(0): [i.text(c) for c in range(1, 5)] for i in
+            (window.list.topLevelItem(k) for k in range(window.list.topLevelItemCount()))}  # fmt: skip
+    h.check("C: in words", window.summary.text() == "7 of 8 configurations can be built.", window.summary.text())
+    h.check("C: Arm 75", rows["Arm 75"][0].startswith("15000 mm") and "75 x 20 x 10 mm" in rows["Arm 75"][2], rows)
+    h.check("C: Long says why", rows["Long"][0] == "" and "Long" in rows["Long"][3], rows["Long"])
+    h.check("C: the design is untouched", abs(h.solid_volume() - 10000) < 1e-6, h.solid_volume())
+    h.check("C: no undo step but the cell's", len(doc().UndoNames) == s["steps"] + 1, doc().UndoNames)
+    h.shot("C-checked")
+
+
+c_seen.done = lambda: not cs.table().top.cell_of(s["ids"]["long"]).icon().isNull()
+c_seen.done_what = "Long is marked in the table"
+
+
+def c_switch():
+    grid = cs.table().top
+    huge = [r["id"] for r in table()["rows"] if r["name"] == "Huge"][0]
+    cs.front(cs.table())
+    w.click(grid.viewport(), grid.visualItemRect(grid.item(grid.cell_of(huge).row(), 0)).center())
+
+
+c_switch.done = lambda: abs(h.solid_volume() - 20000) < 1e-6
+c_switch.done_what = "Huge is active"
+
+
+def c_after():
+    h.check("C: a switch outdates nothing", checker().check.outdated() == set(), checker().check.outdated())
+    checker().close()
+
+
+c_after.done = lambda: checker() is None
+c_after.done_what = "the list is closed"
+
+
 def end():
     QtWidgets.QFileDialog.getSaveFileName, QtWidgets.QFileDialog.getOpenFileName = s["save"], s["open"]
     cs.table().close()
@@ -191,6 +245,10 @@ h.run(
         b_type,
         b_add,
         b_done,
+        c_open,
+        c_seen,
+        c_switch,
+        c_after,
         end,
     ],
     paced_by="state",

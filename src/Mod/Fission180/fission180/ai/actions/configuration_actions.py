@@ -539,3 +539,42 @@ def add_configuration_series(ctx, args):
         raise UserError(str(exc))
     ctx.host.after_change(doc)
     return ctx.done("%s They are: %s." % (made.words(), ", ".join(names)), doc, before)
+
+
+@action("check_configurations")
+def check_configurations(ctx, args):
+    import time
+
+    from ... import configurations_rows as cr
+    from .. import progress
+
+    doc = ctx.need_doc()
+    wanted = args.get("configurations")
+    rows = [_row(doc, name) for name in wanted] if wanted else None
+    try:
+        one = cr.Check(doc, rows)
+    except ValueError as exc:
+        raise UserError(str(exc))
+    try:
+        while one.poll():
+            progress.step("building each configuration", len(one.results), len(one.rows))
+            time.sleep(0.02)  # on purpose: the pace of looking whether the other program is done
+    finally:
+        one.stop()  # (stopped by the person: nothing is left running)
+    if one.error:
+        raise UserError(one.words())
+    found = []
+    for row_id in one.rows:
+        got = one.results[row_id]
+        item = {"configuration": one.names[row_id], "can_be_built": got["ok"]}
+        if got["ok"]:
+            item.update(
+                volume_mm3=round(got["volume"], 4),
+                mass_g=None if got["mass"] is None else round(got["mass"] * 1000, 4),
+                size_mm=[round(v, 4) for v in got["size"]],
+                bodies=got["bodies"],
+            )
+        else:
+            item["why"] = got["why"]
+        found.append(item)
+    return json_result({"summary": one.words(), "configurations": found})

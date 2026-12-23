@@ -13470,6 +13470,73 @@
    "is_error": false
   }
  },
+ "check_configurations#1": {
+  "setup": "configured",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "create"
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add_columns",
+     "columns": [
+      {
+       "kind": "size",
+       "target": "Extrude1",
+       "size": "Distance"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add",
+     "name": "Thick"
+    }
+   }
+  ],
+  "args": {},
+  "note": "each one built aside and measured",
+  "answer": {
+   "text": "{\"summary\":\"2 of 2 configurations can be built.\",\n\"configurations\":[\n{\"configuration\":\"Example\",\"can_be_built\":true,\"volume_mm3\":24000,\"mass_g\":189.6,\"size_mm\":[60,40,10],\"bodies\":1},\n{\"configuration\":\"Thick\",\"can_be_built\":true,\"volume_mm3\":24000,\"mass_g\":189.6,\"size_mm\":[60,40,10],\"bodies\":1}]}",
+   "is_error": false
+  }
+ },
  "export_configuration_table#1": {
   "setup": "configured",
   "setup_calls": [
