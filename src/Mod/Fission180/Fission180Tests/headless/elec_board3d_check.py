@@ -277,12 +277,49 @@ def back():
     App.closeDocument(doc.Name)
 
 
+def own_shapes():
+    """A board of another program, without its 3D models: Fission 180's shapes stand on its pads."""
+    doc = new_doc("Own")
+    design = model.new_design("Own")
+    board_ops.set_outline(design, board_ops.rectangle(0, 0, 40 * MM, 30 * MM))
+    chip = packages.make("R_1206")
+    chip.name = "Resistor_SMD:R_1206_3216Metric"
+    header = packages.make("PinHeader_1x03_2.54mm")
+    header.name = "Connector:PinHeader_1x03_P2.54mm_Vertical"
+    first = header.pads[0].x, header.pads[0].y
+    for pad in header.pads:  # (its origin on pin 1, as KiCad draws them)
+        pad.x, pad.y = pad.x - first[0], pad.y - first[1]
+    point = packages.make("TestPoint_D1.5mm")
+    point.name = "TestPoint:TestPoint_Pad_D1.5mm"
+    for fp in (chip, header, point):
+        fp.models = [model.Model3D("${KICAD9_3DMODEL_DIR}/Nowhere.3dshapes/%s.step" % fp.name.split(":")[1])]
+    board_ops.place_footprint(design, chip, 10 * MM, 10 * MM, reference="R1")
+    board_ops.place_footprint(design, header, 20 * MM, 10 * MM, reference="J1")
+    board_ops.place_footprint(design, header.copy(), 30 * MM, 10 * MM, angle=90, side="back", reference="J2")
+    board_ops.place_footprint(design, point, 10 * MM, 20 * MM, reference="TP1")
+    obj = electronics.create(doc, "Own", design=design)
+    report = b3d.update(obj)
+    say(report.words == ["The 3D models of 3 parts are not on this computer: 3 show Fission 180's own shape."], "own shapes, said in one line", report.words)
+    say(report.made == 3 and part(obj, "TP1") is None, "a test point has no body", report.made)
+    b = box(shape_of(part(obj, "R1")))
+    say(close(b.XLength, 3.2) and close(b.YLength, 1.6) and close(b.Center.x, 10) and close(b.Center.y, 20) and close(b.ZMin, 1.6), "the chip", b)
+    b = box(shape_of(part(obj, "J1")))  # pins at y 20, 17.46, 14.92; the plastic 1.27 further on both sides
+    say(close(b.XMin, 18.73) and close(b.YMax, 21.27) and close(b.YMin, 13.65) and b.ZMin < 0 < 1.6 < b.ZMax, "the header on its pins, its origin on pin 1", b)
+    fp = board_ops.footprint(electronics.read(obj), "J2")
+    spots = [board_ops.pad_box(fp, pad) for pad in fp.pads]
+    middle = [(min(s[i] for s in spots) + max(s[i + 2] for s in spots)) / 2 for i in (0, 1)]
+    b = box(shape_of(part(obj, "J2")))
+    say(close(b.Center.x, middle[0] / 1e6) and close(b.Center.y, 30 - middle[1] / 1e6) and b.ZMin < -8, "one on the back, turned", (b, middle))
+    App.closeDocument(doc.Name)
+
+
 def models():
     doc = new_doc("Models")
     design = model.new_design("Models")
     board_ops.set_outline(design, board_ops.circle(20 * MM, 20 * MM, 15 * MM))
     fp = packages.make("R_1206")
     fp.models = [model.Model3D("${KICAD9_3DMODEL_DIR}/Nowhere.3dshapes/R_1206.wrl")]
+    fp.name = "Sensor_of_ours"  # (a name that says nothing)
     board_ops.place_footprint(design, fp, 20 * MM, 20 * MM, reference="R1")
     obj = electronics.create(doc, "Models", design=design)
     report = b3d.update(obj)
@@ -407,7 +444,7 @@ def many():
 
 
 def main():
-    for part_ in (first, turned, assembly, back, models, odd, copper, many):
+    for part_ in (first, turned, assembly, back, models, own_shapes, odd, copper, many):
         try:
             part_()
         except Exception as exc:
