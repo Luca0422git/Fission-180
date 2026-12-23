@@ -76,6 +76,13 @@ def _faces(body, spec, what):
     return [(body, list(names))]
 
 
+def _near(body, at):
+    """A point of the design, in the body's component."""
+    import FreeCAD as App
+
+    return _mesh().container_placement(body).inverse().multVec(App.Vector(*at))
+
+
 def _values(args, body, step):
     """{property: value} that a call sets."""
     from ... import lattice
@@ -100,6 +107,18 @@ def _values(args, body, step):
         if key in args:
             values["DensityBy"], values[prop] = by, float(args[key])
     put("skin", "Skin")
+    put("blend", "Blend")
+    drain = args.get("drain")
+    if drain is not None:
+        values["Drain"] = drain.get("diameter") != 0
+        if drain.get("diameter"):
+            values["DrainDiameter"] = float(drain["diameter"])
+        if "faces" in drain:
+            values["DrainFaces"] = _faces(body, drain["faces"], "drain's faces")
+        if "at" in drain:
+            values["DrainNear"] = [_near(body, drain["at"])]
+        elif "faces" in drain:
+            values["DrainNear"] = []
     for key, prop in (("move", "Move"), ("turn", "Turn")):
         for axis, value in zip("XYZ", args.get(key) or ()):
             values[prop + axis] = float(value)
@@ -136,6 +155,7 @@ def _values(args, body, step):
 PROPERTIES = {
     "cell_size": "CellSize", "cell_sizes[0]": "CellSizeX", "cell_sizes[1]": "CellSizeY",
     "cell_sizes[2]": "CellSizeZ", "solidity": "Solidity", "thickness": "Thickness", "skin": "Skin",
+    "blend": "Blend", "drain.diameter": "DrainDiameter",
     "grade.to_solidity": "EndSolidity", "grade.to_thickness": "EndThickness",
     "grade.within": "GradeLength", "move[0]": "MoveX", "move[1]": "MoveY", "move[2]": "MoveZ",
     "turn[0]": "TurnX", "turn[1]": "TurnY", "turn[2]": "TurnZ",
@@ -215,9 +235,13 @@ def lattice(ctx, args):
                 made["pieces"])
         if made["loose"]:
             text += " %d loose crumb%s left out." % (made["loose"], " was" if made["loose"] == 1 else "s were")
-    if step.SkinOn == lattices.CLOSED or lattices.fills_hollow(step):
-        text += (" The skin is closed all round: loose powder or resin stays inside (open_faces lets it "
-                 "out); for filament printing that is no matter.")
+    drains = lattices.drain_words(made, doc) if made else ""
+    if drains:
+        text += " %s." % drains
+    if made.get("spaces") and made.get("left"):
+        text += (" Loose powder or resin stays inside a closed space (%s lets it out); for filament printing that is "
+                 "no matter." % ("a smaller drain diameter, other faces or open_faces" if step.Drain
+                                 else "drain or open_faces"))
     if len(ctx.untied) < len(ctx.formulas):
         text += " It follows: %s." % ", ".join(
             "%s = %s" % (p, f) for p, (f, _v) in ctx.formulas.items() if p not in ctx.untied)

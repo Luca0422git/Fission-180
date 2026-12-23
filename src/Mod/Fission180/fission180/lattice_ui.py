@@ -30,6 +30,8 @@ VALUES = (
     ("end_thickness", "EndThickness", "Thickness at the End", "mm"),
     ("length", "GradeLength", "Change Within", "mm"),
     ("skin", "Skin", "Skin Thickness", "mm"),
+    ("blend", "Blend", "Blend Distance", "mm"),
+    ("drain_size", "DrainDiameter", "Hole Diameter", "mm"),
     ("move_x", "MoveX", "Move X", "mm"),
     ("move_y", "MoveY", "Move Y", "mm"),
     ("move_z", "MoveZ", "Move Z", "mm"),
@@ -37,8 +39,8 @@ VALUES = (
     ("turn_y", "TurnY", "Turn about Y", "deg"),
     ("turn_z", "TurnZ", "Turn about Z", "deg"),
 )
-LINKS = (("start", "StartFaces"), ("end", "EndFaces"), ("open", "OpenFaces"))
-NOTE_LINES, INFO_LINES = 4, 5
+LINKS = (("start", "StartFaces"), ("end", "EndFaces"), ("open", "OpenFaces"), ("drain", "DrainFaces"))
+NOTE_LINES, INFO_LINES = 4, 6
 PLACE = tuple(key for key, _p, _l, _u in VALUES if key[:4] in ("move", "turn"))
 
 
@@ -62,7 +64,8 @@ class LatticePanel(mesh_ui.MeshPanel):
         self.numbers, self.formulas, self.formula_errors = {}, {}, {}
         self._hollow = (None, False)
         self._looks = {}  # body -> its Transparency before the quick look
-        self.links = {"start": [], "end": [], "open": []}
+        self.links = {"start": [], "end": [], "open": [], "drain": []}
+        self.drain_near = []  # where the drain faces were clicked, in the component
         self.fill = self.combo("Fill", lattice.FILLS, lattice.WHOLE, self.changed)
         self.shape = self.combo("Cell Shape", SHAPES, start["CellShape"], self.changed)
         self.sizing = self.combo("Cell Size", lattice.SIZINGS, lattice.SIZINGS[0], self.changed)
@@ -77,7 +80,10 @@ class LatticePanel(mesh_ui.MeshPanel):
         self._values(start, "length")
         self.skin_on = self.combo("Skin", lattice.SKINS, lattice.CLOSED, self.changed)
         self.add_field("open", "Open Faces", "Select faces")
-        self._values(start, "skin")
+        self._values(start, "skin", "blend")
+        self.drain = self.check("Drain Holes", False, self.changed)
+        self._values(start, "drain_size")
+        self.add_field("drain", "Drain Faces", "Lowest places, or select faces")
         self.place = self.check("Move or Turn the Cells", False, self.changed)
         self._values(start, *PLACE)
         self.refinement = self.combo(
@@ -120,6 +126,9 @@ class LatticePanel(mesh_ui.MeshPanel):
         skin_on = self.skin_on.currentText()
         self._row(self.fill, hollow or self._has_hollow())
         self._row(self.skin_on, not hollow)
+        walled = hollow or skin_on != lattice.BARE
+        self._row(self.drain, walled)
+        self._row(self.fields["drain"].widget, walled and self.drain.isChecked())
         shown = {
             "size": uniform, "size_x": not uniform, "size_y": not uniform, "size_z": not uniform,
             "solidity": not thick, "thickness": thick,
@@ -127,6 +136,7 @@ class LatticePanel(mesh_ui.MeshPanel):
             "end_thickness": thick and grading != lattice.EVEN,
             "length": grading == lattice.INWARD,
             "skin": skin_on != lattice.BARE and not hollow,
+            "blend": walled, "drain_size": walled and self.drain.isChecked(),
         }
         for key in PLACE:
             shown[key] = self.place.isChecked()
@@ -159,6 +169,8 @@ class LatticePanel(mesh_ui.MeshPanel):
         step.Refinement = self.refinement.currentText()
         step.Fill = self.fill.currentText()
         step.SkinOn = self.skin_on.currentText()
+        step.Drain = self.drain.isChecked()
+        step.DrainNear = list(self.drain_near)
         for key, prop, _label, unit in VALUES:
             value = float(self.numbers[key].value())
             if key in PLACE and not self.place.isChecked():
@@ -190,6 +202,8 @@ class LatticePanel(mesh_ui.MeshPanel):
                     self.formulas[key] = formula
             self.place.setChecked(any(
                 key in self.formulas or abs(self.numbers[key].value()) > 1e-12 for key in PLACE))
+            self.drain.setChecked(bool(feature.Drain))
+            self.drain_near = [App.Vector(q) for q in feature.DrainNear]
             for name, prop in LINKS:
                 self.links[name] = [(o, list(subs)) for o, subs in getattr(feature, prop) or []]
         finally:
@@ -308,8 +322,8 @@ class LatticePanel(mesh_ui.MeshPanel):
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
 
-    def pick_other(self, name, obj, sub, _point):
-        """Start, End and Open Faces: a click takes a face, the same again lets it go."""
+    def pick_other(self, name, obj, sub, point):
+        """Start, End, Open and Drain Faces: a click takes a face, the same again lets it go."""
         if name not in self.links:
             return
         short = (sub or "").split(".")[-1]
@@ -321,12 +335,18 @@ class LatticePanel(mesh_ui.MeshPanel):
         subs = links.setdefault(body, [])
         subs.remove(short) if short in subs else subs.append(short)
         self.links[name] = [(o, s) for o, s in links.items() if s]
+        if name == "drain":  # (the holes go near to where the face was clicked)
+            self.drain_near = []
+            if short in subs and point is not None and self.step is not None:
+                self.drain_near = [mesh.container_placement(self.step).inverse().multVec(App.Vector(point))]
         self._show_links()
         self.changed()
 
     def cleared(self, name):
         if name in self.links:
             self.links[name] = []
+            if name == "drain":
+                self.drain_near = []
             self._show_links()
             self.set_active(name)
             self.changed()
