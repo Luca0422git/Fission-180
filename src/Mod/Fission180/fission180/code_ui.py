@@ -249,9 +249,12 @@ class CodePanel(Panel):
                 line = self.job.line()
                 self.info.setText("Working%s..." % (" (line %d)" % line if line else ""))
             return
+        pushed = self.job.displaced and result.shape is None
+        if pushed and code_run.busy():
+            return  # (another run, an AI's or a rebuild's, has the program: this one begins again after it)
         self._look_timer.stop()
         job, self.job = self.job, None
-        if (job.text, job.values) != self._wanted():
+        if (job.text, job.values) != self._wanted() or pushed:
             if not self._typed_timer.isActive():
                 self._run()
             return

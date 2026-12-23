@@ -944,6 +944,9 @@ def running():
        job.result and job.result.message)
     ok(near(volume(code_run.run("make(box(1, 2, 3))").shape), 6), "the next run works")
     job = code_run.Job("while True:\n    pass")
+    ok(near(volume(code_run.run("make(box(1, 2, 3))").shape), 6) and (job.number is None or job.displaced)
+       and not code_run.busy(), "a run that another one pushed aside knows it (the dialog begins it again)")
+    job = code_run.Job("while True:\n    pass")
     if job.number is not None:
         code_run.OUTSIDE.process.kill()  # (as a crash of the geometry kernel would end it)
         code_run.OUTSIDE.process.wait()

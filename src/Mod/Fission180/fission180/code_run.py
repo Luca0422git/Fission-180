@@ -150,6 +150,11 @@ def close():
         pass
 
 
+def busy():
+    """A run that is not over has the other program."""
+    return OUTSIDE.busy is not None and not OUTSIDE.busy.over()
+
+
 def write(path, text):
     """A small file that is whole when it is there."""
     with open(path + ".part", "w", encoding="utf-8") as handle:
@@ -215,11 +220,13 @@ class Job:
         self.result = None
         self.started = time.monotonic()
         self.asked = None  # when it was asked to stop
+        self.displaced = False  # another run needed the program it ran in: nobody stopped it, it can begin again
         self.number = None
         if HERE[0]:
             self._here()
             return
         if OUTSIDE.busy is not None and not OUTSIDE.busy.over():
+            OUTSIDE.busy.displaced = True
             OUTSIDE.busy.cancel(wait=True)
         if not OUTSIDE.ready():
             self._here()
@@ -261,6 +268,7 @@ class Job:
         if self.result is not None:
             return self.result
         if OUTSIDE.busy is not self:  # (ended with the program it ran in)
+            self.displaced = True
             return self._failed("Stopped.", stopped=True)
         now = time.monotonic()
         answer = OUTSIDE.path("answer-%d.json" % self.number)
