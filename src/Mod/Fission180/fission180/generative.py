@@ -279,12 +279,17 @@ def _box_of(shapes):
     return [box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax]
 
 
+HEAD = 2.0  # a bolt's head and washer: so many times as wide as the hole
+
+
 def _holes(shapes, box):
-    """Solid cylinders that fill the round holes of the kept bodies and stand out of them on both sides by a diameter,
-    so that nothing grows into a bolt's or a pin's place: [(centre, axis, radius, from, to)]."""
+    """([solid cylinders], [solids]): what fills the round holes of the kept bodies and stands out of them on both sides by
+    a diameter, so that nothing grows into a bolt's or a pin's place; and the room round the holes' mouths, where a bolt's head
+    or a washer sits (what grew there also came down to the hole's edge in slivers, where the check then found the highest
+    stress of the whole part, 2026-12-23)."""
     import Part
 
-    found = []
+    found, heads = [], []
     for shape in shapes:
         for face in shape.Faces:
             surface = face.Surface
@@ -320,7 +325,13 @@ def _holes(shapes, box):
         out.append(
             Part.makeCylinder(radius, high - low + 4 * radius, centre + axis * (low - 2 * radius), axis)
         )
-    return out
+        for end, way in ((low, -1.0), (high, 1.0)):
+            mouth = centre + axis * end
+            if any(s.isInside(mouth + axis * (way * 0.01 * radius), 1e-6, True) for s in shapes):
+                continue  # (the bottom of a hole that does not go through)
+            room = Part.makeCylinder(HEAD * radius, 2 * radius, mouth, axis * way).cut(shapes)
+            heads += [s for s in room.Solids if s.Volume > 0]
+    return out, heads
 
 
 def _in_front(study, keep):
@@ -395,12 +406,12 @@ class Space:
                 )
             half = max(place - self.box[axis], self.box[axis + 3] - place)
             self.box[axis], self.box[axis + 3] = place - half, place + half
-        self.holes = _holes(self.keep, self.box) if chosen["holes"] else []
+        self.holes, heads = _holes(self.keep, self.box) if chosen["holes"] else ([], [])
         space = self.start
         if space is None:
             low = App.Vector(*self.box[:3])
             space = Part.makeBox(*[self.box[i + 3] - self.box[i] for i in range(3)], low)
-        taken = list(self.holes) + _in_front(study, self.keep) + self.avoid
+        taken = list(self.holes) + heads + _in_front(study, self.keep) + self.avoid
         clear = chosen["clearance"]
         if clear > 0:
             for shape in self.avoid:

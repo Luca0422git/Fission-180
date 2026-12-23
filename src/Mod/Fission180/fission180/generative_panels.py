@@ -508,7 +508,7 @@ class SettingsPanel(_Panel):
         self.clearance = self.length("Clearance", 0.0, 1e4, now["clearance"], 1.0, "Also free round every avoided body")
         self.layout.addRow("Clearance", self.clearance)
         self.holes = self.tick("Holes", "Round holes of kept bodies stay open", now["holes"],
-                               "Nothing grows in front of a hole either, so a bolt or a pin still goes in")
+                               "Nothing grows in front of a hole or where a bolt's head sits, so the bolt or pin still goes in")
         self.layout.addRow(self.holes)
         self.limit = self.tick("Thin", "No wall thinner than", now["thinnest"] is not None)
         self.thinnest = self.length("Thinnest", 0.01, 1e4, now["thinnest"] or 3.0, 0.5)

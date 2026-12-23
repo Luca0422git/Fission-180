@@ -265,7 +265,8 @@ def _mass_at(rows, goal):
     steep, (mass, near) = STEEP, known[-1]
     if len(known) > 1 and abs(np.log(mass / known[-2][0])) > 0.004:
         m, n = known[-2]
-        steep = float(np.clip(np.log(n / near) / np.log(mass / m), 1.0, 8.0))
+        found = float(np.log(n / near) / np.log(mass / m))
+        steep = min(found, 8.0) if found >= 1.0 else STEEP  # (heavier and hardly stronger: one stress peak, and no trend)
     return mass * float(min(max(near ** (1.0 / steep), 0.6), 1.7))
 
 
