@@ -11,7 +11,7 @@ file is out of date.
 
 **Fusion commands present: 696 / 715 (97.3%)**
 
-In the areas Fission 180 builds (without the 19 entries left out on purpose, see the end): **695 / 696 (99.9%)**.
+In the areas Fission 180 builds (without the 18 entries left out on purpose, see the end): **695 / 697 (99.7%)**.
 
 What the number means:
 
@@ -173,6 +173,10 @@ What the number means:
 Fusion commands Fission 180 does not have (the entries left out on purpose are at the end).
 "greyed": Fission180's menu already shows the entry, greyed out.
 
+### WORKSPACES (1)
+
+- Render
+
 ### MESH (1)
 
 - MODIFY > Convert Face Groups (not sure)
@@ -209,7 +213,6 @@ Each of these Fusion entries counts as present through the same Fission 180 entr
 - cloud collaboration is out of scope (5 entries, 0 present): APPLICATION BAR > Job Status, APPLICATION BAR > Notifications, FILE MENU > Share > Public Link, FILE MENU > Share > Collaboration, FILE MENU > View > Show/Hide Comments
 - electronics is out of scope (2 entries, 0 present): FILE MENU > New Electronics Design, SOLID > CREATE > Create PCB
 - generative design is out of scope (1 entries, 0 present): WORKSPACES > Generative Design
-- rendering is out of scope (1 entries, 0 present): WORKSPACES > Render
 - online part catalogues are cloud services (3 entries, 0 present): SOLID > INSERT > Insert McMaster-Carr Component, SOLID > INSERT > Insert a manufacturer part, SOLID > INSERT > Insert TraceParts Supplier Components
 - Luca 2026-10-09: no MANAGE tab for now (3 entries, 0 present): MANAGE > New Change Order, MANAGE > Item, MANAGE > Release
 - an online store of Autodesk's (1 entries, 0 present): UTILITIES > ADD-INS > Fusion App Store

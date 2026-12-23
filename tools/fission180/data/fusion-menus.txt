@@ -86,7 +86,7 @@ FILE MENU [in=file,quick]
 WORKSPACES [in=workspace]
   Design
   Generative Design [out=generative design is out of scope]
-  Render [out=rendering is out of scope]
+  Render
   Animation
   Simulation
   Manufacture

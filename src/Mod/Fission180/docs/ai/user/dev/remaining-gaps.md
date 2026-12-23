@@ -33,6 +33,10 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | Rank | ID | Area | Gap | Impact | Effort |
 |---:|---|---|---|---|---|
 | 3 | G-04 | timeline | Narrowed 2026-12-22: later steps keep their face or edge after 60 big edits of an early step (12 lost something before: `edits_kept_check.py`), and a sketch whose face is gone stays where it was with a warning (`sketch_kept.py`). Left: parts whose faces do not come from a sketch (imports) are found by place and size only | Low | M |
+| 4 | G-95 | simulation | Only the Static Stress study works: Modal Frequencies, Structural Buckling, Thermal and Thermal Stress are greyed (in scope since 2026-12-23, outline 7.18; track E) | Medium | L |
+| 5 | G-96 | implicit | No lattices: Fusion's Volumetric Lattice, strut lattices, graded density, infill inside a shelled body (outline 7.24; track C) | Medium | L |
+| 6 | G-97 | render | No RENDER workspace (WORKSPACES > Render; in scope since 2026-12-23, outline 7.26; track F, if there is time) | Medium | L |
+| 7 | G-98 | code | No part written as code and kept as a step of the timeline (Fission 180's own, outline 7.27; track G, if there is time) | Low | L |
 | 48 | G-59 | mesh | No Convert Face Groups (MODIFY): no sign was found that Fusion has it (`hunt-reports/mesh-parity.md`); the rest of this row was closed on 2026-12-22 | Low | M |
 | 61 | G-61 | ui-shell | No COMMENTS panel (Fusion's comments are a cloud feature: probably out of scope, ask Luca) | Low | M |
 | 70 | G-65 | insert-export | SAT only for bodies with flat faces (how ACIS writes curves is not published); no SMT, SAB, SketchUp, Inventor (F3D is closed: never, MEMORY 2026-10-16) | Low | L |
