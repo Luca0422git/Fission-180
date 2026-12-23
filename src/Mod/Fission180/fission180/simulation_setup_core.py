@@ -49,7 +49,10 @@ STUDY_TEXT = {
     "event": "Fast events over time: drops, impacts.",
     "quasi_static": "Slow loading with large movements, solved like an event over time.",
     "shape_optimization": "Removes material where a part does not need it.",
-    "electronics_cooling": "Board temperatures with air flowing over the parts.",
+    "electronics_cooling": (
+        "How hot the chips in a case get with the air moving round them, by itself or with fans, and "
+        "whether they stay cool enough. Solved on this computer."
+    ),
     "injection_molding": "How molten plastic fills a mould.",
 }
 LIMITS = (
@@ -71,7 +74,7 @@ def study_rows():
     for key, title, available in core.STUDY_TYPES:
         text = STUDY_TEXT.get(key, "")
         if not available:
-            text = (text + " " if text else "") + "Not in Fission 180 yet."
+            text = (text + " " if text else "") + core.not_available_text(key)
         rows.append((key, title, available, text))
     return rows
 
@@ -296,6 +299,7 @@ STUDY_ICONS = {
     "buckling": "sim_buckling",
     "thermal": "sim_thermal",
     "thermal_stress": "sim_thermal_stress",
+    "electronics_cooling": "sim_electronics_cooling",
     "shape_optimization": "sim_shape",
 }
 ITEM_ICONS = {
@@ -322,6 +326,7 @@ ITEM_ICONS = {
     ("load", "convection"): "sim_convection",
     ("load", "radiation"): "sim_radiation",
     ("load", "internal_heat"): "sim_internal_heat",
+    **core.cooling_core.ICONS,
 }
 
 
@@ -408,12 +413,12 @@ def _case_node(study, name, case, first, count):
             study=name,
             tip=(
                 "What heats and cools the model"
-                if study.get("type") == "thermal"
+                if study.get("type") in rules.HEAT_ONLY
                 else "What pushes on the model"
             ),
         ),
     ]
-    if study.get("type") == "thermal" and not constraints:
+    if study.get("type") in rules.HEAT_ONLY and not constraints:
         del children[0]  # (nothing moves in it: nothing to hold)
     node = bcore._node(
         "sim_loadcase:" + name + suffix,
@@ -499,8 +504,8 @@ def study_node(study, active):
         ),
         mesh,
     ]
-    if study.get("own_rows"):  # (a type with a solver of its own: no elements, no touching bodies)
-        children = [c for c in children if c["kind"] not in study.get("own_without", ())] + study["own_rows"]
+    if study.get("own_rows") or study.get("own_without"):  # (a solver of its own: no elements, no touching bodies)
+        children = [c for c in children if c["kind"] not in study.get("own_without", ())] + list(study.get("own_rows") or [])
     if study.get("solved"):
         results = bcore._node(
             "sim_results:" + name,
@@ -621,6 +626,8 @@ MENUS = {
         "Structural Constraints",
         "Structural Loads",
         "Thermal Loads",
+        "Cooling",
+        "Airflow Settings",
         "-",
         "New Load Case",
         "Clone Load Case",
@@ -644,6 +651,8 @@ _COMMAND_OF = {
     "Structural Constraints": "Fission180_SimConstraints",
     "Structural Loads": "Fission180_SimLoads",
     "Thermal Loads": "Fission180_SimThermalLoads",
+    "Cooling": "Fission180_SimCooling",
+    "Airflow Settings": "Fission180_SimAirflow",
 }
 
 
@@ -823,6 +832,7 @@ QUANTITIES = {
     "percent": ("%", {"%": 1.0}),
     "number": ("", {}),
 }
+QUANTITIES.update(core.cooling_core.QUANTITIES)
 # what 0 °C is in the other temperature units
 ZERO_AT = {"k": 273.15, "°f": 32.0, "f": 32.0, "degf": 32.0}
 FAMILY_OF_UNIT = {"N": "force", "MPa": "pressure", "N mm": "moment", "mm": "length"}
@@ -957,6 +967,7 @@ for _length, _set in UNIT_SETS.items():
     _set["power"] = "BTU/h" if _imperial else "W"
     _set["heat flux"] = "BTU/(h ft²)" if _imperial else "W/m²"
     _set["convection"] = "BTU/(h ft² °F)" if _imperial else "W/(m² K)"
+    _set.update(core.cooling_core.INCH_UNITS if _imperial else {})
 
 # The values of the thermal loads, for the dialog and the browser: (option, label, family, tip)
 THERMAL_VALUES = {
@@ -1012,6 +1023,8 @@ def describe(category, kind, opts, units=None):
         title = core.kind_info(category, kind)["title"]
         if category == "load" and kind == "point_mass":
             return "%s %s" % (title, format_quantity(opts["mass"], "mass", 4, units.get("mass")))
+        if kind in core.cooling_core.KINDS:
+            return core.cooling_core.describe(kind, opts, units)
         if kind in THERMAL_VALUES:
             area = opts.get("spread") == "area"
             shown = [

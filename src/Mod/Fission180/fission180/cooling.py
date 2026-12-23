@@ -1,0 +1,1187 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Electronics Cooling in the design (piece E): from a study's bodies and items to the air solver's
+case (air_grid_core), the pre-check, the solve and the results kept in the design. The rules are in
+cooling_core.py, the dialogs in cooling_ui.py, the air drawn in the view in cooling_view.py.
+
+The bodies go to the solver as closed meshes, the air is everything around and between them, so the
+inside of a case is found by itself. The solver's grid runs along x, y and z: a design that stands
+turned is worked out along its own faces (Plan.turn, a rotation; "frame" below is that system)."""
+
+import math
+import os
+import re
+import subprocess
+import time
+
+import FreeCAD as App
+
+from . import bodies, log, simulation, simulation_own, warn
+from . import cooling_core as core
+from .simulation_core import SimulationError
+
+AIR_PROP = "CoolingAir"  # the result object's file with the air (air_grid_core.save_result)
+HAIR = 0.02  # mm: an opening's box is this much thicker than the wall it goes through
+_AIR = {}  # (design, study) -> (stamp, air_grid_core.Result)
+
+
+def _grid():
+    from . import air_grid_core
+
+    if air_grid_core.np is None:
+        raise SimulationError("Electronics Cooling needs numpy, which this Fission 180 does not have.")
+    try:
+        import scipy.sparse.linalg  # noqa: F401
+    except ImportError:
+        raise SimulationError("Electronics Cooling needs scipy, which this Fission 180 does not have.")
+    return air_grid_core
+
+
+def _np():
+    return _grid().np
+
+
+def solver(case, options, progress):
+    """The air and heat solver (tests put a quick stand-in here)."""
+    from . import air_heat_core, own_process
+
+    return own_process.run(air_heat_core.solve, case, options, progress=progress, stopped=_grid().Stopped)
+
+
+# -- the airflow settings ----------------------------------------------------------------------------
+def settings(study):
+    """The study's airflow settings (cooling_core.AIR)."""
+    return core.air_settings(simulation.study_data(study).get("cooling"))
+
+
+def set_settings(study, new):
+    """Change some of them ({"room": 35.0}); a value that cannot be raises SimulationError."""
+    problems = core.air_problems(new)
+    if problems:
+        raise SimulationError(" ".join(problems))
+    data = simulation.study_data(study)
+    data["cooling"] = core.air_settings(dict(core.air_settings(data.get("cooling")), **new))
+    simulation._save(study, simulation.STUDY_PROP, data)
+    return data["cooling"]
+
+
+# -- openings from picks -----------------------------------------------------------------------------
+class Opening:
+    """Where air goes through for a Fan or Vent item: a flat box in the design's coordinates.
+    middle, along (unit vector through it), across: two unit vectors in it, half: its half sizes
+    along those two, depth: (from, to) along `along` measured from middle. body: a fan or grille
+    drawn as a body (its pick)."""
+
+    def __init__(self, middle, along, across, half, depth, round_, body=None):
+        self.middle, self.along, self.across = middle, along, across
+        self.half, self.depth, self.round, self.body = half, depth, round_, body
+
+    @property
+    def area(self):
+        """mm²"""
+        return 4.0 * self.half[0] * self.half[1] * (math.pi / 4.0 if self.round else 1.0)
+
+    def corners(self):
+        a, b = (v * h for v, h in zip(self.across, self.half))
+        return [
+            self.middle + self.along * d + a * i + b * j for d in self.depth for i in (-1, 1) for j in (-1, 1)
+        ]
+
+
+NOT_AN_OPENING = (
+    "%s: what was clicked is no opening. Click the inside of a hole, a flat face, or a fan or grille drawn as a body."
+)
+
+
+def _plane(face):
+    """(a point, the outward unit normal) of a flat face, None for another."""
+    if "Plane" not in type(face.Surface).__name__:
+        return None
+    u0, u1, v0, v1 = face.ParameterRange
+    normal = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+    return face.CenterOfMass, normal
+
+
+def _across(normal, edges=()):
+    """Two unit vectors in the plane of `normal`: along x, y or z when the plane is square to one
+    of them, else along the longest straight edge."""
+    axes = [App.Vector(1, 0, 0), App.Vector(0, 1, 0), App.Vector(0, 0, 1)]
+    flat = [a for a in axes if abs(a.dot(normal)) < 1e-6]
+    if flat:
+        first = flat[0]
+    else:
+        straight = [e for e in edges if "Line" in type(e.Curve).__name__]
+        if straight:
+            longest = max(straight, key=lambda e: e.Length)
+            first = longest.Vertexes[-1].Point - longest.Vertexes[0].Point
+        else:
+            first = min(axes, key=lambda a: abs(a.dot(normal))).cross(normal)
+        first = first - normal * first.dot(normal)
+        first.normalize()
+    return first, normal.cross(first)
+
+
+def _circle(edges):
+    """(centre, radius) when all edges lie on one circle."""
+    found = None
+    for edge in edges:
+        curve = edge.Curve
+        if "Circle" not in type(curve).__name__:
+            return None
+        if found and ((curve.Center - found[0]).Length > 1e-4 or abs(curve.Radius - found[1]) > 1e-4):
+            return None
+        found = found or (curve.Center, curve.Radius)
+    return found
+
+
+def _points(edges):
+    out = []
+    for edge in edges:
+        out += [v.Point for v in edge.Vertexes]
+        if "Line" not in type(edge.Curve).__name__:
+            out += edge.discretize(24)
+    return out
+
+
+def _flat_opening(point, normal, edges, depth):
+    """The Opening of a closed outline (its edges) in the plane of `normal`."""
+    across = _across(normal, edges)
+    circle = _circle(edges)
+    if circle and sum(e.Length for e in edges) > 0.6 * 2 * math.pi * circle[1]:
+        return Opening(circle[0], normal, across, (circle[1],) * 2, depth, True)
+    rows = [[(p - point).dot(a) for a in across] for p in _points(edges)]
+    lo, hi = [min(c) for c in zip(*rows)], [max(c) for c in zip(*rows)]
+    middle = point + across[0] * ((lo[0] + hi[0]) / 2.0) + across[1] * ((lo[1] + hi[1]) / 2.0)
+    return Opening(middle, normal, across, ((hi[0] - lo[0]) / 2.0, (hi[1] - lo[1]) / 2.0), depth, False)
+
+
+def _inner_wires(face):
+    outer = face.OuterWire
+    return [w for w in face.Wires if not w.isSame(outer)]
+
+
+def _hole_opening(shape, face):
+    """The hole that `face` is the inside of: a flat face beside it has a hole whose edge it
+    shares. None when there is none, or when it is the hollow of an open box: a flat inside face of
+    a hole lies between two faces with that hole (the wall's two sides)."""
+    edges = {e.hashCode(): e for e in face.Edges}
+    if _plane(face) is not None and sum(
+        any(e.hashCode() in edges and e.isSame(edges[e.hashCode()]) for w in _inner_wires(other) for e in w.Edges)
+        for other in shape.Faces if not other.isSame(face)
+    ) < 2:
+        return None
+    best = None
+    for other in shape.Faces:
+        if other.isSame(face):
+            continue
+        plane = _plane(other)
+        if plane is None:
+            continue
+        for wire in _inner_wires(other):
+            if not any(e.hashCode() in edges and e.isSame(edges[e.hashCode()]) for e in wire.Edges):
+                continue
+            point, normal = plane
+            along = [(p - point).dot(normal) for p in _points(face.Edges)]
+            found = _flat_opening(point, normal, wire.Edges, (min(along + [0.0]), max(along + [0.0])))
+            if best is None or found.area < best.area:  # (a countersink: the narrow end)
+                best = found
+    return best
+
+
+def _face_opening(shape, face):
+    found = _hole_opening(shape, face)
+    if found is not None:
+        return found
+    plane = _plane(face)
+    if plane is None:
+        return None
+    point, normal = plane
+    holes = _inner_wires(face)
+    if holes:  # (the field of holes of a grille)
+        field = _flat_opening(point, normal, [e for w in holes for e in w.Edges], (0.0, 0.0))
+        if len(holes) > 1:
+            field.round = False
+        field.holes = sum(_wire_area(w) for w in holes)
+        field.hole = min(4.0 * _wire_area(w) / w.Length for w in holes)  # (a round hole's width, about a slot's)
+        return field
+    return _flat_opening(point, normal, face.OuterWire.Edges, (0.0, 0.0))
+
+
+def drawn_share(picks):
+    """How much of the picked faces is drawn as holes (%), None when they are not faces with holes."""
+    found = openings_at(picks, "Vent")
+    if not found or not all(getattr(o, "holes", 0.0) for o in found):
+        return None
+    return min(100.0, 100.0 * sum(o.holes for o in found) / sum(o.area for o in found))
+
+
+def _wire_area(wire):
+    import Part
+
+    try:
+        return Part.Face(wire).Area
+    except Exception:
+        return 0.0
+
+
+def _body_opening(shape, turn):
+    """A fan or grille drawn as a body: its box along the frame, air going along its thinnest."""
+    rows = [App.Vector(*turn[k]) for k in range(3)]
+    box = _box_in(shape, turn)
+    size = [box[1][k] - box[0][k] for k in range(3)]
+    n = size.index(min(size))
+    a, b = [k for k in range(3) if k != n]
+    middle = App.Vector(0, 0, 0)
+    for k in range(3):
+        middle += rows[k] * ((box[0][k] + box[1][k]) / 2.0)
+    square = abs(size[a] - size[b]) <= 0.02 * max(size[a], size[b])
+    return Opening(middle, rows[n], (rows[a], rows[b]), (size[a] / 2.0, size[b] / 2.0),
+                   (-size[n] / 2.0, size[n] / 2.0), square)
+
+
+def openings_of(item, turn=None):
+    """[Opening] of a Fan or Vent item, one for each hole, face or body it is on (two faces of
+    one hole are one opening)."""
+    return openings_at(simulation._picks(item.References), item.Label, turn)
+
+
+def openings_at(picks, label="Fan", turn=None):
+    found = []
+    for obj, sub in picks:
+        shape = bodies.global_shape(obj, copy=False)
+        if not sub:
+            one = _body_opening(shape, turn or IDENTITY)
+            one.body = bodies.body_of(obj) or obj
+        else:
+            one = _face_opening(shape, shape.getElement(sub.split(".")[-1]))
+        if one is None:
+            raise SimulationError(NOT_AN_OPENING % label)
+        for other in found:
+            if (other.middle - one.middle).Length < 1e-3 and abs(other.area - one.area) < 1e-3 * one.area:
+                break
+        else:
+            found.append(one)
+    return found
+
+
+# -- the frame ---------------------------------------------------------------------------------------
+IDENTITY = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+
+
+def frame_of(shapes):
+    """The rotation (three rows: the frame's axes in design coordinates) whose axes most flat
+    faces look along; the design's own axes when they are as good."""
+    kinds = []  # [direction, area]
+    for shape in shapes:
+        for face in shape.Faces:
+            plane = _plane(face)
+            if plane is None:
+                continue
+            normal, area = plane[1], face.Area
+            for row in kinds:
+                if abs(row[0].dot(normal)) > 0.99999:
+                    row[1] += area
+                    break
+            else:
+                kinds.append([normal, area])
+    total = sum(area for _n, area in kinds)
+    straight = sum(area for n, area in kinds if max(abs(n.x), abs(n.y), abs(n.z)) > 0.99999)
+    if not kinds or straight >= 0.98 * total:
+        return IDENTITY
+    kinds.sort(key=lambda row: -row[1])
+    first = kinds[0][0]
+    beside = [n for n, _a in kinds[1:] if abs(n.dot(first)) < 1e-3]
+    second = beside[0] if beside else _across(first)[0]
+    second = second - first * second.dot(first)
+    second.normalize()
+    axes = [first, second, first.cross(second)]
+    # (each frame axis named after the design axis it is nearest to)
+    rows, left = [], list(axes)
+    for want in (App.Vector(1, 0, 0), App.Vector(0, 1, 0), App.Vector(0, 0, 1)):
+        one = max(left, key=lambda a: abs(a.dot(want)))
+        left = [a for a in left if a is not one]
+        rows.append(one if one.dot(want) >= 0 else one * -1.0)
+    if rows[0].cross(rows[1]).dot(rows[2]) < 0:
+        rows[2] = rows[2] * -1.0
+    found = tuple(tuple(r) for r in rows)
+    turned = sum(a for n, a in kinds if max(abs(n.dot(r)) for r in rows) > 0.99999)
+    return found if turned > straight else IDENTITY
+
+
+def _turned(turn, vector):
+    return [sum(row[k] * vector[k] for k in range(3)) for row in turn]
+
+
+def _box_in(shape, turn):
+    """(lowest, highest) corner of a shape in the frame, exact to its outline."""
+    if turn is not IDENTITY and turn != IDENTITY:
+        shape = shape.copy()
+        shape.transformShape(_matrix(turn), True)
+    try:
+        box = shape.optimalBoundingBox(False)
+    except Exception:
+        box = shape.BoundBox
+    return (box.XMin, box.YMin, box.ZMin), (box.XMax, box.YMax, box.ZMax)
+
+
+def sizes_of(shape):
+    """A body's sizes along its own sides (a board's thickness is the smallest)."""
+    lo, hi = _box_in(shape, frame_of([shape]))
+    return [b - a for a, b in zip(lo, hi)]
+
+
+def _matrix(turn):
+    m = App.Matrix()
+    for i in range(3):
+        for j in range(3):
+            setattr(m, "A%d%d" % (i + 1, j + 1), turn[i][j])
+    return m
+
+
+# -- the case ----------------------------------------------------------------------------------------
+class Part:
+    """One body in the case. index: its place in Case.solids."""
+
+    def __init__(self, body, key, shape):
+        self.body, self.key, self.shape = body, key, shape
+        self.power = 0.0
+        self.limit = None
+        self.emissivity = None
+        self.material, self.conductivity = "", None
+        self.board = None  # the options of its Circuit Board
+        self.index = None
+
+
+class Plan:
+    """A study as the solver takes it: case, parts, turn (the frame), the Fan and Vent items'
+    openings by their names in the case, notes."""
+
+    def __init__(self):
+        self.case, self.parts, self.turn = None, [], IDENTITY
+        self.openings, self.notes, self.box = {}, [], None
+        self.cells = 0
+        self.unsized = []  # grilles whose hole size nobody gave, where only warm air's lift moves the air
+
+    def to_frame(self, points):
+        np = _np()
+        return np.asarray(points, float) @ np.asarray(self.turn, float).T
+
+
+def _items(study):
+    out = []
+    for item in simulation.items(study, "load", simulation.active_case(study)):
+        if not item.Suppressed:
+            data = simulation.item_data(item)
+            if data["kind"] in core.KINDS:
+                out.append((item, data["kind"], simulation.current_options(item)))
+    return out
+
+
+def _parts(study):
+    """The study's bodies with what its items say of them."""
+    from . import simulation_core
+
+    found = simulation.study_bodies(study)
+    keys = simulation._body_keys(found)
+    parts = {}
+    for body in found:
+        part = Part(body, keys.get(body.Name, body.Label), bodies.global_shape(body, copy=False))
+        name, props, _source = simulation.study_material(study, body)
+        part.material = name
+        value = props.get("conductivity")
+        part.conductivity = float(value) if simulation_core._number_ok(value) and value > 0 else None
+        parts[body.Name] = part
+    outside = []
+    for item, kind, opts in _items(study):
+        if kind in ("fan", "vent"):
+            continue
+        for obj, _sub in simulation._picks(item.References):
+            body = bodies.body_of(obj) or obj
+            part = parts.get(body.Name)
+            if part is None:
+                outside.append((item.Label, body.Label))
+                continue
+            if kind == "part_heat":
+                part.power += float(opts["power"])
+            if kind == "temperature_limit" or (kind == "part_heat" and opts["limited"]):
+                limit = float(opts["limit"])
+                part.limit = limit if part.limit is None else min(part.limit, limit)
+            if kind == "circuit_board":
+                part.board = opts
+            if kind == "surface_finish":
+                part.emissivity = float(opts["emissivity"])
+    return list(parts.values()), outside
+
+
+def _mesh_of(shape, turn, size):
+    np = _np()
+    points, triangles = shape.tessellate(max(min(size * 0.001, 0.2), 0.01))
+    points = np.array([(p.x, p.y, p.z) for p in points], float).reshape(-1, 3) @ np.asarray(turn, float).T
+    return points, np.array(triangles, int).reshape(-1, 3)
+
+
+def _axis_of(vector, limit=0.9999):
+    """(axis number, sign) of a frame vector that runs along x, y or z, else None."""
+    n = max(range(3), key=lambda k: abs(vector[k]))
+    size = math.sqrt(sum(c * c for c in vector))
+    return (n, 1 if vector[n] > 0 else -1) if size and abs(vector[n]) >= limit * size else None
+
+
+TURNED_AWAY = (
+    "%s does not look along one of the case's sides, and air can only be blown or let through straight there: turn the "
+    "hole or the fan, or leave it a plain hole."
+)
+
+
+def plan(study, meshes=True):
+    """The Plan of a study. Raises SimulationError with a sentence for what cannot be solved."""
+    ag = _grid()
+    out = Plan()
+    out.parts, _outside = _parts(study)
+    if not out.parts:
+        raise SimulationError("The study has no solid body: draw the parts first.")
+    air = settings(study)
+    turn = out.turn = frame_of([p.shape for p in out.parts])
+    boxes = [_box_in(p.shape, turn) for p in out.parts]
+    lo = [min(b[0][k] for b in boxes) for k in range(3)]
+    hi = [max(b[1][k] for b in boxes) for k in range(3)]
+    out.box = (lo, hi)
+    size = max(b - a for a, b in zip(lo, hi))
+    grilles = set()
+    fans, vents = [], []
+    for item, kind, opts in _items(study):
+        if kind not in ("fan", "vent"):
+            continue
+        found = openings_of(item, turn)
+        for n, opening in enumerate(found):
+            name = item.Label if len(found) == 1 else "%s (%d)" % (item.Label, n + 1)
+            _holds_nothing(opening, out.parts, boxes, name)
+            box_lo, box_hi, axis, way = _opening_box(opening, turn, (lo, hi), name)
+            out.openings[name] = (item, opening)
+            if kind == "vent":
+                if opening.body is not None:
+                    grilles.add(opening.body.Name)
+                hole = opts["hole"] or getattr(opening, "hole", 0.0)  # (given, or as wide as they are drawn)
+                if core.asks_hole(dict(opts, hole=hole)):
+                    out.unsized.append(name)
+                vents.append(ag.Vent(name, box_lo, box_hi, axis=axis, free=opts["free"] / 100.0, hole=hole or None,
+                                     resistance=float(opts["filter"]), round=opening.round))
+                continue
+            given = {"flow": opts["flow"] * core.FLOW_SI}
+            if opts["given"] == "curve":
+                given = {"curve": [(0.0, opts["stall"]), (opts["free_flow"] * core.FLOW_SI, 0.0)]}
+            fans.append(ag.Fan(name, box_lo, box_hi, way=-way if opts["flip"] else way, axis=axis,
+                               round=opening.round, **given))
+    if fans or not air["natural"]:
+        out.unsized = []  # (a fan's air is fast enough for the handbook's number)
+    order = sorted(range(len(out.parts)), key=lambda k: -out.parts[k].shape.Volume)  # (small ones win)
+    solids = []
+    for k in order:
+        part = out.parts[k]
+        if part.body.Name in grilles:
+            continue
+        part.index = len(solids)
+        (a, b) = boxes[k]
+        conductivity = part.conductivity
+        if part.board is not None:
+            thick = min(range(3), key=lambda n: b[n] - a[n])
+            along, through = core.board_conductivity(part.board, b[thick] - a[thick])
+            conductivity = tuple(through if n == thick else along for n in range(3))
+            part.conductivity = along
+        if conductivity is None:
+            raise SimulationError(core.material_problems(part.material, {})[0])
+        if part.emissivity is None:
+            part.emissivity = 0.9 if part.board else core.emissivity_of(part.material, part.conductivity)
+        solids.append(ag.Solid(part.key, mesh=_mesh_of(part.shape, turn, size) if meshes else None,
+                               boxes=() if meshes else [(a, b)], conductivity=conductivity,
+                               power=part.power, emissivity=part.emissivity))
+    down = _turned(turn, air["down"])
+    pull = [c * ag.GRAVITY if air["natural"] else 0.0 for c in down]
+    space_lo, space_hi = ag.open_air(lo, hi, [c * ag.GRAVITY for c in down])
+    space_lo, space_hi = list(space_lo), list(space_hi)
+    sides = {key: ag.Side("open") for key in ag.SIDES}
+    if air["stands"] == "table":
+        stands = _axis_of(down)
+        if stands is None:
+            out.notes.append("The case stands slanted to its own sides, so it is taken as free in the air, not on a table.")
+        else:
+            n, sign = stands
+            (space_hi if sign > 0 else space_lo)[n] = (hi if sign > 0 else lo)[n]
+            sides["xyz"[n] + ("+" if sign > 0 else "-")] = ag.Side("wall")
+    out.cells = core.cells_of(air["grid"])
+    out.case = ag.Case(tuple(space_lo), tuple(space_hi), solids, fans, vents, sides, ambient=air["room"],
+                       gravity=tuple(pull), pressure=core.air_pressure(air["altitude"]))
+    out.radiation = air["radiation"]
+    return out
+
+
+def _holds_nothing(opening, parts, boxes, name):
+    """A fan or grille drawn as a body has no other body inside: the case itself was clicked."""
+    if opening.body is None:
+        return
+    mine = [b for p, b in zip(parts, boxes) if p.body.Name == opening.body.Name]
+    for part, (a, b) in zip(parts, boxes):
+        if mine and part.body.Name != opening.body.Name and all(
+            mine[0][0][k] < a[k] and b[k] < mine[0][1][k] for k in range(3)
+        ):
+            raise SimulationError(
+                "%s is on the whole body %s, which has %s inside: edit it, switch Body Selection off and click the hole "
+                "itself." % (name, opening.body.Label, part.key)
+            )
+
+
+def _opening_box(opening, turn, box, name):
+    """(lo, hi, axis, way) of an Opening in the frame; way: +1 when it leads into the case along
+    +axis (a fan's way until it is flipped)."""
+    along = _axis_of(_turned(turn, opening.along))
+    if along is None:
+        raise SimulationError(TURNED_AWAY % name)
+    axis = along[0]
+    if not opening.round and any(_axis_of(_turned(turn, a)) is None for a in opening.across):
+        raise SimulationError(TURNED_AWAY % name)
+    if opening.round:
+        middle, half = _turned(turn, opening.middle), opening.half[0]
+        depth = sorted(middle[axis] + d * along[1] for d in opening.depth)
+        lo, hi = [c - half for c in middle], [c + half for c in middle]
+        lo[axis], hi[axis] = depth
+    else:
+        corners = [_turned(turn, c) for c in opening.corners()]
+        lo, hi = [min(c) for c in zip(*corners)], [max(c) for c in zip(*corners)]
+    centre = 0.5 * (box[0][axis] + box[1][axis])
+    way = 1 if 0.5 * (lo[axis] + hi[axis]) <= centre + 1e-6 else -1
+    lo[axis] -= HAIR
+    hi[axis] += HAIR
+    return tuple(lo), tuple(hi), axis, way
+
+
+def fan_way(study, opening, flip=False):
+    """The direction (design coordinates) a fan on this opening blows in."""
+    found = [bodies.global_shape(b, copy=False) for b in simulation.study_bodies(study)]
+    box = App.BoundBox()
+    for shape in found:
+        box.add(shape.BoundBox)
+    middle = opening.middle + opening.along * (sum(opening.depth) / 2.0)
+    inwards = opening.along if (box.Center - middle).dot(opening.along) >= -1e-6 else opening.along * -1.0
+    return inwards * -1.0 if flip else inwards
+
+
+# -- the pre-check -----------------------------------------------------------------------------------
+def precheck(study, case="active"):
+    """[(level, sentence)] of a study of this type (simulation.precheck asks)."""
+    out = []
+    found = simulation.study_bodies(study)
+    if not found:
+        return [("error", "The study has no solid body: draw the parts first.")]
+    if len(simulation.load_cases(study)) > 1:
+        out.append(("error", "An Electronics Cooling study solves one setup: delete the other load cases and use Clone Study "
+                    "for another setup."))
+    for item in simulation.lost_items(study):
+        out.append(("error", "%s lost what it was on: edit it and pick again." % item.Label))
+    if out:
+        return out
+    parts, outside = _parts(study)
+    for label, body in outside:
+        out.append(("error", "%s is on %s, which is not in the study: tick it In Study (Study Materials), or change %s."
+                    % (label, body, label)))
+    for part in parts:
+        if part.conductivity is None and part.board is None:
+            out += [("error", text) for text in core.material_problems(part.material, {})]
+    if not any(part.power > 0 for part in parts):
+        out.append(("error", "Nothing makes heat: COOLING > Cooling, Heat Source, and click the chips."))
+    if any(level == "error" for level, _t in out):
+        return list(dict.fromkeys(out))
+    try:
+        made = plan(study)
+        out += [("warning", note) for note in made.notes + [core.hole_words(name) for name in made.unsized]]
+        out += _air_checks(made, settings(study))
+    except (SimulationError, _grid().BadCase) as exc:
+        out.append(("error", str(exc)))
+    hot = [p.key for p in parts if p.power > 0 and p.limit is None]
+    if hot and len(hot) == len([p for p in parts if p.power > 0]):
+        out.append(("warning", "No heat source has a highest temperature: the results cannot say whether %s stays cool enough."
+                    % (hot[0] if len(hot) == 1 else "the parts")))
+    return list(dict.fromkeys(out))
+
+
+def _air_checks(made, air):
+    """What the grid says before anything is solved: closed off places, openings that lead nowhere, gaps too
+    narrow for it."""
+    ag, np = _grid(), _np()
+    case, out = made.case, []
+    grid = ag.make_grid(case, ag.Options(cells=made.cells))
+    label, openings, notes = ag.rasterize(case, grid)
+    said = [n for n in list(grid.notes) + list(notes) if "one cell thick" not in n]
+    shut = [[case.side(ag.SIDES[2 * n + end]).kind == "wall" for end in (0, 1)] for n in range(3)]
+    said += ["A gap of %.2g mm has only %d cells across it" % (wide, cells) for cells, wide, _n in ag.narrow_gaps(grid, label, shut)[:1]]
+    warned = [core.grid_words(n, air["grid"]) for n in said]
+    warned = [n for n in dict.fromkeys(warned) if n]
+    out += [("error" if "closed off" in n else "warning", n) for n in warned]
+    if not case.fans and not air["natural"]:
+        out.append(("warning", "The air stands still: there is no fan, and warm air does not rise (Airflow Settings). Heat "
+                    "only creeps through it."))
+    blocked = [o for o in openings if o.fan]
+    region = regions(label < 0, blocked)
+    outer = {int(r) for r in np.unique(_rim(region, case)) if r >= 0}
+    # which places a fan joins, and whether each has another way out
+    for o in blocked:
+        before, after = _beside(region, o)
+        for one, other, does in ((before, after, "draws from"), (after, before, "blows into")):
+            if one >= 0 and one not in outer and one != other and not any(
+                one in _beside(region, p) for p in blocked if p is not o
+            ):
+                out.append(("error", "%s %s a closed space: air must also be able to %s it. Add a hole or a Vent."
+                            % (o.what.name, does, "leave" if does == "blows into" else "enter")))
+    shut = []
+    for part in made.parts:
+        if part.power <= 0 or part.index is None:
+            continue
+        near = _touched_air(region, label == part.index)
+        if near and not near & outer and not any(near & set(_beside(region, o)) for o in blocked):
+            shut.append(part.key)
+        elif not near:
+            shut.append(part.key)
+    if shut:
+        out.append(("warning", "%s %s shut in: no air gets out of the case there, so the heat only leaves through its walls."
+                    % (", ".join(shut[:4]) + (" and others" if len(shut) > 4 else ""), "is" if len(shut) == 1 else "are")))
+    return out
+
+
+def regions(air, fans=()):
+    """The number of the connected space each air cell is in (-1: solid); a fan's plane counts as
+    shut (what it joins is asked with _beside)."""
+    np = _np()
+    count = air.size
+    index = np.arange(count).reshape(air.shape)
+    pairs = []
+    for axis in range(3):
+        cells, open_ = np.moveaxis(index, axis, 0), np.moveaxis(air, axis, 0)
+        joined = open_[:-1] & open_[1:]
+        for o in fans:
+            if o.axis == axis and 0 < o.plane <= joined.shape[0]:
+                joined[o.plane - 1] &= ~o.faces
+        pairs.append((cells[:-1][joined], cells[1:][joined]))
+    a, b = (np.concatenate(side) for side in zip(*pairs))
+    label = np.arange(count)
+    while True:
+        low = np.minimum(label[a], label[b])
+        new = label.copy()
+        np.minimum.at(new, label[a], low)
+        np.minimum.at(new, label[b], low)
+        while True:
+            jumped = new[new]
+            if (jumped == new).all():
+                break
+            new = jumped
+        if (new == label).all():
+            break
+        label = new
+    return np.where(air, label.reshape(air.shape), -1)
+
+
+def _rim(region, case):
+    """The regions at the open sides of the space."""
+    np = _np()
+    rows = []
+    for n, letter in enumerate("xyz"):
+        for at, sign in ((0, "-"), (-1, "+")):
+            if case.side(letter + sign).kind == "open":
+                rows.append(np.take(region, at, axis=n).ravel())
+    return np.concatenate(rows) if rows else np.array([-1])
+
+
+def _beside(region, opening):
+    """(region before, region after) an opening's plane, along its axis; -1: none."""
+    np = _np()
+    cells = np.moveaxis(region, opening.axis, 0)
+    out = []
+    for at in (opening.plane - 1, opening.plane):
+        found = cells[at][opening.faces] if 0 <= at < cells.shape[0] else np.array([-1])
+        found = found[found >= 0]
+        out.append(int(np.bincount(found).argmax()) if len(found) else -1)
+    if getattr(opening.what, "way", 1) < 0:
+        out.reverse()
+    return tuple(out)
+
+
+def _touched_air(region, mask):
+    np = _np()
+    near = set()
+    for axis in range(3):
+        cells, solid = np.moveaxis(region, axis, 0), np.moveaxis(mask, axis, 0)
+        for one, other in ((cells[:-1], solid[1:]), (cells[1:], solid[:-1])):
+            near.update(int(r) for r in np.unique(one[other]) if r >= 0)
+    return near
+
+
+# -- the solve ---------------------------------------------------------------------------------------
+class Job(simulation_own.OwnJob):
+    STAGES = (
+        ("model", "Reading the design"),
+        ("air", "Working out the airflow and the heat"),
+        ("parts", "Colouring the parts"),
+        ("results", "Reading the results"),
+    )
+
+    def __init__(self, study):
+        super().__init__(study)
+        self.analysis = None
+        self.process = None
+        self.live = {}  # what the running solve says of itself (round, highest temperature)
+
+    def stage_model(self):
+        checks = precheck(self.study)
+        errors = [text for level, text in checks if level == "error"]
+        if errors:
+            raise SimulationError(" ".join(errors))
+        self.signature = simulation.signature(self.study)
+        yield
+        self.plan = plan(self.study)
+        self.notes += self.plan.notes
+        yield
+
+    def stage_air(self):
+        ag = _grid()
+        options = ag.Options(cells=self.plan.cells, radiation=self.plan.radiation)
+
+        def progress(share, words=None, live=None):
+            self.live = live or self.live
+            return self.tell(share, words)
+
+        def work():
+            try:
+                return solver(self.plan.case, options, progress)
+            except ag.Stopped:
+                return None
+            except ag.BadCase as exc:
+                raise SimulationError(str(exc))
+
+        yield self.background(work)
+        if self.given is None and not self._cancel:
+            raise SimulationError("The air solver stopped without a result.")
+        self.result = self.given
+
+    def stage_parts(self):
+        import Part as part_module
+
+        solids, self.owners = [], []
+        for part in self.plan.parts:
+            if part.index is None:
+                continue
+            for solid in part.shape.Solids:
+                solids.append(solid)
+                self.owners.append(part)
+        path = os.path.join(self.work, "parts.brep")
+        part_module.makeCompound(solids).exportBrep(path)
+        sizes = [_colour_size(s, self.plan.box) for s in solids]
+        gmsh = simulation._binary("gmsh")
+        yield
+
+        def work():
+            found = self._gmsh(gmsh, path, sizes)
+            missing = set(range(len(solids))) - set(found[2].tolist())
+            if missing:
+                found = _with_blocks(found, missing, self.owners, self.result, self.plan)
+            return found
+
+        yield self.background(work)
+        self.points, self.tets, self.tet_solid = self.given
+
+    def _gmsh(self, gmsh, path, sizes):
+        """(points, tetrahedra, the solid each is in) of the parts; none for a solid Gmsh could not
+        mesh. The parts are meshed as they are, not glued: only the colours are drawn on it."""
+        np = _np()
+        geo = os.path.join(self.work, "parts.geo")
+        out = os.path.join(self.work, "parts.msh")
+        with open(geo, "w", encoding="utf-8") as f:
+            f.write('Merge "parts.brep";\nMesh.MeshSizeFromCurvature = 12;\nMesh.MeshSizeExtendFromBoundary = 1;\n')
+            f.write("Mesh.ElementOrder = 1;\nMesh.MshFileVersion = 2.2;\nGeneral.AbortOnError = 0;\n")
+            for k, size in enumerate(sizes, 1):
+                f.write("MeshSize { PointsOf { Volume{%d}; } } = %.6g;\n" % (k, size))
+            f.write("Mesh.MeshSizeMin = %.6g;\nMesh.MeshSizeMax = %.6g;\n" % (min(sizes) / 5.0, max(sizes)))
+        try:
+            self.process = subprocess.Popen(
+                [gmsh, "-", "-3", geo, "-format", "msh2", "-o", out],
+                cwd=self.work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **simulation._no_window()
+            )
+            if self._cancel:
+                self.process.kill()
+            text, _e = self.process.communicate(timeout=600)
+            if self.process.returncode:
+                log("cooling: Gmsh: %s" % simulation._last_lines((text or b"").decode("utf-8", "replace")))
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            warn("cooling: Gmsh: %s" % exc)
+            if self.process is not None:
+                self.process.kill()
+        finally:
+            self.process = None
+        if os.path.isfile(out):
+            return read_msh(out)
+        return np.zeros((0, 3)), np.zeros((0, 4), int), np.zeros(0, int)
+
+    def stage_results(self):
+        np = _np()
+        points, tets = self.points, self.tets
+        temperatures = np.full(len(points), np.nan)
+        turned = self.plan.to_frame(points)
+        for part in {id(p): p for p in self.owners}.values():
+            mine = np.isin(self.tet_solid, [k for k, p in enumerate(self.owners) if p is part])
+            nodes = np.unique(tets[mine])
+            temperatures[nodes] = solid_temperature(self.result, part.index, turned[nodes])
+        used = np.unique(tets)
+        renumber = np.full(len(points), -1)
+        renumber[used] = np.arange(len(used))
+        points, temperatures, tets = points[used], temperatures[used], renumber[tets]
+        if not len(tets) or not np.isfinite(temperatures).any():
+            raise SimulationError("The parts could not be coloured: no mesh of them was made.")
+        temperatures = np.where(np.isfinite(temperatures), temperatures, self.plan.case.ambient)
+        yield
+        path = os.path.join(self.work, "air.npz")
+        yield self.background(lambda: self.result.save(path))
+        yield from self._keep(points, tets, temperatures, path)
+
+    def _keep(self, points, tets, temperatures, path):
+        """The run in the design: a hidden analysis with one result object, as the other studies'."""
+        import Fem
+        import ObjectsFem
+
+        doc, study = self.doc, self.study
+        mesh = Fem.FemMesh()
+        for k, (x, y, z) in enumerate(points.tolist(), 1):
+            mesh.addNode(x, y, z, k)
+            if not k % 500:
+                yield
+        for k, row in enumerate((tets + 1).tolist(), 1):
+            mesh.addVolume(row, k)
+            if not k % 500:
+                yield
+        simulation._close_open_transaction(doc)
+        analysis = self.analysis = ObjectsFem.makeAnalysis(doc, "SimRun")
+        simulation._LIVE_RUNS.add((doc.Name, analysis.Name))
+        bodies.mark(analysis, simulation.RUN)
+        analysis.Label = "%s run" % study.Label
+        mesh_object = ObjectsFem.makeMeshResult(doc, "SimResults_Mesh")
+        self.made = [analysis, mesh_object]
+        mesh_object.FemMesh = mesh
+        result = ObjectsFem.makeResultMechanical(doc, "SimResults")
+        self.made.append(result)
+        for obj in (mesh_object, result):
+            bodies.mark(obj, simulation.HELPER)
+        for obj in self.made:
+            bodies.hide_from_timeline(obj)
+            simulation._hide(obj)
+        result.Mesh = mesh_object
+        result.NodeNumbers = list(range(1, len(points) + 1))
+        result.addProperty("App::PropertyFloatList", simulation.HEAT_PROPS["temperature"], "Fission180", "per node")
+        setattr(result, simulation.HEAT_PROPS["temperature"], temperatures.tolist())
+        result.addProperty("App::PropertyFileIncluded", AIR_PROP, "Fission180", "the air around the parts")
+        setattr(result, AIR_PROP, path)
+        result.addProperty("App::PropertyString", simulation.CASE_PROP, "Fission180", "result set")
+        setattr(result, simulation.CASE_PROP, simulation.active_case(study))
+        result.Label = "%s results" % study.Label
+        analysis.addObject(result)
+        yield
+        self.summary = self._summary(points, tets, temperatures)
+        simulation._remove_run(study, "SimRun")
+        simulation._remove_run(study, "SimMeshRun")
+        study.SimRun = analysis
+        simulation._save(study, simulation.RESULT_PROP, self.summary)
+        simulation.apply_keep_results(study)
+        simulation._untouch(study)
+        simulation._LIVE_RUNS.discard((doc.Name, analysis.Name))
+        self.analysis, self.made = None, []
+        _AIR[(doc.Name, study.Name)] = (self.summary["solved"], self.result)
+        log("cooling: %s solved: %d cells, %s" % (study.Label, self.result.grid.cells, self.result.words))
+
+    def _summary(self, points, tets, temperatures):
+        np = _np()
+        r = self.result
+        by_index = {p.index: p for p in self.plan.parts if p.index is not None}
+        grid, room = settings(self.study)["grid"], self.plan.case.ambient
+        said = [(note, core.grid_words(note, grid)) for note in r.notes]
+        # (coarse gaps let too much air through, turbulent air takes up heat within a band: parts may be warmer)
+        air_doubt = min(1.0, core.grid_doubt(r.notes) + core.turbulent_doubt(r.words))
+        parts, rows = [], {}
+        for n, solved in enumerate(r.solids):
+            part = by_index[n]
+            highest = solved.highest if solved.highest == solved.highest else None
+            peak = solved.peak if solved.steady == "swings" else highest  # (a part that swings is judged on its highest)
+            unsure = solved.unsure if solved.unsure is not None and solved.unsure == solved.unsure else None
+            rows[part.key] = {
+                "name": part.body.Name,
+                "material": part.material,
+                "temperature_min": solved.lowest,
+                "temperature_max": solved.highest,
+                "conductivity": part.conductivity,
+            }
+            if highest is None:
+                self.notes.append("%s is too small for the grid: it has no temperature of its own." % part.key)
+                rows[part.key].update(temperature_min=None, temperature_max=None)
+                continue
+            parts.append(
+                {
+                    "label": part.key,
+                    "name": part.body.Name,
+                    "highest": highest,
+                    "mean": solved.mean,
+                    "power": part.power,
+                    "to_air": solved.to_air,
+                    "radiated": solved.radiated,
+                    "limit": part.limit,
+                    "unsure": unsure,
+                    "swing": solved.swing,
+                    "peak": peak,
+                    "state": core.part_state(
+                        peak, part.limit, (unsure or 0.0) + air_doubt * max(0.0, peak - room)
+                    ),
+                }
+            )
+        lowest, hottest = int(np.argmin(temperatures)), int(np.argmax(temperatures))
+        air = r.solid < 0
+        speed = np.sqrt((r.velocity**2).sum(-1))
+        number = lambda v: float(v) if v is not None and v == v else None  # noqa: E731
+        return {
+            "type": core.KIND,
+            "solved": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "signature": self.signature,
+            "mesh": {"nodes": len(points), "elements": len(tets), "size": None, "order": "linear"},
+            "stats": {
+                "temperature": {
+                    "min": float(temperatures[lowest]),
+                    "max": float(temperatures[hottest]),
+                    "min_index": lowest,
+                    "max_index": hottest,
+                    "min_at": [float(c) for c in points[lowest]],
+                    "max_at": [float(c) for c in points[hottest]],
+                    "count": len(points),
+                }
+            },
+            "bodies": rows,
+            "safety_basis": None,
+            "words": [],
+            "reactions": {},
+            "notes": list(dict.fromkeys(self.notes + [words for _note, words in said if words])),
+            "cooling": {
+                "converged": bool(r.converged),
+                "steady": r.steady,
+                "words": core.solver_words(r.words),
+                "rough": list(dict.fromkeys([words for note, words in said if words and words != note]
+                                            + [core.hole_words(name) for name in self.plan.unsized])),
+                "parts": sorted(parts, key=lambda p: -p["highest"]),
+                "fans": [
+                    {"label": f.name, "flow": number(f.flow), "pressure": number(f.pressure), "speed": number(f.speed),
+                     "temperature": number(f.temperature)}
+                    for f in r.fans
+                ],
+                "vents": [
+                    {"label": v.name, "flow_in": number(v.flow_in), "flow_out": number(v.flow_out),
+                     "temperature": number(v.temperature_out), "pressure": number(v.pressure), "heat": number(v.heat)}
+                    for v in r.vents
+                ],
+                "balance": {k: number(getattr(r.balance, k))
+                            for k in ("made", "by_air", "by_sides", "by_radiation", "missing", "air_missing")},
+                "room": self.plan.case.ambient,
+                "fastest": float(speed.max()),
+                "air_hottest": float(r.temperature[air].max()) if air.any() else None,
+                "cells": int(r.grid.cells),
+                "turn": [list(row) for row in self.plan.turn],
+                "down": settings(self.study)["down"],
+                "box": [list(c) for c in self.plan.box],
+                "openings": [
+                    {
+                        "label": name,
+                        "middle": _turned(self.plan.turn, o.middle + o.along * (sum(o.depth) / 2.0)),
+                        "a": _turned(self.plan.turn, o.across[0] * o.half[0]),
+                        "b": _turned(self.plan.turn, o.across[1] * o.half[1]),
+                    }
+                    for name, (_item, o) in self.plan.openings.items()
+                ],
+            },
+            "seconds": round(time.time() - self.started, 2),
+            "results_kept": bool(simulation.settings(self.study)["keep_results"]),
+        }
+
+    def cancel(self):
+        super().cancel()
+        process = self.process
+        if process is not None:
+            try:
+                process.kill()
+            except Exception:
+                pass
+
+    def drop(self):
+        for obj in reversed(getattr(self, "made", [])):
+            if bodies.alive(obj):
+                simulation._LIVE_RUNS.discard((self.doc.Name, obj.Name))
+                self.doc.removeObject(obj.Name)
+        self.made = []
+
+
+def make_job(study):
+    return Job(study)
+
+
+def _colour_size(solid, box):
+    """The size (mm) of the coloured triangles on a solid: small enough for its own shape."""
+    whole = math.dist(*box)
+    b = solid.BoundBox
+    edges = sorted((b.XLength, b.YLength, b.ZLength))
+    return max(min(edges[2] / 12.0, edges[1] / 4.0 + 1e-9), whole / 250.0)
+
+
+def read_msh(path):
+    """(points, tetrahedra, solid number from 0) of a Gmsh 2.2 text mesh."""
+    np = _np()
+    with open(path, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    nodes = re.search(r"\$Nodes\s+(\d+)\s+(.*?)\$EndNodes", text, re.S)
+    elements = re.search(r"\$Elements\s+(\d+)\s+(.*?)\$EndElements", text, re.S)
+    if nodes is None or elements is None or not int(nodes.group(1)):
+        return np.zeros((0, 3)), np.zeros((0, 4), int), np.zeros(0, int)
+    rows = np.array(nodes.group(2).split(), float).reshape(-1, 4)
+    ids = rows[:, 0].astype(int)
+    place = np.zeros(ids.max() + 1, int)
+    place[ids] = np.arange(len(ids))
+    found = [line.split() for line in elements.group(2).splitlines()]
+    tets = np.array([row[-4:] + [row[4]] for row in found if len(row) > 5 and row[1] == "4"], int).reshape(-1, 5)
+    return rows[:, 1:], place[tets[:, :4]], tets[:, 4] - 1
+
+
+_CUBE = ((0, 1, 3, 4), (1, 2, 3, 6), (1, 4, 5, 6), (3, 4, 6, 7), (1, 3, 4, 6))
+
+
+def _with_blocks(found, missing, owners, result, made):
+    """The solver's own cells, as tetrahedra, for the parts Gmsh could not mesh."""
+    np = _np()
+    points, tets, solid = found
+    done = set()
+    for k in sorted(missing):
+        part = owners[k]
+        if part.index in done or any(owners[s] is part for s in set(solid.tolist())):
+            continue
+        done.add(part.index)
+        i, j, m = np.nonzero(result.solid == part.index)
+        if not len(i):
+            continue
+        corner = np.array([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)])
+        cells = np.stack([i, j, m], axis=1)[:, None, :] + corner[None]
+        shape = [n + 1 for n in result.grid.shape]
+        flat = np.ravel_multi_index(cells.reshape(-1, 3).T, shape)
+        used, back = np.unique(flat, return_inverse=True)
+        a, b, c = np.unravel_index(used, shape)
+        places = np.stack([result.grid.x[a], result.grid.y[b], result.grid.z[c]], axis=1) @ np.asarray(made.turn, float)
+        new = back.reshape(-1, 8)[:, np.array(_CUBE)].reshape(-1, 4) + len(points)
+        points = np.vstack([points, places])
+        tets = np.vstack([tets, new])
+        solid = np.concatenate([solid, np.full(len(new), k)])
+    return points, tets, solid
+
+
+def solid_temperature(result, index, points):
+    """The temperature of a body at points (frame, mm): between the cells of that body around each
+    point, the nearest one's where none is around it."""
+    np = _np()
+    grid, mask = result.grid, result.solid == index
+    if not mask.any():
+        return np.full(len(points), np.nan)
+    low, share = [], []
+    for n, centres in enumerate(grid.centers()):
+        i = np.clip(np.searchsorted(centres, points[:, n]) - 1, 0, max(len(centres) - 2, 0))
+        j = np.minimum(i + 1, len(centres) - 1)
+        wide = np.maximum(centres[j] - centres[i], 1e-12)
+        low.append((i, j))
+        share.append(np.clip((points[:, n] - centres[i]) / wide, 0.0, 1.0))
+    total, weight = np.zeros(len(points)), np.zeros(len(points))
+    for a in (0, 1):
+        for b in (0, 1):
+            for c in (0, 1):
+                w = 1.0
+                for s, side in zip(share, (a, b, c)):
+                    w = w * (s if side else 1.0 - s)
+                at = low[0][a], low[1][b], low[2][c]
+                w = np.where(mask[at], w + 1e-9, 0.0)
+                total += w * np.where(mask[at], result.temperature[at], 0.0)
+                weight += w
+    out = np.where(weight > 1e-6, total / np.maximum(weight, 1e-12), np.nan)
+    bad = ~np.isfinite(out)
+    if bad.any():
+        out[bad] = result.temperature_at(points[bad], solid=index)
+        bad = ~np.isfinite(out)
+    if bad.any():  # (far from every cell of it: the grid is much coarser than the part)
+        cells = np.stack([c[k] for c, k in zip(grid.centers(), np.nonzero(mask))], axis=1)
+        values = result.temperature[mask]
+        for k in np.flatnonzero(bad):
+            out[k] = values[((cells - points[k]) ** 2).sum(1).argmin()]
+    return out
+
+
+# -- the results -------------------------------------------------------------------------------------
+def cooling_of(study, case=None):
+    """The summary's "cooling" part ({} without results)."""
+    return simulation.summary(study, case).get("cooling") or {}
+
+
+def air_result(study):
+    """The solver's Result kept with the study's last solve (air speeds, temperatures anywhere), or
+    None: not solved, or not kept in the file."""
+    done = simulation.summary(study)
+    if not done:
+        return None
+    key = (study.Document.Name, study.Name)
+    kept = _AIR.get(key)
+    if kept is not None and kept[0] == done.get("solved"):
+        return kept[1]
+    obj = simulation.result_object(study)
+    path = getattr(obj, AIR_PROP, "") if obj is not None else ""
+    if not path or not os.path.isfile(path):
+        return None
+    result = _grid().load_result(path)
+    _AIR[key] = (done.get("solved"), result)
+    return result
+
+
+def units(doc):
+    """{family: unit} of the design, as its dialogs show them."""
+    from . import simulation_results, simulation_setup_core
+
+    return simulation_setup_core.unit_set(simulation_results.design_length_unit(doc))
+
+
+def said(study, case=None):
+    """The results' sentences in the design's units (simulation_results.said asks)."""
+    found = cooling_of(study, case)
+    return core.sentences(found, units(study.Document)) if found else []
+
+
+def report_rows(study):
+    """The settings the report lists for this type."""
+    air = settings(study)
+    shown_units = units(study.Document)
+    from .simulation_setup_core import format_quantity
+
+    def text(key, family):
+        return format_quantity(air[key], family, 4, shown_units.get(family))
+
+    rows = [
+        ("Room temperature", text("room", "temperature")),
+        ("Natural airflow", "On, down is (%s)" % ", ".join(core._fmt(c) for c in air["down"]) if air["natural"] else "Off"),
+        ("The case stands", dict(core.STANDS)[air["stands"]]),
+        ("Heat radiation", "On" if air["radiation"] else "Off"),
+        ("Above the sea", text("altitude", "altitude")),
+        ("Grid", dict((row[0], row[1]) for row in core.GRIDS)[air["grid"]]),
+    ]
+    cells = cooling_of(study).get("cells")
+    return rows + ([("Cells", "%d" % cells)] if cells else [])
+
+
+def shown(study, session):
+    if App.GuiUp:
+        from . import cooling_view
+
+        cooling_view.shown(study, session)
+
+
+def hidden(study, session):
+    if App.GuiUp:
+        from . import cooling_view
+
+        cooling_view.hidden(study, session)

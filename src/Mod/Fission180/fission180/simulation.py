@@ -470,7 +470,7 @@ def create_study(doc, kind="static_stress", label=None, study_bodies=None):
     if not core.study_type_available(kind):
         raise SimulationError(
             "%s studies are not in Fission 180 yet. %s"
-            % (core.study_type_title(kind), core.NOT_AVAILABLE)
+            % (core.study_type_title(kind), core.not_available_text(kind))
         )
     obj = doc.addObject("App::FeaturePython", "SimStudy")
     StudyProxy(obj)
@@ -6328,7 +6328,7 @@ def _heavy_properties(obj):
             kind = obj.getTypeIdOfProperty(prop)
         except Exception:
             continue
-        if prop in ("FemMesh", "Data"):
+        if prop in ("FemMesh", "Data", "CoolingAir"):
             out.append(prop)
         elif obj.isDerivedFrom("Fem::FemResultObject") and (
             "FloatList" in kind or "VectorList" in kind or "IntegerList" in kind

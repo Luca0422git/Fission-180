@@ -1974,6 +1974,20 @@ SIM_LOADS = group(
         item("Point Mass (Manual)", "Fission180_SimPointMassManual", "sim_point_mass_manual"),
     ],
 )
+SIM_COOLING = group(
+    "sim_cooling",
+    "COOLING",
+    ["Cooling"],
+    [
+        item(
+            "Cooling",
+            "Fission180_SimCooling",
+            "sim_cooling",
+            note="Electronics Cooling: heat sources, fans, vents, circuit boards (cooling_ui.py)",
+        ),
+        item("Airflow Settings", "Fission180_SimAirflow", "sim_airflow"),
+    ],
+)
 # (this group and SIMR_SHAPE show only in a study of their type: simulation_own.show_groups)
 SIM_SHAPE = group(
     "sim_shape",
@@ -2221,6 +2235,19 @@ SIMR_DISPLAY = group(
         ),  # owner: sim-results
     ],
 )
+SIMR_COOLING = group(
+    "simr_cooling",
+    "COOLING",
+    ["Cooling Results"],
+    [
+        item(
+            "Cooling Results",
+            "Fission180_SimResultsCooling",
+            "simr_cooling",
+            note="Electronics Cooling: every part against its limit, fans, vents, the air on a cut (cooling_ui.py)",
+        ),
+    ],
+)
 SIMR_INSPECT = group(
     "simr_inspect",
     "INSPECT",
@@ -2424,6 +2451,7 @@ TABS = [
             SIM_MATERIALS,
             SIM_CONSTRAINTS,
             SIM_LOADS,
+            SIM_COOLING,
             SIM_SHAPE,
             SIM_CONTACTS,
             SIM_DISPLAY,
@@ -2443,6 +2471,7 @@ TABS = [
             SIMR_DEFORMATION,
             SIMR_DISPLAY,
             SIM_MANAGE,
+            SIMR_COOLING,
             SIMR_INSPECT,
             SELECT,
             SIMR_FINISH,

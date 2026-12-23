@@ -147,6 +147,20 @@ SIM_HUM_SOLVED = PLATE + [
     call("solve_study"),
 ]
 
+# ... and a chip on a circuit board in the open air as an Electronics Cooling study
+COOL_BOARD = EMPTY + [
+    call("primitive", kind="box", plane="XY", length=80, width=50, height=1.6, name="Board"),
+    call("primitive", kind="box", plane="XY", x=32, y=17, offset=1.6, length=16, width=16, height=2,
+         operation="new_body", name="Chip"),
+    call("physical_material", body="Board", material="fibreglass"),
+    call("physical_material", body="Chip", material="aluminium_6061"),
+    call("create_study", type="electronics_cooling"),
+]
+COOL_READY = COOL_BOARD + [
+    call("add_load", kind="part_heat", on=[{"body": "Chip"}], options={"power": 1, "limited": True, "limit": 85}),
+    call("add_load", kind="circuit_board", on=[{"body": "Board"}], options={"layers": 4}),
+]
+
 # --- SHEET METAL, PLASTIC, SURFACE > MODIFY: the parts of their golden models -------------------
 TOP_Z_MIN = {"type": "plane", "normal": [0, 0, 1], "at": {"axis": "z", "value": "min"}, "count": 1}
 SM_PLATE = EMPTY + [
@@ -352,6 +366,8 @@ SETUPS = {
     "grouped": PLATE_HOLE + [call("fillet", edges=TOP4, radius=2)],
     # --- sim-core (beta 3)
     "sim_study": SIM_STUDY,
+    "cool_board": COOL_BOARD,
+    "cool_ready": COOL_READY,
     "sim_warm": SIM_WARM,
     "sim_warm_solved": SIM_WARM_SOLVED,
     "sim_soon_solved": SIM_SOON_SOLVED,
@@ -1595,6 +1611,18 @@ EXAMPLES = [
         "args": {"kind": "press_pull", "faces": {"normal": [0, 0, 1], "count": 1},
                  "distance": -5},
         "note": "push the floor of an open box of surfaces 5 mm down: the walls grow",
+    },
+    {
+        "tool": "add_load",
+        "setup": "cool_board",
+        "args": {"kind": "part_heat", "on": [{"body": "Chip"}], "options": {"power": 1, "limited": True, "limit": 85}},
+        "note": "a chip that makes 1 W and may get 85 °C hot (an Electronics Cooling study)",
+    },
+    {
+        "tool": "study_settings",
+        "setup": "cool_ready",
+        "args": {"airflow": {"room": 35, "stands": "free", "grid": "fast"}},
+        "note": "an Electronics Cooling study: a warm room, air under the board too, a first look",
     },
 ]
 
