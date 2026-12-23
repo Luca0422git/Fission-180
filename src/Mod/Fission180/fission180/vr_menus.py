@@ -339,6 +339,19 @@ class _Command:
         ribbon_ui.run(self.resolved, self.label)
 
 
+def _refuse(ctx, command):
+    """A greyed entry clicked: nothing runs; a dull buzz, and VR's message line says why. The
+    desktop's tooltip says it there; the buzz alone looked like a laser that had missed."""
+    _buzz(ctx, 0.1, 0.03)
+    try:
+        from . import commands
+
+        name = command.resolved[0] if command.resolved else None  # (resolved: name, its entry)
+        commands.say_why_not(name, command.label, command.entry.get("note", ""))
+    except Exception as exc:
+        warn("VR menus: why %s is greyed: %s" % (command.label, exc))
+
+
 def _flat_items(entries):
     """A group's drop-down in order, submenus opened in place; None for a separator."""
     out = []
@@ -859,7 +872,8 @@ class PaletteUI:
 
     def choose(self, target):
         """A target chosen (trigger released on it, or the stick pressed in): a group fans out
-        or folds back; an enabled tool runs and the palette closes; a greyed one does nothing."""
+        or folds back; an enabled tool runs and the palette closes; a greyed one runs nothing and
+        says why."""
         ctx = self.owner.ctx
         if target is None or self.palette is None:
             return
@@ -879,7 +893,7 @@ class PaletteUI:
         command.refresh(busy)
         if not command.enabled:
             self.dirty = True
-            _buzz(ctx, 0.1, 0.03)  # (a dull buzz: nothing happens)
+            _refuse(ctx, command)
             return
         _buzz(ctx, 0.5)
         _close_panel(ctx)
@@ -1710,15 +1724,19 @@ class MenuUI:
             if command is None:
                 return
             command.refresh(False)
-            if not command.enabled:  # (greyed, as on the desktop: a dull buzz, nothing happens)
+            if not command.enabled:  # (greyed, as on the desktop)
                 self.dirty = True
-                _buzz(ctx, 0.1, 0.03)
+                _refuse(ctx, command)
                 return
         if kind == "recent":
             recent = self.recent[action[1]] if 0 <= action[1] < len(self.recent) else None
-            if recent is None or not recent[2]:  # (not found: greyed, a dull buzz)
+            if recent is None or not recent[2]:  # (not found: greyed)
                 self.dirty = True
                 _buzz(ctx, 0.1, 0.03)
+                if recent is not None:
+                    from . import commands
+
+                    commands.tell("%s is not there any more: use Open to look for it." % recent[0])
                 return
         if kind == "nav":
             command = self._view_command(action[1])
@@ -1729,7 +1747,7 @@ class MenuUI:
                 command.enabled = bool(command.resolved)
             if not command.enabled:  # (greyed, as on the desktop's bar)
                 self.dirty = True
-                _buzz(ctx, 0.1, 0.03)
+                _refuse(ctx, command)
                 return
         _buzz(ctx, 0.35)
         log("VR menus: %s" % (" ".join(str(a) for a in action),))

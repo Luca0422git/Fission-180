@@ -436,6 +436,9 @@ class ScriptsDialog(QtWidgets.QDialog):
         self.edit_button = self._button("Edit", "Fission180ScriptsEdit", self.edit_selected)
         self.get_button = self._button("Get Add-Ons", "Fission180ScriptsGet", self._addon_manager)
         self.get_button.setToolTip("FreeCAD's Add-on Manager: workbenches and macros to install")
+        # (the headset's and the phone's app has no Add-on Manager)
+        if "Std_AddonMgr" not in Gui.listCommands():
+            self.get_button.hide()
         for button in (self.run_button, self.create_button, self.edit_button):
             row.addWidget(button)
         row.addStretch(1)

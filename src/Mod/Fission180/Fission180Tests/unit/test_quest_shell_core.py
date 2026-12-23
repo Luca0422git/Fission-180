@@ -31,7 +31,7 @@ LEFT_OUT_KINDS = re.compile(
 
 # What a phone or tablet leaves out (no FEM, no CAM in the APK; a DWG needs a PC program): every
 # Simulation and Manufacture command, Export DWG and Print (no printer). Drawings, video and the rest stay.
-PHONE_KINDS = re.compile(r"^Fission180_(Sim|Cam(?!era)|DrawingExportDWG$|DrawingPrint$)")
+PHONE_KINDS = re.compile(r"^(Fission180_(Sim|Cam(?!era)|DrawingExportDWG$|DrawingPrint$)|Std_AddonMgr$)")
 
 
 def commands_in(items):
@@ -205,6 +205,8 @@ class PhoneTest(unittest.TestCase):
                 whole = flat_labels(group["items"])
                 if group is cfg.DRAWING_EXPORT:
                     self.assertEqual(kept, [label for label in whole if label not in ("Export DWG", "Print")])
+                elif group is cfg.UTIL_ADDINS:  # (the APK has no Add-on Manager)
+                    self.assertEqual(kept, [label for label in whole if label != "Add-on Manager"])
                 else:
                     self.assertEqual(kept, whole, (tab["id"], group["id"]))
         # INSPECT and SELECT are in the left-out tabs too: they stay whole

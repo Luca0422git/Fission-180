@@ -1,5 +1,20 @@
 # Checker: everything new in the headset (second job, on branch `track/headset`)
 
+**Release check, 2026-12-23 (20:30 UTC), on `track/headset` 3f311494 = `track/all` 855b794f + the repairs below**
+1. Ran green: the whole Quest check (521 + 25 + 16 checks) and the phone check (85), both on a FreeCAD without what the app lacks.
+2. Ran green: `xr_check.sh`, real VR module with a simulated headset. Skipped in it: gl4es (two parts) and fonts; they need the Android build's files.
+3. On 896082ce: each of the 235 tools the headset offers was started once: no crash, no Python error, picture still for 1.0 s at most (lattice).
+4. Opened, saved, listed in Version History there: lattice with blend and drain holes, OpenSCAD part, program, form, configurations (also
+   a damaged table), scene, two load cases, four designs of beta 5. Solved results stay on the computer, and it says so.
+5. Repaired: a greyed tool only buzzed in the headset; now the message line says why (Render: "needs a computer").
+6. Repaired: Create Form was offered and refused after the click; now it is greyed there, with its reason.
+7. Repaired: Add-on Manager was offered on headset and phone, whose app has none; it is left out there.
+8. Repaired test: `lattice_configurations` looked for labels as they were before; it failed on a computer too.
+9. Solving or rendering every configuration is not offered in the headset (no simulation, no renderer there); the table itself works.
+10. Left: a real Quest, a real renderer, the skipped parts of 2; one line about `femobjects` in the log when a solved study opens there (harmless).
+
+(Below: the report of the second job, on an earlier version.)
+
 The joined version (sculpting, lattices, render, code, configurations, new studies) with the pretend headset, on a
 FreeCAD that was made as poor as the headset's: every module, package and program that the released app does
 not have was taken out. That is what found the first two faults; the ordinary check cannot see them.
@@ -35,9 +50,6 @@ not have was taken out. That is what found the first two faults; the ordinary ch
   Gmsh or CalculiX works. No crash, no program left, and a form with a typed number is in the file after the tab's x.
   Wrap Mesh, stopped in the middle, says so and closes cleanly.
 
-- **The checks on the final code:** Quest check 3 of 3 green (521 checks each), phone check green, `xr_check.sh` with the real VR
-  module and Monado's simulated headset green. Its three parts that need the Android build's files (gl4es twice, fonts) were skipped here.
-  One test was wrong and is repaired: the axis lines were counted in one row of pixels while the pretend head sways.
 
 ## Speed and memory in the pretend headset, against beta 5.0 on the same machine (each twice)
 
@@ -57,8 +69,3 @@ nothing). Beta 5.0 has no lattices or forms: it got the same triangles as a mesh
 - After a save in the headset, an AI app on the computer still gets the study's old main numbers; everything else there
   says "no results yet: solve it".
 - On a real headset the first look at a big lattice still costs some pictures: a look there is several times dearer than here.
-
-## Decided without asking
-
-- Saving there is not forbidden, only said: the settings are safe and the results can be had back.
-- The branch: my first message allows only `track/headset`, so this is on it, not on `track/headset2`.
