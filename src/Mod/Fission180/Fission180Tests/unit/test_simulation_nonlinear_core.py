@@ -96,6 +96,13 @@ class Materials(unittest.TestCase):
         self.assertIn("never stronger", nl.behaviour("Steel", PLAIN)["said"])
         self.assertIn("gets stronger", nl.behaviour("Steel", STAINLESS)["said"])
 
+    def test_what_breaks_before_it_yields_is_told(self):
+        abs_card = {"youngs_mpa": 2300.0, "poisson": 0.37, "yield_mpa": 44.1, "ultimate_mpa": 38.8}
+        made = nl.behaviour("ABS", abs_card)
+        self.assertEqual("elastic", made["model"])
+        self.assertIn("breaks at 38.8 MPa", made["said"])
+        self.assertEqual("", nl.behaviour("ABS", abs_card, {"model": "elastic"})["said"])
+
     def test_a_rubber_is_as_stiff_as_its_card_at_small_strains(self):
         c10, d1 = nl.rubber_numbers({"youngs_mpa": 3.0, "poisson": 0.49})
         shear, bulk = 2 * c10, 2 / d1

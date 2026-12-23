@@ -3397,6 +3397,7 @@ def _contact_plan(study, model, owners):
         return [], {}
     pairs = []
     touching = contacts(study)
+    kinds = {frozenset((a.Name, b.Name)): kind for a, b, kind in touching}
     glued = {}
     for a, b, kind in touching:
         if kind in ("bonded", "offset_bonded"):
@@ -3427,8 +3428,20 @@ def _contact_plan(study, model, owners):
         a_solids = [i for i, o in enumerate(owners, 1) if o.Name in side_a]
         b_solids = [i for i, o in enumerate(owners, 1) if o.Name in side_b]
         if a_solids and b_solids:
+            # a body on one side can have a contact of its own with one on the other side (a plate two
+            # blocks stand on, glued to both): that one is not this one's to cut
+            own, stay = [], []
+            for i in a_solids:
+                for j in b_solids:
+                    names = frozenset((owners[i - 1].Name, owners[j - 1].Name))
+                    if names == {a.Name, b.Name} or names not in kinds:
+                        own.append((i, j))
+                    elif kinds[names] in ("bonded", "offset_bonded"):
+                        stay.append((i, j))
             pairs.append(
                 {
+                    "own": own,
+                    "stay": stay,
                     "label": "%s and %s" % (a.Label, b.Label),
                     "type": opts["type"],
                     "friction": opts["friction"],
