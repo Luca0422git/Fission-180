@@ -261,7 +261,10 @@ def _origin_planes_class():
                 if role is not None:
                     import time
 
+                    from . import selection_ui
+
                     self.last_click = time.time()
+                    selection_ui.press_used()
                     plane = self.objects[role]
                     QtCore.QTimer.singleShot(0, lambda: self.on_pick(plane))
             except Exception as exc:
