@@ -19,7 +19,7 @@ sys.stdout.flush()
 sys.stderr.flush()
 os._exit(0 if done else 1)
 """
-CHECKS = ("elec_canvas_check", "elec_sch_check", "elec_pcb_check")
+CHECKS = ("elec_canvas_check", "elec_sch_check", "elec_pcb_check", "elec_lib_check")
 
 
 def _root():

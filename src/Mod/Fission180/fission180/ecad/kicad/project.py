@@ -6,7 +6,7 @@
     library, report = project.open_library("Mine.kicad_sym")  # or a .pretty folder, or one .kicad_mod
 
 `Report.notes`: sentences for the person, about what is missing or was changed. Raises KiCadFileError (a ValueError) with
-a sentence where a file cannot be read, OSError where one cannot be written; then nothing has been written yet.
+a sentence where a file cannot be read, OSError where one cannot be written; the project is then as it was.
 
 What the Design has no place for is in design.extra["kicad"]: the library tables as they were, where the project's own
 libraries lie, files of further top sheets. Nothing is ever written outside the folder that was asked for."""
@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import model
-from . import pieces, sch, sexpr, sym
+from . import kept, pieces, sch, sexpr, sym
 from .pieces import KiCadFileError, q
 
 MOST_BYTES = 200_000_000  # of one file
@@ -100,7 +100,7 @@ def find(path):
     if path.is_file():
         if path.suffix.lower() not in (".kicad_pro", ".kicad_sch", ".kicad_pcb", ".pro", ".sch", ".kicad_dru", ".kicad_prl"):
             raise KiCadFileError("%s is no KiCad project: choose its .kicad_pro file or its folder" % path.name)
-        return path.parent, path.stem
+        return path.parent, _project_of(path)
     if not path.is_dir():
         raise KiCadFileError("%s is not there" % path)
     for ending in (".kicad_pro", ".kicad_sch", ".kicad_pcb", ".pro", ".sch"):
@@ -117,6 +117,21 @@ def find(path):
     raise KiCadFileError("there is no KiCad project in %s" % (path.name or path))
 
 
+def _project_of(path):
+    """The project's name for one of its files. A sheet of a project beside it belongs to that project."""
+    ending = path.suffix.lower()
+    if ending in (".kicad_sch", ".sch") and not path.with_suffix(".kicad_pro" if ending == ".kicad_sch" else ".pro").is_file():
+        others = [one for one in path.parent.iterdir() if one.suffix.lower() in (".kicad_pro", ".pro") and one.is_file()]
+        sheet = path.name.encode("utf-8")
+        for one in others:
+            root = one.with_suffix(ending)
+            if len(others) == 1 and root.is_file() and any(
+                sheet in other.read_bytes() for other in path.parent.glob("*" + ending) if other != path
+            ):
+                return one.stem
+    return path.stem
+
+
 def _roots(folder, names, ending):
     """The schematics that are no sheet of another one."""
     texts = {name: (folder / (name + ending)).read_bytes() for name in names}
@@ -124,11 +139,20 @@ def _roots(folder, names, ending):
 
 
 # ------------------------------------------------------------------------------------------------------- opening
-def open_project(path):
-    """(Design, Report) of a KiCad project: its folder, or one of its files."""
+def _quiet(_fraction, _text=""):
+    pass
+
+
+def open_project(path, tell=None):
+    """(Design, Report) of a KiCad project: its folder, or one of its files. tell(fraction, text) hears how far it is; what
+    it raises stops the reading."""
+    tell = tell or _quiet
     folder, name = find(path)
     files = Folder(folder)
     report = Report(folder=str(folder), name=name)
+    if Path(path).suffix.lower() in (".kicad_sch", ".sch") and Path(path).stem != name:
+        report.notes.append("%s is a sheet of the project %s: the whole project is open." % (Path(path).name, name))
+    tell(0.02, "The schematic")
     design = model.Design(name=name)
     kicad = design.extra["kicad"] = {}
     _open_rules(design, files, name, report)
@@ -151,6 +175,7 @@ def open_project(path):
             report.notes.append(legacy + " Only the board is open now.")
         else:
             report.notes.append("There is no schematic %s: the design starts with an empty one." % root)
+    tell(0.4, "The board")
     text = files.get(name + ".kicad_pcb")
     if text is None:
         report.notes.append("There is no board %s.kicad_pcb: the design starts with an empty one." % name)
@@ -164,12 +189,14 @@ def open_project(path):
         report.notes += found.notes
         if found.rules is not None:  # (KiCad 5: they stood in the board's file)
             design.rules = found.rules
+    tell(0.85, "The libraries")
     design.rules.custom = files.get(name + ".kicad_dru") or ""
     _open_libraries(design, files, kicad, report)
     for asked, found in files.changed.items():
         report.notes.append("The file %s was found as %s." % (asked, found))
     _say_newer(design, report)
     report.files = sorted(set(files.names))
+    report.notes += kept.notes(design)
     return design, report
 
 
@@ -420,10 +447,13 @@ def _renamed_sheets(schematic, name, report):
     return schematic
 
 
-def save_project(design, folder, name="", version=0, look=False):
+def save_project(design, folder, name="", version=0, look=False, tell=None):
     """Writes the design as a KiCad project into `folder` (made when it is not there); its Report. `version`:
     pieces.KICAD_9 for KiCad 9's notation whatever that costs (see sch.write). `look`: writes nothing; the Report's files
-    are those that are there already and would be replaced (to ask the person first)."""
+    are those that are there already and would be replaced (to ask the person first). tell(fraction, text) is called
+    before each step and never once files are being put in their places: what it raises stops the saving with nothing done."""
+    tell = tell or _quiet
+    tell(0.02, "The schematic")
     folder = Path(folder)
     report = Report(folder=str(folder))
     name = report.name = safe_name(posixpath.basename(sch.clean(name or design.schematic.project or design.name)))
@@ -436,18 +466,21 @@ def save_project(design, folder, name="", version=0, look=False):
     _missing_sheets(schematic, folder, texts, report)
     from . import pcb, pro
 
+    tell(0.3, "The board")
     if "board" not in blank:
         texts[name + ".kicad_pcb"], notes = pcb.save(design.board, design.rules)
         report.notes += notes
     texts[name + ".kicad_pro"] = _project_text(pro.write(design.rules, name), schematic, name, "schematic" in blank)
     if design.rules.custom:
         texts[name + ".kicad_dru"] = design.rules.custom
-    _library_texts(design, kicad, version, texts, report)
+    tell(0.7, "The libraries")
+    _library_texts(design, kicad, version, texts, report, Folder(folder))
     _leave_unchanged(design, folder, texts)
     _missing_models(design, folder, report)
     for place, library in sorted((kicad.get("asides") or {}).items()):
         if not (folder / place).exists():
             report.notes.append('%s (library "%s") was not loaded, so it is not in this folder: copy it from the old one.' % (place, library))
+    tell(0.95, "The files")
     report.files = _write_all(folder, texts, look)
     return report
 
@@ -492,11 +525,57 @@ def _project_text(text, schematic, name, blank=False):
 
 
 # ----------------------------------------------------------------------------------------- the project's libraries
-def _library_texts(design, kicad, version, texts, report):
+def _off_the_board(one, copper):
+    """A package of the board as it is in a library: without its place, its nets and its name on the parts list."""
+    from .. import board_ops
+
+    one = one.copy()
+    if one.side == "back":
+        board_ops.turn_over(one, copper)
+    for pad in one.pads:
+        pad.net = pad.pin_name = pad.pin_kind = ""
+    for field, value in (("Reference", "REF**"), ("Value", one.name)):
+        model.set_field(one, field, value)
+    return one
+
+
+def _used_footprints(design, footprints, known):
+    """Adds the packages on the board that are in no library: a design made from our parts holds only the placed ones."""
+    from .. import parts
+
+    for one in design.board.footprints:
+        if one.library and one.name and one.library not in known and one.name not in footprints.get(one.library, {}):
+            made = parts.footprint(one.id) if one.library == parts.LIBRARY else None
+            footprints.setdefault(one.library, {})[one.name] = made or _off_the_board(one, design.board.copper)
+
+
+def _table(text, there, tag, rows, report):
+    """A library table with the rows [(name, file)] added. `there`: the table that lies in the folder already. It is
+    the person's: it only gets what is missing in it."""
+    if there is not None:
+        try:
+            have = {row["name"] for row in read_table(there)}
+            ours = [node for node in sexpr.children(sexpr.parse(text), "lib") if sexpr.value(node, "name") not in have] if text else []
+        except ValueError:
+            pass  # (it cannot be read: KiCad cannot either)
+        else:
+            text = _longer_table(there, tag, [], ours) if ours else there
+    if not rows:
+        return text
+    places = {row["name"]: _local(row["uri"]) for row in read_table(text)} if text else {}
+    for name, file in rows:
+        if name in places and places[name] != file:
+            report.notes.append('The list of libraries has a library "%s" at another place: ours is in %s, choose in KiCad which one counts.' % (name, file))
+    return text if text and all(name in places for name, _file in rows) else _longer_table(text, tag, rows)
+
+
+def _library_texts(design, kicad, version, texts, report, files):
     """The project's own libraries, and a library for every name that only this design knows (Fission 180's parts)."""
+    from ..parts import LIBRARY
+
     local = {kind: dict((kicad.get("local") or {}).get(kind) or {}) for kind in _TABLES}
     tables = dict(kicad.get("tables") or {})
-    elsewhere = set(kicad.get("elsewhere") or ())
+    elsewhere = set(kicad.get("elsewhere") or ()) - {LIBRARY}  # (ours is nowhere on a computer with only KiCad)
     symbols, footprints = {}, {}
     for one in design.library.symbols:
         symbols.setdefault(one.library, {})[one.name] = one
@@ -505,6 +584,7 @@ def _library_texts(design, kicad, version, texts, report):
             symbols.setdefault(one.library, {}).setdefault(one.name, one)
     for one in design.library.footprints:
         footprints.setdefault(one.library, {})[one.name] = one
+    _used_footprints(design, footprints, elsewhere | set(local["footprints"]))
     new = {"symbols": [], "footprints": []}
     for name, found in sorted(symbols.items()):
         if not name or name in elsewhere and name not in local["symbols"]:
@@ -528,9 +608,7 @@ def _library_texts(design, kicad, version, texts, report):
             file = "%s/%s.kicad_mod" % (safe_name(known["file"]), safe_name(one.name.replace("/", "_")))
             texts[file] = mod.write(one)
     for kind, (file, tag) in _TABLES.items():
-        text = tables.get(kind)
-        if new[kind]:
-            text = _longer_table(text, tag, new[kind])
+        text = _table(tables.get(kind), files.get(file), tag, new[kind], report)
         if text:
             texts[file] = text
 
@@ -574,7 +652,7 @@ def _says(files, file, read, wanted):
         return False
 
 
-def _longer_table(text, tag, rows):
+def _longer_table(text, tag, rows, nodes=()):
     try:
         tree = sexpr.parse(text) if text else [tag, ["version", "7"]]
     except ValueError:
@@ -585,14 +663,16 @@ def _longer_table(text, tag, rows):
             uri = "${KIPRJMOD}/" + file
             more = [["type", q("KiCad")], ["uri", q(uri)], ["options", q("")], ["descr", q("Made with Fission 180")]]
             tree.append(["lib", ["name", q(name)]] + more)
+    tree += nodes
     lines = ["(%s" % tag] + ["  " + sexpr.one_line(node) if isinstance(node, list) else node for node in tree[1:]]
     return "\n".join(lines) + "\n)\n"
 
 
 # ------------------------------------------------------------------------------------------------- writing files
 def _write_all(folder, texts, look=False):
-    """Writes the texts, each whole or not at all; the names of those that are new or different. `look`: writes nothing,
-    the names of the files that would be replaced."""
+    """Writes the texts; the names of those that are new or different. All are written beside their places first and only
+    then put there, so a full disk or a refused folder leaves the project as it was. `look`: writes nothing, the names of
+    the files that would be replaced."""
     if not look:
         folder.mkdir(parents=True, exist_ok=True)
     top = folder.resolve()
@@ -601,27 +681,29 @@ def _write_all(folder, texts, look=False):
         goal = top / name
         if not goal.parent.resolve().is_relative_to(top) or ".." in Path(name).parts or Path(name).is_absolute():
             raise KiCadFileError("%s would lie outside of the folder %s: nothing was saved" % (name, folder))
-        goals[goal] = text.encode("utf-8", "surrogatepass")
-    written = []
-    for goal, data in goals.items():
+        data = text.encode("utf-8", "surrogatepass")
         try:
             if goal.is_file() and not goal.is_symlink() and goal.read_bytes() == data:
                 continue
         except OSError:
             pass
-        if look:
-            if goal.exists():
-                written.append(goal.relative_to(top).as_posix())
-            continue
-        goal.parent.mkdir(parents=True, exist_ok=True)
-        handle, made = tempfile.mkstemp(prefix=".fission180-", dir=goal.parent)
-        try:
+        goals[goal] = data
+    if look:
+        return [goal.relative_to(top).as_posix() for goal in goals if goal.exists()]
+    ready = {}
+    try:
+        for goal, data in goals.items():
+            goal.parent.mkdir(parents=True, exist_ok=True)
+            handle, made = tempfile.mkstemp(prefix=".fission180-", dir=goal.parent)
+            ready[goal] = made
             with os.fdopen(handle, "wb") as file:
                 file.write(data)
             os.chmod(made, 0o644)
+            if goal.is_dir():
+                raise KiCadFileError("%s is a folder, a file has to go there: nothing was saved" % goal.name)
+        for goal, made in ready.items():
             os.replace(made, goal)
-        except BaseException:
+    finally:
+        for made in ready.values():
             Path(made).unlink(missing_ok=True)
-            raise
-        written.append(goal.relative_to(top).as_posix())
-    return written
+    return [goal.relative_to(top).as_posix() for goal in goals]

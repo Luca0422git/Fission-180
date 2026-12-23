@@ -95,15 +95,11 @@ def _opened(ctx, args):
     path = ctx.full_path(args["path"])
     if not os.path.exists(path):
         raise UserError("There is no file %s." % path)
-    from ...ecad import eagle
-    from ...ecad.kicad import project
+    from ...ecad import files
 
     try:
-        if eagle.is_eagle(path):
-            design, report = eagle.open_design(path)
-        else:
-            design, report = project.open_project(path)
-    except (ValueError, OSError) as exc:
+        design, report = files.read(path)  # (KiCad's and EAGLE's)
+    except files.FileError as exc:
         raise UserError("%s could not be opened: %s" % (os.path.basename(path), exc))
     return design, {"notes": report.notes[:40]} if report.notes else {}
 
@@ -201,11 +197,11 @@ def _parts(design, nets, refs, chosen):
             one["fitted"] = False
         fp = where.get(name)
         if fp is not None:
-            one["on_board"] = script_board.told(fp.x, fp.y) + [fp.angle, fp.side]
+            one["on_board"] = script_board.told(design, fp.x, fp.y) + [fp.angle, fp.side]
         out[name] = one
     for name, fp in where.items():
         if name and name not in nets.parts and (not refs or name in refs) and not chosen:
-            out[name] = {"footprint": fp.name, "on_board": script_board.told(fp.x, fp.y) + [fp.angle, fp.side], "only_on_the_board": True}
+            out[name] = {"footprint": fp.name, "on_board": script_board.told(design, fp.x, fp.y) + [fp.angle, fp.side], "only_on_the_board": True}
     return _cut(out, "refs")
 
 
@@ -230,7 +226,7 @@ def _pins(design, nets, refs, chosen):
                 if pad.number:
                     from ...ecad import place
 
-                    pads[(fp.reference, pad.number)] = script_board.told(*place.pad_position(fp, pad))
+                    pads[(fp.reference, pad.number)] = script_board.told(design, *place.pad_position(fp, pad))
     out = {}
     for name in refs:
         part = nets.parts.get(name)
@@ -256,7 +252,7 @@ def _board(design, nets, refs, chosen):
         "cutouts": max(0, len([1 for _u, _p, closed in board_ops.edge_loops(board) if closed]) - 1),
         "pours": [{"net": script_sch.shown(z.net), "layers": z.layers, "filled": bool(z.fresh)} for z in board.zones if z.keepout is None],
         "keepouts": len([z for z in board.zones if z.keepout is not None]),
-        "holes": {f.reference or f.name: script_board.told(f.x, f.y) for f in board.footprints if f.board_only},
+        "holes": {f.reference or f.name: script_board.told(design, f.x, f.y) for f in board.footprints if f.board_only},
         "outside_the_board": script_board.outside_board(design),
     }
 
@@ -266,10 +262,10 @@ def _routing(design, nets, refs, chosen):
     for t in design.board.tracks:
         if t.net and (not chosen or t.net in chosen):
             row = out.setdefault(script_sch.shown(t.net), {"tracks": [], "vias": []})
-            row["tracks"].append([t.layer, mm(t.width)] + script_board.told(t.x1, t.y1) + script_board.told(t.x2, t.y2))
+            row["tracks"].append([t.layer, mm(t.width)] + script_board.told(design, t.x1, t.y1) + script_board.told(design, t.x2, t.y2))
     for v in design.board.vias:
         if v.net and (not chosen or v.net in chosen):
-            out.setdefault(script_sch.shown(v.net), {"tracks": [], "vias": []})["vias"].append(script_board.told(v.x, v.y) + [mm(v.size), mm(v.drill)])
+            out.setdefault(script_sch.shown(v.net), {"tracks": [], "vias": []})["vias"].append(script_board.told(design, v.x, v.y) + [mm(v.size), mm(v.drill)])
     if not chosen:
         out = {net: {"tracks": len(row["tracks"]), "vias": len(row["vias"])} for net, row in out.items()}
     left = script_board.open_connections(design)
@@ -530,17 +526,24 @@ def electronics_check(ctx, args):
 
 @action("electronics_simulate")
 def electronics_simulate(ctx, args):
-    from ...ecad import spice, spice_design, spice_told
+    from ...ecad import sim_setup, spice, spice_design, spice_told
 
     obj = the_design(ctx, args.get("design"))
     design = _elec().read(obj)
-    if not netlist.build(design.schematic).parts:
+    found = netlist.build(design.schematic)
+    if not found.parts:
         raise UserError("The schematic is empty: electronics_schematic draws the circuit.")
-    supplies = args.get("supplies")
     try:
+        kept = sim_setup.of(design)  # (the sources and the 0 V the person set in the window count here too)
+        supplies = {net.strip("/"): sim_setup.source_words(source) for net, source in kept["supplies"].items()
+                    if any(one.strip("/").lower() == net.strip("/").lower() for one in found.nets)}  # fmt: skip
+        for net, words in (args.get("supplies") or {}).items():
+            supplies = {one: value for one, value in supplies.items() if one.lower() != net.strip("/").lower()}
+            supplies[net] = words
+        ground = kept["ground"] or None
         # (first the supplies alone: "dc +5V ..." means the source of that net)
-        analysis = spice_told.named(spice_design.deck(design, supplies), args.get("analysis", "op"))
-        deck, result = spice_design.simulate(design, analysis, supplies)
+        analysis = spice_told.named(spice_design.deck(design, supplies, ground), args.get("analysis", "op"))
+        deck, result = spice_design.simulate(design, analysis, supplies, ground)
         out = spice_told.tell(spice_told.with_supplies(deck, result), args.get("curves"), args.get("points", 40))
     except spice.Problem as exc:
         raise UserError(str(exc))
@@ -563,7 +566,7 @@ def _finding(design, kind, one):
     row = {"check": kind, "rule": one.rule, "is": one.severity, "text": one.text}
     if one.place is not None:
         if kind == "drc":
-            row["at"] = script_board.told(*one.place)
+            row["at"] = script_board.told(design, *one.place)
         else:
             use = next((u for u in netlist.uses(design.schematic) if u.path == one.sheet), None)
             sheet = use.sheet if use is not None else design.schematic.sheets[design.schematic.root]
@@ -705,6 +708,7 @@ def electronics_to_design(ctx, args):
 
     obj = the_design(ctx, args.get("design"))
     elec, how, done = _elec(), args.get("outline"), ""
+    zero = list(elec.read(obj).link.origin)
     try:
         if how == "own":
             if electronics_sketch.linked(obj) is None:
@@ -724,8 +728,12 @@ def electronics_to_design(ctx, args):
     design = elec.read(obj)
     board = electronics_board3d.component(obj)
     out = {"component": board.Name, "label": board.Label, "parts": len(electronics_board3d.parts_in(board)), "for_a_case": _for_a_case(design, board)}
-    if report.words:
-        out["notes"] = report.words
+    notes = list(report.words or [])
+    if list(design.link.origin) != zero and design.board.footprints:
+        notes.append("The board's zero is now %s: places of electronics_board count from there." % (
+            "the sketch's own" if done else "its lower left corner"))
+    if notes:
+        out["notes"] = notes
     return json_result(out, "The board is in the 3D design%s, and follows every change from now on.%s" % ("" if report or done else " already", done))
 
 
@@ -761,23 +769,34 @@ def _for_a_case(design, board):
 # -------------------------------------------------------------------------------------------------------- the files
 @action("electronics_export")
 def electronics_export(ctx, args):
-    from ...ecad import fab
+    from ...ecad import fab, fab_view
 
     obj = the_design(ctx, args.get("design"))
     design = _elec().read(obj)
     folder = ctx.full_path(args["folder"])
     if os.path.exists(folder) and not os.path.isdir(folder):
         raise UserError("%s is a file, not a folder." % folder)
-    what = args.get("what") or ["gerber", "bom", "positions"]
+    what = args.get("what") or ["gerber", "bom", "positions", "drawing"]
     out = {"folder": folder, "files": []}
-    makers = tuple(k for k in what if k != "kicad")
+    makers = [k for k in what if k != "kicad"]
+    house = "" if args.get("maker") in (None, "any") else args["maker"]
     try:
         if makers:
-            wanted = makers + (("drill",) if "gerber" in makers else ()) + (("zip",) if args.get("zip") else ())
-            made, _report = fab.make_all(design, fab.Options(parts=wanted))
+            order = fab_view.Order(design, obj.Label)
+            made, report = order.files(house, makers + (["drill"] if "gerber" in makers else []))
+            if "drawing" in makers:
+                from ...electronics_fab_drawing import drawing_pdf
+
+                pdf = drawing_pdf(order.sheets(house), order.name)
+                if pdf:
+                    made["%s-drawing.pdf" % fab.gerber.safe_name(order.name)] = pdf
             _check_overwrite(ctx, [os.path.join(folder, name) for name in made])
-            report = fab.write_all(design, folder, fab.Options(parts=wanted))
-            out["files"] += list(report.files) + ([report.zip] if report.zip and report.zip not in report.files else [])
+            order.look_over(seconds=60)
+            report.problems, report.notes = order.problems, order.notes + [n for n in report.notes if n not in order.notes]
+            if "drawing" in makers and not pdf:
+                report.notes.append("No drawing: it needs a closed outline of the board.")
+            fab.save(made, report, folder, order.name, upload=bool(args.get("zip")))
+            out["files"] += report.files
             for key in ("problems", "notes"):
                 if getattr(report, key):
                     out[key] = getattr(report, key)
@@ -786,7 +805,8 @@ def electronics_export(ctx, args):
             from ...ecad.kicad import project
 
             name = project.safe_name(design.schematic.project or obj.Label)
-            _check_overwrite(ctx, [os.path.join(folder, name + end) for end in (".kicad_pro", ".kicad_sch", ".kicad_pcb")])
+            there = project.save_project(design, folder, name, look=True).files  # (what would really be replaced)
+            _check_overwrite(ctx, [os.path.join(folder, one) for one in there])
             report = project.save_project(design, folder, name)
             out["files"] += report.files
             if report.notes:

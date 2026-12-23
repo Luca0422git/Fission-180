@@ -114,6 +114,6 @@ Sketch keys (the SKETCH tab is open):
 
 ## Not the same as Fusion (yet)
 
-- Turning and multi-axis CAM, nonlinear simulation, electronics and Fusion's cloud do not exist here.
+- Turning and multi-axis CAM, nonlinear simulation and Fusion's cloud do not exist here.
 - Where a dialog differs from Fusion's, the gap is listed at the end of the matching
   `docs/fission180/parity/*.md`; tell Luca's assistant what Fusion does and it gets built.

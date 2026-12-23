@@ -24,6 +24,7 @@ of them quick): what must lie over something else goes on a layer of its own.
 
 import functools
 import math
+import re
 
 from .compat import QtCore, QtGui
 from .ecad import stroke_font
@@ -90,6 +91,12 @@ def _neon(colours):
         window=second, crossing=first, cursor=dim, ghost=mix(second, "#ffffff", 0.4), hole=back,
     )
     return made
+
+
+def plain(text):
+    """A text for a list or a tool tip: ~{RESET} (a bar over it) is RESET there."""
+    return re.sub(r"~\{([^{}]*)\}", r"\1", text)
+
 
 
 class Palette:

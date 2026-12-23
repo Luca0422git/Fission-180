@@ -1811,6 +1811,14 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         self._expanded.discard(key)
         self._collapsed.add(key)
 
+    def _of_a_board(self, key):
+        """The 3D board of the ELECTRONICS workspace and its parts (hundreds of them) come folded."""
+        try:
+            part = self._doc.getObject(key.partition(":")[2])
+            return bool(getattr(part, "ElecPart", "") or getattr(part, "ElecOwner", ""))
+        except Exception:
+            return False
+
     def _starts_open(self, key):
         if key in self._expanded:
             return True
@@ -1820,6 +1828,8 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             return _simulation_call("starts_open", key) is True
         if key.startswith("elec:"):
             return _electronics_call("starts_open", key) is True
+        if key.startswith("component:") and self._of_a_board(key):
+            return False
         return key.startswith(("component:", "bodies:", "sketches:", "decals:"))
 
     def tree(self):

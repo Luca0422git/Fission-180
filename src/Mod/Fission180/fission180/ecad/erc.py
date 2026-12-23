@@ -489,7 +489,9 @@ class _Check:
         for group in self.nets.groups:
             if group.bus:
                 continue
-            texts = [one.text for one in group.labels if one.kind != "class"] + [pin.power_name for pin in group.pins if pin.power_name]
+            texts = [one.text for one in group.labels if one.kind != "class"]
+            if any(everywhere for other in self.by_net[group.net] for _strength, _text, everywhere, _one in _givers(other)):
+                continue  # (GND or a global label: the net has its name from elsewhere)
             for bus in group.buses:
                 if any(text in bus.nets for text in texts) or (group.net, bus.net) in told:
                     continue
@@ -716,7 +718,8 @@ def _givers(group):
     for pin in group.pins:
         if pin.power_name:
             local = pin.drawn.power == "local"
-            out.append((netlist.LOCAL_POWER if local else netlist.GLOBAL_POWER, pin.power_name, not local, pin))
+            strength = netlist.LOCAL_POWER if local else netlist.GLOBAL_POWER if pin.drawn.power else netlist.HIDDEN
+            out.append((strength, pin.power_name, not local, pin))
     return out
 
 

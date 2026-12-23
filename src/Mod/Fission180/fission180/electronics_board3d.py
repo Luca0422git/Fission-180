@@ -17,19 +17,23 @@ board in the same undo step (electronics.follow), a moved part in a few millisec
 made is what people trip over most. Designs without a 3D board pay nothing.
 
 A part's 3D model is footprint.models: "fission:..." (ecad.parts.packages3d) or a STEP file (KiCad's
-${KICAD9_3DMODEL_DIR} is the folder in the settings, model_folder()). What is missing becomes a plain box of the courtyard and is
-named in report.words and in the component's property ElecNotes."""
+${KICAD9_3DMODEL_DIR} is the folder in the settings, model_folder()). For a file that is not here Fission 180's own shape of
+that package stands on the footprint's pads when its name says what it is (ecad.parts.known3d); what is left becomes a plain
+box of the courtyard. Both are counted in report.words and in the component's property ElecNotes."""
 
+import contextlib
 import hashlib
 import json
 import math
 import os
 import re
+import time
 
 import FreeCAD as App
 
-from . import bodies, components, electronics, log, warn
+from . import bodies, components, doc_epoch, electronics, log, timeline_ops, warn
 from .ecad import board_ops, model, outline, place
+from .ecad.parts import known3d
 
 MM = 1e6
 UID = "ElecPart"  # on a part's component: the footprint's uid
@@ -330,7 +334,12 @@ def set_model_folder(path):
 
 def resolve(path, doc=None):
     """A model's file on this computer: ${KICAD9_3DMODEL_DIR} and its older names are model_folder(), ${KIPRJMOD} and a
-    path without a folder start at the design's own file; a .wrl's STEP file of the same name. "" when it is not there."""
+    path without a folder start at the design's own file; a .wrl's STEP file of the same name. "" when it is not there.
+    "design:..." is a shape kept in the design (electronics_library.Kept)."""
+    if path.startswith("design:"):
+        from . import electronics_library
+
+        return electronics_library.kept(doc, path) or ""
     beside = os.path.dirname(doc.FileName) if doc is not None and doc.FileName else ""
     text = path.replace("\\", "/")
 
@@ -358,6 +367,9 @@ _FILES = {}  # (file, its stamp) -> (shape, colours): a STEP file is read once
 def _file_key(path):
     from . import step_import
 
+    if path.startswith("design:"):  # (another shape has another name)
+        return str(path), ""
+
     return path, step_import.file_stamp(path)
 
 
@@ -367,6 +379,8 @@ def _read_file(path):
 
     from . import step_import
 
+    if path.startswith("design:"):
+        return path.read()
     key = _file_key(path)
     if key not in _FILES:
         solids, colors = [], []
@@ -434,10 +448,23 @@ def wanted(fp):
     return bool(fp.fitted and (any(not m.hidden for m in fp.models) or fp.path or (fp.in_bom and not fp.board_only and fp.pads)))
 
 
+OURS, BOXED = "ours", "box"  # WORDS of a part whose own 3D model is not here (else a sentence)
+
+
+def _models(fp, files):
+    """(the models to show, OURS when they stand in for ones that are not here)."""
+    if not any(not m.hidden and (m.path.startswith("fission:") or files.get(m.path)) for m in fp.models):
+        own = known3d.model(fp)
+        if own is not None:
+            return [own], OURS
+    return fp.models, ""
+
+
 def package_key(fp, files):
     """What tells one package's shape from another: its models (a file with its stamp), or the box that stands for them."""
     parts = []
-    for one in fp.models:
+    models, stands_in = _models(fp, files)
+    for one in models:
         if one.hidden:
             continue
         path = one.path
@@ -445,7 +472,7 @@ def package_key(fp, files):
             path = files.get(path, "")
             path = "|".join(_file_key(path)) if path else ""
         if path:
-            parts.append([path] + [round(float(v), 6) for v in list(one.offset) + list(one.scale) + list(one.rotate)] + [one.opacity])
+            parts.append([path + stands_in] + [round(float(v), 6) for v in list(one.offset) + list(one.scale) + list(one.rotate)] + [one.opacity])
     if not parts:
         box = courtyard(fp)
         parts = ["box"] + [round(v, 3) for v in box or ()]
@@ -453,13 +480,14 @@ def package_key(fp, files):
 
 
 def package_shape(fp, files):
-    """(shape, colours, words)."""
+    """(shape, colours, words: OURS, BOXED or a sentence)."""
     import Part
 
     from .ecad.parts import packages3d
 
     solids, colors, words = [], [], []
-    for one in fp.models:
+    models, stands_in = _models(fp, files)
+    for one in models:
         if one.hidden:
             continue
         try:
@@ -473,21 +501,21 @@ def package_shape(fp, files):
                 solids += _moved(shape, one).Solids
                 colors += [(color, one.opacity) for color, _o in found]
             else:
-                words.append("its 3D model is not on this computer: %s" % one.path)
+                words.append(BOXED)
         except Exception as exc:
             words.append("its 3D model could not be made (%s)" % exc)
     if not solids:
-        if not words:
-            words.append("it has no 3D model")
+        if known3d.bare(fp.name):
+            return None, [], ""  # (a test point, a hole: there is nothing on the board)
         box = courtyard(fp)
         if box is None:
-            return None, [], words
+            return None, [], "; ".join(one for one in words if one != BOXED)
         x1, y1, x2, y2 = box
         high = max(0.5, min(3.0, 0.4 * min(x2 - x1, y2 - y1)))
         solids = [Part.makeBox(max(x2 - x1, 0.1), max(y2 - y1, 0.1), high, App.Vector(x1, y1, 0))]
         colors = [(BOX, 1.0)] * 6
-        words[-1] += "; a plain box shows its room"
-    return Part.Compound(solids), colors, words
+        return Part.Compound(solids), colors, "; ".join([one for one in words if one != BOXED] + ["a plain box shows its room"]) if set(words) - {BOXED} else BOXED
+    return Part.Compound(solids), colors, stands_in or "; ".join("one of its 3D models is not on this computer" if one == BOXED else one for one in words)
 
 
 # ----------------------------------------------------------------------------------------------- the document
@@ -521,9 +549,23 @@ def _body(doc, label):
     body.Label = label
     step = doc.addObject("PartDesign::Feature", "ElecShape")
     bodies.hide_from_timeline(step)
-    body.addObject(step)
+    body.Group = [step]
     body.Tip = step
     return body, step
+
+
+def _show_shape(body, step):
+    """The body has its one step's shape, without working out the whole design for it (350 parts: 5 s less)."""
+    body.Shape = step.Shape
+    for one in (step, body):
+        one.purgeTouched()
+
+
+def _worked_out(body, step, fresh):
+    if len(body.Group) == 1:
+        _show_shape(body, step)
+    else:  # (the person worked on it: its own steps follow)
+        fresh += [one for one in body.Group if one.isDerivedFrom("PartDesign::Feature")] + [body]
 
 
 def _shape_step(part):
@@ -559,10 +601,48 @@ def _place(part, placement):
 
 
 _BUSY = []
+_PROGRESS = []  # the window that shows how far an update is
+
+
+class Stopped(electronics.ElectronicsError):
+    """The person pressed Cancel: nothing was changed."""
+
+
+def _tick(done, count):
+    for window in _PROGRESS:
+        if time.monotonic() < window.next_look:
+            return  # (drawing the window for each part costs more than the part)
+        window.next_look = time.monotonic() + 0.5
+        window.set(done / max(count, 1))
+        window.pump()
+        if window.cancelled():
+            raise Stopped("The 3D board was stopped. Nothing was changed.")
 
 
 def update(obj):
-    """Makes the board's component, or brings everything in it up to date. One undo step; none when nothing changed."""
+    """Makes the board's component, or brings everything in it up to date. One undo step; none when nothing changed. When it
+    takes longer than two seconds a window says how far it is; its Cancel raises Stopped."""
+    if App.GuiUp and not _PROGRESS:
+        import FreeCADGui as Gui
+
+        from .progress_window import ProgressWindow
+
+        views = Gui.getMainWindow().centralWidget()
+        drawn = views is not None and views.updatesEnabled()
+
+        window = ProgressWindow("Making the 3D board...", after_ms=2000, width=360)
+        window.next_look = 0
+        _PROGRESS.append(window)
+        try:
+            if drawn:
+                views.setUpdatesEnabled(False)  # (the 3D view was drawn again for each look at the window)
+            with doc_epoch.hold():
+                return update(obj)
+        finally:
+            if drawn:
+                views.setUpdatesEnabled(True)
+            _PROGRESS.remove(window)
+            window.close()
     read_ahead(obj)
     for key in [key for key in _SEEN if key[0] == obj.Document.Name]:
         del _SEEN[key]  # (everything is looked at: a model's file may have changed)
@@ -637,7 +717,7 @@ def _sync_board(doc, board, design, group, fresh, report):
         body, step = _body(doc, "Board")
         group.append(body)
     _put_shape(step, key, shape, colors)
-    fresh += [one for one in body.Group if one.isDerivedFrom("PartDesign::Feature")] + [body]
+    _worked_out(body, step, fresh)
 
 
 def copper_shape(design):
@@ -702,21 +782,45 @@ def _sync_parts(doc, board, design, files, group, fresh, report):
     before = getattr(board, STATE, "")
     seen = _SEEN.get((doc.Name, before)) if before else None
     if seen is not None and state == before:
-        report.words += seen[2]
+        report.words += _said(seen[2])
         return
     changed = None
-    if seen is not None and seen[1] == common and not seen[2]:
+    if seen is not None and seen[1] == common:
         changed = {uid for uid in set(now) | set(seen[0]) if now.get(uid) != seen[0].get(uid)}
-    words = len(report.words)
-    _sync_these(doc, board, design, files, group, fresh, report, changed)
+    words = dict(seen[2]) if changed is not None else {}
+    for uid in changed or ():
+        words.pop(uid, None)
+    watch_off = contextlib.nullcontext() if changed is not None else timeline_ops.adding(doc)
+    with watch_off:
+        _sync_these(doc, board, design, files, group, fresh, report, changed, words)
+    report.words += _said(words)
     _text(board, STATE, state)
-    _SEEN[doc.Name, state] = (now, common, report.words[words:])
+    _SEEN[doc.Name, state] = (now, common, words)
     while len(_SEEN) > 12:
         _SEEN.pop(next(iter(_SEEN)))
 
 
-def _sync_these(doc, board, design, files, group, fresh, report, changed):
-    """`changed`: the uids to look at, None for all."""
+def _names(names):
+    return ", ".join(names[:8]) + (" and %d more" % (len(names) - 8) if len(names) > 8 else "")
+
+
+def _said(words):
+    """The sentences for {uid: (the part's name, what is to say about it)}."""
+    groups = {}
+    for name, text in words.values():
+        groups.setdefault(text, []).append(name)
+    ours, boxes = groups.pop(OURS, []), groups.pop(BOXED, [])
+    out = []
+    if ours or boxes:
+        many = len(ours) + len(boxes)
+        stands = ["%d %s Fission 180's own shape" % (len(ours), "shows" if len(ours) == 1 else "show")] if ours else []
+        stands += ["%d %s (%s)" % (len(boxes), "is a plain box" if len(boxes) == 1 else "are plain boxes", _names(boxes))] if boxes else []
+        out.append("The 3D models of %d part%s are not on this computer: %s." % (many, "" if many == 1 else "s", ", ".join(stands)))
+    return out + ["%s: %s." % (_names(names), text) for text, names in groups.items()]
+
+
+def _sync_these(doc, board, design, files, group, fresh, report, changed, said):
+    """`changed`: the uids to look at, None for all. `said`: {uid: (name, words)}, filled."""
     there = parts_in(board)
     shapes = {}  # package key -> (shape, colours as text, words), taken from a part that has it
     asked = set(there) if changed is None or changed - set(there) else changed  # (a new part: from any part there)
@@ -724,8 +828,10 @@ def _sync_these(doc, board, design, files, group, fresh, report, changed):
         step = _shape_step(part)
         if step is not None and getattr(step, KEY) not in shapes and not step.Shape.isNull():
             shapes[getattr(step, KEY)] = (step.Shape, json.loads(getattr(step, COLORS)), getattr(step, WORDS, ""))
-    keep, said = set(), {}
-    for fp in design.board.footprints:
+    keep = set()
+    for at, fp in enumerate(design.board.footprints):
+        if changed is None:
+            _tick(at, len(design.board.footprints))
         if changed is not None and fp.uid not in changed:
             keep.add(fp.uid)
             continue
@@ -735,10 +841,10 @@ def _sync_these(doc, board, design, files, group, fresh, report, changed):
         key = package_key(fp, files)
         if key not in shapes:
             shape, colors, words = package_shape(fp, files)
-            shapes[key] = (shape, [[c, o, 1] for c, o in colors], "; ".join(words))
+            shapes[key] = (shape, [[c, o, 1] for c, o in colors], words)
         shape, colors, words = shapes[key]
         if words:
-            said.setdefault(words, []).append(name)
+            said[fp.uid] = (name, words)
         if shape is None:
             continue
         colors = [(c, o) for c, o, count in colors for _ in range(count)]
@@ -754,10 +860,11 @@ def _sync_these(doc, board, design, files, group, fresh, report, changed):
             _text(part, UID, fp.uid)
             body, step = _body(doc, fp.name or "Body1")
             _put_shape(step, key, shape, colors, words)
+            _show_shape(body, step)
             part.Group = [body]
             _place(part, placement_of(design, fp))
+            part.purgeTouched()
             group.append(part)
-            fresh.append(body)
             report.made += 1
             continue
         if part.Label != name:
@@ -765,7 +872,7 @@ def _sync_these(doc, board, design, files, group, fresh, report, changed):
         if getattr(step, KEY) != key:
             _put_shape(step, key, shape, colors, words)
             body = step.getParentGeoFeatureGroup()
-            fresh += [one for one in body.Group if one.isDerivedFrom("PartDesign::Feature")] + [body]
+            _worked_out(body, step, fresh)
             report.changed += 1
         if _place(part, placement_of(design, fp)):
             report.moved += 1
@@ -774,8 +881,6 @@ def _sync_these(doc, board, design, files, group, fresh, report, changed):
             group.remove(part)
             components.remove(doc, part, _top=False)
             report.removed += 1
-    for words, names in said.items():
-        report.words.append("%s: %s." % (", ".join(names[:8]) + (" and %d more" % (len(names) - 8) if len(names) > 8 else ""), words))
 
 
 # ------------------------------------------------------------------------------- a part moved in 3D (3D -> 2D)
@@ -988,9 +1093,34 @@ def paint(doc):
                 vobj.ShapeAppearance = lists[text]
         except Exception as exc:
             warn("3D board, colours: %s" % exc)
+    from .compat import QtCore
+
+    name = doc.Name
+    many = any(len(electronics.read(obj).board.footprints) > 60 for obj in electronics.designs(doc))
+    if not many:
+        _print(name)
+    elif name not in _PRINTS:  # (the picture of a big board takes a second: after the last of some quick moves)
+        _PRINTS[name] = timer = QtCore.QTimer()
+        timer.setSingleShot(True)
+        timer.timeout.connect(lambda: _print(name))
+        timer.start(700)
+    else:
+        _PRINTS[name].start(700)
+
+
+_PRINTS = {}  # document name -> the timer that makes its boards' print
+
+
+def _print(name):
     from . import electronics_board3d_look, electronics_ui
 
-    if not electronics_ui.flat_in_front():
+    try:
+        _PRINTS.pop(name, None)
+        doc = App.listDocuments().get(name)
+        if doc is None or electronics_ui.flat_in_front():
+            return
         for obj in electronics.designs(doc):
             if electronics.read(obj).link.component:
                 electronics_board3d_look.refresh(obj)
+    except Exception as exc:
+        warn("3D board, the print on it: %s" % exc)
