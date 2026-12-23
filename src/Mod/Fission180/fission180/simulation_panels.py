@@ -1348,6 +1348,10 @@ def edit_item(item):
         from . import simulation_simplify_ui
 
         return simulation_simplify_ui.open_simplify(study)
+    if data["category"] == "preserve":
+        from . import shape_study_ui
+
+        return shape_study_ui.open_region(study, item)
     if info.get("family") and info["family"] != "thermal":
         from . import simulation_extras_ui
 

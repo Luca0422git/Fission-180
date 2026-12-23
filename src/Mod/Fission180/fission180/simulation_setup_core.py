@@ -611,6 +611,8 @@ MENUS = {
         "Delete",
     ],
     "sim_materials": ["Study Materials"],
+    "sim_shape_criteria": ["Shape Criteria", "Symmetry"],
+    "sim_shape_regions": ["Preserve Region"],
     "sim_loadcase": [
         "Activate Load Case",
         "Load Case Attributes",
@@ -667,6 +669,8 @@ def menu_for(node):
         what = "Load" if node.get("category") == "load" else "Constraint"
         if node.get("category") == "mesh":
             what = "Local Mesh Control"
+        if node.get("category") == "preserve":
+            what = "Preserve Region"
         entries = [("Edit %s" % what) if e == "Edit" else e for e in entries]
     return entries
 

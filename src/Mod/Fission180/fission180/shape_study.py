@@ -175,6 +175,21 @@ def precheck(study, case="active"):
     return out
 
 
+def browser_handlers(study):
+    """{menu entry: function} for the rows of browser_rows."""
+    from . import shape_study_ui as ui
+
+    return {
+        "Shape Criteria": lambda: ui.open_criteria(study),
+        "Symmetry": lambda: ui.open_symmetry(study),
+        "Preserve Region": lambda: ui.open_region(study),
+    }
+
+
+def has_result(study):
+    return bool(found(study))
+
+
 def browser_rows(study):
     from . import simulation_browser as browser
     from . import simulation_setup_core as setup_core
@@ -187,9 +202,9 @@ def browser_rows(study):
                         lambda mm: setup_core.format_quantity(mm, "length", 3, units.get("length")))
     node = setup_core.bcore._node
     return [
-        node("shape_criteria:" + name, words, "sim_shape_criteria", "shape_criteria", name, None, study=name,
+        node("shape_criteria:" + name, words, "sim_shape_criteria", "sim_shape_criteria", name, None, study=name,
              tip="What the shape is worked out for (double-click: Shape Criteria)"),
-        node("shape_preserve:" + name, "Preserve Regions", "folder", "sim_folder", None, None, children=rows, study=name,
+        node("shape_preserve:" + name, "Preserve Regions", "folder", "sim_shape_regions", name, None, children=rows, study=name,
              tip="Areas that stay as they are; what is held or loaded stays by itself"
              if criteria(study)["keep_loaded"] else "Areas that stay as they are"),
     ]
@@ -263,6 +278,14 @@ class ShapeJob(own.OwnJob):
         self.check = None
         self.original = None
         self.timings = {}
+
+    def poll(self):
+        state = super().poll()
+        if App.GuiUp:
+            from . import shape_study_view
+
+            shape_study_view.preview(self)
+        return state
 
     # -- the part
     def stage_model(self):

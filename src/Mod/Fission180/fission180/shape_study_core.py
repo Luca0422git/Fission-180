@@ -543,6 +543,11 @@ def at_points(grid, values, points):
 
 # -- what the simulation's shared code asks (simulation_own.py) -------------------------------------------
 FAMILIES = {CATEGORY: "Preserve Region is for a Shape Optimization study (New Simulation Study)."}
+COMMANDS = {
+    name: "For a Shape Optimization study (New Simulation Study)."
+    for name in ("Fission180_SimPreserveRegion", "Fission180_SimShapeSymmetry", "Fission180_SimShapeCriteria",
+                 "Fission180_SimShapeCreate", "Fission180_SimShapeCreateMesh")
+}
 _NOT_HERE = {
     "ThermalLoads": "A shape is worked out for forces, not for heat.",
     "BoltConnector": "Connectors join bodies, and a shape is worked out for one.",
@@ -616,3 +621,51 @@ def short_headline(done):
     if safety is None:
         return _STATES[shape["state"]], words + ", not checked"
     return _STATES[shape["state"]], "%s, safety factor %s%s" % (words, fmt(safety, 3), "" if shape["state"] == GOOD else ": too weak")
+
+
+# -- a weight as people read it --------------------------------------------------------------------------
+def weight_unit(kg, imperial=False):
+    if imperial:
+        return "lb" if kg >= 0.45359237 else "oz"
+    return "kg" if kg >= 1.0 else "g"
+
+
+def weight_text(kg, imperial=False, digits=3):
+    if kg is None:
+        return "-"
+    unit = weight_unit(kg, imperial)
+    return "%s %s" % (fmt(kg / {"kg": 1.0, "g": 1e-3, "lb": 0.45359237, "oz": 0.028349523125}[unit], digits), unit)
+
+
+# -- drawing -------------------------------------------------------------------------------------------
+def skin(density, solid_from=0.5):
+    """((n, 3) corner indices of the grid, (m, 4) quads) of the outside of the cells with material, seen from outside
+    counter-clockwise: the shape while it is worked out."""
+    import numpy as np
+
+    on = np.pad(np.asarray(density) >= solid_from, 1)
+    n = np.array(on.shape) - 1  # corners in each direction, the padding's inside ones
+    quads = []
+    for axis in range(3):
+        u, v = (axis + 1) % 3, (axis + 2) % 3
+        low = np.take(on, range(0, on.shape[axis] - 1), axis)
+        high = np.take(on, range(1, on.shape[axis]), axis)
+        for wall, flip in ((low & ~high, False), (~low & high, True)):
+            cells = np.argwhere(wall)
+            if not len(cells):
+                continue
+            cells[:, axis] += 1  # (the wall between a cell and the next)
+            corners = []
+            for du, dv in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                c = cells.copy()
+                c[:, u] += du
+                c[:, v] += dv
+                corners.append((c[:, 0] * (n[1] + 1) + c[:, 1]) * (n[2] + 1) + c[:, 2])
+            quads.append(np.stack(corners[::-1] if flip else corners, axis=1))
+    if not quads:
+        return np.zeros((0, 3), int), np.zeros((0, 4), int)
+    used, back = np.unique(np.concatenate(quads), return_inverse=True)
+    k = used % (n[2] + 1)
+    rest = used // (n[2] + 1)
+    corners = np.stack([rest // (n[1] + 1), rest % (n[1] + 1), k], axis=1) - 1
+    return corners, back.reshape(-1, 4)

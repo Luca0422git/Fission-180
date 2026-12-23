@@ -1974,6 +1974,19 @@ SIM_LOADS = group(
         item("Point Mass (Manual)", "Fission180_SimPointMassManual", "sim_point_mass_manual"),
     ],
 )
+SIM_SHAPE = group(
+    "sim_shape",
+    "SHAPE OPTIMIZATION",
+    ["Preserve Region", "Shape Criteria"],
+    [
+        item("Preserve Region", "Fission180_SimPreserveRegion", "sim_preserve"),
+        item("Symmetry", "Fission180_SimShapeSymmetry", "sim_shape_symmetry"),
+        item("Shape Criteria", "Fission180_SimShapeCriteria", "sim_shape_criteria"),
+        SEP,
+        item("Create Body", "Fission180_SimShapeCreate", "sim_shape_create"),
+        item("Create Mesh Body", "Fission180_SimShapeCreateMesh", "sim_shape_create"),
+    ],
+)
 SIM_CONTACTS = group(
     "sim_contacts",
     "CONTACTS",
@@ -2402,6 +2415,7 @@ TABS = [
             SIM_MATERIALS,
             SIM_CONSTRAINTS,
             SIM_LOADS,
+            SIM_SHAPE,
             SIM_CONTACTS,
             SIM_DISPLAY,
             SIM_MANAGE,
