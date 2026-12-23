@@ -474,7 +474,7 @@ def save_project(design, folder, name="", version=0, look=False, tell=None):
     if design.rules.custom:
         texts[name + ".kicad_dru"] = design.rules.custom
     tell(0.7, "The libraries")
-    _library_texts(design, kicad, version, texts, report)
+    _library_texts(design, kicad, version, texts, report, Folder(folder))
     _leave_unchanged(design, folder, texts)
     _missing_models(design, folder, report)
     for place, library in sorted((kicad.get("asides") or {}).items()):
@@ -525,11 +525,57 @@ def _project_text(text, schematic, name, blank=False):
 
 
 # ----------------------------------------------------------------------------------------- the project's libraries
-def _library_texts(design, kicad, version, texts, report):
+def _off_the_board(one, copper):
+    """A package of the board as it is in a library: without its place, its nets and its name on the parts list."""
+    from .. import board_ops
+
+    one = one.copy()
+    if one.side == "back":
+        board_ops.turn_over(one, copper)
+    for pad in one.pads:
+        pad.net = pad.pin_name = pad.pin_kind = ""
+    for field, value in (("Reference", "REF**"), ("Value", one.name)):
+        model.set_field(one, field, value)
+    return one
+
+
+def _used_footprints(design, footprints, known):
+    """Adds the packages on the board that are in no library: a design made from our parts holds only the placed ones."""
+    from .. import parts
+
+    for one in design.board.footprints:
+        if one.library and one.name and one.library not in known and one.name not in footprints.get(one.library, {}):
+            made = parts.footprint(one.id) if one.library == parts.LIBRARY else None
+            footprints.setdefault(one.library, {})[one.name] = made or _off_the_board(one, design.board.copper)
+
+
+def _table(text, there, tag, rows, report):
+    """A library table with the rows [(name, file)] added. `there`: the table that lies in the folder already. It is
+    the person's: it only gets what is missing in it."""
+    if there is not None:
+        try:
+            have = {row["name"] for row in read_table(there)}
+            ours = [node for node in sexpr.children(sexpr.parse(text), "lib") if sexpr.value(node, "name") not in have] if text else []
+        except ValueError:
+            pass  # (it cannot be read: KiCad cannot either)
+        else:
+            text = _longer_table(there, tag, [], ours) if ours else there
+    if not rows:
+        return text
+    places = {row["name"]: _local(row["uri"]) for row in read_table(text)} if text else {}
+    for name, file in rows:
+        if name in places and places[name] != file:
+            report.notes.append('The list of libraries has a library "%s" at another place: ours is in %s, choose in KiCad which one counts.' % (name, file))
+    return text if text and all(name in places for name, _file in rows) else _longer_table(text, tag, rows)
+
+
+def _library_texts(design, kicad, version, texts, report, files):
     """The project's own libraries, and a library for every name that only this design knows (Fission 180's parts)."""
+    from ..parts import LIBRARY
+
     local = {kind: dict((kicad.get("local") or {}).get(kind) or {}) for kind in _TABLES}
     tables = dict(kicad.get("tables") or {})
-    elsewhere = set(kicad.get("elsewhere") or ())
+    elsewhere = set(kicad.get("elsewhere") or ()) - {LIBRARY}  # (ours is nowhere on a computer with only KiCad)
     symbols, footprints = {}, {}
     for one in design.library.symbols:
         symbols.setdefault(one.library, {})[one.name] = one
@@ -538,6 +584,7 @@ def _library_texts(design, kicad, version, texts, report):
             symbols.setdefault(one.library, {}).setdefault(one.name, one)
     for one in design.library.footprints:
         footprints.setdefault(one.library, {})[one.name] = one
+    _used_footprints(design, footprints, elsewhere | set(local["footprints"]))
     new = {"symbols": [], "footprints": []}
     for name, found in sorted(symbols.items()):
         if not name or name in elsewhere and name not in local["symbols"]:
@@ -561,9 +608,7 @@ def _library_texts(design, kicad, version, texts, report):
             file = "%s/%s.kicad_mod" % (safe_name(known["file"]), safe_name(one.name.replace("/", "_")))
             texts[file] = mod.write(one)
     for kind, (file, tag) in _TABLES.items():
-        text = tables.get(kind)
-        if new[kind]:
-            text = _longer_table(text, tag, new[kind])
+        text = _table(tables.get(kind), files.get(file), tag, new[kind], report)
         if text:
             texts[file] = text
 
@@ -607,7 +652,7 @@ def _says(files, file, read, wanted):
         return False
 
 
-def _longer_table(text, tag, rows):
+def _longer_table(text, tag, rows, nodes=()):
     try:
         tree = sexpr.parse(text) if text else [tag, ["version", "7"]]
     except ValueError:
@@ -618,6 +663,7 @@ def _longer_table(text, tag, rows):
             uri = "${KIPRJMOD}/" + file
             more = [["type", q("KiCad")], ["uri", q(uri)], ["options", q("")], ["descr", q("Made with Fission 180")]]
             tree.append(["lib", ["name", q(name)]] + more)
+    tree += nodes
     lines = ["(%s" % tag] + ["  " + sexpr.one_line(node) if isinstance(node, list) else node for node in tree[1:]]
     return "\n".join(lines) + "\n)\n"
 
