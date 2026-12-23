@@ -508,6 +508,77 @@ def bolt_connector():
     return _extra_picture(_add("constraint", "bolt_connector", refs, {}, ["head", "nut"]))
 
 
+# -- SETUP: EVENT STUDIES ----------------------------------------------------------------------
+def _event(add, kind="quasi_static", window=None):
+    """The bracket with a rigid pin over its plate and what `add`(study, pin) makes; window(study):
+    opens the dialog shown beside it."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import simulation_core as sim_core
+    from fission180 import simulation_motion
+
+    sim_core.STUDY_TYPES = tuple((k, t, ok or k == kind) for k, t, ok in sim_core.STUDY_TYPES)
+    made = {}
+
+    def pin(study, body):
+        shape = Part.makeCylinder(6, 26, App.Vector(35, 23, 24), App.Vector(0, -1, 0))
+        made["pin"] = body_of_shape(shape, "Pin")
+        simulation_motion.set_rigid(study, [made["pin"]])
+        if add is not None:
+            add(study, made["pin"])
+
+    body, study = bracket(constraint=False, load=False, extra=pin, kind=kind)
+    enter()
+    try:
+        ws.look(CAMERA)
+        shot = tp.render(highlight={made["pin"]: faces(made["pin"], lambda f: True)})
+        if window is None:
+            return tp.finish(shot)
+        window(study)
+        panel = tp.wait_for_panel()
+        tp.settle()
+        return tp.with_dialog(shot, ws.trim_panel(tp.grab(panel)), width=150)
+    finally:
+        leave()
+
+
+def _on_pin(category, kind, opts):
+    def add(study, pin):
+        from fission180 import simulation as sim
+
+        sim.add_item(study, category, kind, [(pin, "")], opts)
+
+    return add
+
+
+@tp.picture("sim_rigid_bodies.png")
+def rigid_bodies():
+    from fission180 import simulation_motion_ui
+
+    return _event(None, window=simulation_motion_ui.open_rigid)
+
+
+@tp.picture("sim_prescribed_translation.png")
+def prescribed_translation():
+    return _event(_on_pin("constraint", "prescribed_translation", {"x": 0.0, "y": 0.0, "z": -10.0}))
+
+
+@tp.picture("sim_prescribed_rotation.png")
+def prescribed_rotation():
+    return _event(_on_pin("constraint", "prescribed_rotation", {"angle": 90.0, "axis": [0, 1, 0]}))
+
+
+@tp.picture("sim_linear_velocity.png")
+def linear_velocity():
+    return _event(_on_pin("load", "linear_velocity", {"vector": [-500.0, 0.0, -1000.0]}), "event")
+
+
+@tp.picture("sim_angular_velocity.png")
+def angular_velocity():
+    return _event(_on_pin("load", "angular_velocity", {"velocity": 50.0, "axis": [0, 1, 0]}), "event")
+
+
 # -- SETUP: CONTACTS ---------------------------------------------------------------------------
 def two_bodies(study, body):
     """A pad under the plate's end: a second body touching the bracket (bonded)."""

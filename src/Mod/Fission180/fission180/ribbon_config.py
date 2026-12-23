@@ -1951,6 +1951,10 @@ SIM_CONSTRAINTS = group(
         SEP,
         item("Bolt Connector", "Fission180_SimBoltConnector", "sim_bolt"),
         item("Rigid Body Connector", "Fission180_SimRigidConnector", "sim_rigid_connector"),
+        SEP,
+        item("Rigid Bodies", "Fission180_SimRigidBodies", "sim_rigid_bodies"),
+        item("Prescribed Translation", "Fission180_SimPrescribedTranslation", "sim_translation"),
+        item("Prescribed Rotation", "Fission180_SimPrescribedRotation", "sim_rotation"),
     ],
 )
 SIM_LOADS = group(
@@ -1973,6 +1977,9 @@ SIM_LOADS = group(
         SEP,
         item("Point Mass (Auto)", "Fission180_SimPointMassAuto", "sim_point_mass_auto"),
         item("Point Mass (Manual)", "Fission180_SimPointMassManual", "sim_point_mass_manual"),
+        SEP,
+        item("Initial Linear Velocity", "Fission180_SimLinearVelocity", "sim_linear_velocity"),
+        item("Initial Angular Velocity", "Fission180_SimAngularVelocity", "sim_angular_velocity"),
     ],
 )
 SIM_CONTACTS = group(

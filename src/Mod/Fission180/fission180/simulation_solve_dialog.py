@@ -612,8 +612,13 @@ def model_size(study):
 def loose_result(study):
     """A sentence when a solve "worked" but the model moved further than half its own size:
     it was not held enough (a part could still turn about a held edge or slide), CalculiX
-    found a mechanism instead of an error, and the numbers mean nothing. None otherwise."""
+    found a mechanism instead of an error, and the numbers mean nothing. None otherwise, and for
+    the studies that follow large movements."""
     try:
+        from . import simulation_nonlinear_core as nl
+
+        if nl.stepped(_sim().study_data(study).get("type")):
+            return None
         data = _sim().summary(study) or {}
         moved = (data.get("stats", {}).get("displacement", {}) or {}).get("max")
         size = model_size(study)

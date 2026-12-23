@@ -94,6 +94,48 @@ def pin_pushes(doc):
 
 
 @case
+def bent_onto(doc):
+    """A beam that a force bends 30 mm down comes to rest on a block 8 mm under it: the two carry the
+    force, and the beam does not pass through."""
+    beam = block(doc, "Beam", (100, 6, 2), (0, 0, 20))
+    under = block(doc, "Block", (6, 6, 12), (60, 0, 0))
+    study = study_of(doc, [beam, under], 6.0, friction=0.0, step_intervals=4)
+    steps.set_choice(study, beam, {"model": "elastic"})
+    root, foot = hold(study, [flat(beam, 0, 0.0)]), hold(study, [flat(under, 2, 0.0)])
+    base.push(
+        study, "force", [flat(beam, 0, 100.0)], magnitude=75.0, direction="vector", vector=[0, 0, -1]
+    )
+    last = solve(study)["moments"][-1]
+    up = [last["reactions"][item.Label][2] for item in (root, foot)]
+    check("Beam bent onto a block: both carry, N", 75.0, sum(up), 0.1)
+    if not up[1] > 10.0:
+        bad("the block carries %s N of the beam that lies on it" % up[1])
+    res = sim.results(study, "t4")
+    low = min(d.z for p, d in zip(res.points, res.displacements()) if abs(p.z - 20) < 1e-4 and 59 < p.x < 67)
+    if low < -8.5:
+        bad("the beam went %s mm down, into the block 8 mm under it" % -low)
+
+
+@case
+def moved_only(doc):
+    """A rigid body nothing holds but Prescribed Translations, with a force and its weight on it."""
+    part = block(doc, "Part", (10, 10, 10), (5, 5, 2))
+    study = study_of(doc, [part], 10.0, step_intervals=1, gravity={"on": True})
+    motion.set_rigid(study, [part])
+    weight = base.material(study, part)["density"] * 1e-12 * 1000.0 * 9806.65
+    sides = sim.add_item(
+        study, "constraint", "prescribed_translation", [(part, "")], {"x": 0.0, "y": 0.0, "z": None}
+    )
+    lift = sim.add_item(
+        study, "constraint", "prescribed_translation", [(part, "")], {"x": None, "y": None, "z": 1.0}
+    )
+    base.push(study, "force", [flat(part, 2, 12.0)], magnitude=100.0, direction="vector", vector=[0, 3, -4])
+    last = solve(study)["moments"][-1]["reactions"]
+    check("Rigid body with 100 N on it: sideways, N", -60.0, last[sides.Label][1], 0.1)
+    check("Rigid body with 100 N on it: what lifts it, N", 80.0 + weight, last[lift.Label][2], 0.1)
+
+
+@case
 def turned(doc):
     """A rigid bar turned by a quarter about an axis at its end, and one held in part that slides."""
     bar = block(doc, "Bar", (40, 6, 6), (0, -3, -3))
@@ -221,6 +263,12 @@ def used(doc):
     doc.redo()
     if motion.rigid_names(study) != [tool.Name]:
         bad("redo lost the rigid body")
+    motion.set_rigid(study, [plate, tool])
+    way = sim.add_item(study, "constraint", "prescribed_translation", [(tool, "")], {"z": -1.0})
+    if not any("both rigid" in t for _level, t in sim.precheck(study)):
+        bad("two rigid bodies pass through each other and nobody says so: %s" % sim.precheck(study))
+    doc.removeObject(way.Name)
+    motion.set_rigid(study, [tool])
     turn = sim.add_item(study, "constraint", "prescribed_rotation", [(plate, "")], {"angle": 5.0})
     if not said("turns rigid bodies only"):
         bad("a soft body can be turned: %s" % sim.precheck(study))

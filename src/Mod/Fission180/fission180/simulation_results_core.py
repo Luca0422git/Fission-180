@@ -359,6 +359,14 @@ def fmt_mm(value):
     return "0" if text in ("-0", "") else text
 
 
+def quiet(value, most):
+    """`value`, or 0 when it is only the rounding left over beside `most`, the largest one of the
+    whole run (a part that is back shows 0 mm, not 1.3e-13 mm)."""
+    if value is None or not most or abs(value) >= 1e-9 * abs(most):
+        return value
+    return 0.0
+
+
 def with_unit(value, unit, digits=4):
     text = fmt(value, digits)
     return "%s %s" % (text, unit) if unit and text != "-" else text
@@ -459,6 +467,7 @@ def legend(result, stats, unit=None, count=9, banded=False, targets=None, span=N
     custom = span is not None and result != "safety"
     if custom:
         lo, hi = span_ok(span, lo, hi)
+    most = max(abs(lo or 0.0), abs(hi or 0.0)) if custom else None
     if result == "safety":
         count = 11  # 0, 1.5, 3 ... 15: round numbers on the capped scale
     ticks = []
@@ -477,8 +486,8 @@ def legend(result, stats, unit=None, count=9, banded=False, targets=None, span=N
         "ticks": ticks,
         "min": convert(lo_v, unit),
         "max": convert(hi_v, unit),
-        "min_text": with_unit(convert(lo_v, unit), unit),
-        "max_text": with_unit(convert(hi_v, unit), unit),
+        "min_text": with_unit(convert(quiet(lo_v, most), unit), unit),
+        "max_text": with_unit(convert(quiet(hi_v, most), unit), unit),
         "lo": lo,
         "hi": hi,
         "reverse": reverse,

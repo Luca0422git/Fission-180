@@ -40,8 +40,9 @@ ROWS = (
     ),
     (
         nl.QUASI,
-        "quasi_static (a slow movement over a time in seconds, such as a snap fit pushed in)",
-        "quasi_static (a slow movement)",
+        "quasi_static (parts that move and meet, slowly: a snap fit pushed in, a pin pressed in, a clip; with "
+        "the force it takes)",
+        "quasi_static (snap or press fits)",
     ),
     (nl.EVENT, "event (a drop or an impact, over a very short time)", "event (drop, impact)"),
     (
@@ -81,6 +82,16 @@ def available(kind):
     return core.study_type_available(kind)
 
 
+def moving():
+    """The types whose bodies move and meet (simulation_motion_core.MOVING) that can be made."""
+    return tuple(kind for kind in (nl.QUASI, nl.EVENT) if available(kind))
+
+
+def when(kind, text):
+    """A piece of a tool's text that is true only once a type can be made."""
+    return text if available(kind) else ""
+
+
 def beyond_static():
     """What Static Stress cannot say, for its texts: with the study that can, once there is one."""
     text = (
@@ -89,5 +100,7 @@ def beyond_static():
         "stressed past its yield strength, its numbers are wrong"
     )
     if available(nl.NONLINEAR):
-        return text + ": make a nonlinear_static study then."
+        text += ": make a nonlinear_static study then"
+    if available(nl.QUASI):
+        text += ". Parts that snap or press together: quasi_static"
     return text + "."

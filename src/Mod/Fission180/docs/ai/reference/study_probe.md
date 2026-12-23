@@ -17,7 +17,7 @@ Read a solved study's results where you choose, as numbers (what Surface and Poi
 | `on` | array of objects |  |  | at least 1 item(s) | faces, edges, corners or bodies to read the results over |
 | `section` | object |  |  |  | a plane: {"axis": "x" \| "y" \| "z"} or {"normal": [x, y, z]}, with "offset" (mm along it from the origin) or "point" [x, y, z]; neither: through the middle |
 | `mode` | integer |  |  | >= 1 | modal / buckling: which mode (default: the first that matters) |
-| `time` | number |  |  | >= 0 | heat over time, or the filling of a mold: the moment (s after the start) nearest to this; nonlinear_static: how far through its steps, 0 to 1 (default: the one shown, at first the end) |
+| `time` | number |  |  | >= 0 | heat over time: the moment (s after the start) nearest to this; nonlinear_static: how far through its steps, 0 to 1 (default: the one shown, at first the end) |
 | `reaches` | number |  |  |  | heat over time: also when it reaches this temperature (°C) |
 | `at_hz` | array of numbers |  |  | at least 1 item(s), at most 50 item(s) | a modal study solved with shake: how far it swings at these frequencies (no new solve) |
 | `results` | array of strings |  |  | at least 1 item(s) | the results to read |

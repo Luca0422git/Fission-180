@@ -19,6 +19,8 @@ import FreeCADGui as Gui
 
 from . import bodies, commands, log, ui_icon, warn
 from . import simulation_core as core
+from . import simulation_motion_core as motion
+from . import simulation_motion_ui_core as motion_text
 from . import simulation_nonlinear_core as nl
 from . import simulation_setup_core as score
 from . import simulation_steps_core as steps_core
@@ -77,6 +79,17 @@ def _gravity_text(gravity, units):
         score.format_quantity(gravity["g"], "acceleration", 4, units["acceleration"]),
         ", ".join(core.fmt(c, 3) for c in gravity.get("direction") or []),
     )
+
+
+def _rigid_labels(study, kind):
+    """The names of an event study's rigid bodies."""
+    if not motion.moving(kind):
+        return []
+    from . import simulation_motion
+    from .simulation_dialogs import body_title
+
+    found = [study.Document.getObject(n) for n in simulation_motion.rigid_names(study)]
+    return [body_title(b) for b in found if b is not None]
 
 
 def _study_row(study, units=None):
@@ -166,7 +179,10 @@ def _study_row(study, units=None):
         "solved": solved,
         "out_of_date": solved and sim.out_of_date(study),
         "results_text": results_text,
-        "contacts_text": "Bodies closer than %s touch: %s (Contact Manager: a type per pair)"
+        "rigid": _rigid_labels(study, kind),
+        "contacts_text": motion_text.contacts_text(len(sim.study_bodies(study)), settings["friction"])
+        if motion.moving(kind)
+        else "Bodies closer than %s touch: %s (Contact Manager: a type per pair)"
         % (
             score.format_quantity(settings["contact_tolerance"], "length", 4, units["length"]),
             core.contact_title(settings.get("contacts", "bonded")),
@@ -686,6 +702,10 @@ def double_clicked(widget, node):
         _later(simulation_molding_ui.open_process, study)
     elif kind == "sim_contacts":
         _later(simulation_dialogs.open_contact_manager, study)
+    elif kind == "sim_rigid":
+        from . import simulation_motion_ui
+
+        _later(simulation_motion_ui.open_rigid, study)
     elif kind == "sim_mesh":
         _later(_settings_on, study, "Mesh")
     elif kind == "sim_results":

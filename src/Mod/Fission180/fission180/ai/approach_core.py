@@ -559,6 +559,10 @@ QUESTIONS = {
         None,
     ),
     "safety": ("What safety factor is enough?", "2"),
+    "movement": (
+        "Which part moves, in which direction and how far?",
+        "the smaller part, until it sits where the design has it",
+    ),
     "heat": (
         "What heats it (how many watts, or which face is how hot), and what cools it (still air, "
         "a fan, water, and how warm that is)?",
@@ -667,6 +671,8 @@ def _answered(qid, text, facts):
         return bool(re.search(warm, text)) and has(
             text, "air", "fan", "water", "convection", "ambient", "room"
         )
+    if qid == "movement":
+        return bool(re.search(r"(?<![a-z0-9])(?:mov|push|press|slid)\w* [^.]{0,40}\d ?(?:mm|cm|in)(?![a-z])", text))
     if qid == "fixed_where":
         return has(text, "fixed", "bolted", "clamped", "held at", "mounted", "attached")
     if qid == "machine":
@@ -1514,7 +1520,17 @@ def _falls(text):
 
 def _snaps(text):
     """A slow movement with parts that snap or press together."""
-    return has(text, "quasi.?static", "snap fits? (?:force|stress\\w*|break\\w*)", "(?:push|snap|press)\\w* in force")
+    if has(text, "quasi.?static", "(?:push|snap|press|insertion|assembly|pull|retention)\\w*(?: in| out| on| off)? forces?"):
+        return True
+    joint = has(
+        text, "snaps?.?(?:fits?|hooks?|ins?|into|on|onto|over|together|tabs?|joints?)", "clips? (?:in|on|over|together)", "(?:press|interference|shrink).?fit*",
+        "(?:push|press)(?:es|ed|ing)?(?: \\w+){0,4} (?:in|into|onto|through)", "latch*", "cantilever hooks?",
+    )  # fmt: skip
+    asked = has(
+        text, "forces?", "stress*", "strains?", "break*", "snaps? off", "crack*", "simulat*", "analys*", "analyz*",
+        "how hard", "how much force", "survive*", "yield*", "strong enough", "too (?:stiff|tight)", "hold*",
+    )  # fmt: skip
+    return joint and asked
 
 
 def _bends_far(text):
@@ -1576,8 +1592,9 @@ _STUDY_GOALS = {  # study type: (goal, what the study finds, questions)
     ),
     nl.QUASI: (
         "find out what a slow movement does to it (Quasi-Static Event Simulation)",
-        "every moment: how far it moves, its stress, the strain that stays",
-        ["material", "fixed_where", "load"],
+        "forces: the force it takes to push it in and pull it out, with its largest; every moment: its stress, "
+        "the strain that stays, where it touches",
+        ["material", "fixed_where", "movement"],
     ),
     nl.EVENT: (
         "find out what a fall or an impact does to it (Event Simulation)",
@@ -1605,6 +1622,13 @@ def _study_notes(kind):
                 "To see what stays bent, let the load off again (study_settings load_curve unload). Set how "
                 "the material behaves with set_study_material behaviour when its data is known."
             )
+        if kind == nl.QUASI:
+            notes.append(
+                "Put the parts where they start, just before they touch: they meet by themselves, no contact "
+                "has to be set. Move one part by a distance (prescribed_translation), not by a force: past the "
+                "tightest point a force would throw it. Every body needs a constraint; a stiff part made rigid "
+                "saves time. A mesh of one element in a thin hook is too coarse: local_mesh_control on it."
+            )
         return notes
     notes = []
     follow = study_kinds.available(nl.NONLINEAR)
@@ -1612,7 +1636,12 @@ def _study_notes(kind):
         notes.append(
             _SMALL_ONLY
             + (
-                "and for rubber or parts that open or slide a lot, make a nonlinear_static study instead."
+                "and for rubber or parts that open or slide a lot, make a nonlinear_static study instead%s."
+                % (
+                    " (a snap fit, a clip or a press fit: a quasi_static one)"
+                    if study_kinds.available(nl.QUASI)
+                    else ""
+                )
                 if follow
                 else "its numbers are only a warning, and Fission 180 cannot follow the part further yet."
             )
@@ -1673,7 +1702,18 @@ def _route_strength(text, facts, target):
             )
         ],
     }.get(kind, [held, pushed])
-    if nl.stepped(kind):
+    if kind == nl.QUASI:
+        set_up = [
+            _step("add_constraint", "fixed where the still part is held", {"kind": "fixed"}),
+            _step(
+                "add_constraint",
+                "on the moving part: how far it goes in x, y and z (mm; 0 where it is guided). curve [[0, 0], "
+                "[1, 1], [2, 0]] pushes it in and pulls it out again",
+                {"kind": "prescribed_translation"},
+            ),
+            _step("study_settings", "friction between the parts", {"friction": 0.2}),
+        ]
+    elif nl.stepped(kind):
         set_up = set_up + [
             _step(
                 "study_settings",

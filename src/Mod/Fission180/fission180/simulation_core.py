@@ -28,7 +28,7 @@ STUDY_TYPES = (
     ("thermal", "Thermal", True),
     ("thermal_stress", "Thermal Stress", True),
     ("buckling", "Structural Buckling", True),
-    ("nonlinear_static", "Nonlinear Static Stress", False),
+    ("nonlinear_static", "Nonlinear Static Stress", True),
     ("event", "Event Simulation", False),
     ("quasi_static", "Quasi-Static Event Simulation", False),
     ("shape_optimization", "Shape Optimization", False),
@@ -850,7 +850,7 @@ def check(category, kind, opts, picks, roles=None):
                 problems.append(LIMIT_NEEDS_DIRECTION)
             if opts.get("per_entity") or len(picks) > 1 or any(e != "faces" for e, _s in picks):
                 problems.append("Limit Target works on one face: make a force for each place.")
-        if "point" in opts and (kind != "force" or limit):
+        if "point" in opts and kind != "angular_velocity" and (kind != "force" or limit):
             point = opts.get("point")
             if not (
                 isinstance(point, (list, tuple))

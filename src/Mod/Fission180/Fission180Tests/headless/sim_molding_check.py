@@ -545,6 +545,8 @@ def by_ai(_doc):
     )
     refuse("Only molten plastic", "study_settings", gravity=True)
     refuse("needs point", "add_load", kind="injection_location")
+    refuse("molding has no speed", "study_settings", molding={"speed": 3})
+    refuse("max_pressure is at least", "study_settings", molding={"max_pressure": 0})
     refuse("does not apply", "add_load", kind="injection_location", point=[1, 1, 2], magnitude=3)
     m.call("add_load", kind="injection_location", point=[10, 20, 9])
     m.call(

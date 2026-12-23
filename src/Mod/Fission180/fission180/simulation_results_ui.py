@@ -1054,6 +1054,8 @@ class Session:
             stats = self.data.stats(self.result)
             lo, hi, reverse = self.scale()
             unit = self.unit()
+            whole = self.data.whole_range(self.result)  # (None when there is one moment only)
+            most = max(abs(v) for v in whole) if whole else None
             if self.minmax:
                 extremes = self._extremes(np, values, stats)
                 for kind in ("max", "min"):
@@ -1069,7 +1071,10 @@ class Session:
                             "text": "%s: %s"
                             % (
                                 "Max" if kind == "max" else "Min",
-                                core.with_unit(core.convert(value, unit), unit),
+                                core.with_unit(
+                                    core.convert(core.quiet(value, most), unit),
+                                    unit,
+                                ),
                             ),
                             "colour": core.map_colour(core.position(value, lo, hi, reverse)),
                         }

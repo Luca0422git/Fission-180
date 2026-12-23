@@ -16,6 +16,7 @@ import FreeCADGui as Gui
 from . import bodies, body_gap, contact_progress, log, theme, ui_icon, warn
 from . import transactions
 from . import simulation_core as core
+from . import simulation_motion_core as motion
 from . import simulation_nonlinear_core as nl
 from . import simulation_print, simulation_print_ui
 from . import simulation_print_core as print_core
@@ -176,8 +177,9 @@ def ok_when(problem):
         button.setEnabled(not problem)
 
 
-def _note(text, style=NOTE_STYLE):
-    label = QtWidgets.QLabel(text)
+def _note(text, style=NOTE_STYLE, tall=False):
+    """A wrapped text; tall: it keeps the height it needs when the rows above it come and go."""
+    label = simulation_print_ui.TallLabel(text) if tall else QtWidgets.QLabel(text)
     label.setWordWrap(True)
     label.setStyleSheet(style)
     return label
@@ -750,6 +752,10 @@ class SettingsForm(QtWidgets.QTabWidget):
             "can be glued across their gap"
         )
         form.addRow("Offset Bonded Search Distance", self.search)
+        if motion.moving(self.kind):
+            from . import simulation_motion_ui
+
+            simulation_motion_ui.grey_contacts(self)
         self.addTab(page, "Contacts")
         self._fit_narrow()
 
@@ -758,7 +764,11 @@ class SettingsForm(QtWidgets.QTabWidget):
         self.modes = self.low = self.high = self.preload = self.free = self.shake = None
         self.steps = None
         kind = self.kind
-        if nl.stepped(kind):
+        if motion.moving(kind):
+            from . import simulation_motion_ui
+
+            self.steps = simulation_motion_ui.MotionRows(form, kind, self.base, self.judged.emit)
+        elif nl.stepped(kind):
             from . import simulation_steps_settings
 
             self.steps = simulation_steps_settings.StepRows(form, self.base, self.judged.emit)
@@ -1229,7 +1239,7 @@ class MaterialsPanel(_SimPanel):
         if nl.stepped(self.kind):
             from . import simulation_steps_settings
 
-            simulation_steps_settings.no_prints(self.prints)
+            simulation_steps_settings.no_prints(self.prints, self.layout)
             self.behaviour = simulation_steps_settings.BehaviourRows(
                 self.layout,
                 study,
@@ -1243,12 +1253,12 @@ class MaterialsPanel(_SimPanel):
         self.props.setWordWrap(True)
         self.props.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
         self.layout.addRow(self.props)
-        self.layout.addRow(
-            _note(
-                "A study material is for this study only: the body's own material in the "
-                "design does not change. " + score.limits(self.kind)
-            )
+        note = _note(
+            "A study material is for this study only: the body's own material in the "
+            "design does not change. " + score.limits(self.kind),
+            tall=nl.stepped(self.kind),
         )
+        self.layout.addRow(note)
         self.finish_layout()
         if self.bodies:
             self.table.selectRow(0)
@@ -1555,6 +1565,10 @@ def _contact_combo(name, current, with_automatic=False):
 def open_contacts(study):
     from . import commands
 
+    if motion.moving(_sim().study_data(study)["type"]):
+        from . import simulation_motion_ui
+
+        return simulation_motion_ui.open_contacts(study)
     if not commands.finish_open_dialog() or _busy(study):
         return None
     return _show_panel(ContactsPanel(study.Document, study))
@@ -1778,8 +1792,13 @@ def _refresh(study):
 def open_contact_manager(study):
     """Fusion's Contact Manager (research 3.6): the pairs by bodies, a type per pair."""
     try:
+        kind = ContactManager
+        if motion.moving(_sim().study_data(study)["type"]):
+            from . import simulation_motion_ui
+
+            kind = simulation_motion_ui.PairManager
         with contact_progress.window():
-            dialog = ContactManager(study)
+            dialog = kind(study)
     except body_gap.Stopped:
         return None
     dialog.show()

@@ -36,7 +36,7 @@ BOXES = {
         ("nut", "Nut", "Click the hole's edge on the other side"),
     ],
 }
-ONE = {"anchor", "head", "nut"}  # (a new click replaces the pick)
+ONE = {"anchor", "head", "nut", "axis"}  # (a new click replaces the pick)
 NOTES = {
     "linear_global": "Every body feels it by its mass, like gravity: the arrow is the way the "
     "material is pushed (in a car that brakes, forwards).",
@@ -61,6 +61,7 @@ class ExtraPanel(pickpanel.PickPanel):
 
     simulation_dialog = True
     last = None
+    BOXES, NOTES = BOXES, NOTES
 
     def __init__(self, doc, study, category, kind, item=None, initial=()):
         info = core.kind_info(category, kind)
@@ -73,12 +74,12 @@ class ExtraPanel(pickpanel.PickPanel):
         self.editing = item is not None
         self.made = None
         self.gone = 0
-        self.boxes = BOXES[kind]
+        self.boxes = self.BOXES[kind]
         self.picks = {role: [] for role, _t, _e in self.boxes}
         self.opts = core.options(category, kind)
         if item is not None:
             self.opts = core.options(category, kind, sim.item_data(item)["options"])
-            for role, (obj, names, _moved) in zip(extras.roles_of(item), sim.resolve_picks(item)):
+            for role, (obj, names, _moved) in zip(self._roles_of(item), sim.resolve_picks(item)):
                 self.gone += not names
                 self.picks.setdefault(role, []).extend((obj, n) for n in names)
         self.study_names = {b.Name for b in sim.chosen_bodies(study)}
@@ -102,6 +103,10 @@ class ExtraPanel(pickpanel.PickPanel):
         self._sync()
         self._update_text()
         self.schedule()
+
+    def _roles_of(self, item):
+        """The box each pick of the item belongs to."""
+        return extras.roles_of(item)
 
     # -- the rows ------------------------------------------------------------------------------
     def _box(self, role):
@@ -268,7 +273,7 @@ class ExtraPanel(pickpanel.PickPanel):
             if label is not None:
                 label.setText("Thread" if threaded else "Nut")
         key = fields["subtype"].currentData() if "subtype" in fields else self.kind
-        self.note.setText(NOTES.get(key, ""))
+        self.note.setText(self.NOTES.get(key, ""))
 
     def _changed(self, *_a):
         try:
@@ -367,7 +372,7 @@ class ExtraPanel(pickpanel.PickPanel):
         found = self._pick_of(role, obj, short)
         if found is None:
             return False
-        if role == "body" and found in self.picks[role]:
+        if not found[1] and found in self.picks[role]:  # (a body clicked again)
             self.picks[role].remove(found)
         elif role in ONE or core.kind_info(self.category, self.kind).get("family") == "global":
             self.picks[role] = [found]
@@ -391,7 +396,7 @@ class ExtraPanel(pickpanel.PickPanel):
         for obj, short, _point in dropped:
             for role, rows in self.picks.items():
                 found = self._pick_of(role, obj, short) if short or role == "body" else None
-                if role == "body" and short:
+                if short and found and not found[1]:
                     continue  # (a face's selection put back by the sync)
                 if found in rows:
                     rows.remove(found)
@@ -438,14 +443,14 @@ class ExtraPanel(pickpanel.PickPanel):
         words = {"faces": "face", "edges": "edge", "vertices": "corner"}
         for role, field in self.selects.items():
             counts = {}
-            if role == "body":
-                field.set_text(", ".join(b.Label for b, _s in self.picks[role]) or None)
-                continue
-            for _body, sub in self.picks[role]:
+            whole = [b.Label for b, sub in self.picks[role] if not sub]
+            for sub in (sub for _b, sub in self.picks[role] if sub):
                 word = words.get(panels.element_kind(sub), "face")
                 counts[word] = counts.get(word, 0) + 1
             field.set_text(
-                ", ".join("%d %s%s" % (n, w, "" if n == 1 else "s") for w, n in counts.items())
+                ", ".join(
+                    whole + ["%d %s%s" % (n, w, "" if n == 1 else "s") for w, n in counts.items()]
+                )
                 or None
             )
         self._fill()
@@ -523,20 +528,22 @@ class ExtraPanel(pickpanel.PickPanel):
                 found = [str(exc)]
         return found
 
+    def _waiting(self):
+        """The boxes (as in BOXES) that still need a click."""
+        return [b for b in self.boxes if not self.picks[b[0]]] if self._takes_picks() else []
+
     def _preview(self):
         self._fill()
         opts, problem = self.read_options()
         refs, roles = self.refs_and_roles()
         panels._glyphs().preview(self.doc, self.category, self.kind, opts, refs, roles)
-        waiting = self._takes_picks() and any(
-            not self.picks[r] for r, _t, _e in self.boxes
-        )
+        waiting = self._waiting()
         if problem:
             self.say(problem, True)
         elif self.gone:
             self.say("What it was on is gone (the design changed): pick it again.", True)
         elif waiting:
-            _r, title, empty = next(b for b in self.boxes if not self.picks[b[0]])
+            _r, title, empty = waiting[0]
             self.say("%s: %s." % (title, empty[0].lower() + empty[1:]))
         else:
             found = self.problems(opts)
@@ -597,6 +604,7 @@ class ExtraPanel(pickpanel.PickPanel):
                 self.made = sim.add_item(
                     self.study, self.category, self.kind, refs, opts, roles=roles
                 )
+            self._keep()
         except core.SimulationError as exc:
             self.say(str(exc), True)
             return False
@@ -609,6 +617,9 @@ class ExtraPanel(pickpanel.PickPanel):
         log("%s %s" % ("edited" if self.editing else "added", label))
         panels._ui().refresh()
         return True
+
+    def _keep(self):
+        """More to keep with the item just made or changed (in the same undo step)."""
 
     def reject(self):
         done = super().reject()
