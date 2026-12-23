@@ -55,9 +55,10 @@ class Need:
     (needed with two boxes of the same kind). least / most: how many picks make it full. chain: for
     curves: a click takes all curves joined to the one clicked (True), that one alone (False), or as
     the option of this name says (a string: Fusion's Chain Selection). prompt: the words in the box
-    while it is empty."""
+    while it is empty. shown(values): whether the box is there for these values (None: always)."""
 
-    def __init__(self, kinds, label=None, name=None, least=1, most=None, prompt=None, chain=True):
+    def __init__(self, kinds, label=None, name=None, least=1, most=None, prompt=None, chain=True,
+                 shown=None):  # fmt: skip
         kinds = (kinds,) if isinstance(kinds, str) else tuple(kinds)
         self.kinds = tuple(ALIASES.get(k, k) for k in kinds)
         wrong = [k for k in self.kinds if k not in KINDS]
@@ -67,6 +68,10 @@ class Need:
         self.label = label or self.name.capitalize()
         self.least, self.most, self.chain = int(least), most, chain
         self.prompt = prompt or "Select " + " or ".join(self.kinds)
+        self.shown = shown
+
+    def is_shown(self, values):
+        return self.shown is None or bool(self.shown(values))
 
     def full(self, picks):
         return sum(len(picks.get(k, ())) for k in self.kinds) >= self.least

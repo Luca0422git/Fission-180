@@ -225,6 +225,11 @@ def nothing(picks=None):
     return out
 
 
+def need_filled(box):
+    """Something is picked in this selection box."""
+    return any(len(some) for some in box.values())
+
+
 def merged(old, found, add):
     """Picks after a click or a box: "set", "add" or "toggle" (what is there goes, the rest comes)."""
     if add == "set":
@@ -432,7 +437,8 @@ class ToolPanel(taskui.Panel):
             field = hole_common.SelectionField(self, need.name, need.prompt)
             field.button.setObjectName("Fission180Form_" + need.name.replace(" ", "_"))
             self.fields[need.name] = field
-            self.layout.addRow(QtWidgets.QLabel(need.label), field.widget)
+            field.label = QtWidgets.QLabel(need.label)
+            self.layout.addRow(field.label, field.widget)
         self.values = self.tool.defaults()
         self._begin()
         for option in self.tool.options:
@@ -490,6 +496,18 @@ class ToolPanel(taskui.Panel):
             widget.setVisible(on)
             if label is not None:
                 label.setVisible(on)
+        for need in self.tool.needs:
+            if need.shown is None:
+                continue
+            field, on = self.fields[need.name], need.is_shown(self.values)
+            if on == field.widget.isVisibleTo(self.form):
+                continue
+            field.widget.setVisible(on)
+            field.label.setVisible(on)
+            if on and not need_filled(self.boxes[need.name]) and self.tool.waiting(self.boxes) is None:
+                self.activate(need.name)  # (what was just asked for is what the next click picks)
+            elif not on and self.active == need.name:
+                self.activate(self.tool.needs[0].name)
 
     def changed(self, name):
         """The person changed a value."""
@@ -718,6 +736,7 @@ class ToolPanel(taskui.Panel):
         if self.result is None:
             need = self.tool.waiting(self.boxes)
             if need is not None:
+                self.activate(need.name)  # (the next click fills the box the words are about)
                 self._say("⚠ %s first." % need.prompt)
             return False
         cage, after = self.result
