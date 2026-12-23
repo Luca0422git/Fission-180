@@ -253,17 +253,17 @@ class TheOptimizer(unittest.TestCase):
         for axis in (1, 2):
             self.assertEqual(float(abs(result.density - np.flip(result.density, axis)).max()), 0.0)
         self.assertEqual(said, sorted(said))
-        # far better than the same material spread evenly over the whole height, as a plate standing on edge
+        # far better than nearly the same material as a plain bar that is just as symmetric
         plate = np.zeros(problem.grid.shape)
-        plate[:, 4:7] = 1
+        plate[:, 3:7, 2:12] = 1
         plate[problem.keep] = 1
         even = opt.Loads(problem, fem.Brick(0.3)).solve(plate, opt.Tuning())[0]
-        self.assertLess(result.compliance, even)
+        self.assertLess(result.compliance, 0.8 * even)
 
     def test_a_kept_area_without_a_load_is_joined(self):
         problem = cantilever()
         keep = problem.keep.copy()
-        keep[10:13, :2, -2:] = True
+        keep[-3:, :2, -2:] = True  # (the far upper corner, where no force passes)
         problem = Problem(
             problem.grid, np.ones(keep.shape, bool), keep, 70000.0, yield_=250.0, cases=problem.cases
         )
@@ -271,6 +271,30 @@ class TheOptimizer(unittest.TestCase):
         result = opt.optimize(problem, options)
         self.check(problem, options, result)
         self.assertTrue(any("rib" in n for n in result.notes))
+
+    def test_the_thinnest_rib(self):
+        """Ribs as thick as asked for, or it is said."""
+        problem = cantilever((36, 14, 18))
+        for part, cubes in ((0.35, 3), (0.2, 2)):
+            with self.subTest(part=part):
+                result = opt.optimize(problem, Options(part=part, thinnest=cubes * problem.grid.step))
+                free = np.where(problem.keep, 0, result.density)
+                self.assertLess(opt.thinner(free, 2), 0.06)
+                self.assertAlmostEqual(opt.thinner(free, cubes), result.thin, places=6)
+                self.assertLess(result.thin, 0.15)
+                self.assertGreater(result.efficiency, 0.4)
+                self.assertEqual(any("thinner than" in n for n in result.notes), result.thin > 0.05)
+
+    def test_too_little_for_ribs_that_thick(self):
+        problem = cantilever()
+        try:
+            result = opt.optimize(problem, Options(part=0.06, thinnest=5 * problem.grid.step))
+        except VoxelError as error:
+            self.assertIn("Ribs 10 mm thick", str(error))
+            self.assertIn("stay", str(error))
+        else:
+            self.assertFalse(result.met)
+            self.assertTrue(result.notes)
 
     def test_ways_of_making_are_obeyed(self):
         for make in (Print((0, 0, 1)), Mill([(0, 0, -1), (0, 0, 1)]), Cut((0, 1, 0))):
@@ -367,6 +391,17 @@ class TheChecker(unittest.TestCase):
 
 @unittest.skipIf(np is None, "NumPy is not here")
 class Shape(unittest.TestCase):
+    @unittest.skipIf(scipy is None, "SciPy is not here")
+    def test_how_thin(self):
+        for across in (1, 2, 3, 4, 6):
+            plate = np.zeros((14, 14, 14))
+            plate[:, 2:12, 3 : 3 + across] = 1
+            for asked in (2, 3, 4, 5):
+                with self.subTest(across=across, asked=asked):
+                    # (the ball leaves the very corners of the plate out)
+                    self.assertAlmostEqual(opt.thinner(plate, asked), float(across < asked), delta=0.12)
+        self.assertEqual(opt.thinner(np.zeros((4, 4, 4)), 3), 0.0)
+
     def test_corners(self):
         self.assertEqual(fem.CORNERS.tolist(), [list(c) for c in itertools.product((0, 1), repeat=3)])
 
