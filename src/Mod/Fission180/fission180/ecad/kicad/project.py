@@ -24,6 +24,10 @@ from . import pieces, sch, sexpr, sym
 from .pieces import KiCadFileError, q
 
 MOST_BYTES = 200_000_000  # of one file
+OLD_SCHEMATIC = (
+    "%s is a schematic of KiCad 5 or older, which is not read here. Open the project once in KiCad 6 or newer and save it: "
+    "then it can be opened here as a whole."
+)
 MOST_LIBRARY = 12_000_000  # of the project's own footprints together: more stays in its files
 _TABLES = {"symbols": ("sym-lib-table", "sym_lib_table"), "footprints": ("fp-lib-table", "fp_lib_table")}
 _HERE = re.compile(r"^\$[{(]KIPRJMOD[)}][/\\]")
@@ -129,9 +133,8 @@ def open_project(path):
     kicad = design.extra["kicad"] = {}
     _open_rules(design, files, name, report)
     root = name + ".kicad_sch"
-    if files.path(root) is None and files.path(name + ".sch") is not None:
-        _open_legacy(design, files, name, report)
-    elif files.path(root) is not None:
+    blank = kicad["blank"] = []  # what there was no file of: while it is still empty, saving makes none either
+    if files.path(root) is not None:
         design.schematic = sch.read(_Sheets(files), root, project=name, notes=report.notes)
         _other_tops(design, files, name, kicad, report)
         more = design.rules.project.get("schematic")
@@ -140,11 +143,19 @@ def open_project(path):
             design.schematic.top.bus_aliases.setdefault(str(alias), [str(one) for one in members or ()])
     else:
         design.schematic = model.Schematic(root=root, sheets={root: model.Sheet()}, project=name)
-        report.notes.append("There is no schematic %s: the design starts with an empty one." % root)
+        blank.append("schematic")
+        if files.path(name + ".sch") is not None:
+            legacy = OLD_SCHEMATIC % (name + ".sch")
+            if files.path(name + ".kicad_pcb") is None:
+                raise KiCadFileError(legacy)
+            report.notes.append(legacy + " Only the board is open now.")
+        else:
+            report.notes.append("There is no schematic %s: the design starts with an empty one." % root)
     text = files.get(name + ".kicad_pcb")
     if text is None:
         report.notes.append("There is no board %s.kicad_pcb: the design starts with an empty one." % name)
-        design.board = model.Board(layers=model.default_layers(2), stack=model.default_stack(2))
+        design.board = _blank_board()
+        blank.append("board")
     else:
         from . import pcb
 
@@ -160,6 +171,22 @@ def open_project(path):
     _say_newer(design, report)
     report.files = sorted(set(files.names))
     return design, report
+
+
+def _blank_board():
+    return model.Board(layers=model.default_layers(2), stack=model.default_stack(2))
+
+
+def _still_blank(design, kicad):
+    """Of what the project had no file of ("schematic", "board"), that which nobody has drawn anything in since."""
+    blank = kicad.get("blank") or ()
+    found = set()
+    sheets = list(design.schematic.sheets.values())
+    if "schematic" in blank and len(sheets) == 1 and sheets[0] == model.Sheet(uid=sheets[0].uid):
+        found.add("schematic")
+    if "board" in blank and design.board == _blank_board():
+        found.add("board")
+    return found
 
 
 def _named(read, text, name):
@@ -357,13 +384,6 @@ def open_library(path):
     return library, report
 
 
-# -------------------------------------------------------------------------------------------------------- KiCad 5
-def _open_legacy(design, files, name, report):
-    raise KiCadFileError(
-        "%s.sch is a schematic of KiCad 5 or older. Open it once in KiCad 6 or newer and save it: then it can be opened here." % name
-    )
-
-
 # -------------------------------------------------------------------------------------------------------- saving
 def safe_name(name, ending=""):
     """A file name that is allowed on every system and stays in the folder: no "..", no drive, no reserved name."""
@@ -409,15 +429,17 @@ def save_project(design, folder, name="", version=0, look=False):
     name = report.name = safe_name(posixpath.basename(sch.clean(name or design.schematic.project or design.name)))
     kicad = design.extra.get("kicad") or {}
     schematic = _renamed_sheets(design.schematic, name, report)
-    texts = sch.write(schematic, version, report.notes)
+    blank = _still_blank(design, kicad)
+    texts = {} if "schematic" in blank else sch.write(schematic, version, report.notes)
     for file, text in (kicad.get("files") or {}).items():
         texts.setdefault(safe_name(file, ".kicad_sch"), text)
     _missing_sheets(schematic, folder, texts, report)
     from . import pcb, pro
 
-    texts[name + ".kicad_pcb"], notes = pcb.save(design.board, design.rules)
-    report.notes += notes
-    texts[name + ".kicad_pro"] = _project_text(pro.write(design.rules, name), schematic, name)
+    if "board" not in blank:
+        texts[name + ".kicad_pcb"], notes = pcb.save(design.board, design.rules)
+        report.notes += notes
+    texts[name + ".kicad_pro"] = _project_text(pro.write(design.rules, name), schematic, name, "schematic" in blank)
     if design.rules.custom:
         texts[name + ".kicad_dru"] = design.rules.custom
     _library_texts(design, kicad, version, texts, report)
@@ -449,12 +471,14 @@ def _missing_models(design, folder, report):
         report.notes.append("3D models that belong in this folder too, to be copied from the old one: %s." % shown)
 
 
-def _project_text(text, schematic, name):
-    """The .kicad_pro file with this project's name and sheets in it."""
+def _project_text(text, schematic, name, blank=False):
+    """The .kicad_pro file with this project's name and sheets in it. `blank`: there is no schematic."""
+    if blank:
+        return text
     data = json.loads(text)
     old = data.get("sheets")
     first = old[0] if isinstance(old, list) and old and isinstance(old[0], list) and len(old[0]) == 2 else ["", "Root"]
-    sheets = [[schematic.top.uid, first[1] if first[0] == schematic.top.uid and first[1] != schematic.project else "Root"]]
+    sheets = [[schematic.top.uid, first[1] if first[0] == schematic.top.uid else "Root"]]
     for path, _file, names in sch.paths(schematic)[1:]:
         sheets.append([path.rsplit("/", 1)[1], names.strip("/").rsplit("/", 1)[-1]])
     data["sheets"] = sheets

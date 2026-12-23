@@ -68,7 +68,7 @@ def test_save_and_open_again(folder, tmp_path):
     before = design.copy()
     report = project.save_project(design, tmp_path / "new", "Amp")
     assert design == before  # (saving changes nothing in the design)
-    assert {"Amp.kicad_sch", "Amp.kicad_pcb", "Amp.kicad_pro", "Amp.kicad_dru", "sub/Child.kicad_sch", "lib/own.kicad_sym",
+    assert {"Amp.kicad_sch", "Amp.kicad_pro", "Amp.kicad_dru", "sub/Child.kicad_sch", "lib/own.kicad_sym",
             "sym-lib-table"} <= set(report.files)  # fmt: skip
     assert "gone" in report.text()
     again, _report = project.open_project(tmp_path / "new")
@@ -183,6 +183,22 @@ def test_one_damaged_footprint_leaves_the_others(folder, tmp_path):
     design, report = project.open_project(folder)
     assert [one.id for one in design.library.footprints] == ["Own:good"] and "bad.kicad_mod" in report.text()
     assert "own.pretty/bad.kicad_mod" in project.save_project(design, tmp_path / "new").text()
+
+
+def test_a_project_of_kicad_5_opens_its_board(tmp_path):
+    (tmp_path / "Old.sch").write_text("EESchema Schematic File Version 4")
+    (tmp_path / "Old.pro").write_text("version=1")
+    with pytest.raises(pieces.KiCadFileError, match="KiCad 6 or newer"):
+        project.open_project(tmp_path)
+    (tmp_path / "Old.kicad_pcb").write_text("(kicad_pcb (version 20171130) (host pcbnew 5.1.5) (layers (0 F.Cu signal) (31 B.Cu signal)))")
+    design, report = project.open_project(tmp_path)
+    assert "Old.sch is a schematic of KiCad 5" in report.text()
+    # no empty schematic beside the old one: KiCad would take the parts off the board
+    assert "Old.kicad_sch" not in project.save_project(design, tmp_path / "new").files
+    again, _report = project.open_project(tmp_path / "new")
+    assert project.save_project(again, tmp_path / "new").files == []
+    design.schematic.top.labels.append(model.Label(text="A"))
+    assert "Old.kicad_sch" in project.save_project(design, tmp_path / "new").files
 
 
 def test_what_a_save_would_replace(folder, tmp_path):
