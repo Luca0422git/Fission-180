@@ -335,7 +335,7 @@ def field(one, how):
 
 # ----------------------------------------------------------------------------------------------------- drawings
 SHAPES = ("polyline", "rectangle", "circle", "arc", "bezier", "text", "text_box", "image", "rule_area", "table")
-_KINDS = {"rectangle": "rect", "bezier": "curve", "text_box": "textbox", "table": "other"}
+_KINDS = {"rectangle": "rect", "bezier": "curve", "text_box": "textbox", "table_cell": "textbox", "table": "other"}
 
 
 def read_graphic(node, unit=0, body=0, symbol=False):
@@ -346,7 +346,7 @@ def read_graphic(node, unit=0, body=0, symbol=False):
         one.uid = str(sexpr.value(node, "uuid", ""))
         keep(one.extra, node)
         return one
-    if tag in ("text", "text_box"):
+    if tag in ("text", "text_box", "table_cell"):
         one.style = model.TextStyle()
     if tag == "rule_area":
         return _read_area(node, one)
@@ -356,7 +356,7 @@ def read_graphic(node, unit=0, body=0, symbol=False):
         if not name:
             if part == "private" and not isinstance(part, Quoted):
                 one.extra.append(PRIVATE)
-            elif tag in ("text", "text_box"):
+            elif tag in ("text", "text_box", "table_cell"):
                 one.text = str(part)
             else:
                 keep(one.extra, part)
@@ -385,6 +385,8 @@ def read_graphic(node, unit=0, body=0, symbol=False):
             one.uid = word(part)
         elif name == "exclude_from_sim" and not on(part):
             pass
+        elif name == "margins" and tag in ("text_box", "table_cell") and len(part) == 5:
+            one.margins = [sexpr.nm(value) for value in part[1:]]
         elif name == "scale" and tag == "image":
             one.scale = sexpr.num(part[1])
         elif name == "data" and tag == "image":
@@ -405,10 +407,24 @@ def _set_points(one, tag, where):
         one.points = [where["start"], where["mid"] if "mid" in where else _old_middle(where), where["end"]]
     elif tag in ("text", "image"):
         one.points = [where["at"]]
-    elif tag == "text_box":
+    elif tag in ("text_box", "table_cell"):
         x, y = where["at"] if "at" in where else where["start"]
         end = (x + where["size"][0], y + where["size"][1]) if "size" in where else where["end"]
         one.points = [(x, y), end]
+
+
+def table_cells(one):
+    """The cells of a table (a Graphic of the kind "other") as text boxes, to be drawn; [] when it is none."""
+    found = []
+    for node in kept_one(one.extra, "table"):
+        for cell in sexpr.children(sexpr.child(node, "cells") or [""], "table_cell"):
+            span = sexpr.child(cell, "span")
+            if span is None or [str(value) for value in span[1:]] != ["0", "0"]:  # (0 0: covered by another cell)
+                try:
+                    found.append(read_graphic(cell))
+                except (ValueError, IndexError, KeyError, TypeError):
+                    pass  # (a damaged cell is not drawn; it stays in the file)
+    return found
 
 
 def _old_middle(where):
@@ -484,8 +500,7 @@ def graphic(one, how, symbol=False):
     if one.kind == "textbox":
         (x, y), (ex, ey) = points
         out = ["text_box"] + private + [q(one.text)] + simulated + [at(x, y, one.angle), _xy("size", (ex - x, ey - y))]
-        margins = kept_one(one.extra, "margins")
-        rest = [node for node in rest if node[0] != "margins"]
+        margins = [["margins"] + [mm_text(value) for value in one.margins]] if one.margins else []
         return out + margins + [stroke(one), fill(one, how), effects(style, one.hidden)] + uid + rest
     raise ValueError("a drawing of the kind %r has no place in a schematic" % one.kind)
 
