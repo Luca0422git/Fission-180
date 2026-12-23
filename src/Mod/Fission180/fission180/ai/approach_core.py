@@ -465,7 +465,9 @@ COSTS = {
     "cam_simulate": (1.0, 3.0, 0, 0.5),  # guess
     "cam_post": (0.3, 0, 0, 0.1),  # runner
     "anim_publish_video": (2.0, 0, 0, 1.0),  # guess: about a second per second of video
-    "render_picture": (20.0, 2.0, 0.005, 0),  # RENDER_COST
+    # render.md: 1280 x 720, Standard, with the floor: 0.3 million light paths per second and core
+    # (measured 2026-12-23), about 490 processor seconds, a minute on 8 cores
+    "render_picture": (60.0, 2.0, 0.005, 0),
     "add_drawing_view": (0.5, 3.0, 0, 0),  # guess: TechDraw's projection is linear in edges
     "export_drawing": (0.5, 1.0, 0, 0),  # runner, guess per face
     "check_print": (1.0, 8.0, 0, 0),

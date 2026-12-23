@@ -34,7 +34,7 @@ def things():
     tp.fillet(tp.box(84, 56, 6, at=(-42, -28, -6), into=board), edges(board.Tip), 1.5, into=board)
     tp.fillet(tp.box(24, 22, 26, at=(-34, -4, 0), into=block), edges(block.Tip), 2.5, into=block)
     turned = tp.cylinder(12, 20, at=(20, 6, 0), into=knob)
-    tp.fillet(turned, [tp.edge_at(turned, (32, 6, 20))], 2.5, into=knob)
+    tp.fillet(turned, [tp.edge_at(turned, (20, 18, 20))], 2.5, into=knob)
     step = ball.newObject("PartDesign::AdditiveSphere", "Sphere")
     step.Radius = 9
     step.Placement.Base = App.Vector(0, -14, 9)
@@ -53,7 +53,7 @@ def things():
     tp.camera()  # (fits the design)
     tp.view().setCameraOrientation(turned.Q)
     tp.view().fitAll()
-    tp._zoom(tp.view(), 1.2)
+    tp._zoom(tp.view(), 1.02)
     tp.settle()
 
 
@@ -86,7 +86,7 @@ def rendered(size, environment):
                 "path": path,
                 "width": size[0] * 2,
                 "height": size[1] * 2,
-                "quality": "final",
+                "quality": "standard",
                 "camera": render.camera_of_view(tp.view()),
             },
         )

@@ -36,9 +36,17 @@ An AI app does the same with its tools `scene_settings` and `render_picture`.
 
 ## How long it takes
 
-It depends on the computer's processor (the graphics card is not used), the size and the quality. A Draft of 640 x 480
-takes a few seconds on a usual PC, a big Final picture with glass some minutes. The floor's shadow makes it about three
-times slower: turn **Ground Plane** off when you do not need it. You can work on in another design meanwhile.
+It depends on the computer's processor (the graphics card is not used), the size and the quality. Worked out from what
+was measured (0.3 million light paths per second for each processor core, with the floor):
+
+| Picture | 4 cores | 8 cores |
+|---|---|---|
+| Draft, 640 x 480 | 12 seconds | 6 seconds |
+| Standard, 1280 x 720 | 2 minutes | 1 minute |
+| Final, 1920 x 1080 | 18 minutes | 9 minutes |
+
+The floor's shadow makes it about three times slower: turn **Ground Plane** off when you do not need it. Smooth, dull
+surfaces are done sooner than the table says, glass takes longest. You can work on in another design meanwhile.
 
 ## If the commands are greyed
 

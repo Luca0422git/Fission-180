@@ -25,7 +25,30 @@ can add it by hand in two minutes (below).
 
 ## What works, and the proof
 
-PROOF
+Measured with the real renderer in the real FreeCAD, on Linux (`headless/render_check.py`, 62 checks; the window
+scenario `render_workspace`, 90 checks). "By physics" means: the right number is known without us.
+
+| What | The proof |
+|---|---|
+| The light is right | A white ball that reflects 80 % under an even light of 1 is 0.7993 bright; by physics 0.8. The same number from the Windows and the Linux renderer |
+| The body stands where the 3D view shows it | The outline against FreeCAD's own picture of the same view: 99.97 % the same, perspective and orthographic |
+| Colors | A red body is red, a green one in a component inside a component (both moved and turned) green; one red face on a blue body; a mesh body, a form body; decals on a flat face and round a cylinder |
+| Hidden things are not there | A hidden body, a body in a hidden component, a hidden decal |
+| Glass | A red block behind glass is seen; behind paint it is not |
+| Chrome | Mirrors the lamps, paint does not |
+| The floor | Catches the shadow, with a see-through background too |
+| Same scene twice | Every pixel the same |
+| **Stop** | Done after 0.06 seconds; no file, no program left; the older picture of that name is untouched |
+| A big mesh | 1 million triangles: 42 seconds on this busy machine; the window stood still for 2 seconds at most |
+| Inches | The same design in inches gives the same picture |
+| Scene Settings | One Undo step, Redo, saved and opened again |
+| AI tools | `render_picture` and `scene_settings`, called with and without a renderer |
+| Without a renderer | Everything else works, the two commands are grey with the reason; the same in the Quest mode test |
+
+**Do the pictures look good?** I looked at all of them. Yes for paint, plastic, chrome, brushed and polished metal, clear glass, wood,
+carbon and rubber: they look like a product photo. Less good: frosted glass (too milky), very dark metals (nearly black
+without a lamp to mirror). While looking I found and repaired: patterns and decals came out pale, steel too dark, the
+sunny day too blue, and a dark line round bodies in front of an environment.
 
 ## What does not
 

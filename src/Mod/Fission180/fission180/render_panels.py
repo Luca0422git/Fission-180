@@ -9,7 +9,7 @@ import time
 
 import FreeCADGui as Gui
 
-from . import commands, log, render, taskui, ui_icon, warn
+from . import commands, layout_items, log, render, taskui, ui_icon, warn
 from . import render_core as core
 from . import render_images as images
 from .compat import QtCore, QtGui, QtWidgets
@@ -453,7 +453,7 @@ class PictureWindow(QtWidgets.QDialog):
         close.clicked.connect(lambda *_a: self.close())
         row.addWidget(folder)
         row.addWidget(close)
-        outer.addLayout(row)
+        layout_items.add_layout(outer, row)
 
     def _folder(self):
         try:
