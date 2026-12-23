@@ -54,7 +54,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, log, warn
+from . import bodies, body_gap, log, warn
 from . import simulation_balance
 from . import simulation_core as core
 from . import simulation_extras as extras
@@ -62,6 +62,7 @@ from . import simulation_extras_core as xcore
 from . import simulation_io as sio
 from . import simulation_print as printing
 from . import simulation_print_core as print_core
+from . import simulation_shake_core as shake_core
 from . import simulation_simplify as simplify
 from . import simulation_studies as studies_side
 from . import simulation_studies_core as rules
@@ -1549,11 +1550,11 @@ def _geometry_key(found, tol):
     return (tuple(rows), round(float(tol), 9))
 
 
-def _touch_kind(cut, sa, sb):
+def _touch_kind(cut, a, b):
     """How two touching bodies touch: None on a face, "edge" along a line only, "corner" at a
     point only. From the section of their shapes (its edges close around a shared area), and
     when that does not tell (two coincident round faces, a pin in its hole, give only lines),
-    from their faces: a pair of faces with an area in common."""
+    from their faces: a pair of faces with an area in common. a, b: body_gap.Measured."""
     import Part
 
     kind = "corner" if not cut.Edges else "edge"
@@ -1565,29 +1566,76 @@ def _touch_kind(cut, sa, sb):
         except Exception:
             return None  # (when in doubt: a face, as before)
     try:
-        others = None  # sb's faces and their boxes, read once (not once per face of sa: S12-12)
-        for fa in sa.Faces:
-            box = fa.BoundBox
-            box.enlarge(1e-6)
-            if others is None:
-                others = [(fb, fb.BoundBox) for fb in sb.Faces]
-            for fb, fb_box in others:
-                if not box.intersect(fb_box):
-                    continue
-                common = fa.common(fb)
-                if common.Area > 1e-6 * min(fa.Area, fb.Area):
-                    return None
+        for fa, fb in body_gap.face_pairs(a, b, 1e-6):
+            common = fa.common(fb)
+            if common.Area > 1e-6 * min(fa.Area, fb.Area):
+                return None
     except Exception:
         return None
     return kind
+
+
+_PAIRS = {}  # (two bodies' shapes and places, the tolerance) -> what _touch found: a part that moves
+# has only its own pairs measured again, and Cancel keeps what was done
+
+
+def _remember(pair, value):
+    if len(_PAIRS) >= 20000:
+        _PAIRS.clear()
+    _PAIRS[pair] = value
+
+
+def _touch(one, other, tol):
+    """(whether two bodies touch, "edge" / "corner" when only so, the volume mm3 they share or None).
+    one, other: body_gap.Measured."""
+    kind, meets = None, False
+    try:
+        cut = body_gap.section(one, other)
+        if cut is not None and (cut.Edges or cut.Vertexes):
+            meets = True
+            kind = _touch_kind(cut, one, other)
+    except Exception:
+        pass
+    try:
+        if not meets:
+            near = body_gap.gap(one, other, tol + 1e-9, apart=True)
+            if near is None:
+                return False, None, None
+            if near[0] > 1e-9:
+                return True, None, None
+        volume = body_gap.shared_volume(one, other)
+        if volume:
+            return True, kind, volume
+    except Exception:
+        return meets, kind, None
+    return True, kind, None
+
+
+_MEASURED = {}  # (a body's shape and place) -> its body_gap.Measured
+
+
+def _measured(study, found, key):
+    """body_gap.Measured of the study's bodies as it has them; key: their _geometry_key. One that did not
+    change is not read again."""
+    if key is None:
+        return [body_gap.Measured(simplify.shape_of(study, b)) for b in found]
+    more, out = simplify.key(study), []
+    if len(_MEASURED) > 500:
+        _MEASURED.clear()
+    for body, row in zip(found, key[0]):
+        at = (study.Document.Name, row, more)
+        if at not in _MEASURED:
+            _MEASURED[at] = body_gap.Measured(simplify.shape_of(study, body))
+        out.append(_MEASURED[at])
+    return out
 
 
 def _contact_data(study):
     """([(body, body, "bonded")] touching or closer than the contact tolerance, [(body, body,
     volume mm3)] overlapping, [(body, body, "edge" / "corner")] touching only along an edge or
     at a corner) of the study's bodies, remembered for the same geometry (at most 16 answers
-    kept). Two bodies whose boundaries cross (OpenCASCADE's section: a third of the time of a
-    distance) touch; the others are measured; only touching ones can overlap."""
+    kept). Two bodies whose boundaries cross (OpenCASCADE's section) touch; the others are measured;
+    only touching ones can overlap. Only near faces are looked at (body_gap.py)."""
     found = study_bodies(study)
     tol = float(settings(study)["contact_tolerance"])
     key = _geometry_key(found, tol)
@@ -1596,44 +1644,21 @@ def _contact_data(study):
     hit = _GEOMETRY_CACHE.get(full) if full is not None else None
     if hit is not None:
         return tuple([(by_name[a], by_name[b], v) for a, b, v in rows] for rows in hit)
-    shapes = [(b, simplify.shape_of(study, b)) for b in found]
-    volumes = {}
+    shapes = _measured(study, found, key)
     touching, overlapping, slight = [], [], []
-    for i, (a, sa) in enumerate(shapes):
-        box = sa.BoundBox
-        near = sa.BoundBox
-        near.enlarge(tol)
-        for b, sb in shapes[i + 1 :]:
-            if not near.intersect(sb.BoundBox):
-                continue
-            gap = None
-            kind = None
-            try:
-                cut = sa.section(sb)
-                if cut.Edges or cut.Vertexes:
-                    gap = 0.0
-                    kind = _touch_kind(cut, sa, sb)
-            except Exception:
-                gap = None
-            if gap is None:
-                try:
-                    gap = sa.distToShape(sb)[0]
-                except Exception:
-                    continue
-            if gap <= tol + 1e-9:
-                touching.append((a, b, "bonded"))
-                if kind is not None:
-                    slight.append((a, b, kind))
-            if gap <= 1e-9 and box.intersect(sb.BoundBox):
-                try:
-                    volume = sa.common(sb).Volume
-                    for body, shape in ((a, sa), (b, sb)):
-                        if body.Name not in volumes:
-                            volumes[body.Name] = shape.Volume
-                except Exception:
-                    continue
-                if volume > 1e-6 * max(1.0, min(volumes[a.Name], volumes[b.Name])):
-                    overlapping.append((a, b, volume))
+    for i, j in body_gap.looked_at(body_gap.near_boxes(shapes, tol)):
+        a, b = found[i], found[j]
+        pair = None if full is None else ("touch", key[0][i], key[0][j], key[1], full[3])
+        if pair is None or pair not in _PAIRS:
+            _remember(pair, _touch(shapes[i], shapes[j], tol))
+        touches, kind, volume = _PAIRS[pair]
+        if touches:
+            touching.append((a, b, "bonded"))
+        if kind is not None:
+            slight.append((a, b, kind))
+        if volume is not None:
+            overlapping.append((a, b, volume))
+    _PAIRS.pop(None, None)
     if full is not None:
         if len(_GEOMETRY_CACHE) >= 16:
             _GEOMETRY_CACHE.pop(next(iter(_GEOMETRY_CACHE)))
@@ -1678,20 +1703,23 @@ def near_pairs(study):
     hit = _GEOMETRY_CACHE.get(full) if full is not None else None
     if hit is not None:
         return [(by_name[a], by_name[b], gap) for a, b, gap in hit]
-    shapes = [(b, simplify.shape_of(study, b)) for b in found]
+    shapes = _measured(study, found, key)
+    touching = {(a.Name, b.Name) for a, b, _kind in _contact_data(study)[0]}
     out = []
-    for i, (a, sa) in enumerate(shapes):
-        near = sa.BoundBox
-        near.enlarge(search + 1e-6)
-        for b, sb in shapes[i + 1 :]:
-            if not near.intersect(sb.BoundBox):
-                continue
+    for i, j in body_gap.looked_at(body_gap.near_boxes(shapes, search)):
+        a, b = found[i], found[j]
+        if (a.Name, b.Name) in touching:
+            continue
+        pair = None if full is None else ("near", key[0][i], key[0][j], more)
+        if pair is None or pair not in _PAIRS:
             try:
-                gap = sa.distToShape(sb)[0]
+                _remember(pair, body_gap.gap(shapes[i], shapes[j], search + 1e-9))
             except Exception:
                 continue
-            if tol + 1e-9 < gap <= search + 1e-9:
-                out.append((a, b, gap))
+        near = _PAIRS[pair]
+        if near is not None and near[0] > tol + 1e-9:
+            out.append((a, b, near[0]))
+    _PAIRS.pop(None, None)
     if full is not None:
         if len(_GEOMETRY_CACHE) >= 16:
             _GEOMETRY_CACHE.pop(next(iter(_GEOMETRY_CACHE)))
@@ -3356,8 +3384,9 @@ def _offset_plan(study, model, owners):
             continue
         sides = []
         for mine, other in ((a_solids, b_solids), (b_solids, a_solids)):
-            other_shape = Part.makeCompound([model.Solids[i - 1] for i in sorted(other)])
-            box = other_shape.BoundBox
+            shape = Part.makeCompound([model.Solids[i - 1] for i in sorted(other)])
+            other_body = body_gap.Measured(shape)
+            box = shape.BoundBox
             box.enlarge(search + 1e-6)
             faces = []
             for index, solids in face_solids.items():
@@ -3367,7 +3396,7 @@ def _offset_plan(study, model, owners):
                 if not box.intersect(face.BoundBox):
                     continue
                 try:
-                    if face.distToShape(other_shape)[0] <= search + 1e-9:
+                    if body_gap.gap(body_gap.Measured(face), other_body, search + 1e-9):
                         faces.append(index)
                 except Exception:
                     continue
@@ -6258,6 +6287,9 @@ def signature(study):
         h.update(json.dumps(_shape_key(body)).encode())
         name, props, _source = study_material(study, body)
         h.update(json.dumps([name, props], sort_keys=True, default=str).encode())
+        if core.breaks_first(props) and _judged(study) and body_basis(study, body) == "yield":
+            # (solved before the lower strength counted: its safety factor was too high)
+            h.update(b"the lower strength")
     data = dict(study_data(study))
     # (whether the results are kept in the file changes nothing they say)
     data["settings"] = {k: v for k, v in data["settings"].items() if k != "keep_results"}
@@ -6276,6 +6308,13 @@ def signature(study):
     for item in items(study, "all"):
         h.update(json.dumps(_item_key(item), sort_keys=True).encode())
     return h.hexdigest()
+
+
+def _judged(study):
+    """Whether a study compares stresses with the materials' strength."""
+    data = study_data(study)
+    kind = data["type"]
+    return rules.has_safety(kind) or kind == "buckling" or shake_core.shakes(kind, data["settings"])
 
 
 def _mesh_key(mesh):
@@ -6394,6 +6433,7 @@ def _finish(
                     "nodes": set(),
                     "strength": s,
                     "basis": basis,
+                    "breaks_first": basis == "yield" and core.breaks_first(props),
                     "material": name,
                     "name": body.Name,
                 },
@@ -6474,6 +6514,7 @@ def _finish(
             "displacement_max": float(np.max(lengths[idx])),
             "safety_min": float(sf.min()) if sf.size else None,
             **({"printed": True} if entry.get("printed") else {}),
+            **({"breaks_first": True} if entry["breaks_first"] else {}),
         }
     far, some = core.moves_far(
         stats.get("displacement", {}).get("max"),

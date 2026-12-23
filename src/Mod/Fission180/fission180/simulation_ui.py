@@ -496,7 +496,7 @@ def _tick():
     try:
         if not STATE["on"]:
             return
-        from . import doc_epoch, shell, simulation_glyphs
+        from . import contact_progress, doc_epoch, shell, simulation_glyphs
 
         if not shell.is_on():
             # Fission 180's interface is off (FreeCAD's own workbench): no glyphs in its view
@@ -504,7 +504,7 @@ def _tick():
                 simulation_glyphs.clear()
             STATE["glyph_key"] = None
             return
-        if doc_epoch.busy():
+        if doc_epoch.busy() or contact_progress.busy():
             return
         doc = _doc()
         if doc is None or not in_workspace(doc):
@@ -541,6 +541,17 @@ def precheck_state(study):
     except Exception as exc:
         return "red", [("error", "The study could not be checked: %s" % exc)]
     return score.light(checks), checks
+
+
+def _checked(study):
+    """precheck_state behind a window with Cancel; stopped: no light, and why."""
+    from . import body_gap, contact_progress
+
+    try:
+        with contact_progress.window():
+            return precheck_state(study)
+    except body_gap.Stopped:
+        return None, [(None, "%s. Click Pre-check to go on." % contact_progress.STOPPED)]
 
 
 _clock = time.monotonic  # (the tests give their own)
@@ -580,7 +591,7 @@ def refresh_light(known=None):
         STATE["light_undos"] = doc_epoch.undos()
         STATE["light_wait"] = None
         started = time.perf_counter()
-        state, checks = precheck_state(study) if STATE["on"] else (None, [])
+        state, checks = _checked(study) if STATE["on"] else (None, [])
         # a pre-check that takes long (many bodies: contacts, overlaps) is not redone after
         # every change, only after a SETUP command (refresh()), an Undo or Redo, on Pre-check
         # and when the design has stayed as it is for a while (_light_waited)

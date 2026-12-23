@@ -40,7 +40,7 @@ time you start it, but treat that as a safety net, not a plan.
   (50 and more) of a small part take minutes.
 - **3D-printed bodies in a study are an estimate** (Study Materials > 3D-printed): the infill's pattern and the
   printer's quality are not known, the numbers come from published tests of other prints, and a print with
-  walls thinner than the mesh's elements bends 10 to 25 % too much (a note says so).
+  walls thinner than the mesh's elements bends too much, 16 to 80 % by the elements' size (a note says how much).
 - **Static Stress**: a study can hold several load cases
   (right-click a Load Case in the browser: New Load Case), each with its own gravity. Bodies
   that touch are glued (Bonded) unless you pick
@@ -183,9 +183,9 @@ time you start it, but treat that as a safety net, not a plan.
 - **Shell on a sculpted body: do it right after the form.** Where the form bends more tightly than the
   wall is thick there is no wall; the dialog names the thickest that goes. After a hole or a rounding
   Shell is often refused (the dialog says so and what helps), and on a form with a sharp line that runs
-  out into a smooth face a curved face cannot be taken away. Where many sharp lines meet, the wall can be a
-  few hundredths of its thickness off; the timeline says it then. *Workaround:* drag the marker at the end of the timeline back to just after the
-  form, make the Shell there, and drag the marker to the end again.
+  out into a smooth face a curved face cannot be taken away. Where many sharp lines meet, the wall can be
+  up to a tenth of its thickness off; the timeline says it then. *Workaround:* drag the marker at the end
+  of the timeline back to just after the form, make the Shell there, and drag the marker to the end again.
 - **Symmetric patterns count differently.** A sketch pattern's Quantity is all the instances (5
   gives 5, as in the book); a pattern of features, bodies or components counts each side (3
   gives 5; Fusion's rule there is not documented). *Workaround:* for 5 in all, type 3.

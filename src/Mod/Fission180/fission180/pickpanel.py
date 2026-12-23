@@ -18,7 +18,7 @@ import time
 
 import FreeCADGui as Gui
 
-from . import commands, handles3d, hole_common, log, preview, warn
+from . import body_visibility, commands, handles3d, hole_common, log, preview, warn
 from .compat import QtCore, QtWidgets
 from .taskui import Panel
 from . import pointer
@@ -375,7 +375,12 @@ class PickPanel(Panel):
         for obj in self._features():
             if obj is not self.base:
                 obj.ViewObject.makeTemporaryVisible(False)
-        self.base.ViewObject.makeTemporaryVisible(True)
+        self.base.ViewObject.makeTemporaryVisible(self.base_drawn())
+
+    def base_drawn(self):
+        """Whether the part before the step is drawn: not where the dialog only starts from the active body, nothing
+        picked yet, and that body's eye is off."""
+        return alive(self.target) or not body_visibility.solid_off(self.body)
 
     def show_preview(self, on):
         """on: the result solid (not clickable) with the part before it see-through around
@@ -406,7 +411,7 @@ class PickPanel(Panel):
                 self._looks.restore()
                 if alive(self.target) and self.target.ViewObject is not None:
                     self.target.ViewObject.makeTemporaryVisible(False)
-                self.base.ViewObject.makeTemporaryVisible(True)
+                self.base.ViewObject.makeTemporaryVisible(self.base_drawn())
             if on != self._ghost:
                 self._ghost = on
                 self._sync()  # the highlight follows the shape that is displayed now

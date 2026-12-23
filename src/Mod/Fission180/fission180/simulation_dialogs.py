@@ -13,7 +13,7 @@ docs/fission180/dev/research/fusion-simulation.md (sections 2, 3.3, 3.6, 3.9, 3.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, log, theme, ui_icon, warn
+from . import bodies, body_gap, contact_progress, log, theme, ui_icon, warn
 from . import transactions
 from . import simulation_core as core
 from . import simulation_print, simulation_print_ui
@@ -109,7 +109,7 @@ def _transaction(doc, name, change):
     doc.openTransaction(name)
     try:
         change()
-    except Exception:
+    except (Exception, body_gap.Stopped):
         transactions.close(doc, abort=True)
         _close_active()
         raise
@@ -381,6 +381,8 @@ class NewStudyDialog(FocusBack, QtWidgets.QDialog):
             def change():
                 made["study"] = _sim().create_study(doc, kind)
                 _sim().set_settings(made["study"], self.settings)
+                with contact_progress.window():  # (asked for next: Cancel leaves no study behind)
+                    _sim().contacts(made["study"])
 
             _transaction(doc, "New Simulation Study", change)
             self.study = made["study"]
@@ -390,6 +392,8 @@ class NewStudyDialog(FocusBack, QtWidgets.QDialog):
             from . import simulation_panels
 
             simulation_panels.say_next(self.study)
+        except body_gap.Stopped:
+            self.message.setText("%s: no study was made." % contact_progress.STOPPED)
         except core.SimulationError as exc:
             self.message.setText(str(exc))
         except Exception as exc:
@@ -1027,7 +1031,7 @@ def _props_text(name, props, basis, units=None, kind="static_stress"):
     )
     if kind == "modal":
         rows = rows[:3]
-    elif kind == "buckling":
+    elif kind == "buckling" and not core.breaks_first(props):
         rows = rows[:4]
     elif kind == "thermal":
         rows = ()
@@ -1056,6 +1060,11 @@ def _props_text(name, props, basis, units=None, kind="static_stress"):
             "No %s strength: the safety factor cannot be shown for this body."
             % ("yield" if basis == "yield" else "ultimate tensile")
         )
+    if core.breaks_first(props) and (
+        kind == "buckling" or (rules.has_safety(kind) and basis == "yield")
+    ):
+        what = "The safety factor" if rules.has_safety(kind) else "The study"
+        lines.append(core.BREAKS_FIRST % (name, what))
     lines += simulation_print_ui.words(props)
     return "\n".join(lines)
 
@@ -1348,20 +1357,8 @@ def contact_pairs(study, tolerance=None):
             shapes.append((body, bodies.global_shape(body, copy=False)))
         except Exception:
             continue
-    pairs = []
-    for i, (a, sa) in enumerate(shapes):
-        box = sa.BoundBox
-        box.enlarge(tolerance + 1e-6)
-        for b, sb in shapes[i + 1 :]:
-            if not box.intersect(sb.BoundBox):
-                continue
-            try:
-                gap = sa.distToShape(sb)[0]
-            except Exception:
-                continue
-            if gap <= tolerance + 1e-9:
-                pairs.append((a, b, gap))
-    return pairs
+    near = body_gap.close_pairs([body_gap.Measured(s) for _b, s in shapes], tolerance)
+    return [(shapes[i][0], shapes[j][0], gap) for i, j, gap in near]
 
 
 class ContactsPanel(_SimPanel):
@@ -1413,7 +1410,8 @@ class ContactsPanel(_SimPanel):
 
     def _generate(self):
         try:
-            self.pairs = contact_pairs(self.study, self.tolerance.mm())
+            with contact_progress.window():
+                self.pairs = contact_pairs(self.study, self.tolerance.mm())
             self.table.setRowCount(len(self.pairs))
             sim = _sim()
             automatic = self.kind.currentData()
@@ -1442,6 +1440,8 @@ class ContactsPanel(_SimPanel):
                 )
             else:
                 self.message.setText("%d contacts." % len(self.pairs))
+        except body_gap.Stopped:
+            self.message.setText("%s." % contact_progress.STOPPED)
         except Exception as exc:
             warn("automatic contacts: %s" % exc)
 
@@ -1699,7 +1699,11 @@ def _refresh(study):
 
 def open_contact_manager(study):
     """Fusion's Contact Manager (research 3.6): the pairs by bodies, a type per pair."""
-    dialog = ContactManager(study)
+    try:
+        with contact_progress.window():
+            dialog = ContactManager(study)
+    except body_gap.Stopped:
+        return None
     dialog.show()
     return _of_design(study.Document, _keep(dialog))
 
@@ -1922,7 +1926,11 @@ class PrecheckDialog(FocusBack, QtWidgets.QDialog):
 
 
 def open_precheck(study):
-    dialog = PrecheckDialog(study)
+    try:
+        with contact_progress.window():
+            dialog = PrecheckDialog(study)
+    except body_gap.Stopped:
+        return None
     dialog.show()
     log("pre-check of %s: %s" % (study.Label, dialog.state))
     return _keep(dialog)

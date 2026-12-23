@@ -41,6 +41,10 @@ ASPECTS = (
     "thread_size",
     "text",
 )
+# Kinds that 0.1.0-beta.5.0 does not have. It took such a column for an appearance and wrote its active
+# cell over with nothing, without a word. In a file they stand apart ("later", see pack): it carries that
+# along as it is and goes on with the columns it knows.
+LATER = ("joint_limit", "joint_value", "hole_size", "thread_size", "text")
 FORMULAS = ("parameter", "model", "joint_limit", "text")  # a cell may name parameters
 THEME = "theme"
 # aspects that go into a theme table of their own by themselves, and what it is called
@@ -626,8 +630,102 @@ def uses_parameter(table, name, replace, texts=()):
     return found
 
 
+# -- in a file, for older versions too -----------------------------------------------------------
+def pack(table):
+    """`table` as it is written: the columns of LATER, with their cells, under "later":
+    {"active": the row whose values the design has in them, "at": [{"holder": theme's id or None,
+    "index", "column"}], "cells": {row id: {column id: value}}}."""
+    if not any(c["kind"] in LATER for _theme, c in places(table)):
+        packed = dict(table)
+        packed.pop("behind", None)
+        return packed
+    table = copied(table)
+    later = {"active": table.pop("behind", None) or table["active"], "at": [], "cells": {}}
+    for holder in [table] + table["themes"]:
+        gone = set()
+        for index, column in enumerate(holder["columns"]):
+            if column["kind"] in LATER:
+                where = None if holder is table else holder["id"]
+                later["at"].append({"holder": where, "index": index, "column": column})
+                gone.add(column["id"])
+        holder["columns"] = [c for c in holder["columns"] if c["id"] not in gone]
+        for item in holder["rows"]:
+            cells = {i: item["cells"].pop(i) for i in list(item["cells"]) if i in gone}
+            if cells:
+                later["cells"][item["id"]] = cells
+    table["later"] = later
+    return table
+
+
+def unpack(table):
+    """The other way, also after an older version changed the rest: a row it made has the values of the
+    row it copied, a theme table it deleted takes its columns along. When it made another row the active
+    one, the design still has the old row's values in these columns: table["behind"] is that row."""
+    if not isinstance(table, dict) or "later" not in table:
+        return table
+    table = copied(table)
+    later = table.pop("later")
+    try:
+        holders = {None: table}
+        holders.update({t["id"]: t for t in table["themes"]})
+        for entry in later["at"]:
+            holder, column = holders.get(entry["holder"]), entry["column"]
+            if holder is None:
+                continue
+            holder["columns"].insert(entry["index"], column)
+            known = [later["cells"][r["id"]] for r in holder["rows"] if r["id"] in later["cells"]]
+            like = later["cells"].get(later["active"]) or (known[0] if known else {})
+            for item in holder["rows"]:
+                cells = later["cells"].get(item["id"], {})
+                item["cells"][column["id"]] = cells.get(column["id"], like.get(column["id"], ""))
+        if later["at"] and later["active"] != table["active"]:
+            table["behind"] = later["active"]
+    except (KeyError, TypeError, AttributeError):
+        table["columns"].append({"id": "?", "kind": "?"})  # (damaged: check() says so)
+    return table
+
+
 def copied(table):
     return copy.deepcopy(table)
+
+
+# what a column of a kind cannot do without; the others: "object"
+NEEDS = {
+    THEME: ("theme",),
+    "parameter": ("name",),
+    "property": ("name",),
+    "plastic_rule": (),
+    "model": ("object", "path"),
+    "joint_limit": ("object", "path"),
+    "joint_value": ("object", "path"),
+}
+# what the program remembers beside the rows; the table is whole without it
+REMEMBERED = ("signs", "home", "frames", "held", "put", "own", "along", "needs", "pushed")
+
+
+def _is_words(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _whole(holder):
+    """The columns and rows of the table, or of a theme table, are what the program writes: one letter
+    changed in a file made a name a number, and every command answered with an error of its own."""
+    ids = [item["id"] for item in holder["columns"] + holder["rows"]]
+    if len(set(ids)) < len(ids) or not all(_is_words(i) for i in ids):
+        return False
+    for column in holder["columns"]:
+        if not all(_is_words(column.get(key)) for key in NEEDS.get(column["kind"], ("object",))):
+            return False
+        if column["kind"] != THEME and not isinstance(column["label"], str):
+            return False
+    for item in holder["rows"]:
+        if not _is_words(item["name"]):
+            return False
+        for column in holder["columns"]:
+            value = item["cells"].get(column["id"])  # (None: there was nothing to read)
+            if value is not None and not isinstance(value, bool if column["kind"] in SWITCHES else str):
+                return False
+    return True
 
 
 def check(table):
@@ -642,8 +740,18 @@ def check(table):
         for column in table["columns"]:
             if column["kind"] == THEME:
                 theme(table, column["theme"])
+        if type(table["next"]) is not int or not all(map(_whole, [table] + table["themes"])):
+            return None
+        if not all(item["rows"] and _is_words(item["name"]) for item in table["themes"]):
+            return None
         for item in table["rows"]:
             resolve(table, item["id"])
+        used = [i for h in [table] + table["themes"] for i in [h.get("id", "")] + [x["id"] for x in h["rows"] + h["columns"]]]
+        table["next"] = max([table["next"]] + [int(i[1:]) + 1 for i in used if i[1:].isdigit()])
+        for key in REMEMBERED:
+            value = table.get(key, {})
+            if not isinstance(value, dict) or not all(isinstance(v, (dict, list)) for v in value.values()):
+                del table[key]
         return table
     except (AttributeError, KeyError, TypeError, IndexError, ConfigurationError):
         return None

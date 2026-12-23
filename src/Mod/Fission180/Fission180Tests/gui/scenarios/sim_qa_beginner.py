@@ -15,10 +15,12 @@ C  Clone Study from the study's right-click menu: a second study with its own co
    unchanged and up to date; no solve among the undo steps.
 D  Ctrl+Z: the clone's force is 100 N again (the last setup change undone, never a solve), its
    results out of date (kept), the first study's not; Redo: 200 N, up to date again.
+E  Job Status stayed open all the while and took no key of the design; Enter closes it.
 """
 
 import FreeCAD as App
 import FreeCADGui as Gui
+from PySide.QtCore import Qt
 
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import simres_steps as rs
@@ -298,6 +300,17 @@ def d_redone():
     h.check("D the clone's results are up to date again", not s.sim().out_of_date(clone))
 
 
+def e_enter():
+    status = s.popup_named("Fission180SimJobStatus")
+    if h.check("E Job Status is still open", status is not None and status.isVisible()):
+        h.press(Qt.Key_Return)
+
+
+def e_closed():
+    status = s.popup_named("Fission180SimJobStatus")
+    h.check("E Enter over the design closed Job Status", status is None or not status.isVisible())
+
+
 h.run(
     "sim_qa_beginner",
     [
@@ -340,6 +353,9 @@ h.run(
         d_undone,
         h.idle_step("wait_redo"),
         d_redone,
+        e_enter,
+        h.idle_step("wait_closed"),
+        e_closed,
     ],
     paced_by="state",
 )

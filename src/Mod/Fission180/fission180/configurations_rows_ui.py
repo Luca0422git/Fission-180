@@ -37,6 +37,7 @@ class CheckWindow(QtWidgets.QDialog):
         self.list.setHeaderLabels(["Configuration", "Volume", "Mass", "Size", "What fails"])
         self.list.setToolTip("Double-click a configuration to make it the active one")
         self.list.itemDoubleClicked.connect(lambda item, _c: self._activate(item.data(0, ROW)))
+        self.list.currentItemChanged.connect(lambda *_: self._tell())
         layout.addWidget(self.list, 1)
         self.message = QtWidgets.QLabel("")
         self.message.setObjectName("Fission180CheckConfigurationsMessage")
@@ -120,7 +121,9 @@ class CheckWindow(QtWidgets.QDialog):
             )
         self.summary.setText(said)
         unit = design_units.length_unit(self.table.doc)
+        self.list.blockSignals(True)
         self.list.clear()
+        self.list.blockSignals(False)
         for row_id in check.rows:
             got = check.results.get(row_id)
             words = [check.names.get(row_id, "")] + self._words(got, row_id, unit)
@@ -134,6 +137,17 @@ class CheckWindow(QtWidgets.QDialog):
                 item.setToolTip(0, "Changed since it was checked")
         for c in range(4):
             self.list.resizeColumnToContents(c)
+        self._tell()
+
+    def _tell(self):
+        """The whole reason of the row clicked, or of the first that fails, under the list: the column cuts
+        it off."""
+        now = self.list.currentItem()
+        items = [now] if now is not None else []
+        items += [self.list.topLevelItem(i) for i in range(self.list.topLevelItemCount())]
+        whys = [item.text(4) for item in items if item.text(4)]
+        if self.check is not None:
+            self.message.setText(whys[0] if whys else "")
 
     def _words(self, got, row_id, unit):
         if got is None:

@@ -1,61 +1,57 @@
 # Track D checked: configurations
 
-Branch `track/d-check` (on top of `track/d-configurations`), 2026-12-23. For Luca. How the table works: `d.md`.
+Branch `track/d-check`, 2026-12-23, two rounds. For Luca. How the table works: `d.md`, `d2.md`.
 
-**In one line:** the table itself was good; what hangs on it was not. Eight faults gave a wrong part or a wrong file
-without a word. They are repaired, and a new test builds random designs and compares every row with the same design made new.
-## Wrong before, right now (worst first)
+**In one line:** the table itself was good; what hangs on it was not. Sixteen faults gave a wrong part, a wrong file or lost
+work without a word. They are repaired, and a test builds random designs and compares every row with the same design made new.
+## Second round: wrong before, right now (worst first)
 
-1. **STEP files put moved components in the wrong place.** Every part of an assembly stood at its own origin: an arm on
-   a 20 mm post lay on the ground. In Export Configurations, Export Everything and the AI's export of chosen bodies
-   (File > Export was right). **Not only this branch: `develop` has it too.** Proof: the file read back, 0 before, 20 mm now.
-2. **Bodies stayed when the step that made them was off.** With a Split Body, a Mirror, a Pattern, a Move/Copy of a body or an Extrude
-   of two parts suppressed (in a row, or by hand in the timeline) the copies stayed, whole: seen, exported and weighed.
-   Now they go and come back with the step, in the browser too.
-3. **Jointed parts stayed behind in files, inserts and drawings of another row.** Post 28 mm high, arm still at 20 mm.
-4. **A position of 0 in one row turned the others round.** After that row the first one stood from 60 to 180 mm instead of
-   from -60 to 60. Each column remembers its side now, and "-60 mm", which the cell showed, may be typed again.
-5. **A hole drilled in a boss stayed on without the boss** and failed; now it goes off with it and comes back.
-6. **A boss at the old height.** After a step that failed, sketches on later faces were not computed again: the boss stood
-   3 mm deep in a plate that had grown.
-7. **Ticking Suppress in Configure... for a step that was off only because its boss was off** wrote Suppressed in every row.
-8. **A configuration renamed in its design** kept its old name in assemblies after Get Latest.
-9. The window: the empty tick boxes in Configure... could not be seen (black on black); a white bar stood beside the
-   column titles; Export Configurations froze the window. It shows how far it is now, and Esc or Cancel stops it.
+1. **A modeled thread stopped in the middle of a thicker plate**: 7.5 mm deep in 20 mm. In a row, and with Change Parameters in
+   **every design**, with or without a table.
+2. **A hole whose part comes back in the same switch** could not take its size: the row could not be shown at all.
+3. **A joint came back at the angle of another row**, and that angle was written into the cell. With the body of one of its parts
+   off, the row was refused. Now the cell counts, and rests while the part is off.
+4. **Letters stayed without their sketch** when that was suppressed (every design).
+5. **A longer word broke over two lines** ("XL" in the frame of "S"). A frame as wide as its word now follows the word of each
+   row. One you drew wider, or gave a dimension, stays as it is.
+6. **Check All on a headset**: what you changed between two rows went into its hidden copy and was lost.
+7. **A damaged table that still reads as text** (a name that became a number) was used, and each command failed with an error of the
+   program's own. Repair finds it now.
+8. **A width of -20 mm** was taken by the table and by the AI connector (Change Parameters in the window did refuse it; the first
+   report said otherwise). All three say no now. A position or an offset may still be negative.
+9. Files: merged cells are told ("split the cells"); of two sheets with a table the one in front is read, and that is said;
+   "77,5" in a German file with tabs; headings such as "width [mm]" or "width in mm".
+## First round
 
-Points 2, 5 and 6 change **Suppress for every design**, with or without a table (`timeline_ops.py`, `made_bodies.py`).
-## Tried, and it held
-
-- The report's five minutes with real clicks (sketch and fillet were made by script): every step as written.
-- **The judge** (`headless/configurations_judge_check.py`): random designs of 8 to 40 steps, random tables, Undo, Redo, Save,
-  wrong values, columns and rows added and removed between. On the repaired code: 4 designs, 413 switches, no difference (longer runs are going).
-- Each of the 30 or so sizes of a design as a column, five wrong values in each: refused or taken back exactly.
-- Plastic halves with bosses (40 switches), sheet metal rules and materials (24): every row the same each time.
-- A sketch or a step edited while row B is active: a size with a column changes row B only, everything else changes all
-  rows. Autodesk's help says the same ("When you edit a non-configured aspect, the change affects all configurations").
-- A deleted step or dimension with a column, saved, undone: column and values are back. A renamed parameter is followed.
-  A circle of formulas is refused at the switch, with the reason, and nothing changes.
-- Inserted design: a hole made in it stays through Switch Configuration; a row deleted in its design is said.
-- Drawing views of rows with joints: the right height. Milling: after a switch the toolpaths are out of date, posting makes them
-  again for this row, and a drill whose hole is off is refused by name.
-## A table of 60 rows and 25 columns, a design of 37 steps (in the window, other programs running)
-
-Opening 0.1 s, typing in a cell 0.03 s (0.9 s in the active row), **a switch 2 to 6 s**: that is computing the part, up to
-three times when steps go off and come back. It shows the busy pointer. The names scroll away to the left; each cell's tip says its row.
-## Still wrong, or not done
-
-- **A part whose joint partner is off stays where it was**, so its place depends on the row shown before.
-- A width of -20 mm is not refused, neither in the table nor in Change Parameters: the sketch turns inside out.
-- Fusion has a third state for a step (help: "Unsuppressed", ...) and names, in the cell's tip, the step that switches this one off.
-  Not here. Not confirmed: what Fusion does when the active row is deleted.
-- Tick boxes in other lists (drawings, Derive) are as hard to see as these were. Not tried: Windows, a headset.
+STEP files put moved parts in the wrong place (Export Configurations, Export Everything). Bodies stayed when the Mirror, Split,
+Pattern or Move that made them was off. Jointed parts stayed behind in files of another row. A position of 0 turned the other
+rows round. A hole stayed without its boss. A boss stood at the old height after a failed step. Suppress was written into
+every row. Renamed rows kept old names in assemblies. The window: invisible tick boxes, and an export that froze it.
 ## Decided
 
-- A body made by a suppressed step is not in the design (not listed, exported or weighed). Steps in it go off along.
-- A split body keeps its own piece when sizes change, even when the other piece becomes the bigger one.
+- **A part whose joint partner is off stands where the original configuration has it**, whatever row was shown before. Moved by
+  hand in a row, it keeps that place in that row only. Its angle is back when the partner is.
+- **"Off along"** stands in the Suppress cell of a step that is off only because another one is; the tip names that one. A row
+  you have not shown yet is predicted (2 of 128 cells were wrong until the row was shown).
+- A body made by a suppressed step is not in the design. A split body keeps its own piece when sizes change.
+- Letters whose sketch lies free, not on a face, stay when the block under them goes off: they need only the sketch.
+## Tried, and it held
+
+- **The judge**: @N@ designs, @T@ switches, the last on 52 designs with holes, threads, texts, joint angles and limits as columns; Undo, Redo,
+  Save, wrong values, rows and columns added and removed between. No difference left.
+- 24 odd spreadsheets (German numbers, dates, formulas never worked out, empty rows, umlauts in the path, cut off, locked):
+  read rightly or refused in words. 2000 rows: read in 1.5 s, in the table in 0.5 s, one Undo.
+- 4,752 odd inputs in Add Series and 432 damaged tables in Repair: no error of the program's own.
+- Check All while the design is changed, switched, a row deleted, the design closed: the right words, nothing left on the disk.
+- 60 rows, 25 columns, 37 steps: opening 0.1 s, typing 0.03 s, **a switch 2 to 6 s** (computing the part).
+## Still open
+
+- Tick boxes in other lists (drawings, Derive) are hard to see. Not tried: Windows, a real headset, real Excel (LibreOffice was).
+- Not confirmed: what Fusion does when the active row is deleted.
 ## See it in five minutes
 
-1. New design: a box 60 x 40 x 10, then CREATE > **Mirror**, the body, across a side plane, New Body.
-2. CONFIGURE > **Create Configured Design**, **Configure...**: tick "Mirror 1: Suppress", OK. **Add Configurations**.
-3. In row 2 click the Suppress cell, then click in front of row 2: the second body goes, also in the browser. Row 1: it is back.
-4. **Export...**, all ticked, OK: the file of row 2 holds one body.
+1. A box 60 x 40 x 6, its height a parameter `thick`; a hole through it: Tapped, M10x1.5, Modeled.
+2. CONFIGURE > **Create Configured Design**, **Configure...**: tick `thick` and the hole's Size, OK. **Add Configurations**.
+3. Row 2: `thick` 20 mm, Size M8x1.25. Click in front of row 2: the thread runs through to the bottom. Row 1: as before.
+4. **Configure...**: tick Suppress of the box and of the hole, OK. Suppress the box in row 2: the hole's cell says "Off along",
+   and its tip names the box.

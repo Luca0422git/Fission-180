@@ -473,6 +473,8 @@ def operation_begins(doc):
                 # another one of the same number, and nothing knew which it had been)
                 records = _records(obj, curves.MEMORY if own else PICKS, each=True)
                 records = {p: r for p, r in records.items() if None not in r}
+                if not own and not _off(obj) and "Invalid" not in obj.State:
+                    records = dict(_renamed_since(obj, records), **records)
                 if records:
                     before[obj.Name] = records
         except Exception:
@@ -549,6 +551,29 @@ def placed(obj, prop):
     during = _DURING.get(obj.Document.Name)
     if during is not None:
         during[2].add((obj.Name, prop))
+
+
+def _renamed_since(obj, records):
+    """{property: records} of the picks that are remembered by another name than they have now, and are
+    still what is remembered. The operation before this one gave them that name after they were noted;
+    unguarded, a chamfer went to another edge without a word when a fillet was off and on again (Edge102,
+    Edge90, Edge170; beta.5.0's too, 2026-12-23)."""
+    from . import refind as finder
+
+    found = {}
+    for prop in _link_props(obj):
+        if prop in records or prop == "ExternalGeometry" or _lost(_picks(obj, prop)):
+            continue
+        kept = _in_order(obj, prop)
+        picks = [(linked, curves._element(sub)) for linked, sub in _picks(obj, prop)]
+        if kept and all(
+            rec is not None
+            and curves._exists(linked, short)
+            and not finder.another_now(finder.pool_of(linked.Shape, linked), short, rec)
+            for (linked, short), rec in zip(picks, kept)
+        ):
+            found[prop] = kept
+    return found
 
 
 def operating(doc):

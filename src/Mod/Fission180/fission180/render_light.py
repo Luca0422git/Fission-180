@@ -227,11 +227,16 @@ def lamp_text(made, name, placed, scale):
 
 # -- a picture as surroundings ---------------------------------------------------------------------------
 PICTURE_WIDTH = 2048
+READ_WIDTH = 4096  # a bigger picture is made this small while it is read
 ROUND = (1.9, 2.1)  # a picture of this shape shows everything all round
 
 
 def read_hdr(data):
-    """A Radiance picture (.hdr): linear light, h x w x 3."""
+    """A Radiance picture (.hdr): linear light, h x w x 3 (a big one smaller: READ_WIDTH)."""
+    if b"\r\n" in data[:200]:  # (its head went through a Windows text program)
+        head, blank, rest = data.partition(b"\r\n\r\n")
+        line, _end, rest = rest.partition(b"\r\n")
+        data = head.replace(b"\r\n", b"\n") + b"\n\n" + line + b"\n" + rest if blank else data
     end = data.find(b"\n\n")
     if not data.startswith((b"#?RADIANCE", b"#?RGBE")) or end < 0:
         raise images.PictureError("The picture is not a Radiance (.hdr) file.")
@@ -242,31 +247,46 @@ def read_hdr(data):
     if line_end < 0:
         raise images.PictureError("The .hdr picture is cut off.")
     size = re.fullmatch(rb"([-+])Y (\d+) ([-+])X (\d+)", data[end + 2 : line_end].strip())
-    if size is None:
+    if size is None and re.fullmatch(rb"[-+]X \d+ [-+]Y \d+", data[end + 2 : line_end].strip()):
         raise images.PictureError("This .hdr picture lies on its side, which is not read here.")
+    if size is None:
+        raise images.PictureError("The .hdr picture is damaged: its size cannot be read.")
     height, width = int(size.group(2)), int(size.group(4))
     if not (0 < height <= 32768 and 0 < width <= 65536):
         raise images.PictureError("The .hdr picture has no sensible size.")
+    exposure = 1.0
+    for wide in re.findall(r"^EXPOSURE=\s*(\S+)", head, re.M):
+        try:
+            value = float(wide)
+        except ValueError:
+            continue
+        if math.isfinite(value) and value > 0.0:  # (else it says nothing)
+            exposure *= value
     body = np.frombuffer(data, dtype=np.uint8, offset=line_end + 1)
+    shrunk = images.Shrunk(height, width, READ_WIDTH)
     try:
-        rgbe = _hdr_rows(body, height, width)
+        for rgbe in _hdr_rows(body, height, width):
+            light = np.ldexp(rgbe[..., :3].astype(np.float32) + 0.5, rgbe[..., 3:4].astype(np.int32) - 136)
+            light[rgbe[..., 3] == 0] = 0.0
+            shrunk.add(np.minimum(light / exposure, 1e30))
     except (IndexError, ValueError):
-        raise images.PictureError("The .hdr picture is cut off.")
-    light = np.ldexp(rgbe[..., :3].astype(np.float32) + 0.5, rgbe[..., 3:4].astype(int) - 136)
-    light[rgbe[..., 3] == 0] = 0.0
-    for wide in re.findall(r"^EXPOSURE=\s*([-+.\deE]+)", head, re.M):
-        light /= max(1e-12, float(wide))
+        raise images.PictureError("The .hdr picture is cut off, or packed in the old way not read here.")
+    light = shrunk.picture()
     if size.group(1) == b"+":
         light = light[::-1]
     return light[:, ::-1] if size.group(3) == b"-" else light
 
 
-def _hdr_rows(body, height, width):
+def _hdr_rows(body, height, width, strip=64):
+    """The rows' bytes (n x width x 4), some at a time."""
     if not (8 <= width < 32768 and body[0] == 2 and body[1] == 2 and body[2] < 128):
         if len(body) < 4 * height * width:
             raise ValueError("old run lengths or cut off")
-        return body[: 4 * height * width].reshape(height, width, 4)
-    out = np.empty((height, 4, width), dtype=np.uint8)
+        for first in range(0, height, strip):
+            last = min(height, first + strip)
+            yield body[4 * width * first : 4 * width * last].reshape(last - first, width, 4)
+        return
+    out = np.empty((strip, 4, width), dtype=np.uint8)
     raw = body.tobytes()
     at = 0
     for row in range(height):
@@ -284,8 +304,9 @@ def _hdr_rows(body, height, width):
                     raise ValueError("an empty run")
                 line += raw[at + 1 : at + 1 + count]
                 at += 1 + count
-        out[row] = np.frombuffer(bytes(line), dtype=np.uint8).reshape(4, width)
-    return out.transpose(0, 2, 1)
+        out[row % strip] = np.frombuffer(bytes(line), dtype=np.uint8).reshape(4, width)
+        if row % strip == strip - 1 or row == height - 1:
+            yield out[: row % strip + 1].transpose(0, 2, 1)
 
 
 def resized(light, height, width):

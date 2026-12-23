@@ -522,16 +522,16 @@ def targets(lower=None, upper=None):
     return lo, hi
 
 
-def verdict(min_safety, lower, upper, where=None, doubt=""):
+def verdict(min_safety, lower, upper, where=None, doubt="", breaks=False):
     """_judged, unless the loads do not add up with the reactions (`doubt`:
     simulation_balance.sentence): then that is the headline ("doubt"), never a green one."""
-    found = _judged(min_safety, lower, upper, where)
+    found = _judged(min_safety, lower, upper, where, breaks)
     if not doubt:
         return found
     return "doubt", doubt, ["As it was solved: %s" % found[1]]
 
 
-def _judged(min_safety, lower, upper, where=None):
+def _judged(min_safety, lower, upper, where=None, breaks=False):
     """(state, headline, advice) for the lowest safety factor of a study: state "below" /
     "meets" / "above" / "none"; the headline says it in a sentence (Fission 180's words), naming
     the body it is in (`where`) when the study has several; the advice is a list of short
@@ -555,11 +555,14 @@ def _judged(min_safety, lower, upper, where=None):
             "Check that the loads and constraints are what you meant.",
         ]
         if min_safety < 1.0:
-            head += " Below 1 the part bends for good (it yields) under these loads."
+            head += " Below 1 the part %s under these loads." % (
+                "breaks" if breaks else "bends for good (it yields)"
+            )
         else:
             advice.insert(
                 0,
-                "Above 1 the part does not yield, but it has less margin than the target asks.",
+                "Above 1 the part does not %s, but it has less margin than the target asks."
+                % ("break" if breaks else "yield"),
             )
         return state, head, advice
     if state == "above":
@@ -580,7 +583,7 @@ def _judged(min_safety, lower, upper, where=None):
     )
 
 
-def short_verdict(min_safety, lower, upper, doubt=""):
+def short_verdict(min_safety, lower, upper, doubt="", breaks=False):
     """(state, text) for the legend: the lowest safety factor against the targets in a few
     words (Results Details has the whole sentence)."""
     if doubt:
@@ -591,7 +594,7 @@ def short_verdict(min_safety, lower, upper, doubt=""):
     value = fmt(min_safety)
     if state == "below":
         if min_safety < 1.0:
-            return state, "Lowest %s: below 1, the part yields" % value
+            return state, "Lowest %s: below 1, the part %s" % (value, "breaks" if breaks else "yields")
         return state, "Lowest %s: below the target %s" % (value, fmt(lower))
     if state == "above":
         return state, "Lowest %s: above %s, very strong" % (value, fmt(upper))
@@ -641,7 +644,9 @@ def body_table(kind, rows, stress="MPa", length="mm", heat="°C"):
             lambda r: "%s (%s)"
             % (
                 fmt(convert(r["strength"], stress)),
-                "yield" if r["basis"] == "yield" else "ultimate",
+                "ultimate, lower than yield"
+                if r.get("breaks_first")
+                else "yield" if r["basis"] == "yield" else "ultimate",
             ),
             lambda r: fmt(convert(r["von_mises_max"], stress)),
             lambda r: fmt(r["safety_min"]),
@@ -1455,7 +1460,9 @@ def solver_rows(summary, mesh=None):
         solve.append(
             (
                 "Safety factor from",
-                sim.basis_title(basis),
+                sim.basis_title(
+                    basis, any(b.get("breaks_first") for b in (summary.get("bodies") or {}).values())
+                ),
             )
         )
     if solve:

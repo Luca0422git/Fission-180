@@ -16,6 +16,7 @@ import math
 import FreeCAD as App
 import Part
 
+from . import kernel_offset
 from . import surface_core as core
 from .surface_core import NeedsPick, SurfaceError
 from . import merge_faces
@@ -2135,7 +2136,7 @@ def offset_faces(faces, distance, offset_type="sharp"):
             if join == 2:
                 result = _sharp_offset(piece, d)
             else:
-                result = piece.makeOffsetShape(d, 1e-6, False, False, 0, join, False)
+                result = kernel_offset.offset(piece, d, 1e-6, False, False, 0, join, False)
             if join == 2 and (result.isNull() or not result.Faces or not result.isValid()):
                 raise ValueError("the sharp corners do not close")
             if join == 2 and _runaway(piece, result, d):
@@ -2190,7 +2191,7 @@ def _sharp_offset(piece, d):
             made = shelling._offset(solid, depth, 2, "outside" if depth > 0 else "inside")
             shell = Part.Shell(merge_faces.refined(made).Faces)
             return shell if (shell.Volume > 0) == out else shell.reversed()
-    return piece.makeOffsetShape(d, 1e-6, False, False, 0, 2, False)
+    return kernel_offset.offset(piece, d, 1e-6, False, False, 0, 2, False)
 
 
 OFFSET_PROBE = 0.01  # mm: the shortest offset asked, to tell the distance from the faces
@@ -2202,7 +2203,7 @@ def _offsets_at(piece, d, join):
         if join == 2:
             result = _sharp_offset(piece, d)
         else:
-            result = piece.makeOffsetShape(d, 1e-6, False, False, 0, join, False)
+            result = kernel_offset.offset(piece, d, 1e-6, False, False, 0, join, False)
         return not result.isNull() and bool(result.Faces) and result.isValid()
     except Exception:
         return False
@@ -2358,7 +2359,7 @@ def _thick_closed(piece, t, direction, thicken_type):
 
 def _offset_solid(piece, depth):
     """The solid between a face / shell and its offset by `depth` (corners meet sharp)."""
-    solid = piece.makeOffsetShape(depth, 1e-6, False, False, 0, 2, True)
+    solid = kernel_offset.offset(piece, depth, 1e-6, False, False, 0, 2, True)
     found = list(solid.Solids)
     if not found:
         from .shell_solid import solid_of
@@ -2371,7 +2372,7 @@ def _thick_sharp(piece, t, direction):
     if direction != "symmetric":
         return _offset_solid(piece, t)
     try:  # half the thickness each way: offset back by t/2, then thicken by t
-        moved = piece.makeOffsetShape(-t / 2.0, 1e-6, False, False, 0, 2, False)
+        moved = kernel_offset.offset(piece, -t / 2.0, 1e-6, False, False, 0, 2, False)
         base = moved.Shells[0] if moved.Shells else moved.Faces[0]
         solid = _offset_solid(base, t)
         if solid.isValid() and solid.Volume > 1e-9:

@@ -282,5 +282,38 @@ class Turning(unittest.TestCase):
                                 "1 hour 30 minutes", "2 hours", "5 hours 10 minutes"])  # fmt: skip
 
 
+class DamagedAndHuge(unittest.TestCase):
+    """A person's picture is as big and as broken as it likes (2026-12-23, track F's second check)."""
+
+    @staticmethod
+    def hdr(width, height, head=b"#?RADIANCE\n\n", size=None):
+        row = np.tile(np.array([[128, 64, 32, 129]], np.uint8), (width, 1)).tobytes()
+        return head + (size or b"-Y %d +X %d\n" % (height, width)) + row * height
+
+    def test_a_big_one_is_made_small_and_loses_no_light(self):
+        random = np.random.default_rng(1)
+        whole = random.random((900, 1700, 3), dtype=np.float32)
+        shrunk = images.Shrunk(900, 1700, 400)
+        for first in range(0, 900, 37):
+            shrunk.add(whole[first : first + 37])
+        small = shrunk.picture()
+        self.assertLessEqual(max(small.shape[:2]), 400)
+        np.testing.assert_allclose(small.mean(axis=(0, 1), dtype=float), whole.mean(axis=(0, 1), dtype=float), rtol=1e-5)
+        np.testing.assert_allclose(small[0].mean(axis=0), whole[:3].mean(axis=(0, 1)), rtol=1e-5)
+
+    def test_headers(self):
+        right = light.read_hdr(self.hdr(64, 32))
+        self.assertEqual(right.shape, (32, 64, 3))
+        np.testing.assert_allclose(right[0, 0], (128.5 / 128, 64.5 / 128, 32.5 / 128), rtol=1e-6)
+        for head in (b"#?RADIANCE\nEXPOSURE=1.0.0\n\n", b"#?RADIANCE\nEXPOSURE=0\n\n"):
+            np.testing.assert_allclose(light.read_hdr(self.hdr(64, 32, head)), right)
+        np.testing.assert_allclose(light.read_hdr(self.hdr(64, 32, b"#?RADIANCE\nEXPOSURE=2\n\n")), right / 2.0)
+        windows = self.hdr(64, 32, b"#?RADIANCE\r\n\r\n", b"-Y 32 +X 64\r\n")
+        np.testing.assert_allclose(light.read_hdr(windows), right)
+        for size, word in ((b"rubbish\n", "damaged"), (b"+X 64 -Y 32\n", "side"), (b"-Y 900 +X 64\n", "cut off")):
+            with self.assertRaisesRegex(images.PictureError, word):
+                light.read_hdr(self.hdr(64, 32, size=size))
+
+
 if __name__ == "__main__":
     unittest.main()

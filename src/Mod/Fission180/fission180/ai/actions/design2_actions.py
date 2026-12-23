@@ -624,10 +624,12 @@ def derive_tool(ctx, args):
         target.commitTransaction()
         ctx.host.show_document(target)
         ctx.host.after_change(target)
+    from ... import mass_exact
+
     made = []
     for obj in derive.result_bodies(master):
         try:
-            made.append("%s (id %s, %.6g mm3)" % (obj.Label, obj.Name, obj.Shape.Volume))
+            made.append("%s (id %s, %.6g mm3)" % (obj.Label, obj.Name, mass_exact.volume(obj.Shape)))
         except Exception:
             made.append("%s (id %s)" % (obj.Label, obj.Name))
     for getter in ("result_steps", "result_components", "result_parameters"):

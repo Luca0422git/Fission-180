@@ -3,12 +3,12 @@
 fission180/ai/actions/code_actions.py, on the step the dialog makes (fission180/code_step.py). Pure Python (the MCP
 server imports it)."""
 
-from ...code_examples import HONEYCOMB, KNOB
+from ...code_examples import HONEYCOMB
 from ...code_words import help_text
 from .kit import boolean, enum, free_object, schema, string
 from .registry import define, example
 
-HELP = help_text() + "\n## Two programs\n\n```\n%s```\n\n```\n%s```\n" % (KNOB, HONEYCOMB)
+HELP = help_text() + "\n## A program\n\n```\n%s```\n" % HONEYCOMB
 
 PLATE = '''w = param("width", 60, "mm")
 n = param("holes", 4, min=1, max=20)
@@ -18,15 +18,18 @@ make(part.fillet(1, "top"))'''
 
 
 def _extra(args, problems):
-    if "code" not in args and "step" not in args:
+    texts = [one for one in ("code", "saved", "scad") if one in args]
+    if len(texts) > 1:
+        problems.append("give one of code, saved and scad")
+    if not texts and "step" not in args:
         problems.append("give code (a new step) or step (one to change)")
-    elif "code" not in args and not {"values", "operation", "body", "name"} & set(args):
+    elif not texts and "save_as" not in args and not {"values", "operation", "body", "name"} & set(args):
         problems.append("say what to change: code, values, operation, body or name (get_step shows the program)")
     if "code" in args and not args["code"].strip():
         problems.append("code is empty")
     if "body" in args and args.get("operation") in ("new_body", "new_component"):
         problems.append("body is for join, cut and intersect: a new body needs none")
-    if args.get("check") and "step" in args and "code" not in args and "values" not in args:
+    if args.get("check") and "step" in args and not texts and "values" not in args:
         problems.append("check needs code or values to try")
 
 
@@ -40,9 +43,12 @@ define(
     "language looks like Python and is a small one of its own (no import, no files): READ get_help topic code ONCE "
     "before the first program; it has every word. In short: box(w, d, h) and cylinder(diameter, h) stand centred on "
     "z = 0, rectangle(w, d).extrude(h), a + b, a - b, .move(x=, y=, z=), .turn(angle, \"x\"), .repeat(n, x=), "
-    ".fillet(r, \"top\"), and at the end make(part). Numbers are mm (units(\"in\") changes that) and degrees. "
+    ".fillet(r, \"top\"), thread(\"M6\", 12), screw_hole(\"M4\", 6, \"flat\"), nut_pocket(\"M4\"), gear(24, 2), snap(12, 6), "
+    "and at the end make(part). Numbers are mm (units(\"in\") changes that) and degrees. "
     "param(\"width\", 60, \"mm\") makes a value that the person, values and set_model_parameter can change later without "
-    "touching the code; use it for every size that matters. The result is an ordinary solid: fillet, hole, pattern "
+    "touching the code; use it for every size that matters. body(\"Lid\") and sketch(\"Outline\") read the design as it "
+    "is before this step, and the step follows them. "
+    "The result is an ordinary solid: fillet, hole, pattern "
     "and the rest go on from it. A mistake answers with its line; nothing is made then.",
     schema(
         {
@@ -60,6 +66,9 @@ define(
             ),
             "body": string("join, cut, intersect: only this body (default: every body it reaches)"),
             "name": string("the name of the new body (join, cut, intersect: of the step)"),
+            "saved": string("instead of code: the name of one of the person's own saved programs"),
+            "scad": string("instead of code: the text of an OpenSCAD file; the answer lists what could not be read"),
+            "save_as": string("also save it among the person's own programs; only when they ask for it"),
             "check": boolean("true: only run it and say what it gives; the design stays as it is", default=False),
         }
     ),

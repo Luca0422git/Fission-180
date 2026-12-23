@@ -354,7 +354,7 @@ def sentences(done, unit="°C"):
             text += "; it settles after about %s" % time_text(settle["after"])
         out.append(text + ".")
     heat = shown.get("energy") or 0.0
-    if abs(heat) > 1e-9:
+    if abs(heat) > 1e-9 and shown["seconds"]:
         out.append(
             "Since the start it has %s %s of heat."
             % ("taken up" if heat > 0 else "given off", joules(abs(heat), unit))

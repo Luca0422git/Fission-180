@@ -112,6 +112,13 @@ def short(entry):
     return text if text is not None else shorten(entry["description"], TOOL_LIMIT)
 
 
+# What an item of a list says about itself where the list's own text has said it.
+_ONE_OF_THEM = re.compile(
+    r"(id of an earlier step|a configuration's name|an action's id|one of them|a splitting tool|a rail \(curves\)"
+    r"|a point|one selection set .*|an element of the view|a column's id or name)$"
+)
+
+
 def argument_text(tool_name, name, node, seen):
     """An argument's description for the list ("" when its name and type say it). seen: what
     this tool's list has shown already ("face", "edge", "pick"..., and its longer texts: the
@@ -195,7 +202,8 @@ def _node(tool_name, name, node, seen):
                 out[key] = {k: _node(tool_name, k, v, seen) for k, v in value.items()}
         elif key == "items" and isinstance(value, dict):
             out[key] = _node(tool_name, name + "[]", value, seen)
-            if "%s.%s" % (tool_name, name) in brief.ARGS and "properties" not in value:
+            told = "%s.%s" % (tool_name, name) in brief.ARGS and "properties" not in out[key]
+            if told or (said and _ONE_OF_THEM.match(out[key].get("description") or "")):
                 out[key].pop("description", None)  # (the list's own line says it)
         else:
             out[key] = value

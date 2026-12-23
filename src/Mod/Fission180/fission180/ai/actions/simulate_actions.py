@@ -333,6 +333,8 @@ def _material_row(name, props, source):
     row = {"material": name, "from": "this study" if source == "study" else "the body"}
     row.update({k: props.get(k) for k in keys})
     row.update({k: props[k] for k in ("conductivity", "expansion") if k in props})
+    if _core().breaks_first(props):
+        row["note"] = _core().BREAKS_FIRST % (name, "A safety factor by yield strength")
     if props.get("filled"):
         row["filled_in"] = list(props["filled"])
     printed = props.get("printed")
@@ -744,7 +746,11 @@ def _verdict(stats, bodies_out, target):
         core.fmt(target, 3),
     )
     if low < 1.0:
-        text += " Below 1 the part would yield (bend for good) there: add material or choose a "
+        row = (bodies_out or {}).get(body) or {}
+        breaks = row.get("breaks_first") or row.get("basis") == "ultimate"
+        text += " Below 1 the part would %s there: add material or choose a " % (
+            "break" if breaks else "yield (bend for good)"
+        )
         text += "stronger material."
     return low, body, at, text
 
@@ -1787,9 +1793,7 @@ def study_setup(ctx, args):
 def _contacts_at(study, tolerance):
     """Automatic Contacts' Generate with another tolerance: the pairs of the study's bodies
     closer than `tolerance` mm (the same measure as the dialog's), with their gap."""
-    import FreeCAD as App
-
-    from ... import bodies
+    from ... import bodies, body_gap
 
     shapes = []
     for body in _sim().study_bodies(study):
@@ -1797,24 +1801,11 @@ def _contacts_at(study, tolerance):
             shapes.append((body, bodies.global_shape(body, copy=False)))
         except Exception:
             continue
-    # Each body's box once (reading BoundBox measures the shape again), not once per pair;
-    # `a` enlarges a copy of its own.
-    boxes = [sa.BoundBox for _a, sa in shapes]
     rows = []
-    for i, (a, sa) in enumerate(shapes):
-        box = App.BoundBox(boxes[i])
-        box.enlarge(tolerance + 1e-6)
-        for j in range(i + 1, len(shapes)):
-            b, sb = shapes[j]
-            if not box.intersect(boxes[j]):
-                continue
-            try:
-                gap = sa.distToShape(sb)[0]
-            except Exception:
-                continue
-            if gap <= tolerance + 1e-9:
-                kind = _sim().contact_options(study, a, b)["type"]
-                rows.append({"bodies": [a.Label, b.Label], "type": kind, "gap_mm": round(gap, 4)})
+    for i, j, gap in body_gap.close_pairs([body_gap.Measured(s) for _b, s in shapes], tolerance):
+        a, b = shapes[i][0], shapes[j][0]
+        kind = _sim().contact_options(study, a, b)["type"]
+        rows.append({"bodies": [a.Label, b.Label], "type": kind, "gap_mm": round(gap, 4)})
     return rows
 
 

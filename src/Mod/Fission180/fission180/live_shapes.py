@@ -271,6 +271,7 @@ class Faces:
         self._known = {}  # id(face) -> (face, its number): _number(), once per face object
         self._same = {}  # hash -> [(face, its number)]
         self._count = 0
+        self._feet = {}  # a face's number -> where points lie on it (near_faces.Foot)
         self._keys = {}  # id(shape) -> (shape, key): key() of each face object, once
 
     def key(self, shape):
@@ -321,8 +322,14 @@ class Faces:
             return flat
         import FreeCAD as App
 
+        from . import near_faces
+
         try:
-            u, v = face.Surface.parameter(App.Vector(*p))
+            number = self._number(face)
+            foot = self._feet.get(number)
+            if foot is None:
+                foot = self._feet[number] = near_faces.Foot(face)
+            u, v = foot.parameter(App.Vector(*p), 2.0 * self.deflection + self.tol)
             return core.unit(_tuple(face.normalAt(u, v)))
         except Exception:
             return None

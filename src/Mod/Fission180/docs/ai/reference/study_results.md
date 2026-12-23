@@ -165,20 +165,20 @@ The call:
 The answer:
 
 ```text
-The temperatures go from 74.89 °C to 80 °C. 3.39 W go in and out again, through Convection 1.
+The temperatures go from 74.89 °C to 80 °C. 3.39 W go in, and leave again through Convection 1.
 {"study":"Study 1 - Thermal",
 "id":"SimStudy",
 "type":"thermal",
 "solved":true,
 "out_of_date":false,
-"verdict":"The temperatures go from 74.89 °C to 80 °C. 3.39 W go in and out again, through Convection 1.",
+"verdict":"The temperatures go from 74.89 °C to 80 °C. 3.39 W go in, and leave again through Convection 1.",
 "heat":{"into_w":3.3934,"out_w":3.3934,"adds_up":true,"loads":[{"load":"Applied Temperature 1","kind":"applied_temperature","watts":3.3934},{"load":"Convection 1","kind":"convection","watts":-3.3934}]},
 "units":"°C, kW/m2, °C/mm, W",
 "results":{"temperature":{"title":"Temperature","unit":"°C","min":74.894,"min_at":[60,0,10],"max":80,"max_at":[0,0,0]}},
 "bodies":{"Body1":{"conductivity":50,"heat_flux_max":10.377300000000808,"material":"Steel-Generic","name":"Body","temperature_max":80,"temperature_min":74.894}},
 "mesh":{"elements":528,"largest":13.167346157534286,"mesher":"gmsh","nodes":1137,"order":"parabolic","over_limit":0,"size":7.280109889280518,"smallest":4.296612122541806,"worst_aspect":5.295692544936329},
 "notes":[],
-"solve_seconds":0.4}
+"solve_seconds":0.3}
 ```
 
 ## Example 4: a Thermal study solved with heat over time: when it gets to 60 °C

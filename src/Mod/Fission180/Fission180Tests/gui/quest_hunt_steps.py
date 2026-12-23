@@ -561,6 +561,61 @@ def qh8_check():
             h.describe(qj.keyboard().field) if qj.keyboard().field is not None else None)
 
 
+def qh13_big_mesh():
+    """The laser over a mesh of 160,000 triangles (a lattice has millions): a move only looks into the
+    pieces its line goes through, though the desktop's view, which tells Coin where they are, never
+    draws here (every triangle was tried at every move: 3.4 pictures a second)."""
+    import Mesh
+    from fission180 import mesh_fast
+    from pivy import coin
+
+    new_design()
+    looked, made, separator = [0], [], coin.SoSeparator
+
+    def hear(_data, action):
+        if action.isOfType(coin.SoRayPickAction.getClassTypeId()):
+            looked[0] += 1
+
+    def counted():
+        node, ear = separator(), coin.SoCallback()
+        ear.setCallback(hear, None)
+        node.addChild(ear)
+        made.append(ear)
+        return node
+
+    coin.SoSeparator = counted  # (the pieces are made with an ear in each)
+    try:
+        body = App.ActiveDocument.addObject("Mesh::Feature", "Big")
+        body.Mesh = Mesh.createSphere(20.0, 400)
+        rest(20)
+    finally:
+        coin.SoSeparator = separator
+    fast = mesh_fast._STATE["drawings"].get((body.Document.Name, body.Name))
+    h.check("QH13 the big mesh is drawn in pieces", fast is not None and fast.switch.whichChild.getValue() == 1
+            and len(made) > 100, (body.Mesh.CountFacets, len(made)))
+    if qj.open_panel():
+        qj.ctx().open_panel.close()  # (≡, still open after New, is in front of the design)
+    hover(V(-7.0, -19.0, 3.0))  # (the pointer of this design's view)
+    pointer, moves = qj.slot("pointer").pointer, []
+    move = pointer.move
+    pointer.move = lambda *args: (moves.append(args), move(*args))[1]
+    looked[0] = 0
+    try:
+        for k in range(6):
+            hover(V(-5.0 + 2 * k, -19.0, 3.0))
+    finally:
+        del pointer.move
+    each = looked[0] / float(max(len(moves), 1))
+    # (two looks a move: the pointer's own and FreeCAD's)
+    h.check("QH13 a move of the laser looks into few of its pieces", moves and 0 < each < 0.3 * len(made),
+            (each, len(made), len(moves), qj.ctx().laser.claimed, getattr(qj.ctx().laser, "panel", None)))
+    App.closeDocument(body.Document.Name)
+
+
+qh13_big_mesh.done = lambda: not App.listDocuments() and qj.vv().STATE.get("doc") is None
+qh13_big_mesh.done_what = "the big mesh's design closed"
+
+
 def qh_end():
     from fission180 import sketch_infer, vr_input, vr_settings
 
@@ -575,4 +630,4 @@ def qh_end():
 
 STEPS = [qh_start, qh1_grid, qh2_menu, qh3_typed, qh4_extrude, qh4_check, qh5_dialog, qh5_capital, qh11_dialog, qh11_press, qh6_windows, qh6_measure, qh12_quick,
          qh9_faces, qh10_fit,
-         qh7_menu, qh7_rename, qh7_type, qh7_elsewhere, qh7_check, qh8_close, qh8_check, qh_end]
+         qh7_menu, qh7_rename, qh7_type, qh7_elsewhere, qh7_check, qh8_close, qh8_check, qh13_big_mesh, qh_end]

@@ -1472,7 +1472,7 @@ class DetailsDialog(QtWidgets.QDialog):
         box.activate()
         width = max(self.width(), 720)
         screen = screens.of(self)
-        room = screen.availableGeometry().height() - 60 if screen else 700
+        room = screen.availableGeometry().height() - 60 if screen is not None else 700
         need = box.totalHeightForWidth(width) if box.hasHeightForWidth() else box.totalSizeHint().height()
         if self.modes is not None:  # (all modes where there is room)
             need += max(0, self.modes.maximumHeight() - self.modes.sizeHint().height())

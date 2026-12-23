@@ -15,14 +15,15 @@ import math
 
 from . import code_words as words
 from .code_lang import Arc, CodeError
+from .code_parts import Parts
 
 TOL = 1e-6  # mm: two points nearer than this are one
 AT = 1e-5  # mm: "on top", "z=10"
 TOO_THICK = ".sweep: the shape is too thick for a bend of the path. Use a larger round, or a thinner shape."
 THROUGH = (".sweep: the part runs through itself, where the path crosses itself or bends more sharply than the shape is "
            "thick. Use a larger round or a thinner shape, or sweep the path in two pieces and join them.")
-COILS = (".sweep: the turns of the coil touch each other: from one to the next it is %s, and the shape is as high as "
-         "that or higher. Make it a little lower (0.98 of the pitch), or the pitch larger.")
+COILS = (".sweep: the turns of the coil touch each other: each lies %s above the last, and the shape is %s high. Make "
+         "the pitch (the second number of helix) larger than that, or the shape smaller.")
 WORDS = {"solid": "a solid", "flat": "a flat shape", "path": "a path"}
 SIDES = 3000  # of one outline: the kernel's check of a face takes the square of it (6,000: 5 s, and 17 s extruded)
 AT_ONCE = 500  # faces in one calculation in the window's process: about 4 s on a computer
@@ -60,7 +61,7 @@ class Thing:
         """The shape with the faces a boolean left split merged again."""
         shape = self.shape()
         if not self.clean:
-            self._shape = shape = _refined(shape)
+            self._shape = shape = refined(shape)
             self.clean = True
         return shape
 
@@ -71,12 +72,13 @@ class Thing:
         return [self.shape()]
 
 
-def _refined(shape):
+def refined(shape):
     from . import merge_faces
 
     try:
         found = merge_faces.refined(shape)
-        return found if not found.isNull() else shape
+        # (merging can break a sound shape: a stretched ball joined to a cut plate was refused as damaged)
+        return found if not found.isNull() and (found.isValid() or not shape.isValid()) else shape
     except Exception:
         return shape
 
@@ -116,9 +118,85 @@ def _union(shapes):
         some = [shapes[i] for i in numpy.flatnonzero(group == number)]
         parts.append(some[0].fuse(some[1:]) if len(some) > 1 else some[0])
     while len(parts) > 1:
-        parts = [_refined(parts[i].fuse(parts[i + 1])) if i + 1 < len(parts) else parts[i]
+        parts = [refined(parts[i].fuse(parts[i + 1])) if i + 1 < len(parts) else parts[i]
                  for i in range(0, len(parts), 2)]
     return parts
+
+
+ONE_BY_ONE = 60  # so many pieces at most are joined one after the other: each takes its time
+PROBES = 12000  # points times faces looked at for each join or cut: about half a second of a big one, nothing of a small one
+
+
+def _probes(shape, count):
+    """Points a hair inside the shape, spread round its faces (a cylinder's at six places round it)."""
+    found = []
+    box = shape.BoundBox
+    deep = max(1e-4, min(0.01, 2e-3 * min(box.XLength, box.YLength, box.ZLength)))
+    for face in shape.Faces:
+        u0, u1, v0, v1 = face.ParameterRange
+        flat = type(face.Surface).__name__ == "Plane"
+        for part, high in ((0.5, 0.5),) if flat else ((0.05, 0.3), (0.22, 0.7), (0.4, 0.2), (0.6, 0.8), (0.75, 0.35), (0.92, 0.6)):
+            u, v = u0 + (u1 - u0) * part, v0 + (v1 - v0) * high
+            try:
+                found.append(face.valueAt(u, v) - face.normalAt(u, v) * deep)
+            except Exception:
+                pass
+    if len(found) > count:
+        found = [found[i * len(found) // count] for i in range(count)]
+    return [point for point in found if shape.isInside(point, 1e-7, False)]
+
+
+def _apart_all(shapes):
+    """True when no box of these shapes reaches into another's."""
+    import numpy
+
+    boxes = [shape.BoundBox for shape in shapes]
+    low = numpy.array([(b.XMin, b.YMin, b.ZMin) for b in boxes]) + AT
+    high = numpy.array([(b.XMax, b.YMax, b.ZMax) for b in boxes]) - AT
+    return not any(numpy.all((low[:i] < high[i]) & (high[:i] > low[i]), axis=1).any() for i in range(1, len(shapes)))
+
+
+def _holds(made, sign, base, others):
+    """Is every piece in the join, and nothing of what was cut away in the rest? Asked at points of each piece."""
+    pieces = [base] + others if sign == "+" else others
+    if sign == "+" and len(pieces) > TOGETHER and _apart_all(pieces):  # (none reaches into another: their volumes add up)
+        whole = sum(piece.Volume for piece in pieces)
+        return abs(made.Volume - whole) < 1e-4 * whole
+    left = max(1, (PROBES if sign == "+" else PROBES // 4) // max(1, len(made.Faces)))
+    each = max(1, min(24, left // len(pieces)))
+    if left < len(pieces):
+        pieces = [pieces[i * len(pieces) // left] for i in range(left)]
+    solids = [(solid, solid.BoundBox) for solid in made.Solids]
+    for piece in pieces:
+        for point in _probes(piece, each):
+            within = any(box.isInside(point) and solid.isInside(point, 1e-6, sign == "+") for solid, box in solids)
+            if within != (sign == "+"):
+                return False
+    return True
+
+
+def _right(made, sign, base, others, kind):
+    """The joined or cut shape (None: the kernel gave up on it) when it holds what it must; else made again, one after the
+    other. The kernel sometimes leaves shapes out of a join without a word: of a rounded box from 23 pieces it dropped 12
+    (2026-12-23)."""
+    def good(shape):
+        return kind != "solid" or _empty(shape, kind) or _holds(shape, sign, base, others)
+
+    if made is not None and good(made):
+        return made
+    if len(others) <= ONE_BY_ONE:
+        for clean in (True, False):
+            try:
+                again = _one_by_one(sign, base, others, clean)
+                if good(again):
+                    return again
+            except Exception:
+                pass
+    if made is None:
+        raise CodeError("%s did not work on these shapes. Move one of them a little (0.01) or change a size."
+                        % ("Joining" if sign == "+" else "Cutting"))
+    raise CodeError("%s gives a wrong shape here. Move one of the shapes a little (0.01), or change a size a little."
+                    % ("Joining these" if sign == "+" else "Cutting this"))
 
 
 def _together(sign, base, others):
@@ -133,10 +211,11 @@ def _together(sign, base, others):
     return made
 
 
-def _one_by_one(sign, base, others):
+def _one_by_one(sign, base, others, clean=True):
     made = base
     for other in others:
-        made = _refined(made.fuse(other) if sign == "+" else made.cut(other))
+        made = made.fuse(other) if sign == "+" else made.cut(other)
+        made = refined(made) if clean else made
     return made
 
 
@@ -144,16 +223,13 @@ def _boolean(sign, base, others, kind):
     if not others:
         return base
     try:
-        try:
-            made = _together(sign, base, others)
-        except Exception:
-            # (the kernel gives up on some shapes all at once and does the same one after the other)
-            if sign == "&" or not 1 < len(others) <= 60:
-                raise
-            made = _one_by_one(sign, base, others)
+        made = _together(sign, base, others)
     except Exception:
-        raise CodeError("%s did not work on these shapes. Move one of them a little (0.01) or change a size."
-                        % {"+": "Joining", "-": "Cutting", "&": "The common part"}[sign])
+        if sign == "&":
+            raise CodeError("The common part did not work on these shapes. Move one of them a little (0.01) or change a size.")
+        made = None
+    if sign != "&":
+        made = _right(made, sign, base, list(others), kind)
     if _empty(made, kind):
         if sign == "&":
             raise CodeError("These shapes have nothing in common, so nothing is left.")
@@ -165,7 +241,7 @@ def _boolean(sign, base, others, kind):
     return made
 
 
-class Shapes:
+class Shapes(Parts):
     """The words that make and change shapes, for one run of a program."""
 
     def __init__(self, inside=False):
@@ -311,6 +387,18 @@ class Shapes:
 
     def _box(self, thing):
         return self._exact(thing.shape())
+
+    # -- the design ----------------------------------------------------------------------------------
+    def from_design(self, found, flat):
+        """A body or sketch of the design (code_design.View.give): a sketch comes in its own coordinates and stands
+        where it was drawn, or with `flat` lies on the ground."""
+        self.count += 1
+        kind, shape, frame = found
+        if kind == "solid":
+            return self._solid(shape)
+        ground = self.App.Placement()
+        thing = self._flat(shape, ground) if kind == "flat" else Thing("path", shape, ground)
+        return thing if flat or frame is None else self._placed(thing, frame)
 
     # -- solids --------------------------------------------------------------------------------------
     def w_box(self, width, depth, height):
@@ -817,15 +905,15 @@ class Shapes:
         except Exception as exc:
             if "SelfIntersect" not in str(exc):
                 return
-            raise CodeError(COILS % self.told(pitch) if pitch else THROUGH)
+            raise CodeError(COILS % (self.told(pitch), self.told(max(along) - min(along))) if pitch else THROUGH)
 
-    def m_offset(self, flat, distance):
+    def m_offset(self, flat, distance, round):  # noqa: A002
         if abs(distance) < 1e-7:
             return flat
         faces = []
         for face in flat.whole().Faces:
             try:
-                made = face.makeOffset2D(distance, 2, False, False, False)
+                made = face.makeOffset2D(distance, 0 if round else 2, False, False, False)
                 if not made.Faces or made.Area < 1e-9 or not made.isValid():
                     raise ValueError()
             except Exception:

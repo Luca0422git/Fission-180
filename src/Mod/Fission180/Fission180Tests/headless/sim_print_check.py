@@ -82,7 +82,7 @@ def full_print(doc):
     study = pulled(doc, body, infill=100)
     done = solve(study)
     check("along the layers (MPa)", along, stiffness(study, 40, 60))
-    check("its safety factor", min(card["yield_mpa"] / 2.5, 15.0), done["stats"]["safety"]["min"])
+    check("its safety factor", min(card["ultimate_mpa"] / 2.5, 15.0), done["stats"]["safety"]["min"])
     printing.set_options(study, body, {"direction": [1, 0, 0]})
     if not sim.out_of_date(study):
         bad("another direction of the layers leaves the results up to date")
@@ -91,7 +91,7 @@ def full_print(doc):
     done = solve(study)
     across = along * rules.ACROSS_STIFF
     check("across the layers (MPa)", across, stiffness(study, 40, 60, 200.0))
-    check("its safety factor", card["yield_mpa"] * 0.33 / 5.0, done["stats"]["safety"]["min"])
+    check("its safety factor", card["ultimate_mpa"] * 0.33 / 5.0, done["stats"]["safety"]["min"])
     printing.set_options(study, body, {"direction": [1, 0, 1]})
     done = solve(study)
     nu, shear = card["poisson"], across / 2 / (1 + card["poisson"])

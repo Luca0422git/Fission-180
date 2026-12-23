@@ -35,7 +35,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, design_save, dialog_enter, log, os_files, theme, ui_icon, warn
+from . import commands, design_save, dialog_enter, log, os_files, theme, ui_icon, unread, warn
 from . import versions as core
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
@@ -814,8 +814,10 @@ def _check_health(doc):
 
         check = _health[name] = {"path": path}
         full = not locations_ui.is_remote(path)  # (60 MB are not read twice over a network)
+        check["here"] = [obj.Name for obj in doc.Objects]
 
         def look():
+            check["left"] = unread.missing(unread.in_file(path), check["here"])
             check["what"] = design_save.damage(path, full)
 
         import threading
@@ -840,6 +842,10 @@ def _health_known(name, check):
                 _say_damaged(check["path"], check["what"], True)
             else:
                 warn("%s is damaged: %s" % (check["path"], check["what"]))
+        elif check.get("left") and core.same_path(doc.FileName, check["path"]):
+            words = unread.opened(name, unread.unknown(check["left"]))
+            if words and _has_views(doc):
+                commands.tell(words)
     except Exception as exc:
         warn("a damaged design: %s" % exc)
 
@@ -1315,6 +1321,9 @@ class _Watch:
             recovery = _state["recovery"]
             if recovery is not None:
                 recovery.clear_for(doc)
+            words = unread.saved(doc.Name)
+            if words:
+                QtCore.QTimer.singleShot(1500, lambda: commands.tell(words))  # (after "Saved ...")
             if doc.Name in _record_now:
                 return  # save_version_now records it itself
             description = _pending.pop(doc.Name, "")
@@ -1334,6 +1343,7 @@ class _Watch:
             _version_docs.pop(doc.Name, None)
             _damaged.pop(doc.Name, None)
             _health.pop(doc.Name, None)
+            unread.forget(doc.Name)
             recovery = _state["recovery"]
             if recovery is not None:
                 recovery.clear_for(doc)

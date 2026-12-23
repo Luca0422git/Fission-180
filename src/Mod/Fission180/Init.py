@@ -22,6 +22,17 @@ except Exception as _exc:
 
     FreeCAD.Console.PrintWarning("[Fission 180] hole watch: %s\n" % _exc)
 
+# Forms, code parts and scene settings that an older Fission 180 saved without their Python part get it
+# back when the design is opened (fission180/adopt.py).
+try:
+    from fission180 import adopt as _adopt
+
+    _adopt.install()
+except Exception as _exc:
+    import FreeCAD
+
+    FreeCAD.Console.PrintWarning("[Fission 180] steps saved by an older version: %s\n" % _exc)
+
 # The interface size chosen in Preferences (General > Appearance): Qt takes it only before the
 # window is made, which is now (fission180/interface_scale.py).
 try:

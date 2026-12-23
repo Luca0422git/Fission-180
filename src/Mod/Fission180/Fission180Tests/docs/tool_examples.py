@@ -2449,6 +2449,17 @@ EXAMPLES += [
         "note": "a rounded strip with a row of holes, its width changed from 60 to 80",
     },
     {
+        "tool": "code_part",
+        "setup": "plate",
+        "args": {
+            "code": 'plate = body("Body1")\nw, d, h = plate.size()\nx, y, z = plate.center()\n'
+            "lid = box(w + 6, d + 6, h + 2).move(x=x, y=y)\n"
+            "make(lid - box(w + 0.4, d + 0.4, h).move(x=x, y=y))",
+            "name": "Cover",
+        },
+        "note": "a cover for a body that is there: 3 mm wider all round, 0.2 mm play; it follows when the body changes",
+    },
+    {
         "tool": "mesh_section_sketch",
         "setup": "mesh_plate",
         "args": {"plane": "XY", "distance": 5},

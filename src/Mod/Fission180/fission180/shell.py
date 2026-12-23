@@ -507,12 +507,35 @@ def _hide_toolbars_soon():
         _soon(delay, lambda: _state["on"] and _hide_toolbars())
 
 
+WATCHED = "fission180Watched"  # on a toolbar of FreeCAD's: _toolbar_shown hears of it
+
+
+def _toolbar_shown(shown):
+    """One of FreeCAD's toolbars came up, whenever that is: hidden again at once. FreeCAD's
+    ToolBarManager shows them from a timer of its own, 100 ms after the last toolbar preference
+    was written; on a busy computer that came after the last look at a fixed time (600 ms), the
+    bar stayed beside the ribbon and squeezed it, and icons went from its groups (Rectangular
+    Pattern and Mirror: value_box_dialogs_2, 2026-12-23)."""
+    if shown and _state["on"] and config.USE_RIBBON and not _state.get("bar_due"):
+        _state["bar_due"] = True
+
+        def hide():
+            _state["bar_due"] = False
+            if _state["on"]:
+                _safely(_hide_toolbars)
+
+        _soon(0, hide)
+
+
 def _hide_toolbars():
     """Hide every other toolbar. Hiding the toggle action first makes FreeCAD's
     ToolBarManager::saveState() skip the toolbar, so the hidden state is never
     written to the user's preferences."""
     known = {id(bar) for bar, _ in _state["hidden"]}
     for bar in _main().findChildren(QtWidgets.QToolBar):
+        if bar.objectName() != "Fission180RibbonBar" and not bar.property(WATCHED):
+            bar.setProperty(WATCHED, True)
+            bar.visibilityChanged.connect(_toolbar_shown)
         # isHidden, not isVisible: when FreeCAD opens in Fission 180 the main window is not
         # shown yet and no toolbar counts as visible (start_in.py); FreeCAD then showed them
         # all when it restored its window layout

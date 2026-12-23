@@ -9,8 +9,6 @@ twice, once in one piece and once more as the piece cut off it, in exports and i
 instances.follow_suppressed empties them and fills them again.
 """
 
-from . import bodies
-
 
 def maker(body):
     """The timeline step that made `body` out of another one, or None."""
@@ -39,6 +37,8 @@ def is_off(body):
 def off_of(feature):
     """is_off for the first, hidden step of a made body, asked while it is computed: it holds
     nothing then. Never raises."""
+    from . import bodies
+
     try:
         return any(
             is_off(obj)
@@ -51,6 +51,8 @@ def off_of(feature):
 
 def made(doc):
     """[(body, its hidden first step, its maker)] of the made bodies of a design."""
+    from . import bodies
+
     found = []
     for body in bodies.list_bodies(doc):
         step = maker(body)
@@ -62,6 +64,8 @@ def made(doc):
 def makers_used(obj, linked):
     """Names of the makers of the bodies that step `obj` stands in or takes something from
     (`linked`: the objects it links to). Never raises."""
+    from . import bodies
+
     found = set()
     try:
         for other in [obj] + list(linked):
@@ -75,10 +79,14 @@ def makers_used(obj, linked):
 
 
 def empty_steps(doc):
-    """{names} of the hidden steps of the bodies that are off: empty on purpose, none of them fails."""
+    """{names} of the hidden steps of the bodies that are off: empty on purpose, none of them fails.
+    Never raises."""
     found = set()
-    for body, first, _maker in made(doc):
-        if is_off(body):
-            found.add(first.Name)
-            found |= {o.Name for o in body.Group if o.TypeId == "PartDesign::FeatureBase"}
+    try:
+        for body, first, _maker in made(doc):
+            if is_off(body):
+                found.add(first.Name)
+                found |= {o.Name for o in body.Group if o.TypeId == "PartDesign::FeatureBase"}
+    except Exception:
+        pass
     return found

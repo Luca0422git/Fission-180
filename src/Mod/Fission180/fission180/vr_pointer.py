@@ -67,6 +67,11 @@ DRAW_PICK_M = 0.004
 STILL_M = 0.0003
 STILL_DEG = 0.05
 REFRESH_S = 0.25
+# A look that takes DEAR_S or more (a move with its picks; the quickest of the last three: a lattice of a
+# million triangles took 28 ms) is made only as often as it costs a DEAR_PART of the time: the laser itself
+# is drawn in every picture. A button's press, a release and a drag never wait.
+DEAR_S = 0.015
+DEAR_PART = 0.25
 BUTTONS = ("left", "right")
 
 
@@ -982,6 +987,8 @@ class Layer:
         self._error = None
         self._hit_m = None  # how far away (metres) the laser last hit the design (the pick's reach)
         self._sent = None  # (origin mm, direction, pick mm, time, hit mm) of the last move sent
+        self.timer = time.perf_counter
+        self._costs = collections.deque(maxlen=3)  # seconds the last moves took
         self._trail = collections.deque()  # (time, origin mm, direction, pick mm) in the view
         self._now = 0.0  # the VR frame's time (the pointer's clock: _frame_time)
         self._shift = False  # this frame's events carry Shift (B held: vr_input.shift)
@@ -1073,8 +1080,10 @@ class Layer:
         self._shift = vr_input.shift(right, self._shift, bool(self.held))
         self.pointer.shift = self._shift
         self._remember(now, origin, direction, pick_mm, mm_per_m)
-        if changes or not self._still(origin, direction, pick_mm, mm_per_m, now):
+        if changes or not (self._still(origin, direction, pick_mm, mm_per_m, now) or self._too_soon(now)):
+            began = self.timer()
             hit_mm = self.pointer.move(origin, direction, pick_mm)
+            self._costs.append(self.timer() - began)
             square_mm = self._square(view, origin, direction)
             if square_mm is not None:
                 hit_mm = square_mm  # (a click takes the lit square: the laser ends on it)
@@ -1224,6 +1233,13 @@ class Layer:
         if vr_math.length(vr_math.sub(origin, last_origin)) > STILL_M * mm_per_m:
             return False
         return vr_math.dot(direction, last_direction) >= math.cos(math.radians(STILL_DEG))
+
+    def _too_soon(self, now):
+        """True while the last look, a dear one, has not been paid for yet (DEAR_S)."""
+        if self._sent is None or not self.inside or self.held or len(self._costs) < 3:
+            return False
+        cost = min(self._costs)
+        return cost >= DEAR_S and 0.0 <= now - self._sent[3] < min(cost / DEAR_PART, REFRESH_S)
 
     def _stick_zoom(self, ctx, right, laser, hit_m):
         """The right stick zooms the VR world about the laser's hit (1 m along it with no hit).

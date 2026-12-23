@@ -17,6 +17,8 @@ None when it is no such part, or when something does not come out as it should; 
 
 import Part
 
+from . import kernel_offset
+
 PAST = 1.5  # the strips reach this many wall thicknesses past the opening ...
 MORE = 0.5  # ... and this much (mm)
 LEAN = 0.3  # of a strip's length at least must go straight away from the opening (17 degrees)
@@ -37,7 +39,7 @@ def walls(solid, kept, openings, wall):
         if skin is None:
             return None
         out = _outward(skin, kept)
-        moved = skin.makeOffsetShape(-wall if out else wall, SAME / 10, False, False, 0, 0, False)
+        moved = kernel_offset.offset(skin, -wall if out else wall, SAME / 10, False, False, 0, 0, False)
         if len(moved.Faces) != len(skin.Faces):
             return None
         pieces = Part.Compound(list(openings)).generalFuse([moved])[0].Faces

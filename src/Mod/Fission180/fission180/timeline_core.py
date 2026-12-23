@@ -1213,11 +1213,43 @@ def kernel_reason(text, type_id="", label=""):
     what = "%s %s" % (type_id or "", label or "")
     if re.search(r"fillet|chamfer|blend|round", what, re.IGNORECASE):
         return (
-            "The geometry kernel could not round these edges at this size: it is usually "
+            "The geometry kernel could not %s these edges at this size: it is usually "
             "too big for one of the edges or faces next to them. Edit it: try a smaller size "
             "or fewer edges."
-        )
+        ) % ("cut a chamfer on" if re.search(r"chamfer", what, re.IGNORECASE) else "round")
     return (
-        "The geometry kernel could not build this step with these values. Edit it and change "
-        "a size, or check the sketch or faces it uses."
+        "The geometry kernel could not build this step with these values. "
+        + (what_to_try(what) or "Edit it and change a size, or check the sketch or faces it uses.")
     )
+
+
+# What to do about a step that failed without a reason of its own, by its kind (the words of its
+# FreeCAD type and its name): the usual cause, then the way out.
+TRY = (
+    (r"fillet|chamfer|blend|round", "It is usually too big for one of the edges or faces next to them. Edit it: try "
+     "a smaller size or fewer edges."),
+    (r"thickness|shell", "The wall is usually too thick for a round or a narrow place of the body. Edit it: try a "
+     "thinner wall, or put the rounds after the shell."),
+    (r"draft", "The angle is usually too steep: the faces meet before the end of the part. Edit it: try a smaller "
+     "angle or fewer faces."),
+    (r"hole", "Edit it: try a smaller diameter or depth, or click its place again."),
+    (r"thread", "Edit it: try another size, or Modeled off, which only draws the thread."),
+    (r"loft", "Edit it: check the order of the profiles, or give both ends the same number of corners."),
+    (r"pipe|sweep", "The path usually bends more tightly than the profile is wide. Edit it: try a smaller profile or "
+     "a wider bend in the path."),
+    (r"helix|coil", "The turns usually run into each other. Edit it: try a thinner section or a larger pitch."),
+    (r"revol|groove", "Edit it: check that the profile lies on one side of the axis."),
+    (r"pattern|mirror", "Edit it: try fewer copies or another distance, or Compute Option: Identical."),
+    (r"boolean|combine", "Faces that lie almost on each other are the usual cause. Move one of the bodies by a "
+     "tenth of a millimetre."),
+    (r"split", "Edit it: check that the cutting plane or face goes all the way through the body."),
+    (r"pad|pocket|extrude", "Edit it: check the distance and the taper angle, and that the sketch's lines do not cross."),
+)  # fmt: skip
+
+
+def what_to_try(kind):
+    """What to do about a failed step whose kind these words say, or ""."""
+    for words, said in TRY:
+        if re.search(words, kind, re.IGNORECASE):
+            return said
+    return ""
