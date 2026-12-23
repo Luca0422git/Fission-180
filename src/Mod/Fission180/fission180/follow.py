@@ -13,6 +13,10 @@ snapshot() remembers, before the edit, where every face/edge/corner used by a la
 step is; repair() then points every reference FreeCAD lost at the element found again
 on the new shape: the one in the same place, else the same kind of element facing the
 same way nearest to where it was (a wall that moved by its new thickness).
+
+Since 2026-12-23 that second, looser half is only for steps picks.py does not watch over: it knows
+what made each face, and where it finds nothing the nearest one was a wrong one (a hole put in
+before a tray's walls: its corner's two edges were "found" 22 mm lower, on a relief).
 """
 
 TOL = 1e-6
@@ -298,6 +302,14 @@ def _lost(obj):
     return "Invalid" in state or "Error" in state
 
 
+def _kept(obj):
+    """True for a step whose faces and edges are remembered and looked for by picks.py (or by the
+    step itself, curves.py)."""
+    from . import curves, picks
+
+    return bool(getattr(obj, curves.MEMORY, "") or getattr(obj, picks.PICKS, ""))
+
+
 def repair(doc, records):
     """Point references FreeCAD lost (or that now fail) at the element found again by
     geometry. True if something was changed (the caller recomputes)."""
@@ -313,7 +325,7 @@ def repair(doc, records):
         entries = _entries(value)
         if not entries:
             continue
-        broken = _lost(obj)
+        broken, fuzzy = _lost(obj), not _kept(obj)
         if not broken and not any(s.startswith("?") for _o, subs in entries for s in subs):
             continue
         remembered = {}
@@ -344,7 +356,7 @@ def repair(doc, records):
                             except Exception:
                                 current = None
                         if current is None or not same(current, record[1]):
-                            found = find(shape, record[1])
+                            found = find(shape, record[1], fuzzy=fuzzy)
                             if found is not None:
                                 new = found
                     except Exception:

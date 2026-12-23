@@ -800,9 +800,15 @@ def load_meta(obj):
 
 def target_faces(obj):
     """The picked faces on the shape before this step (found again after earlier edits)."""
+    from . import picks
+
     base = obj.BaseFeature
     shape = base.Shape
     sigs = load_meta(obj).get("faces", {})
+    if getattr(obj, picks.PICKS, ""):
+        # (picks.py follows the link itself, by what made the face: the wall of a loft that got
+        # higher is that wall, though it leans another way now and this memory did not know it)
+        sigs = {k: v for k, v in sigs.items() if "?" + k in [s for _o, n in obj.Faces for s in n]}
     found = []
     for linked, subs in obj.Faces:
         for sub in subs:

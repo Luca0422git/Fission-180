@@ -728,14 +728,20 @@ def follow(sketch):
 
 
 def _follow(sketch, body, step):
-    from . import hole
+    from . import hole, picks
 
+    if _back_home(sketch, body):
+        return True
+    obj, sub = source(sketch)
+    if obj is not None and sub is None and not _suppressed(obj):
+        # (the step is there, FreeCAD lost the name of its face: the same face, with its holes)
+        if picks.found_projected(sketch):
+            return True
     want = face_now(sketch, body, step)
     if want is None:
         return False
     if not _one_link(sketch):
         return _follow_split(sketch, want)
-    obj, sub = source(sketch)
     if obj is want[0] and sub == want[1]:
         return False
     if obj is not None and sub is not None and not _suppressed(obj):
@@ -751,7 +757,41 @@ def _follow(sketch, body, step):
                 return False
         except Exception:
             pass
-    return _reproject(sketch, want)
+    if not _reproject(sketch, want):
+        return False
+    if obj is not None and _suppressed(obj) and not getattr(sketch, HOME, ""):
+        if HOME not in sketch.PropertiesList:
+            sketch.addProperty("App::PropertyString", HOME, "Fission180", "Projected from", 28)
+        setattr(sketch, HOME, obj.Name)
+    return True
+
+
+HOME = "Fission180AutoProjectedOn"  # the step, switched off now, whose face the sketch projected
+
+
+def _back_home(sketch, body):
+    """The step whose face the sketch projected is switched on again: that face is projected again,
+    as before the step was switched off. True when it was."""
+    from . import hole
+
+    name = getattr(sketch, HOME, "")
+    if not name:
+        return False
+    home = sketch.Document.getObject(name)
+    group = list(body.Group)
+    if home is not None and _suppressed(home):
+        return False
+    setattr(sketch, HOME, "")
+    if home not in group or group.index(home) > group.index(sketch) or home.Shape.isNull():
+        return False
+    if not _one_link(sketch):
+        return False
+    point = sketch.Placement.multVec(App.Vector(getattr(sketch, ANCHOR)))
+    up = sketch.Placement.Rotation.multVec(App.Vector(0, 0, 1))
+    face = hole.base_face_at(home, point, normal_hint=up, loose=0.0)
+    if face is None or source(sketch) == (home, face):
+        return False
+    return _reproject(sketch, (home, face))
 
 
 def _built_on(sketch):
@@ -820,35 +860,52 @@ def _reproject(sketch, target):
     constraint on an old curve moves to the new curve that stands in its place (the same
     side of the face: on the same line or parallel to it, the same circle; a line the
     other way round swaps its ends), so what was drawn on the face's corners follows them;
-    a constraint on a curve with no such new curve goes. True when done."""
+    a constraint on a curve with no such new curve goes, and the sketch says so (LOST_SIZES).
+    True when done."""
+    ids = auto_ids(sketch)
+    old = [-(index + 1) for index, ident, _ref in _rows(sketch) if ident in ids]
+    done = put_in_place(sketch, old, target[0], target[1], True, False, recompute=True)
+    if done is None:
+        return False
+    made, moved, dropped = done
+    sketch.recompute()
+    log(
+        "sketch: %s projects %s.%s again (%d curve(s), %d constraint(s) moved, %d dropped)"
+        % (sketch.Label, target[0].Label, target[1], made, moved, dropped)
+    )
+    return True
+
+
+def put_in_place(sketch, old, obj, name, defining, crossing, recompute=False):
+    """Project the element `name` of `obj` in place of the projected curves `old` (their numbers,
+    -3 the first): what was sized from or tied to each old curve goes to the new one that stands
+    where it stood. (curves made, moved, constraints that had no such curve), or None when nothing
+    was projected."""
     import Sketcher
 
-    ids = auto_ids(sketch)
     geos = list(sketch.ExternalGeo)
-    old, links = {}, {}  # geo id -> curve; reference -> geo ids
-    for index, geo in enumerate(geos):
-        if index < 2:
-            continue
-        try:
-            facade = Sketcher.ExternalGeometryFacade(geo)
-        except Exception:
-            continue
-        if facade.Id in ids:
-            old[-(index + 1)] = geo
-            links.setdefault(facade.Ref, []).append(-(index + 1))
+    links = {}  # reference -> its numbers
+    for number in old:
+        facade = Sketcher.ExternalGeometryFacade(geos[-number - 1])
+        links.setdefault(facade.Ref, []).append(number)
+    idents = {n: Sketcher.ExternalGeometryFacade(geos[-n - 1]).Id for n in old}
     before = len(geos)
-    sketch.addExternal(target[0].Name, target[1], True, False)
-    sketch.recompute()
+    sketch.addExternal(obj.Name, name, bool(defining), bool(crossing))
+    if recompute:
+        sketch.recompute()
     made = list(sketch.ExternalGeo)[before:]
     if not made:
-        return False
+        return None
     new = {-(before + k + 1): geo for k, geo in enumerate(made)}
-    remap = _pairs(old, new)
+    if len(old) == 1 and len(new) == 1:
+        remap = {old[0]: (next(iter(new)), _other_way(geos[-old[0] - 1], made[0]))}
+    else:
+        remap = _pairs({n: geos[-n - 1] for n in old}, new)
     kept, dropped = [], 0
     for constraint in sketch.Constraints:
         refs = [getattr(constraint, a) for a in ("First", "Second", "Third")]
-        if any(r in old and r not in remap for r in refs):
-            dropped += 1
+        if any(r in idents and r not in remap for r in refs):
+            dropped += constraint.Type != "InternalAlignment"
             continue
         for attr, pos in (("First", "FirstPos"), ("Second", "SecondPos"), ("Third", "ThirdPos")):
             value = getattr(constraint, attr)
@@ -861,17 +918,53 @@ def _reproject(sketch, target):
         kept.append(constraint)
     sketch.Constraints = kept
     new_ids = [Sketcher.ExternalGeometryFacade(g).Id for g in made]
+    ids = auto_ids(sketch)
     # FreeCAD deletes every curve of a link with one of them: once per old link, from the
     # link whose first curve comes last (a delete renumbers only the curves after it)
     for geo_id in sorted(max(group) for group in links.values()):
         sketch.delExternal(geo_id)
-    setattr(sketch, PROPERTY, new_ids)
-    sketch.recompute()
-    log(
-        "sketch: %s projects %s.%s again (%d curve(s), %d constraint(s) moved, %d dropped)"
-        % (sketch.Label, target[0].Label, target[1], len(made), len(remap), dropped)
+    if ids & set(idents.values()):
+        rest = [i for i in getattr(sketch, PROPERTY) if i not in idents.values()]
+        setattr(sketch, PROPERTY, rest + new_ids)
+    if dropped:
+        _say_dropped(sketch, dropped)
+    return len(made), len(remap), dropped
+
+
+LOST_SIZES = "Fission180LostSizes"  # "how many went, how many constraints were left"
+
+
+def _say_dropped(sketch, count):
+    if LOST_SIZES not in sketch.PropertiesList:
+        sketch.addProperty("App::PropertyString", LOST_SIZES, "Fission180", "Its lost sizes", 28)
+    setattr(sketch, LOST_SIZES, "%d %d" % (count + _lost_sizes(sketch), len(sketch.Constraints)))
+
+
+def _lost_sizes(sketch):
+    text = getattr(sketch, LOST_SIZES, "")
+    return int(text.split()[0]) if text else 0
+
+
+def sizes_gone(sketch):
+    """The words for a sketch whose sizes or ties to an edge of the part went with that edge, until
+    something is constrained in it again, or ""."""
+    text = getattr(sketch, LOST_SIZES, "")
+    if not text or len(sketch.Constraints) != int(text.split()[1]):
+        return ""
+    many = _lost_sizes(sketch)
+    return (
+        "%s went with an edge of the part that is gone: what was placed by %s stays where it was. "
+        "Edit the sketch and give the size again."
+        % (("A size or tie", "it") if many == 1 else ("%d sizes or ties" % many, "them"))
     )
-    return True
+
+
+def _other_way(a, b):
+    """Two lines that run against each other (their ends change places)."""
+    try:
+        return (a.EndPoint - a.StartPoint).dot(b.EndPoint - b.StartPoint) < 0
+    except Exception:
+        return False
 
 
 def _pairs(old, new):

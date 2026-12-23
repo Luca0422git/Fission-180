@@ -29,7 +29,7 @@ _UNTIL = [0.0]
 
 def _look():
     """Ends the reading of a file that takes too long (a stranger's: thousands of modules that call each other)."""
-    if time.monotonic() > _UNTIL[0]:
+    if time.monotonic() >= _UNTIL[0]:  # (Windows' clock stands still for 15 ms at a time)
         raise ScadError("the file is too involved to be read (over %d seconds)." % SECONDS)
 
 

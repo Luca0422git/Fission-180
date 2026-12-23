@@ -82,6 +82,7 @@ class FromBeta5(unittest.TestCase):
         self.assertNotIn("AppImage", json.dumps(got))
 
 
+@unittest.skipIf(os.name == "nt", "the script runs on the release's Linux machine only")
 @unittest.skipUnless(shutil.which("git") and shutil.which("bash") and os.path.isfile(SCRIPT), "no git here")
 class CoreId(unittest.TestCase):
     def setUp(self):
