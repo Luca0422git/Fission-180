@@ -86,9 +86,10 @@ class BoardEditor(EditorPage):
         self.canvas.on_key = self.key
         self.canvas.keys = {"Del", "Backspace", "Ctrl+A", "Ctrl+C", "Ctrl+V", "Ctrl+X", "Ctrl+Up", "Ctrl+Down", "Tab", "Enter"}
         self.canvas.cancel = self._cancel
+        self.canvas.over_alpha = 0.55  # (the pads' names are read through it)
         self.canvas.chosen.connect(self._chosen)
         self.canvas.opened.connect(self._opened)
-        self.canvas.tool_changed.connect(lambda _tool: self.options_changed())
+        self.canvas.tool_changed.connect(lambda _tool: (self.canvas.hover(None), self.options_changed()))
         self.canvas.hovered.connect(self._hovered)
         self.inspector = self.add_panel("Inspector", Inspector(self))
         self.layers = self.add_panel("Layers", Layers(self))
@@ -363,7 +364,7 @@ class BoardEditor(EditorPage):
             shown = [one for one in self._net_items if self.look.shows(one.layer)]
             draw.paint_items(painter, shown, palette, view.scale, "probe", 1.0, 0.6)
         painter.save()
-        self.picture.paint_names(painter, view, palette, width, height)
+        self.picture.paint_names(painter, view, palette, width, height, self.canvas.lifted)
         painter.restore()
         strong = (self.net,) if self.net else ()
         self.picture.paint_airwires(painter, view, palette, self.live.wires.airwires(), strong=strong)

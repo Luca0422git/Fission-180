@@ -477,6 +477,7 @@ class RouteTool(BoardTool):
         if router.layer != layer:
             editor.set_active(router.layer)
         self.left = self._targets()
+        self.canvas.hover(None)
         editor.light_net(router.net)
         self._say()
         editor.options_changed()
