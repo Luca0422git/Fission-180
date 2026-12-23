@@ -38,6 +38,7 @@ PROP = "Fission180RenderScene"
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Render"
 FOLDER = "fission180-renderer"
 TEXTURE_SIZE = 512
+DECAL_SIZE = 4096  # pixels: a decal's picture is taken at most this big
 MAX_TRIANGLES = 6000000  # (about 3 GB for the renderer)
 SLOW_NORMALS = 60000  # points of a free-form face whose normals are asked of the surface itself
 _LIVE = []  # the jobs not finished yet
@@ -142,7 +143,15 @@ def places():
         pass
     home = App.getHomePath()
     found += [os.path.join(home, FOLDER), os.path.join(home, "bin", FOLDER)]
-    found.append(user_folder())
+    mine = user_folder()
+    found.append(mine)
+    try:  # (unzipped into a folder that got the zip file's name)
+        beside = os.path.dirname(mine)
+        for name in sorted(os.listdir(beside)) if os.path.isdir(beside) else []:
+            if name.startswith(FOLDER) and name != FOLDER:
+                found.append(os.path.join(beside, name))
+    except OSError:
+        pass
     return [p for p in found if p]
 
 
@@ -176,8 +185,8 @@ def problem():
         pass
     if program() is None:
         return (
-            "This build of Fission 180 has no renderer. Unzip one into %s and try again (Help: "
-            "the page Render says where to get it)." % user_folder()
+            "This build of Fission 180 has no renderer yet. One can be unzipped into %s "
+            "(where to get it: docs/fission180/render.md)." % os.path.dirname(user_folder())
         )
     try:
         import numpy  # noqa: F401
@@ -245,6 +254,20 @@ def visible(doc):
         found += mesh.exportable(doc)
     except Exception as exc:
         warn("render: mesh bodies left out (%s)" % exc)
+    return found
+
+
+def shown_decals(doc):
+    """The decals (INSERT > Decal) the picture shows, with the bodies they lie on."""
+    from . import decal
+
+    found = []
+    for obj in decal.decals(doc):
+        try:
+            if decal._shown(obj) and obj.MeshTriangles and bodies.alive(obj.Body):
+                found.append(obj)
+        except Exception:
+            continue
     return found
 
 
@@ -546,6 +569,40 @@ class Part_:
             self.pieces.append((points, triangles, normals, look, uvs))
 
 
+class Decal_:
+    """One decal made ready, like Part_: its picture on its body and on the body's copies."""
+
+    smooth = True
+    opacity = 1.0  # (how solid the decal is stands in its look)
+
+    def __init__(self, obj, tolerance):
+        import numpy as np
+
+        from . import components, decal
+
+        self.label, self.pieces = obj.Label, []
+        points = np.array([tuple(p) for p in obj.MeshPoints], dtype=np.float64)
+        normals = np.array([tuple(n) for n in obj.MeshNormals], dtype=np.float64)
+        triangles = np.array(obj.MeshTriangles, dtype=np.int64).reshape(-1, 3)
+        uvs = np.array([(p.x, p.y) for p in obj.MeshUV], dtype=np.float64)[triangles].reshape(-1, 2)
+        if obj.Surface != "Plane" or obj.ChainFaces:  # (above the body's triangles, wherever
+            points = points + normals * tolerance  # they lie a little off the round face)
+        look = {"decal": obj.ImageFile, "opacity": max(0, min(100, int(obj.Opacity))) / 100.0}
+        own = components.container_of(obj)
+        start = own.getGlobalPlacement() if own is not None else App.Placement()
+        places = [decal.drawn_place(obj)] if bodies.on_screen(obj.Body) else []
+        for place in places + decal.copy_places(obj):
+            matrix = np.array(start.multiply(place).toMatrix().A).reshape(4, 4)
+            turned = normals @ matrix[:3, :3].T
+            self.pieces.append(
+                (points @ matrix[:3, :3].T + matrix[:3, 3], triangles, turned, look, uvs)
+            )
+        self.triangles = len(triangles) * len(self.pieces)
+
+    def smoothed(self):
+        return self.pieces
+
+
 # -- one picture ----------------------------------------------------------------------------------------
 STAGES = ("model", "scene", "render", "picture")
 
@@ -612,6 +669,7 @@ class Job:
         box = box_of(self.waiting)
         if box is None:
             raise RenderError("There is nothing to render: no body of the design is visible.")
+        self.waiting += shown_decals(doc)
         self.made = core.Scene(*box)
         view = options.get("camera")
         if view is None:
@@ -710,8 +768,10 @@ class Job:
     def _read(self, body):
         t = time.time()
         if bodies.alive(body):
+            from . import decal
+
             self.message = "Reading %s" % body.Label
-            part = Part_(body, self.tolerance)
+            part = (Decal_ if decal.is_decal(body) else Part_)(body, self.tolerance)
             self.parts.append(part)
             if sum(p.triangles for p in self.parts) > MAX_TRIANGLES:
                 raise RenderError(
@@ -755,9 +815,13 @@ class Job:
                 key = json.dumps([look, part.opacity], sort_keys=True)
                 if key not in names:
                     names[key] = "look%d" % len(names)
-                    made = core.material(look, part.opacity)
-                    texture = self._texture(look, names[key]) if uvs is not None else None
-                    self.made.add_material(names[key], made, texture)
+                    if "decal" in look:
+                        texture = self._decal(look, names[key])
+                        self.made.add_decal(names[key], texture, look["opacity"])
+                    else:
+                        made = core.material(look, part.opacity)
+                        texture = self._texture(look, names[key]) if uvs is not None else None
+                        self.made.add_material(names[key], made, texture)
                 self.made.add_mesh(points, triangles, normals, names[key], uvs)
                 if self._cancel:
                     return
@@ -799,6 +863,21 @@ class Job:
         pixels = (np.clip(mixed, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)[::-1]  # (top row first)
         with open(self._file(name + ".png"), "wb") as handle:
             handle.write(images.png_bytes(pixels))
+        return name + ".png"
+
+    def _decal(self, look, name):
+        """A decal's picture as a PNG file of its own (any kind of picture Qt reads); its name."""
+        from .compat import QtCore, QtGui
+
+        image = QtGui.QImage(look["decal"])
+        if image.isNull():
+            raise RenderError("A decal's picture cannot be read.")
+        if max(image.width(), image.height()) > DECAL_SIZE:
+            image = image.scaled(
+                DECAL_SIZE, DECAL_SIZE, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation
+            )
+        if not image.convertToFormat(QtGui.QImage.Format_ARGB32).save(self._file(name + ".png"), "PNG"):
+            raise RenderError("A decal's picture could not be prepared.")
         return name + ".png"
 
     def _run(self):

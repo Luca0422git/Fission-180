@@ -71,6 +71,9 @@ QUALITIES = (
 )
 PREVIEW_SAMPLES = 24  # the Scene Settings dialog's little picture
 MIN_PIXELS, MAX_PIXELS, MAX_AREA = 16, 8000, 40000000
+# (a picture's numbers are what a screen shows, not amounts of light: without this word for it the
+# renderer takes them as light, and every colour comes out pale)
+SCREEN_COLORS = 'colorspace="__builtin_srgb"'
 FILM = 24.0  # mm: the shorter side of the camera's picture
 
 
@@ -413,11 +416,16 @@ class Scene:
         self.reach = max(1e-9, float(np.linalg.norm(high - low)) / 2.0)
         self.scale = 1.0 / self.reach
         self.materials = {}  # name -> (material, its texture's file name or None)
+        self.decals = {}  # name -> (its picture's file name, 0..1 how solid)
         self.meshes = []
         self.triangles = 0
 
     def add_material(self, name, made, texture_file=None):
         self.materials[name] = (made, texture_file)
+
+    def add_decal(self, name, picture_file, opacity=1.0):
+        """The look of a picture laid on a face: its colours, clear where the picture is clear."""
+        self.decals[name] = (picture_file, float(opacity))
 
     def add_mesh(self, points, triangles, normals, material, uvs=None):
         """normals: one per point, or None (flat triangles); uvs: 3 per triangle, or None."""
@@ -457,13 +465,29 @@ class Scene:
         )
         if texture_file:
             lines.append(
-                '<image_texture name="pattern" filename="%s" interpolation="linear" '
-                'extension="periodic" />' % texture_file
+                '<image_texture name="pattern" filename="%s" %s interpolation="linear" '
+                'extension="periodic" />' % (texture_file, SCREEN_COLORS)
             )
             lines.append('<connect from="pattern color" to="look base_color" />')
         lines.append('<connect from="look bsdf" to="output surface" />')
         lines.append("</shader>")
         return "\n".join(lines)
+
+    def _decal_shader(self, name, picture_file, opacity):
+        return "\n".join(
+            [
+                '<shader name="%s">' % name,
+                '<principled_bsdf name="look" roughness="0.45" />',
+                '<image_texture name="picture" filename="%s" %s interpolation="linear" '
+                'extension="extend" />' % (picture_file, SCREEN_COLORS),
+                '<math name="shows" math_type="multiply" value2="%s" />' % _num(opacity),
+                '<connect from="picture color" to="look base_color" />',
+                '<connect from="picture alpha" to="shows value1" />',
+                '<connect from="shows value" to="look alpha" />',
+                '<connect from="look bsdf" to="output surface" />',
+                "</shader>",
+            ]
+        )
 
     def _mesh(self, points, triangles, normals, material, uvs):
         smooth = normals is not None
@@ -558,6 +582,8 @@ class Scene:
         )
         for name in sorted(self.materials):
             out.append(self._shader(name, *self.materials[name]))
+        for name in sorted(self.decals):
+            out.append(self._decal_shader(name, *self.decals[name]))
         if ground:
             out.append(self._ground(scene["reflections"]))
         for mesh in self.meshes:

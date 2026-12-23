@@ -29,7 +29,7 @@ file into a temporary folder, starts `cycles` with it, reads its progress and th
 - A pure part (no FreeCAD): materials, environments, camera, scene text, reading
   and writing the pictures. Tested without anything installed.
 - FreeCAD part: the visible bodies' triangles at a refinement that suits the picture, with smooth normals,
-  each with its appearance (per face too, patterns where the view draws them).
+  each with its appearance (per face too, patterns where the view draws them), and the decals.
 - The renderer gives **linear** light (OpenEXR, 32 bit); brightness, exposure and the screen's curve are
   put on by us, so what is measured is physics.
 - Environments are **computed** by us (softboxes, skies): no picture of anybody else, so no license question.
@@ -43,7 +43,7 @@ file into a temporary folder, starts `cycles` with it, reads its progress and th
 - **Graphics card rendering** (CUDA, OptiX, HIP): needs the makers' own kits to build. Processor only.
 - **In-canvas rendering**: only if there is time and it cannot slow the window.
 - **Cloud rendering, render queue, post-processing**: nothing of ours to run it on, or later.
-- **A person's own environment picture (HDRI)**, decals, depth of field: later, the scene file can hold them.
+- **A person's own environment picture (HDRI)**, depth of field: later, the scene file can hold them.
 - **Relief and cut-outs of patterns**: the colour of a pattern is rendered, not a depth.
 
 ## Proof

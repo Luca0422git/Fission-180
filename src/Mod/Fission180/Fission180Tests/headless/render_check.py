@@ -11,6 +11,8 @@ renderer), without a window:
             orthographic and perspective; so do parts in components moved and turned
   colour    red is red, and the other colours too: solids, a mesh body, a form body, a face with its
             own appearance; a hidden body and one in a hidden component are not there
+  decal     a decal's four quarters (red, green, blue, clear) lie where they were laid: on a flat
+            face, round a cylinder in a moved component; half solid, half of its colour; hidden: gone
   glass     a red ball is seen through a glass plate, not through a painted one
   metal     chrome shows what is around it, a painted block shows its own colour
   ground    the floor is darker where the design shades it, the transparent picture has the shadow
@@ -319,6 +321,78 @@ def colour():
     App.closeDocument(doc.Name)
 
 
+def decal():
+    import numpy as np
+
+    from fission180 import bodies, components
+    from fission180 import decal as decals
+    from fission180 import render_images as images
+
+    four = np.zeros((64, 64, 4), dtype=np.uint8)
+    four[:32, :32], four[:32, 32:], four[32:, :32] = (220, 25, 25, 255), (25, 180, 40, 255), (25, 50, 220, 255)
+    path = os.path.join(_folder(), "decal_source.png")
+    with open(path, "wb") as handle:
+        handle.write(images.png_bytes(four))
+    doc = design()
+    size = (480, 360)
+    plate = block(doc, (40, 40, 5), color=(0.8, 0.8, 0.8))
+    comp = components.new_component(doc, "Can")
+    comp.Placement = App.Placement(V(70, 10, 0), App.Rotation(V(0, 0, 1), 25))
+    can = solid(doc, "Cylinder", {"Radius": 12.0, "Height": 30.0}, color=(0.8, 0.8, 0.8), comp=comp)
+    doc.recompute()
+
+    def face(body, test):
+        return [n for n, f in enumerate(body.Shape.Faces, 1) if test(f)][0]
+
+    top = "Face%d" % face(plate, lambda f: f.CenterOfMass.z > 4.99)
+    side = "Face%d" % face(can, lambda f: "Cylinder" in f.Surface.TypeId)
+    flat = decals.make(plate, top, V(20, 20, 5), path, (64, 64))
+    turned = App.Rotation(V(0, 0, 1), -25).multVec(V(0, -12, 0))  # (the front, as the design sees it)
+    round_ = decals.make(can, side, turned + V(0, 0, 15), path, (64, 64))
+    decals.set_options(flat, scale_x=16.0 / flat.BaseWidth, scale_y=16.0 / flat.BaseHeight)
+    decals.set_options(round_, scale_x=16.0 / round_.BaseWidth, scale_y=16.0 / round_.BaseHeight)
+    doc.recompute()
+
+    def quarters(pixels, camera, obj, what, want=((1, 0, 0), (0, 1, 0), (0, 0, 1), None)):
+        middle, x, y, z = decals.centre(obj)
+        place = decals.global_place(obj)
+        for (a, b), color in zip(((-1, 1), (1, 1), (-1, -1), (1, -1)), want):
+            point = middle + x * (a * 4.0) + y * (b * 4.0)
+            if obj.Surface == "Cylinder":  # (back onto the round face)
+                off = V(point.x, point.y, 0)
+                point = V(off.x * 12.0 / off.Length, off.y * 12.0 / off.Length, point.z)
+            got = _color_at(pixels, camera, tuple(place.multVec(point)), size)[:3]
+            if color is None:
+                good = max(got) - min(got) < 12
+            else:  # (its own colour, and the few per cent every smooth surface mirrors)
+                own = [int(c) for c in four[16 if b > 0 else 48, 16 if a < 0 else 48][:3]]
+                extra = linear(np.array(got)) - linear(np.array(own))
+                good = _is(got, color) and -0.01 < extra.min() and extra.max() < 0.08
+            say(good, "%s, the quarter %+d %+d" % (what, a, b), [int(c) for c in got])
+
+    pixels, camera = picture(doc, "decal_top", dict(EVEN), size, view="top")
+    if pixels is not None:
+        quarters(pixels, camera, flat, "a decal on a flat face")
+    pixels, camera = picture(doc, "decal_front", dict(EVEN), size, view="front")
+    if pixels is not None:
+        quarters(pixels, camera, round_, "a decal round a cylinder in a turned component")
+    decals.set_options(flat, opacity=50)
+    bodies.set_shown(round_, False)
+    pixels, camera = picture(doc, "decal_half", dict(EVEN), size, view="iso")
+    if pixels is not None:
+        middle, x, y, _z = decals.centre(flat)
+        red = _color_at(pixels, camera, tuple(middle - x * 4 + y * 4), size)[:3]
+        bare = _color_at(pixels, camera, tuple(middle + x * 4 - y * 4), size)[:3]
+        say(bare[1] * 0.4 < red[1] < bare[1] * 0.85 and red[0] > 1.15 * red[1], "half solid: half of the colour",
+            ([int(c) for c in red], [int(c) for c in bare]))
+        box = bodies.global_box(can)
+        here = pixels[..., :3].astype(int)
+        x0, _y0 = camera.project([(box.XMin, box.YMax, 0)], *size)[0]
+        strong = (here.max(axis=2) - here.min(axis=2) > 60)[:, int(x0) + 10 :]
+        say(not strong.any(), "a hidden decal is not there", int(strong.sum()))
+    App.closeDocument(doc.Name)
+
+
 def glass():
     from fission180 import appearance
 
@@ -529,7 +603,7 @@ def settings():
     os.rmdir(os.path.dirname(path))
 
 
-CHECKS = (light, place, colour, glass, metal, ground, same, stop, big, inches, settings)
+CHECKS = (light, place, colour, decal, glass, metal, ground, same, stop, big, inches, settings)
 
 
 def main(names=None):
