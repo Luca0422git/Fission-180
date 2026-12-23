@@ -1035,15 +1035,16 @@ def check_running_sets(part):
         timeline_ops.recompute(doc)
         state(b.body, True, "redone")
 
-        # its dialog opened now: the set is one of the edges that are left (runs that are whole and
-        # sides as they were; a run that was broken has the boxes' radii again, shown in the dialog)
+        # its dialog opened now: the set is one of the edges that are left, on the same part
         base, spec, flat, *_rest = fillet_sets.read(step_)
         info, groups = blend.ShapeInfo(base.Shape), fillet_core.split_refs(spec, flat)
         fillet_sets.set_anew(info, spec, groups, {})
         expect(not any("was" in row or "here" in row for row in spec["sets"]), "dialog", spec)
-        shape = fillet_sets.compute(base.Shape, spec, flat)
-        if "apart" in told or "sided" in told:
-            expect(abs(shape.Volume - without) < 1e-3, "dialog", (shape.Volume, without))
+        shape = fillet_sets.compute(base.Shape, spec, fillet_core.join_refs(groups)[0])
+        # (the corner between two sets is patched a hair differently: 0.045 of 50,606 at most here)
+        expect(abs(shape.Volume - without) < 0.1, "dialog", (shape.Volume, without, spec["sets"]))
+        apart = _apart(whole, _bands(shape, stay), stay, near)
+        expect(not apart, "dialog", apart)
         expect(shape.isValid(), "dialog", "not a good solid")
 
         with tempfile.TemporaryDirectory() as folder:

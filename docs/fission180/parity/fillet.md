@@ -234,9 +234,9 @@ top edge of a plate 80 × 50, 1 → 4 mm, the right one gone: exactly the volume
 with a set 1 → 2.143 and a set 2.857 → 4 made by hand. Between two corners the radius changes by up
 to 0.023 mm there: OpenCASCADE runs one smooth curve through the radii of a whole row of edges. The
 edge drawn again is in its place in the set again. Start, End and point radii changed meanwhile
-count for the whole set. **Opened in the dialog** the set is one of the edges it has from then on:
-separate edges and Asymmetric stay as they are, a row broken in the middle gets the Start and End
-Radius of the boxes at each piece's ends (the preview shows it). A set made by picking a whole face,
+count for the whole set. **Opened in the dialog** the set is one of the edges it has from then on, and
+the part stays as it is (`set_anew`): what is left of a row broken in the middle is a set of its own
+with the radii it has (1 → 2.143 and 2.857 → 4 above), Asymmetric is flipped when that takes it. A set made by picking a whole face,
 and one from a design not recomputed since this change, are red as before. **Guess**: what Fusion does.
 
 **Asymmetric** (Luca: "Fusion just has 2 distances"). In the dialog it is a Radius Type, as in
@@ -547,7 +547,8 @@ edges are covered by the selection fall-through (`parity/selection.md`).
   and in an inside corner with Flip measured to 1e-6 and tangent, the triangle's top, equal
   distances = the constant fillet, refusals, two sets, the step saved and reopened, Press
   Pull's property, the live pictures, and bug 5's feet drawn only while on the ledge);
-  scenarios `fillet2_variable_multi` (Luca's picks, real clicks) and `fillet2_asymmetric`
+  scenarios `fillet2_edge_gone` (an edge of a Variable set is gone: its dialog), `fillet2_variable_multi`
+  (Luca's picks, real clicks) and `fillet2_asymmetric`
   (two distances, Flip, the arrow, the value box, OK, the step reopened; since 2026-12-16 two
   more edges clicked to make a corner of three, previewed without a refusal, and equal
   distances = the Constant round with its ball corner); `fillet2_chain` updated (Variable on

@@ -375,8 +375,18 @@ def laws_kept(start, end, points, was, kept, found, smooth=()):
                         found_law.append((position, r))
             found_law[-1] = (1.0, found_law[-1][1])
             runs_now.append(part)
-            laws.append(found_law)
+            laws.append(bends(found_law))
     return runs_now, laws
+
+
+def bends(marks):
+    """The marks of a law without those on the straight line between the ones beside them."""
+    out = list(marks)
+    for at in range(len(out) - 2, 0, -1):
+        (p0, r0), (p, r), (p1, r1) = out[at - 1 : at + 2]
+        if abs(r0 + (r1 - r0) * (p - p0) / (p1 - p0) - r) <= 1e-9:
+            del out[at]
+    return out
 
 
 def _parts(run, radii, smooth):

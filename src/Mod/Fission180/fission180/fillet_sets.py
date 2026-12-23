@@ -617,32 +617,84 @@ def _note_sets(obj, shape, spec, refs):
 
 def set_anew(info, spec, groups, formulas):
     """The dialog of a step was opened: a set that went on without an edge is one of the edges it has
-    from now on, with the radius points of its runs that are whole, Distance 1 on the side it was on
-    (flipped when that takes it). `formulas`: {(row, option): text} of the step. Returns those that
-    are left."""
+    from now on, and nothing on the part changes by that. A Variable set keeps its runs that are whole,
+    with their radius points; every other run becomes a set of its own, with the radii it has. An
+    Asymmetric set is flipped when that puts Distance 1 on the side it was on. `spec`, `groups` are
+    changed; `formulas`: {(row, option): text} of the step. Returns the formulas as they go on."""
+    rows, picks, told = [], [], {}
     for i, (row, refs) in enumerate(zip(spec.get("sets", []), groups)):
-        chain, flip = bool(row.get("tangent_chain", True)), bool(row.get("flip"))
+        mine = {key[1]: text for key, text in formulas.items() if key[0] == i}
+        parts = None
         if "sides" in (row.get("was") or {}):
+            _flip_anew(info, row, refs)
+        elif row.get("was") and refs:
             try:
-                now = asymmetric_faces(info, refs, chain, flip, _kept(row, refs, "sides"))
-                other = asymmetric_faces(info, refs, chain, not flip)
-                if refs and all(now[n].isSame(other[n]) for n in now):
-                    row["flip"] = not flip
-            except Exception:
-                pass
-        was, here = row.pop("was", None), row.pop("here", None)
-        if not was or not here or "picks" not in was:
-            continue
-        points, left = row.get("points", []), []
-        if len(here) == len(refs):
-            try:
-                runs = Layout(info, refs, chain).runs
-                left = core.points_anew(points, was, here, runs)
+                parts = _runs_anew(info, row, refs, mine)
             except core.SetError:
                 pass
-        row["points"] = [list(points[k][:2]) + ([run] if run else []) for k, run in left]
-        formulas = core.moved_formulas(formulas, i, [k for k, _run in left])
-    return formulas
+        if refs and parts is None and "picks" in (row.get("was") or {}):
+            row["points"] = []  # (it cannot be laid out: the red step says why)
+        for new, some, texts in parts or [(row, refs, mine)]:
+            new.pop("was", None)
+            new.pop("here", None)
+            told.update({(len(rows), option): text for option, text in texts.items()})
+            rows.append(dict(new, count=len(some)))
+            picks.append(some)
+    told.update({key: text for key, text in formulas.items() if key[0] is None})
+    spec["sets"], groups[:] = rows, picks
+    return told
+
+
+def _flip_anew(info, row, refs):
+    chain, flip = bool(row.get("tangent_chain", True)), bool(row.get("flip"))
+    try:
+        now = asymmetric_faces(info, refs, chain, flip, _kept(row, refs, "sides"))
+        other = asymmetric_faces(info, refs, chain, not flip)
+        if refs and all(now[name].isSame(other[name]) for name in now):
+            row["flip"] = not flip
+    except Exception:
+        pass
+
+
+def _runs_anew(info, row, refs, formulas):
+    """[(row, its picks, {option: formula})]: set_anew of a Variable set."""
+    chain, was, here = bool(row.get("tangent_chain", True)), row["was"], row["here"]
+    layout, laws = variable_laws(info, row, refs, chain)
+    whole, broken = [], []  # the picks of the runs that are whole; (picks, run) of the others
+    for k in range(len(layout.runs)):
+        names = [name for name, _edge, _rev in layout.edges_of(k)]
+        mine = [ref for ref in refs if ref in names]
+        old = {was["picks"][here[refs.index(ref)]][0] for ref in mine}
+        every = [n for n, pick in enumerate(was["picks"]) if pick[0] in old]
+        if len(old) == 1 and set(every) == {here[refs.index(ref)] for ref in mine}:
+            whole += mine
+        elif mine:
+            broken.append((mine, k))
+    out = []
+    if whole:
+        some = [ref for ref in refs if ref in whole]
+        places = [here[refs.index(ref)] for ref in some]
+        points = row.get("points", [])
+        left = core.points_anew(points, was, places, Layout(info, some, chain).runs)
+        new = dict(row, points=[list(points[n][:2]) + ([run] if run else []) for n, run in left])
+        moved = core.moved_formulas(
+            {(0, o): f for o, f in formulas.items()}, 0, [n for n, _r in left]
+        )
+        out.append((new, some, {option: text for (_i, option), text in moved.items()}))
+    for mine, k in broken:
+        some = [ref for ref in refs if ref in mine]
+        law, on = list(laws[k]), [(n, bool(rev)) for n, _edge, rev in layout.edges_of(k)]
+        alone = [(n, bool(rev)) for n, _edge, rev in Layout(info, some, chain).edges_of(0)]
+        if alone == [(name, not rev) for name, rev in reversed(on)]:  # (it begins at its other end)
+            law = [(1.0 - position, r) for position, r in reversed(law)]
+        ends = {"start": round(law[0][1], 6), "end": round(law[-1][1], 6)}
+        points = [[round(position, 6), round(r, 6)] for position, r in law[1:-1]]
+        texts = {}
+        for option, size in ends.items():
+            same = [o for o in ("start", "end") if abs(float(row.get(o, 1.0)) - size) < 1e-6]
+            texts.update({option: formulas[o] for o in same[:1] if o in formulas})
+        out.append((dict(row, points=points, **ends), some, texts))
+    return out
 
 
 def variable_plan(info, row, refs, chain=True):
@@ -1770,6 +1822,15 @@ def read(obj):
         [f for f in obj.RuleFeatures or [] if f is not None],
         [f for f in obj.RuleFeatures2 or [] if f is not None],
     )
+
+
+def told(obj):
+    """read() for the AI: without what a set remembers of an edge that is gone (some_picks.py)."""
+    base, spec, *rest = read(obj)
+    for row in spec.get("sets", []):
+        row.pop("was", None)
+        row.pop("here", None)
+    return (base, spec, *rest)
 
 
 # -- FreeCAD's fillet becomes this step ------------------------------------------------------

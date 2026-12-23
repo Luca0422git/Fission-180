@@ -87,6 +87,11 @@ The silent ones, worst first (each was a wrong part without a word):
 19. **Suppress a Split Body**: a Move, a Press Pull or a construction plane behind it went to another face and stayed there
     after Unsuppress.
 20. **A slot put in right before a bevel**: only one of the two pieces of the edge was bevelled afterwards.
+21. **Pins repeated by a pattern on a plate made thicker.** Bevel the pins' upper rims, then make the plate as much thicker
+    as the pins are high: the bevels sat at the pins' *feet* from then on. Found by the last part of the big search
+    (a gear with six pins); a bevel on a pattern's copy goes up and down with the pins now.
+22. **A slot across an edge with a Variable round**: only one of the two pieces is round. That is still so (it is not clear which
+    radii the pieces should have), but the step is yellow now and says it.
 
 And the loud ones (a step was red or switched off although its face was there):
 
@@ -94,7 +99,11 @@ And the loud ones (a step was red or switched off although its face was there):
   bevelled, a cover made in place, a body from another design (Derive, Insert linked), an extruded
   face. Construction planes standing on a face were not looked after at all.
 - **A Fillet or Chamfer with several sets** went red as a whole when one of its edges was cut off. It goes on with the
-  others now, says which one is gone, and has it back, in its own set, when the edge is back.
+  others now, says which one is gone, and has it back, in its own set, when the edge is back. **Also a Variable or an
+  Asymmetric set**: the other edges keep the radii they had, and the side that Distance 1 was on. Proof: three edges
+  in a row round from 1 to 4 mm, the middle one gone: the same volume (50,748.768 mm³) as the two others rounded by hand
+  with the radii worked out on paper. Opened in its dialog, the step shows the two pieces as two sets with those radii.
+- **A slot across a bevelled edge that is made shorter again**: the edge is whole, but the bevel was red.
 - More than six steps in a row that keep no names (Press Pull, Delete Face, Move, Scale...): the seventh was
   switched off.
 - **Imported bodies (STEP)**: a fillet, sketch, hole, Press Pull, shell or joint on one keeps its place when a
@@ -127,6 +136,8 @@ fault the tests look for.
 ## What does not work
 
 All of these say so in words; none is silent.
+
+- **A slot across an edge with a Variable round** (silent 22 above): one of the two pieces is round, and the step says so.
 
 - **Two flush faces that had become one** (a plate with a pad exactly as high as the plate: one top). If one
   single edit pulls them apart *and* resizes them, a sketch on that top says it lost its face and asks.
