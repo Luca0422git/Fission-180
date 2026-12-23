@@ -217,23 +217,32 @@ def _kind_of(layer):
     return ends.get(layer.split(".")[-1], "other layers")
 
 
-def _inside(place, boxes):
-    """The texts (nm, y down) and the room around them that together cover a place of compare_gerbers (mm, y up)."""
-    left, right = place["x"] - place["wide"] / 2, place["x"] + place["wide"] / 2
-    top, bottom = -place["y"] - place["high"] / 2, -place["y"] + place["high"] / 2
-    near = []
-    for box in boxes:
-        x1, y1, x2, y2, size = (value / 1e6 for value in box[:5])
-        more = (1.5 if box[5] else 0.35) * size
-        one = (x1 - more, y1 - more, x2 + more, y2 + more, box[5])
-        if one[0] <= right and left <= one[2] and one[1] <= bottom and top <= one[3]:
-            near.append(one)
-    for n in range(9):
-        for m in range(9):
-            x, y = left + (right - left) * n / 8, top + (bottom - top) * m / 8
-            if not any(one[0] <= x <= one[2] and one[1] <= y <= one[3] for one in near):
-                return []
-    return near
+def _letters(place, boxes, sides):
+    """Is all that differs at a place of compare_gerbers within texts (boxes in nm, y down) and a little room around them?
+    "": no; else what kind of letters."""
+    import numpy
+    import raster
+
+    step = 10_000
+    wide, high = (round(place[side] * 5e5) + 2 * step for side in ("wide", "high"))
+    x, y = round(place["x"] * 1e6), round(place["y"] * 1e6)
+    frame = raster.Frame([x - wide, y - high, x + wide, y + high], step)
+    zone, fonts = frame.empty(), False
+    for left, top, right, bottom, size, face in boxes:
+        more = round((1.5 if face else 0.35) * size)
+        columns = [int(numpy.clip((v - frame.x) // frame.step, 0, frame.columns)) for v in (left - more, right + more)]
+        rows = [int(numpy.clip((v - frame.y) // frame.step, 0, frame.rows)) for v in (-bottom - more, -top + more)]
+        if columns[0] < columns[1] and rows[0] < rows[1]:
+            zone[rows[0] : rows[1], columns[0] : columns[1]] = True
+            fonts = fonts or bool(face)
+    if not zone.any():
+        return ""
+    if not zone.all():
+        one, two = (raster.draw(side, frame) for side in sides)
+        off = one & ~raster.grown(two, 2) if place["in"] == "A" else two & ~raster.grown(one, 2)
+        if (off & ~zone).any():
+            return ""
+    return "a font of the computer" if fonts else "the shape of a letter"
 
 
 def _texts(boxes, theirs, layer):
@@ -290,11 +299,18 @@ def gerbers(design):
     names += ["Dwgs.User", "Cmts.User", "Eco1.User", "Eco2.User", "Edge.Cuts", "Margin"]
     names += ["User.%d" % number for number in range(1, 46)]
     called = {gerber.file_name(design.board.stem, layer, None, mine.board): layer for layer in names}
+    for layer in names:  # (KiCad 10 names the files of a KiCad 5 board by the old short names)
+        old = "%s-%s.%s" % (design.board.stem, layer.replace(".", "_"), gerber.extension(layer))
+        called.setdefault(old, layer)
     options = gerber.Options()
     letters = []  # (left, top, right, bottom, size, font) of every text of the layer in hand
 
     class Layers(gerber.Layers):
+        silent = False
+
         def letters(self, text, style, *more, **others):
+            if self.silent:
+                return []
             ops = super().letters(text, style, *more, **others)
             spots = [spot for op in ops for spot in (op.points or [q for ring in op.rings for q in ring])]
             if spots:
@@ -310,6 +326,13 @@ def gerbers(design):
             if layer is None:
                 out.append(finding("a file name of KiCad's that we do not use", name))
                 continue
+            if name != gerber.file_name(design.board.stem, layer, None, mine.board):
+                out.append(
+                    finding(
+                        "another name of a file",
+                        "%s, ours: %s" % (name, gerber.file_name(design.board.stem, layer, None, mine.board)),
+                    )
+                )
             ours = Path(folder) / name
             letters.clear()
             ours.write_text(gerber.layer_file(mine, layer, options, layers), encoding="utf-8")
@@ -326,15 +349,22 @@ def gerbers(design):
             for text in answer.problems:
                 out.append(finding("our reader did not understand a line", "%s: %s" % (layer, text)))
             same += answer.same and not answer.problems
+            if boxes and _kind_of(layer) in ("copper", "solder mask", "paste", "outline"):
+                # whatever of ours is no text must be there in KiCad's, also under a text
+                layers.silent = True
+                ours.write_text(gerber.layer_file(mine, layer, options, layers), encoding="utf-8")
+                layers.silent = False
+                bare = compare_gerbers.compare(gerber_read.read_file(ours), sides[1])
+                for place in bare.places:
+                    if place["in"] == "A":
+                        text = "%s: %.4f mm2 beside a text" % (layer, place["area"])
+                        spot = [place["x"], -place["y"]]
+                        out.append(finding("%s: only ours" % _kind_of(layer), text, spot, area=place["area"]))
             for place in answer.places:
                 side = "only ours" if place["in"] == "A" else "only KiCad"
                 text = "%s: %.4f mm2 in %.3f x %.3f mm" % (layer, place["area"], place["wide"], place["high"])
                 more = {"area": place["area"], "layer": layer}
-                around = _inside(place, boxes)
-                if around:
-                    side = "the shape of a letter"
-                    if any(box[4] for box in around):
-                        side = "a font of the computer"
+                side = _letters(place, boxes, sides) or side
                 out.append(finding("%s: %s" % (_kind_of(layer), side), text, [place["x"], -place["y"]], **more))
     return {"what": "layers", "same": same, "found": out, "facts": facts, "of": len(theirs)}
 
@@ -499,7 +529,7 @@ def _code(step):
             "finding",
             "_schematic",
             "_texts",
-            "_inside",
+            "_letters",
             "_design",
         ):
             mark.update(ast.unparse(node).encode())
