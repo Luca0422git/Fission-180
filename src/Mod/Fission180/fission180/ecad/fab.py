@@ -8,11 +8,13 @@ of what it wants uploaded. Before writing, the board is looked at; the Report sa
 make_all(design, options) gives the texts without writing anything."""
 
 import io
+import math
 import os
+import time
 import zipfile
 from dataclasses import dataclass, field
 
-from . import bom, connect, drc, drill, geom, gerber, index, items, positions, pour
+from . import bom, connect, drc, drill, geom, gerber, items, positions, pour
 from .model import field_value
 
 
@@ -44,6 +46,7 @@ class Options:
     name: str = ""  # the files' first part; "": the design's name
     fill: bool = True  # areas that are not up to date are filled anew for the files (the design is not changed)
     check: bool = True
+    check_seconds: float = 60  # the rule check of a very big board is stopped then, and that is said; 0: never
     date: str = ""  # as in gerber.Options
 
 
@@ -57,6 +60,7 @@ class Report:
     summary: list = field(default_factory=list)  # [(what, value)]
     open_connections: int = None  # None: not counted
     rule_errors: int = 0  # of the design rule check
+    check_stopped: bool = False  # it did not come to its end
     upload: list = field(default_factory=list)  # the names that go into the zip
 
     def text(self):
@@ -94,8 +98,13 @@ def _with_fill(design, report, fill):
     return design
 
 
-def _check(design, report):
+def _check(design, report, state, seconds=0, progress=None, cancel=None):
     board = design.board
+    until = time.monotonic() + seconds if seconds else None
+
+    def stop():
+        return bool(cancel and cancel()) or (until is not None and time.monotonic() > until)
+
     size = gerber.board_size(design)
     if not size[0] or not size[1]:
         report.problems.append("The board has no outline: draw one on Edge.Cuts, or take it from a sketch.")
@@ -103,14 +112,20 @@ def _check(design, report):
         report.problems += ["The outline: %s" % one.text for one in items.outline(board)[1]]
     if not board.footprints and not board.tracks:
         report.notes.append("There are no parts and no tracks on the board.")
-    wires = connect.Connections(board)
+    wires = connect.Connections(board, state)
     count = report.open_connections = wires.open_count
     if count:
         report.problems.append(
             "%d connection%s still open: the airwires show where." % (count, " is" if count == 1 else "s are")
         )
     told = {"unconnected_items", "invalid_outline"}
-    found = [one for one in drc.check(design, wires=wires) if one.severity == "error" and one.rule not in told]
+    checked = drc.check(design, progress=progress, cancel=stop, wires=wires)
+    found = [one for one in checked if one.severity == "error" and one.rule not in told]
+    if checked.stopped:
+        report.check_stopped = True
+        report.notes.append(
+            "The rule check was stopped before its end, so there may be more errors than these files tell of: run DRC first."
+        )
     if found:
         report.rule_errors = len(found)
         report.problems.append(
@@ -119,7 +134,7 @@ def _check(design, report):
         )
 
 
-def summary(design):
+def summary(design, state=None):
     """[(what, value)]: what a board house's order form asks for."""
     board = design.board
     mm = lambda value: ("%.3f" % (value / 1e6)).rstrip("0").rstrip(".") + " mm"  # noqa: E731
@@ -144,7 +159,7 @@ def summary(design):
     tracks = [one.width for one in board.tracks]
     if tracks:
         out.append(("Narrowest track", mm(min(tracks))))
-    gap = smallest_gap(design)
+    gap = smallest_gap(design, state)
     if gap is not None:
         out.append(("Smallest gap", mm(gap[0])))
     found = drill.holes(board)
@@ -170,37 +185,47 @@ def summary(design):
     return out
 
 
-def smallest_gap(design):
-    """(nm, layer, (x, y)) of the smallest gap between copper of two nets, or None."""
-    best = None
-    for layer in design.board.copper:
-        grid, found = index.Grid(), items.copper(design.board, layer)
-        limit = best[0] if best else 1_000_000
-        for number, one in enumerate(found):
-            grid.add(number, one.shape.bounds)
-        for a, b in grid.pairs(limit):
-            one, two = found[a], found[b]
-            if one.uid == two.uid or (one.net == two.net and one.net):
-                continue
-            if not one.net and not two.net and not (one.kind == two.kind == "pad" and one.owner is not two.owner):
-                continue  # (letters and drawings among themselves)
-            gap = geom.closer(one.shape, two.shape, limit)
-            if gap is not None and 0 < gap < limit:
-                limit = gap
-                best = (int(gap), layer, tuple(geom.nearest(one.shape, two.shape)))
-    return best
+def smallest_gap(design, state=None):
+    """(nm, layer, (x, y)) of the smallest gap between copper of two nets, or None when there is none below 3 mm.
+    `state`: an items.Items of the board, where there is one already."""
+    state = state or items.Items(design.board)
+    for limit in (300_000, 3_000_000):  # (nearly every board has one below the first, and that is found much faster)
+        best = None
+        for layer in design.board.copper:
+            there = sorted(state.on(layer), key=lambda one: one.kind == "zone")  # (areas last: most is known by then)
+            order = {id(one): number for number, one in enumerate(there)}
+            for number, one in enumerate(there):
+                for two in state.near(layer, one.shape.bounds, math.ceil(limit)):
+                    if order[id(two)] >= number or not _two_nets(one, two):
+                        continue
+                    gap = geom.closer(one.shape, two.shape, limit)
+                    if gap is not None and 0 < gap < limit:
+                        limit, best = gap, (gap, layer, one, two)
+        if best:
+            gap, layer, one, two = best
+            return int(gap), layer, tuple(geom.nearest(one.shape, two.shape, gap))
+    return None
 
 
-def make_all(design, options=None):
-    """({file name: text}, Report): everything, nothing written."""
+def _two_nets(one, two):
+    if one.uid == two.uid or (one.net == two.net and one.net):
+        return False
+    # (letters and drawings among themselves have no gap that matters)
+    return bool(one.net or two.net) or (one.kind == two.kind == "pad" and one.owner is not two.owner)
+
+
+def make_all(design, options=None, progress=None, cancel=None):
+    """({file name: text}, Report): everything, nothing written. `progress(done, what)` and `cancel() -> bool` are the
+    rule check's, the only part that can take long."""
     options = options or Options()
     if options.house not in HOUSES:
         raise ValueError("no such board house: %s (there are: %s)" % (options.house, ", ".join(k for k in HOUSES if k)))
     house = HOUSES[options.house]
     report = Report()
     design = _with_fill(design, report, options.fill)
+    state = items.Items(design.board)
     if options.check:
-        _check(design, report)
+        _check(design, report, state, options.check_seconds, progress, cancel)
     name = options.name or design.name
     made = {}
     asked = set(options.parts)
@@ -225,7 +250,7 @@ def make_all(design, options=None):
         opts = options.positions or positions.Options(preset=house.positions)
         made.update(positions.files(design, opts, name))
         _tell_preset(report, positions.PRESETS[opts.preset], "position file")
-    report.summary = summary(design)
+    report.summary = summary(design, state)
     report.upload = upload
     return made, report
 
@@ -264,10 +289,10 @@ def zipped(made, names):
     return out.getvalue()
 
 
-def write_all(design, folder, options=None):
+def write_all(design, folder, options=None, progress=None, cancel=None):
     """Writes the files into `folder` (made when it is not there) and returns the Report. Raises OSError as open() does."""
     options = options or Options()
-    made, report = make_all(design, options)
+    made, report = make_all(design, options, progress, cancel)
     os.makedirs(folder, exist_ok=True)
     report.folder = str(folder)
     for name, text in made.items():

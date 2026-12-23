@@ -12,6 +12,7 @@ Here: the page and the commands of the ribbon. The tools: electronics_sch_tools.
 picture: electronics_sch_draw.py."""
 
 import json
+import time
 
 import FreeCAD as App
 
@@ -19,12 +20,13 @@ from . import commands, electronics, electronics_probe, electronics_tabs, electr
 from . import electronics_sch_draw as sch_draw
 from . import electronics_sch_tools as tools
 from .compat import QtCore, QtGui, QtWidgets
-from .ecad import annotate, netlist, sch_ops
+from .ecad import annotate, netlist, sch_ops, textvars
 from .ecad import model as m
 from .electronics_canvas import Canvas, EditorPage, design_unit
 from .electronics_draw import Grid, Scene
 
 KIND = "elec_schematic"
+SLOW = 0.4  # s: an ERC that takes longer does not run by itself after each change
 MIME = "application/x-fission180-schematic"
 SIDE = {"schematic", "schematic_symbols", "design", "library", "rules"}  # the sections a schematic is drawn from
 _keep = {"scope": "all"}  # what a tool was set to last
@@ -58,6 +60,9 @@ class SchematicPage(EditorPage):
         self.sheet, self.path = design.schematic.root, "/" + design.schematic.top.uid
         self.findings, self.keep_moving, self.closed = [], True, False
         self._things, self._nets, self._targets, self._views = {}, None, None, {}
+        self.erc_seconds, self.erc_notes = 0.0, []
+        self._ready = None  # the netlist the step just made has worked with
+        self.hidden = set()  # layers of the picture that do not show (Display Layers)
         self.sim, self._results, self.net_values = None, None, {}  # (the simulation: electronics_sim_ui.py)
         canvas = Canvas(Scene(sch_draw.layers()), None, Grid(2_540_000, 1_270_000))
         super().__init__(canvas, parent, design_unit(obj.Document))
@@ -132,6 +137,11 @@ class SchematicPage(EditorPage):
         except (ReferenceError, RuntimeError):
             return False
 
+    def said(self, text):
+        """A text of this sheet with its ${...} filled in."""
+        use = next((one for one in netlist.uses(self.design.schematic) if one.path == self.path), None)
+        return textvars.expand(text, self.design, sheet=textvars.of_sheet(self.design, use) if use is not None else None)
+
     def thing(self, key):
         """The thing of a key on this sheet, or None."""
         if isinstance(key, tuple):
@@ -166,7 +176,8 @@ class SchematicPage(EditorPage):
 
     def _refresh(self):
         design = self.design
-        self._nets = self._targets = None
+        self._nets, self._targets = (design, self._ready) if self._ready is not None else None, None
+        self._ready = None
         uses = netlist.uses(design.schematic)
         if not any(use.path == self.path and use.file == self.sheet for use in uses):
             use = next((one for one in uses if one.file == self.sheet), uses[0])
@@ -180,6 +191,8 @@ class SchematicPage(EditorPage):
         scene = sch_draw.sheet_scene(design, self.sheet, self.path, found, set(design.rules.exclusions))
         if self.net_values:
             scene.replace((), self._value_items())
+        if self.hidden:
+            self._veil(scene)
         self.canvas.changed(scene)
         self._light()
         self.sheets_bar.refresh()
@@ -196,10 +209,9 @@ class SchematicPage(EditorPage):
         if not self.alive():
             return None
         try:
-            with electronics.edit(self.obj, name) as design:
+            with electronics.edit(self.obj, name, SIDE) as design:
                 did = function(design, *args, **more)
-                if connects or _counts(did):
-                    self._board_follows(design, did)
+                self._board_follows(design, did, name, connects or _counts(did))
         except (sch_ops.NotPossible, electronics.ElectronicsError) as exc:
             self.tell(str(exc))
             self.refresh()
@@ -215,17 +227,21 @@ class SchematicPage(EditorPage):
             self.tell(" ".join(notes))
         return did
 
-    @staticmethod
-    def _board_follows(design, did):
-        """A board that has parts already gets the change in the same undo step (parity D2, D6)."""
-        if not design.board.footprints or getattr(did, "board", None) is not None:
-            return
-        from .ecad import sync
+    def _board_follows(self, design, did, name, connects=True):
+        """A board that has parts already gets the change in the same undo step (parity D2, D6). Only when it is another one then is it
+        written again: a big board is most of the design."""
+        board = getattr(did, "board", None)
+        if board is None and connects and design.board.footprints:
+            from .ecad import sync
 
-        board = sync.follow(design)
-        if hasattr(did, "board"):
-            did.board = board
-            did.notes += [note for note in board.notes if note not in did.notes]
+            self._ready = netlist.build(design.schematic)
+            board = sync.follow(design, nets=self._ready)
+            if hasattr(did, "board"):
+                did.board = board
+                did.notes += [note for note in board.notes if note not in did.notes]
+        if board is not None and board.touched:
+            with electronics.edit(self.obj, name):  # (this step writes all sections)
+                pass
 
     # -- choosing ------------------------------------------------------------------------------------------
     def uids(self, texts=False):
@@ -638,9 +654,9 @@ class SchematicPage(EditorPage):
     def _refused(self, name, function, *args, **more):
         """do(), for a box that stays open with the reason: "" when it worked."""
         try:
-            with electronics.edit(self.obj, name) as design:
+            with electronics.edit(self.obj, name, SIDE) as design:
                 did = function(design, *args, **more)
-                self._board_follows(design, did)
+                self._board_follows(design, did, name)
         except (sch_ops.NotPossible, electronics.ElectronicsError) as exc:
             return str(exc)
         except Exception as exc:
@@ -765,6 +781,94 @@ class SchematicPage(EditorPage):
         fill_menu(menu, [("Net %s" % self.net_name(uid).strip("/"), None, False), None] + self.class_entries(uid, spot))
         at = self.canvas.view.to_px(*(spot or (x, y) if x is not None else self.box_of([uid])[:2]))
         menu.popup(self.canvas.mapToGlobal(QtCore.QPoint(round(at[0]), round(at[1]))))
+        return True
+
+    # -- a script
+    def run_script(self, path=None):
+        """Run Script: a JSON file with a list of operations (ecad/script_sch.py: the ones the AI tools work with) in one undo step, all of
+        them or none."""
+        if path is None:
+            path, _kind = QtWidgets.QFileDialog.getOpenFileName(self, "Run Script", "", "Schematic operations (*.json)")
+            if not path:
+                return False
+        from .ecad import script_sch
+
+        try:
+            with open(path, encoding="utf-8") as handle:
+                ops = json.load(handle)
+            if isinstance(ops, dict):
+                ops = ops.get("ops") or ops.get("operations")
+            if not isinstance(ops, list) or not all(isinstance(one, dict) for one in ops):
+                raise ValueError('it is no list of operations such as [{"do": "place", "part": "Resistor 0805"}]')
+        except (OSError, ValueError) as exc:
+            self.tell("The script cannot be read: %s" % exc)
+            return False
+        self.strip.hide()
+        try:
+            with electronics.edit(self.obj, "Run Script") as design:
+                done = script_sch.run(design, ops)
+        except script_sch.Refused as exc:
+            self.refresh()
+            at = getattr(exc, "at", None)
+            self.tell("%s%s. Nothing was changed." % ("Operation %d: " % (at + 1) if isinstance(at, int) else "", str(exc).rstrip(".")))
+            return False
+        except Exception as exc:
+            warn("Run Script: %s" % exc)
+            self.refresh()
+            self.tell("The script did not work: nothing was changed.")
+            return False
+        self.refresh()
+        placed = len(done.report().get("placed", {}))
+        self.tell("Script done: %d operation%s%s." % (len(ops), "" if len(ops) == 1 else "s", ", %d part%s placed" % (placed, "" if placed == 1 else "s") if placed else ""))
+        return True
+
+    # -- the wires in order, and what shows
+    def optimize(self):
+        """Optimize: needless corners go, pieces in one line become one wire, dots stand where three ends meet. No net changes."""
+        def work(design):
+            before = netlist.build(design.schematic).pads
+            did = sch_ops.tidy(design, self.sheet)
+            if netlist.build(design.schematic).pads != before:
+                raise sch_ops.NotPossible("Some wires only lie on a pin without being joined to it: putting them in order would join them. Move them first.")
+            return did
+
+        did = self.do("Optimize", work)
+        if did is not None:
+            count = len(did.added) + len(did.removed) + len(did.changed)
+            self.tell("The wires of this sheet are in order: %d changed." % count if count else "The wires of this sheet are in order already.")
+        return did is not None
+
+    LAYERS = (
+        ("Symbols", ("symbols", "fill", "pins")), ("Names, Values and Labels", ("texts",)), ("Nets", ("wires", "joints")), ("Sheets", ("boxes",)),
+        ("Lines and Texts", ("notes",)), ("Frame", ("frame",)), ("Errors and Open Ends", ("marks",)), ("Voltages", ("values",)),
+    )
+
+    def show_layers(self, name, on):
+        """One of LAYERS shows or not: in this window only, nothing of the design changes."""
+        for one in dict(self.LAYERS)[name]:
+            (self.hidden.discard if on else self.hidden.add)(one)
+        self._veil(self.canvas.scene)
+        self.canvas.changed()
+
+    def _veil(self, scene):
+        for one in scene.layers:
+            scene.show_layer(one.name, one.name not in self.hidden)
+
+    def layer_entries(self):
+        return [
+            (name, lambda name=name, on=layers[0] in self.hidden: self.show_layers(name, on), True, layers[0] not in self.hidden)
+            for name, layers in self.LAYERS
+        ] + [None, ("Show All", lambda: [self.show_layers(name, True) for name, _layers in self.LAYERS], bool(self.hidden))]
+
+    def display_layers(self):
+        """Display Layers: a menu with a tick for each kind of thing."""
+        from .electronics_canvas import fill_menu
+
+        menu = QtWidgets.QMenu(self)
+        menu.setObjectName("Fission180ElecLayersMenu")
+        menu.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+        fill_menu(menu, self.layer_entries())
+        menu.popup(self.canvas.mapToGlobal(QtCore.QPoint(12, 12)))
         return True
 
     # -- labels and marks
@@ -1335,7 +1439,7 @@ class SchematicPage(EditorPage):
         if erc is None:
             self.tell("The rule check is not in this copy of Fission 180.")
             return []
-        self.findings = list(erc.check(self.design))
+        self.findings = self._found(erc)
         self.refresh()
         self.errors.refresh()
         if show:
@@ -1345,12 +1449,22 @@ class SchematicPage(EditorPage):
             self.tell("ERC: %s" % ("nothing found." if not open_ else "%d to look at." % len(open_)))
         return self.findings
 
+    def _found(self, erc):
+        """All findings, the accepted ones with them; what could not be checked goes into `erc_notes`."""
+        began = time.monotonic()
+        found = erc.check(self.design)
+        self.erc_seconds, self.erc_notes = time.monotonic() - began, list(getattr(found, "notes", ()))
+        return list(found) + [one for one in getattr(found, "accepted", ()) if one not in found]
+
     def _live_check(self):
-        """The marks follow the drawing, while the check has been asked for once and is quick."""
+        """The marks follow the drawing, while the check has been asked for once and is quick: a slow one waits for Run ERC."""
         if self.closed or not self.errors.live or self._erc() is None or not self.alive():
             return
+        if self.erc_seconds > SLOW:
+            self.errors.old()
+            return
         try:
-            found = list(self._erc().check(self.design))
+            found = self._found(self._erc())
             if [one.key() for one in found] != [one.key() for one in self.findings] or [one.place for one in found] != [one.place for one in self.findings]:
                 self.findings = found
                 items = sch_draw.finding_items(found, set(self.design.rules.exclusions), self.path)
@@ -1481,6 +1595,9 @@ COMMANDS = {
     "Fission180_ElecSchAlign": _command("Align", "Bring parts into line, or onto the grid", "elec_align", "align"),
     "Fission180_ElecSchNetBreakout": _command("Net Breakout", "Short nets with names on the open pins of a part", "elec_net_breakout", "net_breakout"),
     "Fission180_ElecSchBusBreakout": _command("Bus Breakout", "Bring the single nets out of a bus, each with its name", "elec_bus_breakout", "bus_breakout"),
+    "Fission180_ElecSchScript": _command("Run Script", "Runs a file with a list of operations: parts, nets and connections in one step", "elec_script", "run_script"),
+    "Fission180_ElecSchOptimize": _command("Optimize", "Puts this sheet's wires in order: needless corners and pieces go, no net changes", "elec_optimize", "optimize"),
+    "Fission180_ElecSchLayers": _command("Display Layers", "Which kinds of things show on the sheet", "elec_layers", "display_layers"),
     "Fission180_ElecSchClass": _command("Class", "Puts a net into a net class: its own widths and clearances on the board", "elec_classes", "net_class"),
     "Fission180_ElecSchInfo": _command("Info", "What is chosen: its name, its value, its pins and their nets", "elec_info", "info"),
     "Fission180_ElecSchSelect": _command("Select", "Leave the tool and choose things", "select", "select"),

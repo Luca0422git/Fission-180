@@ -595,7 +595,7 @@ Fission 180 offers 266 tools to AI apps (through MCP, the built-in chat panel an
 
 ## Electronics
 
-- [`electronics_design`](fission180://docs/reference/electronics_design.md): Start an electronics design (a schematic and its board, always linked) in the open design, or open a KiCad project as one.
+- [`electronics_design`](fission180://docs/reference/electronics_design.md): Start an electronics design (a schematic and its board, always linked) in the open design, or open a KiCad project or an EAGLE design as one.
 - [`electronics_info`](fission180://docs/reference/electronics_info.md): Read an electronics design: its parts, nets, sheets, the board's size and layers, what is not connected or routed yet.
 - [`electronics_library`](fission180://docs/reference/electronics_library.md): Find and make electronic parts.
 - [`electronics_schematic`](fission180://docs/reference/electronics_schematic.md): Draw or change the schematic: ops is a list, done in order as one undo step; when one cannot be done nothing is changed.

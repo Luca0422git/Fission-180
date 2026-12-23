@@ -3,9 +3,9 @@
 
 import pytest
 
-from fission180.ecad import erc, netlist
+from fission180.ecad import advice, erc
 from fission180.ecad import model as m
-from Fission180Tests.unit.test_ecad_netlist import SYMBOLS, G, Page, symbol
+from Fission180Tests.unit.test_ecad_netlist import G, Page, symbol
 
 PINS = [symbol("P_" + kind, "U", [("1", "X", kind, 0, 0)]) for kind in erc.KINDS]
 DUAL = symbol(
@@ -232,4 +232,4 @@ def test_two_pins_of_one_part_are_two_findings():
 def test_every_rule_has_a_severity_and_none_is_forgotten():
     assert not set(erc.SEVERITIES) & set(erc.NOT_CHECKED)
     assert set(erc.SEVERITIES.values()) <= {"error", "warning", "ignore"}
-    assert len(SYMBOLS) and netlist  # (shared with the netlist's tests)
+    assert all(advice.words(rule) for rule in erc.SEVERITIES if rule not in ("four_way_junction", "single_global_label"))
