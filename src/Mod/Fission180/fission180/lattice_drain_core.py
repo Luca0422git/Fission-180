@@ -335,7 +335,8 @@ def _best(places, drain, space, at, way, deep, far, holes):
     lower = upto & (down[None] >= 0.5 * deep[:, None])
     out = ((label == 0) & lower[:, None]).any(axis=(1, 2))  # (it would break out at its side)
     # past the skin it goes through, the skin at its side stays whole too
-    rim = (r + skin) * np.stack([np.cos(turn), np.sin(turn)], axis=1)
+    turn = 2.0 * math.pi * np.arange(24) / 24  # (so far out that the round between two points is looked at too)
+    rim = (r + skin) / math.cos(math.pi / 24) * np.stack([np.cos(turn), np.sin(turn)], axis=1)
     beside = (at[:, None] + rim[:, 0][None, :, None] * one[:, None] + rim[:, 1][None, :, None] * two[:, None])
     beside = beside[:, :, None] + down[None, None, :, None] * way[:, None, None]
     past = upto & (down[None] >= deep[:, None] - 1e-9)
