@@ -44,6 +44,7 @@ alike elements) are read as "the only one like it, or clearly the nearest".
 """
 
 import itertools
+import re
 import math
 
 from . import log
@@ -705,12 +706,14 @@ class Found:
         return "Found(%r, %r)" % (self.name, self.why)
 
 
+_OF_BEFORE = re.compile(r"/(SHL|D\d*)(?=[/|]|$)")
+
+
 def origins_of(rec):
     """The origins `rec` remembers, [] when it is from before they could be read rightly."""
     made = (rec.get("m") or []) if rec.get("v", 0) >= VERSION else []
-    return [
-        one.replace("/SHL", "") for one in made
-    ]  # (written until 2026-12-23: sewn, the same face)
+    # (written until 2026-12-23: /SHL: sewn, the same face; /D338: a random number, lineage._TWIN)
+    return [_OF_BEFORE.sub("", one) for one in made]
 
 
 def strayed(pool, name, rec):

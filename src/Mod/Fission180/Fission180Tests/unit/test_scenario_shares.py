@@ -44,9 +44,11 @@ class Shares(unittest.TestCase):
         if not os.path.isfile(WORKFLOW):
             self.skipTest("no workflows here")
         with open(WORKFLOW, "r", encoding="utf-8") as handle:
-            found = re.findall(r"--shard (\d+)/(\d+)", handle.read())
-        count = int(found[0][1])
-        self.assertEqual(found, [(str(k), str(count)) for k in range(1, count + 1)])
+            text = handle.read()
+        for what in ("scenarios", "unit"):
+            found = re.findall(r"--only %s --shard (\d+)/(\d+)" % what, text)
+            count = int(found[0][1])
+            self.assertEqual(found, [(str(k), str(count)) for k in range(1, count + 1)], what)
 
     def test_seconds_are_read_from_a_log(self):
         log = (
