@@ -19,6 +19,7 @@ repaired (the first, second, fourth and fifth row); two of them were in Static S
 | Disk full while solving | "The model may not be a closed solid" | "The disk is full", the last results stay |
 | Heat that never settles (a gigawatt) | CalculiX's last lines | A sentence about the size of the heat |
 | Changed the design while the Pre-check is slow (big design, busy computer) | The light stayed on its old colour, green or red, until the next SETUP command. (Track E had repaired this for Undo only) | Right again once the design rests, after ten times as long as the check takes |
+| Remote constraint on a finely meshed face (every type) | Not done after 90 s at 3 mm elements | 3 s, and 35 s at 1.5 mm; the same numbers. One equation over 1000 nodes is written as many short ones |
 | A design in inches | Heat in W, mesh size in mm | BTU/h and inches |
 
 ## See it in five minutes
@@ -44,8 +45,6 @@ The report's own steps work as written, every number too; I clicked them for rea
 
 ## Still open
 
-- **Remote on a finely meshed face takes minutes** (every type, older than this track): 4 s at 5 mm elements, not done after 50 s at 3 mm.
-  Cancel works. The cause is how CalculiX ties the nodes; I found no safe quick repair.
 - **A coarse mesh flatters thin parts**: a clamped 2 mm plate with 25 mm elements carries 17 % too much. The default mesh follows
   thin walls, a size typed by hand with that switched off does not.
 - A study cannot be turned into another type: Clone Study keeps the type. (So there was nothing to test.)

@@ -8,6 +8,7 @@ model, the mesh, the constraints and the loads are made by the job as for a Stat
 the side is asked at the places named in Side. What it does on the design runs in the job's
 turns on the caller's thread, files are written and read in its background thread."""
 
+import collections
 import os
 import time
 
@@ -422,6 +423,7 @@ class Modal(_Modes):
 
     def cards(self, cards):
         super().cards(cards)
+        self.sums = cards["sums"]
         job, sim, extras = self.job, _sim(), _extras()
         mesh = sim._MeshData(job._mesh.FemMesh, job._plain.groups, job._plain)
         case = job._cases[job._case_index]
@@ -496,7 +498,7 @@ class Modal(_Modes):
         if not self.masses:
             return ""
         job = self.job
-        node = max(plain.nodes) + 1
+        node = max(plain.nodes) + 1 + len(self.sums)
         element = max(plain.volumes) + 1
         connectors = job._connectors
         if connectors is not None:
@@ -505,7 +507,9 @@ class Modal(_Modes):
             (n, dof) for n in job._equation_nodes for dof in (1, 2, 3)
         }
         held |= {(n, dof) for n in job._held for dof in (1, 2, 3)}
-        lines, rows = ["** Fission 180: point masses"], []
+        lines, rows, big = ["** Fission 180: point masses"], [], []
+        on = collections.Counter(n for mass in self.masses for n in mass[3])
+        shared = {n for n, count in on.items() if count > 1}
         for number, (label, mass, place, nodes, weights) in enumerate(self.masses, 1):
             lines += ["*NODE", "%d,%.13g,%.13g,%.13g" % ((node,) + place)]
             name = "SFMASS%d" % number
@@ -513,8 +517,20 @@ class Modal(_Modes):
             lines += ["*MASS,ELSET=%s" % name, "%.10g" % mass]
             points = [plain.nodes[n] for n in nodes]
             moves, _turns = xcore.average_terms(nodes, points, weights, place)
-            rows += [(label, moves[k] + [(node, k + 1, -1.0)]) for k in range(3)]
+            if len(nodes) > xcore.MANY_TIED and not shared.intersection(nodes):
+                big.append((nodes, points, moves, [[(node, k + 1, -1.0)] for k in range(3)]))
+            else:
+                rows += [(label, moves[k] + [(node, k + 1, -1.0)]) for k in range(3)]
             node, element = node + 1, element + 1
+        for nodes, points, moves, tails in big:
+            split = xcore.small_sums(nodes, points, moves, held, node, tails)
+            if split is None:
+                rows += [("", moves[k] + tails[k]) for k in range(3)]
+                continue
+            lines += ["*NODE"] + ["%d,%.13g,%.13g,%.13g" % ((n,) + p) for n, p in split[0]]
+            for terms in split[1]:
+                lines += xcore.equation(terms)
+            node += len(split[0])
         for terms in xcore.solve_equations(rows, held, plain.nodes):
             lines += xcore.equation(terms)
         return "\n".join(lines) + "\n"
@@ -1205,15 +1221,16 @@ class Heat(Side):
             ),
         )
         connectors = self.job._connectors
-        if connectors is not None:
-            # (the connectors' own nodes need a temperature too)
-            extra["model"] += "".join("%d,%.13g\n" % (n, free) for n, _p in connectors.nodes)
+        # (the nodes that are not the mesh's need a temperature too)
+        own = self.sums + (connectors.nodes if connectors is not None else [])
+        extra["model"] += "".join("%d,%.13g\n" % (n, free) for n, _p in own)
         super().write(path, plain, materials, faces, gravity, extra)
 
     def cards(self, cards):
         """A warm bolt gets longer, by the temperature it has: the middle between the faces under its
         head and its nut (simulation_extras.bolt_offset)."""
         connectors = cards["connectors"]
+        self.sums = cards["sums"]
         self.warm = []
         for bolt in connectors.bolts if connectors is not None else ():
             ends = [
