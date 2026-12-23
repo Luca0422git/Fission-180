@@ -546,3 +546,346 @@ class Grid:
                         best[todo[ok]] = d[ok]
                         out[todo[ok]] = values[ii, jj, kk][ok]
         return out
+
+
+def _solid_planes(solid):
+    """[per axis: [(position mm, area mm2), ...]]: where flat faces of a body lie along x, y or z."""
+    out = [[], [], []]
+    for lo, hi in solid.boxes or ():
+        lo, hi = np.minimum(lo, hi), np.maximum(lo, hi)
+        size = hi - lo
+        for n in range(3):
+            area = float(size[(n + 1) % 3] * size[(n + 2) % 3])
+            out[n] += [(float(lo[n]), area), (float(hi[n]), area)]
+    if solid.mesh is not None:
+        pts, tris = np.asarray(solid.mesh[0], float), np.asarray(solid.mesh[1], int)
+        a, b, c = pts[tris[:, 0]], pts[tris[:, 1]], pts[tris[:, 2]]
+        cross = np.cross(b - a, c - a)
+        twice = np.linalg.norm(cross, axis=1)
+        mid = (a + b + c) / 3.0
+        for n in range(3):
+            flat = np.abs(cross[:, n]) > 0.99999 * np.maximum(twice, 1e-30)
+            if flat.any():
+                size = max(float(np.ptp(pts[:, n])), 1e-9)
+                key = np.round(mid[flat, n] / (1e-5 * size)).astype(np.int64)
+                _u, inv = np.unique(key, return_inverse=True)
+                area = np.bincount(inv, 0.5 * twice[flat])
+                pos = np.bincount(inv, 0.5 * twice[flat] * mid[flat, n]) / np.maximum(area, 1e-30)
+                out[n] += list(zip(pos.tolist(), area.tolist()))
+            out[n] += [(float(pts[:, n].min()), 0.0), (float(pts[:, n].max()), 0.0)]
+    return out
+
+
+def _opening_axis(o):
+    if o.axis is not None:
+        return int(o.axis)
+    return int(np.argmin(np.abs(np.asarray(o.hi, float) - np.asarray(o.lo, float))))
+
+
+def _merge(planes, lo, hi, near, most=90):
+    """Planes (position, weight) closer than `near` become the heavier one; lo and hi always stay."""
+    kept = [lo, hi]
+    for pos, _w in sorted(planes, key=lambda p: -p[1]):
+        if lo < pos < hi and min(abs(pos - k) for k in kept) >= near:
+            kept.append(pos)
+            if len(kept) >= most:
+                break
+    return np.array(sorted(kept))
+
+
+def _spread(planes, sizes, limits, largest, growth):
+    """Grid planes between `planes`: a cell next to plane p is about sizes[p] wide, grows by `growth`
+    from there, and is never wider than limits[interval] or `largest`."""
+    edges = [planes[:1]]
+    slope = growth - 1.0
+    at = np.minimum(sizes, largest)
+    # a narrow interval makes its neighbours start narrow
+    wide = np.diff(planes)
+    room = np.minimum(np.minimum(limits, wide), largest)
+    at[:-1] = np.minimum(at[:-1], room * 1.5)
+    at[1:] = np.minimum(at[1:], room * 1.5)
+    for n in range(len(planes) - 1):
+        a, b = planes[n], planes[n + 1]
+        x = np.linspace(a, b, 65)
+        h = np.min(at[:, None] + slope * np.abs(x[None, :] - planes[:, None]), axis=0)
+        h = np.minimum(h, room[n])
+        d = np.concatenate([[0.0], np.cumsum(0.5 * (1 / h[1:] + 1 / h[:-1]) * np.diff(x))])
+        count = max(1, int(math.ceil(d[-1] - 0.05)))
+        inner = np.interp(np.arange(1, count) * d[-1] / count, d, x)
+        edges.append(np.append(inner, b))
+    return np.concatenate(edges)
+
+
+def make_grid(case, options):
+    """The grid for a case: planes on every flat face, fine near them and in narrow gaps."""
+    lo, hi = np.asarray(case.lo, float), np.asarray(case.hi, float)
+    if not np.all(np.isfinite(lo)) or not np.all(np.isfinite(hi)) or np.any(hi - lo <= 0):
+        raise BadCase("The space for the air has no size.")
+    if options.edges is not None:
+        return Grid(*options.edges)
+    if options.cells < 64:
+        raise BadCase("At least 64 cells are needed.")
+    base = float(np.prod(hi - lo) / options.cells) ** (1 / 3)
+    hard = [[], [], []]
+    for solid in case.solids:
+        for n, found in enumerate(_solid_planes(solid)):
+            hard[n] += found
+    soft = [[], [], []]
+    for o in list(case.fans) + list(case.vents):
+        axis = _opening_axis(o)
+        for n in range(3):
+            a, b = sorted((float(o.lo[n]), float(o.hi[n])))
+            weight = float(np.prod(np.delete(np.abs(np.subtract(o.hi, o.lo)), axis)))
+            soft[n] += [((a + b) / 2, weight)] if n == axis and b - a < base else [(a, weight), (b, weight)]
+    for r in case.refine:
+        for n in range(3):
+            soft[n] += [(float(r.lo[n]), 0.0), (float(r.hi[n]), 0.0)]
+    size = hi - lo
+    planes = [_merge(hard[n] + soft[n], lo[n], hi[n], max(0.12 * base, 2e-4 * size[n])) for n in range(3)]
+    rough = rasterize(case, Grid(*planes), openings=False)[0]
+    air = rough < 0
+    notes = []
+    limits, sizes_at = [], []
+    for n in range(3):
+        a = np.moveaxis(air, n, 0)
+        wide = np.diff(planes[n])
+        gap = np.zeros(len(wide), bool)  # air here with a body on both sides
+        shut = [case.side(SIDES[2 * n + e]).kind == "wall" for e in (0, 1)]
+        for m in range(len(wide)):
+            left = ~a[m - 1] if m else np.full(a[0].shape, shut[0])
+            right = ~a[m + 1] if m + 1 < len(wide) else np.full(a[0].shape, shut[1])
+            gap[m] = bool((a[m] & left & right).any())
+        face = np.zeros(len(planes[n]), bool)  # a body's surface lies in this plane
+        face[1:-1] = (a[1:] != a[:-1]).reshape(len(wide) - 1, -1).any(axis=1) if len(wide) > 1 else False
+        face[0], face[-1] = shut
+        limits.append(gap)
+        sizes_at.append(face)
+
+    def build(largest, gap_cells):
+        out = []
+        for n in range(3):
+            wide = np.diff(planes[n])
+            limit = np.where(limits[n], wide / gap_cells, np.inf)
+            for o in list(case.fans) + list(case.vents):
+                if n != _opening_axis(o):
+                    a, b = sorted((o.lo[n], o.hi[n]))
+                    mid = 0.5 * (planes[n][1:] + planes[n][:-1])
+                    inside = (mid > a) & (mid < b)
+                    limit[inside] = np.minimum(limit[inside], (b - a) / (2 * gap_cells if o.round else gap_cells))
+            for r in case.refine:
+                mid = 0.5 * (planes[n][1:] + planes[n][:-1])
+                inside = (mid > r.lo[n]) & (mid < r.hi[n])
+                limit[inside] = np.minimum(limit[inside], r.size)
+            sizes = np.where(sizes_at[n], 0.4 * largest, np.inf)
+            out.append(_spread(planes[n], sizes, limit, largest, options.growth))
+        return out
+
+    def count(edges):
+        return int(np.prod([len(e) - 1 for e in edges]))
+
+    for gap_cells in range(max(1, options.gap_cells), 0, -1):
+        small, large = 0.05 * base, 50.0 * base
+        if count(build(large, gap_cells)) <= options.cells or gap_cells == 1:
+            for _ in range(30):
+                mid = math.sqrt(small * large)
+                if count(build(mid, gap_cells)) <= options.cells:
+                    large = mid
+                else:
+                    small = mid
+            break
+    edges = build(large, gap_cells)
+    if gap_cells < options.gap_cells:
+        notes.append(
+            f"With about {options.cells} cells there is room for only {gap_cells} across the narrowest gaps "
+            f"({options.gap_cells} are wanted): use more cells for a surer result."
+        )
+    grid = Grid(*edges, notes=notes)
+    if grid.cells > 1.3 * options.cells:
+        grid.notes.append(f"The many small faces need {grid.cells} cells, more than the {options.cells} asked for.")
+    return grid
+
+
+def coarser(grid, factor=2):
+    """The same space with `factor` cells made one where the planes allow it (for the start and the
+    error estimate): every second plane goes."""
+    out = []
+    for e in grid.edges:
+        n = len(e) - 1
+        keep = np.arange(0, n + 1, factor)
+        if keep[-1] != n:
+            keep = np.append(keep, n)
+        out.append(e[keep])
+    return Grid(*out)
+
+
+def _inside_mesh(points, triangles, centers, axis):
+    """(inside (nx, ny, nz) bool, rays that crossed the surface an odd number of times). Rays along
+    `axis` through the cell centres count the triangles they cross."""
+    order = [(axis + 1) % 3, (axis + 2) % 3, axis]
+    p = np.asarray(points, float)[:, order]
+    u, v, w = (centers[n] for n in order)
+    nu, nv, nw = len(u), len(v), len(w)
+    # a hair beside the centre, so that no ray runs along an edge of the mesh
+    du = np.gradient(u) if nu > 1 else np.array([1.0])
+    dv = np.gradient(v) if nv > 1 else np.array([1.0])
+    u = u + 1.2345e-5 * du
+    v = v + 0.7391e-5 * dv
+    t = p[np.asarray(triangles, int)]
+    lo, hi = t.min(axis=1), t.max(axis=1)
+    i0, i1 = np.searchsorted(u, lo[:, 0]), np.searchsorted(u, hi[:, 0])
+    j0, j1 = np.searchsorted(v, lo[:, 1]), np.searchsorted(v, hi[:, 1])
+    many = (i1 - i0) * (j1 - j0)
+    use = np.flatnonzero(many > 0)
+    crossings = np.zeros((nu, nv, nw + 1), np.int32)
+    start = 0
+    total = np.cumsum(many[use])
+    while start < len(use):
+        done = total[start - 1] if start else 0
+        stop = max(start + 1, int(np.searchsorted(total, done + 2_000_000)))
+        part = use[start:stop]
+        start = stop
+        rep = np.repeat(np.arange(len(part)), many[part])
+        first = np.cumsum(many[part]) - many[part]
+        local = np.arange(len(rep)) - first[rep]
+        rows = (j1 - j0)[part][rep]
+        i = i0[part][rep] + local // rows
+        j = j0[part][rep] + local % rows
+        a, b, c = t[part, 0][rep], t[part, 1][rep], t[part, 2][rep]
+        x, y = u[i], v[j]
+        area = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
+        ok = np.abs(area) > 1e-14
+        with np.errstate(divide="ignore", invalid="ignore"):
+            wb = ((x - a[:, 0]) * (c[:, 1] - a[:, 1]) - (y - a[:, 1]) * (c[:, 0] - a[:, 0])) / area
+            wc = ((b[:, 0] - a[:, 0]) * (y - a[:, 1]) - (b[:, 1] - a[:, 1]) * (x - a[:, 0])) / area
+            hit = ok & (wb >= 0) & (wc >= 0) & (wb + wc <= 1)
+        z = a[hit, 2] + wb[hit] * (b[hit, 2] - a[hit, 2]) + wc[hit] * (c[hit, 2] - a[hit, 2])
+        np.add.at(crossings, (i[hit], j[hit], np.searchsorted(w, z)), 1)
+    odd = crossings.sum(axis=2) % 2 == 1
+    inside = np.cumsum(crossings, axis=2)[:, :, :nw] % 2 == 1
+    inside[odd] = False
+    back = np.argsort(order)
+    return inside.transpose(back), int(odd.sum())
+
+
+@dataclass
+class Opening:
+    """A Fan or Vent on the grid: the faces of plane `plane` (0..n) across `axis`."""
+
+    what: Any  # the Fan or Vent
+    axis: int
+    plane: int
+    faces: Any  # bool over the two other directions, in their order (y z | x z | x y)
+    outside: int  # -1: leads out at the low side, +1: at the high side, 0: inside the space
+    area: float  # mm2, the real one (a circle is not the sum of its squares)
+    fan: bool
+
+
+def rasterize(case, grid, openings=True):
+    """(which body each cell belongs to (-1 air), the Openings, notes)."""
+    label = np.full(grid.shape, -1, np.int32)
+    cs = grid.centers()
+    notes = []
+    for n, solid in enumerate(case.solids):
+        filled = np.zeros(grid.shape, bool)
+        for lo, hi in solid.boxes or ():
+            lo, hi = np.minimum(lo, hi), np.maximum(lo, hi)
+            m = [(c > lo[a]) & (c < hi[a]) for a, c in enumerate(cs)]
+            filled[np.ix_(*m)] = True
+        if solid.mesh is not None and len(solid.mesh[1]):
+            inside, odd = _inside_mesh(*solid.mesh, cs, 2)
+            if odd:  # the mesh has a hole or a double face: two of three directions decide
+                more = [_inside_mesh(*solid.mesh, cs, a) for a in (0, 1)]
+                inside = (inside.astype(int) + more[0][0] + more[1][0]) >= 2
+                if openings and max(odd, more[0][1], more[1][1]) > 2:
+                    notes.append(f"The surface of {solid.name} is not closed; its shape may be off by some cells.")
+            filled |= inside
+        if not filled.any():
+            pts = [np.mean(b, axis=0) for b in (solid.boxes or ())]
+            if solid.mesh is not None and len(solid.mesh[0]):
+                p, t = np.asarray(solid.mesh[0], float), np.asarray(solid.mesh[1], int)
+                pts += list(p[t].mean(axis=1)) if len(t) else list(p)
+            pts = np.array([p for p in pts if np.all(p >= case.lo) and np.all(p <= case.hi)])
+            if len(pts):
+                filled[grid.find(pts)] = True
+                if openings:
+                    notes.append(f"{solid.name} is thinner than the cells; it was made one cell thick.")
+            elif openings:
+                notes.append(f"{solid.name} lies outside the space and was left out.")
+        label[filled] = n
+    found = []
+    if openings:
+        for o in case.fans:
+            found.append(_place(o, True, grid, label, case, notes))
+        for o in case.vents:
+            found.append(_place(o, False, grid, label, case, notes))
+        for n, solid in enumerate(case.solids):
+            if solid.power and not (label == n).any():
+                raise BadCase(f"{solid.name} makes heat but no cell of the space belongs to it.")
+    return label, [o for o in found if o is not None], notes
+
+
+def _place(o, fan, grid, label, case, notes):
+    axis = _opening_axis(o)
+    others = [n for n in range(3) if n != axis]
+    lo = np.minimum(np.asarray(o.lo, float), np.asarray(o.hi, float))
+    hi = np.maximum(np.asarray(o.lo, float), np.asarray(o.hi, float))
+    e = grid.edges[axis]
+    cs = grid.centers()
+    near = 1e-3 * (e[-1] - e[0])
+    if hi[axis] < e[0] - near or lo[axis] > e[-1] + near:
+        notes.append(f"{o.name} lies outside the space and was left out.")
+        return None
+    outside = -1 if lo[axis] <= e[0] + near else 1 if hi[axis] >= e[-1] - near else 0
+    if outside:
+        plane = 0 if outside < 0 else len(e) - 1
+    else:
+        plane = int(np.argmin(np.abs(e - 0.5 * (lo[axis] + hi[axis]))))
+        plane = min(max(plane, 1), len(e) - 2)
+    a, b = np.meshgrid(cs[others[0]], cs[others[1]], indexing="ij")
+    mid, half = 0.5 * (lo + hi)[others], 0.5 * (hi - lo)[others]
+    if np.any(half <= 0):
+        raise BadCase(f"{o.name} has no area.")
+    ra, rb = (a - mid[0]) / half[0], (b - mid[1]) / half[1]
+    area = 4 * half[0] * half[1]
+    if o.round:
+        r2 = ra**2 + rb**2
+        faces = r2 < 1.0
+        area *= math.pi / 4
+        hub = float(getattr(o, "hub", 0.0) or 0.0)
+        if hub > 0:
+            core = r2 < hub**2
+            if (faces & ~core).any():
+                faces &= ~core
+                area *= 1 - hub**2
+    else:
+        faces = (np.abs(ra) < 1.0) & (np.abs(rb) < 1.0)
+    if not faces.any():
+        i = np.argmin(np.abs(cs[others[0]] - mid[0]))
+        j = np.argmin(np.abs(cs[others[1]] - mid[1]))
+        faces[i, j] = True
+    lab = np.moveaxis(label, axis, 0)  # a view: writing to it cuts the bodies
+    c = cs[axis]
+    lab[np.ix_((c > lo[axis]) & (c < hi[axis]))] = np.where(faces, -1, lab[(c > lo[axis]) & (c < hi[axis])])
+    # drawn flat on a wall: go on through that one body, on each side, until there is air
+    for side, first, step in ((-1, plane - 1, -1), (1, plane, 1)):
+        if 0 <= first < lab.shape[0]:
+            body = lab[first].copy()
+            todo = faces & (body >= 0)
+            m = first
+            while todo.any() and 0 <= m < lab.shape[0]:
+                same = todo & (lab[m] == body)
+                lab[m][same] = -1
+                todo = same
+                m += step
+    open_ = faces.copy()
+    if plane > 0:
+        open_ &= lab[plane - 1] < 0
+    if plane < lab.shape[0]:
+        open_ &= lab[plane] < 0
+    if not open_.any():
+        notes.append(f"{o.name} is closed off by a body right behind it.")
+    faces_area = np.outer(np.diff(grid.edges[others[0]]), np.diff(grid.edges[others[1]]))
+    shut = 1.0 - faces_area[open_].sum() / faces_area[faces].sum()
+    if 0.02 < shut < 1.0:
+        notes.append(f"{100 * shut:.0f} % of {o.name} is covered by a body right behind it.")
+    return Opening(o, axis, plane, open_, outside, area * (1 - shut), fan)
