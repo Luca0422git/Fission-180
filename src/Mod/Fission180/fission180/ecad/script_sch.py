@@ -320,7 +320,14 @@ class Script:
         self._join(self.pins(op["pins"]), op.get("net"), op.get("how", "auto"), None)
 
     def do_no_connect(self, op):
-        for _file, pin in self.pins(op["pins"]):
+        spots = self.pins(op["pins"]) if "pins" in op else []
+        if "refs" in op:  # (every pin of these parts that is on no net)
+            wanted = {symbol.uid for one in op["refs"] for _file, symbol in self.symbols(one)}
+            for number, name in self.circuit.name.items():
+                pins = self.circuit.pins(number)
+                if len(pins) == 1 and not name and pins[0][0] in wanted and pins[0] not in self.open:
+                    spots.append((None, pins[0]))
+        for _file, pin in spots:
             if len(self.circuit.pins(self.circuit.of[pin])) > 1 or self.circuit.name[self.circuit.of[pin]]:
                 raise Refused("%s is connected: disconnect it first, or leave the cross away" % self.text_of(pin))
             self.open.append(pin)

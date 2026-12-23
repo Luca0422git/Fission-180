@@ -225,11 +225,11 @@ def pad_shapes(pad, grow_x=0, grow_y=0, scaled=False):
     mask, paste); `scaled`: a share of the pad's size, so the corners shrink along."""
     w, h = pad.width + 2 * grow_x, pad.height + 2 * grow_y
     grow = grow_x if grow_x == grow_y and not scaled else 0
-    if pad.shape == "custom":
+    if pad.shape == "custom" and (pad.primitives or w <= 0 or h <= 0):
         return _custom_shapes(pad, min(grow_x, grow_y))
     if w <= 0 or h <= 0:
         return []
-    if pad.shape == "circle":
+    if pad.shape == "circle" or (pad.shape == "custom" and pad.anchor == "circle"):  # (nothing but its anchor)
         return [([(0, 0)], w / 2, False)]
     if pad.shape == "oval":
         return [_oval(w, h)]
@@ -868,8 +868,9 @@ class Layers:
         shapes = [op_shapes(op) for op in ops]
         grid = Grid()
         for number, those in enumerate(shapes):
-            for shape in those:
-                grid.add(number, shape.bounds)
+            if those:  # (one box for all: a key has one place in the grid)
+                boxes = [shape.bounds for shape in those]
+                grid.add(number, tuple(f(box[i] for box in boxes) for i, f in enumerate((min, min, max, max))))
         group = list(range(len(ops)))
 
         def root(n):
