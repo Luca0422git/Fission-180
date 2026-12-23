@@ -15,7 +15,7 @@ docs/fission180/dev/tracks/electronics-vs-kicad.md ("ERC")."""
 import re
 from fnmatch import fnmatchcase
 
-from . import netlist, textvars
+from . import netlist, sync, textvars
 from . import model as m
 from .finding import Finding, sort
 
@@ -23,11 +23,7 @@ ERROR, WARNING, IGNORE = "error", "warning", "ignore"
 
 SEVERITIES = {
     "bus_definition_conflict": ERROR,
-    "bus_entry_needed": ERROR,
-    "bus_label_syntax": ERROR,
-    "bus_to_bus_conflict": ERROR,
     "bus_to_net_conflict": ERROR,
-    "conflicting_netclasses": ERROR,
     "different_unit_footprint": ERROR,
     "different_unit_net": ERROR,
     "duplicate_reference": ERROR,
@@ -76,6 +72,10 @@ OURS = ("line_on_pin", "pin_on_wire")
 
 # KiCad's rules that we do not check, and why
 NOT_CHECKED = {
+    "bus_entry_needed": "a wire that ends on a bus is reported as unconnected_wire_endpoint, as kicad-cli 10 does",
+    "bus_label_syntax": "a bus name that cannot be read is reported as bus_to_net_conflict, as kicad-cli 10 does",
+    "bus_to_bus_conflict": "two buses that meet are joined member by member; kicad-cli 10 reports none either",
+    "conflicting_netclasses": "a net may have several net classes: the one with the higher priority counts",
     "lib_symbol_mismatch": "a design here keeps its own copy of every symbol: there is no library it could have drifted away from",
     "overlapping_rule_areas": "there are no rule areas on our schematics; one from a KiCad file is kept, not used",
     "simulation_model_issue": "the simulator says it when it reads the models",
@@ -105,7 +105,18 @@ _DRIVES_AN_INPUT = {"output", "bidirectional", "tri_state", "passive", "power_in
 _FIRST = {kind: n for n, kind in enumerate(
     ("unspecified", "open_emitter", "open_collector", "tri_state", "bidirectional", "output", "power_out", "power_in", "input",
      "passive", "free", "no_connect"))}  # fmt: skip
+_GROUND = re.compile("GND|VSS", re.I)
 _VARIABLE = re.compile(r"\$\{([^${}]+)\}")
+
+
+_FOLDER = re.compile(r"KICAD\d*_|KIPRJMOD$|KISYS")  # KiCad's folders: known on the computer it runs on
+# what KiCad puts in by itself, and textvars.py leaves to the drawing
+_KNOWN = set(
+    "# ## SHEETNAME SHEETPATH FILENAME FILEPATH SHEETFILE PROJECTNAME PAPER KICAD_VERSION CURRENT_DATE TITLE ISSUE_DATE REVISION COMPANY "
+    "REFERENCE VALUE FOOTPRINT DATASHEET DESCRIPTION DNP EXCLUDE_FROM_BOM EXCLUDE_FROM_BOARD EXCLUDE_FROM_SIM SYMBOL_NAME SYMBOL_LIBRARY "
+    "SYMBOL_DESCRIPTION SYMBOL_KEYWORDS SHORT_REFERENCE UNIT OP FOOTPRINT_NAME FOOTPRINT_LIBRARY SHORT_NET_NAME NET_NAME NET_CLASS "
+    "PIN_NAME CONNECTION_TYPE COMMENT1 COMMENT2 COMMENT3 COMMENT4 COMMENT5 COMMENT6 COMMENT7 COMMENT8 COMMENT9".split()
+)
 
 
 class Found(list):
@@ -123,13 +134,17 @@ def sheet_name(design, path):
     return next((use.name for use in netlist.uses(design.schematic) if use.path == path), "/")
 
 
-def check(design, nets=None):
-    """The Found of the whole schematic. `nets`: its Netlist when it is at hand."""
-    return _Check(design, nets).run()
+def check(design, nets=None, footprints=None):
+    """The Found of the whole schematic. `nets`: its Netlist when it is at hand. `footprints`: as in sync.board_from_schematic
+    (None: Fission 180's; False: footprints are not looked for)."""
+    return _Check(design, nets, footprints).run()
 
 
 class _Check:
-    def __init__(self, design, nets=None):
+    def __init__(self, design, nets=None, footprints=None):
+        self.find = None if footprints is False else sync.finder(design, footprints)
+        self.footprints = {}  # {name: is it in a library?}
+        self.on_board = {one.reference for one in design.board.footprints} if design.board else set()
         self.design, self.rules = design, design.rules
         self.schematic = design.schematic
         settings = self.rules.project.get("schematic") if isinstance(self.rules.project, dict) else None
@@ -197,10 +212,11 @@ class _Check:
                 for pin in closed:
                     self.add("no_connect_connected", "%s must stay open (its kind is not connected), but something is joined to it."
                              % _pin(pin), group.use, [pin] + _touching(group, pin), _at(pin))  # fmt: skip
-            if len(others) != 1 or group.no_connects or group.sheet_pins or any(one.kind != "class" for one in group.labels):
+            if len({(pin.symbol.uid, pin.x, pin.y) for pin in others}) != 1 or group.no_connects or group.sheet_pins or any(one.kind != "class" for one in group.labels):
                 continue
-            pin = others[0]
-            if pin.kind == "free" or (pin.power_name and self._pin_count(group.net) > 1):
+            pin = min(others, key=lambda pin: netlist.natural(pin.pin.number))  # (several at one place count as one)
+            if pin.kind == "free" or (pin.power_name and any(not one.drawn.power for g in self.by_net[group.net] for one in g.pins)
+                                      and self._pin_count(group.net) > 1):  # fmt: skip
                 continue
             if group.buses and group.entries and not group.net.startswith(("Net-(", "unconnected-(")):
                 continue
@@ -242,15 +258,23 @@ class _Check:
         known = [kind for kind in kinds if kind in numbers]
         if not any(self.table[numbers[a]][numbers[b]] for a in known for b in known) or severity(self.rules, "pin_to_pin") == IGNORE:
             return
-        order = sorted((pin for pin in pins if pin.kind in numbers),
-                       key=lambda pin: (_FIRST[pin.kind], netlist.natural(pin.reference), netlist.natural(pin.pin.number)))  # fmt: skip
+        called = {id(pin): (netlist.natural(pin.reference), netlist.natural(pin.pin.number)) for pin in pins}
+        order = sorted((pin for pin in pins if pin.kind in numbers), key=lambda pin: (_FIRST[pin.kind], called[id(pin)]))
         for index, one in enumerate(order):
             row, best = self.table[numbers[one.kind]], None
-            for other in order[index + 1 :]:
+            if not any(row[numbers[kind]] for kind in known):
+                continue
+            for other in order[index + 1 :]:  # (on other sheets: the last by name)
                 bad = row[numbers[other.kind]]
-                if bad:
-                    far = abs(one.x - other.x) + abs(one.y - other.y) if one.use is other.use else 1 << 60
-                    if best is None or far < best[0]:
+                if bad and (one.symbol is not other.symbol or _at(one) != _at(other)):
+                    name = called[id(other)]
+                    if one.use is other.use:
+                        far = ((one.x - other.x) ** 2 + (one.y - other.y) ** 2, name)
+                        better = best is None or best[1].use is not one.use or far < best[0]
+                    else:
+                        far = (1 << 80, name)
+                        better = best is None or (best[1].use is not one.use and far > best[0])
+                    if better:
                         best = (far, other, bad)
             if best:
                 _far, other, bad = best
@@ -264,10 +288,10 @@ class _Check:
         for group in self.nets.groups:
             for flag in group.no_connects:
                 spot = (flag.x, flag.y)
-                if group.bus or not (group.pins or group.sheet_pins):
+                if group.bus or not (group.pins or group.sheet_pins or any(one.kind != "class" for one in group.labels)):
                     self.add("no_connect_dangling", "This no-connect cross is on no pin.", group.use, [flag], spot)
-                elif len(group.pins) > 1:
-                    pin = min(reversed(group.pins), key=lambda pin: abs(pin.x - flag.x) + abs(pin.y - flag.y))
+                elif len({pin.symbol.uid for pin in group.pins if not pin.drawn.power}) > 1:
+                    pin = min(reversed([pin for pin in group.pins if not pin.drawn.power]), key=lambda pin: abs(pin.x - flag.x) + abs(pin.y - flag.y))
                     self.add("no_connect_connected", "A no-connect cross says that %s stays open, but something is joined to it."
                              % _pin(pin).replace("Pin", "pin", 1), group.use, [pin, flag], spot)  # fmt: skip
 
@@ -280,7 +304,7 @@ class _Check:
                 texts = [one for one in group.labels if one.kind != "class"]
                 alone = not (group.pins or group.wires or group.sheet_pins or group.entries)
                 bare = bare or (alone and bool(texts))
-                lost = alone or group.bus or (count == 0 and not any(g.sheet_pins or g.buses for g in groups))
+                lost = alone or group.bus or (count == 0 and not any(g.sheet_pins or _is_member(g) for g in groups))
                 for one in texts if lost else ():
                     self.add("label_dangling", 'The net name "%s" is on nothing.' % one.text, group.use, [one], (one.x, one.y))
             if count == 1 and not bare and not any(g.no_connects for g in groups):
@@ -303,6 +327,8 @@ class _Check:
                 if (one.kind == "class" and not (group.wires or group.pins or group.sheet_pins)) or (
                     group.bus and one.kind != "class" and not netlist.is_bus(one.text, self.aliases)
                 ):
+                    if one.kind == "class" and _on_an_area(group.use.sheet, one):
+                        continue
                     text = m.field_value(one, "Netclass") if one.kind == "class" else one.text
                     self.add("label_dangling", 'The label "%s" is on nothing.' % text, group.use, [one], _spot(one))
         for text, many in by_name.items():
@@ -385,8 +411,10 @@ class _Check:
             spot = next((tuple(p) for p in (wire.points[0], wire.points[-1]) if off(*p)), None)
             if spot:
                 self.add("endpoint_off_grid", "This wire's end is off the grid: others will not meet it.", use, [wire], spot)
-        for pin, _group in pins:
-            if off(pin.x, pin.y):
+        done = set()  # (once for each part)
+        for pin, _group in sorted(pins, key=lambda one: one[0].pin.number):
+            if off(pin.x, pin.y) and pin.symbol.uid not in done:
+                done.add(pin.symbol.uid)
                 self.add("endpoint_off_grid", "%s is off the grid: wires will not meet it." % _pin(pin), use, [pin], _at(pin))
 
     def _lines(self, use, pins):
@@ -422,8 +450,9 @@ class _Check:
             self._two_names(group, givers)
         for _path, names in by_text.items():
             for text, many in names.items():
-                if text in everywhere:
-                    group, giver = many[0]
+                many = [one for one in many if not (isinstance(one[1][3], m.Label) and one[1][3].kind == "sheet")]
+                if many and text in everywhere:
+                    _group, giver = many[0]
                     other_group, other = everywhere[text][0]
                     self.add("same_local_global_label", '"%s" is there as a name for this sheet only and as one for the whole design.'
                              % text, other_group.use, [other[3], giver[3]], _spot(other[3]))  # fmt: skip
@@ -434,7 +463,8 @@ class _Check:
         for giver in sorted(givers, key=lambda one: (one[0], one[1])):
             texts.setdefault(giver[1], giver)
         if len(texts) > 1:
-            one, two = list(texts.values())[:2]
+            one = next(iter(texts.values()))
+            two = next(giver for giver in givers if giver[1] != one[1])
             self.add("multiple_net_names", '"%s" and "%s" are names of one %s; it is called %s.' % (one[1], two[1], "bus" if group.bus
                      else "net", one[1] if group.bus else group.net), group.use, [one[3], two[3]], _spot(one[3]))  # fmt: skip
 
@@ -455,23 +485,30 @@ class _Check:
 
     # ------------------------------------------------------------------------------------------ buses, sheets
     def buses(self):
+        told = set()  # (a net that leaves a bus at several places is said once)
         for group in self.nets.groups:
             if group.bus:
                 continue
             texts = [one.text for one in group.labels if one.kind != "class"] + [pin.power_name for pin in group.pins if pin.power_name]
             for bus in group.buses:
-                if any(text in bus.nets for text in texts):
+                if any(text in bus.nets for text in texts) or (group.net, bus.net) in told:
                     continue
                 lines = netlist.Lines(list(enumerate(bus.wires)))
                 for entry in group.entries:
                     spots = (_spot(entry), (entry.x + entry.dx, entry.y + entry.dy))
                     under = [(n, spot) for spot in spots for n in lines.at(*spot)]
                     if under:
+                        told.add((group.net, bus.net))
                         number, spot = under[0]
                         text = 'The net "%s" leaves a bus that has no net of that name.' % (texts[0] if texts else group.net)
                         self.add("net_not_bus_member", text, group.use, [entry, bus.wires[number]], spot)
         for use in self.nets.uses:
             lines = netlist.Lines(list(enumerate(use.sheet.wires)))
+            for dot in use.sheet.junctions:
+                kinds = {use.sheet.wires[n].bus: use.sheet.wires[n] for n in lines.at(dot.x, dot.y)}
+                if len(kinds) == 2:
+                    self.add("bus_to_net_conflict", "A junction joins a wire and a bus: a wire leaves a bus by an entry.", use,
+                             [kinds[False], kinds[True]], (dot.x, dot.y))  # fmt: skip
             marks = [(one, one.text) for one in use.sheet.labels if one.kind != "class"]
             marks += [(pin, pin.text) for box in use.sheet.sheets for pin in box.pins]
             for one, text in marks:
@@ -608,6 +645,12 @@ class _Check:
                     if ("[" in number or "]" in number) and not (number.startswith("[") and number.endswith("]")):
                         self.add("stacked_pin_name", "The number of %s looks like one for several pins, but a bracket is missing." % _pin(pin),
                                  use, [pin], _at(pin))  # fmt: skip
+        for use in self.nets.uses:
+            for one in use.sheet.graphics:
+                left = self._unknown(one.text) if one.kind in ("text", "textbox") else ""
+                if left:
+                    spot = tuple(one.points[0]) if one.points else None
+                    self.add("unresolved_variable", 'Nothing is known under the name "%s" (in a text on the sheet).' % left, use, [one], spot)
         for group in self.nets.groups:
             for one in group.labels:
                 if one.kind != "class":
@@ -624,34 +667,42 @@ class _Check:
                 self.add("field_name_whitespace", 'The field "%s" has a space before or after its name.' % one.name, use, [symbol], spot,
                          about=one.name)  # fmt: skip
         for one in symbol.fields:
-            if "${" in one.value and _VARIABLE.search(textvars.expand(one.value, self.design, symbol)):
-                known = {"SHEETNAME", "SHEETPATH", "FILENAME", "#", "##", "REFERENCE", "VALUE", "FOOTPRINT", "DATASHEET", "DESCRIPTION", "DNP",
-                         "EXCLUDE_FROM_BOM", "EXCLUDE_FROM_BOARD", "EXCLUDE_FROM_SIM", "SYMBOL_NAME", "SYMBOL_LIBRARY", "UNIT",
-                         "SYMBOL_DESCRIPTION", "SYMBOL_KEYWORDS", "SHORT_REFERENCE"}  # fmt: skip
-                left = [word for word in _VARIABLE.findall(textvars.expand(one.value, self.design, symbol))
-                        if word.upper() not in known and ":" not in word]  # fmt: skip
-                if left:
-                    self.add("unresolved_variable", 'Nothing is known under the name "%s" (in the field %s of %s).'
-                             % (left[0], one.name, netlist.reference_of(symbol, use.path)), use, [symbol], spot)  # fmt: skip
-                    break
+            left = self._unknown(one.value, symbol)
+            if left:
+                self.add("unresolved_variable", 'Nothing is known under the name "%s" (in the field %s of %s).'
+                         % (left, one.name, netlist.reference_of(symbol, use.path)), use, [symbol], spot)  # fmt: skip
+                break
+
+    def _unknown(self, text, symbol=None):
+        """The first ${name} in a text that nothing stands for."""
+        if "${" not in text:
+            return ""
+        left = _VARIABLE.findall(textvars.expand(text, self.design, symbol))
+        return next((word for word in left if word.upper() not in _KNOWN and ":" not in word and not _FOLDER.match(word)), "")
 
     def _footprint(self, use, symbol, drawn, spot):
         name = m.field_value(symbol, "Footprint")
         if not name:
             return
+        reference = netlist.reference_of(symbol, use.path)
+        if self.find and name not in self.footprints:
+            self.footprints[name] = self.find(name) is not None
+        if not self.footprints.get(name, True) and reference not in self.on_board:
+            self.add("footprint_link_issues", "The footprint %s of %s is in no library here: it cannot go on the board." % (name, reference),
+                     use, [symbol], spot)  # fmt: skip
         filters = m.field_value(drawn, "ki_fp_filters").split()
         bare = name.split(":", 1)[-1]
         if filters and not any(fnmatchcase((name if ":" in one else bare).lower(), one.lower()) for one in filters):
             self.add("footprint_filter", "The footprint %s of %s is none of those its symbol names (%s)."
-                     % (name, netlist.reference_of(symbol, use.path), " ".join(filters)), use, [symbol], spot)  # fmt: skip
+                     % (name, reference, " ".join(filters)), use, [symbol], spot)  # fmt: skip
 
     def _ground(self, use, symbol):
         """A supply pin called GND on another net, while the part has a ground net."""
         pins = self.of_symbol.get((use.path, symbol.uid), ())
-        if not any("GND" in group.net.upper() for _pin_, group in pins):
+        if not any(pin.kind == "power_in" and _GROUND.search(group.net) for pin, group in pins):
             return
         for pin, group in pins:
-            if pin.kind == "power_in" and pin.name.upper() == "GND" and "GND" not in group.net.upper():
+            if pin.kind == "power_in" and _GROUND.search(pin.name) and not _GROUND.search(group.net):
                 self.add("ground_pin_not_ground", "%s is a ground pin, but its net is %s." % (_pin(pin), group.net), use, [pin], _at(pin))
 
 
@@ -667,6 +718,22 @@ def _givers(group):
             local = pin.drawn.power == "local"
             out.append((netlist.LOCAL_POWER if local else netlist.GLOBAL_POWER, pin.power_name, not local, pin))
     return out
+
+
+def _is_member(group):
+    """Does the net leave a bus that has it?"""
+    names = {one.text for one in group.labels}
+    return any(not names or names & set(bus.nets) for bus in group.buses)
+
+
+def _on_an_area(sheet, label):
+    """A directive label on the border of a rule area gives what is inside its class."""
+    for one in sheet.graphics:
+        if one.kind == "rule_area" and len(one.points) > 2:
+            for a, b in zip(one.points, one.points[1:] + one.points[:1]):
+                if netlist.on_line(label.x, label.y, a[0], a[1], b[0], b[1]):
+                    return True
+    return False
 
 
 def _touching(group, pin):

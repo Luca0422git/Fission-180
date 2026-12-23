@@ -463,6 +463,114 @@ class Board(unittest.TestCase):
         self.canvas.key("Esc")
         self.assertEqual(self.page.net, "")
 
+    def test_a_dragged_part_takes_only_its_own_traces_along(self):
+        """R1 is dragged over the end of another trace of its net and on: that end stays, R1's own comes along."""
+        design = self.hold.now
+        x, y = (round(v) for v in self.pad("R1", "2"))
+        own = board_ops.add_track(design, [(x, y), (x, y + 8 * MM)], "F.Cu", net="LED")
+        other = board_ops.add_track(design, [(x + 4 * MM, y), (x + 4 * MM, y - 5 * MM)], "F.Cu", net="LED")
+        self.page.read()
+        fp = self.part("R1")
+        self.canvas.press(fp.x, fp.y)
+        for step in range(1, 9):
+            self.canvas.move(fp.x + step * MM, fp.y)
+        self.canvas.release(fp.x + 8 * MM, fp.y)
+        there = {one.uid: one for one in self.hold.now.board.tracks}
+        self.assertEqual((there[own[0]].x1, there[own[0]].y1), (x + 8 * MM, y))
+        self.assertEqual((there[other[0]].x1, there[other[0]].y1), (x + 4 * MM, y))
+
+    def test_putting_down_changes_only_what_moved(self):
+        design = self.hold.now
+        far = board_ops.add_track(design, [(5 * MM, 25 * MM), (9 * MM, 25 * MM)], "F.Cu", net="VCC")[0]
+        self.page.read()
+        was = {one.uid: one for one in self.hold.now.board.tracks}[far]
+        fp = self.part("R1")
+        self.canvas.press(fp.x, fp.y)
+        self.canvas.move(fp.x, fp.y + 3 * MM)
+        self.canvas.release(fp.x, fp.y + 3 * MM)
+        self.assertIs({one.uid: one for one in self.hold.now.board.tracks}[far], was)
+
+    def test_fit_is_the_board_first_then_everything(self):
+        self.edit_text_far_away()
+        self.canvas.pan(30, 0)
+        self.canvas.fit()
+        _x1, _y1, x2, _y2 = self.canvas.view.box(self.canvas.width(), self.canvas.height())
+        self.assertLess(x2, 200 * MM)
+        self.canvas.fit()
+        _x1, _y1, x2, _y2 = self.canvas.view.box(self.canvas.width(), self.canvas.height())
+        self.assertGreater(x2, 300 * MM)
+
+    def edit_text_far_away(self):
+        board_ops.add_text(self.hold.now, "a note", 300 * MM, 10 * MM, "Dwgs.User", MM)
+        self.page.read()
+
+    def test_other_layers_are_fainter_on_more_than_two(self):
+        look = self.page.look
+        self.assertFalse(look.fainter)
+        board_ops.set_layer_count(self.hold.now, 4)
+        self.page.read()
+        self.assertTrue(look.fainter)
+        self.page.set_look("dim", False)
+        self.assertFalse(look.fainter)
+
+    def test_layer_names(self):
+        from fission180.electronics_pcb_draw import title
+
+        board = self.hold.now.board
+        glue = next(one for one in board.layers if one.name == "F.Adhes")
+        glue.title = "F.Adhesive"
+        self.assertEqual(title(board, "F.Adhes"), "Glue Top")
+        glue.title = "Sticky"
+        self.assertEqual(title(board, "F.Adhes"), "Sticky")
+
+    def through(self, window):
+        """Waits for the autorouter's thread itself, then looks once (as the window's timer does)."""
+        window.work.join(60)
+        self.assertFalse(window.work.is_alive())
+        window._look()
+
+    def autorouter(self, **how):
+        from fission180.ecad import autoroute
+
+        if not hasattr(autoroute, "propose"):
+            self.skipTest("the autorouter with propose() is not here yet")
+        window = dialogs.AutorouterWindow(self.page, **how)
+        self.addCleanup(window.deleteLater)
+        return window
+
+    def test_the_autorouter(self):
+        window = self.autorouter()
+        count = self.page.open_count
+        self.assertEqual(count, 3)
+        window._take()
+        self.assertFalse(window.which.isEnabled())
+        self.through(window)
+        self.assertEqual(self.page.open_count, 0)
+        self.assertEqual(self.hold.names, ["Autorouter"])
+        self.assertTrue(self.hold.now.board.tracks)
+        self.assertEqual([n.text for n in drc.check(self.hold.now).notes if n.severity == "error"], [])
+
+    def test_the_autorouter_one_net_one_layer(self):
+        window = self.autorouter(nets=["LED"])
+        window.layers["B.Cu"].setChecked(False)
+        window._take()
+        self.through(window)
+        self.assertEqual({(one.net, one.layer) for one in self.hold.now.board.tracks}, {("LED", "F.Cu")})
+        self.assertEqual(self.page.open_count, 2)
+
+    def test_the_autorouter_cancelled(self):
+        window = self.autorouter()
+        for box in window.layers.values():
+            box.setChecked(False)
+        window._take()
+        self.assertEqual(window.wrong.text(), "Choose a layer.")
+        window.layers["F.Cu"].setChecked(True)
+        window._take()
+        window.reject()
+        self.through(window)
+        self.assertEqual(self.hold.names, [])
+        self.assertEqual(self.hold.now.board.tracks, [])
+
 
 if __name__ == "__main__":
     unittest.main()

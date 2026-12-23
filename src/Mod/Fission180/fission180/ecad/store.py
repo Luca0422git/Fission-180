@@ -4,6 +4,7 @@
 A document keeps each section in a property of its own (electronics.py): moving a track then writes the tracks again
 and not the whole library, and the undo step holds only that."""
 
+import copy
 import json
 
 from . import model
@@ -65,8 +66,12 @@ def dump(design, only=None):
     return out
 
 
-def load(texts):
-    """The Design of {section: text}; a section that is not there or empty is left at its default."""
+def load(texts, held=None):
+    """The Design of {section: text}; a section that is not there or empty is left at its default. `held`: (a Design, its texts)
+    from before: only the sections whose text is another one are read, the others are taken over as they are (an undo in a big
+    design changes one of eleven)."""
+    if held is not None:
+        return _renew(texts, *held)
     data = {name: json.loads(texts[name]) for name in NAMES if texts.get(name)}
     whole = data.get("design", {})
     for name, path in SECTIONS:
@@ -81,3 +86,31 @@ def load(texts):
             % whole["format"]
         )
     return model.Design.from_dict(whole)
+
+
+def _renew(texts, design, before):
+    changed = {name for name in NAMES if texts.get(name, "") != before.get(name, "")}
+    made = copy.copy(design)
+    if not changed:
+        return made
+    fresh = load({name: texts.get(name, "") for name in changed})
+    if "design" in changed:
+        kept = {path[0]: getattr(design, path[0]) for _name, path in SECTIONS if path}
+        made = fresh_design = copy.copy(fresh)
+        for key, value in kept.items():
+            setattr(fresh_design, key, value)
+    for name, path in SECTIONS:  # (an owner stands before what is in it)
+        if name not in changed or not path:
+            continue
+        new = getattr(fresh, path[0])
+        if len(path) == 1:
+            old, new = getattr(made, path[0]), copy.copy(new)
+            for _other, deeper in SECTIONS:
+                if len(deeper) == 2 and deeper[0] == path[0]:
+                    setattr(new, deeper[1], getattr(old, deeper[1]))
+            setattr(made, path[0], new)
+        else:
+            owner = copy.copy(getattr(made, path[0]))
+            setattr(owner, path[1], getattr(new, path[1]))
+            setattr(made, path[0], owner)
+    return made

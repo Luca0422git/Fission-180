@@ -181,6 +181,13 @@ def test_sheets():
     }
 
 
+def test_a_slash_in_the_name_of_a_sheet_is_no_level():
+    top = Page(None)
+    top.inside("mcu/usb", "a", 10, []).r("R1", "l:VBUS", x=10)
+    assert top.nets() == {"/mcu{slash}usb/VBUS": "R1.2"}
+    assert [use.name for use in netlist.uses(top.all)] == ["/", "/mcu/usb/"]
+
+
 def test_buses():
     page = Page(None)
 
