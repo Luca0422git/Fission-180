@@ -456,7 +456,28 @@ def _opacity(body):
 
 
 # -- triangles ------------------------------------------------------------------------------------------
+_MADE = []  # [(shape, tolerance, angle, its triangles)], the last used at the end
+MOST_MADE = 2000000  # triangles kept in all
+
+
 def tessellated(shape, tolerance, angle=10.0):
+    """_tessellated, kept for the next time the same shape is asked for (another color, the next
+    picture): a bolt with a modeled thread takes seconds, in which the window stands still."""
+    tolerance = float(tolerance)
+    for number, (had, fine, turn, made) in enumerate(_MADE):
+        if turn == angle and 0.4 * tolerance <= fine <= 1.001 * tolerance and had.isEqual(shape):
+            _MADE.append(_MADE.pop(number))
+            return made
+    made = _tessellated(shape, tolerance, angle)
+    _MADE.append((shape, tolerance, angle, made))
+    while len(_MADE) > 1 and sum(len(face[1]) for row in _MADE for face in row[3]) > MOST_MADE:
+        _MADE.pop(0)
+    while len(_MADE) > 600:
+        _MADE.pop(0)
+    return made
+
+
+def _tessellated(shape, tolerance, angle):
     """[(points, triangles, normals)] per face of a shape, as numpy arrays in the shape's own
     coordinates: the triangles no further than `tolerance` (mm) from the surface and turning
     at most `angle` degrees from one to the next, wound to look outward; the normals are the
@@ -537,17 +558,23 @@ def _normals(face, points):
             return unit * math.cos(angle) - axis * math.sin(angle)
         if len(points) > SLOW_NORMALS:
             return None
+        # (asked of the surface: the face answers the same 50 times slower)
+        nodes = face.getUVNodes()
         known = {}
-        for u, v in face.getUVNodes():
-            at = face.valueAt(u, v)
-            known[(round(at.x, 5), round(at.y, 5), round(at.z, 5))] = (u, v)
+        at = np.array([tuple(surface.value(u, v)) for u, v in nodes], dtype=np.float64)
+        for index, key in enumerate(map(tuple, np.round(at, 5).tolist())):
+            known[key] = index
+        found = np.array([known.get(key, -1) for key in map(tuple, np.round(points, 5).tolist())])
+        for index in np.flatnonzero(found < 0):
+            # a point of an edge lies on the edge's own curve, a hair beside the surface: the nearest
+            # (to look for its place on the surface took 5 thousandths of a second for each)
+            apart = ((at - points[index]) ** 2).sum(axis=1)
+            nearest = int(apart.argmin())
+            found[index] = nearest if apart[nearest] < 1e-6 else -1
         out = np.empty_like(points)
-        for index, (x, y, z) in enumerate(points):
-            uv = known.get((round(x, 5), round(y, 5), round(z, 5)))
-            if uv is None:
-                uv = surface.parameter(App.Vector(x, y, z))
-            n = surface.normal(*uv)
-            out[index] = (n.x, n.y, n.z)
+        for index, node in enumerate(found.tolist()):
+            uv = nodes[node] if node >= 0 else surface.parameter(App.Vector(*points[index]))
+            out[index] = tuple(surface.normal(*uv))
         return out
     except Exception:
         return None  # (a pole, a surface that cannot say: the triangles' mean)
