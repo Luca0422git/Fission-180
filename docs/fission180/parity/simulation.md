@@ -619,7 +619,7 @@ ways at the middle settings; the other ways and settings are a check on cases it
 | Injection time | Off |
 |---|---|
 | a tenth of Automatic up to Automatic | -7 to +6 % |
-| 1.5 times Automatic | -13 to -7 % (the thin walls, the worst) |
+| up to 1.5 times Automatic | -13 to +1 % |
 | 2 to 12 times Automatic | -23 to +1 % |
 | about 20 times, thin walls, just before the melt sets | -17 to +48 %, at pressures no machine has |
 

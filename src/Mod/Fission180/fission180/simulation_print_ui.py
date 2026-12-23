@@ -89,10 +89,7 @@ class PrintRows:
         """No rows for a study whose bodies are never printed."""
         form, rows = self._rows
         for k in rows:
-            for role in (form.LabelRole, form.FieldRole, form.SpanningRole):
-                item = form.itemAt(k, role)
-                if item is not None and item.widget() is not None:
-                    item.widget().hide()
+            form.setRowVisible(k, False)
 
     def show(self, body):
         """The settings of this body in the rows."""
