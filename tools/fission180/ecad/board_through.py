@@ -22,13 +22,27 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[2] / "src/Mod/Fission180"))
 
 import kicad_run as kicad  # noqa: E402
-from fission180.ecad.kicad import mod, pcb, sexpr  # noqa: E402
+from fission180.ecad.kicad import mod, pcb, pro, sexpr  # noqa: E402
 
 _DATES = re.compile(r"^(%TF\.CreationDate|%TF\.GenerationSoftware|%TF\.ProjectId|G04 Created|G04 #@! TF\.(Creation|Generation|ProjectId)|; DRILL file|; #@! TF\.(Creation|Generation)|;  *TF|\{?.*\"(CreationDate|GUID|Version)\")")
 
 
 def _lines(data):
     return [line for line in data.decode("utf-8", "replace").splitlines() if not _DATES.match(line)]
+
+
+_TITLES = {
+    "Adhesive": "Adhes", "Silkscreen": "SilkS", "Courtyard": "CrtYd", "User_Comments": "Cmts_User",
+    "User_Drawings": "Dwgs_User", "User_Eco1": "Eco1_User", "User_Eco2": "Eco2_User",
+}
+
+
+def _name(path):
+    """KiCad names a file after the layer's title; old boards had none, and KiCad gives them these when it saves."""
+    out = str(path)
+    for title, name in _TITLES.items():
+        out = out.replace(title, name)
+    return out
 
 
 def _drc(path, version):
@@ -46,7 +60,7 @@ def _files(path, version):
         folder = Path(folder)
         kicad.gerbers(path, folder / "gerber", version=version)
         kicad.drill(path, folder / "drill", version=version)
-        out = {str(p.relative_to(folder)): _lines(p.read_bytes()) for p in sorted(folder.rglob("*")) if p.is_file()}
+        out = {_name(p.relative_to(folder)): _lines(p.read_bytes()) for p in sorted(folder.rglob("*")) if p.is_file()}
     out["positions"] = ["%s" % sorted(row.items()) for row in kicad.pos(path, version=version)]
     return out
 
@@ -71,6 +85,13 @@ def compare(path, version, drc=True):
             out.append("(KiCad does not open the original: its missing bracket was put in)")
         sides[0].write_text(text, encoding="utf-8")
         sides[1].write_text(made, encoding="utf-8")
+        project = sides[1].with_suffix(".kicad_pro")
+        if found.rules is not None:  # (KiCad 5 had the net classes and limits in the board)
+            if project.exists():
+                kept = pro.read(project.read_text(encoding="utf-8"))
+                kept.classes, kept.assignments = found.rules.classes, found.rules.assignments
+                found.rules.project, found.rules.severities = kept.project, kept.severities
+            project.write_text(pro.write(found.rules, path.stem), encoding="utf-8")
         first, second = (_files(side, version) for side in sides)
         for name in sorted(set(first) | set(second)):
             a, b = first.get(name), second.get(name)
