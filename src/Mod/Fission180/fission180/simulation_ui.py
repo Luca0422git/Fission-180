@@ -511,7 +511,7 @@ def _tick():
     try:
         if not STATE["on"]:
             return
-        from . import doc_epoch, shell, simulation_glyphs
+        from . import contact_progress, doc_epoch, shell, simulation_glyphs
 
         if not shell.is_on():
             # Fission 180's interface is off (FreeCAD's own workbench): no glyphs in its view
@@ -519,7 +519,7 @@ def _tick():
                 simulation_glyphs.clear()
             STATE["glyph_key"] = None
             return
-        if doc_epoch.busy():
+        if doc_epoch.busy() or contact_progress.busy():
             return
         doc = _doc()
         if doc is None or not in_workspace(doc):
@@ -533,7 +533,11 @@ def _tick():
         if key != STATE["glyph_key"]:
             STATE["glyph_key"] = key
             simulation_glyphs.refresh(doc, study)
-        if not STATE.get("light_slow") or doc_epoch.undos() != STATE.get("light_undos"):
+        if (
+            not STATE.get("light_slow")
+            or doc_epoch.undos() != STATE.get("light_undos")
+            or _light_waited((epoch, study.Name if study is not None else None, STATE["on"]))
+        ):
             # the design, its study and the change counter just read (the glyphs change no
             # design): not read a second time every half second
             refresh_light((doc, study, epoch))
@@ -555,6 +559,34 @@ def precheck_state(study):
     return score.light(checks), checks
 
 
+def _checked(study):
+    """precheck_state behind a window with Cancel; stopped: no light, and why."""
+    from . import body_gap, contact_progress
+
+    try:
+        with contact_progress.window():
+            return precheck_state(study)
+    except body_gap.Stopped:
+        return None, [(None, "%s. Click Pre-check to go on." % contact_progress.STOPPED)]
+
+
+_clock = time.monotonic  # (the tests give their own)
+
+
+def _light_waited(key):
+    """A slow pre-check: whether the design (key: refresh_light's) has changed since the light was
+    made and then stayed as it is for a while, ten times as long as the pre-check takes. So the
+    light is right again after any change, without stopping a person at every one."""
+    if key == STATE.get("light_key"):
+        STATE["light_wait"] = None
+        return False
+    wait = STATE.get("light_wait")
+    if wait is None or wait[0] != key:
+        STATE["light_wait"] = (key, _clock())
+        return False
+    return _clock() - wait[1] >= max(1.0, 10.0 * (STATE.get("light_cost") or 0.0))
+
+
 def refresh_light(known=None):
     """The Pre-check button's icon and tooltip show the active study's state. `known`:
     (design, its active study, doc_epoch.key()) the caller has just read (the tick)."""
@@ -573,13 +605,14 @@ def refresh_light(known=None):
             return
         STATE["light_key"] = key
         STATE["light_undos"] = doc_epoch.undos()
-        import time
-
+        STATE["light_wait"] = None
         started = time.perf_counter()
-        state, checks = precheck_state(study) if STATE["on"] else (None, [])
+        state, checks = _checked(study) if STATE["on"] else (None, [])
         # a pre-check that takes long (many bodies: contacts, overlaps) is not redone after
-        # every change, only after a SETUP command (refresh()), an Undo or Redo and on Pre-check
-        STATE["light_slow"] = time.perf_counter() - started > 0.3
+        # every change, only after a SETUP command (refresh()), an Undo or Redo, on Pre-check
+        # and when the design has stayed as it is for a while (_light_waited)
+        STATE["light_cost"] = time.perf_counter() - started
+        STATE["light_slow"] = STATE["light_cost"] > 0.3
         STATE["light"] = (doc.Name if doc else None, study.Name if study else None, state)
         ribbon = _ribbon()
         if ribbon is None:
@@ -1103,7 +1136,29 @@ class ShowMeshCommand(_SetupCommand):
         simulation_solve_dialog.toggle_mesh()
 
 
+class WorkspaceCommand:
+    """The Simulation workspace for the search: "vibration" or "stress" typed in Design found nothing."""
+
+    def GetResources(self):
+        return {
+            "MenuText": "Simulation Workspace",
+            "ToolTip": "Switch to the Simulation workspace: does it break, bend, shake, fold or get hot?",
+        }
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        try:
+            from . import ribbon_ui
+
+            ribbon_ui.switch_workspace("simulation")
+        except Exception as exc:
+            warn("Simulation Workspace failed: %s" % exc)
+
+
 COMMANDS = {
+    "Fission180_SimulationWorkspace": WorkspaceCommand,
     "Fission180_SimNewStudy": NewStudyCommand,
     "Fission180_SimStudyMaterials": StudyMaterialsCommand,
     "Fission180_SimConstraints": ConstraintsCommand,

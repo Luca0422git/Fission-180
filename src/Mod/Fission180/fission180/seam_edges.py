@@ -420,6 +420,19 @@ def _signature(edge):
     return edge_kind.kind(edge), length
 
 
+def _goes_on(a, b, edge, sa, sb):
+    """one_surface, kept for the two faces while they stay as they are (face_facts): a step on a finished form
+    leaves most of its patches alone, and asking all their edges again took 0.3 s."""
+    from . import face_facts
+
+    other = face_facts.print_of(b)
+    middle = _middle(edge)
+    if other is None or middle is None or _type(sa) not in FREE_FORM:
+        return one_surface(a, b, edge, sa=sa, sb=sb)
+    at = tuple(round(x, 6) for x in middle)
+    return face_facts.kept(a, ("goes on", other, at), lambda: one_surface(a, b, edge, sa=sa, sb=sb))
+
+
 def hidden(shape, keep=None, many=MANY_EDGES):
     """The numbers N of the edges ("EdgeN") of `shape` Fusion draws no line for: seams and
     smooth joins of faces on one surface, except the lines in `keep` (a Lines: what Split
@@ -476,7 +489,7 @@ def hidden(shape, keep=None, many=MANY_EDGES):
                 n = numbers.of(edge)
                 if n is None or n in found:
                     continue
-                if not one_surface(faces[i], faces[j], edge, sa=surfaces[i], sb=surfaces[j]):
+                if not _goes_on(faces[i], faces[j], edge, surfaces[i], surfaces[j]):
                     continue
                 if keep and keep.keeps(edge):
                     continue

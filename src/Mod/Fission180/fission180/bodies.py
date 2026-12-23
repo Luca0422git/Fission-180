@@ -26,7 +26,7 @@ it again while it is used up (keep_hidden).
 import json
 
 import FreeCAD as App
-from . import merge_faces
+from . import log, merge_faces
 
 BODY = "PartDesign::Body"
 TOL = 1e-7
@@ -151,6 +151,13 @@ def named(doc, text, editing=None):
 def used_up_text(body, step):
     """Why a body that a step used up cannot be named: it is not in the design any more."""
     what = getattr(step, "Label", "") or "a step"
+    if kind(step) in MAKERS:
+        if is_suppressed(step):
+            return "%s is not in the design now: %s, which made it, is suppressed." % (
+                clear_name(body),
+                what,
+            )
+        return "%s is not in the design now: %s does not make it any more." % (clear_name(body), what)
     if kind(step) == "Combine":
         back = "edit %s (Keep Tools, or its Tool Bodies) to bring it back" % what
     else:
@@ -733,6 +740,7 @@ def mass(body):
 
 # -- bodies used up by a step (Combine without Keep Tools) ---------------------------------------
 CONSUMERS = {}  # Fission180Type -> function(step) -> [bodies it uses up while active]
+MAKERS = {}  # Fission180Type -> function(step, active) -> [bodies it made that are not there now]
 # A step that uses up its own body (a multi-body extrude's cut that takes all of a body,
 # extrude_bodies.py) says so in this hidden property.
 USED_UP = "Fission180UsedUp"
@@ -747,7 +755,9 @@ COPY_KIND = "InstanceCopy"  # a body's copy in a copy of a component (instances.
 
 
 def consumers(doc):
-    """{body name: the step that uses it up} for the bodies active steps use up."""
+    """{body name: the step that uses it up} for the bodies active steps use up, and for those a
+    step made that is off (a suppressed Split Body: its other piece stayed, a second time over the
+    whole body)."""
     found = {}
     copies = []
     for obj in doc.Objects:
@@ -762,6 +772,13 @@ def consumers(doc):
         k = kind(obj)
         if k == COPY_KIND:
             copies.append(obj)
+            continue
+        if k in MAKERS:
+            try:
+                for body in MAKERS[k](obj, is_active_step(obj)):
+                    found.setdefault(body.Name, obj)
+            except Exception as exc:
+                log("%s: its bodies: %s" % (getattr(obj, "Label", "?"), exc))
             continue
         user = CONSUMERS.get(k)
         if user is None:
@@ -801,6 +818,7 @@ def _copies_used_up(copies, found):
 
 
 _CONSUMED_BEFORE = {}  # document name -> {body names} at the last sync
+_WAS_HIDDEN = {}  # document name -> {those a suppressed step's MAKERS took that were hidden before}
 PAUSED = set()  # documents with a body-tool dialog open: it shows the bodies it works on
 _OWN = {}  # document name -> function giving the open dialog's own steps (pause)
 
@@ -824,6 +842,7 @@ def resume(doc):
 
 def forget(doc_name):
     _CONSUMED_BEFORE.pop(doc_name, None)
+    _WAS_HIDDEN.pop(doc_name, None)
     _OWN.pop(doc_name, None)
 
 
@@ -869,13 +888,14 @@ def present_bodies(doc):
 
 
 def suppressed_components(doc):
-    """{names} of the components whose own step is suppressed (timeline_ops): such a
-    component is not in the design then (Fusion), nor anything in it."""
+    """{names} of the components whose own step is suppressed (timeline_ops), and of the copies
+    of a suppressed pattern of components: such a component is not in the design then
+    (Fusion), nor anything in it."""
     try:
         return {
             o.Name
             for o in doc.findObjects("App::Part")
-            if bool(getattr(o, "Fission180Suppressed", False))
+            if is_suppressed(o) or is_suppressed(getattr(o, "Fission180Pattern", None))
         }
     except Exception:
         return set()
@@ -940,6 +960,49 @@ def keep_hidden(doc):
     return hidden
 
 
+def follows_steps(doc, users=None):
+    """{names} of the used-up bodies that show and hide with the step that uses them up or made them
+    (the new bodies of a step that rolls back with the marker are hidden with it:
+    timeline_ops._follow_root_steps)."""
+    users = consumers(doc) if users is None else users
+    return {n for n, step in users.items() if kind(step) not in MAKERS or body_of(step) is not None}
+
+
+def _follow_consumed(doc, before, now, users):
+    was_hidden = _WAS_HIDDEN.setdefault(doc.Name, set())
+    for name in now - before:
+        body = doc.getObject(name)
+        if body is not None:
+            if kind(users[name]) in MAKERS and not is_shown(body):
+                was_hidden.add(name)  # (the user hid it: it comes back with its step, hidden)
+            set_shown(body, False)
+    for name in before - now:
+        body = doc.getObject(name)
+        if name in was_hidden:
+            was_hidden.discard(name)
+            continue
+        # a pattern's copy hidden by the history marker (timeline_ops.hide_by_marker) stays
+        # hidden: the marker shows it again when it passes the pattern
+        if body is not None and not getattr(body, "Fission180RolledHidden", False):
+            set_shown(body, True)
+            show_tip(body)
+
+
+def follow_used_up(doc, before):
+    """After steps were turned off or on (`before`: follows_steps(doc) as it was): a body no step
+    uses up any more shows again, one that gets used up is hidden, in the same undo step and in
+    every design: the window's watch (sync_consumed) does not look at a hidden design (a
+    configuration being exported), and without a window there is none. (An export takes what is
+    shown: a suppressed lattice left its solid hidden, and nothing to export.)"""
+    if doc.Name in PAUSED:
+        return
+    users = consumers(doc)
+    now = follows_steps(doc, users)
+    if now != before:
+        _follow_consumed(doc, before, now, users)
+        _CONSUMED_BEFORE[doc.Name] = now  # (done: not a second time by sync_consumed)
+
+
 def sync_consumed(doc, initial=False):
     """Hide bodies that just got used up, show bodies that are free again. Only changes
     are acted on, so a body the user showed on purpose is left alone. `initial`: record
@@ -947,23 +1010,12 @@ def sync_consumed(doc, initial=False):
     if doc is None or doc.Name in PAUSED:
         return
     users = consumers(doc)
-    now = set(users)
+    now = follows_steps(doc, users)
     before = _CONSUMED_BEFORE.get(doc.Name)
     _CONSUMED_BEFORE[doc.Name] = now
     if before is None and initial:
         return
-    before = before or set()
-    for name in now - before:
-        body = doc.getObject(name)
-        if body is not None:
-            set_shown(body, False)
-    for name in before - now:
-        body = doc.getObject(name)
-        # a pattern's copy hidden by the history marker (timeline_ops.hide_by_marker) stays
-        # hidden: the marker shows it again when it passes the pattern
-        if body is not None and not getattr(body, "Fission180RolledHidden", False):
-            set_shown(body, True)
-            show_tip(body)
+    _follow_consumed(doc, before or set(), now, users)
     leave_used_up(doc, users)
 
 

@@ -60,6 +60,7 @@ LOOK_FIELDS = (
     "pattern_color",
 )
 _COLORED = {}  # document name -> {names of bodies given a look on screen}
+_MESHES = {}  # document name -> {mesh body's name: (its look's colour, the colour before)}
 _STATE = {"writing": 0, "applied": 0}
 
 # (key, label, group, (r, g, b), shininess, transparency, extras): appearance_library.ROWS
@@ -501,6 +502,41 @@ def effective(body):
     return data.get("body") or data.get("material")
 
 
+def mesh_look(obj):
+    """The look of a mesh body: its own, else that of the body its steps began with (a lattice is as
+    red as the solid it fills), else None. A pattern is left out: a mesh has no way to lay it."""
+    step = obj
+    for _step in range(200):
+        look = effective(step)
+        if look is not None:
+            return dict(look, texture=None) if look.get("texture") else look
+        step = getattr(step, "Source", None)
+        if step is None:
+            return None
+    return None
+
+
+def sync_meshes(doc):
+    """The mesh bodies in their looks' colours (GUI only). Written when the look changes, so a colour
+    given another way stays; back to what it was when the look is taken away."""
+    from . import opacity
+
+    shown = _MESHES.setdefault(doc.Name, {})
+    for obj in opacity._meshes(doc):
+        look = mesh_look(obj)
+        color = tuple(round(float(c), 4) for c in look["color"][:3]) if look else None
+        was = shown.get(obj.Name)
+        if color == (was[0] if was else None):
+            continue
+        vobj = obj.ViewObject
+        first = was[1] if was else tuple(vobj.ShapeColor[:3])
+        vobj.ShapeColor = color if color else first
+        if color:
+            shown[obj.Name] = (color, first)
+        else:
+            shown.pop(obj.Name, None)
+
+
 def shown_look(body):
     """The look the whole body shows: its own (effective), else the design's default look."""
     return effective(body) or default_look(body.Document)
@@ -895,6 +931,20 @@ def add_favorite(look):
 
 
 # -- faces found again -------------------------------------------------------------------------
+def _spot_on(face):
+    """A point well inside a face whose middle is cut out (a wall with a rib on it), or None. (Its corner
+    was taken: that lies on the round beside it too, which got the wall's look after an edit.)"""
+    from .appearance_faces import GRID
+
+    u0, u1, v0, v1 = face.ParameterRange
+    for a in GRID:
+        for b in GRID:
+            u, v = u0 + (u1 - u0) * a, v0 + (v1 - v0) * b
+            if face.isPartOfDomain(u, v):
+                return face.valueAt(u, v)
+    return None
+
+
 def _probe(face):
     """A point inside the face and its outward direction there."""
     u0, u1, v0, v1 = face.ParameterRange
@@ -906,7 +956,7 @@ def _probe(face):
         if not face.isInside(point, 1e-6, True):
             point = face.CenterOfMass
             if face.distToShape(Part.Vertex(point))[0] > 1e-6:
-                point = face.Vertexes[0].Point if face.Vertexes else point
+                point = _spot_on(face) or (face.Vertexes[0].Point if face.Vertexes else point)
         u, v = face.Surface.parameter(point)
     except Exception:
         pass
@@ -1277,6 +1327,12 @@ def sync(doc):
     FreeCAD's plain look back."""
     if not App.GuiUp:
         return
+    try:
+        sync_meshes(doc)
+    except Exception as exc:
+        from . import warn
+
+        warn("appearance of mesh bodies: %s" % exc)
     colored = set()
     everyone = edited_default(doc) is not None
     for body in bodies.list_bodies(doc):
@@ -1321,6 +1377,7 @@ def reset_view(body):
 def forget(doc_name):
     """A design was closed."""
     _COLORED.pop(doc_name, None)
+    _MESHES.pop(doc_name, None)
     try:
         from . import appearance_draw, appearance_faces
 

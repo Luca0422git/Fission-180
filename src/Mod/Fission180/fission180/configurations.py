@@ -21,11 +21,14 @@ import tempfile
 import FreeCAD as App
 
 from . import appearance, bodies, body_visibility, components, log, material, parameters
-from . import configurations_core as core
-from . import parameters_core, parameters_text, primitive_sizes, text_core, timeline_ops, warn
+from . import configurations_core as core, configurations_more as more
+from . import configurations_original as original
+from . import parameters_core, parameters_text, primitive_sizes, taken_over, text_core
+from . import timeline_ops, warn
 
 STORE = "Fission180Configurations"  # the hidden object's name (saved in designs: keep it)
 Error = core.ConfigurationError
+ACTIVATING = set()  # the same, until the undo step is closed (configurations_rows.py)
 SWITCHING = set()  # names of the designs that are changing to another configuration now
 
 
@@ -71,7 +74,7 @@ def stored(doc):
     if obj is None:
         return None
     try:
-        table = json.loads(obj.Table)
+        table = core.unpack(json.loads(obj.Table))
     except Exception:
         table = None
     return core.check(table)
@@ -80,9 +83,19 @@ def stored(doc):
 def _refuse_unreadable(doc):
     """A table that is there but cannot be read is left alone, never written over."""
     if store(doc) is not None and (store(doc).Table or "").strip() and stored(doc) is None:
+        from . import configurations_repair
+
+        try:
+            newer = configurations_repair.look(doc).newer
+        except Exception:
+            newer = ""
         raise Error(
-            "This design has a configuration table that cannot be read: a newer Fission 180 made it, "
-            "or it is damaged. It is left as it is."
+            "This design has a configuration table that cannot be read: "
+            + (
+                "%s. It is left as it is." % newer
+                if newer
+                else "it is damaged. CONFIGURE > Configuration Table shows what can be repaired."
+            )
         )
 
 
@@ -109,7 +122,30 @@ def _take_live(doc, table):
     for _theme, column in core.places(table):
         if column["kind"] == "model" and exists(doc, column):
             column["path"] = _place(doc, column)[1]  # (renumbered, or the step's new kind)
+            _note_side(doc, column)
     core.take_live(table, live(doc, table))
+
+
+def _note_side(doc, column):
+    """The column of a sketch dimension keeps the side it is measured to ("side": -1 to the left,
+    down or clockwise). FreeCAD's minus is all that says so, and 0 has none: after a row with a
+    0 the others came back on the other side (2026-12-23)."""
+    if not column["path"].startswith(".Constraints["):
+        return
+    value = float(parameters._value_at(doc.getObject(column["object"]), column["path"]).Value)
+    if value < -1e-9:
+        column["side"] = -1
+    elif value > 1e-9:
+        column.pop("side", None)
+
+
+def _lost_side(doc, column, text, obj, path):
+    """`text` with the minus its column's side needs, when the dimension stands at 0 now."""
+    if column.get("side") != -1 or parameters._leftward(obj, path):
+        return text
+    if _read(doc, text, obj, path).value <= 0:
+        return text
+    return "-%s" % text if parameters.is_plain_number(text) else "-(%s)" % text
 
 
 def need(doc):
@@ -124,7 +160,7 @@ def need(doc):
 
 
 def _write(doc, table):
-    text = json.dumps(table, sort_keys=True)
+    text = json.dumps(core.pack(table), sort_keys=True)
     obj = store(doc)
     if obj.Table != text:
         obj.Table = text
@@ -161,6 +197,8 @@ def _edit(doc, title, change):
     """change(table) as one undo step; the table is written after it. Nothing changes when it
     raises."""
     table = need(doc)
+    original.note(doc, table)
+    _note_needs(doc, table)
     with timeline_ops.joined(doc, title):
         result = change(table)
         _write(doc, table)
@@ -202,6 +240,8 @@ def exists(doc, column):
         obj = doc.getObject(column["object"])
         if obj is None:
             return False
+        if column["kind"] in more.KINDS:
+            return more.there(doc, column)
         if column["kind"] == "insert":
             return _shown_row(obj) is not None  # (Break Link: a part of this design now)
         if column["kind"] == "model":
@@ -265,9 +305,10 @@ def aspects(doc):
         label = "%s %s" % (owner, words)
         if item.get("name") and item["name"] != words:
             label = "%s (%s)" % (item["name"], label)
-        found.append(
-            {"group": owner, "label": label, "aspect": dict(aspect, kind="model", label=label)}
-        )
+        entry = {"group": owner, "label": label, "aspect": dict(aspect, kind="model", label=label)}
+        entry["now"] = item.get("shown") or ""
+        found.append(entry)
+    found += more.aspects(doc, names)
     for name, label in core.PROPERTIES.items():
         found.append(_aspect("This Configuration", label, "property", name=name))
     for part in components.list_components(doc):
@@ -382,6 +423,8 @@ def live(doc, table):
     for _theme, column in core.places(table):
         if not exists(doc, column):
             continue  # (deleted, and the table not written since: write_live)
+        if table.get("behind") and column["kind"] in core.LATER:
+            continue  # (an older version went to another row: the design has the old one's here)
         try:
             value = read_live(doc, column, now.get(column["id"]), along)
         except Exception as exc:
@@ -407,6 +450,8 @@ def read_live(doc, column, kept=None, along=()):
         return _size_text(doc, obj, path, kept)
     if kind == "property":
         return kept or ""
+    if kind in more.KINDS:
+        return more.live(doc, column, kept)
     obj = doc.getObject(column["object"]) if column.get("object") else None
     if kind == "insert":
         return _shown_row(obj)[0]
@@ -467,6 +512,45 @@ def _size_text(doc, obj, path, kept, user=None):
         except Exception:
             pass
     return formula or number_text(value, unit)
+
+
+def unit_of(doc, column):
+    """The unit a number of a size column is in when none is typed with it ("" for a count)."""
+    if column["kind"] == "parameter":
+        return parameters.unit_of_parameter(doc, column["name"]) or ""
+    if column["kind"] in more.SIZES:
+        size = more.KINDS[column["kind"]].measure(column)
+    else:
+        size = parameters.kind_of_path(*_place(doc, column))
+    return {"length": parameters.design_unit(doc), "angle": "deg"}.get(size, "")
+
+
+def same_size(doc, column, one, other):
+    """Whether two cells of a size column say the same ("3 in", "76.2 mm"; "a/2", "a / 2")."""
+    if one == other:
+        return True
+    if column["kind"] in more.SIZES:
+        kind = more.KINDS[column["kind"]].measure(column)
+        read = lambda text: parameters.read(doc, text, kind)
+        return _same_read(read, one, other)
+    if column["kind"] == "parameter":
+        user = column["name"]
+        obj, path = parameters.container(doc), parameters_core.prop_name(user)
+    else:
+        (obj, path), user = _place(doc, column), None
+    return _same_read(lambda text: _read(doc, text, obj, path, user), one, other)
+
+
+def _same_read(read, one, other):
+    try:
+        a, b = read(str(one)), read(str(other))
+    except Exception:
+        return False
+    if a.plain != b.plain:
+        return False
+    if a.plain:
+        return abs(a.value - b.value) <= 1e-9 * max(1.0, abs(b.value))
+    return a.freecad == b.freecad
 
 
 def _formula_and_value(obj, path, expr):
@@ -535,12 +619,19 @@ def checked_value(doc, column, value):
             got = _read(doc, text, obj, path, user)
         except parameters_core.ParameterError as exc:
             raise Error(str(exc))
+        left = kind == "model" and (parameters._leftward(obj, path) or column.get("side") == -1)
+        if left and got.value < 0:
+            # (it is drawn to the left or down, and that side stays: the cell says "-60 mm" or
+            # "-width / 2" for it, and typed again that was refused)
+            text, got = _turned(doc, text, got, obj, path)
         if kind == "model":
             _refuse_size(obj, path, got)
         # a number without a unit gets the one it was typed in: the design's units may change
         return number_text(got.value, unit) if got.plain and _BARE.match(text) else text
     if kind in core.SWITCHES:
         return bool(value)
+    if kind in more.KINDS:
+        return more.checked(doc, column, value)
     if kind == "property":
         return str(value or "").strip()
     if kind == "insert":
@@ -561,6 +652,18 @@ def checked_value(doc, column, value):
     return value or ""
 
 
+def _turned(doc, text, got, obj, path):
+    """(text, what it reads as) without the minus in front, when that is the minus of all of it."""
+    bare = parameters_core.without_minus(text)
+    if bare == text and text.startswith("-"):
+        bare = text[1:].strip()
+    try:
+        other = _read(doc, bare, obj, path)
+    except parameters_core.ParameterError:
+        return text, got
+    return (bare, other) if abs(other.value + got.value) < 1e-9 else (text, got)
+
+
 def _refuse_size(obj, path, got):
     """Raises Error for a size of a step that can never stand in a row."""
     if path.startswith(".Constraints["):
@@ -568,7 +671,10 @@ def _refuse_size(obj, path, got):
         # number typed next keeps that side: in a table a row's shape depended on the rows
         # shown before it)
         if got.value < 0:
-            raise Error("A size of a sketch cannot be less than 0 in a configuration.")
+            raise Error(
+                "A size of a sketch cannot be less than 0 in a configuration: every row measures to "
+                "the side it is drawn on."
+            )
         return
     if path not in obj.PropertiesList:  # (a coil's or a box's size: its own check says no)
         return
@@ -593,6 +699,8 @@ def value_words(doc, column, value):
     kind = column["kind"]
     if kind in core.SWITCHES:
         return core.SWITCHES[kind][0 if value else 1]
+    if kind in more.KINDS:
+        return more.words(doc, column, value)
     if kind == "material":
         row = material.entry(value)
         return row["label"] if row else str(value)
@@ -615,12 +723,13 @@ def cell_words(doc, table, row_id, column):
     """A configuration's value as a drawing's table says it: a formula worked out with that
     configuration's own values ("width / 2" is "15 mm" where width is 30 mm)."""
     value = core.resolve(table, row_id).get(column["id"])
-    if _is_text(doc, column):
+    if _is_text(doc, column) or column["kind"] == "text":
         try:
-            return text_core.evaluate(value, _texts_of(doc, table, row_id, (column["name"],)))
-        except text_core.TextError:
+            own = (column["name"],) if column["kind"] == "parameter" else ()
+            return text_core.evaluate(value, _texts_of(doc, table, row_id, own))
+        except (text_core.TextError, KeyError):
             return str(value)
-    if column["kind"] not in ("parameter", "model") or parameters.is_plain_number(str(value)):
+    if column["kind"] not in ("parameter", "model", "joint_limit") or not value or parameters.is_plain_number(str(value)):
         return value_words(doc, column, value)
     try:
         if column["kind"] == "parameter":
@@ -629,6 +738,8 @@ def cell_words(doc, table, row_id, column):
                 holder.getTypeIdOfProperty(parameters_core.prop_name(user))
             )
             unit = parameters.unit_of_parameter(doc, user)
+        elif column["kind"] == "joint_limit":
+            kind, unit = more.KINDS["joint_limit"].measure(column), unit_of(doc, column)
         else:
             obj, path = _place(doc, column)
             kind = parameters.kind_of_path(obj, path)
@@ -695,6 +806,85 @@ def _spelled_out(doc, table, row_id, text, depth=0):
     return parameters_text.replace_names(text, put)
 
 
+def off_along(doc, table):
+    """{row id: {column id: name of the step that switches this one off}} for the Suppress cells that say
+    Unsuppressed although their step is off in that row: a step it stands on is (Fusion names it in
+    the cell's tip too)."""
+    columns = [c for _theme, c in core.places(table) if c["kind"] == "suppress"]
+    there = {c["object"]: c for c in columns if doc.getObject(c["object"]) is not None}
+    if len(there) < 2:
+        return {}
+    try:
+        stands = timeline_ops.StandsOn(doc, sorted(there), table.get("needs"))
+        seen = table.get("along") or {}
+        found = {}
+        for row in table["rows"]:
+            values = core.resolve(table, row["id"])
+            off = {name for name, column in there.items() if values.get(column["id"])}
+            why = seen.get(_off_key(off))
+            if why is None:
+                why = stands.off(off)
+            told = {
+                there[name]["id"]: _step_name(doc, there[by])
+                for name, by in why.items()
+                if name in there and name not in off and by in there
+            }
+            if told:
+                found[row["id"]] = told
+        return found
+    except Exception as exc:
+        warn("configurations: what each step stands on: %s" % exc)
+        return {}
+
+
+def _note_needs(doc, table):
+    """What each step with a Suppress column stands on, noted while it is on."""
+    names = {c["object"] for _t, c in core.places(table) if c["kind"] == "suppress"}
+    needs = {n: v for n, v in (table.get("needs") or {}).items() if n in names}
+    fresh = [
+        n
+        for n in (names if core.is_first(table, table["active"]) else names - set(needs))
+        if doc.getObject(n) is not None and not timeline_ops.is_suppressed(doc.getObject(n))
+    ]
+    if fresh:
+        found = timeline_ops.StandsOn(doc, sorted(n for n in names if doc.getObject(n) is not None))
+        needs.update({n: sorted(found.needs.get(n, ())) for n in fresh})
+    table.pop("needs", None)
+    if needs:
+        table["needs"] = needs
+
+
+def _off_key(names):
+    return "|".join(sorted(names))
+
+
+def _step_name(doc, column):
+    label = column_label(doc, column)
+    return label[: -len(": Suppress")] if label.endswith(": Suppress") else label
+
+
+def _note_along(doc, table, row):
+    """Which steps went off along in the row the design has now: the table's cells say it, also
+    for the rows with the same steps off, without working it out."""
+    columns = [c["object"] for _t, c in core.places(table) if c["kind"] == "suppress"]
+    if len(columns) < 2:
+        table.pop("along", None)
+        return
+
+    def key(row_id):
+        values = core.resolve(table, row_id)
+        return _off_key(
+            c["object"]
+            for _t, c in core.places(table)
+            if c["kind"] == "suppress" and values.get(c["id"])
+        )
+
+    along = timeline_ops.suppressed_along(doc)
+    seen = {k: v for k, v in (table.get("along") or {}).items() if k in {key(r["id"]) for r in table["rows"]}}
+    seen[key(row)] = {n: sorted(by)[0] for n, by in along.items() if n in columns}
+    table["along"] = seen
+
+
 def column_label(doc, column):
     """A column's name now (the step or body may have been renamed since)."""
     kind = column["kind"]
@@ -705,6 +895,9 @@ def column_label(doc, column):
         return "%s: Plastic Rule" % doc.Label
     if obj is None:
         return column.get("label", "")
+    if kind in more.KINDS:
+        steps = lambda: timeline_ops.display_names(doc, [step for step, _body in timeline_ops.steps(doc)])
+        return more.title(doc, column, steps)
     if kind == "suppress" and not components.is_component(obj):
         # (every step is asked for: they are numbered per kind)
         steps = [step for step, _body in timeline_ops.steps(doc)]
@@ -723,9 +916,11 @@ def column_label(doc, column):
 
 
 # -- the design takes the values of a configuration --------------------------------------------
-def _apply(doc, table, values):
+def _apply(doc, table, values, row=None, stood=None):
     """The design takes `values` ({column id: value}, only what differs). Inside an undo step.
     Raises Error when a value cannot be set at all: the caller's step takes it all back."""
+    if stood is None:
+        stood = original.before(doc, table)
     by_kind = {}
     for _theme, column in core.places(table):
         if column["id"] in values:
@@ -745,7 +940,14 @@ def _apply(doc, table, values):
         except ValueError as exc:
             raise Error(str(exc))
     _set_rules(doc, by_kind)
-    _set_sizes(doc, by_kind.get("parameter", []) + by_kind.get("model", []))
+    resting = more.resting_holes(doc, table) if on else []
+    sizes = by_kind.get("parameter", []) + by_kind.get("model", [])
+    if more.apply_first(doc, by_kind) and not sizes:
+        original.fit_frames(doc, table)
+        timeline_ops.recompute_kept(doc)
+    _set_sizes(doc, sizes)
+    if sizes and original.fit_frames(doc, table):
+        timeline_ops.recompute_kept(doc)
     if on:
         timeline_ops.unsuppress(doc, on, hold=True)
     wanted = {}
@@ -758,6 +960,7 @@ def _apply(doc, table, values):
     if again:
         timeline_ops.suppress(doc, again)
     timeline_ops.suppress_on_their_own(doc, [n for n, v in wanted.items() if v])
+    more.finish_holes(doc, resting)
     # (a component's first: a body in it with a column of its own keeps that one)
     whole = lambda item: not components.is_component(doc.getObject(item[0]["object"]))
     for column, value in sorted(_with_bodies_inside(doc, table, by_kind.get("material", [])), key=whole):
@@ -768,6 +971,9 @@ def _apply(doc, table, values):
             raise Error(str(exc))
     for column, value in by_kind.get("appearance", []):
         _set_look(doc, doc.getObject(column["object"]), value)
+    # (in this undo step, and before anybody reads the design: the hidden copy an export, an
+    # insert and a drawing are made from left a part where it was jointed in another row)
+    original.settle(doc, table, row or table["active"], stood)
     if by_kind.get("visible"):
         # FreeCAD opens an undo step at the first change made in it, and without a window an eye
         # does not count as one: Undo gave the other row back and left the body hidden
@@ -775,6 +981,20 @@ def _apply(doc, table, values):
         store(doc).Table += " "
     for column, value in by_kind.get("visible", []):
         set_shown(doc.getObject(column["object"]), value)
+    if switches:
+        # (a joint that rested took neither: it came back where it was let go, and the cell followed it)
+        for column, value in _joint_cells(table, row or table["active"]):
+            if column["id"] not in values and value is not None:
+                by_kind.setdefault(column["kind"], []).append((column, value))
+    more.apply_joints(doc, table, by_kind)
+    if switches:
+        _note_along(doc, table, row or table["active"])
+
+
+def _joint_cells(table, row_id):
+    cells = core.resolve(table, row_id)
+    kinds = ("joint_limit", "joint_value")
+    return [(c, cells.get(c["id"])) for _theme, c in core.places(table) if c["kind"] in kinds]
 
 
 def _with_bodies_inside(doc, table, wanted):
@@ -853,6 +1073,7 @@ def _set_sizes(doc, items):
                 if user is not None:
                     parameters.set_user(doc, user, text)
                 else:
+                    text = _lost_side(doc, column, text, obj, path)
                     parameters.set_model(
                         doc, {"object": obj.Name, "path": path}, text, parameters.design_unit(doc)
                     )
@@ -908,20 +1129,23 @@ def activate(doc, row_id):
     right). Raises Error, with nothing changed, when it cannot be made at all."""
     table = need(doc)
     item = core.row(table, row_id)
-    if row_id == table["active"]:
+    if row_id == table["active"] and not table.get("behind"):
         return problems(doc)
 
     def change(table):
         _switch(doc, table, row_id)
 
     now, then = core.resolve(table, table["active"]), core.resolve(table, row_id)
+    ACTIVATING.add(doc.Name)
     try:
         with _inserts_ready(doc, table, now, then):
             _edit(doc, "Activate Configuration", change)
     except ValueError as exc:
         raise Error(str(exc))
+    finally:
+        ACTIVATING.discard(doc.Name)
     log("configurations: %s is active" % item["name"])
-    return _broken_words(doc, item["name"])
+    return problems(doc)
 
 
 def _switch(doc, table, row_id):
@@ -929,19 +1153,36 @@ def _switch(doc, table, row_id):
     then = core.resolve(table, row_id)
     SWITCHING.add(doc.Name)  # (a drawing of the old one must not take the new one's solids)
     try:
-        _apply(doc, table, {k: v for k, v in then.items() if now.get(k) != v})
+        late = {c["id"] for _t, c in core.places(table) if c["kind"] in core.LATER and exists(doc, c)}
+        late = late if table.pop("behind", None) else ()
+        _apply(doc, table, {k: v for k, v in then.items() if now.get(k) != v or k in late}, row_id)
     finally:
         SWITCHING.discard(doc.Name)
     table["active"] = row_id
 
 
+def behind_words(table):
+    """"" or, after an older Fission 180 switched the design, which columns it could not take along."""
+    if not table.get("behind"):
+        return ""
+    names = [c.get("label", "") for _t, c in core.places(table) if c["kind"] in core.LATER]
+    old = [r["name"] for r in table["rows"] if r["id"] == table["behind"]]
+    return (
+        "An older Fission 180 made %s the active configuration. It does not know the columns %s: the design "
+        "has them still as in %s. Click in front of %s to bring them along."
+        % (core.active(table)["name"], ", ".join(names), old[0] if old else "another one", core.active(table)["name"])
+    )
+
+
 def problems(doc):
     """"" or what fails in the active configuration, in words for the person."""
     table = stored(doc)
-    return _broken_words(doc, core.active(table)["name"]) if table is not None else ""
+    if table is None:
+        return ""
+    return _broken_words(doc, core.active(table)["name"], signs=original.signs(doc, table))
 
 
-def _broken_words(doc, name, before=None):
+def _broken_words(doc, name, before=None, signs=None):
     """What fails in configuration `name`, the active one: everything, or, with `before`
     (parameters.broken_problems), what did not fail then."""
     from . import instances
@@ -956,14 +1197,19 @@ def _broken_words(doc, name, before=None):
     }
     labels = parameters._step_names(doc)
     parts = []
-    for failed, found in parameters.broken_problems(doc).items():
+    problems_now = parameters.broken_problems(doc, signs)
+    for failed, found in problems_now.items():
         fresh = [why for key, why in found.items() if key not in (before or {}).get(failed, {})]
         if failed in empty or not fresh:
             continue
         for step in _told_at(doc, doc.getObject(failed), before is None):
+            if _only_its_sketch(step, set(problems_now) - empty):
+                continue  # (the sketch it was made from says what to do)
             why = fresh[0]
             if step.Name != failed:  # (a Hole's own sketch: the Hole says it)
                 why = timeline_ops.problem(step)[1] or why
+            if parts and why == timeline_ops.NOTHING_BEFORE:
+                continue  # (the step before it says what to do)
             line = "%s: %s" % (labels.get(step.Name) or step.Label, why)
             if line not in parts:
                 parts.append(line)
@@ -972,6 +1218,20 @@ def _broken_words(doc, name, before=None):
     words = "%s has a step that fails. %s" % (name, "; ".join(parts))
     warn("configurations: %s" % words)
     return words
+
+
+def _only_its_sketch(step, failed):
+    """Whether `step` fails because the sketch it is made from does ("a curve was deleted" was said of an
+    Extrude whose sketch had a size of 0)."""
+    profile = getattr(step, "Profile", None)
+    sketch = profile[0] if isinstance(profile, (tuple, list)) and profile else profile
+    seen = 0
+    while sketch is not None and seen < 4:  # (an Extrude's own profile helper stands in between)
+        if sketch.Name in failed and sketch.isDerivedFrom("Sketcher::SketchObject"):
+            return not timeline_ops.is_helper(sketch)
+        inner = [o for o in sketch.OutList if o.isDerivedFrom("Sketcher::SketchObject")]
+        sketch, seen = (inner[0] if inner else None), seen + 1
+    return False
 
 
 def _told_at(doc, obj, steps_only):
@@ -1001,7 +1261,7 @@ def configure(doc, wanted, unwanted):
     gone, one undo step. Returns the new columns' ids."""
 
     def change(table):
-        made = []
+        made, along = [], timeline_ops.suppressed_along(doc)
         for column_id in unwanted:
             core.remove_column(table, column_id)
         for aspect in wanted:
@@ -1013,7 +1273,12 @@ def configure(doc, wanted, unwanted):
                             "%s has the material %s, which is not in Fission 180's libraries: give "
                             "it another one first." % (body.Label, bodies.material_name(body))
                         )
-            made.append(core.add_column(table, aspect, read_live(doc, aspect)))
+            value = read_live(doc, aspect, along=along)
+            if value is None and aspect["kind"] == "suppress":
+                value = False  # (off with the step it stands on, in this row: by itself it is on)
+            elif value is None and aspect["kind"] == "visible":
+                value = True  # (not to be seen now for another reason than its eye)
+            made.append(core.add_column(table, aspect, value))
         return made
 
     return _edit(doc, "Configure", change)
@@ -1057,23 +1322,42 @@ def set_values(doc, row_id, values):
     _write_and_follow(doc, write)
 
 
-def _write_and_follow(doc, write):
+def rewrite(doc, title, write, gone=()):
+    """write(table) changes the table as it likes (a file read into it, many rows at once), one undo
+    step; it may be called twice, on copies. The design follows its active configuration, which may be
+    another one after it. gone: ids of the configurations it deletes. Raises Error, with nothing
+    changed, when the active one cannot be built with it."""
+    from . import animation
+
+    _write_and_follow(doc, write, title, lambda: animation.forget_configurations(doc, gone))
+
+
+def _write_and_follow(doc, write, title="Edit Configuration Table", after=None):
     def change(table):
-        now = core.resolve(table, table["active"])
+        now, shown = core.resolve(table, table["active"]), table["active"]
+        stood = original.before(doc, table)
         write(table)
         then = core.resolve(table, table["active"])
-        values = {k: v for k, v in then.items() if now.get(k) != v}
+        values = {k: v for k, v in then.items() if k not in now or now[k] != v}
         if values:
-            before = parameters.broken_problems(doc)
-            _apply(doc, table, values)
-            broken = _broken_words(doc, core.active(table)["name"], before)
+            signs = original.signs(doc, table)
+            before = parameters.broken_problems(doc, signs)
+            if table["active"] != shown:
+                SWITCHING.add(doc.Name)  # (as in _switch)
+            try:
+                _apply(doc, table, values, stood=stood)
+            finally:
+                SWITCHING.discard(doc.Name)
+            broken = _broken_words(doc, core.active(table)["name"], before, signs)
             if broken:
                 raise Error(broken)
+        if after is not None:
+            after()
 
     table = need(doc)
     try:
         with _inserts_ready(doc, table, *_tried(table, write)):
-            _edit(doc, "Edit Configuration Table", change)
+            _edit(doc, title, change)
     except ValueError as exc:
         raise Error(str(exc))
 
@@ -1256,6 +1540,7 @@ class Variants:
                     "label": body.Label,
                     "shape": bodies.global_shape(body).copy(),
                     "local": bodies.baked(body.Shape).copy(),
+                    "made_by": taken_over.origins(body),
                     "inside": [
                         (c.Name, c.Label, App.Placement(c.Placement))
                         for c in design_insert._chain(body)
@@ -1361,6 +1646,7 @@ def write_live(doc):
     table = stored(doc)
     if table is not None:
         _take_live(doc, table)
+        original.note(doc, table)
         _write(doc, table)
 
 
@@ -1397,6 +1683,8 @@ def step_replaced(old, new):
         mine = [c for _theme, c in core.places(table) if c.get("object") == old.Name]
         for column in mine:
             column["object"] = new.Name
+        table.pop("along", None)  # (they name the old step)
+        table.pop("needs", None)
         if mine:
             _write(doc, table)
     except Exception as exc:

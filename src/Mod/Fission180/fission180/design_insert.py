@@ -33,11 +33,12 @@ top-level components and bodies are copied with everything in them into one new 
 import contextlib
 import json
 import os
+import re
 import shutil
 
 import FreeCAD as App
 
-from . import bodies, components, log, warn
+from . import bodies, components, log, taken_over, warn
 
 LINKED_FILE = "Fission180LinkedFile"
 LINKED_STAMP = "Fission180LinkedStamp"  # a digest of the other design's file when last taken
@@ -79,7 +80,7 @@ class LinkedCopy:
             return  # the other design is not there: the copy keeps its last shape
         if source.Shape.isNull() or not source.Shape.Solids:
             return
-        obj.Shape = _shown_shape(obj, source)
+        taken_over.put(obj, _shown_shape(obj, source), taken_over.origins(source))
 
     def dumps(self):
         return None
@@ -392,6 +393,15 @@ def _configured_label(design, row_name):
     return design if design == row_name else "%s - %s" % (design, row_name)
 
 
+def _rename_along(component, design, old, name):
+    """The name Fission 180 gave a component follows its configuration ("Bracket - Long:2"); one a
+    person typed ("Bracket left") stays."""
+    was = _configured_label(design, old)
+    tail = component.Label[len(was) :]
+    if old != name and component.Label.startswith(was) and re.match(r"(:?\d+| \(\d+\))?$", tail):
+        component.Label = _configured_label(design, name) + tail
+
+
 def _take_properties(comp, other, row_id):
     """The Part Number and Description its configuration has in the other design's table: the
     parts list of a drawing here shows them. Typed over here they stay as typed."""
@@ -447,7 +457,8 @@ def _take_parts(comp, other, parts):
         feature.SourceName = part["name"]
         setattr(feature, CHOSEN, True)
         row = components.container_of(feature)
-        feature.Shape = part["local"] if is_linked_row(row) else part["shape"]
+        shape = part["local"] if is_linked_row(row) else part["shape"]
+        taken_over.put(feature, shape, part.get("made_by"))
         body = copy_body(feature)
         if body is None:
             continue
@@ -485,9 +496,7 @@ def switch_configuration(component, row_id):
         _set_configuration(component, row_id, name)
         _take_parts(component, other, parts)
         _take_properties(component, other, row_id)
-        if component.Label.startswith(_configured_label(design, old)):
-            tail = component.Label[len(_configured_label(design, old)) :]
-            component.Label = _configured_label(design, name) + tail
+        _rename_along(component, design, old, name)
         doc.recompute()
         _set_stamp(component, stamp(path))
 
@@ -989,6 +998,7 @@ def get_latest(component, undo=True):
                     name = configuration_name(other, chosen[0])
                     _take_parts(comp, other, configuration_parts(path, chosen[0]))
                     _set_configuration(comp, chosen[0], name)
+                    _rename_along(comp, design_name(path), chosen[1], name)
                     _take_properties(comp, other, chosen[0])
                 except ValueError as exc:  # (its row was deleted there: it stays as it was)
                     lost.append((comp, exc))

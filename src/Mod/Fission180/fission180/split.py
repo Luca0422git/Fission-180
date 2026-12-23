@@ -30,7 +30,7 @@ import functools
 import FreeCAD as App
 import Part
 
-from . import bodies, flat_faces, split_core
+from . import bodies, flat_faces, made_bodies, split_core
 
 TYPE = "PartDesign::FeaturePython"
 PIECE_TYPE = "Part::FeaturePython"
@@ -451,6 +451,9 @@ class SplitPiece:
         split = obj.Split
         if split is None:
             return  # the body that was split is gone: this body keeps its shape
+        if made_bodies.off_of(obj):
+            obj.Shape = Part.Shape()  # (the split is suppressed: there is no such piece)
+            return
         others = _pieces_in(split.OtherPieces)
         if obj.Index - 1 >= len(others):
             return  # fewer pieces now: keeps its last shape (the dialog says so)
@@ -720,6 +723,17 @@ def read(feature):
         else:
             tools.append((obj, sub))
     return with_defaults({"body": source, "tools": tools, "extend": bool(feature.Extend)})
+
+
+def not_there(feature, active):
+    """The bodies of a split that it does not make now (bodies.MAKERS): all while it is suppressed or
+    rolled back, else those of pieces there are no more."""
+    many = len(_pieces_in(feature.OtherPieces)) if active else 0
+    bodies_now = ((piece, piece_body(piece)) for piece in pieces_of(feature))
+    return [body for piece, body in bodies_now if body is not None and piece.Index > many]
+
+
+bodies.MAKERS[FISSION180_TYPE] = not_there
 
 
 def orphan_pieces(doc):

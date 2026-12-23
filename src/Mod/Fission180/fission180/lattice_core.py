@@ -465,18 +465,22 @@ def samples(points, faces, apart):
     k = long.argmax(axis=1)
     all_ = np.arange(len(f))
     a, b, c = t[all_, k], t[all_, (k + 1) % 3], t[all_, (k + 2) % 3]  # a-b is the longest side
-    base = long[all_, k]
-    height = np.linalg.norm(np.cross(b - a, c - a), axis=1) / np.maximum(base, 1e-300)
-    rows = np.maximum(1, np.ceil(height / apart)).astype(np.int64)
-    who, own = _spread(rows)
-    up = (own + 0.5) / rows[who]
-    many = np.maximum(1, np.ceil(base[who] * (1.0 - up) / apart)).astype(np.int64)
-    row, place = _spread(many)
-    who, up = who[row], up[row]
-    along = (place + 0.5) / many[row]
-    left = a[who] + (c[who] - a[who]) * up[:, None]
-    right = b[who] + (c[who] - b[who]) * up[:, None]
-    return left + (right - left) * along[:, None], who
+    base = np.maximum(long[all_, k], 1e-300)
+    height = np.linalg.norm(np.cross(b - a, c - a), axis=1) / base
+    # (columns that stand on the longest side, each as high as the triangle is there: rows along it left the
+    # sharp ends of a long thin triangle without a point, and the lattice came out through the skin there)
+    foot = np.clip(np.einsum("ij,ij->i", b - a, c - a) / base**2, 0.0, 1.0)
+    who, own = _spread(np.maximum(1, np.ceil(base / apart)).astype(np.int64))
+    along = (own + 0.5) / np.maximum(1, np.ceil(base / apart))[who]
+    left = along < foot[who]
+    high = np.where(left, along / np.where(left, foot[who], 1.0), (1.0 - along) / np.where(left, 1.0, 1.0 - foot[who]))
+    many = np.maximum(1, np.ceil(height[who] * high / apart)).astype(np.int64)
+    column, place = _spread(many)
+    who, along = who[column], along[column]
+    up = high[column] * (place + 0.5) / many[column]
+    # (up the column: towards c, and back along the longest side by as much as c's foot is off the column)
+    at = a[who] + (b[who] - a[who]) * (along - up * foot[who])[:, None] + (c[who] - a[who]) * up[:, None]
+    return at, who
 
 
 BLOCK = 8  # grid points along a side of a block (Depth)
@@ -750,6 +754,10 @@ def between_faces(one, other, first, last, lo, hi):
 MOST = 12e6  # triangles: more of them hardly a slicer reads, and they take about 5 GB while they are made
 TOO_MANY = ("This lattice would have about %.0f million triangles, more than the %.0f million a body may "
             "have here. Make the cells bigger, choose a coarser Refinement, or fill a smaller body.")
+MOST_MEMORY = 6.0  # GB: what the biggest lattices of 12 million triangles take, and a little more
+TOO_BIG = ("Working out this lattice would take about %.0f GB of memory, more than the %.0f GB it may take: the grid it "
+           "is worked out on goes through the whole box round the body, also where the body is not. Make the cells "
+           "bigger, choose a coarser Refinement, or turn the body so that it lies along X, Y or Z.")
 PHASE = (0.137, 0.291, 0.413)  # (the grid's points lie on none of the round numbers a part has)
 
 
@@ -789,10 +797,12 @@ def thick(pattern, density, thickness, step):
     return 2.0 * float(levels.level_of(density.low)), 2.0 * float(levels.level_of(density.high))
 
 
-def estimate(pattern, refinement, low, high, thickness, skin, volume, sides, open_=0.0, hollow=False):
+def estimate(pattern, refinement, low, high, thickness, skin, volume, sides, open_=0.0, hollow=False,
+             area=None, outside=None):
     """About how many (grid points, triangles) a lattice in a body of this volume and these sides
     comes to, before it is made; `low`, `high`: its density; `open_`: the part of the body's surface
-    that has no skin. `hollow`: it goes into a closed hollow (fill_hollows)."""
+    that has no skin. `hollow`: it goes into a closed hollow (fill_hollows). `area`: the body's surface
+    (None: as if it were about a box); `outside`: the density at the faces (the middle one)."""
     step = grid_step(pattern, refinement, _thinnest(pattern, low, thickness), skin)
     levels = Levels(pattern, step)
     at = 0.25 * (low + high) if thickness else float(levels.level_of(0.5 * (low + high)))
@@ -802,16 +812,24 @@ def estimate(pattern, refinement, low, high, thickness, skin, volume, sides, ope
     grown = float(levels.share_of(over) - levels.share_of(under)) / (over - under)
     a, b, c = sides = np.asarray(sides, dtype=float)
     inner = np.maximum(sides - 2.0 * skin, 0.0)
-    region = volume * float(np.prod(inner / sides))
-    round_ = 2.0 * (a * b + b * c + c * a) * (region / float(np.prod(sides))) ** (2.0 / 3.0)
-    share = float(levels.share_of(at))
-    surface = grown * region + (1.0 - open_) * round_ * (1.0 - share)
-    cut = open_ * round_ * (CUT_A_STEP[0] * (1.0 - share if hollow else share) + CUT_A_STEP[1])
-    return float(np.prod(sides / step)), (FACES_A_STEP * surface + cut) / step**2
+    if area and volume > 0:  # (right for a box and a ball; a frame has far more surface than its box)
+        part = max(0.0, 1.0 - area * skin / (3.0 * volume))
+        region, round_ = volume * part**3, area * part**2
+    else:
+        region = volume * float(np.prod(inner / sides))
+        round_ = 2.0 * (a * b + b * c + c * a) * (region / float(np.prod(sides))) ** (2.0 / 3.0)
+    share = float(levels.share_of(at if outside is None else 0.5 * outside if thickness else levels.level_of(outside)))
+    inside = (IN_A_STEP[0] + (IN_A_STEP[1] - IN_A_STEP[0]) * open_) * grown * region
+    behind = SKIN_A_STEP[1 if open_ else 0] * (1.0 - open_) * round_ * (1.0 - share)
+    cut = open_ * round_ * (CUT_A_STEP[0] * (1.0 - share if hollow else share) + CUT_A_STEP[1] * grown * step)
+    return float(np.prod(sides / step)), (inside + behind + cut) / step**2
 
 
-FACES_A_STEP = 3.1  # triangles that marching cubes make of a surface of one step by one step
-CUT_A_STEP = (9.0, 6.0)  # and where the body cuts the lattice: on its face, and in the cubes beside it
+# Triangles for a piece of surface of one step by one step, measured on 119 lattices in 20 bodies, flat, round
+# and slanted (2026-12-23): right within a factor of 1.5 for all of more than 15,000 triangles.
+IN_A_STEP = (3.0, 2.65)  # the walls and struts themselves, with a skin and without
+SKIN_A_STEP = (1.3, 4.5)  # the skin's inner side: all round, and where some faces are open
+CUT_A_STEP = (9.0, 12.5)  # the body's faces where they cut the lattice off, and along the walls' edges there
 
 
 def make(points, faces, pattern, density, skin, refinement="Medium", thickness=False,
@@ -834,9 +852,9 @@ def make(points, faces, pattern, density, skin, refinement="Medium", thickness=F
     _check_density(density, thickness)
     step = grid_step(pattern, refinement, _thinnest(pattern, density.low, thickness), skin)
     volume = abs(_volume(p, f))
-    many = estimate(pattern, refinement, density.low, density.high, thickness, skin, volume,
-                    np.ptp(p, axis=0), _part_open(p, f, skinned))[1]
-    _check_size(many)
+    grid, many = estimate(pattern, refinement, density.low, density.high, thickness, skin, volume,
+                          np.ptp(p, axis=0), _part_open(p, f, skinned), area=_areas(p, f).sum())
+    _check_size(grid, many, pattern, through)
     if look and many > LOOK:
         found = slice_of(p, f, pattern, density, skin, thickness, skinned if skin > 0 else None, many, progress)
         if found is not None:
@@ -879,9 +897,26 @@ def _check_density(density, thickness):
         raise LatticeError("The thickness must be more than 0.")
 
 
-def _check_size(triangles):
+def memory(points, triangles, pattern, cut):
+    """About how many GB a lattice on so many grid points takes while it is made; `cut`: the body's faces cut
+    some of it off. (Measured 2026-12-23 on tilted rods, 12 to 110 million points: 17 bytes a point for
+    struts, 21 for a gyroid, 4 with a skin all round; and 330 for each triangle.)"""
+    each = 13.0 + 4.5 * pattern.spaces if cut else 4.0
+    return 1e-9 * (each * points + 330.0 * triangles)
+
+
+def too_big(points, triangles, pattern, cut):
+    """Why a lattice of this size (estimate) is not begun; "" when it can be made."""
     if triangles > MOST:
-        raise LatticeError(TOO_MANY % (triangles * 1e-6, MOST * 1e-6))
+        return TOO_MANY % (triangles * 1e-6, MOST * 1e-6)
+    need = memory(points, triangles, pattern, cut)
+    return TOO_BIG % (need, MOST_MEMORY) if need > MOST_MEMORY else ""
+
+
+def _check_size(points, triangles, pattern, cut):
+    said = too_big(points, triangles, pattern, cut)
+    if said:
+        raise LatticeError(said)
 
 
 def hollows(points, faces):
@@ -901,6 +936,19 @@ def hollows(points, faces):
     if not within.any():
         return None
     return _used(p, f[within][:, ::-1]), _used(p, f[~within])
+
+
+def lumps(points, faces):
+    """How many separate bodies a closed mesh is (a hollow in one is none)."""
+    from . import mesh_fast_core
+
+    f = np.asarray(faces, dtype=np.int64)
+    part = mesh_fast_core.labels(
+        len(points), np.concatenate((f[:, 0], f[:, 1])), np.concatenate((f[:, 1], f[:, 2])))
+    _names, of = np.unique(part[f[:, 0]], return_inverse=True)
+    q = np.asarray(points, dtype=float) - np.mean(points, axis=0)
+    a, b, c = (q[f[:, k]] for k in range(3))
+    return int(np.sum(np.bincount(of.reshape(-1), weights=np.einsum("ij,ij->i", a, np.cross(b, c))) > 0))
 
 
 def _used(points, faces):
@@ -924,9 +972,9 @@ def fill_hollows(points, faces, pattern, density, refinement="Medium", thickness
     (p, f), (outer, outer_faces) = found
     step = grid_step(pattern, refinement, _thinnest(pattern, density.low, thickness), 0.0)
     volume = _volume(p, f)
-    many = estimate(pattern, refinement, density.low, density.high, thickness, 0.0, volume,
-                    np.ptp(p, axis=0), 1.0, True)[1]
-    _check_size(many)
+    grid, many = estimate(pattern, refinement, density.low, density.high, thickness, 0.0, volume,
+                          np.ptp(p, axis=0), 1.0, True, _areas(p, f).sum())
+    _check_size(grid, many, pattern, True)
     if look and many > LOOK:
         shown = slice_of(p, f, pattern, density, 0.0, thickness, None, many, progress)
         if shown is not None:
@@ -1086,9 +1134,13 @@ def _part_open(p, f, skinned):
     """What part of the body's surface has no skin."""
     if skinned is None:
         return 0.0
-    t = p[f]
-    area = np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1)
+    area = _areas(p, f)
     return float(area[~skinned].sum() / max(area.sum(), 1e-300))
+
+
+def _areas(p, f):
+    t = p[f]
+    return 0.5 * np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1)
 
 
 def _reaching(p, f, pattern, density, skin, refinement, thickness, progress, skinned, step, look=False):

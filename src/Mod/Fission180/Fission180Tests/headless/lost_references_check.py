@@ -374,7 +374,7 @@ def projected_not_sure():
             and abs(end.x - 20) < TOL
             and abs(end.y - 15) < TOL
             and kind == "warning"
-            and ("%s of Pad" % edge) in reason
+            and "An edge of Pad" in reason
             and "project the edge again" in reason,
             (before, end, kind, reason),
         )

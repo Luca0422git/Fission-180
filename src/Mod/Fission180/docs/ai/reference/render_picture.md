@@ -6,13 +6,13 @@ Fusion: RENDER > RENDER > Render. Category: Render. Writes files. Needs an open 
 
 ## What it does
 
-Make a photo-like picture of the visible bodies with their appearances (path-traced on the person's computer: light, shadow, glass, metal) and save it as a PNG file: for showing a design, not for checking it (render is quick and exact for that). Set appearances first (appearance), then the light (scene_settings). view: window (what the 3D view shows; the default with the window), or a standard view that fits the design (iso, front...), or direction [x, y, z] where the camera stands. width in pixels (default 1280), height (default: by the scene's aspect), quality draft (seconds) | standard | final (minutes when it is big). transparent: nothing but the design. Answers the file, its size, the time it took and a small copy of the picture to look at. A file that exists is not replaced unless overwrite is true. configurations: in a configured design one picture for each of these rows (names; ["all"]: every one), named <picture>-<configuration>.png, all with the same light and from the same side; scale same (default: one camera for all, a longer part is longer in its picture), each (every one fills its picture) or view (the camera stays where it is). A row that cannot be made is named with its reason; the design stays on its own configuration. Refused with the reason where Fission 180 has no renderer.
+Make a photo-like picture of the visible bodies with their appearances (path-traced on the person's computer: light, shadow, glass, metal) and save it as a PNG or JPEG file: for showing a design, not for checking it (render is quick and exact for that). Set appearances first (appearance), then the light (scene_settings). view: window (what the 3D view shows; the default with the window), or a standard view that fits the design (iso, front...), or direction [x, y, z] where the camera stands. width in pixels (default 1280), height (default: by the scene's aspect), quality draft (seconds) | standard | final (minutes when it is big). transparent: nothing but the design. Answers the file, its size, the time it took and a small copy of the picture to look at. A file that exists is not replaced unless overwrite is true. configurations: in a configured design one picture for each of these rows (names; ["all"]: every one), named <picture>-<configuration>.png, all with the same light and from the same side; scale same (default: one camera for all, a longer part is longer in its picture), each (every one fills its picture) or view (the camera stays where it is). A row that cannot be made is named with its reason; the design stays on its own configuration. Refused with the reason where Fission 180 has no renderer.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `path` (required) | string |  |  |  | the picture file to write (a full path, .png) |
+| `path` (required) | string |  |  |  | the picture file to write (a full path, .png or .jpg) |
 | `view` | `window` \| `iso` \| `front` \| `back` \| `top` \| `bottom` \| `left` \| `right` |  |  |  | where the camera stands |
 | `direction` | array of 3 numbers |  |  |  | [x, y, z] where the camera looks from (instead of view) |
 | `up` | array of 3 numbers |  |  |  | [x, y, z] the picture's up (default: Z) |
@@ -60,15 +60,31 @@ The call:
 The answer:
 
 ```text
-Rendered /home/me/fission180/plate.png: 640 x 480 pixels in 73.7 s.
+Rendered /home/me/fission180/plate.png: 640 x 480 pixels in 20.7 s.
 {"file":"/home/me/fission180/plate.png",
 "width":640,
 "height":480,
 "quality":"draft",
-"seconds":73.7,
+"seconds":20.7,
 "bodies":["Body1"],
 "triangles":300,
-"scene":{"environment":"studio","rotation":0,"brightness":100,"background":"color","color":"#ffffff","ground":true,"reflections":false,"camera":"view","focal_length":50,"exposure":0,"aspect":"view"}}
+"scene":{"environment":"studio",
+"rotation":0,
+"brightness":100,
+"background":"color",
+"color":"#ffffff",
+"ground":true,
+"reflections":false,
+"camera":"view",
+"focal_length":50,
+"exposure":0,
+"blur":false,
+"f_number":5.6,
+"focus":[],
+"aspect":"view",
+"relief":true,
+"lamps":[],
+"picture":""}}
 ```
 
 With it, the picture itself: a 640 x 480 PNG (MCP image content).

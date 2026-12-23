@@ -221,7 +221,7 @@ Each of these Fusion entries counts as present through the same Fission 180 entr
 Fission 180's own additions (beyond Fusion), entries Fusion has in a place the list does
 not cover, or a name the alias file should map. Greyed entries are left out.
 
-- `tab:solid`: Gear, Texture Map Controls, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
+- `tab:solid`: Gear, Code, Texture Map Controls, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
 - `tab:surface`: Merge, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
 - `tab:mesh`: Scale Mesh, Delete Faces, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:sheet_metal`: Lofted Flange, Join by Bend, Corner Closure, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
@@ -230,12 +230,12 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:sketch`: Spun Profile, Isoparametric Curve, Fit Curves to Mesh Section, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Toggle Construction
 - `tab:drawing`: Title Block Layout, Document Settings, Bend Note, Revision Marker, Revision Cloud, Bend Table, Revision Table, Print
 - `tab:mesh_direct`: Grow, Shrink, Invert, Expand To Face Group, Expand To Connected, Clear Selection, Finish Direct Editing
-- `tab:form`: Cylindrify, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Cancel Form
+- `tab:form`: Wrap Mesh, Sculpt, Cylindrify, Clay Analysis, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Cancel Form
 - `tab:flat_pattern`: Edit Flat Pattern, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Export STEP
 - `tab:sim_setup`: Solve Configurations, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
-- `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints
+- `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints, Heat Curve, Shake Curve
 - `tab:cam_milling`: NC Program, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
-- `tab:rnd_render`: Scene Settings, Texture Map Controls, Render
+- `tab:rnd_render`: Scene Settings, Lamps, Texture Map Controls, In-canvas Render, Render, Turntable
 - `file`: Home, Version History, Export Everything, Print, Insert Mesh, Insert STEP, Insert SVG, Insert DXF, Canvas, Insert Design, Project and Recovery Settings, Connect a Cloud or NAS, AI Panel, Add an AI App, AI Activity, AI Chat, FreeCAD Tools
 - `quick`: Menu, New, Open
 - `nav`: Theme, River Rubicon, Cool Light, Rim Highlights, Ground Plane, Show All, Two Views Horizontal, Two Views Vertical

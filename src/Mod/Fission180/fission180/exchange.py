@@ -254,13 +254,11 @@ def _mirror_document(doc, scope, target, chosen, shown_only=True, frame=None):
         if mirror is not None:
             mirror.finish_links()
         tmp.recompute()
-        if not tops:
-            found = chosen if chosen is not None else export.exportable_bodies(doc)
+        found = chosen if chosen is not None else export.exportable_bodies(doc)
+        # (components that hold mesh bodies alone gave parts with nothing in them)
+        if not tops or scope == "design" and found and not export.solid_bodies(found):
             if any(export.is_mesh_body(b) for b in found):
-                raise core.ExchangeError(
-                    "STEP holds solid bodies only (IGES too): convert the mesh bodies first "
-                    "(MESH > Convert Mesh), or export them as STL, 3MF or OBJ."
-                )
+                raise core.ExchangeError(export.no_solid_for("STEP", found, " (IGES too)"))
             raise core.ExchangeError(
                 "There is no solid body to export (hidden bodies are left out)."
             )

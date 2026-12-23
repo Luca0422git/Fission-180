@@ -105,6 +105,9 @@ class quiet:
 _settling = set()  # documents whose recompute is Fission 180's own (already quiet and settled)
 
 
+NOTHING_BEFORE = "There is no solid before it to build on."
+
+
 def recompute(doc):
     """doc.recompute() the Fusion way: quiet, then settle() (failed steps add nothing,
     steps whose base changed keep their edges)."""
@@ -114,6 +117,10 @@ def recompute(doc):
             _resolve_patterns(doc)  # before: the copies must come from the right step
             doc.recompute()
             settle(doc)
+            from . import mesh_copies
+
+            if mesh_copies.sync(doc):
+                doc.recompute()
     finally:
         _settling.discard(doc.Name)
 
@@ -134,6 +141,12 @@ def _resolve_patterns(doc):
         from . import combine
 
         changed = combine.resolve_all(doc) or changed
+    except Exception:
+        pass
+    try:  # a Code step's program sees the bodies as they stand before it (body("Lid"))
+        from . import code_design
+
+        changed = code_design.resolve_all(doc) or changed
     except Exception:
         pass
     try:  # a surface Extrude's All goes through the bodies that stand before it
@@ -182,6 +195,8 @@ def settle(doc):
             if _follow_axis_sizes(doc):
                 doc.recompute()
             if mend_drafts(doc):
+                doc.recompute()
+            if _follow_holes(doc):
                 doc.recompute()
             _pass_through_failures(doc)
             _clear_empty_bodies(doc)
@@ -261,6 +276,33 @@ def _remember_frames(doc):
     _FRAMES[doc.Name] = found
 
 
+def frames(doc):
+    """How the design's sketches lie on their faces now (goes_along)."""
+    _remember_frames(doc)
+    return dict(_FRAMES[doc.Name])
+
+
+def goes_along(doc, sketch, before, turn):
+    """`sketch` was put on another plane, moved by `turn`, and what is built on it goes there as a
+    whole. What the later steps picked is looked for at its new place (picks.moved_along), and the
+    sketches on its faces lie on them as they did (`before`: frames()): OpenCASCADE turns the axes of
+    some of these faces by a quarter or a half on the way, and the drawing with them. (A box drawn on
+    the wrong plane and put right had its vents beside it and lost its rounds; 2026-12-23.)"""
+    from . import log, picks
+
+    try:
+        picks.moved_along(sketch, turn)
+        lain = {
+            name: (turn.multiply(lay), offset, (turn.multVec(centre), area))
+            for name, (lay, offset, (centre, area)) in before.items()
+            if name != sketch.Name
+        }
+    except Exception as exc:
+        log("sketch plane: what is built on it is looked for where it was: %s" % exc)
+        lain = {}
+    _compute_there(doc, lain)
+
+
 def _hold_frames(doc):
     """Turn back every sketch that only turned (or slid) in the plane it was in before. True
     when one was."""
@@ -321,6 +363,16 @@ def _follow_axis_sizes(doc):
         return False
 
 
+def _follow_holes(doc):
+    """A modeled thread through the part follows how thick it is (hole.follow_through)."""
+    try:
+        from . import hole
+
+        return hole.follow_through(doc)
+    except Exception:
+        return False
+
+
 def mend_drafts(doc):
     """A Draft step that FreeCAD's Draft made and that an earlier change broke becomes
     Fission 180's own draft where that builds it (drafting.mend). True when a step changed."""
@@ -337,7 +389,7 @@ def _is_solid_step(obj):
     return "BaseFeature" in obj.PropertiesList
 
 
-def _shape_at(shape, placement):
+def shape_at(shape, placement):
     """A copy of `shape`, where it is, whose own Placement is `placement`. A step's Shape carries
     its Placement along: a red step given the shape before it took that one's Placement too, and
     once repaired it was built there (an Intersect on XY after an extrude on XZ came back
@@ -355,64 +407,145 @@ def _shape_at(shape, placement):
 def _pass_through_failures(doc):
     """Fusion: a step in error adds nothing, and the steps after it still build on
     what came before it. FreeCAD keeps a failed step's old shape (the 3D view would
-    still show it) and skips everything after it. So a failed step passes its base
-    shape through, and the steps after it are computed again on that. A Hole whose hidden
-    sketch lost its face does the same without being in error itself: it stays where it was
-    (and says so), and what came after it was left as it was, a suppressed cut still there
-    (a configuration without the boss the hole starts on, 2026-12-23)."""
-    import Part
+    still show it) and skips everything after it, in the other bodies too. So a failed
+    step passes its base shape through, and what was skipped (the steps, and the sketches
+    and planes between them) is computed again on that."""
+    from . import picks
 
-    for body in bodies(doc):
-        failed = False
-        for obj in body.Group:
-            if not _is_solid_step(obj):
-                continue
-            state = list(obj.State)
-            if not failed and "Touched" in state and "Invalid" not in state:
-                failed = bool(_helper_failure(obj))
-            if is_suppressed(obj):
-                failed = failed or "Invalid" in state or "Error" in state
-                if failed:  # (it shows what came before it)
-                    _compute_on_its_base(obj)
-                continue
-            if "Invalid" in state or "Error" in state:
-                base = getattr(obj, "BaseFeature", None)
-                try:
-                    if base is not None and not base.Shape.isNull():
-                        obj.Shape = _shape_at(base.Shape, obj.Placement)
-                    else:
-                        obj.Shape = Part.Shape()
-                except Exception:
-                    pass
-                failed = True
-            elif failed:  # FreeCAD skipped it: build it again on the passed-through shape
-                _compute_on_its_base(obj)
-        if failed:
-            try:
-                body.recompute()
-            except Exception:
-                pass
-            from . import flatpattern
-
-            flatpattern.follow(body)  # (FreeCAD leaves it as it was before the failure)
+    every, again = bodies(doc), {}
+    with picks.passing(doc):
+        for _round in range(len(every) + 1):  # (a body that uses another one waits for it)
+            waiting = False
+            for body in every:
+                waiting = _pass_through_body(body, again) or waiting
+            if not waiting:
+                break
+        if again:
+            _what_uses_them(doc, again)
 
 
-def _compute_on_its_base(obj):
-    """`obj` computed by itself; it passes on what came before it when it fails."""
-    import Part
+def _what_uses_them(doc, again):
+    """What stands on the steps computed `again` ({name: object}) from outside their body: the other
+    half of a split body, a body cut with this one, a sketch beside the bodies. FreeCAD leaves out
+    everything that depends on a failed step, and says so nowhere: a clamp's other half kept two
+    counterbores that had been deleted (found 2026-12-23)."""
+    behind = {}
+    for obj in again.values():
+        if obj.Name not in behind:  # (else what is behind it is there as well)
+            behind.update({u.Name: u for u in obj.InListRecursive})
+    users = {
+        n: u for n, u in behind.items()
+        if n not in again and "Shape" in u.PropertiesList and not u.TypeId.startswith("App::Link")
+        and not is_suppressed(u)
+    }  # fmt: skip
+    if not users:
+        return
+    order = [o.Name for o in doc.TopologicalSortedObjects]
+    for name in sorted(users, key=order.index, reverse=_users_first(doc, order)):
+        obj = users[name]
+        if not _computed_again(obj) and _is_solid_step(obj) and body_of(obj) is not None:
+            _pass_on(obj)
 
+
+def _users_first(doc, order):
+    """FreeCAD's sorted list starts with what uses the others (it is asked, not known)."""
+    at = {n: i for i, n in enumerate(order)}
+    for obj in doc.Objects:
+        for used in obj.OutList:
+            if used is not obj and used.Name in at and obj.Name in at:
+                return at[obj.Name] < at[used.Name]
+    return False
+
+
+def _computed_again(obj):
     try:
         obj.touch()
         obj.recompute()
     except Exception:
         pass
-    if "Invalid" in list(obj.State):
-        base = getattr(obj, "BaseFeature", None)
-        empty = base is None or base.Shape.isNull()
+    return "Invalid" not in list(obj.State)
+
+
+def _pass_on(obj):
+    """A step that cannot be computed: the body goes on as it was before it."""
+    import Part
+
+    from . import picks
+
+    base = getattr(obj, "BaseFeature", None)
+    try:
+        if base is not None and not base.Shape.isNull():
+            obj.Shape = shape_at(base.Shape, obj.Placement)
+        else:
+            obj.Shape = Part.Shape()
+    except Exception:
+        pass
+    _adds_nothing(obj)
+    picks.passed_through(obj)
+
+
+def _adds_nothing(obj):
+    """The solid a failed step adds or cuts, taken from it too: a pattern of it went on cutting the
+    copies of an opening that was not there any more, and said nothing."""
+    try:
+        if "AddSubShape" in obj.PropertiesList and not obj.AddSubShape.isNull():
+            import Part
+
+            obj.AddSubShape = Part.Shape()
+    except Exception:
+        pass
+
+
+def _skipped(obj):
+    """FreeCAD left it out of the recompute: something it depends on failed."""
+    state = list(obj.State)
+    return "Touched" in state and not ("Invalid" in state or "Error" in state)
+
+
+def _pass_through_body(body, every):
+    """The steps of one body: True when some still wait for another body. What was computed again
+    is added to `every` ({name: object})."""
+    failed, waiting, again = False, False, set()
+
+    def compute(obj):
+        again.add(obj)
+        every[obj.Name] = obj
+        return _computed_again(obj)
+
+    group = list(body.Group)
+    for obj in group:
+        if is_suppressed(obj):
+            if _is_solid_step(obj) and (failed or _skipped(obj)):
+                compute(obj)  # (it shows what came before it)
+            continue
+        skipped = _skipped(obj)
+        if skipped and any(o not in group and o is not body and _skipped(o) for o in obj.OutList):
+            waiting = True
+            continue
+        if not _is_solid_step(obj):
+            if skipped or (failed and any(o in again for o in obj.OutList)):
+                compute(obj)
+            continue
+        state = list(obj.State)
+        if "Invalid" in state or "Error" in state:
+            again.add(obj)
+            every[obj.Name] = obj
+            _pass_on(obj)
+            failed = True
+        elif failed or skipped:  # FreeCAD skipped it: built again on the passed-through shape
+            if not compute(obj):
+                _pass_on(obj)
+            failed = True
+    if failed:
+        every[body.Name] = body
         try:
-            obj.Shape = Part.Shape() if empty else _shape_at(base.Shape, obj.Placement)
+            body.recompute()
         except Exception:
             pass
+        from . import flatpattern
+
+        flatpattern.follow(body)  # (FreeCAD leaves it as it was before the failure)
+    return waiting
 
 
 def _clear_empty_bodies(doc):
@@ -770,9 +903,9 @@ def rolls_back(obj):
     try:
         if is_component(obj) or is_mesh_step(obj):
             return True
-        return getattr(obj, "Fission180Type", "") in ROLLING_TYPES or bool(
-            getattr(obj, ROLLS, False)
-        )
+        if getattr(obj, "Fission180Type", "") in ROLLING_TYPES or getattr(obj, ROLLS, False):
+            return True
+        return bool(_moved_copies(obj))
     except Exception:
         return False
 
@@ -896,6 +1029,11 @@ def uses(obj):
             continue
         if body_pattern and prop == "Source":
             continue  # the step it copies follows its place (_body_pattern_uses)
+        if prop == "Seen" and "SeenAs" in obj.PropertiesList:
+            from . import code_design  # (a Code step: the bodies it looks at follow its place too)
+
+            names.update(code_design.rests_on(obj))
+            continue
         if prop == "Base" and base is not None and objs and all(o is base for o in objs):
             continue  # a fillet/chamfer's edges live on the step before it
         if prop == "Faces" and base is not None and objs and all(o is base for o in objs):
@@ -916,8 +1054,32 @@ def uses(obj):
         pass
     if body_pattern:
         _body_pattern_uses(obj, names)
+    # (what its hidden sketch lies on: a hole in a boss stayed on without the boss, and failed)
+    for helper in _own_sketches(obj):
+        names.discard(helper.Name)
+        names |= uses(helper)
+    from . import made_bodies, text
+
+    # (a text is no step of its own: letters stood on their own without the sketch they are in)
+    for name in list(names):
+        sketch = text.sketch_of(obj.Document.getObject(name))
+        if sketch is not None and sketch is not obj:
+            names.add(sketch.Name)
+    names |= made_bodies.makers_used(obj, [obj.Document.getObject(n) for n in names])
     names.discard(obj.Name)
     return names
+
+
+def _own_sketches(obj):
+    """The hidden sketches made for step `obj` alone (a Hole's, placed by a click on a face)."""
+    try:
+        return [
+            o
+            for o in obj.OutList
+            if o.TypeId == "Sketcher::SketchObject" and is_helper(o) and not is_helper(obj)
+        ]
+    except Exception:
+        return []
 
 
 # -- what the sheet metal steps pick on the step before them ------------------------------
@@ -994,6 +1156,8 @@ def _body_pattern_uses(obj, names):
 
 def problem(obj, broken_before=None):
     """("error"|"warning"|"", reason) for one step."""
+    from . import picks, turned_faces
+
     state = list(getattr(obj, "State", []))
     sketch = obj.TypeId == "Sketcher::SketchObject"
     if "Invalid" in state or "Error" in state:
@@ -1005,7 +1169,7 @@ def problem(obj, broken_before=None):
             text = obj.getStatusString()
         except Exception:
             text = ""
-        return "error", _more_in_profile(obj) or _friendly(obj, text)
+        return "error", _repeats_failed(obj) or _more_in_profile(obj) or _friendly(obj, text)
     note = getattr(obj, WARNING, "")
     if note:
         return "warning", note
@@ -1014,6 +1178,9 @@ def problem(obj, broken_before=None):
             malformed = _from_zero(obj.MalformedConstraints)
             if malformed:
                 return "warning", "The sketch has broken constraints%s." % _numbered(malformed)
+            turned = turned_faces.problem(obj, picks.PICKS)
+            if turned:
+                return "warning", turned
             redundant = _from_zero(obj.RedundantConstraints)
             if redundant:
                 return "warning", "The sketch has redundant constraints%s%s." % (
@@ -1025,17 +1192,34 @@ def problem(obj, broken_before=None):
         # a projected curve whose edge was lost and not found again for sure (picks.py)
         # stays frozen where it was: FreeCAD says nothing (the sketch is up to date)
         try:
-            from . import picks
-
             frozen = picks.lost_projected(obj)
         except Exception:
             frozen = []
         if frozen:
-            return "warning", (
-                "Lost a reference to %s: its projected curve stays where it was. "
-                "Edit the sketch, delete that curve and project the edge again."
-                % ", ".join(frozen[:3])
+            many = len(frozen) > 1
+            steps = {name.partition(" of ")[2] for name in frozen} - {""}  # ("Edge15 of Pad")
+            what = "%s of %s" % (
+                "%d edges" % len(frozen) if many else "An edge",
+                " and ".join(sorted(steps)) or "the part",
             )
+            words = ("is", "curve stays", "it was", "that curve")
+            if many:
+                words = ("are", "curves stay", "they were", "those curves")
+            return "warning", (
+                "%s that it projected %s gone: the projected %s where %s. "
+                "Edit the sketch, delete %s and project the edge again." % ((what,) + words)
+            )
+        try:
+            from . import sketch_auto_project
+
+            gone = sketch_auto_project.sizes_gone(obj)
+        except Exception:
+            gone = ""
+        if gone:
+            return "warning", gone
+        across = _lost_across(obj)
+        if across:
+            return "warning", across
     for prop, kind in _link_props(obj):
         if "Sub" not in kind or prop in CHAIN_PROPS:
             continue
@@ -1045,7 +1229,9 @@ def problem(obj, broken_before=None):
             continue
         lost = [s for s in subs if s.startswith("?")]
         if lost:
-            return "warning", "Lost a reference to %s." % ", ".join(s[1:] for s in lost)
+            from . import design_units
+
+            return "warning", design_units.in_design_units(_lost_words(obj, prop, lost), obj.Document)
     said = _helper_failure(obj)
     if said:
         return "error", said
@@ -1058,6 +1244,65 @@ def problem(obj, broken_before=None):
 
     idle = idle_steps.problem(obj)
     return ("warning", idle) if idle else ("", "")
+
+
+_CONSTRUCTED = ("PartDesign::Plane", "PartDesign::Line", "PartDesign::Point")
+_CONSTRUCTED += ("PartDesign::CoordinateSystem",)
+_ELEMENTS = {"Face": "face", "Edge": "edge", "Vertex": "corner"}
+
+
+def _lost_words(obj, prop, lost):
+    """What a step that still stands has lost, where that was, and what to do about it."""
+    kind = _ELEMENTS.get(re.sub(r"\d+$", "", lost[0].lstrip("?").rsplit(".", 1)[-1]), "face or edge")
+    if prop == "AttachmentSupport" or obj.TypeId in _CONSTRUCTED:
+        rows = _kept_picks(obj).get(prop) or []
+        at = rows[0][2].get("c") if len(rows) == 1 else None
+        last = ", last at %s" % _place(*at) if at else ""
+        if obj.TypeId == "Sketcher::SketchObject":
+            return (
+                "The %s it was drawn on is gone%s: the sketch stays where it was. Put it on "
+                "another face with Redefine Sketch Plane." % (kind, last)
+            )
+        return (
+            "The %s it was made from is gone%s: it stays where it was. Edit it and pick "
+            "another." % (kind, last)
+        )
+    said = "Some edges or faces it was applied to are gone. Edit it and pick them again."
+    return _lost_picks(obj) or said
+
+
+def _lost_across(sketch):
+    """The words for a sketch on, or projected from, something of another component that is gone: its
+    hidden copy (components.reference_binder) stays as it was."""
+    from . import components
+
+    for ref in sketch.OutList:
+        if not components.is_reference(ref):
+            continue
+        source, subs = components.reference_source(ref)
+        lost = [s.lstrip("?") for s in subs if s.startswith("?")]
+        if lost or source is None or not components.alive(source):
+            kind = _ELEMENTS.get(re.sub(r"\d+$", "", lost[0])) if lost else None
+            what = "The %s of %s" % (kind, source.Label) if kind else "What"
+            return (
+                "%s in another component it was made from is gone: the sketch stays where it was. "
+                "Edit the sketch, delete the projected curve and project it again, or put the "
+                "sketch on another face with Redefine Sketch Plane." % what
+            )
+    return ""
+
+
+def _repeats_failed(obj):
+    """Why a pattern or mirror fails when a step it repeats has failed itself, or ""."""
+    try:
+        failed = [o.Label for o in getattr(obj, "Originals", None) or [] if "Invalid" in o.State]
+    except Exception:
+        return ""
+    if not failed:
+        return ""
+    return "What it repeats has failed (%s): repair that step, and this one follows." % (
+        ", ".join(failed[:3])
+    )
 
 
 def _repeats_nothing(obj):
@@ -1240,7 +1485,7 @@ def _no_solid_before(obj):
         if before is None or before.Shape.Solids:
             return ""
         if before.Shape.isNull() or not before.Shape.Faces:
-            return "There is no solid before it to build on." if not before.isValid() else ""
+            return NOTHING_BEFORE if not before.isValid() else ""
         return ("%s is no solid now but a surface body, so this step has nothing to work on. Put %s right and "
                 "this step is there again." % ((shown_label(before),) * 2))  # fmt: skip
     except Exception:
@@ -1257,6 +1502,8 @@ def _friendly_words(obj, text):
     low = text.lower()
     profile = getattr(obj, "Profile", None) if "Profile" in obj.PropertiesList else 0
     if profile is None or (isinstance(profile, tuple) and not profile):
+        if obj.TypeId == "PartDesign::Hole":
+            return "The sketch with its places is gone (deleted?). Edit it and click its places again."
         return "Its profile is gone (deleted?). Edit it and pick a new profile."
     if pattern.is_pattern(obj):
         said = pattern_sizes.failure(obj, text)
@@ -1268,6 +1515,20 @@ def _friendly_words(obj, text):
         return (
             "A sketch profile it was made from is gone: a curve around it was deleted or "
             "changed. Edit it and pick the profile again, or put the curve back."
+        )
+    if "total length of zero" in low or "depth of zero" in low or "length too small" in low:
+        return "Its distance is 0, so there is nothing to make. Edit it and give a distance."
+    if "axis intersects the sketch" in low:
+        return (
+            "Its profile lies on both sides of the axis, so the turned shape would run through itself. Move "
+            "the profile to one side of the axis, or edit the step and pick another axis."
+        )
+    if "path must not be a null" in low:
+        return "Its path is empty: the line it followed was deleted. Draw it again, or edit it and pick another path."
+    if "sufficient separation" in low:
+        return (
+            "Two of its profiles lie in the same place, so there is nothing between them. Move one of the "
+            "sketches away (Redefine Sketch Plane, or its plane's distance)."
         )
     if "wire is not closed" in low:
         # (an extrude of a whole sketch that now has an open curve: a line, a projected edge)
@@ -1293,11 +1554,20 @@ def _friendly_words(obj, text):
             "Its %s follows %s, and there is no parameter of that name any more. Add it again, "
             "or give a number." % ({"Length": "Distance"}.get(bound.group(1), bound.group(1)), gone.group(1))
         )
-    if "edge link" in low or "face link" in low or "missing element" in low:
+    if "edge link" in low or "face link" in low or "face reference" in low or "missing element" in low:
         lost = _lost_picks(obj)
         if lost:
             return lost
         return "Some edges or faces it was applied to no longer exist. Edit it and pick them again."
+    if "no longer exist" in low or re.search(r"\?(face|edge|vertex)\d", low):
+        lost = _lost_picks(obj)
+        if lost:
+            return lost
+        text = re.sub(r"\b(face|edge|corner|point|plane) \?[A-Z][a-z]+\d+", r"\1 it picked", text)
+        text = re.sub(
+            r"\?(Face|Edge|Vertex)\d+", lambda m: "the %s it picked" % _ELEMENTS[m.group(1)], text
+        )
+        text = text[:1].upper() + text[1:]
     if "attachengine" in low and "not found" in low:
         # (a sketch on a pattern's copy that is no longer made, on a boss that was deleted)
         return (
@@ -1313,15 +1583,19 @@ def _friendly_words(obj, text):
             "Redefine Sketch Plane for a sketch), or undo that change."
         )
     if "base feature's toposhape is invalid" in low or "no base" in low:
-        return "There is no solid before it to build on."
+        return NOTHING_BEFORE
     if "multiple solids" in low:
         return "The result would be separate pieces; a body must stay one solid."
-    if not text or text in ("Valid", "Touched", "Error"):
+    if not text or text in ("Valid", "Touched", "Error", "Invalid"):
+        lost = _lost_picks(obj)
+        if lost:
+            return lost
         for name in sorted(uses(obj)):
             before = obj.Document.getObject(name)
             if before is not None and any(s in before.State for s in ("Invalid", "Error")):
                 return "What it is built on (%s) could not be computed." % shown_label(before)
-        return "This step could not be computed."
+        kind = "%s %s" % (getattr(obj, "TypeId", ""), getattr(obj, "Label", ""))
+        return ("This step could not be computed. " + core.what_to_try(kind)).strip()
     kernel = core.kernel_reason(text, getattr(obj, "TypeId", ""), getattr(obj, "Label", ""))
     if kernel:
         return kernel
@@ -1365,15 +1639,22 @@ def _place(*numbers):
     return "(%s)" % ", ".join("%.6g" % (round(v, 3) + 0.0) for v in numbers)
 
 
+def _kept_picks(obj):
+    """{property: [[object, element, what it was like]]}: what picks.py keeps of a step's picks."""
+    from . import picks
+
+    try:
+        return json.loads(getattr(obj, picks.PICKS, "") or "{}")
+    except ValueError:
+        return {}
+
+
 def _lost_picks(obj):
     """ "1 of its 4 edges is gone, it was at (0, 50, 5)...": which picks of a fillet, a shell...
     an earlier step no longer makes, by the place kept with each pick (picks.py)."""
     try:
-        from . import picks
-
-        kept = json.loads(getattr(obj, picks.PICKS, "") or "{}")
         lost, count, kind = [], 0, "Edge"
-        for prop, rows in kept.items():
+        for prop, rows in _kept_picks(obj).items():
             now = _subs_of(getattr(obj, prop, None))
             count += len(now)
             for sub, row in zip(now, rows):
@@ -1908,11 +2189,11 @@ def _root_hides(doc, tl):
                 hide = item.state == "rolled_back" and not _done_inside(doc, tl, obj)
                 found.append((obj, hide))
                 found += [(copy, hide) for copy in _stepless_occurrences(obj, stepped)]
-            elif getattr(obj, ROLLS, False):
+            elif rolls_back(obj):
                 hide = item.state == "rolled_back" or is_suppressed(obj)
                 found += [(part, hide) for part in _pattern_parts(doc, obj)]
                 # a pattern of bodies: its new bodies
-                found += [(body, hide) for body in _pattern_bodies(obj)]
+                found += [(body, hide) for body in _pattern_bodies(obj) + _moved_copies(obj)]
                 from . import construct_pattern
 
                 if construct_pattern.is_construction_pattern(obj):
@@ -2024,6 +2305,13 @@ def _pattern_bodies(step):
         return pattern.copy_bodies(step) if pattern.is_body_pattern(step) else []
     except Exception:
         return []
+
+
+def _moved_copies(step):
+    """The new body of a Move with Create Copy: its step stands outside the bodies."""
+    if getattr(step, "Fission180Type", "") != "MoveCopy" or body_of(step) is not None:
+        return []
+    return [o for o in step.InList if o.TypeId == "PartDesign::Body" and o.BaseFeature is step]
 
 
 def _done_inside(doc, tl, part):
@@ -2208,9 +2496,9 @@ def roll(doc, tips, title="Roll History Marker", before=None):
             _set_marker_note(doc, before)
             show_marker_state(doc)
         except Exception:
-            transactions.close(doc, abort=True)
+            end_transaction(doc, abort=True)
             raise
-        transactions.close(doc)
+        end_transaction(doc)
         return True
     _transaction(doc, title)
     try:
@@ -2218,9 +2506,9 @@ def roll(doc, tips, title="Roll History Marker", before=None):
         _set_tips(doc, tips)
         recompute(doc)
     except Exception:
-        transactions.close(doc, abort=True)
+        end_transaction(doc, abort=True)
         raise
-    transactions.close(doc)
+    end_transaction(doc)
     return True
 
 
@@ -2280,6 +2568,18 @@ def _picks_paused(fn):
     return run
 
 
+@_picks_paused
+def _compute_there(doc, lain, rounds=12):
+    """goes_along: the recompute, with every sketch lying as `lain` says ({name: its frame})."""
+    _FRAMES[doc.Name] = lain  # (what every recompute compares with: settle)
+    recompute_kept(doc)
+    for _round in range(rounds):  # (what stands on a sketch put right is right after it)
+        if not _hold_frames(doc):
+            break
+        recompute_kept(doc)
+    _remember_frames(doc)
+
+
 def recompute_kept(doc):
     """recompute() in a timeline operation and after Undo / Redo: the steps after what changed keep the faces and edges
     they picked that are still there (picks.put_back), round by round (a step put right
@@ -2287,11 +2587,14 @@ def recompute_kept(doc):
     from . import picks
 
     recompute(doc)
-    for _round in range(6):
+    seen = set()
+    while True:
         with quiet():
             changed = picks.put_back(doc) or picks.go_on_without(doc)
-        if not changed:
-            break
+        now = picks.state_of(doc) if changed else None
+        if not changed or now in seen:
+            break  # (six rounds at most until 2026-12-23: the seventh step of a chain went off)
+        seen.add(now)
         recompute(doc)
     if picks.operating(doc):
         from . import shell_rescue
@@ -2318,6 +2621,71 @@ def dependents(doc, names, soft=()):
                 found.add(user)
                 todo.append(user)
     return found
+
+
+MAKERS = ("PartDesign::Pad", "PartDesign::Revolution", "PartDesign::Additive", "PartDesign::FeatureBase")
+
+
+class StandsOn:
+    """What each step stands on, read once, to say which steps go off with others (the configuration
+    table's cells): what it is made from, what made the edges and faces it picked on its body, and
+    a solid before it to work on. The design itself, once it is switched, is always right
+    (suppressed_along); this is for the rows not shown yet."""
+
+    def __init__(self, doc, names, known=None):
+        """names: the steps that may be switched off; known: `needs` as they were while a step that is
+        off now was on (what it picked is not there to be asked)."""
+        from . import picks
+
+        soft = set(_soft_links(doc))
+        for name in names:
+            if not is_suppressed(doc.getObject(name)):
+                soft |= _faces_that_stay(doc, {name})
+        self.needs, self.solids = {}, {}
+        inside = {}
+        for name in names:
+            for one in _inside_components(doc, [name]):
+                inside.setdefault(one, set()).add(name)
+        before = {}  # {body: the steps so far in it that make a solid by themselves}
+        for obj, body in steps(doc):
+            needs = {n for n in uses(obj) if (obj.Name, n) not in soft} | inside.get(obj.Name, set())
+            base = getattr(obj, "BaseFeature", None)
+            kept = _own_links(obj) if is_suppressed(obj) else {}
+            for prop, _kind in _link_props(obj) if base is not None and not kept else ():
+                if prop in ("Base", "Faces", "Edges", "Picks", "Picks2"):
+                    for linked, subs in picks.curves._items(getattr(obj, prop)):
+                        if linked is base and subs and not any(x.startswith("?") for x in subs):
+                            needs |= step_makers.makers(obj, prop, linked, list(subs))
+            if is_suppressed(obj):
+                needs |= set((known or {}).get(obj.Name, ()))
+            self.needs[obj.Name] = needs - {obj.Name}
+            if body is None or not _is_solid_step(obj):
+                continue
+            there = before.setdefault(body.Name, [])
+            if obj.TypeId.startswith(MAKERS) or not there:
+                there.append(obj.Name)
+            else:
+                self.solids[obj.Name] = list(there)
+
+    def off(self, named):
+        """{step: the one of `named` (steps switched off) it goes off with}."""
+        why = {}
+        cause = lambda n: n if n in named else why.get(n)
+        for _round in range(len(self.needs)):
+            fresh = {}
+            for name, needs in self.needs.items():
+                if name in named or name in why:
+                    continue
+                gone = sorted(n for n in needs if cause(n))
+                solids = self.solids.get(name)
+                if gone:
+                    fresh[name] = cause(gone[0])
+                elif solids and all(cause(n) for n in solids):
+                    fresh[name] = cause(solids[0])
+            if not fresh:
+                break
+            why.update(fresh)
+        return why
 
 
 def _soft_links(doc):
@@ -2445,7 +2813,7 @@ def _stays_without(obj, step, off):
     before = _before(step, off)
     if before is None or before.Shape.isNull():
         return False
-    from . import move, sketch_external
+    from . import curves, move, sketch_auto_project, sketch_external
 
     faces = [
         sub
@@ -2463,11 +2831,14 @@ def _stays_without(obj, step, off):
             return False
         if not _same_flat_face(step.Shape.getElement(name), before.Shape):
             return False
+    follows = sketch_auto_project.source(obj) if curves.is_sketch(obj) else (None, None)
     for linked, subs in _entries(getattr(obj, "ExternalGeometry", None) or []):
         if linked != step.Name:
             continue
         for sub in subs:
             name = sketch_external.plain_sub(step, sub)
+            if follows == (step, name) and sketch_auto_project._followable(obj):
+                continue  # (projected again as it is without the step)
             kind = "".join(c for c in name if c.isalpha())
             element = step.Shape.getElement(name)
             if not sketch_external.same_element(before.Shape, element, kind):
@@ -2481,15 +2852,40 @@ def _faces_that_stay(doc, off):
     a sketch on the top of a part that was moved is on that top with the Move off too (G-44)."""
     found = set()
     for obj, _body in steps(doc):
-        if obj.Name in off or "AttachmentSupport" not in obj.PropertiesList:
+        if obj.Name in off:
             continue
-        for name in {n for n, _subs in _entries(obj.AttachmentSupport)} & set(off):
-            step = doc.getObject(name)
-            try:
-                if "Suppressed" in step.PropertiesList and _stays_without(obj, step, off):
-                    found.add((obj.Name, name))
-            except Exception as exc:
-                App.Console.PrintLog("[Fission 180] suppress: %s (%s)\n" % (obj.Name, exc))
+        for placed in [obj] + _own_sketches(obj):
+            if "AttachmentSupport" not in placed.PropertiesList:
+                continue
+            for name in {n for n, _subs in _entries(placed.AttachmentSupport)} & set(off):
+                step = doc.getObject(name)
+                try:
+                    if "Suppressed" in step.PropertiesList and _stays_without(placed, step, off):
+                        found.add((obj.Name, name))
+                except Exception as exc:
+                    App.Console.PrintLog("[Fission 180] suppress: %s (%s)\n" % (obj.Name, exc))
+    return found
+
+
+def _only_carried(doc, off):
+    """{(name, step name)}: steps, sketches and planes that rest on nothing of a Move or a Scale in
+    `off` but the faces and edges it carried along: they are on the part without it as well."""
+    from . import carried
+
+    placed = {n for n in off if doc.getObject(n) and carried.only_placed(doc.getObject(n))}
+    found = set()
+    for obj, _body in steps(doc) if placed else ():
+        if obj.Name in off:
+            continue
+        for name in uses(obj) & placed:
+            picked = [
+                prop
+                for prop, kind in _link_props(obj)
+                if prop not in CHAIN_PROPS and doc.getObject(name) in _objects_in(getattr(obj, prop))
+                and "Sub" not in kind
+            ]
+            if not picked:
+                found.add((obj.Name, name))
     return found
 
 
@@ -2498,10 +2894,23 @@ def _lost_their_face(doc, kept):
     lost = set()
     for name, _step in kept:
         obj = doc.getObject(name)
-        entries = _entries(getattr(obj, "AttachmentSupport", None))
-        if not entries or any(s.startswith("?") for _o, subs in entries for s in subs):
-            lost.add(name)
+        for placed in _own_sketches(obj) or [obj]:
+            if "AttachmentSupport" not in placed.PropertiesList:
+                continue  # (an extrude up to a face: it says itself that it is red)
+            entries = _entries(placed.AttachmentSupport)
+            if not entries or any(s.startswith("?") for _o, subs in entries for s in subs):
+                lost.add(name)
     return lost
+
+
+def _lost_a_pick(obj):
+    """An edge or a face that `obj` names is gone ("?Edge2")."""
+    for prop, kind in _link_props(obj):
+        if "Sub" in kind and prop not in CHAIN_PROPS:
+            for _name, subs in _entries(getattr(obj, prop, None)):
+                if any(s.startswith("?") for s in subs):
+                    return True
+    return False
 
 
 def _link_snapshot(doc):
@@ -2536,15 +2945,15 @@ def _entries(value):
     return [e for e in entries if e[1]]
 
 
-def _restore_links(doc, snap, coming=()):
-    """Put back references that went missing ('?Edge2') of the steps that are on, or `coming` on;
-    True if any was restored. The names are those of the part as it was then: a step before them
-    that is off now, or on again, numbers its edges anew, so where each one was decides
-    after that (picks.expect)."""
-    restored = False
+def _restore_links(doc, snap, back=()):
+    """Put back references that went missing ('?Edge2'); {(object, property)} of those. Not those of a
+    step that is still off (one not in `back`): what it stands on is not there yet, and "Face8" is
+    another face until then; what is noted for the step it went off with has them. The names are
+    those of the part as it was then: _call_back looks where each one is now."""
+    restored = set()
     for obj_name, props in snap.items():
         obj = doc.getObject(obj_name)
-        if obj is None or (obj_name not in coming and is_suppressed(obj)):
+        if obj is None or (is_suppressed(obj) and obj_name not in back):
             continue
         for prop, (kind, entries) in props.items():
             try:
@@ -2561,10 +2970,25 @@ def _restore_links(doc, snap, coming=()):
                     setattr(obj, prop, [(t, tuple(s)) for t, s in targets])
                 else:
                     setattr(obj, prop, (targets[0][0], targets[0][1]))
-                restored = True
+                restored.add((obj_name, prop))
             except Exception:
                 pass
     return restored
+
+
+def _call_back(doc, links, objs):
+    """The steps `objs` just switched on have what they picked again: a lost one by the names of then
+    (`links`), and after that each its own face or edge wherever that is now, or none, which it says
+    (picks.switched_on). True when a pick changed."""
+    from . import picks
+
+    named, before = {}, _link_snapshot(doc)
+    for name, prop in _restore_links(doc, links, {o.Name for o in objs}):
+        named.setdefault(name, set()).add(prop)
+    known = {o.Name for o in objs}
+    for obj in objs + [doc.getObject(n) for n in sorted(set(named) - known)]:
+        picks.switched_on(obj, named.get(obj.Name, ()))
+    return _link_snapshot(doc) != before
 
 
 def can_suppress(obj):
@@ -2645,6 +3069,14 @@ def _set_suppressed(obj, on):
             pass
 
 
+def _switch_off(obj):
+    """_set_suppressed, with the step's own hidden sketches: a hole's sketch whose face went with
+    a boss failed, and FreeCAD then computes nothing that comes after the hole."""
+    _set_suppressed(obj, True)
+    for sketch in _own_sketches(obj):
+        _set_suppressed(sketch, True)
+
+
 def _names(names):
     return [names] if isinstance(names, str) else list(names)
 
@@ -2670,10 +3102,12 @@ def suppress(doc, names):
     names = [n for n in names if not is_suppressed(doc.getObject(n))]
     if not names:
         return []
+    from . import bodies as body_tools
     from . import picks
 
+    used_up = body_tools.follows_steps(doc)
     links = _link_snapshot(doc)
-    were_on = {obj.Name: picks.places(obj) for obj, _body in steps(doc) if not is_suppressed(obj)}
+    remembered = picks.memories(doc)
     broken_before = _errors(doc) | _cut_nothing(doc)
     title = ", ".join(_label(doc, n) for n in names[:3])
     _transaction(doc, "Suppress %s" % title)
@@ -2684,28 +3118,37 @@ def suppress(doc, names):
         stay = _faces_that_stay(doc, group)  # (so does one on a face that is there without it)
         pressed = _pressed(doc, group)
         stay |= {(name, step) for name, (step, _was, _now) in pressed.items()}
+        stay |= _only_carried(doc, group)
         group |= dependents(doc, group, _soft_links(doc) | stay)
         pressed = {n: v for n, v in pressed.items() if n not in group}
         group |= set(followers(doc, group))  # a multi-body extrude goes off in every body
         with quiet():
             for n in group:
-                _set_suppressed(doc.getObject(n), True)
+                _switch_off(doc.getObject(n))
             if pressed:
                 recompute(doc)
                 _put_on(doc, pressed)
         recompute_kept(doc)
         # Steps that only break now (their edges were made by it) go off too.
-        for _round in range(6):
+        for _round in range(12):
             newly = ((_errors(doc) | _cut_nothing(doc)) - broken_before) - group
             newly |= _lost_their_face(doc, stay)
             newly = {n for n in newly if not is_suppressed(doc.getObject(n))}
             if not newly:
                 break
-            more = newly | dependents(doc, newly)
+            # (those that lost an edge or a face first: another may only be red because the part
+            # failed before it, and is fine once they are off)
+            newly = {n for n in newly if _lost_a_pick(doc.getObject(n))} or newly
+            broken = {n for n in newly if "BaseFeature" in doc.getObject(n).PropertiesList}
+            still = _faces_that_stay(doc, group | broken)  # (the same for what stands on those)
+            stay |= still
+            # (red only because the step its face is on is: it has it when that one is off)
+            newly = (newly - {name for name, step in still if step in newly}) or newly
+            more = newly | dependents(doc, newly, _soft_links(doc) | still)
             more |= set(followers(doc, more))
             with quiet():
                 for n in more - group:
-                    _set_suppressed(doc.getObject(n), True)
+                    _switch_off(doc.getObject(n))
             group |= more
             recompute_kept(doc)
         if any(rolls_back(doc.getObject(n)) for n in group if doc.getObject(n) is not None):
@@ -2716,8 +3159,12 @@ def suppress(doc, names):
         for n in names:
             obj = doc.getObject(n)
             _note_suppressed(obj, info)
-        for n in group & set(were_on) & set(links):  # (its picks were lost: those of before)
-            _keep_own_picks(doc.getObject(n), links[n], were_on[n])
+        for n in group & set(remembered) & set(links):  # (its picks were lost: those of before)
+            _keep_own_links(doc.getObject(n), links[n])
+        with_sketches = [doc.getObject(n) for n in group]
+        with_sketches += [sketch for obj in with_sketches for sketch in _own_sketches(obj)]
+        picks.remember_as(with_sketches, remembered)
+        body_tools.follow_used_up(doc, used_up)
     except Exception:
         end_transaction(doc, abort=True)
         recompute(doc)
@@ -2808,7 +3255,7 @@ def _on_the_whole_part(doc, names, under):
             back = unsuppress(doc, names + under)
             picks.operation_begins(doc)
             suppress(doc, under)
-            if _restore_links(doc, links):  # (all on, one of them could not be built)
+            if _call_back(doc, links, []):  # (all on, one of them could not be built)
                 recompute_kept(doc)
     except Exception:
         end_transaction(doc, abort=True)
@@ -2818,21 +3265,21 @@ def _on_the_whole_part(doc, names, under):
     return [n for n in back if n not in under and not is_suppressed(doc.getObject(n))]
 
 
-def _own_picks(obj):
-    """What a step picked as it went off: ({property: (kind, entries)}, where that was)."""
+def _own_links(obj):
+    """What a step picked as it went off: {property: (kind, entries)}."""
     try:
         own = json.loads(getattr(obj, SUPPRESS_LINKS, "") or "{}")
     except ValueError:
         own = {}
-    return {p: tuple(value) for p, value in own.get("links", {}).items()}, own.get("places", "")
+    return {p: tuple(value) for p, value in own.items()}
 
 
-def _keep_own_picks(obj, links, places=""):
-    """The step itself remembers what it picked while it is off (`links`; none: forget it), and
-    where on the part that was (`places`: picks.places). The steps it went off with come back one
-    by one: part of the way it stands on a part that was never whole, whose "Edge3" is another
-    edge (a round came back on a corner of the plate, not on the boss, 2026-12-23)."""
-    text = json.dumps({"links": links, "places": places}) if links else ""
+def _keep_own_links(obj, links):
+    """The step itself keeps the names of what it picked while it is off (`links`; none: forget
+    them); where that was is in its own memory (picks.remember_as). The steps it went off with come
+    back one by one: part of the way it stands on a part that was never whole, whose "Edge3" is
+    another edge (a round came back on a corner of the plate, not on the boss, 2026-12-23)."""
+    text = json.dumps(links) if links else ""
     if text == getattr(obj, SUPPRESS_LINKS, ""):
         return
     fresh = not any(state in obj.State for state in ("Touched", "Invalid", "Error"))
@@ -2840,19 +3287,6 @@ def _keep_own_picks(obj, links, places=""):
     setattr(obj, SUPPRESS_LINKS, text)
     if fresh:
         obj.purgeTouched()
-
-
-def _expect(doc, own):
-    """The steps back on that are called back to what they picked (`own`: {step: _own_picks()})
-    look for it where it was, by picks.put_back. Not one that FreeCAD kept on its edges by
-    another name, or that got others while it was off."""
-    from . import picks
-
-    for name, (links, places) in own.items():
-        obj = doc.getObject(name)
-        same = [_entries(getattr(obj, p, None)) == entries for p, (_kind, entries) in links.items()]
-        if same and all(same):
-            picks.expect(obj, places, whole=not _under(doc, [name]))
 
 
 def suppressed_along(doc):
@@ -2905,12 +3339,14 @@ def unsuppress(doc, names, hold=False):
         group += [o.Name for o in along if o is not None and not _suppress_info(o)]
         for k, props in info.get("links", {}).items():
             links.setdefault(k, {}).update({p: tuple(v) for p, v in props.items()})
+    from . import bodies as body_tools
     from . import picks
 
+    used_up = body_tools.follows_steps(doc)
     # (what stays off under a step that only comes back along: that one may have to stay off too)
     others = set(_under(doc, names)) - set(_under(doc, names, alone=True))
-    own = {n: _own_picks(doc.getObject(n)) for n in group}
-    links.update({n: kept for n, (kept, _places) in own.items() if kept})
+    own = {n: _own_links(doc.getObject(n)) for n in group}
+    links.update({n: kept for n, kept in own.items() if kept})
     title = ", ".join(_label(doc, n) for n in names[:3])
     _transaction(doc, "Unsuppress %s" % title)
     try:
@@ -2922,21 +3358,19 @@ def unsuppress(doc, names, hold=False):
                 if "Suppressed" in obj.PropertiesList:
                     _set_suppressed(obj, False)
         recompute(doc)
-        restored = _put_on(doc, pressed, back=True) | _restore_links(doc, links, group)
-        _expect(doc, own)
+        moved = _put_on(doc, pressed, back=True)
         for _round in range(4):  # (a face named while the step under it still misses its own)
-            if not restored:
+            if not _call_back(doc, links, objs) and not moved:
                 break
+            moved = False
             recompute(doc)
-            restored = _restore_links(doc, links, group)
-            _expect(doc, own)
         with quiet():
+            objs = objs + [sketch for obj in objs for sketch in _own_sketches(obj)]
             for obj in objs:
                 if "Suppressed" not in obj.PropertiesList:
                     _set_suppressed(obj, False)
         recompute_kept(doc)
-        if _restore_links(doc, links, group):
-            _expect(doc, own)
+        if _call_back(doc, links, objs):
             recompute_kept(doc)
         if any(rolls_back(obj) for obj in objs):
             _follow_root_steps(doc)  # a move of a component counts again
@@ -2954,12 +3388,13 @@ def unsuppress(doc, names, hold=False):
                 unsuppress(doc, roots)
                 picks.operation_begins(doc)
                 suppress(doc, roots)
-                if _restore_links(doc, links):  # (all on, one of them could not be built)
+                if _call_back(doc, links, []):  # (all on, one of them could not be built)
                     recompute_kept(doc)
         for n in group:
             obj = doc.getObject(n)
             if not is_suppressed(obj) and not picks.lost(obj):
-                _keep_own_picks(obj, None)
+                _keep_own_links(obj, None)
+        body_tools.follow_used_up(doc, used_up)
     except Exception:
         end_transaction(doc, abort=True)
         recompute(doc)
@@ -3070,7 +3505,7 @@ def delete(doc, names):
             if body is not None and obj in body.Group:
                 body.removeObject(obj)
             doc.removeObject(n)
-        _remove_pattern_copies(doc)
+        _remove_what_they_made(doc)
         for obj in helpers:  # nothing uses them any more (they were never steps)
             if doc.getObject(obj.Name) is None:
                 continue
@@ -3103,13 +3538,18 @@ def delete(doc, names):
     return True
 
 
-def _remove_pattern_copies(doc):
-    """The bodies a deleted pattern or mirror of bodies made go with it, in the same undo step
-    (pattern_ui's watch took them away a moment later as a step of their own; without a
-    window they stayed)."""
-    from . import pattern
+def _remove_what_they_made(doc):
+    """The bodies a deleted pattern or mirror of bodies, Split Body or copy made go with it, in the
+    same undo step (pattern_ui's and bodies_gui's watches took them away a moment later as a step of
+    their own; without a window they stayed: the sawn-off end lay there beside the whole part)."""
+    from . import delete as delete_core, pattern
 
     pattern.remove_orphans(doc)
+    try:
+        if delete_core.orphans(doc):
+            delete_core.remove_orphans(doc)
+    except Exception as exc:
+        App.Console.PrintLog("[Fission 180] timeline delete: what the steps made (%s)\n" % exc)
 
 
 def _reroute_combines(doc, gone):
@@ -3250,7 +3690,7 @@ def profile_sketch(obj):
 # Helpers that read their step instead of being read by it (a mesh Separate's bodies): they
 # go when their step goes.
 # (SketchCurves: a sketch's Projected Curves and 3D curves, sketch_companions.py)
-GOES_WITH_STEP = ("MeshPiece", "SketchCurves")
+GOES_WITH_STEP = ("MeshPiece", "MeshInstanceCopy", "SketchCurves")
 
 
 def _helpers_of(doc, names, gone):
@@ -3339,7 +3779,7 @@ def move(doc, name, slot):
     moving = tl.find(name)
     _transaction(doc, "Move %s" % moving.display)
     try:
-        step_makers.before_move(doc, p.order)
+        step_makers.before_move(doc, p.order, [i.name for i in tl.items])
         if moving.body is not None:
             body = doc.getObject(moving.body)
             new = list(p.body_orders.get(moving.body, ()))
@@ -3383,10 +3823,10 @@ def move(doc, name, slot):
             if body is not None and getattr(body, "Tip", None) is not None:
                 _show_only_tip(body, body.Tip)
     except Exception:
-        transactions.close(doc, abort=True)
+        end_transaction(doc, abort=True)
         recompute(doc)
         raise
-    transactions.close(doc)
+    end_transaction(doc)
     return True
 
 
@@ -3476,7 +3916,7 @@ def move_group(doc, gid, slot):
     first = tl.find(moved[0])
     _transaction(doc, "Move %s" % (first.group_name or "Group"))
     try:
-        step_makers.before_move(doc, p.order)
+        step_makers.before_move(doc, p.order, [i.name for i in tl.items])
         for body_name, new in p.body_orders.items():
             body = doc.getObject(body_name)
             if body is None:
@@ -3517,10 +3957,10 @@ def move_group(doc, gid, slot):
             what = item.display if item is not None else name
             raise TimelineError(_fails_there(doc, name, what))
     except Exception:
-        transactions.close(doc, abort=True)
+        end_transaction(doc, abort=True)
         recompute(doc)
         raise
-    transactions.close(doc)
+    end_transaction(doc)
     return True
 
 
@@ -3656,6 +4096,8 @@ def _thread_slack(step):
 def _rebase(doc, order, geometry, tl):
     """After a move: point each rebased step at the same edges/faces on its new
     previous step (FreeCAD keeps the old names, which may mean other edges)."""
+    from . import picks
+
     for name in order:
         if name not in geometry:
             continue
@@ -3673,6 +4115,7 @@ def _rebase(doc, order, geometry, tl):
                 raise TimelineError("%s uses geometry made by a step it would move before." % title)
             # Always set it again: the same "Edge2" may hide a stale internal name.
             _set_ref(obj, prop, base, names)
+            picks.placed(obj, prop)
         recompute(doc)
 
 
@@ -3795,6 +4238,7 @@ def forget(doc_name):
     """A closed document: its remembered references must not apply to the next
     document opened under the same name."""
     _REFS.pop(doc_name, None)
+    _FRAMES.pop(doc_name, None)
     step_makers.forget(doc_name)
     _TRIED.pop(doc_name, None)
 
@@ -3854,13 +4298,16 @@ def references_pending(doc):
     return False
 
 
-def repair_references(doc):
+def repair_references(doc, only=None):
     """Point steps whose base changed (or whose references FreeCAD lost) at the same
-    edges/faces as before, found by geometry on their new base. True if any changed."""
+    edges/faces as before, found by geometry on their new base. True if any changed. `only`: names
+    of the steps to look at."""
+    from . import picks
+
     changed = False
     memo = _REFS.get(doc.Name, {})
     for (name, prop), (key, elements) in list(memo.items()):
-        obj = doc.getObject(name)
+        obj = doc.getObject(name) if only is None or name in only else None
         if obj is None or is_suppressed(obj):
             continue
         base = getattr(obj, "BaseFeature", None)
@@ -3895,6 +4342,8 @@ def repair_references(doc):
             # really changed them, none is found and FreeCAD's naming decides.)
             twins = _Twins(shape)
             names = [twins.name(e) or _corner_name(shape, e) for e in elements]
+            if None in names and moved:
+                names = picks.found_on(obj, prop, base) or names
             if None in names and (_is_sheet_step(obj) or (moved and prop not in REBASE_PROPS)):
                 # (the step deleted or suppressed had trimmed the edge: the whole edge again)
                 names = _names_on(base, elements, one_each=_one_each(obj, prop)) or [None]
@@ -3972,9 +4421,9 @@ def group(doc, names, title=None):
         for n in names:
             _set_group(doc.getObject(n), gid, title)
     except Exception:
-        transactions.close(doc, abort=True)
+        end_transaction(doc, abort=True)
         raise
-    transactions.close(doc)
+    end_transaction(doc)
     return gid
 
 
@@ -3991,9 +4440,9 @@ def ungroup(doc, gid):
         for n in members:
             _set_group(doc.getObject(n), "", "")
     except Exception:
-        transactions.close(doc, abort=True)
+        end_transaction(doc, abort=True)
         raise
-    transactions.close(doc)
+    end_transaction(doc)
     return True
 
 
@@ -4009,9 +4458,9 @@ def rename_group(doc, gid, text):
             with _untouched(obj):
                 setattr(obj, GROUP_NAME, text)
     except Exception:
-        transactions.close(doc, abort=True)
+        end_transaction(doc, abort=True)
         raise
-    transactions.close(doc)
+    end_transaction(doc)
     return True
 
 
@@ -4053,7 +4502,7 @@ def rename(doc, name, text):
         else:
             obj.Label = text
     except Exception:
-        transactions.close(doc, abort=True)
+        end_transaction(doc, abort=True)
         raise
-    transactions.close(doc)
+    end_transaction(doc)
     return True

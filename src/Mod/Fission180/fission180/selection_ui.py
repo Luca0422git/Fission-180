@@ -2150,6 +2150,24 @@ def _end_listed_press():
     log("Select Other: the list closed; FreeCAD got the release of its press")
 
 
+def press_used():
+    """Something drawn over the part (an origin square, an axis, a dot of a pattern) took the
+    press that is being handled now, on the press itself: that click is over. FreeCAD must not
+    also select the part behind it on the release, and holding on opens no Select Other.
+    The commands told that second pick by the clock (0.6 or 0.8 s after the press): when what
+    the click started took longer (Split Body's preview of a pulley: 3 s), the face behind the
+    square came as a second splitting tool, or Select Other opened and swallowed the next click
+    (replay_solid_belt_pulley, 2026-12-23). Never raises."""
+    try:
+        filt = _state["filter"]
+        press = getattr(filt, "press", None) if filt is not None else None
+        if press is not None:
+            press.used = True
+            filt.timer.stop()
+    except Exception as exc:
+        warn("selection: %s" % exc)
+
+
 def listed_choices():
     """How many rows were chosen in the Select Other list so far: what comes of a press that
     opened the list is the row's element, not what was under the pointer (joints_ui)."""
@@ -2226,6 +2244,7 @@ class _Press:
         self.boxing = False  # a box or paint stroke is under way
         self.cancelled = False  # Esc: the release does nothing
         self.listed = False  # the Select Other list opened on this press
+        self.used = False  # something drawn over the part took it (press_used)
         self.mode = mode()
         self.painted = set()
         self.cleared = False  # paint: the selection was replaced at the first stroke
@@ -2396,6 +2415,8 @@ class _ViewFilter(QtCore.QObject):
         pos = QtCore.QPointF(event.position())
         if press.cancelled:
             return True
+        if press.used:
+            return False  # (no box and no Component Drag starts on an origin square)
         if press.dragging is not None:
             press.dragging.follow(pos)  # Component Drag (joints_drag)
             return True
@@ -2512,6 +2533,9 @@ class _ViewFilter(QtCore.QObject):
             return False
         if press.on_handle:
             return False
+        if press.used:
+            self._release_for_freecad(obj, event)
+            return True  # (press_used: the part behind it is not picked as well)
         if press.dragging is not None:
             _safely(press.dragging.finish)  # Component Drag: kept, one undo step
             self._release_for_freecad(obj, event)
@@ -2775,7 +2799,7 @@ class _ViewFilter(QtCore.QObject):
     def _long_press(self):
         try:
             press = self.press
-            if press is None or press.boxing or press.cancelled or press.listed:
+            if press is None or press.boxing or press.cancelled or press.listed or press.used:
                 return
             if core.look_again(self.looked, self.due, time.perf_counter()):
                 self._hold_for(core.LOOK_AGAIN_S, True)  # (a waiting release is read first)

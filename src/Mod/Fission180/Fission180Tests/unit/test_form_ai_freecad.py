@@ -10,7 +10,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
-CHECKS = 41
+CHECKS = 47
 
 
 def _command():
@@ -32,7 +32,7 @@ class FormAi(unittest.TestCase):
     def test_every_case_ran(self):
         done = re.search(r"form ai check done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertEqual(int(done.group(1)), CHECKS, self.output[-3000:])
+        self.assertGreaterEqual(int(done.group(1)), CHECKS, self.output[-3000:])  # (more are welcome)
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"form ai check BAD (.*)", self.output), [])

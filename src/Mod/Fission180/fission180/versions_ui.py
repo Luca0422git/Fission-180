@@ -35,7 +35,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, design_save, dialog_enter, log, os_files, theme, ui_icon, warn
+from . import commands, design_save, dialog_enter, log, os_files, theme, ui_icon, unread, warn
 from . import versions as core
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
@@ -814,8 +814,10 @@ def _check_health(doc):
 
         check = _health[name] = {"path": path}
         full = not locations_ui.is_remote(path)  # (60 MB are not read twice over a network)
+        check["here"] = [obj.Name for obj in doc.Objects]
 
         def look():
+            check["left"] = unread.missing(unread.in_file(path), check["here"])
             check["what"] = design_save.damage(path, full)
 
         import threading
@@ -840,6 +842,10 @@ def _health_known(name, check):
                 _say_damaged(check["path"], check["what"], True)
             else:
                 warn("%s is damaged: %s" % (check["path"], check["what"]))
+        elif check.get("left") and core.same_path(doc.FileName, check["path"]):
+            words = unread.opened(name, unread.unknown(check["left"]))
+            if words and _has_views(doc):
+                commands.tell(words)
     except Exception as exc:
         warn("a damaged design: %s" % exc)
 
@@ -1315,6 +1321,9 @@ class _Watch:
             recovery = _state["recovery"]
             if recovery is not None:
                 recovery.clear_for(doc)
+            words = unread.saved(doc.Name)
+            if words:
+                QtCore.QTimer.singleShot(1500, lambda: commands.tell(words))  # (after "Saved ...")
             if doc.Name in _record_now:
                 return  # save_version_now records it itself
             description = _pending.pop(doc.Name, "")
@@ -1334,6 +1343,7 @@ class _Watch:
             _version_docs.pop(doc.Name, None)
             _damaged.pop(doc.Name, None)
             _health.pop(doc.Name, None)
+            unread.forget(doc.Name)
             recovery = _state["recovery"]
             if recovery is not None:
                 recovery.clear_for(doc)
@@ -3838,6 +3848,27 @@ def _close_saved(name):
         close_without_asking(doc)
 
 
+def _finish_dialog_of(doc):
+    """The command open in `doc` ends before the design closes, as it does for Close All and for
+    the next command: finished when it can be, else cancelled. (A saved design with Extrude open
+    counted as unchanged: its tab closed without a word, the extrusion on the screen and in no
+    version; 2026-12-23.) None: whichever design's it is (Fission 180 is quitting)."""
+    from . import taskui
+
+    try:
+        dialog = taskui.current()
+        if dialog is None:
+            return
+        own = getattr(dialog, "doc", None)
+        if doc is None or (own is not None and own.Name == doc.Name):
+            typing = QtWidgets.QApplication.focusWidget()
+            if isinstance(typing, QtWidgets.QLineEdit):
+                typing.clearFocus()  # (a tab's x takes no focus: the number being typed counts)
+            commands.finish_open_dialog()
+    except Exception as exc:
+        warn("the open command of a closing design: %s" % exc)
+
+
 class _CloseWatch(QtCore.QObject):
     """Event filter on the designs' views and on the main window: a close of a changed
     design goes through closing() before FreeCAD's own Save / Discard question."""
@@ -3852,7 +3883,10 @@ class _CloseWatch(QtCore.QObject):
             if obj is _main():
                 return self._quitting(event)
             doc = _doc_of_view(obj)
-            if doc is None or not _last_view(doc) or closing(doc):
+            if doc is None or not _last_view(doc):
+                return False
+            _finish_dialog_of(doc)
+            if closing(doc):
                 return False
             event.ignore()  # the dialog's answer closes it (or not)
             QtCore.QTimer.singleShot(0, lambda n=doc.Name: _ask_named(n))
@@ -3864,6 +3898,7 @@ class _CloseWatch(QtCore.QObject):
     def _quitting(self, event):
         if _state.get("quit_asked"):
             return False
+        _finish_dialog_of(None)
         left = []
         for name in list(App.listDocuments()):
             doc = App.getDocument(name)

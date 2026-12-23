@@ -74,11 +74,20 @@ HEAT_LEGEND = (
     ),
     ("gradient", "Thermal Gradient", (("gradient", "Total"),)),
 )
+# How a part shakes at a frequency: how far each place swings, and its highest stress in a swing
+SHAKE_LEGEND = tuple(
+    (key, name, tuple(p for p in parts if p[0] in rules.SHAKE_RESULTS))
+    for want in ("displacement", "stress")
+    for key, name, parts in LEGEND
+    if key == want
+)
 ALL_LEGENDS = LEGEND + MODE_LEGEND + HEAT_LEGEND
 
 
 def legend_of(kind):
     """The result groups of a study type, in the legend's order."""
+    if kind == rules.SHAKE:
+        return SHAKE_LEGEND
     if rules.has_modes(kind):
         return MODE_LEGEND
     if kind == "thermal":
@@ -108,9 +117,9 @@ def groups(kind=rules.STATIC):
     return [(key, name) for key, name, _parts in legend_of(kind)]
 
 
-def components(group):
-    """[(result key, component name)] of a result group."""
-    for key, _name, parts in ALL_LEGENDS:
+def components(group, kind=None):
+    """[(result key, component name)] of a result group (kind: those a study type has)."""
+    for key, _name, parts in legend_of(kind) if kind else ALL_LEGENDS:
         if key == group:
             return list(parts)
     return []
@@ -513,11 +522,11 @@ def targets(lower=None, upper=None):
     return lo, hi
 
 
-def verdict(min_safety, lower, upper, where=None, doubt="", lattice=""):
+def verdict(min_safety, lower, upper, where=None, doubt="", breaks=False, lattice=""):
     """_judged, unless the loads do not add up with the reactions (`doubt`:
     simulation_balance.sentence): then that is the headline ("doubt"), never a green one. The same
     with a lattice in the study (`lattice`: what is not known of it), whose walls nobody judged."""
-    found = _judged(min_safety, lower, upper, where)
+    found = _judged(min_safety, lower, upper, where, breaks)
     if doubt:
         return "doubt", doubt, ["As it was solved: %s" % found[1]] + ([lattice] if lattice else [])
     if not lattice:
@@ -527,7 +536,7 @@ def verdict(min_safety, lower, upper, where=None, doubt="", lattice=""):
     return "doubt", lattice, ["Of the solid parts alone (its skin too): %s" % found[1]]
 
 
-def _judged(min_safety, lower, upper, where=None):
+def _judged(min_safety, lower, upper, where=None, breaks=False):
     """(state, headline, advice) for the lowest safety factor of a study: state "below" /
     "meets" / "above" / "none"; the headline says it in a sentence (Fission 180's words), naming
     the body it is in (`where`) when the study has several; the advice is a list of short
@@ -551,11 +560,14 @@ def _judged(min_safety, lower, upper, where=None):
             "Check that the loads and constraints are what you meant.",
         ]
         if min_safety < 1.0:
-            head += " Below 1 the part bends for good (it yields) under these loads."
+            head += " Below 1 the part %s under these loads." % (
+                "breaks" if breaks else "bends for good (it yields)"
+            )
         else:
             advice.insert(
                 0,
-                "Above 1 the part does not yield, but it has less margin than the target asks.",
+                "Above 1 the part does not %s, but it has less margin than the target asks."
+                % ("break" if breaks else "yield"),
             )
         return state, head, advice
     if state == "above":
@@ -576,7 +588,7 @@ def _judged(min_safety, lower, upper, where=None):
     )
 
 
-def short_verdict(min_safety, lower, upper, doubt="", lattice=""):
+def short_verdict(min_safety, lower, upper, doubt="", breaks=False, lattice=""):
     """(state, text) for the legend: the lowest safety factor against the targets in a few
     words (Results Details has the whole sentence)."""
     if doubt:
@@ -589,7 +601,7 @@ def short_verdict(min_safety, lower, upper, doubt="", lattice=""):
     value = fmt(min_safety)
     if state == "below":
         if min_safety < 1.0:
-            return state, "Lowest %s: below 1, the part yields" % value
+            return state, "Lowest %s: below 1, the part %s" % (value, "breaks" if breaks else "yields")
         return state, "Lowest %s: below the target %s" % (value, fmt(lower))
     if state == "above":
         return state, "Lowest %s: above %s, very strong" % (value, fmt(upper))
@@ -598,8 +610,8 @@ def short_verdict(min_safety, lower, upper, doubt="", lattice=""):
 
 LIMITS = (
     "Linear static stress: small deflections, the material stays elastic and the same in every "
-    "direction (3D-printed parts are not), loads do not change. Results are a guide, not a "
-    "guarantee."
+    "direction (for a print tick 3D-printed in Study Materials), loads do not change. Results are "
+    "a guide, not a guarantee."
 )
 
 
@@ -627,7 +639,7 @@ def body_table(kind, rows, stress="MPa", length="mm", heat="°C"):
     if rules.has_modes(kind):
         head.append("Largest movement (% of the shape's largest)")
         columns.append(lambda r: fmt(100.0 * (r.get("mode_max") or 0.0), 3))
-    if rules.has_safety(kind):
+    if rules.has_safety(kind) or kind == rules.SHAKE:
         safety = 4
         head += [
             "Strength (%s)" % stress,
@@ -639,7 +651,9 @@ def body_table(kind, rows, stress="MPa", length="mm", heat="°C"):
             lambda r: "%s (%s)"
             % (
                 fmt(convert(r["strength"], stress)),
-                "yield" if r["basis"] == "yield" else "ultimate",
+                "ultimate, lower than yield"
+                if r.get("breaks_first")
+                else "yield" if r["basis"] == "yield" else "ultimate",
             ),
             lambda r: fmt(convert(r["von_mises_max"], stress)),
             lambda r: fmt(r["safety_min"]),
@@ -1453,7 +1467,9 @@ def solver_rows(summary, mesh=None):
         solve.append(
             (
                 "Safety factor from",
-                sim.basis_title(basis),
+                sim.basis_title(
+                    basis, any(b.get("breaks_first") for b in (summary.get("bodies") or {}).values())
+                ),
             )
         )
     if solve:
@@ -1583,6 +1599,17 @@ def convergence(adaptive, tolerance=None, unit=None):
     is_known = is_result(key)
     if unit is None or not is_known or not unit_ok(key, unit):
         unit = base_unit(key) if is_known else ""
+    shown = (lambda v: convert(v, unit)) if unit else (lambda v: v)  # noqa: E731
+    title = result_name(key) if is_known else str(key)
+    extreme = "lowest" if key == "principal_3" else "highest"
+    said = "the %s value in the part" % extreme
+    if key == "temperature":  # (a difference: hottest less coldest)
+        extreme, said = "range", "the hottest less the coldest place of the part"
+        shown = lambda v: None if v is None else v * _PER_BASE.get(unit, 1.0)  # noqa: E731
+    elif key == "frequency":
+        title, extreme, unit = "Frequency", "lowest", "Hz"
+        said = "the lowest vibration of the part"
+        shown = lambda v: v  # noqa: E731
     solves = []
     previous = None
     for number, step in enumerate(passes, 1):
@@ -1593,7 +1620,7 @@ def convergence(adaptive, tolerance=None, unit=None):
                 "solve": number,
                 "nodes": int(step.get("nodes") or 0),
                 "elements": int(step.get("elements") or 0),
-                "value": convert(value, unit) if unit else value,
+                "value": shown(value),
                 "change": change_pct(previous, value),
             }
         )
@@ -1619,8 +1646,9 @@ def convergence(adaptive, tolerance=None, unit=None):
         )
     return {
         "result": key,
-        "title": result_name(key) if is_known else str(key),
-        "extreme": "lowest" if key == "principal_3" else "highest",
+        "title": title,
+        "extreme": extreme,
+        "said": said,
         "unit": unit,
         "solves": solves,
         "tolerance": None if tolerance is None else float(tolerance),

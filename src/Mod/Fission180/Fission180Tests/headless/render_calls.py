@@ -53,6 +53,52 @@ def _two(answer, run):
     return next(filter(None, (_red(dict(answer, text=json.dumps(f)), run) for f in data["files"])), None)
 
 
+def _lamp(**wanted):
+    def check(answer, run):
+        lamps = _data(answer)["lamps"]
+        ok = len(lamps) == 1 and all(lamps[0][k] == v for k, v in wanted.items())
+        return None if ok else "%s" % lamps
+
+    return check
+
+
+def _own_picture(answer, run):
+    data = _data(answer)
+    ok = (data["environment"], data["picture"]) == ("picture", "sky.png")
+    return None if ok else "%s" % data
+
+
+TURN = {"view": "iso", "width": 96, "height": 72, "count": 3, "quality": "draft"}
+
+
+def _time(answer, run):
+    data = _data(answer)
+    return None if data["pictures"] == 3 and 0.1 < data["seconds"] < 200 else "%s" % data
+
+
+def _turned(answer, run):
+    data = _data(answer)
+    names = sorted(os.listdir(data["path"]))
+    ok = names == ["frame_%05d.png" % n for n in (1, 2, 3)] and answer.get("image_png_base64")
+    return None if ok else "%s %s" % (data, names)
+
+
+def _sky():
+    """A picture of surroundings, made here: a grey sky over a dark ground."""
+    import tempfile
+
+    import numpy as np
+
+    from fission180 import render_images as images
+
+    path = os.path.join(tempfile.mkdtemp(prefix="fission180-render-calls-"), "sky.png")
+    pixels = np.full((64, 128, 3), 180, np.uint8)
+    pixels[32:] = 70
+    with open(path, "wb") as handle:
+        handle.write(images.png_bytes(pixels))
+    return path
+
+
 def session():
     from fission180 import render
 
@@ -81,6 +127,32 @@ def session():
         },
         {"tool": "scene_settings", "args": {"focal_length": 3}, "expect": "error"},
         {"tool": "scene_settings", "args": {"color": "white"}, "expect": "error"},
+        {"tool": "scene_settings", "args": {"environment": "picture"}, "expect": "error", "contains": ["choose one"]},
+        {"tool": "scene_settings", "args": {"picture": "{tmp}/none.hdr"}, "expect": "error", "contains": ["no file"]},
+        {"tool": "scene_settings", "args": {"picture": _sky()}, "check": _own_picture},
+        {"tool": "scene_settings", "args": {"environment": "even"}},
+        {"tool": "render_lamp", "args": {}, "contains": ['"lamps":[]']},
+        {"tool": "render_lamp", "args": {"action": "change", "brightness": 5}, "expect": "error"},
+        {
+            "tool": "render_lamp",
+            "args": {"action": "add", "kind": "spot", "at": [15, 10, 10], "brightness": 20},
+            "check": _lamp(name="Spot", brightness=20, at=[15, 10, 10]),
+        },
+        {
+            "tool": "render_lamp",
+            "args": {"action": "change", "kind": "box", "rename": "Key", "color": "#ffeedd"},
+            "check": _lamp(name="Key", kind="box", color="#ffeedd", brightness=20),
+        },
+        {"tool": "render_lamp", "args": {"action": "add", "distance": -4}, "expect": "error"},
+        {"tool": "canvas_render", "args": {}, "expect": "error"},
+        {"tool": "render_turntable", "args": {"view": "iso"}, "expect": "error"},
+        dict({"tool": "render_turntable", "args": dict(TURN, only_time=True)}, **dict(good, **({"check": _time} if reason is None else {}))),
+        dict(
+            {"tool": "render_turntable", "args": dict(TURN, path="{tmp}/round")},
+            **dict(good, **({"check": _turned} if reason is None else {}))
+        ),
+        {"tool": "scene_settings", "args": {"blur": True, "focus": [1, 2, 3], "f_number": 4}, "contains": ['"blur":true']},
+        {"tool": "scene_settings", "args": {"focus": [1, 2]}, "expect": "error"},
         dict(
             {
                 "tool": "render_picture",
@@ -107,6 +179,7 @@ def session():
             "expect": "error",
         },
         {"tool": "scene_settings", "args": {"reset": True}, "check": _defaults},
+        {"tool": "render_lamp", "args": {"action": "remove"}, "contains": ["Removed Key", '"lamps":[]']},
         # (one picture for each configuration; more: render_configurations_check.py)
         {
             "tool": "render_picture",

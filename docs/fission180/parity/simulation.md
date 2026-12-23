@@ -28,7 +28,7 @@ or exported report, G = guess (Fission 180's choice where the sources are silent
 |---|---|---|---|
 | E1 | Static Stress: linear, small deflections, elastic material, loads that do not change, no inertia | CalculiX linear static (`*STATIC`, geometric nonlinearity off); the limits sentence is in the New Study description and the AI tools' text | A[1] A[2] |
 | E2 | Study Materials: "(Same as Model)" = the body's physical material; another material for this study only; E, Poisson's ratio, density, yield and ultimate strength | Same; FreeCAD cards that lack a value a stress study needs (Steel-Generic's yield strength, Aluminum-Generic's, PMMA / PEEK's Poisson's ratio) are filled from handbook values and marked `filled`; a material without E or Poisson's ratio is refused; gravity on a material without density is refused | A[9] A[29] |
-| E3 | Safety factor = yield / von Mises (default) or ultimate / 1st principal, shown capped at 15 | Same, per node, each body with its own material's strength (two glued materials: each its own); on the ultimate basis a node pushed together harder than it is pulled divides by the 3rd principal stress in size (**(Fission 180)**: Fusion's help names only the 1st, which is 0 in compression, so a bar crushed at 100 MPa read 15, "very strong"; Rankine's maximum normal stress theory, on the safe side for brittle materials, QA case safety_basis) | A[30] F[89]; compression G |
+| E3 | Safety factor = yield / von Mises (default) or ultimate / 1st principal, shown capped at 15 | Same, per node, each body with its own material's strength (two glued materials: each its own); on the ultimate basis a node pushed together harder than it is pulled divides by the 3rd principal stress in size (**(Fission 180)**: Fusion's help names only the 1st, which is 0 in compression, so a bar crushed at 100 MPa read 15, "very strong"; Rankine's maximum normal stress theory, on the safe side for brittle materials, QA case safety_basis). **The lower strength counts**: a card whose yield strength is above its ultimate one (PLA 35.9 over 26.4 MPa; ABS, PET, polycarbonate, acetal, rubbers, silicone, polystyrene foam, leather; a material typed that way) breaks before it yields, so "yield" divides the ultimate strength there, and Study Materials, Results Details, Solver Data, the report and the AI say so; a study solved before that is out of date | A[30] F[89]; compression G |
 | E4 | Fixed: Ux, Uy, Uz on by default; turning some off is a roller | Same: a `*BOUNDARY` per held direction on every node of the faces / edges / corners | A[13] A[11] |
 | E5 | Pin: cylindrical faces; Radial + Axial on, Tangential off | Same; radial, axial and tangential are node equations along each node's own radial / axial / tangential direction (`*EQUATION`), so the hole keeps its size and place but may turn | A[14] F[91] |
 | E6 | Frictionless: no movement normal to the face, free to slide | Same, on any face (each node's own normal): symmetry planes, smooth supports; benchmark: half model = full model within 0.2 % | A[15] |
@@ -408,10 +408,11 @@ materials, the contacts, the browser, the results tab and the report with Static
 | B2 | Below 1 the model buckles | In red: "The model BUCKLES under these loads: it carries only 0.49 times them". Also said: when the material yields first, when the loads turned round would buckle it sooner, when only those would | A; words own |
 | T1 | Thermal: steady temperatures and heat flux | CalculiX `*HEAT TRANSFER, STEADY STATE`, in kelvin inside; Temperature, Heat Flux (and X, Y, Z), Thermal Gradient. Constraints and forces are greyed: only heat moves | A |
 | T2 | Thermal Loads: Applied Temperature, Heat Source, Convection, Radiation, Internal Heat | The same five in LOADS > Thermal Loads. Heat Source: watts in all, or per area; on faces, edges or corners. °C, K, °F, W, BTU/h, W/(m² K), BTU/(h ft² °F) are taken; an inch design shows °F and BTU | A |
-| T3 | (not found) | Each load's heat in or out is added up and held against the rest: "2.22 W go in and out again, through Convection 1"; an amber word when they differ by more than 2 % **(Fission 180)** | - |
+| T3 | (not found) | Each load's heat in or out is added up and held against the rest: "2.22 W go in, and leave again through Convection 1"; an amber word when they differ by more than 2 % **(Fission 180)** | - |
 | T4 | A model needs something that sets its temperature | The pre-check names each part that is not joined to one (an Applied Temperature, Convection or Radiation) | A |
 | T5 | Contacts | Parts that touch pass heat freely; No Contact stops it | G |
 | S1 | Thermal Stress: the static stress of those temperatures, with forces | The heat is solved first, then the static study with those temperatures on every node; safety factor, reactions and forces checked as in Static Stress, Temperature and Heat Flux beside them | A |
+| S3 | (not found) | Heat goes through a Bolt Connector's shank: k A / L between the mean temperatures under its head and its nut (thermal stress only; steel 50, stainless 15, aluminium 167, titanium 6.7 W/(m K)); a note says how much. The threads and the joint itself resist nothing, so a real bolt carries less | own |
 | S2 | Stress-free temperature | In Settings, 25 °C at first | A; 25 is G |
 | K1 | Material values | Conductivity and expansion of the physical material, shown in Study Materials. Where a material has none the study says which and does not solve: nothing is made up. The library's own rows that are based on another card (lead on copper) have their own values (`material.THERMAL`) | own |
 
@@ -447,16 +448,144 @@ as long as thick, 0.9 % at 40 times and 0.4 % at 80 times. What Static Stress so
 holes, fillets and tubes at three mesh sizes in all five types, 180 of 180 (`sim_shapes_check.py`, by hand: half an hour);
 in 11 of the 36 meshes curved elements that turned inside out were made straight first. In the window: `sim_study_types.py`, `simres_study_types.py`.
 
+### Load cases and mesh refinement
+
+(track/e2-simulation, 2026-12-23.) Every type has **load cases** as Static Stress has: solved one after the other on the same
+mesh (`Side.begin` / `gather`), each with its own modes, temperatures or moments. The legend lists them
+("Winter, Mode 1: 204.4 Hz"), the report has a part for each. **Adaptive mesh refinement** watches the lowest
+frequency (Modal; finer where that shape is stressed most), the range of the temperatures or the heat flux (Thermal), the
+stresses or the heat flux (Thermal Stress); not in Buckling and not with Heat over Time.
+
+Proof (`headless/sim_cases_check.py`): every case gives, node by node, what the study gives with that case alone, in all five
+ways to solve, and its formula. Refined from a mesh far too coarse: a thin strip's hum 1.57 % off, then 0.76, then 0.74 %.
+
+### Published benchmarks (track/e-check, 2026-12-23)
+
+`Fission180Tests/headless/sim_published_check.py`: 31 cases, each on a coarse and a finer mesh; the finer one is held to the
+published value (run by `unit/test_sim_studies_freecad.py`). "NAFEMS" values were checked against the solver makers' public
+pages that quote them, the others are formulas of the books named.
+
+| Case | Published | Off, coarse mesh | Off, finer mesh |
+|---|---|---|---|
+| NAFEMS FV12, free thin plate, modes 7 to 12 (Hz) | 1.622 to 7.416 | +1.0 to +4.7 % | -0.4 to +0.3 % |
+| NAFEMS FV16, thin plate held on one side, modes 1 to 6 (Hz) | 0.421 to 6.555 | +0.9 to +13 % | -0.3 to +1.4 % |
+| NAFEMS FV32, tapered membrane, modes 1 to 6 (Hz) | 44.623 to 391.44 | +0.2 to +0.4 % | 0.0 to +0.1 % |
+| NAFEMS FV52, thick plate on its lower edges, modes 4 to 9 (Hz) | 45.897 to 206.19 | -3.9 to 0 % | -4.2 to 0 % (1) |
+| Clamped disc, three modes (Leissa) | 246 to 840 Hz | +2.1 to +5.7 % | +0.5 % |
+| Beams on two pins, held and pinned, held at both ends (Blevins) | 113 to 257 Hz | -0.1 to +0.3 % | -0.1 to +0.1 % |
+| Rod lengthwise and twisting; free ring; Lame's cube | formula | -0.3 to +0.4 % | -0.4 to +0.2 % |
+| Plates pressed: both ways, 3 : 1, one side free (Timoshenko) | k = 2, 4, 1.44 | +3.2 to +4.2 % | -0.2 to +0.3 % |
+| Plate clamped all round | k = 10.07 | **+17 %** (elements 12 times as long as the plate is thick) | +2.0 % |
+| Ring pressed from outside; pole under its own weight (Greenhill) | formula | -2.1, +0.3 % | -2.1, +0.1 % |
+| Deep cantilever tipping over; thin tube pressed on its ends | formula | +4.4, +6.7 % | +2.4, -1.7 % (2) |
+| NAFEMS T2, glowing bar: 927.0 K; NAFEMS T4, cooled plate: 18.25 °C | - | 0.0, +0.4 % | 0.0, 0.0 % |
+| ISO 10211 case 2, wall with a thermal bridge: 9.5 W/m | - | +0.1 % | -0.1 % |
+| Square with one hot side, hollow ball, pipe off the middle, insulated pipe, hot wire, round fin, air with radiation | formula | at most 0.1 % | at most 0.1 % |
+| Bar between walls, flat wall, warm disc, strip of two metals 1 : 3 | formula | at most 0.1 % | at most 0.3 % |
+| Hollow ball, hot inside: stress inside, outside | 195.9, 78.4 MPa | -7.5, +2.4 % | -3.3, +0.7 % |
+| Warm sleeve on a rod; bolt in a flange that grows more | 91.6 MPa; 17.5 kN | +4.3, +0.6 % | +1.4, +0.6 % |
+
+(1) The published value is the thin plate's formula; this plate is a tenth as thick as wide and held on its lower edges only.
+A frequency below it is right, and another program's page gives 44.09 Hz for the first mode (here 44.02).
+(2) With Poisson's ratio 0, as the formula has no held ends: with 0.3 the tube swells between them and buckles 6.5 % sooner.
+
+A coarse mesh makes a thin part seem stiffer: hum higher, carry more. The default mesh follows thin walls; a size typed by
+hand with "thin walls" off does not.
+
+### Coarse meshes on thin walls (track E2, 2026-12-23)
+
+Off, in %, against a fine mesh, with "Size elements to thin walls" off:
+
+| Part (mm) | Study | Element size: off |
+|---|---|---|
+| Plate 200 x 200 x 2, held all round | Static | 8: 0.9; 12: 2.4; 20: 10.8; 30: 39 |
+| The same 4 thick | Static | 12: 1.7; 20: 6.1; 30: 13 |
+| Plate 400 x 400 x 3, held all round | Static | 15: 1.2; 25: 3.4; 40: 14 |
+| Open box 120 x 80 x 40, 2 thick | Static; Modal (worst of 8) | 8: 8; 12: 22; 20: 39; Modal 8: 5; 12: 20 |
+| Tube 30 across, 1.5 thick | Static; Modal (worst of 8) | 8: 10; Modal 8: 33 |
+| Ribbed plate, angle, strips, plate held at one end | Static | at most 4, at up to 24 times the wall |
+| Angle, plate held at one end | Modal (worst of 8) | 12: 5, 2.7; 20: 6, 10 |
+
+What counts is whether a wall is held or joined to others round its edge. The pre-check works out
+300 x (size / span)^2.1 x (size / wall)^0.85 % for such walls (a third of it in Modal and Buckling for the others), says it from
+4.5 % on, and names the size at which it is 3 % (`simulation_core.too_stiff`). The housing at that size is within 5 %. It takes one wall
+thickness for the whole body (2 V / A): a thin wall on a thick block is not seen. Narrow strips are left out; their higher
+modes (7th, 8th) can still be 10 % high.
+
 ### Known gaps
 
-- **Load cases, adaptive refinement, a safety factor** (but in Thermal Stress): refused or greyed with the reason.
+- **Symmetry planes** in Modal and Buckling hide the modes that differ on the two sides: a warning and a note say so.
+- **Adaptive refinement in Buckling, a safety factor** (but in Thermal Stress): greyed with the reason.
 - **Separation and Rough contacts, a bolt's preload** in Modal and Buckling: contacts that open have no single
   stiffness (the pre-check says so); a bolt counts with its stiffness, a note says that its tightening is left out.
-- **Heat**: steady only; no radiation from face to face, no resistance in a contact, no value that changes with the
-  temperature; both ends of a connector are not joined for heat.
+- **Heat**: over time only in a Thermal study (next section); no radiation from face to face, no resistance in a contact, no value that changes with the
+  temperature; a Rigid Body Connector passes no heat.
 - **Pressure on a round wall in Buckling**: CalculiX keeps the pressure's direction while the wall bends; the true factor can
   be a quarter lower. The pre-check says so.
 - **Many modes on a small mesh** (50 and more) take minutes: CalculiX's search, not Fission 180's work around it.
+
+## Heat over time
+
+(track/e2-simulation, 2026-12-23; spec `docs/fission180/dev/briefs/track-e2.md`. **(Fission 180)**: Fusion's Thermal study is
+steady.) Rules `simulation_time_core.py`, solve `simulation_time.py`, window `simulation_time_ui.py` and
+`simulation_time_settings.py`.
+
+- **Settings** of a Thermal study: Heat over Time, Start Temperature (20 °C), Duration (10 min), Number of Moments (20,
+  at most 100). The loads are whole from the start on and stay the same. No way out for the heat is needed then.
+- **Solve**: `*HEAT TRANSFER, DIRECT` with CalculiX's iterative solver, 4 and then 8 steps from one moment to the next;
+  the two together give the value shown (Richardson) and what the steps leave uncertain (a note above 5 %). The message
+  says how far it is. Density and specific heat come from the material (`material.SPECIFIC_HEAT` where a card has none or
+  another material's); one without is refused by the pre-check.
+- **Results**: every moment is a result set ("t5"), the last one shown first. A bar in the view: Play and the time slider;
+  one colour range for all moments. RESULT > INSPECT > Heat Curve: the clicked points over the time, with when each and
+  the whole part reach a temperature. Said in words: the range at the moment shown, the heat taken up since the
+  start, whether it has settled and if not about when. A mesh too coarse for a sudden start is said.
+- **AI**: `study_settings` heat_over_time, `study_results` and `study_probe` time and reaches, `show_study_results` time.
+
+Proof (`headless/sim_time_check.py`, `study_calls.py`), every node at every moment against the series solution
+that Heisler's charts are drawn from:
+
+| Case | Off, at most, in % of the whole difference |
+|---|---|
+| Wall 40 mm in air on both sides, Biot 1 | 0.06 |
+| Steel wall 20 mm whose faces are put at 100 °C at once | 0.33 |
+| Long round bar, Biot 2 | 0.48 |
+| Ball, Biot 1 | 0.30 |
+| Small block as one lump: temperatures; time to 60 °C; time until settled | 0.01; 0.12; 0.16 |
+| The same by radiation alone: time to its last temperature | 0.07 |
+| 5 W for 2 minutes with no way out: heat in it, 600 J | 0.00 |
+
+Known gaps: loads that change with time; the stress over time; melting; values that change with temperature. 20 moments of a
+mesh of 10,000 nodes take about a minute and 10 MB in the file.
+
+## Shaking at a frequency
+
+(track/e2-simulation, 2026-12-23. **(Fission 180)**: Fusion's modal study gives the frequencies only.) Rules
+`simulation_shake_core.py`, solve `simulation_shake.py`, window `simulation_shake_ui.py`.
+
+- **Settings** of a Modal Frequencies study: Shake at a Frequency, Frequency (50 Hz), What Shakes (the loads swing to and fro with
+  their sizes as the largest of the swing; or what holds the part shakes, by so many g along X, Y or Z), Damping (2 %, the same
+  for every vibration). The part must be held. With Compute Preloaded Modes the loads stand still on it (a tightened
+  wire) and only the holding can shake. Gravity and Angular Global Loads do not swing: said.
+- **Solve**: the modes up to twice the frequency (at most 100) with their stress, and the same push at rest; the
+  swinging is each mode's answer as a mass on a spring with a damper, plus what the modes left out give at rest.
+- **Results**: "Shaking at 50 Hz" is shown first, then "The same at rest" and the modes. Displacement is how far a place
+  swings to each side, Stress its highest von Mises stress in a swing. In words: how many times as far as at rest, the nearest
+  own vibration, a warning within 20 % of it, that swinging stress breaks parts early. RESULT > INSPECT > Shake Curve: picked
+  points over the frequency, and how far at any other frequency without a new solve.
+- **AI**: `study_settings` shake, `study_results` and `study_probe` at_hz.
+
+Proof (`headless/sim_shake_check.py`, `study_calls.py`):
+
+| Case | Formula | Fission 180 | Off |
+|---|---|---|---|
+| Strip pulled by 100 N and 400 N, one end clamped, the other pinned: its hum (Hz) | 227.7, 421.1 | 228.0, 421.7 | +0.15, +0.14 % |
+| 2 kg on a strip, 5 % damping, pushed at 0.5, 0.9, 1, 1.1, 2 times its frequency (times as far as at rest) | 1.330, 4.757, 10, 4.218, 0.3326 | 1.330, 4.756, 10, 4.218, 0.3326 | 0.0 % |
+| Its holding shaken by 1 g at its frequency (mm) | 0.1972 | 0.1999 | +1.4 % |
+| Cantilever 300 mm pushed at its end at 45, 200, 330 Hz (mm) | 0.3566, 0.05825, 0.009825 | 0.3530, 0.05857, 0.009969 | -1.0, +0.6, +1.5 % |
+| A skew push at 310 Hz against CalculiX's own `*STEADY STATE DYNAMICS`: every place | 2.242 | 2.242 | 0.0 % |
+
+Known gaps: one damping for all vibrations; no start or end of a shaking (only the steady swing), no random shaking, no fatigue life.
 
 ## A study solved for every configuration
 
@@ -704,7 +833,7 @@ band in `Fission180Tests/gui/journey_sim_steps.py`):
 |---|---|---|---|
 | Largest movement (the arm's top) | 2.091 mm | 0.47 (arm) + 1.62 (base plate turning) = 2.09 mm | 1.0 .. 3.2 |
 | Highest von Mises (a bolt hole's edge) | 18.08 MPa | 16.1 MPa across the bolt line, raised by the hole | 12 .. 60 |
-| Safety factor (PLA yield 35.9 MPa) | 1.986 | 35.9 / 18.08 | exact |
+| Safety factor (PLA: 26.4 MPa, the lower of its strengths) | 1.460 | 26.4 / 18.08 | exact |
 | Surface Probe on the arm, z 14.2 | 7.38 MPa | 6 M / (b t^2) = 7.74 MPa | 0.80 .. 1.10 (a wide arm: plane strain) |
 | The arm 5 -> 7 mm from the timeline: the probe | 3.86 MPa, ratio 0.523 | (5/7)^2 = 0.510; 3.95 MPa | 0.45 .. 0.58 |
 | Reaction at the holes | 50, 0, 0 N | 50 N | exact |
@@ -731,6 +860,50 @@ reading of the solver's result file and the check of the curved elements; the wo
 document is split in turns of at most about 3 s, so a timer keeps ticking. (The 84 s: FreeCAD
 searched the mesh by geometry for the nodes of each picked face; Fission 180 reads them from Gmsh's
 groups. The 10 minutes: the scaffold read the whole displacement list once per node.)
+
+## 3D-printed bodies
+
+(track/e2-simulation, 2026-12-23. **(Fission 180)**: Fusion has no such row.) Rules and numbers
+`simulation_print_core.py`, solve `simulation_print.py`, window `simulation_print_ui.py`.
+
+- **Study Materials**, under the table, for the chosen body: 3D-printed (an estimate), Infill, Walls and their width, Top and
+  Bottom layers and their height, Up on the Printer (X, Y, Z; the AI also a slanted one). Lengths are in the design's
+  units; "0.45 mm" can be typed in an inch design. Brown outlines on the body show how the layers lie, an arrow what was up.
+- **Solve**: each element is a mix of solid print (what lies within the walls or top layers of the surface) and
+  infill, softer across the layers than along them; its weight and heat follow. All five study types.
+- **Safety factor**: the lower of two: the plastic itself (von Mises, or 1st principal with Ultimate), and the layers coming apart
+  (pull across and shear along them, against the strength across). Vibration and buckling compare with the weaker one.
+- **Said everywhere**: the legend, Results Details, the report, the AI's answers: ESTIMATE. Metals get a warning.
+- **AI**: `set_study_material` printed.
+
+The numbers, all for FDM prints:
+
+| What | Value | From |
+|---|---|---|
+| Stiffness of a full print along its layers | 0.7 x the material's | PLA 2.3 to 2.4 GPa (Prusament data sheet), 2.65 GPa (Materials 2025, 18, 3262) of the card's 3.64 |
+| Across them | 0.8 x that | up to 25 % between print directions (NSF PAR 10087301) |
+| Strength across the layers | PLA 0.33, PETG 0.38, ABS 0.35, nylon 0.47, others 0.33 x along | 17 of 51 and 18 of 47 MPa (Prusament); CNC Kitchen; PA6-CF |
+| Infill of density r: stiffness | 0.651 r^1.74 | PLA gyroid, Biomimetics 11, 774 |
+| Infill: strength | 0.3 r^1.5 | Gibson and Ashby, Cellular Solids |
+
+**How they were read**: the sandbox could not open the papers' own pages; the values come from what search results quoted from
+them. Someone with a browser should check them once against the originals.
+
+Proof (`headless/sim_print_check.py`):
+
+| Case | Expected | Fission 180 | Off |
+|---|---|---|---|
+| Full print pulled along, across, at 45 degrees to its layers (MPa) | 2548, 2038, 2067 | 2548, 2038, 2067 | 0.0 % |
+| **Published**: PLA at 25 % infill, its stiffness as a share of the full print's (Materials 2025, 18, 3262) | 0.471 measured | 0.505 | +7 % |
+| The same, its weight | 0.60 measured | 0.606 | +1 % |
+| Hollow bar that bends, 2.6 mm of skin (box formula, mm) | 0.555 | 0.587 | +6 % |
+| The same with 1 mm of top layers, the mesh Fission 180 makes | 0.912 | 1.027 | +13 % (said) |
+| Weight held, hum, heat through infill, heat taken up, heat stress | formulas | | 0 to 0.2 % |
+
+The published test's number of walls is not known here (2 were taken). Elements larger than the walls
+smear them inwards, so a thin-walled print bends too much, at most (37 bars without walls, against a sandwich beam)
+16 % with elements 1.6 times the skin, 34 % at 2.5, 46 % at 4, 68 % at 8 and 82 % at 12 times: automatic sizes follow the walls up to 40,000 elements,
+and a note says how far off it can be. The colours of the safety factor are grainy by about 10 % for the same reason.
 
 ## A lattice in a study
 

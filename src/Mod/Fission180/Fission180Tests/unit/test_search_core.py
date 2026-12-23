@@ -245,7 +245,31 @@ class WordsTests(unittest.TestCase):
 
     def test_every_command_exists(self):
         names = {n.replace("Fission180_", "") for n in self.names}
+        names |= {"RenderWorkspace", "SimulationWorkspace"}  # (in the workspace menu, not in a ribbon tab)
         self.assertEqual(sorted(set(self.words) - names), [])
+
+    def test_two_of_one_name_say_where_they_are(self):
+        rows = [
+            {"name": "Fission180_Box", "text": "Box", "ribbon": True, "place": "SOLID > CREATE"},
+            {"name": "Fission180_FormBox", "text": "Box", "ribbon": True, "place": "FORM > CREATE"},
+            {"name": "Fission180_Shell", "text": "Shell", "ribbon": True, "place": "SOLID > MODIFY"},
+            {"name": "Std_Box", "text": "Box"},
+        ]
+        found = search_core.places(search_core.once(rows))
+        self.assertEqual([(e["name"], e["where"]) for e in found],
+                         [("Fission180_Box", "SOLID > CREATE"), ("Fission180_FormBox", "FORM > CREATE"),
+                          ("Fission180_Shell", "")])  # fmt: skip
+
+    def test_what_a_beginner_calls_the_new_things(self):
+        from fission180 import search_words
+
+        for word, command in (
+            ("clay", "CreateForm"), ("sculpt", "CreateForm"), ("infill", "VolumetricLattice"),
+            ("vibration", "SimulationWorkspace"), ("stress", "SimulationWorkspace"),
+            ("realistic", "RenderWorkspace"), ("variants", "ConfigurationTable"),
+            ("all sizes", "ExportConfigurations"), ("python", "Code"),
+        ):  # fmt: skip
+            self.assertIn(word, search_words.for_command("Fission180_" + command), command)
 
     def test_a_word_for_what_it_does_finds_it(self):
         for typed, wanted in (

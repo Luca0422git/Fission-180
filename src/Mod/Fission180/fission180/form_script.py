@@ -7,6 +7,7 @@ edit does what the same clicks do; only what the mouse does in Edit Form has edi
      "scale": 1.2 | [x, y, z], "about": [x, y, z], "soft": mm}
     {"do": "pull_out", "pick": {"faces" | "edges": ...}, "by" | "out", "turn", "scale"}
     {"do": "reach", "through": [[place on the form, place it shall go through], ...]}
+    {"do": "brush", "kind": "inflate", "path": [place, ...], "size": mm, "strength": %}: a stroke of Sculpt
 
 Any other edit is a tool's name in small letters (box, bridge, mirror_duplicate...) with its rows by
 their names. Things are picked by where they are on the smooth surface, since every edit may number
@@ -17,13 +18,13 @@ import re
 
 import numpy as np
 
-from . import form_cage as fc, form_create as create, form_edit
+from . import form_analysis, form_cage as fc, form_create as create, form_edit
 from . import form_pick, form_subdiv as fs, form_symmetry as symmetry
 from . import form_tools as ft
 
 FormError = fc.FormError
 KINDS = ("faces", "edges", "points")
-OWN = ("move", "pull_out", "reach")
+OWN = ("move", "pull_out", "reach", "brush")
 FAR = 0.35  # of the form's size: a place further off than this means nothing there
 RULES = ("box", "facing", "within", "all", "loop", "ring", "rim", "around", "near", "count")
 
@@ -250,6 +251,47 @@ def _rim(places, place, name):
             out.append(e)
             todo += near[e[0]] + near[e[1]]
     return sorted(out)
+
+
+# -------------------------------------------------------------------- lengths given as a text
+_PLAIN = ("turn", "scale", "facing", "within", "count", "normal", "direction", "do")  # (no lengths)
+
+
+def lengths_read(edits, read):
+    """The edits with every length given as a text ("2 in", "1 1/2 in", "38 mm") made mm by `read`, as in
+    the other tools of the connector: rows in mm, moves and places. What is no length stays."""
+    there = names()
+
+    def walk(value, name, path):
+        if isinstance(value, str):
+            if not re.match(r"\s*[-+]?\s*\.?\d", value):
+                return value  # (a word: XY, last, a sketch's name)
+            try:
+                return float(read(value))
+            except Exception as exc:
+                raise FormError("%s: %r is not a length (%s)." % (path, value, exc)) from exc
+        if isinstance(value, dict):
+            return {k: item if k in _PLAIN else walk(item, k, "%s.%s" % (path, k)) for k, item in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [walk(item, name, path) for item in value]
+        return value
+
+    out = []
+    for number, edit in enumerate(edits, 1):
+        if not isinstance(edit, dict):
+            out.append(edit)
+            continue
+        tool = ft.TOOLS.get(there.get(snake(edit.get("do", "")), ""))
+        rows = dict(rows_of(tool)) if tool is not None else {}
+        new = {}
+        for key, item in edit.items():
+            row = rows.get(snake(key))
+            if key in _PLAIN or row is not None and row.unit != "mm":
+                new[key] = item
+            else:
+                new[key] = walk(item, key, "Edit %d (%s): %s" % (number, snake(edit.get("do", "")), key))
+        out.append(new)
+    return out
 
 
 # -------------------------------------------------------------------- one edit
@@ -488,6 +530,31 @@ def _reach(cage, edit, name):
     return out, {"points": sorted(goals)}
 
 
+BRUSH = ("kind", "path", "size", "strength", "by", "invert", "times", "refine")
+
+
+def _brush(cage, edit, name):
+    """A stroke of the Sculpt dialog's brushes along places on the form (one place: a dab)."""
+    from . import form_brush
+
+    kinds = " | ".join(k.lower() for k in form_brush.KINDS)
+    path = edit.get("path")
+    path = [path] if _is_place(path) else path
+    if set(edit) - {"do", *BRUSH} or not isinstance(path, (list, tuple)) or not path or not all(map(_is_place, path)):
+        raise FormError(
+            "%s takes kind (%s), path ([[x, y, z], ...] on the form), size (mm across), strength (%%), by ([x, y, z], "
+            "grab), invert (inflate, pinch), times, refine (true: finer faces first)." % (name, kinds))  # fmt: skip
+    if "size" not in edit:
+        raise FormError("%s needs size: how wide it is, mm." % name)
+    by, times = edit.get("by"), edit.get("times", 1)
+    if by is not None and not _is_place(by):
+        raise FormError("%s.by is [x, y, z] in mm." % name)
+    if isinstance(times, bool) or not isinstance(times, int) or not 1 <= times <= 50:
+        raise FormError("%s.times is a whole number from 1 to 50." % name)
+    return form_brush.run(cage, edit.get("kind"), path, edit["size"], edit.get("strength"), by,
+                          bool(edit.get("invert")), times, bool(edit.get("refine")))  # fmt: skip
+
+
 def _with_partners(cage, goals):
     out = dict(goals)
     for one in symmetry.clusters(cage):
@@ -518,6 +585,11 @@ def one(cage, edit, last=None, find=None, context=None):
     if name == "reach":
         new, after = _reach(cage, edit, name)
         return new, after, ""
+    if name == "brush":
+        if not cage.faces:
+            raise FormError("brush: the form is empty. Make a shape first, like box.")
+        new, note = _brush(cage, edit, name)
+        return new, {}, note
     key = there.get(name) or next(
         (k for n, k in there.items() if n.replace("_", "") == name.replace("_", "")), None
     )
@@ -603,6 +675,13 @@ def facts(cage):
         out["volume"] = round((4.0 * made.volume() - rough) / 3.0, 1)
     else:
         out["open rims"] = _rims(Places(cage))
+    measured = form_analysis.look(cage)
+    if measured["thinnest"]:
+        far, place = measured["thinnest"]
+        out["thinnest wall"] = {"mm": round(far, 3), "at": _round(place)}
+    if measured["tightest"]:
+        radius, place, way = measured["tightest"]
+        out["tightest bend"] = {"radius": round(radius, 3), "at": _round(place), "way": way}
     if cage.creases:
         out["creases"] = len(cage.creases)
     if cage.tees:

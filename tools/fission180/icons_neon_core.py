@@ -346,6 +346,16 @@ def _():
     return out
 
 
+@neon_icon("code")
+def _():
+    # a small block between the angle brackets of a program
+    return (
+        nl("M13 13 L4 24 L13 35", NS, NW)
+        + nl("M35 13 L44 24 L35 35", NS, NW)
+        + nbox(0, 0, 0, 10, 10, 10, NP, 24, 32, top=None, fo=0.18)
+    )
+
+
 @neon_icon("mesh_face_groups")
 def _():
     return nmesh(24, 24, 18, NP, {0: NS, 1: NS, 3: NT, 4: NT})

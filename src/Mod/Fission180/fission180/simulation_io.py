@@ -200,6 +200,16 @@ def _corners(mesh, element):
     return [mesh.nodes[n] for n in nodes[:4]]
 
 
+def volume_sizes(mesh):
+    """{element: its volume (mm3)}, from its corners."""
+    import numpy as np
+
+    ids = list(mesh.volumes)
+    corners = np.array([[mesh.nodes[n] for n in mesh.volumes[e][:4]] for e in ids], dtype=float)
+    a, b, c = (corners[:, k] - corners[:, 0] for k in (1, 2, 3))
+    return dict(zip(ids, (np.abs((np.cross(a, b) * c).sum(axis=1)) / 6.0).tolist()))
+
+
 def mesh_stats(mesh, limit):
     """simulation._mesh_stats of a PlainMesh: {"nodes", "elements", "smallest", "largest",
     "worst_aspect", "over_limit", "sampled"} (element edges and aspect ratios from the
@@ -394,7 +404,8 @@ def write_input(path, mesh, materials, pressures, gravity, extra, cancelled=None
     gravity too), "material" (a function of a row of `materials`: its cards in place of the
     elastic ones), "expansion" (a function of a row: cards after them), "write_steps" (a function
     that writes the steps in place of the static one) and "step" (text inside the step with the
-    loads: the temperatures)."""
+    loads: the temperatures). "printed" (simulation_print.Prints): rows that are mixes of a 3D print
+    get its cards and axes."""
     extra = extra or {}
     with open(path, "w", encoding="utf-8") as f:
         f.write("** written by Fission 180 for CalculiX\n")
@@ -416,6 +427,9 @@ def write_input(path, mesh, materials, pressures, gravity, extra, cancelled=None
                 f.write("Evolumes\n")
             else:
                 _write_ids(f, sorted(elements))
+        printed = getattr(extra.get("printed"), "cards", None) or {}
+        for text in getattr(extra.get("printed"), "axes", ()):
+            f.write(text)
         f.write("*PHYSICAL CONSTANTS, ABSOLUTE ZERO=0, STEFAN BOLTZMANN=5.670374419e-11\n")
         for k, row in enumerate(materials, 1):
             name, youngs, poisson, density, _elements = row
@@ -427,15 +441,26 @@ def write_input(path, mesh, materials, pressures, gravity, extra, cancelled=None
             if extra.get("material"):
                 f.write(extra["material"](row))
                 continue
-            f.write(getattr(row, "elastic", "") or "*ELASTIC\n%r,%r\n" % (youngs, poisson))
+            if name in printed:
+                f.write(printed[name]["elastic"])
+            elif getattr(row, "elastic", ""):
+                f.write(row.elastic)
+            else:
+                f.write("*ELASTIC\n%.13g,%.13g\n" % (youngs, poisson))
             if gravity is not None or extra.get("density"):
                 # kg/m3 -> t/mm3
                 f.write("*DENSITY\n%.13e\n" % (float(density) * 1e-12))
             if extra.get("expansion"):
                 f.write(extra["expansion"](row))
         for k, row in enumerate(materials, 1):
-            f.write("*SOLID SECTION, ELSET=SimMaterial%dSolid, MATERIAL=SimMaterial%d" % (k, k))
-            f.write(", ORIENTATION=SimTurned%d\n" % k if getattr(row, "turned", None) else "\n")
+            axes = ""
+            if row[0] in printed and not extra.get("material"):
+                axes = ", ORIENTATION=%s" % printed[row[0]]["orientation"]
+            elif getattr(row, "turned", None):
+                axes = ", ORIENTATION=SimTurned%d" % k
+            f.write(
+                "*SOLID SECTION, ELSET=SimMaterial%dSolid, MATERIAL=SimMaterial%d%s\n" % (k, k, axes)
+            )
         if extra.get("model"):
             f.write(extra["model"])
         preload = extra.get("preload") or []
@@ -499,10 +524,12 @@ def _step_loads(f, pressures, gravity):
             continue
         f.write("** %s\n*DLOAD\n" % label)
         for volume, number in faces:
-            f.write("%d,P%d,%r\n" % (volume, number, value))
+            # (never %r: CalculiX reads the first 20 characters of a number, so of
+            # "7.682101638860643e-06" it took 7.682101638860643e-0, a million times as much)
+            f.write("%d,P%d,%.13g\n" % (volume, number, value))
     if gravity is not None:
         g, (dx, dy, dz) = gravity
-        f.write("*DLOAD\nEall,GRAV,%r,%r,%r,%r\n" % (float(g), dx, dy, dz))
+        f.write("*DLOAD\nEall,GRAV,%.13g,%.13g,%.13g,%.13g\n" % (float(g), dx, dy, dz))
 
 
 # -- contacts other than Bonded -----------------------------------------------------------------
@@ -969,8 +996,18 @@ def slopes(mesh, node_ids, values, cancelled=None):
 def heat_step(f, heat):
     """The step of a steady heat solve. heat (mm, mW, kelvin): "fixed" {node: temperature},
     "films" and "radiation" [(label, [(volume, face)], film or emissivity, ambient)], "sources"
-    {node: mW}, "sets" {set name: (label, [nodes])} of the applied temperatures."""
-    f.write("*STEP, INC=500\n*HEAT TRANSFER, STEADY STATE\n1.0,1.0\n")
+    {node: mW}, "sets" {set name: (label, [nodes])} of the applied temperatures. "time" (over
+    time from the initial temperatures, simulation_time.py): {"duration" s, "steps" in all,
+    "every": results every so many steps}; the loads are whole from the first step on, and the
+    steps are too many for a direct solver at each (the iterative one is 4 times faster)."""
+    time, every = heat.get("time"), ""
+    if time:
+        every = ", FREQUENCY=%d" % time["every"]
+        f.write("*STEP, INC=%d, AMPLITUDE=STEP\n" % (time["steps"] + 1))
+        f.write("*HEAT TRANSFER, DIRECT, SOLVER=ITERATIVE CHOLESKY\n")
+        f.write("%.13g,%.13g\n" % (time["duration"] / time["steps"], time["duration"]))
+    else:
+        f.write("*STEP, INC=500\n*HEAT TRANSFER, STEADY STATE\n1.0,1.0\n")
     if heat["fixed"]:
         f.write("*BOUNDARY\n")
         for node, value in sorted(heat["fixed"].items()):
@@ -984,9 +1021,9 @@ def heat_step(f, heat):
         f.write("*CFLUX\n")
         for node, value in sorted(heat["sources"].items()):
             f.write("%d,11,%.13g\n" % (node, value))
-    f.write("*NODE FILE\nNT\n*EL FILE\nHFL\n")
+    f.write("*NODE FILE%s\nNT\n*EL FILE%s\nHFL\n" % (every, every))
     for name in heat["sets"]:
-        f.write("*NODE PRINT, NSET=%s, TOTALS=ONLY\nRFL\n" % name)
+        f.write("*NODE PRINT, NSET=%s, TOTALS=ONLY%s\nRFL\n" % (name, every))
     f.write("*END STEP\n")
 
 

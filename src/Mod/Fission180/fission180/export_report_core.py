@@ -85,6 +85,8 @@ PRINT_KEYS = (
     "hidden",
     "hidden_components",
     "surfaces",
+    "undone",
+    "copies_without",
     "open_meshes",
     "looks",
     "merged",
@@ -98,6 +100,8 @@ ORDER = (
     "hidden_components",
     "surfaces",
     "meshes",
+    "undone",
+    "copies_without",
     "open_meshes",
     "timeline",
     "sketches",
@@ -242,6 +246,29 @@ def _left_out(facts, fmt, out):
         )
 
 
+def _mesh_gaps(facts, out):
+    """What the design seems to have and the mesh bodies in the file do not."""
+    undone = list(facts.get("undone") or [])
+    if undone:
+        out.append(
+            _item(
+                "undone",
+                len(undone),
+                "%s that could not be done, so the body is written without %s: %s"
+                % (plural(len(undone), "step"), _them(len(undone)), "; ".join(undone)),
+            )
+        )
+    n = _n(facts, "copies_without")
+    if n:
+        out.append(
+            _item(
+                "copies_without",
+                n,
+                "%s of the originals that linked copies of components lack (Paste New copies them)" % plural(n, "mesh body", "mesh bodies"),
+            )
+        )
+
+
 def _history(facts, out, design_wide=True):
     """What no 3D exchange file holds: how the design was made."""
     n = _n(facts, "timeline")
@@ -315,6 +342,8 @@ def items(fmt, facts, purpose="file"):
     out = []
     if fmt in SOLID_FORMATS:
         _left_out(facts, fmt, out)
+        if fmt in MESH_FORMATS:
+            _mesh_gaps(facts, out)
         _history(facts, out, design_wide=facts.get("scope", "design") != "bodies")
         comps = _n(facts, "components")
         if comps and (fmt != "step" or facts.get("flat")):

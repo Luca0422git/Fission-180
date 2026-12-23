@@ -280,10 +280,52 @@ def other_bodies(what, edit, high=10.0, remembered=True):
         App.closeDocument(doc.Name)
 
 
+def thread_end():
+    """A rod with a modeled thread and a chamfer on its free end, then made shorter: the crest at the end starts at
+    another angle by then, and it is still the edge the chamfer is on (a bolt, 2026-12-23: the chamfer was lost)."""
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost()
+
+    def call(tool, **args):
+        answer = headless.call(tool, args, host)
+        _print(not answer["is_error"], "thread end: %s" % tool, answer["text"][:400])
+        return answer["text"]
+
+    call("new_design", name="ThreadEnd")
+    doc = App.ActiveDocument
+    try:
+        call("set_parameter", name="Shank", value=45)
+        call("set_parameter", name="Cut", expression="Shank / 2")
+        call("create_sketch", plane="XZ", geometry=[{"polyline": [
+            [0, 0], [4.25, 0], [4.25, 5], [2.5, 5], [2.5, "Shank + 5"], [0, "Shank + 5"]]}])
+        call("revolve", profile=doc.Objects[-1].Name if "Sketcher" in doc.Objects[-1].TypeId else "Sketch1",
+             axis="sketch_v", name="Bolt")
+        call("thread", faces={"type": "cylinder", "radius": 2.5, "count": 1}, modeled=True, full_length=False,
+             length="Cut", from_end=True)
+        top = {"type": "circle", "at": {"axis": "z", "value": "max"}, "count": 1}
+        call("fillet_sets", kind="chamfer", sets=[{"edges": top, "distance": 0.6}])
+        step = [o for b in doc.Objects if b.TypeId == "PartDesign::Body" for o in b.Group][-1]
+        for shank in (25, 38, 45):
+            text = call("set_parameter", name="Shank", value=shank)
+            at = [step.BaseFeature.Shape.getElement(sub).BoundBox for sub in step.Picks[1] if not sub.startswith("?")]
+            _print(step.isValid() and "now fail" not in text and len(at) == 1
+                   and abs(at[0].ZMin - shank - 5) < 1e-6 and abs(at[0].ZMax - shank - 5) < 1e-6,
+                   "thread end: the chamfer stays on the free end (%s mm)" % shank, (step.State, at, text[:300]))
+            cut = step.BaseFeature.Shape.Volume - step.Shape.Volume
+            _print(cut > 0.5, "thread end: and takes something off (%s mm)" % shank, cut)
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def main():
     from fission180 import picks, timeline_ops
 
     picks.install()
+    try:
+        thread_end()
+    except Exception as exc:
+        _print(False, "thread end: ran", repr(exc))
 
     def off(name):
         return lambda doc: timeline_ops.suppress(doc, [name])

@@ -647,6 +647,11 @@ def _finish_all():
     RUN["queue"] = []
     RUN["waiting"] = False
     _update_status(final=True)
+    if status_dialog() is not None:
+        results = list(RUN["results"].values())
+        if RUN["kind"] == "solve" and len(results) == 1 and results[0][0] == "done" and status_dialog().isVisible():
+            _short(status_dialog(), True)
+        _enter_closes(status_dialog(), status_dialog().isVisible())
     _ui().refresh()
     done = RUN["last_done"]
     RUN["last_done"] = None
@@ -723,16 +728,110 @@ class StatusDialog(FocusBack, QtWidgets.QDialog):
         layout_items.add_layout(layout, buttons)
         self.resize(460, 380)
 
+    def hideEvent(self, event):
+        _enter_closes(self, False)
+        super().hideEvent(event)
+
 
 def show_status():
     dialog = RUN["status"]
     if dialog is None or not _alive(dialog):
         dialog = StatusDialog()
         RUN["status"] = dialog
+    new = not dialog.isVisible()
     dialog.show()
+    if new:
+        _short(dialog, False)
+        _beside_the_model(dialog)
+    _enter_closes(dialog, not solving())
     dialog.raise_()
     _update_status()
     return dialog
+
+
+def _beside_the_model(dialog):
+    """In the lower right corner of the window: in its middle it lay over the results."""
+    try:
+        main = Gui.getMainWindow()
+        corner = main.mapToGlobal(QtCore.QPoint(main.width(), main.height()))
+        frame = dialog.frameGeometry()
+        dialog.move(corner.x() - max(frame.width(), 460) - 16, corner.y() - max(frame.height(), 380) - 56)
+    except Exception as exc:
+        log("job status: its place: %s" % exc)
+
+
+def _short(dialog, on):
+    """Done and all well: only the sentence and Close stay, in the corner, so that the results show (the
+    whole window again at the next run, or from SOLVE > Job Status)."""
+    try:
+        if getattr(dialog, "short", False) is on:
+            return
+        dialog.short = on
+        for widget in (dialog.stages, dialog.bar, dialog.elapsed, dialog.studies):
+            widget.setVisible(not on)
+        dialog.layout().activate()
+        dialog.resize(460, dialog.minimumSizeHint().height() if on else 380)
+        main = Gui.getMainWindow()
+        bottom = main.mapToGlobal(QtCore.QPoint(0, main.height())).y()
+        frame = dialog.frameGeometry()
+        dialog.move(frame.x(), bottom - max(frame.height(), dialog.height()) - 56)
+    except Exception as exc:
+        log("job status: its size: %s" % exc)
+
+
+class _EnterCloses(QtCore.QObject):
+    """The solve ended: Enter closes the window, also while the design has the keyboard. The keyboard itself
+    stays with the design (when the window took it, the next Ctrl+Z undid nothing). Enter in a field, a list,
+    a menu or another dialog is theirs. In place only from the end of a solve until the window is closed."""
+
+    KEYS = (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter)
+
+    def __init__(self, dialog):
+        super().__init__(dialog)
+        self.dialog = dialog
+
+    def eventFilter(self, watched, event):
+        try:
+            kind = event.type()
+            if kind not in (QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress) or event.key() not in self.KEYS:
+                return False
+            if event.modifiers() & ~QtCore.Qt.KeypadModifier or not self._ours():
+                return False
+            event.accept()
+            if kind == QtCore.QEvent.KeyPress:
+                self.dialog.hide()
+            return True
+        except Exception as exc:
+            log("job status: Enter: %s" % exc)
+            return False
+
+    def _ours(self):
+        from . import taskui
+
+        app = QtWidgets.QApplication
+        if not _alive(self.dialog) or not self.dialog.isVisible() or taskui.current() is not None:
+            return False
+        if app.activeModalWidget() is not None or app.activePopupWidget() is not None:
+            return False
+        if app.activeWindow() is self.dialog:
+            return True
+        fields = (QtWidgets.QLineEdit, QtWidgets.QAbstractSpinBox, QtWidgets.QAbstractItemView)
+        fields += (QtWidgets.QAbstractButton, QtWidgets.QComboBox, QtWidgets.QTextEdit, QtWidgets.QPlainTextEdit)
+        return app.activeWindow() is Gui.getMainWindow() and not isinstance(app.focusWidget(), fields)
+
+
+def _enter_closes(dialog, on):
+    """Listen for Enter (on), or stop (the window was closed, or a solve runs again)."""
+    try:
+        old = getattr(dialog, "enter_closes", None)
+        if old is not None:
+            QtWidgets.QApplication.instance().removeEventFilter(old)
+            old.deleteLater()
+        dialog.enter_closes = _EnterCloses(dialog) if on else None
+        if on:
+            QtWidgets.QApplication.instance().installEventFilter(dialog.enter_closes)
+    except Exception as exc:
+        log("job status: Enter: %s" % exc)
 
 
 def status_dialog():
@@ -761,6 +860,7 @@ def _update_status(final=False):
         if RUN["kind"] == "mesh":
             stages = ["model", "mesh"]
         if job is not None and study is not None:
+            _short(dialog, False)
             what = "Meshing" if RUN["kind"] == "mesh" else "Solving"
             dialog.title.setText("%s %s on this computer" % (what, study.Label))
             rows = score.stage_rows(job.stage, job.state, stages)

@@ -115,6 +115,29 @@ _ENDS = {}  # (a cut's own shape, the part before it) -> through()'s number for 
 BESIDE = -1
 
 
+def own_value_words(doc, names):
+    """A program's value (SOLID > CREATE > Code) and a parameter of the same name are two things: a
+    parameter `width` was set, answered "Done", and the part of the program with a `width` stayed as
+    it was (2026-12-23)."""
+    from .. import code_step
+
+    said = []
+    for step in doc.Objects:
+        if not code_step.is_code(step):
+            continue
+        for record in code_step.params_of(step):
+            name = record["name"]
+            if name not in names or name in code_step.formulas_of(step):
+                continue
+            unit = {"length": "mm", "angle": "deg"}.get(record["kind"], "")
+            value = code_step.value_of(step, record)
+            now = with_unit(value, unit) if isinstance(value, (int, float)) and not isinstance(value, bool) else value
+            said.append(
+                "%s has a value of its own called %s (%s), which does not follow this parameter: code_part "
+                "with step %r and values {%r: %r} ties them together." % (step.Label, name, now, step.Name, name, name))
+    return "".join(" Look: " + one for one in said[:3])
+
+
 def through(doc):
     """{name of a cut or hole: how many points of its ends lie inside the material there is
     before it (0: it goes all the way through; BESIDE: it cuts nothing)}. A cut the last change

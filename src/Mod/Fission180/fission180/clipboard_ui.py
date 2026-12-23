@@ -194,6 +194,8 @@ def paste(into=None, new=False):
         return _paste_cut(doc, found, into)
     if other is not None:
         return _paste_between(doc, found, into, new)
+    from . import mesh_copies
+
     parts = [o for o in found if components.is_component(o)]
     others = [o for o in found if not components.is_component(o)]
     made = []
@@ -211,6 +213,8 @@ def paste(into=None, new=False):
                 else:
                     made.append(instances.make_instance(part, where, placement=here))
             doc.recompute()
+            if mesh_copies.sync(doc):
+                doc.recompute()
         except Exception as exc:
             transactions.close(doc, abort=True)
             doc.recompute()
@@ -220,6 +224,8 @@ def paste(into=None, new=False):
         transactions.close(doc)
         log("pasted %s" % ", ".join(p.Label for p in made))
         _refresh_browser()
+        for said in [] if new else filter(None, map(instances.without_words, made)):
+            commands.tell(said)
         step = "Paste New" if new else "Paste"
         QtCore.QTimer.singleShot(0, lambda: _move_after(doc.Name, [p.Name for p in made], step))
     elif others:
@@ -387,8 +393,11 @@ def _copy_mesh(doc_name, name):
     try:
         if doc_name not in App.listDocuments():
             return
-        body = App.getDocument(doc_name).getObject(name)
-        from . import mesh_move_ui, mesh_ui
+        from . import mesh_copies, mesh_move_ui, mesh_ui
+
+        body, said = mesh_copies.to_original(App.getDocument(doc_name).getObject(name))
+        if said:
+            commands.tell(said)
 
         if body is None or not mesh_ui.body_end(body):
             commands.tell("That mesh body has changed since it was copied: copy it again.")

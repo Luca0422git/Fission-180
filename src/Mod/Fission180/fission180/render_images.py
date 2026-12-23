@@ -131,13 +131,15 @@ def side_by_side(pictures, most, gap=6):
 
 
 # -- OpenEXR ----------------------------------------------------------------------------------------
-def write_exr(path, rgb):
-    """Write linear light (h x w x 3, floats) as an OpenEXR file: 16 bit numbers, packed."""
+def write_exr(path, rgb, whole=False):
+    """Write linear light (h x w x 3, floats) as an OpenEXR file: 16 bit numbers, packed (whole:
+    32 bit ones, for heights, whose small differences count). h x w: one grey channel."""
     rgb = np.clip(np.asarray(rgb, dtype=np.float32), 0.0, 65000.0)
     h, w = rgb.shape[:2]
-    planes = rgb[:, :, ::-1].astype("<f2")  # B, G, R: channels are stored in this order
+    names = (b"B", b"G", b"R") if rgb.ndim == 3 else (b"Y",)
+    planes = rgb.reshape(h, w, len(names))[:, :, ::-1].astype("<f4" if whole else "<f2")  # B, G, R: channels are stored in this order
     box = struct.pack("<4i", 0, 0, w - 1, h - 1)
-    channels = b"".join(n + b"\0" + struct.pack("<iB3xii", HALF, 0, 1, 1) for n in (b"B", b"G", b"R"))
+    channels = b"".join(n + b"\0" + struct.pack("<iB3xii", FLOAT if whole else HALF, 0, 1, 1) for n in names)
     header = (
         EXR_MAGIC
         + struct.pack("<i", 2)
@@ -191,20 +193,56 @@ def _unmixed(packed):
     return out.tobytes()
 
 
-def read_exr(path):
+class Shrunk:
+    """A picture taken in strip by strip and kept no bigger than `most` pixels wide and high: each
+    pixel kept is the mean of those it covers, so no light is lost. (20000 x 10000 pixels at once
+    were more memory than most computers have, and Fission 180 ended.)"""
+
+    STRIP = 64  # rows kept at a time
+
+    def __init__(self, height, width, most):
+        self.rows_each = max(1, -(-height // most))  # rows that become one
+        self.width = min(width, most)
+        self.kept, self.waiting, self.count = [], [], 0
+
+    def add(self, rows):
+        """Rows from the top down: n x width x 3."""
+        self.waiting.append(np.asarray(rows, dtype=np.float32))
+        self.count += len(rows)
+        if self.count >= self.STRIP * self.rows_each:
+            strip = np.concatenate(self.waiting)
+            whole = self.STRIP * self.rows_each * (len(strip) // (self.STRIP * self.rows_each))
+            for first in range(0, whole, self.STRIP * self.rows_each):
+                self._keep(strip[first : first + self.STRIP * self.rows_each])
+            self.waiting, self.count = [strip[whole:]], len(strip) - whole
+
+    def _keep(self, strip):
+        from .render_light import resized
+
+        self.kept.append(resized(strip, -(-len(strip) // self.rows_each), self.width))
+
+    def picture(self):
+        if self.count:
+            self._keep(np.concatenate(self.waiting))
+        self.waiting, self.count = [], 0
+        return np.concatenate(self.kept)
+
+
+def read_exr(path, most=None):
     """The renderer's picture: h x w x 4 floats (red, green, blue, alpha; alpha 1 when the file
-    has none). Reads what the renderer writes: whole lines, not packed or packed with zip."""
+    has none). Reads what the renderer writes: whole lines, not packed or packed with zip.
+    most: a person's picture, as big as it likes: red, green, blue, at most so many pixels wide."""
     with open(path, "rb") as handle:
         data = handle.read()
     try:
-        return _read_exr(data)
+        return _read_exr(data, most)
     except (struct.error, IndexError, KeyError, ValueError, zlib.error) as exc:
         if isinstance(exc, PictureError):
             raise
         raise PictureError("The renderer's picture cannot be read (%s)." % exc)
 
 
-def _read_exr(data):
+def _read_exr(data, most=None):
     if data[:4] != EXR_MAGIC:
         raise PictureError("The renderer's picture is not an OpenEXR file.")
     if struct.unpack_from("<i", data, 4)[0] & 0x1A00:
@@ -232,7 +270,8 @@ def _read_exr(data):
         channels.append((listed[pos:end].decode("ascii"), {HALF: "<f2", FLOAT: "<f4"}[kind]))
         pos = end + 17
     sizes = [np.dtype(kind).itemsize * w for _name, kind in channels]
-    out = np.ones((h, w, 4), dtype=np.float32)
+    shrunk = Shrunk(h, w, most) if most else None
+    out = np.ones((h if shrunk is None else lines, w, 4), dtype=np.float32)
     count = (h + lines - 1) // lines
     for offset in struct.unpack_from("<%dQ" % count, data, at):
         top, size = struct.unpack_from("<ii", data, offset)
@@ -243,15 +282,17 @@ def _read_exr(data):
             block = _unmixed(zlib.decompress(block))
         if len(block) != whole:
             raise PictureError("The renderer's picture is cut off.")
-        pos = 0
+        pos, at_row = 0, top - y0 if shrunk is None else 0
         for row in range(rows):
             for (name, kind), size in zip(channels, sizes):
                 if name in "RGBA":
-                    out[top - y0 + row, :, "RGBA".index(name)] = np.frombuffer(
+                    out[at_row + row, :, "RGBA".index(name)] = np.frombuffer(
                         block, dtype=kind, count=w, offset=pos
                     )
                 pos += size
-    return out
+        if shrunk is not None:
+            shrunk.add(np.nan_to_num(out[:rows, :, :3], nan=0.0, posinf=65000.0, neginf=0.0).copy())
+    return out if shrunk is None else shrunk.picture()
 
 
 # -- environments --------------------------------------------------------------------------------
@@ -282,6 +323,65 @@ def seen(light, d):
     upper = light[r0, c0] * (1.0 - right) + light[r0, c1] * right
     lower = light[r1, c0] * (1.0 - right) + light[r1, c1] * right
     return (upper * (1.0 - down) + lower * down).astype(np.float32)
+
+
+def out_of_focus(light, radius):
+    """A picture (h x w x 3) blurred as a lens blurs what is far away: each point becomes an even disc
+    of this radius (pixels). The outermost `ceil(radius)` rows and columns are used up: the
+    result is that much smaller on every side."""
+    edge = int(math.ceil(radius))
+    if edge < 1:
+        return light
+    y, x = np.mgrid[-edge : edge + 1, -edge : edge + 1]
+    disc = np.clip(radius + 0.5 - np.hypot(x, y), 0.0, 1.0)
+    disc /= disc.sum()
+    height, width = light.shape[:2]
+    shape = [_easy(height + 2 * edge), _easy(width + 2 * edge)]
+    wave = np.fft.rfft2(disc, s=shape)
+    out = np.empty((height - 2 * edge, width - 2 * edge, 3), dtype=np.float32)
+    for channel in range(3):
+        whole = np.fft.irfft2(np.fft.rfft2(light[..., channel], s=shape) * wave, s=shape)
+        out[..., channel] = whole[2 * edge : height, 2 * edge : width]
+    return np.maximum(out, 0.0)
+
+
+def _easy(count):
+    """The next number a Fourier transform is quick with (only factors 2, 3 and 5)."""
+    while True:
+        left = count
+        for factor in (2, 3, 5):
+            while left % factor == 0:
+                left //= factor
+        if left == 1:
+            return count
+        count += 1
+
+
+def behind(sky, camera, size, radius):
+    """The environment behind the design in a picture of this size (width, height), out of focus by
+    `radius` pixels. A very wide blur is worked out on a smaller picture: nobody sees its pixels."""
+    width, height = size
+    less = 1 if radius < 24.0 else int(radius // 12.0)
+    if less > 1:
+        small = (max(2, -(-width // less)), max(2, -(-height // less)))
+        rough = behind(sky, camera, small, radius * min(small) / float(min(size)))
+        x = (np.arange(width) + 0.5) * small[0] / width - 0.5
+        y = (np.arange(height) + 0.5) * small[1] / height - 0.5
+        return _between(rough, x, y)
+    edge = int(math.ceil(radius))
+    looks = camera.looks(width, height, -edge, height + edge, beside=edge)
+    return out_of_focus(seen(sky, looks), radius)
+
+
+def _between(picture, x, y):
+    """A picture looked up between its pixels, for whole rows and columns."""
+    height, width = picture.shape[:2]
+    c0, r0 = np.clip(np.floor(x), 0, width - 1).astype(int), np.clip(np.floor(y), 0, height - 1).astype(int)
+    c1, r1 = np.minimum(c0 + 1, width - 1), np.minimum(r0 + 1, height - 1)
+    right, down = np.clip(x - c0, 0, 1)[None, :, None], np.clip(y - r0, 0, 1)[:, None, None]
+    upper = picture[r0][:, c0] * (1 - right) + picture[r0][:, c1] * right
+    lower = picture[r1][:, c0] * (1 - right) + picture[r1][:, c1] * right
+    return (upper * (1 - down) + lower * down).astype(np.float32)
 
 
 def _step(low, high, value):
@@ -430,6 +530,11 @@ def environment(key, width=ENV_WIDTH, rotation=0.0):
     light = np.asarray(make(d), dtype=np.float32)
     if level is not None:
         light = light * float(level / max(1e-9, ground_light(light, d)))
+    return turned(light, rotation)
+
+
+def turned(light, rotation):
+    """An environment turned by `rotation` degrees, counter-clockwise seen from above."""
     turn = int(round(float(rotation) / 360.0 * light.shape[1])) % light.shape[1]
     return np.roll(light, -turn, axis=1) if turn else light
 

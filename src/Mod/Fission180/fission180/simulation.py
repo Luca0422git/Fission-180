@@ -54,16 +54,20 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, log, warn
+from . import bodies, body_gap, log, warn
 from . import simulation_balance
 from . import simulation_core as core
 from . import simulation_extras as extras
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
 from . import simulation_lattice as lattices
+from . import simulation_print as printing
+from . import simulation_print_core as print_core
+from . import simulation_shake_core as shake_core
 from . import simulation_simplify as simplify
 from . import simulation_studies as studies_side
 from . import simulation_studies_core as rules
+from . import simulation_time_core as time_core
 
 STUDY = "SimStudy"
 ITEM = "SimItem"
@@ -245,23 +249,49 @@ def active_case(study):
     return chosen if chosen in ids else ids[0]
 
 
-def shown_case(study):
-    """The id of the result set shown: a mode of a study whose results are modes (the one chosen
-    last, else the first that is a vibration), the active load case of every other."""
-    if not rules.has_modes(study_data(study)["type"]):
-        return active_case(study)
-    rows = bodies.load_meta(study, RESULT_PROP).get("modes") or []
+def shown_case(study, active=None):
+    """The id of the result set shown: a mode (the one chosen last, else how the part shakes when
+    that was asked for, else the first that is a vibration) or a moment (else the last) of a study
+    whose results are such, the active load case of every other. active: of this load case instead
+    of the active one."""
+    done = bodies.load_meta(study, RESULT_PROP)
+    active = active or active_case(study)
+    found = [i for i in _solved_sets(study, done) if rules.load_case_of(i) == active]
+    if not found:
+        return active
     chosen = study_data(study).get("shown_mode")
-    if any(rules.mode_id(r["number"]) == chosen for r in rows):
+    if chosen in found:
         return chosen
-    return rules.mode_id(rules.first_mode(rows))
+    if rules.is_moment(found[-1]):
+        return found[-1]
+    shaken = [i for i in found if rules.shown_kind("", i) == rules.SHAKE]
+    if shaken:
+        return shaken[-1]
+    rows = _of_case(done, active).get("modes") or []
+    first = rules.mode_id(rules.first_mode(rows), active)
+    return first if first in found else found[0]
+
+
+def _solved_sets(study, done):
+    """The ids of a solve's modes or moments, in order ([]: its results are plain load cases)."""
+    ids = [i for i in done.get("by_case") or () if rules.is_set(i)]
+    if not ids:
+        return []
+    known = {c["id"] for c in load_cases(study)}
+    return rules.set_order(i for i in ids if rules.load_case_of(i) in known)
+
+
+def _of_case(done, case):
+    """What a result summary says of a whole load case ("modes", "moments", "words"...): in its
+    "by_load" with several of them, else in the summary itself."""
+    return (done.get("by_load") or {}).get(case) or done
 
 
 def case_label(study, case):
-    """A load case's name, or a mode's with its frequency or load factor."""
-    if rules.is_mode(case):
+    """A load case's name, or a mode's with its frequency or load factor, or a moment's time."""
+    if rules.is_set(case):
         done = bodies.load_meta(study, RESULT_PROP).get("cases") or {}
-        return done.get(case, "Mode %d" % rules.mode_number(case))
+        return done.get(case, "Mode %d" % rules.mode_number(case) if rules.is_mode(case) else case)
     return next((c["label"] for c in load_cases(study) if c["id"] == case), str(case))
 
 
@@ -299,13 +329,22 @@ def case_of(item):
 
 def set_active_case(study, case):
     """Make load case `case` the active one (its setup, glyphs and results are shown); a mode's
-    id: the mode shown."""
-    if rules.is_mode(case):
+    or a moment's id: the one shown."""
+    if rules.is_set(case):
         if case not in solved_cases(study):
-            raise SimulationError("%s has no mode %d." % (study.Label, rules.mode_number(case)))
+            raise SimulationError(
+                "%s has no %s %d."
+                % (
+                    study.Label,
+                    "mode" if rules.is_mode(case) else "result",
+                    rules.set_parts(case)[2],
+                )
+            )
         data = study_data(study)
         if shown_case(study) != case:
             data["shown_mode"] = case
+            if active_case(study) != rules.load_case_of(case):
+                data["active_case"] = rules.load_case_of(case)
             _save(study, STUDY_PROP, data)
         return
     if case not in [c["id"] for c in load_cases(study)]:
@@ -319,8 +358,6 @@ def set_active_case(study, case):
 def add_load_case(study, label=None, copy_from=None):
     """A new load case (Fusion: New Load Case; with `copy_from`, a case's id, its copy with
     the same constraints and loads: Clone Load Case), made active. Returns its id."""
-    if study_data(study)["type"] != rules.STATIC:
-        raise SimulationError(rules.ONLY_STATIC_CASES)
     cases = load_cases(study)
     labels = [c["label"] for c in cases]
     new_id = str(max(int(c["id"]) if c["id"].isdigit() else 0 for c in cases) + 1)
@@ -359,6 +396,7 @@ def add_load_case(study, label=None, copy_from=None):
             obj.Label = "%s %d" % (title, _label_number(_all_item_labels(doc, obj), title))
             obj.Suppressed = bool(item.Suppressed)
             _save(obj, ITEM_PROP, d)
+            _copy_direction(item, obj)
             _clean(obj)
     _clean(study)
     return new_id
@@ -458,6 +496,14 @@ def settings(study):
     out = study_data(study)["settings"]
     out["gravity"] = case_gravity(study, active_case(study))
     return out
+
+
+def removes_rigid(study):
+    """Whether Remove rigid body modes holds the model in this study. A free part of a Modal
+    Frequencies study is not held by it, whatever the setting says (it may come from a study of
+    another type): three corners held would give other frequencies."""
+    data = study_data(study)
+    return bool(data["settings"]["remove_rigid"]) and not rules.no_rigid(data["type"])
 
 
 def set_settings(study, new):
@@ -799,6 +845,28 @@ def _bearing_direction(kind, given, opts, refs):
     return opts
 
 
+SURFACES = ("convection", "radiation")  # (loads that are on much of a part's outside)
+
+
+def _face_counts(refs):
+    """{body name: how many faces it has} of the bodies with picked faces: when a body gets more
+    of them later (a tenth fin), the pre-check asks whether they belong to the load too."""
+    found = {}
+    for obj, sub in _picks(refs):
+        body = obj if bodies.is_body(obj) else bodies.body_of(obj)
+        if sub and body is not None:
+            found[body.Name] = len(body.Shape.Faces)
+    return found
+
+
+def new_faces(item):
+    """[(body, how many faces more it has than when the item was put on faces of it)]."""
+    was = item_data(item).get("faces") or {}
+    now = _face_counts(item.References)
+    doc = item.Document
+    return [(doc.getObject(n), now[n] - was[n]) for n in now if now[n] > was.get(n, now[n])]
+
+
 def add_item(study, category, kind, refs, opts=None, label=None, case=None, roles=None):
     """A new constraint (category "constraint") or load ("load") of `kind` on `refs`, in
     load case `case` (the study's active one by default). roles: one word per pick, for the
@@ -826,6 +894,8 @@ def add_item(study, category, kind, refs, opts=None, label=None, case=None, role
     number = _label_number(_all_item_labels(doc, obj), info["title"])
     obj.Label = label or "%s %d" % (info["title"], number)
     data = {"category": category, "kind": kind, "options": opts, "sigs": _signatures(refs)}
+    if kind in SURFACES:
+        data["faces"] = _face_counts(refs)
     if info.get("roles"):
         data["roles"] = roles
     if category not in ("mesh", "simplify"):
@@ -856,6 +926,8 @@ def update_item(item, refs=None, opts=None, suppressed=None, roles=None):
             data["roles"] = extras.ordered_roles(refs, new_roles)
         item.References = _link_list(refs)
         data["sigs"] = _signatures(refs)
+        if kind in SURFACES:
+            data["faces"] = _face_counts(refs)
     data["options"] = new_opts
     _save(item, ITEM_PROP, data)
     if suppressed is not None:
@@ -1009,8 +1081,31 @@ def _signatures(refs):
                 sig = _signature(shapes[obj.Name].getElement(name))
             except Exception:
                 sig = None
+            if sig is not None:
+                note = _made_note(obj, name)
+                if note:
+                    sig["made"] = note
         out.append([obj.Name, name, sig])
     return out
+
+
+def _made_note(obj, name):
+    from . import refind
+
+    try:
+        return refind.made_note(obj, name)
+    except Exception:
+        return None
+
+
+def _is_other(obj, name, sig):
+    """True when a face that fits is known to be another one than the picked one."""
+    from . import refind
+
+    try:
+        return refind.made_otherwise(obj, name, sig.get("made"))
+    except Exception:
+        return False
 
 
 def _signature_of(sigs, index, obj, name, positional=True):
@@ -1057,9 +1152,10 @@ def _fits(element, sig, tol):
     return True
 
 
-def _refind(shape, sig, tol):
+def _refind(shape, sig, tol, other=lambda name: False):
     """Names of the elements of `shape` that are the picked one by its shape: the same face
-    where it was (all its pieces when an edit split it), else the face it moved to."""
+    where it was (all its pieces when an edit split it), else the face it moved to. `other(name)`:
+    that face is known to be another one."""
     kind = sig.get("kind")
     if kind == "Vertex":
         best = None
@@ -1127,8 +1223,11 @@ def _refind(shape, sig, tol):
         moved.sort()
         size = max(sig["box"][3] - sig["box"][0], sig["box"][4] - sig["box"][1])
         size = max(size, sig["box"][5] - sig["box"][2], 1.0)
-        if moved[0][0] <= 0.5 * size:
-            return [moved[0][1]]
+        for far, name in moved:
+            if far > 0.5 * size:
+                break
+            if not other(name):
+                return [name]
     return []
 
 
@@ -1169,13 +1268,15 @@ def resolve_picks(item):
                     element = None
             except Exception:
                 element = None
-        if element is not None and (sig is None or _fits(element, sig, tol)):
+        if element is not None and (
+            sig is None or (_fits(element, sig, tol) and not _is_other(obj, name, sig))
+        ):
             out.append((obj, [name], False))
             continue
         if sig is None:
             out.append((obj, [], False))
             continue
-        found = _refind(shape, sig, tol)
+        found = _refind(shape, sig, tol, lambda one, o=obj, s=sig: _is_other(o, one, s))
         out.append((obj, found, bool(found)))
     return out
 
@@ -1247,7 +1348,8 @@ def _number(mat, prop, unit):
 def card(mat, heat=False):
     """(name, {youngs_mpa, poisson, density (kg/m3), yield_mpa, ultimate_mpa}) of a FreeCAD
     material, with simulation_core.FALLBACK filling what the card lacks. heat: with
-    "conductivity" (W/(m K)) and "expansion" (um/(m K)), None where it has none."""
+    "conductivity" (W/(m K)) and "expansion" (um/(m K)), None where it has none; "over_time":
+    with "specific_heat" (J/(kg K)) too."""
     name = getattr(mat, "Name", "") or "Material"
     props = {
         "youngs_mpa": _number(mat, "YoungsModulus", "MPa"),
@@ -1265,6 +1367,8 @@ def card(mat, heat=False):
         from . import material
 
         props.update(material.thermal_values(mat))
+        if heat == "over_time":
+            props["specific_heat"] = material.specific_heat(mat)
     return name, props
 
 
@@ -1298,10 +1402,12 @@ def material_label(name):
     FreeCAD's cards ("PLA-Generic", "Steel-Generic"), any other name as it is."""
     from . import material
 
+    printed = print_core.mark_of(name)
+    plain = print_core.plain_name(name)
     try:
         for row in material.LIBRARY:
-            if row[2] == name:
-                return row[1]
+            if row[2] == plain:
+                return row[1] + printed
     except Exception:
         pass
     return name
@@ -1335,14 +1441,16 @@ def study_material(study, body):
 
     data = study_data(study)
     heat = rules.has_heat(data["type"])  # (its thermal values too)
+    if time_core.over_time(data["type"], data["settings"]):
+        heat = "over_time"
     key = data["materials"].get(body.Name)
     if key:
         row = material.entry(key)
         if row is not None:
             name, props = card(material.material_of(row), heat)
-            return name, props, "study"
+            return (*printing.effective(study, body, name, props, data), "study")
     name, props = model_material(body, heat)
-    return name, props, "model"
+    return (*printing.effective(study, body, name, props, data), "model")
 
 
 def set_study_material(study, body, key):
@@ -1440,11 +1548,11 @@ def _geometry_key(found, tol):
     return (tuple(rows), round(float(tol), 9))
 
 
-def _touch_kind(cut, sa, sb):
+def _touch_kind(cut, a, b):
     """How two touching bodies touch: None on a face, "edge" along a line only, "corner" at a
     point only. From the section of their shapes (its edges close around a shared area), and
     when that does not tell (two coincident round faces, a pin in its hole, give only lines),
-    from their faces: a pair of faces with an area in common."""
+    from their faces: a pair of faces with an area in common. a, b: body_gap.Measured."""
     import Part
 
     kind = "corner" if not cut.Edges else "edge"
@@ -1456,29 +1564,76 @@ def _touch_kind(cut, sa, sb):
         except Exception:
             return None  # (when in doubt: a face, as before)
     try:
-        others = None  # sb's faces and their boxes, read once (not once per face of sa: S12-12)
-        for fa in sa.Faces:
-            box = fa.BoundBox
-            box.enlarge(1e-6)
-            if others is None:
-                others = [(fb, fb.BoundBox) for fb in sb.Faces]
-            for fb, fb_box in others:
-                if not box.intersect(fb_box):
-                    continue
-                common = fa.common(fb)
-                if common.Area > 1e-6 * min(fa.Area, fb.Area):
-                    return None
+        for fa, fb in body_gap.face_pairs(a, b, 1e-6):
+            common = fa.common(fb)
+            if common.Area > 1e-6 * min(fa.Area, fb.Area):
+                return None
     except Exception:
         return None
     return kind
+
+
+_PAIRS = {}  # (two bodies' shapes and places, the tolerance) -> what _touch found: a part that moves
+# has only its own pairs measured again, and Cancel keeps what was done
+
+
+def _remember(pair, value):
+    if len(_PAIRS) >= 20000:
+        _PAIRS.clear()
+    _PAIRS[pair] = value
+
+
+def _touch(one, other, tol):
+    """(whether two bodies touch, "edge" / "corner" when only so, the volume mm3 they share or None).
+    one, other: body_gap.Measured."""
+    kind, meets = None, False
+    try:
+        cut = body_gap.section(one, other)
+        if cut is not None and (cut.Edges or cut.Vertexes):
+            meets = True
+            kind = _touch_kind(cut, one, other)
+    except Exception:
+        pass
+    try:
+        if not meets:
+            near = body_gap.gap(one, other, tol + 1e-9, apart=True)
+            if near is None:
+                return False, None, None
+            if near[0] > 1e-9:
+                return True, None, None
+        volume = body_gap.shared_volume(one, other)
+        if volume:
+            return True, kind, volume
+    except Exception:
+        return meets, kind, None
+    return True, kind, None
+
+
+_MEASURED = {}  # (a body's shape and place) -> its body_gap.Measured
+
+
+def _measured(study, found, key):
+    """body_gap.Measured of the study's bodies as it has them; key: their _geometry_key. One that did not
+    change is not read again."""
+    if key is None:
+        return [body_gap.Measured(simplify.shape_of(study, b)) for b in found]
+    more, out = simplify.key(study), []
+    if len(_MEASURED) > 500:
+        _MEASURED.clear()
+    for body, row in zip(found, key[0]):
+        at = (study.Document.Name, row, more)
+        if at not in _MEASURED:
+            _MEASURED[at] = body_gap.Measured(simplify.shape_of(study, body))
+        out.append(_MEASURED[at])
+    return out
 
 
 def _contact_data(study):
     """([(body, body, "bonded")] touching or closer than the contact tolerance, [(body, body,
     volume mm3)] overlapping, [(body, body, "edge" / "corner")] touching only along an edge or
     at a corner) of the study's bodies, remembered for the same geometry (at most 16 answers
-    kept). Two bodies whose boundaries cross (OpenCASCADE's section: a third of the time of a
-    distance) touch; the others are measured; only touching ones can overlap."""
+    kept). Two bodies whose boundaries cross (OpenCASCADE's section) touch; the others are measured;
+    only touching ones can overlap. Only near faces are looked at (body_gap.py)."""
     found = study_bodies(study)
     tol = float(settings(study)["contact_tolerance"])
     key = _geometry_key(found, tol)
@@ -1487,44 +1642,21 @@ def _contact_data(study):
     hit = _GEOMETRY_CACHE.get(full) if full is not None else None
     if hit is not None:
         return tuple([(by_name[a], by_name[b], v) for a, b, v in rows] for rows in hit)
-    shapes = [(b, simplify.shape_of(study, b)) for b in found]
-    volumes = {}
+    shapes = _measured(study, found, key)
     touching, overlapping, slight = [], [], []
-    for i, (a, sa) in enumerate(shapes):
-        box = sa.BoundBox
-        near = sa.BoundBox
-        near.enlarge(tol)
-        for b, sb in shapes[i + 1 :]:
-            if not near.intersect(sb.BoundBox):
-                continue
-            gap = None
-            kind = None
-            try:
-                cut = sa.section(sb)
-                if cut.Edges or cut.Vertexes:
-                    gap = 0.0
-                    kind = _touch_kind(cut, sa, sb)
-            except Exception:
-                gap = None
-            if gap is None:
-                try:
-                    gap = sa.distToShape(sb)[0]
-                except Exception:
-                    continue
-            if gap <= tol + 1e-9:
-                touching.append((a, b, "bonded"))
-                if kind is not None:
-                    slight.append((a, b, kind))
-            if gap <= 1e-9 and box.intersect(sb.BoundBox):
-                try:
-                    volume = sa.common(sb).Volume
-                    for body, shape in ((a, sa), (b, sb)):
-                        if body.Name not in volumes:
-                            volumes[body.Name] = shape.Volume
-                except Exception:
-                    continue
-                if volume > 1e-6 * max(1.0, min(volumes[a.Name], volumes[b.Name])):
-                    overlapping.append((a, b, volume))
+    for i, j in body_gap.looked_at(body_gap.near_boxes(shapes, tol)):
+        a, b = found[i], found[j]
+        pair = None if full is None else ("touch", key[0][i], key[0][j], key[1], full[3])
+        if pair is None or pair not in _PAIRS:
+            _remember(pair, _touch(shapes[i], shapes[j], tol))
+        touches, kind, volume = _PAIRS[pair]
+        if touches:
+            touching.append((a, b, "bonded"))
+        if kind is not None:
+            slight.append((a, b, kind))
+        if volume is not None:
+            overlapping.append((a, b, volume))
+    _PAIRS.pop(None, None)
     if full is not None:
         if len(_GEOMETRY_CACHE) >= 16:
             _GEOMETRY_CACHE.pop(next(iter(_GEOMETRY_CACHE)))
@@ -1569,20 +1701,23 @@ def near_pairs(study):
     hit = _GEOMETRY_CACHE.get(full) if full is not None else None
     if hit is not None:
         return [(by_name[a], by_name[b], gap) for a, b, gap in hit]
-    shapes = [(b, simplify.shape_of(study, b)) for b in found]
+    shapes = _measured(study, found, key)
+    touching = {(a.Name, b.Name) for a, b, _kind in _contact_data(study)[0]}
     out = []
-    for i, (a, sa) in enumerate(shapes):
-        near = sa.BoundBox
-        near.enlarge(search + 1e-6)
-        for b, sb in shapes[i + 1 :]:
-            if not near.intersect(sb.BoundBox):
-                continue
+    for i, j in body_gap.looked_at(body_gap.near_boxes(shapes, search)):
+        a, b = found[i], found[j]
+        if (a.Name, b.Name) in touching:
+            continue
+        pair = None if full is None else ("near", key[0][i], key[0][j], more)
+        if pair is None or pair not in _PAIRS:
             try:
-                gap = sa.distToShape(sb)[0]
+                _remember(pair, body_gap.gap(shapes[i], shapes[j], search + 1e-9))
             except Exception:
                 continue
-            if tol + 1e-9 < gap <= search + 1e-9:
-                out.append((a, b, gap))
+        near = _PAIRS[pair]
+        if near is not None and near[0] > tol + 1e-9:
+            out.append((a, b, near[0]))
+    _PAIRS.pop(None, None)
     if full is not None:
         if len(_GEOMETRY_CACHE) >= 16:
             _GEOMETRY_CACHE.pop(next(iter(_GEOMETRY_CACHE)))
@@ -1814,6 +1949,122 @@ def _expected_nodes(study, found):
     except Exception as exc:
         warn("simulation pre-check (mesh size): %s" % exc)
         return 0.0
+
+
+_WALLS = {}  # {(solid's hash, area, held faces and edges): [(wall, span, held around)]}
+
+
+def _walls(shape, held):
+    """[(wall thickness 2 V / A, span 4 A / P, whether it is held or joined to other walls round
+    most of its edge)] of the wide faces of a body (mm). held: the faces and edges constraints
+    hold."""
+    import Part
+
+    area = shape.Area
+    if area <= 0 or shape.Volume <= 0:
+        return []
+    key = (shape.hashCode(), round(area, 6), tuple(sorted(e.hashCode() for e in held)))
+    if key in _WALLS:
+        return _WALLS[key]
+    wall = 2.0 * shape.Volume / area
+    out, owners = [], {}
+    for face in shape.Faces:
+        for edge in face.Edges:
+            owners.setdefault(edge.hashCode(), []).append(face)
+    kept = {e.hashCode() for e in held}
+    kept |= {e.hashCode() for f in held if f.ShapeType == "Face" for e in f.Edges}
+    for face in shape.Faces:
+        if face.Area < 0.05 * area or face.Area < (core.STIFF_WIDE * wall) ** 2 / 4.0:
+            continue
+        rim = [e for e in face.OuterWire.Edges if not e.isSeam(face)]
+        around = sum(e.Length for e in rim)
+        if around <= 0:
+            continue
+        if not _flat(face):
+            # (a tube or a dome is held by its own roundness)
+            span = math.sqrt(face.Area)
+            if isinstance(face.Surface, Part.Cylinder):
+                span = min(span, math.pi * face.Surface.Radius)
+            out.append((wall, span, True))
+            continue
+        joined = 0.0
+        for edge in rim:
+            other = [f for f in owners.get(edge.hashCode(), ()) if not f.isSame(face)]
+            # (a neighbour that is only the wall's own thickness wide is its free side)
+            wide = any(2.0 * f.Area / max(f.Length, 1e-9) > 1.6 * wall for f in other)
+            if wide or edge.hashCode() in kept:
+                joined += edge.Length
+        out.append((wall, 4.0 * face.Area / around, joined >= 0.6 * around))
+    if len(_WALLS) > 200:
+        _WALLS.clear()
+    _WALLS[key] = out
+    return out
+
+
+def _coarse_walls(study, found, kind, case):
+    """The pre-check's sentences for bodies whose elements are too long for their walls."""
+    if kind == "thermal" or not found:
+        return []  # (heat goes through a wall right whatever its elements)
+    opts = settings(study)["mesh"]
+    shapes = {body.Name: simplify.shape_of(study, body) for body in found}
+    whole = App.BoundBox()
+    for shape in shapes.values():
+        whole.add(shape.BoundBox)
+    rows, local = [], {}
+    for item in items(study, "mesh"):
+        if not item.Suppressed:
+            size = float(core.options("mesh", "local", item_data(item)["options"])["size"])
+            for obj, sub in _picks(item.References):
+                body = obj if bodies.is_body(obj) else bodies.body_of(obj)
+                if body is not None and (not sub or "Face" in sub):
+                    local[body.Name] = min(size, local.get(body.Name, size))
+    for name, shape in shapes.items():
+        box = shape.BoundBox if opts["scale_per_part"] else whole
+        size = core.element_size(
+            (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax),
+            opts["size_pct"],
+            opts["size_mm"],
+        )
+        rows.append((name, min(size, local.get(name, size)), 2 * shape.Volume / shape.Area,
+                     shape.Volume))
+    follows = bool(opts.get("thin_walls", True))
+    finer = core.thin_wall_sizes(rows, opts["order"]) if follows else {}
+    out = []
+    from . import simulation_results
+
+    unit = simulation_results.design_length_unit(study.Document)
+    for (name, size, wall, _volume), body in zip(rows, found):
+        size = finer.get(name, size)
+        if size <= core.STIFF_RATIO * wall or printing.options(study, body):
+            continue  # (a 3D print's elements follow its printed walls)
+        shape, held = shapes[name], []
+        for item in items(study, "constraint", case):
+            if item.Suppressed or extras.is_connector(item):
+                continue
+            for obj, sub in _picks(item.References):
+                owner = obj if bodies.is_body(obj) else bodies.body_of(obj)
+                if owner is not None and owner.Name == name and sub:
+                    try:
+                        held.append(shape.getElement(sub.split(".")[-1]))
+                    except Exception:
+                        pass
+        walls = _walls(shape, [e for e in held if e.ShapeType in ("Face", "Edge")])
+        if not rules.has_modes(kind):
+            walls = [w for w in walls if w[2]]
+        worst = max(walls, key=lambda w: core.too_stiff(size, *w), default=None)
+        if worst is None or core.too_stiff(size, *worst) < core.STIFF_SAID:
+            continue
+        good = min(core.size_for_walls(*w) for w in walls if core.too_stiff(size, *w))
+        out.append(
+            core.coarse_walls(
+                kind, body.Label, wall, size, good, follows,
+                lambda mm: "%s %s" % (core.fmt(mm / _LENGTHS.get(unit, 1.0), 2), unit),
+            )
+        )
+    return out
+
+
+_LENGTHS = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
 
 
 # -- held enough? -------------------------------------------------------------------------------
@@ -2094,6 +2345,32 @@ def not_held(study, touching=None, case="active"):
 
 
 # -- pre-check -------------------------------------------------------------------------------------
+LATTICE = (
+    "%s is filled with a lattice, and a study needs the solid part: suppress %s in the timeline, "
+    "solve, and unsuppress it afterwards. The numbers are then those of the solid part: with the "
+    "lattice it is lighter and less stiff."
+)
+
+
+def mesh_kind(obj):
+    from . import mesh
+
+    return mesh.kind(obj)
+
+
+def step_title(obj):
+    """A step as the timeline names it ("Volumetric Lattice 1")."""
+    try:
+        from . import timeline_ops
+
+        for item in timeline_ops.timeline(obj.Document, deps=False).items:
+            if item.name == obj.Name:
+                return item.display
+    except Exception:
+        pass
+    return obj.Label
+
+
 def _mesh_bodies(doc):
     """The design's mesh bodies (imported STL / OBJ), which a study cannot use."""
     try:
@@ -2126,7 +2403,7 @@ def precheck(study, case="active"):
         "safety_basis": opts["safety_basis"],
         "bases": {b.Label: body_basis(study, b, data) for b in found},
         "lost": [i.Label for i in lost_items(study)],
-        "remove_rigid": bool(opts["remove_rigid"]),
+        "remove_rigid": removes_rigid(study),
         "twice": _twice(study, case),
         "order": opts["mesh"]["order"],
         "held_loads": _held_loads(study, case),
@@ -2187,18 +2464,30 @@ def precheck(study, case="active"):
         named = {step.Name for _b, step in lattices.of_design(study.Document)}
         meshes = [m for m in _mesh_bodies(study.Document) if m.Name not in named]
         if meshes:
-            # (an imported STL is a mesh: a beginner sees "no solid body" and his part)
-            checks.append(
-                (
-                    "error",
-                    "%s %s a mesh (an imported STL or OBJ, made of triangles): a study needs a "
-                    "solid body. MESH > Convert Mesh makes a solid body of it."
-                    % (", ".join(m.Label for m in meshes), "is" if len(meshes) == 1 else "are"),
+            lattices = [m for m in meshes if mesh_kind(m) == "Lattice"]
+            others = [m for m in meshes if m not in lattices]
+            for made in lattices:
+                checks.append(("error", LATTICE % (made.Label, step_title(made))))
+            if others:
+                # (an imported STL is a mesh: a beginner sees "no solid body" and his part)
+                checks.append(
+                    (
+                        "error",
+                        "%s %s a mesh (an imported STL or OBJ, made of triangles): a study needs a "
+                        "solid body. MESH > Convert Mesh makes a solid body of it."
+                        % (", ".join(m.Label for m in others), "is" if len(others) == 1 else "are"),
+                    )
                 )
-            )
     checks += [row for row in extras.checks(study, case, touching) if row not in checks]
     checks += simplify.checks(study)
+    checks += printing.checks(study)
+    try:
+        checks += [("warning", t) for t in _coarse_walls(study, found, data["type"], case)]
+    except Exception as exc:
+        warn("simulation pre-check (thin walls): %s" % exc)
     names = set(b.Name for b in found)
+    if not found:  # (said above: a body a lattice or a Tessellate used up cannot be included)
+        names |= bodies.consumed(study.Document)
     for item in items(study):
         if item.Suppressed or _needs_no_pick(item):
             continue
@@ -2224,7 +2513,7 @@ def precheck(study, case="active"):
                     ),
                 )
             )
-    freely = summary["free"] or bool(opts["remove_rigid"])
+    freely = summary["free"] or summary["remove_rigid"]
     try:
         held_badly = (
             [] if summary["free"] else not_held(study, touching if len(found) > 1 else [], case)
@@ -2367,6 +2656,8 @@ def _study_solids(study):
             why = lattices.problem(step)
             if why:
                 raise SimulationError("%s cannot be in a study: %s." % (step.Label, why))
+            if printing.options(study, body):
+                raise SimulationError(lattices.PRINTED % step.Label)
             facts = lattices.inside(study, body, step)
             out += [(body, solid.copy(), facts) for solid in lattices.room(study, body, step)]
     return out
@@ -2882,7 +3173,7 @@ def _thin_sizes(study, model_shape, owners):
         return {}
     per_part = _part_sizes(study, model_shape, owners) if opts["scale_per_part"] else {}
     size = _global_size(study, model_shape)
-    rows, solids_of = [], {}
+    rows, solids_of, volumes = [], {}, []
     for index, body in enumerate(owners, 1):
         solids_of.setdefault(body.Name, (body, []))[1].append(index)
     lattice = getattr(owners, "inside", {})
@@ -2902,7 +3193,12 @@ def _thin_sizes(study, model_shape, owners):
         if soft:
             thick = lattices.SKIN_ELEMENTS * lattices.skin_of(lattices.of(body))
         rows.append((name, got, thick, volume))
+        volumes.append((body, volume))
     sizes = core.thin_wall_sizes(rows, opts["order"])
+    # (a 3D print's walls and top layers are thin walls too)
+    for name, h in printing.wall_sizes(study, volumes).items():
+        if h < sizes.get(name, min(per_part.get(i, size) for i in solids_of[name][1])):
+            sizes[name] = h
     out = {}
     for name, h in sizes.items():
         for index in solids_of[name][1]:
@@ -2968,14 +3264,22 @@ def _volumes_of_solid(plain, femmesh, model, index):
     return [e for e, n in plain.volumes.items() if all(k in nodes for k in n[:4])]
 
 
-def _input_materials(study, owners, model, plain, mesh_obj):
-    """[(name, Young's modulus MPa, Poisson's ratio, density kg/m3, volume ids or None)] for
+def _input_materials(study, owners, model, plain, mesh_obj, prints=None):
+    """prints: the job's printed bodies (simulation_print.Prints): a row per mix. [(name, Young's modulus MPa, Poisson's ratio, density kg/m3, volume ids or None)] for
     simulation_io.write_input: one per distinct study material (as _add_materials makes
     FreeCAD's), None = every element; and one per lattice, a softer solid (simulation_io.Soft)."""
     groups, out = {}, []
     lattice = getattr(owners, "inside", {})
+    printed = prints.bodies if prints is not None else {}
     for index, body in enumerate(owners, 1):
         if index in lattice:
+            continue
+        if index in printed:
+            alone = len(owners) == 1
+            whole = plain.volumes if alone else ()
+            if not alone:
+                whole = _volumes_of_solid(plain, mesh_obj.FemMesh, model, index)
+            out += prints.rows(index, list(whole))
             continue
         name, props, _source = study_material(study, body)
         key = json.dumps(
@@ -2985,7 +3289,7 @@ def _input_materials(study, owners, model, plain, mesh_obj):
     for name, props, indexes in groups.values():
         density = props.get("density")
         elements = None
-        if len(groups) > 1 or lattice:
+        if len(groups) > 1 or lattice or printed:
             elements = []
             for index in indexes:
                 elements += _volumes_of_solid(plain, mesh_obj.FemMesh, model, index)
@@ -3144,8 +3448,9 @@ def _offset_plan(study, model, owners):
             continue
         sides = []
         for mine, other in ((a_solids, b_solids), (b_solids, a_solids)):
-            other_shape = Part.makeCompound([model.Solids[i - 1] for i in sorted(other)])
-            box = other_shape.BoundBox
+            shape = Part.makeCompound([model.Solids[i - 1] for i in sorted(other)])
+            other_body = body_gap.Measured(shape)
+            box = shape.BoundBox
             box.enlarge(search + 1e-6)
             faces = []
             for index, solids in face_solids.items():
@@ -3155,7 +3460,7 @@ def _offset_plan(study, model, owners):
                 if not box.intersect(face.BoundBox):
                     continue
                 try:
-                    if face.distToShape(other_shape)[0] <= search + 1e-9:
+                    if body_gap.gap(body_gap.Measured(face), other_body, search + 1e-9):
                         faces.append(index)
                 except Exception:
                     continue
@@ -3461,21 +3766,26 @@ def _constraint_rows(item, model, mesh, subs):
     return rows, nodes
 
 
-def _remote_equations(item, model, mesh, subs, blocked):
-    """([equations as term lists], {(node, dof) they work out}) of a Remote constraint."""
+def _remote_equations(item, model, mesh, subs, blocked, first):
+    """([equations as term lists], {(node, dof) they work out}, extra nodes [(number from `first`
+    on, place)]) of a Remote constraint."""
     opts = core.options("constraint", "remote", item_data(item)["options"])
     weights, _owner = _weights_on(mesh, model, [s for s in subs if s.startswith("Face")])
     nodes = sorted(weights)
+    points, shares = [mesh.point(n) for n in nodes], [weights[n] for n in nodes]
+    at = [float(c) for c in opts["point"]]
+    moves = [k for k in range(3) if opts.get("xyz"[k])]
+    turns = [k for k in range(3) if opts.get("r" + "xyz"[k])]
     try:
-        return xcore.held_as_a_whole(
-            nodes,
-            [mesh.point(n) for n in nodes],
-            [weights[n] for n in nodes],
-            [float(c) for c in opts["point"]],
-            [k for k in range(3) if opts.get("xyz"[k])],
-            [k for k in range(3) if opts.get("r" + "xyz"[k])],
-            blocked,
-        )
+        if first and len(nodes) > xcore.MANY_TIED:
+            along, about = xcore.average_terms(nodes, points, shares, at)
+            rows = [along[k] for k in moves] + [about[k] for k in turns]
+            split = xcore.small_sums(nodes, points, rows, blocked, first)
+            if split is not None:
+                extra, found, used = split
+                return found, used, extra
+        found, used = xcore.held_as_a_whole(nodes, points, shares, at, moves, turns, blocked)
+        return found, used, []
     except SimulationError as exc:
         raise SimulationError("%s: %s" % (item.Label, exc))
 
@@ -3744,7 +4054,7 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         ordered = sorted(nodes)
         for i in range(0, len(ordered), 16):
             model_lines.append(",".join(str(n) for n in ordered[i : i + 16]))
-    if settings(study)["remove_rigid"]:
+    if removes_rigid(study):
         rows += _rigid_rows(
             study, model, mesh, held, extras.joined_solids(study, case, owners or [])
         )
@@ -3759,12 +4069,22 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
     model_lines += core.inp_equations(merged["equations"])
     blocked = {(n, dof + 1) for n, values in merged["spc"].items() for dof in values}
     blocked |= {(n, dof) for n, _terms in merged["equations"] for dof in (1, 2, 3)}
+    first = max(mesh.plain.nodes) + 1 if mesh.plain is not None else 0
+    sums = []  # (the extra nodes of Remotes on finely meshed faces)
     for item in remotes:
-        found, used = _remote_equations(item, model, mesh, subs[item.Name], blocked | tied)
+        at = first + len(sums)
+        found, used, extra = _remote_equations(
+            item, model, mesh, subs[item.Name], blocked | tied, at
+        )
         tied |= used
+        sums += extra
+        if extra:
+            model_lines += ["*NODE"] + ["%d,%.13g,%.13g,%.13g" % ((n,) + p) for n, p in extra]
         for terms in found:
             model_lines += xcore.equation(terms)
-    connectors = extras.connector_cards(study, model, mesh, subs, case, directions)
+    connectors = extras.connector_cards(
+        study, model, mesh, subs, case, directions, merged["spc"], len(sums)
+    )
     if connectors is not None:
         model_lines += connectors.model_lines()
         print_lines += connectors.print_lines()
@@ -3785,6 +4105,8 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
             acc = loads.setdefault(node, [0.0, 0.0, 0.0])
             for i in range(3):
                 acc[i] += f[i]
+    if connectors is not None:
+        extras.moved_bolts(connectors, loads)
     for name in reactions:
         print_lines.append("*NODE PRINT, NSET=%s, TOTALS=ONLY" % name)
         print_lines.append("RF")
@@ -3809,6 +4131,7 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         "points": {n: mesh.point(n) for n in directions},
         "notes": notes,
         "tied": tied,
+        "sums": sums,
         "equations": len(merged["equations"]),
     }
 
@@ -4048,12 +4371,10 @@ def _size_fields(study, model, owners, subs, global_size, view=None):
     return ["// Fission 180: local mesh controls"] + lines + [""]
 
 
-def _write_size_view(path, mesh, result, key, portion):
+def _write_size_view(path, mesh, by_node, portion):
     """A Gmsh view (.pos) of the element sizes for the next adaptive pass: every element of
     this mesh with its size at its corners, halved on the `portion` % of the elements where
-    the result `key` changes the most across the element."""
-    values = Results(result)
-    by_node = dict(zip(values.node_ids, values.values(key)))
+    the result ({node: value}) changes the most across the element."""
     nodes = mesh.Nodes
     elements = []
     for e in mesh.Volumes:
@@ -4361,6 +4682,9 @@ class Job:
         self._cases = [c["id"] for c in load_cases(study)] if not mesh_only else [FIRST_CASE]
         self._case_index = 0
         self._case_results = {}
+        self._prints = None  # the 3D-printed bodies (simulation_print.Prints)
+        self._print_densities = {}  # body name -> kg/m3 of the ones just meshed
+        self.finishing = None  # the load case whose summary is being made (_results_finish_all)
         self._side = None  # where the study's type parts from Static Stress (simulation_studies)
         self.turns = []  # (seconds, stage) of the longest turns on the caller's thread
         self.slice_step = None  # where the work cut into turns is (tests stop it there)
@@ -4386,6 +4710,8 @@ class Job:
         try:
             if self._thread is not None:
                 if self._thread.is_alive():
+                    if self._side is not None and self.stage == "solve":
+                        self._side.watch()
                     return self.state
                 self._thread = None
                 if self._cancel:
@@ -4403,11 +4729,21 @@ class Job:
                 getattr(self, "_stage_" + self.stage)()
             self._turn(time.perf_counter() - started)
         except SimulationError as exc:
-            return self._stop("failed", str(exc))
+            return self._stop("failed", self._disk_full() or str(exc))
         except Exception as exc:
             warn("simulation: %s" % exc)
-            return self._stop("failed", "The solve failed: %s" % exc)
+            return self._stop("failed", self._disk_full() or "The solve failed: %s" % exc)
         return self.state
+
+    def _disk_full(self):
+        """The sentence for a disk without room for the solve's files, "" while there is some."""
+        try:
+            free = shutil.disk_usage(self.work).free
+        except Exception:
+            return ""
+        if free >= core.DISK_LEFT:
+            return ""
+        return core.DISK_FULL % (os.path.splitdrive(self.work)[0] or os.path.dirname(self.work))
 
     def wait(self, timeout=None, idle=None):
         """Run to the end on this thread (scripts, tests, the AI). idle(): called between the
@@ -4625,6 +4961,9 @@ class Job:
         self._background([cmd, script], "mesh")
 
     def _after_background(self):
+        full = self._disk_full()
+        if full:  # (Gmsh and CalculiX say nothing of it: their files just end somewhere)
+            raise SimulationError(full)
         if self._run_error:
             raise SimulationError(self._run_error)
         if self.stage == "mesh":
@@ -4795,6 +5134,7 @@ class Job:
             [] if self.mesh_only else _offset_plan(self.study, self._model_shape, self._owners)
         )
         self.message = "Reading the mesh"
+        prints = printing.Prints(self.study, () if self.mesh_only else self._owners)
 
         def work():
             t = time.time()
@@ -4811,6 +5151,14 @@ class Job:
             thin = sio.thin_wall_rows(plain, walls)
             self.timings["mesh_stats"] = time.time() - t
             self._plain_info = (stats, thin)
+            t = time.time()
+            prints.shares(plain)
+            if prints:
+                self._print_densities = prints.densities(sio.volume_sizes(plain))
+                self.timings["prints"] = time.time() - t
+            old = self._prints.notes() if self._prints else []  # (the last mesh's)
+            self._prints = prints
+            self.notes[:] = [n for n in self.notes if n not in old] + prints.notes()
             self._plain = plain
 
         self._background_call(work, "mesh", "Could not read the mesh")
@@ -4931,7 +5279,9 @@ class Job:
         if self._side is not None:
             self._side.cards(cards)
         yield
-        materials = _input_materials(self.study, self._owners, self._model_shape, plain, self._mesh)
+        materials = _input_materials(
+            self.study, self._owners, self._model_shape, plain, self._mesh, self._prints
+        )
         self._materials = materials
         yield
         pressures = _input_pressures(
@@ -4952,6 +5302,7 @@ class Job:
             + "\n",
             "spc": cards["spc"],
             "print": "\n".join(cards["print"] + ["**"]) + "\n",
+            "printed": self._prints,
         }
         self._equation_nodes = set(connectors.mesh_nodes) if connectors is not None else set()
         self._equation_nodes |= {n for n, _dof in cards["tied"]}
@@ -5011,7 +5362,7 @@ class Job:
         self._held_middles = cards.get("middles", {})
         self._held_moments = {}
         try:
-            self._meant[case] = simulation_balance.meant(self.study, case)
+            self._meant[case] = simulation_balance.meant(self.study, case, self._print_densities)
         except Exception as exc:  # (the solve goes on: only the check is missing)
             self._meant[case] = None
             warn("simulation: what was asked could not be added up: %s" % exc)
@@ -5241,15 +5592,22 @@ class Job:
         self._case_bolts[case] = dict(self._bolts_now or {})
         self.slice_step = "results: finish"
         yield
-        if self._case_index + 1 < len(self._cases):
-            # the next load case on the same mesh
-            self._case_index += 1
-            self.stage = "input"
-            self.message = "Writing the solver input of %s" % case_label(
-                self.study, self._cases[self._case_index]
-            )
+        if self.next_case():
+            if self._side is not None:
+                self._side.begin()
             return
         self._results_finish_all()
+
+    def next_case(self):
+        """The next load case on the same mesh: False when they are all solved."""
+        if self._case_index + 1 >= len(self._cases):
+            return False
+        self._case_index += 1
+        self.stage = "input"
+        self.message = "Writing the solver input of %s" % case_label(
+            self.study, self._cases[self._case_index]
+        )
+        return True
 
     def _reactions_now(self):
         """{constraint label: {"x", "y", "z", "total"}} from the solver's printed forces."""
@@ -5289,7 +5647,7 @@ class Job:
         when either is not known."""
         asked = self._meant.get(case)
         took = {k: v for k, v in reactions.items() if "origin" in v}
-        remove = settings(self.study)["remove_rigid"]
+        remove = removes_rigid(self.study)
         if asked is None or len(took) != len(reactions) or not (took or remove):
             return None
         if self._glue_at_supports:
@@ -5343,9 +5701,7 @@ class Job:
         many = len(self._cases) > 1
         for case in self._cases:
             self.check_held(case, self._case_results[case][2])
-        plan = None
-        if self._side is None:  # (adaptive refinement is for Static Stress)
-            plan = core.adaptive_plan(settings(self.study)["adaptive"])
+        plan = core.adaptive_plan(settings(self.study)["adaptive"])
         if plan is not None and getattr(self._owners, "inside", None):
             plan = None  # (it judges the stress everywhere, and a lattice's inside has none)
             self.notes.append("Adaptive mesh refinement was left out: it cannot judge a lattice.")
@@ -5353,14 +5709,13 @@ class Job:
         if judged not in self._case_results:
             judged = self._cases[0]
         if plan is not None and self._adapt(self._case_results[judged][0], plan):
-            # (another pass, on a mesh refined where the result changes the most)
-            self._case_index, self._case_results = 0, {}
-            return
+            return  # (another pass, on a mesh refined where the result changes the most)
         _close_open_transaction(self.doc)
         self.timings["results"] = self.timings.get("results", 0.0) + time.time() - t
         per_case = {}
         for case in self._cases:
             result, reactions, arrays = self._case_results[case]
+            self.finishing = case
             per_case[case] = _finish(
                 self.study,
                 result,
@@ -5388,10 +5743,19 @@ class Job:
         mesh made finer where the result changes the most across an element, False when it
         is done (the change of the result's extreme between two passes is within the
         tolerance, or the passes are used up)."""
-        passes, tolerance, portion = plan
-        key = settings(self.study)["adaptive"]["result"]
-        values = Results(result).values(key)
+        kind, opts = study_data(self.study)["type"], settings(self.study)
+        key = rules.adaptive_result(kind, opts["adaptive"]["result"])
+        found = Results(result)
+        values = found.values(key)
         extreme = min(values) if key == "principal_3" else max(values)
+        return self.refine(extreme, dict(zip(found.node_ids, values)), plan)
+
+    def refine(self, extreme, by_node, plan):
+        """One pass of the refinement (_adapt): extreme: the value watched; by_node: the result
+        whose change across an element says where to make them smaller."""
+        passes, tolerance, portion = plan
+        kind, opts = study_data(self.study)["type"], settings(self.study)
+        key = rules.adaptive_result(kind, opts["adaptive"]["result"])
         mesh = self._mesh.FemMesh
         self.passes.append(
             {"nodes": mesh.NodeCount, "elements": mesh.VolumeCount, "value": extreme}
@@ -5405,7 +5769,9 @@ class Job:
                 "Adaptive mesh refinement: %d solves, %s %s (%s)."
                 % (
                     len(self.passes),
-                    core.result_title(key),
+                    dict(rules.adaptive_results(kind))[key]
+                    if kind != rules.STATIC
+                    else core.result_title(key),
                     " -> ".join(core.fmt(p["value"]) for p in self.passes),
                     (
                         "converged within %s %%" % core.fmt(tolerance)
@@ -5418,12 +5784,14 @@ class Job:
             return False
         t = time.time()
         path = os.path.join(self.work, "sizes%d.pos" % len(self.passes))
-        _write_size_view(path, mesh, result, key, portion)
+        _write_size_view(path, mesh, by_node, portion)
         self.timings["refine"] = self.timings.get("refine", 0.0) + time.time() - t
         if self._previous_run is not None:
             _remove_objects(self.doc, list(reversed(_run_members(self._previous_run))))
         self._previous_run, self._analysis = self._analysis, None
         self._pos = os.path.basename(path)
+        self._case_index, self._case_results = 0, {}
+        self._side = studies_side.side_of(self)
         self.stage = "model"
         self.message = "Refining the mesh (solve %d of up to %d)" % (len(self.passes) + 1, passes)
         return False if self._cancel else True
@@ -5918,6 +6286,8 @@ def result_object(study, case=None):
     if not found:
         return None
     case = case or shown_case(study)
+    if not rules.is_set(case):  # (a load case of modes or moments: the one shown of it)
+        case = shown_case(study, case)
     for obj in found:
         if getattr(obj, CASE_PROP, FIRST_CASE) == case:
             return obj
@@ -5994,9 +6364,12 @@ def summary(study, case=None):
     if not per_case:
         return done
     case = case or shown_case(study)
+    if case not in per_case and not rules.is_set(case):  # (a load case of modes or moments)
+        case = shown_case(study, case)
     if case not in per_case:
-        case = next(iter(per_case))
-    out = {k: v for k, v in done.items() if k != "by_case"}
+        case = rules.set_order(per_case)[0]
+    out = {k: v for k, v in done.items() if k not in ("by_case", "by_load")}
+    out.update((done.get("by_load") or {}).get(rules.load_case_of(case)) or {})
     out.update(per_case[case])
     out["case"] = case
     return out
@@ -6008,8 +6381,9 @@ def solved_cases(study):
     done = bodies.load_meta(study, RESULT_PROP)
     if not done:
         return []
-    if rules.has_modes(study_data(study)["type"]):
-        return [rules.mode_id(r["number"]) for r in done.get("modes") or []]
+    sets = _solved_sets(study, done)
+    if sets or rules.has_modes(study_data(study)["type"]):
+        return sets
     ids = [c["id"] for c in load_cases(study)]
     solved = set(done.get("by_case") or ())
     if not solved:
@@ -6040,6 +6414,9 @@ def _fingerprint(study):
         parts.append(_shape_facts(body))
         name, props, _source = study_material(study, body)
         parts.append(json.dumps([name, props], sort_keys=True, default=str))
+        if core.breaks_first(props) and _judged(study) and body_basis(study, body) == "yield":
+            # (solved before the lower strength counted: its safety factor was too high)
+            parts.append("the lower strength")
         lattice = lattices.key(body)
         if lattice is not None:
             parts.append(json.dumps(lattice))
@@ -6061,6 +6438,13 @@ def _fingerprint(study):
     for item in items(study, "all"):
         parts.append(json.dumps(_item_key(item), sort_keys=True))
     return _hashes(parts)
+
+
+def _judged(study):
+    """Whether a study compares stresses with the materials' strength."""
+    data = study_data(study)
+    kind = data["type"]
+    return rules.has_safety(kind) or kind == "buckling" or shake_core.shakes(kind, data["settings"])
 
 
 def _mesh_key(mesh):
@@ -6155,6 +6539,8 @@ def _finish(
     strengths = {b: np.full(len(node_ids), np.nan) for b in core.SAFETY_BASES}
     per_body = {}
     grouped = getattr(job, "_solid_nodes", None) or {}
+    prints = getattr(job, "_prints", None) if arrays is not None else None
+    printed_safety = []  # [(node rows, safety factors)] of the 3D-printed bodies
     keys = _body_keys(owners)
     if model is not None:
         for index, (solid, body) in enumerate(zip(model.Solids, owners)):
@@ -6177,11 +6563,21 @@ def _finish(
                     "nodes": set(),
                     "strength": s,
                     "basis": basis,
+                    "breaks_first": basis == "yield" and core.breaks_first(props),
                     "material": name,
                     "name": body.Name,
                 },
             )
             per_body[key]["nodes"].update(nodes)
+            if prints and index + 1 in prints.bodies:
+                per_body[key]["printed"] = True
+                rows = [position[n] for n in nodes if n in position]
+                found = prints.safety(
+                    index + 1, arrays["stress"][rows], [node_ids[k] for k in rows], basis
+                )
+                if found is not None:
+                    printed_safety.append((np.array(rows, dtype=np.int64), found))
+                continue
             if s is None:
                 continue
             idx = np.array([position[n] for n in nodes if n in position], dtype=np.int64)
@@ -6209,6 +6605,8 @@ def _finish(
             core.SAFETY_CAP,
         ),
     )
+    for rows, found in printed_safety:
+        safety[rows] = np.fmin(safety[rows], found)
     result.UserDefined = safety.tolist()
     stats = {}
     if arrays is not None:
@@ -6245,6 +6643,8 @@ def _finish(
             "von_mises_max": _largest_known(vm[idx]),
             "displacement_max": float(np.max(lengths[idx])),
             "safety_min": float(sf.min()) if sf.size else None,
+            **({"printed": True} if entry.get("printed") else {}),
+            **({"breaks_first": True} if entry["breaks_first"] else {}),
         }
     far, some = core.moves_far(
         stats.get("displacement", {}).get("max"),
@@ -6278,7 +6678,9 @@ def _finish(
         "results_kept": bool(data["settings"]["keep_results"]),
         "adaptive": (
             {
-                "result": data["settings"]["adaptive"]["result"],
+                "result": rules.adaptive_result(
+                    data["type"], data["settings"]["adaptive"]["result"]
+                ),
                 "passes": list(job.passes),
             }
             if job.passes

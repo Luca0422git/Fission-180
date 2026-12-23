@@ -91,7 +91,15 @@ def leave_others(but):
     """Before `but` is entered: the design in front leaves any other workspace, through
     that workspace's own leaving (its dialogs closed, its display put away, the timeline and
     the keys let go). False when one could not be left (a dialog of it stays open and said
-    why): `but` is then not entered."""
+    why), or while a form is open (its clay is drawn in the design's view alone, and came back
+    unseen): `but` is then not entered."""
+    try:
+        from . import form_ui
+
+        if form_ui.holds_design():
+            return False
+    except Exception as exc:
+        warn("workspace, an open form: %s" % exc)
     for name in WORKSPACES:
         if name == but:
             continue

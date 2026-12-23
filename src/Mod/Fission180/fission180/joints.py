@@ -24,7 +24,8 @@ import math
 
 import FreeCAD as App
 
-from . import bodies, edge_kind, flat_faces, joints_core as core, log, motion_core, seam_edges, warn
+from . import bodies, edge_kind, flat_faces, joints_core as core, log, motion_core, seam_edges
+from . import taken_over, warn
 
 ASSEMBLY_NAME = "Fission180Assembly"
 ASSEMBLY_LABEL = "Assembly"
@@ -902,7 +903,7 @@ def snap_record(pick, snap):
     (the element, the snap kind, the shape element the snap sits on; for the Between Two
     Faces and Two Edge Intersection modes, the faces / edges as well)."""
     if snap.get("record"):
-        return dict(snap["record"])
+        return _with_places(dict(snap["record"]), pick)
     record = {"kind": snap["kind"], "element": pick.element, "at": snap.get("at", "")}
     if snap.get("loop") and snap["kind"] in HOLE_KINDS:
         record["loop"] = _json_ready(snap["loop"])  # finds the same hole after an edit
@@ -913,6 +914,25 @@ def snap_record(pick, snap):
             _shape, to_local = geometry(pick.obj)
             to_shape = (global_of(pick.ref) * to_local).inverse()
             record["p"] = list(_tuple(to_shape.multVec(App.Vector(snap["point"]))))
+    except Exception:
+        pass
+    return _with_places(record, pick)
+
+
+def _with_places(record, pick):
+    """`record` with the place and shape of its elements, from the first moment on: a step added
+    to the part before anything else had looked at the joint numbered the edges anew, and the
+    joint went to the edge that got the number (2026-12-23)."""
+    if record.get("kind") in ("asbuilt", "origin") or record.get("sigs"):
+        return record
+    try:
+        shape, _to_local = geometry(pick.obj)
+        sigs = {name: made_signature(pick.obj, shape, name) for name in _record_elements(record)}
+        sigs = {name: sig for name, sig in sigs.items() if sig is not None}
+        if sigs:
+            record["sigs"], record["count"] = sigs, _counts(shape)
+            if pick.obj.TypeId != "PartDesign::Body":
+                record["own"] = True
     except Exception:
         pass
     return record
@@ -1045,6 +1065,31 @@ def element_signature(shape, element):
     return None
 
 
+def made_signature(obj, shape, element):
+    """element_signature() of an element of `obj`, and what made it (refind.made_note): so that another
+    face that happens to be the most alike is not taken for it."""
+    sig = element_signature(shape, element)
+    if sig is not None:
+        try:
+            from . import refind
+
+            note = refind.made_note(obj, element)
+            if note:
+                sig["made"] = note
+        except Exception:
+            pass
+    return sig
+
+
+def _made_otherwise(obj, name, sig):
+    from . import refind
+
+    try:
+        return obj is not None and refind.made_otherwise(obj, name, sig.get("made"))
+    except Exception:
+        return False
+
+
 def _fits(shape, element, sig):
     """True when `element` of `shape` is the one `sig` describes (a face may have grown or
     shrunk: a later step trimmed it, but it stays in its place and faces the same way)."""
@@ -1149,7 +1194,9 @@ def likeness(shape, element, sig, size=None):
             if off > ALIKE_RADIUS * max(sig["radius"], 1e-9):
                 return None
             d = (_vec(other["centre"]) - _vec(sig["centre"])).Length
-            return d + off if d <= reach else None
+            # (a joint is on its centre: of the two rims a bevel makes of one, the one there. Told
+            # apart by neither, one joint of a linkage went 0.5 mm in, 2026-12-23)
+            return d + 0.25 * off if d <= reach else None
         if "dir" in sig and "dir" in other:
             if abs(_vec(other["dir"]).dot(_vec(sig["dir"]))) < ALIKE_DOT:
                 return None
@@ -1206,10 +1253,11 @@ def _same_corner(shape, element, sig):
     return (element_signature(shape, element) or {}).get("corner") == normals
 
 
-def find_alike(shape, sig):
+def find_alike(shape, sig, obj=None):
     """The element of `shape` most like what `sig` describes (likeness), or None, also when
     another one is about as alike (refind.clear_best: the joint then says its reference is
-    lost, "pick it again", rather than jump onto the wrong face)."""
+    lost, "pick it again", rather than jump onto the wrong face). `obj`: whose shape it is; its elements
+    that are known to be made by something else are left out."""
     from . import refind
 
     if not sig:
@@ -1224,7 +1272,7 @@ def find_alike(shape, sig):
     for i in range(1, len(items) + 1):
         name = "%s%d" % (kind, i)
         score = likeness(shape, name, sig, size)
-        if score is not None:
+        if score is not None and not _made_otherwise(obj, name, sig):
             scored.append((score, name))
     return refind.clear_best(_one_per_axis(shape, scored))
 
@@ -1422,11 +1470,39 @@ def repair_side(joint, index):
     return moved
 
 
+def _followed(shape, name):
+    """True when FreeCAD follows this element by a name of its own, through its body's history."""
+    try:
+        text = shape.getElementMappedName(name)
+        return isinstance(text, str) and text not in ("", name) and not text.startswith("?")
+    except Exception:
+        return False
+
+
+def _told(shape, record, subs, sigs):
+    """{the element the side was made on: the one FreeCAD followed it to}, when the reference names
+    another element now than the record does and nothing stands where that one was. The record's own
+    name is another element's by then: looked for by place, the pin in the top of a hole went to its
+    bottom when a linked part came back thicker, without a word (2026-12-23)."""
+    old = record.get("element", "")
+    new = element_name(subs[0]) if subs else ""
+    if not old or not new or new == old or new in sigs or old not in sigs:
+        return {}
+    if not _followed(shape, new) or not _same_kind(shape, new, sigs[old]):
+        return {}
+    there = find_element(shape, sigs[old])
+    if there not in (None, new) and not taken_over.knows(shape, new):
+        return {}
+    return {old: new}
+
+
 def _repair_side(joint, index):
     """Make one side of a joint name the elements it was made on, on the shape as it is now
     (see above), and remember where they are now for the next edit. An element whose name
     is lost, or now belongs to something else, is looked for where it was: exactly, then
     the most alike (find_alike). True when the reference was changed."""
+    from . import picks
+
     prop = "Reference1" if index == 0 else "Reference2"
     key = PROPS["snap1" if index == 0 else "snap2"]
     ref = getattr(joint, prop, None)
@@ -1436,7 +1512,7 @@ def _repair_side(joint, index):
     if record.get("kind") == "asbuilt":
         return _repair_as_built(joint, index)
     obj, path = _owner_and_path(ref)
-    if obj is None:
+    if obj is None or picks.half_built(obj):
         return False
     try:
         shape, _to_local = geometry(obj)
@@ -1456,28 +1532,35 @@ def _repair_side(joint, index):
         record.pop("p", None)
     subs = list(ref[1])
     wanted = _record_elements(record)
+    # (FreeCAD writes another number to a name it lost, "?Face3" for what was Face5: the record knows)
+    strange = {
+        element_name(sub).lstrip("?")
+        for sub in subs
+        if "?" in (sub or "") and element_name(sub).lstrip("?") not in wanted
+    }
+    # (a Planar joint names a flat face beside the element it was picked on: that is in "sigs" only)
+    beside = [name for name in sigs if name not in wanted] if strange else []
+    wanted += beside
     for sub in subs:
         name = element_name(sub).lstrip("?")
         if name and name not in wanted:
             wanted.append(name)
-    rename, changed, gone = {}, False, False
-    try:  # FreeCAD follows element names through a body's own history when it has them
-        mapped = int(getattr(shape, "ElementMapSize", 0) or 0) > 0
-    except Exception:
-        mapped = False
+    rename, changed, gone = _told(shape, record, subs, sigs), False, False
     # a part with as many faces, edges and corners as before is the same part with other sizes:
     # its elements kept their names (a primitive box has no history FreeCAD follows: made
     # twice as high, its top face was "gone" and the joint on it lost)
     counts = _counts(shape)
     same_count = record.get("count") == counts
     for name in wanted:
+        if name in rename:
+            continue
         sig = sigs.get(name)
         lost = any(element_name(s) == "?" + name for s in subs)
         if sig is None:
             # an element named before signatures were kept: its own place now, while it is
             # still found (a lost one cannot be told without it)
             if not lost:
-                sig = element_signature(shape, name)
+                sig = made_signature(obj, shape, name)
                 if sig is not None:
                     sigs[name] = sig
                     changed = True
@@ -1488,18 +1571,18 @@ def _repair_side(joint, index):
         if found is None:
             if not lost and (
                 likeness(shape, name, sig) is not None
-                or (mapped and _same_kind(shape, name, sig))
+                or (_followed(shape, name) and _same_kind(shape, name, sig))
                 or (same_count and _same_way(shape, name, sig))
             ):
                 # the same element, changed by an edit: FreeCAD kept its name (it follows
                 # the names through the body's history), or it still looks like itself.
                 # Where it is now is what the next edit is compared with
-                fresh = element_signature(shape, name)
+                fresh = made_signature(obj, shape, name)
                 if fresh is not None and fresh != sig:
                     sigs[name] = fresh
                     changed = True
                 continue
-            found = find_alike(shape, sig)
+            found = find_alike(shape, sig, obj)
         if found is None and lost and same_count and _same_corner(shape, name, sig):
             found = name  # (a corner a resize moved far: FreeCAD lost its name, 2026-12-23)
         if found is None:
@@ -1519,19 +1602,24 @@ def _repair_side(joint, index):
         else:
             record.pop("lost", None)
         changed = True
-    if rename:
+    strange -= set(rename)
+    if rename or (strange and not gone):
         for old, new in rename.items():
-            sigs[new] = element_signature(shape, new) or sigs.get(old)
+            sigs[new] = made_signature(obj, shape, new) or sigs.get(old)
             if new != old:
                 sigs.pop(old, None)
         record["element"] = rename.get(record.get("element", ""), record.get("element", ""))
         for list_key in ("faces", "edges"):
             if record.get(list_key):
                 record[list_key] = [rename.get(n, n) for n in record[list_key]]
+        own = [rename.get(name, name) for name in beside] or _record_elements(record)
         new_subs = []
         for sub in subs:
             name = element_name(sub).lstrip("?")
-            new_subs.append(path + rename.get(name, name))
+            if name in strange:
+                new_subs.append(path + own[0] if own else sub)
+            else:
+                new_subs.append(path + rename.get(name, name))
         log(
             "joint %s: %s found again on %s (%s)"
             % (joint.Label, ", ".join(rename), obj.Label, ", ".join(rename.values()))
@@ -3043,12 +3131,13 @@ def follow_geometry(doc, skip=None):
     return moved
 
 
-def after_rebuild(doc):
+def after_rebuild(doc, now=False):
     """Without the window: what joints_ui.Watch does a moment after a rebuild (joints find their
     faces again, parts go along with the geometry they are joined at, the rest is solved). Nobody
     did it there: a design changed by the command line or an AI kept its parts where they were
-    until the next drive, which then moved them by surprise. Quick when there are no joints."""
-    if App.GuiUp or assembly(doc) is None:
+    until the next drive, which then moved them by surprise. Quick when there are no joints.
+    `now`: with the window too, for who reads the design before its watch comes round."""
+    if (App.GuiUp and not now) or assembly(doc) is None:
         return
     try:
         if repair_references(doc):

@@ -1164,6 +1164,11 @@ def extend_choices(ref):
     through], a plane none (a plane is endless)."""
     kind = object_kind(ref)
     if kind == "face":
+        # (a piece of a smooth skin, as a finished form's: the skin round about it, as seen)
+        from . import extrude_smooth
+
+        if ref[1] and extrude_smooth.is_piece(ref[0].Shape, ref[1]):
+            return ["adjacent"]
         return ["face", "adjacent"]
     if kind == "body":
         return ["body", "through"]
@@ -1185,8 +1190,9 @@ def extend_of(options, side=1):
 
 def adjacent_names(shape, face_name):
     """The face and the faces sharing an edge with it ("FaceN" names of `shape`): Fusion's
-    To Adjacent Faces ends the extrusion on all of them as they are."""
-    from . import edge_faces
+    To Adjacent Faces ends the extrusion on all of them as they are. Of a smooth skin the faces that
+    touch it at a corner too (extrude_smooth)."""
+    from . import edge_faces, extrude_smooth
 
     face = shape.getElement(face_name)
     names = [face_name]
@@ -1196,7 +1202,23 @@ def adjacent_names(shape, face_name):
             number = sides.number(other)
             if number is not None and "Face%d" % number not in names:
                 names.append("Face%d" % number)
+    if extrude_smooth.is_piece(shape, face_name):
+        names += [n for n in extrude_smooth.beside(shape, face_name) if n not in names]
     return names
+
+
+def _wide_target(shape, sub, extend):
+    """(the whole smooth skin the picked face is a piece of, and the faces it ends at; the picked face),
+    or None (extrude_prism.build)."""
+    from . import extrude_smooth
+
+    if extend != "adjacent" or not sub.startswith("Face") or not extrude_smooth.is_piece(shape, sub):
+        return None
+    import Part
+
+    names = extrude_smooth.skin(shape, sub)
+    names += [n for n in adjacent_names(shape, sub) if n not in names]
+    return Part.Compound([shape.getElement(n) for n in names]), shape.getElement(sub)
 
 
 def _side_target(shape, sub, extend):
@@ -1822,6 +1844,11 @@ class ExtrudeFeature:
                 return _side_target(linked.Shape, sub, "adjacent")
             return _ref_shape((linked, sub))
 
+        def wide(link, suffix):
+            if not link or link[0] is None or getattr(obj, "Extend" + suffix, "") != "Adjacent":
+                return None
+            return _wide_target(link[0].Shape, (link[1] or [""])[0], "adjacent")
+
         def extend(suffix):
             value = getattr(obj, "Extend" + suffix, "Selected")
             return {"Adjacent": "adjacent", "Through": "through"}.get(value, "")
@@ -1838,12 +1865,14 @@ class ExtrudeFeature:
             "length": obj.Length.Value,
             "taper": obj.TaperAngle.Value,
             "target": target(obj.UpToFace, ""),
+            "wide": lambda: wide(obj.UpToFace, ""),
             "extend": extend(""),
             "offset": offset(""),
             "type2": obj.Type2,
             "length2": obj.Length2.Value,
             "taper2": obj.TaperAngle2.Value,
             "target2": target(obj.UpToFace2, "2"),
+            "wide2": lambda: wide(obj.UpToFace2, "2"),
             "extend2": extend("2"),
             "offset2": offset("2"),
             "within": bool(getattr(obj, "SideTwoWithin", False)),

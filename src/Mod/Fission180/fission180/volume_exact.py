@@ -14,14 +14,24 @@ first (F), then F dv round the face's outline (Green), whose curves are followed
 the outline runs is told by the flat area it encloses, which must be positive. The check on all of it: the
 faces' directions, each as long as its area, add up to nothing round a closed solid."""
 
+import itertools
+import math
+
 import numpy as np
+
+from . import face_facts
 
 PLACES = 8  # Gauss points in a stretch
 SUMS = 14  # volume, area, 3 for the middle, 6 for the moments, 3 for the direction
 OPEN = 1e-5  # of the area: directions that add up to more than this are not those of a closed solid (a
 # piece cut off a form is 2e-6 off: OpenCASCADE draws the line of the cut to a ten-thousandth of a mm)
+WIDE = 1e-3  # of the area: at most so much more for edges the kernel left open
+FINER = 4  # pieces of a stretch of a rational surface
+SANE = 0.03  # (FreeCAD's own area is up to 1 % off on a stretched face)
 STEPS = 16  # an outline's curve in so many stretches, at least
-OTHERS = ("Cylinder", "Cone", "Sphere", "Toroid", "SurfaceOfExtrusion", "SurfaceOfRevolution", "BezierSurface")
+ROUND = ("Cylinder", "Cone", "Sphere", "Toroid")
+OTHERS = ("SurfaceOfExtrusion", "SurfaceOfRevolution", "BezierSurface")
+BOUNDS = ("Forward", "Reversed")  # (a cut of two rings left lines and faces lying inside the part, "Internal")
 WAYS = ((0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2))  # derived so often along u and v
 _X, _W = np.polynomial.legendre.leggauss(PLACES)
 
@@ -42,7 +52,8 @@ class Measured:
     """volume, area, center (x, y, z), inertia (3 x 3 rows, density 1, about the center, with
     OpenCASCADE's signs)."""
 
-    def __init__(self, sums, origin):
+    def __init__(self, sums, origin, sane=False):
+        self.sane = sane  # (each face's area is that of FreeCAD's own number, nearly: _sane)
         volume, area = float(sums[0]), float(sums[1])
         middle = sums[2:5] / volume
         square, mixed = sums[5:8], sums[8:11]  # (x2, y2, z2; xy, yz, zx)
@@ -55,18 +66,65 @@ class Measured:
 
 def measure(solid):
     try:
-        middle = solid.BoundBox.Center
-        origin = np.array([middle.x, middle.y, middle.z])
-        total = np.zeros(SUMS)
-        for face in solid.Faces:
-            share = _share(face, origin)
+        faces = solid.Faces
+        origin = _origin(solid, faces)
+        total, sane = np.zeros(SUMS), True
+        for face in faces:
+            if face.Orientation not in BOUNDS:
+                continue
+            share = _kept_share(face, origin)
             if share is None:
                 return None
             total += share
-        good = np.isfinite(total).all() and total[0] > 0 and np.linalg.norm(total[11:]) < OPEN * total[1]
-        return Measured(total, origin) if good else None
+            sane = sane and face_facts.kept(face, "sane", lambda: _sane(face, share))
+        # (counted from the solid's own middle: an outline drawn to a ten-thousandth of a mm does not quite close)
+        middle = solid.BoundBox.Center
+        total[0] -= float((np.array([middle.x, middle.y, middle.z]) - origin) @ total[11:]) / 3.0
+        good = np.isfinite(total).all() and total[0] > 0 and np.linalg.norm(total[11:]) < _open(solid, total[1])
+        return Measured(total, origin, sane) if good else None
     except Exception:
         return None
+
+
+def _open(solid, area):
+    """How much the directions may add up to: more where the kernel itself left the edges open (a fillet's are up to
+    0.09 mm wide), as no number of such a solid is surer than that."""
+    wide = sum(e.Tolerance * e.Length for e in solid.Edges if e.Tolerance > 2e-6 and not e.Degenerated)
+    return OPEN * area + min(wide, WIDE * area)
+
+
+def _origin(solid, faces):
+    """Where places are counted from: the middle of the solid, or the one that most of its faces were summed
+    from before when that is about as near (then only the faces a step changed are summed)."""
+    box = solid.BoundBox
+    middle = np.array([box.Center.x, box.Center.y, box.Center.z])
+    votes = {}
+    for face in faces:
+        was = face_facts.known(face, "origin")
+        if was is not None:
+            votes[was] = votes.get(was, 0) + 1
+    if votes:
+        best = np.array(max(votes, key=votes.get))
+        if np.linalg.norm(best - middle) <= 0.5 * box.DiagonalLength:
+            return best
+    return middle
+
+
+def _kept_share(face, origin):
+    """_share, kept for the face (face_facts). (A face where two bodies met is turned round: another print.)"""
+    at = tuple(origin.tolist())
+
+    def work():
+        face_facts.put(face, "origin", at)
+        return _share(face, origin)
+
+    return face_facts.kept(face, ("sums", at), work)
+
+
+def _sane(face, share):
+    """The face's area is FreeCAD's within SANE: its outline was read right. (With the directions that add up to
+    nothing this stands for comparing the whole with FreeCAD's volume, which sums every face again.)"""
+    return abs(float(share[1]) - face.Area) <= SANE * abs(face.Area)
 
 
 def volume(solid):
@@ -74,12 +132,21 @@ def volume(solid):
     return None if found is None else found.volume
 
 
+def face_area(face):
+    """The area of one face (mm2), or None."""
+    try:
+        middle = face.BoundBox.Center
+        share = _share(face, np.array([middle.x, middle.y, middle.z]))
+        return float(share[1]) if share is not None and np.isfinite(share[1]) and share[1] > 0 else None
+    except Exception:
+        return None
+
+
 def lost(whole, pieces):
     """How much of the volume of `whole` the `pieces` it was cut into lack (mm3; below 0: they hold more), or
     None when a face is of a kind this cannot read. Only the faces the cut changed are read: a face that went
     into a piece as it was counts the same in both, and one that lies between two pieces counts to neither."""
-    middle = whole.BoundBox.Center
-    origin = np.array([middle.x, middle.y, middle.z])
+    origin = _origin(whole, whole.Faces)
     left = {}
     for way, faces in ((1.0, whole.Faces), (-1.0, [f for piece in pieces for f in piece.Faces])):
         for face in faces:
@@ -94,7 +161,7 @@ def lost(whole, pieces):
     total = np.zeros(SUMS)
     try:
         for way, face in (one for same in left.values() for one in same):
-            share = _share(face, origin)
+            share = _kept_share(face, origin)
             if share is None:
                 return None
             total += way * share
@@ -106,6 +173,8 @@ def lost(whole, pieces):
 def _share(face, origin):
     """The face's part of every sum, or None."""
     kind = type(face.Surface).__name__
+    if kind in ROUND:
+        return _summed(face, _Round(face, origin))
     if kind in OTHERS:
         same = face.toNurbs().Faces
         if len(same) != 1 or type(same[0].Surface).__name__ != "BSplineSurface":
@@ -114,18 +183,32 @@ def _share(face, origin):
     if kind not in ("Plane", "BSplineSurface", "OffsetSurface"):
         return None
     patch = _Patch(face, origin)
+    if kind != "Plane" and _whole(face, patch):
+        face_facts.put(face, "sane", True)  # (no outline to read)
+        return _way(face) * patch.all()
+    return _summed(face, patch)
+
+
+def _way(face):
     way = np.full(SUMS, -1.0 if face.Orientation == "Reversed" else 1.0)
     way[1] = 1.0  # (an area has no direction)
-    if kind != "Plane" and _whole(face, patch):
-        return way * patch.all()
+    return way
+
+
+def _summed(face, patch):
+    """The sums over a part of a patch, from its outline."""
     outline = _outline(face, patch)
     if outline is None:
         return None
     u, v, dv = outline
+    steps = np.abs(dv) > 1e-14 * (patch.ends[3] - patch.ends[2])
+    u, v, dv = u[steps], v[steps], dv[steps]
+    # (where v stays the same nothing is added, and the two long sides of a lofted wall of 96 points were
+    # 1,500 such places, each with the whole wall summed up to it: 25 s for a lamp shade by code, 2026-12-23)
     around = float(u @ dv)
     if around == 0.0:
         return np.zeros(SUMS)
-    return way * np.sign(around) * (dv @ patch.along_u(u, v))
+    return _way(face) * np.sign(around) * (dv @ patch.along_u(u, v))
 
 
 def _along(curve, a, b, numbers, more=()):
@@ -150,8 +233,8 @@ def _outline(face, patch):
     """The outline in the patch's own u and v: (u, v, steps in v) at places all along it."""
     found_at, found_way = [], []
     for wire in face.Wires:
-        edges = wire.Edges  # (a seam, both sides of which the outline runs along, stands there once)
-        for edge in edges + [e.reversed() for e in edges if e.isSeam(face)]:
+        edges = [e for e in wire.Edges if e.Orientation in BOUNDS]
+        for edge in edges + _far_sides(face, edges, patch):
             found = face.curveOnSurface(edge)
             if not found:
                 return None
@@ -171,24 +254,139 @@ def _outline(face, patch):
     return at[:, 0], at[:, 1], way[:, 1]
 
 
+def _far_sides(face, edges, patch):
+    """A line where the patch closes on itself (a seam) stands once in a wire's list, though the outline runs along
+    both its sides on a whole round: those lines, the other way round. Not the ones the face lies on one side of only
+    (half a round that a cut left): taken for both sides its area came out 20 times too large, and the slow way
+    measured the solid (11 s, and 1e-4 off). Told by the corners: as many lines must end in each as begin there."""
+    seams = [e.reversed() for e in edges if e.isSeam(face)]
+    if not seams:
+        return seams
+
+    def ends(edge):
+        curve, a, b = face.curveOnSurface(edge)
+        p, q = curve.value(a), curve.value(b)
+        p, q = (p.x, p.y), (q.x, q.y)
+        return (q, p) if edge.Orientation == "Reversed" else (p, q)
+
+    size = np.array([patch.ends[1] - patch.ends[0], patch.ends[3] - patch.ends[2]]) * 1e-3 + 1e-9
+
+    def meet(lines):
+        left = [np.array(q) for _p, q in lines]
+        for p, _q in lines:
+            hit = next((k for k, q in enumerate(left) if (np.abs(q - p) < size).all()), None)
+            if hit is None:
+                return False
+            del left[hit]
+        return True
+
+    try:
+        near, far = [ends(e) for e in edges], [ends(e) for e in seams]
+        if len(seams) <= 8:
+            for without in range(len(seams) + 1):
+                for some in itertools.combinations(range(len(seams)), len(seams) - without):
+                    if meet(near + [far[k] for k in some]):
+                        return [seams[k] for k in some]
+    except TypeError:  # (a line without a place on the patch: the caller finds it too)
+        pass
+    return seams
+
+
 def _whole(face, patch):
-    """The face is its whole patch: four edges along the patch's own ends."""
-    if len(face.Wires) != 1 or len(face.Edges) != 4:
+    """The face is its whole patch: its edges run along the patch's own ends and cover each of them once (more
+    than four where smaller patches lie beside it, as on a form)."""
+    if len(face.Wires) != 1 or len(face.Edges) < 4:
         return False
     u0, u1, v0, v1 = patch.ends
-    seen = set()
+    covered = {"u0": 0.0, "u1": 0.0, "v0": 0.0, "v1": 0.0}
     for edge in face.Wires[0].Edges:
         found = face.curveOnSurface(edge)
         if not found or not type(found[0]).__name__.startswith("Line"):
             return False
         curve, a, b = found
         p, q = curve.value(a), curve.value(b)
-        for name, side in (("u0", (p.x, q.x, u0)), ("u1", (p.x, q.x, u1)), ("v0", (p.y, q.y, v0)),
-                           ("v1", (p.y, q.y, v1))):  # fmt: skip
-            span = (u1 - u0) if name[0] == "u" else (v1 - v0)
-            if abs(side[0] - side[2]) < 1e-9 * span and abs(side[1] - side[2]) < 1e-9 * span:
-                seen.add(name)
-    return len(seen) == 4
+        on = [name for name, x, y, end, span in (
+            ("u0", p.x, q.x, u0, u1 - u0), ("u1", p.x, q.x, u1, u1 - u0), ("v0", p.y, q.y, v0, v1 - v0),
+            ("v1", p.y, q.y, v1, v1 - v0)) if abs(x - end) < 1e-9 * span and abs(y - end) < 1e-9 * span]  # fmt: skip
+        if len(on) != 1:
+            return False
+        covered[on[0]] += abs(q.y - p.y) / (v1 - v0) if on[0][0] == "u" else abs(q.x - p.x) / (u1 - u0)
+    return all(abs(part - 1.0) < 1e-8 for part in covered.values())
+
+
+class _Round:
+    """A cylinder, cone, ball or ring: u is the angle round its axis, and what is summed is a wave in u of at
+    most WAVES turns. So a few places round the axis tell all of it, and the integral from 0 to any u is exact,
+    also past a whole turn. (As a B-spline surface each place of the outline had 136 others summed up to it: two
+    rings that cut into each other took 1 s.)"""
+
+    WAVES = 5
+    AROUND = 2 * WAVES + 1
+
+    def __init__(self, face, origin):
+        surface = face.Surface
+        self.ends = face.ParameterRange
+        kind = type(surface).__name__
+        bent = kind in ("Sphere", "Toroid")  # (along v a wave too: a stop at every eighth of a round)
+        stops = max(2, math.ceil((self.ends[3] - self.ends[2]) / (math.pi / 4.0)) + 1) if bent else 2
+        self.knots = [(None, 0, np.array(self.ends[:2])), (None, 0, np.linspace(*self.ends[2:], stops))]
+        self.turns = [2.0 * math.pi, 2.0 * math.pi if kind == "Toroid" else None]
+
+        def at(u, v):
+            return np.array(tuple(surface.value(u, v)))
+
+        # its frame, told by its own places: the middle, and the ways at u = 0 and a quarter turn
+        v0 = 0.0
+        if kind == "Cone":
+            v0 = (1.0 - surface.Radius) / math.sin(surface.SemiAngle)  # (where it is 1 mm in radius)
+        middle = (at(0.0, v0) + at(math.pi, v0)) / 2.0
+        one, two = at(0.0, v0) - middle, at(math.pi / 2.0, v0) - middle
+        self.x, self.y = one / np.linalg.norm(one), two / np.linalg.norm(two)
+        self.z = np.array(tuple(surface.Axis))
+        self.z = self.z / np.linalg.norm(self.z)
+        if kind == "Cylinder":
+            self.line = lambda v: (np.full_like(v, surface.Radius), v, np.zeros_like(v), np.ones_like(v))
+        elif kind == "Cone":
+            s, c = math.sin(surface.SemiAngle), math.cos(surface.SemiAngle)
+            self.line = lambda v: (surface.Radius + v * s, v * c, np.full_like(v, s), np.full_like(v, c))
+        else:
+            far, r = (surface.MajorRadius, surface.MinorRadius) if kind == "Toroid" else (0.0, surface.Radius)
+            self.line = lambda v: (far + r * np.cos(v), r * np.sin(v), -r * np.sin(v), r * np.cos(v))
+        # (z may point the other way in a mirrored frame: asked at a place)
+        v1 = v0 + 0.3
+        radius, high, _dr, _dh = (float(a[0]) for a in self.line(np.array([v1])))
+        base = float(self.line(np.array([v0]))[1][0])
+        if (at(0.0, v1) - middle) @ self.z * (high - base) < 0:
+            self.z = -self.z
+        self.middle = middle - base * self.z - origin
+        told = self.middle + radius * self.x + high * self.z
+        if np.abs(told - (at(0.0, v1) - origin)).max() > 1e-7 * (1.0 + np.abs(told).max()):
+            raise ValueError("another frame than expected")
+        turn = np.arange(self.AROUND) * 2.0 * math.pi / self.AROUND
+        self.round = np.cos(turn)[:, None] * self.x + np.sin(turn)[:, None] * self.y
+        self.across = np.cos(turn)[:, None] * self.y - np.sin(turn)[:, None] * self.x
+        self.turn = turn
+
+    def along_u(self, u, v):
+        r, h, dr, dh = (a[None, :, None] for a in self.line(v))
+        out, across = self.round[:, None, :], self.across[:, None, :]
+        at = self.middle + r * out + h * self.z
+        found = _summands(at, np.cross(r * across, dr * out + dh * self.z))  # (places round, outline, sums)
+        waves = np.fft.rfft(found, axis=0) / self.AROUND
+        total = waves[0].real * u[:, None]
+        for k in range(1, self.WAVES + 1):
+            total += 2.0 * (waves[k] * ((np.exp(1j * k * u) - 1.0) / (1j * k))[:, None]).real
+        return total
+
+
+def _summands(at, n):
+    """What is summed, at each place with this normal (as long as the patch is big there): volume, area, first and
+    second moments, direction."""
+    x2 = at * at
+    return np.concatenate([
+        np.einsum("...c,...c->...", at, n)[..., None] / 3.0,
+        np.sqrt(np.einsum("...c,...c->...", n, n))[..., None],
+        x2 * n / 2.0, x2 * at * n / 3.0, x2 * at[..., [1, 2, 0]] * n / 2.0, n], axis=-1)  # fmt: skip
 
 
 class _Patch:
@@ -202,10 +400,17 @@ class _Patch:
             if type(surface).__name__ != "BSplineSurface" or surface.isURational() or surface.isVRational():
                 raise ValueError("moved off another kind of surface")
         if type(surface).__name__ == "Plane":
+            self.turns = [None, None]
             self.ends = u0, u1, v0, v1 = face.ParameterRange
             self.knots = [(np.array([a, a, b, b]), 1, np.array([a, b])) for a, b in ((u0, u1), (v0, v1))]
             self.poles = np.array([[tuple(surface.value(u, v)) for v in (v0, v1)] for u in (u0, u1)]) - origin
             return
+        self.turns = [None, None]  # where the patch closes on itself: how long once round is
+        u0, u1, v0, v1 = surface.bounds()
+        if surface.isUClosed() or surface.isUPeriodic():
+            self.turns[0] = u1 - u0
+        if surface.isVClosed() or surface.isVPeriodic():
+            self.turns[1] = v1 - v0
         if surface.isUPeriodic() or surface.isVPeriodic():
             surface = surface.copy()
             surface.setUNotPeriodic()
@@ -220,6 +425,9 @@ class _Patch:
             self.knots.append((every, int(degree), np.array(inside, dtype=float)))
         self.poles = np.array([[tuple(p) for p in row] for row in surface.getPoles()]) - origin
         if surface.isURational() or surface.isVRational():
+            # (a quotient of polynomials: PLACES points are not exact for it, and a coil's wall goes
+            # right round in one stretch: 2e-5 of its volume was missing)
+            self.knots = [(every, degree, _finer(inside)) for every, degree, inside in self.knots]
             self.weights = np.array(surface.getWeights())
             self.poles = self.poles * self.weights[:, :, None]
         self.ends = tuple(surface.bounds())
@@ -244,11 +452,7 @@ class _Patch:
                 turns.append(self.moved * turn)
             along_u, along_v = along_u + turns[0], along_v + turns[1]
             n = np.cross(along_u, along_v)
-        x2 = at * at
-        return np.concatenate([
-            np.einsum("...c,...c->...", at, n)[..., None] / 3.0,
-            np.sqrt(np.einsum("...c,...c->...", n, n))[..., None],
-            x2 * n / 2.0, x2 * at * n / 3.0, x2 * at[..., [1, 2, 0]] * n / 2.0, n], axis=-1)  # fmt: skip
+        return _summands(at, n)
 
     def _spread(self, which):
         """Gauss points in every stretch of one direction."""
@@ -280,9 +484,15 @@ class _Patch:
 
     def along_u(self, u, v):
         """For each place (u, v) the sums from the patch's beginning to u at that v."""
-        breaks = self.knots[0][2]
+        breaks, others = self.knots[0][2], self.knots[1][2]
+        rounds = np.zeros(len(u))
+        if self.turns[0]:  # (an outline across the line where the patch closes goes on past its end)
+            rounds = np.floor((u - breaks[0]) / self.turns[0])
+            u = u - rounds * self.turns[0]
+        if self.turns[1]:
+            v = v - np.floor((v - others[0]) / self.turns[1]) * self.turns[1]
         u = np.clip(u, breaks[0], breaks[-1])
-        v = np.clip(v, self.knots[1][2][0], self.knots[1][2][-1])
+        v = np.clip(v, others[0], others[-1])
         at, weight = self._spread(0)
         whole = self._grid(at, v) * weight[:, None, None]
         whole = whole.reshape(-1, PLACES, len(v), whole.shape[-1]).sum(axis=1)
@@ -299,7 +509,13 @@ class _Patch:
 
         rest = self._sums(*on(self.poles, self._ways()), w=self._weights(on))
         rest = np.einsum("pgk,g,p->pk", rest, _W, half)
-        return whole[k, np.arange(len(v))] + rest
+        return whole[k, np.arange(len(v))] + rest + rounds[:, None] * whole[-1]
+
+
+def _finer(breaks):
+    """The stretches of a rational direction cut into equal pieces, fewer where there are many."""
+    pieces = FINER if len(breaks) <= 9 else 2
+    return np.unique(np.concatenate([np.linspace(a, b, pieces + 1) for a, b in zip(breaks, breaks[1:])]))
 
 
 def basis(knots, degree, x):

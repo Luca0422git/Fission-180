@@ -2265,6 +2265,10 @@ def _props_of(obj):
     kind = getattr(obj, "Fission180Type", "")
     if "JointType" in obj.PropertiesList:
         return _joint_props(obj)
+    if kind == "Code":  # (the values its program asks for, by the program's names for them)
+        from . import code_step
+
+        return code_step.sizes(obj)
     if known is None:
         known = FISSION180_PROPS.get(kind)
     if known is not None:
@@ -2694,9 +2698,12 @@ def broken_problems(doc, signs=None, typed=None, empty=None):
     at 0 (a length is never negative to it), for the formulas that use it. `empty`
     (change_checked): what tells whether a solid step is empty, given the step and its shape
     (by default its volume)."""
+    from . import made_bodies
+
     out = {}
+    away = made_bodies.empty_steps(doc)
     for obj in doc.Objects:
-        if obj.TypeId in SKIP_TYPES:
+        if obj.TypeId in SKIP_TYPES or obj.Name in away:
             continue
         try:
             found = _problems(obj, signs, typed, empty)
@@ -2717,6 +2724,13 @@ def signs_of(doc):
             if c.Type in SIGNED and c.Driving and abs(c.Value) > 1e-7:
                 out[(obj.Name, i)] = 1 if c.Value > 0 else -1
     return out
+
+
+def _right_way_round(obj, index, value):
+    """The formula of a size gives more than 0, whatever sign it had until now: a width of -20 mm that
+    becomes 60 is put right, not turned. (-(...) in front of all of it: drawn leftwards.)"""
+    expr = expressions_of(obj).get(".Constraints[%d]" % index)
+    return bool(expr) and (value < 0) == (core.without_minus(expr) != str(expr).strip())
 
 
 def _formula_value(obj, index, value, typed=None):
@@ -2777,6 +2791,7 @@ def _problems(obj, signs=None, typed=None, empty=None):
                 and c.Type in SIGNED
                 and (obj.Name, i) in signs
                 and value * signs[(obj.Name, i)] < 0
+                and not _right_way_round(obj, i, value)
             )
             if flipped or explain_core.bad_size(c.Type, value, offset):
                 info = sketch_explain.constraint_info(obj, i, c)
@@ -2952,10 +2967,17 @@ def _fixed_moved(doc, shots):
     return out
 
 
-def keep_sketches(doc, shots):
+def keep_sketches(doc, shots, signs=None):
     """For a change made outside change_checked (the AI's tools): keep_circles, then "" or why
-    the change cannot stand (a fixed curve it pulled along)."""
+    the change cannot stand (a fixed curve it pulled along; with `signs`, of signs_of before it, a
+    size that is less than 0 now: the sketch is turned inside out)."""
     keep_circles(doc, shots)
+    for name in sorted({name for name, _i in signs or ()}):
+        obj = doc.getObject(name)
+        turned = [why for key, why in _problems(obj, signs) if key[0] == "size"] if obj else []
+        turned = [why for why in turned if why not in [w for k, w in _problems(obj) if k[0] == "size"]]
+        if turned:
+            return "%s: %s." % (_step_names(doc).get(name) or obj.Label, turned[0])
     held = _fixed_moved(doc, shots)
     return "%s: %s." % (doc.getObject(held[0][0]).Label, held[0][1]) if held else ""
 

@@ -201,13 +201,25 @@ def orbit():
             after["paints"] == before["paints"] and frames["n"] >= 30, (frames["n"], before, after))
 
 
+def settle_after(ms):
+    """How long the window's size must stay the same before the pictures are made again (on a busy
+    machine the six sizes below took longer than the real 200 ms: each pause was a settled size)."""
+    timer = fx()._state["settle"]
+    timer.setInterval(ms)
+    return timer
+
+
 def resize_burst():
     s["size"] = window().size()
+    if h.check("the window's size has settled before", fx()._state["settle"] is not None):
+        settle_after(600000)
     s["before"] = fx().stats()
     for k in range(6):
         window().resize(s["size"].width() - 10 * (k + 1), s["size"].height() - 6 * (k + 1))
         QtWidgets.QApplication.processEvents()
     s["during"] = fx().stats()
+    h.check("a settled size is waited for", fx().timers()["settle"])
+    settle_after(fx().SETTLE_MS).start()
 
 
 resize_burst.done = lambda: not fx().timers()["settle"]

@@ -37,7 +37,7 @@ independent component named "<source> (1)".
 
 import FreeCAD as App
 
-from . import bodies, components, log, warn
+from . import bodies, components, log, made_bodies, warn
 from . import components_core as core
 
 INSTANCE_OF = "Fission180InstanceOf"  # on an instance part: the component it repeats
@@ -260,6 +260,8 @@ def follow(doc):
     the same), and they lagged one move behind: after OK three of the Robotic Hand's four
     fingers stayed bent (wave 7, replay-f). True when something was recomputed."""
     touched = False
+    from . import mesh_copies
+
     try:
         for part in [o for o in components.of_type(doc, "App::Part") if is_instance(o)]:
             for feature, _body in copy_features(part):
@@ -268,6 +270,9 @@ def follow(doc):
                 # frame rebuilt all 289 copies of a robot, 2 s, when 3 had moved).
                 if not _up_to_date(feature):
                     feature.touch()
+                touched = True
+            for copy in mesh_copies.copies_of(part):  # (asks itself whether anything changed)
+                copy.touch()
                 touched = True
         if touched:
             doc.recompute()
@@ -292,8 +297,9 @@ def suppressed_away(body):
 
 
 def emptied(body):
-    """True for an occurrence's copy body whose original is suppressed away: it holds nothing
-    (follow_suppressed), and no list, export, measure or drawing takes it."""
+    """True for an occurrence's copy body whose original is suppressed away, and for a body
+    whose maker is suppressed (made_bodies): it holds nothing (follow_suppressed), and no list,
+    export, measure or drawing takes it."""
     try:
         base = getattr(body, "BaseFeature", None)
         if base is None:
@@ -301,7 +307,7 @@ def emptied(body):
         if getattr(base, "Fission180Aside", False):  # design_insert._put_aside
             return True
         if bodies.kind(base) != COPY_TYPE:
-            return False
+            return made_bodies.is_off(body)
         return suppressed_away(_link(base, "Source"))
     except Exception:
         return False
@@ -341,6 +347,15 @@ def _follow_suppressed(doc):
                 _set_emptied(feature, False)
                 feature.touch()  # its original is back: built from it again
                 refill.append(feature)
+    # (the bodies a Split Body, a Mirror, a Pattern... made go and come back with that step)
+    for body, feature, maker in made_bodies.made(doc):
+        if made_bodies.is_off(body):
+            _empty(feature, body)
+        elif getattr(feature, EMPTIED, False):
+            _set_emptied(feature, False)
+            maker.touch()
+            feature.touch()
+            refill.append(feature)
     if refill:
         doc.recompute()
 
@@ -630,6 +645,19 @@ def source_bodies(source):
     return [b for b in found if not is_copy_body(b) or _nested_copy(b, source)]
 
 
+def without_words(part):
+    """What to tell about a linked copy that could not get all the mesh bodies of its original ("":
+    nothing; mesh_copies.sync gives them)."""
+    from . import mesh_copies
+
+    found = mesh_copies.missing(part)
+    if not found:
+        return ""
+    names = ", ".join(m.Label for m in found)
+    return "%s is without the mesh %s %s of its original: Paste New copies %s." % (
+        part.Label, "body" if len(found) == 1 else "bodies", names, "it" if len(found) == 1 else "them")
+
+
 def _nested_copy(body, source):
     """A copy body that belongs to an occurrence nested inside `source`, directly or in one of
     the occurrence's own components (a copied sub-assembly's rail: the copies of the assembly
@@ -873,7 +901,9 @@ def sync(doc):
             changed = _sync_one(part) or changed
         except Exception as exc:
             warn("instance %s: %s" % (part.Label, exc))
-    return changed
+    from . import mesh_copies
+
+    return mesh_copies.sync(doc) or changed
 
 
 def _sync_one(part):
@@ -955,7 +985,7 @@ def hand_over(source, leaving=None):
     def staying(part):
         return part is not leaving and not components.is_inside(part, leaving)
 
-    from . import component_pattern, handover
+    from . import component_pattern, handover, mesh_copies
 
     everyone = [p for p in instances_of(source) if staying(p)]
     plain = [p for p in everyone if pattern_of(p) is None]
@@ -980,6 +1010,8 @@ def hand_over(source, leaving=None):
         setattr(part, INSTANCE_OF, heir)
         for feature, _body in copy_features(part):
             feature.Root = heir
+        for copy in mesh_copies.copies_of(part):
+            copy.Root = heir
     for step in steps:
         component_pattern.reseed(step, seed, heir)
     for prop in (INSTANCE_OF, PATTERN, INDEX, NESTED):
@@ -997,7 +1029,7 @@ def _out_of_pattern(heir, source):
     """A pattern's copy that takes the component over leaves its pattern: the pattern leaves
     its place out (as Suppress does) and the copies after it are numbered down. Returns the
     placement (in its container) that stands it where its copy stood."""
-    from . import component_pattern
+    from . import component_pattern, mesh_copies
 
     pattern = pattern_of(heir)
     pairs = copy_features(heir)
@@ -1024,7 +1056,7 @@ def _out_of_pattern(heir, source):
             continue
         if int(getattr(part, INDEX, 0) or 0) > index:
             setattr(part, INDEX, int(getattr(part, INDEX)) - 1)
-        for feature, _body in copy_features(part):
+        for feature in [f for f, _body in copy_features(part)] + mesh_copies.copies_of(part):
             if int(feature.Index) > index:
                 feature.Index = int(feature.Index) - 1
     outer = components._container_placement(components.container_of(heir))

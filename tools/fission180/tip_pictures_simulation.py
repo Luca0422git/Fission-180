@@ -222,8 +222,9 @@ def view_picture(body, margin=0.1):
     return image.crop(crop).resize(tp.SIZE, Image.LANCZOS)
 
 
-def solved(extra=None):
-    body, study = bracket(extra=extra)
+def solved(extra=None, kind="static_stress"):
+    static = kind == "static_stress"
+    body, study = bracket(constraint=static, load=static, extra=extra, kind=kind)
     enter()
     solve(study)
     session = results(study)
@@ -939,6 +940,60 @@ def point_probes():
         tp.settle()
         shot = tp.render()
         return tp.with_dialog(shot, ws.trim_panel(tp.grab(widget)), width=165)
+    finally:
+        leave()
+
+
+@tp.picture("simr_heat_curve.png")
+def heat_curve():
+    """Two points of a plate that warms up from its end, drawn over the time."""
+    import FreeCAD as App
+
+    from fission180 import simulation as sim
+    from fission180 import simulation_time_ui
+
+    def heat(study, body):
+        for name in end_face(body):
+            sim.add_item(study, "load", "applied_temperature", [(body, name)], {"temperature": 90.0})
+        sim.set_settings(study, {"over_time": True, "duration": 300.0, "moments": 15})
+
+    body, study, session = solved(kind="thermal", extra=heat)
+    try:
+        panel = simulation_time_ui.open_curve(session)
+        widget = tp.wait_for_panel()
+        for at in ((70, 10, 3), (20, 10, 3)):
+            session.add_point(App.Vector(*at))
+        panel.refresh()
+        tp.settle()
+        shot = tp.render()
+        return tp.with_dialog(shot, ws.trim_panel(tp.grab(widget)), width=150)
+    finally:
+        leave()
+
+
+@tp.picture("simr_shake_curve.png")
+def shake_curve():
+    """The end of the bracket's plate, how far it swings over the frequency."""
+    import FreeCAD as App
+
+    from fission180 import simulation as sim
+    from fission180 import simulation_shake_ui
+
+    def swing(study, body):
+        sim.add_item(study, "constraint", "fixed", [(body, n) for n in wall_face(body)])
+        push = {"direction": "vector", "vector": [0, 0, -1], "magnitude": 20.0}
+        sim.add_item(study, "load", "force", [(body, n) for n in end_face(body)], push)
+        sim.set_settings(study, {"shake": True, "shake_hz": 200.0, "modes": 4})
+
+    body, study, session = solved(kind="modal", extra=swing)
+    try:
+        panel = simulation_shake_ui.open_curve(session)
+        widget = tp.wait_for_panel()
+        session.add_point(App.Vector(75, 10, 3))
+        panel.refresh()
+        tp.settle()
+        shot = tp.render()
+        return tp.with_dialog(shot, ws.trim_panel(tp.grab(widget)), width=150)
     finally:
         leave()
 

@@ -359,6 +359,34 @@ class Bridge(Case):
         self.refused("whole number", fm.bridge, self.two, *self.sides, 1.5)
 
 
+class BridgeLikeAHandle(Case):
+    """Two faces that look the same way (the ends of two spouts): a straight bridge between them is flat."""
+
+    def setUp(self):
+        from fission180 import form_script
+
+        edits = [{"do": "cylinder", "diameter": 70, "height": 160, "diameter_faces": 8, "height_faces": 6}]
+        edits += [{"do": "pull_out", "pick": {"faces": [[33, 13, z]]}, "by": [25, 0, 0]} for z in (120, 40)]
+        self.edits, self.run = edits, form_script.run
+
+    def bridged(self, faces):
+        near = {"side_%s" % side: {"faces": {"near": [60, 13, z], "count": 1}} for side, z in (("one", 120), ("two", 40))}
+        return self.run(fc.Cage([], []), self.edits + [dict(near, do="bridge", faces=faces)])
+
+    def test_bends_round(self):
+        from fission180 import form_check
+
+        for faces in (3, 4, 8):
+            cage, said = self.bridged(faces)
+            self.assertEqual(form_check.crossings(cage), [], faces)
+            self.assertGreater(cage.points[:, 0].max(), 85.0)  # (out from the two ends, at 58)
+            self.assertNotIn("flat", said[-1])
+
+    def test_too_few_faces_is_said(self):
+        _cage, said = self.bridged(1)
+        self.assertIn("Give it 3 faces or more", said[-1])
+
+
 class FillHole(Case):
     def setUp(self):
         box = fc.box(20, 20, 20)
@@ -797,7 +825,7 @@ class Entries(Case):
     def test_all_are_there(self):
         from fission180 import form_tools as ft
 
-        keys = [key for key, group, *_rest in ft.ENTRIES if group == "MODIFY" and key != "EditForm"]
+        keys = [key for key, group, *_rest in ft.ENTRIES if group == "MODIFY" and key not in ft.OWN]
         self.assertEqual([k for k in keys if k not in ft.TOOLS], [])
         self.assertTrue(all(ft.TOOLS[k].run.__module__ == "fission180.form_modify" for k in keys))
 

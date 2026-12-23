@@ -324,7 +324,10 @@ class CellPicker:
                 return
             index = self.cell_at(position)
             if index is not None:
+                from . import selection_ui
+
                 self.last_click = time.time()
+                selection_ui.press_used()
                 QtCore.QTimer.singleShot(0, lambda: self._clicked(index))
         except Exception as exc:
             warn("cell pick: %s" % exc)

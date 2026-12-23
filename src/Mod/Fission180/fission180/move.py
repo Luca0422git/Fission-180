@@ -342,6 +342,13 @@ class CopyFeature:
         source = obj.Source
         if source is None:
             return  # the original was deleted: the copy keeps its shape, as in Fusion
+        from . import made_bodies
+
+        if made_bodies.off_of(obj):
+            import Part
+
+            obj.Shape = Part.Shape()  # (this step is suppressed: there is no copy)
+            return
         shape = source.Shape  # with its own placement
         if shape.isNull() or shape.countElement("Face") == 0:
             raise MoveError("The body it copies has nothing here.")
@@ -691,6 +698,16 @@ def orphan_copies(doc):
         if meta.get("copy_of") and body.BaseFeature is None:
             found.append(body)
     return found
+
+
+def _copy_not_there(step, active):
+    """The body a Move with Create Copy made, while it is suppressed (bodies.MAKERS)."""
+    if active or not is_copy(step):
+        return []
+    return [body for body in step.InList if bodies.is_body(body) and body.BaseFeature is step]
+
+
+bodies.MAKERS[FISSION180_TYPE] = _copy_not_there
 
 
 def _attach_view_provider(obj):

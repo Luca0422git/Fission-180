@@ -33,6 +33,7 @@ import FreeCAD as App
 
 from . import drawing_core as core
 from . import drawing_dims_core as dims_core
+from . import drawing_sight
 from . import log, warn
 
 V = App.Vector
@@ -1136,10 +1137,11 @@ def follow_parts(page):
         if not _get(view, PART_AXES, ""):
             continue
         direction, xdir = _turned_axes(orientation_of(view), part_turn(view), list(view.Source))
-        if (V(*direction) - view.Direction).Length < 1e-7:
+        way = drawing_sight.look(view.Source, direction, xdir)
+        if (way - view.Direction).Length < 1e-7:
             if (V(*xdir) - view.XDirection).Length < 1e-7:
                 continue
-        view.Direction, view.XDirection = V(*direction), V(*xdir)
+        view.Direction, view.XDirection = way, V(*xdir)
         _turn_children(view)
         changed = True
         if not App.GuiUp:
@@ -1168,7 +1170,7 @@ def add_base_view(
     if part is not None:
         _add(view, "App::PropertyString", PART_AXES, part.Name)
     view.Source = list(sources)
-    view.Direction = V(*direction)
+    view.Direction = drawing_sight.look(view.Source, direction, xdir)
     view.XDirection = V(*xdir)
     view.ScaleType = "Custom"
     view.Scale = scale
@@ -1185,7 +1187,7 @@ def add_base_view(
 def set_base_orientation(view, orientation):
     """A base view's orientation; its projected views turn with it."""
     direction, xdir = _turned_axes(orientation, part_turn(view), list(view.Source))
-    view.Direction = V(*direction)
+    view.Direction = drawing_sight.look(view.Source, direction, xdir)
     view.XDirection = V(*xdir)
     _add(view, "App::PropertyString", "Fission180Orientation", orientation)
     _turn_children(view)
@@ -1203,7 +1205,7 @@ def _turn_children(view):
             direction, xdir, _normal = core.section_axes(axes_of(view), info)
         else:
             direction, xdir = core.projected_axes(axes_of(view), child_kind)
-        child.Direction = V(*direction)
+        child.Direction = drawing_sight.look(child.Source, direction, xdir)
         child.XDirection = V(*xdir)
         _turn_children(child)
 
@@ -1487,7 +1489,7 @@ def add_projected(parent, kind_name, x, y):
         from . import drawing_exploded
 
         drawing_exploded.inherit(parent, view)  # (an exploded view's projections too)
-    view.Direction = V(*direction)
+    view.Direction = drawing_sight.look(view.Source, direction, xdir)
     view.XDirection = V(*xdir)
     view.ScaleType = "Custom"
     view.Scale = scale_of(parent)
@@ -1558,7 +1560,7 @@ def add_auxiliary(parent, p1, p2, place):
     from . import drawing_exploded
 
     drawing_exploded.inherit(parent, view)
-    view.Direction = V(*direction)
+    view.Direction = drawing_sight.look(view.Source, direction, xdir)
     view.XDirection = V(*xdir)
     view.ScaleType = "Custom"
     view.Scale = scale_of(parent)
@@ -2275,6 +2277,10 @@ def edge_info(view, name):
         return {"kind": "line", "p1": (a.x, a.y), "p2": (b.x, b.y), "name": name}
     if isinstance(curve, Part.Circle):
         c = curve.Center
+        from . import drawing_rounds
+
+        if not drawing_rounds.real(view, name, curve.Radius):
+            return {"kind": "curve", "name": name}  # (a free curve TechDraw took for a circle)
         full = edge.isClosed() or abs(edge.Length - 2 * math.pi * curve.Radius) < 1e-6
         return {
             "kind": "circle" if full else "arc",

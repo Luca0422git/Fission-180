@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The study types besides Static Stress against textbook formulas in real FreeCAD: runs
-Fission180Tests/headless/sim_modes_check.py (vibration, buckling) and sim_heat_check.py (heat and
-the stress it causes) without a window. Skipped when FreeCAD is not found (run_tests.sh gives
+Fission180Tests/headless/sim_modes_check.py (vibration, buckling), sim_heat_check.py (heat and
+the stress it causes), sim_published_check.py (published benchmarks) and sim_mistakes_check.py (what
+people do wrong) without a window. Skipped when FreeCAD is not found (run_tests.sh gives
 its command in FISSION180_FC_CMD)."""
 
 import os
@@ -19,21 +20,26 @@ def _command():
     return shlex.split(cmd) if cmd else None
 
 
-def _run(name):
+def _run(name, **env):
     code = (
         "import sys; sys.path.insert(0, %r); "
         "from Fission180Tests.headless import %s as c; c.main()" % (MODULE, name)
     )
     run = subprocess.run(
-        _command() + ["-c", code], capture_output=True, text=True, timeout=900, errors="replace"
+        _command() + ["-c", code],
+        capture_output=True,
+        text=True,
+        timeout=900,
+        errors="replace",
+        env=dict(os.environ, **env),
     )
     return (run.stdout + run.stderr).replace("\r", "\n")
 
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class SimStudies(unittest.TestCase):
-    def _check(self, module, word, least):
-        output = _run(module)
+    def _check(self, module, word, least, **env):
+        output = _run(module, **env)
         done = re.search(r"%s done (\d+)" % word, output)
         self.assertIsNotNone(done, output[-3000:])
         self.assertEqual(re.findall(r"%s BAD (.*)" % word, output), [])
@@ -44,6 +50,28 @@ class SimStudies(unittest.TestCase):
 
     def test_heat_and_its_stress(self):
         self._check("sim_heat_check", "heat", 15)
+
+    def test_load_cases_and_refinement(self):
+        self._check("sim_cases_check", "cases", 8)
+
+    def test_shaking_and_a_tightened_wire(self):
+        self._check("sim_shake_check", "shake", 5)
+
+    def test_printed_bodies(self):
+        self._check("sim_print_check", "print", 6)
+
+    def test_heat_over_time(self):
+        self._check("sim_time_check", "time", 7)
+
+    def test_the_second_round(self):
+        self._check("sim_second_check", "second", 14)
+
+    def test_what_people_do_wrong(self):
+        self._check("sim_mistakes_check", "mistakes", 14)
+
+    def test_published_benchmarks(self):
+        # (each on its finer mesh; by hand on both: the error against the mesh size)
+        self._check("sim_published_check", "published", 31, PUBLISHED_MESHES="1")
 
 
 if __name__ == "__main__":

@@ -244,7 +244,7 @@ class MoveFaceFeature:
         link = obj.Faces
         if not link or not link[1]:
             raise MoveFaceError("Select the faces to move.")
-        source, names = link[0], [n.lstrip("?") for n in link[1]]
+        source, names = link[0], list(link[1])  # ("?Face3": lost; not any face of that number)
         body = bodies.body_of(obj)
         shape = bodies.global_shape(base)
         faces = []
@@ -258,7 +258,7 @@ class MoveFaceFeature:
             except Exception:
                 raise MoveFaceError(
                     "The face %s no longer exists (an earlier step changed the part). Edit "
-                    "the Move and pick the faces again." % name
+                    "the Move and pick the faces again." % name.lstrip("?")
                 )
         notes = []
         result = move_faces(shape, faces, obj.Movement, notes)

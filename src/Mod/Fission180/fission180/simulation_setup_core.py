@@ -54,8 +54,8 @@ STUDY_TEXT = {
 }
 LIMITS = (
     "Static Stress here is linear: small movements, the material stays elastic and is the same "
-    "in every direction (3D-printed parts are not), loads do not change. Treat the results as a "
-    "guide, not a guarantee."
+    "in every direction (for a print tick 3D-printed in Study Materials), loads do not change. "
+    "Treat the results as a guide, not a guarantee."
 )
 
 
@@ -649,8 +649,6 @@ def menu_for(node):
             entries = [e for e in entries if e != "Delete Load Case"]
         kind = node.get("study_type") or rules.STATIC
         left_out = {e for e, name in _COMMAND_OF.items() if rules.refuses(kind, name)}
-        if kind != rules.STATIC:  # (rules.ONLY_STATIC_CASES)
-            left_out |= {"New Load Case", "Clone Load Case"}
         entries = [e for e in entries if e not in left_out]
         while entries and entries[-1] == "-":
             entries.pop()

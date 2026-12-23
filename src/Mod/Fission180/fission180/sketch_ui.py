@@ -551,6 +551,9 @@ class PlanePicker:
                 return  # a face of the part: the selection observer takes it
             # (a square is drawn on top, never picked itself)
             if role is not None:
+                from . import selection_ui
+
+                selection_ui.press_used()
                 plane = self.objects[role]
                 QtCore.QTimer.singleShot(0, lambda: self._take_square(plane))
         except Exception as exc:
@@ -805,13 +808,13 @@ def create_sketch(body, target):
     return sketch
 
 
-def _set_upright(sketch, body):
+def _set_upright(sketch, body, compute=None):
     """A new sketch on a face opens the right way up: on a wall its Y points up, on a level
     face its X is the design's X. FreeCAD turns it as the face's surface was made: on parts
     extruded from XY, boxes and cylinders it is so already (nothing changes there), but on one
     drawn on the Front or Right plane, or turned, the sketch opened sideways or upside down
     (a knob's top: the ViewCube's TOP on its head, and text came out on its head too;
-    2026-12-21)."""
+    2026-12-21). `compute`: instead of the recompute of the design."""
     try:
         from . import sketch_upright
 
@@ -820,7 +823,7 @@ def _set_upright(sketch, body):
         if sketch_upright.turn(rotation) == 0.0:
             return
         sketch.AttachmentOffset = sketch_upright.offset(rotation)
-        sketch.Document.recompute()
+        (compute or sketch.Document.recompute)()
     except Exception as exc:
         warn("sketch: could not turn it upright: %s" % exc)
 

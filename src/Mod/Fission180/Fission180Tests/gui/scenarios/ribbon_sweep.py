@@ -96,6 +96,14 @@ def _make_part():
 def _cleanup():
     h.close_menus()
     h.close_popups()
+    try:  # (Create Form stays open until its Finish or Cancel: every command after it was refused)
+        from fission180 import form_ui
+
+        if form_ui.is_open():
+            Gui.runCommand("Fission180_FormCancel")
+            h.settle("the form to be cancelled")
+    except Exception:
+        pass
     try:
         from fission180 import taskui
 

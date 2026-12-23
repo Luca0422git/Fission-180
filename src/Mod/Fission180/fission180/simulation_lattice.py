@@ -19,6 +19,8 @@ import FreeCAD as App
 from . import bodies, lattice_stiffness, log, warn
 from .simulation_core import SimulationError
 
+PRINTED = ("%s: 3D-printed in Study Materials makes the body one with a printer's own infill, and a lattice "
+           "is one already: a study takes one of the two. Untick 3D-printed there.")
 LEAST_SKIN = 10  # (a skin of a tenth of a cell: thinner ones were up to 16 % off)
 MARGIN = "about 15 %"  # how far the movement was from really meshed lattices (docs: tracks/together.md)
 # A wall that bends by itself wants elements twice as long as it is thick (simulation_core.thin_wall_sizes);
@@ -126,6 +128,9 @@ def checks(study, found):
             continue
         if simulation.study_data(study)["type"] != rules.STATIC:
             out.append(("error", "%s: a lattice can be in a Static Stress study only." % step.Label))
+            continue
+        if simulation.printing.options(study, body):
+            out.append(("error", PRINTED % step.Label))
             continue
         try:
             facts = inside(study, body, step)

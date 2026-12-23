@@ -12,8 +12,30 @@ really wish to abort the current operation?" and could swallow the click. The fi
 later than FreeCAD's, so it is asked first.
 """
 
+import time
+
 from . import log
 from .compat import QtCore, QtWidgets
+
+
+_UP = []  # the work going on now (ProgressWindows not closed yet), also before its window shows
+
+
+def working():
+    """True in the middle of a long piece of work. Qt's modal window keeps the desktop's clicks out of
+    it; what does not come through Qt has to ask here first: VR's own menus and the Quest's Quit closed
+    a design whose lattice was being worked out, and FreeCAD crashed (2026-12-23)."""
+    return bool(_UP)
+
+
+def stop_all():
+    """Cancel, for all that is going on (what cannot be cancelled ends by itself)."""
+    for window in list(_UP):
+        try:
+            if window.can_cancel and not window.dialog.wasCanceled():
+                window.dialog.cancel()
+        except Exception as exc:
+            log("progress window: %s" % exc)
 
 
 class _Stops(QtCore.QObject):
@@ -80,13 +102,16 @@ class ProgressWindow:
             dialog.setCancelButton(None)  # (an empty text leaves an empty button)
         dialog.setRange(0, 0)  # a busy bar until set() says how far
         dialog.setWindowModality(QtCore.Qt.ApplicationModal)
+        # (Qt starts its own wait of 4 s with the dialog, and with a busy bar never this shorter one: pump() shows it)
         dialog.setMinimumDuration(after_ms)
+        self.show_at = time.monotonic() + after_ms / 1000.0
         if width:
             dialog.setMinimumWidth(width)
         dialog.setAutoClose(False)
         dialog.setAutoReset(False)
         self.dialog = dialog
         self.stops = _Stops(dialog, self.can_cancel)
+        _UP.append(self)
         if not after_ms:
             dialog.show()
 
@@ -101,12 +126,18 @@ class ProgressWindow:
 
     def pump(self):
         """The window drawn, its clicks and keys taken (at most 50 ms)."""
-        QtWidgets.QApplication.processEvents(QtCore.QEventLoop.AllEvents, 50)
+        if self.dialog.isHidden() and time.monotonic() >= self.show_at and not self.dialog.wasCanceled():
+            self.dialog.show()
+        # (before it shows nothing holds clicks and keys back: they wait in the queue)
+        kinds = QtCore.QEventLoop.ExcludeUserInputEvents if self.dialog.isHidden() else QtCore.QEventLoop.AllEvents
+        QtWidgets.QApplication.processEvents(kinds, 50)
 
     def cancelled(self):
         return self.can_cancel and self.dialog.wasCanceled()
 
     def close(self):
+        if self in _UP:
+            _UP.remove(self)
         self.stops.remove()
         try:
             self.dialog.reset()

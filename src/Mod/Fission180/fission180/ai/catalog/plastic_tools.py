@@ -226,7 +226,7 @@ define(
     "bottom). " + RULE_HELP,
     schema(
         {
-            "points": array(point2("[x, y] a boss centre in the sketch"), "the boss centres", 1),
+            "points": array(kit.lengths(2, "[x, y] a boss centre in the sketch"), "the boss centres", 1),
             "plane": _PLANE,
             "offset": _OFFSET,
             "screw": positive("the screw's diameter (mm): 3 = M3", default=3),
@@ -371,7 +371,8 @@ define(
     "Fusion's Snap Fit: a cantilever hook at each point between two bodies (a lid and its "
     "box) and the part it catches on the other body. points: [[x, y], ...] in a sketch on "
     "plane (XY | XZ | YZ) moved offset mm along its normal: the parting plane, each point the "
-    "middle of the beam's catch-side face at its root. type parallel (Hook and Groove: the "
+    "middle of the beam's catch-side face at its root: with parallel on the inside of the wall it "
+    "catches in, less a clearance. type parallel (Hook and Groove: the "
     "catch goes into a groove cut in a wall along the beam, default) | perpendicular (the "
     "beam passes a slot and hooks under the wall) | loop (Hook and Loop: a frame on the other "
     "body). The beam: length, width, thickness, tip_thickness, draft (degrees), fillet (base "
@@ -383,7 +384,7 @@ define(
     "(default: found as the dialog finds them). All mm and degrees. " + RULE_HELP,
     schema(
         {
-            "points": array(point2("[x, y] a hook's root"), "the hooks' points", 1),
+            "points": array(kit.lengths(2, "[x, y] a hook's root"), "the hooks' points", 1),
             "plane": _PLANE,
             "offset": _OFFSET,
             "type": enum(["parallel", "perpendicular", "loop"], default="parallel"),

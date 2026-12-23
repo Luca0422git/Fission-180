@@ -9,7 +9,7 @@ import FreeCADGui as Gui
 
 from . import bodies, commands, lattice, mesh, mesh_ui, opacity, preview, taskui, warn
 from .compat import QtCore, QtWidgets
-from .lattice_core import MOST, SHAPES, TOO_MANY, is_walls
+from .lattice_core import SHAPES, is_walls
 
 WAIT = "Click the solid body (or the closed mesh body) to fill with a lattice."
 SEE_THROUGH = 85  # percent: the body round the quick look of a lattice with a skin
@@ -42,6 +42,18 @@ NOTE_LINES, INFO_LINES = 4, 5
 PLACE = tuple(key for key, _p, _l, _u in VALUES if key[:4] in ("move", "turn"))
 
 
+TIPS = (
+    ("shape", "Gyroid and the Schwarz cells are curved walls and print well without supports; the others "
+              "are struts"),
+    ("sizing", "Uniform: cells as wide as they are high. Non Uniform: a size for each direction"),
+    ("density", "Solidity: how much of the inside is material. Thickness: how thick the walls or struts are"),
+    ("grading", "Even, or denser at one end, at the skin or at the faces you click"),
+    ("skin_on", "All Faces: closed all round. With Open Faces: you can look in where you click. "
+                "None: the bare lattice"),
+    ("refinement", "How fine the curves are. High makes a bigger file and takes longer"),
+)
+
+
 class LatticePanel(mesh_ui.MeshPanel):
     """Fusion's Volumetric Lattice: the body, the cell's shape, size and place, how solid it is (the
     same everywhere or changing), and our own skin round it."""
@@ -65,11 +77,11 @@ class LatticePanel(mesh_ui.MeshPanel):
         self.links = {"start": [], "end": [], "open": []}
         self.fill = self.combo("Fill", lattice.FILLS, lattice.WHOLE, self.changed)
         self.shape = self.combo("Cell Shape", SHAPES, start["CellShape"], self.changed)
-        self.sizing = self.combo("Cell Size", lattice.SIZINGS, lattice.SIZINGS[0], self.changed)
+        self.sizing = self.combo("Cell Size Type", lattice.SIZINGS, lattice.SIZINGS[0], self.changed)
         self._values(start, "size", "size_x", "size_y", "size_z")
         self.density = self.combo(
             "Density by", lattice.DENSITIES, lattice.DENSITIES[0], self.changed)
-        self.grading = self.combo("Density", lattice.GRADINGS, lattice.EVEN, self.changed)
+        self.grading = self.combo("Distribution", lattice.GRADINGS, lattice.EVEN, self.changed)
         self._values(start, "solidity", "thickness", "end_solidity", "end_thickness")
         self.direction = self.combo("Direction", lattice.DIRECTIONS, "Z", self.changed)
         self.add_field("start", "Start Faces", "Select faces")
@@ -82,6 +94,8 @@ class LatticePanel(mesh_ui.MeshPanel):
         self._values(start, *PLACE)
         self.refinement = self.combo(
             "Refinement", lattice.REFINEMENTS, start["Refinement"], self.changed)
+        for box, tip in TIPS:
+            getattr(self, box).setToolTip(tip)
         self.formula_label = QtWidgets.QLabel("")
         self.formula_label.setWordWrap(True)
         self.layout.addRow(self.formula_label)
@@ -99,6 +113,19 @@ class LatticePanel(mesh_ui.MeshPanel):
         for label, lines in ((self.note, NOTE_LINES), (self.info, INFO_LINES)):
             label.setMinimumHeight(label.fontMetrics().lineSpacing() * lines + 4)
             label.setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignTop)
+        # why it cannot be done stands where the note is, not under everything: with all rows on show
+        # the dialog is taller than a small window, and the last lines are out of sight
+        self.layout.removeWidget(self.message)
+        self.layout.insertRow(self.layout.getWidgetPosition(self.note)[0], self.message)
+        self.message.setMinimumHeight(self.note.minimumHeight())
+        self.message.setText = self._refuse
+        self._refuse(self.message.text())
+
+    def _refuse(self, text):
+        """The warning, in the note's place."""
+        QtWidgets.QLabel.setText(self.message, text)
+        self.message.setVisible(bool(text))
+        self.note.setVisible(not text)
 
     def _values(self, start, *keys):
         for key, prop, label, unit in VALUES:
@@ -347,8 +374,9 @@ class LatticePanel(mesh_ui.MeshPanel):
         if found is None:
             return
         lines = [self.info.text()] if self.info.text() else []
-        if found[0] > MOST:
-            self.message.setText("⚠ " + TOO_MANY % (found[0] * 1e-6, MOST * 1e-6))
+        said = lattice.too_big(self.step, self.refinement.currentText())
+        if said:
+            self.message.setText("⚠ " + said)
             return
         lines.append("OK makes about %s triangles." % rounded(found[0]))
         if found[1] > 5.0:

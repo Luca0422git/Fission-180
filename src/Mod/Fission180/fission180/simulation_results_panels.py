@@ -6,6 +6,7 @@ Solve command is not there. The controller
 is simulation_results_ui.py; the rules simulation_results_core.py.
 """
 
+import math
 import os
 import tempfile
 
@@ -13,7 +14,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import length_spin
-from . import log, simulation, taskui, ui_icon, warn
+from . import log, screens, simulation, taskui, ui_icon, warn
 from . import simulation_core as sim
 from . import simulation_results as results_data
 from . import simulation_results_core as core
@@ -1335,7 +1336,9 @@ def _fit_rows(table, most):
     rows = min(table.rowCount(), most)
     height = header.sizeHint().height() + 2 * table.frameWidth() + 2
     height += sum(table.rowHeight(r) for r in range(rows)) if rows else 24
-    if table.horizontalScrollBar().isVisible():
+    wide = sum(table.columnWidth(c) for c in range(table.columnCount()))
+    # (before the window shows no bar is visible yet: it then lay over the last row)
+    if table.horizontalScrollBar().isVisible() or wide > 690 and not table.isVisible():
         height += table.horizontalScrollBar().sizeHint().height()
     table.setFixedHeight(height)
 
@@ -1373,7 +1376,7 @@ class DetailsDialog(QtWidgets.QDialog):
 
         kind = session.kind
         self.modes = self.heat = None
-        if rules.has_modes(kind):
+        if rules.has_modes(results_data.kind_of(session.study)):
             box.addWidget(QtWidgets.QLabel("Modes (click one to see its shape)"))
             self.modes = self._table("Fission180SimDetailsModes")
             self.modes.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
@@ -1434,18 +1437,20 @@ class DetailsDialog(QtWidgets.QDialog):
         self.mesh.setProperty("role", "dim")
         self.mesh.setWordWrap(True)
         box.addWidget(self.mesh)
-        limits = QtWidgets.QLabel(core.limits(kind))
+        limits = QtWidgets.QLabel(results_data.limits(session.study))
         limits.setProperty("role", "dim")
         limits.setWordWrap(True)
         box.addWidget(limits)
         bottom = QtWidgets.QHBoxLayout()
-        bottom.addWidget(QtWidgets.QLabel("Deformation scale"))
+        deformation = QtWidgets.QLabel("Deformation scale")
+        bottom.addWidget(deformation)
         self.deformation = QtWidgets.QComboBox()
         self.deformation.setObjectName("Fission180SimDetailsDeformation")
         for key, name in core.deformations():
             if not core.no_deformation(kind, key):
                 self.deformation.addItem(name, key)
-        self.deformation.setEnabled(self.deformation.count() > 0)
+        for widget in (deformation, self.deformation):  # (nothing moves in a Thermal study)
+            widget.setVisible(self.deformation.count() > 0)
         self.deformation.setToolTip(core.no_deformation(kind))
         self.deformation.setCurrentIndex(max(0, self.deformation.findData(session.deformation)))
         self.deformation.currentIndexChanged.connect(self._deformation_changed)
@@ -1458,6 +1463,20 @@ class DetailsDialog(QtWidgets.QDialog):
         bottom.addWidget(close)
         layout_items.add_layout(box, bottom)
         self.fill()
+        self._roomy()
+
+    def _roomy(self):
+        """High enough for all its rows: Qt takes the height of the wrapped texts at another width,
+        and "Per body" stood over the last mode."""
+        box = self.layout()
+        box.activate()
+        width = max(self.width(), 720)
+        screen = screens.of(self)
+        room = screen.availableGeometry().height() - 60 if screen is not None else 700
+        need = box.totalHeightForWidth(width) if box.hasHeightForWidth() else box.totalSizeHint().height()
+        if self.modes is not None:  # (all modes where there is room)
+            need += max(0, self.modes.maximumHeight() - self.modes.sizeHint().height())
+        self.resize(width, min(need, room))
 
     @staticmethod
     def _table(name):
@@ -1481,25 +1500,37 @@ class DetailsDialog(QtWidgets.QDialog):
 
     def _fill_modes(self, study):
         done = simulation.summary(study)
-        rows = rules.mode_rows(self.session.kind, done.get("modes") or [])
+        rows = rules.mode_rows(results_data.kind_of(study), done.get("modes") or [])
         self._fill_table(self.modes, rows[0], rows[1:], 10)
+        for c, text in enumerate(rows[0]):
+            if text.startswith("Mass in "):
+                self.modes.horizontalHeaderItem(c).setToolTip(
+                    "How much of the part's mass swings along %s in this mode: shaking it that way "
+                    "wakes a mode with much of it." % text[-1]
+                )
+        # (on a low screen it gets shorter and scrolls, it does not run over the rows below)
+        self.modes.setMinimumHeight(min(self.modes.maximumHeight(), 130))
         shown = simulation.shown_case(study)
         for r, row in enumerate(done.get("modes") or []):
-            if rules.mode_id(row["number"]) == shown:
+            if rules.mode_id(row["number"], rules.load_case_of(shown)) == shown:
                 self.modes.selectRow(r)
 
     def _mode_clicked(self, row, _column):
         try:
             item = self.modes.item(row, 0)
             if item is not None:
-                self.session.set_case(rules.mode_id(int(item.text())))
-                self.fill()
+                case = rules.load_case_of(simulation.shown_case(self.session.study))
+                self.session.set_case(rules.mode_id(int(item.text()), case))
+                if OPEN.get("details") is self:
+                    self.fill()
+                else:  # (from how it shakes to a mode: the results were drawn anew)
+                    details(self.session)
         except Exception as exc:
             warn("Results Details: %s" % exc)
 
     def _fill_heat(self, study):
         heat = simulation.summary(study).get("heat")
-        rows = rules.heat_rows(heat) if heat else [[]]
+        rows = rules.heat_rows(heat, results_data.heat_unit(study.Document)) if heat else [[]]
         self.heat_title.setVisible(bool(heat))
         self.heat.setVisible(bool(heat))
         self._fill_table(self.heat, rows[0], rows[1:], 8)
@@ -1551,26 +1582,42 @@ class DetailsDialog(QtWidgets.QDialog):
         stats = simulation.summary(study).get("stats") or {}
         keys = [k for k in core.result_keys(session.kind) if k in stats]
         self.results.setRowCount(len(keys))
+        largest = {}  # the largest number of each kind (all stresses, all heat fluxes ...)
+        for key in keys:
+            for end in (stats[key].get("min"), stats[key].get("max")):
+                if isinstance(end, (int, float)) and math.isfinite(end):
+                    kind = core.result_name(key).split(":")[0]
+                    largest[kind] = max(largest.get(kind, 0.0), abs(end))
+
+        def shown(key, value):
+            """The solver's rounding (-1.6e-12 beside 20 kW/m²) is a zero for whoever reads it."""
+            if isinstance(value, (int, float)):
+                if abs(value) < 1e-9 * largest.get(core.result_name(key).split(":")[0], 0.0):
+                    value = 0.0
+            return core.fmt(core.convert(value, session.unit(key)))
+
         for r, key in enumerate(keys):
             unit = session.unit(key)
             st = stats[key]
             cells = (
                 core.result_name(key),
-                core.fmt(core.convert(st.get("min"), unit)),
-                core.fmt(core.convert(st.get("max"), unit)),
+                shown(key, st.get("min")),
+                shown(key, st.get("max")),
                 unit or "-",
             )
             for c, text in enumerate(cells):
                 self.results.setItem(r, c, QtWidgets.QTableWidgetItem(str(text)))
         done = simulation.summary(study)
         mesh = done.get("mesh") or {}
+        length = results_data.design_length_unit(study.Document)
         self.mesh.setText(
-            "Mesh: %s nodes, %s elements (%s), average size %s mm. Solved %s in %s s."
+            "Mesh: %s nodes, %s elements (%s), average size %s %s. Solved %s in %s s."
             % (
                 mesh.get("nodes", "-"),
                 mesh.get("elements", "-"),
                 "parabolic" if mesh.get("order") == "parabolic" else "linear",
-                core.fmt(mesh.get("size")),
+                core.fmt(core.convert(mesh.get("size"), length)),
+                length,
                 done.get("solved", "-"),
                 core.fmt(done.get("seconds")),
             )
@@ -1598,6 +1645,16 @@ class DetailsDialog(QtWidgets.QDialog):
     def closeEvent(self, event):
         OPEN["details"] = None
         super().closeEvent(event)
+
+
+def refill_details(session):
+    """Results Details, when open for this session, filled again (another moment is shown)."""
+    dialog = OPEN.get("details")
+    try:
+        if dialog is not None and dialog.session is session and dialog.isVisible():
+            dialog.fill()
+    except RuntimeError:
+        OPEN["details"] = None
 
 
 def details(session):
@@ -2080,7 +2137,7 @@ def save_animation(session, path, size=None):
     if full == 0.0:
         full = session.factor("adjusted")  # (Undeformed chosen: the animation shows Adjusted)
     cycle = core.animation_cycle(
-        session.anim["frames"], session.anim["mode"], rules.has_modes(session.kind)
+        session.anim["frames"], session.anim["mode"], rules.swings(session.kind)
     )
     pictures = []
     work = tempfile.mkdtemp(prefix="fission180-animation-")
@@ -2480,8 +2537,8 @@ class ConvergenceDialog(QtWidgets.QDialog):
         box.addWidget(heading)
         unit = data.get("unit") or ""
         axis = QtWidgets.QLabel(
-            "%s: the %s value in the part%s, at each solve of the adaptive mesh refinement"
-            % (data["title"], data["extreme"], " (%s)" % unit if unit else "")
+            "%s: %s%s, at each solve of the adaptive mesh refinement"
+            % (data["title"], data["said"], " (%s)" % unit if unit else "")
         )
         axis.setObjectName("Fission180SimConvergenceAxis")
         axis.setWordWrap(True)
@@ -2500,7 +2557,7 @@ class ConvergenceDialog(QtWidgets.QDialog):
             ]
         )
         self.table.horizontalHeaderItem(3).setToolTip(
-            "%s: the %s value in the part" % (data["title"], data["extreme"])
+            "%s: %s" % (data["title"], data["said"])
         )
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
@@ -2584,10 +2641,21 @@ PICTURES = ("safety", "von_mises", "displacement")
 MODES_PICTURED = 6  # a report draws the shapes of this many modes
 
 
+def _picture_title(study, case, key):
+    """The caption of a picture of a result."""
+    kind = results_data.shown_kind(study, case)
+    said = simulation.case_label(study, case or simulation.shown_case(study))
+    if rules.has_modes(kind):
+        return said
+    return "%s, %s" % (said, core.result_name(key)) if kind == rules.SHAKE else core.result_name(key)
+
+
 def pictured(kind):
     """The results a report has a picture of."""
     if rules.has_modes(kind):
         return ("mode",)
+    if kind == rules.SHAKE:
+        return ("displacement", "von_mises")
     if kind == "thermal":
         return ("temperature", "heat_flux")
     return PICTURES + (("temperature",) if kind == "thermal_stress" else ())
@@ -2863,11 +2931,23 @@ def write(
                 else:
                     images += _pictures_of(session, study, sub, size)
                 images += _convergence_picture(session, study, sub, size)
+                from . import simulation_time_ui
+
+                images += simulation_time_ui.curve_picture(session, study, sub, size)
+                from . import simulation_shake_ui
+
+                images += simulation_shake_ui.curve_picture(session, study, sub, size)
                 # a study with several load cases: the other cases' results drawn too
                 solved = simulation.solved_cases(study)
                 shown = simulation.shown_case(study)
-                if rules.has_modes(results_data.kind_of(study)):
-                    solved = [c for c in solved if c != shown][: MODES_PICTURED - 1]
+                if rules.is_moment(shown):  # (the curve shows the others)
+                    solved = [shown]
+                elif rules.has_modes(results_data.kind_of(study)):
+                    solved = [
+                        c
+                        for c in solved
+                        if c != shown and rules.load_case_of(c) == rules.load_case_of(shown)
+                    ][: MODES_PICTURED - 1]
                     solved = [shown] + solved
                 if solved and shown not in solved:  # (made after the solve)
                     shown = solved[0]
@@ -2876,7 +2956,7 @@ def write(
                     for case in solved:
                         if case == shown:
                             continue
-                        case_sub = os.path.join(sub, "case%s" % case)
+                        case_sub = os.path.join(sub, "case%s" % case.replace(":", "_"))
                         os.mkdir(case_sub)
                         by_case[case] = _pictures_of(session, study, case_sub, size, case)
                     images = by_case
@@ -2989,8 +3069,7 @@ def _pictures_of(session, study, folder, size, case=None):
         factor = core.deformation_factor(session.deformation, data.max_displacement, data.diagonal)
         other.set_factor(factor)
         np = view_mod._np()
-        kind = results_data.kind_of(study)
-        mode = simulation.case_label(study, case or simulation.shown_case(study))
+        kind = results_data.shown_kind(study, case)
         for key in pictured(kind):
             try:
                 values = data.values(key)
@@ -3003,7 +3082,7 @@ def _pictures_of(session, study, folder, size, case=None):
                 session.view.saveImage(path, size[0], size[1], "Current")
                 if os.path.isfile(path):
                     _draw_legend(path, core.legend(key, stats, session.unit(key)))
-                    out.append((mode if rules.has_modes(kind) else core.result_name(key), path))
+                    out.append((_picture_title(study, case, key), path))
             except Exception as exc:
                 warn("report: picture of %s left out: %s" % (core.result_name(key), exc))
     except Exception as exc:
@@ -3027,7 +3106,6 @@ def _pictures(session, folder, size):
         session.stop_animation()
     inside = (session.slice, session.iso_on)
     session.slice, session.iso_on = None, False
-    modes = rules.has_modes(session.kind)
     try:
         for key in pictured(session.kind):
             try:
@@ -3037,9 +3115,7 @@ def _pictures(session, folder, size):
                 session.view.saveImage(path, size[0], size[1], "Current")
                 if os.path.isfile(path):
                     _draw_legend(path, session.legend_info)
-                    study = session.study
-                    said = simulation.case_label(study, simulation.shown_case(study))
-                    out.append((said if modes else core.result_name(key), path))
+                    out.append((_picture_title(session.study, None, key), path))
             except Exception as exc:
                 warn("report: picture of %s left out: %s" % (core.result_name(key), exc))
     finally:

@@ -2560,7 +2560,13 @@ class BlendPanel(Panel):
         for obj in self._features():
             if obj is not self.base:
                 obj.ViewObject.makeTemporaryVisible(False)
-        self.base.ViewObject.makeTemporaryVisible(True)
+        self.base.ViewObject.makeTemporaryVisible(self._base_drawn())
+
+    def _base_drawn(self):
+        """Not where the dialog only starts from the active body and that body's eye is off (pickpanel.base_drawn)."""
+        from . import body_visibility
+
+        return _alive(self.target) or not body_visibility.solid_off(self.body)
 
     def _show_preview(self, on):
         """on: the result solid (not clickable) with the part before the blend see-through
@@ -2588,7 +2594,7 @@ class BlendPanel(Panel):
                 self._looks.restore()
                 if _alive(self.target) and self.target.ViewObject is not None:
                     self.target.ViewObject.makeTemporaryVisible(False)
-                self.base.ViewObject.makeTemporaryVisible(True)
+                self.base.ViewObject.makeTemporaryVisible(self._base_drawn())
             if on != self._ghost:
                 self._ghost = on
                 self._sync()  # the highlight follows the shape that is displayed now

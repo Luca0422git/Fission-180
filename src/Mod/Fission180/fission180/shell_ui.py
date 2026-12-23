@@ -915,6 +915,7 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
             for what in ("inside", "outside"):
                 words = words or self.snap.words(self.options.get(what, -1.0))
         self.say("")
+        words = words or getattr(obj, "Fission180Warning", "")  # (a form's wall, not quite even)
         if words:
             self.message.setText(words)
 

@@ -94,6 +94,12 @@ SOLID_CREATE = group(
         item("Coil", ("Fission180_Coil", "PartDesign_AdditiveHelix"), "coil"),
         item("Gear", "Fission180_Gear", "gear"),
         item("Pipe", "Fission180_Pipe", "pipe"),
+        item(
+            "Code",
+            "Fission180_Code",
+            "code",
+            note="A part written as a short program: its numbers can be changed, later steps go on from it.",
+        ),
         SEP,
         sub(
             "Pattern",
@@ -883,15 +889,20 @@ FORM_CREATE = group(
              note="Clay from a sketch curve along a path."),
         item("Loft", "Fission180_FormLoft", "form_loft",
              note="Clay through two or more sketch curves."),
+        SEP,
+        item("Wrap Mesh", "Fission180_FormWrapMesh", "form_wrap_mesh",
+             note="Clay laid around a scan and pulled onto it."),
     ],
 )
 FORM_MODIFY = group(
     "form_modify",
     "MODIFY",
-    ["Edit Form", "Insert Edge", "Subdivide", "Crease", "Bridge", "Fill Hole", "Thicken"],
+    ["Edit Form", "Sculpt", "Insert Edge", "Subdivide", "Crease", "Bridge", "Thicken"],
     [
         item("Edit Form", "Fission180_FormEditForm", "form_edit_form",
              note="Push, pull, turn and scale faces, edges and points."),
+        item("Sculpt", "Fission180_FormSculpt", "form_sculpt",
+             note="Brushes for the clay: grab, inflate, smooth, flatten, pinch."),
         SEP,
         item("Insert Edge", "Fission180_FormInsertEdge", "form_insert_edge",
              note="A new edge beside the picked ones."),
@@ -972,7 +983,7 @@ FORM_SYMMETRY = group(
 FORM_UTILITIES = group(
     "form_utilities",
     "UTILITIES",
-    ["Repair Body", "Convert"],
+    ["Clay Analysis", "Repair Body", "Convert"],
     [
         sub(
             "Display Mode",
@@ -987,6 +998,8 @@ FORM_UTILITIES = group(
             "form_display_mode",
         ),
         SEP,
+        item("Clay Analysis", "Fission180_FormAnalysis", "form_analysis",
+             note="Thin walls, tight bends or the distance from a mesh in colours, while you shape."),
         item("Repair Body", "Fission180_FormRepairBody", "form_repair_body",
              note="Star points, T points and crossings found and put right."),
         item("Make Uniform", "Fission180_FormMakeUniform", "form_make_uniform",
@@ -1026,9 +1039,9 @@ FORM_MARKING_LIST = [
     item("Bridge", "Fission180_FormBridge", "form_bridge"),
     item("Fill Hole", "Fission180_FormFillHole", "form_fill_hole"),
     SEP,
-    item("Box", "Fission180_FormDisplayBox", "form_display_box", "Alt+1"),
-    item("Control Frame", "Fission180_FormDisplayFrame", "form_display_frame", "Alt+2"),
-    item("Smooth", "Fission180_FormDisplaySmooth", "form_display_smooth", "Alt+3"),
+    item("Show as Box", "Fission180_FormDisplayBox", "form_display_box", "Alt+1"),
+    item("Show Control Frame", "Fission180_FormDisplayFrame", "form_display_frame", "Alt+2"),
+    item("Show Smooth", "Fission180_FormDisplaySmooth", "form_display_smooth", "Alt+3"),
     SEP,
     item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
     item("Cancel Form", "Fission180_FormCancel", "form_cancel"),
@@ -2011,6 +2024,7 @@ SIM_SOLVE = group(
         item("Job Status", "Fission180_SimJobStatus", "sim_job_status"),  # owner: sim-ui
     ],
 )
+SIM_SOLVE["one"] = "Solve"  # (the icon that stays on a narrow window)
 # The right-click marking menu in the SIMULATION workspace (Fusion's offers the setup's
 # commands there, not the design's; the places are Fission 180's choice). No Delete: in
 # SIMULATION the design is not changed (a study item is deleted from the browser).
@@ -2209,6 +2223,18 @@ SIMR_INSPECT = group(
             "Point Probes", "Fission180_SimResultsPointProbes", "simr_point_probe"
         ),  # owner: sim-results
         item("Iso-surface", "Fission180_SimResultsIso", "simr_iso"),  # owner: sim-results
+        item(
+            "Heat Curve",
+            "Fission180_SimResultsHeatCurve",
+            "simr_heat_curve",
+            note="Fission 180's own: Fusion's Thermal study has no time",
+        ),
+        item(
+            "Shake Curve",
+            "Fission180_SimResultsShakeCurve",
+            "simr_shake_curve",
+            note="Fission 180's own: how far points swing at every frequency",
+        ),
         item(
             "Solver Data", "Fission180_SimResultsSolverData", "simr_solver_data"
         ),  # owner: sim-results
@@ -2628,7 +2654,7 @@ ANIM_MARKING_LIST = [
     item("Manual Explode", "Fission180_AnimManualExplode", "anim_explode_manual"),
     item("New Storyboard", "Fission180_AnimNewStoryboard", "anim_storyboard"),
     SEP,
-    item("Fit", "Std_ViewFitAll", "nav_fit", "F6"),
+    item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
     item("Look At", ("Fission180_LookAt", "Std_AlignToSelection"), "nav_lookat"),
     SEP,
     item("Set Orbit Center", "Fission180_SetOrbitCenter", "orbit_center"),
@@ -2636,9 +2662,8 @@ ANIM_MARKING_LIST = [
 ]
 
 # -- RENDER workspace (track F: photo-like pictures, docs/fission180/render.md) -------------------
-# Fusion's RENDER toolbar: SETUP, RENDER (its IN-CANVAS RENDER is not here: the Scene Settings
-# dialog has a small live picture instead). owner: render_ui.py; the tab is added to TABS here,
-# in a block of its own.
+# Fusion's RENDER toolbar: SETUP, IN-CANVAS RENDER, RENDER. owner: render_ui.py; the tab is added
+# to TABS here, in a block of its own.
 RENDER_SETUP = group(
     "rnd_setup",
     "SETUP",
@@ -2646,8 +2671,17 @@ RENDER_SETUP = group(
     [
         item("Appearance", ("Fission180_Appearance", "Std_SetAppearance"), "appearance", "A"),
         item("Scene Settings", "Fission180_RenderScene", "render_scene"),
+        item("Lamps", "Fission180_RenderLamps", "render_lamps"),
         item("Decal", "Fission180_Decal", "decal", note="A picture on a face, flat or curved."),
         _same(SOLID_MODIFY, "Texture Map Controls"),
+    ],
+)
+RENDER_CANVAS = group(
+    "rnd_canvas",
+    "IN-CANVAS RENDER",
+    ["In-canvas Render"],
+    [
+        item("In-canvas Render", "Fission180_RenderCanvas", "render_canvas"),
     ],
 )
 RENDER_RENDER = group(
@@ -2656,6 +2690,7 @@ RENDER_RENDER = group(
     ["Render"],
     [
         item("Render", "Fission180_RenderPicture", "render_picture"),
+        item("Turntable", "Fission180_RenderTurntable", "render_turntable"),
     ],
 )
 TABS.append(
@@ -2663,7 +2698,7 @@ TABS.append(
         "id": "rnd_render",
         "title": "RENDER",
         "contextual": True,
-        "groups": [RENDER_SETUP, RENDER_RENDER, SELECT],
+        "groups": [RENDER_SETUP, RENDER_CANVAS, RENDER_RENDER, SELECT],
     }
 )
 # The right-click marking menu in the RENDER workspace (render_ui.open_marking_menu)
@@ -2675,9 +2710,12 @@ RENDER_MARKING_MENU = [
     item("Appearance", ("Fission180_Appearance", "Std_SetAppearance"), "appearance", "A"),
     item("Decal", "Fission180_Decal", "decal"),
     item("Look At", ("Fission180_LookAt", "Std_AlignToSelection"), "nav_lookat"),
-    item("Fit", "Std_ViewFitAll", "nav_fit", "F6"),
+    item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
 ]
 RENDER_MARKING_LIST = [
+    item("In-canvas Render", "Fission180_RenderCanvas", "render_canvas"),
+    item("Lamps", "Fission180_RenderLamps", "render_lamps"),
+    item("Turntable", "Fission180_RenderTurntable", "render_turntable"),
     item("Redo", "Std_Redo", "qa_redo", "Ctrl+Y"),
     _same(SOLID_MODIFY, "Texture Map Controls"),
     SEP,

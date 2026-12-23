@@ -13,6 +13,7 @@ where the touching point runs off a face)."""
 
 import FreeCAD as App
 
+from . import kernel_offset
 from . import bodies, joints, joints_core as core, warn
 
 try:
@@ -271,7 +272,7 @@ class Touch:
                 margin = min(margin, 0.4 * float(radius))
         for _ in range(5):
             try:
-                out = [f.makeOffsetShape(sign * margin, 1e-5) for f in faces]
+                out = [kernel_offset.offset(f, sign * margin, 1e-5) for f in faces]
                 if all(not s.isNull() and s.Faces for s in out):
                     return margin, out
             except Exception:

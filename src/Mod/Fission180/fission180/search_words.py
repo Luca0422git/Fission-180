@@ -7,6 +7,8 @@ own name does not have already."""
 
 WORDS = {
     "NewSketch": "draw, drawing, profile",
+    "CreateForm": "clay, sculpt, sculpting, organic shape, freeform, free form, smooth shape, t-spline, "
+    "subdivision, push and pull, mold like clay, ergonomic, mouse shape",
     "Extrude": "pull up, height, solid, thicken a sketch, cut, pocket, pad, boss, raise",
     "Revolve": "turn, spin, lathe, round part, ring, rotate a sketch",
     "Sweep": "along a path, follow a curve, tube",
@@ -24,6 +26,7 @@ WORDS = {
     "Coil": "spring, helix, spiral",
     "Gear": "cog, teeth, sprocket",
     "Pipe": "tube, hose, hollow",
+    "Code": "program, script, python, openscad, cadquery, parametric, write a part, formula",
     "RectangularPattern": "array, repeat, copies, rows, columns, grid of, duplicate, linear pattern",
     "CircularPattern": "array, repeat, copies, around, polar, radial, duplicate",
     "PatternOnPath": "array, repeat, copies along a curve, duplicate",
@@ -65,6 +68,7 @@ WORDS = {
     "NewContactSet": "collision, touch, stop against",
     "MotionStudy": "animate, move over time, motor",
     "ConfigurationTable": "variants, sizes, versions of a part",
+    "ExportConfigurations": "export all sizes, all variants, every size as a file",
     "CreateConfiguredDesign": "variants, sizes, versions of a part",
     "Construct_OffsetPlane": "parallel plane, plane at a distance, workplane, work plane",
     "Construct_PlaneAtAngle": "tilted plane, slanted plane, workplane, work plane",
@@ -94,7 +98,7 @@ WORDS = {
     "SurfaceMerge": "join, combine faces",
     "MeshTessellate": "make a mesh, stl, triangles",
     "VolumetricLattice": "gyroid, infill, honeycomb, lightweight, lighter, foam, sponge, truss, octet, "
-    "tpms, implicit, fill a body, 3d print",
+    "tpms, implicit, sparse, hollow, fill a body, 3d print",
     "MeshRepair": "fix, heal, close holes",
     "MeshReduce": "simplify, fewer triangles, decimate, smaller file",
     "MeshRemesh": "even triangles",
@@ -166,8 +170,25 @@ WORDS = {
     "Std_HideSelection": "invisible, switch off, eye",
     "FullScreen": "maximize, bigger window",
     "LayoutGrid": "background lines",
+    "RenderWorkspace": "photo, picture, realistic, photo-like, product picture, light, shadow, background, "
+    "environment, cycles, ray tracing",
+    "RenderPicture": "photo, realistic, save a picture, image, ray tracing, cycles",
+    "RenderScene": "light, lighting, shadow, background, environment, camera, sun, studio, ground",
+    "SimulationWorkspace": "simulate, stress, strength, load, force, fea, fem, will it break, analysis, "
+    "vibration, frequency, resonance, buckling, heat, temperature, hot, cooling",
+    "FormCrease": "sharp edge, hard edge, corner",
+    "FormUnCrease": "soften, round, smooth edge",
+    "FormEditForm": "push, pull, move, drag, sculpt, shape, stretch",
+    "FormInsertEdge": "loop cut, add edge, more detail, more faces",
+    "FormSubdivide": "more detail, more faces, split",
+    "FormFillHole": "close, cap",
+    "FormBridge": "connect, join, handle, hole through",
+    "FormMirrorInternal": "symmetry, symmetric, both sides, left and right",
+    "FormCircularInternal": "symmetry, symmetric, around, radial",
+    "FormFinish": "done, solid, make a body, exit, leave, close",
+    "FormThicken": "wall, thickness, hollow",
     "SimNewStudy": "stress, strength, load, force, fea, fem, will it break, analysis, vibration, "
-    "frequency, buckling, heat, temperature",
+    "frequency, resonance, buckling, heat, temperature",
     "SimLoads": "force, pressure, weight, push",
     "SimThermalLoads": "heat, temperature, hot, cold, cooling, convection, radiation, watt",
     "SimConstraints": "fixed, held, support",

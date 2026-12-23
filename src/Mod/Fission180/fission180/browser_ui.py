@@ -383,8 +383,10 @@ def _empty_body(body):
     The body a rebuild is made in stays listed from the start (its right-click holds the
     rebuild's own entries, REBUILD_ENTRIES)."""
     try:
-        from . import bodies
+        from . import bodies, made_bodies
 
+        if made_bodies.is_off(body):
+            return True  # (a Mirror's copy, a Split's piece... while that step is suppressed)
         return bodies.is_empty(body) and not _rebuilt_body(body)
     except Exception:
         return False
@@ -2798,7 +2800,12 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 obj = doc.getObject(name)
                 if obj is None:
                     continue
-                if mesh.is_mesh(obj):
+                if mesh.kind(obj) == mesh.LINKED_COPY and obj.Source is not None:
+                    from . import commands
+
+                    commands.tell("%s is in a linked copy: delete it in the original, or delete the whole copy."
+                                  % obj.Label)
+                elif mesh.is_mesh(obj):
                     mesh.delete_body(obj)
                 else:
                     doc.removeObject(name)

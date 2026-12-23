@@ -147,6 +147,9 @@ BRIEF = {
     "pipe": 'Pipe along a path: {"sketch": id, "curve": i} (get_sketch index) or {"edges": '
     "selector}; solid or hollow.",
     "gear": "Involute gear: spur, internal or rack; metric module or english " "diametral_pitch.",
+    "code_part": "Make a part from a short program, kept as one step: for parts with rules (rows, rings, "
+    "honeycombs, formulas, families of sizes). Its own small language, close to Python: read get_help topic "
+    "code once first. param(...) values stay changeable (values, set_model_parameter).",
     "rectangular_pattern": "Rectangular Pattern of steps, faces or bodies in one or two "
     "directions. quantity counts the original; distance is the whole span (extent) or between "
     "copies (spacing).",
@@ -251,6 +254,12 @@ BRIEF = {
     "edit_theme_tables": "Columns of the configuration table that change together, as named "
     "themes: make, add_theme, use...",
     "export_configurations": "Write each configuration to its own file.",
+    "add_configuration_series": "Many configurations at once: a range (from, to, step), a list, every "
+    "combination of columns, named by a pattern.",
+    "check_configurations": "Build every configuration aside: which fail and why, volume, mass, size.",
+    "repair_configuration_table": "A damaged configuration table: keep what is whole, say what is lost.",
+    "export_configuration_table": "The configuration table as a spreadsheet (.xlsx, .csv).",
+    "import_configuration_table": "Read that spreadsheet back; preview: true only tells what changes.",
     "run_steps": "Several tools in one call and one Undo step: the way to build a planned part. "
     'An earlier step: its name, its id or "$2". A failing step stops the run (what came before '
     'stands, unless on_error "undo"). Not in it: deleting, undo, get_help.',
@@ -402,7 +411,8 @@ BRIEF = {
     "export_drawing": "Export a drawing: pdf, dxf, dwg or csv (a table).",
     # -- simulate -----------------------------------------------------------------------------
     "create_study": "Make a study: static_stress, modal (frequencies), buckling, thermal or "
-    "thermal_stress; then add_constraint (where it is held), add_load, solve_study, study_results.",
+    "thermal_stress; then add_constraint (where it is held), add_load, solve_study, study_results. "
+    "A lattice is solved as a softer solid: pick the faces of the solid it was made in.",
     "add_constraint": "Hold part of the model in a study: fixed, pin (round faces), "
     "frictionless, displacement, remote. The part must not be free to move or spin.",
     "add_load": "Push on part of the model: force (N), pressure (MPa), moment (N mm), bearing "
@@ -411,7 +421,7 @@ BRIEF = {
     "radiation, internal_heat.",
     "local_mesh_control": "Finer mesh on picked faces, edges or bodies of a study.",
     "set_study_material": "Choose a body's material in one study only: steel, stainless, "
-    "aluminium_6061, abs, pla, petg... or same_as_model.",
+    "aluminium_6061, abs, pla, petg... or same_as_model; or as 3D-printed (infill, walls).",
     "study_settings": "Read or change a study's settings: mesh size, gravity, contacts, "
     "safety basis, adaptive refinement, number of modes.",
     "load_case": "Load cases of a study: list, new, clone, rename, delete, activate.",
@@ -533,6 +543,12 @@ BRIEF = {
     "photo-like pictures. No arguments: read.",
     "render_picture": "Make a photo-like picture (PNG) of the visible bodies: seconds (draft) to "
     "minutes. Set appearances and scene_settings first. To check your own work use render.",
+    "render_lamp": "Lamps for the photo-like pictures: add, change, remove, list soft boxes and spots, "
+    "aimed at a point of the design.",
+    "render_turntable": "Photo-like pictures (36) or a video of the design turning once round. Takes "
+    "long: only_time says how long first.",
+    "canvas_render": "The photo-like picture in the window's 3D view, finer by the second: start, "
+    "status, pause, resume, save, stop. Needs the window.",
     # -- form ---------------------------------------------------------------------------------
     "create_form": "Make a free, smooth shape by pushing and pulling (Create Form, T-spline-like): "
     "mouse, handle, bottle, seat. Closed: a solid; open: a surface body. Flat, round or straight parts: "
@@ -566,6 +582,16 @@ _REFS = (
     '{"axis": "X"}, {"origin": true}, {"construct": id}, {"sketch": id, "curve": i | "at": [x, y]}'
 )
 ARGS = {
+    "lattice.body": "the body to fill (default: the only one)",
+    "lattice.lattice": "change this one (its id)",
+    "lattice.fill": "hollow: the closed hollow of a shelled body",
+    "lattice.cell_sizes": "along x, y and z",
+    "lattice.solidity": "percent filled",
+    "lattice.thickness": "instead: the walls' or struts' thickness",
+    "lattice.name": "the mesh body's name",
+    "lattice.estimate": "only count the triangles",
+    "edit_configurations.name": "create, add: the row's name; rename: the new one",
+    "add_load.on": "picks; convection, radiation: {body} is all of its outside",
     "create_form.edits": "[{do: tool, ...its dialog's rows}], in order, all or none. Shapes: box, plane, "
     "cylinder (open ends), sphere, torus, quadball: length, width, height, diameter = the smooth body's "
     "size, length_faces..., plane, x, y, symmetry: mirror (width_symmetry: true: left = right along Y) | "
@@ -729,6 +755,51 @@ ARGS = {
     "query_geometry.select": "a selector (default all; vertices: at / all / count only)",
     "docs_search.scope": "all, recipes, reference, user, examples or a document path",
     "docs_read.path": "handbook.md, recipes/bracket.md#anchor, golden/<id>",
+    "study_settings.by": "loads: its loads swing (default); holding: what holds it shakes",
+    "study_settings.g": "holding: largest acceleration (1 = 9.81 m/s2)",
+    "study_settings.shake": "modal: steady swinging at a frequency; true / false",
+    "study_settings.heat_over_time": "thermal: temperatures over time; true / false",
+    "study_settings.start_temperature": "°C of the whole model (20)",
+    "study_settings.duration": "seconds (600)",
+    "study_settings.moments": "times the results are kept (20)",
+    "study_settings.frequency_range": "modal: only between these (Hz; 0: no limit)",
+    "study_settings.stress_free_temperature": "thermal_stress: °C without stress",
+    "study_results.load_case": "its name (default: the active one)",
+    "study_results.mode": "modal / buckling: which one",
+    "study_results.time": "heat over time: seconds after the start",
+    "study_results.reaches": "heat over time: also when it reaches this (°C)",
+    "study_results.at_hz": "solved with shake: the swing at these frequencies",
+    "study_probe.mode": "modal / buckling: which one",
+    "study_probe.time": "heat over time: seconds after the start",
+    "study_probe.reaches": "heat over time: also when it reaches this (°C)",
+    "study_probe.at_hz": "solved with shake: the swing at these frequencies",
+    "show_study_results.mode": "modal / buckling: which one",
+    "show_study_results.time": "heat over time: seconds after the start",
+    "show_study_results.wireframe": "coloured lines, no faces",
+    "show_study_results.undeformed_model": "the unloaded part as a ghost",
+    "show_study_results.view": "the part fitted",
+    "render_turntable.view": "",
+    "render_turntable.kind": "",
+    "render_turntable.quality": "",
+    "render_turntable.count": "pictures in one turn",
+    "render_turntable.direction": "[x, y, z], instead of view",
+    "render_turntable.up": "[x, y, z] (default: Z)",
+    "render_turntable.zoom": "2: twice as close",
+    "render_turntable.only_time": "say how long it would take, make nothing",
+    "render_turntable.timeout": "seconds",
+    "render_picture.view": "",
+    "render_picture.quality": "",
+    "render_picture.direction": "[x, y, z], instead of view",
+    "render_picture.up": "[x, y, z] (default: Z)",
+    "render_picture.zoom": "2: twice as close",
+    "render_picture.timeout": "seconds",
+    "canvas_render.action": "",
+    "canvas_render.timeout": "seconds",
+    "render_lamp.action": "",
+    "render_lamp.kind": "soft box or spot",
+    "scene_settings.picture": "a file (full path) as the surroundings: light and background",
+    "scene_settings.camera": "",
+    "scene_settings.aspect": "view: as the 3D view",
     "study_settings.element_order": "",
     "study_settings.simplify": "SIMPLIFY: what this study leaves out",
     "study_settings.remove_rigid_body_modes": "",

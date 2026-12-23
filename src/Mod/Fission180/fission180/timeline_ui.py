@@ -21,7 +21,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import _remember, components, deleted_need, doc_epoch, hidden_helpers, opened_look
-from . import picks, plane_resize, plane_size
+from . import picks, plain_tip, plane_resize, plane_size
 from . import timeline_core as core, undo_fast
 from . import timeline_ops as ops
 from . import log, neon_shell_paint as neon_paint, theme, ui_icon, warn
@@ -584,7 +584,7 @@ class _GroupButton(QtWidgets.QToolButton):
             )
         for m in bad + warned:
             lines.append("%s: %s" % (m.display, m.message))
-        self.setToolTip("\n".join(lines))
+        self.setToolTip(plain_tip.plain("\n".join(lines)))
         self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(
             lambda pos: self.timeline._group_menu(self, self.mapToGlobal(pos))
@@ -1292,7 +1292,7 @@ class TimelineWidget(QtWidgets.QWidget):
         button.setProperty("status", item.status)
         button.setProperty("suppressed", "true" if item.suppressed else "false")
         button.setProperty("locked", "true" if item.locked else "false")  # the padlock
-        button.setToolTip(core.tooltip(item))
+        button.setToolTip(plain_tip.plain(core.tooltip(item)))
         button.doubleClicked.connect(lambda n=item.name: self.edit(n))
         button.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         button.customContextMenuRequested.connect(
@@ -1533,7 +1533,7 @@ class TimelineWidget(QtWidgets.QWidget):
         line.style().polish(line)
         line.move(self._drop_x(slot) - 1, 2)
         if refused:
-            QtWidgets.QToolTip.showText(global_pos, plan.reason, self)
+            QtWidgets.QToolTip.showText(global_pos, plain_tip.plain(plan.reason), self)
         else:
             QtWidgets.QToolTip.hideText()
 
@@ -1586,7 +1586,7 @@ class TimelineWidget(QtWidgets.QWidget):
         hint = QtWidgets.QFrame(self._inner)
         hint.setProperty("role", "drop")
         hint.setProperty("refused", "true")
-        hint.setToolTip(reason)
+        hint.setToolTip(plain_tip.plain(reason))
         hint.resize(3, ICON + 8)
         hint.move(self._drop_x(slot) - 1, 2)
         hint.show()
@@ -1598,7 +1598,7 @@ class TimelineWidget(QtWidgets.QWidget):
 
             commands.tell(reason)
         except Exception:
-            QtWidgets.QToolTip.showText(global_pos, reason, self)
+            QtWidgets.QToolTip.showText(global_pos, plain_tip.plain(reason), self)
         _remember("info", "timeline: %s" % reason)
 
         def clear():
@@ -1995,7 +1995,7 @@ class TimelineWidget(QtWidgets.QWidget):
             )
         why = ops.why_not_suppress(obj, self._timeline)
         if why:  # a greyed entry says why
-            suppress.setToolTip(why)
+            suppress.setToolTip(plain_tip.plain(why))
             suppress.setStatusTip(why)
             menu.setToolTipsVisible(True)
         from . import configurations_ui

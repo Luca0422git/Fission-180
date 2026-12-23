@@ -81,9 +81,10 @@ class Run:
             raise core.RenderError("Choose at least one configuration to render.")
         if options.get("camera") is None:
             raise core.RenderError("Say where the picture is taken from.")
-        self.doc, self.doc_name, self.scale = doc, doc.Name, scale
+        self.doc, self.made_of, self.doc_name, self.scale = doc, doc, doc.Name, scale
         self.path = render.checked_path(options.get("path"))
         self.options = dict(options, scene=core.settings(options.get("scene") or render.scene_settings(doc)))
+        self.options.setdefault("picture", render.picture_file(doc))  # (its own surroundings)
         self.zoom = float(self.options.pop("fit", None) or 1.0)
         self.size = core.picture_size(options.get("width", 1280), options.get("height", 720))
         self.quality = options.get("quality") or "standard"
@@ -107,6 +108,7 @@ class Run:
         self.finished, self.error = False, None
         self.files, self.failed = [], []  # [(name, file)], [(name, reason)]
         self.pictures = []  # [(name, a small copy of the picture)]
+        self.note = ""  # what else the person has to know about the finished pictures
         self._read, self._ready = 0, []  # rows looked at; those with a job
         self._reading = None
         self._now = None
@@ -195,6 +197,8 @@ class Run:
             job = self._reading.job
             if job.waiting and not job.poll():
                 return
+            for part in job.parts:  # (what a Section Analysis cuts away is in no picture)
+                part.cut()
             if job.finished:  # (too many triangles in this one)
                 self._fails(self._reading, job.message)
             else:
@@ -248,14 +252,14 @@ class Run:
             self.camera = self._fitted(self._ready)
         for row in self._ready:
             row.job.camera = self.camera if self.camera is not None else self._fitted([row])
-            row.job.doc_name = self.doc_name  # (the copy it was read from is closed)
+            row.job.doc_name, row.job.made_of = self.doc_name, self.doc  # (its copy is closed)
 
     def _fitted(self, rows):
         """The camera of the first one's kind, moved until it shows what `rows` show together."""
         import numpy as np
 
         points = np.concatenate(
-            [p[0][np.unique(p[1])] for row in rows for part in row.job.parts for p in part.pieces]
+            [p[0][np.unique(p[1])] for row in rows for part in row.job.parts for p in part.cut()]
         )
         found = rows[0].job.camera.fitted(points, self.size)
         return found if self.zoom == 1.0 else found.zoomed(self.zoom, points.mean(axis=0))
@@ -276,7 +280,9 @@ class Run:
             return None
         self._now = None
         if job.state == "done":
-            self.files.append((row.name, row.path))
+            self.files.append((row.name, job.path))
+            if job.note:  # (it is not where it was asked for)
+                self.note = (self.note + "\n" + job.note).strip()
             self.pictures.append((row.name, render.images.shrunk(job.pixels, 768)))
         elif job.state == "failed":
             self._fails(row, job.message)

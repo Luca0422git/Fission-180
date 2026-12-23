@@ -27,6 +27,7 @@ flat, round and free-form walls stay tangent.
 """
 
 import math
+from . import kernel_offset
 from . import merge_faces
 
 WALL_TOL = 1e-5  # |normal . pull| below this everywhere: the face runs along the pull
@@ -544,7 +545,7 @@ class _Wall:
         if thick is not None:
             return thick
         offset = depth if outward else -depth
-        thick = self.face.makeOffsetShape(offset, TOL, fill=True)
+        thick = kernel_offset.offset(self.face, offset, TOL, fill=True)
         if thick.isNull() or not thick.Solids:
             raise _err("%s could not be thickened (offset %.3g)." % (self.name, depth))
         thick = thick.Solids[0]
@@ -557,7 +558,7 @@ class _Wall:
             + self.normal(um) * (0.5 * depth if outward else -0.5 * depth)
         )
         if not thick.isInside(probe, 1e-9, True):
-            thick = self.face.makeOffsetShape(-offset, TOL, fill=True).Solids[0]
+            thick = kernel_offset.offset(self.face, -offset, TOL, fill=True).Solids[0]
         return thick
 
     # -- the wedges, built directly (the fast way) ----------------------------------------------

@@ -432,6 +432,15 @@ def _():
     )
 
 
+@icon("code")
+def _():
+    # a small block between the angle brackets of a program
+    out = path("M13 13 L4 24 L13 35", STROKE, 3.2) + path("M35 13 L44 24 L35 35", STROKE, 3.2)
+    out += poly([(24, 13), (33, 18), (24, 23), (15, 18)], BLUE[0])
+    out += poly([(15, 18), (24, 23), (24, 35), (15, 30)], BLUE[1])
+    return out + poly([(33, 18), (24, 23), (24, 35), (33, 30)], BLUE[2])
+
+
 @icon("thicken")
 def _():
     return path("M8 26 Q24 14 40 26", STROKE, 1.6, extra='stroke-dasharray="3 2"') + path(

@@ -16,6 +16,10 @@ renderer), without a window:
   glass     a red ball is seen through a glass plate, not through a painted one
   metal     chrome shows what is around it, a painted block shows its own colour
   ground    the floor is darker where the design shades it, the transparent picture has the shadow
+  sun       a post's shadow is as long as the sun's height makes it, and turns with Rotation
+  mirror    the image of a ball stands as far under a mirror as the ball stands above it
+  cut       what a Section Analysis cuts away is gone, the cut faces are filled
+  troubles  a renderer that crashes, a full disk, folders with umlauts: what is said and left
   same      the same scene twice: the same picture, byte for byte
   stop      stopped in the middle: no file, no program, no temporary folder, and the file that was
             there before is untouched
@@ -492,6 +496,175 @@ def ground():
     App.closeDocument(doc.Name)
 
 
+def sun():
+    """Sunny Day's sun stands 48 degrees high, front left (40 degrees left of the front): a post of 20 mm
+    throws a shadow of 20 / tan 48 = 18.0 mm and its own radius to the back right; turned by Rotation 90 (counter-
+    clockwise from above) the shadow turns with it. Seen from above."""
+    import math
+
+    import numpy as np
+
+    from fission180 import render
+
+    doc = design()
+    solid(doc, "Cylinder", {"Radius": 1.0, "Height": 20.0}, color=(0.8, 0.1, 0.1))
+    camera = render.core.Camera("orthographic", (0, 0, 100), (0, 0, -1), (0, 1, 0), 60.0)
+    for turn in (0.0, 90.0):
+        seen, _camera = picture(doc, "sun_%d" % turn, {"environment": "day", "rotation": turn}, (240, 240),
+                                camera=camera, transparent=True)
+        dark = seen[..., 3].astype(float)
+        away = math.radians(50.0 + turn)  # (the sun is at -130 degrees from +X)
+        along = np.arange(3.0, 26.0, 0.25)
+        row = []
+        for d in along:
+            x, y = camera.project([(d * math.cos(away), d * math.sin(away), 0.0)], 240, 240)[0]
+            row.append(dark[int(y), int(x)])
+        row = np.array(row)
+        length = along[row > row[:20].mean() / 2.0].max() if row[:20].mean() > 40 else 0.0
+        want = 20.0 / math.tan(math.radians(48.0)) + 1.0
+        say(abs(length - want) < 0.5, "the sun's shadow, Rotation %d" % turn, "%.1f mm, by hand %.1f" % (length, want))
+    App.closeDocument(doc.Name)
+
+
+def mirror():
+    """A ball above a mirror: its image stands as far under the mirror's surface as it stands above."""
+    import numpy as np
+
+    from fission180 import appearance, render
+
+    doc = design()
+    plate = block(doc, (60, 60, 2), at=(-30, -30, -2))
+    appearance.set_body(plate, dict(appearance.custom((0.9, 0.9, 0.9), 1.0, 0.0), key="mirror", group="Metal"))
+    ball(doc, 4.0, at=(0, 0, 10), color=(0.9, 0.05, 0.05))
+    camera = render.standard_camera((-30, -30, -10), (30, 30, 16))
+    seen, _camera = picture(doc, "mirror", EVEN, (320, 240), camera=camera)
+    data = seen.astype(int)
+    red = (data[..., 0] > 100) & (data[..., 1] < 90)
+    for what, z in (("the ball", 10.0), ("its mirror image", -10.0)):
+        x, y = camera.project([(0, 0, z)], 320, 240)[0]
+        rows, columns = np.nonzero(red)
+        near = np.hypot(columns + 0.5 - x, rows + 0.5 - y) < 4.6 * 240 / camera.extent
+        off = np.hypot(columns[near].mean() + 0.5 - x, rows[near].mean() + 0.5 - y) if near.any() else 99.0
+        # (its outermost ring of pixels is half white: not counted as red)
+        size = near.sum() / (3.14159 * (4.0 * 240 / camera.extent) ** 2)
+        say(off < 1.0 and 0.82 < size < 1.05, what, "%.2f pixels off, %.0f %% of its size" % (off, 100 * size))
+    App.closeDocument(doc.Name)
+
+
+def cut():
+    """What a Section Analysis cuts away is not in the picture, and the cut face is filled. (Without
+    a window no analysis shows: the cut is handed to the job.)"""
+    from fission180 import render
+
+    doc = design()
+    box = block(doc, (40, 40, 20), color=(0.1, 0.1, 0.9))
+    inside = box.newObject("PartDesign::SubtractiveBox", "Hollow")
+    inside.Length, inside.Width, inside.Height = 20, 20, 10
+    inside.AttachmentOffset.Base = inside.Placement.Base = V(10, 10, 5)
+    doc.recompute()
+    place = App.Placement(V(0, 20, 0), App.Rotation(V(0, 0, 1), V(0, -1, 0)))
+    kept = render.shown_cuts
+    render.shown_cuts = lambda _doc: [((0, 20, 0), (0, -1, 0), None, place), ((30, 0, 0), (1, 0, 0), None,
+        App.Placement(V(30, 0, 0), App.Rotation(V(0, 0, 1), V(1, 0, 0))))]
+    camera = render.core.Camera("orthographic", (20, -200, 10), (0, 1, 0), (0, 0, 1), 30.0)
+    try:
+        seen, camera = picture(doc, "cut", EVEN, (240, 160), camera=camera, transparent=True)
+    finally:
+        render.shown_cuts = kept
+    x0, _y = camera.project([(0, 20, 10)], 240, 160)[0]
+    x1, _y = camera.project([(30, 20, 10)], 240, 160)[0]
+    area = float((seen[..., 3] / 255.0).sum()) / (160 / 30.0) ** 2
+    say(abs(area - 600.0) < 8.0, "half a box, 30 mm of it left by a second cut", "%.1f mm2, by hand 600" % area)
+    rim = _color_at(seen[..., :3], camera, (5, 20, 10), (240, 160))
+    deep = _color_at(seen[..., :3], camera, (20, 20, 10), (240, 160))
+    say(rim[2] > 2 * rim[0] and rim[2] > 1.1 * deep[2], "the cut face is filled, the hollow is behind it", (rim, deep))
+    App.closeDocument(doc.Name)
+
+
+def troubles():
+    """A renderer that crashes or cannot start, a place that cannot be written, a full disk: what is said,
+    and what is left. Folders with spaces, umlauts and quotes."""
+    import errno
+
+    from fission180 import render
+
+    doc = design()
+    block(doc, (10, 10, 10), color=(0.9, 0.1, 0.1))
+    folder = tempfile.mkdtemp(prefix="Müller's Bilder & Größe ")
+    camera = render.standard_camera(*render.box_of(render.visible(doc)))
+    options = {"path": os.path.join(folder, "Würfel 100 %.png"), "width": 64, "height": 48, "quality": "draft",
+               "camera": camera}
+    known, there = render.program, tempfile.tempdir
+    tempfile.tempdir = folder  # (the temporary files too: a Windows user called Müller)
+    try:
+        job = render.Job(doc, options)
+        job.wait(120)
+        say(job.state == "done" and read(job.path).shape == (48, 64, 3), "a folder with an umlaut and spaces", job.message)
+        real = render.program()
+        for what, script, words in (
+            ("crashes", "kill -SEGV $$", "without a picture"),
+            ("says what is wrong", "echo 'Error: out of memory'; exit 3", "out of memory"),
+            ("makes no picture and says nothing", "exit 0", "without a picture"),
+        ):
+            fake = os.path.join(folder, "fake")
+            with open(fake, "w") as handle:
+                handle.write("#!/bin/sh\n%s\n" % script)
+            os.chmod(fake, 0o755)
+            render.program = lambda: fake
+            job = render.Job(doc, dict(options, path=os.path.join(folder, "none.png")))
+            job.wait(60)
+            say(job.state == "failed" and words in job.message and not os.path.exists(job.path) and not os.path.exists(job.folder),
+                "a renderer that %s" % what, job.message)
+        with open(fake, "w") as handle:
+            handle.write("no program")
+        job = render.Job(doc, dict(options, path=os.path.join(folder, "none.png")))
+        job.wait(60)
+        say(job.state == "failed" and not os.path.exists(job.folder), "a renderer that is no program", job.message)
+        render.program = lambda: real
+        save, tried = render.Job._save, []
+
+        def full(self, data, path):
+            tried.append(path)
+            if len(tried) == 1:
+                raise OSError(errno.ENOSPC, "No space left on device", path)
+            return save(self, data, path)
+
+        render.Job._save = full
+        home = os.environ.get("HOME")
+        os.environ["HOME"] = os.path.join(folder, "home")
+        os.mkdir(os.environ["HOME"])
+        try:
+            job = render.Job(doc, dict(options, path=os.path.join(folder, "full.png")))
+            job.wait(60)
+        finally:
+            render.Job._save = save
+            os.environ["HOME"] = home or ""
+        say(job.state == "done" and os.path.isfile(job.path) and "no space" in job.message and job.path in job.message
+            and job.path != os.path.join(folder, "full.png"), "a full disk: the picture is kept elsewhere", job.message)
+        usage, render.shutil = render.shutil, type("Full", (), {"disk_usage": staticmethod(
+            lambda _folder: type("Usage", (), {"free": 90000000}))})  # fmt: skip
+        try:
+            render.Job(doc, dict(options, path=os.path.join(folder, "big.png"), width=8000, height=5000))
+            say(False, "no room for the renderer's files is told before the work")
+        except render.RenderError as exc:
+            say("90 MB free, about 451 MB" in str(exc), "no room for the renderer's files is told before the work", exc)
+        finally:
+            render.shutil = usage
+        try:
+            render.Job(doc, dict(options, path="/proc/none.png"))
+            say(False, "a folder that cannot be written is refused before the work")
+        except render.RenderError as exc:
+            say("/proc" in str(exc), "a folder that cannot be written is refused before the work", exc)
+        left = [n for n in os.listdir(folder) if n.startswith("fission180-render-") or n.endswith(".part")]
+        say(left == [], "nothing is left", left)
+    finally:
+        render.program, tempfile.tempdir = known, there
+        import shutil
+
+        shutil.rmtree(folder, ignore_errors=True)
+    App.closeDocument(doc.Name)
+
+
 def rim():
     """A body before the environment has no dark line round it (2026-12-23: Cycles' own mixing of
     the floor's shadow and the environment made the pixels along the edge 16 darker than both)."""
@@ -658,7 +831,8 @@ def settings():
     os.rmdir(os.path.dirname(path))
 
 
-CHECKS = (light, place, fitted, colour, decal, glass, metal, ground, rim, same, stop, big, inches, settings)
+CHECKS = (light, place, fitted, colour, decal, glass, metal, ground, sun, mirror, cut, rim, same, stop,
+          troubles, big, inches, settings)
 
 
 def main(names=None):

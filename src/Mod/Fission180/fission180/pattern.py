@@ -32,7 +32,7 @@ import re
 import FreeCAD as App
 import Part
 
-from . import edge_kind, flat_faces
+from . import bodies, edge_kind, flat_faces
 from . import pattern_core as core
 from .pattern_core import PatternError
 from . import merge_faces
@@ -3209,6 +3209,11 @@ class BodyCopyFeature:
             # The pattern step was deleted: the copy keeps its shape (pattern_ui removes such
             # orphans right after a delete, as Fusion deletes the copies with the pattern).
             return
+        from . import made_bodies
+
+        if made_bodies.off_of(obj):
+            obj.Shape = Part.Shape()  # (the pattern is suppressed: it has no copies)
+            return
         count, copy = _computed_copy(definition, obj.Index)
         if obj.Index >= count:
             return  # about to be removed by the pattern (fewer copies now)
@@ -3707,3 +3712,12 @@ def remove_orphans(doc):
 def copy_bodies(definition):
     """The new bodies a pattern of bodies made, in order."""
     return [b for b in (_body_of_copy(c) for c in _copies_of(definition)) if b is not None]
+
+
+def _copies_not_there(definition, active):
+    """The new bodies of a pattern or mirror of bodies while it is suppressed (bodies.MAKERS)."""
+    return copy_bodies(definition) if not active and is_body_pattern(definition) else []
+
+
+for _kind in FISSION180_TYPE.values():
+    bodies.MAKERS[_kind] = _copies_not_there

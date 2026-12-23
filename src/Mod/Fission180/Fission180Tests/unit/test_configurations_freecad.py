@@ -43,7 +43,7 @@ class _Check:
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class Configurations(_Check, unittest.TestCase):
-    module, words, least = "configurations_check", "configurations check", 255
+    module, words, least = "configurations_check", "configurations check", 259
 
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
@@ -59,6 +59,36 @@ class ConfigurationsSearch(_Check, unittest.TestCase):
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class ConfigurationsLater(_Check, unittest.TestCase):
     module, words, least = "configurations_later_check", "configurations later", 40
+
+
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class ConfigurationsSheet(_Check, unittest.TestCase):
+    module, words, least = "configurations_sheet_check", "configurations sheet", 100
+
+
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class ConfigurationsSeries(_Check, unittest.TestCase):
+    module, words, least = "configurations_series_check", "configurations series", 50
+
+
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class ConfigurationsMore(_Check, unittest.TestCase):
+    module, words, least = "configurations_more_check", "configurations more", 225
+
+
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class ConfigurationsRows(_Check, unittest.TestCase):
+    module, words, least = "configurations_rows_check", "configurations rows", 58
+
+
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class ConfigurationsRepair(_Check, unittest.TestCase):
+    module, words, least = "configurations_repair_check", "configurations repair", 54
+
+
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class ConfigurationsJudge(_Check, unittest.TestCase):
+    module, words, least = "configurations_judge_check", "configurations judge", 90
 
 
 if __name__ == "__main__":

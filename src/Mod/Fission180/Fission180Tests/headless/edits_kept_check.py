@@ -792,6 +792,136 @@ def check_gone_and_back():
     return "; ".join(bad)
 
 
+def _with_sets(kind, *sets):
+    """A plate 80 x 50 x 12 and one Fillet or Chamfer with these sets: [(its corners, its sizes)]."""
+    return [
+        sketch("s1", "XY", [{"polyline": [[0, 0], [80, 0], [80, 50], [0, 50]]}]),
+        extrude("e1", "s1", 12, "new_body"),
+        {"op": "fillet_sets", "id": "b1", "kind": kind,
+         "sets": [dict(edges={"any_of": [line(UP, x=x, y=y) for x, y in at]}, **sizes)
+                  for at, sizes in sets]},
+    ]  # fmt: skip
+
+
+def check_sets_gone_and_back():
+    """The same for a step with several sets: the edge goes from its own set, an empty set stays with
+    its size, and the corner drawn again is in the set it was in. Sizes from the formula."""
+    import tempfile
+
+    from fission180 import picks, timeline_ops
+
+    picks.install()
+    bad = []
+
+    def expect(ok, what):
+        if not ok:
+            bad.append(what)
+
+    # what a corner of 90 degrees loses: r * r * (1 - pi / 4) round, d * d / 2 bevelled
+    def round_(r):
+        return r * r * (1 - 3.141592653589793 / 4)
+
+    def bevel(d):
+        return d * d / 2.0
+
+    r4, r3 = {"radius": 4}, {"radius": 3}
+    r6 = {"radius_type": "chord", "chord": 6 * 2**0.5}  # (the chord of a radius of 6 there)
+    d4, d3 = {"distance": 4}, {"chamfer_type": "two", "distance": 3, "distance2": 3}
+    three = [[(0, 0), (80, 0)], [(80, 50)], [(0, 50)]]
+    cases = [
+        ("one of a set", "fillet", [([(0, 0), (80, 50), (80, 0)], r4), ([(0, 50)], r3)],
+         (2, 1), 2 * round_(4) + round_(3), round_(4)),
+        ("a whole set", "fillet", list(zip(three, (r4, r6, r3))),
+         (2, 0, 1), 2 * round_(4) + round_(3), round_(6)),
+        ("a bevel's", "chamfer", [([(80, 50), (0, 0)], d4), ([(80, 0), (0, 50)], d3)],
+         (1, 2), bevel(4) + 2 * bevel(3), bevel(4)),
+    ]  # fmt: skip
+    for told, kind, sets, left, lost, corner in cases:
+        b = _build("Sets", _with_sets(kind, *sets))
+        doc, blend, sketch_of = b.doc, b.objects["b1"], b.objects["s1"]
+        doc.UndoMode = 1
+        geometry, full = list(sketch_of.Geometry), tuple(len(at) for at, _sizes in sets)
+
+        def state(body, counts, warns, area, what):
+            from fission180 import fillet_sets
+
+            step_ = [o for o in body.Group if fillet_sets.is_sets(o)][0]
+            kind_, said = timeline_ops.problem(step_)
+            have = tuple(row["count"] for row in fillet_sets.read_spec(step_)["sets"])
+            expect(have == counts, "%s, %s: sets of %s" % (told, what, have))
+            expect(len(step_.Picks[1]) == sum(counts), "%s, %s: picks" % (told, what))
+            expect(kind_ == ("warning" if warns else ""), "%s, %s: %s %s" % (told, what, kind_, said))
+            expect(not warns or "1 of its 4 edges is no longer there" in said, told + " words: " + said)
+            expect(abs(body.Shape.Volume - 12 * area) < 1e-3,
+                   "%s, %s: %.3f, not %.3f" % (told, what, body.Shape.Volume, 12 * area))  # fmt: skip
+
+        state(b.body, full, False, 4000 - lost - corner, "made")
+        doc.openTransaction("Cut the corner")
+        _corner_cut(b, {})
+        timeline_ops.recompute(doc)
+        doc.commitTransaction()
+        state(b.body, left, True, 4000 - 200 - lost, "cut off")
+        doc.undo()
+        timeline_ops.recompute(doc)
+        state(b.body, full, False, 4000 - lost - corner, "undone")
+        doc.redo()
+        timeline_ops.recompute(doc)
+        state(b.body, left, True, 4000 - 200 - lost, "redone")
+        with tempfile.TemporaryDirectory() as folder:
+            doc.saveAs(os.path.join(folder, "sets.FCStd"))
+            again = App.openDocument(doc.FileName)
+            body = again.getObject(b.body.Name)
+            state(body, left, True, 4000 - 200 - lost, "opened again")
+            shape = again.getObject(sketch_of.Name)
+            shape.delGeometry(len(shape.Geometry) - 1)
+            shape.Geometry = geometry
+            timeline_ops.recompute(again)
+            state(body, full, False, 4000 - lost - corner, "drawn again")
+    return "; ".join(bad)
+
+
+def check_variable_set_says():
+    """A Variable set that lost one of its edges says so in words (its radii run from the first edge on:
+    no guess), and is as it was when the edge is there again."""
+    from fission180 import picks, timeline_ops
+
+    picks.install()
+    sizes = {"radius_type": "variable", "start": 3, "end": 5}
+    b = _build("Variable", _with_sets("fillet", ([(0, 0), (80, 50)], sizes), ([(80, 0)], {"radius": 4})))
+    geometry, sketch_of, blend = list(b.objects["s1"].Geometry), b.objects["s1"], b.objects["b1"]
+    whole, bad = b.body.Shape.Volume, []
+    _corner_cut(b, {})
+    timeline_ops.recompute(b.doc)
+    kind, said = timeline_ops.problem(blend)
+    if kind != "error" or "1 of its 3 edges is gone" not in said:
+        bad.append("%s: %s" % (kind, said))
+    sketch_of.delGeometry(len(sketch_of.Geometry) - 1)
+    sketch_of.Geometry = geometry
+    timeline_ops.recompute(b.doc)
+    if timeline_ops.problem(blend)[0] or abs(b.body.Shape.Volume - whole) > 1e-3:
+        bad.append("drawn again: %s, %.3f" % (timeline_ops.problem(blend), b.body.Shape.Volume))
+    return "; ".join(bad)
+
+
+def bevelled(p):
+    """A plate whose front and back edges are bevelled by one step, each in a set of its own (or the
+    front one by FreeCAD's Chamfer), with nothing between that step and the first."""
+    front, back = line(X, p.get("fronts", 1), y=0, z=12), line(X, p.get("fronts", 1), y=50, z=12)
+    if p.get("kind") == "plain":
+        return bevelled(dict(p, kind="chamfer"))[:2] + [chamfer("b1", front, 2)]
+    return [
+        sketch("s1", "XY", [rect("base", 0, 0, 80, 50)]),
+        extrude("e1", "s1", 12, "new_body"),
+        {"op": "fillet_sets", "id": "b1", "kind": p.get("kind", "chamfer"),
+         "sets": [dict(p.get("one", {"distance": 2}), edges=front), dict(p.get("two", {"distance": 1}), edges=back)]},
+    ]  # fmt: skip
+
+
+def _bevelled_fresh(p):
+    steps = bevelled(dict(p, fronts=2))
+    return steps[:2] + SLOT + steps[2:]
+
+
 def check_history_ends():
     """A mixed-up name never sends the reading of a face's history round for ever."""
     from fission180 import lineage
@@ -846,8 +976,18 @@ def check_history_shared():
     return "; ".join(bad)
 
 
+ROUNDS = {
+    "kind": "fillet",
+    "one": {"radius_type": "asymmetric", "distance": 2, "distance2": 4},
+    "two": {"radius": 1.5},
+}
 CHECKS = [
     ("gone_and_back", check_gone_and_back),
+    ("sets_gone_and_back", check_sets_gone_and_back),
+    ("variable_set_says", check_variable_set_says),
+    ("slot_right_before", bevelled, {"kind": "plain"}, _cut_slot, {"kind": "plain"}, _bevelled_fresh),
+    ("sets_slot_bevel", bevelled, {}, _cut_slot, {}, _bevelled_fresh),
+    ("sets_slot_round", bevelled, ROUNDS, _cut_slot, ROUNDS, _bevelled_fresh),
     ("history_ends", check_history_ends),
     ("history_shared", check_history_shared),
 ]
