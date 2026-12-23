@@ -541,8 +541,8 @@ class Checker:
 
     def hole_and_copper(self, hole, most=None):
         """hole_clearance: this hole and the copper of other nets round it."""
-        limit = self.rules.hole_clearance
-        most = max(limit, self.custom_most("hole_clearance")) if most is None else most
+        most = max(self.rules.hole_clearance, self.custom_most("hole_clearance")) if most is None else most
+        most = max(most, self._own_hole(hole) or 0)
         if most <= 0:
             return
         bare = hole.kind == "npth"
@@ -552,17 +552,22 @@ class Checker:
                     continue
                 self.hole_and_copper_pair(hole, one, most)
 
+    @staticmethod
+    def _own_hole(hole):
+        """The clearance given at a bare hole or its package counts for its edge too, in place of a custom rule's."""
+        return own_clearance(hole.thing, hole.owner) if hole.kind == "npth" else None
+
     def hole_and_copper_pair(self, hole, one, most=None):
-        limit, layer = self.rules.hole_clearance, one.layer
+        limit, layer, own = self.rules.hole_clearance, one.layer, self._own_hole(hole)
         if most is None:
-            most = max(limit, self.custom_most("hole_clearance"))
+            most = max(limit, self.custom_most("hole_clearance"), own or 0)
             if one.thing is hole.thing or (hole.kind != "npth" and hole.net and one.net == hole.net) or layer not in self.hole_layers(hole):
                 return
         gap = geom.closer(hole.shape, one.shape, most - EPSILON)
         if gap is None or self.tied(hole, one):
             return
-        want, level = limit, None
-        found = self.custom_limit("hole_clearance", hole, one, layer)
+        want, level = max(limit, own or 0), None
+        found = self.custom_limit("hole_clearance", hole, one, layer) if own is None else None
         if found is not None and found[1].min is not None:
             want, level = found[1].min, found[0].severity or None
         if gap >= want - EPSILON:

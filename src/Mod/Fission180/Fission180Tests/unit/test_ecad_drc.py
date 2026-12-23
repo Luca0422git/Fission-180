@@ -598,3 +598,15 @@ def test_the_edge_on_the_layer_margin_counts_from_its_side():
     assert names(drc.check(there, only={"copper_edge_clearance"})) == [("copper_edge_clearance", "m", "t")]
     next(one for one in there.board.graphics if one.uid == "m").width = nm(0.06)
     assert not drc.check(there, only={"copper_edge_clearance"})
+
+
+def test_a_bare_holes_own_clearance():
+    hole = pad("h", w=1, h=1, kind="npth", shape="circle", drill=1)
+    made = design(part("a", 10, 10, hole), track("t", 5, 10.9, 15, 10.9, "N", w=0.2))  # 0.3 mm from the hole
+    assert not drc.check(made, only={"hole_clearance"})
+    made.board.footprints[0].clearance = nm(0.31)
+    assert names(drc.check(made, only={"hole_clearance"})) == [("hole_clearance", "h", "t")]
+    made.board.footprints[0].clearance, made.rules.custom = 0, "(version 1) (rule r (constraint hole_clearance (min 0.4mm)))"
+    assert names(drc.check(made, only={"hole_clearance"})) == [("hole_clearance", "h", "t")]
+    made.board.footprints[0].clearance = nm(0.1)
+    assert not drc.check(made, only={"hole_clearance"})
