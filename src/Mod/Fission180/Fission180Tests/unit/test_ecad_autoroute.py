@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The autorouter (ecad/autoroute.py). On real boards: tools/fission180/ecad/try_autoroute.py."""
+
+import pathlib
+import sys
+
+sys.path[:0] = [str(pathlib.Path(__file__).resolve().parents[2]), str(pathlib.Path(__file__).resolve().parents[1])]
+import ecad_lamp  # noqa: E402
+from fission180.ecad import autoroute, board_ops, connect, drc, model, store  # noqa: E402
+from fission180.ecad.parts import packages  # noqa: E402
+from fission180.ecad.units import MM  # noqa: E402
+
+
+def errors(design):
+    return [one.text for one in drc.check(design) if one.severity == "error" and one.rule != "unconnected_items"]
+
+
+def bare_lamp():
+    design = ecad_lamp.lamp()
+    design.board.tracks.clear()
+    design.board.vias.clear()
+    return design
+
+
+def crossed(count=4, wide=40):
+    """Two rows of pins whose nets run in opposite order: every trace has to cross every other."""
+    design = model.new_design("Crossed")
+    board_ops.set_outline(design, board_ops.rectangle(0, 0, wide * MM, 30 * MM))
+    for reference, x, turn in (("J1", 6, 1), ("J2", wide - 6, -1)):
+        board_ops.place_footprint(design, packages.make("PinHeader_1x%02d_2.54mm" % count), x * MM, 15 * MM, reference=reference)
+        fp = design.board.footprints[-1]
+        for pad in fp.pads:
+            number = int(pad.number) if turn > 0 else count + 1 - int(pad.number)
+            pad.net = "N%d" % number
+    design.board.nets = [""] + ["N%d" % n for n in range(1, count + 1)]
+    return design
+
+
+def test_the_lamp():
+    design = bare_lamp()
+    before = store.dump(design)
+    made = autoroute.propose(design)
+    assert not made.left and made.joined == made.asked == 3
+    assert store.dump(design) == before  # (only a proposal)
+    made.apply(design)
+    assert connect.Connections(design.board).open_count == 0 and not errors(design)
+
+
+def test_what_is_drawn_stays():
+    design = bare_lamp()
+    first = autoroute.propose(design, nets=["GND"])
+    first.apply(design)
+    kept = [one.to_dict() for one in design.board.tracks]
+    autoroute.propose(design).apply(design)
+    assert [one.to_dict() for one in design.board.tracks][: len(kept)] == kept
+    assert connect.Connections(design.board).open_count == 0
+
+
+def test_crossing_nets_use_both_sides():
+    design = crossed()
+    made = autoroute.propose(design)
+    assert not made.left, made.words()
+    made.apply(design)
+    assert {one.layer for one in design.board.tracks} == {"F.Cu", "B.Cu"}
+    assert connect.Connections(design.board).open_count == 0 and not errors(design)
+
+
+def test_what_cannot_be_is_said():
+    design = crossed(3)
+    wall(design, 1)
+    made = autoroute.propose(design, layers=["F.Cu"])
+    assert not made.runs and [net for net, _why in made.left] == ["N1", "N2", "N3"]
+    assert all(why for _net, why in made.left) and "Still open: N1, N2, N3." in made.words()
+
+
+def test_it_can_be_stopped():
+    made = autoroute.propose(crossed(8), stopped=lambda: True)
+    assert made.stopped and len(made.left) == 8
+
+
+def wall(design, margin):
+    zone = model.Zone(net="", layers=["F.Cu"], outline=[[[(18 * MM, -margin * MM), (22 * MM, -margin * MM), (22 * MM, 31 * MM), (18 * MM, 31 * MM)]]])
+    zone.keepout = {"tracks": True, "vias": True, "pads": False, "pour": True, "footprints": False}
+    design.board.zones.append(zone)
+
+
+def test_no_trace_in_a_keep_out():
+    design = crossed(2)
+    wall(design, 1)
+    made = autoroute.propose(design)
+    made.apply(design)
+    assert not made.left and connect.Connections(design.board).open_count == 0 and not errors(design)
+    for one in design.board.tracks:
+        assert one.layer == "B.Cu" or max(one.x1, one.x2) <= 18 * MM or min(one.x1, one.x2) >= 22 * MM
