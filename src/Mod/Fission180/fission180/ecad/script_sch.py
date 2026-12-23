@@ -309,8 +309,8 @@ class Script:
         if name in known:
             return name
         for use in self.circuit.nets.uses:
-            if use.file in files and use.name.rstrip("/") + "/" + name in known:
-                return use.name.rstrip("/") + "/" + name
+            if use.file in files and use.prefix + name in known:
+                return use.prefix + name
         found = [n for n in known if n.rsplit("/", 1)[-1] == name]
         if len(found) > 1:
             raise Refused("several sheets have a net %s of their own: give this one another name, or join them with label, kind global" % name)

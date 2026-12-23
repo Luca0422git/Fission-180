@@ -125,11 +125,16 @@ class NetRules:
         return max(one.pair_width, self.rules.track), max(one.pair_gap, self.rules.clearance), one.pair_via_gap
 
     def class_clearance(self, net_a, net_b):
-        """The larger of the two nets' own, without the board's."""
+        """The larger of the two nets' own, without the board's. Between the two nets of a differential pair the pair's
+        gap counts where that is less: they are meant to run that close."""
         key = (net_a, net_b) if net_a <= net_b else (net_b, net_a)
         found = self._clearance.get(key)
         if found is None:
-            found = max(self.net_class(net_a).clearance, self.net_class(net_b).clearance)
+            one, two = self.net_class(net_a), self.net_class(net_b)
+            found = max(one.clearance, two.clearance)
+            gap = max(one.pair_gap, two.pair_gap)
+            if 0 < gap < found and pair_partner(net_a) == net_b:
+                found = gap
             self._clearance[key] = found
         return found
 

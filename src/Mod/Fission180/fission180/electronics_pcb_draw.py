@@ -26,13 +26,19 @@ TITLES = {
     "B.Adhes": "Glue Bottom", "Edge.Cuts": "Board Outline", "Dwgs.User": "Drawings", "Cmts.User": "Comments",
     "Eco1.User": "User 1", "Eco2.User": "User 2", "Margin": "Margin",
 }
+# the names KiCad itself writes for them where the person gave none
+PLAIN = {
+    "F.Adhesive", "B.Adhesive", "F.Silkscreen", "B.Silkscreen", "F.Courtyard", "B.Courtyard", "User.Drawings", "User.Comments",
+    "User.Eco1", "User.Eco2",
+}
+MARKS = 600  # painted at once
 _TECH = ("Paste", "Mask", "Adhes", "SilkS", "Fab", "CrtYd")
 
 
 def title(board, name):
     """ "Top", "Inner 1", "Silkscreen Top": the person's own name for the layer first."""
     own = next((one.title for one in board.layers if one.name == name and one.title), "")
-    if own:
+    if own and own != name and own not in PLAIN:
         return own
     if name in TITLES:
         return TITLES[name]
@@ -47,7 +53,8 @@ class Look:
     def __init__(self):
         self.hidden = {"F.Paste", "B.Paste", "F.Mask", "B.Mask", "F.Adhes", "B.Adhes", "F.Fab", "B.Fab", "F.CrtYd", "B.CrtYd"}
         self.active = "F.Cu"
-        self.dim = False  # the other copper layers fainter
+        self.dim = None  # the other copper layers fainter; None: on a board with more than two of them
+        self.many = False  # it is such a board (the editor says so)
         self.below = False
         self.fills = True  # the pours' copper, else their edges only
         self.airwires = True
@@ -58,13 +65,18 @@ class Look:
     def shows(self, layer):
         return layer not in self.hidden
 
+    @property
+    def fainter(self):
+        return self.many if self.dim is None else self.dim
+
     def to_dict(self):
         return {"hidden": sorted(self.hidden), "dim": self.dim, "fills": self.fills, "airwires": self.airwires,
                 "names": self.names, "colours": dict(self.colours)}
 
     def take(self, held):
         self.hidden = set(held.get("hidden", self.hidden))
-        for name in ("dim", "fills", "airwires", "names"):
+        self.dim = held.get("dim", self.dim)
+        for name in ("fills", "airwires", "names"):
             setattr(self, name, bool(held.get(name, getattr(self, name))))
         self.colours = dict(held.get("colours", {}))
 
@@ -314,7 +326,7 @@ class Picture:
         for part in _TECH:
             add(far + part, opacity=0.8)
         for name in order:
-            faint = 0.22 if look.dim and name != look.active else 1.0
+            faint = 0.35 if look.fainter and name != look.active else 1.0
             add(name + "/pour", opacity=0.45 * faint, shown=look.shows(name) and look.fills, pickable=False)
             add(name, opacity=0.9 * faint)
         any_copper = any(look.shows(name) for name in copper)
@@ -418,10 +430,17 @@ class Picture:
 
     @staticmethod
     def paint_findings(painter, view, palette, findings, chosen=None):
-        """A ring at the place of each finding, always as big on the screen."""
+        """A ring at the place of each finding, always as big on the screen; of those that would lie on each other one, and
+        no more than a person can tell apart."""
+        x1, y1, x2, y2 = view.box(painter.device().width(), painter.device().height())
+        spots, room, shown = set(), 8 / view.scale, []
         for one in findings:
-            if not one.place:
-                continue
+            if one.place and one is not chosen and x1 <= one.place[0] <= x2 and y1 <= one.place[1] <= y2:
+                spot = (int(one.place[0] // room), int(one.place[1] // room), one.severity == "error")
+                if spot not in spots:
+                    spots.add(spot)
+                    shown.append(one)
+        for one in shown[:MARKS] + ([chosen] if chosen is not None and chosen.place else []):
             role = "error" if one.severity == "error" else "warning"
             r = (11 if one is chosen else 7) / view.scale
             x, y = one.place

@@ -88,17 +88,21 @@ def electronics_design(ctx, args):
             "parts and their nets." % (obj.Label, len(made.board.copper)))
     told = dict({"name": obj.Label}, **told)
     told.update(_summary(made))
-    return json_result(told, "The KiCad project is open as %s. The files themselves stay as they are." % obj.Label)
+    return json_result(told, "It is open as %s. The files themselves stay as they are." % obj.Label)
 
 
 def _opened(ctx, args):
     path = ctx.full_path(args["path"])
     if not os.path.exists(path):
         raise UserError("There is no file %s." % path)
+    from ...ecad import eagle
     from ...ecad.kicad import project
 
     try:
-        design, report = project.open_project(path)
+        if eagle.is_eagle(path):
+            design, report = eagle.open_design(path)
+        else:
+            design, report = project.open_project(path)
     except (ValueError, OSError) as exc:
         raise UserError("%s could not be opened: %s" % (os.path.basename(path), exc))
     return design, {"notes": report.notes[:40]} if report.notes else {}
