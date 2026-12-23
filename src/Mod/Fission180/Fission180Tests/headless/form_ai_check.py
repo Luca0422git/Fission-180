@@ -220,10 +220,25 @@ def case_in_a_new_component_in_inches():
     said("what is no length", "create_form", "is not a length", bad=True, edits=[{"do": "box", "length": "2 kg"}])
 
 
+def case_a_solid_beside_an_open_form():
+    """An extrude never becomes the next step of an open form: the sheet was gone without a word."""
+    from fission180 import bodies
+
+    call("new_design", name="Eight")
+    call("create_form", name="Sheet", edits=[{"do": "plane", "length": 40, "width": 40}])
+    call("create_sketch", plane="XY", offset=30, name="Disc", geometry=[{"circle": [0, 0, 5]}])
+    call("extrude", profile="Disc", operation="join", distance=5)
+    sheet = bodies.body_of(steps()[0]).Shape
+    check("the sheet is there still", len(sheet.Faces) == 1 and not sheet.Solids, len(sheet.Faces))
+    volumes = [round(b.Shape.Volume, 2) for b in bodies.list_bodies(App.ActiveDocument) if b.Shape.Solids]
+    check("the disc is a body of its own", volumes == [392.7], volumes)
+
+
 def main():
     os.environ.setdefault("FISSION180_AI_NAMES", "off")
     for case in (case_made_changed_undone, case_looked_at, case_from_the_design, case_several_bodies,
-                 case_while_a_person_edits, case_in_a_moved_component, case_in_a_new_component_in_inches):  # fmt: skip
+                 case_while_a_person_edits, case_in_a_moved_component, case_in_a_new_component_in_inches,
+                 case_a_solid_beside_an_open_form):  # fmt: skip
         try:
             case()
         except Exception as exc:

@@ -2121,7 +2121,17 @@ def build(shape, names, options, tags=None, explain=True):
     if key == _BUILT.get("key"):
         return _BUILT["walls"]
     _SAID["note"] = ""
-    walls = _built(shape, names, opts, inside, outside, tags, explain)
+    late = _after_form(shape)
+    try:
+        walls = _built(shape, names, opts, inside, outside, tags, explain and not late)
+    except FormFolds:
+        raise
+    except ShellError:
+        # (the reasons and the thickest wall were looked for for a minute, and the one thing that helps
+        # was not said)
+        if late and inside + outside > 0:
+            raise FormFolds(FORM_LATE % " and ".join("%g mm" % t for t in (inside, outside) if t > 0))
+        raise
     _BUILT.update(key=key, walls=walls, note=_SAID["note"])
     return walls
 
@@ -2214,6 +2224,11 @@ KERNEL_CANNOT = (
     "a curved side leaves them. Shell the part before that step, or shell its pieces and "
     "join them."
 )
+FORM_LATE = (
+    "No %s wall can be made here after the holes and roundings of this sculpted body. Make the Shell "
+    "before them: drag the timeline's marker back to just after the Form step, make it there, and drag the "
+    "marker to the end again."
+)
 FORM_FIRST = " Of a finished form: put the Shell right after the form, before its holes and roundings."
 _PROBED = {}  # (part, faces, join, walls) -> True when OpenCASCADE gave up at PROBE as well
 PROBED_KEPT = 16
@@ -2255,6 +2270,43 @@ def _no_thickness_works(shape, solid, faces, names, opts, join):
     if cannot:
         form = _smooth_faces(solid) >= SMOOTH_MANY
         raise ShellError(KERNEL_CANNOT % thinnest + (FORM_FIRST if form else ""))
+
+
+def _patches(shape):
+    """What tells the free-form faces of a shape apart, however they are trimmed: a few of their poles."""
+    out = set()
+    for face in shape.Faces:
+        surface = face.Surface
+        if surface.TypeId == "Part::GeomBSplineSurface":
+            u, v = surface.NbUPoles, surface.NbVPoles
+            spots = [surface.getPole(i, j) for i, j in ((1, 1), (u, v), ((u + 1) // 2, (v + 1) // 2))]
+            out.add((u, v, *(round(x, 5) + 0.0 for p in spots for x in p)))
+    return out
+
+
+def _after_form(shape):
+    """True for the body of a finished form with steps after it: free-form faces of the form are there, but it
+    is not the form as it was finished."""
+    try:
+        import FreeCAD as App
+
+        from . import form
+
+        steps = [o for doc in App.listDocuments().values() for o in doc.Objects if form.is_form(o)]
+        if not steps:
+            return False
+        mine = _patches(shape)
+        for step in steps:
+            if step.Shape.isSame(shape):
+                return False
+            if mine and mine & _patches(step.Shape):
+                own = step.Shape
+                return (len(own.Faces), len(own.Edges)) != (len(shape.Faces), len(shape.Edges))
+    except Exception as exc:
+        from . import warn
+
+        warn("not known whether this part was a form: %s" % exc)
+    return False
 
 
 def _form_plan(solid, faces, opts):
