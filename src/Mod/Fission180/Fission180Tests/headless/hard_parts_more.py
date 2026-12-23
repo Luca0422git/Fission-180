@@ -1,18 +1,18 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """More parts for hard_edits.py, made with the tools hard_parts.py leaves out: Loft, Emboss, Split Face,
 a lip, hems, bends and corner closures, patterns on a path, a gear, a coil, a Revolve of a face of the
-part and one up to a corner of it, flush faces that are merged."""
+part and one up to a corner of it, flush faces that are merged, an Extrude that goes to one side and then to two."""
 
 import math
 
 import FreeCAD as App
 
 from Fission180Tests.headless.edits_kept_check import (
-    BACK, DOWN, UP, X, Y, chamfer, circle, disc, extrude, face, fillet, line, rect, sketch,
+    BACK, DOWN, UP, X, Y, chamfer, circle, disc, edit_extrude, extrude, face, fillet, line, rect, sketch,
 )  # fmt: skip
 from Fission180Tests.headless.hard_edits import Part
 from Fission180Tests.headless.hard_parts import (
-    FRONT, Z, cylinder, deep, drawn, each, edit, near, outline, poly, size,
+    FRONT, Z, cylinder, deep, drawn, each, edit, near, of, outline, poly, size,
 )  # fmt: skip
 
 
@@ -313,8 +313,63 @@ FLUSH = Part(
 )  # fmt: skip
 
 
-PARTS = [DUCT, CASE, TRAY, SPROCKET, WEDGE, FLUSH]
+# ---- a plate whose first Extrude goes the other way
+WAYS = {  # (where it begins and ends, what is set in the dialog)
+    "one": (lambda h: (0, h), {"direction": "one_side"}),
+    "two": (lambda h: (-5, h), {"direction": "two_sides", "distance2": 5}),
+    "both": (lambda h: (-h, h), {"direction": "symmetric", "measurement": "half"}),
+    "whole": (lambda h: (-h / 2.0, h / 2.0), {"direction": "symmetric", "measurement": "whole"}),
+    "from_1": (lambda h: (1, h + 1), {"direction": "one_side", "start": "offset", "start_offset": 1}),
+}
+
+
+def _way(b, p):
+    options = {"start": "profile", "start_offset": 0.0, "distance": p["h"]}
+    edit_extrude("e1", **dict(options, **WAYS[p["way"]][1]))(b, p)
+
+
+def plate(p):
+    """A plate with something on its top, its bottom, a side, and more behind a Press Pull."""
+    w, h, (z0, z1) = p["w"], p["h"], WAYS[p["way"]][0](p["h"])
+    knob = 4.5 if p["way"] == "from_1" else 3.5  # (a sketch on a side goes along when the start moves)
+    return [
+        sketch("s1", "XY", [rect("plate", 0, 0, w, 50)]),
+        dict(extrude("e1", "s1", h, "new_body"), **WAYS[p["way"]][1]),
+        fillet("f1", line(X, y=0, z=z1), 1.5),
+        chamfer("c1", line(Y, x=w, z=z0), 1),
+        sketch("s2", "XY", [disc("dent", 20, 25, 4)], z1, face(UP, z=z1)),
+        extrude("e2", "s2", 3, "cut", flip=True),
+        chamfer("c2", circle(4, z=z1), 0.5),
+        sketch("s3", "XY", [disc("foot", 60, 25, 5)], z0, face(DOWN, z=z0)),
+        extrude("e3", "s3", 4, flip=True),
+        fillet("f2", circle(5, z=z0 - 4), 1),
+        sketch("s4", "YZ", [disc("knob", 25, knob, 1.5)], w, face(X, x=w)),
+        extrude("e4", "s4", 3),
+        fillet("f3", circle(1.5, x=w + 3), 0.4),
+        {"op": "hole_at", "id": "h1", "face": face(UP, z=z1), "at": [40, 40, z1], "extent": "all",
+         "diameter": 4},
+        dict(chamfer("c3", circle(2, z=z0), 0.4), needs=["h1"]),
+        {"op": "press_pull", "id": "pp", "distance": 2, "faces": face(Y, y=50)},
+        sketch("s5", "XY", [disc("eye", 60, 12, 3)], z1, face(UP, z=z1)),
+        extrude("e5", "s5", 2, "cut", flip=True),
+        chamfer("c4", circle(3, z=z1), 0.4),
+        chamfer("c5", line(Y, x=0, z=z0), 0.8),
+    ]  # fmt: skip
+
+
+PLATE = Part(
+    "plate", plate, {"w": 80, "h": 12, "way": "one"},
+    {"way": of("e1", _way), "h": of("e1", _way), "w": size("s1", plate_width="w")},
+    [(way, {"way": way}) for way in WAYS if way != "one"]
+    + [("two_thick", {"way": "two", "h": 30}), ("two_wide", {"way": "two", "w": 150}),
+       ("two_no_pull", {"way": "two", "off": ("pp",)}), ("both_thin", {"way": "both", "h": 7}),
+       ("thick", {"h": 40}), ("wide_no_round", {"w": 150, "off": ("f1",)}),
+       ("whole_no_hole", {"way": "whole", "off": ("h1",)})],
+)  # fmt: skip
+
+
+PARTS = [DUCT, CASE, TRAY, SPROCKET, WEDGE, FLUSH, PLATE]
 QUICK = {
     "duct": ("all",), "case": ("all",), "tray": ("both",), "sprocket": ("all_wide",),
-    "wedge": ("both_cut",), "flush": ("all", "no_pads"),
+    "wedge": ("both_cut",), "flush": ("all", "no_pads"), "plate": ("two_wide", "whole"),
 }  # fmt: skip

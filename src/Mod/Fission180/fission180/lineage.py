@@ -39,6 +39,8 @@ _COPY = re.compile(r";_(\d+)$")
 # ;:G;XTR the side of an extrude, ;:G0;XTR its end, ;FAC its start, ;:U;XTR an edge of its end...
 _MADE = re.compile(r"^;(?::([A-Z]\d*)(?:#[0-9a-f]+)?;)?([A-Z0-9]+)")
 _ANEW = re.compile(r"^(Face|Edge|Vertex)\d+")  # numbered anew: a step that keeps no names
+_AREA = ";"  # one area of a sketch, picked by itself ("InternalFace2")
+_START, _END = ";FAC", "/G0XTR"  # what an extrude's start did, and its end after that
 _FLAT = ";:L;RVL"  # a revolve's flat side, called after its corners
 _SWEPT, _LAST = ";:G;RVL", ";RVL"  # the side of a revolve, and the end of a part turn
 LONGEST = 400  # steps back at most
@@ -237,7 +239,62 @@ def _origin(owner, name, steps, began, sketches):
         curve = _corner(doc.getObject(sketch), int(curve), int(found.group(2)[1]))
         if not curve:
             return ""
-    return _after("%s.g%s" % (sketch, curve), steps)
+    made = _after("%s.g%s" % (sketch, curve), steps)
+    return _turned_round(made) if _begins_far(doc, steps, began) else made
+
+
+def _begins_far(doc, steps, began):
+    """True for the start or the end of an extrude to two sides that FreeCAD makes from the end of the
+    first side to the end of the second: an extrude changed from One side to Two sides had them called
+    the other way round, and a round on the top edge went to the bottom one, without a word."""
+    from . import carried
+
+    start = next((i for i, (_tag, did, _kind) in enumerate(steps) if did in (_START, _AREA)), None)
+    if start is None:
+        return False
+    made = _extruded(carried._by_number(doc, steps[start][0]))
+    if len({_from_far(one) for one in made}) > 1:  # (both are called after the sketch: which extrude?)
+        end = start and steps[start - 1][1] == ";:G0;XTR"
+        key = (steps[start - 1 if end else start :], began)
+        made = [one for one in made if _has_face(one, key)]
+    return bool(made) and all(_from_far(one) for one in made)
+
+
+def _extruded(sketch):
+    """The extrudes of a sketch, or of areas copied from it ([it] when it is one itself)."""
+    if sketch is None or hasattr(sketch, "SideType"):
+        return [sketch] if sketch is not None else []
+    found = {}
+    for drawn in [sketch] + [o for o in sketch.InList if o.TypeId.startswith("Part::Feature")]:
+        for user in drawn.InList:
+            if hasattr(user, "SideType") and (user.Profile or (None,))[0] is drawn:
+                found[user.Name] = user
+    return list(found.values())
+
+
+def _has_face(extrude, key):
+    shape = extrude.AddSubShape
+    count = shape.countElement("Face")
+    return any(history(shape, "Face%d" % i) == key for i in range(1, count + 1))
+
+
+def _from_far(extrude):
+    try:
+        return (
+            extrude.SideType == "Two sides"
+            and extrude.Type in ("Length", "ThroughAll")
+            and extrude.Type2 != "UpToFirst"
+            and abs(extrude.TaperAngle.Value) < 1e-9 and abs(extrude.TaperAngle2.Value) < 1e-9
+        )  # fmt: skip
+    except AttributeError:
+        return False
+
+
+def _turned_round(origin):
+    began, start, rest = origin.partition("/FAC")
+    if not start or "|" in origin:
+        return origin
+    return began + start + (rest[len(_END) :] if rest.startswith(_END) else _END + rest)
 
 
 _corners = {}  # (document, sketch) -> (its shape, {(curve, 1 start | 2 end): the curves there})
@@ -342,6 +399,9 @@ def _after(began, steps):
             continue
         op = _MADE.search(did)
         if op is None:
+            if did == _AREA and older == "E" and kind == "F":
+                made.append(_START[1:])  # (one area of the sketch: the start, as of the whole sketch)
+                continue
             return ""
         made.append((op.group(1) or "") + op.group(2))
     return "|".join("/".join([one] + made[::-1]) for one in either(began))

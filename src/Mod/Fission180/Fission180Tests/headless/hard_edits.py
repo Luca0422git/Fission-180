@@ -9,6 +9,7 @@ step holds on to afterwards (gaps G-01, G-04; real FreeCAD, no window).
     FISSION180_HARD_SAY=1                 say every edit, not only what went wrong
     FISSION180_HARD_UNDO=0                without the undo and redo of every edit (quicker)
     FISSION180_HARD_ROLLED=1              the marker dragged to the step that is changed, and back
+    FISSION180_HARD_AREAS=1               every Extrude by a click in each area of its sketch
     FISSION180_HARD_QUICK=1               only hard_parts.QUICK, as the tests on GitHub do
     FISSION180_HARD_PART=2/3              the second of every three parts
     FISSION180_HARD_EMPTY=1               only: every sketch wiped once, so its step fails (with_empty)
@@ -121,12 +122,38 @@ def build(name, steps):
             if special is not None:
                 special(builder, one)
             else:
-                builder.run(one)
+                builder.run(_clicked(builder, one))
                 _on_its_face(builder, one)
         except Exception as exc:
             App.closeDocument(builder.doc.Name)
             raise RuntimeError("step %s of %s: %s" % (one.get("id"), name, exc))
     return builder
+
+
+def _clicked(b, step):
+    """An Extrude of a whole sketch as an Extrude of each area of it, clicked one by one (AREAS)."""
+    if not os.environ.get("FISSION180_HARD_AREAS") or step["op"] != "extrude":
+        return step
+    sketch = b.objects.get(step.get("profile"))
+    if sketch is None or sketch.TypeId != "Sketcher::SketchObject" or "regions" in step:
+        return step
+    import Part as P
+
+    from fission180 import extrude
+
+    whole = P.makeFace(sketch.Shape.Wires, "Part::FaceMakerBullseye")
+    points = []
+    for _name, area in extrude.regions(sketch):
+        corners, triangles = area.tessellate(0.1)
+        a, b_, c = max(
+            ([corners[i] for i in t] for t in triangles),
+            key=lambda t: (t[1] - t[0]).cross(t[2] - t[0]).Length,
+        )
+        spot = (a + b_ + c) / 3.0
+        if whole.isInside(spot, 1e-6, True):
+            spot = sketch.Placement.inverse().multVec(spot)
+            points.append([spot.x, spot.y])
+    return dict(step, regions=points) if points else step
 
 
 def shut(b):

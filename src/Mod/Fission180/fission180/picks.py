@@ -52,7 +52,7 @@ import re
 import FreeCAD as App
 
 from . import curves, lineage, log, params_recompute, pattern_copies, projected_curves
-from . import sketch_kept, sketch_sides, some_picks
+from . import sketch_kept, sketch_sides, some_picks, turned_faces
 
 PICKS = "Fission180Picks"
 BINDER = "PartDesign::SubShapeBinder"
@@ -283,8 +283,13 @@ def _remember_picks(obj):
         return  # nothing picked, or a pick is lost (its old place must stay remembered)
     if curves.is_sketch(obj) and lost_projected(obj):
         return  # (so must the place of an edge FreeCAD took out of the sketch's links)
+    if not curves.is_sketch(obj):
+        curves.remember(obj, props, memory=PICKS)
+        return
+    was = turned_faces.record(obj, PICKS)
     curves.remember(obj, props, memory=PICKS)
-    if curves.is_sketch(obj) and "ExternalGeometry" in props:
+    turned_faces.compare(obj, was, PICKS)
+    if "ExternalGeometry" in props:
         _remember_projected(obj)
         projected_curves.remember(obj)
 

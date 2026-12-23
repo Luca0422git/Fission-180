@@ -1072,6 +1072,8 @@ def _body_pattern_uses(obj, names):
 
 def problem(obj, broken_before=None):
     """("error"|"warning"|"", reason) for one step."""
+    from . import picks, turned_faces
+
     state = list(getattr(obj, "State", []))
     sketch = obj.TypeId == "Sketcher::SketchObject"
     if "Invalid" in state or "Error" in state:
@@ -1092,6 +1094,9 @@ def problem(obj, broken_before=None):
             malformed = _from_zero(obj.MalformedConstraints)
             if malformed:
                 return "warning", "The sketch has broken constraints%s." % _numbered(malformed)
+            turned = turned_faces.problem(obj, picks.PICKS)
+            if turned:
+                return "warning", turned
             redundant = _from_zero(obj.RedundantConstraints)
             if redundant:
                 return "warning", "The sketch has redundant constraints%s%s." % (
@@ -1103,8 +1108,6 @@ def problem(obj, broken_before=None):
         # a projected curve whose edge was lost and not found again for sure (picks.py)
         # stays frozen where it was: FreeCAD says nothing (the sketch is up to date)
         try:
-            from . import picks
-
             frozen = picks.lost_projected(obj)
         except Exception:
             frozen = []

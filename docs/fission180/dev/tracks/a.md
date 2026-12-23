@@ -60,6 +60,8 @@ The silent ones, worst first (each was a wrong part without a word):
     remembered that wrong shape: a corner lost its edges for good.
 14. **A Shell turned from Inside to Outside or Both**: what stood on the outside of a wall was on the inside
     afterwards (a sketch 2 mm deep in the wall, a round on the inner corner instead of the outer one).
+15. **An Extrude changed from One Side to Two Sides**: everything on its top went to its bottom, and the
+    other way round. A round on the top edge was on the bottom edge, without a word.
 
 And the loud ones (a step was red or switched off although its face was there):
 
@@ -77,6 +79,9 @@ And the loud ones (a step was red or switched off although its face was there):
 - Delete a Split Body: the half it had made goes in the same step (it used to go a moment later as a step
   of its own, so Ctrl+Z took two presses, and through the AI's tools it stayed for good).
 - A sketch's projected outline did not come back when the step it came from was switched on again.
+- **An Extrude whose direction is reversed** turns the sketch on its end over with that face, which mirrors
+  the drawing (a hole 25 mm up is 25 mm down). FreeCAD does that and it is a matter of taste what is
+  right, so it stays, but the sketch has a yellow note now that says so.
 - **A hang**: Shell of a tapered box with rounded corners never ended; it takes 1.2 s now (its inside is
   80 877.0 mm3; the formula says 80 877.5).
 

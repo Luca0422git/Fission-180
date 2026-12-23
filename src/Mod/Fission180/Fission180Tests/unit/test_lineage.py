@@ -105,5 +105,22 @@ class MergedTests(unittest.TestCase):
                          "%s/GTHK|%s/GTHK" % (self.ONE, self.OTHER))  # fmt: skip
 
 
+class ExtrudeTests(unittest.TestCase):
+    """The start and the end of an extrude."""
+
+    def test_one_area_of_a_sketch_is_a_start_as_the_whole_is(self):
+        for area in (";", ";FAC"):
+            start = [(9, area, "F"), (9, "", "E")]
+            self.assertEqual(lineage._after("s.g1", start), "s.g1/FAC")
+            self.assertEqual(lineage._after("s.g1", [(9, ";:G0;XTR", "F")] + start), "s.g1/FAC/G0XTR")
+
+    def test_to_two_sides_it_begins_at_the_far_end(self):
+        start, end = "s.g1/FAC", "s.g1/FAC/G0XTR"
+        self.assertEqual(lineage._turned_round(start), end)
+        self.assertEqual(lineage._turned_round(end), start)
+        self.assertEqual(lineage._turned_round(end + "/GTHK"), start + "/GTHK")
+        self.assertEqual(lineage._turned_round("s.g1/GXTR"), "s.g1/GXTR")
+
+
 if __name__ == "__main__":
     unittest.main()

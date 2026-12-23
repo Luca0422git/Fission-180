@@ -414,6 +414,49 @@ def _shell_turned():
     App.closeDocument(b.doc.Name)
 
 
+def _turned_over():
+    """The plate's Extrude goes down instead of up: the sketch on its end turns over with that face,
+    which mirrors its drawing, and says so; not any more when it goes up again, or is moved."""
+    from fission180 import timeline_ops
+    from Fission180Tests.headless import hard_edits as h
+    from Fission180Tests.headless.edits_kept_check import edit_extrude
+
+    b = h.build("Over", [
+        sketch("s1", "XY", [rect("r", 0, 0, 80, 50)]), extrude("e1", "s1", 12, "new_body"),
+        sketch("s2", "XY", [disc("p", 20, 25, 4)], 12, face(UP, z=12)),
+        extrude("e2", "s2", 3, "cut", flip=True),
+    ])  # fmt: skip
+    drawn = b.objects["s2"]
+
+    def says(what, expected, y):
+        said = timeline_ops.problem(drawn)
+        place = drawn.Placement.multVec(drawn.Geometry[0].Center)
+        _say(("other way" in said[1]) == expected, "turned over, %s: what it says" % what, said)
+        _say(abs(place.y - y) < 1e-6, "...where it is drawn", place)
+
+    def way(distance):
+        with timeline_ops.joined(b.doc, "way"):
+            edit_extrude("e1", distance=distance)(b, None)
+            timeline_ops.recompute(b.doc)
+
+    says("up", False, 25)
+    way(-12)
+    says("down", True, -25)
+    h.undo(b.doc)
+    says("undone", False, 25)
+    h.undo(b.doc, True)
+    says("redone", True, -25)
+    way(-20)
+    says("down and thicker", True, -25)
+    way(15)
+    says("up again", False, 25)
+    way(-15)
+    drawn.setDatum("p.x", 30)
+    timeline_ops.recompute(b.doc)
+    says("moved by hand", False, -25)
+    App.closeDocument(b.doc.Name)
+
+
 def main():
     from fission180 import timeline_ops
 
@@ -449,8 +492,9 @@ def main():
             _revolves(older)
         except Exception:
             _say(False, "revolves ran", " | ".join(traceback.format_exc().split("\n")[-9:]))
-    try:
-        _shell_turned()
-    except Exception:
-        _say(False, "shell turned ran", " | ".join(traceback.format_exc().split("\n")[-9:]))
+    for case in (_shell_turned, _turned_over):
+        try:
+            case()
+        except Exception:
+            _say(False, "%s ran" % case.__name__, " | ".join(traceback.format_exc().split("\n")[-9:]))
     print("\noutside done %d" % _count[0], flush=True)
