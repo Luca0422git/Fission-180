@@ -58,6 +58,10 @@ class Pressure(unittest.TestCase):
         np.testing.assert_allclose(got, [8, 8, 8, 8, 8, 8, 0, 0, 0])
         np.testing.assert_allclose(touch.corners(np.ones(3), [(0, 1, 2)]), 1.0)
 
+    def test_a_part_that_rests_on_corners_alone_presses(self):
+        got = touch.corners(np.array([0, 7.0, 0, 0, 0, 0]), [(0, 1, 2, 3, 4, 5)])
+        np.testing.assert_allclose(got, [0, 7, 0, 0, 0, 0])
+
     def test_the_rim_of_a_pressed_face(self):
         def mid(a, b):
             return tuple((p + q) / 2 for p, q in zip(a, b))

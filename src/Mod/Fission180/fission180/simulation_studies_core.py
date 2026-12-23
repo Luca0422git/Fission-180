@@ -128,6 +128,8 @@ def refuses(kind, command):
             why = refused_item(kind, category, core.kind_info(category, item).get("family"), item)
         if why:
             return why
+    if name == "DropTest" and kind != motion.EVENT:
+        return motion.FOR_EVENT % "Drop Test"
     if name == "ManualContacts" and motion.moving(kind):
         return NO_MANUAL
     if name == "ThermalLoads":
@@ -180,6 +182,11 @@ def next_step(kind, held, pushed, heated):
         if not heated:
             return "Next: LOADS > Thermal Loads, to click what is hot, cold or cooled by air."
         return "Ready: SOLVE finds the temperatures and the stress they cause."
+    if kind == motion.EVENT and not held and not pushed:
+        return (
+            "Next: LOADS > Drop Test for a fall; or give a body a speed, a load or a movement (LOADS, "
+            "CONSTRAINTS)."
+        )
     if motion.moving(kind):
         if not held and not pushed:
             return "Next: CONSTRAINTS, to hold what stands still and to move the rest."
@@ -321,6 +328,8 @@ def results_of(kind):
         return core.RESULTS + core.HEAT_RESULTS
     if kind == MOLDING:
         return core.MOLD_RESULTS
+    if kind == nl.EVENT:
+        return core.RESULTS + core.STEP_RESULTS + core.EVENT_RESULTS
     if nl.stepped(kind):
         return core.RESULTS + core.STEP_RESULTS
     return core.RESULTS

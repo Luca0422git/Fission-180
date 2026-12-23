@@ -346,6 +346,7 @@
  "icon:sim_convection.svg": "da3cbdf8976540d13c4ec401823962e7a71c9a0969338c08b460f0fafb5384dd",
  "icon:sim_displacement.svg": "b09d504e7a34e2f2059cfda8a97b27c6059489de9310627b520195189d22fd87",
  "icon:sim_dof.svg": "6c3a17f6fd392156478f3a5670240fa759c2125bcc264cf1443ccf0da02b2489",
+ "icon:sim_drop_test.svg": "20a18bdece83d5c1b8b2212a90e32e6723c73ce4a8c6d50e8762d5b92189c66a",
  "icon:sim_event.svg": "4e7c92e1131d4b645f6fa89636965bb4ccaa8840d162dc92af05e83cb4276691",
  "icon:sim_fixed.svg": "fcca5dde5d84cb5874569b0f98ae52a76cad1356e4ddb5320019907947b94c02",
  "icon:sim_force.svg": "151f74e0cef22d89b37e383eec42daf501b4de17bf1b1f84f8866d8668e939b5",

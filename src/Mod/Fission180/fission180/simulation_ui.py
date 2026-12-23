@@ -1029,6 +1029,19 @@ class AngularVelocityCommand(_MotionCommand):
     WHAT = ("load", "angular_velocity")
 
 
+class DropTestCommand(_SetupCommand):
+    TEXT = "Drop Test"
+    TIP = "Set up a fall from a height: the speed, the gravity and the floor (Event Simulation)"
+    ICON = "sim_drop_test"
+
+    def run(self):
+        from . import simulation_event_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_event_ui.open_drop(study)
+
+
 def dof_on():
     """True while DOF View is on (the menu's tick)."""
     return bool(STATE["dof"] and STATE["on"])
@@ -1272,6 +1285,7 @@ COMMANDS = {
     "Fission180_SimPrescribedRotation": PrescribedRotationCommand,
     "Fission180_SimLinearVelocity": LinearVelocityCommand,
     "Fission180_SimAngularVelocity": AngularVelocityCommand,
+    "Fission180_SimDropTest": DropTestCommand,
     "Fission180_SimAutoContacts": AutoContactsCommand,
     "Fission180_SimManualContacts": ManualContactsCommand,
     "Fission180_SimContactManager": ContactManagerCommand,

@@ -82,6 +82,10 @@ RESULT_PROP = "Fission180SimResult"  # JSON: the summary of the last solve
 MESH_PROP = "Fission180SimMesh"  # JSON: the statistics of the last mesh (Generate Mesh or solve)
 CASE_PROP = "Fission180SimCase"  # a result object's load case id
 CONTACT_PRESSURE_PROP = "Fission180ContactPressure"  # per node (MPa), with such contacts
+EVENT_PROPS = {  # per node (mm/s, mm/s2), of an Event Simulation
+    "velocity": "Fission180Velocity",
+    "acceleration": "Fission180Acceleration",
+}
 STRAIN_PROP = "Fission180Strain"  # per node: the equivalent strain, of results without its components
 HEAT_PROPS = {  # per node, of the studies that find temperatures (°C, kW/m2, °C/mm)
     "temperature": "Fission180Temperature",
@@ -6302,6 +6306,10 @@ class Results:
             return list(getattr(r, CONTACT_PRESSURE_PROP))
         if key == "plastic_strain":
             return list(r.Peeq)
+        if key in EVENT_PROPS:
+            if EVENT_PROPS[key] not in r.PropertiesList:
+                raise SimulationError("These results have no %s." % core.result_title(key))
+            return list(getattr(r, EVENT_PROPS[key]))
         if key in HEAT_PROPS:
             if HEAT_PROPS[key] not in r.PropertiesList:
                 if HEAT_PROPS["fill_time"] in r.PropertiesList:

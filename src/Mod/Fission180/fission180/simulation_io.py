@@ -826,11 +826,23 @@ def tie_cards(mesh, ties, held=(), in_equations=None, glued_to=None):
 
 
 # -- results -----------------------------------------------------------------------------------
-def read_fields(path, wanted, cancelled=None, times=None):
+def frd_times(path):
+    """The times of an frd file's result sets, in its order, each once."""
+    out = []
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            if line.startswith("  100C"):
+                t = float(line[12:24])
+                if not out or t != out[-1]:
+                    out.append(t)
+    return out
+
+
+def read_fields(path, wanted, cancelled=None, times=None, keep=None):
     """[(name, step number, [node ids], (nodes, columns) array)] of the result blocks of an frd
     file whose name is in `wanted` ("DISP", "NDTEMP", "FLUX"), in the file's order (FreeCAD's
     reader keeps one block of a kind per mode and drops the rest). times: a list that gets the time
-    (or frequency) each of them belongs to."""
+    (or frequency) each of them belongs to. keep(name, time): whether a block is wanted (all are)."""
     import numpy as np
 
     out = []
@@ -851,6 +863,8 @@ def read_fields(path, wanted, cancelled=None, times=None):
             elif head == " -4":
                 words = line[3:].split()
                 name = words[0] if words and words[0] in wanted else None
+                if name is not None and keep is not None and not keep(name, now):
+                    name = None
                 ids, rows, columns = [], [], 0
             elif head == " -5":
                 # (a component CalculiX only names, "ALL", has no numbers: its last field is 1)

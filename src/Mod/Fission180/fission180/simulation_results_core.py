@@ -86,7 +86,12 @@ MOLD_LEGEND = tuple((key, title, ((key, title),)) for key, title, _unit in sim.M
 # A study solved step by step keeps every moment: of the strain only its size, and what stays of it
 _STEP_STRAIN = ("strain", "Strain", (("strain", "Equivalent"), ("plastic_strain", "Equivalent Plastic")))
 STEP_LEGEND = tuple(_STEP_STRAIN if group[0] == "strain" else group for group in LEGEND)
-ALL_LEGENDS = LEGEND + MODE_LEGEND + HEAT_LEGEND + MOLD_LEGEND + (_STEP_STRAIN,)
+# An Event Simulation: how fast each place moves, and how fast that changes
+EVENT_ONLY = (
+    ("velocity", "Velocity", (("velocity", "Total"),)),
+    ("acceleration", "Acceleration", (("acceleration", "Total"),)),
+)
+ALL_LEGENDS = LEGEND + MODE_LEGEND + HEAT_LEGEND + MOLD_LEGEND + (_STEP_STRAIN,) + EVENT_ONLY
 
 
 def legend_of(kind):
@@ -101,6 +106,8 @@ def legend_of(kind):
         return MOLD_LEGEND
     if kind == "thermal_stress":
         return LEGEND + HEAT_LEGEND
+    if kind == nl.EVENT:
+        return STEP_LEGEND + EVENT_ONLY
     if nl.stepped(kind):
         return STEP_LEGEND
     return LEGEND
@@ -211,6 +218,8 @@ UNIT_CHOICES = {
     "solidified": ("%",),
     "weld_lines": ("°",),
     "air_traps": ("",),
+    "velocity": ("mm/s", "m/s", "in/s", "ft/s"),
+    "acceleration": ("mm/s²", "m/s²", "g", "ft/s²"),
 }
 # how many of each unit make one of the base unit (MPa, mm)
 _PER_BASE = {
@@ -237,6 +246,14 @@ _PER_BASE = {
     "s": 1.0,
     "%": 1.0,
     "°": 1.0,
+    "mm/s": 1.0,
+    "m/s": 0.001,
+    "in/s": 1.0 / 25.4,
+    "ft/s": 1.0 / 304.8,
+    "mm/s²": 1.0,
+    "m/s²": 0.001,
+    "g": 1.0 / 9806.65,
+    "ft/s²": 1.0 / 304.8,
 }
 _ZERO_AT = {"K": 273.15, "°F": 32.0}  # what 0 °C is in the other temperature units
 
@@ -273,6 +290,8 @@ def to_base(value, unit):
 
 
 _IMPERIAL = {"temperature": "°F", "heat_flux": "BTU/(h ft²)", "gradient": "°F/in"}
+# (of an event: m/s and how many times its weight, not a million mm/s2)
+_EVENT_UNITS = {"velocity": ("m/s", "ft/s"), "acceleration": ("g", "g")}
 
 
 def design_unit(result, length):
@@ -290,6 +309,8 @@ def design_unit(result, length):
         return "psi" if imperial else "MPa"
     if imperial and kind in _IMPERIAL:
         return _IMPERIAL[kind]
+    if kind in _EVENT_UNITS:
+        return _EVENT_UNITS[kind][imperial]
     return base_unit(result)
 
 

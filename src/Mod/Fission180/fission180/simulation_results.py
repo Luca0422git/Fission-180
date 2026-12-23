@@ -1005,6 +1005,7 @@ def report_data(
     stress = stress if stress and core.unit_ok("von_mises", stress) else "MPa"
     length = unit_of("displacement") if unit_of is not None else None
     length = length if length and core.unit_ok("displacement", length) else "mm"
+    speed = (unit_of("velocity") if unit_of is not None else None) or "m/s"
     columns, bodies_rows, _safety = core.body_table(
         shown, body_rows(study, case), stress, length, heat
     )
@@ -1073,7 +1074,7 @@ def report_data(
         "modes": (
             rules.mode_rows(kind, done["modes"])
             if done.get("modes")
-            else steps_core.moment_table(kind, done, length, stress)
+            else steps_core.moment_table(kind, done, length, stress, speed)
             if done.get("stepped")
             else (
                 time_core.moment_rows(done["moments"], lambda t: rules.degrees(t, heat))

@@ -1542,7 +1542,11 @@ class DetailsDialog(QtWidgets.QDialog):
         """The moments solved, the one shown marked."""
         done, session = simulation.summary(study), self.session
         rows = steps_core.moment_table(
-            session.kind, done, session.unit("displacement") or "mm", session.unit("von_mises") or "MPa"
+            session.kind,
+            done,
+            session.unit("displacement") or "mm",
+            session.unit("von_mises") or "MPa",
+            session.unit("velocity") or "m/s",
         )
         self._fill_table(self.steps, rows[0], rows[1:], 6)
         number = rules.set_parts(simulation.shown_case(study))[2]

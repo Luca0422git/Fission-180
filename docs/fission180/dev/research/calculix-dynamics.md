@@ -1,0 +1,77 @@
+# CalculiX and short events: what was measured
+
+What CalculiX 2.23 (the one FreeCAD ships) does with drops and impacts, measured before Event Simulation
+was written (2026-12-23). Meshes: 10-node tetrahedra from Gmsh, irregular, unless it says otherwise.
+Units mm, N, s, t. The rules made from this: `fission180/simulation_event_core.py`; the numbers again:
+`Fission180Tests/headless/sim_event_solver_check.py` (`EVENT_SOLVER_MORE=1` for all of it).
+
+## The two ways
+
+| | implicit `*DYNAMIC` | explicit `*DYNAMIC,EXPLICIT` |
+|---|---|---|
+| step | ours: 50 while sound goes there and back (2 L / c) | the solver's: 0.18 x smallest height / speed of sound |
+| cost | 0.19 s of processor per pass at 1700 nodes, 0.57 s at 3700; about 2.2 passes per step | 7 to 9 us per element and step |
+| good for | throws, slow swinging, few contacts | impacts; it has no balance to miss |
+| output | `*TIME POINTS` are met exactly | `*TIME POINTS` write at **every** step; `FREQUENCY=n` works |
+| `.sta` file | one line per increment | stays empty: how far it is stands in the `.dat` |
+
+More than two processors hardly help on models this small. Nothing bigger than 3700 nodes was timed the
+implicit way: the cost of big models is a guess from those two.
+
+## Against formulas
+
+Off = found / formula - 1. "x 5" = contact stiffness 5 E / h.
+
+| case | formula | implicit | explicit |
+|---|---|---|---|
+| free fall: way, speed, energy | v t + g t2 / 2 | 0.0001 % | 0.0001 % |
+| free fall, rigid body | same | 0.0001 % | speed 0.0001 %, energy -0.5 %, very slow |
+| block turning at 1000 rad/s, 0.1 rad per step | angle 2.0 rad | -0.4 % | |
+| the same, rigid | 2.0 rad | 0.00 % | |
+| bar at a wall, 5 m/s, x 5: pressure | rho c v = 203 MPa | -0.1 % | -0.3 % |
+| ... contact time | 2 L / c = 38.7 us | -0.2 % | -0.2 % |
+| ... speed away | 5 m/s | -3.0 % | -2.5 % |
+| ... energy | kept | -2.3 % | -1.0 % |
+| ... first peak over the pressure | none | +31 % | +10 % |
+| load at once on a bar, largest stretch | 2 x slow | -2.2 % | -1.8 % |
+| load at once on a cantilever | 1.965 x slow (its modes added up) | -1.9 % | -1.8 % |
+| soft ball on a floor (Hertz): force | 329.5 N | +0.9 % | +1.1 % |
+| ... time it touches | 0.168 ms | -3.4 % | -2.3 % |
+| ... speed away, energy | kept | -0.1 % | 0.0 % |
+| block sliding to rest, mu 0.3: way | v2 / (2 mu g) | not measured | +0.9 % |
+| ... drag / weight | mu | not measured | -1.1 % |
+
+The overshoot at the first touch is the contact spring's: with 50 E / h it is 86 %, with 0.5 E / h none,
+but then the bar stays 6 to 7 % too long at the wall. 5 E / h is the middle that keeps all four numbers.
+A peak force read in the first few steps of a hard, flat hit is therefore too high by up to a third.
+
+## Cards that work
+
+- **One step for the whole event.** Cut in several `*STEP`s, the implicit way gains up to 39 % energy at
+  each start and fails; the explicit way moves right but its internal energy is added up again each time.
+- Implicit: `*DYNAMIC` with `dt, T, dt/4, dt`, the solver's own damping (ALPHA -0.05), `*STEP,NLGEOM`.
+  The smallest step matters: at a new touch the solver asks for a shorter step even when it has a balance.
+  `DIRECT`, or smallest = dt, then stops ("too many cutbacks"); smallest = dt/20 or less creeps along at
+  that step for hundreds of increments.
+- Contact: `*SURFACE BEHAVIOR,PRESSURE-OVERCLOSURE=LINEAR` with `5 E/h, 0.001`,
+  `*CONTACT PAIR,TYPE=NODE TO SURFACE`. Without the second number open contacts pull with 3 MPa.
+- Speeds at the start: `*INITIAL CONDITIONS,TYPE=VELOCITY`, before the step; no empty step first. A rigid
+  body needs them on its nodes, its reference node, and its turning node (there: rad/s).
+- Output: everything printed or filed shares one frequency or list of times; the last card given wins.
+- Energies: the solver says them at every step on its output when ELSE or ELKE is asked for.
+- Accelerations are not written: they are taken from the speeds of the moments around.
+
+## What does not work
+
+- `SURFACE TO SURFACE` contact: the implicit way finds no balance, the explicit one makes energy (3.5 x).
+- `MASSLESS` contact: refuses a held floor.
+- 4-node tetrahedra in bending: a cantilever moved 0.92 instead of 1.965. Always 10-node ones.
+- The solver's own free choice of the implicit step (no largest step): the load at once gave 1.77 for 2.
+- `*DYNAMIC,DIRECT` with `*TIME POINTS`: an error.
+- ALPHA -0.3: no steadier, and it loses more energy.
+- Coarse implicit steps with a hard contact (2 L / c in 12 steps): no balance.
+
+## Not measured yet
+
+Two soft bodies hitting each other, damping cards, mass scaling, rubber the explicit way, implicit models
+above 3700 nodes. What the study does with them stands in the headless checks when it is proven there.
