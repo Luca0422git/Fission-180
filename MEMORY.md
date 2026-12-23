@@ -4,11 +4,20 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-23, for every session that starts now: 0.1.0-beta.6.0 is being finished; push nothing to `develop` until it is out.**
+Session_01FXUmC61yiA69kiCkpNBTtJ makes that release (Luca: "Your job now is to just finish this release"; other sessions work on
+other items). Its code is on **`track/all`**, far ahead of `develop`: sculpting, lattices, rendering, Code, new simulation studies,
+configurations, reliability. `develop` gets all of it in one step, is then tested and built on exactly that commit, and a push in
+between would start that over.
+- Work on a branch of your own that **starts from `origin/track/all`**, push it, and join it to `develop` after the release (this note is
+  gone then). Do not push to `track/all`. Every push without `[skip ci]` in the subject line starts an hour of tests.
+- What is there already: `docs/fission180/dev/tracks/*.md`, `docs/fission180/dev/remaining-gaps.md` and `CHANGELOG.md` on `track/all`.
+- The Partdown importer is paused, about half done, on `track/partdown` (hand-over: `docs/fission180/dev/briefs/partdown.md` there).
 **2026-12-23/24: beyond Fusion, everything into one release, 0.1.0-beta.6.0 (session_01FXUmC61yiA69kiCkpNBTtJ).** Luca's goal
 (23 Dec): "take Fission 180 beyond Fusion parity into the most universal modeling program", seven tracks, hard stop Thu 24 Dec 5 PM
 Pacific. Then: "Just put the form release with everything else. Nothing needs my approval. Once it's done, release it"; and "lets aim
 for tonight? 9pm? no shortcuts". Reports with what works, what does not and what was decided: `docs/fission180/dev/tracks/<name>.md`;
-the rules for helpers: `docs/fission180/dev/briefs/tracks.md`, `swarm.md`. Everything is joined on `track/all`.
+the rules for helpers: `docs/fission180/dev/briefs/tracks.md`, `swarm.md`; the write-up for Luca: `docs/fission180/dev/tracks/README.md`. Everything is joined on `track/all`.
 - [x] **A reliability** (`a.md`, `a-check.md`): steps, sizes, joints, milling paths, sections and selection sets stay on their faces and
   edges after big edits of early steps; what cannot be found again is said. G-04 is narrowed to four rare cases.
 - [x] **B sculpt** (`b2-sculpt.md`, `b-check.md`): Create Form, Edit Form, brushes, Wrap Mesh, Clay Analysis, a shell after holes.

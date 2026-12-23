@@ -1,5 +1,16 @@
 # Track C checked: lattices, as a hostile user would try them
 
+**Third round (2026-12-23, evening): Blend Distance and Drain Holes, checked with cases of my own.**
+- Checked: 41 lattices (ball, torus, cone, tilted cylinder, bent pipe, blade, text plate, hollow bodies, 3 mm to 200 mm). All closed, nothing crosses.
+- Drained: the closed spaces counted in the finished mesh are always as many as the text says. No hole broke out at its side.
+- Blend: 1.5 mm asked on 2 mm struts; the median radius is within 0.02 mm of the formula, 0.08 at the very foot of the round. A blend too big is refused.
+- Also held: undo, save/reopen, an older file, suppress, longer body, copies, 3MF/STL, the AI tool, the dialog. 100 x 100 x 60 mm: 11 to 43 s, Esc works.
+- Repaired: a part turned in an assembly got its drain holes in another face at the next change. They stay now, until the box is unticked and ticked.
+- Repaired: a moved part could get a hole 6 mm beside the old one, by rounding alone. It is the same part now, triangle for triangle.
+- Changed on purpose: one check of track C expected the holes to move when a part is turned over; it asks for them again now.
+- Left: thin parts have many small closed spaces with no room for a hole (blade 22 of 24, pipe 23 of 27 stay shut). The text says so.
+- Left: nothing printed; the whole test set not run (green: all lattice and copy checks, `lattice_dialog` with 121).
+
 Branch `track/c-check` (on top of `track/c-lattices`), 2026-12-23. What the lattice is: [c.md](c.md).
 
 **In one line:** the lattices are sound now, but the first version had one fault that would have ruined prints: on plates with

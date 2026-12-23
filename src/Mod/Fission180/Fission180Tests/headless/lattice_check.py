@@ -1021,10 +1021,11 @@ def check_drain():
                "two round holes of 3 mm in the bottom: %.2f mm2, by hand %.2f; %.1f mm3 gone" % (
                    gone, 2 * round_, whole - volume(step)))
         _print(abs(filled(step.Mesh, (0, 0, 17.4)) - 30 * 24) < 0.01, "none in the top")
-        # the component upside down: the lowest places are at its other end
+        # the component upside down, and the holes asked for again: the lowest places are at its other end
         part.Placement = App.Placement(V(100, 0, 50), App.Rotation(V(1, 0, 0), 180))
-        step.touch()
-        doc.recompute()
+        for on in (False, True):
+            step.Drain = on
+            doc.recompute()
         at = lattice.facts_of(step)["holes_at"]
         _print(clean(step) and shut(step) == 0 and abs(filled(step.Mesh, (0, 0, 0.6)) - 30 * 24) < 0.01
                and filled(step.Mesh, (0, 0, 17.4)) < 30 * 24 - 13 and max(abs(q[2] - 32) for q in at) < 0.5,
@@ -1138,7 +1139,46 @@ def check_told():
         App.closeDocument(doc.Name)
 
 
+def check_turned():
+    """A part with drain holes turned in an assembly keeps them in the face they were made in; taken away and
+    asked for again, they go into what is lowest then."""
+    doc = App.newDocument("Turned")
+    try:
+        part = doc.addObject("App::Part", "Component")
+        step = fill(doc, solid(doc, Part.makeBox(30, 24, 18), part=part), Drain=True, Solidity=25.0)
+
+        def places():
+            """Where the holes are, in the component."""
+            back = mesh.container_placement(step).inverse()
+            return [tuple(back.multVec(V(*h))) for h in lattice.facts_of(step)["holes_at"]]
+
+        def face():
+            """Which face of the block the holes go through."""
+            holes = [V(*h) for h in places()]
+            return {next((name for name, off in (("bottom", h.z), ("front", h.y), ("back", 24 - h.y))
+                          if abs(off) < 0.5), str(h))
+                    for h in holes}
+
+        _print(face() == {"bottom"}, "from below: %s" % face())
+        before, holes = volume(step), sorted(places())
+        part.Placement = App.Placement(V(9, 9, 9), App.Rotation(V(1, 0, 0), 90))
+        step.touch()
+        doc.recompute()
+        moved = max(abs(a - b) for p, q in zip(holes, sorted(places())) for a, b in zip(p, q))
+        _print(face() == {"bottom"} and abs(volume(step) - before) < 0.01 * before and moved < 0.5,
+               "turned by 90 degrees and worked out again: the same part: %s" % face())
+        step.Drain = False
+        doc.recompute()
+        step.Drain = True
+        doc.recompute()
+        # (turned about X by 90 degrees the design's down is the block's +Z x -90: its side at y = 0)
+        _print(face() == {"front"}, "asked for again: what is lowest now: %s" % face())
+    finally:
+        App.closeDocument(doc.Name)
+
+
 CASES = {
+    "turned": check_turned,
     "print": check_print, "follow": check_follow, "places": check_places, "moved": check_moved, "values": check_values,
     "unclean": check_unclean,
     "open": check_open, "hollow": check_hollow, "grade": check_grade, "after": check_after,

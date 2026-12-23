@@ -98,6 +98,7 @@ installer (on Linux, the new AppImage), not the small update.
 - **F6 (Fit)** fits the part, not the grid. **Small windows:** when OK is refused, the reason scrolls into view. **Greyed
   commands** say why they are grey in the first line of their tip. The **search** knows words like clay, vibration and realistic.
   A command started from the search with Enter was finished before you saw it.
+- **Data Panel:** a file dropped on the panel right after it opened was opened instead of copied into the project.
 - **Headset:** a press on a button counts also when the dialog has just changed its size.
 - **Shell, Press Pull, Delete Face and Split** next to smooth, free-form faces no longer hang, and Shell on them is up to
   three times faster.

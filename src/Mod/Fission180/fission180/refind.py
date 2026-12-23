@@ -249,11 +249,18 @@ class Pool:
 
     def beside(self, index):
         """The indices of the faces on both sides of edge `index`."""
-        self.neighbours("Edge", index)
         edge = self.element("Edge", index)
-        if edge is None or not self._edge_faces:
-            return []
-        return self._edge_faces.get(edge.hashCode(), [])
+        return self._faces_of_edges().get(edge.hashCode(), []) if edge is not None else []
+
+    def _faces_of_edges(self):
+        """{hash of an edge: the indices of its faces}"""
+        if self._edge_faces is None:
+            faces = {}
+            for f, face in enumerate(self.items("Face"), start=1):
+                for edge in face.Edges:
+                    faces.setdefault(edge.hashCode(), []).append(f)
+            self._edge_faces = faces
+        return self._edge_faces
 
     def around(self, index):
         """The indices of the faces that meet in corner `index`."""
@@ -423,15 +430,8 @@ class Pool:
             return self._neighbours[index]
         found = None
         try:
-            if self._edge_faces is None:
-                faces = {}
-                for f, face in enumerate(self.items("Face"), start=1):
-                    for edge in face.Edges:
-                        faces.setdefault(edge.hashCode(), []).append(f)
-                self._edge_faces = faces
-            edge = self.element("Edge", index)
             found = []
-            for f in self._edge_faces.get(edge.hashCode(), []):
+            for f in self.beside(index):
                 rec = self.shape_rec("Face", f)
                 found.append([rec.get("t", ""), rec.get("d")])
             found.sort(key=lambda item: (item[0], item[1] or []))
@@ -472,6 +472,11 @@ class Pool:
         after one edit)."""
         if "c" not in rec:
             return None
+        if len(among) <= FEW:  # (not worth the grid, which needs the place of every element)
+            return next(
+                (i for i in sorted(among) if i not in but and _same_place(rec, self.place_rec(kind, i), scale)),
+                None,
+            )
         cell = 1e-3 * scale
         spots = self._spots.get((kind, scale))
         if spots is None:
@@ -498,6 +503,7 @@ class Pool:
         return rec
 
 
+FEW = 40
 _POOLS = []  # [(shape, Pool)] most recent last
 POOLS_KEPT = 24  # (6 were too few for the step by step look after an Undo: each was read three times)
 
