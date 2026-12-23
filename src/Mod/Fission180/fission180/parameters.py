@@ -116,6 +116,8 @@ FISSION180_PROPS["Lattice"] = [
     ("EndThickness", "Thickness at the End"),
     ("GradeLength", "Change Within"),
     ("Skin", "Skin Thickness"),
+    ("Blend", "Blend Distance"),
+    ("DrainDiameter", "Hole Diameter"),
     ("MoveX", "Move X"),
     ("MoveY", "Move Y"),
     ("MoveZ", "Move Z"),

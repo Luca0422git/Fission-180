@@ -1134,3 +1134,7 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   tests for its name, not only the files you had in mind (`form_lines._normals`, 2026-12-23: Extrude went to the bottom).
 - **Faces keep their geometry through a boolean, not their identity**: `body.Shape` is a copy, so `isSame` says no. Know
   a face by its numbers (`face_facts.print_of`), and leave tolerances out: a boolean widens those far from the cut.
+- **`Part.getShape(body, "Face3")` leaves out where the component stands** (2026-12-23): right at the origin, wrong in every
+  component that was moved. Put `mesh.container_placement(obj)` in front, and test a picked face in a moved, turned component.
+- **Two branches that each add an argument to the same function merge without a conflict and call it wrongly**: a value given by
+  its place lands in the other branch's new argument (`lattice_core.estimate`). Give new arguments by name, and search the calls after a merge.
