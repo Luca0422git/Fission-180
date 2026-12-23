@@ -14,7 +14,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import length_spin
-from . import log, simulation, taskui, ui_icon, warn
+from . import log, screens, simulation, taskui, ui_icon, warn
 from . import simulation_core as sim
 from . import simulation_results as results_data
 from . import simulation_results_core as core
@@ -1471,7 +1471,8 @@ class DetailsDialog(QtWidgets.QDialog):
         box = self.layout()
         box.activate()
         width = max(self.width(), 720)
-        room = self.screen().availableGeometry().height() - 60 if self.screen() else 700
+        screen = screens.of(self)
+        room = screen.availableGeometry().height() - 60 if screen else 700
         need = box.totalHeightForWidth(width) if box.hasHeightForWidth() else box.totalSizeHint().height()
         if self.modes is not None:  # (all modes where there is room)
             need += max(0, self.modes.maximumHeight() - self.modes.sizeHint().height())
