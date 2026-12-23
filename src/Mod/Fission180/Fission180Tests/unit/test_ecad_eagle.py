@@ -6,7 +6,7 @@ import math
 
 import pytest
 
-from fission180.ecad import drc, eagle, eagle_xml, items, model, netlist, place, sync
+from fission180.ecad import drc, eagle, eagle_lib, eagle_xml, items, model, netlist, place, sync
 from fission180.ecad.units import nm
 
 HEAD = '<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE eagle SYSTEM "eagle.dtd">\n<eagle version="7.7.0"><drawing>%s</drawing></eagle>'
@@ -170,6 +170,10 @@ def test_a_bar_over_a_name(name, ours):
     assert eagle_xml.barred(name) == ours
 
 
+def test_names_that_kicad_opens():
+    assert [eagle_lib.clean(one) for one in ('10UF"', 'A:B/C\\D', "<x>", '""', "0.1UF-25V(+80/-20%)")] == ["10UF", "A_B_C_D", "_x_", "_", "0.1UF-25V(+80_-20%)"]
+
+
 @pytest.mark.parametrize("one, owner", [("R90", "R0"), ("MR90", "R30"), ("R45", "MR90"), ("MR30", "MR60"), ("R0", "MR270")])
 def test_turns_inside_turns(one, owner):
     a, b = (eagle_xml.turn_of(eagle_xml.Node("x", {"rot": text})) for text in (one, owner))
@@ -213,14 +217,32 @@ def test_a_wire_on_the_middle_of_another_one(tmp_path):
 
 
 def test_a_bus_and_a_net_that_end_on_one_place(tmp_path):
-    parts = part("R1") + part("R2")
-    bus = '<bus name="D[0..1]"><segment><wire x1="0" y1="0" x2="20.32" y2="0" width="0.7" layer="92"/></segment></bus>'
-    page = sheet(put("R1", 5.08, 5.08) + put("R2", 25.4, 5.08), busses=bus, nets=net("D0", pin("R1", 1) + wire(0, 5.08, 0, 0) + wire(0, 0, 0, -5.08) + '<junction x="0" y="0"/>')
-                 + net("D1", pin("R2", 1) + wire(20.32, 5.08, 20.32, -5.08) + '<junction x="20.32" y="0"/>'))
+    parts = part("R1") + part("R2") + part("R3")
+    bus = '<bus name="D[0..2]"><segment><wire x1="0" y1="0" x2="20.32" y2="0" width="0.7" layer="92"/></segment></bus>'
+    page = sheet(put("R1", 5.08, 5.08) + put("R2", 25.4, 5.08) + put("R3", 15.24, 10.16), busses=bus, nets=net("D0", pin("R1", 1) + wire(0, 5.08, 0, 0) + wire(0, 0, 0, -5.08) + '<junction x="0" y="0"/>')
+                 + net("D1", pin("R2", 1) + wire(20.32, 5.08, 20.32, -5.08) + '<junction x="20.32" y="0"/>')
+                 + net("D2", pin("R3", 1) + wire(10.16, 10.16, 10.16, 0) + '<junction x="10.16" y="0"/>'))
     design, _report = eagle.read_design(saved(tmp_path, "a.sch", schematic(parts, page)))
     nets = pads(design)[0]
-    assert (nets["D0"], nets["D1"]) == (["R1.1"], ["R2.1"]) and not design.schematic.top.junctions
-    assert len(design.schematic.top.wires) == 5  # (R2's line is cut at the bus)
+    assert (nets["D0"], nets["D1"], nets["D2"]) == (["R1.1"], ["R2.1"], ["R3.1"]) and not design.schematic.top.junctions
+    wires = design.schematic.top.wires
+    assert len(wires) == 6  # (R2's line is cut at the bus, the bus stays whole)
+    assert [round(math.dist(*wire.points) / 1e4) for wire in wires if wire.bus] == [2032]
+
+
+def test_a_bus_that_ends_on_a_pin(tmp_path):
+    bus = '<bus name="D[0..1]"><segment><wire x1="0" y1="0" x2="20.32" y2="0" width="0.7" layer="92"/></segment></bus>'
+    page = sheet(put("R1", 5.08, 0) + put("R2", 25.4, 0), busses=bus, nets=net("D0", pin("R1", 1)) + net("D1", pin("R2", 1)))
+    design, _report = eagle.read_design(saved(tmp_path, "a.sch", schematic(part("R1") + part("R2"), page)))
+    assert [round(math.dist(*wire.points)) for wire in design.schematic.top.wires if wire.bus] == [21_590_000]  # KiCad would join them
+
+
+def test_a_pin_that_is_not_connected_but_joined(tmp_path):
+    was = 'direction="pas" swaplevel="1"/>'
+    text = schematic(PARTS, SHEET).replace(was, 'direction="nc"/>', 1)
+    design, report = eagle.read_design(saved(tmp_path, "a.sch", text))
+    symbol = next(one for one in design.schematic.symbols.values() if any(pin.name == "1" for pin in one.pins))
+    assert [pin.kind for pin in symbol.pins if pin.name == "1"] == ["passive"] and any("passive now" in one for one in report.notes)
 
 
 def test_two_sheets_a_bus_and_gates(tmp_path):
@@ -283,6 +305,15 @@ def test_a_board_with_its_schematic(tmp_path):
     assert report.counts["footprints"] == 3 and report.counts["nets"] == 3
 
 
+def test_a_name_that_is_shown_twice(tmp_path):
+    names = "".join('<attribute name="NAME" x="%d" y="12" size="1" layer="%d"/>' % one for one in ((5, 25), (7, 27)))
+    design, report = eagle.read_design(None, saved(tmp_path, "a.brd", board(element("R1", 5, 10, more=' smashed="yes">' + names), "", EDGE)))
+    one = design.board.footprints[0]
+    again = [(g.text, g.layer, g.points) for g in one.graphics if g.kind == "text" and g.text == "${REFERENCE}"]
+    assert again == [("${REFERENCE}", "F.Fab", [(nm(2), nm(-2))])] and (one.fields[0].x, one.fields[0].layer) == (0, "F.SilkS")
+    assert not any("could not be shown" in one for one in report.notes)
+
+
 def test_pads_and_design_rules(tmp_path):
     design, _report = eagle.read_design(None, saved(tmp_path, "a.brd", board(element("IC1", 0, 0, package="DIL"), "", EDGE)))
     one = design.board.footprints[0]
@@ -328,6 +359,21 @@ def test_signals(tmp_path):
     hole = made.footprints[0]
     assert hole.board_only and (hole.x - ox, oy - hole.y, hole.pads[0].drill) == (3_000_000, 17_000_000, 3_200_000)
     assert report.counts["not routed"] == 1 and any("octagonal" in one for one in report.notes) and any("pour them" in one for one in report.notes)
+
+
+@pytest.mark.parametrize("line, joined", (("0.2", -1), ("2.5", 2)))
+def test_a_pad_thinner_than_the_line_of_its_pour(tmp_path, line, joined):
+    pour = '<polygon width="%s" layer="1"><vertex x="1" y="1"/><vertex x="29" y="1"/><vertex x="29" y="19"/><vertex x="1" y="19"/></polygon>' % line
+    design, report = eagle.read_design(None, saved(tmp_path, "a.brd", board(element("R1", 5, 10), signal("GND", [("R1", 1)], pour), EDGE)))
+    pads = {pad.number: pad.zone_connect for pad in design.board.footprints[0].pads}
+    assert pads == {"1": joined, "2": -1}
+    assert any("joined to it whole" in one for one in report.notes) == (joined == 2)
+
+
+def test_an_edge_that_is_drawn_twice(tmp_path):
+    again = '<wire x1="30" y1="20" x2="30" y2="0" width="0.1" layer="20"/>'
+    design, report = eagle.read_design(None, saved(tmp_path, "a.brd", board("", "", EDGE + again)))
+    assert len(design.board.graphics) == 4 and any("drawn twice" in one for one in report.notes)
 
 
 def test_blind_vias_and_inner_layers(tmp_path):

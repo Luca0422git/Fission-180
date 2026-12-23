@@ -3097,10 +3097,11 @@ ELEC_3D_PCB = group(
 ELEC_3D_CREATE = group(
     "elec_3d_create",
     "CREATE",
-    ["Create Sketch", "PCB Hole"],
+    ["Create Sketch", "PCB Hole", "Create Enclosure from Board"],
     [
         _same(SOLID_CREATE, "Create Sketch"),
         item("PCB Hole", "Fission180_ElecHole3D", "elec_hole"),
+        item("Create Enclosure from Board", "Fission180_ElecEnclosure", "elec_enclosure", note="A box and a lid whose cut-outs follow the board (Fission 180's own)"),
     ],
 )
 ELEC_3D_MODIFY = group(
