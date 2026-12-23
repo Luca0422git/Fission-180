@@ -932,6 +932,8 @@ class Walker:
         if kind == "shapes":
             if self.shapes.is_shape(value):
                 value = [value]
+            if isinstance(value, (list, tuple)) and not value:
+                raise CodeError("%s: the list is empty, so there is no shape." % where)
             if not isinstance(value, (list, tuple)) or not value or not all(self.shapes.is_shape(v) for v in value):
                 raise CodeError("%s must be a list of shapes: [a, b, c]." % where)
             return list(value)

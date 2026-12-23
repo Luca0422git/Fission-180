@@ -3,12 +3,12 @@
 fission180/ai/actions/code_actions.py, on the step the dialog makes (fission180/code_step.py). Pure Python (the MCP
 server imports it)."""
 
-from ...code_examples import HONEYCOMB, KNOB
+from ...code_examples import HONEYCOMB
 from ...code_words import help_text
 from .kit import boolean, enum, free_object, schema, string
 from .registry import define, example
 
-HELP = help_text() + "\n## Two programs\n\n```\n%s```\n\n```\n%s```\n" % (KNOB, HONEYCOMB)
+HELP = help_text() + "\n## A program\n\n```\n%s```\n" % HONEYCOMB
 
 PLATE = '''w = param("width", 60, "mm")
 n = param("holes", 4, min=1, max=20)
@@ -46,8 +46,8 @@ define(
     ".fillet(r, \"top\"), thread(\"M6\", 12), screw_hole(\"M4\", 6, \"flat\"), nut_pocket(\"M4\"), gear(24, 2), snap(12, 6), "
     "and at the end make(part). Numbers are mm (units(\"in\") changes that) and degrees. "
     "param(\"width\", 60, \"mm\") makes a value that the person, values and set_model_parameter can change later without "
-    "touching the code; use it for every size that matters. body(\"Lid\") and sketch(\"Outline\") look at a body or sketch of "
-    "the design as it is before this step (its .size(), .high()...; or cut it, join it); the step follows when that changes. "
+    "touching the code; use it for every size that matters. body(\"Lid\") and sketch(\"Outline\") read the design as it "
+    "is before this step, and the step follows them. "
     "The result is an ordinary solid: fillet, hole, pattern "
     "and the rest go on from it. A mistake answers with its line; nothing is made then.",
     schema(
@@ -67,10 +67,8 @@ define(
             "body": string("join, cut, intersect: only this body (default: every body it reaches)"),
             "name": string("the name of the new body (join, cut, intersect: of the step)"),
             "saved": string("instead of code: the name of one of the person's own saved programs"),
-            "scad": string("instead of code: the text of an OpenSCAD file; it is translated as far as it goes, and the answer "
-                           "lists what could not be read"),
-            "save_as": string("also keep the program under this name among the person's own programs (Start from in the "
-                              "dialog); only when they ask for it"),
+            "scad": string("instead of code: the text of an OpenSCAD file; the answer lists what could not be read"),
+            "save_as": string("also save it among the person's own programs; only when they ask for it"),
             "check": boolean("true: only run it and say what it gives; the design stays as it is", default=False),
         }
     ),

@@ -6,7 +6,7 @@ Fusion: SOLID > CREATE > Code. Category: Create (SOLID). Changes the design (one
 
 ## What it does
 
-Make a part from a short program, kept as one step of the timeline: best for parts with rules (rows, rings and honeycombs of features, shapes from formulas, families of sizes), where sketches would take many calls. The language looks like Python and is a small one of its own (no import, no files): READ get_help topic code ONCE before the first program; it has every word. In short: box(w, d, h) and cylinder(diameter, h) stand centred on z = 0, rectangle(w, d).extrude(h), a + b, a - b, .move(x=, y=, z=), .turn(angle, "x"), .repeat(n, x=), .fillet(r, "top"), thread("M6", 12), screw_hole("M4", 6, "flat"), nut_pocket("M4"), gear(24, 2), snap(12, 6), and at the end make(part). Numbers are mm (units("in") changes that) and degrees. param("width", 60, "mm") makes a value that the person, values and set_model_parameter can change later without touching the code; use it for every size that matters. body("Lid") and sketch("Outline") look at a body or sketch of the design as it is before this step (its .size(), .high()...; or cut it, join it); the step follows when that changes. The result is an ordinary solid: fillet, hole, pattern and the rest go on from it. A mistake answers with its line; nothing is made then.
+Make a part from a short program, kept as one step of the timeline: best for parts with rules (rows, rings and honeycombs of features, shapes from formulas, families of sizes), where sketches would take many calls. The language looks like Python and is a small one of its own (no import, no files): READ get_help topic code ONCE before the first program; it has every word. In short: box(w, d, h) and cylinder(diameter, h) stand centred on z = 0, rectangle(w, d).extrude(h), a + b, a - b, .move(x=, y=, z=), .turn(angle, "x"), .repeat(n, x=), .fillet(r, "top"), thread("M6", 12), screw_hole("M4", 6, "flat"), nut_pocket("M4"), gear(24, 2), snap(12, 6), and at the end make(part). Numbers are mm (units("in") changes that) and degrees. param("width", 60, "mm") makes a value that the person, values and set_model_parameter can change later without touching the code; use it for every size that matters. body("Lid") and sketch("Outline") read the design as it is before this step, and the step follows them. The result is an ordinary solid: fillet, hole, pattern and the rest go on from it. A mistake answers with its line; nothing is made then.
 
 ## Arguments
 
@@ -18,6 +18,9 @@ Make a part from a short program, kept as one step of the timeline: best for par
 | `operation` | `new_body` \| `join` \| `cut` \| `intersect` \| `new_component` |  | `"new_body"` |  | what it does with the bodies it touches |
 | `body` | string |  |  |  | join, cut, intersect: only this body (default: every body it reaches) |
 | `name` | string |  |  |  | the name of the new body (join, cut, intersect: of the step) |
+| `saved` | string |  |  |  | instead of code: the name of one of the person's own saved programs |
+| `scad` | string |  |  |  | instead of code: the text of an OpenSCAD file; the answer lists what could not be read |
+| `save_as` | string |  |  |  | also save it among the person's own programs; only when they ask for it |
 | `check` | boolean |  | `false` |  | true: only run it and say what it gives; the design stays as it is |
 
 ## Answer

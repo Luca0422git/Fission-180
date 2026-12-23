@@ -36,7 +36,7 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 4 | G-95 | simulation | Only the Static Stress study works: Modal Frequencies, Structural Buckling, Thermal and Thermal Stress are greyed (in scope since 2026-12-23, outline 7.18; track E) | Medium | L |
 | 5 | G-96 | implicit | No lattices: Fusion's Volumetric Lattice, strut lattices, graded density, infill inside a shelled body (outline 7.24; track C) | Medium | L |
 | 6 | G-97 | render | No RENDER workspace (WORKSPACES > Render; in scope since 2026-12-23, outline 7.26; track F, if there is time) | Medium | L |
-| 7 | G-98 | code | Code works (branch `track/g-code`), but without: reading the design's own shapes, faces or sketches from a program, a program that makes sketches or several bodies at once, hull and rounding-off sums (OpenSCAD's `hull`, `minkowski`), threads, words of your own shared between designs: `tracks/g.md` | Low | M |
+| 7 | G-98 | code | A program cannot name a face or edge of the design, make sketches or several bodies; no hull or minkowski: `tracks/g2-code.md` | Low | M |
 | 48 | G-59 | mesh | No Convert Face Groups (MODIFY): no sign was found that Fusion has it (`hunt-reports/mesh-parity.md`); the rest of this row was closed on 2026-12-22 | Low | M |
 | 61 | G-61 | ui-shell | No COMMENTS panel (Fusion's comments are a cloud feature: probably out of scope, ask Luca) | Low | M |
 | 70 | G-65 | insert-export | SAT only for bodies with flat faces (how ACIS writes curves is not published); no SMT, SAB, SketchUp, Inventor (F3D is closed: never, MEMORY 2026-10-16) | Low | L |
@@ -213,6 +213,4 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
 - **manufacture** (2026-12-22, next/parity-sim; was on the left-out list): the 3D strategies FreeCAD's
   engine has not: Scallop, Pencil, Spiral, Radial (`manufacture_drop`, `manufacture_surface`). Of
   Fusion's MILLING tab nothing in the list is missing now; Steep and Shallow (an extension) is.
-- **code** (2026-12-23, track/g-code): the larger part of G-98: SOLID > CREATE > Code, a part written as a short
-  program and kept as a step of the timeline (Fission 180's own; new body, join, cut, intersect; its values in Change
-  Parameters; `code_part` for AI apps); proven against formulas and the ordinary commands (`code_check`).
+- **code** (2026-12-23): the larger part of G-98: SOLID > CREATE > Code, a part as a short program, a step of the timeline.

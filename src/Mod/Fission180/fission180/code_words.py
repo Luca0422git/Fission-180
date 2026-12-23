@@ -149,9 +149,8 @@ FUNCTIONS = [
          "A ring round (0, 0, 0), lying flat: diameter of its middle line, thickness of the ring"),
     # threads and their like (code_parts.py)
     Word(SMALL, "thread", "size:text, length:size, inside:truth=False, room:length=0, left:truth=False", SOLID,
-         'A threaded rod on z = 0, real threads: thread("M6", 12). Sizes: "M6", "M6x0.75", "1/4-20". inside=True: what is cut '
-         "away for a tapped hole. room: each face of the thread that much smaller (inside: larger), for printing; "
-         "0.1 mm on both parts is a good start"),
+         'A threaded rod on z = 0, real threads. Sizes: "M6", "M6x0.75", "1/4-20". inside=True: what is cut '
+         "away for a tapped hole. room: play for printing, 0.1 mm on both parts is a good start"),
     Word(SMALL, "screw_hole", 'size:text, depth:size, head:text="", fit:text="normal"', SOLID,
          "To cut away: the hole a screw goes through, from z = 0 up to the depth, its head sunk in at the top. Heads: "
          '"flat", "socket", "button", "hex", "pan", "low", "cheese", "flange", or none. fit: "close", "normal", "loose"'),
