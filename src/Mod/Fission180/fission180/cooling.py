@@ -909,7 +909,8 @@ class Job(simulation_own.OwnJob):
                     "radiated": solved.radiated,
                     "limit": part.limit,
                     "unsure": unsure,
-                    "state": core.part_state(highest, part.limit, unsure),
+                    "swing": solved.swing,
+                    "state": core.part_state(highest, part.limit, (unsure or 0.0) + solved.swing),
                 }
             )
         lowest, hottest = int(np.argmin(temperatures)), int(np.argmax(temperatures))

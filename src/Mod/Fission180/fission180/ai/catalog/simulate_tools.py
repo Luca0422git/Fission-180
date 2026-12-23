@@ -1006,7 +1006,7 @@ define(
     "its components; mode for a modal or buckling study, temperature, heat_flux and gradient for "
     "a thermal one). Over time, each point answers its temperature at every moment too (over_time), and "
     "with reaches when it gets to a temperature. Use it to check a spot the extremes of study_results do not name "
-    "(the stress away from a fixed hole's edge, the deflection at a tip). "
+    "(the stress away from a held edge). "
     "Changes nothing. " + cooling_tools.PROBE + STUDY_HELP,
     schema(
         {

@@ -817,11 +817,8 @@ ARGS = {
     "scene_settings.camera": "",
     "scene_settings.aspect": "view: as the 3D view",
     "study_settings.element_order": "",
-    "study_settings.airflow": "electronics_cooling: {room °C, natural, down, stands: table | free, radiation, "
-    "altitude m, grid: fast | normal | fine}",
     "study_settings.size": "mm: [x, y, z], [diameter, height], [diameter]",
     "study_settings.thin_walls": "finer elements in thin walls",
-    "show_study_results.air": "electronics_cooling: {cut: speed | temperature, axis: x | y | z, at mm, arrows, lines}",
     "show_study_results.iso_surface": "its value; true: half way; null: none",
     "show_study_results.legend_range": "[min, max]; null: its own",
     "show_study_results.slice": "a plane; null: none",

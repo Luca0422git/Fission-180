@@ -3,6 +3,8 @@
 type, its fans, vents and chips, and its airflow settings. Nothing is offered while the study's card
 is grey (simulation_core.STUDY_TYPES). The work is in ../actions/cooling_actions.py. Pure Python."""
 
+from . import brief
+
 KIND = "electronics_cooling"  # (cooling_core.KIND; its tables are checked against cooling_core's by the tests)
 try:  # (the card is grey until the study works: then nothing here is offered)
     from ... import simulation_core
@@ -49,6 +51,12 @@ CREATE, LOAD, SETTINGS, PROBE, SHOW, RESULTS = (
 )
 
 
+if READY:  # (the short texts of the arguments only this study has)
+    brief.ARGS.update({
+        "study_settings.airflow": "electronics_cooling: {room °C, natural, down, stands: table | free, radiation, "
+        "altitude m, grid: fast | normal | fine}",
+        "show_study_results.air": "electronics_cooling: {cut: speed | temperature, axis: x | y | z, at mm, arrows, lines}",
+    })
 AIRFLOW_KEYS = ("room", "natural", "down", "stands", "radiation", "altitude", "grid")
 AIR_KEYS = {"cut": ("speed", "temperature", "nothing"), "axis": ("x", "y", "z"), "at": None, "arrows": None, "lines": None}
 

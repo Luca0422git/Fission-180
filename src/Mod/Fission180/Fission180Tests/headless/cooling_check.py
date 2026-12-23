@@ -191,12 +191,22 @@ def by_ai():
     from Fission180Tests.headless.ai_cam_sim_check import call, data
 
     expect("the tools offer the study", cooling_tools.READY)
-    call("new_design", {"name": "ByAI"})
-    call("primitive", {"kind": "box", "length": 100, "width": 60, "height": 40, "name": "Case"})
-    doc = App.ActiveDocument
-    print("cooling    %s" % [(o.Name, o.Label) for o in doc.Objects if o.TypeId == "PartDesign::Body"])
-    call("shell", {"thickness": 2.0})
-    raise AssertionError("to be written")
+    designs.by_ai(call)
+    expect("ready", data(call("precheck_study"))["verdict"] == "ready")
+    kept = cooling_core.GRIDS
+    cooling_core.GRIDS = tuple((key, words, 40000) for key, words, _n in kept)
+    try:
+        call("solve_study")
+    finally:
+        cooling_core.GRIDS = kept
+    found = data(call("study_results"))
+    rows = {p["body"]: p for p in found["cooling"]["parts"]}
+    print("cooling    by AI: %s" % rows, flush=True)
+    expect("it settled", found["settled"], str(found["cooling"]))
+    expect("warmer than the room, judged against its limit",
+           25.0 < rows["Chip"]["hottest_c"] and rows["Chip"]["limit_c"] == 85, str(rows["Chip"]))
+    if "fan" in DONE:  # (the same chip and fan in a slightly smaller case)
+        near("much as the case drawn by hand", rows["Chip"]["hottest_c"], chip(DONE["fan"])["highest"], 12.0)
 
 
 def main():

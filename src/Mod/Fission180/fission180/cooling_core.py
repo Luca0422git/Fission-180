@@ -460,6 +460,10 @@ def sentences(cooling, units=None):
     unsure = max([float(p.get("unsure") or 0.0) for p in parts] or [0.0])
     if unsure > 0:
         out.append("The temperatures may be off by about %s because of the grid." % apart(unsure))
+    swing = max([float(p.get("swing") or 0.0) for p in parts] or [0.0])
+    if swing >= 0.5:
+        out.append("The air never comes to rest: the hottest places go up and down by about %s round these numbers."
+                   % apart(swing))
     for fan in cooling.get("fans") or []:
         out.append(
             "%s moves %s of air%s."
