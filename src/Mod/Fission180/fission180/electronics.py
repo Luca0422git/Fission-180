@@ -161,9 +161,17 @@ def _step(doc, name):
         yield
 
 
-def create(doc, name="Electronics", copper=2, design=None):
-    """A new electronics design in `doc`, with `design` or an empty one in it: one undo step, or part of the open one."""
+def _named(design, name):
+    design.name = name
+    return design
+
+
+def create(doc, name="Electronics", copper=2, design=None, texts=None):
+    """A new electronics design in `doc`, with `design` or an empty one in it: one undo step, or part of the open one.
+    `texts`: store.dump(design) made before (a big design read beside the window)."""
     design = design or model.new_design(name, copper)
+    if texts is not None and design.name != name:
+        texts = dict(texts, **store.dump(_named(design, name), ["design"]))
     design.name = name
     _observe()
     with _step(doc, "New Electronics Design"):
@@ -172,7 +180,7 @@ def create(doc, name="Electronics", copper=2, design=None):
         proxy = ElecDesignProxy(obj)
         bodies.hide_from_timeline(obj)
         obj.Label = name
-        texts = store.dump(design)
+        texts = texts or store.dump(design)
         proxy._writing = True
         try:
             for section in store.NAMES:

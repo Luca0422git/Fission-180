@@ -1085,6 +1085,10 @@ class _CosmeticThreads:
         return sum(n for name, n in self.counts.items() if doc_name in (None, name))
 
     def refresh_all(self):
+        from . import doc_epoch
+
+        if doc_epoch.held(self.schedule):
+            return
         try:
             names = set(App.listDocuments())
             for name in list(self.nodes):

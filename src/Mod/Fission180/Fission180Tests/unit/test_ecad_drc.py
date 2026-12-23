@@ -610,3 +610,37 @@ def test_a_bare_holes_own_clearance():
     assert names(drc.check(made, only={"hole_clearance"})) == [("hole_clearance", "h", "t")]
     made.board.footprints[0].clearance = nm(0.1)
     assert not drc.check(made, only={"hole_clearance"})
+
+
+def test_an_opening_without_copper_has_to_bare_two_nets():
+    opening = pad("o", 0, 0, 2, 2, number="", layers=["F.Mask"])
+    made = design(part("p", 50, 50, opening), track("a", 45, 49.5, 55, 49.5, "A", w=0.2))
+    assert names(drc.check(made, only={"solder_mask_bridge"})) == []  # one net: nothing to join
+    made.board.tracks.append(track("b", 45, 50.5, 55, 50.5, "B", w=0.2))
+    assert names(drc.check(made, only={"solder_mask_bridge"})) == [("solder_mask_bridge", "a", "b", "o")]
+    made.board.tracks[-1].net = "A"
+    assert names(drc.check(made, only={"solder_mask_bridge"})) == []
+
+
+def test_a_dimension_on_the_layer_of_the_edge():
+    made = design(m.Graphic("other", [(nm(10), nm(10))], 0, layer="Edge.Cuts", text="dimension", uid="d"))
+    assert names(drc.check(made, only={"text_on_edge_cuts"})) == [("text_on_edge_cuts", "d")]
+
+
+def test_two_outlines_of_a_courtyard_that_cross_are_one_area():
+    room = lambda uid: m.Graphic("rect", [(nm(-1), nm(-1)), (nm(1), nm(1))], nm(0.05), layer="F.CrtYd", uid=uid)
+    one, other = part("a", 10, 10, room("ra")), part("b", 13, 10, room("rb"))
+    one.graphics.append(m.Graphic("circle", [(nm(1), nm(1)), (nm(1.3), nm(1))], nm(0.05), layer="F.CrtYd", uid="mark"))
+    made = design(one, other)
+    assert not drc.check(made, only={"malformed_courtyard", "courtyards_overlap"})
+    other.x = nm(12.2)  # the mark reaches 0.1 mm into the neighbour, the rest does not
+    other.y = nm(10.5)
+    assert names(drc.check(made, only={"malformed_courtyard", "courtyards_overlap"})) == [("courtyards_overlap", "a", "b")]
+
+
+def test_two_holes_made_by_a_laser_may_be_near_each_other():
+    vias = [via(uid, x, 10, "N", 0.3, 0.1, kind="micro", layers=["F.Cu", "B.Cu"]) for x, uid in ((10, "a"), (10.2, "b"))]
+    made = design(*vias)
+    assert not drc.check(made, only={"hole_to_hole"})
+    vias[0].kind = "blind"
+    assert names(drc.check(made, only={"hole_to_hole"})) == [("hole_to_hole", "a", "b")]
