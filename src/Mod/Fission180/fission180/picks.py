@@ -348,11 +348,36 @@ def operation_begins(doc):
             # (a step that is off may come back on in the middle of it)
             if watched(obj, also_off=True) and PICKS in obj.PropertiesList:
                 records = _records(obj)
+                if not _off(obj) and "Invalid" not in obj.State:
+                    records = dict(_renamed_since(obj, records), **records)
                 if records:
                     before[obj.Name] = records
         except Exception:
             continue
     _DURING[doc.Name] = (before, set())
+
+
+def _renamed_since(obj, records):
+    """{property: records} of the picks that are remembered by another name than they have now, and are
+    still what is remembered. The operation before this one gave them that name after they were noted;
+    unguarded, a chamfer went to another edge without a word when a fillet was off and on again (Edge102,
+    Edge90, Edge170; beta.5.0's too, 2026-12-23)."""
+    from . import refind as finder
+
+    found = {}
+    for prop in _link_props(obj):
+        if prop in records or prop == "ExternalGeometry" or _lost(_picks(obj, prop)):
+            continue
+        kept = _in_order(obj, prop)
+        picks = [(linked, curves._element(sub)) for linked, sub in _picks(obj, prop)]
+        if kept and all(
+            rec is not None
+            and curves._exists(linked, short)
+            and not finder.another_now(finder.pool_of(linked.Shape, linked), short, rec)
+            for (linked, short), rec in zip(picks, kept)
+        ):
+            found[prop] = kept
+    return found
 
 
 def operating(doc):

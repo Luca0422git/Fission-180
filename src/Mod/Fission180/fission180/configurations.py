@@ -73,7 +73,7 @@ def stored(doc):
     if obj is None:
         return None
     try:
-        table = json.loads(obj.Table)
+        table = core.unpack(json.loads(obj.Table))
     except Exception:
         table = None
     return core.check(table)
@@ -159,7 +159,7 @@ def need(doc):
 
 
 def _write(doc, table):
-    text = json.dumps(table, sort_keys=True)
+    text = json.dumps(core.pack(table), sort_keys=True)
     obj = store(doc)
     if obj.Table != text:
         obj.Table = text
@@ -422,6 +422,8 @@ def live(doc, table):
     for _theme, column in core.places(table):
         if not exists(doc, column):
             continue  # (deleted, and the table not written since: write_live)
+        if table.get("behind") and column["kind"] in core.LATER:
+            continue  # (an older version went to another row: the design has the old one's here)
         try:
             value = read_live(doc, column, now.get(column["id"]), along)
         except Exception as exc:
@@ -1126,7 +1128,7 @@ def activate(doc, row_id):
     right). Raises Error, with nothing changed, when it cannot be made at all."""
     table = need(doc)
     item = core.row(table, row_id)
-    if row_id == table["active"]:
+    if row_id == table["active"] and not table.get("behind"):
         return problems(doc)
 
     def change(table):
@@ -1150,10 +1152,25 @@ def _switch(doc, table, row_id):
     then = core.resolve(table, row_id)
     SWITCHING.add(doc.Name)  # (a drawing of the old one must not take the new one's solids)
     try:
-        _apply(doc, table, {k: v for k, v in then.items() if now.get(k) != v}, row_id)
+        late = {c["id"] for _t, c in core.places(table) if c["kind"] in core.LATER and exists(doc, c)}
+        late = late if table.pop("behind", None) else ()
+        _apply(doc, table, {k: v for k, v in then.items() if now.get(k) != v or k in late}, row_id)
     finally:
         SWITCHING.discard(doc.Name)
     table["active"] = row_id
+
+
+def behind_words(table):
+    """"" or, after an older Fission 180 switched the design, which columns it could not take along."""
+    if not table.get("behind"):
+        return ""
+    names = [c.get("label", "") for _t, c in core.places(table) if c["kind"] in core.LATER]
+    old = [r["name"] for r in table["rows"] if r["id"] == table["behind"]]
+    return (
+        "An older Fission 180 made %s the active configuration. It does not know the columns %s: the design "
+        "has them still as in %s. Click in front of %s to bring them along."
+        % (core.active(table)["name"], ", ".join(names), old[0] if old else "another one", core.active(table)["name"])
+    )
 
 
 def problems(doc):

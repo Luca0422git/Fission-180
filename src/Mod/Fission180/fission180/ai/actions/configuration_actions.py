@@ -148,6 +148,8 @@ def _described(doc):
     if table is not None:
         columns = _columns(doc, table)
         data["columns"] = columns
+        if conf.behind_words(table):
+            data["note"] = conf.behind_words(table) + " (action activate)"
         data["configurations"] = []
         for item in table["rows"]:
             values = core.resolve(table, item["id"])

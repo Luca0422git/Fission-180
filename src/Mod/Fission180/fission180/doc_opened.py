@@ -86,7 +86,17 @@ def _restoring(doc):
     return bool(getattr(doc, "Restoring", False))
 
 
+def _window():
+    import FreeCAD as App
+
+    return bool(App.GuiUp)
+
+
 def _later(fn):
+    """fn in a moment. Not without a window: no event loop runs what is queued there, and a call that
+    still waited when the program ended crashed it, after all its work (2026-12-23)."""
+    if not _window():
+        return
     from .compat import QtCore
 
     QtCore.QTimer.singleShot(0, fn)
@@ -138,7 +148,6 @@ class _Watch:
                 return
             name = doc.Name
             _run(doc)
-
             def again():
                 found = _doc(name)
                 if found is not None and not _restoring(found):

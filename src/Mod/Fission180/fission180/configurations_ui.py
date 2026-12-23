@@ -628,6 +628,8 @@ class ConfigurationTable(QtWidgets.QDialog):
         self._shown = shown
         self._choices = {}
         self.along = conf.off_along(self.doc, table)
+        if conf.behind_words(table):
+            self.say(conf.behind_words(table))
         self.setWindowTitle("Configuration Table: %s" % self.doc.Label)
         self.marks = self.checker.marks() if self.checker is not None else {}
         self.top.fill(table)
