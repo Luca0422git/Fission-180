@@ -135,6 +135,22 @@ PARTS.append(("make(union([box(3, 3, 3).move(x=3 * i, y=3 * j) for i in range(12
 PARTS.append(("make(box(100, 100, 4) - cylinder(2, 4).move(x=-45, y=-45).repeat(18, x=5).repeat(18, y=5))",
               40000 - 324 * pi * 4))
 
+# a box 20 x 30 x 40 rounded by 5 all round, from 3 boxes, 12 cylinders and 8 balls: the kernel left some out (_right)
+PARTS.append(("""size, r = [20, 30, 40], 5
+rot = [[0, 0, 0], [90, 0, 90], [90, 90, 0]]
+p = [box(20, 20, 30).move(z=-15), box(10, 30, 30).move(z=-15), box(10, 20, 40).move(z=-20)]
+for a in range(3):
+    b, c = (a + 1) % 3, (a + 2) % 3
+    for x in [r - size[a] / 2, size[a] / 2 - r]:
+        for y in [r - size[b] / 2, size[b] / 2 - r]:
+            one = cylinder(2 * r, size[c] - 2 * r).move(z=r - size[c] / 2).move(x=x, y=y)
+            p.append(one.turn(rot[a][0], "x").turn(rot[a][1], "y").turn(rot[a][2], "z"))
+for x in [-5, 5]:
+    for y in [-10, 10]:
+        for z in [-15, 15]:
+            p.append(sphere(2 * r).move(x=x, y=y, z=z))
+make(union(p))""", 6000 + 11000 + 25 * pi * 60 + 500 * pi / 3))
+
 # (program, words of what it says)
 REFUSED = [
     ("make(box(10, 10, 10).fillet(6, 'upright'))", "line 1"),

@@ -110,6 +110,63 @@ def _union(shapes):
     return parts
 
 
+PROBES = 12000  # points times faces looked at for each join or cut: about half a second of a big one, nothing of a small one
+
+
+def _probes(shape, count):
+    """Points a hair inside the shape, spread round its faces (a cylinder's at six places round it)."""
+    found = []
+    box = shape.BoundBox
+    deep = max(1e-4, min(0.01, 2e-3 * min(box.XLength, box.YLength, box.ZLength)))
+    for face in shape.Faces:
+        u0, u1, v0, v1 = face.ParameterRange
+        flat = type(face.Surface).__name__ == "Plane"
+        for part, high in ((0.5, 0.5),) if flat else ((0.05, 0.3), (0.22, 0.7), (0.4, 0.2), (0.6, 0.8), (0.75, 0.35), (0.92, 0.6)):
+            u, v = u0 + (u1 - u0) * part, v0 + (v1 - v0) * high
+            try:
+                found.append(face.valueAt(u, v) - face.normalAt(u, v) * deep)
+            except Exception:
+                pass
+    if len(found) > count:
+        found = [found[i * len(found) // count] for i in range(count)]
+    return [point for point in found if shape.isInside(point, 1e-7, False)]
+
+
+def _holds(made, sign, base, others):
+    """Is every piece in the join, and nothing of what was cut away in the rest? Asked at points of each piece."""
+    pieces = [base] + others if sign == "+" else others
+    left = max(1, PROBES // max(1, len(made.Faces)))
+    each = max(1, min(24, left // len(pieces)))
+    if left < len(pieces):
+        pieces = [pieces[i * len(pieces) // left] for i in range(left)]
+    solids = [(solid, solid.BoundBox) for solid in made.Solids]
+    for piece in pieces:
+        for point in _probes(piece, each):
+            within = any(box.isInside(point) and solid.isInside(point, 1e-6, sign == "+") for solid, box in solids)
+            if within != (sign == "+"):
+                return False
+    return True
+
+
+def _right(made, sign, base, others):
+    """The joined or cut shape when it holds what it must; else made again, piece by piece. The kernel sometimes leaves
+    shapes out of a join without a word: of a rounded box from 23 pieces it dropped 12 (2026-12-23)."""
+    if _empty(made, "solid") or _holds(made, sign, base, others):
+        return made
+    for clean in (True, False):
+        again = base
+        try:
+            for one in others:
+                again = again.fuse(one) if sign == "+" else again.cut(one)
+                again = _refined(again) if clean else again
+            if _empty(again, "solid") or _holds(again, sign, base, others):
+                return again
+        except Exception:
+            pass
+    raise CodeError("%s gives a wrong shape here. Move one of the shapes a little (0.01), or change a size a little."
+                    % ("Joining these" if sign == "+" else "Cutting this"))
+
+
 def _boolean(sign, base, others, kind):
     try:
         if sign == "+":
@@ -124,6 +181,8 @@ def _boolean(sign, base, others, kind):
     except Exception:
         raise CodeError("%s did not work on these shapes. Move one of them a little (0.01) or change a size."
                         % {"+": "Joining", "-": "Cutting", "&": "The common part"}[sign])
+    if kind == "solid" and sign != "&":
+        made = _right(made, sign, base, list(others))
     if _empty(made, kind):
         if sign == "&":
             raise CodeError("These shapes have nothing in common, so nothing is left.")
