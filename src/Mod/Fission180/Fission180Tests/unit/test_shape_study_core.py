@@ -133,5 +133,17 @@ class Cubes(unittest.TestCase):
             score.unpack_mesh("1:abc")
 
 
+class Tools(unittest.TestCase):
+    def test_the_ai_tools_know_the_same_words(self):
+        from fission180 import simulation_core
+        from fission180.ai.catalog import shape_tools as tools
+
+        self.assertEqual((tools.KIND, tools.GOALS, tools.MAKES, tools.SIDES, tools.DETAILS),
+                         (score.KIND, score.GOALS, score.MAKES, score.SIDES, tuple(score.DETAILS)))
+        self.assertEqual(set(tools.shape()["properties"]) - {"mass_g"}, set(score.DEFAULTS) - {"mass", "target", "cube"})
+        self.assertIn(tools.KIND, [row[0] for row in simulation_core.STUDY_TYPES])
+
+
+
 if __name__ == "__main__":
     unittest.main()

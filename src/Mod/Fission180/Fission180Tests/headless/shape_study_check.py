@@ -317,7 +317,155 @@ def the_study():
     App.closeDocument(doc.Name)
 
 
-PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study}
+def the_body():
+    """Create Body: a step in the design, the original kept, the check beside it, one Undo; later steps go on it; mesh."""
+    import FreeCAD as App
+
+    from fission180 import bodies, shape_study, shape_study_body, simulation as sim
+
+    doc = new_doc("ShapeBody")
+    doc.UndoMode = 1
+    body, study = cantilever(doc, kind="shape_optimization")
+    shape_study.set_criteria(study, {"percent": 60.0, "safety": 1.5})
+    with StandIns():
+        sim.solve(study)
+    done = shape_study.found(study)
+    names = {o.Name for o in doc.Objects}
+    made, checked = shape_study_body.create(study)
+    near("the body is the shape found", made.Shape.Volume, done["new"]["volume"], 1e-6)
+    check("one undo step", doc.UndoNames[:1] == ["Create Optimized Body"], doc.UndoNames)
+    check("its own step in the timeline", getattr(made.Tip, "Fission180Type", "") == shape_study_body.TYPE, made.Tip.Label)
+    check("the original is as it was", abs(body.Shape.Volume - 20000) < 1e-6)
+    check("a second study, of the new body", len(sim.studies(doc)) == 2 and sim.study_bodies(checked) == [made], checked.Label)
+    sim.solve(checked)
+    stats = sim.summary(checked)["stats"]
+    near("it says what the check said: safety", stats["safety"]["min"], done["new"]["safety"], 0.02)
+    near("it says what the check said: movement", stats["displacement"]["max"], done["new"]["movement"], 0.02)
+    check("making the body does not make the study out of date", not sim.out_of_date(study))
+    cut = made.newObject("PartDesign::SubtractiveBox", "Cut")
+    cut.Length, cut.Width, cut.Height = 5, 30, 2
+    doc.recompute()
+    check("later steps go on it", made.Shape.isValid() and made.Shape.Volume < done["new"]["volume"] - 10, made.Shape.Volume)
+    doc.openTransaction("x")
+    doc.abortTransaction()
+    while doc.UndoCount:
+        doc.undo()
+    check("Undo takes all of it back", {o.Name for o in doc.Objects} <= names and bodies.alive(body), {o.Name for o in doc.Objects} - names)
+    doc.redo()
+    check("Redo brings it again", len(sim.studies(doc)) == 2, doc.RedoNames)
+    mesh, none = shape_study_body.create(study, "mesh")
+    check("a mesh body, closed", none is None and any(o.isDerivedFrom("Mesh::Feature") for o in doc.Objects), mesh.Label)
+    App.closeDocument(doc.Name)
+
+
+def the_tools():
+    """The AI tools from an empty study to the checked body."""
+    import FreeCAD as App
+
+    from fission180 import simulation as sim
+    from fission180.ai import executor, headless
+
+    host = headless.HeadlessHost()
+
+    def call(tool, _bad=False, **args):
+        answer = executor.run(tool, args, host)
+        text = answer["text"]
+        check("%s %s" % (tool, "is refused" if _bad else "answers"), bool(answer.get("is_error")) == _bad, text[:260])
+        return text
+
+    import Part
+
+    from fission180 import material
+
+    doc = new_doc("ShapeTools")
+    doc.UndoMode = 1
+    body = make_body(doc, Part.makeBox(100, 20, 10), "Bar")
+    material.assign(body, "steel")
+    call("create_study", type="shape_optimization")
+    call("add_constraint", kind="fixed", on=[{"face": {"normal": [-1, 0, 0], "count": 1}}])
+    call("add_load", kind="force", magnitude=100, vector=[0, 0, -1], on=[{"face": {"normal": [1, 0, 0], "count": 1}}])
+    call("study_settings", shape={"percent": 60, "mirror": ["y"], "safety": 1.5})
+    call("study_settings", True, shape={"mass_g": 5000})
+    call("study_settings", True, mesh_size=5)
+    call("preserve_region", on=[{"face": {"normal": [0, 0, 1], "count": 1}}], depth=2)
+    call("create_optimized_body", True)
+    said = call("study_setup")
+    check("study_setup has the criteria", "mirror" in said)
+    call("precheck_study")
+    with StandIns():
+        said = call("solve_study")
+        check("it says how strong it is", "safety factor" in said and "% of the weight" in said, said[:300])
+        said = call("study_results")
+        check("the three columns", all(w in said for w in ("original", "target", "strong_enough")))
+        call("create_optimized_body")
+        check("the check is solved", len(sim.studies(doc)) == 2 and bool(sim.summary(sim.studies(doc)[1])))
+        call("study_settings", shape={"safety": 50.0}, study=sim.studies(doc)[0].Name)
+        call("solve_study", study=sim.studies(doc)[0].Name)
+        call("create_optimized_body", True, study=sim.studies(doc)[0].Name)
+    App.closeDocument(doc.Name)
+
+
+def the_whole():
+    """The real engine, the real body and the real check, on coarse cubes: a bar held at one end, 35 % and even in Y and Z."""
+    import tempfile
+
+    import FreeCAD as App
+    import Mesh
+    import MeshPart
+
+    from fission180 import shape_setup, shape_study, shape_study_body, simulation as sim
+
+    doc = new_doc("ShapeWhole")
+    doc.UndoMode = 1
+    body, study = cantilever(doc, (100.0, 20.0, 40.0), 500.0, "shape_optimization")
+    shape_study.set_criteria(study, {"percent": 35.0, "detail": "coarse", "mirror": [False, True, True], "depth": 3.0})
+    job = sim.Job(study)
+    seen = []
+
+    def look():
+        if job.density is not None and (not seen or seen[-1] is not job.density):
+            seen.append(job.density)
+
+    job.wait(1500, idle=look)
+    check("the real thing solves", job.state == "done", (job.state, job.message, job.timings))
+    if job.state != "done":
+        return
+    done = shape_study.found(study)
+    check("the shape was seen growing", len(seen) > 3, len(seen))
+    near("the weight asked for", done["part"], 0.35, 0.02)
+    near("the check agrees with the estimate on the cubes: movement", done["new"]["movement"], done["estimate"]["movement"], 0.1)
+    # beam: F L^3 / 3 E I + shear F L / (5/6 G A)
+    e = shape_setup.setup_of(study).material["youngs_mpa"]
+    by_hand = 500 * 100.0**3 / (3 * e * 20 * 40**3 / 12.0) + 500 * 100.0 / (5 / 6.0 * e / 2.6 * 800)
+    near("the original by the beam formula", done["original"]["movement"], by_hand, 0.03)
+    solid = shape_study.solid_of(study)
+    check("one closed body", solid.isValid() and len(solid.Solids) == 1 and solid.isClosed(), len(solid.Faces))
+    near("the held face is whole", sum(f.Area for f in solid.Faces if at("x", 0.0, 0.02)(f)), 800.0, 1e-4)
+    near("the loaded face is whole", sum(f.Area for f in solid.Faces if at("x", 100.0, 0.02)(f)), 800.0, 1e-4)
+    box, middle = solid.BoundBox, solid.CenterOfMass
+    check("nothing sticks out", box.XMin > -1e-3 and box.XMax < 100.001 and box.YMin > -1e-3 and box.YMax < 20.001
+          and box.ZMin > -1e-3 and box.ZMax < 40.001, box)
+    check("even in Y and Z", abs(middle.y - 10) < 0.05 and abs(middle.z - 20) < 0.05, middle)
+    stiffer = 20.0 * 40**3 / 12 * 0.35  # (a solid bar as light as this one: 35 % as wide)
+    light = 500 * 100.0**3 / (3 * e * stiffer) + 500 * 100.0 / (5 / 6.0 * e / 2.6 * 280)
+    check("stiffer than a plain bar of that weight", done["new"]["movement"] < light, "%.4f, plain bar %.4f mm" % (done["new"]["movement"], light))
+    made, checked = shape_study_body.create(study)
+    path = os.path.join(tempfile.mkdtemp(), "part.stl")
+    MeshPart.meshFromShape(Shape=made.Shape, LinearDeflection=0.05, AngularDeflection=0.3).write(path)
+    back = Mesh.Mesh(path)
+    back.harmonizeNormals()
+    check("its STL is closed", back.isSolid() and back.countComponents() == 1, back.CountFacets)
+    near("its STL is the body", back.Volume, solid.Volume, 0.005)
+    shape_study.set_criteria(study, {"percent": 12.0, "safety": 14.0, "depth": 2.0})
+    sim.solve(study, timeout=1500)
+    done = shape_study.found(study)
+    check("too little is said to be too weak", done["state"] == "weak" and done["advice"], (done["text"], done["advice"]))
+    check("the body made before stays", bool(made.Shape.Solids) and sim.study_bodies(checked) == [made])
+    App.closeDocument(doc.Name)
+
+
+PARTS = {"whole": the_whole, "cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body,
+         "tools": the_tools}
 
 
 def main():

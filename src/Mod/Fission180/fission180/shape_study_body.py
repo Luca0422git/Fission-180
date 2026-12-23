@@ -88,8 +88,15 @@ def _mesh_body(doc, mesh, label, container):
 
 
 def create(study, kind="solid", check=True):
-    """What the last solve found as a body, in one undo step: (body, the study of its check or None). check: with a solid,
-    also the Static Stress study (made and set up; the caller solves it)."""
+    """`put` as one undo step."""
+    made = transactions.step(study.Document, "Create Optimized Body", put, study, kind, check)
+    log("%s: %s made" % (study.Label, made[0].Label))
+    return made
+
+
+def put(study, kind="solid", check=True):
+    """What the last solve found as a body, inside the caller's undo step: (body, the study of its check or None). check:
+    with a solid, also the Static Stress study (made and set up; the caller solves it)."""
     solid = shape_study.solid_of(study)
     if kind not in KINDS:
         raise SimulationError("A body is one of solid, mesh.")
@@ -100,19 +107,14 @@ def create(study, kind="solid", check=True):
     original = original if original is not None and bodies.is_body(original) else None
     name = "%s, optimized" % (original.Label if original is not None else study.Label)
 
-    def change():
-        mesh = shape_study.mesh_of(study) if kind == "mesh" else None
-        body = body_from(doc, solid, name, original, kind, study, mesh=mesh)
-        checked = None
-        if kind == "solid" and check and original is not None:
-            setup = shape_setup.setup_of(study, [original])
-            checked, _notes = shape_study_check.make_study(doc, body, setup, "Check of %s" % body.Label)
-        if original is not None:
-            from . import body_visibility
+    mesh = shape_study.mesh_of(study) if kind == "mesh" else None
+    body = body_from(doc, solid, name, original, kind, study, mesh=mesh)
+    checked = None
+    if kind == "solid" and check and original is not None:
+        setup = shape_setup.setup_of(study, [original])
+        checked, _notes = shape_study_check.make_study(doc, body, setup, "Check of %s" % body.Label)
+    if original is not None:
+        from . import body_visibility
 
-            body_visibility.show_body(original, False)
-        return body, checked
-
-    made = transactions.step(doc, "Create Optimized Body", change)
-    log("%s: %s made" % (study.Label, made[0].Label))
-    return made
+        body_visibility.show_body(original, False)
+    return body, checked
