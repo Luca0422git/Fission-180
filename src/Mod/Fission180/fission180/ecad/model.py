@@ -194,6 +194,18 @@ class TextStyle(Thing):
 
 
 @dataclass
+class TextShape(Thing):
+    """The areas a text in an outline font covers, as the program that has the font drew them (KiCad's render_cache).
+    `polygons`: around the text's place (0, 0), as it lies on the board. True only while the text is still `source`
+    turned by `angle` (on the board); after a change it is no longer used, nor written."""
+
+    text: str = ""  # what was drawn: "R1"
+    source: str = ""  # what it was drawn from: "${REFERENCE}"
+    angle: float = 0
+    polygons: list = polys()
+
+
+@dataclass
 class Field(Thing):
     """A named text of a symbol, footprint, label or sheet ("Reference", "Value", "MPN"...). In a footprint and in a
     library symbol its place is in the owner's frame; on a sheet it is the sheet's."""
@@ -207,7 +219,9 @@ class Field(Thing):
     hidden: bool = False
     show_name: bool = False
     upright: bool = True  # footprints: never upside down
+    knockout: bool = False  # footprints: the text is cut out of a box
     style: TextStyle = thing(TextStyle)
+    shape: TextShape = maybe(TextShape)
     uid: str = ""
     extra: list = plain(list)
 
@@ -217,13 +231,15 @@ class Graphic(Thing):
     """A drawn thing, on a sheet, a symbol, a footprint or a board. `points` by kind:
     line: its 2 ends; polyline: all; poly: a closed area's corners; rect: 2 opposite corners; circle: the centre and a
     point on it; arc: start, middle, end (on the arc); curve: a Bezier's 4 points; text: its place (`text`, `angle`,
-    `style`); textbox: 2 corners; image: its middle (`text`: the file's bytes, base64; `scale`); dimension and what else
+    `style`); textbox: 2 corners (4 where the box is turned); image: its middle (`text`: the file's bytes, base64; `scale`); dimension and what else
     has its own notation: kept whole in `extra` with kind "other"."""
 
     kind: str = "line"
     points: list = points()
     width: int = 0  # the line's; 0: the default of the place
-    fill: str = ""  # "": none, "solid": in the line's colour, "background": the sheet's light yellow, "color"
+    # "": none, "solid": in the line's colour, "background": the sheet's light yellow, "color"; on boards also the
+    # hatchings "hatch", "reverse_hatch", "cross_hatch"
+    fill: str = ""
     line: str = ""  # "": solid, "dash", "dot", "dash_dot", "dash_dot_dot"
     color: str = ""  # "#rrggbbaa", "": the layer's
     fill_color: str = ""
@@ -236,6 +252,12 @@ class Graphic(Thing):
     unit: int = 0  # library symbols: the unit it belongs to, 0: all
     body: int = 0  # library symbols: the body style, 0: all
     radius: int = 0  # rect: rounded corners
+    mask: bool = False  # boards: a drawing on outer copper that is free of solder mask too
+    upright: bool = True  # texts of footprints: never upside down
+    knockout: bool = False  # texts of boards and footprints: cut out of a box
+    border: bool = True  # textbox: its edge is drawn
+    margins: list = plain(list)  # textbox: [left, top, right, bottom], [] = the default
+    shape: TextShape = maybe(TextShape)
     locked: bool = False
     hidden: bool = False
     uid: str = ""
@@ -335,6 +357,26 @@ PAD_SHAPES = ("circle", "rect", "oval", "roundrect", "trapezoid", "custom")
 
 
 @dataclass
+class PadLayer(Thing):
+    """A pad's (or via's) copper on one layer where it is not the same on all. `layer`: "Inner" is every inner one."""
+
+    layer: str = ""
+    shape: str = "circle"
+    width: int = 0
+    height: int = 0
+    offset_x: int = 0
+    offset_y: int = 0
+    corner: float = 0.25
+    chamfer: float = 0
+    chamfers: list = plain(list)
+    delta_x: int = 0
+    delta_y: int = 0
+    anchor: str = "circle"
+    primitives: list = things(Graphic)
+    extra: list = plain(list)
+
+
+@dataclass
 class Pad(Thing):
     """(x, y) and `angle` in the footprint's frame (see the module's text). `offset`: from the hole (= the pad's
     place) to the middle of its copper, turned with the pad."""
@@ -360,13 +402,19 @@ class Pad(Thing):
     delta_y: int = 0
     anchor: str = "circle"  # custom: "circle" or "rect" of width x height, joined with
     primitives: list = things(Graphic)  # custom: in the pad's frame
+    zone_shape: str = ""  # custom: a pour keeps away from "": its outline, "convexhull": the hull around it
+    # copper that differs by layer: "" (the same on all), "front_inner_back", "custom". The pad itself is what is on
+    # its first layer; `stack` has the others ("Inner", "B.Cu", or each inner layer's name)
+    stack_mode: str = ""
+    stack: list = things(PadLayer)
     pin_name: str = ""
     pin_kind: str = ""
     clearance: int = -1  # -1: not given here (0 is a value), as for the next ones
     mask_margin: int = -1  # (may be below zero in a file: then NEGATIVE - 1 ... see `margins`)
     paste_margin: int = -1
     paste_ratio: float = 0
-    margins: dict = plain(dict)  # {"mask": nm, "paste": nm} where the file's number is below zero
+    # {"mask": nm, "paste": nm} where the file's number is below zero; {"paste_ratio": 0} where it is a given 0
+    margins: dict = plain(dict)
     zone_connect: int = -1  # -1: the footprint's / zone's, 0 none, 1 thermal, 2 solid
     thermal_width: int = 0
     thermal_gap: int = 0
@@ -402,7 +450,17 @@ class Zone(Thing):
     keepout: dict = field(default=None)  # {"tracks", "vias", "pads", "pour", "footprints": True = not allowed}
     filled: dict = plain(dict)  # {layer: [polygon]}: what pour.py (or the file) made; [] = nothing came of it
     fresh: bool = False  # `filled` is of the board as it is now
+    island_marks: dict = plain(dict)  # {layer: [numbers of the `filled` polygons without a pad]}
     hatch_edge: list = plain(list)  # how KiCad draws the border: ["edge", nm]
+    locked: bool = False
+    uid: str = uid_field()
+    extra: list = plain(list)
+
+
+@dataclass
+class Group(Thing):
+    name: str = ""
+    members: list = plain(list)  # uids
     locked: bool = False
     uid: str = uid_field()
     extra: list = plain(list)
@@ -434,6 +492,8 @@ class Footprint(Thing):
     zone_connect: int = -1
     net_ties: list = plain(list)  # ["1, 2"]
     private_layers: list = plain(list)
+    groups: list = things(Group)
+    source: dict = plain(dict)  # what the file said of itself: {"version", "generator", "generator_version"}
     extra: list = plain(list)
 
     @property
@@ -697,6 +757,7 @@ class Track(Thing):
     layer: str = "F.Cu"
     net: str = ""
     mid: list = field(default=None)  # [x, y]
+    mask: bool = False  # free of solder mask too
     locked: bool = False
     uid: str = uid_field()
     extra: list = plain(list)
@@ -709,20 +770,14 @@ class Via(Thing):
     size: int = 600_000
     drill: int = 300_000
     layers: list = field(default_factory=lambda: ["F.Cu", "B.Cu"])  # from, to
+    stack_mode: str = ""  # as Pad.stack_mode: sizes that differ by layer (round: PadLayer.width)
+    stack: list = things(PadLayer)
     kind: str = "through"  # "blind", "buried", "micro"
     net: str = ""
     unused_layers: str = ""
+    tented: dict = plain(dict)  # {"front": True, "back": False}: under the solder mask; missing: as Board.tented
     locked: bool = False
     free: bool = False
-    uid: str = uid_field()
-    extra: list = plain(list)
-
-
-@dataclass
-class Group(Thing):
-    name: str = ""
-    members: list = plain(list)  # uids
-    locked: bool = False
     uid: str = uid_field()
     extra: list = plain(list)
 
@@ -750,8 +805,10 @@ class Board(Thing):
     mask_min_width: int = 0
     paste_margin: int = 0
     paste_ratio: float = 0
+    tented: list = field(default_factory=lambda: ["front", "back"])  # sides on which the solder mask covers the vias
     setup_extra: list = plain(list)
     fields: dict = plain(dict)  # the file's own variables (KiCad's board "property")
+    source: dict = plain(dict)  # what the file said of itself: {"version", "generator", "generator_version"}
     extra: list = plain(list)
 
     @property
@@ -780,6 +837,9 @@ class NetClass(Thing):
     pair_via_gap: int = 250_000
     color: str = ""
     priority: int = 0  # smaller wins; the Default class comes last
+    # its values that a file did not set: a net takes them from its next class, at last from Default (pro.class_of);
+    # what stands in this one is Default's
+    inherits: list = plain(list)
     extra: dict = plain(dict)  # KiCad's further keys of the class
 
 
