@@ -10,28 +10,32 @@ for itself and those that touch it, beside() (extrude_prism.build)."""
 
 from . import shape_id
 
-_KEPT = []  # [(shape_id, {face number: [numbers it runs on into]})], newest first
+_KEPT = []  # [(shape_id, {face number: the numbers it runs on into})], newest first
 KEPT = 3
 
 
-def _joins(shape):
-    from . import edge_faces, form_lines
+def _joins(shape, number):
+    """The faces that face `number` runs on into smoothly (looked at once for each face asked for: a big part
+    has thousands of edges)."""
+    from . import edge_faces, form_lines, seam_edges
 
     now = shape_id.of(shape)
-    for key, found in _KEPT:
-        if key == now:
-            return found
-    sides, found = edge_faces.of(shape), {}
-    for edge, one, two in form_lines._pairs(shape):
-        if form_lines._normals(one, two, form_lines._places(edge)) is None:
-            continue
-        a, b = sides.number(one), sides.number(two)
-        if a and b:
-            found.setdefault(a, set()).add(b)
-            found.setdefault(b, set()).add(a)
-    _KEPT.insert(0, (now, found))
-    del _KEPT[KEPT:]
-    return found
+    found = next((kept for key, kept in _KEPT if key == now), None)
+    if found is None:
+        found = {}
+        _KEPT.insert(0, (now, found))
+        del _KEPT[KEPT:]
+    if number not in found:
+        sides, out = edge_faces.of(shape), set()
+        face = shape.getElement("Face%d" % number)
+        for edge in face.Edges:
+            if seam_edges._degenerate(edge):
+                continue
+            others = [f for f in sides.faces(edge) if not f.isSame(face)]
+            if len(others) == 1 and form_lines._normals(face, others[0], form_lines._places(edge)) is not None:
+                out.add(sides.number(others[0]))
+        found[number] = out - {None}
+    return found[number]
 
 
 def is_piece(shape, face_name):
@@ -40,17 +44,17 @@ def is_piece(shape, face_name):
         face = shape.getElement(face_name)
         if face.Surface.TypeId not in ("Part::GeomBSplineSurface", "Part::GeomBezierSurface"):
             return False
-        return bool(_joins(shape).get(int(face_name[4:])))
+        return bool(_joins(shape, int(face_name[4:])))
     except Exception:
         return False
 
 
 def skin(shape, face_name):
     """["FaceN", ...] of all faces the clicked one runs on into smoothly, itself first."""
-    joins, start = _joins(shape), int(face_name[4:])
+    start = int(face_name[4:])
     seen, todo = [start], [start]
     while todo:
-        for other in sorted(joins.get(todo.pop(), ())):
+        for other in sorted(_joins(shape, todo.pop())):
             if other not in seen:
                 seen.append(other)
                 todo.append(other)
