@@ -42,7 +42,7 @@ class HeatOverTime(studies.Heat):
 
     def _conductivities(self):
         job, sim = self.job, studies._sim()
-        self.solid_stores, self.solid_elements = {}, {}
+        self.solid_stores, self.solid_elements, self.mix_stores = {}, {}, []
         for index, body in enumerate(job._owners, 1):
             name, props, _source = sim.study_material(job.study, body)
             self.stores[name] = (float(props["density"]), float(props["specific_heat"]))
@@ -52,7 +52,13 @@ class HeatOverTime(studies.Heat):
                 self.solid_elements[index] = sim._volumes_of_solid(
                     job._plain, job._mesh.FemMesh, job._model_shape, index
                 )
-        return super()._conductivities()
+        rows = super()._conductivities()
+        for mix, _value, _nu, _rho, elements in rows:
+            if mix in self.mix_densities:  # (a 3D print: each mix of solid and infill its own)
+                heat = self.stores[mix.split("#")[0]][1]
+                self.stores[mix] = (self.mix_densities[mix], heat)
+                self.mix_stores.append((elements, self.mix_densities[mix] * heat * 1e-6))
+        return rows
 
     def material_cards(self, row):
         density, heat = self.stores[row[0]]
@@ -173,6 +179,8 @@ class HeatOverTime(studies.Heat):
         per = dict.fromkeys(plain.volumes, self.solid_stores[1])
         for index, elements in self.solid_elements.items():
             per.update(dict.fromkeys(elements, self.solid_stores[index]))
+        for elements, value in self.mix_stores:
+            per.update(dict.fromkeys(elements, value))
         shares = xcore.field_forces(
             plain.nodes,
             plain.volumes,

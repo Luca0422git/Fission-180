@@ -351,8 +351,23 @@ def verdict(study, lower=None, upper=None, case=None, rows=None):
     return rules.headline(kind, done)
 
 
+def is_estimate(study, case=None):
+    """Whether a 3D-printed body is in the results: their numbers are estimates."""
+    from . import simulation_print_core as print_core
+
+    rows = (simulation.summary(study, case).get("bodies") or {}).values()
+    return any(print_core.MARK in str(row.get("material")) for row in rows)
+
+
 def short_verdict(study, lower, upper, case=None):
     """(state, a few words) for the legend."""
+    state, text = _short_verdict(study, lower, upper, case)
+    if text and is_estimate(study, case):
+        text += " (3D-printed: an estimate)"
+    return state, text
+
+
+def _short_verdict(study, lower, upper, case=None):
     kind = kind_of(study)
     if rules.has_safety(kind):
         return core.short_verdict(min_safety(study, case), lower, upper, doubt(study, case))
@@ -370,6 +385,7 @@ def said(study, case=None):
     study, the temperatures and the heat of a thermal one."""
     done = simulation.summary(study, case)
     words = [str(w) for w in done.get("words") or []]
+    words += [n for n in done.get("notes") or [] if "ESTIMATE" in n]
     if done.get("shake"):
         return shake_core.sentences(done["shake"], *_shake_units(study)) + words
     if done.get("moments"):

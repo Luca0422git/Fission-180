@@ -15,6 +15,7 @@ from . import bodies, log, warn
 from . import simulation_core as core
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
+from . import simulation_print_core as print_core
 from . import simulation_shake_core as shake_core
 from . import simulation_studies_core as rules
 from . import simulation_time_core as time_core
@@ -803,7 +804,7 @@ class Buckling(_Modes):
             nodes = job._solid_nodes.get(index)
             nodes = arrays["old_node_ids"] if nodes is None else nodes
             values = [vm[at[n]] for n in nodes if n in at]
-            limit = core.strength(sim.study_material(job.study, body)[1], "yield")
+            limit = print_core.weakest(sim.study_material(job.study, body)[1])
             top = float(np.nanmax(values)) if values else 0.0
             if limit and top > 0:
                 self.yields = min(limit / top, self.yields or float("inf"))
@@ -922,6 +923,7 @@ class Heat(Side):
         self.rows = []  # what each thermal load gives (simulation_studies_core.heat_balance)
         self.temps = self.flux = self.slope = None  # °C, kW/m2, °C/mm per node of node_ids
         self.at = {}  # node -> its row
+        self.mix_densities = {}  # a 3D print's mix of solid and infill -> kg/m3
         self.kept = {}  # Thermal Stress: {load case: the above}
         self.unsure = False  # (glue across a gap at a kept temperature: its heat is not known)
 
@@ -1120,16 +1122,25 @@ class Heat(Side):
 
     def _conductivities(self):
         """[(name, W/(m K), None, None, volume ids or None)] per study material."""
-        job, sim = self.job, _sim()
-        groups = {}
+        job, sim, prints = self.job, _sim(), self.job._prints
+        groups, out = {}, []
         for index, body in enumerate(job._owners, 1):
             name, props, _source = sim.study_material(job.study, body)
+            if index in prints.bodies:
+                self.conducts[name] = props["conductivity"]
+                elements = sim._volumes_of_solid(
+                    job._plain, job._mesh.FemMesh, job._model_shape, index
+                )
+                for mix, _e, _nu, density, some in prints.rows(index, elements):
+                    value = prints.conductivity(index, prints.cards[mix]["share"])
+                    out.append((mix, float(value), None, None, some))
+                    self.mix_densities[mix] = density
+                continue
             groups.setdefault((name, props["conductivity"]), []).append(index)
             self.conducts[name] = props["conductivity"]
-        out = []
         for (name, value), indexes in groups.items():
             elements = None
-            if len(groups) > 1:
+            if len(groups) > 1 or out:
                 elements = []
                 for index in indexes:
                     elements += sim._volumes_of_solid(
@@ -1343,7 +1354,7 @@ class Heat(Side):
         extra = dict(
             extra,
             model=extra["model"] + "*INITIAL CONDITIONS, TYPE=TEMPERATURE\nNall,%.13g\n" % free,
-            expansion=lambda row: "*EXPANSION, ZERO=%.13g\n%.13g\n" % (free, self.growth[row[0]]),
+            expansion=lambda row: "*EXPANSION, ZERO=%.13g\n%.13g\n" % (free, self.growth[print_core.base_name(row[0])]),
             step="*TEMPERATURE\n"
             + "".join(
                 "%d,%.13g\n" % (n, t + zero) for n, t in zip(self.node_ids, self.temps.tolist())

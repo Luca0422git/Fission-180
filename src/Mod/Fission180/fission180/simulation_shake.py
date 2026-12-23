@@ -10,6 +10,7 @@ from . import simulation_core as core
 from . import simulation_extras as extras
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
+from . import simulation_print_core as print_core
 from . import simulation_shake_core as shake_core
 from . import simulation_studies as studies
 from . import simulation_studies_core as rules
@@ -156,7 +157,7 @@ class Shaking:
         strengths = {}
         for body in side.job._owners:
             name, props, _source = sim.study_material(study, body)
-            strengths[body.Name] = core.strength(props, "yield"), name
+            strengths[body.Name] = print_core.weakest(props), name
         sets, by_case, labels = [], {}, {}
         for number, row in enumerate(self.found):
             key = rules.set_id(rules.SHAKE_PREFIX, number, case)

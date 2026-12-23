@@ -60,6 +60,8 @@ from . import simulation_core as core
 from . import simulation_extras as extras
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
+from . import simulation_print as printing
+from . import simulation_print_core as print_core
 from . import simulation_simplify as simplify
 from . import simulation_studies as studies_side
 from . import simulation_studies_core as rules
@@ -1338,10 +1340,12 @@ def material_label(name):
     FreeCAD's cards ("PLA-Generic", "Steel-Generic"), any other name as it is."""
     from . import material
 
+    printed = print_core.mark_of(name)
+    plain = print_core.plain_name(name)
     try:
         for row in material.LIBRARY:
-            if row[2] == name:
-                return row[1]
+            if row[2] == plain:
+                return row[1] + printed
     except Exception:
         pass
     return name
@@ -1382,9 +1386,9 @@ def study_material(study, body):
         row = material.entry(key)
         if row is not None:
             name, props = card(material.material_of(row), heat)
-            return name, props, "study"
+            return (*printing.effective(study, body, name, props, data), "study")
     name, props = model_material(body, heat)
-    return name, props, "model"
+    return (*printing.effective(study, body, name, props, data), "model")
 
 
 def set_study_material(study, body, key):
@@ -2233,6 +2237,7 @@ def precheck(study, case="active"):
             )
     checks += [row for row in extras.checks(study, case, touching) if row not in checks]
     checks += simplify.checks(study)
+    checks += printing.checks(study)
     names = set(b.Name for b in found)
     for item in items(study):
         if item.Suppressed or _needs_no_pick(item):
@@ -2885,7 +2890,7 @@ def _thin_sizes(study, model_shape, owners):
         return {}
     per_part = _part_sizes(study, model_shape, owners) if opts["scale_per_part"] else {}
     size = _global_size(study, model_shape)
-    rows, solids_of = [], {}
+    rows, solids_of, volumes = [], {}, []
     for index, body in enumerate(owners, 1):
         solids_of.setdefault(body.Name, (body, []))[1].append(index)
     for name, (body, indexes) in solids_of.items():
@@ -2898,7 +2903,12 @@ def _thin_sizes(study, model_shape, owners):
             continue
         got = min(per_part.get(i, size) for i in indexes)
         rows.append((name, got, 2.0 * volume / area, volume))
+        volumes.append((body, volume))
     sizes = core.thin_wall_sizes(rows, opts["order"])
+    # (a 3D print's walls and top layers are thin walls too)
+    for name, h in printing.wall_sizes(study, volumes).items():
+        if h < sizes.get(name, min(per_part.get(i, size) for i in solids_of[name][1])):
+            sizes[name] = h
     out = {}
     for name, h in sizes.items():
         for index in solids_of[name][1]:
@@ -2962,22 +2972,29 @@ def _volumes_of_solid(plain, femmesh, model, index):
     return [e for e, n in plain.volumes.items() if all(k in nodes for k in n[:4])]
 
 
-def _input_materials(study, owners, model, plain, mesh_obj):
-    """[(name, Young's modulus MPa, Poisson's ratio, density kg/m3, volume ids or None)] for
+def _input_materials(study, owners, model, plain, mesh_obj, prints=None):
+    """prints: the job's printed bodies (simulation_print.Prints): a row per mix. [(name, Young's modulus MPa, Poisson's ratio, density kg/m3, volume ids or None)] for
     simulation_io.write_input: one per distinct study material (as _add_materials makes
     FreeCAD's), None = every element."""
-    groups = {}
+    groups, out = {}, []
+    printed = prints.bodies if prints is not None else {}
     for index, body in enumerate(owners, 1):
+        if index in printed:
+            alone = len(owners) == 1
+            whole = plain.volumes if alone else ()
+            if not alone:
+                whole = _volumes_of_solid(plain, mesh_obj.FemMesh, model, index)
+            out += prints.rows(index, list(whole))
+            continue
         name, props, _source = study_material(study, body)
         key = json.dumps(
             [name, props.get("youngs_mpa"), props.get("poisson"), props.get("density")]
         )
         groups.setdefault(key, (name, props, []))[2].append(index)
-    out = []
     for name, props, indexes in groups.values():
         density = props.get("density")
         elements = None
-        if len(groups) > 1:
+        if len(groups) > 1 or printed:
             elements = []
             for index in indexes:
                 elements += _volumes_of_solid(plain, mesh_obj.FemMesh, model, index)
@@ -4337,6 +4354,8 @@ class Job:
         self._cases = [c["id"] for c in load_cases(study)] if not mesh_only else [FIRST_CASE]
         self._case_index = 0
         self._case_results = {}
+        self._prints = None  # the 3D-printed bodies (simulation_print.Prints)
+        self._print_densities = {}  # body name -> kg/m3 of the ones just meshed
         self.finishing = None  # the load case whose summary is being made (_results_finish_all)
         self._side = None  # where the study's type parts from Static Stress (simulation_studies)
         self.turns = []  # (seconds, stage) of the longest turns on the caller's thread
@@ -4772,6 +4791,7 @@ class Job:
             [] if self.mesh_only else _offset_plan(self.study, self._model_shape, self._owners)
         )
         self.message = "Reading the mesh"
+        prints = printing.Prints(self.study, () if self.mesh_only else self._owners)
 
         def work():
             t = time.time()
@@ -4788,6 +4808,14 @@ class Job:
             thin = sio.thin_wall_rows(plain, walls)
             self.timings["mesh_stats"] = time.time() - t
             self._plain_info = (stats, thin)
+            t = time.time()
+            prints.shares(plain)
+            if prints:
+                self._print_densities = prints.densities(sio.volume_sizes(plain))
+                self.timings["prints"] = time.time() - t
+            old = self._prints.notes() if self._prints else []  # (the last mesh's)
+            self._prints = prints
+            self.notes[:] = [n for n in self.notes if n not in old] + prints.notes()
             self._plain = plain
 
         self._background_call(work, "mesh", "Could not read the mesh")
@@ -4908,7 +4936,9 @@ class Job:
         if self._side is not None:
             self._side.cards(cards)
         yield
-        materials = _input_materials(self.study, self._owners, self._model_shape, plain, self._mesh)
+        materials = _input_materials(
+            self.study, self._owners, self._model_shape, plain, self._mesh, self._prints
+        )
         yield
         pressures = _input_pressures(
             self.study, self._model_shape, self._subs, plain, self._mesh, case
@@ -4928,6 +4958,7 @@ class Job:
             + "\n",
             "spc": cards["spc"],
             "print": "\n".join(cards["print"] + ["**"]) + "\n",
+            "printed": self._prints,
         }
         self._equation_nodes = set(connectors.mesh_nodes) if connectors is not None else set()
         self._equation_nodes |= {n for n, _dof in cards["tied"]}
@@ -4987,7 +5018,7 @@ class Job:
         self._held_middles = cards.get("middles", {})
         self._held_moments = {}
         try:
-            self._meant[case] = simulation_balance.meant(self.study, case)
+            self._meant[case] = simulation_balance.meant(self.study, case, self._print_densities)
         except Exception as exc:  # (the solve goes on: only the check is missing)
             self._meant[case] = None
             warn("simulation: what was asked could not be added up: %s" % exc)
@@ -6092,6 +6123,8 @@ def _finish(
     strengths = {b: np.full(len(node_ids), np.nan) for b in core.SAFETY_BASES}
     per_body = {}
     grouped = getattr(job, "_solid_nodes", None) or {}
+    prints = getattr(job, "_prints", None) if arrays is not None else None
+    printed_safety = []  # [(node rows, safety factors)] of the 3D-printed bodies
     keys = _body_keys(owners)
     if model is not None:
         for index, (solid, body) in enumerate(zip(model.Solids, owners)):
@@ -6119,6 +6152,15 @@ def _finish(
                 },
             )
             per_body[key]["nodes"].update(nodes)
+            if prints and index + 1 in prints.bodies:
+                per_body[key]["printed"] = True
+                rows = [position[n] for n in nodes if n in position]
+                found = prints.safety(
+                    index + 1, arrays["stress"][rows], [node_ids[k] for k in rows], basis
+                )
+                if found is not None:
+                    printed_safety.append((np.array(rows, dtype=np.int64), found))
+                continue
             if s is None:
                 continue
             idx = np.array([position[n] for n in nodes if n in position], dtype=np.int64)
@@ -6146,6 +6188,8 @@ def _finish(
             core.SAFETY_CAP,
         ),
     )
+    for rows, found in printed_safety:
+        safety[rows] = np.fmin(safety[rows], found)
     result.UserDefined = safety.tolist()
     stats = {}
     if arrays is not None:
@@ -6182,6 +6226,7 @@ def _finish(
             "von_mises_max": float(np.max(vm[idx])),
             "displacement_max": float(np.max(lengths[idx])),
             "safety_min": float(sf.min()) if sf.size else None,
+            **({"printed": True} if entry.get("printed") else {}),
         }
     far, some = core.moves_far(
         stats.get("displacement", {}).get("max"),
