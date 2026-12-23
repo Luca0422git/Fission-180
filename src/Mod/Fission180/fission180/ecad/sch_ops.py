@@ -10,7 +10,7 @@ dot at once (Fusion does it, KiCad does not); two wires that only cross are not 
 
 from dataclasses import dataclass, field
 
-from . import annotate, netlist, place, units
+from . import annotate, netlist, parts, place, units
 from . import model as m
 
 GRID = 1_270_000  # KiCad's and Fusion's symbols have their pins on it (2.54 mm mostly, 1.27 at least)
@@ -522,6 +522,10 @@ def flat(symbol, library=None):
     return made
 
 
+def _shelves(design, libraries):
+    return [design.library] + ([parts.library()] if libraries is None else list(libraries))
+
+
 def find_symbol(libraries, name):
     """(Symbol, Library) by "library:name" or a bare name, or (None, None)."""
     for library in libraries:
@@ -566,14 +570,14 @@ def _with_pads(symbol, pads, name):
 
 def place_part(
     design, what, x, y, sheet=None, angle=0, mirror="", unit=1, reference=None, value=None, fields=None, footprint=None,
-    libraries=(),
+    libraries=None,
 ):
-    """Places a Part or a Symbol (or its name, looked up in `libraries` and the design's own). Its drawing and, where it is
+    """Places a Part or a Symbol (or its name, looked up in the design's own library, then in `libraries`; None: Fission 180's). Its drawing and, where it is
     found, its footprint are copied into the design. Without a `reference` it gets the next free one; with that of a part that
     is there it must be another unit of it. Did.thing is the SheetSymbol."""
     did = Did(sheet or design.schematic.root)
     here = sheet_of(design, sheet)
-    shelves = [design.library] + list(libraries)
+    shelves = _shelves(design, libraries)
     if isinstance(what, str):
         found = next((p for shelf in shelves for p in shelf.parts if p.name == what), None)
         if found is None:
@@ -682,12 +686,12 @@ def _check_unit(design, reference, placed, unit):
             raise NotPossible("%s is there already." % reference)
 
 
-def power(design, name, x, y, sheet=None, angle=0, kind="global", libraries=()):
+def power(design, name, x, y, sheet=None, angle=0, kind="global", libraries=None):
     """A power symbol: GND, +5V... It names the net of what it touches, on every sheet. Drawn by us unless a library has it."""
     name = name.strip()
     if not name:
         raise NotPossible("A power symbol needs the net's name.")
-    symbol, library = find_symbol(libraries, name)
+    symbol, library = find_symbol(_shelves(design, libraries), name)
     if symbol is None or not symbol.power:
         symbol, library = power_symbol(name, kind), None
     else:
@@ -874,10 +878,10 @@ def swap_unit(design, uid, unit, path=None):
     return did
 
 
-def change_footprint(design, uid, name, libraries=()):
+def change_footprint(design, uid, name, libraries=None):
     """Another package for a part (all its units)."""
     did = set_field(design, uid, "Footprint", name)
-    _keep_footprint(design, [design.library] + list(libraries), name)
+    _keep_footprint(design, _shelves(design, libraries), name)
     return did
 
 
@@ -1137,7 +1141,8 @@ def _change(design, uids, sheet, drag, function, texts=False):
                 moved[old] = new
     touched = [one for one in things if isinstance(one, m.Wire)]
     if drag and moved:
-        touched += _follow(design, here, did, ends, moved, chosen)
+        follow = _follow(design, here, did, ends, moved, chosen)
+        touched += _round_pins(design, here, sheet, did, follow)
         for wire_ in touched:
             spots.update(tuple(p) for p in wire_.points)
     did = _Tidy(design, sheet, did).run(touched, spots)
@@ -1221,6 +1226,41 @@ def _follow(design, here, did, ends, moved, chosen):
     return touched
 
 
+def _round_pins(design, here, sheet, did, followed):
+    """A wire that went after a part must not run over another pin: that would join it. It goes round (a U of three pieces)."""
+    pins = {spot for spot, there in attached(design, sheet).items() if any(kind in ("pin", "sheet_pin") for kind, _x in there)}
+    out = list(followed)
+
+    def hits(chain):
+        ends = (chain[0], chain[-1])
+        return any(
+            spot not in ends and netlist.on_line(spot[0], spot[1], a[0], a[1], b[0], b[1])
+            for a, b in zip(chain, chain[1:])
+            for spot in pins
+            if min(a[0], b[0]) <= spot[0] <= max(a[0], b[0]) and min(a[1], b[1]) <= spot[1] <= max(a[1], b[1])
+        )
+
+    for wire_ in followed:
+        a, b = (tuple(p) for p in wire_.points)
+        way = _flat(wire_)
+        if not way or a == b or not hits([a, b]):
+            continue
+        for step in (2, -2, 4, -4, 6, -6, 8, -8, 12, -12, 16, -16):
+            k = step * GRID
+            chain = [a, (a[0], a[1] + k), (b[0], b[1] + k), b] if way == "h" else [a, (a[0] + k, a[1]), (b[0] + k, b[1]), b]
+            if not hits(chain):
+                wire_.points = chain[:2]
+                for one, two in zip(chain[1:], chain[2:]):
+                    made = m.Wire([one, two], wire_.bus, wire_.width, wire_.line, wire_.color)
+                    here.wires.append(made)
+                    did.added.append(made)
+                    out.append(made)
+                break
+        else:
+            did.notes.append("A wire now runs over a pin and is joined to it: look at it.")
+    return out
+
+
 def _owner(kind, one):
     return one[0] if kind == "pin" else one
 
@@ -1235,14 +1275,14 @@ def delete(design, uids, sheet=None, board=True):
     here = sheet_of(design, did.sheet)
     want = set(uids)
     spots = set()
-    parts = False
+    joins = False
     for key in LISTS:
         many = getattr(here, key)
         for one in [one for one in many if one.uid in want]:
             many.remove(one)
             did.removed.append(one)
             spots.update(_anchors(design, one))
-            parts = parts or isinstance(one, (m.SheetSymbol, m.SheetBox, m.Wire, m.Label, m.Junction, m.BusEntry))
+            joins = joins or isinstance(one, (m.SheetSymbol, m.SheetBox, m.Wire, m.Label, m.Junction, m.BusEntry))
     for box in here.sheets:
         for pin in [one for one in box.pins if one.uid in want]:
             box.pins.remove(pin)
@@ -1252,7 +1292,7 @@ def delete(design, uids, sheet=None, board=True):
         raise NotPossible("It is not in the schematic any more.")
     _drop_pages(design)
     _Tidy(design, did.sheet, did).run((), spots)
-    if board and parts and design.board.footprints:
+    if board and joins and design.board.footprints:
         from . import sync
 
         did.board = sync.follow(design)

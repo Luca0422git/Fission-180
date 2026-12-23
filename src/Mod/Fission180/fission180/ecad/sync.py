@@ -7,17 +7,15 @@ person did on the board stays: places, turns, sides, locks, tracks.
 
 follow(design) is what happens after an edit of the schematic: the same, and the copper of nets that are gone goes too."""
 
-import copy as _copy
 import math
 from collections import Counter
 from dataclasses import dataclass, field
 
-from . import annotate, netlist, place
+from . import annotate, board_ops, netlist, parts, place
 from . import model as m
 
 GAP = 1_000_000  # between parts that wait
 AWAY = 5_000_000  # from the outline
-TECH = {"Reference", "Value", "Footprint", "Datasheet", "Description"}
 
 
 @dataclass
@@ -68,11 +66,13 @@ class Changes:
         """Does all of it (once)."""
         if not self.done:
             self.done = True
-            for one in self.changes:
+            for one in self.changes:  # (added and removed first: the nets after them)
                 if one.do is not None:
                     one.do()
             for one in self._last:
                 one()
+            if self.added or self.changed or self.removed:
+                board_ops.stale(self.design)
         return self
 
 
@@ -84,18 +84,8 @@ def _finder(design, footprints):
         return lambda name: find_footprint([design.library], name) or footprints(name)
     shelves = [design.library] + list(footprints or ())
     if footprints is None:
-        shelves += _own()
+        shelves.append(parts.library())
     return lambda name: find_footprint(shelves, name)
-
-
-def _own():
-    """Fission 180's own library."""
-    try:
-        from .parts import parts
-
-        return [parts.library()]
-    except (ImportError, AttributeError):
-        return []
 
 
 # ---------------------------------------------------------------------------------------------- schematic -> board
@@ -137,7 +127,7 @@ def board_from_schematic(design, footprints=None, nets=None, remove=True, replac
                 out._add("problem", reference, text)
                 _values(out, nets, part, old)
                 continue
-            new = _swapped(found, part, old)
+            new = _swapped(found, part, old, board.copper)
             text = "%s: %s instead of %s" % (reference, found.name, old.name)
             out._add("replace", reference, text, _swapper(out, board, old, new), old.uid)
             _values(out, nets, part, new, quiet=True)
@@ -206,52 +196,15 @@ def _remover(out, board, one):
     return do
 
 
-def on_board(found, x=0, y=0, angle=0, side="front"):
+def on_board(found, x=0, y=0, angle=0, side="front", copper=m.COPPER_2):
     """A library Footprint as a BoardFootprint of its own (new uids), turned over when it goes on the back."""
-    data = found.to_dict()
-    made = m.BoardFootprint.from_dict(_copy.deepcopy(data))
+    made = m.BoardFootprint.from_dict(found.copy().to_dict())
     for one in made.pads + made.graphics + made.fields + made.zones:
         one.uid = m.new_uid()
     if side == "back":
-        turn_over(made)
+        board_ops.turn_over(made, copper)
     made.x, made.y, made.angle = x, y, angle
     return made
-
-
-def turn_over(one):
-    """Mirrors a footprint's own frame (y -> -y) and changes its layers' sides, as KiCad's files have those on the back."""
-
-    def layers(names):
-        return [place.other_side(name) for name in names]
-
-    def flat(points):
-        return [(x, -y) for x, y in points]
-
-    one.side = "back" if one.side == "front" else "front"
-    for pad in one.pads:
-        pad.y, pad.angle = -pad.y, (-pad.angle) % 360
-        pad.offset_y, pad.delta_x = -pad.offset_y, -pad.delta_x
-        pad.layers = layers(pad.layers)
-        pad.chamfers = [
-            c.replace("top", "?").replace("bottom", "top").replace("?", "bottom") for c in pad.chamfers
-        ]
-        for shape in pad.primitives:
-            shape.points = flat(shape.points)
-    for shape in one.graphics:
-        shape.points, shape.layer = flat(shape.points), place.other_side(shape.layer)
-        shape.angle = (-shape.angle) % 360
-        if shape.style is not None:
-            shape.style.mirror = not shape.style.mirror
-    for text in one.fields:
-        text.y, text.angle, text.layer = -text.y, (-text.angle) % 360, place.other_side(text.layer)
-        text.style.mirror = not text.style.mirror
-    for zone in one.zones:
-        zone.layers = layers(zone.layers)
-        zone.outline = [[flat(ring) for ring in poly] for poly in zone.outline]
-        zone.filled = {}
-    for shape in one.models:
-        shape.offset = [shape.offset[0], shape.offset[1], shape.offset[2]]
-    return one
 
 
 def _made(found, part):
@@ -278,9 +231,9 @@ def _name(new, footprint):
         new.name = footprint
 
 
-def _swapped(found, part, old):
+def _swapped(found, part, old, copper):
     """The new package where the old one was; its own fields' texts stay where they were put."""
-    new = on_board(found, old.x, old.y, old.angle, old.side)
+    new = on_board(found, old.x, old.y, old.angle, old.side, copper)
     _name(new, part.footprint)
     new.uid, new.locked, new.path, new.fitted = old.uid, old.locked, old.path, old.fitted
     for one in old.fields:
@@ -402,10 +355,7 @@ def _nets(out, nets, board, matched):
         def names():
             board.nets = wanted
 
-        if out.changes and any(one.kind != "problem" for one in out.changes):
-            out._last.append(names)
-        else:
-            out._add("nets", "", "The board's list of nets", names)
+        out._last.append(names)
 
 
 def follow(design, footprints=None, nets=None):
@@ -556,11 +506,17 @@ def schematic_from_board(design, nets=None):
         if one.id != part.footprint and one.name != part.footprint:
             text = "%s: footprint %s instead of %s" % (reference, one.id, part.footprint or "(none)")
             out._add("footprint", reference, text, lambda v=one.id, w=write: w("Footprint", v), one.uid)
-        wrong = [pad.number for pad in one.pads if pad.number and pad.net != nets.pads.get((reference, pad.number), "")]
+        wrong = [pad.number for pad in one.pads if pad.number and _other_net(pad.net, nets.pads.get((reference, pad.number), ""))]
         if wrong:
             text = "%s: pad %s is on another net on the board; nets are changed in the schematic." % (reference, ", ".join(sorted(set(wrong))[:5]))
             out._add("problem", reference, text)
     return out
+
+
+def _other_net(board, schematic):
+    """Two names a person gave that are not the same (one the program made up changes with the parts' names)."""
+    made_up = ("Net-(", "unconnected-(")
+    return board != schematic and not (board.startswith(made_up) and (not schematic or schematic.startswith(made_up)))
 
 
 def update(design, footprints=None):
