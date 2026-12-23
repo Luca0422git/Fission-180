@@ -215,6 +215,9 @@ class Level:
         return y.ravel() if order == [0, 1, 2] else y.transpose(back).ravel()
 
 
+WEAK = 0.1  # links weaker than this part of the strongest direction's wait
+
+
 class Multigrid:
     """One cycle approximates the inverse of a seven-point matrix whose rows sum to zero or more."""
 
@@ -234,9 +237,12 @@ class Multigrid:
 
     def coarsen(self, lv):
         groups, widths, ratios = [], [], []
+        # Long thin cells hang together much more across than along: first only the strong directions are made
+        # coarser, until the cells are about as long as wide (U. Trottenberg and others, Multigrid, 2001, 5.1).
+        strong = [float(np.minimum(lv.up[a], lv.down[a]).sum()) if lv.shape[a] > 3 else 0.0 for a in range(3)]
         for a in range(3):
             n, w = lv.shape[a], lv.widths[a]
-            g = np.arange(n) // 2 if n > 3 else np.arange(n)
+            g = np.arange(n) // 2 if n > 3 and strong[a] >= WEAK * max(strong) else np.arange(n)
             groups.append(g)
             big = np.bincount(g, w)
             widths.append(big)
@@ -764,10 +770,10 @@ class Flow:
         if left > tol:
             self.mg = Multigrid(sp_.S, diagonal, link, link, sp_.w1)
             self.mg_age = 1
-            x, left, more = solve_symmetric(lambda v: m @ v, div, self.mg, tol, 20, x=x if left < 1.0 else None, dead=~sp_.air)
+            # Conjugate gradients come nearer to the answer with every step, also while the residual still grows:
+            # what has been found so far is always kept.
+            x, left, more = solve_symmetric(lambda v: m @ v, div, self.mg, tol, 30, x=x, dead=~sp_.air)
             rounds += more
-        if left > 1.0:  # no step is better than a wrong one; the next round tries again
-            x = np.zeros(n)
         self.p_rounds = rounds
         self.level_out(x)
         for d in range(3):

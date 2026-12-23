@@ -73,7 +73,7 @@ class Swinging(unittest.TestCase):
     """The rule on a made-up series of temperatures, one per round."""
 
     def parts(self, series, ambient=20.0):
-        run = types.SimpleNamespace(heat=types.SimpleNamespace(ambient=ambient))
+        run = types.SimpleNamespace(heat=types.SimpleNamespace(ambient=ambient), bodies=[[0]])
         run.seen = [(np.array([t]), None) for t in series]
         run.samples = [types.SimpleNamespace(round=n + 1) for n in range(0, len(series), 4)]
         run.taken = len(run.samples)
@@ -96,6 +96,34 @@ class Swinging(unittest.TestCase):
     def test_too_short_a_stretch_says_nothing(self):
         (*_x, steady), rest = self.parts(np.full(40, 80.0))
         self.assertEqual((steady, rest), ("moving", False))
+
+
+@needs_scipy
+class OneState(unittest.TestCase):
+    """Flag, parts and words say the same, and nothing is settled while heat or air is missing."""
+
+    def state(self, heat, air, settled=True):
+        part = ag.SolidResult("Chip", 80.0, 79.0, 78.0, 2.0, 1.5, 0.5, None, 9)
+        one = types.SimpleNamespace(solids=[part], fans=[], notes=[], coarse=None, turbulence=None,
+                                    balance=ag.Balance(made=2.0, missing=heat, air_missing=air))
+        ah._state(types.SimpleNamespace(samples=[]), one, settled)
+        ah._judge(one, None)
+        return one
+
+    def test_nothing_missing_is_settled(self):
+        one = self.state(0.001, 0.001)
+        self.assertEqual((one.steady, one.converged, one.solids[0].steady), ("settled", True, "settled"))
+        self.assertTrue(one.words.startswith("Settled:"))
+
+    def test_heat_or_air_missing_is_not_settled(self):
+        for heat, air, what in ((0.61, 0.0, "61 % of the heat"), (0.0, 0.3, "30 % of the air"), (math.nan, 0.0, "")):
+            one = self.state(heat, air)
+            self.assertEqual((one.steady, one.converged, one.solids[0].steady), ("moving", False, "moving"))
+            self.assertTrue(one.words.startswith("Not settled:"), one.words)
+            self.assertIn(what, one.words)
+
+    def test_out_of_rounds_is_not_settled(self):
+        self.assertEqual(self.state(0.0, 0.0, settled=False).steady, "moving")
 
 
 @needs_scipy
@@ -169,6 +197,29 @@ class Air(unittest.TestCase):
         r = ah.solve(case, ag.Options(edges=(e, e, [0, 100]), check=False, turbulence="laminar", tolerance=1e-4, rounds=1000))
         self.assertTrue(r.converged, r.words)
         self.assertAlmostEqual(float(r.velocity[16, 16, 0, 0]), -0.20581, delta=0.006)  # Ghia 1982, y = 0.5
+
+    def test_a_square_duct_brakes_and_warms_the_air_as_in_the_books(self):
+        """Shah and London 1978: friction times Re 56.91, Nusselt number 2.976. Long thin cells and walls on four
+        sides: here the pressure once came out as zero although every other test passed."""
+        high, n, speed = 10.0, 12, 0.775
+        air = ag.air_at(25.0)
+        re = speed * high * 1e-3 * air.density / air.viscosity
+        y = np.concatenate([[0.0], np.cumsum(np.full(n, high / n))])
+        x = np.concatenate([[0.0], np.cumsum(1.05 ** np.arange(40))]) * 600.0 / np.sum(1.05 ** np.arange(40))
+        case = ag.Case((0, 0, 0), (600, high, high), gravity=(0, 0, 0), air=air)
+        wall = ag.Side(held=26.0)
+        case.sides = {"x+": ag.Side("open"), "y-": wall, "y+": wall, "z-": wall, "z+": wall}
+        case.fans = [ag.Fan("in", (0, 0, 0), (0, high, high), flow=speed * high * high * 1e-6)]
+        r = ah.solve(case, ag.Options(edges=(x, y, y), check=False, turbulence="laminar", tolerance=1e-4))
+        self.assertEqual(r.steady, "settled", r.words)
+        self.assertLess(r.balance.missing, 1e-3)
+        i, j, c = 30, 36, 0.5e-3 * (x[1:] + x[:-1])
+        p, u = r.pressure.mean((1, 2)), r.velocity[..., 0]
+        bulk = (r.temperature * u).mean((1, 2)) / u.mean((1, 2))
+        friction = (p[i] - p[j]) / (c[j] - c[i]) * 0.01 / (0.5 * air.density * speed**2)
+        taken = air.density * speed * air.heat * 0.01 / 4 * math.log((26 - bulk[i]) / (26 - bulk[j])) / (c[j] - c[i])
+        self.assertAlmostEqual(friction * re, 56.91, delta=0.03 * 56.91)
+        self.assertAlmostEqual(taken * 0.01 / air.conductivity, 2.976, delta=0.04 * 2.976)
 
     def test_the_eddy_behind_a_step_stands_still(self):
         """Gartling's step (1990). With too few sweeps per round the eddies wandered for ever, and their mean was
