@@ -110,19 +110,16 @@ class Check:
         self.names = {r["id"]: r["name"] for r in table["rows"]}
         self.results, self.now, self.error, self.running = {}, None, "", True
         self._cells = {row_id: _cells(table, row_id) for row_id in self.rows}
-        self._process = self._variants = self._out = None
+        self._process = self._out = None
         self._read_to = 0
         self._folder = tempfile.mkdtemp(prefix="fission180_rows_")
         self._copy = None
         self.outside = False
         try:
             command = None if HERE[0] else kernel_outside._command()
+            self._write_copy(doc)
             if command is not None:
-                self._write_copy(doc)
                 self.outside = self._start(command, self.rows)
-            if not self.outside:
-                self._variants = conf.Variants(doc=doc)
-                self._variants.__enter__()
             self._changes = _watch(doc)
         except BaseException:
             self.stop()
@@ -219,9 +216,13 @@ class Check:
 
     # -- here ----------------------------------------------------------------------------------
     def _poll_here(self):
+        """One row, in a hidden copy that is open only for that long: between two rows the person goes on
+        working, and what they did went into the copy, which was the active design (2026-12-23)."""
         left = [r for r in self.rows if r not in self.results]
         if left:
-            self.results[left[0]] = measured(self._variants.doc, left[0])
+            self.now = left[0]
+            with conf.Variants(self._copy) as variants:
+                self._take(measured(variants.doc, left[0]))
         if len(left) <= 1:
             self.stop()
 
@@ -247,9 +248,6 @@ class Check:
             except Exception as exc:
                 warn("configurations: the check's program did not end: %s" % exc)
         self._close_log()
-        variants, self._variants = self._variants, None
-        if variants is not None:
-            variants.__exit__(None, None, None)
         if self._copy is not None:
             os_files.remove_file(self._copy) if os.path.isfile(self._copy) else None
             self._copy = None
