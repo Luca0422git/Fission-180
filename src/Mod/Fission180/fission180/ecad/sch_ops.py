@@ -669,7 +669,11 @@ def label(design, text, x, y, sheet=None, kind="global", angle=0, shape="passive
     one = m.Label(kind, text, x, y, units.angle(angle), shape)
     if kind == "class":
         one.text, one.shape, one.length = "", "round", 2_540_000
-        one.fields.append(m.Field("Netclass", text, x, y))
+        # its words beside the flag's head, not on the net
+        dx, dy = {90: (-one.length, 0), 180: (0, one.length), 270: (one.length, 0)}.get(one.angle, (0, -one.length))
+        field_ = m.Field("Netclass", text, x + dx + 1_016_000, y + dy)
+        field_.style.justify = "left"
+        one.fields.append(field_)
     elif kind == "local":
         one.style.vertical = "bottom"
     if kind != "class":

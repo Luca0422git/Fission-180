@@ -29,6 +29,12 @@ SCHEMATIC = {
         ["Click Switch to PCB Document (Ctrl+2).", "Draw the board's outline with Board Shape.", "Move the parts onto it and route the airwires."],
         "switch_pcb", "Ctrl+1 goes back to the schematic.", "A part chosen on one side lights up on the other.",
     ),
+    "Fission180_ElecSwitchSchematic": _tip(
+        "Go to the schematic that belongs to this board.",
+        "The schematic opens in its own tab, or comes to the front when it is open. What you change there reaches the board by itself.",
+        ["Click Switch to Schematic Document (Ctrl+1).", "Change the circuit.", "Ctrl+2 goes back to the board."],
+        "switch_sch", "A part chosen on one side lights up on the other.",
+    ),
     "Fission180_Elec3DPCB": _tip(
         "Show the board with its parts in the design's 3D view.",
         "The board is a component of your design: its real thickness, its outline and a 3D model of every part that has one. A case built "
@@ -73,7 +79,7 @@ SCHEMATIC = {
         "A label on a wire or a pin gives it the net's name. Two labels with the same name join their nets on every sheet: that saves long wires "
         "across the drawing.",
         ["Click Label.", "Move to a net; right click or R turns the label.", "Click: a net without a name asks for one."],
-        "label", "Right-click a label to make it count on this sheet only.",
+        "label", "The Inspector's Counts makes a label count on this sheet only.",
     ),
     "Fission180_ElecSchJunction": _tip(
         "Join two nets where their wires cross.",
@@ -91,10 +97,10 @@ SCHEMATIC = {
     ),
     "Fission180_ElecSchNetBreakout": _tip(
         "Give every open pin of a part a short wire with a name.",
-        "For chips with many pins: instead of drawing long wires you work with names. Each open pin gets a short wire and a label with the "
-        "name of the pin; pins that are connected are left as they are.",
+        "For chips with many pins: instead of drawing long wires you work with names. Each open pin gets a short wire and a label "
+        "made of the part's and the pin's name, such as U1_OUT; connected pins are left as they are.",
         ["Click Net Breakout.", "Click the part.", "Give the same names to the pins they go to."],
-        "net_breakout", "Rename a label with N where the pin's name is not the net's.",
+        "net_breakout", "N changes a label's name.",
     ),
     "Fission180_ElecSchBus": _tip(
         "Draw several nets as one thick line.",
@@ -248,7 +254,7 @@ SCHEMATIC = {
         "Click nets to see their voltage, or parts to see their current.",
         "Each net you click gets a curve of its own colour in the plot under the sheet.",
         ["Click Voltage Probe.", "Click a net, or a part.", "Click Simulate: the curves show."],
-        "probe_v", "A second click on a net takes its curve away.",
+        "probe_v", "Right-click a curve in the plot to remove it.",
     ),
     "Fission180_ElecSimPhase": _tip(
         "Click nets whose phase you want to see over frequency.",

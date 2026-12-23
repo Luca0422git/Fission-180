@@ -28,6 +28,7 @@ class Sheet:
         self.page.resize(1500, 900)
         self.page.show()
         self.canvas = self.page.canvas
+        self.page.show_layers("Frame", False)
         for name, x, y, *more in parts:
             self.place(name, x, y, *more)
 
@@ -61,29 +62,29 @@ class Sheet:
         """The sheet itself, `size` in points."""
         from fission180.electronics_canvas import View
 
-        self.canvas.setMinimumSize(1, 1)
-        old = self.canvas.size()
-        self.canvas.resize(*size)
+        size = [tp.px(n) for n in size]
+        self.canvas.setFixedSize(*size)  # (in the file's pixels: sharp; the page's layout gives it another size as soon as the window runs)
+        _core, _gui, widgets = tp._qt()
+        widgets.QApplication.processEvents()
         self.canvas.view = View.around(tuple(v * G for v in box), *size, 0)
         self.canvas.changed()
-        out = tp.grab(self.canvas)
-        self.canvas.resize(old)
+        self.canvas._picture = None  # (else the last picture stretched, as while zooming)
+        out = tp.to_pil(self.canvas.grab())
+        self.canvas.setMinimumSize(1, 1)
+        self.canvas.setMaximumSize(16777215, 16777215)
         return out
 
-    def widget(self, thing, width=None, height=None):
-        if width:
-            thing.resize(width, height or thing.height())
-        return tp.grab(thing)
 
 
-def pair(left, right, labels=("Before", "After")):
+def pair(left, right, labels=("Before", "After"), to=True):
     """Two halves with the arrow between."""
     from PIL import Image
 
-    out = Image.new("RGB", tp.SIZE, tp.BACKGROUND)
+    out = Image.new("RGB", tp.SIZE, right.getpixel((1, 1)))
     out.paste(left, (0, 0))
     out.paste(right, (tp.SIZE[0] - right.size[0], 0))
-    tp.arrow(out, left.size[0] + tp.px(6), tp.SIZE[0] - right.size[0] - tp.px(6), tp.SIZE[1] // 2)
+    if to:
+        tp.arrow(out, left.size[0] + tp.px(6), tp.SIZE[0] - right.size[0] - tp.px(6), tp.SIZE[1] // 2)
     for x, words in zip((left.size[0] // 2, tp.SIZE[0] - right.size[0] // 2), labels or ()):
         tp.text(out, (x, tp.SIZE[1] - tp.px(6)), words, px=11, anchor="mb")
     return out
@@ -98,6 +99,33 @@ def beside(picture, panel):
     return out
 
 
+def panel_beside(s, box, panel, size, begin=None):
+    """The sheet with one of the editor's panels, on the window's colour. `begin`: the widget of the panel the picture starts at."""
+    _core, _gui, widgets = tp._qt()
+    back = widgets.QFrame()
+    back.setObjectName("Fission180TipBack")
+    back.setStyleSheet("#Fission180TipBack { background: rgb(%d, %d, %d); }" % tp.PANEL)
+    over = widgets.QVBoxLayout(back)
+    over.setContentsMargins(0, 0, 0, 0)
+    over.addWidget(panel)
+    panel.show()
+    back.resize(*size)
+    back.show()
+    tp.wait(80)
+    shot = tp.grab(back)
+    if begin is not None:
+        top = begin.mapTo(back, begin.rect().topLeft()).y() - 6
+        shot = shot.crop((0, tp.px(top), shot.size[0], min(shot.size[1], tp.px(top + 184))))
+    out = beside(s.look(box), shot)
+    back.deleteLater()
+    return out
+
+
+def words(panel, text_):
+    """The panel's label with these words."""
+    return next(one for one in panel.findChildren(tp._qt()[2].QLabel) if one.text() == text_)
+
+
 def lamp(joined=True):
     """The connector, the resistor and the LED."""
     s = Sheet(("Pin header 1x02", 6, 10, 180), ("Resistor 0805", 14, 6, 90, "330"), ("LED 0805", 22, 6, 180))
@@ -109,6 +137,17 @@ def lamp(joined=True):
 
 
 LAMP = (2, 1, 28, 15)
+TALL = (0, 1, 15, 21)
+
+
+def tall(joined=True):
+    """The same circuit, upright: readable in half a picture."""
+    s = Sheet(("Pin header 1x02", 3, 11, 180), ("Resistor 0805", 9, 6, 0, "330"), ("LED 0805", 9, 14, 90))
+    if joined:
+        s.join(("J1", 2), ("R1", 1))
+        s.join(("R1", 2), ("D1", 2))
+        s.join(("D1", 1), ("J1", 1))
+    return s
 
 
 @tp.picture("elec_new.png")
@@ -117,22 +156,32 @@ def new():
     return s.look(LAMP)
 
 
-@tp.picture("elec_switch_pcb.png")
-def switch_pcb():
+def sheet_and_board():
+    """The same circuit in both editors, half a picture each."""
     from fission180 import electronics_pcb_ui
 
-    s = lamp()
-    left = s.look((3, 1, 27, 15), HALF)
+    s = tall()
+    sheet = s.look(TALL, HALF)
     electronics_pcb_ui._first_parts(s.obj)
     page = electronics_pcb_ui.PcbPage(s.obj)
     page.show()
-    page.canvas.setMinimumSize(1, 1)
-    page.canvas.resize(*HALF)
-    tp.wait_for(lambda: True, "the board")
+    page.canvas.setFixedSize(*HALF)
+    tp.wait(50)
     page.canvas.fit()
-    right = tp.grab(page.canvas)
+    board = tp.grab(page.canvas)
     page.deleteLater()
-    return pair(left, right, ("Schematic", "Board"))
+    return sheet, board
+
+
+@tp.picture("elec_switch_pcb.png")
+def switch_pcb():
+    return pair(*sheet_and_board(), ("Schematic", "Board"))
+
+
+@tp.picture("elec_switch_sch.png")
+def switch_sch():
+    sheet, board = sheet_and_board()
+    return pair(board, sheet, ("Board", "Schematic"))
 
 
 @tp.picture("elec_board3d.png")
@@ -159,24 +208,24 @@ def board3d():
 def place():
     s = Sheet(("Pin header 1x02", 4, 9, 180))
     panel = s.page.place_panel
-    s.page.show_panel(panel)
     panel.search.setText("led 0805")
     panel.fill()
     tp.wait(100)
     s.page.place_component("LED 0805")
-    s.canvas.tool.move(9 * G, 8 * G)
-    return beside(s.look((1, 2, 27, 15)), tp.grab(s.page.panels).crop((0, 0, tp.px(170), tp.px(184))))
+    s.canvas.tool.move(10 * G, 8 * G)
+    panel.symbol.hide()
+    panel.footprint.hide()
+    return panel_beside(s, (1, 2, 29, 16), panel, (170, 184))
 
 
 @tp.picture("elec_move.png")
 def move():
-    s = lamp()
-    left_box = (3, 0, 27, 15)
-    s.choose(s.uid("R1"))
-    before = s.look(left_box, HALF)
-    s.do(s.ops.move, [s.uid("R1")], 0, 5 * G)
-    s.choose(s.uid("R1"))
-    return pair(before, s.look(left_box, HALF))
+    s = tall()
+    s.choose(s.uid("D1"))
+    before = s.look(TALL, HALF)
+    s.do(s.ops.move, [s.uid("D1")], 3 * G, 0)
+    s.choose(s.uid("D1"))
+    return pair(before, s.look(TALL, HALF))
 
 
 @tp.picture("elec_net.png")
@@ -192,12 +241,14 @@ def net():
 
 @tp.picture("elec_name.png")
 def name():
-    s = lamp()
-    wire = s.page._things[next(one.uid for one in s.ops.sheet_of(s.page.design).wires if s.page.net_name(one.uid) == s.page.nets.pads[("R1", "1")])]
-    s.choose(wire.uid)
-    before = s.look((3, 1, 21, 13), HALF)
-    s.do(s.ops.name_net, wire.uid, "+5V", "all", s.page.path)
-    return pair(before, s.look((3, 1, 21, 13), HALF))
+    s = tall()
+    net_ = s.page.nets.pads[("R1", "1")]
+    uid = max((one for one in s.ops.sheet_of(s.page.design).wires if s.page.net_name(one.uid) == net_), key=lambda w: abs(w.points[0][0] - w.points[-1][0])).uid
+    s.choose(uid)
+    box = (0, 0, 12, 16)
+    before = s.look(box, HALF)
+    s.do(s.ops.name_net, uid, "+5V", "all", s.page.path)
+    return pair(before, s.look(box, HALF))
 
 
 @tp.picture("elec_label.png")
@@ -244,18 +295,18 @@ def no_connect():
 
 @tp.picture("elec_net_breakout.png")
 def net_breakout():
-    s = Sheet(("NE555 SOIC-8", 14, 11))
-    s.choose(s.uid("U1"))
-    box = (4, 1, 24, 21)
+    s = Sheet(("BC547B", 10, 10))
+    s.choose(s.uid("Q1"))
+    box = (1, 2, 17, 20)
     before = s.look(box, HALF)
-    s.do(s.ops.net_breakout, s.uid("U1"), s.page.sheet)
+    s.do(s.ops.net_breakout, s.uid("Q1"), s.page.sheet)
     s.choose()
     return pair(before, s.look(box, HALF))
 
 
 def bus():
     s = Sheet()
-    one = s.do(s.ops.wire, [(4 * G, 2 * G), (4 * G, 15 * G)], bus=True).thing
+    one = s.do(s.ops.wire, [(4 * G, 5 * G), (4 * G, 18 * G)], bus=True).thing
     s.do(s.ops.name_net, one.uid, "D[0..3]", "all", s.page.path)
     return s, next(w.uid for w in s.ops.sheet_of(s.page.design).wires if w.bus)
 
@@ -263,17 +314,17 @@ def bus():
 @tp.picture("elec_bus.png")
 def bus_():
     s, uid = bus()
-    s.do(s.ops.bus_breakout, uid, 4 * G, 5 * G, s.page.path)
+    s.do(s.ops.bus_breakout, uid, 4 * G, 8 * G, s.page.path)
     s.choose(uid)
-    return s.look((0, 1, 18, 14))
+    return s.look((-2, 0, 24, 17))
 
 
 @tp.picture("elec_bus_breakout.png")
 def bus_breakout():
     s, uid = bus()
-    before = s.look((0, 1, 12, 16), HALF)
-    s.do(s.ops.bus_breakout, uid, 4 * G, 5 * G, s.page.path)
-    return pair(before, s.look((0, 1, 12, 16), HALF))
+    before = s.look((0, 0, 13, 19), HALF)
+    s.do(s.ops.bus_breakout, uid, 4 * G, 8 * G, s.page.path)
+    return pair(before, s.look((0, 0, 13, 19), HALF))
 
 
 def module_sheet():
@@ -293,24 +344,32 @@ def module():
 
 @tp.picture("elec_port.png")
 def port():
-    s, box = module_sheet()
-    right = s.look((4, 2, 20, 13), HALF)
+    s = Sheet()
+    box = s.do(s.ops.add_sheet, "Power supply", 4 * G, 4 * G, 8 * G, 7 * G).thing
+    s.do(s.ops.add_sheet_pin, box.uid, "+5V", "bidirectional", "right")
+    right = s.look((2, 0, 14, 16), HALF)
     s.page.show_sheet(box.file)
-    s.place("Capacitor 0805", 8, 10)
-    s.wire(("C1", 1), (8, 6), (14, 6))
-    s.do(s.ops.label, "+5V", 14 * G, 6 * G, s.page.sheet, "sheet", 0, "bidirectional")
-    return pair(s.look((3, 2, 19, 14), HALF), right, ("The module's page", "Its box"))
+    port_ = next(one for one in s.ops.sheet_of(s.page.design, box.file).labels if one.text == "+5V")
+    x, y = port_.x + 4 * G, port_.y + 4 * G
+    s.do(s.ops.place_part, "Capacitor 0805", x, y, box.file, value="10u")
+    s.do(s.ops.wire, [s.pin("C1", 1), (x, port_.y), (port_.x, port_.y)], box.file)
+    s.choose(port_.uid)
+    at = (port_.x / G, port_.y / G)
+    return pair(s.look((at[0] - 4, at[1] - 5, at[0] + 8, at[1] + 11), HALF), right, ("Its page", "Its box"))
 
 
 @tp.picture("elec_class.png")
 def class_():
     from fission180.electronics_canvas import fill_menu
 
-    s = lamp()
-    uid = next(one.uid for one in s.ops.sheet_of(s.page.design).wires if s.page.net_name(one.uid) == s.page.nets.pads[("R1", "1")])
-    s.do(s.ops.net_class, uid, "Power", s.page.path, None)
+    s = tall()
+    net_ = s.page.nets.pads[("R1", "1")]
+    wires = [one for one in s.ops.sheet_of(s.page.design).wires if s.page.net_name(one.uid) == net_]
+    top = min(one.points[0][1] for one in wires)
+    uid = max(wires, key=lambda w: abs(w.points[0][0] - w.points[-1][0])).uid
+    s.do(s.ops.net_class, uid, "Power", s.page.path, (s.pin("R1", 1)[0] - 3 * G, top))
     s.choose(uid)
-    picture = s.look(LAMP)
+    picture = s.look((-1, 1, 31, 18))
     _core, _gui, widgets = tp._qt()
     menu = widgets.QMenu(s.page)
     fill_menu(menu, s.page.class_entries(uid))
@@ -358,17 +417,6 @@ def value():
     before = s.look(box, HALF)
     s.do(s.ops.set_field, s.uid("R1"), "Value", "330")
     return pair(before, s.look(box, HALF))
-
-
-def inspected(s, box, *uids):
-    """The sheet with the Inspector over it."""
-    s.choose(*uids)
-    s.page.show_panel(s.page.inspector)
-    tp.wait(50)
-    s.page.inspector.refresh()
-    s.page.split.setSizes([1180, 320])
-    tp.wait(50)
-    return beside(s.look(box), s.widget(s.page.inspector.widget(), 176, 184))
 
 
 @tp.picture("elec_attribute.png")
@@ -423,33 +471,38 @@ def renumber():
 
 @tp.picture("elec_optimize.png")
 def optimize():
-    s = Sheet(("Resistor 0805", 4, 9), ("Resistor 0805", 14, 9))
-    x1, y1 = s.pin("R1", 1)
-    x2, _y = s.pin("R2", 1)
+    """Nine pieces in a row, their ends marked; afterwards one wire for each straight run."""
     from fission180 import electronics
     from fission180.ecad import model as m
 
+    s = Sheet(("Resistor 0805", 4, 11), ("Resistor 0805", 11, 11))
+    (x1, y1), (x2, _y) = s.pin("R1", 1), s.pin("R2", 1)
+    top = y1 - 4 * G
+    chain = [(x1, y) for y in (y1, y1 - G, y1 - 2 * G, top)] + [(x1 + n * G, top) for n in (2, 3, 5)] + [(x2, y) for y in (top, y1 - 2 * G, y1)]
     with electronics.edit(s.obj, "Pieces") as design:
-        wires = s.ops.sheet_of(design).wires
-        chain = [(x1, y1), (x1, y1 - 2 * G), (x1 + 3 * G, y1 - 2 * G), (x1 + 3 * G, y1 - 4 * G), (x1 + 6 * G, y1 - 4 * G), (x1 + 6 * G, y1 - 2 * G), (x2, y1 - 2 * G), (x2, y1)]
-        wires += [m.Wire([a, b]) for a, b in zip(chain, chain[1:])]
+        s.ops.sheet_of(design).wires.extend(m.Wire([a, b]) for a, b in zip(chain, chain[1:]))
     s.page.refresh()
-    box = (1, 0, 18, 13)
-    s.choose(*[one.uid for one in s.ops.sheet_of(s.page.design).wires])
-    before = s.look(box, HALF)
+    box = (0, 1, 15, 21)
+
+    def look():
+        wires = [one.uid for one in s.ops.sheet_of(s.page.design).wires]
+        s.choose(*wires)
+        return s.look(box, HALF), "%d wires" % len(wires)
+
+    before = look()
     s.choose()
     s.page.optimize()
-    return pair(before, s.look(box, HALF))
+    after = look()
+    return pair(before[0], after[0], (before[1], after[1]))
 
 
 @tp.picture("elec_delete.png")
 def delete():
-    s = lamp()
+    s = tall()
     s.choose(s.uid("D1"))
-    box = (3, 1, 27, 15)
-    before = s.look(box, HALF)
+    before = s.look(TALL, HALF)
     s.page.delete()
-    return pair(before, s.look(box, HALF))
+    return pair(before, s.look(TALL, HALF))
 
 
 def drawn(kind, points, **more):
@@ -516,17 +569,7 @@ def erc():
 @tp.picture("elec_errors.png")
 def errors():
     s = unfinished()
-    s.page.show_panel(s.page.errors)
-    s.page.split.setSizes([1180, 320])
-    tp.wait(50)
-    panel = s.page.errors
-    panel.setParent(None)
-    panel.resize(200, 184)
-    panel.show()
-    tp.wait(50)
-    out = beside(s.look((1, 1, 27, 16)), tp.grab(panel))
-    panel.deleteLater()
-    return out
+    return panel_beside(s, (1, 1, 29, 18), s.page.errors, (190, 184))
 
 
 def filter_(kind="time"):
@@ -565,13 +608,14 @@ def simulated(probes, kind="tran"):
     panel = s.page.simulation()
     s.page.show_panel(panel)
     panel.run()
-    tp.wait_for(lambda: s.page.results().result is not None, "the simulation")
+    tp.wait_for(lambda: panel.result is not None, "the simulation")
     tp.wait(100)
     plot = s.page.results().plot
     plot.setParent(None)
     plot.setMinimumSize(1, 1)
     plot.resize(320, 108)
     plot.show()
+    tp.wait(50)
     out = Image.new("RGB", tp.SIZE, tp.BACKGROUND)
     out.paste(s.look((-1, 3, 24, 11), (320, 92)), (0, 0))
     out.paste(tp.grab(plot), (0, tp.px(92)))
@@ -589,16 +633,6 @@ def probe_phase():
     return simulated(["P(V(OUT))"], "ac")
 
 
-def panel_beside(s, box, panel, size):
-    panel.setParent(None)
-    panel.resize(*size)
-    panel.show()
-    tp.wait(50)
-    out = beside(s.look(box), tp.grab(panel))
-    panel.deleteLater()
-    return out
-
-
 @tp.picture("elec_source.png")
 def source():
     from fission180 import electronics
@@ -613,8 +647,9 @@ def source():
     s.page.refresh()
     panel = s.page.simulation()
     panel.refresh()
+    s.page.show_panel(panel)
     s.choose(next(one.uid for one in s.ops.sheet_of(s.page.design).labels if one.text == "IN"))
-    return panel_beside(s, (0, 3, 36, 16), panel, (196, 184))
+    return panel_beside(s, (0, 3, 36, 16), panel, (210, 900), words(panel, "Supplies"))
 
 
 @tp.picture("elec_model.png")
@@ -624,7 +659,7 @@ def model():
     s.page.show_panel(panel)
     panel.add_model(s.uid("U1"))
     s.choose(s.uid("U1"))
-    return panel_beside(s, (2, 1, 34, 18), panel, (196, 184))
+    return panel_beside(s, (2, 1, 34, 18), panel, (210, 1100), panel.model_head)
 
 
 @tp.picture("elec_script.png")
@@ -672,7 +707,7 @@ def library():
         tp.wait(50)
         halves.append(tp.grab(one))
         one.deleteLater()
-    return pair(halves[0], halves[1], ("Symbol", "Footprint"))
+    return pair(halves[0], halves[1], ("Symbol", "Footprint"), to=False)
 
 
 @tp.picture("elec_select.png")
