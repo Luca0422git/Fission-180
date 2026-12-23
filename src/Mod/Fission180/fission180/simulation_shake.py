@@ -166,7 +166,7 @@ class Shaking:
         strengths = {}
         for body in side.job._owners:
             name, props, _source = sim.study_material(study, body)
-            strengths[body.Name] = print_core.weakest(props), name
+            strengths[body.Name] = print_core.weakest(props), core.breaks_first(props)
         sets, by_case, labels = [], {}, {}
         for number, row in enumerate(self.found):
             key = rules.set_id(rules.SHAKE_PREFIX, number, case)
@@ -180,12 +180,14 @@ class Shaking:
 
             found = side.body_rows(of_body)
             for b in found.values():
-                b["strength"], _name = strengths.get(b["name"], (None, None))
+                b["strength"], breaks = strengths.get(b["name"], (None, False))
+                if breaks:
+                    b["breaks_first"] = True
                 b["basis"] = "yield"
                 top = b["von_mises_max"]
                 b["safety_min"] = min(b["strength"] / top, core.SAFETY_CAP) if b["strength"] and top > 0 else None
             known = [
-                b["strength"] / b["von_mises_max"]
+                (b["strength"] / b["von_mises_max"], bool(b.get("breaks_first")))
                 for b in found.values()
                 if b["strength"] and b["von_mises_max"] > 0
             ]
@@ -204,7 +206,8 @@ class Shaking:
                     "most": float(row["reach"].max()),
                     "rest": float(self.found[0]["reach"].max()),
                     "stress": float(row["stress"].max()),
-                    "safety": min(known) if known else None,
+                    "safety": min(known)[0] if known else None,
+                    **({"breaks_first": True} if known and min(known)[1] else {}),
                     "nearest": min(modes_hz, key=lambda f: abs(f - self.hz)) if number else None,
                     "against_holding": self.held,
                     **self._short_of(modes_hz, number),

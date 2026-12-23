@@ -162,7 +162,10 @@ def sentences(done, length="mm", per=1.0, stress="MPa", stress_per=1.0):
     if vm:
         text = "Its highest stress is %s %s" % (fmt(vm * stress_per, 3), stress)
         if done.get("safety") is not None:
-            text += ", %s times below the yield strength" % fmt(done["safety"], 3)
+            text += ", %s times below the %s strength" % (
+                fmt(done["safety"], 3),
+                "ultimate tensile" if done.get("breaks_first") else "yield",
+            )
         out.append(text + ". " + FATIGUE)
     short_of = done.get("looked_to")
     if short_of:

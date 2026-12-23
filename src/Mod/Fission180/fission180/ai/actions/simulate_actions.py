@@ -333,6 +333,8 @@ def _material_row(name, props, source):
     row = {"material": name, "from": "this study" if source == "study" else "the body"}
     row.update({k: props.get(k) for k in keys})
     row.update({k: props[k] for k in ("conductivity", "expansion") if k in props})
+    if _core().breaks_first(props):
+        row["note"] = _core().BREAKS_FIRST % (name, "A safety factor by yield strength")
     if props.get("filled"):
         row["filled_in"] = list(props["filled"])
     printed = props.get("printed")
@@ -744,7 +746,11 @@ def _verdict(stats, bodies_out, target):
         core.fmt(target, 3),
     )
     if low < 1.0:
-        text += " Below 1 the part would yield (bend for good) there: add material or choose a "
+        row = (bodies_out or {}).get(body) or {}
+        breaks = row.get("breaks_first") or row.get("basis") == "ultimate"
+        text += " Below 1 the part would %s there: add material or choose a " % (
+            "break" if breaks else "yield (bend for good)"
+        )
         text += "stronger material."
     return low, body, at, text
 

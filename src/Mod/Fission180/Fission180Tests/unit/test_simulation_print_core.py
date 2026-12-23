@@ -52,8 +52,8 @@ class Values(unittest.TestCase):
         _name, full = rules.effective("PLA", PLA, rules.options({"infill": 100}), 1.0)
         self.assertAlmostEqual(full["youngs_mpa"], 0.7 * 3640)
         self.assertEqual((full["density"], full["yield_mpa"]), (1240.0, 35.9))
-        self.assertAlmostEqual(rules.weakest(full), 35.9 * 0.33)
-        self.assertEqual(rules.weakest(PLA), 35.9)
+        self.assertAlmostEqual(rules.weakest(full), 26.4 * 0.33)  # (it breaks before it yields)
+        self.assertEqual(rules.weakest(PLA), 26.4)
         _name, half = rules.effective("PLA", PLA, rules.options({"infill": 0}), 0.5)
         self.assertAlmostEqual(half["density"], 620.0)
         self.assertEqual(PLA["youngs_mpa"], 3640.0)
@@ -72,6 +72,8 @@ class Values(unittest.TestCase):
         big = rules.wall_sizes([("a", usual, 1e6)])["a"]
         self.assertAlmostEqual(8.5 * 1e6 / big**3, rules.WALL_ELEMENTS)
         self.assertIsNone(rules.wall_note("A", usual, 1.4))
+        for size, off in ((1.6, 20), (2.4, 35), (4.0, 50), (6.0, 65), (8.0, 70), (9.0, 85)):
+            self.assertIn("up to about %d %%" % off, rules.wall_note("A", usual, size))
         # (measured: elements so many times the skin, how much too soft)
         for times, measured in ((1.6, 12), (2.1, 21), (3.03, 32), (5.6, 53)):
             said = int(rules.wall_note("A", usual, times).split("up to about ")[1].split(" ")[0])

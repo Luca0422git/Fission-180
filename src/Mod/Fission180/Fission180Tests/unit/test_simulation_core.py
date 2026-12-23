@@ -95,6 +95,18 @@ class Materials(unittest.TestCase):
         self.assertEqual(core.strength(steel, "ultimate"), 345.0)
         self.assertIsNone(core.strength({"ultimate_mpa": 345.0}, "yield"))
         self.assertIsNone(core.strength({"yield_mpa": float("nan")}, "yield"))
+        self.assertFalse(core.breaks_first(steel))
+
+    def test_the_lower_strength_counts(self):
+        pla = {"yield_mpa": 35.9, "ultimate_mpa": 26.4}
+        self.assertTrue(core.breaks_first(pla))
+        self.assertEqual([core.strength(pla, b) for b in ("yield", "ultimate")], [26.4, 26.4])
+        self.assertEqual(core.basis_title("yield"), "Yield strength")
+        self.assertIn("lower", core.basis_title("yield", True))
+        # (one of the two missing, or both the same: as before)
+        self.assertEqual(core.strength({"yield_mpa": 35.9}, "yield"), 35.9)
+        self.assertFalse(core.breaks_first({"yield_mpa": 35.9, "ultimate_mpa": None}))
+        self.assertFalse(core.breaks_first({"yield_mpa": 30.0, "ultimate_mpa": 30.0}))
 
     def test_fallback_covers_freecad_gaps(self):
         self.assertIn("yield_mpa", core.FALLBACK["Steel-Generic"])

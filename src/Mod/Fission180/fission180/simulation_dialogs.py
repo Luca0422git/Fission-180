@@ -1031,7 +1031,7 @@ def _props_text(name, props, basis, units=None, kind="static_stress"):
     )
     if kind == "modal":
         rows = rows[:3]
-    elif kind == "buckling":
+    elif kind == "buckling" and not core.breaks_first(props):
         rows = rows[:4]
     elif kind == "thermal":
         rows = ()
@@ -1060,6 +1060,11 @@ def _props_text(name, props, basis, units=None, kind="static_stress"):
             "No %s strength: the safety factor cannot be shown for this body."
             % ("yield" if basis == "yield" else "ultimate tensile")
         )
+    if core.breaks_first(props) and (
+        kind == "buckling" or (rules.has_safety(kind) and basis == "yield")
+    ):
+        what = "The safety factor" if rules.has_safety(kind) else "The study"
+        lines.append(core.BREAKS_FIRST % (name, what))
     lines += simulation_print_ui.words(props)
     return "\n".join(lines)
 

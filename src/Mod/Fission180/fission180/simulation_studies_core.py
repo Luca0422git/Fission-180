@@ -890,10 +890,11 @@ def modal_sentences(rows, low=0.0, high=0.0):
     return out
 
 
-def buckling_sentences(rows, reversed_factor=None, stress=0.0, yields=None):
+def buckling_sentences(rows, reversed_factor=None, stress=0.0, yields=None, breaks=False):
     """What the load factors mean. reversed_factor: the first factor with the loads turned
     round (None: none); stress: the largest von Mises stress of the loads (MPa); yields: the
-    factor at which the weakest body yields (None: not known)."""
+    factor at which the weakest body yields (None: not known); breaks: that body's material breaks
+    before it yields (simulation_core.breaks_first)."""
     out = []
     first = rows[0]["factor"] if rows else None
     if first is None:
@@ -923,7 +924,14 @@ def buckling_sentences(rows, reversed_factor=None, stress=0.0, yields=None):
     if yields is not None and yields < first:
         out.append(
             "The material gives way before that: at %s times these loads its highest stress "
-            "reaches the yield strength, so the yielding decides, not the buckling." % fmt(yields)
+            "reaches the %s, not the buckling."
+            % (
+                fmt(yields),
+                "ultimate tensile strength (this material has it below its yield strength), so the "
+                "breaking decides"
+                if breaks
+                else "yield strength, so the yielding decides",
+            )
         )
     if reversed_factor is not None and reversed_factor < first:
         out.append(

@@ -8,9 +8,9 @@ Fission180Tests/gui/journey_sim_steps.py).
      (diameter 6, through all) on the base, Fillet r 3 on the inside corner, Physical Material
      PLA (18794.5 mm3, 23.31 g).
 6-11 Workspace > Simulation, New Study (opens by itself), Create Study; Study Materials: PLA,
-     Same as Model, yield 35.9 MPa; Fixed on the two hole walls; Force 50 N on the arm's top
+     Same as Model, yield 35.9 and ultimate 26.4 MPa; Fixed on the two hole walls; Force 50 N on the arm's top
      across the arm (Vector, Fx -50 N); Pre-check green; Solve; the RESULTS tab.
-12-18 RESULTS: safety factor = 35.9 / the highest von Mises; the highest von Mises in the
+12-18 RESULTS: safety factor = 26.4 / the highest von Mises; the highest von Mises in the
      base plate at the bolts (12 .. 60 MPa); the largest movement at the arm's top (1.0 .. 3.2
      mm, hand estimate 2.1); Min/Max tags; Deformation Actual (x1) and Adjusted (5 % of the
      part); a Surface Probe on the arm's inner face 10 mm above the base reads M c / I (band

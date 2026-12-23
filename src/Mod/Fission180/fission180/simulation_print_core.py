@@ -9,8 +9,6 @@ tests (SOURCES); across the layers a print is softer and much weaker than along 
 The solver side is simulation_print.py. Spec: docs/fission180/dev/briefs/track-e2.md, part 4."""
 
 
-import math
-
 from . import simulation_core as core
 
 fmt = core.fmt
@@ -128,13 +126,14 @@ def thinnest(opts):
 
 
 def wall_note(label, opts, size):
-    """What elements of `size` mm do to a print's bending, None when they are small enough. Measured on
-    bars that bend flat, their worst: elements 1.6 times the skin 12 % too much, 2.1 times 21 %, 3 times
-    32 %, 5.6 times 53 %; walls on the sides make it less."""
+    """What elements of `size` mm do to a print's bending, None when they are small enough. Measured on a
+    160 x 20 x 12 mm bar without walls, 0.6 to 3 mm of top layers, 10 to 50 % infill, against the sandwich
+    beam: the most at 1.6 times the skin 16 %, 2.5 times 34 %, 4 times 46 %, 8 times 68 %, 12 times 82 %."""
     thin = thinnest(opts)
     if not thin or size <= 1.5 * thin:
         return None
-    off = min(5 * math.ceil(11.0 * size / thin / 5.0), 70)
+    steps = ((1.7, 20), (2.5, 35), (3.1, 40), (4.0, 50), (6.0, 65), (8.0, 70))
+    off = next((most for times, most in steps if size <= times * thin), 85)
     return WALL_NOTE % (label, fmt(thin, 3), fmt(size, 3), off)
 
 
