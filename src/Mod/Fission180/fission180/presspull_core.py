@@ -24,6 +24,7 @@ pp_slanted_neighbours).
 
 import math
 from . import flat_faces, merge_faces, seam_edges
+from . import presspull_freeform
 
 TOL = 1e-6
 
@@ -517,10 +518,8 @@ def _move(base, faces, distance, refine=True, report=None, pieces=None):
         # +0.003 mm^3, and that passed for a result). Freeform faces are cut by their moved
         # surface instead; otherwise it is an error, never a silent no-op.
         split = _split_off(base, faces, slabs, distance, refine) if distance < 0 else None
-        if split is None and distance < 0 and freeform_corner(base, faces):
-            split = _cut_down(base, faces, distance, refine)
-            if split is not None and not 0.2 < (split.Volume - base.Volume) / -tool.Volume < 5.0:
-                split = None
+        if split is None and distance < 0:
+            split = presspull_freeform.cut_alone(base, faces, distance, tool, refine)
         if split is None and distance > 0:
             split = _add_clipped(base, faces, distance, refine)
         if split is None:
@@ -535,16 +534,9 @@ def _move(base, faces, distance, refine=True, report=None, pieces=None):
     # The end of a thread, pulled: the thread's helicoids cannot be carried on (OpenCASCADE
     # tried for minutes, 2026-12-22): the end grows straight on, with the outline it has.
     wound = kernel_limit.winding_neighbours(base, faces) if steps else []
-    corner = bool(steps) and not wound and freeform_corner(base, faces)
-    if corner:
-        # The faces of a loft or a finished form round a flat top: OpenCASCADE never came back
-        # from carrying them on until they meet (2026-12-23). A push needs no carrying on: the
-        # part is cut off along the moved plane. A pull goes straight on, and the note says so.
-        whole = _cut_down(base, faces, distance, refine) if distance < 0 else None
-        if whole is not None and _near_steps(result, whole, steps, distance):
-            result, steps = whole, []
-            if report is not None and _pushed_away(base, faces, distance):
-                report.append(_ROUND_GONE)
+    if steps and not wound and presspull_freeform.corner(base, faces):
+        wound = True  # (the same here: the faces of a loft or a finished form round a flat end)
+        result, steps = presspull_freeform.pushed(base, faces, distance, result, steps, refine, report)
     elif steps and not wound:
         healed = extend_neighbours(result, steps, refine)
         if healed is not None and not _near_steps(result, healed, steps, distance):
@@ -565,7 +557,7 @@ def _move(base, faces, distance, refine=True, report=None, pieces=None):
         result = _keep_inside_neighbours(base, result, faces, smooth, refine)
         if steps:  # the neighbour going on along its surface may have closed the step
             steps = step_faces(base, faces, slabs, result)
-    exact = (wound or corner) and all(flat_faces.flat(face) for face in faces)  # (prisms: nothing to doubt)
+    exact = wound and all(flat_faces.flat(face) for face in faces)  # (prisms: nothing to doubt)
     if steps and not exact and not _clean(result) and _clean(base):
         # the step's side runs through its neighbour (a wavy wall pulled out next to flat
         # ones): isValid() does not see it, but later steps go wrong on such a part
@@ -580,87 +572,6 @@ def _move(base, faces, distance, refine=True, report=None, pieces=None):
         )
     check_result(base, result, distance)
     return result
-
-
-def freeform_corner(base, faces):
-    """Do two bounded freeform faces next to a moved face meet each other at a corner of it? To
-    close a step there OpenCASCADE carries both on and looks for where they meet."""
-    from . import presspull_blends
-
-    try:
-        index = presspull_blends._Index(base)
-        moved = [index.which(f) for f in faces]
-        near = {j for i in moved if i is not None for j, _edge in index.neighbours(i)} - set(moved)
-        free = {
-            j
-            for j in near
-            if type(index.faces[j].Surface).__name__ in ("BSplineSurface", "BezierSurface")
-            and not flat_faces.flat(index.faces[j])
-        }
-        return any(k in free for j in free for k, _edge in index.neighbours(j) if k != j)
-    except Exception:
-        return False
-
-
-def _cut_down(base, faces, distance, refine=True):
-    """A push of flat faces between freeform ones: the part cut along the moved planes, without
-    the pieces that carry the faces. The slab straight under a face is too narrow where the
-    sides lean in towards it (the top of a loft), and left a rim standing. None when a face is
-    not flat or the result is not believable (the step then stays, with the note)."""
-    from . import split
-
-    if not all(flat_faces.flat(face) for face in faces):
-        return None
-    try:
-        size = 2.0 * base.BoundBox.DiagonalLength
-        middle = base.BoundBox.Center
-        sheets = []
-        for face in faces:
-            normal = face_normal(face)
-            on = face.Vertexes[0].Point + normal * distance
-            on = middle + normal * (on - middle).dot(normal)
-            sheets.append(_square(on, normal, size))
-        pieces = split.split_shape(base, sheets)
-    except Exception:
-        return None
-    return _without(base, faces, pieces, refine)
-
-
-_ROUND_GONE = (
-    "The narrow faces round the moved one (a rounding, a bevel) are gone: it was pushed deeper than "
-    "they reach. Put the Fillet or Chamfer after this step to have it on the new edge."
-)
-
-
-def _pushed_away(base, faces, distance):
-    """Does a neighbour of a pushed flat face lie wholly above the face's new place?"""
-    from . import presspull_blends
-
-    try:
-        index = presspull_blends._Index(base)
-        moved = [index.which(f) for f in faces]
-        for i in moved:
-            normal = face_normal(index.faces[i])
-            on = index.faces[i].Vertexes[0].Point + normal * distance
-            for j, _edge in index.neighbours(i):
-                if j not in moved and all(
-                    (v.Point - on).dot(normal) > 1e-6 for v in index.faces[j].Vertexes
-                ):
-                    return True
-    except Exception:
-        pass
-    return False
-
-
-def _square(middle, normal, size):
-    """A flat square face, `size` wide, round `middle`."""
-    import FreeCAD as App
-    import Part
-
-    turn = App.Rotation(App.Vector(0, 0, 1), normal)
-    corners = ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5), (-0.5, -0.5))
-    points = [middle + turn.multVec(App.Vector(x * size, y * size, 0)) for x, y in corners]
-    return Part.Face(Part.makePolygon(points))
 
 
 _TANGENT_PUSH = (

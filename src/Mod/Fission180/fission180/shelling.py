@@ -1541,13 +1541,20 @@ def _offset_kernel(solid, offset, join, what):
 SMOOTH_MANY = 12  # free-form faces from which on a part's skin is moved in before anything else is tried
 
 
+def _spline(face):
+    try:
+        return face.Surface.TypeId == "Part::GeomBSplineSurface"
+    except Exception:  # (FreeCAD knows no name for some surfaces of imported parts)
+        return False
+
+
 def _smooth_faces(solid):
-    return sum(face.Surface.TypeId == "Part::GeomBSplineSurface" for face in solid.Faces)
+    return sum(map(_spline, solid.Faces))
 
 
 def _curved(solid):
     """Has `solid` a free-form face?"""
-    return any(face.Surface.TypeId == "Part::GeomBSplineSurface" for face in solid.Faces)
+    return any(map(_spline, solid.Faces))
 
 
 def _hollow(outer, inner):

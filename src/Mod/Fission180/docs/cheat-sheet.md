@@ -62,6 +62,8 @@ Sketch keys (the SKETCH tab is open):
 
 - **DESIGN** workspace, SOLID tab: CREATE, MODIFY, ASSEMBLE, CONSTRUCT, INSPECT, INSERT, SELECT
   groups in Fusion's order. Greyed entries say "Not available in Fission 180 yet".
+- **FORM** tab appears after SOLID > CREATE > **Create Form** (clay: push and pull faces, then **Finish Form**
+  makes a solid of it). First steps: [sculpting.md](sculpting.md).
 - **SKETCH** tab appears while a sketch is open; **Finish Sketch** is in the ribbon, the palette
   and the right-click menu.
 - **Browser** (left): bodies, sketches, construction, with eye toggles; right-click a body or

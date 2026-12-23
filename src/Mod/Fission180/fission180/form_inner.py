@@ -404,13 +404,16 @@ class Walls:
                 continue
             fold = None
             if best is None or off < best[0]:
-                best = off, inner, one.source
+                best = off, inner, one, still
             if off <= near:
                 break
         if best is None:
             raise fold
-        if best[0] > 2 * near:
-            raise Folded("The wall would come out %.2g mm uneven." % best[0])
-        if form_check.note(best[1]):
+        off, inner, one, still = best
+        if off > near:  # (looked at in few places only)
+            off = one.off(inner, depth, still)
+        if off > 2 * near:
+            raise Folded("The wall would come out %.2g mm uneven." % off)
+        if form_check.note(inner):
             raise Folded("The walls run into each other.")
-        return best[1:]
+        return inner, one.source
