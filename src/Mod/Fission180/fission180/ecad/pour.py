@@ -36,7 +36,7 @@ _MANY = poly._MANY
 
 def _half(zone):
     """Half the minimum width, a little less, so that what is just as wide as it may be stays."""
-    return max(1, zone.min_width // 2 - 1_000)
+    return max(2_000, zone.min_width // 2 - 1_000)
 
 
 class Stopped(Exception):
@@ -565,12 +565,15 @@ class _Job:
         return [one for one in left if geom.touches(geom.area(one), Shape((end,), 2 * OVER))]
 
     # ---- islands
-    def islands(self, zone, layer):
-        """Takes the pieces away that hang on nothing; True when there were some."""
+    def islands(self, zone, layer, known):
+        """Takes the pieces away that hang on nothing; True when there were some. `known`: {net: held(net)} of this round,
+        from before any piece went."""
         pieces = self.filled.get((zone.uid, layer), [])
         if not zone.net or zone.islands == "keep" or not pieces:
             return False
-        held = self.held(zone.net)
+        if zone.net not in known:
+            known[zone.net] = self.held(zone.net)
+        held = known[zone.net]
         keep = [n for n in range(len(pieces)) if (zone.uid, layer, n) in held]
         if not keep:
             return False
@@ -714,7 +717,8 @@ def _run(design, zones, progress, cancel):
     # islands go, and what comes after them may flow in there
     for _ in range(4):
         job.check()
-        lost = [step for step in steps if job.islands(*step)]
+        known = {}
+        lost = [step for step in steps if job.islands(*step, known)]
         again = []
         for one, layer in steps:
             if any(layer == other_layer and rank(first) > rank(one) and first.net != one.net and _meet(job, one, first)

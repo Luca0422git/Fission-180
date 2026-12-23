@@ -302,3 +302,12 @@ def test_neighbouring_pads_of_the_net_are_joined_across_their_gap():
     part.pads[1].y = nm(1.8 + 0.74)
     design = filled(zone(clearance=nm(0.508), min_width=nm(0.3), thermal_gap=nm(0.508), thermal_width=nm(0.635)), part)
     assert any(geom.contains(geom.area(p), nm(5), nm(5.37)) for p in design.board.zones[0].filled["F.Cu"])
+
+
+@pytest.mark.parametrize("odd", [
+    zone(min_width=0, clearance=0), zone(ring=[(0, 0), (nm(9), nm(9))]), zone(ring=[(0, 0)] * 5), zone(layer="In7.Cu"),
+    zone(ring=square(0, 0, 0.1, 0.1)), zone(ring=square(100, 100, 110, 110)), zone(fill="hatch", hatch={"thickness": 0, "gap": 0}),
+    zone(ring=[(0, 0), (nm(9), nm(9)), (nm(9), 0), (0, nm(9))], corners="fillet", corner_radius=nm(50)), zone(thermal_gap=nm(20)),
+])
+def test_odd_zones_do_no_harm(odd):
+    pour.fill(board(odd, pad(), pad(3, 3, w=0, h=0), track(1, 1, 9, 2), track(2, 2, 2, 2, w=0)))
