@@ -27,13 +27,18 @@ from fission180.ecad.kicad import mod, pcb, pro, sexpr  # noqa: E402
 _DATES = re.compile(r"^(%TF\.CreationDate|%TF\.GenerationSoftware|%TF\.ProjectId|G04 Created|G04 #@! TF\.(Creation|Generation|ProjectId)|; DRILL file|; #@! TF\.(Creation|Generation)|;  *TF|\{?.*\"(CreationDate|GUID|Version)\")")
 
 
+SHOWN = 3
+
+
 def _lines(data):
-    return [line for line in data.decode("utf-8", "replace").splitlines() if not _DATES.match(line)]
+    lines = [line for line in data.decode("utf-8", "replace").splitlines() if not _DATES.match(line)]
+    return [_name(line) if '"Path"' in line else line for line in lines]
 
 
 _TITLES = {
     "Adhesive": "Adhes", "Silkscreen": "SilkS", "Courtyard": "CrtYd", "User_Comments": "Cmts_User",
     "User_Drawings": "Dwgs_User", "User_Eco1": "Eco1_User", "User_Eco2": "Eco2_User",
+    "Eco1.User": "Eco1_User", "Eco2.User": "Eco2_User", "Cmts.User": "Cmts_User", "Dwgs.User": "Dwgs_User",
 }
 
 
@@ -43,6 +48,28 @@ def _name(path):
     for title, name in _TITLES.items():
         out = out.replace(title, name)
     return out
+
+
+def _nearly(gone, new, most=100):
+    """The most nanometres by which the lines differ when they are the same but for that, else 0. (KiCad 5 stored arcs as
+    centre and angle; as three whole points they are off by a nanometre here and there.)"""
+    number = re.compile(r"-?\d+")
+    sides = []
+    for bag in (gone, new):
+        shapes = collections.defaultdict(list)
+        for line in bag.elements():
+            shapes[number.sub("#", line)].append([int(x) for x in number.findall(line)])
+        sides.append(shapes)
+    if {k: len(v) for k, v in sides[0].items()} != {k: len(v) for k, v in sides[1].items()}:
+        return 0
+    worst = 0
+    for shape, lines in sides[0].items():
+        left = sides[1][shape]
+        for line in lines:
+            best = min(left, key=lambda other: max((abs(a - b) for a, b in zip(line, other)), default=0))
+            worst = max(worst, max((abs(a - b) for a, b in zip(line, best)), default=0))
+            left.remove(best)
+    return worst if 0 < worst <= most else 0
 
 
 def _uids(text):
@@ -55,8 +82,9 @@ def _drc(path, version, known):
     out = collections.Counter()
     for part, findings in found.items():
         for one in findings:
-            items = tuple(sorted((x["text"], x["uuid"] if x["uuid"] in known else "", x["x"], x["y"]) for x in one["items"]))
-            out[(part, one["type"], one["severity"], one["text"], one["excluded"], items)] += 1
+            items = tuple(sorted((_name(re.sub(r"\bUser\.", "User_", x["text"])), x["uuid"] if x["uuid"] in known else "", x["x"], x["y"]) for x in one["items"] if x["uuid"].strip("0-")))
+            said = re.sub(r"\(nets (.*) and (.*)\)", lambda m: "(nets %s and %s)" % tuple(sorted(m.groups())), one["text"])
+            out[(part, one["type"], one["severity"], said, one["excluded"], items)] += 1
     return out
 
 
@@ -108,6 +136,10 @@ def compare(path, version, drc=True):
                 out.append("%s: the same lines in another order" % name)
             else:
                 gone, new = collections.Counter(a) - collections.Counter(b), collections.Counter(b) - collections.Counter(a)
+                off = _nearly(gone, new) if name.startswith("gerber") else 0
+                if off:
+                    out.append("(%s: rounding, %d nm)" % (name[7:], off))
+                    continue
                 out.append(
                     "%s: %d lines only before, %d only after, as %s / %s"
                     % (name, sum(gone.values()), sum(new.values()), list(gone)[:3], list(new)[:3])
@@ -123,7 +155,7 @@ def compare(path, version, drc=True):
                     for key, count in bag.items():
                         kinds[index][key[1]] += count
                 out.append("DRC: only before %s, only after %s" % (dict(kinds[0]), dict(kinds[1])))
-                out += ["    was %s" % (key,) for key in list(gone)[:3]] + ["    is %s" % (key,) for key in list(new)[:3]]
+                out += ["    was %s" % (key,) for key in list(gone)[:SHOWN]] + ["    is %s" % (key,) for key in list(new)[:SHOWN]]
             out.append("(%d DRC findings)" % sum(a.values()))
     return out, found.notes + notes
 
@@ -133,7 +165,10 @@ def main(argv):
     parser.add_argument("--version", type=int, default=0, help="KiCad 9 or 10; default: 9, and 10 for a newer board")
     parser.add_argument("--no-drc", action="store_true")
     parser.add_argument("boards", nargs="+")
+    parser.add_argument("--show", type=int, default=3, help="so many findings of each side")
     args = parser.parse_args(argv)
+    global SHOWN
+    SHOWN = args.show
     bad = 0
     for path in args.boards:
         start = time.time()
