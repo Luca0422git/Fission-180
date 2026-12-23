@@ -463,9 +463,23 @@ def the_body():
     near("saved, opened and worked out again: the same body", made.Shape.Volume, volume, 1e-9)
     check("still a step of its own, valid", getattr(made.Tip, "Fission180Type", "") == shape_study_body.TYPE and made.isValid(), made.Tip.Label)
     check("its check is still there", len(sim.studies(doc)) == 2 and any(sim.study_bodies(s) == [made] for s in sim.studies(doc)))
-    back = os.path.join(tempfile.mkdtemp(), "made.step")
-    made.Shape.exportStep(back)
+    # out to files, by the program's own export
+    import Mesh
+
+    from fission180 import export
+
+    folder = tempfile.mkdtemp()
+    back = os.path.join(folder, "made.step")
+    export.export_step([made], back)
     near("its STEP is the body", Part.read(back).Volume, volume, 1e-6)
+    printed = next(o for o in doc.Objects if o.isDerivedFrom("Mesh::Feature"))
+    for words, thing in (("the body", made), ("the mesh body", printed)):
+        for fmt in [f[0] for f in export.FORMATS if f[1] in (".stl", ".3mf")]:
+            path = os.path.join(folder, "%s %s%s" % (thing.Name, len(os.listdir(folder)), export.extension_of(fmt)))
+            export.export_mesh_files(doc, [thing], fmt, path)
+            mesh = Mesh.Mesh(path)
+            check("%s as %s: closed" % (words, fmt), mesh.isSolid() and mesh.countComponents() == 1, mesh.CountFacets)
+            near("%s as %s: as big" % (words, fmt), mesh.Volume, volume, 1e-4)
     App.closeDocument(doc.Name)
 
 
