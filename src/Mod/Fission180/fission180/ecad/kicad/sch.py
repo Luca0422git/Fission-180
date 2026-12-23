@@ -113,6 +113,7 @@ def _read_tree(tree, name, schematic, old):
             one.drawn_as = "" if keys[used] == one.symbol else keys[used]
     for used in sorted(unused):  # (KiCad throws these away when it saves; we do not)
         keep(sheet.extra, ["lib_symbols", keys[used][1]])
+    sheet.graphics, sheet.labels = _in_order(sheet.graphics), _in_order(sheet.labels)
     sheet.uid = sheet.uid or model.new_uid()
     return sheet
 
@@ -473,7 +474,7 @@ def _sheet_node(schematic, name, sheet, how):
     tree += [["bus_alias", q(key), ["members"] + [q(one) for one in members]] for key, members in sheet.bus_aliases.items()]
     # the order of the kinds is KiCad's own: then a file changes little, and KiCad's ERC says the same of it (it drops
     # the second of two findings whose places are each other's mirror image: which one that is depends on the order)
-    tree += _drawings(sheet, how, _FIRST)
+    tree += [pieces.graphic(one, how) for one in _in_order(sheet.graphics, 0)]
     for one in sheet.junctions:
         node = ["junction", at(one.x, one.y), ["diameter", mm_text(one.diameter)], pieces.color(one.color)]
         tree.append(node + [_uid(one)] + kept(one.extra))
@@ -485,10 +486,10 @@ def _sheet_node(schematic, name, sheet, how):
         ends = ["pts"] + [["xy", mm_text(x), mm_text(y)] for x, y in one.points]
         node = ["bus" if one.bus else "wire", ends, pieces.stroke(one), _uid(one)]
         tree.append(node + kept(one.extra, without=("stroke",)))
-    tree += _drawings(sheet, how, ("line", "polyline", "poly", "image", "other"))
-    tree += [_label_node(one, how) for kind in ("local", "global", "sheet") for one in sheet.labels if one.kind == kind]
-    tree += _drawings(sheet, how, ("rule_area",))
-    tree += [_label_node(one, how) for one in sheet.labels if one.kind == "class"]
+    tree += [pieces.graphic(one, how) for one in _in_order(sheet.graphics, 1)]
+    tree += [_label_node(one, how) for one in _in_order(sheet.labels, 0)]
+    tree += [pieces.graphic(one, how) for one in _in_order(sheet.graphics, 2)]
+    tree += [_label_node(one, how) for one in _in_order(sheet.labels, 1)]
     tree += [_symbol_node(schematic, one, drawn, how) for one in sheet.symbols]
     tree += [_box_node(schematic, name, one, how) for one in sheet.sheets]
     if name == schematic.root:
@@ -497,15 +498,19 @@ def _sheet_node(schematic, name, sheet, how):
     return tree + kept(sheet.extra, without=("lib_symbols", "embedded_fonts"))
 
 
-_FIRST = ("rect", "circle", "arc", "curve", "text", "textbox")
+_ORDER = {}  # kind of drawing or label: (group, place in it)
+for _group, _names in enumerate(("rect circle arc curve text textbox", "line polyline poly image other", "rule_area")):
+    _ORDER.update((_name, (_group, _place)) for _place, _name in enumerate(_names.split()))
+for _place, _name in enumerate(("local", "global", "sheet")):
+    _ORDER[_name] = (0, _place)
+_ORDER["class"] = (1, 0)
+_ORDER["poly"] = _ORDER["line"] = _ORDER["polyline"]  # (all are KiCad's polyline)
 
 
-def _drawings(sheet, how, kinds):
-    found = [one for kind in kinds for one in sheet.graphics if one.kind == kind]
-    if kinds is _FIRST:  # (a kind that has no place in a schematic: graphic() says so)
-        known = _FIRST + ("line", "polyline", "poly", "image", "other", "rule_area")
-        found += [one for one in sheet.graphics if one.kind not in known]
-    return [pieces.graphic(one, how) for one in found]
+def _in_order(items, group=None):
+    """Drawings or labels in the order they are written in (one group of them, or all)."""
+    found = sorted(items, key=lambda one: _ORDER.get(one.kind, (0, 0)))
+    return found if group is None else [one for one in found if _ORDER.get(one.kind, (0, 0))[0] == group]
 
 
 def _uid(one):

@@ -134,6 +134,10 @@ def open_project(path):
     elif files.path(root) is not None:
         design.schematic = sch.read(_Sheets(files), root, project=name, notes=report.notes)
         _other_tops(design, files, name, kicad, report)
+        more = design.rules.project.get("schematic")
+        aliases = more.pop("bus_aliases", None) if isinstance(more, dict) else None
+        for alias, members in aliases.items() if isinstance(aliases, dict) else ():  # (KiCad 10 files them there)
+            design.schematic.top.bus_aliases.setdefault(str(alias), [str(one) for one in members or ()])
     else:
         design.schematic = model.Schematic(root=root, sheets={root: model.Sheet()}, project=name)
         report.notes.append("There is no schematic %s: the design starts with an empty one." % root)
