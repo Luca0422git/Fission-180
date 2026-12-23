@@ -255,7 +255,7 @@ def revolve_type():
     QtTest.QTest.keyClicks(popup._edit, "revolve")
     QtWidgets.QApplication.processEvents()
     first = popup._list.item(0).text().split("    [")[0] if popup._list.count() else ""
-    h.check("the search lists Revolve first", first == "Revolve", first)
+    h.check("the search lists Revolve first", first.startswith("Revolve    (SOLID"), first)
     QtTest.QTest.keyClick(popup._edit, QtCore.Qt.Key_Return)
 
 
