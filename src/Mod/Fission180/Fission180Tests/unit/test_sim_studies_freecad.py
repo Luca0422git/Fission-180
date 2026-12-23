@@ -90,7 +90,7 @@ class SimStudies(unittest.TestCase):
         self._steps("sim_event_check", "event", "crushed", "ball", "slides")
 
     def test_a_drop_test(self):
-        self._steps("sim_event_check", "event", "on_a_beam", "used")
+        self._steps("sim_event_check", "event", "dropped", "used", "on_a_beam")
 
     def test_an_ai_follows_a_part_step_by_step(self):
         self._check("sim_nonlinear_ai_check", "nonlinear ai", 50)

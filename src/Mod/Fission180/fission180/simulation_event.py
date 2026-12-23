@@ -158,6 +158,8 @@ class Event(moving.Moving):
             calm=calm,
             spin=self.spin,
             way=way or self.opts.get("event_way"),
+            driven=any(v for row in self.whole.values() for k, (_l, v) in row.items() if k != "point")
+            or bool(self.moved),
         )
 
     def write(self, path, plain, materials, faces, gravity, extra):
@@ -332,7 +334,8 @@ class Event(moving.Moving):
             "drift": share,
             "at": at,
         }
-        load["forces"], best = {}, None
+        load["forces"], load["hits"], best = {}, {}, None
+        floors = {i.Label for i in self.rigid_items if studies._sim().item_data(i)["kind"] == "fixed"}
         for name, label in {**self.watched, **self.pins}.items():
             own = self.pin_forces.get(name) or []
             if not own:
@@ -341,6 +344,10 @@ class Event(moving.Moving):
             if not label:
                 continue
             load["forces"][label] = [[t] + list(f) for t, f in event.thinned(own)]
+            if label in floors and self.touching:
+                found = event.hit([[t] + list(f) for t, f in own])
+                if found:
+                    load["hits"][label] = found
             size, when = event.peak(own)
             if best is None or size > best["force"]:
                 best = {"label": label, "force": size, "seconds": when}
