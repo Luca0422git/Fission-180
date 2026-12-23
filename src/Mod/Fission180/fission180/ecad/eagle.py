@@ -57,8 +57,8 @@ def _guarded(read, *given):
         raise EagleFileError("The EAGLE file cannot be read: %s (%s)." % (problem, type(problem).__name__)) from problem
 
 
-def open_design(path):
-    """(Design, Report) of an EAGLE .sch or .brd file together with the other one of the same name beside it."""
+def partner(path):
+    """(the .sch or None, the .brd or None): the file and the other one of the same name beside it."""
     path = Path(path)
     ending = {".sch": ".brd", ".brd": ".sch"}.get(path.suffix.lower())
     if ending is None:
@@ -66,7 +66,12 @@ def open_design(path):
     other = None
     if path.parent.is_dir():
         other = next((one for one in path.parent.iterdir() if one.stem == path.stem and one.suffix.lower() == ending and is_eagle(one)), None)
-    return read_design(other, path) if ending == ".sch" else read_design(path, other)
+    return (other, path) if ending == ".sch" else (path, other)
+
+
+def open_design(path):
+    """(Design, Report) of an EAGLE .sch or .brd file together with the other one of the same name beside it."""
+    return read_design(*partner(path))
 
 
 def read_design(sch_path=None, brd_path=None):
@@ -131,6 +136,11 @@ def _join(design, sch, brd, report):
             continue
         one.path, one.sheet_name, one.sheet_file = part.path, part.sheet_name, part.sheet_file
         one.fitted, one.in_bom, one.in_positions = part.fitted, part.in_bom, part.in_positions
+        if one.id != part.footprint and one.id.split("@")[0] == part.footprint.split("@")[0]:
+            # the board got the package in a later version ("TSOP-6@1"): that one is meant
+            part.footprint = one.id
+            for _use, symbol, _unit in part.placed:
+                model.set_field(symbol, "Footprint", one.id)
         for name, value in dict(part.fields, Datasheet=part.datasheet, Description=part.description).items():
             if value != model.field_value(one, name):
                 made = model.set_field(one, name, value)

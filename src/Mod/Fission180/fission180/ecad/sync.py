@@ -101,7 +101,7 @@ def board_from_schematic(design, footprints=None, nets=None, remove=True, replac
     for reference, part in nets.parts.items():
         if not part.on_board:
             continue
-        if not annotate.is_numbered(reference):
+        if not annotate.is_numbered(reference) and ("?" in reference or reference not in matched):  # (an EAGLE part may be called "PWR")
             out._add("problem", reference, "%s has no number yet: number the parts first." % reference)
             continue
         old = matched.get(reference)

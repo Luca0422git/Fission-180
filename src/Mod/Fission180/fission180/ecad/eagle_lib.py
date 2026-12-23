@@ -297,9 +297,10 @@ def hole(node, frame, layers=("*.Cu", "*.Mask")):
 
 
 def full_name(deviceset, device, technology=""):
-    """How EAGLE calls a device: "74*00" with the technology LS and the device D is 74LS00D; a "?" stands for the device."""
-    name = deviceset.replace("*", technology)
-    return name.replace("?", device) if "?" in name else name + device
+    """How EAGLE calls a device: "74*00" with the technology LS and the device D is 74LS00D; a "?" stands for the device.
+    Without these signs both are put behind the name."""
+    name = deviceset.replace("?", device) if "?" in deviceset else deviceset + device
+    return name.replace("*", technology) if "*" in name else name + technology
 
 
 class Device:
