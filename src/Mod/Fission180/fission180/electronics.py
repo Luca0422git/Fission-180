@@ -242,6 +242,10 @@ def _companions(obj, design):
         from . import electronics_sketch
 
         electronics_sketch.know(obj, design)
+    if design.link.options.get("enclosures"):
+        from . import electronics_enclosure
+
+        electronics_enclosure.watch()
 
 
 @contextlib.contextmanager

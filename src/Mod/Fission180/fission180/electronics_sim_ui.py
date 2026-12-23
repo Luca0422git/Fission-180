@@ -8,7 +8,7 @@ schematic changes, the values on the sheet go and the panel says so."""
 import threading
 import time
 
-from . import electronics_ui, theme, warn
+from . import electronics_ui, layout_items, theme, warn
 from .compat import QtCore, QtWidgets
 from .ecad import model as m
 from .ecad import netlist, sch_ops, sim_setup, spice
@@ -83,7 +83,7 @@ class ResultPane(QtWidgets.QWidget):
         self.chips = QtWidgets.QHBoxLayout()
         self.chips.setSpacing(4)
         top.addWidget(self.title)
-        top.addLayout(self.chips)
+        layout_items.add_layout(top, self.chips)
         top.addStretch(1)
         self.buttons = {}
         for name, tip, run in (
@@ -98,7 +98,7 @@ class ResultPane(QtWidgets.QWidget):
             button.clicked.connect(lambda _=False, run=run: run())
             top.addWidget(button)
             self.buttons[name] = button
-        over.addLayout(top)
+        layout_items.add_layout(over, top)
         self.stack = QtWidgets.QStackedWidget()
         self.plot = Plot()
         self.table = QtWidgets.QTreeWidget()
@@ -189,7 +189,7 @@ class SimPanel(QtWidgets.QScrollArea):
         over.addWidget(self.kind)
         self.form = QtWidgets.QFormLayout()
         self.form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
-        over.addLayout(self.form)
+        layout_items.add_layout(over, self.form)
         row = QtWidgets.QHBoxLayout()
         self.run_button, self.stop_button = QtWidgets.QPushButton("Simulate"), QtWidgets.QPushButton("Stop")
         self.run_button.setObjectName("Fission180ElecSimRun")
@@ -199,7 +199,7 @@ class SimPanel(QtWidgets.QScrollArea):
         self.stop_button.clicked.connect(lambda *_: self.stop())
         row.addWidget(self.run_button, 2)
         row.addWidget(self.stop_button, 1)
-        over.addLayout(row)
+        layout_items.add_layout(over, row)
         self.said = _label(quiet=True)
         self.said.setObjectName("Fission180ElecSimSaid")
         self.said.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
@@ -217,7 +217,7 @@ class SimPanel(QtWidgets.QScrollArea):
         over.addWidget(self.add)
         self.source_form = QtWidgets.QFormLayout()
         self.source_form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
-        over.addLayout(self.source_form)
+        layout_items.add_layout(over, self.source_form)
         self.out_head = _label("Not simulated", head=True)
         self.out = QtWidgets.QListWidget()
         self.out.setObjectName("Fission180ElecSimLeftOut")
@@ -233,7 +233,7 @@ class SimPanel(QtWidgets.QScrollArea):
         self.model_form = QtWidgets.QFormLayout()
         self.model_form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
         over.addWidget(self.model_head)
-        over.addLayout(self.model_form)
+        layout_items.add_layout(over, self.model_form)
         over.addStretch(1)
         self.setWidget(body)
         body.setAutoFillBackground(False)

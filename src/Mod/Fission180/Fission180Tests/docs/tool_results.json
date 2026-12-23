@@ -19028,6 +19028,78 @@
    "is_error": false
   }
  },
+ "electronics_part#1": {
+  "setup": "lamp_empty",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "electronics_design",
+    "args": {
+     "action": "new",
+     "name": "Lamp"
+    }
+   }
+  ],
+  "args": {
+   "ops": [
+    {
+     "do": "copy",
+     "part": "LED 0805",
+     "name": "Status LED"
+    },
+    {
+     "do": "set",
+     "part": "Status LED",
+     "value": "Green",
+     "fields": {
+      "Manufacturer": "Example",
+      "MPN": "EX-0805-G"
+     }
+    }
+   ]
+  },
+  "note": "a copy of one of Fission 180's own parts, with a maker's number; then electronics_schematic places it by this name",
+  "answer": {
+   "text": "Lamp: its library is changed (one undo step).\n{\"parts\":[{\"part\":\"Status LED\",\"pins\":2,\"pads\":2,\"model\":true,\"license\":\"LGPL-2.1-or-later\",\"source\":\"copy of Fission 180's own LED 0805\",\"can_be_placed\":true}]}",
+   "is_error": false
+  }
+ },
+ "electronics_library_files#1": {
+  "setup": "lamp_empty",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "electronics_design",
+    "args": {
+     "action": "new",
+     "name": "Lamp"
+    }
+   }
+  ],
+  "args": {
+   "action": "export",
+   "path": "{tmp}/parts",
+   "names": [
+    "LED 0805"
+   ],
+   "name": "mine"
+  },
+  "note": "a library that KiCad opens too; look and import take one in",
+  "answer": {
+   "text": "3 files are in /home/me/fission180/parts:\nmine.kicad_sym\nmine.3dshapes/LED_0805.step\nmine.pretty/LED_0805.kicad_mod\nThe 3D models are STEP files in mine.3dshapes (without colours); the footprints name them with their full path.",
+   "is_error": false
+  }
+ },
  "electronics_schematic#1": {
   "setup": "lamp_empty",
   "setup_calls": [

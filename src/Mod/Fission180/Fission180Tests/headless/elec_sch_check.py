@@ -289,6 +289,23 @@ class Changing(Case):
         self.assertEqual(m.field_value(one, "Value"), "47")
         self.assertEqual(self.nets(), before)
 
+    def test_a_part_made_in_the_library_is_in_the_list_at_once(self):
+        from fission180.ecad import lib_ops
+
+        panel = self.page.place_panel
+        self.assertTrue(panel.choose("Resistor 0805"))
+        panel.tree.currentItem().parent().setExpanded(True)
+        with electronics.edit(self.obj, "New Component", {"library"}) as design:
+            lib_ops.new_part(design, "Mine", "U")
+        self.page.refresh()
+        self.assertEqual((panel.tree.topLevelItem(0).text(0), panel.tree.topLevelItem(0).child(0).text(0)), ("In this design (1)", "Mine"))
+        self.assertTrue(panel.tree.topLevelItem(0).isExpanded())
+        self.assertEqual((panel.part.name, panel.tree.currentItem().text(0)), ("Resistor 0805", "Resistor 0805"))
+        self.assertTrue(panel.tree.currentItem().parent().isExpanded())
+        self.doc.undo()
+        self.page.refresh()
+        self.assertFalse(panel.choose("Mine"))
+
     def _all_closed(self, name):
         panel = self.page.place_panel
         panel.search.setText(name)
@@ -713,6 +730,8 @@ class AsAPerson(Case):
             self.assertEqual(len([o for o in self.page.findings if o.rule == rule]), len(many) - 1)
         self.assertEqual(len(self.sheet.no_connects), 1)
         self.assertTrue(panel.fix.isHidden())
+        self.page.accept([one.key() for one in self.page.findings])
+        self.assertIn("Nothing found", panel.words.text())
 
     def test_the_first_look_at_the_board_brings_the_parts(self):
         from fission180 import electronics_pcb_ui

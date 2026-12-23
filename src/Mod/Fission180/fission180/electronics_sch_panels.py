@@ -3,7 +3,7 @@
 
 from . import electronics_draw as draw
 from . import electronics_sch_draw as sch_draw
-from . import warn
+from . import layout_items, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .ecad import netlist, parts, sch_ops, textvars
 from .ecad import model as m
@@ -77,11 +77,11 @@ class Picture(QtWidgets.QWidget):
 
 
 def footprint_scene(footprint):
-    """A footprint as a Scene; the board's own drawing when it is there."""
+    """A footprint as a Scene; the library's own drawing when it is there."""
     try:
-        from . import electronics_pcb_draw
+        from . import electronics_library_draw
 
-        return electronics_pcb_draw.footprint_scene(footprint)
+        return electronics_library_draw.footprint_scene(footprint)
     except (ImportError, AttributeError):
         pass
     from .ecad import board_ops, geom
@@ -143,7 +143,7 @@ class PlacePanel(QtWidgets.QWidget):
         both = QtWidgets.QHBoxLayout()
         both.addWidget(self.symbol)
         both.addWidget(self.footprint)
-        over.addLayout(both, 1)
+        layout_items.add_layout(over, both, 1)
         over.addWidget(self.words)
         over.addWidget(self.button)
         self.part, self.instead = None, []
@@ -208,6 +208,7 @@ class PlacePanel(QtWidgets.QWidget):
         """The list for what is typed: whole categories closed, a search's finds open."""
         self._late.stop()
         text = self.search.text().strip()
+        self._filled = self._own()
         self.tree.blockSignals(True)
         try:
             self.tree.clear()
@@ -230,6 +231,25 @@ class PlacePanel(QtWidgets.QWidget):
             self.tree.setCurrentItem(first)
         else:
             self._show(None, "" if groups else "Nothing found for %s." % text)
+
+    def _own(self):
+        library = self.page.design.library
+        return [(one.name, id(one)) for one in library.parts + library.symbols]
+
+    def renew(self):
+        """The design's own parts changed (the Library tab, an undo, a part placed): the list has them; what is open and chosen stays."""
+        if self._own() == self._filled or self._late.isActive():
+            return
+        heads = [self.tree.topLevelItem(n) for n in range(self.tree.topLevelItemCount())]
+        shut = {one.text(0).rsplit(" (", 1)[0]: one.isExpanded() for one in heads}
+        chosen, spot = self.part.name if self.part is not None else "", self.tree.verticalScrollBar().value()
+        self.fill()
+        for n in range(self.tree.topLevelItemCount()):
+            one = self.tree.topLevelItem(n)
+            one.setExpanded(shut.get(one.text(0).rsplit(" (", 1)[0], one.isExpanded()))
+        if chosen:
+            self.choose(chosen)
+        self.tree.verticalScrollBar().setValue(spot)
 
     def _show(self, item, words=""):
         part = item.data(0, ROLE) if item is not None else None
@@ -335,7 +355,7 @@ class InspectorPanel(QtWidgets.QScrollArea):
         self.form = QtWidgets.QFormLayout()
         self.form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
         self.form.setLabelAlignment(QtCore.Qt.AlignLeft)
-        over.addLayout(self.form)
+        layout_items.add_layout(over, self.form)
         self.over, self.rows = over, {}
 
     def _end(self):
@@ -818,7 +838,7 @@ class ErrorsPanel(QtWidgets.QWidget):
         top.addWidget(self.run)
         top.addWidget(self.keep)
         top.addStretch(1)
-        over.addLayout(top)
+        layout_items.add_layout(over, top)
         self.tree = QtWidgets.QTreeWidget()
         self.tree.setObjectName("Fission180ElecErrorList")
         self.tree.setHeaderHidden(True)
@@ -837,7 +857,7 @@ class ErrorsPanel(QtWidgets.QWidget):
         over.addWidget(self.fix)
         row.addWidget(self.approve)
         row.addWidget(self.disapprove)
-        over.addLayout(row)
+        layout_items.add_layout(over, row)
         self.words = _label("The check has not run yet.", quiet=True)
         over.addWidget(self.words)
         self.run.clicked.connect(lambda *_: self._run())
@@ -887,7 +907,7 @@ class ErrorsPanel(QtWidgets.QWidget):
                 item.setSelected(one.key() in chosen)
             head.setExpanded(name != "Approved")
         self._fixes()
-        ran = self.page.findings or self.live
+        ran = self.page.checked
         open_ = len(groups["Errors"]) + len(groups["Warnings"])
         self.words.setText("The check has not run yet." if not ran else "Nothing found: the schematic follows the rules." if not open_ else "Click a line to go there.")
         if ran and self.page.erc_notes:
@@ -1255,10 +1275,9 @@ class Strip(QtWidgets.QFrame):
 
     def take(self, text):
         """As if the button `text` was clicked."""
-        for n in range(self.row.count()):
-            widget = self.row.itemAt(n).widget()
-            if isinstance(widget, QtWidgets.QPushButton) and widget.text() == text:
-                widget.click()
+        for button in self.findChildren(QtWidgets.QPushButton):
+            if self.row.indexOf(button) >= 0 and button.text() == text:
+                button.click()
                 return True
         return False
 

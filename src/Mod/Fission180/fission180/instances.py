@@ -1176,6 +1176,8 @@ class _Watch:
 
     def _later(self, doc):
         try:
+            from . import timeline_ops
+
             name = doc.Name
             if name in self._pending:
                 return

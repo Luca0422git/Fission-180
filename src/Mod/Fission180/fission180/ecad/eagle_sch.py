@@ -8,7 +8,7 @@ difference is told, never kept quiet."""
 
 import math
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 
 from . import eagle_draw as draw
 from . import model, netlist, place
@@ -524,6 +524,9 @@ class Page:
             self.source.report.say('%s has no pin "%s" in this file.' % (node.get("part"), node.get("pin")))
             return
         self.joined.add((node.get("part"), node.get("gate"), node.get("pin")))
+        if pin.kind == "no_connect":  # (KiCad joins a pin of this kind to nothing, whatever is drawn at it)
+            pin.kind = "passive"
+            self.source.shelf.counts["nc pins"] += 1
         spot = place.apply(place.symbol_matrix(placed), pin.x, pin.y)
         if spot not in piece.pins:
             piece.pins.append(spot)
@@ -647,20 +650,34 @@ class Page:
 
     def _off_buses(self):
         """A junction on a net's line and a bus joins the two here and in KiCad, in EAGLE it never does: the lines are cut at
-        such a place instead, so that their ends meet there without a junction."""
-        sheet, kept = self.sheet, []
+        such a place instead, so that their ends meet there without a junction. And KiCad joins a pin to the end of a bus
+        (not to its middle): a bus that ends on a pin goes on a little."""
+        sheet, kept, cuts = self.sheet, [], defaultdict(set)
         for junction in sheet.junctions:
             spot = (junction.x, junction.y)
-            under = [sheet.wires[n] for n in self.touching.at(*spot)]
-            if not any(wire.bus for wire in under) or (all(wire.bus for wire in under) and spot not in self.pin_spots):
+            under = {n: sheet.wires[n] for n in self.touching.at(*spot)}
+            if not any(wire.bus for wire in under.values()) or (all(wire.bus for wire in under.values()) and spot not in self.pin_spots):
                 kept.append(junction)
                 continue
-            for wire in under:
-                a, b = tuple(wire.points[0]), tuple(wire.points[-1])
-                if spot not in (a, b):
-                    other = wire.copy()
-                    wire.points, other.points = [a, spot], [spot, b]
-                    self.cut.append(other)
+            for n, wire in under.items():
+                if not wire.bus and spot not in (tuple(wire.points[0]), tuple(wire.points[-1])):
+                    cuts[n].add(spot)
+        for n, spots in cuts.items():
+            wire = sheet.wires[n]
+            a, b = tuple(wire.points[0]), tuple(wire.points[-1])
+            row = [a] + sorted(spots, key=lambda spot: abs(spot[0] - a[0]) + abs(spot[1] - a[1])) + [b]
+            wire.points = row[:2]
+            for piece in zip(row[1:], row[2:]):
+                other = wire.copy(fresh=True)
+                other.points = list(piece)
+                self.cut.append(other)
+        ends = Counter(tuple(spot) for wire in sheet.wires if wire.bus for spot in (wire.points[0], wire.points[-1]))
+        for wire in sheet.wires:
+            for end, far in ((0, -1), (-1, 0)) if wire.bus else ():
+                (x, y), (fx, fy) = wire.points[end], wire.points[far]
+                long = math.hypot(x - fx, y - fy)
+                if (x, y) in self.pin_spots and ends[x, y] == 1 and long:
+                    wire.points[end] = (round(x + (x - fx) / long * 635_000), round(y + (y - fy) / long * 635_000))
         sheet.junctions = kept
         sheet.wires += self.cut
 
