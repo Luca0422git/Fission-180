@@ -2213,6 +2213,19 @@ SIMR_DISPLAY = group(
         ),  # owner: sim-results
     ],
 )
+SIMR_COOLING = group(
+    "simr_cooling",
+    "COOLING",
+    ["Cooling Results"],
+    [
+        item(
+            "Cooling Results",
+            "Fission180_SimResultsCooling",
+            "simr_cooling",
+            note="Electronics Cooling: every part against its limit, fans, vents, the air on a cut (cooling_ui.py)",
+        ),
+    ],
+)
 SIMR_INSPECT = group(
     "simr_inspect",
     "INSPECT",
@@ -2232,7 +2245,6 @@ SIMR_INSPECT = group(
             note="The force each constraint takes (when the solve worked them out)",
         ),  # owner: sim-results
         item("Slice Plane", "Fission180_SimResultsSlice", "simr_slice"),  # owner: sim-results
-        item("Cooling Results", "Fission180_SimResultsCooling", "simr_cooling"),  # cooling_ui.py
         SEP,
         item(
             "Point Probes", "Fission180_SimResultsPointProbes", "simr_point_probe"
@@ -2435,6 +2447,7 @@ TABS = [
             SIMR_DEFORMATION,
             SIMR_DISPLAY,
             SIM_MANAGE,
+            SIMR_COOLING,
             SIMR_INSPECT,
             SELECT,
             SIMR_FINISH,

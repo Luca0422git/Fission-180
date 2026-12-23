@@ -36,9 +36,17 @@ class Air:
         g = result.grid
         first = np.array([g.x[0], g.y[0], g.z[0]])
         last = np.array([g.x[-1], g.y[-1], g.z[-1]])
-        room = 0.3 * float((hi - lo).max())
+        # a little air around the case, more above it (where the warm air goes)
+        size = hi - lo
+        room = 0.12 * float(size.max())
+        down = np.asarray(self.turn, float) @ np.asarray(done.get("down") or (0.0, 0.0, -1.0), float)
         self.box = (lo, hi)
         self.lo, self.hi = np.maximum(lo - room, first), np.minimum(hi + room, last)
+        for n in range(3):
+            if down[n] < -0.7:
+                self.hi[n] = min(hi[n] + 2.5 * room, last[n])
+            elif down[n] > 0.7:
+                self.lo[n] = max(lo[n] - 2.5 * room, first[n])
         x, y, z = g.centers()
         inside = np.ix_(*[
             (c >= a) & (c <= b) for c, a, b in zip((x, y, z), self.lo, self.hi)

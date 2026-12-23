@@ -958,6 +958,7 @@ class Job(simulation_own.OwnJob):
                 "air_hottest": float(r.temperature[air].max()) if air.any() else None,
                 "cells": int(r.grid.cells),
                 "turn": [list(row) for row in self.plan.turn],
+                "down": settings(self.study)["down"],
                 "box": [list(c) for c in self.plan.box],
                 "openings": [
                     {
@@ -1124,6 +1125,27 @@ def said(study, case=None):
     """The results' sentences in the design's units (simulation_results.said asks)."""
     found = cooling_of(study, case)
     return core.sentences(found, units(study.Document)) if found else []
+
+
+def report_rows(study):
+    """The settings the report lists for this type."""
+    air = settings(study)
+    shown_units = units(study.Document)
+    from .simulation_setup_core import format_quantity
+
+    def text(key, family):
+        return format_quantity(air[key], family, 4, shown_units.get(family))
+
+    rows = [
+        ("Room temperature", text("room", "temperature")),
+        ("Natural airflow", "On, down is (%s)" % ", ".join(core._fmt(c) for c in air["down"]) if air["natural"] else "Off"),
+        ("The case stands", dict(core.STANDS)[air["stands"]]),
+        ("Heat radiation", "On" if air["radiation"] else "Off"),
+        ("Above the sea", text("altitude", "altitude")),
+        ("Grid", dict((row[0], row[1]) for row in core.GRIDS)[air["grid"]]),
+    ]
+    cells = cooling_of(study).get("cells")
+    return rows + ([("Cells", "%d" % cells)] if cells else [])
 
 
 def shown(study, session):

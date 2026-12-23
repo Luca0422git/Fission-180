@@ -605,6 +605,16 @@ def open_results(session):
     return window
 
 
+def follow(session):
+    """The air drawn was changed from elsewhere (an AI tool): the open window shows the same."""
+    window = OPEN["window"]
+    try:
+        if window is not None and window.isVisible() and window.session is session:
+            window.fill()
+    except RuntimeError:
+        pass
+
+
 def _beside(window, session):
     """At the right edge of the 3D view: the model and the legend stay in sight."""
     try:

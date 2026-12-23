@@ -572,6 +572,11 @@ for _one, _other in (("ManualContacts", "AutoContacts"), ("ContactManager", "Aut
                      ("LocalMesh", "GenerateMesh"), ("ShowMesh", "GenerateMesh"),
                      ("ReplacePrimitives", "Simplify")):
     _REFUSED[_one] = _REFUSED[_other]
+# which toolbar groups and browser rows these studies have (simulation_own.py)
+GROUPS = ("sim_cooling", "simr_cooling")
+NO_GROUPS = ("sim_constraints", "sim_loads", "sim_contacts", "simr_deformation")
+NO_ROWS = ("sim_contacts", "sim_mesh")
+COMMANDS = {name: FAMILIES[FAMILY] for name in ("Fission180_SimCooling", "Fission180_SimAirflow")}
 COOLING_ONLY = FAMILIES[FAMILY]
 OWN_COMMANDS = ("Cooling", "Airflow")
 

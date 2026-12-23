@@ -10,6 +10,7 @@ fission180/ai/actions/simulate_actions.py, on the same engine as the workspace
 from . import kit
 from .kit import array, boolean, enum, free_object, number, positive, schema, step_ids, string
 from .registry import define, example
+from .. import cooling_tools  # (Electronics Cooling: its study type, loads and settings)
 
 CONNECTORS = ("rigid_connector", "bolt_connector")
 CONSTRAINT_KINDS = ("fixed", "pin", "frictionless", "displacement", "remote") + CONNECTORS
@@ -24,7 +25,7 @@ LOAD_KINDS = (
     "hydrostatic",
 ) + MASS_LOADS
 THERMAL_LOADS = ("applied_temperature", "heat_source", "convection", "radiation", "internal_heat")
-STUDY_KINDS = ("static_stress", "modal", "buckling", "thermal", "thermal_stress")
+STUDY_KINDS = ("static_stress", "modal", "buckling", "thermal", "thermal_stress") + cooling_tools.STUDY_KINDS
 RESULT_KEYS = (
     "safety",
     "von_mises",
@@ -176,7 +177,11 @@ def _extra_constraint(args, problems):
 def _extra_load(args, problems):
     kind = args.get("kind")
     thermal = kind in THERMAL_LOADS
-    _extra_picks(args, problems, bodies_too=thermal or kind == "point_mass_auto")
+    cooling = kind in cooling_tools.LOADS
+    _extra_picks(args, problems, bodies_too=thermal or cooling or kind == "point_mass_auto")
+    if cooling:
+        cooling_tools.problems(args, problems)
+        return _extra_family(args, problems, "load")
     if thermal:
         for key in ("vector", "point", "direction", "limit", "flip"):
             if key in args:
@@ -226,7 +231,8 @@ define(
     "stressed), modal (the frequencies it vibrates at; needs no load, may be free), buckling "
     "(how many times its loads make it suddenly give way), thermal (how hot it gets, steady "
     "state) or thermal_stress (that, and the stress of it growing, with constraints and loads). "
-    "Then where a part is held "
+    + cooling_tools.CREATE
+    + "Then where a part is held "
     "(add_constraint), what pushes on it or heats it (add_load, or gravity in study_settings), "
     "solve_study and study_results. The study uses each body's physical material (change it "
     "for the study only with set_study_material) and the bodies as they are now; bodies "
@@ -374,12 +380,12 @@ define(
     "air 5 to 25, a fan 25 to 250, water 100 to 10000; ambient °C; faces, or a {body}: its whole outside but for the "
     "faces with a heat load of their own, also when it gets more faces later), radiation (options "
     "emissivity 0 to 1, ambient °C; faces or a {body}), internal_heat (magnitude W made inside a {body}). "
-    "Thermal takes only these.",
+    "Thermal takes only these. " + cooling_tools.LOAD,
     schema(
         {
             "study": _study(),
             "load_case": _load_case(),
-            "kind": enum(LOAD_KINDS + THERMAL_LOADS, "the kind of load"),
+            "kind": enum(LOAD_KINDS + THERMAL_LOADS + cooling_tools.LOADS, "the kind of load"),
             "on": _picks("where it pushes"),
             "magnitude": number(
                 "N (force, bearing, remote_force), MPa (pressure), N mm (moment, remote_moment), "
@@ -399,7 +405,7 @@ define(
             ),
             "limit": kit.positive("force: only within this radius of point (mm)"),
             "per_entity": boolean("force / moment: every pick gets the whole value", default=False),
-            "options": free_object("mass and thermal loads: their options"),
+            "options": free_object("mass, thermal and cooling loads: their options"),
             "flip": boolean("reverse the direction", default=False),
             "label": string("its name (default: Force 1)"),
         },
@@ -595,7 +601,7 @@ define(
     "thermal study finds how the temperatures change from the start on instead of where they end up (it "
     "then needs no way out for the heat; tens of seconds to minutes to solve); shake: a modal study also "
     "answers how far the held part swings, and its stress, at one frequency (a motor's turns a minute / "
-    "60). " + STUDY_HELP,
+    "60). " + cooling_tools.SETTINGS + STUDY_HELP,
     schema(
         {
             "study": _study(),
@@ -638,6 +644,7 @@ define(
                     "required": ["bodies", "shape"],
                 },
             },
+            **cooling_tools.AIRFLOW,
             "gravity": boolean("switch gravity on or off"),
             "gravity_direction": dict(kit.vector3("which way gravity pulls [x, y, z]")),
             "remove_rigid_body_modes": boolean("hold free pieces whose loads balance"),
@@ -908,7 +915,9 @@ define(
     "the first place and all of it get to a temperature. "
     "Solved with shake, a modal study answers the swinging (shake, displacement and von_mises: the "
     "largest of a swing); mode shows one of its modes, at_hz other frequencies. "
-    "study_probe reads values at points, on faces and on a section. " + STUDY_HELP,
+    "study_probe reads values at points, on faces and on a section. "
+    + cooling_tools.RESULTS
+    + STUDY_HELP,
     schema(
         {
             "study": _study(),
@@ -998,7 +1007,7 @@ define(
     "a thermal one). Over time, each point answers its temperature at every moment too (over_time), and "
     "with reaches when it gets to a temperature. Use it to check a spot the extremes of study_results do not name "
     "(the stress away from a fixed hole's edge, the deflection at a tip). Under 1 s on a "
-    "mesh of 100,000 nodes. Changes nothing. " + STUDY_HELP,
+    "mesh of 100,000 nodes. Changes nothing. " + cooling_tools.PROBE + STUDY_HELP,
     schema(
         {
             "study": _study(),
@@ -1215,7 +1224,7 @@ define(
     "flip, style clip | slice} or null; iso_surface: a value, true (half way) or null; animate "
     "true / false; compare: studies side by side on one scale; view: a standard view, fitted; "
     "finish true: Finish Results. Needs the window and refuses while the person has a dialog "
-    "open; study_probe has the numbers without it. " + STUDY_HELP,
+    "open; study_probe has the numbers without it. " + cooling_tools.SHOW + STUDY_HELP,
     schema(
         {
             "study": _study(),
@@ -1250,6 +1259,7 @@ define(
                 "look from this standard view, the part fitted",
             ),
             "finish": boolean("Finish Results: back to SETUP", default=False),
+            **cooling_tools.AIR,
         }
     ),
     extra=_extra_show,

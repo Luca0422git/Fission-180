@@ -736,6 +736,9 @@ class SettingsForm(QtWidgets.QTabWidget):
         )
         form.addRow("Offset Bonded Search Distance", self.search)
         self.addTab(page, "Contacts")
+        if rules.own_solver(self.kind):  # (no mesh and no contacts of this kind to set)
+            for n in (1, 2, 3):
+                self.setTabVisible(n, False)
         self._fit_narrow()
 
     def _own_rows(self, form):
@@ -1033,7 +1036,7 @@ def _props_text(name, props, basis, units=None, kind="static_stress"):
         rows = rows[:3]
     elif kind == "buckling" and not core.breaks_first(props):
         rows = rows[:4]
-    elif kind == "thermal":
+    elif kind in rules.HEAT_ONLY:
         rows = ()
     if rules.has_heat(kind):
         rows += (("conductivity", "Thermal Conductivity", "conductivity"),)
@@ -1734,7 +1737,7 @@ def _direction_text(data, item=None):
         return str(exc)
     if data["category"] != "load" or core.kind_info("load", data["kind"]).get("roles"):
         return ""
-    if core.kind_info("load", data["kind"]).get("family") == "thermal":
+    if core.kind_info("load", data["kind"]).get("family") in ("thermal", "cooling"):
         return "-"  # (heat has none)
     if data["kind"] == "point_mass":
         return "At (%s) mm" % ", ".join(core.fmt(c) for c in opts["point"])

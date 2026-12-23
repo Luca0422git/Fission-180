@@ -6,7 +6,7 @@ undo step per call; a solve is none (its results are not part of the design's hi
 
 from .. import bridge_core
 from ..executor import UserError, json_result
-from . import action
+from . import action, cooling_actions
 
 
 def _sim():
@@ -267,6 +267,8 @@ _NEXT = {
     "thermal": "add_load (applied_temperature, convection or radiation, and what heats it)",
     "thermal_stress": "add_load (applied_temperature, convection or radiation, and what heats "
     "it), add_constraint (where it is held)",
+    cooling_actions.KIND: "add_load (part_heat on every chip, fan and vent where the case has them, circuit_board), "
+    "study_settings airflow (the room)",
 }
 
 
@@ -482,6 +484,7 @@ def _settings_fit(study, args):
         ("stress_free_temperature", ("thermal_stress",)),
         ("heat_over_time", ("thermal",)),
         ("shake", ("modal",)),
+        ("airflow", (cooling_actions.KIND,)),
     ):
         if key in args and kind not in kinds:
             raise UserError(
@@ -513,6 +516,8 @@ def study_settings(ctx, args):
     study = _study(ctx, args.get("study"))
     change = {}
     _settings_fit(study, args)
+    if _type(study) == cooling_actions.KIND:
+        return cooling_actions.settings(ctx, study, args)
     if "frequency_range" in args:
         change["frequency_min"], change["frequency_max"] = (
             float(v) for v in args["frequency_range"]
@@ -1202,6 +1207,8 @@ def _type_results(study, case, summary, results, args):
     if summary.get("heat"):
         out["heat"] = _heat(summary["heat"])
         out["units"] = "°C, kW/m2, °C/mm, W"
+    if summary.get("cooling"):
+        out.update(cooling_actions.results(study, summary))
     if summary.get("moments"):
         out["time_s"] = summary["moments"][summary["moment"]]["seconds"]
         out["moments"] = [
@@ -1528,6 +1535,7 @@ def study_probe(ctx, args):
     said = []
     if args.get("points"):
         rows = [_probe_point(data, values, p) for p in args["points"]]
+        in_air = cooling_actions.in_air(study, rows)
         out["points"] = rows
         if _rules().is_moment(data.case or _sim().shown_case(study)):
             out["times_s"] = _over_time(study, data, rows, args.get("reaches"))
@@ -1544,6 +1552,8 @@ def study_probe(ctx, args):
         said.append(
             "%d of %d point%s on the part" % (inside, len(rows), "" if len(rows) == 1 else "s")
         )
+        if in_air:
+            said.append("%d in the air" % in_air)
     if args.get("on"):
         groups = []
         for body, sub in _refs(ctx, args["on"], bodies_too=True):
@@ -1874,6 +1884,8 @@ def study_setup(ctx, args):
         "free_motions": motions,
         "mesh": _mesh_info(sim.mesh_summary(study)),
     }
+    if out["type"] == cooling_actions.KIND:
+        return cooling_actions.setup(study, out)
     held = (
         "every body is held"
         if not motions
@@ -1938,6 +1950,9 @@ def _item(ctx, study_ident, ident):
     )
 
 
+_IN_OPTIONS = ("thermal", cooling_actions.FAMILY)  # (loads whose values come in options, on whole bodies)
+
+
 @action("edit_study_item")
 def edit_study_item(ctx, args):
     sim = _sim()
@@ -1960,8 +1975,8 @@ def edit_study_item(ctx, args):
         if key in args:
             opts[key] = [float(c) for c in args[key]]
     if "options" in args:
-        if _core().kind_info(category, kind).get("family") != "thermal":
-            raise UserError("options is for thermal loads: %s is a %s." % (label, kind))
+        if _core().kind_info(category, kind).get("family") not in _IN_OPTIONS:
+            raise UserError("options is for thermal and cooling loads: %s is a %s." % (label, kind))
         opts.update(args["options"])
     if "direction" in args:
         opts["direction"] = args["direction"]
@@ -1980,7 +1995,7 @@ def edit_study_item(ctx, args):
                 ", ".join(sorted(known)) or "no options",
             )
         )
-    whole = category == "mesh" or _core().kind_info(category, kind).get("family") == "thermal"
+    whole = category == "mesh" or _core().kind_info(category, kind).get("family") in _IN_OPTIONS
     refs = _refs(ctx, args["on"], bodies_too=whole) if "on" in args else None
     if not opts and refs is None and "suppressed" not in args and "label" not in args:
         raise UserError("Give what to change: on, a value, suppressed, label, or delete.")
@@ -2087,6 +2102,8 @@ def show_study_results(ctx, args):
                 spec["offset"] = (low + high) / 2.0
             spec["style"] = spec.get("style", "clip")
             session.set_slice(spec)
+    if "air" in args:
+        cooling_actions.show_air(session, args["air"])
     if "iso_surface" in args:
         level = args["iso_surface"]
         if level is None or level is False:
@@ -2125,6 +2142,7 @@ def show_study_results(ctx, args):
         "min_max": session.minmax,
         "slice": session.slice,
         "iso_surface": wc.sig(session.iso_level()) if session.iso_on else None,
+        **cooling_actions.shown_air(session),
         "animate": bool(session.anim["shown"]),
     }
     return json_result(
