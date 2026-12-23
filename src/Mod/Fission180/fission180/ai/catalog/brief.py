@@ -566,6 +566,18 @@ _REFS = (
     '{"axis": "X"}, {"origin": true}, {"construct": id}, {"sketch": id, "curve": i | "at": [x, y]}'
 )
 ARGS = {
+    "lattice.body": "the body to fill (default: the only one)",
+    "lattice.lattice": "change this one (its id)",
+    "lattice.fill": "hollow: the closed hollow of a shelled body",
+    "lattice.cell_sizes": "along x, y and z",
+    "lattice.solidity": "percent filled",
+    "lattice.thickness": "instead: the walls' or struts' thickness",
+    "lattice.grade.start": "between_faces: a face selector",
+    "lattice.grade.end": "between_faces: a face selector",
+    "lattice.name": "the mesh body's name",
+    "lattice.estimate": "only count the triangles",
+    "edit_configurations.name": "create, add: the row's name; rename: the new one",
+    "add_load.on": "picks; convection, radiation: {body} is all of its outside",
     "create_form.edits": "[{do: tool, ...its dialog's rows}], in order, all or none. Shapes: box, plane, "
     "cylinder (open ends), sphere, torus, quadball: length, width, height, diameter = the smooth body's "
     "size, length_faces..., plane, x, y, symmetry: mirror (width_symmetry: true: left = right along Y) | "

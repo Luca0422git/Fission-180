@@ -208,8 +208,15 @@ class Host:
     def after_change(self, doc):
         """After a change: the design has unsaved changes (the window also refreshes its
         panels: the GUI host)."""
-        if doc is not None:
-            MODIFIED.add(doc.Name)
+        if doc is None:
+            return
+        MODIFIED.add(doc.Name)
+        if not self.gui:
+            # (the window's own watch does this: a body a step used up is hidden, one that is free
+            # again, its step suppressed or undone, shows and is exported)
+            from .. import bodies
+
+            bodies.sync_consumed(doc)
 
 
 def _doc_name(label):
@@ -529,6 +536,15 @@ def _where_rebuild(why):
     return why
 
 
+def _note_used_up(doc):
+    """Without a window: which bodies are used up before a change (after_change compares; what an
+    earlier design of the same name left is no answer)."""
+    from .. import bodies
+
+    bodies.forget(doc.Name)
+    bodies.sync_consumed(doc, initial=True)
+
+
 def _run(tool, args, host, found=None, step_name=None):
     try:
         problems = catalog.validate(tool, args)
@@ -536,6 +552,9 @@ def _run(tool, args, host, found=None, step_name=None):
             return bridge_core.error_result("Not done: " + "; ".join(problems) + ".")
         entry = catalog.tool(tool)
         ok, why = catalog.availability(tool, state(host))
+        if not ok and tool == "create_drawing" and args.get("configuration"):
+            # (another configuration than the shown one, which may be all lattice)
+            ok = bool(state(host).get("design"))
         if not ok:
             return bridge_core.error_result(_where_rebuild(why))
         args, left = formulas.into_arguments(entry, args, found or {})
@@ -549,6 +568,8 @@ def _run(tool, args, host, found=None, step_name=None):
         doc = App.ActiveDocument
         from . import naming
 
+        if entry["changes_design"] and doc is not None and not host.gui:
+            _note_used_up(doc)
         if entry["changes_design"] and tool not in naming.FREE_TOOLS and naming.enforced():
             owed = naming.owed(doc)
             if owed:
@@ -1727,7 +1748,7 @@ def _meshes_only(doc, own):
                 unit,
             )
             if body.Mesh.CountFacets < 3e6:  # (a bigger one takes too long for every answer)
-                text += ", %.6g %s3" % (abs(body.Mesh.Volume) / per**3, unit)
+                text += ", %.6g %s3" % (mesh.volume(body.Mesh) / per**3, unit)
             parts.append(text)
     except Exception:
         return ""

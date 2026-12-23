@@ -15,6 +15,7 @@ import copy
 import os
 import time
 
+from ... import warn
 from .. import bridge_core, geometry_facts, out_of_date, overlap_facts, progress, reply
 from .. import person_units, where_words
 from ..executor import UserError, json_result
@@ -605,6 +606,27 @@ def flat_lines(doc):
     return out
 
 
+def _mesh_rows(doc):
+    """The mesh bodies (a lattice, an opened STL): the solid tools leave them out, and an AI took a
+    design of nothing else for an empty one."""
+    from ... import bodies, mesh
+    from .approach_actions import _mesh_row
+
+    rows = []
+    try:
+        for body in mesh.mesh_bodies(doc):
+            row = _mesh_row(body)
+            row.pop("kind")
+            if row["triangles"] < 3e6:
+                row["volume_mm3"] = _r(mesh.volume(body.Mesh))
+            rows.append(reply.usual(row, closed=True))
+            if not bodies.is_shown(body):
+                rows[-1]["shown"] = False
+    except Exception as exc:
+        warn("AI: inspect_design meshes: %s" % exc)
+    return rows
+
+
 @action("inspect_design")
 def inspect_design(ctx, args):
     doc = ctx.doc
@@ -636,6 +658,9 @@ def inspect_design(ctx, args):
     else:
         short_bodies(info, rows, named=bool(args.get("bodies")))
         short_steps(info, steps, doc)
+    meshes = _mesh_rows(doc)
+    if meshes:
+        info["mesh_bodies"] = meshes
     if marker is not None:
         info["history_marker"] = marker
     info["parameters"] = _parameters(doc)
@@ -678,6 +703,8 @@ def inspect_design(ctx, args):
         len(steps),
         "" if len(steps) == 1 else "s",
     )
+    if meshes:
+        words += ", %d mesh bod%s" % (len(meshes), "y" if len(meshes) == 1 else "ies")
     if failed:
         words += ", %d failed (%s)" % (len(failed), ", ".join(s["id"] for s in failed))
     if invalid:
