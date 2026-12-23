@@ -109,7 +109,30 @@ def _take_live(doc, table):
     for _theme, column in core.places(table):
         if column["kind"] == "model" and exists(doc, column):
             column["path"] = _place(doc, column)[1]  # (renumbered, or the step's new kind)
+            _note_side(doc, column)
     core.take_live(table, live(doc, table))
+
+
+def _note_side(doc, column):
+    """The column of a sketch dimension keeps the side it is measured to ("side": -1 to the left,
+    down or clockwise). FreeCAD's minus is all that says so, and 0 has none: after a row with a
+    0 the others came back on the other side (2026-12-23)."""
+    if not column["path"].startswith(".Constraints["):
+        return
+    value = float(parameters._value_at(doc.getObject(column["object"]), column["path"]).Value)
+    if value < -1e-9:
+        column["side"] = -1
+    elif value > 1e-9:
+        column.pop("side", None)
+
+
+def _lost_side(doc, column, text, obj, path):
+    """`text` with the minus its column's side needs, when the dimension stands at 0 now."""
+    if column.get("side") != -1 or parameters._leftward(obj, path):
+        return text
+    if _read(doc, text, obj, path).value <= 0:
+        return text
+    return "-%s" % text if parameters.is_plain_number(text) else "-(%s)" % text
 
 
 def need(doc):
@@ -535,6 +558,11 @@ def checked_value(doc, column, value):
             got = _read(doc, text, obj, path, user)
         except parameters_core.ParameterError as exc:
             raise Error(str(exc))
+        left = kind == "model" and (parameters._leftward(obj, path) or column.get("side") == -1)
+        if left and got.value < 0:
+            # (it is drawn to the left or down, and that side stays: the cell says "-60 mm" or
+            # "-width / 2" for it, and typed again that was refused)
+            text, got = _turned(doc, text, got, obj, path)
         if kind == "model":
             _refuse_size(obj, path, got)
         # a number without a unit gets the one it was typed in: the design's units may change
@@ -561,6 +589,18 @@ def checked_value(doc, column, value):
     return value or ""
 
 
+def _turned(doc, text, got, obj, path):
+    """(text, what it reads as) without the minus in front, when that is the minus of all of it."""
+    bare = parameters_core.without_minus(text)
+    if bare == text and text.startswith("-"):
+        bare = text[1:].strip()
+    try:
+        other = _read(doc, bare, obj, path)
+    except parameters_core.ParameterError:
+        return text, got
+    return (bare, other) if abs(other.value + got.value) < 1e-9 else (text, got)
+
+
 def _refuse_size(obj, path, got):
     """Raises Error for a size of a step that can never stand in a row."""
     if path.startswith(".Constraints["):
@@ -568,7 +608,10 @@ def _refuse_size(obj, path, got):
         # number typed next keeps that side: in a table a row's shape depended on the rows
         # shown before it)
         if got.value < 0:
-            raise Error("A size of a sketch cannot be less than 0 in a configuration.")
+            raise Error(
+                "A size of a sketch cannot be less than 0 in a configuration: every row measures to "
+                "the side it is drawn on."
+            )
         return
     if path not in obj.PropertiesList:  # (a coil's or a box's size: its own check says no)
         return
@@ -858,6 +901,7 @@ def _set_sizes(doc, items):
                 if user is not None:
                     parameters.set_user(doc, user, text)
                 else:
+                    text = _lost_side(doc, column, text, obj, path)
                     parameters.set_model(
                         doc, {"object": obj.Name, "path": path}, text, parameters.design_unit(doc)
                     )
@@ -1006,7 +1050,7 @@ def configure(doc, wanted, unwanted):
     gone, one undo step. Returns the new columns' ids."""
 
     def change(table):
-        made = []
+        made, along = [], timeline_ops.suppressed_along(doc)
         for column_id in unwanted:
             core.remove_column(table, column_id)
         for aspect in wanted:
@@ -1018,7 +1062,12 @@ def configure(doc, wanted, unwanted):
                             "%s has the material %s, which is not in Fission 180's libraries: give "
                             "it another one first." % (body.Label, bodies.material_name(body))
                         )
-            made.append(core.add_column(table, aspect, read_live(doc, aspect)))
+            value = read_live(doc, aspect, along=along)
+            if value is None and aspect["kind"] == "suppress":
+                value = False  # (off with the step it stands on, in this row: by itself it is on)
+            elif value is None and aspect["kind"] == "visible":
+                value = True  # (not to be seen now for another reason than its eye)
+            made.append(core.add_column(table, aspect, value))
         return made
 
     return _edit(doc, "Configure", change)
