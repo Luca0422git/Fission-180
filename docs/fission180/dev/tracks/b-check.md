@@ -4,7 +4,6 @@
 solid without a word. What was wrong lay mostly just behind it, in the steps people do next.
 
 ## What was wrong and is right now (worst first)
-
 1. **An extrude up to a sculpted body could run right through it**: a post on a knob came out 48 mm under the bottom, and
    nothing said so. A finished form looks like one skin and is many patches; only the clicked patch counted. Now the skin
    counts. Proof: the post's volume against the height of the form's surface, on nine forms (`form_after_check`, "post").
@@ -43,7 +42,8 @@ solid without a word. What was wrong lay mostly just behind it, in the steps peo
   clicks: the same eight (four by the track's own tests, four by mine), shorter: no boss, and no cut by a plane.
 - **Other programs read the files:** lib3mf finds every 3MF closed; CGAL, which calculates exactly, finds no crossing in any;
   another build of the STEP reader finds every solid sound.
-- **Joined with `track/all`** (23 Dec): 276 checks of later steps, 23 of Shell, 22 window tests, 4 brushed shapes: all pass.
+- **Joined with `track/all`** (23 Dec): 276 checks of later steps, 23 of Shell, 22 window tests, 4 brushed shapes: all pass. All 688 unit
+  test files run: `lattice`, `sim_studies`, `configurations`, `screens`, `exact_volume` fail, without my work too.
 - **Volumes** of the eight against the smooth surface: at most 2 millionths off. Gaps in a finished form: 0.0000001 mm.
 - **14 long sessions** of 8 to 25 tools with symmetry, creases, stars and holes: every state back by Undo and again by Redo, the
   same after saving in the middle, after Finish and its Undo, and after Cancel.
