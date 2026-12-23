@@ -370,10 +370,11 @@ def _compute(obj):
     if obj.SkinOn != BARE and not wall > 0:
         raise MeshError("The skin must be thicker than 0 (or choose Skin: None).")
     skinned = _skinned(obj, groups, solid)
+    look = refinement == "Draft"  # (the dialog shows the lattice alone, in the see-through body)
 
     def work(report):  # (plain numbers only: it may run beside the window)
         return core.make(points, faces, pattern, density, wall, refinement, thickness, report,
-                         skinned)
+                         skinned, look)
 
     points, faces, facts = mesh.aside(work)
     result = mesh.from_topology(points, faces)
@@ -390,7 +391,7 @@ def _compute(obj):
 def words(facts, draft=False):
     """The line under the dialog's options, and what the step keeps about itself."""
     if draft:
-        return "a quick look, coarser than the result"
+        return "a quick look at the lattice, coarser than the result"
     text = "%s triangles, %.1f %% of the inside filled, %.0f %% of the solid body's volume" % (
         format(facts["triangles"], ","), 100.0 * facts["share"], 100.0 * facts["volume"] / facts["whole"]
     )

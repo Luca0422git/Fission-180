@@ -999,6 +999,26 @@ class Result:
         locked[self.rest] = True
         small = max(SHORT * self.step, 16 * 1.2e-7 * float(np.abs(self.points).max()))
         self.faces = tidied(self.points, self.faces, self.free, small, self.step, locked)
+        self._look_over(small)
+
+    def _look_over(self, small):
+        """Raises Unlucky when, as a file keeps the points (with 7 digits), two of them are in one place,
+        or triangles cross where short edges had to stay."""
+        kept = self.points.astype(np.float32)
+        used = np.zeros(len(kept), dtype=bool)
+        used[self.faces] = True
+        places = kept[used]
+        order = np.lexsort(places.T)
+        if np.any((places[order[1:]] == places[order[:-1]]).all(axis=1)):
+            raise Unlucky()
+        kept = kept.astype(float)
+        a, b = self.faces.reshape(-1), self.faces[:, (1, 2, 0)].reshape(-1)
+        gap = kept[a] - kept[b]
+        short = np.flatnonzero(np.einsum("ij,ij->i", gap, gap) < small * small)
+        if len(short):
+            faces = np.concatenate([self.faces, self.rest])
+            if len(_crossing(kept, faces, np.unique(a[short]), self.step)):
+                raise Unlucky()
 
     def mesh(self):
         """(points, faces), without the points no face has."""
@@ -1152,6 +1172,7 @@ def _crossing(points, faces, changed, step):
     for k in range(0, len(one), 1 << 19):
         i, j = one[k : k + (1 << 19)], other[k : k + (1 << 19)]
         bad = _cross(points, look[i], look[j]) | _cross(points, look[j], look[i])
+        bad |= _folded(points, look[i], look[j])
         out += [look[i[bad]].reshape(-1), look[j[bad]].reshape(-1)]
     return np.unique(np.concatenate(out))
 
@@ -1176,6 +1197,17 @@ def _cross(points, f, g):
         for u, w in ((a, b), (b, c), (c, a)):
             within &= np.einsum("ij,ij->i", np.cross(w[some] - u[some], x - u[some]), n[some]) >= 0
         out[some] |= within
+    return out
+
+
+def _folded(points, f, g):
+    """Whether triangles f and g have a side in common and lie flat on each other, row by row."""
+    out = np.zeros(len(f), dtype=bool)
+    some = np.flatnonzero((f[:, :, None] == g[:, None, :]).sum(axis=(1, 2)) == 2)
+    f, g = f[some], g[some]
+    one = _way(points[f[:, 0]], points[f[:, 1]], points[f[:, 2]])[0]
+    other = _way(points[g[:, 0]], points[g[:, 1]], points[g[:, 2]])[0]
+    out[some] = np.einsum("ij,ij->i", one, other) < -0.9999
     return out
 
 

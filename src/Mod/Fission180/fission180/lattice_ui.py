@@ -7,11 +7,12 @@ Cancel stops."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, lattice, mesh, mesh_ui, preview, taskui, warn
+from . import bodies, commands, lattice, mesh, mesh_ui, opacity, preview, taskui, warn
 from .compat import QtWidgets
 from .lattice_core import SHAPES, is_walls
 
 WAIT = "Click the solid body (or the closed mesh body) to fill with a lattice."
+SEE_THROUGH = 85  # percent: the body round the quick look of a lattice with a skin
 QUICK = 4.0  # seconds: a quick look that takes longer waits until Preview is ticked
 A_MESH = (
     "The result is a mesh body: it can be exported, 3D printed, moved, cut and combined with the MESH "
@@ -58,6 +59,7 @@ class LatticePanel(mesh_ui.MeshPanel):
         for axis in "XYZ":
             start["CellSize" + axis] = start["CellSize"]
         self.numbers, self.formulas, self.formula_errors = {}, {}, {}
+        self._looks = {}  # body -> its Transparency before the quick look
         self.links = {"start": [], "end": [], "open": []}
         self.shape = self.combo("Cell Shape", SHAPES, start["CellShape"], self.changed)
         self.sizing = self.combo("Cell Size", lattice.SIZINGS, lattice.SIZINGS[0], self.changed)
@@ -236,15 +238,46 @@ class LatticePanel(mesh_ui.MeshPanel):
         super().set_active(name)
         self._show_preview_objects()
 
+    def _picking(self):
+        """Whether faces of the body are being picked: then it is on show as it is."""
+        return self.active in self.links
+
+    def _inside(self):
+        """Whether the quick look shows the lattice in the see-through body."""
+        return (self.step is not None and lattice.is_draft(self.step) and self._preview_on()
+                and self.step.SkinOn != lattice.BARE and not mesh.problem(self.step))
+
     def kept_sources(self):
-        """The body itself is on show while its faces are picked."""
-        return [self.step.Source] if self.step is not None and self.active in self.links else []
+        on = self.step is not None and (self._picking() or self._inside())
+        return [self.step.Source] if on else []
 
     def _show_preview_objects(self):
         super()._show_preview_objects()
-        if self.step is not None and self.kept_sources():
-            self._show(self.step.Source, True)
-            self._show(self.step, False)
+        kept = self.kept_sources()
+        self._see_through(kept[0] if kept and not self._picking() else None)
+        if kept:
+            self._show(kept[0], True)
+            self._show(self.step, not self._picking())
+
+    def _see_through(self, body):
+        """This body, and no other, is see-through; None: none is."""
+        if not App.GuiUp:
+            return
+        for obj in [o for o in self._looks if o is not body]:
+            before = self._looks.pop(obj)
+            if bodies.alive(obj):
+                opacity.HOLD.discard((self.doc.Name, obj.Name))
+                self._transparency(obj, before)
+        if body is not None and body not in self._looks and bodies.alive(body):
+            self._looks[body] = int(body.ViewObject.Transparency)
+            opacity.HOLD.add((self.doc.Name, body.Name))  # (its Opacity Control waits)
+            self._transparency(body, SEE_THROUGH)
+
+    def _transparency(self, obj, value):
+        try:
+            obj.ViewObject.Transparency = value
+        except Exception as exc:
+            warn("%s: %s" % (self.title, exc))
 
     def pick_other(self, name, obj, sub, _point):
         """Start, End and Open Faces: a click takes a face, the same again lets it go."""
@@ -298,12 +331,15 @@ class LatticePanel(mesh_ui.MeshPanel):
             return False
         if self.active in self.links:  # (the lattice shows again, not the body it is picked on)
             self.set_active(None)
+        self._see_through(None)
         if self.step is not None and bodies.alive(self.step):
             lattice.draft(self.step, False)
+            self._show_preview_objects()
         ok = super()._accept()
         if not ok:
             if self.step is not None and bodies.alive(self.step):
                 lattice.draft(self.step, True)
+                self._show_preview_objects()
             return False
         try:
             bodies.leave_used_up(self.doc)
@@ -320,6 +356,7 @@ class LatticePanel(mesh_ui.MeshPanel):
         super()._drop_step()
 
     def _no_draft(self):
+        self._see_through(None)
         try:
             if self.step is not None and bodies.alive(self.step):
                 lattice.draft(self.step, False)

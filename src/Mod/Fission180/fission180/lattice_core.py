@@ -677,19 +677,37 @@ class Between:
         return flat[:, i] * (1.0 - t) + flat[:, i + 1] * t
 
 
+ENOUGH = 20000  # samples of a surface that `distances` looks at
+
+
 def distances(points, faces, step):
     """A function: how far any (n, 3) points are from some faces, right to a small part of `step`."""
     at, on = samples(points, faces, step)
+    side = 0.25 * step
+    while len(at) > ENOUGH:  # (a round body has very many small faces: one in each little cube will do)
+        cube = np.floor((at - at.min(axis=0)) / side).astype(np.int64)
+        many = cube.max(axis=0) + 1
+        first = np.unique(cube[:, 0] + many[0] * (cube[:, 1] + many[1] * cube[:, 2]), return_index=True)[1]
+        at, on, side = at[first], on[first], 1.3 * side
     corners = np.asarray(points, dtype=float)[np.asarray(faces, dtype=np.int64)]
+
+    middle = at.mean(axis=0)
+    near = (at - middle).astype(np.float32)
+    square = np.einsum("ij,ij->i", near, near)
+    # (used again and again: new memory is slow; and no matrix product: its threads get in each other's
+    # way on a busy computer)
+    room = np.empty((64, len(at)), dtype=np.float32)
+    part = np.empty_like(room)
 
     def far(p):
         best = np.empty(len(p), dtype=np.int64)
-        for k in range(0, len(p), 512):
-            q = p[k : k + 512]
-            d2 = (q[:, 0, None] - at[None, :, 0]) ** 2
-            d2 += (q[:, 1, None] - at[None, :, 1]) ** 2
-            d2 += (q[:, 2, None] - at[None, :, 2]) ** 2
-            best[k : k + 512] = d2.argmin(axis=1)
+        for k in range(0, len(p), len(room)):
+            q = -2.0 * (p[k : k + len(room)] - middle).astype(np.float32)
+            d2 = np.multiply.outer(q[:, 0], near[:, 0], out=room[: len(q)])
+            d2 += np.multiply.outer(q[:, 1], near[:, 1], out=part[: len(q)])
+            d2 += np.multiply.outer(q[:, 2], near[:, 2], out=part[: len(q)])
+            d2 += square
+            best[k : k + len(q)] = d2.argmin(axis=1)
         return _to_triangles(p, corners[on[best]])
 
     return far
@@ -783,13 +801,14 @@ CUT_A_STEP = (9.0, 6.0)  # and where the body cuts the lattice: on its face, and
 
 
 def make(points, faces, pattern, density, skin, refinement="Medium", thickness=False,
-         progress=None, skinned=None):
+         progress=None, skinned=None, look=False):
     """The body with the lattice in it: (points, faces, facts).
 
     `points`, `faces`: the body's closed mesh, facing out. `density`: Even, Along or Between, of the
     solidity (0..1), or with `thickness` of the walls' or struts' thickness in mm. `skin`: how thick
     the solid wall round the lattice is, in mm; 0: no wall, the lattice is cut off by the body's faces.
-    `skinned`: which of the faces have the wall (all of them); the others are left open."""
+    `skinned`: which of the faces have the wall (all of them); the others are left open. `look`: only the
+    lattice's own surface, without the wall round it: to be shown in a body one can see through."""
     p, f = np.asarray(points, dtype=float), np.asarray(faces, dtype=np.int64)
     if not skin > 0:
         skin, skinned = 0.0, np.zeros(len(f), dtype=bool)
@@ -809,7 +828,7 @@ def make(points, faces, pattern, density, skin, refinement="Medium", thickness=F
     if many > MOST:
         raise LatticeError(TOO_MANY % (many * 1e-6, MOST * 1e-6))
     if through:
-        return _reaching(p, f, pattern, density, skin, refinement, thickness, progress, skinned, step)
+        return _reaching(p, f, pattern, density, skin, refinement, thickness, progress, skinned, step, look)
     lo, hi = p.min(axis=0) + skin, p.max(axis=0) - skin
     first = np.floor((lo - pattern.origin) / step).astype(np.int64) - 2
     start = pattern.origin + (first + np.array(PHASE)) * step
@@ -835,7 +854,29 @@ def make(points, faces, pattern, density, skin, refinement="Medium", thickness=F
     if len(all_faces) == 1:
         raise LatticeError(NO_HOLES)
     facts.update(step=step, passes=again + 1, pieces=1, loose=0)
-    return np.concatenate(all_points), np.concatenate(all_faces), facts
+    points, faces = np.concatenate(all_points), np.concatenate(all_faces)
+    return points, _own_walls(points, faces, depth) if look else faces, facts
+
+
+def _own_walls(points, faces, depth):
+    """Those of the lattice's faces that are inside the wall round it, not in it or on its inner side."""
+    grid = depth.grid
+    middle = (points[faces].astype(float).mean(axis=1) - grid.start) / grid.step
+    deep = np.concatenate([depth.slab(number) for number in range(depth.blocks[2])])
+    return faces[_read(deep, middle) > 0.4 * grid.step]
+
+
+def _read(field, at):
+    """A field of [k, j, i] at points in grid steps (x, y, z), read in between its own points."""
+    at = np.clip(at, 0.0, np.array(field.shape[::-1]) - 1.001)
+    i = at.astype(np.int64)
+    t = at - i
+    out = np.zeros(len(at))
+    for dz, dy, dx in np.ndindex(2, 2, 2):
+        part = np.where(dx, t[:, 0], 1 - t[:, 0]) * np.where(dy, t[:, 1], 1 - t[:, 1])
+        part = part * np.where(dz, t[:, 2], 1 - t[:, 2])
+        out += part * field[i[:, 2] + dz, i[:, 1] + dy, i[:, 0] + dx]
+    return out
 
 
 def _part_open(p, f, skinned):
@@ -847,7 +888,7 @@ def _part_open(p, f, skinned):
     return float(area[~skinned].sum() / max(area.sum(), 1e-300))
 
 
-def _reaching(p, f, pattern, density, skin, refinement, thickness, progress, skinned, step):
+def _reaching(p, f, pattern, density, skin, refinement, thickness, progress, skinned, step, look=False):
     """`make` where the lattice reaches some of the body's faces, or all."""
     from . import lattice_cut_core as cutting
 
@@ -892,13 +933,16 @@ def _reaching(p, f, pattern, density, skin, refinement, thickness, progress, ski
                 points, faces = result.mesh()
         except cutting.Unlucky:
             continue
-        small = LOOSE * facts["share"] * float(np.prod(pattern.size))
-        points, faces, pieces, loose = without_loose(points, faces, small)
+        cell = float(np.prod(pattern.size))
+        points, faces, pieces, loose = without_loose(
+            points, faces, LOOSE * facts["share"] * cell, POCKET * cell)
         if not pieces:
             raise LatticeError(NOTHING_LEFT)
         empty = volume - _volume(points, faces)
         facts.update(empty=empty, share=1.0 - empty / facts["region"], step=step, passes=again + 1,
-                     pieces=pieces, loose=loose)
+                     pieces=pieces, loose=loose, tries=luck + 1)
+        if look and depth is not None:
+            faces = _own_walls(points, faces, depth)
         return points, faces, facts
     raise LatticeError(cutting.NOT_CLEAN)
 
@@ -940,9 +984,9 @@ LOOSE = 0.5  # a piece that hangs on nothing is left out if it is smaller than t
 # walls or struts: the corners of a body cut such crumbs off
 
 
-def without_loose(points, faces, small):
-    """Without the separate pieces, and the closed hollows, that hold less than `small`: (points,
-    faces, how many pieces there are, how many were left out)."""
+def without_loose(points, faces, small, pocket):
+    """Without the separate pieces that hold less than `small`, and the closed hollows of less than
+    `pocket`: (points, faces, how many pieces there are, how many were left out)."""
     from . import mesh_fast_core
 
     if not len(faces):
@@ -955,8 +999,8 @@ def without_loose(points, faces, small):
     p = points.astype(float) - points.mean(axis=0)
     a, b, c = (p[f[:, k]] for k in range(3))
     held = np.bincount(of, weights=np.einsum("ij,ij->i", a, np.cross(b, c))) / 6.0
-    keep = np.abs(held) >= small
-    if not keep.any():
+    keep = np.where(held > 0, held >= small, -held >= pocket)
+    if not np.any(keep & (held > 0)):
         return points, faces[:0], 0, len(held)
     pieces, loose = int((held[keep] > 0).sum()), int((held[~keep] > 0).sum())
     if keep.all():

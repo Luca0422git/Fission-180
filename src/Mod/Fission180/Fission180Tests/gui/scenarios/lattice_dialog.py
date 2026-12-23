@@ -2,13 +2,14 @@
 """SOLID > MODIFY > Volumetric Lattice, in its dialog. A block of 30 x 20 x 10 mm.
 
 A  From the ribbon: the dialog waits for a body, a click on the block takes it, the quick look shows
-   by itself. Typed values follow. OK: a "Volumetric Lattice" step, a closed mesh body as big as the
+   by itself: the lattice inside the see-through block. Typed values follow. OK: a "Volumetric Lattice" step, a closed mesh body as big as the
    block, the block itself is used up.
 B  Its volume is what the asked solidity makes it: skin 1 mm, 30 %: 6000 - 28 x 18 x 8 x 0.7 =
    3177.6 mm3.
 C  Double-click on the step: the values are back; another cell; Cancel leaves the step as it was; again
    with OK it changes. Undo and Redo.
-D  Between two faces, both clicked on the block while the dialog is open.
+D  Between two faces, both clicked on the block while the dialog is open. Then with the top face open
+   (clicked too), and with no skin at all: volumes by hand.
 E  A bigger one stopped by Esc in its progress window: the dialog says so and stays, the block shows.
 F  Only the rows that count are shown.
 """
@@ -44,6 +45,11 @@ def ready():
 
 def value(key, text):
     m.type_field(m.panel().numbers[key].widget, text)
+
+
+def clear(body):
+    """How see-through a body is, in percent."""
+    return int(body.ViewObject.Transparency)
 
 
 def row(widget):
@@ -90,10 +96,11 @@ a_pick.done_what = "the quick look"
 
 def a_values():
     p = m.panel()
+    h.caught_up(p)
     h.check("A: the block is picked", p.body is s["body"], p.body)
     h.check("A: the quick look came by itself", p.preview.isChecked())
-    h.check("A: the block is hidden, the lattice shows",
-            not bs.shown(s["body"]) and m.shown(p.step))
+    h.check("A: the lattice shows inside the see-through block",
+            bs.shown(s["body"]) and m.shown(p.step) and clear(s["body"]) > 50, clear(s["body"]))
     value("size", "5")
     value("solidity", "30")
     value("skin", "1")
@@ -128,7 +135,8 @@ def b_made():
     h.check("B: as big as the block",
             [round(v, 4) for v in (size.XLength, size.YLength, size.ZLength)] == [30, 20, 10], str(size))
     h.check("B: the block is used up", s["body"].Name in bodies.consumed(App.ActiveDocument)
-            and not bs.shown(s["body"]))
+            and not bs.shown(s["body"]) and m.shown(made))
+    h.check("B: the block is no longer see-through", clear(s["body"]) == 0, clear(s["body"]))
     h.check("B: in the timeline", m.timeline_title(made).startswith("Volumetric Lattice"),
             m.timeline_title(made))
     h.check("B: in the browser", made.Label in m.browser_labels(), m.browser_labels())
@@ -161,6 +169,8 @@ def c_again():
     h.check("C: Cancel leaves it as it was",
             made.CellShape == "Gyroid" and abs(m.volume(made) - s["volume"]) < 1e-3,
             (made.CellShape, m.volume(made), s["volume"]))
+    h.check("C: the block is hidden again, and not see-through",
+            not bs.shown(s["body"]) and m.shown(made) and clear(s["body"]) == 0)
     h.check("C: at the picked refinement", made.Mesh.CountFacets > s["draft"], made.Mesh.CountFacets)
     bs.timeline_double_click(made)
 
@@ -224,7 +234,8 @@ def d_faces():
     value("end_solidity", "50")
     bs.click_box("start")
     h.settle()
-    h.check("D: the block shows while its faces are picked", bs.shown(s["body"]))
+    h.check("D: the block shows as it is while its faces are picked",
+            bs.shown(s["body"]) and clear(s["body"]) == 0)
     h.click(V(15, 10, 10))
 
 
@@ -252,9 +263,75 @@ def d_made():
     h.check("D: closed, between 20 and 50 %",
             m.closed(made) and by_hand(1, 20) < m.volume(made) < by_hand(1, 50),
             (m.volume(made), by_hand(1, 20), by_hand(1, 50)))
+    h.check("D: the lattice shows, the block is hidden", m.shown(made) and not bs.shown(s["body"]))
     h.shot("6-between")
-    bs.undo()
-    bs.undo()
+    bs.timeline_double_click(made)
+
+
+d_made.done = ready
+d_made.done_what = "the dialog for editing"
+d_made.timeout_s = 60
+
+
+def d_open():
+    p = m.panel()
+    m.choose(p.grading, "Even")
+    value("solidity", "30")
+    m.choose(p.skin_on, "With Open Faces")
+    h.check("F: Open Faces has its row", row(p.fields["open"].widget) and row(p.numbers["skin"].widget))
+    h.caught_up(p)
+    h.check("D: says that open faces are missing", "stay open" in p.message.text(), p.message.text())
+    bs.click_box("open")
+    h.settle()
+    h.click(V(15, 10, 10))
+    h.settle()
+    h.check("D: the top face is open", len(p.links["open"]) == 1, p.links)
+    h.caught_up(p)
+    h.check("D: open: no refusal", not p.message.text(), p.message.text())
+    h.task_button("OK")
+
+
+d_open.done = lambda: m.panel() is None
+d_open.done_what = "the dialog closed"
+d_open.timeout_s = 60
+
+
+def d_opened():
+    made = s["step"]
+    want = 6000.0 - 28 * 18 * 9 * 0.7
+    h.check("D: open at the top: the volume by hand", m.closed(made)
+            and abs(m.volume(made) - want) < 0.03 * want, (m.volume(made), want))
+    h.shot("6b-open")
+    bs.timeline_double_click(made)
+
+
+d_opened.done = ready
+d_opened.done_what = "the dialog for editing"
+d_opened.timeout_s = 60
+
+
+def d_bare():
+    p = m.panel()
+    m.choose(p.skin_on, "None")
+    h.check("F: no Skin Thickness without a skin",
+            not row(p.numbers["skin"].widget) and not row(p.fields["open"].widget))
+    h.caught_up(p)
+    h.check("D: no skin: the block is not shown round it", not bs.shown(s["body"]) and m.shown(p.step))
+    h.shot("6c-bare")
+    h.task_button("OK")
+
+
+d_bare.done = lambda: m.panel() is None
+d_bare.done_what = "the dialog closed"
+d_bare.timeout_s = 60
+
+
+def d_bared():
+    made = s["step"]
+    h.check("D: no skin: 30 % of the block", m.closed(made) and abs(m.volume(made) - 1800) < 54,
+            m.volume(made))
+    for _ in range(4):
+        bs.undo()
     h.check("undo to the block", step() is None and bs.shown(s["body"]))
 
 
@@ -328,6 +405,6 @@ def end():
 h.run(
     "lattice_dialog",
     [setup, a_open, a_pick, a_values, b_made, c_cancel, c_again, c_thickness, c_undo, d_faces, d_end,
-     d_made, e_open, e_stop, e_stopped, e_nothing, end],
+     d_made, d_open, d_opened, d_bare, d_bared, e_open, e_stop, e_stopped, e_nothing, end],
     paced_by="state",
 )

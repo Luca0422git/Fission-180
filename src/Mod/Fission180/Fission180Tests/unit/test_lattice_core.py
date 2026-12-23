@@ -1,0 +1,329 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The numbers behind Volumetric Lattice (fission180/lattice_core.py and lattice_cut_core.py).
+
+Known from elsewhere: the area and the Euler number of one cell of the three minimal surfaces (Schoen's
+gyroid 3.0915 and -8, Schwarz P 2.3451 and -4, Schwarz D 3.8377 and -16), so by the tube formula a wall
+of thickness w round one fills A w + (pi / 6) chi w^3 of a cell of size 1; three round rods of radius r
+through a cell of size 1 fill 3 pi r^2 - 8 sqrt(2) r^3 (Steinmetz' solid of three cylinders). "Nothing
+crossing" is said by mesh_boolean_core.untangle, which works with whole numbers and knows no lattice."""
+
+import math
+import subprocess
+import sys
+import unittest
+
+import numpy as np
+
+from fission180 import lattice_core as core
+from fission180 import lattice_cut_core as cutting
+from fission180 import mesh_boolean_core
+
+SURFACES = {"Gyroid": (3.0915, -8), "Schwarz P": (2.3451, -4), "Schwarz D": (3.8377, -16)}
+
+
+def box(a, b, c, at=(0.0, 0.0, 0.0)):
+    points = np.array([(x, y, z) for z in (0, c) for y in (0, b) for x in (0, a)], dtype=float) + at
+    sides = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (1, 3, 7, 5), (3, 2, 6, 7), (2, 0, 4, 6)]
+    faces = [t for i, j, k, m in sides for t in ((i, j, k), (i, k, m))]
+    return points, np.array(faces)
+
+
+def turned(points, seed=3):
+    q, _ = np.linalg.qr(np.random.RandomState(seed).normal(size=(3, 3)))
+    return points @ (q * np.sign(np.linalg.det(q))).T
+
+
+def ball(radius, n=20):
+    points = [(0.0, 0.0, radius)]
+    for k in range(1, n):
+        t = math.pi * k / n
+        points += [(radius * math.sin(t) * math.cos(math.pi * j / n),
+                    radius * math.sin(t) * math.sin(math.pi * j / n), radius * math.cos(t))
+                   for j in range(2 * n)]
+    points.append((0.0, 0.0, -radius))
+    m, last, faces = 2 * n, len(points) - 1, []
+
+    def at(k, j):
+        return 1 + (k - 1) * m + j % m
+
+    for j in range(m):
+        faces += [(0, at(1, j), at(1, j + 1)), (last, at(n - 1, j + 1), at(n - 1, j))]
+        for k in range(1, n - 1):
+            faces += [(at(k, j), at(k + 1, j), at(k + 1, j + 1)), (at(k, j), at(k + 1, j + 1), at(k, j + 1))]
+    return np.array(points), np.array(faces)
+
+
+def volume(points, faces):
+    a, b, c = (np.asarray(points, dtype=float)[faces[:, k]] for k in range(3))
+    return float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum() / 6.0)
+
+
+def is_closed(faces):
+    """Each edge is there as often one way as the other, and no way twice."""
+    size = int(faces.max()) + 1
+    a, b = faces.reshape(-1).astype(np.int64), faces[:, (1, 2, 0)].reshape(-1).astype(np.int64)
+    there, back = np.sort(a * size + b), np.sort(b * size + a)
+    return np.array_equal(there, back) and not np.any(there[1:] == there[:-1])
+
+
+def through(points, faces, at, way):
+    """How far it is from each point `at` along `way` to the first face, brought about by every face."""
+    a, b, c = (points[faces[:, k]] for k in range(3))
+    e, g = b - a, c - a
+    out = np.full(len(at), np.inf)
+    for n, (p, d) in enumerate(zip(at, way)):
+        h = np.cross(d, g)
+        det = np.einsum("ij,ij->i", e, h)
+        with np.errstate(all="ignore"):
+            s = p - a
+            u = np.einsum("ij,ij->i", s, h) / det
+            q = np.cross(s, e)
+            v = q @ d / det
+            t = np.einsum("ij,ij->i", g, q) / det
+            hit = (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-4)
+        if hit.any():
+            out[n] = t[hit].min()
+    return out
+
+
+class Surfaces(unittest.TestCase):
+    def test_marching_cubes_closes_every_pattern(self):
+        rng = np.random.RandomState(1)
+        for _ in range(20):
+            field = rng.uniform(-1, 1, (9, 10, 11)).astype(np.float32)
+            field[[0, -1]] = field[:, [0, -1]] = -1
+            field[:, :, [0, -1]] = -1
+            march = core.Marcher(11, 10)
+            for layer in field:
+                march.layer(layer)
+            points, faces = march.result()
+            self.assertTrue(is_closed(faces))
+            self.assertGreater(volume(points, faces), 0)
+
+    def test_a_ball_of_marching_cubes(self):
+        n = 40
+        x = np.arange(n) - 19.6
+        march = core.Marcher(n, n)
+        for z in x:
+            march.layer((15.0 - np.sqrt(x[None, :] ** 2 + x[:, None] ** 2 + z**2)).astype(np.float32))
+        points, faces = march.result()
+        self.assertAlmostEqual(volume(points, faces) / (4 / 3 * math.pi * 15**3), 1.0, delta=0.004)
+
+
+class Solidity(unittest.TestCase):
+    def test_walls_against_the_tube_formula(self):
+        for shape, (area, chi) in SURFACES.items():
+            levels = core.Levels(core.Pattern(shape, (1.0,) * 3), 1.0 / 40)
+            for wall in (0.04, 0.08, 0.12):
+                want = area * wall + math.pi / 6 * chi * wall**3
+                self.assertAlmostEqual(float(levels.share_of(wall / 2)) / want, 1.0, delta=0.03, msg=shape)
+
+    def test_struts_by_hand(self):
+        levels = core.Levels(core.Pattern("Cross", (1.0,) * 3), 1.0 / 60)
+        for radius in (0.08, 0.15, 0.22):
+            want = 3 * math.pi * radius**2 - 8 * math.sqrt(2) * radius**3
+            self.assertAlmostEqual(float(levels.share_of(radius)) / want, 1.0, delta=0.02)
+
+    def test_level_and_share_are_each_others_inverse(self):
+        for shape in core.SHAPES:
+            levels = core.Levels(core.Pattern(shape, (6.0,) * 3), 0.5)
+            for share in (0.1, 0.3, 0.6):
+                self.assertAlmostEqual(float(levels.share_of(levels.level_of(share))), share, delta=0.005)
+
+    def test_what_is_asked_comes_out(self):
+        """Within 2 points, with a skin and without: the volume of the mesh against the box's."""
+        points, faces = box(18, 15, 16)
+        for shape in core.SHAPES:
+            for skin in (1.0, 0.0):
+                p, f, _facts = core.make(points, faces, core.Pattern(shape, (6.0,) * 3), core.Even(0.3),
+                                         skin, "Low")
+                room = (18 - 2 * skin) * (15 - 2 * skin) * (16 - 2 * skin)
+                share = 1 - (18 * 15 * 16 - volume(p, f)) / room
+                self.assertAlmostEqual(share, 0.3, delta=0.02, msg="%s, skin %g" % (shape, skin))
+                self.assertTrue(is_closed(f), shape)
+
+    def test_the_walls_are_as_thick_as_asked(self):
+        """From faces in the middle of the block straight through the wall to its other side."""
+        points, faces = box(18, 18, 18)
+        rng = np.random.RandomState(5)
+        for shape in ("Gyroid", "Schwarz P", "Schwarz D", "2.5D X-Cell"):
+            p, f, _facts = core.make(points, faces, core.Pattern(shape, (6.0,) * 3), core.Even(0.8), 1.2,
+                                     "Medium", True)
+            p = p.astype(float)
+            middle = p[f].mean(axis=1)
+            some = np.flatnonzero((np.abs(middle - 9) < 4).all(axis=1))
+            some = rng.choice(some, 150, replace=False)
+            n = np.cross(p[f[some, 1]] - p[f[some, 0]], p[f[some, 2]] - p[f[some, 0]])
+            n /= np.linalg.norm(n, axis=1)[:, None]
+            thick = through(p, f, middle[some], -n)
+            # (as right as Medium is: 0.05 mm on each side)
+            self.assertAlmostEqual(float(np.median(thick)), 0.8, delta=0.1, msg=shape)
+
+    def test_the_struts_are_as_thick_as_asked(self):
+        """A Cross' rod cut across between two nodes: its area is that of circles of the asked diameter,
+        as right as High is: 0.025 mm on each side."""
+        points, faces = box(24, 24, 24)
+        p, f, _facts = core.make(points, faces, core.Pattern("Cross", (8.0,) * 3), core.Even(1.6), 0.0,
+                                 "High", True)
+        t, at = p.astype(float)[f], 8.0  # (the nodes are at 4, 12 and 20)
+        ends = []
+        for k in range(3):
+            a, b = t[:, k], t[:, (k + 1) % 3]
+            up, down = (a[:, 2] < at) & (b[:, 2] >= at), (a[:, 2] >= at) & (b[:, 2] < at)
+            q = a + (b - a) * ((at - a[:, 2]) / np.where(up | down, b[:, 2] - a[:, 2], 1))[:, None]
+            ends.append((up, down, q[:, :2]))
+        start = sum(np.where(up[:, None], q, 0) for up, _down, q in ends)
+        end = sum(np.where(down[:, None], q, 0) for _up, down, q in ends)
+        area = abs(np.sum(start[:, 0] * end[:, 1] - start[:, 1] * end[:, 0])) / 2
+        self.assertAlmostEqual(2 * math.sqrt(area / 9 / math.pi), 1.6, delta=0.051)  # nine rods
+
+
+class Closed(unittest.TestCase):
+    def check(self, points, faces, name):
+        self.assertTrue(is_closed(faces), name)
+        kept = points.astype(np.float32).astype(float)
+        self.assertIsNone(mesh_boolean_core.untangle(kept, faces), name + ": it crosses itself")
+
+    def test_nothing_crosses(self):
+        points, faces = box(9, 8, 7)
+        for n, shape in enumerate(core.SHAPES):
+            pattern = core.Pattern(shape, (6.0,) * 3)
+            for skin in (1.0, 0.0):
+                p, f, _facts = core.make(turned(points, n), faces, pattern, core.Even(0.3), skin, "Draft")
+                self.check(p, f, "%s, skin %g" % (shape, skin))
+
+    def test_a_round_body(self):
+        points, faces = ball(8.0)
+        whole = volume(points, faces)
+        p, f, facts = core.make(points, faces, core.Pattern("Gyroid", (5.0,) * 3), core.Even(0.3), 0.0, "Low")
+        self.check(p, f, "ball")
+        self.assertAlmostEqual(volume(p, f) / whole, 0.3, delta=0.01)
+        self.assertLessEqual(float(np.linalg.norm(p, axis=1).max()), 8.0 + 1e-5)
+
+    def test_sharp_edges_stay_sharp(self):
+        """Without a skin: no point outside the box, and the lattice's own points on its edges."""
+        points, faces = box(12, 12, 12)
+        p, f, _facts = core.make(points, faces, core.Pattern("Gyroid", (6.0,) * 3), core.Even(0.4), 0.0, "Low")
+        self.assertGreater(p.min(), -1e-9)
+        self.assertLess(p.max(), 12 + 1e-9)
+        on = (np.abs(p) < 1e-9) | (np.abs(p - 12) < 1e-9)
+        edges = p[on.sum(axis=1) >= 2]
+        self.assertGreater(len(edges), 40)
+        # each flat face of the box has the lattice's share of it, in its plane
+        t = p[f]
+        for axis in range(3):
+            for side in (0.0, 12.0):
+                flat = t[(np.abs(t[:, :, axis] - side) < 1e-9).all(axis=1)]
+                n = np.cross(flat[:, 1] - flat[:, 0], flat[:, 2] - flat[:, 0])[:, axis]
+                self.assertTrue(np.all(n > 0) if side else np.all(n < 0))
+                self.assertAlmostEqual(abs(n.sum()) / 2 / 144, 0.4, delta=0.12)
+
+    def test_an_open_face(self):
+        points, faces = box(20, 16, 12)
+        top = (points[faces][:, :, 2] == 12).all(axis=1)
+        p, f, facts = core.make(points, faces, core.Pattern("Schwarz P", (5.0,) * 3), core.Even(0.25), 1.0,
+                                "Low", skinned=~top)
+        self.check(p, f, "open at the top")
+        self.assertAlmostEqual(volume(p, f), 3840 - 0.75 * 18 * 14 * 11, delta=60)
+        t = p[f]
+        area = [np.linalg.norm(np.cross(x[:, 1] - x[:, 0], x[:, 2] - x[:, 0]), axis=1).sum() / 2 for x in (
+            t[(np.abs(t[:, :, 2] - z) < 1e-9).all(axis=1)] for z in (0.0, 12.0))]
+        self.assertAlmostEqual(area[0], 320.0, places=6)  # the closed bottom is whole
+        self.assertLess(area[1], 320 - 0.5 * 18 * 14)  # the top is open
+        self.assertGreater(area[1], 320 - 18 * 14)  # but for the wall's rim
+        self.assertEqual(facts["pieces"], 1)
+
+    def test_the_quick_look_is_the_lattice_alone(self):
+        points, faces = box(20, 20, 20)
+        p, f, _facts = core.make(points, faces, core.Pattern("Gyroid", (6.0,) * 3), core.Even(0.3), 1.5,
+                                 "Draft", look=True)
+        shown = p[f].mean(axis=1)
+        self.assertGreater(len(f), 1000)
+        self.assertGreater(shown.min(), 1.5)
+        self.assertLess(shown.max(), 18.5)
+
+
+class Graded(unittest.TestCase):
+    grid = core.Grid(np.zeros(3), 1.0, np.array([31, 31, 31]))
+
+    def test_along(self):
+        density = core.Along(0.5, 0.1, (0, 0, 1), 0.0, 30.0)
+        self.assertAlmostEqual(float(np.max(density.layer(self.grid, 0))), 0.5)
+        self.assertAlmostEqual(float(np.max(density.layer(self.grid, 15))), 0.3)
+        self.assertAlmostEqual(float(np.min(density.layer(self.grid, 30))), 0.1)
+
+    def test_between_faces_is_the_same_between_two_flat_ones(self):
+        points, faces = box(30, 30, 30)
+        t = points[faces]
+        one, other = (faces[(t[:, :, 2] == z).all(axis=1)] for z in (0, 30))
+        density = core.between_faces((points, one), (points, other), 0.5, 0.1, np.zeros(3), np.full(3, 30.0))
+        for k in (0, 10, 20, 30):
+            self.assertLess(np.abs(density.layer(self.grid, k) - (0.5 - 0.4 * k / 30)).max(), 0.01)
+
+    def test_from_the_skin_inward(self):
+        points, faces = box(30, 30, 30)
+        layer = core.by_depth(points, faces, 0.6, 0.2, 10.0, 2.0).layer(self.grid, 15)
+        for x, want in ((1, 0.6), (7, 0.4), (15, 0.2)):
+            self.assertAlmostEqual(float(layer[15, x]), want, delta=0.012)
+
+
+class Refused(unittest.TestCase):
+    def make(self, size=(20, 20, 20), cell=6.0, density=0.3, skin=1.0, thickness=False, refinement="Low"):
+        points, faces = box(*size)
+        return core.make(points, faces, core.Pattern("Gyroid", (cell,) * 3), core.Even(density), skin,
+                         refinement, thickness)
+
+    def test_in_words(self):
+        for values, words in (
+            (dict(skin=10.5), "no room"), (dict(density=0.0), "solidity"), (dict(density=1.0), "solidity"),
+            (dict(density=0.0, thickness=True), "thickness"), (dict(cell=0.4), "million"),
+            (dict(refinement="Finest"), "refinement"), (dict(density=8.0, thickness=True), "left empty"),
+        ):
+            with self.assertRaises(core.LatticeError) as said:
+                self.make(**values)
+            self.assertIn(words, str(said.exception), values)
+
+    def test_a_bad_cell(self):
+        with self.assertRaises(core.LatticeError):
+            core.Pattern("Honeycomb of Bees", (6.0,) * 3)
+        for size in ((0.0, 6, 6), (-1.0, 6, 6), (math.nan, 6, 6)):
+            with self.assertRaises(core.LatticeError):
+                core.Pattern("Gyroid", size)
+
+
+class Tidy(unittest.TestCase):
+    def test_no_shortest_edges_are_left_where_they_can_go(self):
+        points, faces = turned(box(12, 12, 12)[0]), box(12, 12, 12)[1]
+        p, f, facts = core.make(points, faces, core.Pattern("Gyroid", (6.0,) * 3), core.Even(0.3), 0.0, "Low")
+        edges = np.linalg.norm(p[f] - p[f[:, (1, 2, 0)]], axis=2)
+        self.assertLess((edges < cutting.SHORT * facts["step"]).mean(), 0.0005)
+
+    def test_faces_folded_on_each_other_are_seen(self):
+        """A flap of no thickness is what bringing points together can leave."""
+        points = np.array([(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 1, 1e-7), (0, -1, 0)], dtype=float)
+        f = np.array([[0, 1, 2], [0, 1, 2]])
+        g = np.array([[1, 0, 3], [1, 0, 4]])
+        self.assertEqual(cutting._folded(points, f, g).tolist(), [True, False])
+
+
+class Alone(unittest.TestCase):
+    def test_it_needs_numpy_alone(self):
+        """So it works on the Quest too, which has no SciPy."""
+        script = (
+            "import sys\n"
+            "class No:\n"
+            "    def find_spec(self, name, path=None, target=None):\n"
+            "        if name.split('.')[0] in ('scipy', 'vtk', 'vtkmodules'):\n"
+            "            raise ImportError(name)\n"
+            "sys.meta_path.insert(0, No())\n"
+            "from Fission180Tests.unit.test_lattice_core import box, core\n"
+            "points, faces = box(12, 12, 12)\n"
+            "for skin in (1.0, 0.0):\n"
+            "    p, f, _ = core.make(points, faces, core.Pattern('Gyroid', (6.0,) * 3), core.Even(0.3), skin, 'Draft')\n"
+            "    print(len(f) > 1000)\n")
+        done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=120)
+        self.assertEqual(done.stdout.split(), ["True", "True"], done.stderr[-1500:])
+
+
+if __name__ == "__main__":
+    unittest.main()
