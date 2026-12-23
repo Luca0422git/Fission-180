@@ -2222,6 +2222,18 @@ SIMR_INSPECT = group(
         ),  # owner: sim-results
         item("Iso-surface", "Fission180_SimResultsIso", "simr_iso"),  # owner: sim-results
         item(
+            "Heat Curve",
+            "Fission180_SimResultsHeatCurve",
+            "simr_heat_curve",
+            note="Fission 180's own: Fusion's Thermal study has no time",
+        ),
+        item(
+            "Shake Curve",
+            "Fission180_SimResultsShakeCurve",
+            "simr_shake_curve",
+            note="Fission 180's own: how far points swing at every frequency",
+        ),
+        item(
             "Solver Data", "Fission180_SimResultsSolverData", "simr_solver_data"
         ),  # owner: sim-results
         SEP,

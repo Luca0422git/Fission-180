@@ -14,6 +14,7 @@ Show a solved study's results in the window as the RESULTS tab does, so the pers
 |---|---|---|---|---|---|
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
 | `mode` | integer |  |  | >= 1 | modal / buckling: which mode (default: the first that matters) |
+| `time` | number |  |  | >= 0 | heat over time: the moment (s after the start) nearest to this (default: the one shown, at first the end) |
 | `result` | `safety` \| `von_mises` \| `principal_1` \| `principal_3` \| `sxx` \| `syy` \| `szz` \| `sxy` \| `syz` \| `szx` \| `displacement` \| `dx` \| `dy` \| `dz` \| `strain` \| `strain_1` \| `strain_3` \| `exx` \| `eyy` \| `ezz` \| `exy` \| `eyz` \| `ezx` \| `contact_pressure` \| `mode` \| `mode_x` \| `mode_y` \| `mode_z` \| `temperature` \| `heat_flux` \| `heat_flux_x` \| `heat_flux_y` \| `heat_flux_z` \| `gradient` |  |  |  | the result the legend shows |
 | `deformation` | `undeformed` \| `actual` \| `adjusted_half` \| `adjusted` \| `adjusted_2` \| `adjusted_5` |  |  |  | how much the bend is drawn |
 | `mesh` | boolean |  |  |  | the element edges drawn |
@@ -24,7 +25,7 @@ Show a solved study's results in the window as the RESULTS tab does, so the pers
 | `legend_range` | array or null |  |  |  | [min, max] of the colours in the result's unit, null: its own |
 | `slice` | object or null |  |  |  | the slice plane (see the description), null: none |
 | `iso_surface` | number or boolean or null |  |  |  | the iso-surface's value (true: half way, null / false: none) |
-| `animate` | boolean |  |  |  | play the bending |
+| `animate` | boolean |  |  |  | play the bending, or heat over time |
 | `compare` | array of strings |  |  | at least 1 item(s) | other studies to show side by side |
 | `view` | `iso` \| `front` \| `back` \| `top` \| `bottom` \| `left` \| `right` |  |  |  | look from this standard view, the part fitted |
 | `finish` | boolean |  | `false` |  | Finish Results: back to SETUP |

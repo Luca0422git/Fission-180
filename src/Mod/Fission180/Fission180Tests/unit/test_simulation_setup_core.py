@@ -416,6 +416,7 @@ class LoadCases(unittest.TestCase):
         self.assertNotIn("Delete Load Case", entries)  # (a study keeps one)
         self.assertNotIn("Activate Load Case", entries)
         self.assertIn("New Load Case", entries)
+        self.assertIn("New Load Case", s.menu_for(dict(row, study_type="thermal")))
 
     def test_menus(self):
         rows = [n for n in _walk(self._tree()) if n["kind"] == "sim_loadcase"]

@@ -847,7 +847,7 @@ def refresh(doc, study, force=False):
         STATE["counts"] = {}
         if study is None:
             return
-        from . import simulation, simulation_extras, simulation_simplify
+        from . import simulation, simulation_extras, simulation_print, simulation_simplify
 
         lost = {i.Name for i in simulation.lost_items(study)}
         for item in simulation.items(study, case="active"):
@@ -878,6 +878,12 @@ def refresh(doc, study, force=False):
         if rows:
             content.addChild(_primitives(doc, rows))
             STATE["counts"]["primitives"] = len(rows)
+        prints = simulation_print.printed_bodies(study)
+        if prints:
+            from . import simulation_print_ui
+
+            sep, STATE["counts"]["layers"] = simulation_print_ui.draw(prints)
+            content.addChild(sep)
         gravity = simulation.settings(study)["gravity"]
         if gravity.get("on"):
             coin = _coin()
@@ -1035,6 +1041,26 @@ def preview_removed(doc, plan):
     if root is None or not count:
         return 0
     holder = _removed({k: v for k, v in plan.items() if v[1]})
+    root.addChild(holder)
+    STATE["preview"], STATE["preview_count"] = holder, count
+    return count
+
+
+def preview_layers(doc, rows):
+    """The layers of 3D-printed bodies an open Study Materials would make; rows: [(body, settings)]."""
+    from . import simulation_print_ui
+
+    clear_preview()
+    content = _content()
+    for k in reversed(range(content.getNumChildren() if content is not None else 0)):
+        if content.getChild(k).getName().getString() == "SimGlyph_layers":
+            content.removeChild(k)  # (what the study has now: drawn again when the dialog closes)
+            STATE["key"] = None
+    root = _ensure_root(doc) if doc is not None and rows else None
+    if root is None:
+        return 0
+    _set_size(doc)
+    holder, count = simulation_print_ui.draw(rows)
     root.addChild(holder)
     STATE["preview"], STATE["preview_count"] = holder, count
     return count

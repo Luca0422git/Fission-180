@@ -99,8 +99,23 @@ DEFAULT_SETTINGS = {
     "frequency_min": 0.0,
     "frequency_max": 0.0,
     "preload": False,
+    # Modal Frequencies: how much the part shakes at a frequency (Hz; simulation_shake_core.py)
+    # with this damping (%), when its loads swing to and fro ("loads") or what holds it shakes
+    # ("holding") with so many g along this direction
+    "shake": False,
+    "shake_hz": 50.0,
+    "damping": 2.0,
+    "shake_by": "loads",
+    "shake_g": 1.0,
+    "shake_direction": [0.0, 0.0, 1.0],
     # Thermal Stress: the temperature (°C) the parts were made and put together at, without stress
     "stress_free": 25.0,
+    # Thermal: the temperatures over time (simulation_time_core.py; Fusion has none) from this
+    # temperature (°C) on, for so many seconds, kept at so many moments
+    "over_time": False,
+    "start_temperature": 20.0,
+    "duration": 600.0,
+    "moments": 20,
 }
 ABSOLUTE_ZERO = -273.15  # °C
 STEFAN_BOLTZMANN = 5.670374419e-11  # mW/(mm2 K4): W/(m2 K4) x 1e-3
@@ -112,6 +127,8 @@ ADAPTIVE_LEVELS = {
     "high": (6, 2.0, 15.0),
 }
 ADAPTIVE_RESULTS = ("von_mises", "displacement", "principal_1", "principal_3")
+# (what the other study types can watch: simulation_studies_core.adaptive_results)
+ADAPTIVE_RESULTS += ("temperature", "heat_flux", "frequency")
 
 MESH_ORDERS = ("parabolic", "linear")
 SAFETY_BASES = ("yield", "ultimate")
@@ -176,7 +193,17 @@ def settings(data=None):
     out["modes"] = min(max(int(out["modes"]), 0), 100)
     for key in ("frequency_min", "frequency_max"):
         out[key] = max(float(out[key]), 0.0)
-    out["stress_free"] = max(float(out["stress_free"]), ABSOLUTE_ZERO)
+    for key in ("stress_free", "start_temperature"):
+        out[key] = max(float(out[key]), ABSOLUTE_ZERO)
+    out["shake_hz"] = min(max(float(out["shake_hz"]), 1e-3), 1e9)
+    out["damping"] = min(max(float(out["damping"]), 0.01), 99.0)
+    out["shake_g"] = max(abs(float(out["shake_g"])), 0.0)
+    if out["shake_by"] not in ("loads", "holding"):
+        out["shake_by"] = DEFAULT_SETTINGS["shake_by"]
+    if not _vector_ok(out["shake_direction"]):
+        out["shake_direction"] = list(DEFAULT_SETTINGS["shake_direction"])
+    out["duration"] = min(max(float(out["duration"]), 0.01), 1e9)
+    out["moments"] = min(max(int(out["moments"]), 2), 100)
     return out
 
 
@@ -888,6 +915,8 @@ BOLT_MATERIALS = {
 
 # their thermal expansion (um/(m K), 20 to 100 °C: Machinery's Handbook, EN 10088-1 for 1.4301)
 BOLT_EXPANSION = {"steel": 12.0, "stainless": 16.0, "aluminum": 23.6, "titanium": 8.6}
+# and conductivity (W/(m K)): medium carbon steel, 1.4301, 6061-T6, Ti-6Al-4V
+BOLT_CONDUCTS = {"steel": 50.0, "stainless": 15.0, "aluminum": 167.0, "titanium": 6.7}
 
 
 def _number_ok(value):
@@ -2244,7 +2273,10 @@ def with_spooles(text):
     solver every Fission 180 accuracy test runs with; changed False when there is no such line."""
     out, changed = [], False
     others = ("*FREQUENCY", "*BUCKLE", "*HEAT TRANSFER")
+    iterative = ", SOLVER=ITERATIVE CHOLESKY"  # (heat over time asks for it: simulation_io)
     for line in text.splitlines(True):
+        if iterative in line:
+            line = line.replace(iterative, "")
         head = line.strip().upper()
         static = not changed and head.startswith("*STATIC")
         if (static or head.startswith(others)) and "SOLVER" not in head:
@@ -2513,6 +2545,61 @@ def thin_wall_sizes(bodies, order="parabolic", factor=THIN_WALL_FACTOR, budget=T
             if h < size * 0.999:
                 out[key] = h
     return out
+
+
+# How much too stiff a wall comes out whose elements are much longer than it is thick: measured on
+# clamped plates, housings, tubes, angles, ribs and strips (parity/simulation.md, "Coarse meshes on
+# thin walls"): about STIFF x (size / span)^2.1 x (size / wall)^0.85 %. A strip that only bends one
+# way (free along its sides) is right even with elements 20 times as long as it is thick.
+STIFF, STIFF_SPAN, STIFF_WALL = 300.0, 2.1, 0.85
+STIFF_ALONE = 0.3  # of that in the higher modes of a wall that is free along its sides
+STIFF_SAID = 4.5  # % that is worth a word
+STIFF_GOOD = 3.0  # % at the size it proposes
+STIFF_RATIO = 4.0  # elements up to this many times the wall do no harm
+STIFF_WIDE = 15.0  # a wall is a face at least this many times as wide as the part is thick
+
+
+def too_stiff(size, wall, span, around=True):
+    """About how many % too stiff a wall (`wall` mm thick, `span` mm across) comes out with elements
+    of `size` mm. around: it is held or joined to others round most of its edge."""
+    if size <= STIFF_RATIO * wall or span < STIFF_WIDE * wall:
+        return 0.0
+    off = STIFF * (size / span) ** STIFF_SPAN * (size / wall) ** STIFF_WALL
+    return off if around else STIFF_ALONE * off
+
+
+def size_for_walls(wall, span, around=True):
+    """The largest element size (mm, two digits, rounded down) that is good for such a wall."""
+    share = STIFF_GOOD / (STIFF * (1.0 if around else STIFF_ALONE))
+    size = (share * span**STIFF_SPAN * wall**STIFF_WALL) ** (1.0 / (STIFF_SPAN + STIFF_WALL))
+    size = max(size, 2.0 * wall)
+    step = 10.0 ** (math.floor(math.log10(size)) - 1)
+    return math.floor(size / step + 1e-9) * step
+
+
+COARSE_WALLS = (
+    "%s's walls are about %s thick and its mesh elements about %s long: too coarse for them, so %s. "
+    "Set the Average Element Size to %s or less (Study Settings > Mesh)%s."
+)
+COARSE_MEANS = {
+    "modal": "it seems stiffer than it is and its frequencies come out too high",
+    "buckling": "it seems to carry more than it does",
+}
+COARSE_STIFF = "it seems stiffer than it is: it moves too little and its stress reads low"
+
+
+def coarse_walls(kind, label, wall, size, good, follows, length=None):
+    """The pre-check's sentence for a body whose elements are too long for its walls. follows:
+    "Size elements to thin walls" is on; length: how a length (mm) is written."""
+    length = length or (lambda mm: "%s mm" % fmt(mm, 2))
+    return COARSE_WALLS % (
+        label,
+        length(wall),
+        length(size),
+        COARSE_MEANS.get(kind, COARSE_STIFF),
+        length(good),
+        "" if follows else ', or switch on "Size elements to thin walls" there',
+    )
 
 
 def thin_wall_note(rows, ratio=THIN_WALL_RATIO):

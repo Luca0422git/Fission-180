@@ -16,6 +16,8 @@ import FreeCADGui as Gui
 from . import bodies, log, theme, ui_icon, warn
 from . import transactions
 from . import simulation_core as core
+from . import simulation_print, simulation_print_ui
+from . import simulation_print_core as print_core
 from . import simulation_setup_core as score
 from . import simulation_studies_core as rules
 from .compat import QtCore, QtGui, QtWidgets
@@ -488,14 +490,6 @@ def _adaptive_built():
         return False
 
 
-ADAPTIVE_RESULT_NAMES = (
-    ("von_mises", "Von Mises Stress"),
-    ("displacement", "Displacement"),
-    ("principal_1", "1st Principal Stress"),
-    ("principal_3", "3rd Principal Stress"),
-)
-
-
 class SettingsForm(QtWidgets.QTabWidget):
     """Fusion's Study Settings tabs (research 2.3): General, Mesh, Adaptive Mesh Refinement,
     Contacts. What Fission 180's mesher or solver cannot do is shown greyed with the reason."""
@@ -532,7 +526,10 @@ class SettingsForm(QtWidgets.QTabWidget):
             "the design is opened again (a fine mesh can add many MB to the file)"
         )
         form.addRow(self.keep)
-        form.addRow(_note(score.limits(self.kind)))
+        limits = _note(score.limits(self.kind))
+        form.addRow(limits)
+        if self.time is not None:
+            self.time.follow(limits)
         self.addTab(general, "General")
         # Mesh
         page = QtWidgets.QWidget()
@@ -667,9 +664,9 @@ class SettingsForm(QtWidgets.QTabWidget):
         form.addRow("Portion of elements to refine", self.portion)
         self.judge = QtWidgets.QComboBox()
         self.judge.setObjectName("Fission180SimAdaptiveResult")
-        for key, label in ADAPTIVE_RESULT_NAMES:
+        for key, label in rules.adaptive_results(self.kind):
             self.judge.addItem(label, key)
-        index = self.judge.findData(adaptive.get("result", "von_mises"))
+        index = self.judge.findData(rules.adaptive_result(self.kind, adaptive.get("result")))
         self.judge.setCurrentIndex(max(index, 0))
         form.addRow("Result to watch", self.judge)
         self._adaptive_changed()
@@ -739,7 +736,7 @@ class SettingsForm(QtWidgets.QTabWidget):
 
     def _own_rows(self, form):
         """The settings only this type of study has, at the top of General."""
-        self.modes = self.low = self.high = self.preload = self.free = None
+        self.modes = self.low = self.high = self.preload = self.free = self.shake = None
         kind = self.kind
         if rules.has_modes(kind):
             self.modes = _spin(
@@ -789,6 +786,9 @@ class SettingsForm(QtWidgets.QTabWidget):
                 "frequencies (a guitar string), pressing lowers them. The part must be held."
             )
             form.addRow(self.preload)
+            from . import simulation_shake_ui
+
+            self.shake = simulation_shake_ui.ShakeRows(form, self.base)
         if kind == "thermal_stress":
             from . import simulation_results_core as rcore
 
@@ -806,6 +806,12 @@ class SettingsForm(QtWidgets.QTabWidget):
             )
             self._free_shown = self.free.value()
             form.addRow("Stress-free Temperature", self.free)
+        self.time = None
+        if kind == "thermal":
+            from . import simulation_time_settings
+
+            unit = "°F" if self.length_unit in ("in", "ft") else "°C"
+            self.time = simulation_time_settings.TimeRows(form, self.base, unit)
 
     def _own_values(self, out):
         if self.modes is not None:
@@ -820,6 +826,9 @@ class SettingsForm(QtWidgets.QTabWidget):
             from . import simulation_results_core as rcore
 
             out["stress_free"] = rcore.to_base(self.free.value(), self.heat_unit)
+        for rows in (self.time, self.shake):
+            if rows is not None:
+                out.update(rows.values())
 
     def _fit_narrow(self):
         """Fit the task panel's width (the four tab names and the long Mesh labels pushed it
@@ -1047,6 +1056,7 @@ def _props_text(name, props, basis, units=None, kind="static_stress"):
             "No %s strength: the safety factor cannot be shown for this body."
             % ("yield" if basis == "yield" else "ultimate tensile")
         )
+    lines += simulation_print_ui.words(props)
     return "\n".join(lines)
 
 
@@ -1151,6 +1161,8 @@ class MaterialsPanel(_SimPanel):
         self.table.resizeColumnsToContents()
         self.table.horizontalHeader().setStretchLastSection(True)  # (no blank header end)
         self.table.setMinimumHeight(60 + 28 * min(len(self.bodies), 6))
+        if len(self.bodies) <= 6:  # (no empty rows: the print settings are below it)
+            self.table.setMaximumHeight(self.table.minimumHeight() + 12)
         self.table.currentCellChanged.connect(lambda r, *_a: self._show_props(r))
         self.table.cellDoubleClicked.connect(lambda r, *_a: self._show_props(r))
         self.layout.addRow(self.table)
@@ -1163,7 +1175,10 @@ class MaterialsPanel(_SimPanel):
         else:
             self.basis.setParent(self.form)
             self.basis.hide()
-        self.props = QtWidgets.QLabel()
+        self.prints = simulation_print_ui.PrintRows(
+            self.layout, study, self.bodies, lambda: self._show_props(self._row())
+        )
+        self.props = simulation_print_ui.TallLabel()
         self.props.setObjectName("Fission180SimMaterialProps")
         self.props.setWordWrap(True)
         self.props.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
@@ -1219,6 +1234,8 @@ class MaterialsPanel(_SimPanel):
             body = self.bodies[row]
             key = self._key(row)
             sim = _sim()
+            if self.prints.name != body.Name:
+                self.prints.show(body)
             if key:
                 from . import material
 
@@ -1227,6 +1244,11 @@ class MaterialsPanel(_SimPanel):
                 )
             else:
                 name, props = sim.model_material(body, rules.has_heat(self.kind))
+            opts = self.prints.opts(body)
+            if opts:
+                share = simulation_print.rough_share(body, opts)
+                name, props = print_core.effective(name, props, opts, share)
+            self._show_layers()
             text = _props_text(
                 sim.material_label(name),
                 props,
@@ -1241,6 +1263,22 @@ class MaterialsPanel(_SimPanel):
             self.props.setText("")
             warn("study materials: %s" % exc)
 
+    def cleanup(self):
+        try:
+            from . import simulation_glyphs
+
+            simulation_glyphs.clear_preview()
+        except Exception as exc:
+            warn("study materials: %s" % exc)
+        super().cleanup()
+
+    def _show_layers(self):
+        """The layers of the printed bodies, drawn on them as the dialog has them now."""
+        from . import simulation_glyphs
+
+        rows = [(b, self.prints.opts(b)) for b, t in zip(self.bodies, self.ticks) if t.isChecked()]
+        simulation_glyphs.preview_layers(self.doc, [row for row in rows if row[1]])
+
     def apply(self):
         if not bodies.alive(self.study):
             return "The study is gone (undone or deleted)."
@@ -1250,6 +1288,8 @@ class MaterialsPanel(_SimPanel):
         sim = _sim()
         for body, combo in zip(self.bodies, self.combos):
             sim.set_study_material(self.study, body, combo.currentData())
+            if self.prints.opts(body) != simulation_print.options(self.study, body):
+                simulation_print.set_options(self.study, body, self.prints.opts(body))
         every = {b.Name for b in sim.design_bodies(self.doc)}
         names = {b.Name for b in ticked}
         current = list(getattr(self.study, "SimBodies", None) or [])

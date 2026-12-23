@@ -420,7 +420,7 @@ BRIEF = {
     "radiation, internal_heat.",
     "local_mesh_control": "Finer mesh on picked faces, edges or bodies of a study.",
     "set_study_material": "Choose a body's material in one study only: steel, stainless, "
-    "aluminium_6061, abs, pla, petg... or same_as_model.",
+    "aluminium_6061, abs, pla, petg... or same_as_model; or as 3D-printed (infill, walls).",
     "study_settings": "Read or change a study's settings: mesh size, gravity, contacts, "
     "safety basis, adaptive refinement, number of modes.",
     "load_case": "Load cases of a study: list, new, clone, rename, delete, activate.",
