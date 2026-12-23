@@ -973,8 +973,13 @@ def uses(obj):
     for helper in _own_sketches(obj):
         names.discard(helper.Name)
         names |= uses(helper)
-    from . import made_bodies
+    from . import made_bodies, text
 
+    # (a text is no step of its own: letters stood on their own without the sketch they are in)
+    for name in list(names):
+        sketch = text.sketch_of(obj.Document.getObject(name))
+        if sketch is not None and sketch is not obj:
+            names.add(sketch.Name)
     names |= made_bodies.makers_used(obj, [obj.Document.getObject(n) for n in names])
     names.discard(obj.Name)
     return names

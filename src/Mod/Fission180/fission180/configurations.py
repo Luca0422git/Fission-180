@@ -937,9 +937,14 @@ def _apply(doc, table, values, row=None, stood=None):
         except ValueError as exc:
             raise Error(str(exc))
     _set_rules(doc, by_kind)
-    if more.apply_first(doc, by_kind) and not (by_kind.get("parameter") or by_kind.get("model")):
+    resting = more.resting_holes(doc, table) if on else []
+    sizes = by_kind.get("parameter", []) + by_kind.get("model", [])
+    if more.apply_first(doc, by_kind) and not sizes:
+        original.fit_frames(doc, table)
         timeline_ops.recompute_kept(doc)
-    _set_sizes(doc, by_kind.get("parameter", []) + by_kind.get("model", []))
+    _set_sizes(doc, sizes)
+    if sizes and original.fit_frames(doc, table):
+        timeline_ops.recompute_kept(doc)
     if on:
         timeline_ops.unsuppress(doc, on, hold=True)
     wanted = {}
@@ -952,6 +957,7 @@ def _apply(doc, table, values, row=None, stood=None):
     if again:
         timeline_ops.suppress(doc, again)
     timeline_ops.suppress_on_their_own(doc, [n for n, v in wanted.items() if v])
+    more.finish_holes(doc, resting)
     # (a component's first: a body in it with a column of its own keeps that one)
     whole = lambda item: not components.is_component(doc.getObject(item[0]["object"]))
     for column, value in sorted(_with_bodies_inside(doc, table, by_kind.get("material", [])), key=whole):

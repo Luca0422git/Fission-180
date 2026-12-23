@@ -1674,8 +1674,29 @@ def _set_class_clearance(hole, designation, options):
     _set(hole, "CustomThreadClearance", max(0.0, zone["shift"]))
 
 
+def rests(hole):
+    """The body has nothing at this step now (what the hole is in is switched off)."""
+    base = hole.BaseFeature
+    return base is None or base.Shape.isNull()
+
+
 def apply(hole, options):
     """Write the Fusion options onto the PartDesign::Hole (and remember the rest)."""
+    if not rests(hole) or options_with_defaults(options)["extent"] != "all":
+        return _apply(hole, options, False)
+    # FreeCAD measures the part at every write to a through hole, and with no part there each one
+    # failed half done: it has a depth while it is written, and goes through again at the end
+    _set(hole, "DepthType", "Dimension")
+    try:
+        _apply(hole, options, True)
+    finally:
+        try:
+            hole.DepthType = "ThroughAll"
+        except ValueError:  # (written all the same; the depth comes with the part)
+            pass
+
+
+def _apply(hole, options, resting):
     o = options_with_defaults(options)
     for key, allowed in (
         ("extent", EXTENTS),
@@ -1734,7 +1755,8 @@ def apply(hole, options):
         _set(hole, "Depth", _through_taper(hole, taper))
     elif o["extent"] == "all":
         _drop_to(hole)
-        _set(hole, "DepthType", "ThroughAll")
+        if not resting:
+            _set(hole, "DepthType", "ThroughAll")
     else:
         if o["extent"] == "to":
             if not o.get("to"):
@@ -1764,6 +1786,8 @@ def apply(hole, options):
                 # A through hole: a modeled thread as long as the part is thick, not as long
                 # as FreeCAD's through-all length (twice the part's size: far too slow).
                 length = through_length(hole) + pitch
+                if resting:  # (as long as it was, until apply is called with the part there)
+                    length = hole.ThreadDepth.Value or pitch
             else:
                 length = float(o["tap_depth"])
                 if length <= 0:

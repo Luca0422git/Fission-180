@@ -522,6 +522,26 @@ def apply_first(doc, by_kind):
     return done
 
 
+def resting_holes(doc, table):
+    """The holes with a size column whose part is switched off now."""
+    names = {c["object"] for _t, c in core.places(table) if c["kind"] == "hole_size"}
+    return [o for o in map(doc.getObject, names) if o is not None and hole.rests(o)]
+
+
+def finish_holes(doc, resting):
+    """Holes that took a size while their part was off (resting_holes before the switch): what is
+    measured on the part is measured when it is there again."""
+    back = [obj for obj in resting if not hole.rests(obj)]
+    for obj in back:
+        try:
+            hole.apply(obj, hole.options_with_defaults(hole.read(obj)))
+        except ValueError as exc:
+            raise Error(str(exc))
+        obj.touch()
+    if back:
+        timeline_ops.recompute_kept(doc)
+
+
 def apply_joints(doc, table, by_kind):
     """The joints' limits, then where they stand: the parts have their new shape by now. A joint that
     only a limit moved goes back when the limit is gone (`table["pushed"]`): it stood at 90 degrees, a
