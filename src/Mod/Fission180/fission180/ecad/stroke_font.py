@@ -439,10 +439,15 @@ def thickness(style):
     return int(round(small / (5.0 if style.bold else 8.0)))
 
 
+def text_lines(text):
+    """The text's lines: a line end at the very end begins no new one, as in KiCad."""
+    return text.removesuffix("\n").split("\n")
+
+
 @lru_cache(maxsize=4096)
 def _block(text, height, width, pen, italic, justify, vertical, spacing):
     """(chains in nm around the text's place, y down, not mirrored; the block's width; its height)"""
-    lines = [_line(line) for line in text.split("\n")]
+    lines = [_line(line) for line in text_lines(text)]
     pitch = LINE * height * spacing
     margin = 0.66 * pen  # KiCad leaves this beside a text
     # the first line's foot

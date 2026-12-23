@@ -398,6 +398,7 @@ class Canvas(QtWidgets.QWidget):
         self.scene = scene or Scene()
         self.grid = grid or Grid()
         self.closest = 6e-5  # go_to does not go closer (pixels for a nm)
+        self.fit_opening = False  # Fit shows that box first, and everything when it is shown already
         self.opening = None  # a function: the box it opens with (None: everything)
         self.look = look  # None: the program's
         self.palette_ = Palette(look)
@@ -554,7 +555,11 @@ class Canvas(QtWidgets.QWidget):
 
     # -- the view ------------------------------------------------------------------------------------------
     def fit(self, box=None, margin=24):
-        """Everything (or `box`) as big as it goes."""
+        """Everything (or `box`) as big as it goes. With `fit_opening`: what it opens with first, everything the second time."""
+        if box is None and self.fit_opening and self.opening is not None:
+            box = self.opening()
+            if box is not None and View.around(box, self.width(), self.height(), margin, self.view.flip) == self.view:
+                box = None
         box = box or self.scene.bounds()
         self._fit_wanted = not self.isVisible() or self.width() < 90
         if box is not None:
@@ -1253,6 +1258,7 @@ class EditorPage(QtWidgets.QWidget):
     def add_panel(self, title, widget, front=False):
         """A panel to the right, under a tab `title`."""
         self.panels.addTab(widget, title)
+        self._tabs_fit()
         if front:
             self.show_panel(widget)
         return widget
@@ -1267,6 +1273,18 @@ class EditorPage(QtWidgets.QWidget):
             wide = max(self.width(), 900)
             self.split.setSizes([wide - 320, 320])
 
+    def _tabs_fit(self):
+        """The panels are never narrower than their tabs (Neon Lights writes them wider)."""
+        try:
+            self.panels.setMinimumWidth(max(270, self.panels.tabBar().sizeHint().width() + 4))
+        except RuntimeError:  # (closed meanwhile)
+            pass
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QtCore.QEvent.StyleChange and getattr(self, "panels", None) is not None:
+            QtCore.QTimer.singleShot(0, self._tabs_fit)
+
     def hide_panels(self):
         self.panels.hide()
         self.canvas.setFocus()
@@ -1278,6 +1296,7 @@ class EditorPage(QtWidgets.QWidget):
             "#Fission180ElecFoot QToolButton { border: none; padding: 1px 14px 1px 4px; }"
             "#Fission180ElecFoot QToolButton:hover { background: #56647a; }"
             "#Fission180ElecPanels QTabBar::tab { padding-left: 9px; padding-right: 9px; min-width: 0px; }"
+            "#Fission180ElecPanels QPushButton:disabled, #Fission180ElecSimResults QToolButton:disabled { color: #8a94a3; }"
             "#Fission180ElecHint[told=\"true\"] { color: #ffb74d; }"
             "#Fission180ElecInline { background: #2f3540; color: #f5f5f5; border: 1px solid #3fa9f5; padding: 1px 3px; }"
         )

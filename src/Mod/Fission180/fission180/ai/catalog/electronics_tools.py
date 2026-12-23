@@ -17,7 +17,7 @@ SCHEMATIC = {
     "place": (("part",), ("ref", "value", "nets", "at", "angle", "mirror", "unit", "sheet", "footprint", "fields")),
     "connect": (("pins",), ("net", "how")),
     "disconnect": (("pins|net",), ()),
-    "no_connect": (("pins",), ()),
+    "no_connect": (("pins|refs",), ()),
     "wire": (("points",), ("sheet",)),
     "label": (("net", "pins|at"), ("kind", "sheet")),
     "name_net": (("net", "name"), ()),
@@ -325,7 +325,7 @@ def define_schematic():
         "power symbols for GND, +5V, VCC and the like, labels where a wire would be long. The board follows by itself.\n"
         "place: part (a name of electronics_library), ref (else the next free: R1), value, nets, at, angle, mirror, unit, "
         "fields. connect: pins, all on one net; net names it; how: auto, wire, label or power. disconnect: pins (or a whole net) "
-        "lose their wires. no_connect: pins left open on purpose. wire: along points. label: a net's name at a pin or a "
+        "lose their wires. no_connect: pins left open on purpose (refs: every pin of these parts that is still free). wire: along points. label: a net's name at a pin or a "
         "point; kind local (this sheet), global (every sheet), sheet (up to the sheet above). name_net: net gets another "
         "name. move: refs to at, or by [dx, dy], turned to angle; wires follow. set: value, footprint, name (another "
         "R number), fields, fitted. delete: parts, or a net's wires. sheet: a new sheet inside the first one. arrange: "
@@ -505,6 +505,52 @@ def define_check(kinds=("erc", "drc")):
     )
 
 
+def _extra_simulate(args, problems):
+    words = str(args.get("analysis", "op")).strip().lstrip(".").split()
+    kind = words[0].lower() if words else ""
+    most = {"op": 0, "tran": 2, "ac": 4, "dc": 4}.get(kind)
+    if most is None:
+        problems.append('analysis begins with op, tran, dc or ac: "tran 10u 5m"')
+    elif len(words) - 1 < most:
+        problems.append("%s needs %d values: %s" % (kind, most, {
+            "tran": '"tran <step> <end>"', "ac": '"ac dec <points each decade> <from Hz> <to Hz>"',
+            "dc": '"dc <supply net> <from V> <to V> <step V>"'}[kind]))
+    for net, given in (args.get("supplies") or {}).items():
+        if isinstance(given, bool) or not (given is None or isinstance(given, (int, float, str))):
+            problems.append('supplies: %s is a voltage (12), a source in SPICE\'s words ("PULSE(0 5 0 1n 1n 1m 2m)") or null' % net)
+
+
+def define_simulate():
+    define(
+        "electronics_simulate",
+        "Simulate Circuit",
+        "electronics",
+        "ELECTRONICS > SIMULATION > Simulate",
+        "Calculate what the drawn circuit does (SPICE), before a board is made: voltages of all nets against GND and the parts' "
+        'currents. analysis: "op" (at rest), "tran 10u 5m" (over time: step, end), "dc +5V 0 12 0.1" (a supply net swept: from, '
+        'to, step), "ac dec 20 10 1meg" (over frequency: points each decade, from, to Hz). A net called +5V or 3V3 is supplied '
+        "with that voltage by itself; supplies says the others: a number of volts, or a source in SPICE's words "
+        "(PULSE(0 5 0 1n 1n 1u 2u), SIN(0 1 1k), DC 0 AC 1: ac needs one with AC). Answers op with every value; the others with "
+        "min, max, last, period or corner frequency of each curve, and with points for the curves you name. What it "
+        "leaves out for want of a model it says in left_out: judge the result with that. Changes nothing.",
+        schema(
+            {
+                "analysis": string("op, or tran, dc, ac with their values", default="op"),
+                "supplies": {"type": "object", "description": 'net to its source, {"VIN": 12}; null: none for this net'},
+                "curves": array(string(), 'only these, with points: ["V(OUT)", "I(R1)"]', 1, 12),
+                "points": integer("points of each curve at most", default=40, minimum=2, maximum=60),
+                "design": _which(),
+            }
+        ),
+        extra=_extra_simulate,
+        changes=False,
+        examples=[
+            example({}, "every voltage and current at rest"),
+            example({"analysis": "tran 1m 2", "curves": ["V(OUT)"]}, "a curve over two seconds"),
+        ],
+    )
+
+
 def _extra_export(args, problems):
     if args.get("zip") and args.get("what") and "gerber" not in args["what"]:
         problems.append("zip packs what gerber writes: ask for gerber too")
@@ -589,11 +635,23 @@ def define_3d():
         "Put the board with its parts into the 3D design as a component (outline, holes, thickness, a 3D model for each part), to "
         "measure it, joint it and build its case round it: then move_copy, joint, shell and the other tools take it like any "
         "component. Its underside lies on the XY plane, the board's zero on the origin, x and y as on the board. Once it is there it "
-        "follows every change of the board by itself; calling it again brings everything up to date.",
-        schema({"design": _which()}),
+        "follows every change of the board by itself; calling it again brings everything up to date. outline: a sketch of the design "
+        "whose closed curves become the board's edge (inner ones: cut-outs), and stay it: a change of the sketch changes the "
+        "board (follow false: taken once). own: the link ends, the outline stays. Then place the parts inside with electronics_board. "
+        "The answer's for_a_case has the boxes of the board and its connectors and the screw holes, in the design's coordinates.",
+        schema(
+            {
+                "outline": string('a sketch (its id or name) that gives the outline, or "own"'),
+                "follow": boolean("outline: the board follows the sketch from now on", default=True),
+                "design": _which(),
+            }
+        ),
         own_id=False,
         title_fn=lambda a: "AI: 3D PCB",
-        examples=[example({}, "the board as a component")],
+        examples=[
+            example({}, "the board as a component"),
+            example({"outline": "Board outline"}, "its edge from a sketch, and following it"),
+        ],
     )
 
 
@@ -612,6 +670,8 @@ define_board(autoroute=_there("ecad", "autoroute.py"))
 _checks = tuple(kind for kind in ("erc", "drc") if _there("ecad", kind + ".py"))
 if _checks:
     define_check(_checks)
+if _there("ecad", "spice_design.py"):
+    define_simulate()
 if _there("electronics_pcb_draw.py") and _there("electronics_sch_draw.py"):
     define_picture()
 if _there("electronics_board3d.py"):
