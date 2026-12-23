@@ -570,12 +570,32 @@ SIMPLIFY = {
     },
 }
 
+# Shape Optimization's Preserve Region (shape_study_core.py): the picked faces, `depth` deep (0: two
+# cubes), or a box, cylinder or sphere about the first pick (0: a size that fits it)
+PRESERVE = {
+    "region": {
+        "title": "Preserve Region",
+        "family": "preserve",
+        "targets": TARGETS_ANY,
+        "options": {
+            "shape": "faces",
+            "depth": 0.0,
+            "radius": 0.0,
+            "length": 0.0,
+            "sizes": [0.0, 0.0, 0.0],
+        },
+        "built": True,
+    },
+}
+
 TABLES = {
     "constraint": CONSTRAINTS,
     "load": LOADS,
     "mesh": MESH_CONTROLS,
     "simplify": SIMPLIFY,
+    "preserve": PRESERVE,
 }
+STUDY_WIDE = ("mesh", "simplify", "preserve")  # (items of the study, not of a load case)
 CATEGORIES = tuple(TABLES)
 
 UNITS = {

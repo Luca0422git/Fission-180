@@ -32,6 +32,12 @@ def _sim():
     return simulation
 
 
+def _own():
+    from . import simulation_own
+
+    return simulation_own
+
+
 def _ui():
     from . import simulation_ui
 
@@ -184,6 +190,8 @@ def tree(doc):
             studies.append(_study_row(study, units))
         except Exception as exc:
             warn("simulation browser: %s: %s" % (study.Label, exc))
+    for row in studies:  # (what a type with a solver of our own adds: simulation_own.py)
+        row["own_rows"] = _own().ask(doc.getObject(row["name"]), "browser_rows") or []
     in_study = set()
     if active is not None:
         in_study = {b.Name for b in sim.study_bodies(active)}

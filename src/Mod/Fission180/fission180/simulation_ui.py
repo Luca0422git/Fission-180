@@ -667,6 +667,10 @@ def show_results(study):
             )
             return
         set_active_study(study)
+        from . import simulation_own
+
+        if simulation_own.ask(study, "show"):
+            return  # (a type that shows its results itself)
         try:
             from . import simulation_results_ui as results
         except Exception:

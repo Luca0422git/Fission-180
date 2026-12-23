@@ -61,6 +61,7 @@ from . import simulation_extras as extras
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
 from . import simulation_lattice as lattices
+from . import simulation_own as own_solver
 from . import simulation_print as printing
 from . import simulation_print_core as print_core
 from . import simulation_shake_core as shake_core
@@ -215,7 +216,7 @@ def items(study, category=None, case=None):
                 continue
             if category not in (None, "all") and data.get("category") != category:
                 continue
-            if case is not None and data.get("category") != "mesh":
+            if case is not None and data.get("category") not in core.STUDY_WIDE:
                 if str(data.get("case") or FIRST_CASE) != case:
                     continue
             found.append(o)
@@ -384,7 +385,7 @@ def add_load_case(study, label=None, copy_from=None):
     if copy_from is not None:
         doc = study.Document
         for item in items(study, case=str(copy_from)):
-            if item_data(item).get("category") == "mesh":
+            if item_data(item).get("category") in core.STUDY_WIDE:
                 continue
             d = dict(item_data(item))
             d["case"] = new_id
@@ -429,7 +430,7 @@ def delete_load_case(study, case):
     if len(cases) == 1:
         raise SimulationError("A study keeps at least one load case.")
     for item in items(study, case=case):
-        if item_data(item).get("category") != "mesh":
+        if item_data(item).get("category") not in core.STUDY_WIDE:
             delete_item(item)
     data = study_data(study)
     data["cases"] = [c for c in cases if c["id"] != case]
@@ -559,6 +560,7 @@ def clone_study(study, label=None):
         obj.Suppressed = bool(item.Suppressed)
         _save(obj, ITEM_PROP, d)
         _copy_direction(item, obj)
+    own_solver.ask(study, "clone", copy)
     _clean(copy)
     return copy
 
@@ -900,7 +902,7 @@ def add_item(study, category, kind, refs, opts=None, label=None, case=None, role
         data["faces"] = _face_counts(refs)
     if info.get("roles"):
         data["roles"] = roles
-    if category not in ("mesh", "simplify"):
+    if category not in core.STUDY_WIDE:
         if case is None:
             case = active_case(study)
         if str(case) not in [c["id"] for c in load_cases(study)]:
@@ -2371,6 +2373,9 @@ def precheck(study, case="active"):
         return _precheck_every(study)
     if case == "active":
         case = active_case(study)
+    own = own_solver.ask(study, "precheck", case)
+    if own is not None:
+        return own
     data = study_data(study)
     found = study_bodies(study)
     opts = dict(data["settings"])
@@ -4594,6 +4599,15 @@ class Job:
     the mesh statistics, also in mesh_summary(study)); notes: sentences about what Fission 180
     adjusted (constraints that disagreed on a shared edge, Netgen used instead of Gmsh)."""
 
+    def __new__(cls, study, mesh_only=False):
+        # (a type with a solver of our own: its job, which has the same face, simulation_own.py)
+        own = own_solver.of(study)
+        if own is None:
+            return super().__new__(cls)
+        if mesh_only:
+            raise SimulationError(own_solver.NO_MESH)
+        return own.make_job(study)
+
     def __init__(self, study, mesh_only=False):
         self.study = study
         self.doc = study.Document
@@ -6421,6 +6435,9 @@ def _fingerprint(study):
     parts.append(json.dumps(data, sort_keys=True))
     for item in items(study, "all"):
         parts.append(json.dumps(_item_key(item), sort_keys=True))
+    own = own_solver.ask(study, "fingerprint")
+    if own:
+        parts.append(str(own))
     return _hashes(parts)
 
 
