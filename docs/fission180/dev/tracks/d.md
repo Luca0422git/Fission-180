@@ -16,7 +16,7 @@ worked out by hand. Never with what the table itself said before.
 | What | Proof |
 |---|---|
 | Random switches (50 in every test run, 150 in the long ones) between 7 rows of a real housing (plate, boss, hole, rounds, a lid in its own component), Undo and Redo in between, saved and opened in the middle: every size, volume, weight, material and eye as in the fresh part | `configurations_search_check`, part `fifty_switches` |
-| Random tables: any steps off in any row, other sizes in each; 2 tables in every test run, 32 more in the long ones, up to 75 switches each. The six tables that once went wrong are in every run | same, `random_tables`, `trails_found` |
+| Random tables: any steps off in any row, other sizes in each; 2 tables in every test run, 57 more in the long ones, up to 75 switches each. The six tables that once went wrong are in every run | same, `random_tables`, `trails_found` |
 | Steps turned off and on **by hand** in any order, no table: with all of them on again it is the part it was | same, `by_hand_and_back`, `its_own_edge_or_none` |
 | Every kind of column (12), each one switched, undone, redone, typed into, saved, opened | `configurations_matrix_check` |
 | Rows and columns added, copied, renamed, moved, deleted; theme tables; each with Undo, Redo, Save | same, `rows_and_columns`, `theme_tables` |
