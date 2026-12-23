@@ -80,6 +80,18 @@ def _mode():
     }
 
 
+def _time():
+    return number(
+        "heat over time: the moment (s after the start) nearest to this (default: the one shown, "
+        "at first the end)",
+        minimum=0,
+    )
+
+
+def _reaches():
+    return number("heat over time: also when it reaches this temperature (°C)")
+
+
 def _picks(description):
     return array(free_object("a pick on a body (see the tool's description)"), description, 1)
 
@@ -542,7 +554,9 @@ define(
     "10 / 5 / 2 % (low / medium / high; Static Stress only). modes: how many modes a modal (8) "
     "or buckling (3) study finds; preload: a modal study pulled or pressed by its loads vibrates "
     "faster or slower (off); frequency_range [lowest, highest] Hz of a modal study (0: no limit); "
-    "stress_free_temperature (°C, 25): where a thermal_stress study has no stress. " + STUDY_HELP,
+    "stress_free_temperature (°C, 25): where a thermal_stress study has no stress; heat_over_time: a "
+    "thermal study finds how the temperatures change from the start on instead of where they end up (it "
+    "then needs no way out for the heat; tens of seconds to minutes to solve). " + STUDY_HELP,
     schema(
         {
             "study": _study(),
@@ -663,6 +677,28 @@ define(
                 "description": "modal: only modes between these (Hz; 0: no limit)",
             },
             "stress_free_temperature": number("thermal_stress: °C at which it has no stress"),
+            "heat_over_time": {
+                "type": ["object", "boolean"],
+                "description": "thermal: the temperatures over time, with what is given of these; "
+                "true / false: on / off",
+                "properties": {
+                    "start_temperature": {
+                        "type": "number",
+                        "description": "°C, of the whole model at the start (20)",
+                    },
+                    "duration": {
+                        "type": "number",
+                        "minimum": 0.01,
+                        "description": "seconds to follow it (600)",
+                    },
+                    "moments": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 100,
+                        "description": "at how many even times the results are kept (20)",
+                    },
+                },
+            },
         }
     ),
     id_base="StudySettings",
@@ -763,13 +799,17 @@ define(
     "(load_cases). A modal study answers its modes (Hz, rigid: moving as a whole, share of the "
     "mass per axis), a buckling one its load factors (below 1 the loads buckle the part; below 0 "
     "it buckles when they are reversed), a thermal one temperatures (°C), heat flux (kW/m2) and "
-    "heat: what each load gives or takes (W). "
+    "heat: what each load gives or takes (W). Over time (study_settings heat_over_time): the moment at "
+    "time, the coldest and hottest place at every moment, when it settles, and with reaches when "
+    "the first place and all of it get to a temperature. "
     "study_probe reads values at points, on faces and on a section. " + STUDY_HELP,
     schema(
         {
             "study": _study(),
             "load_case": string("which load case's results (name; default: the active one)"),
             "mode": _mode(),
+            "time": _time(),
+            "reaches": _reaches(),
             "target": positive("the safety factor the part should reach", default=2.0),
             "results": array(enum(RESULT_KEYS + TYPE_KEYS), "only these results (default: all)", 1),
         }
@@ -778,6 +818,7 @@ define(
     examples=[
         example({}, "every number of the newest study's results"),
         example({"results": ["safety", "von_mises"], "target": 1.5}, "two results, target 1.5"),
+        example({"reaches": 60}, "heat over time: when does it get to 60 °C?"),
     ],
 )
 
@@ -847,7 +888,8 @@ define(
     "minimum and maximum on the cut. results: which (default safety, von_mises, "
     "displacement; also principal_1 / 3, the stress components, dx / dy / dz, strain and "
     "its components; mode for a modal or buckling study, temperature, heat_flux and gradient for "
-    "a thermal one). Use it to check a spot the extremes of study_results do not name "
+    "a thermal one). Over time, each point answers its temperature at every moment too (over_time), and "
+    "with reaches when it gets to a temperature. Use it to check a spot the extremes of study_results do not name "
     "(the stress away from a fixed hole's edge, the deflection at a tip). Under 1 s on a "
     "mesh of 100,000 nodes. Changes nothing. " + STUDY_HELP,
     schema(
@@ -857,6 +899,8 @@ define(
             "on": _picks("faces, edges, corners or bodies to read the results over"),
             "section": _section(),
             "mode": _mode(),
+            "time": _time(),
+            "reaches": _reaches(),
             "results": array(enum(PROBE_KEYS), "the results to read", 1),
         }
     ),
@@ -1068,6 +1112,7 @@ define(
         {
             "study": _study(),
             "mode": _mode(),
+            "time": _time(),
             "result": enum(PROBE_KEYS, "the result the legend shows"),
             "deformation": enum(DEFORMATIONS, "how much the bend is drawn"),
             "mesh": boolean("the element edges drawn"),
@@ -1090,7 +1135,7 @@ define(
                 "type": ["number", "boolean", "null"],
                 "description": "the iso-surface's value (true: half way, null / false: none)",
             },
-            "animate": boolean("play the bending"),
+            "animate": boolean("play the bending, or heat over time"),
             "compare": step_ids("other studies to show side by side"),
             "view": enum(
                 ("iso", "front", "back", "top", "bottom", "left", "right"),

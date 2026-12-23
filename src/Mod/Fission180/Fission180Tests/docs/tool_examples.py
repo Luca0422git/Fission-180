@@ -110,6 +110,11 @@ SIM_WARM_SOLVED = SIM_WARM + [
     ),
     call("solve_study"),
 ]
+# ... and that study over 10 minutes from 20 °C on
+SIM_SOON_SOLVED = SIM_WARM_SOLVED + [
+    call("study_settings", heat_over_time={"duration": 600, "moments": 6}),
+    call("solve_study"),
+]
 SIM_HUM_SOLVED = PLATE + [
     call("create_study", type="modal"),
     call("add_constraint", kind="fixed", on=[{"face": {"normal": [-1, 0, 0], "count": 1}}]),
@@ -311,6 +316,7 @@ SETUPS = {
     "sim_study": SIM_STUDY,
     "sim_warm": SIM_WARM,
     "sim_warm_solved": SIM_WARM_SOLVED,
+    "sim_soon_solved": SIM_SOON_SOLVED,
     "sim_hum_solved": SIM_HUM_SOLVED,
     "sim_held": SIM_HELD,
     "sim_ready": SIM_READY,
@@ -1324,6 +1330,12 @@ EXAMPLES = [
         "setup": "sim_warm_solved",
         "args": {"results": ["temperature"]},
         "note": "the temperatures of a Thermal study, and where the heat goes",
+    },
+    {
+        "tool": "study_results",
+        "setup": "sim_soon_solved",
+        "args": {"results": ["temperature"], "reaches": 60},
+        "note": "a Thermal study solved with heat over time: when it gets to 60 °C",
     },
     {
         "tool": "delete_study",

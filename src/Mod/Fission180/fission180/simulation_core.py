@@ -184,7 +184,7 @@ def settings(data=None):
         out[key] = max(float(out[key]), 0.0)
     for key in ("stress_free", "start_temperature"):
         out[key] = max(float(out[key]), ABSOLUTE_ZERO)
-    out["duration"] = min(max(float(out["duration"]), 1e-3), 1e9)
+    out["duration"] = min(max(float(out["duration"]), 0.01), 1e9)
     out["moments"] = min(max(int(out["moments"]), 2), 100)
     return out
 

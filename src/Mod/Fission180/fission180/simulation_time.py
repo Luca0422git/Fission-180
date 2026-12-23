@@ -31,6 +31,7 @@ class HeatOverTime(studies.Heat):
         self.times = time_core.moments(opts)
         self.stores = {}  # study material -> its density x specific heat, mJ/(mm3 K)
         self.solves = []  # [per solve: (temperatures K, fluxes, {set: heats})], a row per moment
+        self.limits = None  # (coldest, hottest) of what heats and cools it, when nothing adds heat
         self._looked = 0.0
 
     # -- the input
@@ -142,6 +143,10 @@ class HeatOverTime(studies.Heat):
                 begin[self.at[node]] = value
                 best[:, self.at[node]] = value
         self.fields = [begin - zero] + [row - zero for row in best]
+        if not any(self.watts.values()):
+            every = self.references + [self.start]
+            self.limits = min(every), max(every)
+            self.fields = [time_core.inside(field, *self.limits) for field in self.fields]
         self.slopes = []
         for field in self.fields:
             rise = sio.slopes(plain, ids, field, job._cancelled_check)
@@ -275,9 +280,8 @@ class HeatOverTime(studies.Heat):
         size = high - low
         if size > 0 and self.unsteady > time_core.STEPS_MATTER * size:
             self._note(time_core.STEPS_COARSE % time_core.change_text(self.unsteady / 2.0))
-        if not any(self.watts.values()):
-            every = self.references + [self.start]
-            off, until = time_core.outside(self.fields, min(every), max(every), self.times)
+        if self.limits is not None:
+            off, until = time_core.outside(self.fields, *self.limits, self.times)
             if off:
                 self._note(
                     time_core.MESH_COARSE

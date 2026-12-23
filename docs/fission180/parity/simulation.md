@@ -452,11 +452,45 @@ in 11 of the 36 meshes curved elements that turned inside out were made straight
 - **Load cases, adaptive refinement, a safety factor** (but in Thermal Stress): refused or greyed with the reason.
 - **Separation and Rough contacts, a bolt's preload** in Modal and Buckling: contacts that open have no single
   stiffness (the pre-check says so); a bolt counts with its stiffness, a note says that its tightening is left out.
-- **Heat**: steady only; no radiation from face to face, no resistance in a contact, no value that changes with the
+- **Heat**: over time only in a Thermal study (next section); no radiation from face to face, no resistance in a contact, no value that changes with the
   temperature; both ends of a connector are not joined for heat.
 - **Pressure on a round wall in Buckling**: CalculiX keeps the pressure's direction while the wall bends; the true factor can
   be a quarter lower. The pre-check says so.
 - **Many modes on a small mesh** (50 and more) take minutes: CalculiX's search, not Fission 180's work around it.
+
+## Heat over time
+
+(track/e2-simulation, 2026-12-23; spec `docs/fission180/dev/briefs/track-e2.md`. **(Fission 180)**: Fusion's Thermal study is
+steady.) Rules `simulation_time_core.py`, solve `simulation_time.py`, window `simulation_time_ui.py` and
+`simulation_time_settings.py`.
+
+- **Settings** of a Thermal study: Heat over Time, Start Temperature (20 °C), Duration (10 min), Number of Moments (20,
+  at most 100). The loads are whole from the start on and stay the same. No way out for the heat is needed then.
+- **Solve**: `*HEAT TRANSFER, DIRECT` with CalculiX's iterative solver, 4 and then 8 steps from one moment to the next;
+  the two together give the value shown (Richardson) and what the steps leave uncertain (a note above 5 %). The message
+  says how far it is. Density and specific heat come from the material (`material.SPECIFIC_HEAT` where a card has none or
+  another material's); one without is refused by the pre-check.
+- **Results**: every moment is a result set ("t5"), the last one shown first. A bar in the view: Play and the time slider;
+  one colour range for all moments. RESULT > INSPECT > Heat Curve: the clicked points over the time, with when each and
+  the whole part reach a temperature. Said in words: the range at the moment shown, the heat taken up since the
+  start, whether it has settled and if not about when. A mesh too coarse for a sudden start is said.
+- **AI**: `study_settings` heat_over_time, `study_results` and `study_probe` time and reaches, `show_study_results` time.
+
+Proof (`headless/sim_time_check.py`, `study_calls.py`), every node at every moment against the series solution
+that Heisler's charts are drawn from:
+
+| Case | Off, at most, in % of the whole difference |
+|---|---|
+| Wall 40 mm in air on both sides, Biot 1 | 0.06 |
+| Steel wall 20 mm whose faces are put at 100 °C at once | 0.33 |
+| Long round bar, Biot 2 | 0.48 |
+| Ball, Biot 1 | 0.30 |
+| Small block as one lump: temperatures; time to 60 °C; time until settled | 0.01; 0.12; 0.16 |
+| The same by radiation alone: time to its last temperature | 0.07 |
+| 5 W for 2 minutes with no way out: heat in it, 600 J | 0.00 |
+
+Known gaps: loads that change with time; the stress over time; melting; values that change with temperature. 20 moments of a
+mesh of 10,000 nodes take about a minute and 10 MB in the file.
 
 ## Benchmarks
 

@@ -16,7 +16,7 @@ from . import simulation_core as core
 fmt = core.fmt
 
 LEAST_MOMENTS, MOST_MOMENTS = 2, 100
-SHORTEST, LONGEST = 1e-3, 1e9  # s
+SHORTEST, LONGEST = 0.01, 1e9  # s
 # The study is solved twice, with this many steps from one moment to the next: the two together
 # give a better value than either, and how much the steps matter (richardson)
 STEPS = (4, 8)
@@ -164,9 +164,11 @@ def reached(times, values, asked):
     import numpy as np
 
     values = np.asarray(values, float)
-    when = reach_times(times, values, asked)
-    known = when[~np.isnan(when)]
     rising = bool(values[0].mean() < asked)
+    when = reach_times(times, values, asked)
+    beyond = values[0] >= asked if rising else values[0] <= asked
+    when = np.where(beyond, 0.0, when)  # (a face kept hot is there from the start)
+    known = when[~np.isnan(when)]
     return {
         "first": float(known.min()) if len(known) else None,
         "everywhere": float(known.max()) if len(known) and len(known) == len(when) else None,
@@ -253,6 +255,16 @@ def settling(times, values):
     elif rest is not None:
         out["after"] = float(times[-1] + step * math.log(SETTLED * (span + rest) / rest) / math.log(r))
     return out
+
+
+def inside(field, low, high):
+    """Temperatures a little beyond what heats and cools the part (rounding, a coarse mesh) at that
+    limit; more than a little stays, and outside() says it."""
+    import numpy as np
+
+    near = OVERSHOOT * (high - low)
+    field = np.where((field < low) & (field > low - near), low, field)
+    return np.where((field > high) & (field < high + near), high, field)
 
 
 def outside(fields, low, high, times):

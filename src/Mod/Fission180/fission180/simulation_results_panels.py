@@ -1434,7 +1434,7 @@ class DetailsDialog(QtWidgets.QDialog):
         self.mesh.setProperty("role", "dim")
         self.mesh.setWordWrap(True)
         box.addWidget(self.mesh)
-        limits = QtWidgets.QLabel(core.limits(kind))
+        limits = QtWidgets.QLabel(results_data.limits(session.study))
         limits.setProperty("role", "dim")
         limits.setWordWrap(True)
         box.addWidget(limits)
@@ -1598,6 +1598,16 @@ class DetailsDialog(QtWidgets.QDialog):
     def closeEvent(self, event):
         OPEN["details"] = None
         super().closeEvent(event)
+
+
+def refill_details(session):
+    """Results Details, when open for this session, filled again (another moment is shown)."""
+    dialog = OPEN.get("details")
+    try:
+        if dialog is not None and dialog.session is session and dialog.isVisible():
+            dialog.fill()
+    except RuntimeError:
+        OPEN["details"] = None
 
 
 def details(session):
@@ -2863,10 +2873,15 @@ def write(
                 else:
                     images += _pictures_of(session, study, sub, size)
                 images += _convergence_picture(session, study, sub, size)
+                from . import simulation_time_ui
+
+                images += simulation_time_ui.curve_picture(session, study, sub, size)
                 # a study with several load cases: the other cases' results drawn too
                 solved = simulation.solved_cases(study)
                 shown = simulation.shown_case(study)
-                if rules.has_modes(results_data.kind_of(study)):
+                if rules.is_moment(shown):  # (the curve shows the others)
+                    solved = [shown]
+                elif rules.has_modes(results_data.kind_of(study)):
                     solved = [c for c in solved if c != shown][: MODES_PICTURED - 1]
                     solved = [shown] + solved
                 if solved and shown not in solved:  # (made after the solve)

@@ -68,6 +68,33 @@ average 10 / (50 x 0.004) = 50 °C above the air: 75 °C, and hotter at the chip
 far end (64 °C), as the formula for a cooling fin says to a tenth of a degree. `heat` lists what every
 load gives and takes in watts; `adds_up` false means the mesh is too coarse to trust.
 
+### How long until it is hot?
+
+The answer above is where the temperatures end up. `heat_over_time` follows them from the start
+on instead: how long (`duration`, seconds), from which temperature, at how many `moments`. The
+loads are there from the start and stay the same. `study_results` with `reaches` says when the first
+place and when all of it gets to a temperature, `study_probe` with `reaches` when a point does, with
+its temperature at every moment (`over_time`); `time` picks another moment than the last.
+
+```json fission180-calls
+[
+  {"tool": "study_settings", "args": {"study": "Warm",
+    "heat_over_time": {"start_temperature": 25, "duration": 300, "moments": 15}},
+   "expect": {"json": {"heat_over_time.duration": 300}}},
+  {"tool": "solve_study", "args": {"study": "Warm"}, "expect": {"contains": ["After 5 min"]}},
+  {"tool": "study_results", "args": {"study": "Warm", "reaches": 60},
+   "expect": {"json": {"time_s": 300, "settled": false, "reaches.everywhere_s": [236, 5]}}},
+  {"tool": "study_probe", "args": {"study": "Warm", "points": [[50, 10, 2]], "time": 60, "reaches": 60,
+    "results": ["temperature"]},
+   "expect": {"json": {"points.0.inside": true}}}
+]
+```
+
+The paper check: the strip holds 100 x 20 x 4 mm x 2700 kg/m³ x 896 J/(kg K) = 19.4 J per degree and the
+air takes 0.2 W per degree away, so the difference to the end shrinks to a third (1/e) every
+19.4 / 0.2 = 97 s: after 300 s it is 95 % there, and `settles_after_s` is about 4.6 times 97 s. The coldest place ends
+at 64.4 °C and has 60 °C when 50 x e^(-t / 97) is down to 4.4: after 236 s.
+
 ## 3. At which frequencies does it vibrate?
 
 Held at one end like a diving board. A Modal Frequencies study needs no load and tells no size:

@@ -45,6 +45,9 @@ class SimStudies(unittest.TestCase):
     def test_heat_and_its_stress(self):
         self._check("sim_heat_check", "heat", 15)
 
+    def test_heat_over_time(self):
+        self._check("sim_time_check", "time", 7)
+
 
 if __name__ == "__main__":
     unittest.main()

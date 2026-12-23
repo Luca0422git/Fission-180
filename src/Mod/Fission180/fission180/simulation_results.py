@@ -19,6 +19,7 @@ from . import simulation, simulation_balance, warn
 from . import simulation_core as sim
 from . import simulation_results_core as core
 from . import simulation_studies_core as rules
+from . import simulation_time_core as time_core
 from . import simulation_setup_core as setup_core
 from . import simulation_simplify as simplify
 
@@ -44,6 +45,7 @@ class ResultData:
         self.results = results
         self.result = results.result
         self.stamp = stamp(study)
+        self.solved = simulation.summary(study).get("solved")
         mesh = results.mesh
         if mesh is None:
             raise SimulationError("The results have no mesh: solve the study again.")
@@ -160,6 +162,12 @@ class ResultData:
             out["max_at"] = self.place(out["max_index"])
         self._stats[key] = dict(out)
         return out
+
+    def whole_range(self, key):
+        """(lowest, highest) of a result over every moment of heat over time (one colour scale
+        for all of them), None for other results."""
+        span = (simulation.summary(self.study, self.case).get("spans") or {}).get(key)
+        return tuple(span) if span else None
 
     def place(self, index):
         try:
@@ -326,12 +334,15 @@ def verdict(study, lower=None, upper=None, case=None, rows=None):
     return rules.headline(kind, dict(simulation.summary(study, case), words=said(study, case)))
 
 
-def short_verdict(study, lower, upper):
+def short_verdict(study, lower, upper, case=None):
     """(state, a few words) for the legend."""
     kind = kind_of(study)
     if rules.has_safety(kind):
-        return core.short_verdict(min_safety(study), lower, upper, doubt(study))
-    return rules.short_headline(kind, dict(simulation.summary(study), words=said(study)))
+        return core.short_verdict(min_safety(study, case), lower, upper, doubt(study, case))
+    done = simulation.summary(study, case)
+    if done.get("moments"):
+        return "none", time_core.short(done, heat_unit(study.Document))
+    return rules.short_headline(kind, dict(done, words=said(study, case)))
 
 
 def said(study, case=None):
@@ -339,7 +350,9 @@ def said(study, case=None):
     study, the temperatures and the heat of a thermal one."""
     done = simulation.summary(study, case)
     words = [str(w) for w in done.get("words") or []]
-    if done.get("heat"):
+    if done.get("moments"):
+        words += time_core.sentences(done, heat_unit(study.Document))
+    elif done.get("heat"):
         words += rules.heat_sentences(done, heat_unit(study.Document))
     return words
 
@@ -347,6 +360,63 @@ def said(study, case=None):
 def heat_unit(doc):
     """The design's unit of temperature: °C, or °F in an inch or foot design."""
     return core.design_unit("temperature", design_length_unit(doc))
+
+
+def limits(study, case=None):
+    """What the study leaves out: the sentence under its results and in its report."""
+    if simulation.summary(study, case).get("moments"):
+        return time_core.LIMITS
+    return core.limits(kind_of(study))
+
+
+# -- heat over time --------------------------------------------------------------------------------
+_HISTORY = {}  # (document, study) -> (stamp, times, temperatures)
+
+
+def history(study, case=None):
+    """(times (s), temperatures (°C): a row per moment, a column per node) of a study solved for
+    heat over time; case: a load case's (the active one's by default)."""
+    import numpy as np
+
+    case = case or simulation.active_case(study)
+    key = (study.Document.Name, study.Name, case)
+    ids = [
+        i
+        for i in simulation.solved_cases(study)
+        if rules.is_moment(i) and rules.load_case_of(i) == case
+    ]
+    if not ids:
+        raise SimulationError(NO_HISTORY)
+    mark = (simulation.summary(study).get("solved"), len(ids)) + tuple(
+        getattr(simulation.result_object(study, i), "ID", None) for i in (ids[0], ids[-1])
+    )
+    found = _HISTORY.get(key)
+    if found is None or found[0] != mark:
+        rows = simulation.summary(study, ids[0])["moments"]
+        fields = []
+        for i in ids:
+            results = simulation.results(study, i)
+            if results is None:
+                raise SimulationError(DROPPED)
+            fields.append(results.values("temperature"))
+        found = (mark, [r["seconds"] for r in rows], np.asarray(fields, dtype=float))
+        _HISTORY[key] = found
+    return found[1], found[2]
+
+
+NO_HISTORY = (
+    "This study has no temperatures over time: switch on Heat over Time in the Study Settings of a "
+    "Thermal study and solve it."
+)
+
+
+def history_at(study, data, where):
+    """[°C per moment] at ResultData.locate()'s place, or at a node (its number)."""
+    _times, fields = history(study, rules.load_case_of(data.case) if data.case else None)
+    if isinstance(where, int):
+        return fields[:, where].tolist()
+    row, weights = where
+    return (fields[:, data.straight()[row]] @ weights).tolist()
 
 
 def data(study, fresh=False, case=None):
@@ -368,6 +438,9 @@ def forget(doc_name=None):
     for key in list(_CACHE):
         if doc_name is None or key[0] == doc_name:
             _CACHE.pop(key, None)
+    for key in list(_HISTORY):
+        if doc_name is None or key[0] == doc_name:
+            _HISTORY.pop(key, None)
 
 
 def has_results(study):
@@ -593,7 +666,7 @@ def report_data(
 
     case = case or simulation.shown_case(study)
     kind = kind_of(study)
-    loads_of = simulation.active_case(study) if rules.has_modes(kind) else case
+    loads_of = rules.load_case_of(case)
     done = simulation.summary(study, case)
     settings = simulation.settings(study)
     mesh = settings["mesh"]
@@ -612,6 +685,11 @@ def report_data(
         *([] if kind == "thermal" else [("Gravity", weighs)]),
         *([("Safety factor based on", sim.basis_title(basis))] if rules.has_safety(kind) else []),
         *rules.setting_rows(kind, settings, core.convert, heat),
+        *(
+            time_core.setting_rows(settings, lambda t: rules.degrees(t, heat))
+            if time_core.over_time(kind, settings)
+            else []
+        ),
         (
             "Contacts",
             "%s, %s mm tolerance"
@@ -735,7 +813,7 @@ def report_data(
         "design": study.Document.Label,
         "study": (
             "%s, %s" % (study.Label, simulation.case_label(study, case))
-            if len(done.get("cases") or {}) > 1 and not rules.has_modes(kind)
+            if len(done.get("cases") or {}) > 1 and not rules.is_mode(case)
             else study.Label
         ),
         "study_type": sim.study_type_title(simulation.study_data(study).get("type")),
@@ -747,9 +825,17 @@ def report_data(
         "mesh": mesh_rows,
         "convergence": convergence,
         "results": results,
-        "modes": rules.mode_rows(kind, done["modes"]) if done.get("modes") else None,
+        "modes": (
+            rules.mode_rows(kind, done["modes"])
+            if done.get("modes")
+            else (
+                time_core.moment_rows(done["moments"], lambda t: rules.degrees(t, heat))
+                if done.get("moments")
+                else None
+            )
+        ),
         "heat": rules.heat_rows(done.get("heat")) if done.get("heat") else None,
-        "limits": core.limits(kind),
+        "limits": limits(study, case),
         "material_columns": material_columns,
         "bodies": bodies_rows,
         "body_columns": columns,
@@ -837,7 +923,7 @@ def write_report(
         shown = simulation.shown_case(one)
         if shown not in solved:  # (made after the solve: it has no results)
             shown = solved[0]
-        if rules.has_modes(kind_of(one)):  # (one part: its list of modes and their pictures)
+        if rules.is_set(shown):  # (one part: its list of modes or moments and their pictures)
             solved = [shown]
             embedded_by = {shown: [p for rows in embedded_by.values() for p in rows]}
         for case in [shown] + [c for c in solved if c != shown]:

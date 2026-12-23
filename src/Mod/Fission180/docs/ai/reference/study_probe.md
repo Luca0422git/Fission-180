@@ -6,7 +6,7 @@ Fusion: SIMULATION > RESULTS > INSPECT > Surface Probes / Point Probes / Slice P
 
 ## What it does
 
-Read a solved study's results where you choose, as numbers (what Surface and Point Probes and a Slice Plane show a person): points [[x, y, z], ...] mm on or inside the part (each point's values, interpolated in its element, and how far it moves); on: picks (faces, edges, corners, whole bodies, like add_constraint's) with each one's minimum, maximum (with where) and mean; section: a plane through the part with the minimum and maximum on the cut. results: which (default safety, von_mises, displacement; also principal_1 / 3, the stress components, dx / dy / dz, strain and its components; mode for a modal or buckling study, temperature, heat_flux and gradient for a thermal one). Use it to check a spot the extremes of study_results do not name (the stress away from a fixed hole's edge, the deflection at a tip). Under 1 s on a mesh of 100,000 nodes. Changes nothing. study: the study's id or name (create_study answers it; default the newest study).
+Read a solved study's results where you choose, as numbers (what Surface and Point Probes and a Slice Plane show a person): points [[x, y, z], ...] mm on or inside the part (each point's values, interpolated in its element, and how far it moves); on: picks (faces, edges, corners, whole bodies, like add_constraint's) with each one's minimum, maximum (with where) and mean; section: a plane through the part with the minimum and maximum on the cut. results: which (default safety, von_mises, displacement; also principal_1 / 3, the stress components, dx / dy / dz, strain and its components; mode for a modal or buckling study, temperature, heat_flux and gradient for a thermal one). Over time, each point answers its temperature at every moment too (over_time), and with reaches when it gets to a temperature. Use it to check a spot the extremes of study_results do not name (the stress away from a fixed hole's edge, the deflection at a tip). Under 1 s on a mesh of 100,000 nodes. Changes nothing. study: the study's id or name (create_study answers it; default the newest study).
 
 ## Arguments
 
@@ -17,6 +17,8 @@ Read a solved study's results where you choose, as numbers (what Surface and Poi
 | `on` | array of objects |  |  | at least 1 item(s) | faces, edges, corners or bodies to read the results over |
 | `section` | object |  |  |  | a plane: {"axis": "x" \| "y" \| "z"} or {"normal": [x, y, z]}, with "offset" (mm along it from the origin) or "point" [x, y, z]; neither: through the middle |
 | `mode` | integer |  |  | >= 1 | modal / buckling: which mode (default: the first that matters) |
+| `time` | number |  |  | >= 0 | heat over time: the moment (s after the start) nearest to this (default: the one shown, at first the end) |
+| `reaches` | number |  |  |  | heat over time: also when it reaches this temperature (°C) |
 | `results` | array of strings |  |  | at least 1 item(s) | the results to read |
 
 ## Answer

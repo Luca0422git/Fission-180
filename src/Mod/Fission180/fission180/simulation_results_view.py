@@ -1210,6 +1210,16 @@ class Legend(QtWidgets.QFrame):
         finally:
             self._filling = False
 
+    def show_case(self, case):
+        """The selector follows the result set drawn."""
+        self._filling = True
+        try:
+            index = self.case_box.findData(case)
+            if index >= 0:
+                self.case_box.setCurrentIndex(index)
+        finally:
+            self._filling = False
+
     def _case_chosen(self, _index):
         if self._filling:
             return

@@ -66,6 +66,21 @@ def _thermal(answer, run):
     return wrong or _off("the hot end", hot, data["results"]["temperature"]["max"], 0.01)
 
 
+def _soon(answer, run):
+    """20 °C steel, one end put at 100 °C: before the far end feels it, a place x from the hot end
+    has erfc(x / (2 sqrt(a t))) of the difference (the thick wall of every heat textbook)."""
+    data, props = _numbers(answer), _props(run)
+    spread = props["conductivity"] / (props["density"] * props["specific_heat"])
+    rows = zip(data["times_s"], data["points"][0]["over_time"])
+    for seconds, found in list(rows)[1:]:
+        formula = 20.0 + 80.0 * math.erfc(0.02 / (2.0 * math.sqrt(spread * seconds)))
+        if abs(found - formula) > 0.8:  # (1 % of the 80 degrees)
+            return "%s s: %s °C, the formula says %.2f" % (seconds, found, formula)
+    # 60 °C is half the difference: erfc(0.4769)
+    when = (0.02 / (2 * 0.476936)) ** 2 / spread
+    return _off("60 °C after (s)", when, data["points"][0]["reaches_after_s"], 0.03)
+
+
 def _grown(answer, run):
     data, props = _numbers(answer), _props(run)
     # 75 degrees warmer than its stress-free 25, held at one end
@@ -81,6 +96,7 @@ def _shape(answer, run):
 
 
 FOOT = [{"face": {"normal": [-1, 0, 0], "count": 1}}]
+NEAR_FOOT = [20, WIDTH / 2, HEIGHT / 2]
 END = [{"face": {"normal": [1, 0, 0], "count": 1}}]
 PUSH = {
     "kind": "force",
@@ -171,6 +187,56 @@ SESSION = [
     },
     {"tool": "solve_study", "args": {"study": "Warm"}, "contains": ["temperatures go from"]},
     {"tool": "study_results", "args": {"study": "Warm"}, "check": _thermal},
+    # -- Thermal, over time
+    {
+        "tool": "study_results",
+        "args": {"study": "Warm", "reaches": 40},
+        "expect": "error",
+        "contains": ["Heat over Time"],
+    },
+    {"tool": "create_study", "args": {"type": "thermal", "label": "Soon"}},
+    {"tool": "set_study_material", "args": {"body": "$types_bar", "material": "steel"}},
+    {
+        "tool": "add_load",
+        "args": {"kind": "applied_temperature", "on": FOOT, "options": {"temperature": 100}},
+    },
+    {
+        "tool": "study_settings",
+        "args": {
+            "study": "Soon",
+            "heat_over_time": {"start_temperature": 20, "duration": 60, "moments": 6},
+            "mesh_size_mm": 6,
+        },
+        "contains": ["duration", "60"],
+    },
+    {"tool": "solve_study", "args": {"study": "Soon"}, "contains": ["After 1 min"]},
+    {
+        "tool": "study_probe",
+        "args": {
+            "study": "Soon",
+            "points": [NEAR_FOOT],
+            "reaches": 60,
+            "results": ["temperature"],
+        },
+        "check": _soon,
+    },
+    {
+        "tool": "study_results",
+        "args": {"study": "Soon", "time": 20, "reaches": 60},
+        "contains": ["After 20 s", "at once", "not all of it"],
+    },
+    {
+        "tool": "study_results",
+        "args": {"study": "Soon", "time": 90},
+        "expect": "error",
+        "contains": ["1 min only"],
+    },
+    {
+        "tool": "study_settings",
+        "args": {"study": "Hum", "heat_over_time": True},
+        "expect": "error",
+        "contains": ["Thermal"],
+    },
     # -- Thermal Stress
     {"tool": "create_study", "args": {"type": "thermal_stress", "label": "Grown"}},
     {"tool": "set_study_material", "args": {"body": "$types_bar", "material": "steel"}},

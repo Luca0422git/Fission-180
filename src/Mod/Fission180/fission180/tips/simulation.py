@@ -795,6 +795,24 @@ TIPS = {
         "tips": [],
         "picture": "simr_iso.png",
     },
+    "Fission180_SimResultsHeatCurve": {
+        "summary": "Draw the temperature of picked points over the time.",
+        "what": (
+            "For a Thermal study solved with Heat over Time (Study Settings): every point you click "
+            "gets a line from the start to the end, over a grey area from the part's coldest to its "
+            "hottest place. Type a temperature to read when each point, and the whole part, "
+            "reaches it."
+        ),
+        "steps": [
+            "Click Heat Curve.",
+            "Click on the part, as many points as you like.",
+            "Type a temperature beside When does it reach.",
+            "Move the mouse over the chart to read every line at one time. Close keeps the points.",
+        ],
+        "tips": [
+            "Points inside the part made with Point Probes are drawn too.",
+        ],
+    },
     "Fission180_SimResultsSolverData": {
         "summary": "See how the study was solved: time taken, mesh size and quality, messages.",
         "what": (

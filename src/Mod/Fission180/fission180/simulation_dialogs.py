@@ -509,7 +509,10 @@ class SettingsForm(QtWidgets.QTabWidget):
             "the design is opened again (a fine mesh can add many MB to the file)"
         )
         form.addRow(self.keep)
-        form.addRow(_note(score.limits(self.kind)))
+        limits = _note(score.limits(self.kind))
+        form.addRow(limits)
+        if self.time is not None:
+            self.time.follow(limits)
         self.addTab(general, "General")
         # Mesh
         page = QtWidgets.QWidget()
@@ -783,6 +786,12 @@ class SettingsForm(QtWidgets.QTabWidget):
             )
             self._free_shown = self.free.value()
             form.addRow("Stress-free Temperature", self.free)
+        self.time = None
+        if kind == "thermal":
+            from . import simulation_time_settings
+
+            unit = "°F" if self.length_unit in ("in", "ft") else "°C"
+            self.time = simulation_time_settings.TimeRows(form, self.base, unit)
 
     def _own_values(self, out):
         if self.modes is not None:
@@ -797,6 +806,8 @@ class SettingsForm(QtWidgets.QTabWidget):
             from . import simulation_results_core as rcore
 
             out["stress_free"] = rcore.to_base(self.free.value(), self.heat_unit)
+        if self.time is not None:
+            out.update(self.time.values())
 
     def _fit_narrow(self):
         """Fit the task panel's width (the four tab names and the long Mesh labels pushed it

@@ -62,3 +62,13 @@ def _():
         + ndot(25, 18, NS, 1.9)
         + ndot(33, 15.5, NS, 1.9)
     )
+
+
+@neon_icon("simr_heat_curve")
+def _():
+    # a chart: two places of the part warming up over the time
+    return (
+        nl("M6 4 V42 H44", NT, NW, cap="butt")
+        + nl("M10 37 C14 18 22 12 42 11", NP, NW, cap="butt", glow=0.3)
+        + nl("M10 38 C20 37 25 25 42 20", NS, NW, cap="butt", glow=0.3)
+    )

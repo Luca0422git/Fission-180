@@ -6,7 +6,7 @@ Fusion: SIMULATION > RESULTS (legend, Show Min / Max, Reaction Force, Results De
 
 ## What it does
 
-The results of a study's last solve as numbers: the minimum and maximum of every result (safety factor, von Mises, 1st / 3rd principal and the stress components in MPa, displacement in mm, strain) with where they are [x, y, z] mm, per body (material, largest stress and displacement, lowest safety factor), the reaction force at every constraint (N), the mesh, and the verdict in a sentence (lowest safety factor against target: "lowest safety factor 1.4 at (x, y, z) on Body1: below 2"; below 1 the part would bend for good), Solver Data (mesh quality, how long the solve took) and, after adaptive refinement, the Convergence Plot's numbers. out_of_date: changed since the solve. results: only these keys. With several studies and none given it lists them. A study with several load cases answers the active one's (or load_case's) and lists them (load_cases). A modal study answers its modes (Hz, rigid: moving as a whole, share of the mass per axis), a buckling one its load factors (below 1 the loads buckle the part; below 0 it buckles when they are reversed), a thermal one temperatures (°C), heat flux (kW/m2) and heat: what each load gives or takes (W). study_probe reads values at points, on faces and on a section. study: the study's id or name (create_study answers it; default the newest study).
+The results of a study's last solve as numbers: the minimum and maximum of every result (safety factor, von Mises, 1st / 3rd principal and the stress components in MPa, displacement in mm, strain) with where they are [x, y, z] mm, per body (material, largest stress and displacement, lowest safety factor), the reaction force at every constraint (N), the mesh, and the verdict in a sentence (lowest safety factor against target: "lowest safety factor 1.4 at (x, y, z) on Body1: below 2"; below 1 the part would bend for good), Solver Data (mesh quality, how long the solve took) and, after adaptive refinement, the Convergence Plot's numbers. out_of_date: changed since the solve. results: only these keys. With several studies and none given it lists them. A study with several load cases answers the active one's (or load_case's) and lists them (load_cases). A modal study answers its modes (Hz, rigid: moving as a whole, share of the mass per axis), a buckling one its load factors (below 1 the loads buckle the part; below 0 it buckles when they are reversed), a thermal one temperatures (°C), heat flux (kW/m2) and heat: what each load gives or takes (W). Over time (study_settings heat_over_time): the moment at time, the coldest and hottest place at every moment, when it settles, and with reaches when the first place and all of it get to a temperature. study_probe reads values at points, on faces and on a section. study: the study's id or name (create_study answers it; default the newest study).
 
 ## Arguments
 
@@ -15,12 +15,14 @@ The results of a study's last solve as numbers: the minimum and maximum of every
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
 | `load_case` | string |  |  |  | which load case's results (name; default: the active one) |
 | `mode` | integer |  |  | >= 1 | modal / buckling: which mode (default: the first that matters) |
+| `time` | number |  |  | >= 0 | heat over time: the moment (s after the start) nearest to this (default: the one shown, at first the end) |
+| `reaches` | number |  |  |  | heat over time: also when it reaches this temperature (°C) |
 | `target` | number |  | `2.0` | > 0 | the safety factor the part should reach |
 | `results` | array of strings |  |  | at least 1 item(s) | only these results (default: all) |
 
 ## Answer
 
-A plain sentence, then JSON with: `study`, `id`, `type`, `solved`, `out_of_date`, `verdict`, `safety`, `results`, `bodies`, `reactions`, `loads_total`, `loads_arrived`, `mesh`, `safety_basis`, `notes`, `units`, `solver`, `solve_seconds`, `worth`, `modes`, `mode`, `shape_note`, `heat`. The example below shows a real one.
+A plain sentence, then JSON with: `study`, `id`, `type`, `solved`, `out_of_date`, `verdict`, `safety`, `results`, `bodies`, `reactions`, `loads_total`, `loads_arrived`, `mesh`, `safety_basis`, `notes`, `units`, `solver`, `solve_seconds`, `worth`, `modes`, `mode`, `shape_note`, `heat`, `time_s`, `moments`, `settled`, `settles_after_s`, `reaches`. The example below shows a real one.
 
 ## Errors
 
@@ -88,7 +90,7 @@ Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. The suppor
 "Worst aspect ratio":"5.3",
 "Elements over the aspect ratio limit":"0",
 "Mesher":"Gmsh"}},
-"solve_seconds":0.5,
+"solve_seconds":0.7,
 "worth":{"peak_at_support":null,"peak_in_sharp_corner":false,"supports_carry":{"total_n":1999.9997520000024,"xyz_n":[-2.3900000201138027e-05,0.00010369999988313339,1999.9997519999997]}}}
 ```
 
@@ -175,7 +177,65 @@ The temperatures go from 74.89 °C to 80 °C. 3.39 W go in and out again, throug
 "bodies":{"Body1":{"conductivity":50,"heat_flux_max":10.377300000000808,"material":"Steel-Generic","name":"Body","temperature_max":80,"temperature_min":74.894}},
 "mesh":{"elements":528,"largest":13.167346157534286,"mesher":"gmsh","nodes":1137,"order":"parabolic","over_limit":0,"size":7.280109889280518,"smallest":4.296612122541806,"worst_aspect":5.295692544936329},
 "notes":[],
-"solve_seconds":0.3}
+"solve_seconds":0.4}
+```
+
+## Example 4: a Thermal study solved with heat over time: when it gets to 60 °C
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "create_sketch", "args": {"plane": "XY", "geometry": [{"rect": [0, 0, 60, 40], "name": "base"}]}},
+  {"tool": "extrude", "args": {"profile": "Sketch1", "distance": 10}},
+  {"tool": "create_study", "args": {"type": "thermal"}},
+  {"tool": "add_load", "args": {"kind": "applied_temperature", "on": [{"face": {"normal": [-1, 0, 0], "count": 1}}], "options": {"temperature": 80}}},
+  {"tool": "add_load", "args": {"kind": "convection", "on": [{"face": {"normal": [0, 0, 1], "count": 1}}], "options": {"film": 25, "ambient": 20}}},
+  {"tool": "solve_study", "args": {}},
+  {"tool": "study_settings", "args": {"heat_over_time": {"duration": 600, "moments": 6}}},
+  {"tool": "solve_study", "args": {}}
+]
+```
+
+The call:
+
+```json
+{"tool": "study_results", "args": {"results": ["temperature"], "reaches": 60}}
+```
+
+The answer:
+
+```text
+After 10 min the temperatures go from 74.64 °C to 80 °C. It has settled after about 8 min 20 s. Since the start it has taken up 5.35 kJ of heat. The first place reaches 60 °C at once, all of it after 2 min 50 s.
+{"study":"Study 1 - Thermal",
+"id":"SimStudy",
+"type":"thermal",
+"solved":true,
+"out_of_date":false,
+"verdict":"After 10 min the temperatures go from 74.64 °C to 80 °C. It has settled after about 8 min 20 s. Since the start it has taken up 5.35 kJ of heat. The first place reaches 60 °C at once, all of it after 2 min 50 s.",
+"heat":{"into_w":3.526,
+"out_w":3.526,
+"adds_up":true,
+"loads":[{"load":"Applied Temperature 1","kind":"applied_temperature","watts":3.526},{"load":"Convection 1","kind":"convection","watts":-3.3838},{"load":"The model itself","kind":"stored","watts":-0.14229}]},
+"units":"°C, kW/m2, °C/mm, W",
+"time_s":600,
+"moments":[
+{"s":0,"min":20,"max":80},
+{"s":100,"min":46.624,"max":80},
+{"s":200,"min":63.785,"max":80},
+{"s":300,"min":70.536,"max":80},
+{"s":400,"min":73.194,"max":80},
+{"s":500,"min":74.236,"max":80},
+{"s":600,"min":74.642,"max":80}],
+"settled":true,
+"settles_after_s":500,
+"reaches":{"temperature":60,"first_place_s":0,"everywhere_s":170.2},
+"results":{"temperature":{"title":"Temperature","unit":"°C","min":74.642,"min_at":[60,0,10],"max":80,"max_at":[0,0,0]}},
+"bodies":{"Body1":{"conductivity":50,"heat_flux_max":10.70850000000078,"material":"Steel-Generic","name":"Body","temperature_max":80,"temperature_min":74.642}},
+"mesh":{"elements":528,"largest":13.167346157534286,"mesher":"gmsh","nodes":1137,"order":"parabolic","over_limit":0,"size":7.280109889280518,"smallest":4.296612122541806,"worst_aspect":5.295692544936329},
+"notes":[],
+"solve_seconds":2.7}
 ```
 
 ## More argument examples
@@ -184,6 +244,8 @@ The temperatures go from 74.89 °C to 80 °C. 3.39 W go in and out again, throug
   `{}`
 - two results, target 1.5:
   `{"results": ["safety", "von_mises"], "target": 1.5}`
+- heat over time: when does it get to 60 °C?:
+  `{"reaches": 60}`
 
 ## See also
 

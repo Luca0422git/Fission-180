@@ -524,6 +524,8 @@ class Session:
         self.legend = None
         self.tags = None
         self.bar = None
+        self.time_bar = None  # heat over time: the slider (simulation_time_ui)
+        self.curve_asked = None  # the temperature (°C) Heat Curve was last asked for
         self.hidden = {}
         self.active = False
         self.out_of_date = False
@@ -601,6 +603,12 @@ class Session:
         self.apply()
         if self.anim["shown"]:
             self._show_bar()
+        try:
+            from . import simulation_time_ui
+
+            self.time_bar = simulation_time_ui.time_bar(self)
+        except Exception as exc:
+            warn("heat over time: %s" % exc)
         self._timer = QtCore.QTimer()
         self._timer.setInterval(70)
         self._timer.timeout.connect(self._tick)
@@ -614,8 +622,46 @@ class Session:
         self.legend.set_cases(
             [(c, simulation.case_label(study, c)) for c in cases],
             simulation.shown_case(study),
-            "mode" if rules.has_modes(self.kind) else "load case",
+            (
+                "mode"
+                if rules.has_modes(self.kind)
+                else "moment" if cases and rules.is_set(cases[0]) else "load case"
+            ),
         )
+
+    def show_set(self, case):
+        """Another mode or moment of the same solve drawn in place of the one on the screen: their
+        mesh is the same, so only the colours and the shape change. False when it cannot be done
+        that way (its results are on another mesh, or the study was solved again)."""
+        study, old = self.study, self.data
+        if not self.active or study is None or old is None or self.display is None:
+            return False
+        if simulation.summary(study).get("solved") != old.solved:
+            return False
+        new = results_data.ResultData(study, case, old)
+        if new.points is not old.points:
+            return False
+        self.data = self.display.data = new
+        self._extreme_cache = None
+        for probe in self.probes:  # (on a slice's cut face: its values are kept in it)
+            if probe.get("at") is not None:
+                probe["values"] = self._values_at(probe["at"])
+        self.apply()
+        self._panels_follow()
+        if self.legend is not None and view_mod._alive(self.legend):
+            self.legend.show_case(case)
+        if self.time_bar is not None and view_mod._alive(self.time_bar):
+            self.time_bar.fill()
+        return True
+
+    def refresh_details(self):
+        """Results Details, when open, says what is shown now."""
+        try:
+            from . import simulation_results_panels as panels
+
+            panels.refill_details(self)
+        except Exception as exc:
+            warn("results: %s" % exc)
 
     def set_case(self, case):
         """The Load Case selector: that load case's results shown (and its setup made the
@@ -623,7 +669,11 @@ class Session:
         study = self.study
         if study is None or not case:
             return
+        same = rules.load_case_of(case) == simulation.active_case(study)
         simulation.set_active_case(study, case)
+        if same and rules.is_set(case) and self.show_set(case):
+            self.refresh_details()
+            return
         self.activate()  # (a new result object: rebuilt)
         if self.active:
             ACTIVE["session"] = self  # (the rebuild took it off the screen's record)
@@ -735,7 +785,7 @@ class Session:
             except RuntimeError:
                 pass
             self._timer = None
-        for widget in (self.legend, self.tags, self.bar):
+        for widget in (self.legend, self.tags, self.bar, self.time_bar):
             if widget is None:
                 continue
             try:
@@ -747,7 +797,7 @@ class Session:
                     widget.deleteLater()
             except RuntimeError:
                 pass
-        self.legend = self.tags = self.bar = None
+        self.legend = self.tags = self.bar = self.time_bar = None
         if self.display is not None:
             self.display.detach()
         self._show_design()
@@ -910,18 +960,23 @@ class Session:
         self.display.set_ghost(self.ghost and self.factor() != 0.0)
         self._apply_slice()
         self._apply_iso()
+        own = self.ranges.get(self.result)
         info = core.legend(
             self.result,
             stats,
             self.unit(),
             banded=self.banded,
             targets=self.targets if bands else None,
-            span=self.ranges.get(self.result),
+            span=own or self.data.whole_range(self.result),
         )
+        if own is None:  # (heat over time's range is nobody's choice)
+            info["custom"], info["span_text"] = False, ""
         info["targets"] = self.targets
         info["grey"] = self._grey()
         if self.result == "safety" or not rules.has_safety(self.kind):
-            info["verdict"] = results_data.short_verdict(self.study, *self.targets)
+            info["verdict"] = results_data.short_verdict(
+                self.study, *self.targets, case=self.data.case
+            )
         self.legend_info = info
         if self.legend is not None and view_mod._alive(self.legend):
             self.legend.fill(info, self._study_text(), self.out_of_date, self._deform_text())
@@ -939,7 +994,7 @@ class Session:
         result = result or self.result
         stats = self.data.stats(result)
         lo, hi, reverse = core.scale(result, stats.get("min"), stats.get("max"))
-        span = self.ranges.get(result)
+        span = self.ranges.get(result) or self.data.whole_range(result)
         if span is not None and result != "safety":
             lo, hi = core.span_ok(span, lo, hi)
         return lo, hi, reverse
@@ -1001,9 +1056,11 @@ class Session:
                             "colour": core.map_colour(core.position(value, lo, hi, reverse)),
                         }
                     )
-            for probe in self.probes:
+            for number, probe in enumerate(self.probes, len(self.points) + 1):
                 tag = self._probe_tag(probe, values, unit, (lo, hi, reverse))
                 if tag is not None:
+                    if self.time_bar is not None:  # (its name in Heat Curve)
+                        tag["text"] = "P%d: %s" % (number, tag["text"])
                     tags.append(tag)
             for number, point in enumerate(self.points, 1):
                 tags.append(self._point_tag(point, "P%d: " % number, unit, (lo, hi, reverse)))
@@ -1291,8 +1348,9 @@ class Session:
         else:
             point = np.asarray(origin) + t * np.asarray(direction)
             probe = {"point": tuple(float(c) for c in point), "values": {}}
-            rest = self.display.cap_rest[3 * tri : 3 * tri + 3]
-            probe["values"] = self._values_at(np.asarray(weights) @ rest)
+            rest = np.asarray(weights) @ self.display.cap_rest[3 * tri : 3 * tri + 3]
+            probe["at"] = tuple(float(c) for c in rest)
+            probe["values"] = self._values_at(rest)
         return probe
 
     def _values_at(self, rest):
@@ -2530,15 +2588,21 @@ def _deform_command(key, icon):
 class AnimateCommand(_ResultsCommand):
     menu = "Animate"
     tip = (
-        "Play the part bending from its unloaded shape to its loaded one, or a mode swinging "
-        "(again to stop)"
+        "Play the part bending from its unloaded shape to its loaded one, a mode swinging, or heat "
+        "over time (again to stop)"
     )
     icon = "simr_animate"
 
     def IsActive(self):
-        return super().IsActive() and not core.no_deformation(shown_kind())
+        session = current()
+        return super().IsActive() and (
+            not core.no_deformation(shown_kind()) or getattr(session, "time_bar", None) is not None
+        )
 
     def run(self, session):
+        if session.time_bar is not None:
+            session.time_bar.toggle()
+            return
         session.toggle_animation()
 
 
@@ -2675,6 +2739,23 @@ class PointProbesCommand(_ResultsCommand):
         panels.point_probes(session)
 
 
+class CurveCommand(_ResultsCommand):
+    menu = "Heat Curve"
+    tip = (
+        "The temperature of points you click drawn over the time, and when they reach a temperature "
+        "(a Thermal study solved with Heat over Time)"
+    )
+    icon = "simr_heat_curve"
+
+    def IsActive(self):
+        return super().IsActive() and getattr(current(), "time_bar", None) is not None
+
+    def run(self, session):
+        from . import simulation_time_ui
+
+        simulation_time_ui.open_curve(session)
+
+
 class IsoCommand(_ResultsCommand):
     menu = "Iso-surface"
     tip = "The surface inside the part where the result shown has one value"
@@ -2780,6 +2861,7 @@ COMMANDS = {
     "Fission180_SimResultsSlice": SliceCommand,
     "Fission180_SimResultsPointProbes": PointProbesCommand,
     "Fission180_SimResultsIso": IsoCommand,
+    "Fission180_SimResultsHeatCurve": CurveCommand,
     "Fission180_SimResultsSolverData": SolverDataCommand,
     "Fission180_SimResultsConvergence": ConvergenceCommand,
     "Fission180_SimResultsReactions": ReactionsCommand,
