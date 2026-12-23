@@ -262,6 +262,60 @@ on none of the test sheets made for them (`bus_entry_needed`, `bus_label_syntax`
 Time (one core): netlist 0.28 s and ERC 0.36 s for 15 sheets with 1855 symbols (`jetson-agx-thor-baseboard`), 0.54 s and
 0.62 s for 73 sheets with 2876 symbols (`vme-wren`), 0.01 to 0.03 s for one sheet: it can run after every edit.
 
+## DRC (`ecad/drc.py`, `ecad/connect.py`, `ecad/netrules.py`, `ecad/dru.py`)
+
+Compared with `tools/fission180/ecad/compare_drc.py [--parity] <board>...`: every finding of `kicad-cli pcb drc` with its rule
+and the things it is about. The rules have KiCad's names and the severities of a new KiCad project; a project's own
+severities, limits, net classes, accepted findings and custom rules (`.kicad_dru`) are read and used.
+
+| Boards | The same | Different | Without a known cause |
+| --- | --- | --- | --- |
+| the 29 real designs (KiCad 10.0.9) | 4485 | 118 | 0 |
+| 17 boards of KiCad's demos, with their schematics (some are in the 29 too) | 1569 | 63 | 0 |
+
+KiCad stops at 199 findings of a rule. Where it did, only its findings are looked for in ours; ours beyond that are not
+counted. Small boards made for one question each (two things just inside and just outside of a limit) gave the rest.
+
+Seen on real boards and changed in ours, because KiCad was right:
+
+| What | Now |
+| --- | --- |
+| spokes of a thermal pad | a track of the same layer that leads from the pad into the pour counts as a spoke; a spoke to a loose scrap of the pour does not |
+| silkscreen on pads | the pad itself counts, not the mask's margin; with a smallest mask width set, the mask as it is made |
+| the smallest silkscreen distance | is between two prints, not between print and pad |
+| courtyards | may share up to 0.01 mm; two outlines that cross are one area |
+| the mask over tracks | an opening with no copper of its own is a mistake only if it bares two nets; solder jumpers may |
+| laser holes (micro vias) | may be nearer to each other than drilled ones |
+| a bare hole's own clearance | counts for the copper round it, in place of a custom rule |
+| the layer Margin | is an edge too, from the side of its line |
+| old packages with pads on the silkscreen | the pad counts as print |
+| arcs in a drawn outline | are read to 0.0005 mm (they were 0.005 mm off: a wrong finding on `glasgow`) |
+
+What still differs, and why:
+
+| Where | KiCad | Fission 180 | Who is right, by hand |
+| --- | --- | --- | --- |
+| two pours (`fomu`, `orangecrab`: 21) | nearer than asked by 0.000001 to 0.0004 mm | lets 0.0005 mm pass, everywhere | no maker can see it |
+| short arcs (`castor`: 21 open ends, 2 connections) | not joined | joined | ours: the ends are the same numbers in the file, or lie half a track's width inside the pad |
+| holes without copper over an inner pour (`demo-cm5`: 12) | silent, the pad is on the outer layers only | `hole_clearance`, 0 mm | ours: the drill goes through all layers |
+| four-pad resistors (`cynthion`: 4) | one short for each | both pads that the sense tracks touch | ours: each track reaches 0.0115 mm into the pad |
+| one pad twice in one place (`demo-royalblue`: 2) | no ring left | nothing | ours: (1.7 - 1.0) / 2 = 0.35 mm |
+| a drawn circle or arc (`macropad`, `glasgow`, `feeder`) | leaves out half its line's width | counts it | ours: on `macropad` the line ends at 8.44 mm, the pad at 8.47 mm |
+| silkscreen near a pad (`pico-ice`: 11) | over the opening, names no second thing | nothing | ours: 0.165 mm from the opening for the lines of J4; why KiCad says so is not known |
+| two things that meet but share nothing (`orangecrab`: 6, `feeder`: 2) | a finding | nothing | 0.000 mm: a matter of taste |
+| spokes (`kopflos`, `pico-ice`: 3) | tracks on other layers count as spokes | only those of the layer | on purpose: it is about this layer's copper |
+| a pad beside the pour (`castor`: 1) | one spoke of two | nothing | ours: the pour is 0.25 mm away, there are no spokes |
+| a via that is open on one layer (`fomu`: 1), a track that ends on a foreign pad (`neapolitan`: 1) | silent | open end | ours: nothing of its net is there |
+| the edge seen from an arc (`demo-cm5`: 2) | names one piece of the edge | names another one too | the same places |
+| texts (26 in all) | its own letters | our letters, a little wider or narrower | each checks what it prints |
+| a text cut out of a box, at the board's edge (demo `tinytapeout-demo`: 21) | looks at the letters | looks at the box | ours: the box is printed 0.15 mm wider than the letters, and they are 0.118 mm from the edge |
+| texts in outline fonts (the same demo: 9) | drawn anew with the fonts of the computer it runs on | the shapes that the file holds | they change with the computer in KiCad |
+| a part's field that is there twice, or with line ends round it (demos `One-Air-Max`, `tinytapeout-demo`: 2) | a missing field | nothing | the words are the same |
+
+Not checked, with the reason for each: `drc.NOT_CHECKED` (thin slivers, creepage, comparison with libraries, back drilling,
+tuning profiles, the angle between tracks). A custom rule that is not understood is named in the result (`Found.notes`); the
+other rules still count, whereas KiCad drops the whole file.
+
 ## Copper pours (`ecad/pour.py`)
 
 Compared with `tools/fission180/ecad/pour_check.py --drc board...`: KiCad 10 fills a copy anew, we fill the same board,
