@@ -623,6 +623,51 @@ def solve_dialog():
         leave()
 
 
+@tp.picture("sim_solve_configurations.png")
+def solve_configurations():
+    """Three thicknesses of a flat bar, solved: two are strong enough."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import configurations as conf
+    from fission180 import simulation as sim
+    from fission180 import simulation_configurations as sizes
+    from fission180 import simulation_configurations_ui
+
+    tp.new_design("Shelf")
+    doc = tp.doc()
+    body = doc.addObject("PartDesign::Body", "Shelf")
+    outline = body.newObject("Sketcher::SketchObject", "Outline")
+    corners = [App.Vector(*p) for p in ((0, 0), (80, 0), (80, 20), (0, 20), (0, 0))]
+    outline.addGeometry([Part.LineSegment(a, b) for a, b in zip(corners, corners[1:])])
+    bar = body.newObject("PartDesign::Pad", "Bar")
+    bar.Profile, bar.Length = outline, 6
+    outline.Visibility = False
+    tp.recompute()
+    conf.create(doc)
+    size = [a["aspect"] for a in conf.aspects(doc) if a["aspect"].get("object") == "Bar" and a["aspect"]["kind"] == "model"]
+    (column,) = conf.add_columns(doc, size[:1])
+    made = [conf.load(doc)["active"]] + list(conf.add_rows(doc)) + list(conf.add_rows(doc))
+    for row, name, high in zip(made, ("Middle", "Thin", "Thick"), ("6 mm", "3 mm", "10 mm")):
+        conf.rename_row(doc, row, name)
+        conf.set_cell(doc, row, column, high)
+    study = sim.create_study(doc)
+    held = faces(body, lambda f: abs(f.CenterOfMass.x) < 1e-6)
+    free = faces(body, lambda f: abs(f.CenterOfMass.x - 80) < 1e-6)
+    sim.add_item(study, "constraint", "fixed", [(body, n) for n in held])
+    push = {"direction": "vector", "vector": [0, 0, -1], "magnitude": 100.0}
+    sim.add_item(study, "load", "force", [(body, n) for n in free], push)
+    sizes.solve(study, timeout=600)
+    enter()
+    try:
+        dialog = simulation_configurations_ui.open_dialog(study)
+        dialog.resize(760, 380)
+        tp.settle()
+        return tp.dialog_picture(grab_window("SolveConfigurationsDialog", "Solve Configurations"))
+    finally:
+        leave()
+
+
 @tp.picture("sim_job_status.png")
 def job_status():
     from fission180 import simulation_solve_dialog

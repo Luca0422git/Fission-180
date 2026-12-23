@@ -20,7 +20,6 @@ import FreeCAD as App
 
 from fission180 import simulation as sim
 from fission180 import simulation_configurations as sizes
-from fission180 import simulation_configurations_core as core
 from Fission180Tests.headless import configurations_matrix_check as m
 
 _count = [0]

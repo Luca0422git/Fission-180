@@ -8031,6 +8031,135 @@
    "is_error": false
   }
  },
+ "solve_configurations#1": {
+  "setup": "sim_sizes",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "create"
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add_columns",
+     "columns": [
+      {
+       "kind": "size",
+       "target": "Extrude1",
+       "size": "Distance"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add",
+     "name": "Thin",
+     "values": {
+      "c2": 5
+     }
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add",
+     "name": "Thick",
+     "values": {
+      "c2": 15
+     }
+    }
+   },
+   {
+    "tool": "create_study",
+    "args": {}
+   },
+   {
+    "tool": "add_constraint",
+    "args": {
+     "kind": "fixed",
+     "on": [
+      {
+       "face": {
+        "normal": [
+         -1,
+         0,
+         0
+        ],
+        "count": 1
+       }
+      }
+     ]
+    }
+   },
+   {
+    "tool": "add_load",
+    "args": {
+     "kind": "force",
+     "on": [
+      {
+       "face": {
+        "normal": [
+         1,
+         0,
+         0
+        ],
+        "count": 1
+       }
+      }
+     ],
+     "magnitude": 2000,
+     "direction": "vector",
+     "vector": [
+      0,
+      0,
+      -1
+     ]
+    }
+   }
+  ],
+  "args": {
+   "target": 2
+  },
+  "note": "which of three thicknesses has a safety factor of 2",
+  "answer": {
+   "text": "Study 1 - Static Stress: solved 3 of 3 configurations in 2.0 s. Thick reaches a safety factor of 2. Too weak: Example (1.268), Thin (0.3187). Below 1 the part bends for good: Thin.\n{\"study\":\"Study 1 - Static Stress\",\n\"type\":\"static_stress\",\n\"target\":2,\n\"configurations\":[\n{\"configuration\":\"Example\",\"status\":\"Solved\",\"mass_kg\":0.1896,\"safety_factor\":1.2683,\"max_stress_mpa\":163.21,\"max_movement_mm\":0.21202,\"good_enough\":false,\"worst\":false,\"out_of_date\":false},\n{\"configuration\":\"Thin\",\"status\":\"Solved\",\"mass_kg\":0.0948,\"safety_factor\":0.3187,\"max_stress_mpa\":649.51,\"max_movement_mm\":1.651,\"good_enough\":false,\"worst\":true,\"out_of_date\":false},\n{\"configuration\":\"Thick\",\"status\":\"Solved\",\"mass_kg\":0.2844,\"safety_factor\":2.8284,\"max_stress_mpa\":73.186,\"max_movement_mm\":0.065434,\"good_enough\":true,\"worst\":false,\"out_of_date\":false}]}",
+   "is_error": false
+  }
+ },
  "study_results#1": {
   "setup": "sim_solved",
   "setup_calls": [

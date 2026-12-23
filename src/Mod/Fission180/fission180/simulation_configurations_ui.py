@@ -10,7 +10,6 @@ docs/fission180/dev/briefs/track-together.md, part 1."""
 
 import os
 
-import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, ui_icon, warn

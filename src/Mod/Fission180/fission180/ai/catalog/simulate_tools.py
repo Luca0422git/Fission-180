@@ -750,8 +750,8 @@ define(
     "Solve configurations",
     "simulate",
     "SIMULATION > SETUP > SOLVE > Solve Configurations",
-    "Which size is strong enough: solve a study for every configuration of the design (or those "
-    "named), one after the other, and get one table: each configuration's mass (kg) and the "
+    "Which size is strong enough: solve a study for every configuration of the design and compare "
+    "them. One table: each configuration's (or only those named) mass (kg) and the "
     "study's main numbers (static and thermal stress: lowest safety factor, largest von Mises "
     "stress MPa, largest displacement mm; modal: lowest frequency Hz; buckling: load factor; "
     "thermal: hottest and coldest \u00b0C), which one is the worst, which reach the target and the "

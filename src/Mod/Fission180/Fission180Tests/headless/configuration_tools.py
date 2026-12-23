@@ -102,6 +102,29 @@ SESSION = [
         "args": {"folder": "{tmp}/variants"},
         "check": _two_files,
     },
+    # which of the two is strong enough (simulation_configurations.py; its own checks:
+    # sim_configurations_check.py)
+    {"tool": "solve_configurations", "args": {}, "expect": "error", "contains": ["study"]},
+    {"tool": "create_study", "args": {"label": "Sizes"}},
+    {
+        "tool": "add_constraint",
+        "args": {"kind": "fixed", "on": [{"face": {"normal": [-1, 0, 0], "count": 1}}]},
+    },
+    {
+        "tool": "add_load",
+        "args": {
+            "kind": "force",
+            "on": [{"face": {"normal": [1, 0, 0], "count": 1}}],
+            "magnitude": 100,
+            "direction": "vector",
+            "vector": [0, 0, -1],
+        },
+    },
+    {
+        "tool": "solve_configurations",
+        "args": {"study": "Sizes", "target": 2, "csv": "{tmp}/sizes.csv"},
+        "contains": ["solved 2 of 2", "the lightest of them is Variants", "sizes.csv"],
+    },
 ]
 
 
