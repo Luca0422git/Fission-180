@@ -6,19 +6,16 @@ Chosen in the workspace menu, or by New Electronics Design. The Schematic, the 2
 own beside the design's 3D view; the 3D view shows the board as a component (electronics_board3d). The ribbon shows the
 tab of the window in front, also when an editor's tab is clicked from Design:
 
-    the Schematic in front   elec_schematic     no timeline, none of the design's keys: the editor's own (KEYS below)
+    the Schematic in front   elec_schematic     no timeline, none of the design's keys: the editor's own (keys_of)
     the 2D PCB in front      elec_pcb           the same
     the Library in front     elec_library       the same
     the 3D view in front     elec_pcb3d         while the design is in the workspace; the design's timeline and keys
 
 For the editors (electronics_sch_ui, electronics_pcb_ui, electronics_library_ui):
 
-    open_editor(obj) of theirs is what Schematic / 2D PCB / Library call. In it:
-        tab = electronics_ui.open_tab(obj, "elec_schematic", lambda: MyEditor(obj))
-    makes the tab (or brings the one there is to the front, without calling the function), names it, closes it with the
-    design, and runs the ribbon's commands on their keys while it is in front (a key the editor itself accepts in its
-    keyPressEvent / ShortcutOverride, a tool's or a value box's, comes first). `tab.editor` is what the function made; it may have
-    closing() (called once, before it goes) and in_front(bool).
+    open_editor(obj) of theirs is what Schematic / 2D PCB / Library call; it opens its tab with electronics_tabs.open_tab.
+    The ribbon's commands run on their keys while the tab is in front; a key the page itself accepts (ShortcutOverride and
+    keyPressEvent: a tool's, a value box's) comes first.
     electronics_ui.editor("elec_pcb")            the editor in front when it is of that kind, else None
     electronics_ui.active_design()               the electronics design meant: of the tab in front, else the one used
                                                  last in the design in front, else its first one; None
@@ -112,59 +109,27 @@ def keys_of(kind):
     return found
 
 
-class EditorTab(QtWidgets.QWidget):
-    """What stands in an editor's MDI window: the editor, with the keys of its ribbon tab."""
+class _Keys(QtCore.QObject):
+    """On FreeCAD's view round an editor: a key nobody inside it wanted runs the command of the ribbon's tab."""
 
-    def __init__(self, obj, kind, make):
-        super().__init__()
-        self.kind, self.doc_name, self.object_name = kind, obj.Document.Name, obj.Name
-        self.setObjectName("Fission180Electronics_" + kind)
-        self.setProperty("fission180Electronics", kind)
-        self.setFocusPolicy(QtCore.Qt.ClickFocus)
-        self.closed = False
-        self.editor = make()
-        layout = QtWidgets.QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.editor)
-        self.setFocusProxy(self.editor)
+    def __init__(self, view, kind):
+        super().__init__(view)
+        self.kind = kind
+        view.installEventFilter(self)
 
-    @property
-    def design(self):
-        """The electronics design's object, None once it is gone."""
-        doc = App.listDocuments().get(self.doc_name)
-        obj = doc.getObject(self.object_name) if doc is not None else None
-        return obj if obj is not None and electronics.is_design(obj) else None
-
-    def event(self, event):
+    def eventFilter(self, _view, event):
         try:
-            kind = event.type()
-            if kind in (QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress):
+            what = event.type()
+            if what in (QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress):
                 found = keys_of(self.kind).get(_key_text(event).upper())
                 if found is not None:
                     event.accept()
-                    if kind == QtCore.QEvent.KeyPress and not event.isAutoRepeat():
+                    if what == QtCore.QEvent.KeyPress and not event.isAutoRepeat():
                         _run(found)
                     return True
         except Exception as exc:
             warn("electronics key: %s" % exc)
-        return super().event(event)
-
-    def tell_closing(self):
-        """The editor lets go of everything, once."""
-        if self.closed:
-            return
-        self.closed = True
-        call = getattr(self.editor, "closing", None)
-        if callable(call):
-            try:
-                call()
-            except Exception as exc:
-                warn("electronics editor: %s" % exc)
-
-    def closeEvent(self, event):
-        self.tell_closing()
-        event.accept()
-        _later(sync)
+        return False
 
 
 def _run(found):
@@ -176,99 +141,47 @@ def _run(found):
         ribbon_ui.run(resolved, label)
 
 
-def _tab_of(sub):
-    """The EditorTab in an MDI window, or None."""
-    try:
-        widget = sub.widget() if sub is not None else None
-        return widget if isinstance(widget, EditorTab) else None
-    except RuntimeError:
-        return None
-
-
-def tabs(doc=None):
-    """The editors' tabs that are open (of one design): [(MDI window, EditorTab)]."""
-    area = _area()
-    found = []
-    for sub in area.subWindowList() if area is not None else []:
-        tab = _tab_of(sub)
-        if tab is not None and not tab.closed and (doc is None or tab.doc_name == doc.Name):
-            found.append((sub, tab))
-    return found
+def _kind_of(title):
+    """The ribbon tab of an electronics_tabs kind ("Schematic", "PCB", "Library"...)."""
+    return next((kind for kind, (_m, name, _i, _w) in EDITORS.items() if title.startswith(name)), None)
 
 
 def open_tab(obj, kind, make):
-    """The tab of the editor `kind` for the electronics design `obj` comes to the front; the first time make() gives its
-    widget. Returns the EditorTab, or None."""
-    area = _area()
-    if area is None:
-        return None
-    _connect()
-    STATE["used"][obj.Document.Name] = obj.Name
-    for sub, tab in tabs(obj.Document):
-        if tab.kind == kind and tab.object_name == obj.Name:
-            break
-    else:
-        tab = EditorTab(obj, kind, make)
-        sub = area.addSubWindow(tab)
-        sub.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
-        sub.setWindowIcon(ui_icon(EDITORS[kind][2]))
-        _name(sub, tab)
-        sub.showMaximized()
-        log("electronics: %s opened" % sub.windowTitle())
-    area.setActiveSubWindow(sub)
-    tab.editor.setFocus()
-    sync()
-    return tab
+    """electronics_tabs.open_tab with the workspace's names: `kind` "elec_schematic", "elec_pcb", "elec_library"."""
+    from . import electronics_tabs
 
-
-def _name(sub, tab):
-    """ "<name> Schematic": the electronics design's name, which can change."""
-    obj = tab.design
-    if obj is not None:
-        title = "%s %s" % (obj.Label, EDITORS[tab.kind][1])
-        if sub.windowTitle() != title:
-            sub.setWindowTitle(title)
+    return electronics_tabs.open_tab(obj, EDITORS[kind][1], make, ui_icon(EDITORS[kind][2]))
 
 
 def front():
-    """The EditorTab of the window in front, or None."""
-    area = _area()
-    return _tab_of(area.activeSubWindow()) if area is not None else None
+    """(electronics design, "elec_schematic" / "elec_pcb" / "elec_library", page) of the editor in front, or None."""
+    from . import electronics_tabs
+
+    found = electronics_tabs.in_front()
+    if found is None or _kind_of(found[1]) is None:
+        return None
+    return found[0], _kind_of(found[1]), found[2]
 
 
 def editor_in_front(kind=None):
     """Without `kind`: which editor is in front ("elec_schematic", "elec_pcb", "elec_library") or None. With it: True when
     it is that one."""
-    tab = front()
-    shown = tab.kind if tab is not None and not tab.closed else None
+    now = front()
+    shown = now[1] if now is not None else None
     return shown if kind is None else shown == kind
 
 
 def editor(kind=None):
-    """The editor's own widget in front (of that kind), or None."""
-    tab = front()
-    if tab is None or tab.closed or kind is not None and tab.kind != kind:
-        return None
-    return tab.editor
-
-
-def close_tabs(doc_name, object_name=None):
-    """The tabs of a design (of one electronics design in it) go."""
-    for sub, tab in tabs():
-        if tab.doc_name == doc_name and object_name in (None, tab.object_name):
-            try:
-                tab.tell_closing()
-                sub.hide()
-                sub.close()
-            except RuntimeError:
-                pass  # (already gone)
+    """The editor's own page in front (of that kind), or None."""
+    now = front()
+    return None if now is None or kind is not None and now[1] != kind else now[2]
 
 
 def active_design(doc=None):
     """The electronics design a command is about, or None (see the module's text)."""
-    tab = front() if doc is None else None
-    if tab is not None and tab.design is not None:
-        return tab.design
+    now = front() if doc is None else None
+    if now is not None:
+        return now[0]
     doc = doc or _doc()
     if doc is None:
         return None
@@ -354,8 +267,8 @@ def in_workspace(doc=None):
     doc = doc or _doc()
     if doc is None:
         return False
-    tab = front()
-    if tab is not None and not tab.closed and tab.doc_name == doc.Name:
+    now = front()
+    if now is not None and now[0].Document is doc:
         return True
     return bool(STATE["docs"].get(doc.Name))
 
@@ -474,21 +387,14 @@ def sync():
     try:
         from . import workspace_switch
 
-        tab = front()
-        if tab is not None and not tab.closed:
-            doc = App.listDocuments().get(tab.doc_name)
-            if doc is None:
-                return
-            if App.ActiveDocument is not doc:
-                App.setActiveDocument(doc.Name)
-                area = _area()  # (FreeCAD brings that design's 3D view to the front with it)
-                mine = next((sub for sub, one in tabs(doc) if one is tab), None)
-                if mine is not None and area.activeSubWindow() is not mine:
-                    area.setActiveSubWindow(mine)
-            STATE["used"][doc.Name] = tab.object_name
+        now = front()
+        if now is not None:
+            doc = now[0].Document
+            STATE["used"][doc.Name] = now[0].Name
             if workspace_switch.other(NAME, doc) is not None:
                 workspace_switch.leave_others(NAME)
-            want = tab.kind
+            want = now[1]
+            _give_keys(want)
         else:
             doc = _doc()
             want = THREE_D if doc is not None and STATE["docs"].get(doc.Name) else None
@@ -500,24 +406,27 @@ def sync():
 
                 if drawing_ui.is_on() or home_ui.is_active():
                     want = None
-        for _sub, one in tabs():
-            call = getattr(one.editor, "in_front", None)
-            if callable(call) and getattr(one, "_told", None) != (one is tab):
-                one._told = one is tab
-                call(one is tab)
         if want != STATE["kind"]:
             _apply(want)
     except Exception as exc:
         warn("electronics workspace: %s" % exc)
 
 
+def _give_keys(kind):
+    """The view of the editor in front runs its ribbon tab's keys (once for each view)."""
+    area = _area()
+    sub = area.activeSubWindow() if area is not None else None
+    view = sub.widget() if sub is not None else None
+    if view is not None and not view.property("fission180ElectronicsKeys"):
+        view.setProperty("fission180ElectronicsKeys", True)
+        _Keys(view, kind)
+
+
 class _Watch:
     def slotDeletedDocument(self, doc):
         try:
-            name = doc.Name
-            STATE["docs"].pop(name, None)
-            STATE["used"].pop(name, None)
-            close_tabs(name)
+            STATE["docs"].pop(doc.Name, None)
+            STATE["used"].pop(doc.Name, None)
             _later(sync, 50)
         except Exception as exc:
             warn("electronics workspace: %s" % exc)
@@ -525,43 +434,17 @@ class _Watch:
     def slotActivateDocument(self, doc):
         _later(sync)
 
-    def slotDeletedObject(self, obj):
-        try:
-            if electronics.is_design(obj):
-                name, doc_name = obj.Name, obj.Document.Name
-                _later(lambda: _gone(doc_name, name))
-        except Exception as exc:
-            warn("electronics workspace: %s" % exc)
 
-    def slotChangedObject(self, obj, prop):
-        try:
-            if prop == "Label" and electronics.is_design(obj):
-                _later(_rename)
-        except Exception as exc:
-            warn("electronics workspace: %s" % exc)
-
-
-def _gone(doc_name, name):
-    """An electronics design was deleted (or its making undone): its tabs go."""
-    doc = App.listDocuments().get(doc_name)
-    if doc is None or doc.getObject(name) is None:
-        close_tabs(doc_name, name)
-        sync()
-
-
-def _rename():
-    for sub, tab in tabs():
-        _name(sub, tab)
-
-
-def _window_changed(sub=None):
-    if sub is not None:
-        _later(sync)
+def _window_changed(*_):
+    _later(sync)
 
 
 def _connect():
     if STATE["connected"]:
         return
+    from . import electronics_tabs
+
+    electronics_tabs.LISTENERS.append(_window_changed)
     area = _area()
     if area is not None:
         area.subWindowActivated.connect(_window_changed)

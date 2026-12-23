@@ -111,7 +111,7 @@ class _Cells:
         total = 0
         for ax, ay, bx, by in segments:
             total += bx - ax + (by - ay if by > ay else ay - by)
-        self.size = size = max(int(1.5 * total / len(segments)), 4, (xs2 - xs1 + ys2 - ys1) // 100_000)
+        self.size = size = max(int(total / len(segments)), 4, (xs2 - xs1 + ys2 - ys1) // 100_000)
         self.x, self.y = xs1 - 2, ys1 - 2
         self.rows = (ys2 + 2 - self.y) // size + 2
 
