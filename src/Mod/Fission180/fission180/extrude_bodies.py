@@ -593,7 +593,7 @@ def _kept_when_hidden(lead):
     return names
 
 
-def candidate_bodies(doc, lead=None, hidden=False):
+def candidate_bodies(doc, lead=None, hidden=False, only=None):
     """[(body, its solid before the extrude)] for the bodies an extrude can act on: those
     shown and holding a solid, not used up by another step (Combine). A hidden body (its
     eye, or its component's, closed) is left out of a new extrude: Fusion's bodies to cut
@@ -601,13 +601,14 @@ def candidate_bodies(doc, lead=None, hidden=False):
     extrude already acts on stays, hidden or not (hiding a body to see the others must not
     drop it from the extrude on the next edit). (wave 7, fix-9) A body kept on to draw a
     sketch of it, its solid hidden, is hidden here too (bodies.is_shown). hidden=True: the
-    bodies left out only because they are hidden instead (hidden_reached)."""
+    bodies left out only because they are hidden instead (hidden_reached). only=body: just that
+    one is looked at (a circuit board brings hundreds of bodies)."""
     own = {f.Name for f in followers_of(lead)} if lead is not None else set()
     used = {name for name, step in bodies.consumers(doc).items() if step.Name not in own}
     kept = _kept_when_hidden(lead)
     times = step_times(doc) if lead is not None and _alive(lead) else None
     found = []
-    for body in bodies.list_bodies(doc):
+    for body in bodies.list_bodies(doc) if only is None else [only]:
         if body.Name in used:
             continue
         left_out = body.Name not in kept and (
@@ -1161,7 +1162,7 @@ def joins_beside(profiles, options, body, lead=None):
     try:
         profiles = normalize(profiles)
         options = options_with_defaults(options)
-        for candidate, shape in candidate_bodies(body.Document, lead):
+        for candidate, shape in candidate_bodies(body.Document, lead, only=body):
             if candidate is body:
                 prism = tool_prism(profiles, options, [shape])
                 edges = [e for f in global_faces(profiles) for e in f.Edges]
