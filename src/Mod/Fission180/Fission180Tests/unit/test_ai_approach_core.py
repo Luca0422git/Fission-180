@@ -162,6 +162,32 @@ class Relic(unittest.TestCase):
         self.assertEqual(goals(r), ["mesh_to_solid"])
         self.assertEqual(r["route"][0]["args"], {"body": "Mesh"})
 
+    def test_a_free_shape_is_a_form(self):
+        """What nobody draws with lines goes to the FORM tools; what only holds one does not."""
+        tools = {t["name"]: t for t in catalog.TOOLS}
+
+        def route(request):
+            return A.plan_text(A.plan(request, None, None, tools))
+
+        for request in (
+            "make me an ergonomic knife handle 110 mm long that fits this blade tang",
+            "a rounded computer mouse 115 x 62 x 38, hollow, 2 mm walls, in two halves",
+            "a bicycle saddle",
+            "sculpt a pebble shaped soap dish",
+        ):
+            self.assertIn("create_form", route(request), request)
+            self.assertNotIn("create_sketch", route(request), request)
+        self.assertIn("shell -> construct_plane -> split_body", route("a computer mouse, hollow, in two halves"))
+        for request in (
+            "make me an L bracket 60 x 40 x 5 with four screw holes",
+            "a mouse pad 200 x 150",
+            "a stand for my ergonomic mouse",
+            "a hook for a bicycle saddle",
+            "a rounded box 60 x 40 x 20",
+        ):
+            self.assertNotIn("create_form", route(request), request)
+            self.assertIn("create_sketch", route(request), request)
+
     def test_the_answer_is_fast(self):
         start = work_clock.start()
         for _ in range(50):

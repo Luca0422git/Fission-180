@@ -219,6 +219,17 @@ def tell(msg):
         pass
 
 
+def hush():
+    """tell()'s message goes, and does not come back: a dialog that opens would lie under it."""
+    _TOLD["msg"] = None
+    try:
+        from .compat import QtWidgets
+
+        QtWidgets.QToolTip.hideText()
+    except Exception:
+        pass
+
+
 def leave_edit():
     """Finish the edit in progress. A sketch is closed with FreeCAD's own Finish Sketch,
     which first stops the active drawing tool: a plain resetEdit() with a tool still
@@ -511,6 +522,13 @@ def make_way_for(name):
         return True
     if _on_home(cmd, name):
         return False
+    try:  # the FORM workspace has its own tools (form_ui)
+        from . import form_ui
+
+        if form_ui.refuses(name):
+            return False
+    except Exception as exc:
+        warn("%s in the FORM workspace: %s" % (name, exc))
     from . import behind, recent
 
     if behind.left_open() and name not in recent.NOT_REPEATABLE:

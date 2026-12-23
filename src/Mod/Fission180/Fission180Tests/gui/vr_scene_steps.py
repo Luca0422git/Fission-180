@@ -780,6 +780,30 @@ def look_at_dimension(back=False):
     return place(W["dim_at"], dist=0.25, tilt=90.0, turn=0.0)
 
 
+def look_at_origin():
+    """The open sketch's origin straight ahead, half a metre away, the sketch face on."""
+    return place((0.0, 0.0, 0.0), dist=0.5, tilt=90.0, turn=0.0)
+
+
+def s5_axes_seen():
+    """The sketch's two axis lines: until 2026-12-23 they had no ends in VR (nothing was drawn, or
+    a line to anywhere)."""
+    picture = W["pictures"].get("vr-sketch-axes")
+    if picture is None:
+        return
+    red = pixels_where(picture, lambda r, g, b: r > 90 and g < 0.6 * r and b < 0.6 * r)
+    green = pixels_where(picture, lambda r, g, b: g > 80 and r < 0.75 * g and b < 0.75 * g)
+    level = {}
+    for x, y in red:
+        level[y] = level.get(y, 0) + 1
+    upright = {}
+    for x, y in green:
+        upright[x] = upright.get(x, 0) + 1
+    seen = max(level.values(), default=0), max(upright.values(), default=0)
+    h.check("S5 the sketch's axis lines are seen through its origin: X red and level, Y green and upright",
+            min(seen) >= 60, (seen, len(red), len(green)))
+
+
 def dimension_text(picture):
     """What the eye's picture shows of the magenta dimension: where its line runs, the pixels
     of its text (in the gap of its line, off the line's own rows) and the patch of the picture
@@ -1279,7 +1303,8 @@ STEPS = (
     + [s3_aim] + picture_steps("vr-face-lit", look_at_top) + [s3_seen]
     + picture_steps("vr-face-plain", lambda: look_at_top(laser=False)) + [s3_compared]
     + [s4_sketch, s4_finish, s4_extrude] + picture_steps("vr-sketch-lines", look_at_sketch) + [s4_seen, s4_clean]
-    + [s5_sketch, s5_paint] + picture_steps("vr-dimension-front", look_at_dimension)
+    + [s5_sketch, s5_paint] + picture_steps("vr-sketch-axes", look_at_origin) + [s5_axes_seen]
+    + picture_steps("vr-dimension-front", look_at_dimension)
     + picture_steps("vr-dimension-back", lambda: look_at_dimension(back=True))
     + [s5_seen, s5_aim, s5_aimed, s5_double_aim, s5_double, s5_b_box, s5_equal, s5_menu, s5_b_menu, s5_b_tool, s5_b_checked]
     + [s5_untouched, s5_clean]

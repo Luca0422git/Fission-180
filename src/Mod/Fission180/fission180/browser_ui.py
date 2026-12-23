@@ -211,6 +211,12 @@ def _exchange_action(name, arg):
         warn("%s: %s" % (name.replace("_", " "), exc))
 
 
+def _find_clay(node):
+    from . import form_browser_ui
+
+    form_browser_ui.look_at(node)
+
+
 def _flat_pattern_export(obj):
     """Right-click a Flat Pattern > Export DXF (sheet metal, flatpattern_ui)."""
     try:
@@ -1805,7 +1811,9 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             return sim
         body = commands.active_body()
         component = components.active_component(doc)
-        return core.build(
+        from . import form_browser_ui
+
+        return form_browser_ui.with_form(doc, core.build(
             doc.Label,
             _objects(doc),
             units(doc),
@@ -1813,7 +1821,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             saved_views(doc),
             active_component=component.Name if component is not None else None,
             settings_extra=_settings_rows(doc) + _plastic_rows(doc),
-        )
+        ))
 
     def _poll(self):
         """The timer's tick: reads the design only when something may have changed since
@@ -2187,8 +2195,16 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         self._syncing = True
         try:
             Gui.Selection.clearSelection()
+            clay = [i.data(1, ROLE_NODE) for i in self.selectedItems()]
+            clay = [n for n in clay if n["kind"] == "form_body"]
+            if clay:
+                from . import form_browser_ui
+
+                form_browser_ui.pick(clay)
             for item in self.selectedItems():
                 node = item.data(1, ROLE_NODE)
+                if node["kind"] == "form_body":
+                    continue
                 if str(node["kind"]).startswith("sim_"):  # SIMULATION workspace
                     for obj, subs in _simulation_call("selection", self._doc, node) or []:
                         if subs:
@@ -2313,6 +2329,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
 
     def _set_visible(self, node, visible, refresh=True):
         node = _with_children(self._tree, node)  # (vex: a row's item keeps no children)
+        if any(n["kind"] == "form_body" for n in core.walk(node)):  # (the open form's bodies)
+            from . import form_browser_ui
+
+            form_browser_ui.eye(node, visible)
         targets = [n for n in core.walk(node) if n["object"] and n["visible"] is not None]
         if visible:
             # a sketch or plane that is off in the timeline (suppressed, or after the marker)
@@ -2611,6 +2631,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         "motion_study",
         "flat_pattern",
         "selection_set",
+        "form_body",
     )
     OBJECT_KINDS = (
         "direct_feature",
@@ -2663,6 +2684,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 _simulation_call("rename", self, node, text)
             elif node["kind"] == "document" and self._doc is not None:
                 self._doc.Label = text
+            elif node["kind"] == "form_body":
+                from . import form_browser_ui
+
+                form_browser_ui.rename(node, text)
             elif node["kind"] == "saved_view":
                 self._rename_view(node["object"], text)
             elif node["kind"] == "direct_feature":
@@ -2703,6 +2728,11 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         if doc is None or not commands.finish_open_dialog():
             return
         self._features(nodes, direct_features_ui.delete)
+        clay = [n for n in nodes if n["kind"] == "form_body"]
+        if clay:
+            from . import form_browser_ui
+
+            form_browser_ui.delete(clay)
         step_kinds = (
             "sketch",
             "construction",
@@ -2915,7 +2945,9 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             ),
             "Create Components from Bodies": lambda: self._components_from_bodies(selected_bodies),
             "Isolate": lambda: self._isolate(obj, targets),
-            "Find in Window": lambda: self._find_in_window(obj, targets),
+            "Find in Window": lambda: (
+                self._find_in_window(obj, targets) if node["kind"] != "form_body" else _find_clay(node)
+            ),
             "Find in Timeline": lambda: self._find_in_timeline(node, targets),
             "Physical Material": lambda: self._body_command(
                 obj, targets, "Fission180_PhysicalMaterial"

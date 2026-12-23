@@ -228,6 +228,19 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
                 self._chains[name] = [name]
         return self._chains[name]
 
+    def _all_taken(self, names):
+        """A refusal of its own when Tangent Chain took every face of the body (a finished form runs on
+        smoothly all round): nothing is left to be a wall, whatever the thickness."""
+        try:
+            if self.whole or len(names) < len(self.base.Shape.Faces) or len(self.picked) == len(names):
+                return ""
+            return (
+                "Tangent Chain takes every face of this body away, since they all run on smoothly from "
+                "the one you clicked. Turn Tangent Chain off to take away only that one."
+            )
+        except Exception:
+            return ""
+
     def _chain_note(self, names):
         """What to add to a refusal when Tangent Chain took faces that were not clicked: on
         a part with rounded edges it runs on over the rounds to the side walls beyond them
@@ -821,7 +834,7 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
                 return
             if held == "later":
                 return  # looked for one trial per event-loop turn; previews when found
-            self.error = str(exc) + self._chain_note(names)
+            self.error = self._all_taken(names) or str(exc) + self._chain_note(names)
             self.show_status()
             self._hint.start()
             return

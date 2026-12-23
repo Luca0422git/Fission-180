@@ -1053,7 +1053,8 @@ def start(view=None):
             STATE["xr"] = STATE["gl"] = None
             room.close()
             gl.destroy()
-            _tell("VR did not start: %s" % message)
+            # (EMPTY_START: the Quest itself, which reads the module's own words: quest_android_core)
+            _tell("VR did not start: %s" % (message if EMPTY_START else vr_app_core.start_problem(message)))
             return False
         log("VR: %s" % message)
         try:

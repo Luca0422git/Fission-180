@@ -1020,3 +1020,10 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   program itself held at that moment** (what was lit, the lines' ends) in the failing check's detail, and comparing a
   good round with a bad one. Record state first, guess second. The check then puts the bad bytes in on purpose.
 - **"N frames later" is a fixed wait too**: Extrude reads a click 30 ms after it, four VR frames can be shorter.
+- **The finished program has parts the add-on on a plain FreeCAD does not** (the VR module), so its window tests can go
+  red where the ones of a push are green: "no headset found" is the right answer on GitHub's machine
+  (`harness.NO_HEADSET`). To try that here: copy `Fission180XR.so` (made by `xr_check.sh`) into `src/Mod/Fission180/`, run
+  the scenario, take it out again.
+- **Some of FreeCAD's files end their lines with CRLF** (2026-12-23): a script that reads such a file as text and writes it
+  back changes every line (`git diff --stat` showed 2,468 for a fix of 6), and the next FreeCAD merge would conflict all
+  over it. Look at `git diff --stat` after editing one; `open(p, newline="")` keeps the endings.

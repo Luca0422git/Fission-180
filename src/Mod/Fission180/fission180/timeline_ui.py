@@ -765,6 +765,18 @@ def theme_changed():
         pass
 
 
+def _begin_hint():
+    """What an empty timeline says: how to begin, also in a form that has just been made."""
+    try:
+        from . import form_ui
+
+        if form_ui.is_open():
+            return "A form is open. Add a shape from CREATE, push and pull it with Edit Form, then Finish Form."
+    except Exception as exc:
+        warn("timeline hint: %s" % exc)
+    return "Your design's history appears here. Create a sketch to begin."
+
+
 class TimelineWidget(QtWidgets.QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1140,7 +1152,7 @@ class TimelineWidget(QtWidgets.QWidget):
             text = (
                 "No design open. Use New Design to begin."
                 if self._doc_name is None
-                else "Your design's history appears here. Create a sketch to begin."
+                else _begin_hint()
             )
             hint = QtWidgets.QLabel(text)
             hint.setStyleSheet("color: #c3cad4;")

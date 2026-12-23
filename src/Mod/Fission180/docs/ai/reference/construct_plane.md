@@ -65,5 +65,6 @@ Done: AI: Construction plane. Its id is 'Plane'. The body's size and place are a
 
 ## See also
 
+- Recipe: [a free-form object from one sentence (a knife handle for a tang, a hollow mouse in two halves, a bicycle saddle)](fission180://docs/recipes/form-objects.md)
 - Golden models built with its steps (read one with docs_read golden/<id>): `inspect_angle_plane_notch`, `inspect_construct_all`, `inspect_midplane_hole`, `inspect_offset_plane_boss`, `inspect_offset_plane_to_object`, `inspect_three_points_oblique_hole`, `pattern_adjust_post_and_round`
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

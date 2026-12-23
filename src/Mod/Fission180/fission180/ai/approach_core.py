@@ -69,6 +69,7 @@ CATEGORY_WORKSPACE = {
     "create": "design",
     "modify": "design",
     "surface": "design",
+    "form": "design",
     "mesh": "design",
     "sheet_metal": "design",
     "plastic": "design",
@@ -244,6 +245,8 @@ GOALS = (
     ("a round part, turned part, knob, shaft, revolve around an axis", ("revolve",)),
     ("a shape along a path, sweep", ("sweep",)),
     ("blend between shapes, loft, transition", ("loft",)),
+    ("a free, organic, sculpted, ergonomic shape, T-spline, form, push and pull like clay, computer mouse",
+     ("create_form", "edit_form", "get_form")),
     ("ribs, webs, stiffeners", ("rib", "web")),
     ("sketch, draw a profile, outline", ("create_sketch", "add_to_sketch", "create_curve_sketch")),
     ("extrude a sketch, give it thickness, pocket, cut through", ("extrude", "press_pull")),
@@ -438,6 +441,8 @@ def find_tools(query, tools, limit=10):
 #   runner = Fission180Tests/headless/runner.py on small parts (every tool under 1.1 s)
 #   sim = docs/fission180/parity/simulation.md "Big parts" (366 faces, default mesh: 112 s)
 COSTS = {
+    "create_form": (4.0, 0, 0, 0),  # 2026-12-22: 1 to 6 s, the solid most of it
+    "edit_form": (3.0, 0, 0, 0),
     "describe_reference": (1.0, 4.4, 0, 0),  # 4.0.3: 15 s at 3,209 faces
     "compare_to_reference": (0.5, 3.9, 0, 0),  # 4.0.3: 13 s
     "check_design": (0.2, 3.0, 0, 0),  # 4.0.3: 10 s
@@ -1051,7 +1056,7 @@ _SHAPE_HINTS = (
      "a hollow part: a solid block, then shell"),
     (("swept", "sweep", "along a path", "along an arc*", "along a curve*"), "sweep",
      "one profile along a path"),
-    (("handle", "organic", "ergonomic", "smooth", "transition", "loft*"), "loft",
+    (("handle", "smooth", "transition", "loft*"), "loft",
      "a smooth shape: loft between profiles or sweep along a path"),
     (("shelled", "shell"), "shell", "hollow: shell, after the shape is whole"),
     (("thread", "threaded", "tapped"), "thread",
@@ -1127,7 +1132,63 @@ _LID_FOR = re.compile(r"\bmy (?:\w+ )?(?:jar|bottle|can|pot|tube|box|cup)\b.*\b(
 _RIBS = re.compile(r"\b(?:ribs?|grooves?|flutes?|knurl\w*|ridges?)\b.{0,30}\b(?:around|round)\b|\bknurled\b")
 
 
+# A shape nobody draws with lines and arcs. Not what only holds one ("a mouse pad", "a stand for an
+# ergonomic mouse"), nor a word that says how smooth a plain part feels.
+_FREE = re.compile(
+    r"\b(?:ergonomic|organic|sculpt\w*|sculptural|t ?splines?|free ?form|like clay|pebble|palm shaped|"
+    r"(?:computer|pc|gaming|wireless|rounded|usb) mouse|mouse (?:shell|body|housing)|saddles?|"
+    r"(?:bike|bicycle|tractor|motorbike) seats?|(?:chair|seat) shells?|(?:knife|dagger|chisel|tool) handles?|"
+    r"(?:pistol|hand|controller) ?grips?|computer mice)\b"
+)
+_HOLDS_ONE = re.compile(
+    r"\b(?:pads?|mats?|holders?|stands?|hooks?|racks?|brackets?|mounts?|clamps?|cable|bungee|post|blocks?|"
+    r"stamps?|adapters?|plates?|clips?|bags?)\b"
+)
+_BY_FORM = re.compile(r"\b(?:t ?splines?|sculpt\w*|free ?form|like clay|form workspace)\b")
+
+
+def _is_free(text):
+    return bool(_BY_FORM.search(text) or _FREE.search(text) and not _HOLDS_ONE.search(text))
+
+
+def _route_free_shape(text, facts):
+    """A form: made in one call, then the ordinary steps the request has words for."""
+    steps = [_step("docs_read", "how to shape one, with the calls of three like it",
+                   {"path": "recipes/form-objects.md"})]  # fmt: skip
+    steps += _new_design_step(facts)
+    steps.append(_step("create_form", "the whole outside in one call: the nearest shape with few faces, its "
+                       "symmetry, then the edits (reach for sizes that must be exact)"))  # fmt: skip
+    if has(text, "hollow", "walls?", "wall", "shell", "shelled", "halves", "battery", "electronics"):
+        steps.append(_step("shell", "hollow it: body true, shell_type rounded (an open sheet: thicken in the "
+                           "form instead)"))  # fmt: skip
+    if has(text, "halves", "half", "two parts", "two pieces", "split", "halved"):
+        steps.append(_step("construct_plane", "the plane between the halves"))
+        steps.append(_step("split_body", "two bodies, each with a name"))
+    fits = has(text, "tang", "fits?", "fit", "slot", "socket", "shaft", "rod", "tube", "blade")
+    steps.append(_step("primitive", "the room for what goes in, cut out (operation cut), with 0.2 mm of play",
+                       when=None if fits else "when something goes into it"))  # fmt: skip
+    if has(text, *_HOLES):
+        steps.append(_step("hole", "holes as holes: they stay holes in drawings and CAM"))
+    steps.append(_step("render", "look at it from the side and from above: a free shape is judged by eye"))
+    steps.append(_step("check_design", "valid solids, no failed step"))
+    asks = [("fits", "What goes into it: how wide, thick and long is it, and how far does it go in?",
+             "a tang of 16 x 3 mm, 60 mm deep")] if fits else []  # fmt: skip
+    return {
+        "goal": "make a free shape (a form, pushed and pulled like clay)",
+        "workspace": "design",
+        "tab": "solid",
+        "steps": steps,
+        "questions": ["main_sizes", "units"],
+        "asks": asks,
+        "defaults": {},
+        "avoid": ["Do not draw it with sketches and lofts: a form changes later by pulling it."],
+        "size": {},
+    }
+
+
 def _route_new_part(text, facts, target):
+    if _is_free(text):
+        return _route_free_shape(text, facts)
     thing = everyday.thing(text)
     sized = main_sizes_given(text)
     lid_for = _LID_FOR.search(text)  # (a lid for a jar they have: the jar is not made)
@@ -2240,8 +2301,6 @@ UNAVAILABLE = (
       "(?! (?:cover|case|box|holder|mount|housing|enclosure|bracket|stand|tray))"),
      "Fission 180 has no electronics "
      "workspace: model the board's outline as a part."),
-    (("t spline*", "tspline*", "sculpt*", "form workspace"), "Fission 180 has no T-spline FORM "
-     "workspace: loft, sweep and surface tools make smooth shapes."),
     ((".f3d", "f3d file", "fusion file"), "Fusion's .f3d files cannot be opened (a closed "
      "format): export STEP from Fusion and import_file it."),
 )  # fmt: skip

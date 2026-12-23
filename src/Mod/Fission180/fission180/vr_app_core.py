@@ -225,3 +225,15 @@ WATCH_EVERY_S = 1.0
 def watch_due(now, last, every=WATCH_EVERY_S):
     """Arm the freeze watch again now (`last`: when it was armed last, None: never)."""
     return last is None or now < last or now - last >= every
+
+
+# -- why VR did not start, on a PC -----------------------------------------------------------------
+def start_problem(message):
+    """Fission180XR's reason in words a person can act on. A VR program is installed but does not
+    run: OpenXR only says "starting OpenXR (xrCreateInstance) failed: XrResult -2"."""
+    text = str(message or "").strip()
+    if "xrCreateInstance" in text and "failed" in text:
+        code = text.rsplit("failed:", 1)[-1].strip().rstrip(".")
+        return ("your headset's program did not answer%s. Start Virtual Desktop's streamer, SteamVR or Meta's PC app, "
+                "put the headset on, and try again." % (" (%s)" % code if code else ""))
+    return text

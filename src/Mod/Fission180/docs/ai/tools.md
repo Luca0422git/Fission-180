@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 239 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 242 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -243,6 +243,9 @@ Fission 180 offers 239 tools to AI apps (through MCP, the built-in chat panel an
 | [`tessellate`](fission180://docs/reference/tessellate.md) | Tessellate | Mesh | MESH > CREATE > Tessellate | changes the design (one undo step) | an open design |
 | [`mesh_section_sketch`](fission180://docs/reference/mesh_section_sketch.md) | Mesh section sketch | Mesh | MESH > CREATE > Create Mesh Section Sketch | changes the design (one undo step) | an open design |
 | [`fit_mesh_section`](fission180://docs/reference/fit_mesh_section.md) | Fit curves to mesh section | Mesh | SKETCH > CREATE > Fit Curves to Mesh Section | changes the design (one undo step) | an open design |
+| [`create_form`](fission180://docs/reference/create_form.md) | Create Form | Form (free shapes) | SOLID > CREATE > Create Form | changes the design (one undo step) | nothing |
+| [`edit_form`](fission180://docs/reference/edit_form.md) | Edit Form | Form (free shapes) | Timeline: double-click a Form step | changes the design (one undo step) | an open design |
+| [`get_form`](fission180://docs/reference/get_form.md) | Look at a form | Form (free shapes) | (the FORM workspace's view) | read-only | nothing |
 | [`list_configurations`](fission180://docs/reference/list_configurations.md) | List configurations | Parameters | SOLID > CONFIGURE > Configuration Table | read-only | an open design |
 | [`edit_configurations`](fission180://docs/reference/edit_configurations.md) | Edit configurations | Parameters | SOLID > CONFIGURE > Create Configured Design, Configuration Table; browser > Switch Configuration | changes the design (one undo step) | an open design |
 | [`export_configurations`](fission180://docs/reference/export_configurations.md) | Export configurations | Import and export | SOLID > CONFIGURE > Export Configurations | writes files | an open design |
@@ -360,6 +363,12 @@ Fission 180 offers 239 tools to AI apps (through MCP, the built-in chat panel an
 
 - [`surface`](fission180://docs/reference/surface.md): One of the SURFACE tab's tools (thin surface bodies with no volume; Thicken, Boundary Fill and Stitch make solids).
 - [`surface_modify`](fission180://docs/reference/surface_modify.md): The SURFACE tab's Fillet, Chamfer, Press Pull, Delete and Merge on a surface body (open faces, no volume, made with the surface tool; for a solid use fillet, chamfer, press_pull and delete_face).
+
+## Form (free shapes)
+
+- [`create_form`](fission180://docs/reference/create_form.md): Make a free, smooth shape (Create Form, a T-spline-like body): a mouse, a handle, a bottle, a seat, anything that is pushed and pulled rather than drawn.
+- [`edit_form`](fission180://docs/reference/edit_form.md): Change a form that create_form or a person made (the FORM workspace), by more edits on it; the steps after it follow.
+- [`get_form`](fission180://docs/reference/get_form.md): What a form is like in numbers: size, volume, faces, open rims, symmetry, what is wrong with it; with list, where its faces, edges or points lie on the smooth surface and which way they look (where: a rule as in a pick).
 
 ## Sheet metal
 

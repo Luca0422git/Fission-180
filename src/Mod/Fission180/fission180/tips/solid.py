@@ -38,6 +38,19 @@ TIPS = {
         ],
         "picture": "solid_create_sketch.png",
     },
+    "Fission180_CreateForm": {
+        "summary": "Shapes a body like clay, by pushing and pulling its faces, edges and points.",
+        "what": "Opens the FORM tab for soft shapes that sketches cannot make: a mouse, a grip, a "
+        "figure. Finish Form turns the clay into an ordinary body.",
+        "steps": [
+            "Click Create Form: the FORM tab opens.",
+            "Make a Box, a Cylinder or another start shape.",
+            "Click Edit Form, pick a face and drag its arrows.",
+            "Click Finish Form.",
+        ],
+        "tips": ["Double-click the Form step in the timeline to go on shaping it."],
+        "picture": "form_create.png",
+    },
     "Fission180_Derive": {
         "summary": "Passes bodies, sketches, planes and parameters of this design on to another "
         "design, linked.",

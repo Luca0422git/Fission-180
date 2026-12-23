@@ -654,7 +654,7 @@ def dialog_takes(name):
 
         def cancel():
             try:
-                if not getattr(panel, "_closed", False):
+                if not getattr(panel, "_closed", False) and not _inside(panel, "undo_inside"):
                     panel.reject()
             except Exception as exc:
                 from . import warn
@@ -662,7 +662,16 @@ def dialog_takes(name):
                 warn("Undo in a dialog: %s" % exc)
 
         QtCore.QTimer.singleShot(0, cancel)
+    else:
+        _inside(panel, "redo_inside")
     return True
+
+
+def _inside(panel, name):
+    """A dialog that is several steps long (Edit Form: each drag is one) takes Undo and Redo
+    itself while it has such a step: True when it did."""
+    act = getattr(panel, name, None)
+    return bool(act is not None and act())
 
 
 class UndoCancels:
@@ -744,6 +753,8 @@ class UndoCancels:
             if kind == QtCore.QEvent.KeyPress and not event.isAutoRepeat():
                 if key == "Z":
                     QtCore.QTimer.singleShot(0, self._cancel)
+                elif key == "Y":
+                    QtCore.QTimer.singleShot(0, lambda: _inside(self.panel, "redo_inside"))
                 elif key in self.FINISH_FIRST:
                     command = self.FINISH_FIRST[key]
                     QtCore.QTimer.singleShot(0, lambda: self._finish_then(command))
@@ -755,7 +766,8 @@ class UndoCancels:
         try:
             panel = self.panel
             if panel is not None and not getattr(panel, "_closed", True):
-                panel.reject()
+                if not _inside(panel, "undo_inside"):
+                    panel.reject()
         except Exception as exc:
             from . import warn
 

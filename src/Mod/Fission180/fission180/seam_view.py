@@ -131,12 +131,44 @@ def apply(obj, node=None, now=False):
             return 0
         node.coordIndex.setValues(0, len(new), new)
         node.coordIndex.setNum(len(new))
+        _sink_corners(obj, shape, hidden)
         COUNTS["applied"] += 1
         COUNTS["lines_hidden"] += len(hidden)
         return len(hidden)
     except Exception as exc:
         warn("seam lines: %s" % exc)
         return 0
+
+
+def _sink_corners(obj, shape, hidden):
+    """The corners of a finished form where only hidden lines meet are dots on a smooth body: their
+    places in the picture go a little inside it."""
+    if not seam_edges._form_stamp(obj):
+        return
+    from pivy import coin
+
+    from . import form_lines
+
+    def nearest_top(kind):
+        search = coin.SoSearchAction()
+        search.setType(coin.SoType.fromName(coin.SbName(kind)))
+        search.setInterest(coin.SoSearchAction.ALL)
+        search.setSearchingAll(True)
+        search.apply(obj.ViewObject.RootNode)
+        paths = [search.getPaths()[i] for i in range(search.getPaths().getLength())]
+        return min(paths, key=lambda p: p.getLength()).getTail() if paths else None
+
+    places, points = nearest_top("Coordinate3"), nearest_top("SoBrepPointSet")
+    if places is None or points is None:
+        return
+    first, corners = points.startIndex.getValue(), shape.Vertexes
+    if places.point.getNum() != first + len(corners):
+        return  # (not the picture of this shape)
+    back = shape.Placement.inverse()
+    for n, spot in form_lines.sunk_corners(shape, hidden).items():
+        drawn, own = places.point[first + n].getValue(), back.multVec(corners[n].Point)
+        if max(abs(a - b) for a, b in zip(drawn, own)) < 1e-2:
+            places.point.set1Value(first + n, *spot)
 
 
 def hidden_lines(obj):

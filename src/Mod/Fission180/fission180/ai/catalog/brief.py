@@ -522,6 +522,13 @@ BRIEF = {
     "window.",
     "anim_view": "Record a camera move that ends at `at` seconds.",
     "anim_action": "Change actions of a storyboard: start, end, shift or delete.",
+    # -- form ---------------------------------------------------------------------------------
+    "create_form": "Make a free, smooth shape by pushing and pulling (Create Form, T-spline-like): "
+    "mouse, handle, bottle, seat. Closed: a solid; open: a surface body. Flat, round or straight parts: "
+    "sketch + extrude instead. Start with few faces. Recipe: docs_read recipes/form-shapes.md.",
+    "edit_form": "More edits on a form (create_form's or a person's); the steps after it follow.",
+    "get_form": "A form's size, volume, open rims, symmetry and problems; list: where its faces, "
+    "edges or points lie; about: what an edit takes.",
     # -- mesh ---------------------------------------------------------------------------------
     "inspect_mesh": "Read a mesh body first: triangles, closed or what is wrong, the shapes "
     "it is made of, and the next call to make.",
@@ -546,6 +553,19 @@ _REFS = (
     '{"axis": "X"}, {"origin": true}, {"construct": id}, {"sketch": id, "curve": i | "at": [x, y]}'
 )
 ARGS = {
+    "create_form.edits": "[{do: tool, ...its dialog's rows}], in order, all or none. Shapes: box, plane, "
+    "cylinder (open ends), sphere, torus, quadball: length, width, height, diameter = the smooth body's "
+    "size, length_faces..., plane, x, y, symmetry: mirror (width_symmetry: true: left = right along Y) | "
+    "circular (symmetric_faces); pipe, extrude, revolve, sweep, loft (curves: sketch id or [[x, y, z], "
+    "...]; axis). Shaping: move {pick, by: [x, y, z] | out: mm | to: {z: 12}, turn: [3 degrees], scale, "
+    "soft: mm}; pull_out (the same with new faces: limbs, necks); reach {through: [[place on it, place "
+    "its surface must pass], ...]} for exact sizes. Tools: insert_edge, subdivide, bridge, fill_hole, "
+    "thicken, crease, bevel_edge, slide_edge, smooth, flatten, delete, mirror_internal, "
+    "mirror_duplicate, convert...: get_form about: name lists its rows. "
+    'pick by place on the smooth surface: {"faces" | "edges" | "points": [[x, y, z], ...]} the nearest '
+    'ones, or {"box": [x0, y0, z0, x1, y1, z1], "facing": [x, y, z]}, edges also {"loop" | "ring" | "rim": '
+    '[x, y, z]} or {"around": those faces}, {"bodies": "all"}, or "last". Two boxes: each by its name.',
+    "edit_form.edits": "as create_form",
     "primitive.plane": '"XY" | "XZ" | "YZ", {"face": selector} or {"construct": plane id}',
     "primitive.x": "",
     "primitive.y": "",
