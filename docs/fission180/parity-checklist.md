@@ -11,7 +11,7 @@ file is out of date.
 
 **Fusion commands present: 699 / 717 (97.5%)**
 
-In the areas Fission 180 builds (without the 18 entries left out on purpose, see the end): **698 / 699 (99.9%)**.
+In the areas Fission 180 builds (without the 17 entries left out on purpose, see the end): **699 / 700 (99.9%)**.
 
 What the number means:
 
@@ -212,7 +212,6 @@ Each of these Fusion entries counts as present through the same Fission 180 entr
 - online part catalogues are cloud services (3 entries, 0 present): SOLID > INSERT > Insert McMaster-Carr Component, SOLID > INSERT > Insert a manufacturer part, SOLID > INSERT > Insert TraceParts Supplier Components
 - Luca 2026-10-09: no MANAGE tab for now (3 entries, 0 present): MANAGE > New Change Order, MANAGE > Item, MANAGE > Release
 - an online store of Autodesk's (1 entries, 0 present): UTILITIES > ADD-INS > Fusion App Store
-- outline 7.18 and 8: contact types other than bonded need nonlinear analysis; touching bodies are bonded automatically (1 entries, 1 present): SIMULATION SETUP > CONTACTS > Manual Contacts
 
 ## Fission 180 entries with no Fusion counterpart in the list
 

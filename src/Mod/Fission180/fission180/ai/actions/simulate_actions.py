@@ -27,6 +27,12 @@ def _rules():
     return simulation_studies_core
 
 
+def _steps():
+    from . import simulate_steps
+
+    return simulate_steps
+
+
 def _type(study):
     return _sim().study_data(study)["type"]
 
@@ -164,6 +170,8 @@ def _shown(study, args):
         if args.get("time") is not None or args.get("reaches") is not None:
             raise UserError(_results_module().NO_HISTORY)
         return case
+    if _steps().is_stepped(study):
+        return _steps().moment(study, case, args, rows)
     if args.get("time") is None:
         shown = sim.shown_case(study)
         if rules.load_case_of(shown) == case:
@@ -210,15 +218,22 @@ def _add(ctx, args, category, kind, opts, bodies_too=False):
         )
         if no:
             raise UserError(no)
+    _steps().refuse_item(study, category, kind)
+    curve = _steps().curve(study, category, kind, args["curve"]) if "curve" in args else None
 
     def work():
-        return sim.add_item(study, category, kind, refs, opts, args.get("label"), case, roles)
+        made = sim.add_item(study, category, kind, refs, opts, args.get("label"), case, roles)
+        if curve:
+            _steps().steps.set_item_curve(made, curve)
+        return made
 
     try:
         item = ctx.change(work)
     except _core().SimulationError as exc:
         raise UserError(str(exc))
     text = _core().describe(category, kind, sim.item_data(item)["options"])
+    if curve:
+        text += " with a curve of its own"
     where = ", ".join("%s.%s" % (b.Name, s) if s else b.Name for b, s in refs)
     return item, study, text, where
 
@@ -256,7 +271,7 @@ def create_study(ctx, args):
     names = ", ".join(b.Label for b in sim.study_bodies(study)) or "no body yet"
     return bridge_core.result(
         "Done: new %s study %r (id %r) of %s. Next: %s, then solve_study."
-        % (_core().study_type_title(kind), study.Label, study.Name, names, _NEXT[kind])
+        % (_core().study_type_title(kind), study.Label, study.Name, names, _NEXT.get(kind, _NEXT_ANY))
     )
 
 
@@ -267,7 +282,11 @@ _NEXT = {
     "thermal": "add_load (applied_temperature, convection or radiation, and what heats it)",
     "thermal_stress": "add_load (applied_temperature, convection or radiation, and what heats "
     "it), add_constraint (where it is held)",
+    "nonlinear_static": "add_constraint (where it is held), add_load (what pushes on it) or a displacement "
+    "constraint (what moves it), set_study_material behaviour (how it yields), study_settings load_curve "
+    "unload to see what stays bent",
 }
+_NEXT_ANY = "add_constraint (where it is held), add_load (what pushes on it)"
 
 
 def _made(added):
@@ -374,8 +393,11 @@ def set_study_material(ctx, args):
     if body not in sim.study_bodies(study):
         raise UserError("%s is not in %s." % (body.Label, study.Label))
     key, printed = args.get("material"), args.get("printed")
-    if key is None and printed is None and not args.get("safety_basis"):
-        raise UserError("Say what to change: material, printed or safety_basis.")
+    if key is None and printed is None and not args.get("safety_basis") and "behaviour" not in args:
+        raise UserError("Say what to change: material, printed, behaviour or safety_basis.")
+    if printed is not None and printed.get("on", True):
+        _steps().refuse_printed(study)
+    behaviour = _steps().choice(study, args["behaviour"]) if "behaviour" in args else None
     if key not in (None, "same_as_model"):
         from .assemble_actions import material_key
 
@@ -391,6 +413,8 @@ def set_study_material(ctx, args):
             simulation_print.set_options(study, body, opts if printed.get("on", True) else None)
         if args.get("safety_basis"):
             sim.set_body_basis(study, body, args["safety_basis"])
+        if behaviour is not None:  # (last: its numbers are checked against the new material)
+            _steps().steps.set_choice(study, body, behaviour)
 
     try:
         ctx.change(work)
@@ -399,6 +423,8 @@ def set_study_material(ctx, args):
     name, props, source = sim.study_material(study, body)
     row = _material_row(name, props, source)
     row["safety_basis"] = sim.body_basis(study, body)
+    if _steps().is_stepped(study):
+        row["behaviour"] = _steps().behaviour_row(study, body)
     return json_result(
         row,
         "Done: %s is %s in %s (units MPa, kg/m3%s)."
@@ -407,8 +433,15 @@ def set_study_material(ctx, args):
             name,
             study.Label,
             ", W/(m K), 1e-6/K" if "conductivity" in row else "",
-        ),
+        )
+        + _behaves(row),
     )
+
+
+def _behaves(row):
+    """How the material behaves in a study followed step by step, for the end of an answer."""
+    found = row.get("behaviour")
+    return " " + (found.get("problem") or found["means"]) if found else ""
 
 
 _SETTING_KEYS = {
@@ -475,6 +508,17 @@ def _settings_fit(study, args):
     """A setting the study's type does not have is refused, not kept unseen."""
     rules, kind = _rules(), _type(study)
     title = _core().study_type_title(kind)
+    stepped = _steps().nl.STEPPED
+    if kind not in stepped and ("steps" in args or "load_curve" in args):
+        raise UserError(
+            "%s is for %s studies; %s is a %s study: its loads are simply on."
+            % (
+                "steps" if "steps" in args else "load_curve",
+                _steps().studies_named(),
+                study.Label,
+                title,
+            )
+        )
     for key, kinds in (
         ("modes", ("modal", "buckling")),
         ("preload", ("modal",)),
@@ -529,6 +573,7 @@ def study_settings(ctx, args):
         asked = args["heat_over_time"]
         change["over_time"] = asked is not False
         change.update(asked if isinstance(asked, dict) else {})
+    change.update(_steps().settings_change(study, args))
     for key, (group, name) in _SETTING_KEYS.items():
         if key in args:
             value = args[key]
@@ -634,6 +679,8 @@ def study_settings(ctx, args):
     if kind == "thermal":
         names = ("start_temperature", "duration", "moments")
         out["heat_over_time"] = {k: s[k] for k in names} if s["over_time"] else False
+    if _steps().is_stepped(study):
+        out.update(_steps().settings_row(s))
     return json_result(out, text)
 
 
@@ -807,12 +854,18 @@ def _worth(study, summary, target):
                 "hold that face too (add_constraint fixed, only the axis into it)."
             )
         moved = float((summary["stats"].get("displacement") or {}).get("max") or 0.0)
-        if moved > 0.05 * float(data.diagonal or 0.0) > 0.0:
+        stepped = summary.get("stepped")  # (it follows large movements)
+        if not stepped and moved > 0.05 * float(data.diagonal or 0.0) > 0.0:
             facts["large_displacement"] = True
             said.append(
                 "It moves %s mm, a lot for its size: the calculation is linear (small movements), "
-                "so the numbers are rough." % core.fmt(moved, 4)
+                "so the numbers are rough.%s" % (core.fmt(moved, 4), _follow(study, "with it"))
             )
+        elif not stepped and _yields(summary):
+            facts["past_yield"] = True
+            advice = _follow(study, "to see whether it only bends a little for good or gives way")
+            if advice:
+                said.append("Past the yield strength these numbers are only a warning." + advice)
     except Exception as exc:
         from ... import warn
 
@@ -835,6 +888,23 @@ def _worth(study, summary, target):
                 % (core.fmt(largest, 4), label)
             )
     return facts, said
+
+
+def _follow(study, why):
+    """The advice to follow a part step by step, "" while no such study can be solved."""
+    from .. import study_kinds
+
+    if _type(study) != "static_stress" or not study_kinds.available("nonlinear_static"):
+        return ""
+    return (
+        " Make a nonlinear_static study %s: create_study, then the same constraints and loads." % why
+    )
+
+
+def _yields(summary):
+    """Whether a Static Stress result goes past a yield strength somewhere."""
+    low = (summary["stats"].get("safety") or {}).get("min")
+    return low is not None and low < 1.0 and summary.get("safety_basis") != "ultimate"
 
 
 def _in_a_hole(data, body, sub):
@@ -929,6 +999,12 @@ def solve_study(ctx, args):
         if summary.get("notes"):
             text += " Notes: " + " ".join(summary["notes"])
         return bridge_core.result(text)
+    if summary.get("stepped"):
+        text = _steps().solved_text(study, summary, _seconds(start))
+        text += "".join(" " + sentence for sentence in _worth_of_moment(study, summary, 2.0)[1])
+        if summary.get("notes"):
+            text += " Notes: " + " ".join(summary["notes"])
+        return bridge_core.result(text)
     low, body, at, verdict = _verdict(stats, summary.get("bodies"), 2.0)
     verdict = _doubted(summary, verdict)
     vm = stats.get("von_mises", {})
@@ -952,6 +1028,14 @@ def solve_study(ctx, args):
     if summary.get("notes"):
         text += " Notes: " + " ".join(summary["notes"])
     return bridge_core.result(text)
+
+
+def _worth_of_moment(study, summary, target):
+    """_worth at a moment of a study followed step by step: nothing while no load is on."""
+    now = summary["moments"][summary["moment"]]
+    if now["seconds"] <= 0 or now.get("off"):
+        return {}, []
+    return _worth(study, summary, target)
 
 
 @action("solve_configurations")
@@ -1069,6 +1153,8 @@ def study_results(ctx, args):
         _case_solved(study, case)
     target = float(args.get("target", 2.0))
     wanted = args.get("results") or list(rules.result_keys(rules.shown_kind(kind, case)))
+    if summary.get("stepped"):
+        wanted = _steps().result_keys(study, args.get("results"), wanted)
     results = {}
     for key in wanted:
         st = summary["stats"].get(key)
@@ -1084,6 +1170,14 @@ def study_results(ctx, args):
         }
     if not rules.has_safety(kind):
         return _type_results(study, case, summary, results, args)
+    if summary.get("stepped"):
+        out, text = _steps().answer(study, case, summary, results, target)
+        if case == sim.shown_case(study) and not out["out_of_date"]:
+            out["worth"], said = _worth_of_moment(study, summary, target)
+            text += "".join(" " + sentence for sentence in said)
+        if out["out_of_date"]:
+            text = "OUT OF DATE (the design or the study changed since the solve: solve again). " + text
+        return json_result(out, text)
     low, body, at, verdict = _verdict(summary["stats"], summary.get("bodies"), target)
     verdict = _doubted(summary, verdict)
     out = {
@@ -1516,7 +1610,12 @@ def study_probe(ctx, args):
     _solved(study)
     data = _result_data(study, _shown(study, args))
     shown = _rules().shown_kind(_type(study), data.case or _sim().shown_case(study))
-    values = _values(data, _keys(args, shown))
+    stepped = _steps().is_stepped(study)
+    if stepped:
+        keys = _steps().result_keys(study, args.get("results"), _steps().DEFAULT)
+    else:
+        keys = _keys(args, shown)
+    values = _values(data, keys)
     if not values:
         raise UserError("None of these results is in %s's last solve." % study.Label)
     out = {
@@ -1529,7 +1628,13 @@ def study_probe(ctx, args):
     if args.get("points"):
         rows = [_probe_point(data, values, p) for p in args["points"]]
         out["points"] = rows
-        if _rules().is_moment(data.case or _sim().shown_case(study)):
+        if stepped:
+            out["times"], note = _steps().over_time(
+                study, data, rows, list(values), lambda at: _nearest_surface(data, at)[0]
+            )
+            if note:
+                out["note"] = note
+        elif _rules().is_moment(data.case or _sim().shown_case(study)):
             out["times_s"] = _over_time(study, data, rows, args.get("reaches"))
         if args.get("at_hz"):
             found = _swings(study, _rules().load_case_of(data.case or _sim().shown_case(study)))
@@ -1585,6 +1690,10 @@ def study_probe(ctx, args):
         said.append("a section of %d triangles" % len(tris))
     if not said:
         raise UserError("Give points, on (picks) or section: where to read the results.")
+    if stepped:
+        now = _sim().summary(study, data.case or _sim().shown_case(study))
+        out["moment"] = now["moments"][now["moment"]].get("label") or ""
+        said.append("at %s" % out["moment"].lower())
     text = "Probes of %s: %s; units %s." % (
         study.Label,
         ", ".join(said),
@@ -1680,6 +1789,8 @@ def _report_holds(study, lower, upper):
         return "the frequencies with the share of the mass in each"
     if kind == "buckling":
         return "the load factors, and whether the loads buckle the part"
+    if _steps().is_stepped(study):
+        return "every moment with its movement, stress and permanent strain, and the results at the one shown"
     if _sim().summary(study).get("moments"):
         return "the temperatures at every moment, and at the one shown the heat flux and the heat"
     if kind == "thermal":
@@ -1795,6 +1906,10 @@ def _item_row(item):
     except _core().SimulationError:
         pass  # (what gave its direction is gone: the pre-check says so)
     options = {k: v for k, v in options.items() if v is not None}
+    study = sim.study_of(item)
+    curved = data["category"] == "load" or data["kind"] == "displacement"
+    if curved and study is not None and _steps().is_stepped(study):
+        options["curve"] = _steps().curve_row(item)
     return {
         "id": item.Name,
         "label": item.Label,
@@ -1827,6 +1942,8 @@ def study_setup(ctx, args):
     for body in found:
         name, props, source = sim.study_material(study, body)
         materials.append(dict(_material_row(name, props, source), body=body.Label, id=body.Name))
+        if _steps().is_stepped(study):
+            materials[-1]["behaviour"] = _steps().behaviour_row(study, body)
     settings = sim.settings(study)
     tolerance = float(args.get("contact_tolerance", settings["contact_tolerance"]))
     if "contact_tolerance" in args:
@@ -1862,6 +1979,7 @@ def study_setup(ctx, args):
         "items": rows,
         "load_cases": _cases_rows(study),
         "gravity": {"on": bool(gravity["on"]), "direction": gravity["direction"]},
+        **(_steps().settings_row(settings) if _steps().is_stepped(study) else {}),
         "contact_tolerance_mm": tolerance,
         "contacts": contacts,
         "overlapping": [
@@ -1982,11 +2100,15 @@ def edit_study_item(ctx, args):
         )
     whole = category == "mesh" or _core().kind_info(category, kind).get("family") == "thermal"
     refs = _refs(ctx, args["on"], bodies_too=whole) if "on" in args else None
-    if not opts and refs is None and "suppressed" not in args and "label" not in args:
-        raise UserError("Give what to change: on, a value, suppressed, label, or delete.")
+    given = {"suppressed", "label", "curve"} & set(args)
+    if not opts and refs is None and not given:
+        raise UserError("Give what to change: on, a value, curve, suppressed, label, or delete.")
+    curve = _steps().curve(study, category, kind, args["curve"]) if "curve" in args else None
 
     def work():
         sim.update_item(item, refs, opts or None, args.get("suppressed"))
+        if "curve" in args:
+            _steps().steps.set_item_curve(item, curve)
         if args.get("label"):
             item.Label = args["label"]
 
@@ -2047,6 +2169,8 @@ def show_study_results(ctx, args):
     if opened or args.get("view"):
         _look(ctx, args.get("view"))  # (the person sees the whole part, as the AI does)
     if "result" in args:
+        if _steps().is_stepped(study):
+            _steps().result_keys(study, [args["result"]], ())
         known = rcore.result_keys(session.kind)
         if args["result"] not in known:
             raise UserError(

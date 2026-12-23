@@ -17,6 +17,7 @@ import FreeCADGui as Gui
 from . import bodies, commands, hole_common, log, pickpanel, warn
 from . import simulation_core as core
 from . import simulation_setup_core as score
+from . import simulation_steps_settings
 from . import simulation_studies_core as rules
 from .compat import QtCore, QtWidgets
 
@@ -376,6 +377,7 @@ class ItemPanel(pickpanel.PickPanel):
         self.options_layout.setContentsMargins(0, 0, 0, 0)
         self.layout.addRow(self.options_box)
         self.fields = {}
+        self.curve = None  # how it comes on (simulation_steps_settings.CurveRows), in some studies
         self.finish_layout()
         self._offer_bodies()
         self._build_options()
@@ -775,6 +777,7 @@ class ItemPanel(pickpanel.PickPanel):
                 per.toggled.connect(lambda _on: self.schedule())
                 form.addRow(per)
                 self.fields["per_entity"] = per
+        self.curve = simulation_steps_settings.item_rows(self, form)
         note = KIND_NOTES.get(kind)
         if note:
             label = QtWidgets.QLabel(note)
@@ -1144,8 +1147,9 @@ class ItemPanel(pickpanel.PickPanel):
             log("Hydrostatic Pressure: %s" % exc)
         opts, problem = self.read_options(lenient=True)
         count = _glyphs().preview(self.doc, self.category, self.kind, opts, self.picks)
-        if problem or across:
-            self.say(problem or across, error=True)
+        problem = problem or across or self._curve()[1]
+        if problem:
+            self.say(problem, error=True)
             return
         problems = (
             core.check(self.category, self.kind, opts, _sim().describe_picks(self.picks))
@@ -1174,6 +1178,10 @@ class ItemPanel(pickpanel.PickPanel):
             self.say("")
         return count
 
+    def _curve(self):
+        """(the points of its own load curve or None, what is wrong with them or "")."""
+        return self.curve.read() if self.curve is not None else (None, "")
+
     def say(self, text, error=False):
         try:
             self.message.setStyleSheet(ERROR_STYLE if error else HINT_STYLE)
@@ -1194,6 +1202,8 @@ class ItemPanel(pickpanel.PickPanel):
                 self.say("The study is gone (undone or deleted).", error=True)
                 return False
             opts, problem = self.read_options()
+            curve, wrong = self._curve()
+            problem = problem or wrong
             if problem:
                 self.say(problem, error=True)
                 return False
@@ -1216,6 +1226,8 @@ class ItemPanel(pickpanel.PickPanel):
                     self.study, self.category, self.kind, list(self.picks), opts
                 )
             _keep_whole_bodies(self.made, self.picks)
+            if self.curve is not None:
+                simulation_steps_settings.keep_curve(self.made, curve)
             mode = self._vector_mode()
             if mode is not None:
                 sim.keep_direction(
