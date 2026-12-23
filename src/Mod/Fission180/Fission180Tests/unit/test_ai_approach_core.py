@@ -532,9 +532,32 @@ class Workspaces(unittest.TestCase):
         self.assertIn("say_first", r["cost"])
         self.assertIn("minutes", r["cost"]["say_first"])
 
+    def test_the_study_a_question_needs(self):
+        for text, kind in (
+            ("simulate the thermal behaviour", "thermal"),
+            ("will it stay under 70 degrees with a 10 W chip on it?", "thermal"),
+            ("what is the stress when it heats up to 120 degrees?", "thermal_stress"),
+            ("at which frequencies does it vibrate?", "modal"),
+            ("find its natural frequencies", "modal"),
+            ("will it buckle under 5 kN?", "buckling"),
+        ):
+            with self.subTest(text=text):
+                r = plan(text, PLATE_FACTS)
+                self.assertEqual(goals(r), ["strength"])
+                made = [s for s in r["route"] if s["tool"] == "create_study"][0]
+                self.assertEqual(made["args"], {"type": kind})
+                self.assertFalse(any("no drop" in n for n in r["notes"] if "SIMULATION" in n))
+        for text in (
+            "make a holder for a temperature sensor, 40 x 20 mm",
+            "design a vibration damper mount",
+            "make a buckle for a 25 mm strap",
+        ):
+            with self.subTest(text=text):
+                self.assertNotIn("strength", goals(plan(text, PLATE_FACTS)))
+
     def test_other_studies_are_not_there(self):
-        r = plan("simulate the thermal behaviour under load", PLATE_FACTS)
-        self.assertTrue(any("Static Stress only" in n for n in r["notes"]))
+        r = plan("do a drop test simulation under load", PLATE_FACTS)
+        self.assertTrue(any("no drop, impact" in n for n in r["notes"]))
 
     def test_cnc(self):
         r = plan("make it on my CNC", PLATE_FACTS)

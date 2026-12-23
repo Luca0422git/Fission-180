@@ -31,7 +31,7 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | Rank | ID | Area | Gap | Impact | Effort |
 |---:|---|---|---|---|---|
 | 3 | G-04 | timeline | Narrowed 2026-12-22: later steps keep their face or edge after 60 big edits of an early step (12 lost something before: `edits_kept_check.py`), and a sketch whose face is gone stays where it was with a warning (`sketch_kept.py`). Left: parts whose faces do not come from a sketch (imports) are found by place and size only | Low | M |
-| 4 | G-95 | simulation | Only the Static Stress study works: Modal Frequencies, Structural Buckling, Thermal and Thermal Stress are greyed (in scope since 2026-12-23, outline 7.18; track E) | Medium | L |
+| 4 | G-95 | simulation | The new study types (Modal Frequencies, Structural Buckling, Thermal, Thermal Stress) work, but without: load cases, adaptive mesh refinement, heat that changes with time (Fusion has none either), radiation between parts, a contact that lets less heat through, a material that changes with temperature (`parity/simulation.md`, "Modal, buckling and thermal studies") | Low | M |
 | 5 | G-96 | implicit | No lattices: Fusion's Volumetric Lattice, strut lattices, graded density, infill inside a shelled body (outline 7.24; track C) | Medium | L |
 | 6 | G-97 | render | No RENDER workspace (WORKSPACES > Render; in scope since 2026-12-23, outline 7.26; track F, if there is time) | Medium | L |
 | 7 | G-98 | code | No part written as code and kept as a step of the timeline (Fission 180's own, outline 7.27; track G, if there is time) | Low | L |
@@ -211,3 +211,6 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
 - **manufacture** (2026-12-22, next/parity-sim; was on the left-out list): the 3D strategies FreeCAD's
   engine has not: Scallop, Pencil, Spiral, Radial (`manufacture_drop`, `manufacture_surface`). Of
   Fusion's MILLING tab nothing in the list is missing now; Steep and Shallow (an extension) is.
+- **simulation** (2026-12-23, track/e-simulation): the larger part of G-95: Modal Frequencies, Structural
+  Buckling, Thermal and Thermal Stress studies solve on this computer (`simulation_studies`), with LOADS >
+  Thermal Loads; proven against formulas (`sim_modes_check`, `sim_heat_check`).

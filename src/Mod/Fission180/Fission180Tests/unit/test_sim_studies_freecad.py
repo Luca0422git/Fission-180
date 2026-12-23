@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The study types besides Static Stress against textbook formulas in real FreeCAD: runs
+Fission180Tests/headless/sim_modes_check.py (vibration, buckling) and sim_heat_check.py (heat and
+the stress it causes) without a window. Skipped when FreeCAD is not found (run_tests.sh gives
+its command in FISSION180_FC_CMD)."""
+
+import os
+import re
+import shlex
+import subprocess
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MODULE = os.path.dirname(os.path.dirname(HERE))
+
+
+def _command():
+    cmd = os.environ.get("FISSION180_FC_CMD", "").strip()
+    return shlex.split(cmd) if cmd else None
+
+
+def _run(name):
+    code = (
+        "import sys; sys.path.insert(0, %r); "
+        "from Fission180Tests.headless import %s as c; c.main()" % (MODULE, name)
+    )
+    run = subprocess.run(
+        _command() + ["-c", code], capture_output=True, text=True, timeout=900, errors="replace"
+    )
+    return (run.stdout + run.stderr).replace("\r", "\n")
+
+
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class SimStudies(unittest.TestCase):
+    def _check(self, module, word, least):
+        output = _run(module)
+        done = re.search(r"%s done (\d+)" % word, output)
+        self.assertIsNotNone(done, output[-3000:])
+        self.assertEqual(re.findall(r"%s BAD (.*)" % word, output), [])
+        self.assertGreaterEqual(int(done.group(1)), least, output[-2000:])
+
+    def test_vibration_and_buckling(self):
+        self._check("sim_modes_check", "modes", 14)
+
+    def test_heat_and_its_stress(self):
+        self._check("sim_heat_check", "heat", 15)
+
+
+if __name__ == "__main__":
+    unittest.main()

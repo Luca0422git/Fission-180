@@ -18,6 +18,7 @@ import FreeCAD as App
 from . import simulation, simulation_balance, warn
 from . import simulation_core as sim
 from . import simulation_results_core as core
+from . import simulation_studies_core as rules
 from . import simulation_setup_core as setup_core
 from . import simulation_simplify as simplify
 
@@ -29,9 +30,10 @@ _STRAIN = ("strain_1", "strain_3", "exx", "eyy", "ezz", "exy", "eyz", "ezx")
 class ResultData:
     """A study's last results in arrays (numpy). points: (n, 3) node places in design
     coordinates, in the result's node order; tets: (m, 4 or 10) node indices of the
-    tetrahedra; surface: simulation_results_core.surface() of them; displacement: (n, 3)."""
+    tetrahedra; surface: simulation_results_core.surface() of them; displacement: (n, 3).
+    like: another result set's data; its mesh is used again when the two share it."""
 
-    def __init__(self, study, case=None):
+    def __init__(self, study, case=None, like=None):
         import numpy as np
 
         results = simulation.results(study, case)
@@ -45,24 +47,12 @@ class ResultData:
         mesh = results.mesh
         if mesh is None:
             raise SimulationError("The results have no mesh: solve the study again.")
-        index = {n: i for i, n in enumerate(results.node_ids)}
-        points = []
-        for p in results.points:
-            points.append((p.x, p.y, p.z) if p is not None else (0.0, 0.0, 0.0))
-        self.points = np.asarray(points, dtype=float).reshape((-1, 3))
-        tets = []
-        width = None
-        for element in mesh.Volumes:
-            nodes = mesh.getElementNodes(element)
-            if width is None:
-                width = 10 if len(nodes) >= 10 else 4
-            if len(nodes) < 4:
-                continue
-            row = [index.get(n, -1) for n in nodes[:width]]
-            if len(row) == width and min(row) >= 0:
-                tets.append(row)
-        self.tets = np.asarray(tets, dtype=np.int64).reshape((-1, width or 4))
-        self.surface = core.surface(self.points, self.tets)
+        self.mesh_name = getattr(getattr(self.result, "Mesh", None), "Name", "")
+        if like is not None and self.mesh_name and like.mesh_name == self.mesh_name:
+            # (another mode of the same solve: they share one mesh)
+            self.points, self.tets, self.surface = like.points, like.tets, like.surface
+        else:
+            self._read_mesh(mesh, results)
         vectors = list(self.result.DisplacementVectors)
         if len(vectors) == len(self.points):
             self.displacement = np.asarray([(v.x, v.y, v.z) for v in vectors], dtype=float)
@@ -83,6 +73,32 @@ class ResultData:
         self._tet_bodies = None
         self._bodies = None
         self._subsets = {}  # tuple of body indices shown -> (rows, surface, straight)
+        if like is not None and self.points is like.points:
+            for name in ("_straight", "_boxes", "_tet_bodies", "_bodies", "_subsets"):
+                setattr(self, name, getattr(like, name))
+
+    def _read_mesh(self, mesh, results):
+        """Fills in points, tets and surface."""
+        import numpy as np
+
+        index = {n: i for i, n in enumerate(results.node_ids)}
+        points = []
+        for p in results.points:
+            points.append((p.x, p.y, p.z) if p is not None else (0.0, 0.0, 0.0))
+        self.points = np.asarray(points, dtype=float).reshape((-1, 3))
+        tets = []
+        width = None
+        for element in mesh.Volumes:
+            nodes = mesh.getElementNodes(element)
+            if width is None:
+                width = 10 if len(nodes) >= 10 else 4
+            if len(nodes) < 4:
+                continue
+            row = [index.get(n, -1) for n in nodes[:width]]
+            if len(row) == width and min(row) >= 0:
+                tets.append(row)
+        self.tets = np.asarray(tets, dtype=np.int64).reshape((-1, width or 4))
+        self.surface = core.surface(self.points, self.tets)
 
     def values(self, key):
         """numpy array of a result at every node (NaN where there is none)."""
@@ -288,17 +304,61 @@ def stamp(study):
     )
 
 
+def kind_of(study):
+    return simulation.study_data(study)["type"]
+
+
+def verdict(study, lower=None, upper=None, case=None, rows=None):
+    """(state, headline, [sentences]) of a study's results: the safety factor against the
+    targets, or for a study without one what its frequencies, load factors or temperatures mean
+    (simulation_studies_core.headline)."""
+    kind = kind_of(study)
+    lower, upper = core.targets(lower, upper)
+    if rules.has_safety(kind):
+        state, head, advice = core.verdict(
+            min_safety(study, case),
+            lower,
+            upper,
+            weakest_body(study, rows, case),
+            doubt(study, case),
+        )
+        return state, head, advice + said(study, case)
+    return rules.headline(kind, dict(simulation.summary(study, case), words=said(study, case)))
+
+
+def short_verdict(study, lower, upper):
+    """(state, a few words) for the legend."""
+    kind = kind_of(study)
+    if rules.has_safety(kind):
+        return core.short_verdict(min_safety(study), lower, upper, doubt(study))
+    return rules.short_headline(kind, dict(simulation.summary(study), words=said(study)))
+
+
+def said(study, case=None):
+    """What the solve said about its results in the design's units: the sentences of a mode
+    study, the temperatures and the heat of a thermal one."""
+    done = simulation.summary(study, case)
+    words = [str(w) for w in done.get("words") or []]
+    if done.get("heat"):
+        words += rules.heat_sentences(done, heat_unit(study.Document))
+    return words
+
+
+def heat_unit(doc):
+    """The design's unit of temperature: °C, or °F in an inch or foot design."""
+    return core.design_unit("temperature", design_length_unit(doc))
+
+
 def data(study, fresh=False, case=None):
     """The study's ResultData (kept until the study is solved again); raises SimulationError
     when it has no results. case: a load case's (not kept: the report draws it once)."""
-    if case is not None and case != simulation.active_case(study):
-        return ResultData(study, case)
+    if case is not None and case != simulation.shown_case(study):
+        return ResultData(study, case, _CACHE.get((study.Document.Name, study.Name)))
     key = (study.Document.Name, study.Name)
     current = stamp(study)
     found = _CACHE.get(key)
     if fresh or found is None or found.stamp != current:
-        _CACHE.pop(key, None)
-        found = ResultData(study)
+        found = ResultData(study, like=None if fresh else _CACHE.pop(key, None))
         _CACHE[key] = found
     return found
 
@@ -346,6 +406,10 @@ def out_of_date(study):
 
 
 # -- what Results Details and the report show ------------------------------------------------------
+# (what the other study types keep per body)
+OTHER_BODY_KEYS = ("mode_max", "temperature_min", "temperature_max", "conductivity")
+
+
 def body_rows(study, case=None):
     """Per body: {"body", "material", "basis", "strength", "von_mises_max", "safety_min",
     "displacement_max"} (the solve's numbers, and the strength the safety factor divides), of
@@ -379,6 +443,7 @@ def body_rows(study, case=None):
                 "von_mises_max": entry.get("von_mises_max"),
                 "safety_min": entry.get("safety_min"),
                 "displacement_max": entry.get("displacement_max"),
+                **{key: entry[key] for key in OTHER_BODY_KEYS if key in entry},
             }
         )
     return rows
@@ -526,25 +591,27 @@ def report_data(
     (the legend's), else Fission 180's own (mm, MPa)."""
     from . import __version__
 
-    case = case or simulation.active_case(study)
+    case = case or simulation.shown_case(study)
+    kind = kind_of(study)
+    loads_of = simulation.active_case(study) if rules.has_modes(kind) else case
     done = simulation.summary(study, case)
     settings = simulation.settings(study)
     mesh = settings["mesh"]
-    gravity = simulation.case_gravity(study, case)
+    gravity = simulation.case_gravity(study, loads_of)
     basis = simulation.study_basis(study)
+    heat = heat_unit(study.Document)
+    if unit_of is not None and core.unit_ok("temperature", unit_of("temperature")):
+        heat = unit_of("temperature")
+    weighs = "Off"
+    if gravity["on"]:
+        weighs = "On, %s m/s2 along %s" % (core.fmt(gravity["g"] / 1000.0), gravity["direction"])
     rows = [
         ("Average element size", "%s %% of the model size" % core.fmt(mesh["size_pct"])),
         ("Element order", "Parabolic" if mesh["order"] == "parabolic" else "Linear"),
         ("Curved elements", "Yes" if mesh["curved"] else "No"),
-        (
-            "Gravity",
-            (
-                "On, %s m/s2 along %s" % (core.fmt(gravity["g"] / 1000.0), gravity["direction"])
-                if gravity["on"]
-                else "Off"
-            ),
-        ),
-        ("Safety factor based on", sim.basis_title(basis)),
+        *([] if kind == "thermal" else [("Gravity", weighs)]),
+        *([("Safety factor based on", sim.basis_title(basis))] if rules.has_safety(kind) else []),
+        *rules.setting_rows(kind, settings, core.convert, heat),
         (
             "Contacts",
             "%s, %s mm tolerance"
@@ -564,6 +631,9 @@ def report_data(
         except Exception:
             continue
         label = simulation.material_label(name) + (" (study only)" if source == "study" else "")
+        if kind == "thermal":
+            materials.append((body.Label, label, core.fmt_plain(props.get("conductivity"))))
+            continue
         materials.append(
             (
                 body.Label,
@@ -575,9 +645,14 @@ def report_data(
                 core.fmt_plain(props.get("ultimate_mpa")),
                 sim.basis_title(simulation.body_basis(study, body)),
             )
+            + (
+                (core.fmt_plain(props.get("conductivity")), core.fmt_plain(props.get("expansion")))
+                if kind == "thermal_stress"
+                else ()
+            )
         )
     constraints, loads = [], []
-    for item in simulation.items(study, case=case):
+    for item in simulation.items(study, case=loads_of):
         info = simulation.item_data(item)
         if info.get("category") == "mesh":
             continue
@@ -604,9 +679,9 @@ def report_data(
     ]
     results = []
     stats = done.get("stats") or {}
-    for key in core.result_keys():
+    for key in core.result_keys(kind):
         st = stats.get(key)
-        if not st:
+        if not st or rules.has_modes(kind):  # (a shape has no size: the list of modes instead)
             continue
         unit = unit_of(key) if unit_of is not None else None
         if unit is None or not core.unit_ok(key, unit):
@@ -619,18 +694,9 @@ def report_data(
     stress = stress if stress and core.unit_ok("von_mises", stress) else "MPa"
     length = unit_of("displacement") if unit_of is not None else None
     length = length if length and core.unit_ok("displacement", length) else "mm"
-    bodies_rows = []
-    for row in body_rows(study, case):
-        bodies_rows.append(
-            (
-                row["body"],
-                row["material"],
-                core.fmt(core.convert(row["strength"], stress)),
-                core.fmt(core.convert(row["von_mises_max"], stress)),
-                core.fmt(row["safety_min"]),
-                core.fmt(core.convert(row["displacement_max"], length)),
-            )
-        )
+    columns, bodies_rows, _safety = core.body_table(
+        kind, body_rows(study, case), stress, length, heat
+    )
     reaction_rows = []
     force, per = force_unit(study.Document)
     for label, vector in sorted((reactions(study, case) or {}).items()):
@@ -645,7 +711,7 @@ def report_data(
         except Exception:
             plan = None
         key = adaptive.get("result")
-        unit = unit_of(key) if unit_of is not None and key in core.result_keys() else None
+        unit = unit_of(key) if unit_of is not None and core.is_result(key) else None
         convergence = core.convergence(adaptive, plan[1] if plan else None, unit)
     lower, upper = core.targets(lower, upper)
     notes = []
@@ -655,6 +721,12 @@ def report_data(
             % (done["solved"], core.fmt(done.get("seconds")))
         )
     notes += [str(n) for n in done.get("notes") or [] if n]  # (what the solve said)
+    extra = {"thermal": ["Conductivity (W/(m K))"]}
+    material_columns = list(core.MATERIAL_COLUMNS)
+    if kind == "thermal":
+        material_columns = material_columns[:2] + extra["thermal"]
+    elif kind == "thermal_stress":
+        material_columns += extra["thermal"] + ["Expansion (um/(m K))"]
     return {
         "title": title or "%s report" % study.Label,
         "author": author,
@@ -663,7 +735,7 @@ def report_data(
         "design": study.Document.Label,
         "study": (
             "%s, %s" % (study.Label, simulation.case_label(study, case))
-            if len(done.get("cases") or {}) > 1
+            if len(done.get("cases") or {}) > 1 and not rules.has_modes(kind)
             else study.Label
         ),
         "study_type": sim.study_type_title(simulation.study_data(study).get("type")),
@@ -675,7 +747,12 @@ def report_data(
         "mesh": mesh_rows,
         "convergence": convergence,
         "results": results,
+        "modes": rules.mode_rows(kind, done["modes"]) if done.get("modes") else None,
+        "heat": rules.heat_rows(done.get("heat")) if done.get("heat") else None,
+        "limits": core.limits(kind),
+        "material_columns": material_columns,
         "bodies": bodies_rows,
+        "body_columns": columns,
         "body_units": (stress, length),
         "reactions": reaction_rows,
         "reaction_unit": force,
@@ -684,13 +761,7 @@ def report_data(
             + tuple(core.fmt(b[k]) for k in ("preload", "axial", "shear", "moment", "stress"))
             for label, b in bolts(study, case)
         ],
-        "verdict": core.verdict(
-            min_safety(study, case),
-            lower,
-            upper,
-            weakest_body(study, case=case),
-            doubt(study, case),
-        ),
+        "verdict": verdict(study, lower, upper, case),
         "out_of_date": out_of_date(study),
         "images": list(images),
         "notes": notes,
@@ -763,9 +834,12 @@ def write_report(
         solved = simulation.solved_cases(one)
         if not solved:
             raise SimulationError("%s: %s" % (one.Label, core.NO_RESULTS))
-        shown = simulation.active_case(one)
+        shown = simulation.shown_case(one)
         if shown not in solved:  # (made after the solve: it has no results)
             shown = solved[0]
+        if rules.has_modes(kind_of(one)):  # (one part: its list of modes and their pictures)
+            solved = [shown]
+            embedded_by = {shown: [p for rows in embedded_by.values() for p in rows]}
         for case in [shown] + [c for c in solved if c != shown]:
             studies.append(
                 report_data(

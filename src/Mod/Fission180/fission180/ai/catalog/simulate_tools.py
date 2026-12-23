@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""AI tools for Static Stress simulation (beta 3, builder sim-core): set up a study, solve it,
-read its results. Fusion's SIMULATION workspace (Static Stress study only, outline 7.18):
+"""AI tools for simulation (beta 3, builder sim-core): set up a study, solve it, read its results.
+Fusion's SIMULATION workspace (Static Stress, Modal Frequencies, Structural Buckling, Thermal and
+Thermal Stress studies, outline 7.18):
 create_study, add_constraint, add_load, local_mesh_control, set_study_material,
 study_settings, precheck_study, solve_study, study_results, delete_study. The work is in
 fission180/ai/actions/simulate_actions.py, on the same engine as the workspace
@@ -22,6 +23,8 @@ LOAD_KINDS = (
     "remote_moment",
     "hydrostatic",
 ) + MASS_LOADS
+THERMAL_LOADS = ("applied_temperature", "heat_source", "convection", "radiation", "internal_heat")
+STUDY_KINDS = ("static_stress", "modal", "buckling", "thermal", "thermal_stress")
 RESULT_KEYS = (
     "safety",
     "von_mises",
@@ -40,6 +43,18 @@ RESULT_KEYS = (
     "strain",
     "contact_pressure",
 )
+TYPE_KEYS = (  # (the results of the other study types)
+    "mode",
+    "mode_x",
+    "mode_y",
+    "mode_z",
+    "temperature",
+    "heat_flux",
+    "heat_flux_x",
+    "heat_flux_y",
+    "heat_flux_z",
+    "gradient",
+)
 
 PICKS_HELP = (
     'on: where it acts, a list of picks: {"face": selector}, {"edge": selector} or '
@@ -55,6 +70,14 @@ def _study():
 
 def _load_case():
     return string("its load case (name; default: the active one)")
+
+
+def _mode():
+    return {
+        "type": "integer",
+        "minimum": 1,
+        "description": "modal / buckling: which mode (default: the first that matters)",
+    }
 
 
 def _picks(description):
@@ -131,8 +154,15 @@ def _extra_constraint(args, problems):
 
 def _extra_load(args, problems):
     kind = args.get("kind")
-    _extra_picks(args, problems, bodies_too=kind == "point_mass_auto")
-    if kind in MASS_LOADS:
+    thermal = kind in THERMAL_LOADS
+    _extra_picks(args, problems, bodies_too=thermal or kind == "point_mass_auto")
+    if thermal:
+        for key in ("vector", "point", "direction", "limit", "flip"):
+            if key in args:
+                problems.append("%s does not apply to a thermal load" % key)
+        if kind in ("applied_temperature", "convection", "radiation") and "magnitude" in args:
+            problems.append("a %s takes options, not magnitude" % kind.replace("_", " "))
+    if thermal or kind in MASS_LOADS:
         return _extra_family(args, problems, "load")
     for key in ("on", "magnitude"):  # (0 is a magnitude)
         if args.get(key) in (None, [], ""):
@@ -170,20 +200,25 @@ define(
     "create_study",
     "New simulation study",
     "simulate",
-    "SIMULATION > SETUP > STUDY > New Simulation Study (Static Stress)",
-    "Make a Static Stress study, Fusion's linear stress simulation: where a part is held "
-    "(add_constraint), what pushes on it (add_load, or gravity in study_settings), then "
+    "SIMULATION > SETUP > STUDY > New Simulation Study",
+    "Make a simulation study. type: static_stress (default: how a part bends and where it is "
+    "stressed), modal (the frequencies it vibrates at; needs no load, may be free), buckling "
+    "(how many times its loads make it suddenly give way), thermal (how hot it gets, steady "
+    "state) or thermal_stress (that, and the stress of it growing, with constraints and loads). "
+    "Then where a part is held "
+    "(add_constraint), what pushes on it or heats it (add_load, or gravity in study_settings), "
     "solve_study and study_results. The study uses each body's physical material (change it "
     "for the study only with set_study_material) and the bodies as they are now; bodies "
     "that touch (or are closer than 0.1 mm) are glued. bodies: the bodies it simulates "
     "(default: every solid body of the design, shown or hidden; not the tools a Combine "
     "used up). copy_of: a study to copy (the browser's Clone Study: its bodies, settings, "
-    "materials, constraints, loads and mesh controls, no results), to try another material "
-    "or load side by side. Answers the study's id. Linear static only: small deflections, "
+    "materials, constraints, loads and mesh controls, no results; its type too), to try another "
+    "material or load side by side. Answers the study's id. Linear static only: small deflections, "
     "materials that stay elastic and isotropic (3D-printed parts are not); results are a "
     "guide.",
     schema(
         {
+            "type": enum(STUDY_KINDS, "what it finds out", default="static_stress"),
             "label": string('its name (default "Study N - Static Stress")'),
             "bodies": step_ids(
                 "the bodies to simulate (default: every solid body, shown or hidden)"
@@ -194,10 +229,15 @@ define(
     needs=("solid",),
     id_base="Study",
     title_fn=lambda a: "AI: %s"
-    % ("Clone study" if a.get("copy_of") else "New Static Stress study"),
+    % (
+        "Clone study"
+        if a.get("copy_of")
+        else "New %s study" % str(a.get("type") or "static_stress").replace("_", " ")
+    ),
     examples=[
         example({}, "a study of every body"),
         example({"label": "Bracket load", "bodies": ["Body"]}, "a study of one body"),
+        example({"type": "modal"}, "at which frequencies it vibrates"),
         example({"copy_of": "Study 1 - Static Stress", "label": "In steel"}, "a copy to change"),
     ],
 )
@@ -284,7 +324,7 @@ define(
     "add_load",
     "Structural load",
     "simulate",
-    "SIMULATION > SETUP > LOADS > Structural Loads",
+    "SIMULATION > SETUP > LOADS > Structural Loads / Thermal Loads",
     "Push on part of the model in a study (Fusion's structural loads). kind: force (N; "
     "direction normal pushes into each picked face, Fusion's default; vector gives "
     "[x, y, z]; several picks share the force by area unless per_entity gives each one the "
@@ -305,16 +345,21 @@ define(
     "mm/s2 along vector, on every body), angular_global (options velocity rad/s, acceleration "
     "rad/s2; axis through point along vector, or on = a round face), point_mass (options mass "
     "kg, at point, carried by on), point_mass_auto (on: the {body} it replaces and the faces "
-    "that carry it).",
+    "that carry it). Thermal and Thermal Stress studies: applied_temperature (options "
+    "temperature °C; faces, edges, corners or a {body}), heat_source (magnitude W, below 0 takes "
+    "heat away; or options spread area with flux W/m2), convection (options film W/(m2 K): still "
+    "air 5 to 25, a fan 25 to 250, water 100 to 10000; ambient °C; faces), radiation (options "
+    "emissivity 0 to 1, ambient °C; faces), internal_heat (magnitude W made inside a {body}). "
+    "Thermal takes only these.",
     schema(
         {
             "study": _study(),
             "load_case": _load_case(),
-            "kind": enum(LOAD_KINDS, "the kind of load"),
+            "kind": enum(LOAD_KINDS + THERMAL_LOADS, "the kind of load"),
             "on": _picks("where it pushes"),
             "magnitude": number(
-                "N (force, bearing, remote_force), MPa (pressure), N mm (moment, remote_moment) "
-                "or kg/m3 (hydrostatic)"
+                "N (force, bearing, remote_force), MPa (pressure), N mm (moment, remote_moment), "
+                "kg/m3 (hydrostatic) or W (heat_source, internal_heat)"
             ),
             "direction": enum(
                 ("normal", "vector"),
@@ -330,7 +375,7 @@ define(
             ),
             "limit": kit.positive("force: only within this radius of point (mm)"),
             "per_entity": boolean("force / moment: every pick gets the whole value", default=False),
-            "options": free_object("mass loads: their options"),
+            "options": free_object("mass and thermal loads: their options"),
             "flip": boolean("reverse the direction", default=False),
             "label": string("its name (default: Force 1)"),
         },
@@ -396,6 +441,14 @@ define(
             },
             "50 N on an 8 mm wide spot of the top face",
         ),
+        example(
+            {
+                "kind": "convection",
+                "on": [{"face": {"normal": [0, 0, 1], "count": 1}}],
+                "options": {"film": 10, "ambient": 25},
+            },
+            "still room air over the top face",
+        ),
     ],
 )
 
@@ -443,7 +496,8 @@ define(
     "divides (study_settings sets it for every body; yield: yield strength / von Mises, Fusion's default; ultimate: ultimate "
     "tensile strength / 1st principal stress, or the 3rd where the part is pushed together "
     "harder than pulled). Answers the values the study uses (E, "
-    "Poisson's ratio, density, yield and ultimate strength). " + STUDY_HELP,
+    "Poisson's ratio, density, yield and ultimate strength; for a thermal study conductivity "
+    "and expansion). " + STUDY_HELP,
     schema(
         {
             "study": _study(),
@@ -485,7 +539,10 @@ define(
     "design file (on; off keeps only the numbers, the file stays small); adaptive_refinement "
     "(Fusion's Adaptive Mesh Refinement, none by default): solve, refine where the stress "
     "changes the most, solve again until the peak von Mises stress changes by less than "
-    "10 / 5 / 2 % (low / medium / high). " + STUDY_HELP,
+    "10 / 5 / 2 % (low / medium / high; Static Stress only). modes: how many modes a modal (8) "
+    "or buckling (3) study finds; preload: a modal study pulled or pressed by its loads vibrates "
+    "faster or slower (off); frequency_range [lowest, highest] Hz of a modal study (0: no limit); "
+    "stress_free_temperature (°C, 25): where a thermal_stress study has no stress. " + STUDY_HELP,
     schema(
         {
             "study": _study(),
@@ -591,6 +648,21 @@ define(
                 "solve again on a mesh made finer where the stress changes the most, until "
                 "the peak stress settles (low 2, medium 4, high 6 solves at most)",
             ),
+            "modes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "modal / buckling: how many modes to find",
+            },
+            "preload": boolean("modal: with the stress of its loads"),
+            "frequency_range": {
+                "type": "array",
+                "items": {"type": "number", "minimum": 0},
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "modal: only modes between these (Hz; 0: no limit)",
+            },
+            "stress_free_temperature": number("thermal_stress: °C at which it has no stress"),
         }
     ),
     id_base="StudySettings",
@@ -610,7 +682,7 @@ define(
     "Load case",
     "simulate",
     "SIMULATION > SETUP browser > Load Case (right-click)",
-    "Fusion's load cases: one Static Stress study can hold several sets of constraints and "
+    "Fusion's load cases (Static Stress studies only): one study can hold several sets of constraints and "
     "loads (load cases) that share its bodies, materials, contacts and mesh; solve_study "
     "solves every one, study_results answers one at a time. action: list (the cases, which "
     "is active, their constraints and loads), new (an empty case, made active: add_constraint "
@@ -660,7 +732,8 @@ define(
     "node count: about 1 s per 10,000 nodes); Fission 180 waits until it is done (timeout, "
     "seconds: then it gives up) and says how long it took. Answers the main numbers: the "
     "lowest safety factor and where, the largest von Mises stress and displacement, the mesh "
-    "size; study_results has everything. A solve is not an undo step; the last results stay "
+    "size; for the other types the frequencies, load factors or temperatures; study_results has "
+    "everything. A solve is not an undo step; the last results stay "
     "when it fails. " + STUDY_HELP,
     schema(
         {
@@ -687,14 +760,18 @@ define(
     "adaptive refinement, the Convergence Plot's numbers. out_of_date: changed since the "
     "solve. results: only these keys. With several studies and none given it lists them. A "
     "study with several load cases answers the active one's (or load_case's) and lists them "
-    "(load_cases). "
+    "(load_cases). A modal study answers its modes (Hz, rigid: moving as a whole, share of the "
+    "mass per axis), a buckling one its load factors (below 1 the loads buckle the part; below 0 "
+    "it buckles when they are reversed), a thermal one temperatures (°C), heat flux (kW/m2) and "
+    "heat: what each load gives or takes (W). "
     "study_probe reads values at points, on faces and on a section. " + STUDY_HELP,
     schema(
         {
             "study": _study(),
             "load_case": string("which load case's results (name; default: the active one)"),
+            "mode": _mode(),
             "target": positive("the safety factor the part should reach", default=2.0),
-            "results": array(enum(RESULT_KEYS), "only these results (default: all)", 1),
+            "results": array(enum(RESULT_KEYS + TYPE_KEYS), "only these results (default: all)", 1),
         }
     ),
     changes=False,
@@ -732,6 +809,7 @@ PROBE_KEYS = (
     tuple(k for k in RESULT_KEYS if k != "contact_pressure")
     + EXTRA_RESULT_KEYS
     + ("contact_pressure",)
+    + TYPE_KEYS
 )
 DEFORMATIONS = ("undeformed", "actual", "adjusted_half", "adjusted", "adjusted_2", "adjusted_5")
 
@@ -768,7 +846,8 @@ define(
     "minimum, maximum (with where) and mean; section: a plane through the part with the "
     "minimum and maximum on the cut. results: which (default safety, von_mises, "
     "displacement; also principal_1 / 3, the stress components, dx / dy / dz, strain and "
-    "its components). Use it to check a spot the extremes of study_results do not name "
+    "its components; mode for a modal or buckling study, temperature, heat_flux and gradient for "
+    "a thermal one). Use it to check a spot the extremes of study_results do not name "
     "(the stress away from a fixed hole's edge, the deflection at a tip). Under 1 s on a "
     "mesh of 100,000 nodes. Changes nothing. " + STUDY_HELP,
     schema(
@@ -777,6 +856,7 @@ define(
             "points": array(kit.point3("a point"), "points on or in the part (mm)", 1, 50),
             "on": _picks("faces, edges, corners or bodies to read the results over"),
             "section": _section(),
+            "mode": _mode(),
             "results": array(enum(PROBE_KEYS), "the results to read", 1),
         }
     ),
@@ -901,7 +981,7 @@ define(
     "Change a constraint, load or local mesh control of a study (what its browser row's "
     "Edit, Suppress and Delete do), one undo step. item: its id or label (study_setup lists "
     "them). on: picks again (they replace the old ones); magnitude, direction, vector, "
-    "point, flip, per_entity (loads), x / y / z, radial / axial / tangential (constraints), "
+    "point, flip, per_entity (loads), options (thermal loads), x / y / z, radial / axial / tangential (constraints), "
     "size (mesh controls): only what changes, with add_constraint's and add_load's meanings "
     "and units; suppressed true leaves it out of the solve (false brings it back); label; "
     "delete true removes it. A study solved before shows out of date: solve it again. "
@@ -911,7 +991,8 @@ define(
             "study": string("the study the item is in (default: any)"),
             "item": string("the constraint's, load's or mesh control's id or label"),
             "on": _picks("where it acts now"),
-            "magnitude": number("a load's size: N, MPa or N mm"),
+            "magnitude": number("a load's size: N, MPa, N mm or W"),
+            "options": free_object("a thermal load's options (add_load)"),
             "direction": enum(("normal", "vector"), "a force / moment's direction"),
             "vector": dict(kit.vector3("a load's direction [x, y, z]")),
             "point": dict(kit.point3("a remote force's point (mm)")),
@@ -986,6 +1067,7 @@ define(
     schema(
         {
             "study": _study(),
+            "mode": _mode(),
             "result": enum(PROBE_KEYS, "the result the legend shows"),
             "deformation": enum(DEFORMATIONS, "how much the bend is drawn"),
             "mesh": boolean("the element edges drawn"),

@@ -227,6 +227,11 @@ def g_check():
     h.check("Fixed 1 deleted", item("Fixed 1") is None, [i.Label for i in s.items()])
     h.check("not in the browser", "Fixed 1" not in s.browser_labels())
     h.check("pre-check red", s.light() == "red", s.light())
+    # (as on a big design or a busy computer, where the light does not follow every change: an
+    # Undo left it red)
+    from fission180 import simulation_ui
+
+    simulation_ui.STATE["light_slow"] = True
     s.undo()
 
 

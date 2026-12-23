@@ -17,6 +17,7 @@ from . import bodies, log, ui_icon, warn
 from . import transactions
 from . import simulation_core as core
 from . import simulation_setup_core as score
+from . import simulation_studies_core as rules
 from .compat import QtCore, QtWidgets
 from . import layout_items
 from .taskui import Panel
@@ -225,13 +226,13 @@ class _SimPanel(Panel):
 
 
 # -- New Study ----------------------------------------------------------------------------------
-STUDY_ICONS = {"static_stress": "sim_static_stress"}
+STUDY_ICONS = dict(score.STUDY_ICONS, static_stress="sim_static_stress")
 
 
 class NewStudyDialog(FocusBack, QtWidgets.QDialog):
     """Fusion's New Study: the study types as pictures, the one picked described in big on the
-    right with a Settings gear, Create Study. Only Static Stress is available; every other type
-    is shown greyed with "Not in Fission 180 yet" (research 2.1, 2.2)."""
+    right with a Settings gear, Create Study. A type Fission 180 cannot solve is shown greyed with
+    "Not in Fission 180 yet" (research 2.1, 2.2)."""
 
     def __init__(self, doc):
         super().__init__(Gui.getMainWindow())
@@ -285,7 +286,8 @@ class NewStudyDialog(FocusBack, QtWidgets.QDialog):
         self.text = QtWidgets.QLabel()
         self.text.setWordWrap(True)
         side.addWidget(self.text)
-        side.addWidget(_note(score.LIMITS))
+        self.limits = _note(score.LIMITS)
+        side.addWidget(self.limits)
         side.addStretch(1)
         layout_items.add_layout(row, side, 1)
         buttons = QtWidgets.QHBoxLayout()
@@ -319,6 +321,7 @@ class NewStudyDialog(FocusBack, QtWidgets.QDialog):
             _key, title, available, text = rows.get(key, (key, key, False, ""))
             self.title.setText(title)
             self.text.setText(text)
+            self.limits.setText(score.limits(key))
             self.picture.setPixmap(ui_icon(STUDY_ICONS.get(key, "sim_study_other")).pixmap(96, 96))
             self.create_button.setEnabled(bool(available))
             self.gear.setEnabled(bool(available))
@@ -327,7 +330,9 @@ class NewStudyDialog(FocusBack, QtWidgets.QDialog):
 
     def _settings(self):
         try:
-            dialog = SettingsDialog(self, self.settings, design_units(self.doc)["length"])
+            dialog = SettingsDialog(
+                self, self.settings, design_units(self.doc)["length"], self.kind()
+            )
             if dialog.exec_() == QtWidgets.QDialog.Accepted:
                 self.settings = dialog.values()
         except Exception as exc:
@@ -472,15 +477,17 @@ class SettingsForm(QtWidgets.QTabWidget):
     """Fusion's Study Settings tabs (research 2.3): General, Mesh, Adaptive Mesh Refinement,
     Contacts. What Fission 180's mesher or solver cannot do is shown greyed with the reason."""
 
-    def __init__(self, settings, parent=None, length_unit="mm"):
+    def __init__(self, settings, parent=None, length_unit="mm", kind="static_stress"):
         super().__init__(parent)
         self.setObjectName("Fission180SimSettingsTabs")
         self.length_unit = length_unit or "mm"
+        self.kind = kind or "static_stress"
         self.base = core.settings(settings)
         mesh = self.base["mesh"]
         # General
         general = QtWidgets.QWidget()
         form = QtWidgets.QFormLayout(general)
+        self._own_rows(form)
         self.rigid = QtWidgets.QCheckBox("Remove rigid body modes")
         self.rigid.setObjectName("Fission180SimRigidModes")
         self.rigid.setChecked(bool(self.base.get("remove_rigid", False)))
@@ -489,6 +496,9 @@ class SettingsForm(QtWidgets.QTabWidget):
             "Only for a model held by nothing whose loads balance exactly (they sum to zero): "
             "Fission 180 then holds each free piece just enough. With constraints, leave it off."
         )
+        if rules.no_rigid(self.kind):
+            self.rigid.setEnabled(False)
+            self.rigid.setToolTip(rules.no_rigid(self.kind))
         form.addRow(self.rigid)
         self.keep = QtWidgets.QCheckBox("Keep the results in the design file")
         self.keep.setObjectName("Fission180SimKeepResults")
@@ -499,7 +509,7 @@ class SettingsForm(QtWidgets.QTabWidget):
             "the design is opened again (a fine mesh can add many MB to the file)"
         )
         form.addRow(self.keep)
-        form.addRow(_note(score.LIMITS))
+        form.addRow(_note(score.limits(self.kind)))
         self.addTab(general, "General")
         # Mesh
         page = QtWidgets.QWidget()
@@ -597,7 +607,10 @@ class SettingsForm(QtWidgets.QTabWidget):
         adaptive = self.base.get("adaptive") or {}
         index = self.adaptive.findData(adaptive.get("level", "none"))
         self.adaptive.setCurrentIndex(max(index, 0))
-        self.adaptive.setEnabled(_adaptive_built())
+        self.no_adaptive = rules.no_adaptive(self.kind)
+        if self.no_adaptive:
+            self.adaptive.setCurrentIndex(0)
+        self.adaptive.setEnabled(_adaptive_built() and not self.no_adaptive)
         self.adaptive.currentIndexChanged.connect(self._adaptive_changed)
         form.addRow("Refinement", self.adaptive)
         self.passes = _spin(
@@ -637,6 +650,8 @@ class SettingsForm(QtWidgets.QTabWidget):
         self.judge.setCurrentIndex(max(index, 0))
         form.addRow("Result to watch", self.judge)
         self._adaptive_changed()
+        if self.no_adaptive:
+            form.addRow(_note(self.no_adaptive))
         if not _adaptive_built():
             form.addRow(
                 _note(
@@ -671,6 +686,8 @@ class SettingsForm(QtWidgets.QTabWidget):
         index = kind.findData(self.base.get("contacts", "bonded"))
         kind.setCurrentIndex(max(index, 0))
         self.contact_kind = kind
+        if rules.contact_note(self.kind):
+            kind.setToolTip(rules.contact_note(self.kind))
         form.addRow("Automatic Contacts", kind)
         self.tolerance = LengthSpin(
             "Fission180SimContactTolerance",
@@ -697,6 +714,90 @@ class SettingsForm(QtWidgets.QTabWidget):
         self.addTab(page, "Contacts")
         self._fit_narrow()
 
+    def _own_rows(self, form):
+        """The settings only this type of study has, at the top of General."""
+        self.modes = self.low = self.high = self.preload = self.free = None
+        kind = self.kind
+        if rules.has_modes(kind):
+            self.modes = _spin(
+                "Fission180SimModes",
+                1,
+                rules.MOST_MODES,
+                rules.mode_count(kind, self.base),
+                0,
+                tip=(
+                    "How many modes to find, the lowest first. A free part's movements as a "
+                    "whole (0 Hz) come on top of these."
+                    if kind == "modal"
+                    else "How many ways of giving way to find, the lowest load first. The first one "
+                    "decides."
+                ),
+            )
+            form.addRow("Number of Modes", self.modes)
+        if kind == "modal":
+            tip = "Only frequencies from the lowest to the highest are kept (0: no limit)"
+            self.low = _spin(
+                "Fission180SimFrequencyMin",
+                0.0,
+                1e9,
+                self.base["frequency_min"],
+                1,
+                " Hz",
+                10.0,
+                tip,
+            )
+            self.high = _spin(
+                "Fission180SimFrequencyMax",
+                0.0,
+                1e9,
+                self.base["frequency_max"],
+                1,
+                " Hz",
+                10.0,
+                tip,
+            )
+            form.addRow("Lowest Frequency", self.low)
+            form.addRow("Highest Frequency (0: any)", self.high)
+            self.preload = QtWidgets.QCheckBox("Compute Preloaded Modes")
+            self.preload.setObjectName("Fission180SimPreload")
+            self.preload.setChecked(bool(self.base["preload"]))
+            self.preload.setToolTip(
+                "The loads press or pull on the part while it vibrates: pulling raises the "
+                "frequencies (a guitar string), pressing lowers them. The part must be held."
+            )
+            form.addRow(self.preload)
+        if kind == "thermal_stress":
+            from . import simulation_results_core as rcore
+
+            self.heat_unit = "°F" if self.length_unit in ("in", "ft") else "°C"
+            self.free = _spin(
+                "Fission180SimStressFree",
+                rcore.convert(core.ABSOLUTE_ZERO, self.heat_unit),
+                1e5,
+                rcore.convert(self.base["stress_free"], self.heat_unit),
+                1,
+                " " + self.heat_unit,
+                5.0,
+                "The temperature the parts were made and put together at: they are free of stress "
+                "there, and stretch or shrink from it",
+            )
+            self._free_shown = self.free.value()
+            form.addRow("Stress-free Temperature", self.free)
+
+    def _own_values(self, out):
+        if self.modes is not None:
+            count = int(self.modes.value())
+            if count != rules.mode_count(self.kind, self.base):
+                out["modes"] = count
+        if self.low is not None:
+            out["frequency_min"] = float(self.low.value())
+            out["frequency_max"] = float(self.high.value())
+            out["preload"] = bool(self.preload.isChecked())
+        if self.free is not None and self.free.value() != self._free_shown:
+            from . import simulation_results_core as rcore
+
+            out["stress_free"] = rcore.to_base(self.free.value(), self.heat_unit)
+
     def _fit_narrow(self):
         """Fit the task panel's width (the four tab names and the long Mesh labels pushed it
         past the window's edge): the tab names scroll, a long label puts its field on the next
@@ -715,7 +816,7 @@ class SettingsForm(QtWidgets.QTabWidget):
     def _adaptive_changed(self, *_a):
         """Fusion: the numbers are typed for Custom; a named level brings its own."""
         level = self.adaptive.currentData()
-        built = _adaptive_built()
+        built = _adaptive_built() and not self.no_adaptive
         custom = built and level == "custom"
         for widget in (self.passes, self.converge, self.portion):
             widget.setEnabled(custom)
@@ -737,6 +838,7 @@ class SettingsForm(QtWidgets.QTabWidget):
 
     def values(self):
         out = core.settings(self.base)
+        self._own_values(out)
         absolute = self.size_kind.currentData() == "mm"
         out["mesh"].update(
             {
@@ -765,7 +867,8 @@ class SettingsForm(QtWidgets.QTabWidget):
             out["remove_rigid"] = bool(self.rigid.isChecked())
         if "keep_results" in out:
             out["keep_results"] = bool(self.keep.isChecked())
-        if _adaptive_built() and isinstance(out.get("adaptive"), dict):
+        built = _adaptive_built() and not self.no_adaptive  # (else as it was)
+        if built and isinstance(out.get("adaptive"), dict):
             out["adaptive"]["level"] = self.adaptive.currentData()
             out["adaptive"]["result"] = self.judge.currentData()
             if self.adaptive.currentData() == "custom":
@@ -778,12 +881,12 @@ class SettingsForm(QtWidgets.QTabWidget):
 class SettingsDialog(FocusBack, QtWidgets.QDialog):
     """Study Settings opened from the New Study dialog's gear (before the study exists)."""
 
-    def __init__(self, parent, settings, length_unit="mm"):
+    def __init__(self, parent, settings, length_unit="mm", kind="static_stress"):
         super().__init__(parent)
         self.setObjectName("Fission180SimSettingsDialog")
         self.setWindowTitle("Study Settings")
         layout = QtWidgets.QVBoxLayout(self)
-        self.form = SettingsForm(settings, self, length_unit)
+        self.form = SettingsForm(settings, self, length_unit, kind)
         layout.addWidget(self.form)
         box = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
@@ -806,7 +909,11 @@ class SettingsPanel(_SimPanel):
         SettingsPanel.last = self
         self.study = study
         self.form.setObjectName("Fission180SimSettings")
-        self.tabs = SettingsForm(_sim().settings(study), length_unit=design_units(doc)["length"])
+        self.tabs = SettingsForm(
+            _sim().settings(study),
+            length_unit=design_units(doc)["length"],
+            kind=_sim().study_data(study)["type"],
+        )
         self.layout.addRow(QtWidgets.QLabel(study.Label))
         self.layout.addRow(self.tabs)
         self.finish_layout()
@@ -871,9 +978,9 @@ def _material_rows():
 DENSITY_UNITS = {"in": ("lb/in^3", 3.61273e-5), "ft": ("lb/ft^3", 0.0624280)}
 
 
-def _props_text(name, props, basis, units=None):
-    """Lines of the properties a stress study uses, saying which ones Fission 180 filled in (in
-    the design's units: MPa or psi)."""
+def _props_text(name, props, basis, units=None, kind="static_stress"):
+    """Lines of the properties a study of this type uses, saying which ones Fission 180 filled in
+    (in the design's units: MPa or psi)."""
     units = units or score.unit_set("mm")
     filled = set(props.get("filled") or [])
     lines = ["Material: %s" % name]
@@ -886,12 +993,25 @@ def _props_text(name, props, basis, units=None):
         ("yield_mpa", "Yield Strength", "pressure"),
         ("ultimate_mpa", "Ultimate Tensile Strength", "pressure"),
     )
+    if kind == "modal":
+        rows = rows[:3]
+    elif kind == "buckling":
+        rows = rows[:4]
+    elif kind == "thermal":
+        rows = ()
+    if rules.has_heat(kind):
+        rows += (("conductivity", "Thermal Conductivity", "conductivity"),)
+    if kind == "thermal_stress":
+        rows += (("expansion", "Thermal Expansion", "expansion"),)
     for key, label, family in rows:
         value = props.get(key)
         if value is None or value != value:
             text = "%s: none" % label
         elif family == "pressure":
             text = "%s: %s" % (label, score.format_quantity(value, "pressure", 4, stress))
+        elif family in ("conductivity", "expansion"):
+            unit = {"conductivity": "W/(m K)", "expansion": "um/(m K)"}[family]
+            text = "%s: %s %s" % (label, core.fmt(value), unit)
         elif family == "density":
             text = "%s: %s %s" % (label, core.fmt(value * density_factor), density_unit)
         else:
@@ -899,7 +1019,7 @@ def _props_text(name, props, basis, units=None):
         if key in filled:
             text += "  (a typical value: this material came without one)"
         lines.append(text)
-    if core.strength(props, basis) is None:
+    if rules.has_safety(kind) and core.strength(props, basis) is None:
         lines.append(
             "No %s strength: the safety factor cannot be shown for this body."
             % ("yield" if basis == "yield" else "ultimate tensile")
@@ -999,6 +1119,9 @@ class MaterialsPanel(_SimPanel):
             self.table.setCellWidget(row, 4, basis)
             self.bases.append(basis)
         alone = len(self.bodies) == 1
+        self.kind = data["type"]
+        judged = rules.has_safety(self.kind)
+        self.table.setColumnHidden(4, not judged)
         if alone:  # (it cannot be left out, and the box under the table is its safety factor)
             self.table.setColumnHidden(1, True)
             self.table.setColumnHidden(4, True)
@@ -1012,7 +1135,11 @@ class MaterialsPanel(_SimPanel):
         self.basis = _basis_combo("Fission180SimSafetyBasis")
         self._show_shared_basis(data["settings"]["safety_basis"])
         self.basis.currentIndexChanged.connect(lambda *_a: self._basis_for_all())
-        self.layout.addRow("Safety Factor" if alone else "Safety Factor, All", self.basis)
+        if judged:
+            self.layout.addRow("Safety Factor" if alone else "Safety Factor, All", self.basis)
+        else:
+            self.basis.setParent(self.form)
+            self.basis.hide()
         self.props = QtWidgets.QLabel()
         self.props.setObjectName("Fission180SimMaterialProps")
         self.props.setWordWrap(True)
@@ -1021,7 +1148,7 @@ class MaterialsPanel(_SimPanel):
         self.layout.addRow(
             _note(
                 "A study material is for this study only: the body's own material in the "
-                "design does not change. " + score.LIMITS
+                "design does not change. " + score.limits(self.kind)
             )
         )
         self.finish_layout()
@@ -1080,6 +1207,7 @@ class MaterialsPanel(_SimPanel):
                 props,
                 self.bases[row].currentData(),
                 design_units(self.doc),
+                self.kind,
             )
             if not self.ticks[row].isChecked():
                 text = "%s is left out of this study.\n" % body_title(body) + text
@@ -1537,6 +1665,8 @@ def _direction_text(data, item=None):
         return str(exc)
     if data["category"] != "load" or core.kind_info("load", data["kind"]).get("roles"):
         return ""
+    if core.kind_info("load", data["kind"]).get("family") == "thermal":
+        return "-"  # (heat has none)
     if data["kind"] == "point_mass":
         return "At (%s) mm" % ", ".join(core.fmt(c) for c in opts["point"])
     if core.kind_info("load", data["kind"]).get("family") == "global" and item is not None:

@@ -175,6 +175,12 @@ def _facts():
         facts["results"] = bool(button is not None and button.isVisibleTo(ribbon))
     except Exception:
         pass
+    try:
+        from . import simulation_ui
+
+        facts["study"] = simulation_ui.active_kind()
+    except Exception:
+        pass
     return facts
 
 

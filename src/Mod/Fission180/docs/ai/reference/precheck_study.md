@@ -16,7 +16,7 @@ Check a study before solving it, like Fusion's Pre-check traffic light: ready (g
 
 ## Answer
 
-A plain sentence, then JSON with: `study`, `id`, `verdict`, `messages`, `constraints`, `loads`, `gravity`, `bodies`, `contacts`. The example below shows a real one.
+A plain sentence, then JSON with: `study`, `id`, `type`, `verdict`, `messages`, `constraints`, `loads`, `gravity`, `bodies`, `contacts`. The example below shows a real one.
 
 ## Errors
 
@@ -49,7 +49,16 @@ The answer:
 
 ```text
 Study 1 - Static Stress: ready to solve.
-{"study":"Study 1 - Static Stress","id":"SimStudy","verdict":"ready","messages":[],"constraints":["Fixed 1"],"loads":["Force 1"],"gravity":false,"bodies":["Body1"],"contacts":[]}
+{"study":"Study 1 - Static Stress",
+"id":"SimStudy",
+"type":"static_stress",
+"verdict":"ready",
+"messages":[],
+"constraints":["Fixed 1"],
+"loads":["Force 1"],
+"gravity":false,
+"bodies":["Body1"],
+"contacts":[]}
 ```
 
 ## More argument examples
@@ -59,5 +68,6 @@ Study 1 - Static Stress: ready to solve.
 
 ## See also
 
+- Recipe: [how hot does it get, and at what speed does it hum? (Thermal, Modal, Thermal Stress, Buckling)](fission180://docs/recipes/heat-and-vibration.md)
 - Recipe: [is this bracket strong enough? (Static Stress)](fission180://docs/recipes/static-stress.md)
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

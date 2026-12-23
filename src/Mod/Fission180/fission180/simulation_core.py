@@ -24,10 +24,10 @@ import math
 # and greys out every type Fission 180 cannot solve yet with a sentence that says so.
 STUDY_TYPES = (
     ("static_stress", "Static Stress", True),
-    ("modal", "Modal Frequencies", False),
-    ("thermal", "Thermal", False),
-    ("thermal_stress", "Thermal Stress", False),
-    ("buckling", "Structural Buckling", False),
+    ("modal", "Modal Frequencies", True),
+    ("thermal", "Thermal", True),
+    ("thermal_stress", "Thermal Stress", True),
+    ("buckling", "Structural Buckling", True),
     ("nonlinear_static", "Nonlinear Static Stress", False),
     ("event", "Event Simulation", False),
     ("quasi_static", "Quasi-Static Event Simulation", False),
@@ -35,7 +35,7 @@ STUDY_TYPES = (
     ("electronics_cooling", "Electronics Cooling", False),
     ("injection_molding", "Injection Molding", False),
 )
-NOT_AVAILABLE = "Fission 180 solves Static Stress studies only (for now)."
+NOT_AVAILABLE = "Fission 180 does not solve studies of this type yet."
 
 
 def study_type_title(key):
@@ -92,7 +92,18 @@ DEFAULT_SETTINGS = {
     # keep the mesh and the results in the design file (off: only the summary is saved, the
     # coloured results need a new solve after reopening; a fine mesh can add many MB)
     "keep_results": True,
+    # Modal Frequencies and Structural Buckling (simulation_studies_core.py): how many modes, 0 =
+    # the type's own number; only frequencies in this range (Hz, 0: no limit); whether the loads
+    # press and pull on the model while it vibrates (Fusion's Compute Preloaded Modes, off)
+    "modes": 0,
+    "frequency_min": 0.0,
+    "frequency_max": 0.0,
+    "preload": False,
+    # Thermal Stress: the temperature (°C) the parts were made and put together at, without stress
+    "stress_free": 25.0,
 }
+ABSOLUTE_ZERO = -273.15  # °C
+STEFAN_BOLTZMANN = 5.670374419e-11  # mW/(mm2 K4): W/(m2 K4) x 1e-3
 
 ADAPTIVE_LEVELS = {
     # level: (passes, tolerance %, portion %)
@@ -162,6 +173,10 @@ def settings(data=None):
     out["offset_search"] = min(max(search, 0.0), 100.0) if search == search else 1.0
     if not contact_type_available(out["contacts"]):
         out["contacts"] = DEFAULT_SETTINGS["contacts"]
+    out["modes"] = min(max(int(out["modes"]), 0), 100)
+    for key in ("frequency_min", "frequency_max"):
+        out[key] = max(float(out[key]), 0.0)
+    out["stress_free"] = max(float(out["stress_free"]), ABSOLUTE_ZERO)
     return out
 
 
@@ -450,6 +465,50 @@ LOADS = {
         "options": {"mass": 1.0, "point": [0.0, 0.0, 0.0]},  # kg, mm (design coordinates)
         "built": True,
     },
+    # Thermal Loads (Fusion's own dialog): for Thermal and Thermal Stress studies only
+    # (simulation_studies_core.refused_item). Temperatures in °C, heat in W.
+    "applied_temperature": {
+        "title": "Applied Temperature",
+        "family": "thermal",
+        "targets": ("faces", "edges", "vertices", "bodies"),
+        "options": {"temperature": 100.0},
+        "built": True,
+    },
+    "heat_source": {
+        "title": "Heat Source",
+        "family": "thermal",
+        "targets": TARGETS_ANY,
+        # heat into the picks (below 0: out of them). spread: total (`magnitude`, W, shared by
+        # the picks: faces by area, edges by length, corners equally; per_entity: each pick
+        # gets it all) or area (`flux`, W/m2 on every picked face)
+        "options": {"magnitude": 10.0, "spread": "total", "flux": 1000.0, "per_entity": False},
+        "built": True,
+    },
+    "convection": {
+        "title": "Convection",
+        "family": "thermal",
+        "targets": ("faces",),
+        # heat to a fluid at `ambient` (°C): film (W/(m2 K)) x (surface - ambient)
+        "options": {"film": 10.0, "ambient": 20.0},
+        "built": True,
+    },
+    "radiation": {
+        "title": "Radiation",
+        "family": "thermal",
+        "targets": ("faces",),
+        # heat to surroundings at `ambient` (°C): emissivity x 5.67e-8 x (T4 - Tambient4)
+        "options": {"emissivity": 0.9, "ambient": 20.0},
+        "built": True,
+    },
+    "internal_heat": {
+        "title": "Internal Heat",
+        "family": "thermal",
+        "targets": ("bodies",),
+        # heat made inside the picked bodies (W, shared by their volume; per_entity: each body
+        # makes it all), as in a chip or a wire
+        "options": {"magnitude": 10.0, "per_entity": False},
+        "built": True,
+    },
 }
 
 
@@ -498,6 +557,8 @@ UNITS = {
     "magnitude:remote_moment": "N mm",
     "magnitude:hydrostatic": "kg/m^3",
     "magnitude:linear_global": "mm/s^2",
+    "magnitude:heat_source": "W",
+    "magnitude:internal_heat": "W",
     "size:local": "mm",
     "displacement": "mm",
     "stress": "MPa",
@@ -539,7 +600,10 @@ FORCE_ONE_KIND = (
 
 
 class SimulationError(ValueError):
-    """Something the person (or the AI) has to change; the message is a plain sentence."""
+    """Something the person (or the AI) has to change; the message is a plain sentence.
+    whole: it says all there is to say (what was being done is not put before it)."""
+
+    whole = False
 
 
 def kind_info(category, kind):
@@ -608,6 +672,8 @@ def check(category, kind, opts, picks, roles=None):
         elif element == "faces" and info.get("faces") == "flat" and surface != "plane":
             problems.append("%s needs flat faces." % title)
     opts = options(category, kind, opts)
+    if info.get("family") == "thermal":
+        return problems + _check_thermal(title, kind, opts, picks)
     if category == "load":
         magnitude = opts.get("magnitude")
         if "magnitude" not in info["options"]:
@@ -711,6 +777,48 @@ def check(category, kind, opts, picks, roles=None):
         size = opts.get("size")
         if not _number_ok(size) or size <= 0:
             problems.append("%s needs an element size above 0 mm." % title)
+    return problems
+
+
+def _check_thermal(title, kind, opts, picks):
+    """Problems of a thermal load's values."""
+    problems = []
+    for key in ("temperature", "ambient"):
+        if key not in opts:
+            continue
+        value = opts[key]
+        what = "temperature" if key == "temperature" else "ambient temperature"
+        if not _number_ok(value):
+            problems.append("%s needs a number for its %s." % (title, what))
+        elif value < ABSOLUTE_ZERO:
+            problems.append(
+                "%s: nothing is colder than %s °C (absolute zero)." % (title, fmt(ABSOLUTE_ZERO, 5))
+            )
+    if kind == "convection" and not (_number_ok(opts["film"]) and opts["film"] > 0):
+        problems.append("%s needs a convection value above 0." % title)
+    if kind == "radiation" and not (
+        _number_ok(opts["emissivity"]) and 0.0 < opts["emissivity"] <= 1.0
+    ):
+        problems.append(
+            "%s: the emissivity is a number above 0 and at most 1 (polished metal 0.05, paint and "
+            "plastic 0.9)." % title
+        )
+    if kind == "heat_source" and opts["spread"] not in ("total", "area"):
+        problems.append("%s: the heat is given as total or per area." % title)
+    if "magnitude" in opts:
+        key = "flux" if opts.get("spread") == "area" else "magnitude"
+        if not _number_ok(opts[key]):
+            problems.append("%s needs a number for its heat." % title)
+        elif opts[key] == 0:
+            problems.append("%s of 0 does nothing: give it a size." % title)
+        elements = {element for element, _surface in picks}
+        if key == "flux" and elements - {"faces"}:
+            problems.append("%s: heat per area goes on faces only." % title)
+        elif key == "magnitude" and not opts["per_entity"] and len(elements) > 1:
+            problems.append(
+                "%s: heat shared by its picks needs picks of one kind: faces (shared by area), "
+                "edges (by length) or corners (equally)." % title
+            )
     return problems
 
 
@@ -839,6 +947,14 @@ def describe(category, kind, opts):
         return "%s %s kg" % (title, fmt(opts["mass"]))
     if kind == "point_mass_auto":
         return title
+    if kind == "applied_temperature":
+        return "%s %s °C" % (title, fmt(opts["temperature"]))
+    if kind == "convection":
+        return "%s %s W/(m² K), %s °C" % (title, fmt(opts["film"]), fmt(opts["ambient"]))
+    if kind == "radiation":
+        return "%s %s, %s °C" % (title, fmt(opts["emissivity"]), fmt(opts["ambient"]))
+    if kind == "heat_source" and opts["spread"] == "area":
+        return "%s %s W/m²" % (title, fmt(opts["flux"]))
     unit = UNITS.get("magnitude:" + kind, "")
     return "%s %s %s" % (title, fmt(opts.get("magnitude", 0.0)), unit)
 
@@ -938,6 +1054,22 @@ RESULTS = (
     # (only a study with a Separation or Rough contact has it: CalculiX's contact output)
     ("contact_pressure", "Contact Pressure", "MPa"),
 )
+# What the other study types have (simulation_studies_core.results_of). A mode is a shape: its
+# size means nothing (the largest movement is 1).
+MODE_RESULTS = (
+    ("mode", "Mode Shape: Total", ""),
+    ("mode_x", "Mode Shape: X", ""),
+    ("mode_y", "Mode Shape: Y", ""),
+    ("mode_z", "Mode Shape: Z", ""),
+)
+HEAT_RESULTS = (
+    ("temperature", "Temperature", "°C"),
+    ("heat_flux", "Heat Flux: Total", "kW/m²"),
+    ("heat_flux_x", "Heat Flux: X", "kW/m²"),
+    ("heat_flux_y", "Heat Flux: Y", "kW/m²"),
+    ("heat_flux_z", "Heat Flux: Z", "kW/m²"),
+    ("gradient", "Thermal Gradient", "°C/mm"),
+)
 SAFETY_CAP = 15.0  # Fusion shows the safety factor capped at 15 (research 5.4)
 
 # Fusion's deformation scale (research 5.6): (key, name, multiple of "Adjusted"); Adjusted draws
@@ -968,14 +1100,14 @@ def deformation_factor(key, max_displacement, diagonal):
 
 
 def result_title(key):
-    for k, title, _unit in RESULTS:
+    for k, title, _unit in RESULTS + MODE_RESULTS + HEAT_RESULTS:
         if k == key:
             return title
     return key
 
 
 def result_unit(key):
-    for k, _title, unit in RESULTS:
+    for k, _title, unit in RESULTS + MODE_RESULTS + HEAT_RESULTS:
         if k == key:
             return unit
     return ""
@@ -2096,12 +2228,14 @@ def solve_again(attempt, output, code=None):
 
 def with_spooles(text):
     """(CalculiX input, changed): the input with SPOOLES as its equation solver (the first
-    *STATIC line without a SOLVER= gets one), the solver every Fission 180 accuracy test runs
-    with; changed False when there is no such line."""
+    *STATIC line without a SOLVER= gets one, and every step of the other study types), the
+    solver every Fission 180 accuracy test runs with; changed False when there is no such line."""
     out, changed = [], False
+    others = ("*FREQUENCY", "*BUCKLE", "*HEAT TRANSFER")
     for line in text.splitlines(True):
         head = line.strip().upper()
-        if not changed and head.startswith("*STATIC") and "SOLVER" not in head:
+        static = not changed and head.startswith("*STATIC")
+        if (static or head.startswith(others)) and "SOLVER" not in head:
             body = line.rstrip("\r\n")
             line = body + ", SOLVER=SPOOLES" + line[len(body) :]
             changed = True
@@ -2518,14 +2652,22 @@ def precheck(summary):
     "safety_basis", "bases": {body: its own basis}, "lost": [item labels whose picks are gone], "loose": [bodies held by
     nothing], "overlaps": [(body, body, volume mm3)], "twice": [(item, item)] constrained on
     the same face, "remove_rigid": bool, "order": "parabolic" | "linear", "mesh_nodes": about
-    how many nodes the mesh gets, "moved": a constraint pushes a face some distance, "held_loads": [load labels] only on faces held completely}"""
+    how many nodes the mesh gets, "moved": a constraint pushes a face some distance,
+    "held_loads": [load labels] only on faces held completely, "type": the study's type (what
+    each asks for besides is simulation_studies.checks), "material_problems": {body: [sentences]}
+    of a type that needs other values of a material than Static Stress, "free": the study's type can solve a
+    model nothing holds, "loadless": it needs nothing that pushes}"""
     out = []
     bodies = summary.get("bodies") or []
     remove_rigid = bool(summary.get("remove_rigid"))
+    free = bool(summary.get("free"))
+    loadless = bool(summary.get("loadless"))
+    static = summary.get("type", "static_stress") == "static_stress"
     if not bodies:
         out.append(("error", "The study has no solid body to simulate."))
     for body, (name, props) in sorted((summary.get("materials") or {}).items()):
-        for text in material_problems(name, props):
+        said = (summary.get("material_problems") or {}).get(body)
+        for text in material_problems(name, props) if said is None else said:
             out.append(("error", "%s: %s" % (body, text)))
         if summary.get("gravity") and not _positive(props.get("density")):
             out.append(
@@ -2536,7 +2678,7 @@ def precheck(summary):
                 )
             )
         basis = (summary.get("bases") or {}).get(body) or summary.get("safety_basis", "yield")
-        if strength(props, basis) is None:
+        if static and strength(props, basis) is None:
             out.append(
                 (
                     "warning",
@@ -2545,7 +2687,7 @@ def precheck(summary):
                 )
             )
     active = [c for c in summary.get("constraints") or [] if not c[2]]
-    if bodies and not active and not remove_rigid:
+    if bodies and not active and not remove_rigid and not free:
         out.append(
             (
                 "error",
@@ -2553,7 +2695,9 @@ def precheck(summary):
                 "switch on Remove rigid body modes if its loads balance each other.",
             )
         )
-    if remove_rigid and active:
+    if free:
+        pass
+    elif remove_rigid and active:
         out.append(
             (
                 "warning",
@@ -2570,7 +2714,8 @@ def precheck(summary):
             )
         )
     loads = [c for c in summary.get("loads") or [] if not c[2]]
-    if bodies and not loads and not summary.get("gravity") and not summary.get("moved"):
+    pushed = loads or summary.get("gravity") or summary.get("moved")
+    if bodies and static and not loadless and not pushed:
         out.append(("warning", "Nothing pushes on the model: add a load or switch gravity on."))
     for label in summary.get("held_loads") or []:
         out.append(
@@ -2600,7 +2745,7 @@ def precheck(summary):
         out.append(("error" if nodes > TOO_MANY_NODES else "warning", text))
     for label in summary.get("lost") or []:
         out.append(("error", "%s lost what it was on: edit it and pick again." % label))
-    if not remove_rigid:
+    if not remove_rigid and not free:
         for body in summary.get("loose") or []:
             out.append(
                 (

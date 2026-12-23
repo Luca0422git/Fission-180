@@ -32,7 +32,7 @@ CATEGORIES = (
     ("import_export", "Import and export"),
     ("drawing", "Drawings"),
     ("view", "View"),
-    ("simulate", "Simulation"),  # (beta 3, sim-core: Static Stress studies)
+    ("simulate", "Simulation"),  # (beta 3, sim-core: the simulation studies)
     ("manufacture", "Manufacture"),  # (wave 7: the MANUFACTURE workspace, milling)
     ("animation", "Animation"),  # (wave 7: the ANIMATION workspace, storyboards)
 )

@@ -7318,6 +7318,50 @@
    "is_error": false
   }
  },
+ "create_study#2": {
+  "setup": "plate",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   }
+  ],
+  "args": {
+   "type": "modal",
+   "label": "Hum"
+  },
+  "note": "at which frequencies the plate vibrates",
+  "answer": {
+   "text": "Done: new Modal Frequencies study 'Hum' (id 'SimStudy') of Body1. Next: add_constraint (where it is held; nothing: it vibrates free), then solve_study.",
+   "is_error": false
+  }
+ },
  "add_constraint#1": {
   "setup": "sim_study",
   "setup_calls": [
@@ -7458,6 +7502,92 @@
   "note": "2 kN down on its right end",
   "answer": {
    "text": "Done: Force 2000 N 'Force 1' (id 'SimItem001') in Study 1 - Static Stress, on Body.Face2.",
+   "is_error": false
+  }
+ },
+ "add_load#2": {
+  "setup": "sim_warm",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_study",
+    "args": {
+     "type": "thermal"
+    }
+   },
+   {
+    "tool": "add_load",
+    "args": {
+     "kind": "applied_temperature",
+     "on": [
+      {
+       "face": {
+        "normal": [
+         -1,
+         0,
+         0
+        ],
+        "count": 1
+       }
+      }
+     ],
+     "options": {
+      "temperature": 80
+     }
+    }
+   }
+  ],
+  "args": {
+   "kind": "convection",
+   "on": [
+    {
+     "face": {
+      "normal": [
+       0,
+       0,
+       1
+      ],
+      "count": 1
+     }
+    }
+   ],
+   "options": {
+    "film": 25,
+    "ambient": 20
+   }
+  },
+  "note": "room air over the top of a plate that is hot at one end (a Thermal study)",
+  "answer": {
+   "text": "Done: Convection 25 W/(m² K), 20 °C 'Convection 1' (id 'SimItem001') in Study 1 - Thermal, on Body.Face6.",
    "is_error": false
   }
  },
@@ -7630,7 +7760,7 @@
   },
   "note": "a finer mesh and gravity on",
   "answer": {
-   "text": "Done: Study 1 - Static Stress's settings changed.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"mesh_size\":5,\n\"mesh_size_mm\":0,\n\"element_order\":\"parabolic\",\n\"curved_elements\":true,\n\"gravity\":true,\n\"gravity_direction\":[0,0,-1],\n\"remove_rigid_body_modes\":false,\n\"contact_tolerance\":0.1,\n\"contact_type\":\"bonded\",\n\"offset_search\":1,\n\"contacts\":[],\n\"thin_walls\":true,\n\"safety_basis\":\"yield\",\n\"keep_results\":true,\n\"adaptive_refinement\":\"none\",\n\"local_mesh_controls\":[],\n\"simplify\":\"nothing\"}",
+   "text": "Done: Study 1 - Static Stress's settings changed.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"mesh_size\":5,\n\"mesh_size_mm\":0,\n\"element_order\":\"parabolic\",\n\"curved_elements\":true,\n\"gravity\":true,\n\"gravity_direction\":[0,0,-1],\n\"remove_rigid_body_modes\":false,\n\"contact_tolerance\":0.1,\n\"contact_type\":\"bonded\",\n\"offset_search\":1,\n\"contacts\":[],\n\"thin_walls\":true,\n\"safety_basis\":\"yield\",\n\"keep_results\":true,\n\"adaptive_refinement\":\"none\",\n\"local_mesh_controls\":[],\n\"simplify\":\"nothing\",\n\"type\":\"static_stress\"}",
    "is_error": false
   }
  },
@@ -7809,7 +7939,7 @@
   "args": {},
   "note": "ready to solve?",
   "answer": {
-   "text": "Study 1 - Static Stress: ready to solve.\n{\"study\":\"Study 1 - Static Stress\",\"id\":\"SimStudy\",\"verdict\":\"ready\",\"messages\":[],\"constraints\":[\"Fixed 1\"],\"loads\":[\"Force 1\"],\"gravity\":false,\"bodies\":[\"Body1\"],\"contacts\":[]}",
+   "text": "Study 1 - Static Stress: ready to solve.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"type\":\"static_stress\",\n\"verdict\":\"ready\",\n\"messages\":[],\n\"constraints\":[\"Fixed 1\"],\n\"loads\":[\"Force 1\"],\n\"gravity\":false,\n\"bodies\":[\"Body1\"],\n\"contacts\":[]}",
    "is_error": false
   }
  },
@@ -7897,7 +8027,7 @@
   "args": {},
   "note": "solve it",
   "answer": {
-   "text": "Done: Study 1 - Static Stress solved (1137 nodes, 528 elements; took 1.1 s). Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. Largest von Mises stress 163.2 MPa, largest displacement 0.212 mm. study_results has every number, study_probe the values at points, on faces and on a section. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.",
+   "text": "Done: Study 1 - Static Stress solved (1137 nodes, 528 elements; took 0.4 s). Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. Largest von Mises stress 163.2 MPa, largest displacement 0.212 mm. study_results has every number, study_probe the values at points, on faces and on a section. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.",
    "is_error": false
   }
  },
@@ -7996,7 +8126,184 @@
   },
   "note": "three results and the verdict",
   "answer": {
-   "text": "Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"solved\":true,\n\"out_of_date\":false,\n\"verdict\":\"Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.\",\n\"safety\":{\"lowest\":1.2682905880492759,\"at\":[6.121,26.1309,10],\"body\":\"Body1\",\"target\":2},\n\"results\":{\"safety\":{\"title\":\"Safety Factor\",\"unit\":\"\",\"min\":1.2682905880492759,\"min_at\":[6.121,26.1309,10],\"max\":15,\"max_at\":[60,0,0]},\n\"von_mises\":{\"title\":\"Stress: Von Mises\",\"unit\":\"MPa\",\"min\":0.8704580045044562,\"min_at\":[0,26.5958,5.0118],\"max\":163.21180804343996,\"max_at\":[6.121,26.1309,10]},\n\"displacement\":{\"title\":\"Displacement: Total\",\"unit\":\"mm\",\"min\":0,\"min_at\":[0,0,0],\"max\":0.21201575620458465,\"max_at\":[60,20,0]}},\n\"bodies\":{\"Body1\":{\"basis\":\"yield\",\"displacement_max\":0.21201575620458465,\"material\":\"Steel-Generic\",\"name\":\"Body\",\"safety_min\":1.2682905880492759,\"strength\":207,\"von_mises_max\":163.21180804343996}},\n\"reactions\":{\"Fixed 1\":{\"middle\":[0,20,5],\n\"moment\":[0.0026251580844700584,-120000.00018328488,0.0019896238682122203],\n\"origin\":[39999.99714665814,-120000.00030278492,0.0024676238681422547],\n\"total\":1999.9997520000024,\n\"x\":-2.3900000201138027e-05,\n\"y\":0.00010369999988313339,\n\"z\":1999.9997519999997}},\n\"loads_total\":[0,0,-2000],\n\"loads_arrived\":true,\n\"mesh\":{\"elements\":528,\"largest\":13.167346157534286,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"size\":7.280109889280518,\"smallest\":4.296612122541806,\"worst_aspect\":5.295692544936329},\n\"safety_basis\":\"yield\",\n\"notes\":[],\n\"units\":\"mm, N, MPa\",\n\"solver\":{\"Mesh\":{\"Nodes\":\"1,137\",\n\"Degrees of freedom\":\"3,411\",\n\"Elements\":\"528\",\n\"Element order\":\"Parabolic (10-node tetrahedra)\",\n\"Element size\":\"7.28 mm\",\n\"Smallest element edge\":\"4.297 mm\",\n\"Largest element edge\":\"13.17 mm\",\n\"Worst aspect ratio\":\"5.3\",\n\"Elements over the aspect ratio limit\":\"0\",\n\"Mesher\":\"Gmsh\"}},\n\"solve_seconds\":0.3,\n\"worth\":{\"peak_at_support\":null,\"peak_in_sharp_corner\":false,\"supports_carry\":{\"total_n\":1999.9997520000024,\"xyz_n\":[-2.3900000201138027e-05,0.00010369999988313339,1999.9997519999997]}}}",
+   "text": "Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"type\":\"static_stress\",\n\"solved\":true,\n\"out_of_date\":false,\n\"verdict\":\"Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.\",\n\"safety\":{\"lowest\":1.2682905880492759,\"at\":[6.121,26.1309,10],\"body\":\"Body1\",\"target\":2},\n\"results\":{\"safety\":{\"title\":\"Safety Factor\",\"unit\":\"\",\"min\":1.2682905880492759,\"min_at\":[6.121,26.1309,10],\"max\":15,\"max_at\":[60,0,0]},\n\"von_mises\":{\"title\":\"Stress: Von Mises\",\"unit\":\"MPa\",\"min\":0.8704580045044562,\"min_at\":[0,26.5958,5.0118],\"max\":163.21180804343996,\"max_at\":[6.121,26.1309,10]},\n\"displacement\":{\"title\":\"Displacement: Total\",\"unit\":\"mm\",\"min\":0,\"min_at\":[0,0,0],\"max\":0.21201575620458465,\"max_at\":[60,20,0]}},\n\"bodies\":{\"Body1\":{\"basis\":\"yield\",\"displacement_max\":0.21201575620458465,\"material\":\"Steel-Generic\",\"name\":\"Body\",\"safety_min\":1.2682905880492759,\"strength\":207,\"von_mises_max\":163.21180804343996}},\n\"reactions\":{\"Fixed 1\":{\"middle\":[0,20,5],\n\"moment\":[0.0026251580844700584,-120000.00018328488,0.0019896238682122203],\n\"origin\":[39999.99714665814,-120000.00030278492,0.0024676238681422547],\n\"total\":1999.9997520000024,\n\"x\":-2.3900000201138027e-05,\n\"y\":0.00010369999988313339,\n\"z\":1999.9997519999997}},\n\"loads_total\":[0,0,-2000],\n\"loads_arrived\":true,\n\"mesh\":{\"elements\":528,\"largest\":13.167346157534286,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"size\":7.280109889280518,\"smallest\":4.296612122541806,\"worst_aspect\":5.295692544936329},\n\"safety_basis\":\"yield\",\n\"notes\":[],\n\"units\":\"mm, N, MPa\",\n\"solver\":{\"Mesh\":{\"Nodes\":\"1,137\",\n\"Degrees of freedom\":\"3,411\",\n\"Elements\":\"528\",\n\"Element order\":\"Parabolic (10-node tetrahedra)\",\n\"Element size\":\"7.28 mm\",\n\"Smallest element edge\":\"4.297 mm\",\n\"Largest element edge\":\"13.17 mm\",\n\"Worst aspect ratio\":\"5.3\",\n\"Elements over the aspect ratio limit\":\"0\",\n\"Mesher\":\"Gmsh\"}},\n\"solve_seconds\":0.5,\n\"worth\":{\"peak_at_support\":null,\"peak_in_sharp_corner\":false,\"supports_carry\":{\"total_n\":1999.9997520000024,\"xyz_n\":[-2.3900000201138027e-05,0.00010369999988313339,1999.9997519999997]}}}",
+   "is_error": false
+  }
+ },
+ "study_results#2": {
+  "setup": "sim_hum_solved",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_study",
+    "args": {
+     "type": "modal"
+    }
+   },
+   {
+    "tool": "add_constraint",
+    "args": {
+     "kind": "fixed",
+     "on": [
+      {
+       "face": {
+        "normal": [
+         -1,
+         0,
+         0
+        ],
+        "count": 1
+       }
+      }
+     ]
+    }
+   },
+   {
+    "tool": "study_settings",
+    "args": {
+     "modes": 3
+    }
+   },
+   {
+    "tool": "solve_study",
+    "args": {}
+   }
+  ],
+  "args": {
+   "results": [
+    "mode"
+   ]
+  },
+  "note": "the modes of a Modal Frequencies study",
+  "answer": {
+   "text": "The lowest vibration is at 2281 Hz: something that shakes the part at about that rate makes it swing more and more (resonance).\n{\"study\":\"Study 1 - Modal Frequencies\",\n\"id\":\"SimStudy\",\n\"type\":\"modal\",\n\"solved\":true,\n\"out_of_date\":false,\n\"verdict\":\"The lowest vibration is at 2281 Hz: something that shakes the part at about that rate makes it swing more and more (resonance).\",\n\"modes\":[\n{\"mode\":1,\"hz\":2280.6,\"moves_as_a_whole\":false,\"mass_share_xyz\":[0,0,0.619]},\n{\"mode\":2,\"hz\":6747.6,\"moves_as_a_whole\":false,\"mass_share_xyz\":[0,0,0]},\n{\"mode\":3,\"hz\":7108.8,\"moves_as_a_whole\":false,\"mass_share_xyz\":[0,0.64,0]}],\n\"mode\":1,\n\"shape_note\":\"a mode's shape has no size: its largest movement is 1\",\n\"results\":{\"mode\":{\"title\":\"Mode Shape: Total\",\"unit\":\"\",\"min\":0,\"min_at\":[0,0,0],\"max\":1,\"max_at\":[60,20,0]}},\n\"bodies\":{\"Body1\":{\"material\":\"Steel-Generic\",\"mode_max\":1,\"name\":\"Body\"}},\n\"mesh\":{\"elements\":528,\"largest\":13.167346157534286,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"size\":7.280109889280518,\"smallest\":4.296612122541806,\"worst_aspect\":5.295692544936329},\n\"notes\":[],\n\"solve_seconds\":0.5}",
+   "is_error": false
+  }
+ },
+ "study_results#3": {
+  "setup": "sim_warm_solved",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_study",
+    "args": {
+     "type": "thermal"
+    }
+   },
+   {
+    "tool": "add_load",
+    "args": {
+     "kind": "applied_temperature",
+     "on": [
+      {
+       "face": {
+        "normal": [
+         -1,
+         0,
+         0
+        ],
+        "count": 1
+       }
+      }
+     ],
+     "options": {
+      "temperature": 80
+     }
+    }
+   },
+   {
+    "tool": "add_load",
+    "args": {
+     "kind": "convection",
+     "on": [
+      {
+       "face": {
+        "normal": [
+         0,
+         0,
+         1
+        ],
+        "count": 1
+       }
+      }
+     ],
+     "options": {
+      "film": 25,
+      "ambient": 20
+     }
+    }
+   },
+   {
+    "tool": "solve_study",
+    "args": {}
+   }
+  ],
+  "args": {
+   "results": [
+    "temperature"
+   ]
+  },
+  "note": "the temperatures of a Thermal study, and where the heat goes",
+  "answer": {
+   "text": "The temperatures go from 74.89 °C to 80 °C. 3.39 W go in and out again, through Convection 1.\n{\"study\":\"Study 1 - Thermal\",\n\"id\":\"SimStudy\",\n\"type\":\"thermal\",\n\"solved\":true,\n\"out_of_date\":false,\n\"verdict\":\"The temperatures go from 74.89 °C to 80 °C. 3.39 W go in and out again, through Convection 1.\",\n\"heat\":{\"into_w\":3.3934,\"out_w\":3.3934,\"adds_up\":true,\"loads\":[{\"load\":\"Applied Temperature 1\",\"kind\":\"applied_temperature\",\"watts\":3.3934},{\"load\":\"Convection 1\",\"kind\":\"convection\",\"watts\":-3.3934}]},\n\"units\":\"°C, kW/m2, °C/mm, W\",\n\"results\":{\"temperature\":{\"title\":\"Temperature\",\"unit\":\"°C\",\"min\":74.894,\"min_at\":[60,0,10],\"max\":80,\"max_at\":[0,0,0]}},\n\"bodies\":{\"Body1\":{\"conductivity\":50,\"heat_flux_max\":10.377300000000808,\"material\":\"Steel-Generic\",\"name\":\"Body\",\"temperature_max\":80,\"temperature_min\":74.894}},\n\"mesh\":{\"elements\":528,\"largest\":13.167346157534286,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"size\":7.280109889280518,\"smallest\":4.296612122541806,\"worst_aspect\":5.295692544936329},\n\"notes\":[],\n\"solve_seconds\":0.3}",
    "is_error": false
   }
  },
@@ -12023,7 +12330,7 @@
   },
   "note": "a Static Stress study, planned",
   "answer": {
-   "text": "Plan: find out whether it is strong enough (Static Stress).\nRoute: create_study -> set_study_material -> add_constraint -> add_load -> precheck_study -> solve_study -> study_results -> study_probe (if needed); about 9 s in all.\n(Guessed from the request's words: where it does not fit them, follow the request.)\nNot said yet: ask the person in one message, or take the default and say so (4 questions): (1) Which material? (2) Where is it held or bolted down (which faces or holes do not move)? (3) What load must it carry: how much (N, or a mass in kg), where and in which direction? (4) What safety factor is enough?\nNext: create_study.\n{\"goals\":[{\"id\":\"strength\",\"goal\":\"find out whether it is strong enough (Static Stress)\"}],\n\"workspaces\":[{\"workspace\":\"simulation\",\"title\":\"SIMULATION\",\"tab\":null}],\n\"route\":[\n{\"step\":1,\"tool\":\"create_study\",\"why\":\"a Static Stress study of the design\"},\n{\"step\":2,\"tool\":\"set_study_material\",\"why\":\"the material the part is made of (its stiffness and yield strength set the safety factor)\"},\n{\"step\":3,\"tool\":\"add_constraint\",\"why\":\"fixed where it is held or bolted\",\"args\":{\"kind\":\"fixed\"}},\n{\"step\":4,\"tool\":\"add_load\",\"why\":\"the force or pressure, where and in which direction\"},\n{\"step\":5,\"tool\":\"precheck_study\",\"why\":\"everything the solve needs, before the long part\"},\n{\"step\":6,\"tool\":\"solve_study\",\"why\":\"mesh and solve (CalculiX); the window waits meanwhile\"},\n{\"step\":7,\"tool\":\"study_results\",\"why\":\"safety factor, stress and displacement with where they are\"},\n{\"step\":8,\"tool\":\"study_probe\",\"why\":\"the numbers at the places that matter (a hole's edge, a face)\",\"when\":\"when the person asks about a place\"}],\n\"ask_first\":[\n{\"id\":\"material\",\"question\":\"Which material?\",\"default\":\"aluminium 6061\"},\n{\"id\":\"fixed_where\",\"question\":\"Where is it held or bolted down (which faces or holes do not move)?\",\"default\":\"the mounting holes or the face it is bolted to\"},\n{\"id\":\"load\",\"question\":\"What load must it carry: how much (N, or a mass in kg), where and in which direction?\"},\n{\"id\":\"safety\",\"question\":\"What safety factor is enough?\",\"default\":\"2\"}],\n\"cost\":{\"about\":\"about 9 s\",\"slow_steps\":[{\"tool\":\"solve_study\",\"seconds\":6.8,\"about\":\"about 7 s\"}]},\n\"avoid\":[\"Every tool works from any workspace: do not switch workspaces to use a tool (show_workspace only shows the person where you work).\"],\n\"notes\":[\"Fission 180 has Static Stress studies (linear, small deformation): no modal, thermal, buckling or drop tests.\"],\n\"next\":{\"tool\":\"create_study\",\"args\":{}},\n\"design\":{\"open\":true,\"name\":\"Example\",\"units\":\"mm\",\"workspace\":null,\"meshes\":[],\"solids\":[{\"id\":\"Body\",\"label\":\"Body1\",\"faces\":6,\"steps\":1,\"base\":\"features\",\"sheet_metal\":false,\"thin\":false}]}}",
+   "text": "Plan: find out whether it is strong enough (Static Stress).\nRoute: create_study -> set_study_material -> add_constraint -> add_load -> precheck_study -> solve_study -> study_results -> study_probe (if needed); about 9 s in all.\n(Guessed from the request's words: where it does not fit them, follow the request.)\nNot said yet: ask the person in one message, or take the default and say so (4 questions): (1) Which material? (2) Where is it held or bolted down (which faces or holes do not move)? (3) What load must it carry: how much (N, or a mass in kg), where and in which direction? (4) What safety factor is enough?\nNext: create_study.\n{\"goals\":[{\"id\":\"strength\",\"goal\":\"find out whether it is strong enough (Static Stress)\"}],\n\"workspaces\":[{\"workspace\":\"simulation\",\"title\":\"SIMULATION\",\"tab\":null}],\n\"route\":[\n{\"step\":1,\"tool\":\"create_study\",\"why\":\"a Static Stress study of the design\"},\n{\"step\":2,\"tool\":\"set_study_material\",\"why\":\"the material the part is made of (its stiffness and yield strength set the safety factor)\"},\n{\"step\":3,\"tool\":\"add_constraint\",\"why\":\"fixed where it is held or bolted\",\"args\":{\"kind\":\"fixed\"}},\n{\"step\":4,\"tool\":\"add_load\",\"why\":\"the force or pressure, where and in which direction\"},\n{\"step\":5,\"tool\":\"precheck_study\",\"why\":\"everything the solve needs, before the long part\"},\n{\"step\":6,\"tool\":\"solve_study\",\"why\":\"mesh and solve (CalculiX); the window waits meanwhile\"},\n{\"step\":7,\"tool\":\"study_results\",\"why\":\"safety factor, stress and displacement with where they are\"},\n{\"step\":8,\"tool\":\"study_probe\",\"why\":\"the numbers at the places that matter (a hole's edge, a face)\",\"when\":\"when the person asks about a place\"}],\n\"ask_first\":[\n{\"id\":\"material\",\"question\":\"Which material?\",\"default\":\"aluminium 6061\"},\n{\"id\":\"fixed_where\",\"question\":\"Where is it held or bolted down (which faces or holes do not move)?\",\"default\":\"the mounting holes or the face it is bolted to\"},\n{\"id\":\"load\",\"question\":\"What load must it carry: how much (N, or a mass in kg), where and in which direction?\"},\n{\"id\":\"safety\",\"question\":\"What safety factor is enough?\",\"default\":\"2\"}],\n\"cost\":{\"about\":\"about 9 s\",\"slow_steps\":[{\"tool\":\"solve_study\",\"seconds\":6.8,\"about\":\"about 7 s\"}]},\n\"avoid\":[\"Every tool works from any workspace: do not switch workspaces to use a tool (show_workspace only shows the person where you work).\"],\n\"notes\":[\"Fission 180's studies are linear and steady: small movements, a material that stays elastic, temperatures that have settled. No drop tests, fatigue or flowing air.\"],\n\"next\":{\"tool\":\"create_study\",\"args\":{}},\n\"design\":{\"open\":true,\"name\":\"Example\",\"units\":\"mm\",\"workspace\":null,\"meshes\":[],\"solids\":[{\"id\":\"Body\",\"label\":\"Body1\",\"faces\":6,\"steps\":1,\"base\":\"features\",\"sheet_metal\":false,\"thin\":false}]}}",
    "is_error": false
   }
  },
@@ -12363,7 +12670,7 @@
   "args": {},
   "note": "the mesh, without solving",
   "answer": {
-   "text": "Done: Study 1 - Static Stress meshed (took 0.2 s): 1137 nodes, 528 elements, element edges 4.297 to 13.17 mm.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"mesh\":{\"elements\":528,\"largest\":13.17,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"sampled\":false,\"size\":7.28,\"smallest\":4.297,\"worst_aspect\":5.296},\n\"seconds\":0.2,\n\"shown\":false}",
+   "text": "Done: Study 1 - Static Stress meshed (took 0.1 s): 1137 nodes, 528 elements, element edges 4.297 to 13.17 mm.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"mesh\":{\"elements\":528,\"largest\":13.17,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"sampled\":false,\"size\":7.28,\"smallest\":4.297,\"worst_aspect\":5.296},\n\"seconds\":0.1,\n\"shown\":false}",
    "is_error": false
   }
  },
@@ -12451,7 +12758,7 @@
   "args": {},
   "note": "everything the study holds",
   "answer": {
-   "text": "Study 1 - Static Stress: 2 constraints and loads, 0 bonded contacts, every body is held.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"solved\":false,\n\"out_of_date\":false,\n\"bodies\":[\"Body1\"],\n\"materials\":[\n{\"material\":\"Steel-Generic\",\"from\":\"the body\",\"youngs_mpa\":200000,\"poisson\":0.30000001192092896,\"density\":7900,\"yield_mpa\":207,\"ultimate_mpa\":345,\"filled_in\":[\"yield_mpa\",\"ultimate_mpa\"],\"body\":\"Body1\",\"id\":\"Body\"}],\n\"items\":[\n{\"id\":\"SimItem\",\"label\":\"Fixed 1\",\"category\":\"constraint\",\"kind\":\"fixed\",\"what\":\"Fixed\",\"on\":\"Body1: 1 face\",\"options\":{\"x\":true,\"y\":true,\"z\":true},\"suppressed\":false,\"status\":\"ok\",\"load_case\":\"Load Case 1\"},\n{\"id\":\"SimItem001\",\"label\":\"Force 1\",\"category\":\"load\",\"kind\":\"force\",\"what\":\"Force 2000 N\",\"on\":\"Body1: 1 face\",\"options\":{\"direction\":\"vector\",\"flip\":false,\"limit\":0,\"magnitude\":2000,\"per_entity\":false,\"point\":[0,0,0],\"vector\":[0,0,-1]},\"suppressed\":false,\"status\":\"ok\",\"load_case\":\"Load Case 1\"}],\n\"load_cases\":[{\"load_case\":\"Load Case 1\",\"id\":\"1\",\"active\":true,\"constraints\":[\"Fixed 1\"],\"loads\":[\"Force 1\"]}],\n\"gravity\":{\"on\":false,\"direction\":[0,0,-1]},\n\"contact_tolerance_mm\":0.1,\n\"contacts\":[],\n\"overlapping\":[],\n\"touching_only_at_edge_or_corner\":[],\n\"free_motions\":[],\n\"mesh\":{}}",
+   "text": "Study 1 - Static Stress: 2 constraints and loads, 0 bonded contacts, every body is held.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"type\":\"static_stress\",\n\"solved\":false,\n\"out_of_date\":false,\n\"bodies\":[\"Body1\"],\n\"materials\":[\n{\"material\":\"Steel-Generic\",\"from\":\"the body\",\"youngs_mpa\":200000,\"poisson\":0.30000001192092896,\"density\":7900,\"yield_mpa\":207,\"ultimate_mpa\":345,\"filled_in\":[\"yield_mpa\",\"ultimate_mpa\"],\"body\":\"Body1\",\"id\":\"Body\"}],\n\"items\":[\n{\"id\":\"SimItem\",\"label\":\"Fixed 1\",\"category\":\"constraint\",\"kind\":\"fixed\",\"what\":\"Fixed\",\"on\":\"Body1: 1 face\",\"options\":{\"x\":true,\"y\":true,\"z\":true},\"suppressed\":false,\"status\":\"ok\",\"load_case\":\"Load Case 1\"},\n{\"id\":\"SimItem001\",\"label\":\"Force 1\",\"category\":\"load\",\"kind\":\"force\",\"what\":\"Force 2000 N\",\"on\":\"Body1: 1 face\",\"options\":{\"direction\":\"vector\",\"flip\":false,\"limit\":0,\"magnitude\":2000,\"per_entity\":false,\"point\":[0,0,0],\"vector\":[0,0,-1]},\"suppressed\":false,\"status\":\"ok\",\"load_case\":\"Load Case 1\"}],\n\"load_cases\":[{\"load_case\":\"Load Case 1\",\"id\":\"1\",\"active\":true,\"constraints\":[\"Fixed 1\"],\"loads\":[\"Force 1\"]}],\n\"gravity\":{\"on\":false,\"direction\":[0,0,-1]},\n\"contact_tolerance_mm\":0.1,\n\"contacts\":[],\n\"overlapping\":[],\n\"touching_only_at_edge_or_corner\":[],\n\"free_motions\":[],\n\"mesh\":{}}",
    "is_error": false
   }
  },

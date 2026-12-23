@@ -11,9 +11,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 696 / 715 (97.3%)**
+**Fusion commands present: 697 / 716 (97.3%)**
 
-In the areas Fission 180 builds (without the 18 entries left out on purpose, see the end): **695 / 697 (99.7%)**.
+In the areas Fission 180 builds (without the 18 entries left out on purpose, see the end): **696 / 698 (99.7%)**.
 
 What the number means:
 
@@ -100,12 +100,12 @@ What the number means:
 | | TABLES | 6 | 6 | 100.0% |
 | | EXPORT | 4 | 4 | 100.0% |
 | | SHEET BAR | 3 | 3 | 100.0% |
-| **SIMULATION SETUP** | all | **25** | **25** | **100.0%** |
+| **SIMULATION SETUP** | all | **26** | **26** | **100.0%** |
 | | STUDY | 1 | 1 | 100.0% |
 | | SIMPLIFY | 2 | 2 | 100.0% |
 | | MATERIALS | 2 | 2 | 100.0% |
 | | CONSTRAINTS | 3 | 3 | 100.0% |
-| | LOADS | 6 | 6 | 100.0% |
+| | LOADS | 7 | 7 | 100.0% |
 | | CONTACTS | 3 | 3 | 100.0% |
 | | DISPLAY | 1 | 1 | 100.0% |
 | | SOLVE | 4 | 4 | 100.0% |

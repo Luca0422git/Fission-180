@@ -33,6 +33,10 @@ WEIGHT = (0.58, 0.40, 0.88)  # gravity
 LOST = (0.85, 0.15, 0.15)
 MESH = (0.30, 0.80, 0.35)  # local mesh controls: green dots (Fusion previews them so)
 DOF = (0.86, 0.26, 0.66)  # DOF View: the ways a body can still move
+HEAT = (0.92, 0.20, 0.14)  # thermal loads: heat, a temperature
+COOL = (0.20, 0.50, 0.92)  # air or a liquid that takes heat, a temperature below the room's
+GLOW = (0.96, 0.74, 0.12)  # radiation
+ROOM = 20.0  # °C
 
 STATE = {
     "root": None,  # SoSeparator in the view's scene graph
@@ -492,6 +496,8 @@ def glyphs_for(
             sep.addChild(_place(p, App.Vector(0, 0, -1), _model("dot")))
             count += 1
         return sep, count
+    if core.kind_info(category, kind).get("family") == "thermal":
+        return _thermal(sep, kind, opts, refs, spacing, LOST if lost else color, transparency)
     if core.kind_info(category, kind).get("family"):
         look = LOST if lost else (color or (JOIN if category == "constraint" else PUSH))
         sep.addChild(_material(look, transparency))
@@ -596,6 +602,36 @@ def glyphs_for(
             if kind == "bearing" and n is not None and n.dot(d) > -0.2:
                 continue  # a bearing load only pushes on the side it presses on
             sep.addChild(_push(p, n, d, "arrow", 1.0))
+        count += 1
+    return sep, count
+
+
+def _thermal(sep, kind, opts, refs, spacing, color, transparency):
+    """A thermal load: balls where a temperature is kept, arrows in where heat goes in, arrows
+    out where air or radiation takes it, dots all over a body that makes heat."""
+    from . import simulation
+
+    look, model, inwards, count = HEAT, "short_arrow", True, 0
+    if kind == "applied_temperature":
+        model = "ball"
+        look = COOL if opts["temperature"] < ROOM else HEAT
+    elif kind == "internal_heat":
+        model = "dot"
+    elif kind == "heat_source":
+        inwards = opts["flux" if opts["spread"] == "area" else "magnitude"] >= 0
+    else:
+        look, inwards = COOL if kind == "convection" else GLOW, False
+    sep.addChild(_material(color or look, transparency))
+    spots = _anchors(refs, spacing)
+    for obj, sub in simulation._picks(refs):
+        if not sub:  # (a whole body: the middle of its faces)
+            for face in bodies.global_shape(obj, copy=False).Faces[:60]:
+                spots += [(p, n, "face") for p, n in _face_samples(face, spacing, 1)]
+    for p, n, _k in spots:
+        if model == "short_arrow" and n is not None:
+            sep.addChild(_push(p, n, n * (-1.0 if inwards else 1.0), model, 0.55))
+        else:
+            sep.addChild(_place(p, App.Vector(0, 0, -1), _model(model)))
         count += 1
     return sep, count
 
