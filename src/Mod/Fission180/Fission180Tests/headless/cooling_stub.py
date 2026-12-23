@@ -9,7 +9,7 @@ import numpy as np
 from fission180 import air_grid_core as ag
 
 
-def solve(case, options=None, progress=None, kelvin_per_watt=8.0, converged=True):
+def solve(case, options=None, progress=None, kelvin_per_watt=8.0, converged=True, swing=0.0):
     options = options or ag.Options()
     grid = ag.make_grid(case, ag.Options(cells=min(options.cells, 60000), gap_cells=2))
     label, openings, notes = ag.rasterize(case, grid)
@@ -55,6 +55,10 @@ def solve(case, options=None, progress=None, kelvin_per_watt=8.0, converged=True
         fans.append(ag.FanResult(fan.name, flow, 5.0, 1.0, case.ambient + 2.0))
     vents = [ag.VentResult(v.name, 0.0, 0.001, case.ambient + 5.0, 0.4, 0.5 * made) for v in case.vents]
     words = "The airflow settled." if converged else "The airflow kept changing."
+    if swing:
+        words = "Settled around a mean: the air keeps swinging. The numbers are the mean."
+        for solid in solids:
+            solid.swing = swing
     return ag.Result(
         grid=grid, solid=label, temperature=temperature, velocity=velocity, pressure=np.zeros(grid.shape),
         turbulence=np.zeros(grid.shape), solids=solids, fans=fans, vents=vents, sides={},

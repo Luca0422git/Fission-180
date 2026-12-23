@@ -241,6 +241,24 @@ def not_settled():
         cooling.solver = cooling_stub.solve
     state, head, _words = simulation_results.verdict(study)
     expect("red", state == "below" and head == cooling_core.NOT_SETTLED, "%s %s" % (state, head))
+    from fission180.ai.actions import cooling_actions
+    from fission180.ai.actions import simulate_actions  # noqa: F401 (registers the tools)
+
+    def told():
+        answer = cooling_actions.results(study, sim.summary(study))
+        return answer, {p["body"]: p for p in answer["cooling"]["parts"]}["Chip"]
+
+    answer, chip = told()
+    expect("the AI is told", not answer["settled"] and chip["judged"] == cooling_core.STATES["unknown"], str(answer))
+    cooling.solver = lambda *a: cooling_stub.solve(*a, swing=0.3)
+    try:
+        sim.solve(study, timeout=300)
+    finally:
+        cooling.solver = cooling_stub.solve
+    state, head, _words = simulation_results.verdict(study)
+    answer, chip = told()
+    expect("swinging air in the headline", "on average" in head, head)
+    expect("and in the AI's answer", "average" in answer.get("average_only", "") and chip["goes_up_and_down_by_c"] == 0.3, str(answer))
     count = len(doc.Objects)
     job = sim.Job(study)
     while job.stage in ("model",) and job.state == "running":

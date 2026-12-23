@@ -420,7 +420,8 @@ def emissivity_of(name, conductivity):
 
 # -- judging a result --------------------------------------------------------------------------------
 MARGIN = 10.0  # K: closer to its limit than this (or than the result's own doubt) is "close"
-STATES = {"over": "Too hot", "close": "Close to its limit", "ok": "Stays cool enough", "none": "No limit given"}
+STATES = {"over": "Too hot", "close": "Close to its limit", "ok": "Stays cool enough", "none": "No limit given",
+          "unknown": "Not known: it did not settle"}
 # more heat than this share missing in the balance: not a result to trust
 MISSING_MOST = 0.05
 
@@ -438,6 +439,19 @@ def trusted(cooling):
     """Whether a solve settled and its heat adds up."""
     missing = abs(float((cooling.get("balance") or {}).get("missing") or 0.0))
     return bool(cooling.get("converged")) and missing <= MISSING_MOST
+
+
+def judged(cooling, part):
+    """A part's state as it may be said: "unknown" where the solve is not to be trusted, whatever its number."""
+    return part["state"] if part["state"] == "none" or trusted(cooling) else "unknown"
+
+
+def swings(cooling):
+    """Whether the air never came to rest, so that every number is an average."""
+    return trusted(cooling) and (
+        str(cooling.get("words") or "").startswith(SWINGS)
+        or any(float(p.get("swing") or 0.0) > 0 for p in cooling.get("parts") or [])
+    )
 
 
 def _hottest(parts):
@@ -486,9 +500,9 @@ def sentences(cooling, units=None):
         out.append(NOT_SETTLED)
         if cooling.get("words"):
             out.append(cooling["words"])
-    over = sorted((p for p in parts if p["state"] == "over"), key=lambda p: p["limit"] - p["highest"])
+    over = sorted((p for p in parts if judged(cooling, p) == "over"), key=lambda p: p["limit"] - p["highest"])
     close = [p for p in parts if p["state"] == "close"]
-    hottest, closest = _hottest(parts), _closest(parts)
+    hottest, closest = (_hottest(parts), _closest(parts)) if trusted(cooling) else (None, None)
     for part in over:
         out.append(
             "%s is too hot: %s, %s over its limit of %s."
@@ -509,6 +523,8 @@ def sentences(cooling, units=None):
         out.append("The hottest place is in %s: %s." % (hottest["label"], shown(hottest["highest"], "temperature")))
     if hottest is not None and closest is None:
         out.append("No part has a highest temperature to compare with: give one in its Heat Source or a Temperature Limit.")
+    if out and swings(cooling):
+        out[0] = out[0][:-1] + ", on average: the air never comes to rest."
     unsure = max([float(p.get("unsure") or 0.0) for p in parts] or [0.0])
     if unsure > 0:
         out.append("The temperatures may be off by about %s because of the grid." % apart(unsure))
@@ -557,13 +573,13 @@ def table_rows(cooling, units=None):
 
     parts = [
         (
-            part["state"],
+            judged(cooling, part),
             (
                 part["label"],
                 shown(part["highest"], "temperature"),
                 shown(part["limit"], "temperature"),
                 shown(part["power"], "power") if part.get("power") else "-",
-                STATES[part["state"]] if part["state"] != "none" else "",
+                STATES[judged(cooling, part)] if part["state"] != "none" else "",
             ),
         )
         for part in cooling.get("parts") or []
@@ -732,13 +748,15 @@ def short_headline(done):
         return state, "Did not settle: not to be trusted"
     parts = cooling.get("parts") or []
     over = [p for p in parts if p["state"] == "over"]
+    closest = _closest(parts)
     if over:
         worst = min(over, key=lambda p: p["limit"] - p["highest"])
-        return state, "%s is too hot" % worst["label"] if len(over) == 1 else "%d parts are too hot" % len(over)
-    closest = _closest(parts)
-    if closest is None:
-        return state, "No limits given"
-    return state, ("%s is close to its limit" % closest["label"]) if state == "meets" else "All cool enough"
+        said = "%s is too hot" % worst["label"] if len(over) == 1 else "%d parts are too hot" % len(over)
+    elif closest is None:
+        said = "No limits given"
+    else:
+        said = "%s is close to its limit" % closest["label"] if state == "meets" else "All cool enough"
+    return state, said + (" (on average)" if swings(cooling) else "")
 
 
 LIMITS = (

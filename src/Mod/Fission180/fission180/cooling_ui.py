@@ -337,6 +337,7 @@ LOOK = {
     "close": "#f39b2f",
     "ok": "#3cc46a",
     "none": "#8a929d",
+    "unknown": "#8a929d",
     "below": "#e5534b",
     "meets": "#f39b2f",
     "above": "#3cc46a",

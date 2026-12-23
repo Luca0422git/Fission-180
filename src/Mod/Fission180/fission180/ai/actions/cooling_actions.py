@@ -66,6 +66,7 @@ def results(study, summary):
     balance = done.get("balance") or {}
     return {
         "settled": cooling_core.trusted(done),
+        **({"average_only": "the air never comes to rest: every number is an average"} if cooling_core.swings(done) else {}),
         "units": "°C, W, m³/h, Pa, m/s",
         "cooling": {
             "room_c": _sig(done.get("room")),
@@ -75,9 +76,10 @@ def results(study, summary):
                     "hottest_c": _sig(p["highest"]),
                     "average_c": _sig(p["mean"]),
                     "limit_c": p.get("limit"),
-                    "judged": cooling_core.STATES[p["state"]],
+                    "judged": cooling_core.STATES[cooling_core.judged(done, p)],
                     "heat_w": _sig(p.get("power")),
                     "may_be_off_by_c": _sig(p.get("unsure"), 2),
+                    **({"goes_up_and_down_by_c": _sig(p.get("swing"), 2)} if p.get("swing") else {}),
                 }
                 for p in done.get("parts") or []
             ],

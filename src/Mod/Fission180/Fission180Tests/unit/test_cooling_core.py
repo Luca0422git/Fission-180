@@ -204,6 +204,33 @@ class Window(unittest.TestCase):
         self.assertIn(rough, cool.sure_words(dict(self.DONE, rough=[rough])))
         self.assertNotIn(rough, cool.middle_words(dict(self.DONE, rough=[rough])))
 
+    def _cool(self, **other):
+        parts = [dict(self.DONE["parts"][0], highest=60.0, state="ok"), self.DONE["parts"][1]]
+        return dict(self.DONE, parts=parts, **other)
+
+    def test_no_part_is_judged_when_it_did_not_settle(self):
+        for parts in (self._cool(), self.DONE):
+            done = dict(parts, converged=False, words="Not settled: do not rely on them.")
+            self.assertEqual(cool.sentences(done)[0], cool.NOT_SETTLED)
+            said = " ".join(cool.sentences(done))
+            for never in ("cool enough", "too hot", "Under the limit"):
+                self.assertNotIn(never, said)
+            self.assertEqual(cool.judged(done, done["parts"][0]), "unknown")
+            self.assertEqual(cool.table_rows(done)["parts"][0][0], "unknown")
+            self.assertEqual(cool.table_rows(done)["parts"][0][1][-1], cool.STATES["unknown"])
+            self.assertEqual(cool.state_of(done), "below")
+        self.assertEqual(cool.judged(self._cool(), self._cool()["parts"][0]), "ok")
+
+    def test_air_that_swings_is_said_in_the_headline(self):
+        plain = self._cool()
+        self.assertFalse(cool.swings(plain))
+        self.assertNotIn("average", cool.sentences(plain)[0])
+        for done in (dict(plain, words=cool.SWINGS), dict(plain, parts=[dict(p, swing=0.2) for p in plain["parts"]])):
+            self.assertTrue(cool.swings(done))
+            self.assertTrue(cool.sentences(done)[0].endswith(", on average: the air never comes to rest."), cool.sentences(done)[0])
+            self.assertIn("on average", cool.short_headline({"cooling": done})[1])
+        self.assertIn("on average", cool.short_headline({"cooling": dict(self.DONE, words=cool.SWINGS)})[1])
+
     def test_doubt_is_never_left_out(self):
         unknown = dict(self.DONE, parts=[dict(p, unsure=None) for p in self.DONE["parts"]])
         self.assertIn(cool.NO_DOUBT_KNOWN, cool.sure_words(unknown))
