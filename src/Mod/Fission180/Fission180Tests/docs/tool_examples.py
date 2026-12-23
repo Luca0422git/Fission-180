@@ -2597,8 +2597,11 @@ GEN_STUDY = GEN_BODIES + [
     ),
 ]
 GEN_DONE = GEN_STUDY + [call("generate_outcomes", study="Link")]
-SETUPS.update({"gen_bodies": GEN_BODIES, "gen_study": GEN_STUDY, "gen_done": GEN_DONE})
-EXAMPLES += [
+from fission180.ai.catalog import generative_tools  # noqa: E402
+
+if generative_tools.READY:
+    SETUPS.update({"gen_bodies": GEN_BODIES, "gen_study": GEN_STUDY, "gen_done": GEN_DONE})
+GEN_EXAMPLES = [
     {
         "tool": "generative_study",
         "setup": "gen_bodies",
@@ -2612,3 +2615,4 @@ EXAMPLES += [
     {"tool": "list_outcomes", "setup": "gen_done", "volatile": True, "args": {}, "note": "the outcomes and which one to take"},
     {"tool": "make_outcome", "setup": "gen_done", "volatile": True, "args": {"as": "solid"}, "note": "the recommended one as a body"},
 ]  # fmt: skip
+EXAMPLES += GEN_EXAMPLES if generative_tools.READY else []  # (none for a grey workspace)

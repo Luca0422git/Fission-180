@@ -42,6 +42,11 @@ class Mill(_Outcome, unittest.TestCase):
 
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class CutterReach(_Outcome, unittest.TestCase):
+    name, least = "reach", 5
+
+
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class Cut(_Outcome, unittest.TestCase):
     name = "cut"
 

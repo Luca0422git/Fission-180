@@ -103,8 +103,8 @@ class Check:
 
     ratio, seen = 1.1, []
 
-    def __init__(self, shape, setup):
-        self.shape, self.setup, self.turns = shape, setup, 0
+    def __init__(self, shape, setup, element_size=0.0):
+        self.shape, self.setup, self.turns, self.size = shape, setup, 0, element_size
         Check.seen.append(self)
         self.message = "no answer"
 
@@ -112,12 +112,12 @@ class Check:
         self.turns += 1
         if self.turns < 3:
             return "running"
-        if Check.ratio is None:
+        if Check.ratio is None or (self.size and STATE["finer"] is None):
             return "failed"
         volume = STATE["volume"] if STATE["follow"] else self.shape.Volume
         mass = volume * self.setup.material["density"] * 1e-9
         self.result = {
-            "safety": Check.ratio * STATE["safety"] * STATE["more"] ** 4,
+            "safety": Check.ratio * STATE["safety"] * STATE["more"] ** 4 * (STATE["finer"] if self.size else 1.0),
             "movement": 0.2,
             "stress": 100.0,
             "mass": mass,
@@ -132,7 +132,7 @@ class Check:
         self.poll = lambda: "cancelled"
 
 
-STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False}
+STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False}
 STATE.update(safety=2.0, first=None, more=1.0, follow=False)  # follow: a heavier body is a stronger one
 
 
@@ -141,7 +141,11 @@ def stand_in():
         STATE["problems"].append(problem)
         STATE["options"].append(options)
         STATE["asked"].append(options.safety)
-        STATE["safety"] = options.safety if options.goal == "light" else STATE["safety"] if STATE["follow"] else 2.0
+        STATE["safety"] = options.safety / core.OVER if options.goal == "light" else STATE["safety"] if STATE["follow"] else 2.0
+        if STATE["blind"] and options.goal == "light":
+            from fission180.voxel_core import VoxelError
+
+            raise VoxelError("Even the whole part only reaches a safety factor of about 1.2, not 2.")
         if STATE["refuse"] and len(STATE["asked"]) > 1:
             from fission180.voxel_core import VoxelError
 
@@ -166,6 +170,12 @@ def stand_in():
     def solid(grid, density, shape, keep, volume, known, progress, *_rule):
         STATE["first"], STATE["volume"] = STATE["first"] or volume, volume
         STATE["more"] = volume / STATE["first"] if STATE["follow"] else 1.0
+        STATE["bodies"].append(volume)
+        if STATE["unsound"]:
+            from fission180.voxel_core import VoxelError
+
+            STATE["unsound"] -= 1
+            raise VoxelError("The body could not be made into a clean solid.")
         slab = Part.makeBox(80, 14 if len(STATE["asked"]) % 2 else 18, 6, V(-10, -7, 2))
         read = []
         for text in [shape] + keep:  # (texts: a thread does not touch the design's shapes)
@@ -361,16 +371,14 @@ def corrected():
         return run, gen.rows(study)[0]
 
     run, row = go(0.95)
-    check(len(STATE["asked"]) == 1 and row["tries"] == 2, "a little too weak: the same shape again, a little thicker", (STATE["asked"], row["tries"]))
-    more = (1 / 0.95 / core.AIM) ** (1 / core.STEEP)
-    near(STATE["more"], more, "as much as the study's answer says")
-    near(row["safety"], 0.95 * 2.0 * more**4, "then it holds", 0.001)
-    check(row["state"] == core.MEETS and row["tries"] == 2, "and the second one is the outcome", row)
+    check(len(STATE["asked"]) == 1 and row["tries"] in (2, 3), "a little too weak: the same shape again, a little thicker", (STATE["asked"], row["tries"]))
+    near(row["safety"], 0.95 * 2.0 * STATE["more"] ** 4, "the last one is the outcome", 0.001)
+    check(row["state"] == core.MEETS and 2.0 <= row["safety"] < 2.9, "and it holds", row["safety"])
     run, row = go(0.3)
     check(len(STATE["asked"]) > 1 and STATE["options"][-1].goal == "stiff" and STATE["options"][-1].mass, "much too weak: another shape of a mass", STATE["asked"])
-    check(row["state"] == core.MEETS and 2.0 <= row["safety"] < 2.3, "near what was asked at the end", row["safety"])
+    check(row["state"] == core.MEETS and 2.0 <= row["safety"] < 2.9, "a little above what was asked at the end", row["safety"])
     run, row = go(2.0)
-    check(STATE["more"] < 1 and row["state"] == core.MEETS and 2.0 <= row["safety"] < 2.3, "much too strong: lighter", (STATE["more"], row["safety"]))
+    check(STATE["more"] < 1 and row["state"] == core.MEETS and 2.0 <= row["safety"] < 2.9, "much too strong: lighter", (STATE["more"], row["safety"]))
     run, row = go(1e-4)
     check(row["state"] == core.BELOW and len(STATE["asked"]) <= core.SEARCHES, "never strong enough is said", (row["state"], STATE["asked"]))
     check("was found where 2 was asked" in row["why"], "with the numbers", row["why"])
@@ -378,7 +386,32 @@ def corrected():
     run, row = go(0.3, refuse=True)
     check(run.tasks[0].state == gen.DONE and row["state"] == core.BELOW and row["tries"] == 1, "no stronger one possible: the first stays, marked", row)
     check(any("Even the whole part" in n for n in row["notes"]), "with the reason", row["notes"])
-    STATE.update(refuse=False, follow=False)
+    Check.seen.clear()
+    STATE["finer"] = 0.9
+    run, row = go(1.2)
+    check(row["state"] == core.MEETS and row["tries"] == 1 and len(Check.seen) == 2 and Check.seen[1].size > 0, "a narrow pass is checked again with smaller elements", (row, len(Check.seen)))
+    near(row["safety"], 2.4 * 0.9, "and the lower number counts")
+    check(any("made twice" in n and "2.4" in n and "2.16" in n for n in row["notes"]), "both can be read", row["notes"])
+    run, row = go(1.05)
+    check(row["state"] == core.MEETS and row["tries"] >= 2, "too weak on the finer mesh: another try", (row["tries"], row["safety"]))
+    check(any("ribs were made evenly thicker" in n and "%" in n for n in row["notes"]), "how much was added is said", row["notes"])
+    STATE["finer"] = None
+    core.TRIES, tries = 1, core.TRIES
+    run, row = go(1.05)
+    core.TRIES = tries
+    check(row["state"] == core.UNCHECKED and "guess" in row["why"] and core.reasons([row])[0] is None, "no second check, no pass", (row["state"], row["why"]))
+    STATE.update(finer=1.0, blind=True)
+    run, row = go(1.3)
+    check(row["state"] == core.MEETS and STATE["options"][-1].goal == "stiff" and "1.2" not in str(row["why"]) + str(row["notes"]), "the search's own guess of the strength stops nothing and is not shown", (row["state"], row["notes"]))
+    STATE.update(unsound=2, bodies=[], blind=False)
+    run, row = go(1.0)
+    check(row["state"] == core.MEETS and len(STATE["asked"]) == 1, "no sound solid: the same shape with thicker ribs", (row, STATE["asked"]))
+    near(STATE["bodies"][2] / STATE["bodies"][0], gen.THICKER_BY**2, "a step thicker each time")
+    STATE["unsound"] = 99
+    run = gen.generate(study)
+    run.wait(60)
+    check(run.tasks[0].state == "failed" and STATE["unsound"] == 99 - 1 - gen.REFUSED and "clean solid" in run.tasks[0].words, "but not for ever", (run.tasks[0].state, run.tasks[0].words))
+    STATE.update(refuse=False, follow=False, unsound=0)
     Check.ratio = None
     gen.generate(study).wait(60)
     row = gen.rows(study)[0]

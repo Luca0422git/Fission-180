@@ -14,6 +14,8 @@ import zlib
 
 import numpy as np
 
+from . import shape_study_core
+
 
 class GenerativeError(ValueError):
     """What was asked cannot be done; the text is for the person to read."""
@@ -55,8 +57,8 @@ DEFAULTS = {
 MARGIN = 0.2
 TRIES = 6  # bodies the real study may judge for one outcome at most
 SEARCHES = 3  # of them, found by the optimizer; the others are one of those with its ribs evenly thicker or thinner
-THICKER = 0.15  # the part of its grown material a shape may gain or lose that way: past it another shape is better
-KNOWN = 0.3  # the same once two of its bodies told how its strength goes with its weight
+THICKER = 0.6  # the part of its grown material a shape may gain or lose that way in all: past it another shape is searched
+STRIDE = 0.3  # and in the first go, before two of its bodies told how its strength goes with its weight
 SIDE_VECTORS = {
     "+x": (1.0, 0.0, 0.0), "-x": (-1.0, 0.0, 0.0), "+y": (0.0, 1.0, 0.0),
     "-y": (0.0, -1.0, 0.0), "+z": (0.0, 0.0, 1.0), "-z": (0.0, 0.0, -1.0),
@@ -233,34 +235,37 @@ def step_for(box, chosen):
 
 
 # -- the optimizer's target against the real study's answer ----------------------------------------
-def near_limit(goal, row):
-    """How near its limits the real study found a try: 1 = just there, more = too weak or too soft. None: not known."""
+def near_aim(goal, row):
+    """How near the real study found a try to where it should come: 1 = there, more = too weak or too soft, though it may
+    keep its limits. None: not known."""
     if not row.get("found") or row["found"] <= 0:
         return None
-    near = goal["safety"] / row["found"]
+    near = OVER * goal["safety"] / row["found"]
     if goal.get("movement") and row.get("moved"):
-        near = max(near, row["moved"] / goal["movement"])
+        near = max(near, UNDER * row["moved"] / goal["movement"])
     return near
 
 
-AIM = 0.95  # how near its limits the next try should come: a little to the safe side
-NEAR = 0.9  # so near is near enough
+# where the next try should come: a little above the band in which a pass is in doubt until a finer mesh says so too
+OVER = 1.04 * shape_study_core.NEAR  # times the safety factor asked
+UNDER = 1.07  # the movement allowed is so many times what is aimed at
+NEAR = 0.92  # so near is near enough (1.41 times what was asked)
 STEEP = 3.0  # to begin with: 1 % more weight makes a shape about so many % stronger
 
 
 def _mass_at(rows, goal):
-    """The mass where these tries of one shape say that the limits are just kept."""
-    known = [(r["mass"], near_limit(goal, r), r["good"]) for r in rows]
-    fine, weak = [k for k in known if k[2]], [k for k in known if not k[2]]
+    """The mass where these tries of one shape say that it comes where it should."""
+    known = [(r["mass"], near_aim(goal, r)) for r in rows]
+    fine, weak = [k for k in known if k[1] <= 1.0], [k for k in known if k[1] > 1.0]
     if fine and weak:  # between the two: along a straight line in logarithms
-        (m, n, _g), (light, more, _w) = min(fine, key=lambda k: k[0]), max(weak, key=lambda k: k[0])
+        (m, n), (light, more) = min(fine, key=lambda k: k[0]), max(weak, key=lambda k: k[0])
         if m > light and more > n:
-            return float(light * (m / light) ** min(max(np.log(more / AIM) / np.log(more / n), 0.15), 0.85))
-    steep, (mass, near, _good) = STEEP, known[-1]
+            return float(light * (m / light) ** min(max(np.log(more) / np.log(more / n), 0.15), 0.85))
+    steep, (mass, near) = STEEP, known[-1]
     if len(known) > 1 and abs(np.log(mass / known[-2][0])) > 0.004:
-        m, n, _g = known[-2]
+        m, n = known[-2]
         steep = float(np.clip(np.log(n / near) / np.log(mass / m), 1.0, 8.0))
-    return mass * float(min(max((near / AIM) ** (1.0 / steep), 0.6), 1.7))
+    return mass * float(min(max(near ** (1.0 / steep), 0.6), 1.7))
 
 
 def next_try(goal, tries, least=0.0, most=float("inf")):
@@ -274,29 +279,30 @@ def next_try(goal, tries, least=0.0, most=float("inf")):
     does (shape None) a new search is made for the mass."""
     if goal["goal"] != LIGHT or not tries or len(tries) >= TRIES:
         return None
-    if any(not t["mass"] or near_limit(goal, t) is None for t in tries):
+    if any(not t["mass"] or near_aim(goal, t) is None for t in tries):
         return None
-    if any(t["good"] and near_limit(goal, t) >= NEAR for t in tries):
+    if any(t["good"] and near_aim(goal, t) >= NEAR for t in tries):
         return None
-    lines = []  # (mass at the limit, shape, its lightest and heaviest body, its tries)
+    lines = []  # (mass at the limit, shape, the mass to try, whether it may get to the limit, its tries)
     for shape in sorted({t["shape"] for t in tries}):
         mine = [t for t in tries if t["shape"] == shape]
-        grown, part = mine[0]["mass"] - least, THICKER if len(mine) == 1 else KNOWN
-        lines.append((min(_mass_at(mine, goal), most), shape, least + grown * (1 - part), least + grown * (1 + part), mine))
+        grown, wish = mine[0]["mass"] - least, min(_mass_at(mine, goal), most)
+        there = least + grown * (1 - THICKER) <= wish <= least + grown * (1 + THICKER)
+        part = STRIDE if len(mine) == 1 else THICKER
+        lines.append((wish, shape, min(max(wish, least + grown * (1 - part)), least + grown * (1 + part)), there, mine))
 
     def tried(mass, mine):  # (or it came out at another weight than it was asked for)
         return any(abs(mass / m - 1.0) < 0.004 for t in mine for m in (t["mass"], t.get("wanted")) if m)
 
     lines.sort(key=lambda line: line[0])
-    for mass, shape, low, high, mine in lines:
-        if low <= mass <= high and not tried(mass, mine):
+    for _wish, shape, mass, there, mine in lines:
+        if there and not tried(mass, mine):
             return {"mass": float(mass), "shape": shape}
-    mass, shape, low, high, mine = lines[0]
+    mass, shape, edge, _there, mine = lines[0]
     new = mass > 1.02 * least and all(abs(mass / t["mass"] - 1.0) > 0.02 for t in tries)
     if new and len(lines) < SEARCHES:
-        return {"mass": float(mass), "shape": None}
-    mass = min(max(mass, low), high)
-    return None if tried(mass, mine) or mass <= least else {"mass": float(mass), "shape": shape}
+        return {"mass": float(min(mass, most)), "shape": None}
+    return None if tried(edge, mine) or not least < edge <= most else {"mass": float(edge), "shape": shape}
 
 
 def short_words(words):
@@ -308,11 +314,19 @@ def short_words(words):
 
 def good(goal, found):
     """Whether the real study's answer {"safety", "movement"} keeps what the objective asks."""
-    if goal["goal"] != LIGHT:
-        return found.get("safety") is None or found["safety"] >= 1.0
-    if not found.get("safety") or found["safety"] < goal["safety"] * 0.995:
-        return False
-    return not (goal.get("movement") and (found.get("movement") or 0.0) > goal["movement"] * 1.005)
+    if goal["goal"] != LIGHT and found.get("safety") is None:
+        return True  # (a material without a yield strength: it was only to be stiff)
+    return shape_study_core.verdict(found, *asked_of(goal))[0] == shape_study_core.GOOD
+
+
+def asked_of(goal):
+    """(safety factor, movement in mm or 0) the finished body has to keep: the stiffest part must at least not bend for good."""
+    return (goal["safety"], goal.get("movement") or 0.0) if goal["goal"] == LIGHT else (1.0, 0.0)
+
+
+def doubtful(goal, found):
+    """Whether a body passes so narrowly that a finer mesh has to say so too (Shape Optimization's rule)."""
+    return found.get("safety") is not None and shape_study_core.near_limit(found, *asked_of(goal))
 
 
 # -- how well a body can be made, measured on its surface ------------------------------------------
@@ -494,7 +508,7 @@ def makeability(points, triangles, making, kept=()):
     level = (0 if share <= EASY else 1 if share <= HARD else 2) if way == PRINT else 0 if share <= REACHED else 2
     words = none if share < 0.002 else "%s %% %s." % (fmt(100.0 * share, 2), what)
     if own >= 0.002:
-        words += " The bodies you keep: %s %% more." % fmt(100.0 * own, 2)
+        words += " The bodies you keep and their holes: %s %% more." % fmt(100.0 * own, 2)
     return {"share": share, "area": float(area[bad & ~yours].sum()), "level": level, "kept": own, "words": words}
 
 

@@ -1479,6 +1479,13 @@ _STUDIED = ("simulat*", "stud(?:y|ies)", "analys*", "analyz*", "what", "which", 
             "check", "find", "calculate")  # fmt: skip
 
 
+def _generative_ready():
+    """Whether the GENERATIVE DESIGN tools are offered (its workspace is not grey)."""
+    from .catalog import generative_tools
+
+    return generative_tools.READY
+
+
 def study_type(text):
     """The simulation study a request asks for, "" when it names none of its own: a vibration
     damper or a temperature sensor's holder is a part to make, "how does it vibrate" is not."""
@@ -2917,7 +2924,7 @@ def _beside(found, text, facts):
         more.append(("lattice", "lattice words"))
         if "print" not in names and has(text, "3mf", "printer", "3d print*"):
             more.append(("print", "3D printing words"))
-    if has(text, *_GENERATIVE):
+    if _generative_ready() and has(text, *_GENERATIVE):
         found = [g for g in found if g[0] not in ("strength", "print", "cnc")]  # (part of the study itself)
         more.append(("generative", "generative design words"))
     if _PHOTO.search(text) and not _FROM_SOURCE.search(text):
@@ -3173,6 +3180,8 @@ def plan(request, facts=None, target=None, tools=None):
     if wish or any(p["id"] in _BUILDS + ("single",) for p in parts):
         notes += everyday.know(text, wish)
     not_here = [sentence for words, sentence in UNAVAILABLE if has(text, *words)]
+    if not _generative_ready() and has(text, *_GENERATIVE):
+        not_here.append("GENERATIVE DESIGN is not switched on yet: make the part with the ordinary tools and check it with a Static Stress study.")
     notes += not_here
     # the route: every part's steps in order, a tool repeated only where a part needs it again
     route, seen = [], set()
