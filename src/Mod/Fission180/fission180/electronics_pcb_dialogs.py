@@ -5,7 +5,7 @@ editor.edit(); a refusal stays in the window, in words."""
 
 import threading
 
-from . import warn
+from . import layout_items, warn
 from .compat import QtCore, QtWidgets
 from .ecad import board_ops, drc, model, tidy
 from .electronics_canvas import length_text, read_length
@@ -381,7 +381,7 @@ class RulesWindow(Window):
         line.addWidget(plus)
         line.addWidget(minus)
         line.addStretch(1)
-        over.addLayout(line)
+        layout_items.add_layout(over, line)
         words = QtWidgets.QLabel("Each net is in one class; the first one is for all the others.")
         over.addWidget(words)
         self.nets = QtWidgets.QTableWidget(0, 2)
@@ -573,7 +573,7 @@ class StackWindow(Window):
         self.total.setMaximumWidth(110)
         self.total.editingFinished.connect(self._total_typed)
         line.addWidget(self.total)
-        self.over.addLayout(line)
+        layout_items.add_layout(self.over, line)
         self.table = QtWidgets.QTableWidget(0, len(self.COLUMNS))
         self.table.setObjectName("Fission180ElecStackTable")
         self.table.setHorizontalHeaderLabels(self.COLUMNS)
@@ -744,7 +744,7 @@ class AutorouterWindow(Window):
             self.which.setCurrentIndex(1)
         form = QtWidgets.QFormLayout()
         form.addRow("Signals", self.which)
-        self.over.addLayout(form)
+        layout_items.add_layout(self.over, form)
         self.layers = {}
         for name in board.copper:
             box = QtWidgets.QCheckBox(title(board, name))
