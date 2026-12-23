@@ -13,12 +13,12 @@ Fusion's Circular Pattern dialog: repeat features, faces or the whole body aroun
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `features` | array of strings |  |  | at least 1 item(s) | Pattern Type Features: the steps to repeat |
-| `faces` | object |  |  |  | Pattern Type Faces: the faces to repeat (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
-| `body` | boolean |  |  |  | Pattern Type Bodies: the whole body (copies: new bodies) |
+| `features` | array of strings |  |  | at least 1 item(s) | the steps to repeat |
+| `faces` | object |  |  |  | the faces to repeat (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
+| `body` | boolean |  |  |  | the whole body (copies: new bodies) |
 | `bodies` | array of strings |  |  | at least 1 item(s) | Pattern Type Bodies of several bodies at once: a step id in each body (one step, every body copied; Mirror join: each body joined with its own mirror image) |
 | `expressions` | object |  |  |  | {field: formula}: a parameter or formula typed in a field (it keeps driving it) |
-| `suppressed` | array of integers |  |  |  | Suppression: numbers of the copies left out |
+| `suppressed` | array of integers |  |  |  | numbers of the copies left out |
 | `compute` | `optimized` \| `identical` \| `adjust` |  |  |  | Compute Option |
 | `axis` (required) | string or object |  |  |  | X, Y, Z or a pick |
 | `quantity` | integer | count | `3` | >= 1 |  |

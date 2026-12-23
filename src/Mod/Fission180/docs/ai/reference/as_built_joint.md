@@ -15,13 +15,13 @@ Join two components WHERE THEY STAND NOW (nothing moves), Fusion's As-built Join
 | `type` | `rigid` \| `revolute` \| `slider` \| `cylindrical` \| `pinslot` \| `planar` \| `ball` |  | `"rigid"` |  |  |
 | `components` (required) | array of 2 strings |  |  |  | the two components, as they stand |
 | `position` | object |  |  |  | a component and an element of it with a snap point |
-| `position.component` (required) | string |  |  |  | the component or body this side is on (a step in it works) |
-| `position.face` | object |  |  |  | the face clicked (on that component) (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
-| `position.edge` | object |  |  |  | the edge clicked (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
+| `position.component` (required) | string |  |  |  | the component or body (or a step in it) of this side |
+| `position.face` | object |  |  |  | its face (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
+| `position.edge` | object |  |  |  | its edge (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `position.vertex` | array of 3 numbers |  |  |  | the corner clicked |
 | `position.snap` | `centre` \| `vertex` \| `midpoint` \| `circle` \| `point` \| `origin` |  |  |  | which snap point of the element (default: the nearest to point, else its centre) |
-| `position.point` | array of 3 numbers | mm |  |  | where on the element (design coordinates) |
-| `position.joint_origin` | string |  |  |  | a joint origin (joint_origin) instead of an element |
+| `position.point` | array of 3 numbers | mm |  |  | where on it (design coordinates) |
+| `position.joint_origin` | string |  |  |  | instead of an element |
 | `limits` | object |  |  |  | how far it may move: {"angle": {"min": 0, "max": 180}} |
 | `limits.angle` | object |  |  |  | how far it turns |
 | `limits.slide` | object |  |  |  | how far it slides |

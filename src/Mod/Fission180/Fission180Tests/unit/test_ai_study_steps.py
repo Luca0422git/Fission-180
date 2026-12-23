@@ -333,5 +333,102 @@ class PartsThatMeet(unittest.TestCase):
         self.assertNotIn("share", STEPS.moment_rows(done["moments"], share=False)[0])
 
 
+class AnEvent(unittest.TestCase):
+    """An Event Simulation study."""
+
+    def setUp(self):
+        self.kind = nl.EVENT
+        self.study = types.SimpleNamespace(Label="Drop", Name="Study", rigid=["Floor"], pairs=[])
+        sim = types.SimpleNamespace(study_data=lambda study: {"type": self.kind})
+        patch = mock.patch.object(STEPS, "_sim", lambda: sim)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def refused(self, call, *args):
+        with self.assertRaises(STEPS.UserError) as caught:
+            call(*args)
+        return str(caught.exception)
+
+    def test_its_settings(self):
+        asked = {"event_duration": 0.002, "event_intervals": 30, "event_damping": [5, 0], "friction": 0.3}
+        STEPS.refuse_settings(self.study, asked)
+        made = STEPS.settings_change(self.study, asked)
+        self.assertEqual(
+            made,
+            {
+                "event_duration": 0.002,
+                "event_intervals": 30,
+                "rayleigh": True,
+                "rayleigh_alpha": 5.0,
+                "rayleigh_beta": 0.0,
+                "friction": 0.3,
+            },
+        )
+        row = STEPS.settings_row(dict(core.settings(), **made), nl.EVENT)
+        self.assertEqual({k: row[k] for k in asked}, {**asked, "event_damping": [5.0, 0.0]})
+        self.assertFalse(STEPS.settings_change(self.study, {"event_damping": [0, 0]})["rayleigh"])
+
+    def test_the_settings_of_the_others(self):
+        refuse = STEPS.refuse_settings
+        self.assertIn("event_intervals", self.refused(refuse, self.study, {"steps": 5}))
+        self.assertIn("event_intervals", self.refused(refuse, self.study, {"step_intervals": 5}))
+        self.kind = nl.QUASI
+        self.assertIn("Event Simulation", self.refused(refuse, self.study, {"event_duration": 1}))
+
+    def test_the_speed_at_the_start(self):
+        speed = STEPS.start_speed
+        self.assertEqual(speed("linear_velocity", {"vector": [0, 0, -4429]}), {"vector": [0, 0, -4429]})
+        self.assertEqual(
+            speed("linear_velocity", {"vector": [0, 0, 2], "magnitude": 300, "flip": True}),
+            {"vector": [0, 0, -300]},
+        )
+        self.assertEqual(
+            speed("angular_velocity", {"options": {"velocity": 5, "axis": [1, 0, 0]}}),
+            {"velocity": 5.0, "axis": [1.0, 0.0, 0.0]},
+        )
+        self.assertFalse(STEPS.takes_curve("load", "linear_velocity"))
+        opts = {"velocity": 3}
+        STEPS.refuse_speed(self.study, opts)
+        self.assertEqual(opts["by"], "velocity")
+
+    def done(self):
+        done = _solved(count=4)
+        done.update(
+            stepped=nl.EVENT,
+            end=0.002,
+            reached=0.002,
+            forces={"Hold": [[0, 0, 0, 0], [0.0005, 0, 0, -80], [0.001, 0, 0, 0], [0.002, 0, 0, 0]]},
+            peak={"label": "Hold", "force": 90.0, "seconds": 0.0004},
+            energy={"rows": [], "drift": 0.0, "at": 0.0},
+        )
+        for r in done["moments"]:
+            r["seconds"] *= 0.002
+            r["label"] = nl.moment_label(nl.EVENT, r)
+        return done
+
+    def test_the_force_of_the_hit(self):
+        row = STEPS.event_forces(self.done())["Hold"]
+        # (the highest is of every step of the solver, not only of the rows kept)
+        self.assertEqual((row["largest"], row["time"], row["at"]), (90, 0.0004, "400 µs"))
+        self.assertEqual(row["over_time"][1], [0.0005, 80])
+
+    def test_the_verdict(self):
+        done = self.done()
+        hit = STEPS.impact_core.hit(done["forces"]["Hold"])
+        said = STEPS.verdict(done, 2.0, {"Floor": hit})
+        self.assertIn("highest force on Hold is 90 N, at 400 µs", said)
+        self.assertIn("Floor is touched for", said)
+        self.assertEqual(said.count("90 N"), 1)
+        self.assertIn("NOTHING TOUCHES Floor", STEPS.verdict(done, 2.0, {"Floor": None}))
+        self.assertNotIn("too high", said)
+        early = dict(done, peak={"label": "Hold", "force": 90.0, "seconds": 0.00005})
+        self.assertIn("a third too high", STEPS.verdict(early, 2.0, {"Floor": hit}))
+        # (an event cut short is said once: by the engine, when it looked for it)
+        short = dict(hit, ended=False)
+        self.assertIn("Floor is still pushed on", STEPS.verdict(done, 2.0, {"Floor": short}))
+        done["hits"] = {"Fixed 1": short}
+        self.assertNotIn("Floor is still pushed on", STEPS.verdict(done, 2.0, {"Floor": short}))
+
+
 if __name__ == "__main__":
     unittest.main()

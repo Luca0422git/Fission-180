@@ -13,13 +13,13 @@ Put a joint origin on a component (Fusion's Joint Origin): a saved snap point wi
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `at` (required) | object |  |  |  | a component and an element of it with a snap point |
-| `at.component` (required) | string |  |  |  | the component or body this side is on (a step in it works) |
-| `at.face` | object |  |  |  | the face clicked (on that component) (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
-| `at.edge` | object |  |  |  | the edge clicked (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
+| `at.component` (required) | string |  |  |  | the component or body (or a step in it) of this side |
+| `at.face` | object |  |  |  | its face (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
+| `at.edge` | object |  |  |  | its edge (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `at.vertex` | array of 3 numbers |  |  |  | the corner clicked |
 | `at.snap` | `centre` \| `vertex` \| `midpoint` \| `circle` \| `point` \| `origin` |  |  |  | which snap point of the element (default: the nearest to point, else its centre) |
-| `at.point` | array of 3 numbers | mm |  |  | where on the element (design coordinates) |
-| `at.joint_origin` | string |  |  |  | a joint origin (joint_origin) instead of an element |
+| `at.point` | array of 3 numbers | mm |  |  | where on it (design coordinates) |
+| `at.joint_origin` | string |  |  |  | instead of an element |
 | `offset` | array of 3 numbers | mm |  |  | [x, y, z] moved from the snap point (mm) |
 | `angle` | number | deg | `0` |  | turned about its Z (degrees) |
 | `flip` | boolean |  | `false` |  | its Z the other way |
