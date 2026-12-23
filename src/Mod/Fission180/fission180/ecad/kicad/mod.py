@@ -519,6 +519,8 @@ def read_graphic(rd, node, word, inside=False):
     if rd.version < 20200000 and inside and kind == "text":
         for old, new in (("%R", "${REFERENCE}"), ("%V", "${VALUE}")):
             out.text = out.text.replace(old, new)
+    if not inside and kind == "text":
+        out.hidden = False  # (KiCad knows the word there and draws the text)
     if rd.frame is not None and kind == "text":
         out.angle = tidy(out.angle - rd.frame.angle)
     if cache is not None:
@@ -1157,7 +1159,7 @@ _INTO = {
 _NEW_IN_10 = {
     "duplicate_pad_numbers_are_jumpers": ("no",), "units": None, "point": (), "jumper_pad_groups": (), "barcode": (),
     "covering": ("no", "none"), "plugging": ("no", "none"), "filling": ("no", "none"), "capping": ("no", "none"),
-    "backdrill": (), "tertiary_drill": (), "knockout": ("no",),
+    "backdrill": (), "tertiary_drill": (), "knockout": ("no",), "tenting": ("none",),
 }
 
 
@@ -1232,15 +1234,29 @@ def put(wr, node, extra):
             if into is not None:
                 _join(wr, into, found)
                 continue
-        node.append(text)
+        node.append(lines(text))
     return node
+
+
+def lines(text):
+    """A long kept piece (embedded files are megabytes) on lines of some 80 characters: KiCad 9 does not open a file with a
+    line of a million."""
+    if len(text) < 5_000:
+        return text
+    out, width = [], 0
+    for token in re.findall(r'"(?:[^"\\]|\\.)*"|[^\s"]+|\s+', text):
+        if width > 70 and token.isspace():
+            token, width = "\n", 0
+        out.append(token)
+        width += len(token)
+    return "".join(out)
 
 
 def _join(wr, into, found):
     for one in found[1:]:
         if isinstance(one, list):
             text = sexpr.one_line(one)
-            deeper = sexpr.child(into, one[0]) if one and one[0] in _INTO else None
+            deeper = sexpr.child(into, one[0]) if one and isinstance(one[0], str) and one[0] in _INTO else None
             if deeper is not None:
                 _join(wr, deeper, one)
             elif wr.knows(text):
@@ -1371,6 +1387,9 @@ def graphic_node(wr, one, prefix="gr_", primitive=False):
             out.append(graphic_node(wr, piece, prefix))
         wr.note("A drawing of several lines was written as single lines.")
         return ["*many*"] + out
+    if one.kind == "text" and one.hidden and prefix == "gr_":
+        wr.note("KiCad has no hidden texts on a board (outside of its parts): they are left out of the file.")
+        return []
     fill = one.fill
     if one.kind == "rect" and one.radius and wr.version < 20250501:
         wr.note("KiCad 9 has no rectangle with round corners: it was written as an outline of the same shape.")
@@ -1419,8 +1438,10 @@ def graphic_node(wr, one, prefix="gr_", primitive=False):
     if one.kind == "textbox":
         node += _layer_uid(wr, one)
         node += [style_node(wr, one.style), ["border", "yes" if one.border else "no"], _stroke(one)]
-        if wr.version >= 20250501 or one.knockout:
+        if wr.version >= 20250501:
             node.append(["knockout", "yes" if one.knockout else "no"])
+        elif one.knockout:
+            wr.note("KiCad 9 has no text boxes with cut-out letters: they were written as plain text boxes.")
         node += _shape_node(wr, one, one.text, turned)
         return put(wr, node, extra)
     if one.kind == "text":
@@ -1672,7 +1693,7 @@ def zone_node(wr, zone):
                 ring = rings[0] if len(rings) == 1 else _one_ring(rings)
                 piece = ["filled_polygon", ["layer", Quoted(layer)]]
                 if index in marks:
-                    piece.append(["island", "yes"])
+                    piece.append(["island", "yes"] if wr.version >= 20250501 else ["island"])  # (KiCad 9 refuses the "yes")
                 piece.append(points_text([board(*p) for p in ring] if board else ring, 3))
                 node.append(piece)
     rest = [x for x in zone.extra if not x.startswith("(polygon ")]
@@ -1837,8 +1858,10 @@ def load(text):
         raise BoardFileError("This is no footprint file of KiCad: it begins with (%s" % sexpr.name(node))
     # (a footprint file without a version is from KiCad 5 or before)
     rd = Reading(_version(node), text)
-    out = read_footprint(rd, node, on_board=False)
-    return out, rd.notes
+    try:
+        return read_footprint(rd, node, on_board=False), rd.notes
+    except (IndexError, TypeError, AttributeError, KeyError) as error:
+        raise BoardFileError("The footprint file is damaged: a piece of it is not whole.") from error
 
 
 def read(text):

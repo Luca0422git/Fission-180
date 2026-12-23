@@ -462,12 +462,13 @@ class _Search:
         self.turn += 1
         turn, mark, cost, parent = self.turn, self.mark, self.cost, self.parent
         left, right, high, low = box
+        eager = EAGER * min(board.weight)
 
         def ahead(spot):
             x, y = spot % columns, spot // columns
             dx = left - x if x < left else x - right if x > right else 0
             dy = high - y if y < high else y - low if y > low else 0
-            return EAGER * (dx + dy - (2 - ROOT2) * min(dx, dy))
+            return eager * (dx + dy - (2 - ROOT2) * min(dx, dy))
 
         heap = []
         for node, (far, _points) in sources.items():

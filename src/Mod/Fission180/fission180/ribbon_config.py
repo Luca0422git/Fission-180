@@ -2793,7 +2793,7 @@ ELEC_SCH_MODIFY = group(
         SEP,
         item("Miter", None),
         item("Split", None),
-        item("Optimize", None),
+        item("Optimize", "Fission180_ElecSchOptimize", "elec_optimize"),
         item("Renumber Designators", "Fission180_ElecSchRenumber", "elec_renumber"),
         item("Delete", "Fission180_ElecSchDelete", "delete", "Del"),
     ],
@@ -2836,10 +2836,10 @@ ELEC_SCH_SIMULATE = group(
 ELEC_SCH_AUTOMATE = group(
     "elec_sch_automate",
     "AUTOMATE",
-    [],
+    ["Run Script"],
     [
         item("Run ULP", None),
-        item("Run Script", None),
+        item("Run Script", "Fission180_ElecSchScript", "elec_script"),
     ],
 )
 ELEC_SCH_LIBRARY = group(
@@ -2860,7 +2860,7 @@ ELEC_SCH_SELECT = group(
         item("Info", "Fission180_ElecSchInfo", "elec_info"),
         item("Show", "Fission180_ElecSchFind", "elec_find"),
         item("Grid Settings", "Fission180_ElecSchGrid", "elec_grid"),
-        item("Display Layers", None),
+        item("Display Layers", "Fission180_ElecSchLayers", "elec_layers"),
     ],
 )
 TABS.append(
@@ -2930,13 +2930,13 @@ ELEC_PCB_QUICK = group(
     "QUICK ROUTE",
     ["Autorouter"],
     [
-        item("QuickRoute Airwire", None),
-        item("QuickRoute Signal", None),
+        item("QuickRoute Airwire", "Fission180_ElecPcbQuickWire", "elec_quick_wire"),
+        item("QuickRoute Signal", "Fission180_ElecPcbQuickNet", "elec_quick_net"),
         item("QuickRoute Multiple", None),
         item("QuickRoute Guided", None),
         item("QuickRoute Smooth", None),
         SEP,
-        item("Autorouter", None, "elec_autorouter"),
+        item("Autorouter", "Fission180_ElecPcbAuto", "elec_autorouter"),
     ],
 )
 ELEC_PCB_UNROUTE = group(

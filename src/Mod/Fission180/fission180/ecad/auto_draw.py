@@ -15,6 +15,7 @@ from . import netlist, place, sch_ops
 
 G = layout.G
 FAR = 70 * G  # a wire that is longer reads worse than two labels
+TANGLED = 2  # a wire that crosses more others than this, too
 MANY = 5  # pins of one signal on a sheet: more get labels
 
 
@@ -41,7 +42,7 @@ class Pen:
         nets = netlist.build(self.design.schematic)
         path = next((use.path for use in nets.uses if use.file == self.file), None)
         self.of, self.at, self.named = {}, {}, {}  # (uid, number) -> group; -> (x, y, dx, dy); group -> {(kind, name)}
-        boxes, soft, pins, wires = [], [], {}, []
+        boxes, soft, pins, wires, walls = [], [], {}, [], []
         for number, group in enumerate(g for g in nets.groups if g.use.path == path):
             names = self.named[number] = set()
             for one in group.pins:
@@ -51,7 +52,11 @@ class Pen:
                 for each in netlist.pin_numbers(one.pin.number):
                     self.of[(one.symbol.uid, each)] = number
                     self.at[(one.symbol.uid, each)] = (one.x, one.y) + self._way(one.symbol, one.pin)
-                pins[(one.x, one.y)] = self._way(one.symbol, one.pin) + (number,)
+                dx, dy = self._way(one.symbol, one.pin)
+                pins[(one.x, one.y)] = (dx, dy, number)
+                ends = (one.x - dx * G // 4, one.y - dy * G // 4), (one.x - dx * one.pin.length, one.y - dy * one.pin.length)
+                walls.append((min(e[0] for e in ends) - G // 10, min(e[1] for e in ends) - G // 10,
+                              max(e[0] for e in ends) + G // 10, max(e[1] for e in ends) + G // 10))  # fmt: skip
             for label in group.labels:
                 names.add((label.kind, label.text))
             for _box, pin in group.sheet_pins:
@@ -70,7 +75,7 @@ class Pen:
         for label in self.sheet.labels:
             soft.append(sch_ops.bounds_of(self.design, label))
         self.boxes, self.soft = boxes, soft
-        self.router = layout.Router(boxes, pins, wires, soft)
+        self.router = layout.Router(boxes, pins, wires, soft, walls)
 
     @staticmethod
     def _way(symbol, pin):
@@ -136,7 +141,7 @@ class Pen:
             if path is None:
                 continue
             long = sum(abs(ax - bx) + abs(ay - by) for (ax, ay), (bx, by) in zip(path, path[1:]))
-            if far is not None and long > far:
+            if far is not None and (long > far or self.router.crossed(path, (number, goal)) > TANGLED):
                 continue
             if cost is None or long + 4 * G * len(path) < cost:
                 best, cost = path, long + 4 * G * len(path)
@@ -207,7 +212,7 @@ class Pen:
                     over = max(0, y1 - (y - wide)) + 4 * G
                 if any(g != number and netlist.on_line(x, y, *a, *b) for a, b, g in self.router.wires):
                     continue  # (where another net crosses, the name would be that one's too)
-                bad = sum(1 for other in busy if layout._meet(box, other))
+                bad = sum(3 for other in busy if layout._meet(box, other))  # (a text over a text: worse than on a wire)
                 bad += sum(1 for a, b, _g in self.router.wires if layout._meet(box, layout._span(*a, *b)))
                 cost = (bad, over, 0 if step else 1, step)
                 if best is None or cost < best[0]:

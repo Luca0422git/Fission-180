@@ -99,6 +99,23 @@ class Schematic(unittest.TestCase):
         self.assertIn("R2.1", nets_of(design)["+5V"])  # (one net on two sheets)
         self.assertEqual(len(design.schematic.sheets), 2)
 
+    def test_places_count_from_the_boards_zero(self):
+        design = made([part("Resistor 0805", "R1", {"1": "A", "2": "GND"})])
+        design.link.origin = [100_000_000, 100_000_000]
+        report = script_board.run(design, [{"do": "outline", "size": [20, 10]}, {"do": "place", "refs": ["R1"], "at": [5, 4]}]).report()
+        self.assertEqual((report["board"]["lower_left"], report["parts"]["R1"][:2]), ([0, 0], [5, 4]))
+        self.assertEqual((design.board.footprints[0].x, design.board.footprints[0].y), (105_000_000, 96_000_000))
+        self.assertNotIn("outside_the_board", report)
+
+    def test_every_free_pin_marked_as_open(self):
+        design = made([part("ATtiny85-20SU", "U1", {"8": "+5V", "4": "GND", "5": "OUT"}), part("Resistor 0805", "R1", {"1": "OUT", "2": "GND"})])
+        self.assertEqual(len(script_sch.open_pins(netlist.build(design.schematic))), 5)
+        report = script_sch.run(design, [{"do": "no_connect", "refs": ["U1"]}]).report()
+        self.assertEqual(report["open_pins"], [])
+        script_sch.run(design, [{"do": "no_connect", "refs": ["U1"]}])
+        self.assertEqual(sum(len(sheet.no_connects) for sheet in design.schematic.sheets.values()), 5)
+        self.refused(design, [{"do": "no_connect", "pins": ["U1.8"]}], "is connected")
+
     def refused(self, design, ops, *words):
         before = design.to_dict() if hasattr(design, "to_dict") else None
         with self.assertRaises(script.Refused) as caught:

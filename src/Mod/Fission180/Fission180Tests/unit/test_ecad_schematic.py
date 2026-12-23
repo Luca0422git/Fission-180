@@ -408,7 +408,7 @@ def test_connect_without_a_way_puts_labels_and_says_so(monkeypatch):
     design = m.new_design()
     ops.place_part(design, "Resistor 0805", 20 * ops.GRID, 20 * ops.GRID, reference="R1")
     ops.place_part(design, "Resistor 0805", 60 * ops.GRID, 20 * ops.GRID, reference="R2")
-    monkeypatch.setattr(ops, "_way", lambda *_a: None)
+    monkeypatch.setattr(ops, "way", lambda *_a: None)
     did = ops.connect(design, ("R1", 1), ("R2", 2))
     assert [one.text for one in did.added] == ["R1_1", "R1_1"] and did.notes == [
         "There is no free way for a wire: joined by the net name R1_1."

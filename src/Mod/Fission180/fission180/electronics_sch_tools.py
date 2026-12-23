@@ -47,6 +47,7 @@ class Targets:
                 c, s = place.cos_sin(pin.angle)
                 self.ways[(pin.x, pin.y)] = (round(c), round(-s))
         self.pins = [spot for spot, there in self.ends.items() if any(k in ("pin", "sheet_pin") for k, _o in there)]
+        self.bodies = [sch_ops.body_of(design, one) for one in here.symbols] + [(b.x, b.y, b.x + b.width, b.y + b.height) for b in here.sheets]
 
     def end(self, x, y, reach):
         """The nearest end of something within `reach`, or None."""
@@ -534,6 +535,17 @@ def _hits(targets, chain):
     return count
 
 
+def _clean(targets, chain):
+    """Whether the chain keeps off other pins, runs through no symbol and has no corner on a wire that is there."""
+    if _hits(targets, chain) or any(targets.through(*spot) for spot in chain[1:-1]):
+        return False
+    for a, b in zip(chain, chain[1:]):
+        x1, x2, y1, y2 = min(a[0], b[0]), max(a[0], b[0]), min(a[1], b[1]), max(a[1], b[1])
+        if any(x1 < box[2] and x2 > box[0] and y1 < box[3] and y2 > box[1] for box in targets.bodies):
+            return False
+    return True
+
+
 def ways(targets, start, end, first=None, before=None, step=2 * G):
     """The ways with right angles from `start` to `end`, the best one first: out of a pin the way it points, into one the same,
     over no other pin, with few corners. `first`: "h" or "v": what the pointer's movement asks for; `before`: the point before `start`."""
@@ -586,6 +598,7 @@ class WireTool(PageTool):
         self.points, self.legs = [], []  # the fixed points, and how many of them each click has added
         self.aim_, self.kind, self.way, self.free = None, "", 0, False
         self.chain, self.pressed, self.first = [], None, None
+        self.round = (None, None)  # (from where to where, the way round what stands between)
         if start is not None:
             self.points, self.legs = [tuple(start)], [1]
             self.hint = self.ON
@@ -608,7 +621,18 @@ class WireTool(PageTool):
             self.chain = [start, self.aim_]
             return
         found = ways(self.page.targets, start, self.aim_, self.first, self.points[-2] if len(self.points) > 1 else None)
+        if self.kind and not self.bus and not _clean(self.page.targets, found[0]):
+            other = self._round(start)
+            if other:
+                found = [other] + [one for one in found if one != other]
         self.chain = found[self.way % len(found)]
+
+    def _round(self, start):
+        """The way to the aim that joins nothing else on its way, or None."""
+        asked = (id(self.page.targets), start, self.aim_, self.first)
+        if self.round[0] != asked:
+            self.round = asked, sch_ops.way(self.page.design, self.page.nets, self.page.sheet, start, self.aim_, self.first or "h")
+        return self.round[1]
 
     def press(self, x, y, mods=frozenset()):
         self.move(x, y, mods)

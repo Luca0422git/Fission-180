@@ -137,7 +137,7 @@ def test_nothing_is_lost(version):
             missing.remove(one)
     # what means the same in another way
     assert sorted(missing) == sorted(
-        [("generator", "pcbnew"), ("island",)]
+        [("generator", "pcbnew")] + [("island",)] * (version > 20250000)
     )
     assert ("from_the_future", "x y") in now and ("hatch_new", "7") in now and ("version", str(version)) in now
     assert ("at", "0.5", "0", "135") in now  # (the pad's angle with the footprint's)
@@ -186,6 +186,27 @@ def test_a_locked_drawing_names_its_points_first():
     drawn = sexpr.child(sexpr.parse(pcb.write(board)), "gr_arc")
     assert [x[0] for x in drawn[1:]] == ["start", "mid", "end", "stroke", "locked", "layer", "uuid"]
     assert pcb.read(pcb.write(board)).graphics[0].locked
+
+
+def test_what_kicad_9_does_not_know_is_told():
+    """KiCad 9 refuses a whole file for one word it does not know."""
+    board = model.Board(layers=model.default_layers(2))
+    box = model.Graphic("textbox", [(0, 0), (nm(9), nm(2))], text="x", layer="F.SilkS", knockout=True, uid="b")
+    hidden = model.Graphic("text", [(0, 0)], text="y", layer="F.SilkS", hidden=True, uid="h")
+    board.graphics = [box, hidden]
+    text, notes = pcb.save(board)
+    assert "knockout" not in text and '"y"' not in text and len(notes) == 2
+    board.source = {"version": 20260206}
+    assert pcb.read(pcb.write(board)).graphics[0].knockout
+
+
+def test_embedded_files_stand_on_short_lines():
+    """KiCad 9 does not open a board with a line of a million characters."""
+    data = "|" + " ".join("%076d" % n for n in range(200)) + "|"
+    text = board_file('(embedded_files (file (name "a  b.step") (type model) (data %s) (checksum "AB")))' % data)
+    made = pcb.write(pcb.read(text))
+    assert max(len(line) for line in made.splitlines()) < 200 and 'name "a  b.step"' in made
+    assert pcb.write(pcb.read(made)) == made and pcb.read(made).extra == pcb.read(text).extra
 
 
 def test_pieces_stored_on_the_board_move_with_the_footprint():
@@ -285,6 +306,29 @@ def test_damaged_files_are_refused_with_a_sentence(case):
     with pytest.raises(ValueError, match=re.escape(says)) as caught:
         pcb.read(text)
     assert type(caught.value) is not ValueError and len(str(caught.value)) < 400
+
+
+def test_scrambled_files_never_fail_in_another_way():
+    """Pieces lost, doubled and swapped (seeded): read, or refused with a sentence; what was read can be written."""
+    import random
+
+    rng = random.Random(180)
+    whole = [board_file(FOOTPRINT + COPPER), FIVE]
+    for _ in range(300):
+        pieces = re.findall(r'"(?:[^"\\]|\\.)*"|[()]|[^\s()"]+|\s+', rng.choice(whole))
+        for _ in range(rng.choice([1, 1, 3])):
+            spot = rng.randrange(len(pieces))
+            what = rng.randrange(3)
+            if what == 0:
+                pieces[spot] = rng.choice(["", "()", "((a))", "nan", "1e99", "-1", '"x"', "(at)", "yes", "(x (y))"])
+            elif what == 1:
+                pieces[spot] = rng.choice(pieces)
+            else:
+                del pieces[spot : spot + rng.randrange(1, 20)]
+        try:
+            pcb.write(pcb.read("".join(pieces)))
+        except (mod.BoardFileError, sexpr.SexprError):
+            pass
 
 
 def test_every_cut_file_is_refused():

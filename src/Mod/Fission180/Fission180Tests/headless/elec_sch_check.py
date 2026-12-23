@@ -407,6 +407,9 @@ class Panels(Case):
 
     def test_every_command(self):
         """Each command starts on an empty sheet and on one with parts, and Esc leaves it."""
+        ask = QtWidgets.QFileDialog.getOpenFileName
+        QtWidgets.QFileDialog.getOpenFileName = staticmethod(lambda *_a, **_k: ("", ""))  # (Run Script asks for a file: Cancel)
+        self.addCleanup(setattr, QtWidgets.QFileDialog, "getOpenFileName", ask)
         self.lamp()
         for chosen in ([], [self.sheet.symbols[1].uid]):
             for name, command in ui.COMMANDS.items():
@@ -587,6 +590,163 @@ class Classes(Case):
     def test_the_panels_are_as_wide_as_their_tabs(self):
         self.page.simulation()
         self.assertGreaterEqual(self.page.panels.minimumWidth(), self.page.panels.tabBar().sizeHint().width())
+
+
+class Order(Case):
+    def test_optimize_joins_the_pieces(self):
+        with electronics.edit(self.obj, "t") as design:
+            sch_ops.sheet_of(design, self.page.sheet).wires = [m.Wire([(a * G, 10 * G), (b * G, 10 * G)]) for a, b in ((10, 15), (15, 20), (20, 30))]
+        APP.processEvents()
+        self.assertTrue(self.page.optimize())
+        self.assertEqual(len(self.sheet.wires), 1)
+        self.doc.undo()
+        APP.processEvents()
+        self.assertEqual(len(self.sheet.wires), 3)
+
+    def test_layers_hide_and_come_back(self):
+        self.lamp()
+        steps, uid = self.doc.UndoCount, self.sheet.symbols[1].uid
+        x, y = self.sheet.symbols[1].x, self.sheet.symbols[1].y
+        self.assertTrue(self.canvas.pick(x, y))
+        self.page.show_layers("Symbols", False)
+        self.assertFalse([key for key in self.canvas.pick(x, y) if key == uid])
+        self.page.refresh()
+        self.assertFalse(next(one for one in self.canvas.scene.layers if one.name == "symbols").visible)
+        entries = [entry for entry in self.page.layer_entries() if entry]
+        self.assertEqual([entry[3] for entry in entries[:2]], [False, True])
+        entries[-1][1]()
+        self.assertTrue(self.canvas.pick(x, y))
+        self.assertEqual(self.doc.UndoCount, steps)
+
+
+class Scripts(Case):
+    def write(self, text):
+        import tempfile
+
+        path = os.path.join(tempfile.mkdtemp(), "s.json")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        return path
+
+    def test_a_script_runs_in_one_step(self):
+        steps = self.doc.UndoCount
+        path = self.write('''[{"do": "place", "part": "Resistor 0805", "ref": "R1", "nets": {"1": "+5V", "2": "OUT"}},
+            {"do": "place", "part": "LED 0805", "ref": "D1", "nets": {"A": "OUT", "K": "GND"}}]''')
+        self.assertTrue(self.page.run_script(path), self.page.words.text())
+        self.assertEqual(self.doc.UndoCount, steps + 1)
+        self.assertEqual(self.nets()[("R1", "2")], self.nets()[("D1", "2")])
+
+    def test_what_cannot_be_done_changes_nothing(self):
+        for text, words in (("[1]", "no list"), ("nonsense", "cannot be read"), ('[{"do": "place", "part": "No such part"}]', "Nothing was changed")):
+            self.assertFalse(self.page.run_script(self.write(text)))
+            self.assertIn(words, self.page.words.text())
+        self.assertEqual(self.sheet.symbols, [])
+
+
+class AsAPerson(Case):
+    """What a whole session (scenario elec_session) showed."""
+
+    def chip(self):
+        self.page.do("t", sch_ops.place_part, "NE555 SOIC-8", 40 * G, 26 * G, reference="U1", connects=True)
+        return lambda number: sch_ops.pin_place(self.page.design, "U1", number)[1:]
+
+    def test_a_net_goes_round_other_pins(self):
+        pin = self.chip()
+        tool = self.page.net()
+        for a, b in (("2", "6"), ("7", "8")):
+            tool.press(*pin(a))
+            tool.move(*pin(b))
+            tool.press(*pin(b))
+        nets = self.nets()
+        self.assertEqual(nets[("U1", "2")], nets[("U1", "6")])
+        self.assertEqual(nets[("U1", "7")], nets[("U1", "8")])
+        self.assertEqual(len({nets.get(("U1", n)) for n in "345"} | {nets[("U1", "2")], nets[("U1", "7")]}), 5 if ("U1", "3") in nets else 3)
+
+    def test_a_name_goes_to_the_open_end_and_covers_nothing(self):
+        pin = self.chip()
+        x, y = pin("3")
+        wire = self.page.do("t", sch_ops.wire, [(x, y), (x + 3 * G, y)], connects=True).added[0]
+        self.page.canvas.choose([wire.uid])
+        self.assertIsNone(self.page._refused("Name", sch_ops.name_net, wire.uid, "A_LONG_NAME", "all", self.page.path))
+        label = self.sheet.labels[0]
+        self.assertEqual((label.x, label.y, label.angle), (x + 3 * G, y, 0))
+        self.assertIn("A_LONG_NAME", self.page.inspector.title.text())
+        short = self.page.do("t", sch_ops.wire, [pin("7"), pin("8")], connects=True)
+        self.page.do("t", sch_ops.name_net, short.added[0].uid, "BOTH", "all", self.page.path, connects=True)
+        box = sch_ops.bounds_of(self.page.design, self.sheet.labels[1])
+        body = sch_ops.body_of(self.page.design, self.sheet.symbols[0])
+        self.assertFalse(box[0] < body[2] and box[2] > body[0] and box[1] < body[3] and box[3] > body[1], (box, body))
+
+    def test_a_new_command_ends_the_last_message(self):
+        self.page.tell("Something went by.")
+        self.page.net()
+        self.assertIn("Click where the net begins", self.page.words.text())
+
+    def test_the_errors_are_read_whole(self):
+        self.chip()
+        self.page.show_panel(self.page.errors)
+        self.page.check()
+        APP.processEvents()
+        tree = self.page.errors.tree
+        items = [tree.topLevelItem(0).child(n) for n in range(tree.topLevelItem(0).childCount())]
+        self.assertFalse(any("~{" in one.text(0) for one in items))
+        one = max(items, key=lambda item: len(item.text(0)))
+        wide = tree.fontMetrics().horizontalAdvance(one.text(0))
+        rect = tree.visualItemRect(one)
+        self.assertGreaterEqual(rect.height() * rect.width(), wide * tree.fontMetrics().height())
+
+    def test_one_click_puts_right(self):
+        pin = self.chip()
+        self.page.do("t", sch_ops.place_part, "+5V", *pin("8"), connects=True)
+        self.page.check()
+        panel = self.page.errors
+        for rule, words, want in (("power_pin_not_driven", "Add Power Flag", None), ("pin_not_connected", "Mark as Unused", None)):
+            many = [one for one in self.page.findings if one.rule == rule]
+            one = many[0]
+            top = panel.tree.topLevelItem(0)
+            item = next(top.child(n) for n in range(top.childCount()) if top.child(n).data(0, QtCore.Qt.UserRole) == one.key())
+            panel.tree.clearSelection()
+            item.setSelected(True)
+            self.assertFalse(panel.fix.isHidden())
+            self.assertEqual(panel.fix.text(), words)
+            panel.fix.click()
+            self.assertEqual(len([o for o in self.page.findings if o.rule == rule]), len(many) - 1)
+        self.assertEqual(len(self.sheet.no_connects), 1)
+        self.assertTrue(panel.fix.isHidden())
+
+    def test_the_first_look_at_the_board_brings_the_parts(self):
+        from fission180 import electronics_pcb_ui
+
+        self.chip()
+        steps = self.doc.UndoCount
+        said = electronics_pcb_ui._first_parts(self.obj)
+        self.assertIn("1 part came", said)
+        self.assertEqual(self.doc.UndoCount, steps + 1)
+        self.assertEqual([one.reference for one in self.page.design.board.footprints], ["U1"])
+        self.assertEqual(electronics_pcb_ui._first_parts(self.obj), "")
+
+
+class SheetNames(Case):
+    def test_variables_pages_and_the_list(self):
+        with electronics.edit(self.obj, "t") as design:
+            design.schematic.top.title.title = "${TITLE} ${REV}"
+            design.rules.project["text_variables"] = {"TITLE": "Lamp", "REV": "7"}
+            two = sch_ops.add_sheet(design, "A sheet with a really very long name", 60 * G, 20 * G).thing
+            one = sch_ops.add_sheet(design, "Supply", 80 * G, 20 * G).thing
+            root = netlist.uses(design.schematic)[0].path
+            two.pages, one.pages = {root: "3"}, {root: "2"}
+        APP.processEvents()
+        bar = self.page.sheets_bar
+        self.assertEqual([bar.tabs.tabText(n) for n in range(2)], ["Lamp 7", "Supply"])
+        self.assertTrue(bar.tabs.tabText(2).endswith("\u2026"))
+        self.assertIn("Page 3: A sheet with a really very long name", bar.tabs.tabToolTip(2))
+        self.assertEqual([deep for _use, _name, deep in bar.tree()], [0, 1, 1])
+        bar.all_entries()[1][1]()
+        self.assertEqual(self.page.path, root + "/" + one.uid)
+        self.assertEqual(bar.tabs.currentIndex(), 1)
+        self.assertEqual(self.page.said("${SHEETNAME} ${#}/${##}"), "Supply 2/3")
+        box = bar.rename_inline(0)
+        self.assertEqual(box.text(), "${TITLE} ${REV}")
 
 
 class Drawing(Case):
