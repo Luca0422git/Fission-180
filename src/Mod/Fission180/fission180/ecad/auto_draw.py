@@ -212,7 +212,7 @@ class Pen:
                     over = max(0, y1 - (y - wide)) + 4 * G
                 if any(g != number and netlist.on_line(x, y, *a, *b) for a, b, g in self.router.wires):
                     continue  # (where another net crosses, the name would be that one's too)
-                bad = sum(1 for other in busy if layout._meet(box, other))
+                bad = sum(3 for other in busy if layout._meet(box, other))  # (a text over a text: worse than on a wire)
                 bad += sum(1 for a, b, _g in self.router.wires if layout._meet(box, layout._span(*a, *b)))
                 cost = (bad, over, 0 if step else 1, step)
                 if best is None or cost < best[0]:

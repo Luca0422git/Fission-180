@@ -2,11 +2,11 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fusion: ELECTRONICS > SIMULATION > Simulate. Category: Electronics. Read-only. Needs an open design.
+Fusion: ELECTRONICS > SIMULATE > Simulate. Category: Electronics. Read-only. Needs an open design.
 
 ## What it does
 
-Calculate what the drawn circuit does (SPICE), before a board is made: voltages of all nets against GND and the parts' currents. analysis: "op" (at rest), "tran 10u 5m" (over time: step, end), "dc +5V 0 12 0.1" (a supply net swept: from, to, step), "ac dec 20 10 1meg" (over frequency: points each decade, from, to Hz). A net called +5V or 3V3 is supplied with that voltage by itself; supplies says the others: a number of volts, or a source in SPICE's words (PULSE(0 5 0 1n 1n 1u 2u), SIN(0 1 1k), DC 0 AC 1: ac needs one with AC). Answers op with every value; the others with min, max, last, period or corner frequency of each curve, and with points for the curves you name. What it leaves out for want of a model it says in left_out: judge the result with that. Changes nothing.
+Calculate what the drawn circuit does (SPICE), before a board is made: voltages of all nets against GND and the parts' currents. analysis: "op" (at rest), "tran 10u 5m" (over time: step, end), "dc +5V 0 12 0.1" (a supply net swept: from, to, step), "ac dec 20 10 1meg" (over frequency: points each decade, from, to Hz). A net called +5V or 3V3 is supplied with that voltage by itself; supplies says the others: a number of volts, or a source in SPICE's words (PULSE(0 5 0 1n 1n 1u 2u), SIN(0 1 1k), DC 0 AC 1: ac needs one with AC); sources the person set in the window count too. Answers op with every value; the others with min, max, last, period or corner frequency of each curve, and with points for the curves you name. What it leaves out for want of a model it says in left_out: judge the result with that. Changes nothing.
 
 ## Arguments
 
@@ -50,7 +50,7 @@ The answer:
 
 ```text
 At rest, in V and A. Not simulated: J1.
-{"rest":{"I(D1)":0.009472,"I(R1)":0.009472,"I(Vsupply1)":-0.009472,"V(+5V)":5,"V(LED_A)":1.874},
+{"rest":{"I(D1)":0.009472,"I(R1)":0.009472,"I(supply +5V)":-0.009472,"V(+5V)":5,"V(GND)":0,"V(LED_A)":1.874},
 "supplies":{"+5V":"DC 5"},
 "left_out":{"J1":"a connector or test point does nothing by itself; supply its nets"},
 "notes":["+5V is supplied with 5 V, as its name says."]}

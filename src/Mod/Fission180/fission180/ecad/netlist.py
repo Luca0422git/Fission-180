@@ -549,6 +549,12 @@ def _drivers(group):
     return out
 
 
+def by_page(uses):
+    """In the order of their page numbers, where every one has a number of its own; else as they come."""
+    pages = [use.page for use in uses]
+    return sorted(uses, key=lambda use: natural(use.page)) if all(pages) and len(set(pages)) == len(pages) else list(uses)
+
+
 @functools.lru_cache(maxsize=20_000)
 def natural(text):
     """The order of people: R2 before R10."""

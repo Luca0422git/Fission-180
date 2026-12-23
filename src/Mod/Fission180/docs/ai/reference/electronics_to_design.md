@@ -18,7 +18,7 @@ Put the board with its parts into the 3D design as a component (outline, holes, 
 
 ## Answer
 
-A plain sentence, then JSON with: `component`, `label`, `parts`. The example below shows a real one.
+A plain sentence, then JSON with: `component`, `label`, `parts`, `for_a_case`, `notes`. The example below shows a real one.
 
 ## Errors
 
@@ -49,7 +49,40 @@ The answer:
 
 ```text
 The board is in the 3D design, and follows every change from now on.
-{"component":"Component","label":"Lamp PCB","parts":3}
+{"component":"Component",
+"label":"Lamp PCB",
+"parts":3,
+"for_a_case":{"boxes":"[x1, y1, z1, x2, y2, z2] mm","all":[0,0,-1.4,30,20,10.14],"board_thickness":1.6,"connectors":{"J1":[9.96,16.23,-1.4,15.04,18.77,10.14]}}}
+```
+
+## Example 2: the board's edge from a sketch, and following it from now on
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "electronics_design", "args": {"action": "new", "name": "Lamp"}},
+  {"tool": "electronics_schematic", "args": {"ops": [{"do": "place", "part": "Pin header 1x02", "ref": "J1", "nets": {"1": "+5V", "2": "GND"}}, {"do": "place", "part": "Resistor 0805", "ref": "R1", "value": "330", "nets": {"1": "+5V", "2": "LED_A"}}, {"do": "place", "part": "LED 0805", "ref": "D1", "nets": {"A": "LED_A", "K": "GND"}}]}},
+  {"tool": "create_sketch", "args": {"plane": "XY", "name": "Board outline", "geometry": [{"rect": [0, 0, 40, 25]}]}}
+]
+```
+
+The call:
+
+```json
+{"tool": "electronics_to_design", "args": {"outline": "Board outline"}}
+```
+
+The answer:
+
+```text
+The board is in the 3D design, and follows every change from now on. Its outline follows the sketch Board outline.
+{"component":"Component",
+"label":"Lamp PCB",
+"parts":3,
+"for_a_case":{"boxes":"[x1, y1, z1, x2, y2, z2] mm","all":[0,0,-1.4,40,25,10.14],"board_thickness":1.6,"connectors":{"J1":[5.58,4.77,-1.4,8.12,9.85,10.14]}},
+"notes":["The board's zero is now the sketch's own: places of electronics_board count from there."]}
 ```
 
 ## More argument examples
