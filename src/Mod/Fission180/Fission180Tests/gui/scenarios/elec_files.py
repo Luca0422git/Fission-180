@@ -9,7 +9,6 @@ E  A long opening shows a window with Cancel: Cancel stops it and nothing opens.
 
 import os
 import tempfile
-import time
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -185,9 +184,8 @@ def e_slow():
     s["read"], s["before"] = files.read, titles()
 
     def endless(_path, tell):
-        while True:  # (until it is stopped: the thread's own breaks, no waiting by the test)
+        while True:  # (until it is stopped)
             tell(0.4, "The board")
-            time.sleep(0.001)
 
     files.read = endless
     exchange_ui.OPEN_PICKER = lambda: path("Lamp", "Lamp.kicad_pro")
