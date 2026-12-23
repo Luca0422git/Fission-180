@@ -24,6 +24,7 @@ HARD = -1  # nothing of any net may be here
 VIA = 5 * MM  # a via costs as much as so long a way
 BEND = 0.4 * MM
 CROSS = 0.6 * MM  # one cell on another net's track of this run
+THIN = 150_000  # what every maker can etch: thinner only where the design's own rules and classes say so
 DIRECTIONS = ((1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1))
 
 
@@ -152,8 +153,9 @@ class Kind:
         self.size, self.drill = world.rules.via(net)
         self.vias = [0] * grid.count
         self.ways = {}
-        self.taken = {layer: {} for layer in job.layers}  # cell -> {number of a path of this run}
-        self.no_via = {}
+        # what the tracks of this run take: {place in the row of all cells: {number of a path}}, and the same as bytes (2)
+        self.taken, self.no_via = {}, {}
+        self.marks, self.via_marks = bytearray(grid.count * len(job.layers)), bytearray(grid.count)
         slack = grid.step * grid.step // (4 * max(self.half, 50_000)) // 2 + 1  # (a straight piece between two free cells)
         self.slack = slack
         for layer in job.board.copper:
@@ -201,40 +203,47 @@ class Kind:
                 cells[cell] = HARD
 
     def _around(self, path):
-        """What a path of this run takes from the nets of this kind: [(dict, cells, for its own net too)]."""
-        grid, rules = self.job.grid, self.job.world.rules
+        """What a path of this run takes from the nets of this kind: (cells of tracks, cells of vias)."""
+        grid, rules, layers = self.job.grid, self.job.world.rules, self.job.layers
         gap = rules.clearance(self.net, path.net)
-        out = []
+        ways, vias = set(), set()
         for layer, points in path.runs:
             for p, q in zip(points, points[1:]):
                 line = geom.Shape((p, q), path.kind.half)
-                if layer in self.taken:
-                    out.append((self.taken[layer], grid.cells(line, gap + self.half + self.slack), False))
-                out.append((self.no_via, grid.cells(line, gap + self.size // 2), False))
+                if layer in layers:
+                    base = layers.index(layer) * grid.count
+                    ways.update(base + cell for cell in grid.cells(line, gap + self.half + self.slack))
+                vias |= grid.cells(line, gap + self.size // 2)
         apart = self.job.world.design.rules.hole_to_hole
         for x, y in path.vias:
             ring = geom.Shape(((x, y),), path.kind.size // 2)
-            for layer in self.taken:
-                out.append((self.taken[layer], grid.cells(ring, gap + self.half + self.slack), False))
-            out.append((self.no_via, grid.cells(ring, gap + self.size // 2), False))
-            out.append((self.no_via, grid.cells(geom.Shape(((x, y),), path.kind.drill // 2), apart + self.drill // 2), True))
-        return out
+            cells = grid.cells(ring, gap + self.half + self.slack)
+            for n in range(len(layers)):
+                ways.update(n * grid.count + cell for cell in cells)
+            vias |= grid.cells(ring, gap + self.size // 2)
+            vias |= grid.cells(geom.Shape(((x, y),), path.kind.drill // 2), apart + self.drill // 2)
+        return ways, vias
 
     def add(self, path):
-        for where, cells, _own in self._around(path):
+        path.takes[id(self)] = made = self._around(path)
+        for where, marks, cells in ((self.taken, self.marks, made[0]), (self.no_via, self.via_marks, made[1])):
             for cell in cells:
                 there = where.get(cell)
                 if there is None:
                     where[cell] = {path.number}
+                    marks[cell] = 2
                 else:
                     there.add(path.number)
 
     def remove(self, path):
-        for where in list(self.taken.values()) + [self.no_via]:
-            for cell in [c for c, there in where.items() if path.number in there]:
-                where[cell].discard(path.number)
-                if not where[cell]:
+        made = path.takes.pop(id(self), ((), ()))
+        for where, marks, cells in ((self.taken, self.marks, made[0]), (self.no_via, self.via_marks, made[1])):
+            for cell in cells:
+                there = where[cell]
+                there.discard(path.number)
+                if not there:
                     del where[cell]
+                    marks[cell] = 0
 
 
 @dataclass
@@ -249,6 +258,7 @@ class Path:
     vias: list
     cells: dict
     touches: set
+    takes: dict = field(default_factory=dict)  # what each Kind has marked for it
 
 
 # --------------------------------------------------------------------------------------------------- the search
@@ -272,8 +282,9 @@ class Job:
         self._edges = {}
         self.wires = connect.Connections(self.board, self.world.items)
         self.numbers, self.kinds, self.paths, self.next = {}, {}, {}, 1
-        self.fights = {}  # (layer, cell) -> how often nets fought about it
-        self.groups, self.holds, self.stopped = {}, {}, False
+        self.views = {}
+        self.fights = {}  # layer number * cells + cell -> how often nets fought about it
+        self.groups, self.again, self.stopped = {}, [], False  # again: nets whose tracks had to go
         self.planes = {}  # net -> {layer: cells of its pour's area}
         if pours:
             for zone in self.board.zones:
@@ -420,7 +431,7 @@ class Job:
 
     def widths(self, net, members):
         wish = self.width or self.world.rules.width(net)
-        least = max(1, self.design.rules.track)
+        least = max(self.design.rules.track, min(wish, THIN))
         pads = [min(piece.thing.width, piece.thing.height) for one in members if isinstance(one, tuple)
                 for piece in self.hold(net)[one[1]][1] if piece.kind == "pad"]
         out = [wish]
@@ -442,8 +453,6 @@ class Job:
             if a == b:
                 return None
         plane = {}
-        if pair is None and net in self.planes and any("plane" in one for one in parts):
-            pass
         begin = self.cells_of(net, parts[a])
         goal, aim = {}, self.cells_of(net, parts[b])
         for n, members in enumerate(parts):
@@ -479,24 +488,75 @@ class Job:
                 return True
         return False
 
+    def view(self, kind, net):
+        """The board as this net sees it, all layers in one row of cells: 0 free, odd: closed, 2 taken by another net's
+        track of this run; and the same for vias."""
+        me = self.number(net)
+        key = id(kind), net
+        if key not in self.views:
+            if len(self.views) > 60:
+                self.views.clear()
+            closed = bytearray()
+            for one in self.layers:
+                closed += bytes(0 if v == 0 or v == me else 1 for v in kind.ways[one])
+            self.views[key] = closed, bytes(0 if v == 0 or v == me else 1 for v in kind.vias)
+        out = []
+        mine = [path for path in self.paths.values() if path.net == net]
+        numbers = {path.number for path in mine}
+        for n, (closed, marks, taken) in enumerate(zip(self.views[key], (kind.marks, kind.via_marks), (kind.taken, kind.no_via))):
+            both = bytearray((int.from_bytes(closed, "little") | int.from_bytes(marks, "little")).to_bytes(len(marks), "little"))
+            for path in mine:
+                for cell in path.takes[id(kind)][n]:
+                    if both[cell] == 2 and taken[cell] <= numbers:
+                        both[cell] = 0
+            out.append(both)
+        return out
+
+    def walled_in(self, ways, vias, starts, goals):
+        """Is there no way out for a net of this width, whatever the other tracks do? (A look at the next few cells.)"""
+        count, wide = self.grid.count, self.grid.wide
+        seen = {one for one in starts if not ways[one] & 1}
+        todo = list(seen)
+        while todo and len(seen) < 1500:
+            node = todo.pop()
+            if node in goals:
+                return False
+            around = [node + 1, node - 1, node + wide, node - wide]
+            if not vias[node % count] & 1:
+                around += [m * count + node % count for m in range(len(self.layers))]
+            for other in around:
+                if other not in seen and not ways[other] & 1:
+                    seen.add(other)
+                    todo.append(other)
+        return not todo
+
     def search(self, kind, net, begin, goal, aim, plane, soft):
-        """The cheapest way from `begin` to `goal` (or onto the net's plane): [(layer number, cell)], or None."""
-        grid, me = self.grid, self.numbers.get(net) or self.number(net)
-        layers, count, wide, step = list(self.layers), grid.count, grid.wide, grid.step
-        ways = [kind.ways[one] for one in layers]
-        others = {number for number, path in self.paths.items() if path.net != net}
-        taken = [kind.taken[one] for one in layers]
-        no_via, vias, fights = kind.no_via, kind.vias, self.fights
-        price = [self.price[one] for one in layers]
-        where = {one: n for n, one in enumerate(layers)}
+        """The cheapest way from `begin` to `goal` (or onto the net's plane): [(layer number, cell)], or None. `soft`: it may
+        cross the tracks of this run, at a price."""
+        grid = self.grid
+        layers, count, wide, step = self.layers, grid.count, grid.wide, grid.step
+        where = {one: n * count for n, one in enumerate(layers)}
+        starts = [where[layer] + cell for layer, cell in begin if layer in where]
+        goals = {where[layer] + cell for layer, cell in goal if layer in where}
+        ways, vias = self.view(kind, net)
         planes = [plane.get(one) for one in layers]
-        steps = [(dx + dy * wide, step * math.hypot(dx, dy)) for dx, dy in DIRECTIONS]
+        if self.walled_in(ways, vias, starts, goals) or (goals and not any(planes) and self.walled_in(ways, vias, goals, set(starts))):
+            return None
+        fights, price = self.fights, [self.price[one] for one in layers]
+        many = len(layers)
+        steps = []  # for each direction one came from: [(offset, length, corner, direction)]
+        for came in range(-1, 8):
+            row = []
+            for d, (dx, dy) in enumerate(DIRECTIONS):
+                turn = 0 if came < 0 else min((d - came) % 8, (came - d) % 8)
+                if turn < 3:
+                    row.append((dx + dy * wide, step * math.hypot(dx, dy), (0, BEND, 6 * BEND)[turn], d))
+            steps.append(row)
+        box = None
         if aim and not any(planes):
-            rows = [cell // wide for _l, cell in aim]
-            cols = [cell % wide for _l, cell in aim]
+            rows, cols = [cell // wide for _l, cell in aim], [cell % wide for _l, cell in aim]
             box = min(cols), min(rows), max(cols), max(rows)
-        else:
-            box = None
+        diagonal, pull = math.sqrt(2) - 2, step * 1.15
 
         def ahead(cell):
             if box is None:
@@ -504,27 +564,21 @@ class Job:
             r, c = divmod(cell, wide)
             dx = box[0] - c if c < box[0] else c - box[2] if c > box[2] else 0
             dy = box[1] - r if r < box[1] else r - box[3] if r > box[3] else 0
-            return (dx + dy - 0.5858 * (dx if dx < dy else dy)) * step * 1.05
+            return (dx + dy + diagonal * (dx if dx < dy else dy)) * pull
 
-        best, before, heap = {}, {}, []
-        goals = {where[layer] * count + cell for layer, cell in goal if layer in where}
-        for layer, cell in begin:
-            if layer in where:
-                n = where[layer]
-                if ways[n][cell] in (0, me):
-                    if not soft and not others.isdisjoint(taken[n].get(cell, ())):
-                        continue
-                    node = n * count + cell
-                    best[node] = 0
-                    before[node] = -1, -1
-                    heap.append((ahead(cell), node, -1))
+        best, before, heap = [math.inf] * (many * count), {}, []
+        for node in starts:
+            if ways[node] == 0 or soft and ways[node] == 2:
+                best[node] = 0
+                before[node] = -1, -1
+                heap.append((ahead(node % count), node))
         heapq.heapify(heap)
-        push, pop, done, looked = heapq.heappush, heapq.heappop, set(), 0
+        push, pop, done, looked = heapq.heappush, heapq.heappop, bytearray(many * count), 0
         while heap:
-            _f, node, _d = pop(heap)
-            if node in done:
+            _f, node = pop(heap)
+            if done[node]:
                 continue
-            done.add(node)
+            done[node] = 1
             looked += 1
             if not looked & 4095 and self.over():
                 return None
@@ -535,40 +589,30 @@ class Job:
                 while before[out[-1]][0] != -1:
                     out.append(before[out[-1]][0])
                 return [divmod(one, count) for one in reversed(out)]
-            cost, way, busy, dear = best[node], ways[n], taken[n], price[n]
-            for d, (by, long) in enumerate(steps):
-                there = cell + by
-                if way[there] and way[there] != me:
-                    continue
-                more = long * dear
-                fight = busy.get(there)
-                if fight is not None and not others.isdisjoint(fight):
-                    if not soft:
+            cost, dear = best[node], price[n]
+            for by, long, corner, d in steps[direction + 1]:
+                other = node + by
+                state = ways[other]
+                if state:
+                    if state & 1 or not soft:
                         continue
-                    more += CROSS * (1 + fights.get((n, there), 0))
-                if direction != -1 and d != direction:
-                    turn = (d - direction) % 8
-                    turn = min(turn, 8 - turn)
-                    more += BEND * (1 if turn == 1 else 6 if turn == 2 else 40)
-                total, other = cost + more, node + by
-                if total < best.get(other, math.inf):
+                    total = cost + long * dear + corner + CROSS * (1 + fights.get(other, 0))
+                else:
+                    total = cost + long * dear + corner
+                if total < best[other]:
                     best[other] = total
                     before[other] = node, d
-                    push(heap, (total + ahead(there), other, d))
-            if len(ways) > 1 and vias[cell] in (0, me):
-                fight, more = no_via.get(cell), VIA
-                if fight is not None and not others.isdisjoint(fight):
-                    if not soft:
-                        continue
-                    more += CROSS * 4 * (1 + fights.get((n, cell), 0))
-                for m in range(len(ways)):
-                    if m == n or ways[m][cell] not in (0, me):
-                        continue
-                    total, other = cost + more, m * count + cell
-                    if total < best.get(other, math.inf):
+                    push(heap, (total + ahead(cell + by), other))
+            if many > 1:
+                state = vias[cell]
+                if state & 1 or state and not soft:
+                    continue
+                total = cost + VIA + (CROSS * 4 * (1 + fights.get(node, 0)) if state else 0)
+                for other in range(cell, many * count, count):
+                    if other != node and total < best[other] and (ways[other] == 0 or soft and ways[other] == 2):
                         best[other] = total
                         before[other] = node, -1
-                        push(heap, (total + ahead(cell), other, -1))
+                        push(heap, (total + ahead(cell), other))
         return None
 
     def lay(self, kind, net, way, begin, goal, soft):
@@ -600,17 +644,16 @@ class Job:
         runs = [(layer, tidy(points)) for layer, points in runs]
         path = Path(self.next, net, kind, runs, vias, cells, touches)
         self.next += 1
-        self.again = []
         if soft:
             hit = set()
             for n, cell in way:
-                for numbers in (kind.taken[layers[n]].get(cell, ()),):
-                    found = {one for one in numbers if one in self.paths and self.paths[one].net != net}
-                    if found:
-                        self.fights[n, cell] = self.fights.get((n, cell), 0) + 1
-                        hit |= found
+                node = n * grid.count + cell
+                found = {one for one in kind.taken.get(node, ()) if self.paths[one].net != net}
+                if found:
+                    self.fights[node] = self.fights.get(node, 0) + 1
+                    hit |= found
             for x, y in vias:
-                hit |= {one for one in kind.no_via.get(grid.at(x, y), ()) if one in self.paths and self.paths[one].net != net}
+                hit |= {one for one in kind.no_via.get(grid.at(x, y), ()) if self.paths[one].net != net}
             for number in hit:
                 if number in self.paths:
                     self.again.append(self.paths[number].net)
@@ -637,30 +680,27 @@ class Job:
             return (net not in self.planes, found[0] if found else 0, net)
 
         queue = sorted((net for net in nets if self.nearest(net) is not None), key=order)
-        total, stuck, rips, most = max(1, self.open(queue)), {}, 0, 20 + 6 * len(queue)
+        total, stuck, rips, most = max(1, self.open(queue)), {}, 0, 60 + 12 * len(queue)
         everything = list(queue)
         best = None
         while queue and not self.over():
             net = queue.pop(0)
-            done = self.connect(net)
+            self.again = []
+            fighting = rips < most and stuck.get(net, 0) < 20
+            done = self.connect(net, soft=fighting)
             if done is None:
                 continue
             if done:
                 queue.insert(0, net)
-            elif self.stopped:
-                break
-            else:
-                now = self.open(everything)
-                if best is None or now < best[0]:
-                    best = now, dict(self.paths)
-                if rips >= most or stuck.get(net, 0) > 6:
-                    continue
-                self.again = []
-                if self.connect(net, soft=True):
+                if self.again:
                     rips += 1
                     stuck[net] = stuck.get(net, 0) + 1
-                    queue.insert(0, net)
                     queue += [one for one in dict.fromkeys(self.again) if one not in queue]
+            elif self.stopped:
+                break
+            now = self.open(everything)
+            if best is None or now < best[0]:
+                best = now, dict(self.paths)
             if self.progress is not None:
                 self.progress(min(1.0, 1 - self.open(everything) / total))
         if best is not None and self.open(everything) > best[0]:
