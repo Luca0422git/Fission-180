@@ -434,6 +434,9 @@ class CommandSearchDialog(QtWidgets.QDialog):
                 if key in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
                     item = self._list.currentItem()
                     if item is not None:
+                        from . import preview
+
+                        preview.enter_started_a_command()
                         self._run_item(item)
                     return True
         except Exception as exc:
