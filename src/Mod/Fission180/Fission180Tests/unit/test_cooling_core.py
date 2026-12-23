@@ -174,14 +174,13 @@ class Window(unittest.TestCase):
         self.assertIn("3.6 °F", " ".join(cool.sure_words(self.DONE, {"temperature": "°F"})))
 
     def test_the_grid_in_words_with_what_to_do(self):
-        gaps = "With about 60000 cells there is room for only %d across some gaps between parts (4 are wanted): use more cells."
+        gaps = "A gap of 8 mm has only %d cells across it (6 are wanted): up to 50 %% too much air can go through it."
         self.assertEqual(cool.grid_words(gaps % 6, "fast"), "")
         self.assertIn("up to 22 % too much air", cool.grid_words(gaps % 3, "fast"))
         self.assertIn("choose Normal or Fine", cool.grid_words(gaps % 1, "fast"))
-        one = "A gap of 8 mm has only 2 cells across it (6 are wanted): up to 50 % too much air can go through it, so the parts."
-        self.assertEqual(cool.grid_words(one, "normal"), cool.grid_words(gaps % 2, "normal"))
-        self.assertIn("really be warmer than shown", cool.grid_words(one, "normal"))
+        self.assertIn("really be warmer than shown", cool.grid_words(gaps % 2, "normal"))
         self.assertIn("the finest grid", cool.grid_words(gaps % 2, "fine"))
+        self.assertEqual(cool.grid_words("With about 60000 cells there is room for only 2 across some gaps between parts.", "fast"), "")
         said = cool.grid_words("Fan 1 is only 2 cells wide: the air through it is a rough guess. Use more cells.", "normal")
         self.assertEqual(said, "Fan 1 is small for the grid: the air through it is a rough guess. Airflow Settings: choose Fine "
                                "for a surer result.")
@@ -191,7 +190,14 @@ class Window(unittest.TestCase):
     def test_coarse_gaps_count_as_doubt(self):
         self.assertEqual(cool.grid_doubt(["A gap of 8 mm has only 2 cells across it (6 are wanted): up to 50 % too much."]), 0.5)
         self.assertAlmostEqual(cool.grid_doubt(["Fan 2 is only 3 cells wide: a rough guess.", "Lid is thin."]), 2.0 / 9.0)
-        self.assertEqual(cool.grid_doubt(["there is room for only 6 across some gaps"]), 0.0)
+        self.assertEqual(cool.grid_doubt(["A gap of 8 mm has only 6 cells across it"]), 0.0)
+        try:
+            from fission180 import air_grid_core as ag
+        except ImportError:
+            return
+        self.assertEqual(ag.SURE_GAP, cool.GAP_ENOUGH)
+        for cells in (2, 3, 5):
+            self.assertAlmostEqual(ag.gap_error(cells), cool.grid_doubt(["A gap of 8 mm has only %d cells across it" % cells]))
         rough = cool.grid_words("A gap of 8 mm has only 2 cells across it", "fast")
         self.assertIn(rough, cool.sure_words(dict(self.DONE, rough=[rough])))
         self.assertNotIn(rough, cool.middle_words(dict(self.DONE, rough=[rough])))

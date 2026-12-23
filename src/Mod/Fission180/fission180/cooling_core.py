@@ -327,7 +327,8 @@ def air_problems(new):
     return out
 
 
-_GAPS = re.compile(r"room for only (\d+) across some gaps|A gap of .* has only (\d+) cells? across it")
+_GAPS = re.compile(r"A gap of .* has only (\d+) cells? across it")
+_PLANNED = "room for only"  # (what was planned before the grid was made: _GAPS measures the finished one)
 _NARROW = re.compile(r"^(.*) is only (\d+) cells wide")
 GAP_ENOUGH = 6  # cells across a gap; with n fewer about 2 / n^2 too much air goes through it (the solver's own error)
 
@@ -337,8 +338,10 @@ def grid_words(note, grid):
     finer = {"fast": "choose Normal or Fine", "normal": "choose Fine"}.get(grid)
     finer = " Airflow Settings: %s for a surer result." % finer if finer else " This is the finest grid: allow for it."
     gaps, narrow = _GAPS.search(note), _NARROW.search(note)
+    if _PLANNED in note:
+        return ""
     if gaps:
-        cells = max(1, int(gaps.group(1) or gaps.group(2)))
+        cells = max(1, int(gaps.group(1)))
         if cells >= GAP_ENOUGH:
             return ""
         return (

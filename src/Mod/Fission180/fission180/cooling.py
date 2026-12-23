@@ -602,7 +602,10 @@ def _air_checks(made, air):
     case, out = made.case, []
     grid = ag.make_grid(case, ag.Options(cells=made.cells))
     label, openings, notes = ag.rasterize(case, grid)
-    warned = [core.grid_words(n, air["grid"]) for n in list(grid.notes) + list(notes) if "one cell thick" not in n]
+    said = [n for n in list(grid.notes) + list(notes) if "one cell thick" not in n]
+    shut = [[case.side(ag.SIDES[2 * n + end]).kind == "wall" for end in (0, 1)] for n in range(3)]
+    said += ["A gap of %.2g mm has only %d cells across it" % (wide, cells) for cells, wide, _n in ag.narrow_gaps(grid, label, shut)[:1]]
+    warned = [core.grid_words(n, air["grid"]) for n in said]
     warned = [n for n in dict.fromkeys(warned) if n]
     out += [("error" if "closed off" in n else "warning", n) for n in warned]
     if not case.fans and not air["natural"]:
