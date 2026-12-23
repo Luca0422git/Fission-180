@@ -31,7 +31,7 @@ COLUMNS = {
     "hot": ("Hottest", "temperature", "high"),
     "cold": ("Coldest", "temperature", "low"),
     "push": ("Injection Pressure", "pressure", "high"),
-    "clamp": ("Clamp Force", "force", "high"),
+    "clamp": ("Clamp Force to Fill", "force", "high"),
     "filled": ("Filled (%)", None, "low"),
 }
 KEYS = {

@@ -1566,7 +1566,7 @@ class DetailsDialog(QtWidgets.QDialog):
         rows = rules.heat_rows(heat, results_data.heat_unit(study.Document)) if heat else [[]]
         if self.session.kind == rules.MOLDING:
             rows = results_data.mold_rows(study)
-            heat, most = bool(rows), 14
+            heat, most = bool(rows), 15
         self.heat_title.setVisible(bool(heat))
         self.heat.setVisible(bool(heat))
         self._fill_table(self.heat, rows[0], rows[1:], most)

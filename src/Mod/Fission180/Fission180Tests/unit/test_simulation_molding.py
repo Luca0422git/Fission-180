@@ -129,6 +129,16 @@ class Words(unittest.TestCase):
     def test_clamp_force(self):
         self.assertEqual(molding.force_text(24.0), "24 N")
         self.assertEqual(molding.force_text(46000.0), "46 kN (4.7 t)")
+        # 2 to 5 US tons (8896 N) on each of 6.2 square inches (4000 mm2): 110 to 276 kN, never less than the fill
+        fill = _fill(clamp=20000.0, seen=4000.0)
+        least, most = molding.machine_force(fill)
+        self.assertAlmostEqual(least / (2 * 8896.4 * 4000 / 645.16), 1.0, delta=0.005)
+        self.assertAlmostEqual(most / (5 * 8896.4 * 4000 / 645.16), 1.0, delta=0.005)
+        self.assertEqual(molding.machine_force(_fill(clamp=2e5, seen=4000.0))[0], 2e5)
+        said = " ".join(molding.sentences(fill))
+        self.assertIn("20 kN (2 t). The packing after that presses much harder", said)
+        self.assertIn("110 kN (11 t) to 280 kN (28 t)", said)
+        self.assertIn("while it fills", dict(molding.rows(fill))["Clamp Force"])
 
     def test_every_configuration(self):
         from fission180 import simulation_configurations_core as sizes
@@ -410,6 +420,36 @@ class Flow(unittest.TestCase):
         self.assertTrue(done["traps"])
         for axis in (0, 1):
             self.assertAlmostEqual(done["last"]["place"][axis], 40.0, delta=8.0)
+
+    def test_a_turned_part_needs_the_same_force(self):
+        """Automatic: a component that is turned is not looked at slantwise (that gave 23 % less)."""
+        np = self.np
+        points, tets = self.shapes.plate(90, 60, 2, 5)
+        a, b = np.radians(40.0), np.radians(30.0)
+        turn = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]])
+        turn = turn @ np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]])
+        found = []
+        for spots, gate in (
+            (points, np.array([45.0, 30.0, 2.0])),
+            (points @ turn.T, turn @ np.array([45.0, 30.0, 2.0])),
+        ):
+            done = molding.estimate(spots, tets, [gate.tolist()], "abs", {})[0]
+            found.append(done)
+        self.assertEqual([d["opening"] for d in found], ["z", molding.FLAT])
+        self.near(found[1]["clamp"], found[0]["clamp"], 0.02)
+        self.assertIn("largest flat side", dict(molding.rows(found[1]))["Mold Opens Along"])
+
+    def test_a_closed_hollow(self):
+        """No mold makes one; a hole that goes through is none."""
+        shell = lambda x, y, z: (abs(x - 20) > 10) | (abs(y - 20) > 10) | (abs(z - 5) > 2)  # noqa: E731
+        for keep, layers, closed in (
+            (shell, 5, True),
+            (lambda x, y, z: (abs(x - 20) > 10) | (abs(y - 20) > 10), 5, False),
+            (None, 1, False),
+        ):
+            cave = self.flow.Cavity(*self.shapes.plate(40, 40, 10, 5, layers, keep))
+            self.assertEqual(self.flow.closed_hollow(cave), closed)
+        self.assertIn("no mold can make", " ".join(molding.sentences(_fill(hollow=True))))
 
     def test_a_corner_is_no_trap(self):
         """The last place 3 mm beside a corner that was full 1 % earlier: air gets out at the corner."""

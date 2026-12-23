@@ -179,6 +179,7 @@ def material_lines(key, name, say=None):
 # -- the settings ----------------------------------------------------------------------------------------
 # A study's "molding" settings (simulation_core.DEFAULT_SETTINGS); 0: what the plastic or the solver says
 SETTINGS = core.DEFAULT_SETTINGS["molding"]
+FLAT = "flat"  # (Automatic, of a part that is turned: square to its largest flat side)
 OPENINGS = (("auto", "Automatic"), ("x", "X"), ("y", "Y"), ("z", "Z"))
 SHORTEST, LONGEST = 0.01, 600.0  # s
 MOST_PRESSURE = 500.0  # MPa: no machine gives more
@@ -397,6 +398,23 @@ def force_text(newtons):
     return "%s kN (%s t)" % (fmt(newtons / 1000.0, 2), fmt(newtons / 9806.65, 2))
 
 
+# What molders count for the machine, MPa on the area seen along the opening: 2 to 5 US tons on a square inch
+# (hitechmoldtool.com, engineersedge.com and others). The packing after the fill, which is not estimated, needs it.
+MACHINE = (27.6, 69.0)
+
+
+def machine_force(fill):
+    """(least, most) N of the machine that molders would look for, by their rule of thumb; None when the area
+    is not known."""
+    if not fill.get("seen"):
+        return None
+    return tuple(max(p * fill["seen"], fill["clamp"]) for p in MACHINE)
+
+
+def machine_text(fill):
+    return "%s to %s" % tuple(force_text(f) for f in machine_force(fill))
+
+
 def grams(value):
     return "%s g" % fmt(value, 3)
 
@@ -451,8 +469,17 @@ def sentences(fill, stress=None, length=None):
         )
     )
     out.append(
-        "The mold has to be held shut with about %s, and the part weighs %s."
-        % (force_text(fill["clamp"]), grams(fill["mass"]))
+        "While it fills, the melt presses the mold open with about %s. The packing after that presses much "
+        "harder and is not estimated%s. The part weighs %s."
+        % (
+            force_text(fill["clamp"]),
+            (
+                ": by the molders' rule of thumb the machine has to hold %s" % machine_text(fill)
+                if machine_force(fill)
+                else ""
+            ),
+            grams(fill["mass"]),
+        )
     )
     out += next_steps(fill, length)
     return out
@@ -509,6 +536,11 @@ def next_steps(fill, length=None):
                 "; ".join(place_text(t["place"], length) for t in traps[:3]),
             )
         )
+    if fill.get("hollow"):
+        out.append(
+            "It has a hollow that is closed all round: no mold can make that in one piece. Open it, or make the "
+            "part of two."
+        )
     if fill.get("chunky"):
         out.append(
             "Parts of it are too thick for this estimate (it is made for walls at least 4 times as wide as "
@@ -547,8 +579,16 @@ def rows(fill, say=None, stress=None, length=None):
         ),
         ("Melt Temperature", say(fill["melt"])),
         ("Mold Surface Temperature", say(fill["mold"])),
-        ("Clamp Force", force_text(fill["clamp"])),
-        ("Mold Opens Along", fill["opening"].upper()),
+        ("Clamp Force", "%s while it fills" % force_text(fill["clamp"])),
+        *(
+            [("Machine's Clamp Force", "%s (rule of thumb, with packing)" % machine_text(fill))]
+            if machine_force(fill)
+            else []
+        ),
+        (
+            "Mold Opens Along",
+            "Square to its largest flat side" if fill["opening"] == FLAT else fill["opening"].upper(),
+        ),
         ("Solidified Plastic", "%s %% of the wall on average" % fmt(100.0 * fill["set"], 2)),
         ("Time to Ejection Temperature", seconds(fill["cooling"])),
         ("Thickest Wall", length(fill["thickest"])),
@@ -650,7 +690,12 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
     opening = now["opening"]
     axes = {"x": (1.0, 0, 0), "y": (0, 1.0, 0), "z": (0, 0, 1.0)}
     if opening == "auto":
-        opening = max("zyx", key=lambda k: round(flow.seen_area(cavity, axes[k]), 6))
+        seen = {k: flow.seen_area(cavity, axes[k]) for k in "zyx"}
+        opening = max("zyx", key=lambda k: round(seen[k], 6))
+        # (a component that is turned: X, Y and Z are not its own ways, and see it smaller than it is)
+        flat = flow.largest_side(cavity)
+        if flow.seen_area(cavity, flat) > 1.02 * seen[opening]:
+            opening, axes[FLAT] = FLAT, flat
     traps, spots, last = _air(cavity, fill, flow, flow.at_edge(cavity, axes[opening]))
     lines, meetings = [], flow.groups(cavity, met > 0)
     for rows in meetings[:PLACES]:
@@ -699,6 +744,7 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
             float(cavity.volumes[cavity.d > 2.3].sum()) > 0.2 * volume
             or far[here].max() < 4.0 * thick
         ),
+        "hollow": flow.closed_hollow(cavity),
         "history": [[float(v) for v in row] for row in fill.history],
         "steps": fill.steps,
     }

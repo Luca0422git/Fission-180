@@ -1302,6 +1302,36 @@ def seen_area(cavity, direction):
     return float(np.maximum(cavity.skin_areas @ (d / np.linalg.norm(d)), 0.0).sum())
 
 
+def closed_hollow(cavity):
+    """Whether the part has a hollow without a way out: a piece of its skin that is turned inwards."""
+    import numpy as np
+    from scipy import sparse
+    from scipy.sparse.csgraph import connected_components
+
+    c, n = cavity, len(cavity.points)
+    a, b = c.skin[:, [0, 1]].T.ravel(), c.skin[:, [1, 2]].T.ravel()
+    graph = sparse.csr_matrix((np.ones(len(a)), (a, b)), shape=(n, n))
+    _count, piece = connected_components(graph, directed=False)
+    inside = (c.points[c.skin].mean(axis=1) * c.skin_areas).sum(axis=1) / 3.0
+    volumes = np.bincount(piece[c.skin[:, 0]], inside)
+    return bool(volumes.min() < -1e-6 * c.volume)
+
+
+def largest_side(cavity):
+    """The direction (length 1) square to the largest flat side of the part, its two faces counted together."""
+    import numpy as np
+
+    size = np.linalg.norm(cavity.skin_areas, axis=1)
+    way = cavity.skin_areas / np.maximum(size, 1e-300)[:, None]
+    first = np.argmax(np.abs(way) > 1e-3, axis=1)
+    way *= np.sign(way[np.arange(len(way)), first])[:, None]  # (one sign for both faces)
+    _ways, group = np.unique(np.round(way, 2) + 0.0, axis=0, return_inverse=True)
+    group = group.ravel()
+    best = group == int(np.argmax(np.bincount(group, size)))
+    out = (way[best] * size[best, None]).sum(axis=0)
+    return out / np.linalg.norm(out)
+
+
 def at_edge(cavity, direction, cells=300):
     """Per point whether it is at the outline of the part as seen along a direction: where the halves of
     a mold that opens that way meet."""
