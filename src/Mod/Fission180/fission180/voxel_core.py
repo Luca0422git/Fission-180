@@ -99,11 +99,13 @@ class Case:
     axes     (n, 3) bool: which directions are held; None = all three
     moved    (n, 3) mm: how far a held direction is pushed away from its place; None = 0 (it stays). Only read
              where axes is True
-
-    `Case.pushed(name, nodes, total, shares)` shares one force over many nodes.
+    guided   (g,) flat node indices that may not move along one slanted direction only (a pin in a round hole, a
+             frictionless slanted face); the same node may come more than once
+    along    (g, 3) that direction for each of them, any length but 0
+    pull     (3,) mm/s2: every bit of material weighs its mass times this, so (0, 0, -9810) is gravity downwards
     """
 
-    def __init__(self, name="", weight=1.0, nodes=(), forces=(), held=(), axes=None, moved=None):
+    def __init__(self, name="", weight=1.0, nodes=(), forces=(), held=(), axes=None, moved=None, pull=(0, 0, 0)):
         self.name = str(name)
         self.weight = float(weight)
         self.nodes = np.asarray(nodes, np.int64).reshape(-1)
@@ -112,6 +114,9 @@ class Case:
         n = len(self.held)
         self.axes = np.ones((n, 3), bool) if axes is None else np.broadcast_to(np.asarray(axes, bool), (n, 3)).copy()
         self.moved = np.zeros((n, 3)) if moved is None else np.broadcast_to(np.asarray(moved, float), (n, 3)).copy()
+        self.guided = np.zeros(0, np.int64)
+        self.along = np.zeros((0, 3))
+        self.pull = np.asarray(pull, float).reshape(3)
         if len(self.nodes) != len(self.forces):
             raise VoxelError("Every pushed node needs one force.")
         if not self.weight > 0:
@@ -134,6 +139,17 @@ class Case:
         self.held = np.concatenate([self.held, nodes])
         self.axes = np.vstack([self.axes, np.broadcast_to(np.asarray(axes, bool), (n, 3))])
         self.moved = np.vstack([self.moved, np.broadcast_to(np.asarray(moved, float), (n, 3))])
+        return self
+
+    def guide(self, nodes, directions):
+        """These nodes may not move along `directions` ((3,) for all or one each), and are free across it."""
+        nodes = np.asarray(nodes, np.int64).reshape(-1)
+        along = np.broadcast_to(np.asarray(directions, float), (len(nodes), 3))
+        size = np.linalg.norm(along, axis=1)
+        if not (np.isfinite(size) & (size > 0)).all():
+            raise VoxelError("A guided node needs a direction.")
+        self.guided = np.concatenate([self.guided, nodes])
+        self.along = np.vstack([self.along, along / size[:, None]])
         return self
 
 
