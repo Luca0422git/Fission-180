@@ -506,13 +506,9 @@ def create_body(study, kind="solid"):
         return None
     body, checked = shape_study_body.create(study, kind)
     if checked is not None:
-        STARTED[checked.Name] = study.Name
         simulation_solve_dialog.start([checked])
     commands.tell("%s is in the design; the original is hidden." % body.Label)
     return body
-
-
-STARTED = {}
 
 
 # -- commands (in simulation_ui.COMMANDS) ----------------------------------------------------------------------
