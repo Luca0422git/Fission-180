@@ -19,6 +19,7 @@ files and arcs drawn as straight pieces are no findings).
 """
 
 import math
+import re
 
 from . import connect, geom, items, netlist, place, poly
 from .dru import read as read_custom
@@ -28,6 +29,7 @@ from .model import field_value
 from .netrules import NetRules, own_clearance, pair_base, pair_partner
 
 EPSILON = 500  # nm
+COURTYARD_SLACK = 10_000  # nm: courtyards that share no more than this are taken as touching (KiCad 10 does the same)
 ARC_ERROR = 200  # nm: how far the straight pieces that stand for an arc may be off (two arcs side by side: twice)
 
 # how bad each finding is where the person has not said otherwise: as in a new KiCad 10 project
@@ -38,6 +40,7 @@ SEVERITIES = {
     "copper_edge_clearance": "error",
     "courtyards_overlap": "error",
     "diff_pair_gap_out_of_range": "error",
+    "diff_pair_uncoupled_length_too_long": "error",
     "drill_out_of_range": "error",
     "duplicate_footprints": "warning",
     "extra_footprint": "warning",
@@ -75,6 +78,7 @@ SEVERITIES = {
     "text_thickness": "warning",
     "too_many_vias": "error",
     "track_dangling": "warning",
+    "track_segment_length": "error",
     "track_width": "error",
     "tracks_crossing": "error",
     "unconnected_items": "error",
@@ -89,19 +93,18 @@ NOT_CHECKED = {
     "assertion_failure": "free assertions of custom rules are not evaluated",
     "copper_sliver": "thin slivers of a pour are not looked for (the pour itself leaves none below the zone's smallest width)",
     "creepage": "the way along the board's surface between high voltages is not measured",
-    "diff_pair_uncoupled_length_too_long": "how far the two tracks of a pair run apart is not measured",
     "footprint_filters_mismatch": "a symbol's list of fitting footprints is not kept",
     "lib_footprint_issues": "a board keeps its own copy of each package and needs no library",
     "lib_footprint_mismatch": "a board keeps its own copy of each package and needs no library",
     "missing_tuning_profile": "there are no tuning profiles",
     "overlapping_pads": "pads of one number that overlap are one pad to us",
-    "track_angle": "it only counts with a custom rule for it",
+    "track_angle": "the angle between tracks, which only a custom rule asks about, is not measured",
     "track_not_centered_on_via": "a track that touches the via is connected",
     "track_on_post_machined_layer": "there is no back drilling or milling of via ends",
-    "track_segment_length": "it only counts with a custom rule for it",
     "tuning_profile_track_geometries": "there are no tuning profiles",
 }
 
+LENGTH_KINDS = ("length", "skew", "via_count", "track_segment_length", "diff_pair_gap", "diff_pair_uncoupled")
 PARITY_RULES = ("missing_footprint", "extra_footprint", "duplicate_footprints", "net_conflict", "footprint_symbol_mismatch",
                 "footprint_symbol_field_mismatch")
 COPPER_RULES = ("clearance", "shorting_items", "tracks_crossing")
@@ -437,14 +440,22 @@ class Checker:
 
     @staticmethod
     def tied(a, b):
-        """Two pieces of one net tie, a package that joins nets on purpose."""
-        owner = a.owner
-        if owner is None or owner is not b.owner or not owner.net_ties:
-            return False
-        numbers = {getattr(one.thing, "number", None) for one in (a, b)} - {None}
-        if not hasattr(a.thing, "number") or not hasattr(b.thing, "number"):
-            return True  # the copper drawn between the pads
-        return any(numbers <= {n.strip() for n in group.split(",")} for group in owner.net_ties)
+        """Is this what a net tie is for: a package that joins nets on purpose? Its own pads and the copper drawn between
+        them; and that copper with whatever is on the net of one of the pads."""
+        for one, other in ((a, b), (b, a)):
+            owner = one.owner
+            if owner is None or not owner.net_ties:
+                continue
+            groups = [{n.strip() for n in group.split(",")} for group in owner.net_ties]
+            drawn = not hasattr(one.thing, "number")
+            if other.owner is owner:
+                numbers = {getattr(item.thing, "number", None) for item in (a, b)} - {None}
+                if drawn or any(numbers <= group for group in groups):
+                    return True
+            elif drawn and other.net and any(
+                    pad.net == other.net and any(pad.number in group for group in groups) for pad in owner.pads):
+                return True
+        return False
 
     def copper_pair(self, a, b, layer, most):
         """Looks at two Items on one copper layer."""
@@ -708,6 +719,8 @@ class Checker:
                 on = [layer for layer in layers if layer.endswith(".Cu")]
                 if pad.kind == "smd" and "F.Cu" in on and "B.Cu" in on:
                     self.add("padstack", "%s is a surface pad, but has copper on both sides." % name, [uid], spot)
+                if pad.shape == "custom" and on and pieces_of_pad(self.state, one, pad, on[0]) > 1:
+                    self.add("padstack_invalid", "%s is drawn in pieces that do not touch: only one of them is soldered." % name, [uid], spot)
                 if pad.purpose == "castellated" and pad.kind != "thru":
                     self.add("padstack", "%s is a castellated pad, but has no plated hole." % name, [uid], spot)
                 if pad.kind == "thru" and pad.drill > 0:
@@ -743,7 +756,7 @@ class Checker:
             shared = poly.intersection([_polygon(a.shape)], [_polygon(b.shape)])
             if not shared or poly.area(shared) < 1e6:  # (a square of a micrometre: rounding)
                 return
-            if want < 0 and max(min(_wide(one)) for one in shared) <= -want:
+            if max(min(_wide(one)) for one in shared) <= max(COURTYARD_SLACK, -want):
                 return
             gap = 0
         self.add("courtyards_overlap", "%s and %s are in each other's way: their courtyards overlap." % (self.called(a), self.called(b)),
@@ -904,15 +917,25 @@ class Checker:
         return "?"
 
     def _loose_track(self, piece, wires):
+        """An end that nothing goes on from. A neighbour that covers both ends (of a very short track, or one that runs
+        back over it) goes on from the end that it comes nearer to with an end of its own."""
         one, layer = piece.thing, piece.items[0].layer
-        near = [(wires.pieces[key].kind, item.shape) for key in wires.touching[piece.key]
-                for item in wires.pieces[key].items if item.layer == layer]
         half = one.width // 2
-        for x, y in ((one.x1, one.y1), (one.x2, one.y2)):
-            end = Shape(((x, y),), half)
-            if not any(connect.meets(end, shape) for _kind, shape in near):
+        ends = [((x, y), Shape(((x, y),), half)) for x, y in ((one.x1, one.y1), (one.x2, one.y2))]
+        held = [False, False]
+        for key in wires.touching[piece.key]:
+            other = wires.pieces[key]
+            shapes = [item.shape for item in other.items if item.layer == layer]
+            meets = [any(connect.meets(end, shape) for shape in shapes) for _spot, end in ends]
+            if all(meets) and other.kind in ("track", "arc"):
+                away = [min(math.dist(spot, (other.thing.x1, other.thing.y1)), math.dist(spot, (other.thing.x2, other.thing.y2)))
+                        for spot, _end in ends]
+                meets = [away[0] <= away[1], away[1] <= away[0]]
+            held = [a or b for a, b in zip(held, meets)]
+        for (spot, _end), good in zip(ends, held):
+            if not good:
                 self.add("track_dangling", "%s has an end that leads nowhere." % _big(self.called(piece.items[0])),
-                         [piece.uid], (x, y), layer)
+                         [piece.uid], spot, layer)
                 return
 
     def _loose_via(self, piece, wires):
@@ -1082,7 +1105,7 @@ class Checker:
         if not a.net or not b.net:
             if a.kind != "pad" and b.kind != "pad" or a.owner is b.owner and a.owner is not None and a.net == b.net:
                 return
-            if a.kind == "graphic" and not a.net and b.kind != "zone" or b.kind == "graphic" and not b.net:
+            if a.kind == "graphic" and not a.net and b.kind != "zone" or b.kind == "graphic" and b.layer.endswith(".Mask"):
                 return
         if a.owner is not None and a.owner is b.owner and (
                 free or any("allow_soldermask_bridges" in one for one in a.owner.extra)):
@@ -1093,6 +1116,153 @@ class Checker:
         if gap is not None:
             self.add("solder_mask_bridge", text % (self.called(a), self.called(b)), [a.uid, b.uid],
                      geom.nearest(a.shape, b.shape), side + ".Mask", max(gap, 0), reach)
+
+    # --------------------------------------------------------------------- lengths and pairs (custom rules only)
+    def on_lengths(self):
+        """length_out_of_range, skew_out_of_range, too_many_vias, track_segment_length and the two rules of pairs: only
+        a custom rule asks for them."""
+        if not any(self.custom.of(kind) for kind in LENGTH_KINDS):
+            if not self.rules.clearance or not self.wants("diff_pair_gap_out_of_range"):
+                return  # (the board's least clearance is a pair's least gap)
+        self.step(None, "lengths")
+        tracks, vias = {}, {}
+        for layer in self.copper:
+            for item in self.state.on(layer):
+                if item.net and item.kind in ("track", "arc"):
+                    tracks.setdefault(item.net, []).append((item, _track_length(item.thing)))
+                elif item.net and item.kind == "via":
+                    vias.setdefault(item.net, {})[item.uid] = item
+        for pieces in tracks.values():
+            for item, long in pieces:
+                spot = ((item.thing.x1 + item.thing.x2) // 2, (item.thing.y1 + item.thing.y2) // 2)
+                self._between(item, "track_segment_length", 0, long, "track_segment_length", "The length", item.layer, spot)
+        totals = {}
+        for net, pieces in tracks.items():
+            total = sum(long for _item, long in pieces) + sum(self._via_height(via) for via in vias.get(net, {}).values())
+            totals[net] = pieces[0][0], total
+        for net, (item, total) in totals.items():
+            ends = [pad.uid for one in self.board.footprints for pad in one.pads if pad.net == net]
+            self._ranged("length", item, total, "length_out_of_range", "The net %s is %%s long" % net, ends or [item.uid])
+            found = self.custom_limit("via_count", item)
+            count = len(vias.get(net, ()))
+            if found is not None and found[1].max is not None and count > found[1].max:
+                self.add("too_many_vias", "The net %s has %d vias; at most %d are allowed." % (net, count, found[1].max),
+                         [item.uid], item.shape.points[0], item.layer, count, found[1].max, found[0].severity or None)
+        self._skews(totals)
+        for net in sorted(tracks):
+            other = pair_partner(net)
+            if other in tracks and net < other:
+                self._pair(net, other, tracks[net], tracks[other], totals)
+
+    def _via_height(self, item):
+        """How far the signal goes through a via: from the first to the last layer that something of the net joins it on."""
+        rules = self.rules.project.get("board", {}).get("design_settings", {}).get("rules", {})
+        if not rules.get("use_height_for_length_calcs", True):
+            return 0
+        used = []
+        for layer in self.copper:
+            for other in self.state.near(layer, item.shape.bounds):
+                if other.net == item.net and other.kind != "via" and geom.touches(other.shape, item.shape):
+                    used.append(layer)
+                    break
+        if len(used) < 2:
+            return 0
+        names = [one.name for one in self.board.stack]
+        if used[0] not in names or used[-1] not in names:
+            return self.board.thickness * (self.copper.index(used[-1]) - self.copper.index(used[0])) // max(1, len(self.copper) - 1)
+        return sum(one.thickness for one in self.board.stack[names.index(used[0]) : names.index(used[-1]) + 1])
+
+    def _ranged(self, kind, item, value, rule, text, uids):
+        found = self.custom_limit(kind, item)
+        if found is None:
+            return
+        low, high, level = found[1].min, found[1].max, found[0].severity or None
+        if low is not None and value < low - EPSILON:
+            said, limit = "at least %s is needed", low
+        elif high is not None and value > high + EPSILON:
+            said, limit = "at most %s is allowed", high
+        else:
+            return
+        self.add(rule, "%s; %s." % (text % self.size(value), said % self.size(limit)), uids, item.shape.points[0], item.layer,
+                 value, limit, level)
+
+    def _skews(self, totals):
+        """How much shorter each net of a rule is than the longest of them."""
+        groups = {}
+        for net, (item, total) in totals.items():
+            found = self.custom_limit("skew", item)
+            if found is not None and found[1].max is not None:
+                pair = pair_base(net) if "within_diff_pairs" in found[1].words else ""
+                if pair or "within_diff_pairs" not in found[1].words:
+                    groups.setdefault((id(found[0]), pair), []).append((total, net, item, found))
+        for group in groups.values():
+            longest, name = max((total, net) for total, net, _item, _found in group)
+            for total, net, item, (rule, limit) in group:
+                if longest - total > limit.max + EPSILON:
+                    self.add("skew_out_of_range", "The net %s is %s shorter than %s; at most %s is allowed." % (
+                        net, self.size(longest - total), name, self.size(limit.max)), [item.uid], item.shape.points[0], item.layer,
+                        longest - total, limit.max, rule.severity or None)
+
+    def _pair(self, net, other, mine, theirs, totals):
+        """The gap between the two tracks of a pair where they run beside each other, and how much of them does not."""
+        coupled, first = 0, None
+        for item, _long in mine:
+            best = None
+            for two, _length in theirs:
+                if two.layer == item.layer and item.kind == two.kind == "track":
+                    found = _beside(item.thing, two.thing)
+                    if found is not None and (best is None or found[0] < best[0]):
+                        best = found + (two,)
+            if best is None:
+                continue
+            gap, along, two = best
+            coupled += along
+            first = first or (item, two)
+            found = self.custom_limit("diff_pair_gap", item, two, item.layer)
+            low, high = (found[1].min, found[1].max) if found is not None else (self.rules.clearance, None)
+            level = found[0].severity or None if found is not None else None
+            if low is not None and gap < low - EPSILON or high is not None and gap > high + EPSILON:
+                near = low is not None and gap < low
+                self.add("diff_pair_gap_out_of_range", "The tracks of the pair %s / %s are %s apart; %s." % (
+                    net, other, self.size(gap), "at least %s is needed" % self.size(low) if near else "at most %s is allowed" % self.size(high)),
+                    [item.uid, two.uid], geom.nearest(item.shape, two.shape), item.layer, gap, low if near else high, level)
+        one, two = first or (mine[0][0], theirs[0][0])
+        found = self.custom_limit("diff_pair_uncoupled", one, two, one.layer)
+        apart = max(totals[net][1], totals[other][1]) - coupled
+        if found is not None and found[1].max is not None and apart > found[1].max + EPSILON:
+            self.add("diff_pair_uncoupled_length_too_long", "The pair %s / %s runs apart for %s; at most %s is allowed." % (
+                net, other, self.size(apart), self.size(found[1].max)), [one.uid, two.uid], one.shape.points[0], one.layer,
+                apart, found[1].max, found[0].severity or None)
+
+    def on_physical(self):
+        """The two "physical" clearances of custom rules, which count between things of one net too (KiCad names what it
+        finds clearance and hole_clearance)."""
+        most = self.custom_most("physical_clearance")
+        for layer in self.copper if most and self.wants("clearance") else ():
+            self.step(None, "physical clearance")
+            there = self.state.on(layer)
+            order = {id(one): number for number, one in enumerate(there)}
+            for number, one in enumerate(there):
+                for other in self.state.near(layer, one.shape.bounds, most):
+                    if order[id(other)] > number and other.thing is not one.thing:
+                        self._physical(one, other, layer, "physical_clearance", "clearance", most)
+        most = self.custom_most("physical_hole_clearance")
+        if most and self.wants("hole_clearance"):
+            for hole in self.state.on("holes"):
+                for layer in self.copper:
+                    for other in self.state.near(layer, hole.shape.bounds, most):
+                        if other.thing is not hole.thing:
+                            self._physical(hole, other, layer, "physical_hole_clearance", "hole_clearance", most)
+
+    def _physical(self, a, b, layer, kind, rule, most):
+        gap = geom.closer(a.shape, b.shape, most - EPSILON)
+        if gap is None or gap <= 0 and a.net == b.net:
+            return
+        found = self.custom_limit(kind, a, b, layer)
+        if found is not None and found[1].min is not None and gap < found[1].min - EPSILON:
+            self.add(rule, "%s and %s are %s apart; %s is needed." % (
+                _big(self.called(a)), self.called(b), self.size(max(gap, 0)), self.size(found[1].min)),
+                [a.uid, b.uid], geom.nearest(a.shape, b.shape), layer, max(gap, 0), found[1].min, found[0].severity or None)
 
     # ----------------------------------------------------------------------------------------- against the schematic
     def on_schematic(self):
@@ -1139,15 +1309,16 @@ class Checker:
         wrong = []
         if part.footprint and part.footprint not in (one.id, one.name):
             wrong.append("the package is %s and the schematic asks for %s" % (one.id, part.footprint))
-        for mine, other, text in ((one.fitted, part.fitted, "fitted or not"), (one.in_bom, part.in_bom, "in the parts list or not"),
-                                  (one.in_positions, part.in_positions, "in the placing file or not")):
+        if one.value != part.value:
+            wrong.append("the value is %s and the schematic says %s" % (one.value or "empty", part.value or "nothing"))
+        for mine, other, text in ((one.fitted, part.fitted, "fitted or not"), (one.in_bom, part.in_bom, "in the parts list or not")):
             if mine != other:
                 wrong.append("%s is not the same" % text)
         if wrong:
             self.add("footprint_symbol_mismatch", "%s: %s." % (name, "; ".join(wrong)), [one.uid], spot)
         differ = []
-        for field, value in dict(part.fields, Value=part.value, Datasheet=part.datasheet, Description=part.description).items():
-            if field_value(one, field) != value:
+        for field, value in dict(part.fields, Datasheet=part.datasheet, Description=part.description).items():
+            if (field_value(one, field) or "~").strip() != (value or "~").strip():  # ("~": KiCad's way to write "nothing")
                 differ.append(field)
         if differ:
             self.add("footprint_symbol_field_mismatch", "%s: %s %s not as in the schematic." % (
@@ -1157,6 +1328,8 @@ class Checker:
             if not pad.number:
                 continue
             want = nets.pads.get((name, pad.number), "")
+            if want.startswith("unconnected-") and re.fullmatch(re.escape(want) + r"_\d+", pad.net):
+                continue  # one more pad of the same number: each is a net of its own
             if pad.net != want:
                 self.add("net_conflict", "Pad %s of %s is on %s; the schematic says %s." % (
                     pad.number, name, pad.net or "no net", want or "no net"), [pad.uid], place.pad_position(one, pad))
@@ -1295,10 +1468,41 @@ def spokes(pad, fill, gap):
     return (crossings + 1) // 2
 
 
+def _track_length(track):
+    if not track.mid:
+        return math.hypot(track.x2 - track.x1, track.y2 - track.y1)
+    chain = geom.arc_points((track.x1, track.y1), track.mid, (track.x2, track.y2), 10)
+    return sum(math.dist(a, b) for a, b in zip(chain, chain[1:]))
+
+
+def _beside(one, two):
+    """(gap, length) where two straight tracks run beside each other, or None."""
+    ux, uy, vx, vy = one.x2 - one.x1, one.y2 - one.y1, two.x2 - two.x1, two.y2 - two.y1
+    long, other = math.hypot(ux, uy), math.hypot(vx, vy)
+    if not long or not other or abs(ux * vy - uy * vx) > 0.001 * long * other:
+        return None
+    ends = sorted(((two.x1 + k * vx - one.x1) * ux + (two.y1 + k * vy - one.y1) * uy) / long for k in (0, 1))
+    along = min(long, ends[1]) - max(0, ends[0])
+    if along <= 0:
+        return None
+    apart = abs(ux * (two.y1 - one.y1) - uy * (two.x1 - one.x1)) / long
+    return apart - (one.width + two.width) / 2, along
+
+
 def _packages_kind(footprint):
     """What the pads of a package say of it: "through_hole", "smd" or ""."""
     kinds = {pad.kind for pad in footprint.pads}
     return "through_hole" if "thru" in kinds else "smd" if "smd" in kinds else ""
+
+
+def pieces_of_pad(state, footprint, pad, layer):
+    """How many separate areas a pad's copper is made of."""
+    shapes = [item.shape for item in state.of(footprint.uid) if item.thing is pad and item.layer == layer]
+    groups = []
+    for shape in shapes:
+        joined = [group for group in groups if any(geom.touches(shape, other) for other in group)]
+        groups = [group for group in groups if group not in joined] + [[shape] + [one for group in joined for one in group]]
+    return len(groups)
 
 
 def _bare_hole(item):
@@ -1408,7 +1612,7 @@ _PARTS = (
     ("on_holes", ("hole_clearance", "hole_to_hole", "holes_co_located"), 8),
     ("on_edges", ("copper_edge_clearance",), 4),
     ("on_sizes", ("track_width", "via_diameter", "annular_width", "drill_out_of_range", "microvia_drill_out_of_range", "padstack_invalid"), 4),
-    ("on_pads", ("padstack", "item_on_disabled_layer"), 1),
+    ("on_pads", ("padstack", "padstack_invalid", "item_on_disabled_layer"), 1),
     ("on_courtyards", ("courtyards_overlap", "malformed_courtyard", "missing_courtyard", "pth_inside_courtyard", "npth_inside_courtyard"), 3),
     ("on_keepouts", ("items_not_allowed",), 2),
     ("on_connections", ("unconnected_items", "track_dangling", "via_dangling", "isolated_copper"), 15),
@@ -1417,6 +1621,9 @@ _PARTS = (
     ("on_mask", ("solder_mask_bridge",), 4),
     ("on_texts", ("text_height", "text_thickness", "mirrored_text_on_front_layer", "nonmirrored_text_on_back_layer",
                   "text_on_edge_cuts", "unresolved_variable"), 1),
+    ("on_lengths", ("length_out_of_range", "skew_out_of_range", "too_many_vias", "track_segment_length",
+                    "diff_pair_gap_out_of_range", "diff_pair_uncoupled_length_too_long"), 1),
+    ("on_physical", ("clearance", "hole_clearance"), 1),
     ("on_schematic", PARITY_RULES + ("footprint_type_mismatch",), 2),
 )
 

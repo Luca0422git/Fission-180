@@ -82,7 +82,7 @@ def theirs(path, version, parity, cache=None):
 def names_of(path, design):
     """How to name what a finding is about, so that both sides use the same name: (for ours, for KiCad's). That is the
     uuid in the file; where the file gives none, or one twice, each program makes up its own: then the thing's place."""
-    count = collections.Counter(re.findall(r"[0-9a-f]{8}-[0-9a-f-]{27}", Path(path).read_text(encoding="utf-8")))
+    count = collections.Counter(re.findall(r'\((?:uuid|tstamp) "?([0-9a-f-]{36})', Path(path).read_text(encoding="utf-8")))
     spots = {}
     for footprint in design.board.footprints:
         spots[footprint.uid] = (footprint.x, footprint.y)
@@ -94,17 +94,25 @@ def names_of(path, design):
         return uid if count[uid] == 1 or spot is None else _at(*spot)
 
     def other(item):
-        return item["uuid"] if count[item["uuid"]] == 1 else _at(round(item["x"] * 1e6), round(item["y"] * 1e6))
+        placed = re.match(r"(\w+ )?[Pp]ad |Footprint ", item["text"])
+        return item["uuid"] if count[item["uuid"]] == 1 or not placed else _at(round(item["x"] * 1e6), round(item["y"] * 1e6))
 
-    return ours, other
+    return ours, other, {uid for uid in _edge_uids(design)}
+
+
+def _edge_uids(design):
+    yield from (one.uid for one in design.board.graphics if one.layer == "Edge.Cuts")
+    yield from (one.uid for part in design.board.footprints for one in part.graphics if one.layer == "Edge.Cuts")
 
 
 def _at(x, y):
     return "at %.3f %.3f" % (x / 1e6, y / 1e6)
 
 
-def things(names):
-    return frozenset(name for name in names if name)
+def things(names, rule, edges):
+    """What a finding is about. Of the board's edge each program names one of the pieces that are too near: left out."""
+    names = frozenset(name for name in names if name)
+    return (names - edges or names) if "edge_clearance" in rule else names
 
 
 def net_of(text):
@@ -115,19 +123,21 @@ def net_of(text):
 def compare(path, version=10, rules=None, parity=False, cache=None):
     """{rule: {"both": n, "ours": [Finding], "theirs": [their finding], "cut": bool}}, and what else there is to say."""
     design = load(path)
+    parity = parity and Path(path).with_suffix(".kicad_sch").exists()
     if parity:
         with_schematic(path, design)
-    start = time.perf_counter()
+    start = time.process_time()
     mine = drc.check(design, only=rules)
-    taken = time.perf_counter() - start
+    notes, mine = mine.notes, mine + mine.accepted  # (KiCad gives the accepted ones too)
+    taken = time.process_time() - start
     other = theirs(path, version, parity, cache)
     skipped = collections.Counter()
-    name_ours, name_theirs = names_of(path, design)
+    name_ours, name_theirs, edges = names_of(path, design)
     ours_by, theirs_by = collections.defaultdict(dict), collections.defaultdict(dict)
     count = collections.Counter(one["type"] for one in other)
     for one in mine:
         if parity or one.rule not in PARITY:
-            ours_by[one.rule][things(map(name_ours, one.items))] = one
+            ours_by[one.rule][things(map(name_ours, one.items), one.rule, edges)] = one
     for one in other:
         rule = one["type"]
         if rules and rule not in rules:
@@ -135,7 +145,7 @@ def compare(path, version=10, rules=None, parity=False, cache=None):
         if rule not in drc.SEVERITIES or (rule in PARITY and not parity):
             skipped[rule] += 1
             continue
-        theirs_by[rule][things(map(name_theirs, one["items"]))] = one
+        theirs_by[rule][things(map(name_theirs, one["items"]), rule, edges)] = one
     out = {}
     lines = {}
     for rule in sorted(set(ours_by) | set(theirs_by)):
@@ -148,9 +158,24 @@ def compare(path, version=10, rules=None, parity=False, cache=None):
         only_a = [a[key] for key in a if key not in b and key not in theirs_by.get(loose, {})]
         only_b = [b[key] for key in b if key not in a and key not in ours_by.get(loose, {})]
         renamed = len(a) - len(both) - len(only_a)
+        _same_but_for_the_place(only_a, only_b, a, b, both)
         out[rule] = {"both": len(both), "ours": only_a, "theirs": only_b, "cut": count[rule] >= MOST, "renamed": renamed}
-    return {"rules": out, "nets": lines, "skipped": dict(skipped), "seconds": taken, "notes": mine.notes,
+    return {"rules": out, "nets": lines, "skipped": dict(skipped), "seconds": taken, "notes": notes,
             "parts": len(design.board.footprints), "tracks": len(design.board.tracks)}
+
+
+def _same_but_for_the_place(only_a, only_b, a, b, both):
+    """Where a file gives one uuid twice, the two programs may tell the two things apart another way: what is left and has
+    the rest in common is the same finding."""
+    keys_a, keys_b = {id(one): key for key, one in a.items()}, {id(one): key for key, one in b.items()}
+    for one in list(only_a):
+        for other in list(only_b):
+            differ = keys_a[id(one)] ^ keys_b[id(other)]
+            if keys_a[id(one)] & keys_b[id(other)] and all(name.startswith("at ") for name in differ):
+                only_a.remove(one)
+                only_b.remove(other)
+                both.add(keys_a[id(one)])
+                break
 
 
 def _by_net(mine, other):

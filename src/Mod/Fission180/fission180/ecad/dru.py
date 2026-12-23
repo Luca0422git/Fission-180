@@ -62,8 +62,6 @@ KNOWN_NOT_CHECKED = {
     "thermal_relief_gap": "the gap of a thermal pad comes from the pad and the zone",
     "thermal_spoke_width": "the width of the spokes comes from the pad and the zone",
     "track_angle": "the angle between tracks is not checked",
-    "track_segment_length": "the length of single track pieces is not checked",
-    "diff_pair_uncoupled": "how far a differential pair runs apart is not checked",
     "via_dangling": "it only changes how bad a loose via is",
     "assertion": "free assertions are not checked",
     "bridged_mask": "solder mask bridges follow the board's setting",
@@ -204,7 +202,9 @@ def _constraint(kind, parts):
         if word in ("min", "opt", "max") and len(part) > 1:
             text = "".join(str(x) for x in part[1:])
             setattr(made, word, _amount(text, plain=kind in ("min_resolved_spokes", "via_count", "track_angle")))
-        elif word != "within_diff_pairs":
+        elif word == "within_diff_pairs":
+            made.words.append(word)
+        else:
             raise NotUnderstood('"%s" is not understood.' % word)
     if kind == "min_resolved_spokes" and made.words:
         made.min = _amount(made.words[0], plain=True)
