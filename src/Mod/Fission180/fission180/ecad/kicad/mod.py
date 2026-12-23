@@ -1379,7 +1379,7 @@ def graphic_node(wr, one, prefix="gr_", primitive=False):
         if one.kind == "text" and prefix == "fp_":
             node.append("user")
         node.append(Quoted(one.text))
-    if one.locked and not primitive:
+    if one.locked and text:
         node.append(["locked", "yes"])
     turned = 0
     if one.kind == "text":
@@ -1427,6 +1427,8 @@ def graphic_node(wr, one, prefix="gr_", primitive=False):
         return put(wr, node, extra)
     node.append(_stroke(one))
     node += filled
+    if one.locked:
+        node.append(["locked", "yes"])  # (not earlier: KiCad wants the points first)
     node += _layer_uid(wr, one)
     if one.net:
         node.insert(-1 if node[-1][0] == "uuid" else len(node), wr.net(one.net))
