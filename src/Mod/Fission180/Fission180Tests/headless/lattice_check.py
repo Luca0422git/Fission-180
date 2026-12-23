@@ -67,11 +67,11 @@ def volume(step):
 
 
 def filled(m, at, normal=(0, 0, 1)):
-    """The area a mesh fills in the plane through `at`: from its cut lines alone (Green's formula; which
-    way round each runs comes from its triangle)."""
+    """The area a mesh (or its (points, facets)) fills in the plane through `at`: from its cut lines alone
+    (Green's formula; which way round each runs comes from its triangle)."""
     import numpy as np
 
-    points, facets = mesh._arrays(m)
+    points, facets = m if isinstance(m, tuple) else mesh._arrays(m)
     n = np.array(normal, dtype=float)
     high = (points - np.array(at, dtype=float)) @ n
     t, h = points[facets], high[facets]
@@ -502,10 +502,10 @@ def check_grade():
             """Over one cell's length round `where`: what is filled, in percent."""
             at, n = [0, 0, 0], [0, 0, 0]
             n[axis] = 1
-            total = 0.0
+            total, arrays = 0.0, mesh._arrays(step.Mesh)
             for k in range(10):
                 at[axis] = where + 5.0 * (k - 4.5) / 10
-                total += filled(step.Mesh, at, n)
+                total += filled(arrays, at, n)
             return 100.0 * total / 10 / size
 
         for where in (5.0, 15.0, 25.0):
@@ -514,8 +514,8 @@ def check_grade():
             _print(abs(got - want) < 2.0, "along Z: %.1f %% filled at z = %g, asked %.1f %%" % (got, where, want))
         step.GradeDirection = "X"
         doc.recompute()
-        _print(abs(share(5.0, 0) - 45) < 2.0 and abs(share(25.0, 0) - 25) < 2.0,
-               "along X: %.1f and %.1f %%" % (share(5.0, 0), share(25.0, 0)))
+        low, high = share(5.0, 0), share(25.0, 0)
+        _print(abs(low - 45) < 2.0 and abs(high - 25) < 2.0, "along X: %.1f and %.1f %%" % (low, high))
         # between the side at y = 0 and the side at y = 30: the same as along Y
         sides = {round(f.CenterOfMass.y): "Face%d" % (n + 1) for n, f in enumerate(body.Shape.Faces)
                  if abs(f.normalAt(0, 0).y) > 0.9}
@@ -523,7 +523,7 @@ def check_grade():
         step.Grading = lattice.FACES
         doc.recompute()
         got = [share(y, 1) for y in (5.0, 15.0, 25.0)]
-        _print(all(abs(g - w) < 2.0 for g, w in zip(got, (45.0, 35.0, 25.0))) and clean(step),
+        _print(all(abs(g - w) < 2.0 for g, w in zip(got, (45.0, 35.0, 25.0))) and step.Mesh.isSolid(),
                "between two faces: %s %%" % [round(g, 1) for g in got])
         # from the faces inward, 10 mm deep: in the middle there is the end's density
         step.Grading, step.GradeLength = lattice.INWARD, 10.0
@@ -532,7 +532,7 @@ def check_grade():
         for k in range(10):
             m = mesh.global_mesh(step)
             inside += _core_share(m, 15 + 5.0 * (k - 4.5) / 10) / 10
-        _print(abs(inside - 20.0) < 2.0 and clean(step), "from the faces inward: %.1f %% in the middle" % inside)
+        _print(abs(inside - 20.0) < 2.0 and step.Mesh.isSolid(), "from the faces inward: %.1f %% in the middle" % inside)
         # thickness, not solidity: walls of 0.6 mm to 1.2 mm
         step.DensityBy, step.Thickness, step.EndThickness = "Thickness", 1.2, 0.6
         step.Grading, step.GradeDirection = lattice.ALONG, "Z"

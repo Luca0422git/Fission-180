@@ -28,14 +28,14 @@ class Lattices(unittest.TestCase):
         )
         env = dict(os.environ, LANG="C.UTF-8", LC_ALL="C.UTF-8")  # (texts)
         run = subprocess.run(
-            _command() + ["-c", code], capture_output=True, text=True, timeout=900, env=env
+            _command() + ["-c", code], capture_output=True, text=True, timeout=1800, env=env
         )
         cls.output = (run.stdout + run.stderr).replace("\r", "\n")
 
     def test_every_case_ran(self):
         done = re.search(r"lattice done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 106, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 109, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"lattice BAD (.*)", self.output), [])

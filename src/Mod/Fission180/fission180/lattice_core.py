@@ -19,6 +19,7 @@ How it works:
    grid used (Levels), so the triangles that come out have that solidity, not only the formula.
 """
 
+import functools
 import math
 
 import numpy as np
@@ -351,26 +352,29 @@ def _side(f):
     return float(area.sum())
 
 
+@functools.lru_cache(maxsize=64)  # (a dialog asks for the same one again and again)
+def _levels(shape, size, n, first, rows=20):
+    """The table Levels reads: one cell with n points each way, the first of them at `first` in it."""
+    x, y, z = ((np.arange(n[i]) / n[i]) * size[i] + first[i] for i in range(3))
+    spaces = [
+        np.broadcast_to(s, (n[2], n[1], n[0])).astype(float)
+        for s in Pattern(shape, size).own(x[None, None, :], y[None, :, None], z[:, None, None])
+    ]
+    level = np.linspace(0.0, max(float(s.max()) for s in spaces), rows + 1)
+    share = [0.0] + [1.0 - sum(_filled(s - c) for s in spaces) for c in level[1:]]
+    share[-1] = 1.0
+    # (never falling, or it could not be read the other way round)
+    return level, np.maximum.accumulate(np.clip(share, 0.0, 1.0))
+
+
 class Levels:
     """Solidity (0..1) and half the wall's thickness, or the strut's radius, in mm: one from the
     other, as the grid of this step (mm) with its first point at `start` makes them."""
 
-    def __init__(self, pattern, step, start=(0.0, 0.0, 0.0), rows=20):
-        n = [max(4, min(44, int(round(s / step)))) for s in pattern.size]
-        flat = Pattern(pattern.shape, pattern.size)
-        x, y, z = (
-            (np.arange(n[i]) / n[i]) * pattern.size[i] + (start[i] - pattern.origin[i])
-            for i in range(3)
-        )
-        spaces = [
-            np.broadcast_to(s, (n[2], n[1], n[0])).astype(float)
-            for s in flat.own(x[None, None, :], y[None, :, None], z[:, None, None])
-        ]
-        self.level = np.linspace(0.0, max(float(s.max()) for s in spaces), rows + 1)
-        share = [0.0] + [1.0 - sum(_filled(s - c) for s in spaces) for c in self.level[1:]]
-        share[-1] = 1.0
-        # (never falling, or it could not be read the other way round)
-        self.share = np.maximum.accumulate(np.clip(share, 0.0, 1.0))
+    def __init__(self, pattern, step, start=(0.0, 0.0, 0.0)):
+        n = tuple(max(4, min(44, int(round(s / step)))) for s in pattern.size)
+        first = tuple(round(float(a - o), 9) for a, o in zip(start, pattern.origin))
+        self.level, self.share = _levels(pattern.shape, tuple(map(float, pattern.size)), n, first)
 
     def level_of(self, share):
         grow = np.arange(len(self.share)) * 1e-9

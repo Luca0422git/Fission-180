@@ -126,8 +126,11 @@ def _tessellated(shape, level, look_over=True):
     from . import export, mesh, mesh_core
 
     levels, best = list(export.REFINEMENT), None
-    for name in levels[levels.index(level) :]:
-        found, groups = mesh.tessellate_shape(shape, *export.REFINEMENT[name])
+    # (a little finer can do: it is a matter of where the points happen to be)
+    tries = [tuple(part * v for v in export.REFINEMENT[name])
+             for name in levels[levels.index(level) :] for part in (1.0, 0.8)]
+    for turn, values in enumerate(tries):
+        found, groups = mesh.tessellate_shape(shape, *values)
         points, faces = mesh._arrays(found)
         loops = mesh_core.boundary_loops(faces)
         if loops:
@@ -137,9 +140,8 @@ def _tessellated(shape, level, look_over=True):
                 continue
             found = mesh.from_topology(points, np.vstack([faces, np.array(new, dtype=np.int64)]))
             groups = list(groups) + [-1] * len(new)
-            slack = 3.0 * shape.Area * export.REFINEMENT[name][0]
-            if len(groups) != found.CountFacets or not mesh.is_closed(found) or (
-                    abs(found.Volume - shape.Volume) > min(slack, 0.01 * shape.Volume)):
+            if len(groups) != found.CountFacets or not mesh.is_closed(found) or not _on(
+                    shape, points[new].mean(axis=1), 2.0 * values[0]):
                 continue
             points, faces = mesh._arrays(found)
         crossed = 0 if not look_over or len(faces) > MANY else len(cut_core.crossing_corners(points, faces))
@@ -149,16 +151,28 @@ def _tessellated(shape, level, look_over=True):
             break
     if best is None:
         raise MeshError(NOT_CLOSED)
-    if best[0] or name != level or loops:
-        log("lattice: FreeCAD's triangles of the body were not clean at %s: taken from %s, %d gaps closed, "
-            "%d corners cross" % (level, name, len(loops), best[0]))
+    if best[0] or turn or loops:
+        log("lattice: FreeCAD's triangles of the body were not clean at %s: %d tries, %d gaps closed, "
+            "%d corners cross" % (level, turn + 1, len(loops), best[0]))
     return best[1:]
+
+
+def _on(shape, places, near):
+    """Whether all the places lie on the solid's faces (the middles of triangles that close a gap)."""
+    import FreeCAD as App
+    import Part
+
+    if len(places) > 200:
+        return False
+    faces = Part.Compound(shape.Faces)
+    return all(faces.distToShape(Part.Vertex(App.Vector(*map(float, p))))[0] <= near for p in places)
 
 
 CROSSED = ("The body's own triangles cross each other somewhere, so the lattice cannot be cut off at its faces. "
            "Choose Skin: All Faces, or repair the body first (a mesh body: MESH > Repair).")
 NOT_CLOSED = ("FreeCAD leaves gaps in this body when it makes triangles of it, so it has no inside to fill. That "
-              "comes from faces that meet at a very flat angle: change the body a little there.")
+              "comes from faces that meet at a very flat angle: change the body a little there. Or go by MESH: "
+              "Tessellate, Repair (it closes the gaps flat), then fill the mesh body.")
 
 
 def fills_hollow(obj):
