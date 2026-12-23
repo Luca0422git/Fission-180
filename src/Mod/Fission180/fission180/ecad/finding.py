@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""What a rule check (erc.py, drc.py) has found."""
+
+from dataclasses import dataclass, field
+
+LEVELS = ("error", "warning", "ignore")
+
+
+@dataclass
+class Finding:
+    """`rule`: KiCad's name of the rule where it is the same one ("clearance", "pin_not_connected"). `text`: a sentence for
+    the person. `items`: the uids of what is concerned. `place`: (x, y) in nm on the board or sheet."""
+
+    rule: str
+    severity: str
+    text: str
+    items: list = field(default_factory=list)
+    place: tuple = None
+    layer: str = ""
+    sheet: str = ""  # the sheet path (ERC)
+    value: float = None  # what was measured (nm)
+    limit: float = None  # what the rule asks for (nm)
+
+    def key(self):
+        """The same for the same finding after a save, a move or a new check: how an accepted one is kept."""
+        return "|".join([self.rule, self.sheet, self.layer] + sorted(set(self.items)))
+
+
+def sort(findings):
+    """Errors first, then by rule and place."""
+    return sorted(findings, key=lambda f: (LEVELS.index(f.severity), f.rule, f.sheet, f.layer, f.place or (0, 0), f.key()))
