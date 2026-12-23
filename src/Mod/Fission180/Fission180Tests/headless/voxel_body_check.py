@@ -148,6 +148,22 @@ def form_too(name, made, original):
     q, f = vb._whole(np.array([tuple(x) for x in p]), np.array(t))
     e, want = len(np.unique(f)) - len(f) // 2, len(np.unique(made.triangles)) - len(made.triangles) // 2
     _print(e == want, "%s: the form's part has the holes of the mesh (Euler %d, %d)" % (name, e, want))
+    # what it is for: a point of the cage deep in the open is pulled out, the form finished and cut again
+    from fission180 import form_brep, mesh_distance_core
+
+    work, step = made.work, made.work.step
+    walls = work.in_mm(work.around().reshape(-1, 3)).reshape(-1, 3, 3)
+    far = np.linalg.norm(mesh_distance_core.nearest(cage.points, walls, 50 * step) - cage.points, axis=1)
+    inner = np.array([original.isInside(V(*x), 1e-6, False) for x in cage.points])
+    one = int(np.argmax(np.where(inner, far, -1)))
+    points = cage.points.copy()
+    ring = sorted({k for g in cage.faces if one in g for k in g} - {one})
+    way = points[one] - points[ring].mean(axis=0)
+    points[one] += step * way / max(np.linalg.norm(way), 1e-9)
+    again = voxel_solid.cut(form_brep.shape(cage.copy(points)), made.original, made.volumes, made.facts["pieces"])
+    more = abs(again.Volume - s.Volume)
+    _print(again.isValid() and 1e-3 * step**3 < more < 60 * step**3,
+           "%s: a point pulled by %g mm, cut again: valid, %.3g mm3 of difference" % (name, step, more))
     print("\nvoxel info %s: form %.2f mm on average, %.2f mm at most from the mesh" % (
         name, got.facts["average"], got.facts["largest"]), flush=True)
     return got
