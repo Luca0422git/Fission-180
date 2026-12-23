@@ -115,7 +115,7 @@ def strip(doc):
     check("strip: fill time (s)", 0.5, now.seconds_taken, 2)
     from fission180 import simulation_molding_flow as flow
 
-    check("strip: clamp force (kN)", 25.14, flow.most_force(cave, now, (0, 0, 1)) / 1e3, 8)
+    check("strip: clamp force (kN)", 25.14, flow.most_force(cave, now, (0, 0, 1)) / 1e3, 5)
     # (the melt also sticks to the two narrow sides: 12 η Q L / (W h³) / (1 - 0.63 h/W))
     check(
         "strip, Newton: pressure (MPa)",
@@ -187,7 +187,7 @@ def disc(doc):
     cave = cavity(doc, Part.makeCylinder(100, 2), 6.0)
     gate = [cave.gate((0, 0, 2), 4.0)]
     now = fill(cave, power_law, gate, 3.1416)
-    check("disc: pressure (MPa)", 5.651, now.top, 12)
+    check("disc: pressure (MPa)", 5.651, now.top, 8)
     check("disc: fill time (s)", 3.140, now.seconds_taken, 2)
     far = np.hypot(*cave.points.T[:2])
     for seconds, radius in ((0.5, 39.94), (1.0, 56.45), (2.0, 79.81)):
@@ -196,7 +196,7 @@ def disc(doc):
         check("disc: the front after %s s (mm)" % core.fmt(seconds), radius, ring, 3)
     from fission180 import simulation_molding_flow as flow
 
-    check("disc: clamp force (kN)", 46.09, flow.most_force(cave, now, (0, 0, 1)) / 1e3, 12)
+    check("disc: clamp force (kN)", 46.09, flow.most_force(cave, now, (0, 0, 1)) / 1e3, 6)
 
 
 @case

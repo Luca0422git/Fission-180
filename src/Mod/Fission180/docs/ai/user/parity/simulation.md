@@ -569,25 +569,32 @@ mesh of 10,000 nodes take about a minute and 10 MB in the file.
 `simulation_molding_ui.py`.
 
 - **What it is**: a quick estimate of how molten plastic fills one part, called an estimate wherever a result shows (legend, Results
-  Details, report, AI). A pressure can easily be off by 30 %.
+  Details, report, AI). A pressure or a cooling time can easily be off by 30 %.
 - **Setup**: Setup Summary opens with a new study. LOADS > Injection Locations: click where the melt comes in (more than one is fine; X, Y, Z for an
   exact place; it moves along when the part grows). MANAGE > Process Settings: Injection Time Automatic (the time with the least pressure,
   0.05 to 10 s) or Specified, Melt Temperature, Mold Surface Temperature, Maximum Injection Pressure (180 MPa), Mold Opens Along.
   Structural and thermal loads, constraints, contacts and gravity are greyed: only plastic moves.
 - **Results**: Fill Time, Fill Confidence, Injection Pressure, Solidified Plastic, Time to Ejection Temperature, Weld Lines, Air Traps, Wall
   Thickness; the time slider plays the melt through the part (grey: not there yet). In words: whether it fills, time, pressure, clamp force,
-  weight, cooling, weld lines, where it fills last and what would make it easier.
+  weight, cooling, weld lines, where it fills last and what would make it easier. The clamp force is what the melt presses **while it fills**; the
+  packing after that is not estimated and presses 2 to 10 times harder, so the range that molders count with stands beside it (2 to 5 US tons on a
+  square inch of the area seen along the opening). A hollow that is closed all round is told: no mold makes it. Mold Opens Along, Automatic: X, Y or Z
+  where the part is seen largest; a component that is turned: square to its largest flat side.
 - **Plastics**: ABS, polypropylene and polystyrene, typical values of a kind of plastic, not of a grade; every other material is greyed in Study
   Materials because no sourced viscosity is here.
 
 | Plastic | Viscosity (Cross-WLF) | The rest |
 |---|---|---|
 | ABS | J. Polymers 2013, 720209 | data sheet of Terluran GP-22 |
-| Polypropylene | PP505P, PAMM 2024, 202400101 | LyondellBasell's primer; ejection temperature of a filled grade, Isofil H 40 C2 F |
+| Polypropylene | PP505P, PAMM 2024, 202400101 | LyondellBasell's primer; ejection temperature 95 °C and diffusivity 0.083 mm²/s of molders' cooling tables |
 | Polystyrene | Styron 615, University of Michigan | data sheet of Styrolution PS 158N |
 
   These numbers were read in search results, not in the papers themselves: check them there before relying on one. Limits of shear stress and
-  shear rate: Moldex3D's published table.
+  shear rate: Moldex3D's published table. Second look (the review, 2026-12-23): Styron 615 confirmed in a second paper, a very easy-flowing melt (its
+  constants give a melt flow rate of about 42 g/10 min at 200 °C and 5 kg; ordinary grades 5 to 8), so an ordinary polystyrene needs more pressure
+  than this says; the ABS constants give 20.0 cm³/10 min at 220 °C and 10 kg, the data sheet of Terluran GP-22 says 19; PP505P gives 3.1 g/10 min, its data
+  sheet 2.0: a stiff-flowing grade, so an ordinary molding grade needs less. The first cooling values of polypropylene (5.5 s for 2 mm, less than
+  ABS) were wrong: 8.2 s now.
 - **AI**: `create_study` type injection_molding, `add_load` injection_location with point, `study_settings` molding, `study_results` (molding: every
   number, weld lines and air traps with where; time), `study_probe`, `study_report`.
 
@@ -603,7 +610,7 @@ Proof against closed formulas, on Fission 180's own meshes (`headless/sim_moldin
 | 3 mm wall, then 2 mm: elements of 4 mm; of 1.2 mm | 7.491 | 7.683; 7.536 | +2.6; +0.6 % |
 | Disc filled from its middle: pressure | 5.651 | 6.008 | +6.3 % |
 | Disc: the front after 0.5, 1 and 2 s (mm) | 39.94, 56.45, 79.81 | 39.36, 56.31, 79.71 | -1.5, -0.3, -0.1 % |
-| Clamp force of the strip; of the disc (kN) | 25.14; 46.09 | 25.74; 46.9 | +2.4; +1.8 % |
+| Clamp force of the strip; of the disc (kN) | 25.14; 46.09 | 24.97; 44.87 | -0.7; -2.6 % |
 | Round bar, 4 mm thick, elements of 0.6 mm: power law; Newtonian (MPa) | 9.153; 15.92 | 9.30; 16.67 | +1.6; +4.7 % |
 | The same, elements of 1.2 mm | 9.153; 15.92 | 9.490; 17.52 | +3.7; +10.0 % |
 | Two legs of 3 and 2 mm: how much further the thick one is | 1.5 | 1.517 | +1.1 % |
@@ -615,17 +622,25 @@ The power-law formulas leave out that the melt also sticks to the narrow sides o
 counts it). A coarse round bar is a polygon: 1.2 mm elements make its section 5.4 % smaller, which is over half of the +10 %.
 
 **With cooling** no formula exists. Against a full numerical solution across the wall (`unit/molding_reference.py`: flow, conduction and
-shearing), ways of 60 to 350 mm in ABS, PP and PS, walls of 1 to 3 mm, coldest to hottest settings (the one number that was set, 1.33, was set on 150 mm
-ways at the middle settings; the other ways and settings are a check on cases it had not seen):
+shearing), 864 cases: ways of 60 to 350 mm in ABS, PP and PS, walls of 0.6 to 3 mm, coldest, middle and hottest settings (one number was set, 1.33,
+on 150 mm ways at the middle settings). That solution first kept its heat wrongly (it lost 3 to 12 % of it, which put it up to 13 °C off at the
+wall); the review corrected it against two independent ones, and the figures are therefore worse than the ones that first stood here:
 
-| Injection time | Off |
-|---|---|
-| a tenth of Automatic up to Automatic | -7 to +6 % |
-| up to 1.5 times Automatic | -13 to +1 % |
-| 2 to 12 times Automatic | -23 to +1 % |
-| about 20 times, thin walls, just before the melt sets | -17 to +48 %, at pressures no machine has |
+| Injection time | Off | On average |
+|---|---|---|
+| a tenth of Automatic | +2 to +44 % | +16 % |
+| 0.3 times Automatic | -5 to +30 % | +10 % |
+| Automatic | -17 to +14 % | 0 % |
+| 1.5 times Automatic | -23 to +10 % | -4 % |
+| 2 times | -28 to +6 % | -7 % |
+| 3 times | -38 to +2 % | -13 % |
+| 5 times | -59 to -4 % | -20 % |
+| 8 times | -70 to -9 % | -28 % |
+| 20 times | -90 to -13 % | -39 % |
 
-So from 1.5 times Automatic the study itself says "at least" with its pressure, and that it can come out up to 25 % too low: in the
+So from 1.5 times Automatic the study itself says "at least" with its pressure, and how much too low that can be, by how slow the fill is (about
+27 % at 2 times, 47 % at 5 times, 78 % at 20 times; 13 of the 468 cases from 2 times on were further off, by up to 13 points: short ways in thick,
+hot walls, mostly at pressures under 10 MPa): in the
 headline, the sentences, Results Details, the report, Solve Configurations and an AI's answers. How far each plastic flows per millimetre of wall comes out inside
 the ranges molders use (ABS 200 to 250, PP 250 to 350, PS about 250).
 

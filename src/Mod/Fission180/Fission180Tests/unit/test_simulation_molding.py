@@ -119,7 +119,7 @@ class Words(unittest.TestCase):
         self.assertNotIn("at least", molding.short(fast)[1])
         said = " ".join(molding.sentences(slow))
         self.assertIn("5 times the Automatic one", said)
-        self.assertIn("at least 60 MPa, and can be 80 MPa", said)
+        self.assertIn("at least 60 MPa, and can be 110 MPa", said)
         self.assertIn("at least", molding.short(slow)[1])
 
     def test_no_weld_lines_says_what_is_not_told(self):
@@ -129,6 +129,16 @@ class Words(unittest.TestCase):
     def test_clamp_force(self):
         self.assertEqual(molding.force_text(24.0), "24 N")
         self.assertEqual(molding.force_text(46000.0), "46 kN (4.7 t)")
+        # 2 to 5 US tons (8896 N) on each of 6.2 square inches (4000 mm2): 110 to 276 kN, never less than the fill
+        fill = _fill(clamp=20000.0, seen=4000.0)
+        least, most = molding.machine_force(fill)
+        self.assertAlmostEqual(least / (2 * 8896.4 * 4000 / 645.16), 1.0, delta=0.005)
+        self.assertAlmostEqual(most / (5 * 8896.4 * 4000 / 645.16), 1.0, delta=0.005)
+        self.assertEqual(molding.machine_force(_fill(clamp=2e5, seen=4000.0))[0], 2e5)
+        said = " ".join(molding.sentences(fill))
+        self.assertIn("20 kN (2 t). The packing after that presses much harder", said)
+        self.assertIn("110 kN (11 t) to 280 kN (28 t)", said)
+        self.assertIn("while it fills", dict(molding.rows(fill))["Clamp Force"])
 
     def test_every_configuration(self):
         from fission180 import simulation_configurations_core as sizes
@@ -151,7 +161,7 @@ class Words(unittest.TestCase):
         self.assertEqual(short["note"], "does not fill")
         self.assertEqual(slow["note"], sizes.SLOW_FILL)
         good = [sizes.reaches(molding.KIND, r, 90.0) for r in (easy, hard, short, slow)]
-        self.assertEqual(good, [True, False, False, False])  # (slow: 80 can be 107)
+        self.assertEqual(good, [True, False, False, False])  # (slow: 80 can be 152)
 
 
 @unittest.skipUnless(HAS, "numpy and SciPy are not here")
@@ -208,11 +218,39 @@ class Flow(unittest.TestCase):
             now = molding.process({}, row)
             t = float(
                 self.flow.cooling(
-                    1.0, 1.0, molding.spread(row), now["melt"], now["mold"], row["eject"]
+                    1.0, 1.0, molding.cools(row), now["melt"], now["mold"], row["eject"]
                 )
             )
-            middle = reference.plate_middle(molding.spread(row), 2.0, t, now["melt"], now["mold"])
+            middle = reference.plate_middle(molding.cools(row), 2.0, t, now["melt"], now["mold"])
             self.assertAlmostEqual(middle, row["eject"], delta=0.05)
+
+    def test_polypropylene_does_not_cool_faster_than_abs(self):
+        """It crystallizes: published numbers (0.083 mm2/s, pushed out at 80 to 100 °C) give 8.2 s for 2 mm."""
+        found = {}
+        for key in ("abs", "polypropylene"):
+            row = molding.PLASTICS[key]
+            now = molding.process({}, row)
+            found[key] = float(
+                self.flow.cooling(
+                    1.0, 1.0, molding.cools(row), now["melt"], now["mold"], row["eject"]
+                )
+            )
+        self.near(found["polypropylene"], 8.2, 0.02)
+        self.assertGreaterEqual(found["polypropylene"], found["abs"])
+
+    def test_reference_keeps_the_heat(self):
+        """The heat the melt brings and the shearing makes is what the walls took and what is still there."""
+        from Fission180Tests.unit import molding_reference as reference
+
+        for key, h, seconds in (("abs", 1.0, 0.2), ("polystyrene", 3.0, 1.6)):
+            row = molding.PLASTICS[key]
+            now = molding.process({}, row)
+            for heated in (True, False):
+                lost = reference.slot(
+                    row, now["melt"], now["mold"], h, 150.0, seconds, heated=heated
+                )[1]
+                with self.subTest(plastic=key, heated=heated):
+                    self.assertLess(abs(lost), 0.01)
 
     def test_reference_is_right_without_heat(self):
         from Fission180Tests.unit import molding_reference as reference
@@ -249,7 +287,7 @@ class Flow(unittest.TestCase):
 
     def test_a_slow_fill_says_so(self):
         """Many times slower than Automatic the estimate is too low, by at most the share it names: against
-        the slot worked out in full (measured: -13, -13 and -18 %)."""
+        the slot worked out in full (measured: -29, -36 and -42 %)."""
         from Fission180Tests.unit import molding_reference as reference
 
         for key, h, seconds in (
@@ -266,13 +304,29 @@ class Flow(unittest.TestCase):
             done = molding.estimate(points, tets, places, key, opts)[0]
             with self.subTest(plastic=key, wall=h):
                 self.assertTrue(molding.is_slow(done))
-                self.assertGreater(done["pressure"] / due, 1.0 - molding.TOO_LOW)
+                self.assertGreater(done["pressure"] / due, 1.0 - molding.too_low(done))
                 self.assertLess(done["pressure"] / due, 1.0)
                 words = " ".join(molding.sentences(done))
                 self.assertIn("at least", words)
-                self.assertIn("25 % too low", words)
+                self.assertIn("% too low", words)
                 self.assertIn("at least", dict(molding.rows(done))["Injection Pressure"])
                 self.assertIn("at least", molding.short(done)[1])
+
+    def test_a_very_fast_fill(self):
+        """A long way in 0.0133 s, where shearing thins the melt to a thirtieth: the pressure settles near the full
+        solution (measured: +8 %). It used to swing until nothing was a number: a short shot, or an error."""
+        from Fission180Tests.unit import molding_reference as reference
+
+        row = molding.PLASTICS["polystyrene"]
+        now = molding.process({"melt_temperature": 180.0, "mold_temperature": 20.0}, row)
+        cave = self.flow.Cavity(*self.shapes.plate(350, 30, 1, 12))
+        gate = [self.np.flatnonzero(cave.points[:, 0] < 1e-6).tolist()]
+        for seconds in (0.0133, 0.017):
+            due = reference.slot_pressure(row, now["melt"], now["mold"], 1.0, 350.0, seconds)
+            fill = self.flow.Fill(cave, molding.melt_of(row, now), gate, seconds, 1e4).run()
+            with self.subTest(seconds=seconds):
+                self.assertGreater(fill.filled, 0.999)
+                self.near(fill.top, due, 0.12)
 
     def test_how_far_it_flows(self):
         """The longest way over the wall at 100 to 150 MPa and 2 mm, against the ranges molders use (ABS 200
@@ -344,6 +398,18 @@ class Flow(unittest.TestCase):
         self.assertAlmostEqual(head_on[0]["place"][0], 60.0, delta=4.0)
         self.assertGreater(head_on[0]["angle"], 150)
 
+    def test_clamp_force_on_a_coarse_mesh(self):
+        """The last corners to fill do not throw the clamp force up: over the pressure at the gate it is the
+        same on a coarse and on a finer mesh (measured: +6 %; it was +64 %)."""
+        row = molding.PLASTICS["abs"]
+        melt = molding.melt_of(row, molding.process({}, row))
+        felt = []
+        for size in (8, 3):
+            cave = self.flow.Cavity(*self.shapes.plate(120, 80, 2, size))
+            fill = self.flow.Fill(cave, melt, [cave.gate((60, 40, 2))], 0.92, 1e4).run()
+            felt.append(self.flow.most_force(cave, fill, (0, 0, 1)) / fill.top)
+        self.near(felt[0], felt[1], 0.12)
+
     def test_air_shut_in(self):
         """A plate filled from its whole rim: the air ends up in the middle."""
         points, tets = self.shapes.plate(80, 80, 2, 4)
@@ -354,6 +420,53 @@ class Flow(unittest.TestCase):
         self.assertTrue(done["traps"])
         for axis in (0, 1):
             self.assertAlmostEqual(done["last"]["place"][axis], 40.0, delta=8.0)
+
+    def test_a_turned_part_needs_the_same_force(self):
+        """Automatic: a component that is turned is not looked at slantwise (that gave 23 % less)."""
+        np = self.np
+        points, tets = self.shapes.plate(90, 60, 2, 5)
+        a, b = np.radians(40.0), np.radians(30.0)
+        turn = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]])
+        turn = turn @ np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]])
+        found = []
+        for spots, gate in (
+            (points, np.array([45.0, 30.0, 2.0])),
+            (points @ turn.T, turn @ np.array([45.0, 30.0, 2.0])),
+        ):
+            done = molding.estimate(spots, tets, [gate.tolist()], "abs", {})[0]
+            found.append(done)
+        self.assertEqual([d["opening"] for d in found], ["z", molding.FLAT])
+        self.near(found[1]["clamp"], found[0]["clamp"], 0.02)
+        self.assertIn("largest flat side", dict(molding.rows(found[1]))["Mold Opens Along"])
+
+    def test_a_closed_hollow(self):
+        """No mold makes one; a hole that goes through is none."""
+        shell = lambda x, y, z: (abs(x - 20) > 10) | (abs(y - 20) > 10) | (abs(z - 5) > 2)  # noqa: E731
+        for keep, layers, closed in (
+            (shell, 5, True),
+            (lambda x, y, z: (abs(x - 20) > 10) | (abs(y - 20) > 10), 5, False),
+            (None, 1, False),
+        ):
+            cave = self.flow.Cavity(*self.shapes.plate(40, 40, 10, 5, layers, keep))
+            self.assertEqual(self.flow.closed_hollow(cave), closed)
+        self.assertIn("no mold can make", " ".join(molding.sentences(_fill(hollow=True))))
+
+    def test_a_corner_is_no_trap(self):
+        """The last place 3 mm beside a corner that was full 1 % earlier: air gets out at the corner."""
+        points, tets = self.shapes.plate(60, 60, 2, 3)
+        cave = self.flow.Cavity(points, tets)
+
+        class Filled:
+            times = self.np.hypot(points[:, 0], points[:, 1]) / 85.0
+            filled = 1.0
+
+        beside = self.np.hypot(points[:, 0] - 57, points[:, 1] - 57) < 1
+        Filled.times[beside] = 1.01
+        edge = self.flow.at_edge(cave, (0, 0, 1.0))
+        self.assertFalse(edge[beside].any())
+        traps, marks, last = molding._air(cave, Filled, self.flow, edge)
+        self.assertEqual((traps, float(marks.max())), ([], 0.0))
+        self.assertTrue(last["edge"])
 
     def test_a_short_shot(self):
         points, tets = self.shapes.plate(300, 20, 0.6, 5)

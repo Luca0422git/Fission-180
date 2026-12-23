@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """What the mold filling estimate is compared with: melt in a wide slot between cold walls, worked out
-in full on a grid along the flow and across the wall. Every column carries heat along with the melt,
-conducts it to the walls and is heated by the shearing; the front puts what arrives everywhere across
-the wall. It takes seconds for a slot, so it is no way to fill a part. Written for these tests from the
+in full on a grid along the flow and across the wall. Every column carries heat along with the melt (and
+across, where the profile of the speed changes along the way), conducts it to the walls and is heated by
+the shearing; the front puts what arrives everywhere across the wall. It takes seconds for a slot, so it is no way to fill a part. Written for these tests from the
 equations of the flow and of heat (not from another program)."""
 
 import math
@@ -14,6 +14,11 @@ from fission180 import simulation_molding_core as molding
 
 def slot_pressure(plastic, melt, mold, h, long, seconds, columns=40, across=30, heated=True):
     """MPa at the gate when a slot `long` x h (mm) is full after `seconds` at an even rate."""
+    return slot(plastic, melt, mold, h, long, seconds, columns, across, heated)[0]
+
+
+def slot(plastic, melt, mold, h, long, seconds, columns=40, across=30, heated=True):
+    """(MPa at the gate, the heat that is missing over the heat the walls took: 0 when none is lost)."""
     n, tau, *_rest = plastic["viscosity"]
     tau = tau * 1e-6
     # the Cross law upside down: x = still viscosity x rate / tau* from stress / tau*
@@ -27,18 +32,14 @@ def slot_pressure(plastic, melt, mold, h, long, seconds, columns=40, across=30, 
     store = plastic["dense"] * plastic["heat"] * 1e-6  # MPa per K
     dx, speed = long / columns, long / seconds
     dt = dx / speed
-    rows = np.arange(across)
     left = spread * dt / (np.concatenate([[y[0]], np.diff(y)]) * wide)
     right = np.append(spread * dt / (np.diff(y) * wide[:-1]), 0.0)
-    conducts = np.diag(1.0 + left + right)
-    conducts[rows[1:], rows[:-1]] -= left[1:]
-    conducts[rows[:-1], rows[1:]] -= right[:-1]
     warm = np.full((columns, across), float(melt))
-    needs = 0.0
+    needs = lost = made = 0.0
     for step in range(columns):
         now = warm[: step + 1]
         still = np.exp(np.minimum(molding._log_still(plastic, now), 60.0)) * 1e-6
-        still = np.where(now <= plastic["eject"], 1e300, still)
+        still = np.where(now <= plastic.get("sets", plastic["eject"]), 1e300, still)
 
         def rates(log_slope):
             stress = np.exp(log_slope)[:, None] * z
@@ -55,16 +56,33 @@ def slot_pressure(plastic, melt, mold, h, long, seconds, columns=40, across=30, 
         needs = float(np.exp(slope).sum() * dx)
         after = warm.copy()
         for j in range(step + 1):
-            before = warm[j - 1] if j else np.full(across, float(melt))
+            # what comes in is what the column before has at the end of the step, as the column itself: with
+            # one of them at the start and the other at the end the melt would hardly carry any heat
+            if j == 0:
+                before, comes = np.full(across, float(melt)), u[0]
+            elif j == step:  # (the front: mixed)
+                before, comes = (after[j - 1] * u[j - 1] * wide).sum() / (speed * half), u[j]
+            else:
+                before, comes = after[j - 1], u[j - 1]
             along = u[j] * dt / dx
-            rest = warm[j] + along * before + left * np.where(rows == 0, mold, 0.0)
-            if heated:
-                rest = rest + dt * stress[j] * rate[j] / store
-            after[j] = np.linalg.solve(conducts + np.diag(along), rest)
+            # the speed away from the wall at the borders of the cells: no melt is lost
+            up = np.concatenate([[0.0], np.cumsum((comes - u[j]) * wide)]) * dt / dx
+            up[-1] = 0.0
+            away, back = np.maximum(up, 0.0), np.maximum(-up, 0.0)
+            carries = np.diag(1.0 + along + left + right + (away[1:] + back[:-1]) / wide)
+            carries -= np.diag(left[1:] + away[1:-1] / wide[1:], -1)
+            carries -= np.diag(right[:-1] + back[1:-1] / wide[:-1], 1)
+            gains = dt * stress[j] * rate[j] / store if heated else np.zeros(across)
+            rest = warm[j] + comes * dt / dx * before + gains
+            rest[0] += left[0] * mold
+            after[j] = np.linalg.solve(carries, rest)
+            lost += left[0] * wide[0] * (after[j][0] - mold)
+            made += float((gains * wide).sum())
         if step + 1 < columns:
-            after[step + 1] = float((warm[step] * u[step] * wide).sum() / (u[step] * wide).sum())
+            after[step + 1] = float((after[step] * u[step] * wide).sum() / (u[step] * wide).sum())
         warm = after
-    return needs
+    kept = float(((warm - melt) * wide).sum())
+    return needs, (kept + lost - made) / max(lost, 1e-30)
 
 
 def newton_slot(viscosity, h, long, seconds):
