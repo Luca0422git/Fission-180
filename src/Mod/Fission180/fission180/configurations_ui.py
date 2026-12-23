@@ -591,6 +591,11 @@ class ConfigurationTable(QtWidgets.QDialog):
         return [self.themes.widget(i) for i in range(self.themes.count())]
 
     def reload(self, force=False):
+        from .taskui import _doc_alive
+
+        if not _doc_alive(self.doc):  # (the design closed: Check All, stopped by that, asks for this once more)
+            self.close()
+            return
         table = conf.load(self.doc)
         if table is None:  # (Undo took Create Configured Design back)
             self.close()
