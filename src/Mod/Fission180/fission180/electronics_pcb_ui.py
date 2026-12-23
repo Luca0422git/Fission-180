@@ -291,8 +291,8 @@ class PcbPage(BoardEditor):
             electronics_probe.say(self.obj, "board", paths, (), (), zoom=True)
 
     def outline_from_sketch(self):
-        """The board's outline follows a sketch of the design (electronics_board3d)."""
-        module = electronics_ui._module("electronics_board3d", "outline_from_sketch")
+        """The board's outline follows a sketch of the design (electronics_sketch)."""
+        module = electronics_ui._module("electronics_sketch", "link")
         if module is None:
             return self.say("The outline cannot follow a sketch in this copy of Fission 180.")
         sketches = [one for one in self.obj.Document.Objects if one.isDerivedFrom("Sketcher::SketchObject")]
@@ -301,7 +301,10 @@ class PcbPage(BoardEditor):
         names = ["%s" % one.Label for one in sketches]
         name, ok = QtWidgets.QInputDialog.getItem(self, "Board Outline from a Sketch", "The outline follows this sketch:", names, 0, False)
         if ok:
-            module.outline_from_sketch(self.obj, sketches[names.index(name)])
+            try:
+                module.link(self.obj, sketches[names.index(name)])
+            except electronics.ElectronicsError as exc:
+                return self.say(str(exc))
             self.canvas.stop()
         return None
 

@@ -526,17 +526,24 @@ def electronics_check(ctx, args):
 
 @action("electronics_simulate")
 def electronics_simulate(ctx, args):
-    from ...ecad import spice, spice_design, spice_told
+    from ...ecad import sim_setup, spice, spice_design, spice_told
 
     obj = the_design(ctx, args.get("design"))
     design = _elec().read(obj)
-    if not netlist.build(design.schematic).parts:
+    found = netlist.build(design.schematic)
+    if not found.parts:
         raise UserError("The schematic is empty: electronics_schematic draws the circuit.")
-    supplies = args.get("supplies")
     try:
+        kept = sim_setup.of(design)  # (the sources and the 0 V the person set in the window count here too)
+        supplies = {net.strip("/"): sim_setup.source_words(source) for net, source in kept["supplies"].items()
+                    if any(one.strip("/").lower() == net.strip("/").lower() for one in found.nets)}  # fmt: skip
+        for net, words in (args.get("supplies") or {}).items():
+            supplies = {one: value for one, value in supplies.items() if one.lower() != net.strip("/").lower()}
+            supplies[net] = words
+        ground = kept["ground"] or None
         # (first the supplies alone: "dc +5V ..." means the source of that net)
-        analysis = spice_told.named(spice_design.deck(design, supplies), args.get("analysis", "op"))
-        deck, result = spice_design.simulate(design, analysis, supplies)
+        analysis = spice_told.named(spice_design.deck(design, supplies, ground), args.get("analysis", "op"))
+        deck, result = spice_design.simulate(design, analysis, supplies, ground)
         out = spice_told.tell(spice_told.with_supplies(deck, result), args.get("curves"), args.get("points", 40))
     except spice.Problem as exc:
         raise UserError(str(exc))

@@ -131,6 +131,11 @@ def path(c, folder):
         c.ok(1.5 < data["rest"]["V(LED_A)"] < 2.5 and abs(data["rest"]["I(R1)"] - (5 - data["rest"]["V(LED_A)"]) / 330) < 1e-5, "at rest: %s" % data)
         _text, data = c.call("electronics_simulate", analysis="dc +5V 0 5 0.1", curves=["I(R1)"], points=10)
         c.ok(data["over"] == "+5V, V" and 3 < len(data["curves"]["I(R1)"]["points"]) <= 10, "a supply swept: %s" % data)
+        with electronics.edit(electronics.designs(doc)[0], "Source Setup") as design:  # (as the window's panel keeps it)
+            design.simulation = {"supplies": {"+5V": {"kind": "dc", "v": "3"}}}
+        _text, data = c.call("electronics_simulate")
+        c.ok(data["supplies"] == {"+5V": "DC 3"} and abs(data["rest"]["I(R1)"] - (3 - data["rest"]["V(LED_A)"]) / 330) < 1e-5, "the person's source: %s" % data)
+        doc.undo()
     if "electronics_to_design" in names:
         steps = doc.UndoCount
         _text, data = c.call("electronics_to_design")
