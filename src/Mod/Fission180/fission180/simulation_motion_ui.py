@@ -73,7 +73,7 @@ class MotionPanel(extras_ui.ExtraPanel):
         "angular_velocity": [_START, _AXIS],
     }
     NOTES = {
-        "prescribed_translation": "How far what you pick goes from where it is now. An axis that is on "
+        "prescribed_translation": "How far, or how fast, what you pick goes from where it is now. An axis that is on "
         "with 0 holds it there; an axis that is off leaves it free.",
         "prescribed_rotation": "The bodies turn about the axis by the right-hand rule: a value below 0 "
         "turns them the other way.",

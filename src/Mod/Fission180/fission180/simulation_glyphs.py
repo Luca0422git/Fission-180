@@ -742,11 +742,9 @@ def _movement(sep, doc, kind, opts, picks):
     way = way.normalize() if moves else App.Vector(0, 0, -1)
     count = 0
     for pick in (p for p in picks if not p[1]):
-        at = _outside(pick, way * -1.0 if moves else way)
+        at = _outside(pick, way * -1.0)
         if at is not None:
-            sep.addChild(
-                _place(at, way if moves else way * -1.0, _model("big_arrow" if moves else "ground"))
-            )
+            sep.addChild(_place(at, way, _model("big_arrow" if moves else "ground")))
             count += 1
     for at, normal, _k in _anchors([p for p in picks if p[1]], _spacing(doc)):
         if moves:
@@ -776,7 +774,17 @@ def _turn(sep, kind, opts, picks, color, size):
     ends = (back - axis * size * 0.4, out + axis * size * 0.4)
     sep.addChild(_polyline([tuple(p) for p in ends], color, 1.5))
     way = axis if float(turns or 0) >= 0 else axis * -1.0
-    return sum(_moment(sep, end, way) for end in ends)
+    radius = min(1.25 * _girth(whole[0], axis), 3.0 * size)
+    return sum(_moment(sep, end, way, radius) for end in ends)
+
+
+def _girth(pick, axis):
+    """How far a body reaches sideways from an axis through its middle (its box's half size)."""
+    from . import bodies
+
+    box = bodies.global_shape(pick[0], copy=False).BoundBox
+    sides = zip((box.XLength, box.YLength, box.ZLength), axis)
+    return max(0.5 * long * (1.0 - min(1.0, c * c)) ** 0.5 for long, c in sides)
 
 
 def _inward(point, normal, centre, axis):
@@ -841,9 +849,10 @@ def _first_normal(refs):
     return None
 
 
-def _moment(sep, centre, axis):
+def _moment(sep, centre, axis, radius=0.0):
+    """A turning arrow about an axis; radius: at least this wide (round a body)."""
     size = STATE["size"] or 5.0
-    pts = score.arc_points(tuple(centre), tuple(axis), size * 0.8, 270.0, 24)
+    pts = score.arc_points(tuple(centre), tuple(axis), max(size * 0.8, radius), 270.0, 24)
     sep.addChild(_polyline(pts, PUSH, 3.0))
     end = App.Vector(*pts[-1])
     tangent = App.Vector(*(score.arc_tangent(tuple(axis), pts[-1], tuple(centre)) or (1, 0, 0)))

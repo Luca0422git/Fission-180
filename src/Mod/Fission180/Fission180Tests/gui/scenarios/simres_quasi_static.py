@@ -29,6 +29,7 @@ from Fission180Tests.gui import dialog_input as ui
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import simres_steps as s
 from Fission180Tests.gui import simsetup_steps as setup_steps
+from Fission180Tests.gui import widget_input as w
 
 KIND = "quasi_static"
 EVENT = "event"
@@ -480,7 +481,8 @@ def j_settings():
     ui.type_into(length, "2 ms")
     ui.type_into(s.panel_field("Fission180SimEventIntervals"), "8")
     h.check("no damping: no numbers", not s.panel_field("Fission180Sim_rayleigh_alpha").isEnabled())
-    s.click_widget(s.panel_field("Fission180SimRayleigh"))
+    box = s.panel_field("Fission180SimRayleigh")
+    w.click(box, QtCore.QPoint(8, box.height() // 2))
     h.check("with damping: they open", s.panel_field("Fission180Sim_rayleigh_alpha").isEnabled())
     h.shot("event-settings")
     setup_steps.ok()
