@@ -37,6 +37,8 @@ def many(count, word):
 
 
 class BoardEditor(EditorPage):
+    ahead = None  # (the design, its drc.Live): worked out before the editor is made, beside the window; used once
+
     def __init__(self, hold, look=None, parent=None):
         inch = hold.unit == "inch"
         grids = GRIDS_INCH if inch else GRIDS_MM
@@ -122,7 +124,11 @@ class BoardEditor(EditorPage):
         design = self.design
         self._draft = self._table = None
         self.zero = tuple(design.link.origin or (0, 0))
-        self.live = drc.Live(design, "mm" if self.unit == "mm" else "in")
+        ahead, BoardEditor.ahead = BoardEditor.ahead, None
+        if ahead is not None and ahead[0] is design:
+            self.live = ahead[1]
+        else:
+            self.live = drc.Live(design, "mm" if self.unit == "mm" else "in")
         if self.look.active not in design.board.copper:
             self.look.active = design.board.copper[0]
         self.look.many = len(design.board.copper) > 2

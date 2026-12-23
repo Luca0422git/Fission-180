@@ -344,40 +344,47 @@ What is not the same:
 | --- | --- | --- | --- |
 | round texts on copper | a free rectangle, as wide as its letters | the same, as wide as our letters (up to 0.15 mm more or less) | our own stroke font |
 | a text cut out of copper ("knockout") | pours over it, and its own DRC then reports it | keeps the clearance | a pour may not touch it |
-| a spoke or strip that is only just wide enough | sometimes kept | sometimes left out (below 0.87 of the smallest width) | a few thousandths of a millimetre decide |
+| a small pocket between pads that one spoke would just reach | sometimes left out | sometimes kept, or the other way round | a few thousandths of a millimetre decide |
 | hatched pours, a via of the net | a ring and spokes | solid copper round it | connects at least as well |
 | hatched pours, very small slits | kept | closed when smaller than the smallest hole | |
 | texts in outline fonts without the shapes in the file | drawn with the font | our stroke letters | we do not read font files |
-
+| hole of a footprint with a clearance of its own, and a custom rule for holes (launch) | the footprint's own counts | the custom rule counts, when it asks for more | the safe side |
 | corners rounded where two pours of a net overlap | now and then a slit at the zone's edge stays | closed | less than the smallest width |
-| a board whose edge crosses itself (view_base) | cuts at one of the arcs | cuts at the whole edge it can close, and says so | the edge is wrong |
 
 Custom rules for clearance, holes, the board's edge, thermal gap, spoke width and "zone_connection" are kept.
 
 KiCad 10.0.9 does not finish filling `neapolitan` (it stands still for minutes): that board is **not compared**.
 
-In mm2, both sides filled on 2026-12-23. No pour of ours was nearer to anything than its clearance allows on any of them.
+In mm2, on 2026-12-23. Measured by our own check, no pour of ours was nearer to anything than its clearance allows on any of
+these 22 boards. "KiCad's DRC" says which of its counts differ between its pours and ours. The clearance findings on
+custom_pads_test, pic_programmer, interf_u and coldfire are texts: KiCad measures its own letters, which are up to 0.09 mm wider there than
+ours (our Gerbers draw ours).
 
-| Board | Copper poured | off | thick |
-| --- | --- | --- | --- |
-| StickHub | 725 | 0.5 | 0.00 |
-| ecc83 | 1 254 | 0.3 | 0.00 |
-| xy-limit | 3 558 | 0.5 | 0.01 |
-| chainlinkDriver | 5 211 | 0.6 | 0.01 |
-| sonde xilinx | 2 108 | 0.4 | 0.02 |
-| complex_hierarchy | 5 353 | 9.9 | 0.04 |
-| video | 40 955 | 17.8 | 0.08 |
-| tomu-fpga | 129 | 0.7 | 0.09 |
-| fomu | 129 | 0.7 | 0.09 |
-| coldfire | 30 021 | 5.4 | 0.24 |
-| bitaxeGamma | 9 496 | 1.5 | 0.26 |
-| One-Air-Max | 15 238 | 4.2 | 0.28 |
-| pic_programmer | 10 617 | 4.8 | 0.37 |
-| custom_pads_test | 8 716 | 3.4 | 0.51 |
-| kopflos | 9 539 | 3.6 | 0.70 |
-| ESP32-C3-DevKit-Lipo | 738 | 2.4 | 0.75 |
-| multichannel_mixer | 17 775 | 4.2 | 1.03 (two spokes KiCad leaves out) |
-| view_base | 6 179 | 3.7 | 1.30 (its crossing edge) |
-| pico-ice | 2 263 | 4.7 | 1.45 (pockets KiCad drops) |
-| interf_u | 5 565 | 10.0 | 1.61 (widths of texts) |
+| Board | Copper poured | off | thick | time (processor) | KiCad's DRC |
+| --- | --- | --- | --- | --- | --- |
+| StickHub | 725 | 0.6 | 0.00 | 1.1 s | the same |
+| ecc83-pp | 1254 | 0.3 | 0.00 | 0.1 s | the same |
+| xy-limit | 3557 | 0.9 | 0.00 | 0.1 s | the same |
+| solo-C | 1.25 | 0.0 | 0.00 | 0.1 s | the same |
+| chainlinkDriver | 5211 | 0.6 | 0.00 | 0.3 s | the same |
+| sonde xilinx | 2108 | 0.4 | 0.01 | 0.2 s | the same |
+| complex_hierarchy | 5353 | 9.9 | 0.04 | 0.9 s | the same |
+| video | 40955 | 17.8 | 0.08 | 5.1 s | the same |
+| tomu-fpga (fomu) | 129 | 0.7 | 0.09 | 1.7 s | unconnected 27 to 26 |
+| kit-dev-coldfire-xilinx_5213 | 30021 | 5.3 | 0.16 | 3.7 s | clearance 0 to 1 |
+| ESP32-C3-DevKit-Lipo_Rev_D | 737 | 1.8 | 0.25 | 2.0 s | starved_thermal 4 to 1 |
+| bitaxeGamma | 9495 | 1.9 | 0.25 | 0.6 s | starved_thermal 0 to 1 |
+| pic_programmer | 10617 | 4.7 | 0.27 | 0.6 s | clearance 0 to 1 |
+| One-Air-Max | 15237 | 5.4 | 0.29 | 8.0 s | copper_sliver 4 to 0 |
+| feeder-mobo-ott | 8619 | 2.5 | 0.33 | 1.2 s | starved_thermal 3 to 5 |
+| view_base | 6180 | 3.0 | 0.40 | 1.0 s | isolated_copper 15 to 19, starved_thermal 0 to 1 |
+| custom_pads_test | 8716 | 3.4 | 0.51 | 0.2 s | clearance 0 to 1 |
+| mainboard (castor) | 20975 | 8.4 | 0.68 | 7.9 s | starved_thermal 3 to 4 |
+| kopflos | 9539 | 4.6 | 0.70 | 3.7 s | the same |
+| multichannel_mixer | 17775 | 4.1 | 1.02 | 1.6 s | connection_width 4 to 7 |
+| pico-ice | 2263 | 4.8 | 1.43 | 3.7 s | starved_thermal 10 to 12 |
+| interf_u | 5565 | 10.0 | 1.61 | 0.6 s | clearance 0 to 1 |
+
+`launch` (385 parts, 370 zones, 98 647 mm2 on 4 layers) was compared just before the last small corrections: off 44.6, thick
+12.6, none too near. It took 93 s of the processor: boards of that size are slow to pour.
 

@@ -515,6 +515,47 @@ def k_routed():
     h.check("K3 one Ctrl+Z takes all of it back", not board().tracks, len(board().tracks))
 
 
+def _on_a_wire(net=None):
+    """A click in the middle of an airwire."""
+    wire = next(one for one in page().live.wires.airwires() if net in (None, one[0]))
+    (x1, y1), (x2, y2) = wire[1], wire[2]
+    click((x1 + x2) / 2, (y1 + y2) / 2)
+    return wire[0]
+
+
+def k_wire():
+    canvas().fit()
+    keep["open"] = page().open_count
+    run("Fission180_ElecPcbQuickWire")
+    keep["net"] = _on_a_wire(next(one[0] for one in page().live.wires.airwires() if one[0] != "GND"))
+
+
+k_wire.done = lambda: page().open_count == keep["open"] - 1 and window("Fission180ElecAutorouter") is None
+k_wire.done_what = "QuickRoute Airwire has routed one connection"
+
+
+def k_net():
+    h.check("K4 of the clicked net alone", {one.net for one in board().tracks} == {keep["net"]}, {one.net for one in board().tracks})
+    keep["open"] = page().open_count
+    run("Fission180_ElecPcbQuickNet")
+    keep["net"] = _on_a_wire()
+
+
+k_net.done = lambda: not [1 for one in page().live.wires.airwires() if one[0] == keep["net"]] and window("Fission180ElecAutorouter") is None
+k_net.done_what = "QuickRoute Signal has routed the net"
+
+
+def k_lock():
+    h.check("K5 the whole signal is routed", page().open_count < keep["open"], page().open_count)
+    canvas().tool.key("Esc")
+    run("Fission180_ElecPcbSelect")
+    run("Fission180_ElecPcbLockAll")
+    h.check("K6 all parts are locked", all(one.locked for one in board().footprints), "")
+    h.shot("locked")
+    run("Fission180_ElecPcbLockAll")
+    run("Fission180_ElecPcbRipupAll")
+
+
 # ------------------------------------------------------------------------------------------------- L
 def l_sketch():
     import Part
@@ -611,6 +652,6 @@ h.run(
     "elec_board",
     [a_open, a_checks, a_undo, b_update, b_take, c_shape, d_place, e_route, e_undo, e_redo, f_ripup, f_back, f_delete, g_pour, g_take, g_check,
      g_checked, h_below, h_rules, h_classes, h_stack, h_stacked, i_schematic, i_probe, j_save, j_open, j_same,
-     k_unroute, k_route, k_routed, l_sketch, l_take, l_grow, l_looks, m_fan, m_take, m_corner],
+     k_unroute, k_route, k_routed, k_wire, k_net, k_lock, l_sketch, l_take, l_grow, l_looks, m_fan, m_take, m_corner],
     paced_by="state",
 )

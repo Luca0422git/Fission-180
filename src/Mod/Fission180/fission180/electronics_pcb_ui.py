@@ -17,7 +17,7 @@ from . import electronics, electronics_probe, electronics_tabs, electronics_ui, 
 from . import electronics_pcb_dialogs as dialogs
 from . import electronics_pcb_tools as tools
 from .compat import QtCore
-from .ecad import board_ops
+from .ecad import board_ops, drc
 from .electronics_canvas import design_unit
 from .electronics_pcb_editor import SECTIONS, BoardEditor
 
@@ -338,7 +338,7 @@ class PcbPage(BoardEditor):
             return self.autorouter([net], [[pad] for pad in pads.values()])
 
         return self.canvas.start(tools.SpotTool(self, "QuickRoute Signal" if whole else "QuickRoute Airwire",
-                                                "Click an airwire: its whole net is routed" if whole else "Click an airwire: it is routed", put, snap=False))
+                                                "Click an airwire: its whole net is routed" if whole else "Click an airwire: it is routed", put, exact=True))
 
     def outline_from_sketch(self):
         """The board's outline follows a sketch of the design, or is made from it once (electronics_sketch)."""
@@ -389,10 +389,29 @@ class PcbPage(BoardEditor):
 def open_editor(obj):
     """The board of an electronics design, in its tab. The first time the schematic's parts come to it (parity D3)."""
     said = _first_parts(obj)
+    _look_ahead(obj)
     page = electronics_ui.open_tab(obj, KIND, lambda: PcbPage(obj))
     if said and current() is not None:
         current().say(said)
     return page
+
+
+BIG = 1500  # tracks and parts from which the connections take long enough to be worked out beside the window
+
+
+def _look_ahead(obj):
+    """A big board's connections take seconds: worked out while the window stays alive, before the editor is made."""
+    try:
+        design = electronics.read(obj)
+        if electronics_tabs.page_of(obj, KIND) is not None or len(design.board.tracks) + len(design.board.footprints) < BIG:
+            return
+        from . import electronics_files
+
+        unit = "in" if design_unit(obj.Document) == "inch" else "mm"
+        live = electronics_files.beside("Opening the board of %s" % obj.Label, lambda _tell: drc.Live(design, unit), cancel=None)
+        BoardEditor.ahead = design, live
+    except Exception as exc:  # (the editor works it out itself then)
+        warn("electronics board, looking ahead: %s" % exc)
 
 
 def _first_parts(obj):
@@ -476,7 +495,7 @@ COMMANDS = {
     "Fission180_ElecPcbQuickNet": _auto("QuickRoute Signal", "Click an airwire: its whole net is routed", "elec_quick_net", "quick_route", True),
     "Fission180_ElecPcbUpdate": _command("Update from Schematic", "Bring the schematic's new parts, values and nets to the board", "elec_update", "update_from_schematic"),
     "Fission180_ElecPcbShape": _command("Board Shape", "Draw the board's outline or a cutout, or take it from a sketch", "elec_board_shape", "start_outline"),
-    "Fission180_ElecPcbMove": _command("Move", "Move parts; right-click turns, F turns them over, their airwires follow", "move", "start_move"),
+    "Fission180_ElecPcbMove": _command("Move", "Move parts; a right click turns them, the middle button turns them over, their airwires follow", "move", "start_move"),
     "Fission180_ElecPcbHole": _command("Hole", "A hole for a screw, bare or with a copper ring", "elec_hole", "start_hole"),
     "Fission180_ElecPcbLock": _command("Lock", "What is chosen cannot be moved; again: it can", "elec_lock", "lock_chosen_or_not"),
     "Fission180_ElecPcbLockAll": _command("Lock All", "No part can be moved; again: they can", "elec_lock_all", "lock_all"),
