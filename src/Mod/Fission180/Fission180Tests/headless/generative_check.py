@@ -8,6 +8,7 @@ The design: two bosses 20 x 20 x 10 mm with an 8 mm hole, 60 mm apart, and a blo
 
 import math
 import os
+import sys
 import tempfile
 import time
 
