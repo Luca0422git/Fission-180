@@ -3711,7 +3711,9 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         tied |= used
         for terms in found:
             model_lines += xcore.equation(terms)
-    connectors = extras.connector_cards(study, model, mesh, subs, case, directions)
+    connectors = extras.connector_cards(
+        study, model, mesh, subs, case, directions, merged["spc"]
+    )
     if connectors is not None:
         model_lines += connectors.model_lines()
         print_lines += connectors.print_lines()
@@ -3732,6 +3734,8 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
             acc = loads.setdefault(node, [0.0, 0.0, 0.0])
             for i in range(3):
                 acc[i] += f[i]
+    if connectors is not None:
+        extras.moved_bolts(connectors, loads)
     for name in reactions:
         print_lines.append("*NODE PRINT, NSET=%s, TOTALS=ONLY" % name)
         print_lines.append("RF")
@@ -4349,11 +4353,21 @@ class Job:
                 getattr(self, "_stage_" + self.stage)()
             self._turn(time.perf_counter() - started)
         except SimulationError as exc:
-            return self._stop("failed", str(exc))
+            return self._stop("failed", self._disk_full() or str(exc))
         except Exception as exc:
             warn("simulation: %s" % exc)
-            return self._stop("failed", "The solve failed: %s" % exc)
+            return self._stop("failed", self._disk_full() or "The solve failed: %s" % exc)
         return self.state
+
+    def _disk_full(self):
+        """The sentence for a disk without room for the solve's files, "" while there is some."""
+        try:
+            free = shutil.disk_usage(self.work).free
+        except Exception:
+            return ""
+        if free >= core.DISK_LEFT:
+            return ""
+        return core.DISK_FULL % (os.path.splitdrive(self.work)[0] or os.path.dirname(self.work))
 
     def wait(self, timeout=None, idle=None):
         """Run to the end on this thread (scripts, tests, the AI). idle(): called between the
@@ -4571,6 +4585,9 @@ class Job:
         self._background([cmd, script], "mesh")
 
     def _after_background(self):
+        full = self._disk_full()
+        if full:  # (Gmsh and CalculiX say nothing of it: their files just end somewhere)
+            raise SimulationError(full)
         if self._run_error:
             raise SimulationError(self._run_error)
         if self.stage == "mesh":

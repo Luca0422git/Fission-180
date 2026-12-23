@@ -387,8 +387,8 @@ class _Cards:
         for node, rows in (held or {}).items():
             for _label, d in rows:
                 self.blocked.update((node, i + 1) for i in range(3) if abs(d[i]) > 1e-9)
+        self.moved = {}  # {(node, dof 1..3): mm} a constraint moves
         self.bolts, self.preload, self.tightened, self.notes = [], [], [], []
-        self.heat = False  # (Thermal Stress: a warm bolt gets longer)
 
     def node(self, point):
         number, self.next_node = self.next_node, self.next_node + 1
@@ -434,9 +434,9 @@ class _Cards:
         return out
 
 
-def connector_cards(study, model, mesh, subs, case, held):
+def connector_cards(study, model, mesh, subs, case, held, spc=None):
     """_Cards of the connectors of a load case, or None when it has none. held: {node: [(label,
-    direction)]} of the constraints."""
+    direction)]} of the constraints; spc: {node: {dof 0..2: mm}} what they keep them at."""
     items = [
         i for i in _sim().items(study, "constraint", case) if not i.Suppressed and is_connector(i)
     ]
@@ -447,7 +447,9 @@ def connector_cards(study, model, mesh, subs, case, held):
         for b in _sim().study_bodies(study)
     )
     out = _Cards(mesh, model, held, youngs)
-    out.heat = _sim().rules.has_heat(_sim().study_data(study)["type"])
+    out.moved = {
+        (n, dof + 1): mm for n, row in (spc or {}).items() for dof, mm in row.items() if mm
+    }
     for item in items:
         if kind_of(item) == "rigid_connector":
             _rigid(out, item, subs[item.Name])
@@ -656,8 +658,10 @@ def _bolt(out, item, subs):
     for number, (terms, k) in enumerate(zip(modes, (axial, twist, bend, sway, bend, sway))):
         node, dof = slots[number]
         extra = [(turned, 1, -1.0)] if number == 0 else []
-        if extra and out.heat:  # (how much longer the bolt is for being warm)
-            extra.append((turned, 2, -1.0))
+        # (a corner that a constraint moves some way is left out here: in a linear solve
+        # CalculiX got the springs' forces wrong for it, thousands of N for a bolted pair
+        # moved as a whole; bolt_offset gives the bolt that movement as forces)
+        terms = [t for t in terms if (t[0], t[1]) not in out.moved]
         out.equation([(node, dof, -1.0)] + terms + extra)
         out.spring(node, dof, k)
     force = xcore.bolt_force(opts, diameter)
@@ -675,14 +679,34 @@ def _bolt(out, item, subs):
             "diameter": diameter,
             "preload": force,
             "material": opts["material"],
-            "grows_at": (turned, 2),
             "under": under,  # [{node: weight}] below the head and the nut
+            "modes": modes,  # [(node, dof, coefficient)] of its six ways to stretch and turn
+            "offset": [0.0] * 6,  # what of them the extra nodes do not show (bolt_offset)
             # what the bolt does at the nodes a constraint holds (their reactions need it)
             "at_held": [
                 [t for t in terms if (t[0], t[1]) in out.blocked] for terms in modes
             ],
         }
     )
+
+
+def bolt_offset(bolt, number, by, loads):
+    """Stretch 0..5 of a bolt is `by` (mm) more than its extra nodes show: its springs' forces
+    for that go into `loads` {node: [fx, fy, fz]}."""
+    axial, twist, bend, sway = bolt["stiffness"]
+    pull = (axial, twist, bend, sway, bend, sway)[number] * by
+    bolt["offset"][number] += by
+    for node, dof, coef in bolt["modes"][number]:
+        loads.setdefault(node, [0.0, 0.0, 0.0])[dof - 1] -= pull * coef
+
+
+def moved_bolts(connectors, loads):
+    """The bolts whose ends a constraint moves some way: that movement as forces in `loads`."""
+    for bolt in connectors.bolts:
+        for number, terms in enumerate(bolt["modes"]):
+            by = sum(coef * connectors.moved.get((node, dof), 0.0) for node, dof, coef in terms)
+            if by:
+                bolt_offset(bolt, number, by, loads)
 
 
 def read_bolts(connectors, dat_path, steps=1):
@@ -723,8 +747,10 @@ def bolt_results(bolts, moves):
         first, second = bolt["nodes"]
         if first not in moves or second not in moves:
             continue
+        ends = list(moves[first]) + list(moves[second])
+        ends = [a + b for a, b in zip(ends, bolt["offset"])]
         row = xcore.bolt_result(
-            list(moves[first]) + list(moves[second]),
+            ends,
             bolt["stiffness"],
             bolt["length"],
             bolt["diameter"],

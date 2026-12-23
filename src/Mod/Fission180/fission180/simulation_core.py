@@ -2152,6 +2152,14 @@ def solver_crashed(code):
         return False
 
 
+DISK_LEFT = 256 * 1024  # bytes: less than this free, a file of the solve may be cut short
+DISK_FULL = (
+    "The disk is full: a solve writes its files to %s and there is no room left. Your study and its "
+    "last results are as they were. Make room on that disk, or make the Average Element Size "
+    "larger, and solve again."
+)
+
+
 def solver_failure(output, code=None):
     """CalculiX's complaint (its printed output) as a sentence a person can act on. `code`: its
     exit code, when known."""

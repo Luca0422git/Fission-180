@@ -375,8 +375,7 @@ def write_input(path, mesh, materials, pressures, gravity, extra, cancelled=None
     further steps], "nonlinear": bool} (simulation._solver_cards' and the contacts' cards), or
     in place of "step": "spc" {node: {dof 0..2: value}}, "loads" {node: [fx, fy, fz]}, "print"
     (the outputs), "held_extra" (*BOUNDARY lines of the connectors' extra nodes), "preload"
-    (*CLOAD lines that tighten bolts) and "tightened" (the nodes those act on, direction 1);
-    "grown" [(node, dof, mm)]: how much longer warm bolts are (Thermal Stress), with the loads.
+    (*CLOAD lines that tighten bolts) and "tightened" (the nodes those act on, direction 1).
     Tightened bolts take a step of their own before the loads: with contacts that open or
     slide the bolts are then held where they got to (*BOUNDARY, FIXED) and the loads come on
     top; a linear model solves the two apart and the results are added up (add_sets), because
@@ -434,8 +433,7 @@ def write_input(path, mesh, materials, pressures, gravity, extra, cancelled=None
         elif preload:
             still = {n: {dof: 0.0 for dof in row} for n, row in (extra.get("spc") or {}).items()}
             # (the temperatures come with the loads: a linear solve adds the two steps up)
-            cold = dict(extra, step="", grown=[(n, dof, 0.0) for n, dof, _v in extra.get("grown", ())])
-            _step(f, cold, _boundary(still, cold), ["*CLOAD"] + list(preload))
+            _step(f, dict(extra, step=""), _boundary(still, extra), ["*CLOAD"] + list(preload))
             if extra.get("nonlinear"):
                 fixed = ["*BOUNDARY,FIXED"] + ["%d,1,1" % n for n in extra["tightened"]]
                 held = _boundary(extra.get("spc"), extra) + fixed
@@ -459,7 +457,6 @@ def _boundary(spc, extra, more=(), option=""):
     from . import simulation_core as core
 
     lines = core.inp_boundaries(spc or {}) + list(extra.get("held_extra") or []) + list(more)
-    lines += ["%d,%d,%d,%.13g" % (n, dof, dof, value) for n, dof, value in extra.get("grown", ())]
     return ["*BOUNDARY" + option] + lines if lines else []
 
 

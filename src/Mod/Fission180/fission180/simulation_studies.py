@@ -1190,24 +1190,23 @@ class Heat(Side):
         if connectors is not None:
             # (the connectors' own nodes need a temperature too)
             extra["model"] += "".join("%d,%.13g\n" % (n, free) for n, _p in connectors.nodes)
-            extra["grown"] = self._warm_bolts(connectors.bolts)
         super().write(path, plain, materials, faces, gravity, extra)
 
-    def _warm_bolts(self, bolts):
-        """[(node, dof, mm)]: how much longer each bolt is at the temperature it has: the middle
-        between the faces under its head and its nut."""
-        out, self.warm = [], []
-        for bolt in bolts:
+    def cards(self, cards):
+        """A warm bolt gets longer, by the temperature it has: the middle between the faces under its
+        head and its nut (simulation_extras.bolt_offset)."""
+        connectors = cards["connectors"]
+        self.warm = []
+        for bolt in connectors.bolts if connectors is not None else ():
             ends = [
                 sum(self.temps[self.at[n]] * w for n, w in weights.items()) / sum(weights.values())
                 for weights in bolt["under"]
             ]
             warm = float(sum(ends)) / 2.0
             grows = core.BOLT_EXPANSION[bolt["material"]]
-            node, dof = bolt["grows_at"]
-            out.append((node, dof, grows * 1e-6 * (warm - self.free) * bolt["length"]))
+            longer = grows * 1e-6 * (warm - self.free) * bolt["length"]
+            _extras().bolt_offset(bolt, 0, -longer, cards["loads"])
             self.warm.append((bolt["label"], warm, grows))
-        return out
 
     def columns(self, node_ids):
         sim = _sim()
