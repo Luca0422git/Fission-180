@@ -367,10 +367,15 @@ def extruded_way(doc, origin):
         from . import taken_over
 
         return taken_over.extruded_way(doc, sketch(origin))
+    import FreeCAD as App
+
     made = _extruded(doc.getObject(sketch(origin)))
     if not made or any(getattr(one, "SideType", "") != "One side" for one in made):
         return 0
-    ways = {-1 if one.Reversed else 1 for one in made}
+    ways = set()
+    for one in made:  # (the way it really goes: its sketch may have turned over with the face it is on)
+        out = one.Profile[0].Placement.Rotation.multVec(App.Vector(0, 0, -1 if one.Reversed else 1))
+        ways.add(next(1 if value > 0 else -1 for value in out if abs(value) > 1e-6))
     return ways.pop() if len(ways) == 1 else 0
 
 

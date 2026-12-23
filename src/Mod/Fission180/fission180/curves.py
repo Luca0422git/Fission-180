@@ -402,7 +402,12 @@ def refind(feature, props, memory=MEMORY, exact=False, copies=False):
                     new_subs.append(sub)
                     continue
                 if lost and linked is not None and not is_sketch(linked):
-                    rec = next((r for n, s, r in rows if n == linked.Name and s == short), None)
+                    # (its own row first: a lost "?Face14" beside a pick that was renamed to Face14)
+                    at = sum(len(x) for _o, x in fixed) + len(new_subs)
+                    own = rows[at : at + 1] if len(rows) == sum(len(x) for _o, x in entries) else []
+                    rec = next(
+                        (r for n, s, r in own + rows if n == linked.Name and s == short), None
+                    )
                     if rec is None:
                         # The step it was picked on was rebuilt as a new object (an extrude
                         # made thin): the link moved there with the old name.

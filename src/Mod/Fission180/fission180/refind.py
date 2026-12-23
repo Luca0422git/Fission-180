@@ -340,7 +340,8 @@ class Pool:
 
         if not self.sure_ends(rec) or self.extruded_way(origins_of(rec)) == rec["way"]:
             return False
-        if tuple(self.origins(kind, index)) not in lineage.ways(origins_of(rec)):
+        # (either may be one with a flush face now, and was not, or the other way round)
+        if not set(lineage.ways(self.origins(kind, index))) & set(lineage.ways(origins_of(rec))):
             return False
         if kind == "Face":
             here = self.shape_rec(kind, index)
