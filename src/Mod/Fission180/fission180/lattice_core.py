@@ -465,18 +465,22 @@ def samples(points, faces, apart):
     k = long.argmax(axis=1)
     all_ = np.arange(len(f))
     a, b, c = t[all_, k], t[all_, (k + 1) % 3], t[all_, (k + 2) % 3]  # a-b is the longest side
-    base = long[all_, k]
-    height = np.linalg.norm(np.cross(b - a, c - a), axis=1) / np.maximum(base, 1e-300)
-    rows = np.maximum(1, np.ceil(height / apart)).astype(np.int64)
-    who, own = _spread(rows)
-    up = (own + 0.5) / rows[who]
-    many = np.maximum(1, np.ceil(base[who] * (1.0 - up) / apart)).astype(np.int64)
-    row, place = _spread(many)
-    who, up = who[row], up[row]
-    along = (place + 0.5) / many[row]
-    left = a[who] + (c[who] - a[who]) * up[:, None]
-    right = b[who] + (c[who] - b[who]) * up[:, None]
-    return left + (right - left) * along[:, None], who
+    base = np.maximum(long[all_, k], 1e-300)
+    height = np.linalg.norm(np.cross(b - a, c - a), axis=1) / base
+    # (columns that stand on the longest side, each as high as the triangle is there: rows along it left the
+    # sharp ends of a long thin triangle without a point, and the lattice came out through the skin there)
+    foot = np.clip(np.einsum("ij,ij->i", b - a, c - a) / base**2, 0.0, 1.0)
+    who, own = _spread(np.maximum(1, np.ceil(base / apart)).astype(np.int64))
+    along = (own + 0.5) / np.maximum(1, np.ceil(base / apart))[who]
+    left = along < foot[who]
+    high = np.where(left, along / np.where(left, foot[who], 1.0), (1.0 - along) / np.where(left, 1.0, 1.0 - foot[who]))
+    many = np.maximum(1, np.ceil(height[who] * high / apart)).astype(np.int64)
+    column, place = _spread(many)
+    who, along = who[column], along[column]
+    up = high[column] * (place + 0.5) / many[column]
+    # (up the column: towards c, and back along the longest side by as much as c's foot is off the column)
+    at = a[who] + (b[who] - a[who]) * (along - up * foot[who])[:, None] + (c[who] - a[who]) * up[:, None]
+    return at, who
 
 
 BLOCK = 8  # grid points along a side of a block (Depth)
@@ -793,10 +797,12 @@ def thick(pattern, density, thickness, step):
     return 2.0 * float(levels.level_of(density.low)), 2.0 * float(levels.level_of(density.high))
 
 
-def estimate(pattern, refinement, low, high, thickness, skin, volume, sides, open_=0.0, hollow=False):
+def estimate(pattern, refinement, low, high, thickness, skin, volume, sides, open_=0.0, hollow=False,
+             area=None):
     """About how many (grid points, triangles) a lattice in a body of this volume and these sides
     comes to, before it is made; `low`, `high`: its density; `open_`: the part of the body's surface
-    that has no skin. `hollow`: it goes into a closed hollow (fill_hollows)."""
+    that has no skin. `hollow`: it goes into a closed hollow (fill_hollows). `area`: the body's surface
+    (None: as if it were about a box)."""
     step = grid_step(pattern, refinement, _thinnest(pattern, low, thickness), skin)
     levels = Levels(pattern, step)
     at = 0.25 * (low + high) if thickness else float(levels.level_of(0.5 * (low + high)))
@@ -806,8 +812,12 @@ def estimate(pattern, refinement, low, high, thickness, skin, volume, sides, ope
     grown = float(levels.share_of(over) - levels.share_of(under)) / (over - under)
     a, b, c = sides = np.asarray(sides, dtype=float)
     inner = np.maximum(sides - 2.0 * skin, 0.0)
-    region = volume * float(np.prod(inner / sides))
-    round_ = 2.0 * (a * b + b * c + c * a) * (region / float(np.prod(sides))) ** (2.0 / 3.0)
+    if area and volume > 0:  # (right for a box and a ball; a frame has far more surface than its box)
+        part = max(0.0, 1.0 - area * skin / (3.0 * volume))
+        region, round_ = volume * part**3, area * part**2
+    else:
+        region = volume * float(np.prod(inner / sides))
+        round_ = 2.0 * (a * b + b * c + c * a) * (region / float(np.prod(sides))) ** (2.0 / 3.0)
     share = float(levels.share_of(at))
     surface = grown * region + (1.0 - open_) * round_ * (1.0 - share)
     cut = open_ * round_ * (CUT_A_STEP[0] * (1.0 - share if hollow else share) + CUT_A_STEP[1])
@@ -839,7 +849,7 @@ def make(points, faces, pattern, density, skin, refinement="Medium", thickness=F
     step = grid_step(pattern, refinement, _thinnest(pattern, density.low, thickness), skin)
     volume = abs(_volume(p, f))
     grid, many = estimate(pattern, refinement, density.low, density.high, thickness, skin, volume,
-                          np.ptp(p, axis=0), _part_open(p, f, skinned))
+                          np.ptp(p, axis=0), _part_open(p, f, skinned), area=_areas(p, f).sum())
     _check_size(grid, many, pattern, through)
     if look and many > LOOK:
         found = slice_of(p, f, pattern, density, skin, thickness, skinned if skin > 0 else None, many, progress)
@@ -946,7 +956,7 @@ def fill_hollows(points, faces, pattern, density, refinement="Medium", thickness
     step = grid_step(pattern, refinement, _thinnest(pattern, density.low, thickness), 0.0)
     volume = _volume(p, f)
     grid, many = estimate(pattern, refinement, density.low, density.high, thickness, 0.0, volume,
-                          np.ptp(p, axis=0), 1.0, True)
+                          np.ptp(p, axis=0), 1.0, True, _areas(p, f).sum())
     _check_size(grid, many, pattern, True)
     if look and many > LOOK:
         shown = slice_of(p, f, pattern, density, 0.0, thickness, None, many, progress)
@@ -1107,9 +1117,13 @@ def _part_open(p, f, skinned):
     """What part of the body's surface has no skin."""
     if skinned is None:
         return 0.0
-    t = p[f]
-    area = np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1)
+    area = _areas(p, f)
     return float(area[~skinned].sum() / max(area.sum(), 1e-300))
+
+
+def _areas(p, f):
+    t = p[f]
+    return 0.5 * np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1)
 
 
 def _reaching(p, f, pattern, density, skin, refinement, thickness, progress, skinned, step, look=False):

@@ -441,14 +441,14 @@ def _size(obj, refinement=None):
     try:
         source = _source(obj)
         if mesh.is_mesh(source):
-            volume, box, area = abs(source.Mesh.Volume), source.Mesh.BoundBox, 0.0
+            volume, box, area = abs(source.Mesh.Volume), source.Mesh.BoundBox, float(source.Mesh.Area)
         else:
             volume, box, area = source.Shape.Volume, source.Shape.BoundBox, source.Shape.Area
         sides = (box.XLength, box.YLength, box.ZLength)
         bare = 1.0 if obj.SkinOn == BARE else 0.0
         if fills_hollow(obj):
             volume, sides = hollow_volume(source)
-            bare = 1.0
+            bare, area = 1.0, None  # (the hollow's own surface is not looked up)
             if not volume:
                 return None
         elif obj.SkinOn == OPEN and area > 0:
@@ -457,7 +457,7 @@ def _size(obj, refinement=None):
         low, high = (first, first) if obj.Grading == EVEN else sorted((first, last))
         points, triangles = core.estimate(
             pattern_of(obj), refinement or refinement_of(obj), low, high, by_thickness(obj),
-            wall_of(obj), volume, sides, bare, fills_hollow(obj))
+            wall_of(obj), volume, sides, bare, fills_hollow(obj), area)
         said = core.too_big(points, triangles, pattern_of(obj), bool(bare))
         if (refinement or refinement_of(obj)) == "Draft" and core.LOOK < triangles and not said:
             return core.LOOK, 1.5, ""  # (only a slice of it is made)

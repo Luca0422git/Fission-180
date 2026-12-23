@@ -99,6 +99,19 @@ class LatticePanel(mesh_ui.MeshPanel):
         for label, lines in ((self.note, NOTE_LINES), (self.info, INFO_LINES)):
             label.setMinimumHeight(label.fontMetrics().lineSpacing() * lines + 4)
             label.setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignTop)
+        # why it cannot be done stands where the note is, not under everything: with all rows on show
+        # the dialog is taller than a small window, and the last lines are out of sight
+        self.layout.removeWidget(self.message)
+        self.layout.insertRow(self.layout.getWidgetPosition(self.note)[0], self.message)
+        self.message.setMinimumHeight(self.note.minimumHeight())
+        self.message.setText = self._refuse
+        self._refuse(self.message.text())
+
+    def _refuse(self, text):
+        """The warning, in the note's place."""
+        QtWidgets.QLabel.setText(self.message, text)
+        self.message.setVisible(bool(text))
+        self.note.setVisible(not text)
 
     def _values(self, start, *keys):
         for key, prop, label, unit in VALUES:

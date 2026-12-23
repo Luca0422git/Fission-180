@@ -10,6 +10,7 @@ crossing" is said by headless/crossings.py, which works with whole numbers and k
 import math
 import subprocess
 import sys
+import time
 import unittest
 
 import numpy as np
@@ -108,6 +109,52 @@ class Surfaces(unittest.TestCase):
             march.layer((15.0 - np.sqrt(x[None, :] ** 2 + x[:, None] ** 2 + z**2)).astype(np.float32))
         points, faces = march.result()
         self.assertAlmostEqual(volume(points, faces) / (4 / 3 * math.pi * 15**3), 1.0, delta=0.004)
+
+
+class Skin(unittest.TestCase):
+    """How thick the wall round the lattice really is, by the formulas of the planes and the cylinder."""
+
+    def plate(self, a, b, c, radius, n=96):
+        """A plate with a round hole, its flat faces cut into long thin triangles from the corners, as CAD
+        programs do it."""
+        turn = 2 * np.pi * np.arange(n) / n
+        ring = np.stack([a / 2 + radius * np.cos(turn), b / 2 + radius * np.sin(turn)], axis=1)
+        flat = np.concatenate([ring, [(a, b), (0, b), (0, 0), (a, 0)]])
+        near = n + (np.arange(n) * 4 // n)  # (which corner each piece of the ring is joined to)
+        rim = [(k, near[k], (k + 1) % n) for k in range(n)]
+        rim += [((k + 1) % n, near[k], near[(k + 1) % n]) for k in range(n) if near[k] != near[(k + 1) % n]]
+        rim, m = np.array(rim), len(flat)
+        sides = []
+        for ring_, way in ((np.arange(n), 1), (np.arange(n, n + 4), -1)):
+            for i, j in zip(ring_, np.roll(ring_, -1)):
+                i, j = (i, j) if way > 0 else (j, i)
+                sides += [(i, m + j, j), (i, m + i, m + j)]
+        points = np.concatenate([np.c_[flat, np.zeros(m)], np.c_[flat, np.full(m, float(c))]])
+        faces = np.concatenate([rim[:, ::-1], rim + m, np.array(sides)])
+        return points, faces if volume(points, faces) > 0 else faces[:, ::-1]
+
+    def test_a_plate_with_a_hole(self):
+        """The sharp ends of long thin triangles were not looked at: the lattice came out through the
+        skin of 0.5 mm, and left 0.25 of 1.2 (2026-12-23)."""
+        a, b, c, r = 90.0, 70.0, 10.0, 12.0
+        points, faces = self.plate(a, b, c, r)
+        self.assertAlmostEqual(volume(points, faces) / (c * (a * b - 48 * r * r * math.sin(2 * math.pi / 96))), 1, 9)
+        for skin in (1.2, 0.5):
+            p, _f, _facts = core.make(points, faces, core.Pattern("Gyroid", (6.0,) * 3), core.Even(0.3), skin, "Low")
+            x, y, z = p[len(points):].T
+            deep = np.minimum.reduce([x, a - x, y, b - y, z, c - z, np.hypot(x - a / 2, y - b / 2) - r])
+            self.assertGreater(deep.min(), 0.85 * skin)
+
+    def test_samples_leave_no_gap(self):
+        rng = np.random.RandomState(3)
+        for k in range(300):
+            t = rng.rand(3, 3) * 10
+            if k % 2:  # a long thin one
+                t[2] = t[0] + (t[1] - t[0]) * rng.choice([0.02, 0.5, 0.98]) + rng.normal(size=3) * 0.05
+            q, _on = core.samples(t, np.array([[0, 1, 2]]), 0.8)
+            some = np.concatenate([rng.dirichlet((1, 1, 1), 100) @ t, t])
+            gap = np.sqrt(((some[:, None] - q[None]) ** 2).sum(axis=2)).min(axis=1).max()
+            self.assertLess(gap, 1.5 * 0.8)
 
 
 class Solidity(unittest.TestCase):
@@ -375,6 +422,23 @@ class Refused(unittest.TestCase):
         for size in ((0.0, 6, 6), (-1.0, 6, 6), (math.nan, 6, 6)):
             with self.assertRaises(core.LatticeError):
                 core.Pattern("Gyroid", size)
+
+
+class TooMuch(unittest.TestCase):
+    def test_a_thin_rod_askew_is_refused_before_it_starts(self):
+        """Few triangles, but its box is nearly empty and the grid goes through all of it: 100 GB."""
+        points, faces = box(8, 8, 600)
+        points = turned(points)
+        began = time.perf_counter()
+        with self.assertRaisesRegex(core.LatticeError, "GB of memory"):
+            core.make(points, faces, core.Pattern("Octet", (6.0,) * 3), core.Even(0.1), 0.0)
+        self.assertLess(time.perf_counter() - began, 5.0)
+
+    def test_a_frame_has_more_surface_than_its_box(self):
+        area = 2 * (400 * 400 - 380 * 380) + 4 * 400 * 400 + 4 * 380 * 400
+        pattern = core.Pattern("Cross", (20.0,) * 3)
+        found = core.estimate(pattern, "Low", 0.3, 0.3, False, 0.0, 6.24e6, (400, 400, 400), 1.0, area=area)[1]
+        self.assertLess(abs(found / 2448992 - 1), 0.4)  # (what it came to)
 
 
 class Tidy(unittest.TestCase):
