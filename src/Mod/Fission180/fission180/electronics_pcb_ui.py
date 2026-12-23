@@ -237,6 +237,18 @@ class PcbPage(BoardEditor):
         uids = self._needs()
         return self.open_window(dialogs.array_form(self, uids)) if uids else None
 
+    def fanout(self, signal=False):
+        if signal:
+            return self.open_window(dialogs.fanout_form(self))
+        uids = [uid for uid in self.chosen_uids() if self.table()[uid][0] == "footprint"]
+        if not uids:
+            return self.say("Choose the parts whose pads get a via first.")
+        return self.open_window(dialogs.fanout_form(self, uids))
+
+    def grid_settings(self):
+        self._grid_entries()
+        self.grid_menu.popup(self.grid_button.mapToGlobal(QtCore.QPoint(0, -self.grid_menu.sizeHint().height())))
+
     def rules(self, tab=0):
         return self.open_window(dialogs.RulesWindow(self, tab))
 
@@ -495,6 +507,11 @@ COMMANDS = {
     "Fission180_ElecPcbName": _command("Name", "The name of a part, or the net of a trace", "elec_name", "name_chosen"),
     "Fission180_ElecPcbValue": _command("Value", "The value of a part", "elec_value", "name_chosen", True),
     "Fission180_ElecPcbSplit": _command("Split", "Give a trace a corner", "elec_split", "start_split"),
+    "Fission180_ElecPcbMiter": _command("Miter", "Cut or round the corner of a trace", "elec_miter", "start_miter"),
+    "Fission180_ElecPcbOptimize": _command("Optimize", "Take pieces of a trace that go straight on together", "elec_optimize", "optimize"),
+    "Fission180_ElecPcbFanout": _command("Fanout Device", "A short trace and a via for every surface pad of the chosen parts", "elec_fanout", "fanout"),
+    "Fission180_ElecPcbFanoutNet": _command("Fanout Signal", "A short trace and a via for every surface pad of a signal", "elec_fanout_net", "fanout", True),
+    "Fission180_ElecPcbGrid": _command("Grid Settings", "The grid that things snap to", "elec_grid", "grid_settings"),
     "Fission180_ElecPcbDelete": _command("Delete", "Take away what is chosen", "delete", "delete_chosen"),
     "Fission180_ElecPcbLine": _command("Line", "Lines on the silkscreen or another layer", "sk_line", "start_drawing", "line"),
     "Fission180_ElecPcbArc": _command("Arc", "An arc through three points", "sk_arc", "start_drawing", "arc"),
