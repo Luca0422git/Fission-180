@@ -8,19 +8,34 @@ In a parametric program every step stands on something an earlier step made: thi
 edge, this sketch on *that* face. Change something early and the program must find "that edge" again
 in the new part. When it cannot, it should say so. The worst thing it can do is to pick another edge
 and say nothing: you print the part and find out then. This track attacked exactly that, with
-@PARTS@ parts of 15 to 40 steps and @EDITS@ big early edits, and repaired what broke.
+27 parts of 15 to 40 steps and 349 big early edits, and repaired what broke.
 
 ## The numbers
 
 | | before | now |
 |---|---:|---:|
-| @TABLE@ | | |
+| Four parts (bracket, box, pulley, plate) that ran on the old code and the new, 67 edits: lost | 7 | 0 |
+| ... silently on another face | 6 | 0 |
+| ... another shape than the part built fresh | 8 | 0 |
+| All 27 parts, 349 edits: silently wrong | not run | 0 |
+| ... lost, and says so | not run | 1 edit |
+| Sizes to projected edges, 51 checks: wrong | 36 | 0 |
+| Things beside the timeline (milling, sections, component patterns...): wrong | 12 of 234 | 0 of 396 |
+| Mechanisms, linkages, gears, limits: wrong | 16 of 150 | 0 of 174 |
 
 How to read it: after every edit the changed part is compared with the same part **built fresh** with
 the new sizes. The fresh part never went through the repair code, so it is a fair judge.
 
 - **Lost**: a step says it lost its face or edge, although the face is there. Costs you a click.
 - **Silently wrong**: a step quietly sits on another face, or the part has another shape. Costs you a part.
+- **Not run**: on the old code one of the 27 parts hangs FreeCAD, and there was no time for the others one by one.
+- **When**: the 349 edits ran in the afternoon of 23 December, part by part, and what they found was repaired and tried again.
+  After the branches were joined, 72 of them (some of every part) ran at 17:39, and the plate and the base with all theirs
+  at 20:00: nothing lost, nothing wrong. The whole search has not run again on the joined version.
+- One more edit has no answer to compare with: a 2 mm wall of the machined part cannot be made fresh either.
+- **Speed**: Suppress and Unsuppress compute 5 to 20 % longer than before the branches were joined (a part of 21 steps, each
+  switched off and on: 40 s instead of 38; one of 20 steps: 18 s instead of 16). The whole test designs were quicker than
+  on the old code (a sheet metal part 223 s, before 300).
 
 ## What works now, and did not before
 
@@ -69,12 +84,17 @@ The silent ones, worst first (each was a wrong part without a word):
     100 mm off, and the timeline said all was well.
 18. **A mirrored hole.** Bevel the rim of the mirrored one, suppress the Mirror: the bevel went to the *first* hole
     without a word, and stayed there when the Mirror was switched on again. Now it goes off and comes back with the Mirror.
+19. **Suppress a Split Body**: a Move, a Press Pull or a construction plane behind it went to another face and stayed there
+    after Unsuppress.
+20. **A slot put in right before a bevel**: only one of the two pieces of the edge was bevelled afterwards.
 
 And the loud ones (a step was red or switched off although its face was there):
 
 - Sketches, bevels, planes and holes on: a shelled floor, a copy made by a pattern, a face whose rim was
   bevelled, a cover made in place, a body from another design (Derive, Insert linked), an extruded
   face. Construction planes standing on a face were not looked after at all.
+- **A Fillet or Chamfer with several sets** went red as a whole when one of its edges was cut off. It goes on with the
+  others now, says which one is gone, and has it back, in its own set, when the edge is back.
 - More than six steps in a row that keep no names (Press Pull, Delete Face, Move, Scale...): the seventh was
   switched off.
 - **Imported bodies (STEP)**: a fillet, sketch, hole, Press Pull, shell or joint on one keeps its place when a
@@ -113,6 +133,8 @@ All of these say so in words; none is silent.
   I decided against a guess: half of the guesses would be wrong ones.
 - **A pattern of several steps, one of which failed**, goes red as a whole. Fusion does the same for a
   pattern of features; it could keep the good ones.
+- **A Variable or Asymmetric fillet set that loses one of several edges** is red as a whole and says so: its radii are
+  counted from its first edge on, so leaving one out would move them.
 - **Faces of a form (sculpt) body** are found again by their place and size only, not by the patch of the cage
   they come from. Enough for the sizes and edits tried here; not for a form that is remodelled.
 - **An imported STEP file cannot be swapped for a newer one.** Fission 180 has no such command (Derive + Update and
@@ -122,6 +144,12 @@ All of these say so in words; none is silent.
   red and says so. Edit the Fillet and press OK: that tries it in other ways and often works.
 - **A Revolve whose axis ends up at right angles to its sketch** (the sketch moved to another plane, the axis an
   origin axis) goes red: there is no such shape.
+- **FreeCAD crashed once** in a long check of configurations (two parameters changed, a chamfer switched off). The same check
+  ran three times more without it. I did not find the cause.
+- **One check failed once and passed in all of about 70 runs after it** (`picks_renumbered_check`: a design from before steps
+  remembered their faces, where a body on another body's top stayed 2 mm too low). Not explained either.
+- **Not run on the joined version**: the golden models and the whole check of Code steps (of that one only the parts about
+  picked faces, 84 checks, at 16:30). Both should run on GitHub before this goes further.
 - FreeCAD's own naming of faces, in its compiled code, still has the faults it had. Everything here works
   around them in Python, so a step made by plain FreeCAD commands outside Fission 180 gets less help.
 
@@ -142,6 +170,8 @@ All of these say so in words; none is silent.
 - **A pattern of a step that failed is red too**, instead of going on with copies of something that is not
   there any more.
 - **Deleting a Split Body or a Move with Create Copy** takes the bodies it made in the same undo step.
+- **Two other tracks had repaired some of the same places** (steps switched off by hand and by a configuration). I
+  joined the three versions: where two repairs did the same, one is left; their checks and mine all run on the result.
 - **No new library, no new command, no change to FreeCAD's own files.** Old designs open as before; their steps
   learn their faces the first time they are computed.
 - **The long search is not run on GitHub** (it takes over an hour). GitHub runs a part of it, under three

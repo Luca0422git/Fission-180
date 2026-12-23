@@ -1111,7 +1111,7 @@ class MaterialsPanel(_SimPanel):
         self.study = study
         self.form.setObjectName("Fission180SimMaterials")
         sim = _sim()
-        self.bodies = bodies.solid_bodies(doc)
+        self.bodies = sim.lattices.solid_bodies(doc)
         chosen = {b.Name for b in sim.study_bodies(study)}
         self.choices = _material_rows()
         self.table = QtWidgets.QTableWidget(len(self.bodies), 5)

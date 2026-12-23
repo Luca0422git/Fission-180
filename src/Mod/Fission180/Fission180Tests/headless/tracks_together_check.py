@@ -134,7 +134,7 @@ def check_lattice_off():
            "a study takes the solid row")
     must("edit_configurations", action="activate", configuration="60")
     text = must("precheck_study")
-    _print("filled with a lattice" in text and "imported STL" not in text and "leaves out" not in text,
+    _print("Static Stress study only" in text and "suppress it" in text and "imported STL" not in text and "leaves out" not in text,
            "in the lattice's row it says what to do: %s" % text[-420:-120].replace("\n", " "))
     _print(bodies.is_shown(step), "and the lattice shows")
     App.closeDocument(doc.Name)

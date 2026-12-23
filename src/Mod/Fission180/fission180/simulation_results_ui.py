@@ -17,7 +17,7 @@ DESIGN workspace, another document) takes all of it away and shows the bodies ag
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, log, simulation, ui_icon_path, warn
+from . import bodies, commands, log, simulation, ui_icon_path, warn
 from . import simulation_results as results_data
 from . import simulation_results_core as core
 from . import simulation_results_view as view_mod
@@ -712,7 +712,7 @@ class Session:
     def _visibility_key(self):
         if self.data is None or self.doc is None:
             return None
-        key = []
+        key, users = [], None
         for number, body in enumerate(self.data.bodies()):
             try:
                 name = body.Name
@@ -720,7 +720,12 @@ class Session:
                 key.append(("#%d" % number, True))
                 continue
             try:
-                key.append((name, bool(body.ViewObject.Visibility)))
+                on = bool(body.ViewObject.Visibility)
+                if not on:  # (the solid a lattice is in: the eye is the lattice's)
+                    users = bodies.consumers(self.doc) if users is None else users
+                    step = simulation.lattices.of(body, users)
+                    on = step is not None and bool(step.ViewObject.Visibility)
+                key.append((name, on))
             except Exception:
                 key.append((name, True))
         return tuple(key)
@@ -1423,6 +1428,11 @@ class Session:
             owners=True,
         )
         rest = carried[:, :, :3] if carried is not None else None
+        # (an element with a corner that has no value, the inside of a lattice: grey altogether, or its
+        # colours would run through the whole scale on the way to grey)
+        none = ~np.isfinite(vals).all(axis=1) if len(vals) else np.zeros(0, dtype=bool)
+        if none.any():
+            vals = np.where(np.isin(owners, np.asarray(owners)[none])[:, None], np.nan, vals)
         flat_vals = vals.ravel()
         positions = (
             _positions(np, flat_vals, lo, hi, reverse, self._grey()) if len(flat_vals) else []

@@ -94,6 +94,21 @@ SIM_READY = SIM_HELD + [
     )
 ]
 SIM_SOLVED = SIM_READY + [call("solve_study")]
+# ... and the same in a design of three thicknesses (track-together)
+SIM_SIZES = (
+    PLATE
+    + [
+        call("edit_configurations", action="create"),
+        call(
+            "edit_configurations",
+            action="add_columns",
+            columns=[{"kind": "size", "target": "Extrude1", "size": "Distance"}],
+        ),
+        call("edit_configurations", action="add", name="Thin", values={"c2": 5}),
+        call("edit_configurations", action="add", name="Thick", values={"c2": 15}),
+    ]
+    + SIM_READY[len(PLATE) :]
+)
 # ... and the plate as a Thermal study (hot at one end, air over its top) and a Modal one
 SIM_WARM = PLATE + [
     call("create_study", type="thermal"),
@@ -337,6 +352,7 @@ SETUPS = {
     "sim_held": SIM_HELD,
     "sim_ready": SIM_READY,
     "sim_solved": SIM_SOLVED,
+    "sim_sizes": SIM_SIZES,
     # -- Auto Timeline (beta 3, at-tools): the plate with its hole as an imported STEP body --
     "rebuild_imported": REBUILD_IMPORTED,
     "rebuilding": REBUILDING,
@@ -1335,6 +1351,12 @@ EXAMPLES = [
     },
     {"tool": "precheck_study", "setup": "sim_ready", "args": {}, "note": "ready to solve?"},
     {"tool": "solve_study", "setup": "sim_ready", "args": {}, "note": "solve it"},
+    {
+        "tool": "solve_configurations",
+        "setup": "sim_sizes",
+        "args": {"target": 2},
+        "note": "which of three thicknesses has a safety factor of 2",
+    },
     {
         "tool": "study_results",
         "setup": "sim_solved",
@@ -2514,5 +2536,20 @@ EXAMPLES += [
             "quality": "draft",
         },
         "note": "a first look at the plate, from the front right and above",
+    },
+    {
+        "tool": "render_picture",
+        "setup": "configured",
+        "program": "renderer",
+        "volatile": True,
+        "args": {
+            "path": "{tmp}/plate.png",
+            "configurations": ["all"],
+            "view": "iso",
+            "width": 320,
+            "height": 240,
+            "quality": "draft",
+        },
+        "note": "a picture of every configuration, all at one scale",
     },
 ]

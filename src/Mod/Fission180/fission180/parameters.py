@@ -116,6 +116,8 @@ FISSION180_PROPS["Lattice"] = [
     ("EndThickness", "Thickness at the End"),
     ("GradeLength", "Change Within"),
     ("Skin", "Skin Thickness"),
+    ("Blend", "Blend Distance"),
+    ("DrainDiameter", "Hole Diameter"),
     ("MoveX", "Move X"),
     ("MoveY", "Move Y"),
     ("MoveZ", "Move Z"),
@@ -2827,6 +2829,15 @@ def _problems(obj, signs=None, typed=None, empty=None):
         shape = getattr(obj, "Shape", None)
         if empty(obj, shape) if empty is not None else _solid_empty(shape):
             return [(("empty",), "its solid would be empty")]
+    if obj.TypeId.startswith("Mesh::"):
+        # (a step of the MESH tab, or a lattice, that cannot be done shows the body as it was
+        # before it and is up to date for FreeCAD: a lattice with too thick a skin is a solid
+        # block, and was exported as one without a word)
+        from . import mesh
+
+        reason = mesh.problem(obj)
+        if reason:
+            return [(("mesh",), reason)]
     return []
 
 

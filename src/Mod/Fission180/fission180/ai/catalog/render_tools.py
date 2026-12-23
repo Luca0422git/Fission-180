@@ -6,7 +6,7 @@ workspace's dialogs (fission180/render.py, render_core.py). Pure Python.
 (The tool `render`, verify_tools.py, is another thing: a quick technical picture for the AI to
 check its own work.)"""
 
-from .kit import boolean, enum, integer, number, schema, string, vector3
+from .kit import array, boolean, enum, integer, number, schema, string, vector3
 from .registry import define, example
 
 ENVIRONMENTS = ("studio", "even", "strips", "dark", "day", "overcast", "evening", "picture")
@@ -26,6 +26,8 @@ def _extra_picture(args, problems):
     for key in ("direction", "up"):
         if key in args and not any(abs(c) > 1e-12 for c in args[key]):
             problems.append("%s must not be [0, 0, 0]" % key)
+    if "scale" in args and "configurations" not in args:
+        problems.append("scale goes with configurations")
 
 
 define(
@@ -150,6 +152,11 @@ define(
     "by the scene's aspect), quality draft (seconds) | standard | final (minutes when it is big). "
     "transparent: nothing but the design. Answers the file, its size, the time it took and a small "
     "copy of the picture to look at. A file that exists is not replaced unless overwrite is true. "
+    "configurations: in a configured design one picture for each of these rows (names; [\"all\"]: "
+    "every one), named <picture>-<configuration>.png, all with the same light and from the same side; "
+    "scale same (default: one camera for all, a longer part is longer in its picture), each (every one "
+    "fills its picture) or view (the camera stays where it is). A row that cannot be made is named with "
+    "its reason; the design stays on its own configuration. "
     "Refused with the reason where Fission 180 has no renderer.",
     schema(
         {
@@ -162,6 +169,9 @@ define(
             "height": integer("pixels (default: by the aspect)", minimum=16, maximum=8000),
             "quality": enum(QUALITIES, "how clean the picture is", default="standard"),
             "transparent": boolean("leave the background out", default=False),
+            "configurations": array(string("name"), 'a picture for each of these rows; ["all"]', 1, 200),
+            "scale": enum(("same", "each", "view"), "with configurations",
+                          default="same"),
             "timeout": integer("stop after this many seconds", default=900, minimum=5, maximum=7200),
         },
         ["path"],
@@ -181,6 +191,10 @@ define(
         example(
             {"path": "~/pictures/hero.png", "direction": [1, -2, 0.7], "width": 3840, "quality": "final"},
             "a big, clean picture from the front right",
+        ),
+        example(
+            {"path": "~/pictures/bracket.png", "configurations": ["all"], "view": "iso"},
+            "every size of a configured design, at the same scale",
         ),
     ],
 )

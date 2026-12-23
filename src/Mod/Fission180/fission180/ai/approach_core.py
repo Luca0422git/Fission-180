@@ -268,6 +268,8 @@ GOALS = (
     ("will it break, strength, stress, load, force, safety factor, simulation, FEA, natural "
      "frequency, vibration, resonance, buckling, temperature, heat, cooling",
      ("create_study", "add_constraint", "add_load", "solve_study", "study_results")),
+    ("which size is strong enough, compare variants by strength and weight, lightest configuration",
+     ("edit_configurations", "create_study", "solve_configurations")),
     ("CNC, milling, machining, toolpaths, G-code, post process",
      ("cam_setup", "cam_operation", "cam_generate", "cam_simulate", "cam_post")),
     ("parts list, bill of materials, BOM, quantities, CSV",
@@ -473,6 +475,7 @@ COSTS = {
     "mesh_modify": (0.5, 0, 0.3, 0),  # guess
     "convert_mesh": (0.5, 0, 0.7, 0),  # guess: about 6 s for 8,500 triangles
     "solve_study": (5.0, 293.0, 0, 0),  # sim: 112 s at 366 faces, a few s on a plain part
+    "solve_configurations": (20.0, 1200.0, 0, 0),  # guess: solve_study four times
     "precheck_study": (0.3, 3.0, 0, 0),  # guess
     "study_results": (0.3, 2.0, 0, 0),  # guess
     "cam_generate": (0.6, 2.0, 0, 0.4),  # manufacture.md: 3 operations 1.1 s + 0.5 s start
@@ -2856,7 +2859,7 @@ _PHOTO = re.compile(
     r"render(?:ed)? (?:picture|image|photo)|(?:picture|image) (?:like|as) a photo|product (?:photo|picture|shot)|"
     r"(?:nice|good|beautiful|pretty|real) (?:photo|picture|image|render\w*)|(?:photo|picture|image) of it)(?![a-z])"
 )
-# a study, a drawing and a STEP need the solid part, so the lattice comes after them
+# a drawing, a STEP and most studies need the solid part, so the lattice comes after them
 _IN_TURN = ("coded", "variants", "cnc", "strength", "drawing", "files", "animation", "lattice", "print", "picture")
 
 
@@ -2939,10 +2942,12 @@ def _route_lattice(text, facts, target):
         "questions": [],
         "avoid": ["convert_mesh of a lattice: thousands of faces."],
         "notes": [
-            "The lattice comes last: it makes a mesh body, and a study, a drawing and a STEP file need the solid "
-            "part. Do those first, or suppress_step the lattice for them. In a design with configurations: a "
+            "The lattice comes last: it makes a mesh body, and a drawing and a STEP file need the solid part. Do "
+            "those first, or suppress_step the lattice for them. In a design with configurations: a "
             "column of kind suppress for the lattice and one variant without it, for the drawing and the STEP.",
-            "A study is of the solid part: with the lattice it is lighter and less stiff.",
+            "A static_stress study takes the part with its lattice as a softer solid (a skin on all faces, one "
+            "solidity): how far it moves, to about 15 %, but not whether the lattice's own walls hold. The "
+            "other study types need the solid part: suppress_step the lattice.",
         ],
     }
 

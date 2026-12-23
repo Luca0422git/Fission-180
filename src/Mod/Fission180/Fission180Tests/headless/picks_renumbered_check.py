@@ -308,7 +308,7 @@ def thread_end():
         step = [o for b in doc.Objects if b.TypeId == "PartDesign::Body" for o in b.Group][-1]
         for shank in (25, 38, 45):
             text = call("set_parameter", name="Shank", value=shank)
-            at = [step.BaseFeature.Shape.getElement(sub).BoundBox for sub in step.Picks[1]]
+            at = [step.BaseFeature.Shape.getElement(sub).BoundBox for sub in step.Picks[1] if not sub.startswith("?")]
             _print(step.isValid() and "now fail" not in text and len(at) == 1
                    and abs(at[0].ZMin - shank - 5) < 1e-6 and abs(at[0].ZMax - shank - 5) < 1e-6,
                    "thread end: the chamfer stays on the free end (%s mm)" % shank, (step.State, at, text[:300]))
@@ -322,6 +322,10 @@ def main():
     from fission180 import picks, timeline_ops
 
     picks.install()
+    try:
+        thread_end()
+    except Exception as exc:
+        _print(False, "thread end: ran", repr(exc))
 
     def off(name):
         return lambda doc: timeline_ops.suppress(doc, [name])
