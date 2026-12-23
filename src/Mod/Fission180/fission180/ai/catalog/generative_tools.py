@@ -63,7 +63,7 @@ _offer(
                     "max_movement": {"type": ["number", "null"], "description": "mm; null: no limit"},
                 },
                 [],
-                "the lightest part that is strong enough (on at first)",
+                "a light part that is strong enough: the lightest of the weights tried (on at first)",
             ),
             "stiffest": obj(
                 {

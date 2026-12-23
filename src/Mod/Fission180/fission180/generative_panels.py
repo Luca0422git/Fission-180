@@ -274,7 +274,7 @@ class ObjectivePanel(_Panel):
 
     def rows(self):
         light, stiff = self.now["light"], self.now["stiff"]
-        self.light = self.tick("Light", "The lightest part that is strong enough", light["on"])
+        self.light = self.tick("Light", "A light part that is strong enough", light["on"])
         self.safety = _spin(PREFIX + "Safety", 1.0, 100.0, light["safety"], 2, step=0.25,
                             tip="How many times the load it must carry before it bends for good (its yield strength over the highest stress)")
         self.limit = self.tick("LimitMovement", "It may move at most", light["movement"] is not None)
@@ -315,7 +315,7 @@ class ObjectivePanel(_Panel):
 
     def lacks(self, new):
         if not (new["light"]["on"] or new["stiff"]["on"]):
-            return "Tick at least one: the lightest part, the stiffest part, or both."
+            return "Tick at least one: a light part, the stiffest part, or both."
         return None
 
 
