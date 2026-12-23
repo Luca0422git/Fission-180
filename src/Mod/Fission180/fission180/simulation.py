@@ -190,10 +190,12 @@ def is_simulation_object(obj):
     return False
 
 
-def studies(doc):
+def studies(doc, every=False):
+    """The design's simulation studies; every: Generative Design's too (generative.py)."""
     if doc is None:
         return []
-    return sorted((o for o in doc.Objects if is_study(o)), key=lambda o: o.ID)
+    found = (o for o in doc.Objects if is_study(o) and (every or not hasattr(o, "Fission180Generative")))
+    return sorted(found, key=lambda o: o.ID)
 
 
 def items(study, category=None, case=None):

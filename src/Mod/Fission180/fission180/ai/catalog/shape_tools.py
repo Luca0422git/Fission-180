@@ -4,26 +4,33 @@ study_results work on it as on every study): its criteria (study_settings' `shap
 create_optimized_body. The work is in actions/shape_actions.py. Pure Python (the names below are shape_study_core's: the AI
 app's extension has none of the program's modules; test_shape_study_core compares them)."""
 
+import os
+
 from . import kit
 from .kit import array, boolean, enum, free_object, number, positive, schema, string
 from .registry import define, example
 
 KIND = "shape_optimization"
-STUDY_KINDS = (KIND,)
+# as the study's card in simulation_core.STUDY_TYPES (which the AI app's extension does not carry; test_shape_study_core holds the two
+# together); this study's own checks set the variable (Fission180Tests/headless/shape_study_check.switch_on) before the tools load
+READY = False or bool(os.environ.get("FISSION180_TRY_SHAPE"))
+STUDY_KINDS = (KIND,) if READY else ()
+WAITING = () if READY else ("preserve_region", "create_optimized_body")  # (their handlers are there, no app is offered them)
 GOALS = ("stiff", "light")
 MAKES = ("any", "print", "mill", "cut")
 SIDES = ("+x", "-x", "+y", "-y", "+z", "-z")
 DETAILS = ("coarse", "medium", "fine")
-CREATE = (
+_CREATE = (
     "shape_optimization: takes away the material a part does not need: hold and load it as in static_stress, "
     "study_settings shape (the weight wanted, symmetry, how it is made), preserve_region, solve_study (minutes), "
     "create_optimized_body. One body, one material. "
 )
-SETTINGS = "shape: a shape_optimization study's criteria (it has no mesh or contacts of its own). "
-SOLVE = (
+_SETTINGS = "shape: a shape_optimization study's criteria (it has no mesh or contacts of its own). "
+_SOLVE = (
     "A shape_optimization study takes 1 to 20 minutes (give timeout): the new shape is always checked with a Static Stress "
     "solve, and the answer says how strong it is by that check. "
 )
+CREATE, SETTINGS, SOLVE = (text if READY else "" for text in (_CREATE, _SETTINGS, _SOLVE))
 
 
 def shape():
@@ -61,7 +68,7 @@ SHORT = (
     "or mass_g; safety (2); thinnest rib mm; mirror [x, y, z]; detail coarse, medium, fine or cube "
     "mm; make any, print (up +z, overhang 45), mill (ways [+z, -z], tool mm), cut (along z); keep_loaded (true), depth mm"
 )
-SETTING = {"shape": free_object(SHORT)}
+SETTING = {"shape": free_object(SHORT)} if READY else {}
 
 
 def check_shape(args, problems):
@@ -77,55 +84,55 @@ def _region(args, problems):
             problems.append("%s does not belong to %s (it takes %s)" % (key, shape_, " and ".join(fits)))
 
 
-define(
-    "preserve_region",
-    "Preserve region",
-    "simulate",
-    "SIMULATION > SETUP > SHAPE OPTIMIZATION > Preserve Region",
-    "Material a shape_optimization study must leave as it is. shape faces (default): the picked faces, `depth` mm deep; "
-    "box, cylinder, sphere: that volume about the one face, hole, edge or corner picked (sizes 0: from the pick). The held "
-    "and loaded faces are kept anyway (shape keep_loaded). on: picks as in add_constraint. Delete: edit_study_item.",
-    schema(
-        {
-            "study": string("the study's id or name (default: the newest study)"),
-            "on": array(free_object("a pick on a body: {face | edge | vertex: selector, of: body}"), "what must stay", 1),
-            "shape": enum(("faces", "box", "cylinder", "sphere"), "faces, or a volume",
-                          default="faces"),
-            "depth": number("faces: how deep, mm (0: two cubes)", minimum=0),
-            "radius": number("mm (0: one and a half times the hole's)", minimum=0),
-            "length": number("cylinder: mm (0: as long as the hole)", minimum=0),
-            "sizes": array({"type": "number", "minimum": 0}, "box: its sizes along X, Y, Z, mm (0: the pick's)", 3, 3),
-            "label": string("its name"),
-        },
-        required=("on",),
-    ),
-    extra=_region,
-    id_base="PreserveRegion",
-    title_fn=lambda a: "AI: Preserve region",
-    examples=[
-        example({"on": [{"face": {"type": "cylinder", "count": 1}}], "shape": "cylinder"}, "a ring round a hole stays"),
-        example({"on": [{"face": {"normal": [0, 0, 1], "count": 1}}], "depth": 3}, "the top stays, 3 mm deep"),
-    ],
-)
-
-define(
-    "create_optimized_body",
-    "Create optimized body",
-    "simulate",
-    "SIMULATION > RESULTS > SHAPE OPTIMIZATION > Create Body",
-    "Put the shape a solved shape_optimization study found into the design. as solid (default): a body with one timeline "
-    "step, and the Static Stress study that checks it, solved; mesh: the fine smooth surface as a mesh body for a 3D "
-    "printer. The original body is hidden, not changed. One undo step. A shape that is weaker than asked for is refused "
-    "unless weak_too is true: say so to the person then.",
-    schema(
-        {
-            "study": string("the study's id or name (default: the newest study)"),
-            "as": enum(("solid", "mesh"), "what it becomes", default="solid"),
-            "check": boolean("solid: solve its check (true)", default=True),
-            "weak_too": boolean("also when the check says it is too weak", default=False),
-        }
-    ),
-    id_base="OptimizedBody",
-    title_fn=lambda a: "AI: Create optimized body",
-    examples=[example({}, "the newest study's shape as a body, checked"), example({"as": "mesh"}, "for the 3D printer")],
-)
+if READY:
+    define(
+        "preserve_region",
+        "Preserve region",
+        "simulate",
+        "SIMULATION > SETUP > SHAPE OPTIMIZATION > Preserve Region",
+        "Material a shape_optimization study must leave as it is. shape faces (default): the picked faces, `depth` mm deep; "
+        "box, cylinder, sphere: that volume about the one face, hole, edge or corner picked (sizes 0: from the pick). The held "
+        "and loaded faces are kept anyway (shape keep_loaded). on: picks as in add_constraint. Delete: edit_study_item.",
+        schema(
+            {
+                "study": string("the study's id or name (default: the newest study)"),
+                "on": array(free_object("a pick on a body: {face | edge | vertex: selector, of: body}"), "what must stay", 1),
+                "shape": enum(("faces", "box", "cylinder", "sphere"), "faces, or a volume",
+                              default="faces"),
+                "depth": number("faces: how deep, mm (0: two cubes)", minimum=0),
+                "radius": number("mm (0: one and a half times the hole's)", minimum=0),
+                "length": number("cylinder: mm (0: as long as the hole)", minimum=0),
+                "sizes": array({"type": "number", "minimum": 0}, "box: its sizes along X, Y, Z, mm (0: the pick's)", 3, 3),
+                "label": string("its name"),
+            },
+            required=("on",),
+        ),
+        extra=_region,
+        id_base="PreserveRegion",
+        title_fn=lambda a: "AI: Preserve region",
+        examples=[
+            example({"on": [{"face": {"type": "cylinder", "count": 1}}], "shape": "cylinder"}, "a ring round a hole stays"),
+            example({"on": [{"face": {"normal": [0, 0, 1], "count": 1}}], "depth": 3}, "the top stays, 3 mm deep"),
+        ],
+    )
+    define(
+        "create_optimized_body",
+        "Create optimized body",
+        "simulate",
+        "SIMULATION > RESULTS > SHAPE OPTIMIZATION > Create Body",
+        "Put the shape a solved shape_optimization study found into the design. as solid (default): a body with one timeline "
+        "step, and the Static Stress study that checks it, solved; mesh: the fine smooth surface as a mesh body for a 3D "
+        "printer. The original body is hidden, not changed. One undo step. A shape that is weaker than asked for is refused "
+        "unless weak_too is true: say so to the person then.",
+        schema(
+            {
+                "study": string("the study's id or name (default: the newest study)"),
+                "as": enum(("solid", "mesh"), "what it becomes", default="solid"),
+                "check": boolean("solid: solve its check (true)", default=True),
+                "weak_too": boolean("also when the check says it is too weak", default=False),
+            }
+        ),
+        id_base="OptimizedBody",
+        title_fn=lambda a: "AI: Create optimized body",
+        examples=[example({}, "the newest study's shape as a body, checked"), example({"as": "mesh"}, "for the 3D printer")],
+    )

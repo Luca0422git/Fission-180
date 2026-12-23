@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The round cutter's rule on a depth field (fission180/generative_mill.py), against plane geometry."""
+
+import math
+import pickle
+import unittest
+
+try:
+    import numpy as np
+    import scipy.ndimage  # noqa: F401
+except ImportError:
+    np = None
+
+if np is not None:
+    from fission180 import generative_mill, voxel_core
+    from Fission180Tests.unit.test_generative_core import box
+
+STEP, PAD = 0.5, 2
+
+
+def grid(*size):
+    return voxel_core.Grid((0, 0, 0), STEP, [int(round(s / STEP)) for s in size])
+
+
+def middles(g):
+    n = [c + 2 * PAD for c in g.shape]
+    return np.meshgrid(*[(np.arange(c) - PAD + 0.5) * STEP for c in n], indexing="ij")
+
+
+def plate(g, hole):
+    """A plate that fills the grid's box, less `hole`(x, y, z) (a distance to its wall, positive in the hole, mm)."""
+    x, y, z = middles(g)
+    size = [c * STEP for c in g.shape]
+    wall = np.min([x, size[0] - x, y, size[1] - y, z, size[2] - z], axis=0)
+    return np.minimum(wall, -hole(x, y, z)) / STEP
+
+
+def air(g, depth):
+    """mm2 of air in the middle layer's inside."""
+    layer = depth[PAD:-PAD, PAD:-PAD, depth.shape[2] // 2]
+    return float(np.clip(0.5 - layer, 0, 1).sum() * STEP * STEP)
+
+
+@unittest.skipIf(np is None, "NumPy and SciPy needed")
+class Cutter(unittest.TestCase):
+    def square(self, x, y, _z):
+        return 6.0 - np.maximum(np.abs(x - 15), np.abs(y - 15))  # 12 x 12
+
+    def test_square_pocket_gets_round_corners(self):
+        g = grid(30, 30, 8)
+        rule = generative_mill.Rule(["+z", "-z"], 6.0)
+        out = rule.apply(plate(g, self.square), g, PAD)
+        self.assertAlmostEqual(air(g, out), 144 - (4 - math.pi) * 9, delta=1.0)
+
+    def test_round_hole_as_wide_as_needed_stays(self):
+        g = grid(30, 30, 8)
+        rule = generative_mill.Rule(["+z"], 6.0)
+        before = plate(g, lambda x, y, z: 5.0 - np.hypot(x - 15, y - 15))
+        self.assertAlmostEqual(air(g, rule.apply(before, g, PAD)), math.pi * 25, delta=1.5)
+
+    def test_a_slot_narrower_than_the_tool_is_filled(self):
+        g = grid(30, 30, 8)
+        slot = lambda x, y, z: np.minimum(2.0 - np.abs(x - 15), 10.0 - np.abs(y - 15))  # noqa: E731
+        self.assertGreater(air(g, plate(g, slot)), 75)
+        self.assertLess(air(g, generative_mill.Rule(["+z"], 6.0).apply(plate(g, slot), g, PAD)), 0.5)
+        self.assertGreater(air(g, generative_mill.Rule(["+z"], 3.0).apply(plate(g, slot), g, PAD)), 70)
+
+    def test_an_undercut_is_filled_where_no_way_reaches(self):
+        g = grid(30, 30, 12)
+        # (a slot across the plate, open at the sides, with 3 mm of material above and below)
+        slot = lambda x, y, z: np.minimum(8.0 - np.abs(y - 15), 3.0 - np.abs(z - 6))  # noqa: E731
+        one = plate(g, slot)
+        self.assertLess(air(g, generative_mill.Rule(["+z", "-z"], 4.0).apply(one, g, PAD)), 0.5)
+        self.assertGreater(air(g, generative_mill.Rule(["+z", "+x"], 4.0).apply(one, g, PAD)), 0.95 * air(g, one))
+
+    def test_an_avoided_box_is_free_and_can_be_cut_round(self):
+        g = grid(30, 30, 8)
+        rule = generative_mill.Rule(["+z"], 6.0, avoid=[box(9, 9, -5, 21, 21, 15)])
+        out = rule.apply(plate(g, self.square), g, PAD)
+        side = 12 + 2 * generative_mill.ROUND * 3.0
+        self.assertAlmostEqual(air(g, out), side**2 - (4 - math.pi) * 9, delta=2.0)
+        x, y, z = middles(g)
+        inside = (np.maximum(np.abs(x - 15), np.abs(y - 15)) < 5.6) & (np.abs(z - 4) < 3.9)
+        self.assertLessEqual(out[inside].max(), 0.1)
+        self.assertTrue(np.allclose(rule.apply(out, g, PAD), out, atol=0.35))  # (kept once, it stays)
+
+    def test_avoided_and_narrower_than_the_tool(self):
+        g = grid(30, 30, 8)
+        rule = generative_mill.Rule(["+z"], 6.0, avoid=[box(14, 9, -5, 16, 21, 15)])
+        out = rule.apply(plate(g, lambda x, y, z: np.minimum(1.0 - np.abs(x - 15), 6.0 - np.abs(y - 15))), g, PAD)
+        self.assertGreater(air(g, out), 6 * 12)
+        self.assertLess(air(g, out), 8.2 * 18.2)
+
+    def test_kept_bodies_shade_but_are_not_changed(self):
+        g = grid(30, 30, 8)
+        x, y, z = middles(g)
+        held = ((np.abs(x - 15) < 5) & (z > 5) & (z < 8)).astype(float)
+        nothing = np.full(x.shape, -5.0)
+        out = generative_mill.Rule(["+z"], 4.0).apply(nothing, g, PAD, held)
+        self.assertGreater(out[(np.abs(x - 15) < 4) & (np.abs(y - 15) < 10) & (z < 4) & (z > 0)].min(), 0)
+        self.assertLess(out[np.abs(x - 15) > 7].max(), 0)
+
+    def test_a_cut_part_has_one_outline(self):
+        g = grid(30, 30, 8)
+        field = plate(g, self.square) + 0.3 * np.random.default_rng(1).normal(size=[c + 2 * PAD for c in g.shape])
+        held = np.zeros(field.shape)
+        held[:20, :20, : PAD + 6] = 1.0
+        field[:20, :20, : PAD + 6] = -9.0  # (only guessed inside a kept body)
+        out = pickle.loads(pickle.dumps(generative_mill.Outline("z"))).apply(field, g, PAD, held)
+        self.assertEqual(out.shape, field.shape)
+        self.assertEqual(float(np.ptp(out, axis=2).max()), 0.0)
+        self.assertAlmostEqual(air(g, out), 144, delta=6)
+
+    def test_depth_and_pickle(self):
+        g = grid(30, 30, 12)
+        rule = pickle.loads(pickle.dumps(generative_mill.Rule(["+z"], 6.0, 5.0)))
+        out = rule.apply(plate(g, self.square), g, PAD)
+        self.assertLess(out[PAD + 30, PAD + 30, -PAD - 3], 0)  # (1 mm below the top)
+        self.assertGreater(out[PAD + 30, PAD + 30, PAD + 3], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 258 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 256 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -26,7 +26,7 @@ Fission 180 offers 258 tools to AI apps (through MCP, the built-in chat panel an
 | [`export`](fission180://docs/reference/export.md) | Export | Import and export | File > Export | writes files | an open design |
 | [`plan_approach`](fission180://docs/reference/plan_approach.md) | Plan the approach | Help | (Fission 180's advice for AI models: the route, the questions, the cost) | read-only | nothing |
 | [`ask_person`](fission180://docs/reference/ask_person.md) | Ask the person | Help | (the AI app's question form: MCP elicitation) | read-only | nothing |
-| [`show_workspace`](fission180://docs/reference/show_workspace.md) | Show workspace | View | WORKSPACE menu (DESIGN, SIMULATION, MANUFACTURE, ANIMATION, DRAWING, VIEW) and the ribbon's tabs | read-only | an open design, the Fission 180 window |
+| [`show_workspace`](fission180://docs/reference/show_workspace.md) | Show workspace | View | WORKSPACE menu (DESIGN, SIMULATION, MANUFACTURE, ANIMATION, GENERATIVE DESIGN, DRAWING, VIEW) and the ribbon's tabs | read-only | an open design, the Fission 180 window |
 | [`create_curve_sketch`](fission180://docs/reference/create_curve_sketch.md) | Create sketch of curves | Sketch | SOLID > CREATE > Create Sketch (lines, arcs, points) | changes the design (one undo step) | nothing |
 | [`add_to_sketch`](fission180://docs/reference/add_to_sketch.md) | Add to sketch | Sketch | SKETCH > CREATE (Line, Rectangle, Circle, Arc, Polygon, Slot, Spline, Point) | changes the design (one undo step) | an open design |
 | [`get_sketch`](fission180://docs/reference/get_sketch.md) | Get sketch | Sketch | BROWSER > Sketches (and the Sketch Palette) | read-only | an open design |
@@ -151,8 +151,6 @@ Fission 180 offers 258 tools to AI apps (through MCP, the built-in chat panel an
 | [`docs_search`](fission180://docs/reference/docs_search.md) | Search the documentation | Help | (Fusion's help search, for Fission 180) | read-only | nothing |
 | [`docs_read`](fission180://docs/reference/docs_read.md) | Read documentation | Help | (Fusion's help page, for Fission 180) | read-only | nothing |
 | [`examples_search`](fission180://docs/reference/examples_search.md) | Search examples | Help | (Fusion's sample designs, for Fission 180) | read-only | nothing |
-| [`preserve_region`](fission180://docs/reference/preserve_region.md) | Preserve region | Simulation | SIMULATION > SETUP > SHAPE OPTIMIZATION > Preserve Region | changes the design (one undo step) | an open design |
-| [`create_optimized_body`](fission180://docs/reference/create_optimized_body.md) | Create optimized body | Simulation | SIMULATION > RESULTS > SHAPE OPTIMIZATION > Create Body | changes the design (one undo step) | an open design |
 | [`create_study`](fission180://docs/reference/create_study.md) | New simulation study | Simulation | SIMULATION > SETUP > STUDY > New Simulation Study | changes the design (one undo step) | a solid body (one with a lattice in it will do) |
 | [`add_constraint`](fission180://docs/reference/add_constraint.md) | Structural constraint | Simulation | SIMULATION > SETUP > CONSTRAINTS > Structural Constraints | changes the design (one undo step) | an open design |
 | [`add_load`](fission180://docs/reference/add_load.md) | Structural load | Simulation | SIMULATION > SETUP > LOADS > Structural Loads / Thermal Loads | changes the design (one undo step) | an open design |
@@ -530,8 +528,6 @@ Fission 180 offers 258 tools to AI apps (through MCP, the built-in chat panel an
 
 ## Simulation
 
-- [`preserve_region`](fission180://docs/reference/preserve_region.md): Material a shape_optimization study must leave as it is.
-- [`create_optimized_body`](fission180://docs/reference/create_optimized_body.md): Put the shape a solved shape_optimization study found into the design.
 - [`create_study`](fission180://docs/reference/create_study.md): Make a simulation study.
 - [`add_constraint`](fission180://docs/reference/add_constraint.md): Hold part of the model in a study (Fusion's structural constraints).
 - [`add_load`](fission180://docs/reference/add_load.md): Push on part of the model in a study (Fusion's structural loads).
@@ -612,7 +608,7 @@ Before you build (any job bigger than one step): 1. Call plan_approach with the 
 
 ### workspaces
 
-Workspaces, as in Fusion: DESIGN (the SOLID, SURFACE, MESH, SHEET METAL, PLASTIC and UTILITIES tabs), SIMULATION (stress, vibration, buckling and heat: create_study, add_constraint, add_load, solve_study, study_results), MANUFACTURE (milling: cam_setup, cam_operation, cam_generate, cam_post), ANIMATION (anim_storyboard, anim_explode, anim_publish_video) and DRAWING (create_drawing, add_drawing_view, add_drawing_dimension, export_drawing). Every tool works from any workspace: never switch first. show_workspace shows one in the window so the person sees where you work; inspect_design says which is shown. To find a tool: list_tools with goal in plain words ("round the edges", "make it hollow", "turn a mesh into a solid") or with workspace; get_help topic tools lists them all.
+Workspaces, as in Fusion: DESIGN (the SOLID, SURFACE, MESH, SHEET METAL, PLASTIC and UTILITIES tabs), SIMULATION (stress, vibration, buckling and heat: create_study, add_constraint, add_load, solve_study, study_results), MANUFACTURE (milling: cam_setup, cam_operation, cam_generate, cam_post), ANIMATION (anim_storyboard, anim_explode), and DRAWING (create_drawing, add_drawing_view, add_drawing_dimension, export_drawing). Every tool works from any workspace: never switch first. show_workspace shows one in the window so the person sees where you work; inspect_design says which is shown. To find a tool: list_tools with goal in plain words ("round the edges", "make it hollow", "turn a mesh into a solid") or with workspace; get_help topic tools lists them all.
 
 <a id="help-selectors"></a>
 

@@ -313,24 +313,24 @@ def f_down():
     xi.tap("bracketright", ("ctrl",))
 
 
-f_down.done = lambda: _workspace() == "render"
-f_down.done_what = "the Render workspace, the next in the list (Ctrl+])"
+f_down.done = lambda: _workspace() == "generative"
+f_down.done_what = "the Generative Design workspace, the next in the list (Ctrl+])"
 
 
 def f_down_again():
     xi.tap("bracketright", ("ctrl",))
 
 
-f_down_again.done = lambda: _workspace() == "animation"
-f_down_again.done_what = "the Animation workspace (Ctrl+] again)"
+f_down_again.done = lambda: _workspace() == "render"
+f_down_again.done_what = "the Render workspace (Ctrl+] again)"
 
 
 def f_up():
     xi.tap("bracketleft", ("ctrl",))
 
 
-f_up.done = lambda: _workspace() == "render"
-f_up.done_what = "Render again (Ctrl+[)"
+f_up.done = lambda: _workspace() == "generative"
+f_up.done_what = "Generative Design again (Ctrl+[)"
 
 
 def f_up_again():

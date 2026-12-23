@@ -2288,6 +2288,12 @@ def main():
         from Fission180Tests.headless import study_calls
 
         run_session(run, study_calls.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
+        # the GENERATIVE DESIGN workspace (generative_calls.py)
+        from fission180.ai.actions import generative_actions
+        from Fission180Tests.headless import generative_calls
+
+        generative_actions.switch_on()  # (also while the workspace is grey)
+        run_session(run, generative_calls.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
         # Volumetric Lattice (lattice_calls.py)
         from Fission180Tests.headless import lattice_calls
 

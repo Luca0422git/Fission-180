@@ -229,7 +229,8 @@ class Reach(unittest.TestCase):
     def test_every_action_has_its_handler(self):
         handlers = _action_names()
         actions = {t["name"] for t in catalog.TOOLS if t["kind"] == "action"}
-        self.assertEqual(set(handlers) - set(catalog.TOOL_NAMES), set(), "a handler of no tool")
+        waiting = set(catalog.shape_tools.WAITING)  # (Shape Optimization's, while its study is greyed out)
+        self.assertEqual(set(handlers) - set(catalog.TOOL_NAMES), waiting, "a handler of no tool")
         self.assertEqual(actions - set(handlers), set(), "an action tool without a handler")
         steps = {t["name"] for t in catalog.TOOLS if t["kind"] == "steps"}
         self.assertEqual(steps & set(handlers), set(), "a step tool with a handler too")

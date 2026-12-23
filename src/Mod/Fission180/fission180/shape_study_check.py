@@ -226,6 +226,8 @@ class Check:
                 self.result["notes"] = self.notes + self._worth_saying()
                 if self.refused:
                     self.result["notes"].append(OTHER_SIZE % (score.fmt(self.usual, 2), score.fmt(self.element_size, 2)))
+                self.result["element"] = self.element_size  # (0: the usual size)
+                self.result["usual"] = self.usual
                 self.result["seconds"] = round(self.job.elapsed, 1)
                 mesh = (self.job.summary or {}).get("mesh") or {}
                 self.result["nodes"] = mesh.get("nodes")

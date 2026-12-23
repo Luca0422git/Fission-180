@@ -61,11 +61,29 @@ def body_from(doc, shape, label, like=None, kind="solid", study=None, step=TYPE,
             setattr(tip, STUDY_LINK, study)
     if like is not None:
         try:
-            body.ShapeMaterial = like.ShapeMaterial
+            from . import appearance
+
+            body.ShapeMaterial = like.ShapeMaterial  # (paints it as the material's card says, often black: the look comes after)
+            appearance.copy_body_appearance(like, body, in_place=True)
         except Exception as exc:
             log("shape body: material: %s" % exc)
     doc.recompute()
     return body
+
+
+def targets_of(study):
+    """(lower, upper) safety factor targets of a Static Stress study's results: for the check of an optimized body what its Shape
+    Optimization study wanted, so the two never say different things of one number; None otherwise (the usual targets)."""
+    try:
+        for body in sim.study_bodies(study):
+            for step in getattr(body, "Group", ()):
+                source = getattr(step, STUDY_LINK, None)
+                if source is not None and shape_study.is_shape(source):
+                    wanted = float(shape_study.criteria(source)["safety"])
+                    return wanted, max(2.0 * wanted, 6.0)
+    except Exception as exc:
+        warn("safety factor targets: %s" % exc)
+    return None
 
 
 def _hide(obj):
@@ -117,9 +135,10 @@ def put(study, kind="solid", check=True):
     checked = None
     if kind == "solid" and check and original is not None:
         setup = shape_setup.setup_of(study, [original])
+        size = float((shape_study.found(study).get("new") or {}).get("element") or 0.0)  # (the mesh its numbers come from)
         there = {s.Name for s in sim.studies(doc)}
         try:
-            checked, _notes = shape_study_check.make_study(doc, body, setup, "Check of %s" % body.Label)
+            checked, _notes = shape_study_check.make_study(doc, body, setup, "Check of %s" % body.Label, element_size=size)
         except SimulationError as exc:
             if state != score.UNKNOWN:
                 raise

@@ -1383,19 +1383,6 @@ EXAMPLES = [
         "note": "which of three thicknesses has a safety factor of 2",
     },
     {
-        "tool": "study_settings",
-        "setup": "shape_ready",
-        "args": {"shape": {"percent": 35, "mirror": ["y"], "safety": 3}},
-        "note": "a Shape Optimization study: 35 % of the weight, both sides the same, safety factor 3",
-    },
-    {
-        "tool": "preserve_region",
-        "setup": "shape_ready",
-        "args": {"on": [{"face": {"normal": [0, 0, 1], "count": 1}}], "depth": 3},
-        "note": "the top stays, 3 mm deep",
-    },
-    {"tool": "create_optimized_body", "setup": "shape_solved", "args": {}, "note": "the shape found as a body, checked"},
-    {
         "tool": "study_results",
         "setup": "sim_solved",
         "args": {"results": ["safety", "von_mises", "displacement"], "target": 2},
@@ -2591,3 +2578,41 @@ EXAMPLES += [
         "note": "a picture of every configuration, all at one scale",
     },
 ]
+
+# --- GENERATIVE DESIGN (track next-generative): two blocks to join round a tool's room. What is worked out is not to the last
+# digit the same on every computer: "volatile" compares what is said, not the numbers.
+GEN_BODIES = EMPTY + [
+    call("primitive", kind="box", plane="XY", x=x, y=-w / 2, length=w, width=w, height=h, operation="new_body")
+    for x, w, h in ((-8, 16, 8), (32, 16, 8), (16, 8, 20))
+]
+GEN_STUDY = GEN_BODIES + [
+    call(
+        "generative_study", name="Link", keep=["Body", "Body001"], avoid=["Body002"], materials=["Aluminium 6061"],
+        lightest={"on": False}, stiffest={"mass": 0.02}, detail="draft",
+    ),
+    call("add_constraint", study="Link", kind="fixed", on=[{"of": "Body", "face": {"normal": [-1, 0, 0], "count": 1}}]),
+    call(
+        "add_load", study="Link", kind="force", on=[{"of": "Body001", "face": {"normal": [1, 0, 0], "count": 1}}],
+        magnitude=200, direction="vector", vector=[0, 0, -1],
+    ),
+]
+GEN_DONE = GEN_STUDY + [call("generate_outcomes", study="Link")]
+from fission180.ai.catalog import generative_tools  # noqa: E402
+
+if generative_tools.READY:
+    SETUPS.update({"gen_bodies": GEN_BODIES, "gen_study": GEN_STUDY, "gen_done": GEN_DONE})
+GEN_EXAMPLES = [
+    {
+        "tool": "generative_study",
+        "setup": "gen_bodies",
+        "args": {
+            "keep": ["Body", "Body001"], "avoid": ["Body002"], "ways": {"unrestricted": True, "print": {"up": ["+z"]}},
+            "materials": ["Aluminium 6061"], "lightest": {"safety_factor": 2},
+        },
+        "note": "two outcomes to come: any shape and a 3D print; what is still missing is said",
+    },
+    {"tool": "generate_outcomes", "setup": "gen_study", "volatile": True, "args": {"study": "Link"}, "note": "worked out and checked"},
+    {"tool": "list_outcomes", "setup": "gen_done", "volatile": True, "args": {}, "note": "the outcomes and which one to take"},
+    {"tool": "make_outcome", "setup": "gen_done", "volatile": True, "args": {"as": "solid"}, "note": "the recommended one as a body"},
+]  # fmt: skip
+EXAMPLES += GEN_EXAMPLES if generative_tools.READY else []  # (none for a grey workspace)
