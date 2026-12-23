@@ -7,7 +7,7 @@ solid without a word. What was wrong lay mostly just behind it, in the steps peo
 
 1. **An extrude up to a sculpted body could run right through it**: a post on a knob came out 48 mm under the bottom, and
    nothing said so. A finished form looks like one skin and is many patches; only the clicked patch counted. Now the skin
-   counts. Proof: the post's volume against the height of the form's surface, on ten forms (`form_after_check`, "post").
+   counts. Proof: the post's volume against the height of the form's surface, on nine forms (`form_after_check`, "post").
 2. **An AI app without a window lost an open form**: an extrude made after a sheet took the sheet's place. In the window it
    was right. It also put a form beside a new component instead of into it, and refused lengths like `"2 in"`.
 3. **A hollow knob or jar became a faulty part by saving and opening it.** Same shape, but later steps could fail on it.
