@@ -147,7 +147,7 @@ def _one_side(face, point, way):
     """The axis does not run through the face."""
     out = face.CenterOfMass - point
     out = (out - way * out.dot(way)).normalize()
-    return all((v.Point - point).dot(out) > -1e-6 for v in face.Vertexes)
+    return all((p - point).dot(out) > -1e-6 for e in face.Edges for p in e.discretize(9))
 
 
 def _try(name, body, face, edge, angle, operation):
@@ -170,7 +170,7 @@ def _try(name, body, face, edge, angle, operation):
     what = "%s: %s about %s, %g degrees, %s" % (name, face, edge, angle, operation)
     step = revolve.make([(tip, face)], (tip, edge), options)
     doc.recompute()
-    got, valid = body.Shape.Volume, body.Shape.isValid()
+    got, valid = _volume(body.Shape), body.Shape.isValid()
     said = timeline_ops.problem(step)[1] or revolve.problem(step)
     turn = -angle if step.Axis.dot(way) < 0 else angle
     volume, near = by_points(base, before, point, way, turn, operation)
@@ -195,6 +195,13 @@ def _try(name, body, face, edge, angle, operation):
     return bool(said)
 
 
+def _volume(shape):
+    """Measured exactly: FreeCAD's own is up to 0.3 % off where a curved face has curved sides."""
+    from fission180 import mass_exact
+
+    return sum(mass_exact.volume(solid) for solid in shape.Solids)
+
+
 def by_eighths(base, face, point, way, angle, operation):
     """The volume right for `operation`: the turned body in eighths (Pappus), and what each of them has
     in common with the part."""
@@ -206,12 +213,10 @@ def by_eighths(base, face, point, way, angle, operation):
         sign = 1.0 if angle > 0 else -1.0
         piece = face.copy()
         piece.rotate(point, way, sign * turned)
-        both += sum(
-            abs(s.Volume) for s in base.common(piece.revolve(point, way, sign * turn)).Solids
-        )
+        both += _volume(base.common(piece.revolve(point, way, sign * turn)))
         turned += turn
     whole = face.Area * arm * math.radians(abs(angle)) if operation == "join" else 0.0
-    return base.Volume + whole - both if operation == "join" else base.Volume - both
+    return _volume(base) + whole - both
 
 
 def known():

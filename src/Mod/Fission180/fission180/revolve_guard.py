@@ -73,45 +73,88 @@ def _wrong(shape, facts, operation):
 
 
 def _again(obj, base, tool, operation):
-    """The Join or Cut done with the turned body in wedges, or None when that is wrong each time."""
-    from . import boolean_guard as guard
+    """The Join or Cut done with the turned body in wedges, or None when that is wrong each time.
+
+    An answer counts when its volume is what the wedges have in common with the part make it, of this
+    way of cutting them and of another one: a wedge OpenCASCADE does not see in the part is missing in
+    both the common volume and the answer."""
 
     turned = _turned(obj)
     if turned is None:
         return None
+    ways, tried = [], set()
     for cuts in _cuts(base, *turned):
-        parts = _wedges(tool, cuts, *turned)
-        if not parts:
-            continue
-        # (judged by the wedges: with the whole turned body the same boolean fails in the check)
-        facts, most = guard._Facts(base, parts), len(base.Solids) + len(turned[0])
         try:
-            both = sum(guard._volume(base.common(part)) for part in parts)
-        except Exception:
-            continue
-        right = guard._volume(base) - both
-        if operation == "join":
-            right += sum(guard._volume(part) for part in parts)
-
-        def sound(shape, most=most, right=right):
-            if operation == "join" and len(shape.Solids) > most or not shape.isValid():
-                return False
-            return abs(guard._volume(shape) - right) <= guard.REL * max(right, 1.0)
-
-        for fuzzy, one_by_one in ((0.0, False), (guard.FUZZY[0], False), (0.0, True)):
-            try:
-                shape = guard._do(base, parts, operation, fuzzy, one_by_one)
-                if not sound(shape) or _wrong(shape, facts, operation):
-                    continue
-                if not shape.Solids or not obj.Refine:
-                    return shape
-                # (the wedges' flat sides are no edges of the part. A copy: it changes what it is given,
-                # and the joined body itself was broken afterwards)
-                plain = shape.copy().removeSplitter()
-                return plain if sound(plain) else shape
-            except Exception as exc:
-                log("%s: in wedges at %s: %s" % (obj.Label, cuts, exc))
+            parts = _wedges(tool, cuts, *turned)
+            if not parts:
+                continue
+            right = _right(base, parts, operation)
+            alike = [k for k, way in enumerate(ways) if _agree(right, way[1])]
+            ways.append((parts, right))
+            for k in alike + [len(ways) - 1] if alike else ():
+                if k not in tried:
+                    tried.add(k)
+                    shape = _in_wedges(obj, base, *ways[k], operation, len(turned[0]))
+                    if shape is not None:
+                        return shape
+        except Exception as exc:
+            log("%s: in wedges at %s: %s" % (obj.Label, cuts, exc))
     return None
+
+
+def _in_wedges(obj, base, parts, right, operation, profiles):
+    """The Join or Cut done with these wedges, or None when it is not what is `right`."""
+    from . import boolean_guard as guard
+
+    facts, most = guard._Facts(base, parts), len(base.Solids) + profiles
+
+    def sound(shape):
+        if operation == "join" and len(shape.Solids) > most or not shape.isValid():
+            return False
+        return _agree(right, (guard._volume(shape), lambda: guard._exact_volume(shape)))
+
+    for fuzzy, one_by_one in ((0.0, False), (guard.FUZZY[0], False), (0.0, True)):
+        try:
+            shape = guard._do(base, parts, operation, fuzzy, one_by_one)
+            # (judged by the wedges: with the whole turned body the same boolean fails in the check)
+            if not sound(shape) or _wrong(shape, facts, operation):
+                continue
+            if not shape.Solids or not obj.Refine:
+                return shape
+            # (the wedges' flat sides are no edges of the part. A copy: it changes what it is given,
+            # and the joined body itself was broken afterwards)
+            plain = shape.copy().removeSplitter()
+            return plain if sound(plain) else shape
+        except Exception as exc:
+            log("%s: in %d wedges: %s" % (obj.Label, len(parts), exc))
+    return None
+
+
+def _right(base, parts, operation):
+    """(the volume the answer has, a function that measures it exactly), by what each wedge has in
+    common with the part."""
+    from . import boolean_guard as guard
+
+    shared = [base.common(part) for part in parts]
+
+    def total(volume):
+        found = volume(base) - sum(volume(shape) for shape in shared)
+        return found + (sum(volume(part) for part in parts) if operation == "join" else 0.0)
+
+    return total(guard._volume), lambda: total(guard._exact_volume)
+
+
+def _agree(one, other):
+    """Two (volume, function that measures it exactly) are the same. FreeCAD's own volume of a face
+    with curved sides is up to 0.3 % off: measured exactly before they are called different."""
+    from . import boolean_guard as guard
+
+    def same(a, b):
+        return abs(a - b) <= guard.REL * max(a, b, 1.0)
+
+    return same(one[0], other[0]) or (
+        abs(one[0] - other[0]) <= 0.02 * max(one[0], other[0]) and same(one[1](), other[1]())
+    )
 
 
 def _turned(obj):

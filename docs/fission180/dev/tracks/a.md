@@ -92,6 +92,18 @@ The silent ones, worst first (each was a wrong part without a word):
     (a gear with six pins); a bevel on a pattern's copy goes up and down with the pins now.
 22. **A slot across an edge with a Variable round**: only one of the two pieces is round. That is still so (it is not clear which
     radii the pieces should have), but the step is yellow now and says it.
+23. **A side of the part turned round one of its own edges** (Revolve, Join). A block of 40 x 30 x 15 with a groove and
+    a round bar, its front turned a full circle round its bottom edge: the block came back as it was, or with a piece
+    missing (33,829 or 19,990 mm³), and all was called well. It is 97,186 mm³ now. The mistake is OpenCASCADE's (the geometry
+    kernel under FreeCAD). Every Revolve is checked as soon as it is computed, and a wrong one is done again
+    in wedges. Proof: 360 Revolves of the sides of four parts, each compared with points thrown at it and with
+    its eighths. When no way is right the part stays as it was and the step is yellow and says so.
+24. **Undo of an early edit that switched something behind it**: the steps were right again but one: a sketch had lost its
+    face and was yellow. Undo and Redo put back every face and edge a step stood on now, also after several in a row.
+25. **A line of a sketch between two projected corners**, when those corners got a round and lost it again: the line's ends
+    were loose afterwards. They follow their own corners now, there and back. A size from a projected edge that
+    goes with its edge comes back with it too, with its formula (until you close the design: after opening
+    it again you give the size anew, and the sketch says so).
 
 And the loud ones (a step was red or switched off although its face was there):
 
@@ -151,6 +163,7 @@ All of these say so in words; none is silent.
 - **An imported STEP file cannot be swapped for a newer one.** Fission 180 has no such command (Derive + Update and
   Insert linked + Get Latest do that for designs, and their steps keep their faces). Nothing to repair,
   but something you may expect.
+- **A size that went with a projected edge** comes back with the edge only while the design is open (silent 25 above).
 - **A round that the geometry kernel cannot make** after a change (a 0.33 mm hole next to a bottle's neck round) goes
   red and says so. Edit the Fillet and press OK: that tries it in other ways and often works.
 - **A Revolve whose axis ends up at right angles to its sketch** (the sketch moved to another plane, the axis an
