@@ -11,7 +11,7 @@ and you can leave it open to look at. A part gets much lighter and keeps its out
 ## Look at it in five minutes
 
 1. New design. CREATE > Box: 60 x 40 x 20 mm, OK.
-2. MODIFY > **Volumetric Lattice** (under Shell). Click the box. It turns to glass and shows the gyroid inside.
+2. MODIFY > **Volumetric Lattice** (under Combine). Click the box. It turns to glass and shows the gyroid inside.
 3. Cell Size `8 mm`, Solidity (%) `20`. The grey text at the bottom says how thick the walls come out, and warns when that is
    thinner than a 0.4 mm nozzle can print. Press OK.
 4. The box looks solid again: its skin is closed. INSPECT > **Section Analysis**, click one of the coloured squares at the
@@ -26,18 +26,18 @@ With Claude connected: "Make this bracket 40 % lighter with a gyroid inside, den
 ## What works, with the proof
 
 "By hand" is a formula from a textbook, worked out without the program. About 110 of these checks run by themselves with
-the other tests (`lattice_check`, `test_lattice_core`), and 101 more with real clicks in the window (`lattice_dialog`).
+the other tests (`lattice_check`, `test_lattice_core`), and 103 more with real clicks in the window (`lattice_dialog`).
 
 | What | Proof |
 |---|---|
 | Seven cells: Gyroid, Schwarz P, Schwarz D, Cross, X-Cell, 2.5D X-Cell (Fusion's six) and Octet | The gyroid's and Schwarz walls against the known formula for such surfaces; round struts that cross, by hand |
 | **Solidity** in percent: what you ask is what you get | 30 x 24 x 18 mm block: 6442 mm3, by hand 6450 (0.1 % off). A dome: 0.5 % off. Asked for in the task: within 2 % |
-| Or the **wall / strut thickness** in mm | Measured in the finished mesh: 0.80 asked, 0.81 to 0.83 found at High |
+| Or the **wall / strut thickness** in mm | Measured in the finished mesh with another program's distance tool. Walls, 0.80 asked: 0.79 in the middle of the range, from 0.76 to 0.87 at Medium, 0.77 to 0.85 at High. Struts, 1.20 asked: 1.15 at Medium, 1.17 at High |
 | **Graded**: along X, Y or Z, from the skin inward, or between two faces you click | Slices cut out and measured: asked 45 / 35 / 25 %, found 45.0 / 35.1 / 25.2 % |
 | **Skin** all round, with open faces, or none | The outside stays the body's own, to the last digit; sharp edges stay sharp without a skin too |
 | The **closed hollow** of a shelled body (Shell with no face picked) filled: a row "Fill" shows up | 12,788 mm3, by hand 12,768; the wall Shell made is untouched |
 | **3MF and STL** | Read back by a second reader: same triangles, volume and size |
-| **Watertight, and nothing crosses itself** | Looked for by separate code, exact to the last digit: @@STRESS@@ |
+| **Watertight, and nothing crosses itself** | Looked for by separate code, exact to the last digit: 463 random simple shapes and 160 random CAD bodies (balls, rings, cones and wedges joined and cut), all closed. Crossing triangles in two of them, both times already in the triangles FreeCAD makes of the body itself |
 | Undo, redo, save and open, suppress, the body changed, a moved and turned component, inches, two bodies, a parameter as cell size | `lattice_check` |
 | After it: the MESH tools (Plane Cut, Combine, Reduce, Repair, Move), Section Analysis, its weight | `lattice_check`, part `after` |
 | The AI connector: a new tool `lattice` | Called in the headless run, with an example in the AI docs |
@@ -50,11 +50,11 @@ A block of 100 x 100 x 60 mm, 6 mm gyroid cells, 20 %:
 
 | | Time |
 |---|---|
-| Quick look while you type | 1 to 2 s (from about 400,000 triangles on, it shows one slice through the middle, and says so) |
-| OK, with a skin | 13 s, 5 million triangles, 1.4 GB of memory |
-| OK, without a skin | 24 s, 6.6 million triangles, 2.2 GB |
-| Save the design / open it | 18 s (65 MB) / 6 s |
-| Write STL / 3MF | 3 s (239 MB) / 10 s (55 MB) |
+| Quick look while you type | 0.2 to 1.3 s (from about 400,000 triangles on, it shows one slice through the middle, and says so) |
+| OK, with a skin | 10 to 14 s, 5 million triangles, 1.4 GB of memory |
+| OK, without a skin | 28 to 33 s, 6.6 million triangles, 2.2 GB |
+| Save the design / open it (with a skin) | 16 to 20 s (65 MB) / 6 to 7 s |
+| Write STL / 3MF (with a skin) | 3 s (239 MB) / 10 s (55 MB) |
 
 A window shows the progress; Esc stops it and leaves the dialog as it was. Above 12 million triangles it refuses, and
 says what to change. For most parts a cell of 8 mm or more is kinder to your slicer.
@@ -63,13 +63,15 @@ says what to change. For most parts a cell of 8 mm or more is kinder to your sli
 
 - **The result is a mesh, not a solid.** Fillet, Shell, Press Pull, Hole and drawings do not work on it. Do them first, then the
   lattice: the step stays in the timeline, so you can still change the solid under it. The dialog says so, and the tools
-  refuse in a sentence. (Fusion's is no solid either until you turn it into a mesh.)
+  refuse in a sentence. (Fusion's lattice is not a solid either.)
 - **Convert Mesh** can make a solid of a small lattice, but slowly (25,000 triangles took 86 s) and of thousands of tiny faces.
-- **No strength calculation.** SIMULATION cannot solve a body like this. That it is lighter is measured; that it is strong enough is not.
+- **No strength calculation.** SIMULATION takes solids only. That it is lighter is measured; that it is strong enough is not.
 - **No blend at the skin** (Fusion's Blend Distance). "From the Skin Inward" gets near it: dense at the skin, light in the middle.
 - **Closed on all sides, resin and powder stay inside.** Leave a face open, or drill it afterwards: a cylinder, MESH > Tessellate,
   MESH > Combine > Cut (tried). For filament it does not matter. A gyroid has two separate empty spaces, so it needs two holes.
-- **Walls near the limit.** Medium lets a surface be up to 0.05 mm off: a wall of 0.80 mm comes out at 0.82 to 0.88. High is nearer.
+- **A rare body cannot be filled** (1 in 171 random ones): where faces meet at a very flat angle FreeCAD itself leaves gaps when it
+  makes triangles. Small gaps are closed; else it refuses, and says why.
+- **Walls are not exactly even**: a few hundredths of a millimetre up and down (above); at Low a tenth.
 - Cells that bend with the shape of the part, and cells you draw yourself: not there.
 - Never tried: a real print, Windows, a real headset.
 
