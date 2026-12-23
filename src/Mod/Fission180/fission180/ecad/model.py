@@ -125,7 +125,7 @@ class Thing:
                 value = {key: one.to_dict() for key, one in value.items()}
             elif kind == "thing" and value is not None:
                 value = value.to_dict()
-                if not value and f.default is dataclasses.MISSING:  # (a maybe() that is there, all at its defaults: {})
+                if not value and default is _NONE:  # (a maybe() that is there, all at its defaults: {})
                     continue
             out[name] = value
         more = held.get("_more")
