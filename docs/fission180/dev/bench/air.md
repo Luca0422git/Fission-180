@@ -20,10 +20,10 @@ Jobs:
 | fine-step_back | finished | 2026-12-23T22:21:32Z | 2026-12-23T22:22:02Z | 30.0 | 4.20 2.48 1.06 | 4.12 2.62 1.15 |
 | fine-cavity_lid | finished | 2026-12-23T22:22:02Z | 2026-12-23T22:25:33Z | 211.0 | 4.12 2.62 1.15 | 4.00 3.33 1.74 |
 | fine-channels | finished | 2026-12-23T22:22:08Z | 2026-12-23T22:24:35Z | 147.0 | 4.11 2.65 1.17 | 4.01 3.20 1.60 |
-| fine-block_in_channel | running | 2026-12-23T22:24:35Z |  |  | 4.01 3.20 1.60 |  |
-| fine-plates | running | 2026-12-23T22:25:07Z |  |  | 4.01 3.28 1.68 |  |
+| fine-block_in_channel | finished | 2026-12-23T22:24:35Z | 2026-12-23T22:28:17Z | 223.0 | 4.01 3.20 1.60 | 3.23 3.32 2.01 |
+| fine-plates | finished | 2026-12-23T22:25:07Z | 2026-12-23T22:26:29Z | 82.8 | 4.01 3.28 1.68 | 4.00 3.45 1.88 |
 | fine-small | finished | 2026-12-23T22:25:33Z | 2026-12-23T22:25:35Z | 2.3 | 4.00 3.33 1.74 | 4.00 3.35 1.76 |
-| fine-closed_cabinet | running | 2026-12-23T22:25:35Z |  |  | 4.00 3.35 1.76 |  |
+| fine-closed_cabinet | finished | 2026-12-23T22:25:35Z | 2026-12-23T22:28:30Z | 175.2 | 4.00 3.35 1.76 | 2.87 3.24 2.01 |
 
 ## Quick set
 
@@ -82,7 +82,7 @@ Jobs:
 
 ## Fine
 
-50 rows so far, 6 marked MISS.
+63 rows so far, 13 marked MISS.
 
 | | Benchmark | What | Ours | Published | Difference | Tolerance | Source (how read) | Settled | Seconds |
 |---|---|---|---|---|---|---|---|---|---|
@@ -106,6 +106,10 @@ Jobs:
 | ok | plates_channel | Upright plates 24 mm apart, Ra' 10213.1: Nusselt number | 6.002 | 5.93 | +1.2 % | 15 % | Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116 (formula) | settled | 7.7 |
 | **MISS** | heat_sink_upright | Upright heat sink, fins 25 mm, 25 W: degrees above the room | 23.4 | 20.6 | +13.6 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 8, read off the chart (original) | settled | 360.4 |
 | ok | heat_sink_upright | Upright heat sink, fins 25 mm, 25 W: W given to the air | 19.67 | 18.35 | +7.2 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 8, read off the chart (original) | settled | 0.0 |
+| **MISS** | heat_sink_upright | Upright heat sink, fins 25 mm, 125 W: degrees above the room | 83.46 | 71 | +17.5 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 18, read off the chart (original) | settled | 399.7 |
+| ok | heat_sink_upright | Upright heat sink, fins 25 mm, 125 W: W given to the air | 103 | 97.5 | +5.7 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 18, read off the chart (original) | settled | 0.0 |
+| **MISS** | heat_sink_upright | Upright heat sink, fins 5 mm, 25 W: degrees above the room | 44.54 | 34.5 | +29.1 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 8, read off the chart (original) | settled | 386.4 |
+| ok | heat_sink_upright | Upright heat sink, fins 5 mm, 25 W: W given to the air | 15.06 | 15.55 | -3.1 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 8, read off the chart (original) | settled | 0.0 |
 | ok | heat_sink_blown | Heat sink with 4 fins, air at 3.7 m/s: K/W | 1.622 | 1.48 | +9.6 % | 25 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | swings a little; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 54.7 degrees on average and goes up to 55.4. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 136.0 |
 | ok | heat_sink_blown | Heat sink with 4 fins: pressure drop in Pa | 9.382 | 9.3 | +0.9 % | 40 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | swings a little; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 54.7 degrees on average and goes up to 55.4. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 0.0 |
 | ok | heat_sink_blown | Heat sink with 7 fins, air at 3.7 m/s: K/W | 1.047 | 1.04 | +0.7 % | 25 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | swings a little; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 42.5 degrees on average and goes up to 43.1. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 125.4 |
@@ -132,10 +136,19 @@ Jobs:
 | ok | channel_fast | Square duct, Re 10000: Nusselt number | 25.53 | 30.03 | -15.0 % | 25 % | Gnielinski (1976) (formula) | settled; the solver's own words: "Not settled: 64 % of the heat is unaccounted for. Do not rely on the numbers. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down." | 0.0 |
 | ok | block_in_channel | Heated bar in a channel, Re 800: Nusselt number | 18.05 | 19.12 | -5.6 % | 25 % | measured: Young, Vafai, J. Heat Transfer 121 (1999) 34, equation 13 (+-4 to 9 %) (original) | settled | 26.5 |
 | ok | block_in_channel | Heated bar in a channel, Re 1500: Nusselt number | 20.9 | 27.22 | -23.2 % | 25 % | measured: Young, Vafai, J. Heat Transfer 121 (1999) 34, equation 13 (+-4 to 9 %) (original) | settled; the solver's own words: "Settled: the air still moves a little, but the highest temperatures with it by 0.8 degrees at most. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 38.0 |
+| **MISS** | block_in_channel | Heated bar in a channel, Re 3000: Nusselt number | 22.24 | 40.17 | -44.6 % | 25 % | measured: Young, Vafai, J. Heat Transfer 121 (1999) 34, equation 13 (+-4 to 9 %) (original) | NOT SETTLED; the solver's own words: "Not settled: the numbers were still moving when the calculation ended. Do not rely on them. Bar went up and down between 180.3 and 192.2 degrees. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 49.7 |
+| **MISS** | block_in_channel | Heated bar in a channel, Re 6000: Nusselt number | 42.84 | 59.3 | -27.8 % | 25 % | measured: Young, Vafai, J. Heat Transfer 121 (1999) 34, equation 13 (+-4 to 9 %) (original) | NOT SETTLED; the solver's own words: "Not settled: the numbers were still moving when the calculation ended. Do not rely on them. Bar went up and down between 100.7 and 119.8 degrees. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 57.6 |
+| **MISS** | block_in_channel | Heated bar in a channel, Re 13000: Nusselt number | 79.05 | 91.56 | -13.7 % | 25 % | measured: Young, Vafai, J. Heat Transfer 121 (1999) 34, equation 13 (+-4 to 9 %) (original) | NOT SETTLED; the solver's own words: "Not settled: the numbers were still moving when the calculation ended. Do not rely on them. Bar went up and down between 68.4 and 72.3 degrees. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 50.2 |
 | ok | plate_upright | Upright plate 100 mm, 10 K warmer, Ra 9.7e+05: Nusselt number | 16.19 | 16.8 | -3.6 % | 10 % | Churchill, Chu, Int. J. Heat Mass Transfer 18 (1975) 1323 (formula) | settled | 26.1 |
+| ok | plate_upright | Upright plate 100 mm, 40 K warmer, Ra 3.1e+06: Nusselt number | 22 | 22.2 | -0.9 % | 10 % | Churchill, Chu, Int. J. Heat Mass Transfer 18 (1975) 1323 (formula) | settled | 26.3 |
+| ok | plate_upright | Upright plate 100 mm, 80 K warmer, Ra 4.6e+06: Nusselt number | 24.93 | 24.49 | +1.8 % | 10 % | Churchill, Chu, Int. J. Heat Mass Transfer 18 (1975) 1323 (formula) | settled | 24.3 |
+| ok | plate_blown | Air along a plate, Re 3000: Nusselt number | 32.75 | 32.42 | +1.0 % | 3 % | Pohlhausen's boundary layer, 0.664 Re^1/2 Pr^1/3 (formula) | settled | 2.2 |
+| ok | plate_blown | Air along a plate, Re 30000: Nusselt number | 101.7 | 102.5 | -0.8 % | 3 % | Pohlhausen's boundary layer, 0.664 Re^1/2 Pr^1/3 (formula) | settled | 2.3 |
 | ok | wall_only | Layered wall with an air film: W through it | 0.09972 | 0.09972 | +0.0 % | 0.1 % | resistances in a row (formula) | settled | 0.3 |
 | ok | fan_and_grille | Fan against a grille: m3/h | 8.668 | 8.668 | +0.0 % | 1 % | hand calculation: fan line = grille loss (Idelchik) (formula) | settled | 1.7 |
 | ok | fan_and_grille | Fan against a grille: Pa | 11.94 | 11.94 | -0.0 % | 1 % | the same (formula) | settled | 0.0 |
+| **MISS** | closed_cabinet | Closed cabinet, 100 W, bare: warmest middle board above the room (K) | 20.65 | 81 | -74.5 % | 25 % | measured: Wankhede and others, THERMINIC 2007 (arXiv 0801.1043), figure 15a, read off the chart (+-1 K) (original) | settled | 87.3 |
+| **MISS** | closed_cabinet | Closed cabinet, 100 W, black: warmest middle board above the room (K) | 20.64 | 59 | -65.0 % | 25 % | measured: Wankhede and others, THERMINIC 2007 (arXiv 0801.1043), figure 15a, read off the chart (+-1 K) (original) | settled | 86.4 |
 
 ## Totals as printed
 
@@ -172,6 +185,13 @@ Jobs:
 - fine-channels: channel_slow: 121.0 s
 - fine-channels: channel_fast: 25.8 s
 - fine-channels: 10 of 13 within their tolerance, 147 s
+- fine-block_in_channel: block_in_channel: 222.0 s
+- fine-block_in_channel: 2 of 5 within their tolerance, 222 s
+- fine-plates: plate_upright: 76.7 s
+- fine-plates: plate_blown: 4.5 s
+- fine-plates: 5 of 5 within their tolerance, 81 s
 - fine-small: wall_only: 0.3 s
 - fine-small: fan_and_grille: 1.7 s
 - fine-small: 3 of 3 within their tolerance, 2 s
+- fine-closed_cabinet: closed_cabinet: 173.7 s
+- fine-closed_cabinet: 0 of 2 within their tolerance, 174 s
