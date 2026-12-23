@@ -143,6 +143,12 @@ def _resolve_patterns(doc):
         changed = combine.resolve_all(doc) or changed
     except Exception:
         pass
+    try:  # a Code step's program sees the bodies as they stand before it (body("Lid"))
+        from . import code_design
+
+        changed = code_design.resolve_all(doc) or changed
+    except Exception:
+        pass
     try:  # a surface Extrude's All goes through the bodies that stand before it
         from . import surface_through_all
 
@@ -956,6 +962,11 @@ def uses(obj):
             continue
         if body_pattern and prop == "Source":
             continue  # the step it copies follows its place (_body_pattern_uses)
+        if prop == "Seen" and "SeenAs" in obj.PropertiesList:
+            from . import code_design  # (a Code step: the bodies it looks at follow its place too)
+
+            names.update(code_design.rests_on(obj))
+            continue
         if prop == "Base" and base is not None and objs and all(o is base for o in objs):
             continue  # a fillet/chamfer's edges live on the step before it
         if prop == "Faces" and base is not None and objs and all(o is base for o in objs):

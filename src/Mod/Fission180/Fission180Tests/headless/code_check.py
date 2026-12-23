@@ -135,6 +135,22 @@ PARTS.append(("make(union([box(3, 3, 3).move(x=3 * i, y=3 * j) for i in range(12
 PARTS.append(("make(box(100, 100, 4) - cylinder(2, 4).move(x=-45, y=-45).repeat(18, x=5).repeat(18, y=5))",
               40000 - 324 * pi * 4))
 
+# a box 20 x 30 x 40 rounded by 5 all round, from 3 boxes, 12 cylinders and 8 balls: the kernel left some out (_right)
+PARTS.append(("""size, r = [20, 30, 40], 5
+rot = [[0, 0, 0], [90, 0, 90], [90, 90, 0]]
+p = [box(20, 20, 30).move(z=-15), box(10, 30, 30).move(z=-15), box(10, 20, 40).move(z=-20)]
+for a in range(3):
+    b, c = (a + 1) % 3, (a + 2) % 3
+    for x in [r - size[a] / 2, size[a] / 2 - r]:
+        for y in [r - size[b] / 2, size[b] / 2 - r]:
+            one = cylinder(2 * r, size[c] - 2 * r).move(z=r - size[c] / 2).move(x=x, y=y)
+            p.append(one.turn(rot[a][0], "x").turn(rot[a][1], "y").turn(rot[a][2], "z"))
+for x in [-5, 5]:
+    for y in [-10, 10]:
+        for z in [-15, 15]:
+            p.append(sphere(2 * r).move(x=x, y=y, z=z))
+make(union(p))""", 6000 + 11000 + 25 * pi * 60 + 500 * pi / 3))
+
 # (program, words of what it says)
 REFUSED = [
     ("make(box(10, 10, 10).fillet(6, 'upright'))", "line 1"),
@@ -176,6 +192,15 @@ def parts():
         ok(code_run.STATE["here"] == before + len(PARTS[::6]) + 4, "they ran here")
     finally:
         code_run.HERE[0] = False
+
+
+def _gear_wheel():
+    """The gear's own area (Gear's numbers), a hub on it, a shaft's hole with a flat side at 0.4 of its diameter."""
+    from fission180 import gear_core
+
+    area = gear_core.area({"type": "spur", "teeth": 24, "module": 1.5, "hole": 0, "fillet": 0.375, "backlash": 0.1})
+    side = 2.5**2 * math.acos(0.8) - 2 * math.sqrt(2.5**2 - 4)
+    return area * 8 + pi * 5.5**2 * 6 - (pi * 2.5**2 - side) * 14
 
 
 def programs():
@@ -438,7 +463,7 @@ def _json(value):
     return json.dumps(value)
 
 
-def examples():
+def examples(some=slice(0, 10)):
     """Each example at its own values and at the ends of each value; the plain ones by hand."""
     hexagon = math.sqrt(3) / 2 * 100
     by_hand = {
@@ -447,9 +472,10 @@ def examples():
         "Shelf bracket": 23250 + 51**2 / 2 * 5 - 8 * (
             pi / 4 * 4.5**2 * 5 + pi * 2.25 / 12 * (20.25 + 40.5 + 81) - pi / 4 * 20.25 * 2.25),
         "Honeycomb plate": (6000 - (4 - pi) * 16) * 3 - 26 * hexagon * 3,
+        "Gear wheel": _gear_wheel(),
         "Jar with a lid": pi / 4 * (58**2 * 50 + 54**2 * 10 - 50**2 * 58) - CUT * 2 * pi * (29 - OFF),
     }
-    for title, _what, text in code_examples.EXAMPLES:
+    for title, _what, text in code_examples.EXAMPLES[some]:
         first = code_run.run(text)
         if not ok(first.shape is not None and len(first.shape.Solids) == 1, title, first.message):
             continue
@@ -956,20 +982,31 @@ def running():
         ok(near(volume(code_run.run("make(box(1, 2, 3))").shape), 6), "and the next run works")
 
 
-def main():
+def report(checks, only=""):
+    """Runs the checks [(name, function)], or only those named ("parts,rim"), and prints how it went."""
+    for name, check in checks:
+        if only and name not in only.split(","):
+            continue
+        began = time.monotonic()
+        try:
+            check()
+        except Exception as exc:
+            import traceback
+
+            ok(False, "a check stopped", "%s\n%s" % (exc, traceback.format_exc()[-1500:]))
+        print("\ncode took %.1f s %s" % (time.monotonic() - began, name), flush=True)
+    print("\ncode done %d" % _count[0], flush=True)
+
+
+def main(only=""):
     folder = tempfile.mkdtemp(prefix="fission180-code-")
     picks.install()
     try:
-        for check in (parts, programs, silent, answers, orphan, inside, changed_files, letters, odd, examples, lambda: files(folder), same_as_ordinary_tools, later_steps, gone_and_back, rim,
-                      lambda: life(folder), operations, copies, running):
-            began = time.monotonic()
-            try:
-                check()
-            except Exception as exc:
-                import traceback
-
-                ok(False, "a check stopped", "%s\n%s" % (exc, traceback.format_exc()[-1500:]))
-            print("\ncode took %.1f s %s" % (time.monotonic() - began, getattr(check, "__name__", "")), flush=True)
+        report([
+            ("parts", parts), ("programs", programs), ("silent", silent), ("answers", answers), ("orphan", orphan),
+            ("inside", inside), ("changed", changed_files), ("letters", letters), ("odd", odd), ("examples", examples),
+            ("bolts", lambda: examples(slice(10, None))), ("files", lambda: files(folder)),
+            ("ordinary", same_as_ordinary_tools), ("later", later_steps), ("gone", gone_and_back), ("rim", rim),
+            ("life", lambda: life(folder)), ("operations", operations), ("copies", copies), ("running", running)], only)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
-    print("\ncode done %d" % _count[0], flush=True)

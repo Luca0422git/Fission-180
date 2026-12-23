@@ -27,9 +27,12 @@ LANGUAGE = 2  # goes up when a program could mean another part than before (code
 
 # what a call starts with (Word.call)
 CALLS = {
-    "param": 'param("width", 60, "mm")', "units": 'units("in")', "print": "print(width)", "stop": 'stop("Too thin.")',
+    "param": 'param("width", 60, "mm")', "units": 'units("in")', "body": 'body("Body1")', "sketch": 'sketch("Sketch1")',
+    "print": "print(width)", "stop": 'stop("Too thin.")',
     "cone": "cone(20, 10, 10)", "torus": "torus(30, 5)", "slot": "slot(30, 10)", "regular_polygon":
-    "regular_polygon(6, 10, flats=True)", "helix": "helix(20, 5, 30)", "arc": "arc((5, 5), (10, 0))",
+    "regular_polygon(6, 10, flats=True)", "helix": "helix(20, 5, 30)", "thread": 'thread("M6", 12)',
+    "screw_hole": 'screw_hole("M4", 6, head="flat")', "nut_pocket": 'nut_pocket("M4")', "snap": "snap(12, 6)",
+    "arc": "arc((5, 5), (10, 0))",
     "move": ".move(x=10)", "scale": ".scale(1.5)", "repeat": ".repeat(4, x=10)", "offset": ".offset(1)",
     "thicken": ".thicken(3)", "fillet": '.fillet(2, "top")', "chamfer": '.chamfer(1, "top")',
     "shell": '.shell(2, open="top")', "repeat_round": ".repeat_round(6)",
@@ -105,7 +108,9 @@ SOLID, FLAT, PATH = "solid", "flat", "path"
 ANY = (SOLID, FLAT, PATH)
 
 PROGRAM = "The program"
+DESIGN = "The design (as it is just before this step)"
 SOLIDS = "Solids"
+SMALL = "Threads, screws, nuts, gears, snaps"
 FLATS = "Flat shapes (they lie on z = 0)"
 PATHS = "Paths"
 RAISE = "From flat to solid"
@@ -126,6 +131,13 @@ FUNCTIONS = [
          "This is the part. Used more than once, the pieces are joined"),
     Word(PROGRAM, "print", "", "", "Shows values below the code, to look for a mistake", rest="any"),
     Word(PROGRAM, "stop", "why:text", "", "Ends the program with this message as its error"),
+    # the design
+    Word(DESIGN, "body", "name:text", SOLID,
+         'A body of the design, where it stands: body("Lid").size(), or cut it, join it. When it changes, '
+         "the program runs again"),
+    Word(DESIGN, "sketch", "name:text, flat:truth=False", "a flat shape",
+         "The area a sketch encloses, where it was drawn: .extrude goes along its normal. flat: laid on z = 0, in the "
+         "sketch's own x and y. A sketch of one open line is a path"),
     # solids
     Word(SOLIDS, "box", "width:size, depth:size, height:size", SOLID,
          "A block along x, y and z: centred on the z axis, standing on z = 0"),
@@ -135,6 +147,23 @@ FUNCTIONS = [
     Word(SOLIDS, "sphere", "diameter:size", SOLID, "A ball round (0, 0, 0)"),
     Word(SOLIDS, "torus", "diameter:size, thickness:size", SOLID,
          "A ring round (0, 0, 0), lying flat: diameter of its middle line, thickness of the ring"),
+    # threads and their like (code_parts.py)
+    Word(SMALL, "thread", "size:text, length:size, inside:truth=False, room:length=0, left:truth=False", SOLID,
+         'A threaded rod on z = 0, real threads. Sizes: "M6", "M6x0.75", "1/4-20". inside=True: what is cut '
+         "away for a tapped hole. room: play for printing (0.1 on both parts)"),
+    Word(SMALL, "screw_hole", 'size:text, depth:size, head:text="", fit:text="normal"', SOLID,
+         "To cut away: a screw's way through, z = 0 up to the depth, its head sunk in at the top. Heads: "
+         '"flat", "socket", "button", "hex", "pan", "low", "cheese", "flange", or none. fit: "close", "normal", "loose"'),
+    Word(SMALL, "nut_pocket", "size:text, depth:size=None, room:length=None", SOLID,
+         "To cut away: a hexagon nut's place on z = 0, a corner on the x axis. depth: the nut's height; room: 0.1 mm"),
+    Word(SMALL, "gear", "teeth:count, module:number, inside:truth=False, room:length=0, angle:angle=20", FLAT,
+         "The outline of a gear, flat: .extrude(8), or .extrude(8, twist=15) for slanted teeth. module: the size of a tooth, "
+         "in mm always; the diameter is teeth x module. inside=True: "
+         "what is cut out of a ring for teeth inside. room: how much thinner each tooth is"),
+    Word(SMALL, "snap", "length:size, width:size, thick:size=None, catch:size=None, inside:truth=False, room:length=None",
+         SOLID, "A springy arm on z = 0, behind x = 0, its hook at the top along x. thick: a sixth of the length; catch, how far the "
+         "hook reaches: half of thick. inside=True: the pocket it snaps into, room "
+         "(0.1 mm) wider"),
     # flat shapes
     Word(FLATS, "rectangle", "width:size, depth:size, round:length=0", FLAT, "Centred; round: radius of its corners"),
     Word(FLATS, "circle", "diameter:size", FLAT, "Centred"),
@@ -173,11 +202,12 @@ METHODS = [
          "Turned round the z axis like on a lathe. In the flat shape x is the distance from the axis, y the height",
          of=(FLAT,)),
     Word(RAISE, "sweep", "path:path", SOLID,
-         "Pushed along a path; it is stood across the start of the path by itself. Its (0, 0) is on the path, its y points "
-         "up and its x to the right, seen along the path. On a helix x points away from the axis and y along it, so a "
-         "thread's tip is at +x; keep it lower than the pitch. On a path that starts straight up x and y stay x and y",
+         "Pushed along a path, stood across its start by itself: (0, 0) on the path, y up, x to the right seen along it. On "
+         "a helix x points away from the axis and y along it (keep it lower than the pitch). On a path that starts straight "
+         "up x and y stay x and y",
          of=(FLAT,)),
-    Word(FLATS, "offset", "distance:length", FLAT, "Bigger all round (+) or smaller (-)", of=(FLAT,)),
+    Word(FLATS, "offset", "distance:length, round:truth=False", FLAT,
+         "Bigger all round (+) or smaller (-). round: arcs at corners", of=(FLAT,)),
     Word(PATHS, "thicken", "width:size", FLAT, "A flat strip of this width along a flat path, with round ends",
          of=(PATH,)),
     # place and repeat
@@ -246,9 +276,7 @@ INSTEAD = {
     "pyramid": "Write loft([rectangle(20, 20), rectangle(1, 1).move(z=15)]), or cone(20, 0, 15)",
     "hull": "There is no hull here. A polygon round all of it, or loft([...]), often does the same",
     "minkowski": "There is no minkowski here. Round the edges with .fillet(2), or make a flat shape bigger with .offset(2)",
-    "thread": "A thread is a coil that is joined or cut: polygon([(-0.2, -0.5), (0.6, 0), (-0.2, 0.5)])"
-              ".sweep(helix(diameter, pitch, height))",
-    "hole": "A hole is cut out: part - cylinder(4, 10)", "import_stl": "There are no files here",
+    "hole": "A hole is cut out: part - cylinder(4, 10), or for a screw part - screw_hole(\"M4\", 10)", "import_stl": "There are no files here",
     "difference": "Write a - b", "cut": "Write a - b", "subtract": "Write a - b", "translate": "Write part.move(x=10)",
     "rotate": 'Write part.turn(45, "z"), one axis at a time', "intersect": "Write a & b",
     "linear_extrude": "Write shape.extrude(10)", "rotate_extrude": "Write shape.revolve()", "square": "Write rectangle(10, 10)",
@@ -291,7 +319,7 @@ def groups():
     found = {}
     for word in FUNCTIONS + METHODS:
         found.setdefault(word.group, []).append(word)
-    order = (PROGRAM, SOLIDS, FLATS, PATHS, RAISE, JOIN, PLACE, EDGES, MEASURE)
+    order = (PROGRAM, DESIGN, SOLIDS, SMALL, FLATS, PATHS, RAISE, JOIN, PLACE, EDGES, MEASURE)
     return [(name, found[name]) for name in order]
 
 
