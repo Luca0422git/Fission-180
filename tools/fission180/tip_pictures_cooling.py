@@ -10,6 +10,8 @@ import tip_pictures as tp
 import tip_pictures_simulation as base
 import tip_pictures_workspaces as ws
 
+del tp.PICTURES[:]  # (importing `base` lists all of its own pictures: only the ones below are made here)
+
 CELLS = 40000
 
 

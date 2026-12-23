@@ -192,7 +192,7 @@ class Window(unittest.TestCase):
         self.assertAlmostEqual(cool.grid_doubt(["Fan 2 is only 3 cells wide: a rough guess.", "Lid is thin."]), 2.0 / 9.0)
         self.assertEqual(cool.grid_doubt(["A gap of 8 mm has only 6 cells across it"]), 0.0)
         rough = "Settled: still. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down."
-        self.assertEqual((cool.turbulent_doubt(rough), cool.turbulent_doubt("Settled: off by about 5 %.")), (0.2, 0.0))
+        self.assertEqual((cool.turbulent_doubt(rough), cool.turbulent_doubt("Settled: off by about 5 %.")), (0.1, 0.0))
         try:
             from fission180 import air_grid_core as ag
         except ImportError:
@@ -212,9 +212,9 @@ class Window(unittest.TestCase):
         self.assertEqual(cool.solver_words("Settled: still. Finer cells could still change it by 2.0 degrees."), "Settled: still.")
         self.assertEqual(cool.solver_words("Settled around a mean: it swings by about 0.3 degrees up."), cool.SWINGS)
         rough = "Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down."
-        self.assertEqual(cool.solver_words("Settled: still. Finer cells could still change it by 2.0 degrees. " + rough), "Settled: still. " + rough)
+        self.assertEqual(cool.solver_words("Settled: still. Finer cells could still change it by 2.0 degrees. " + rough), "Settled: still. " + cool.FAST_AIR)
         self.assertEqual(cool.solver_words("Settled around a mean: by about 0.3 degrees up and down. The numbers are the mean. " + rough),
-                         cool.SWINGS + " " + rough)
+                         cool.SWINGS + " " + cool.FAST_AIR)
 
     def test_every_kind_has_its_words(self):
         for kind in cool.KINDS:

@@ -360,13 +360,19 @@ def grid_doubt(notes):
     return max([min(1.0, 2.0 / max(1, n) ** 2) for n in cells if n < GAP_ENOUGH] or [0.0])
 
 
-_TURBULENT = re.compile(r"turbulent[^.]*about (\d+) %")
+_TURBULENT = "Part of the air is turbulent"
+# measured against published numbers (parity/electronics-cooling.md): ducts give off up to 9 % too much heat, which makes parts
+# look cooler than they are; a bar and fins in fast air come out clearly too hot. Only the first is a doubt when a part is judged.
+TURBULENT_DOUBT = 0.10
+FAST_AIR = (
+    "Part of the air is turbulent, which is worked out roughly: a chip or fins standing in fast air may really be much cooler "
+    "than shown (their rise over the room was up to 1.7 times too high in tests), parts elsewhere up to 10 % of their rise warmer."
+)
 
 
 def turbulent_doubt(words):
-    """The part (0 .. 1) of a rise over the room that the solver's words on turbulent air leave open."""
-    found = _TURBULENT.search(str(words or ""))
-    return min(1.0, int(found.group(1)) / 100.0) if found else 0.0
+    """The part (0 .. 1) of a rise over the room by which parts in turbulent air may really be warmer."""
+    return TURBULENT_DOUBT if _TURBULENT in str(words or "") else 0.0
 
 
 def cells_of(grid):
@@ -603,7 +609,8 @@ def solver_words(words):
     """The solver's own words without its numbers in degrees: `sentences` says those, in the design's unit."""
     said = [text for text in re.split(r"(?<=[.])\s+(?=[A-Z])", str(words or "").strip()) if text]
     said = [text for text in said if not text.startswith(("Finer cells could", "The numbers are the mean"))]
-    return " ".join(SWINGS if text.startswith("Settled around a mean") else text for text in said)
+    ours = {"Settled around a mean": SWINGS, _TURBULENT: FAST_AIR}
+    return " ".join(next((new for old, new in ours.items() if text.startswith(old)), text) for text in said)
 
 
 SWINGS = "Settled around a mean: the air keeps swinging, and the numbers are the mean."
