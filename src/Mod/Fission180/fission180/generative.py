@@ -674,6 +674,9 @@ def _check(shape, setup):
     return shape_study_check.Check(shape, setup)
 
 
+THICKER_BY = 1.08  # the next body's mass after one that did not come out sound
+REFUSED = 3  # so often at most for one outcome
+
 ENGINE = {"optimize": _optimize, "solid": _solid, "setup": _setup, "cases": _cases, "check": _check}
 
 WAITING, WORKING, DONE = "waiting", "working", "done"
@@ -692,6 +695,7 @@ class Task:
         self.stopped = False
         self.outcome = None
         self.tries = []
+        self.refused = 0  # shapes that gave no sound solid, tried again with thicker ribs
         self.notes = []
         self.view = None  # the newest density on the way there (generative_view draws it)
         self.seconds = 0.0
@@ -862,6 +866,14 @@ class Run:
                 return
             self._thread = None
             error = self._box.pop("error", None)
+            if isinstance(error, _voxel_error()) and self._box.get("mass") and task.refused < REFUSED and not task.stopped:
+                # (the shape was found, but no sound solid came of it: with thicker ribs its narrow places close)
+                task.refused += 1
+                box = self._box
+                log("%s: outcome %d, %s g of shape %d gives no sound solid, trying it thicker: %s" % (
+                    self.label, task.number, core.fmt(1e3 * box["mass"], 4), box["shape"], error))
+                self._start(task, {"mass": THICKER_BY * box["mass"], "shape": box["shape"], "base": {"shape": box["shape"], "density": box["result"]}})
+                return
             if error is not None and task.tries and not task.stopped:
                 # (nothing stronger or lighter can be made: the best of the tries before stays, with what the check found)
                 known = isinstance(error, (_voxel_error(), GenerativeError))
@@ -896,7 +908,8 @@ class Run:
 
     def _start(self, task, new=None):
         """The long work of one try in a thread of its own. new: None = the first; else core.next_try's row."""
-        base = next((t for t in task.tries if new and t["shape"] == new["shape"]), None)
+        base = new.get("base") if new else None  # {"shape", "density"}
+        base = base or next((t for t in task.tries if new and t["shape"] == new["shape"]), None)
         self._box = {"base": base, "wanted": new and new["mass"], "shape": base["shape"] if base else 1 + len({t["shape"] for t in task.tries})}
         setup = self.setups[task.wish["material"]["key"]]
         self._thread = threading.Thread(target=self._work, args=(task, new and new["mass"], setup, self._box), daemon=True)
@@ -959,7 +972,7 @@ class Run:
             volume = self.kept_volume + float(np.asarray(result.density)[design].sum()) * grid.cell_volume
             if mass and box["base"] is not None:
                 volume = mass / (problem_.density * 1e3)
-            box["result"] = result
+            box["result"], box["mass"] = result, volume * problem_.density * 1e3
             box["made"] = ENGINE["solid"](
                 grid, result.density, self.texts[0], self.texts[1], volume, problem_.solid, progress, *([rule] if rule else [])
             )

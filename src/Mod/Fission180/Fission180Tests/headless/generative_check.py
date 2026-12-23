@@ -132,7 +132,7 @@ class Check:
         self.poll = lambda: "cancelled"
 
 
-STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False}
+STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": []}
 STATE.update(safety=2.0, first=None, more=1.0, follow=False)  # follow: a heavier body is a stronger one
 
 
@@ -166,6 +166,12 @@ def stand_in():
     def solid(grid, density, shape, keep, volume, known, progress, *_rule):
         STATE["first"], STATE["volume"] = STATE["first"] or volume, volume
         STATE["more"] = volume / STATE["first"] if STATE["follow"] else 1.0
+        STATE["bodies"].append(volume)
+        if STATE["unsound"]:
+            from fission180.voxel_core import VoxelError
+
+            STATE["unsound"] -= 1
+            raise VoxelError("The body could not be made into a clean solid.")
         slab = Part.makeBox(80, 14 if len(STATE["asked"]) % 2 else 18, 6, V(-10, -7, 2))
         read = []
         for text in [shape] + keep:  # (texts: a thread does not touch the design's shapes)
@@ -378,7 +384,15 @@ def corrected():
     run, row = go(0.3, refuse=True)
     check(run.tasks[0].state == gen.DONE and row["state"] == core.BELOW and row["tries"] == 1, "no stronger one possible: the first stays, marked", row)
     check(any("Even the whole part" in n for n in row["notes"]), "with the reason", row["notes"])
-    STATE.update(refuse=False, follow=False)
+    STATE.update(unsound=2, bodies=[])
+    run, row = go(1.0)
+    check(row["state"] == core.MEETS and len(STATE["asked"]) == 1, "no sound solid: the same shape with thicker ribs", (row, STATE["asked"]))
+    near(STATE["bodies"][2] / STATE["bodies"][0], gen.THICKER_BY**2, "a step thicker each time")
+    STATE["unsound"] = 99
+    run = gen.generate(study)
+    run.wait(60)
+    check(run.tasks[0].state == "failed" and STATE["unsound"] == 99 - 1 - gen.REFUSED and "clean solid" in run.tasks[0].words, "but not for ever", (run.tasks[0].state, run.tasks[0].words))
+    STATE.update(refuse=False, follow=False, unsound=0)
     Check.ratio = None
     gen.generate(study).wait(60)
     row = gen.rows(study)[0]
