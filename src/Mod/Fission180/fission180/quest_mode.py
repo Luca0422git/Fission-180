@@ -622,6 +622,10 @@ def _quit_asked():
     if main is None or not main.isVisible():
         return False
     if _quit_plan() == core.KEEP and STATE["left"] is None:
+        if _still_working():
+            QtCore, QtWidgets = _qt()
+            QtCore.QTimer.singleShot(100, QtWidgets.QApplication.quit)
+            return True
         _keep_work_and_close("Fission is asked to quit while nobody can answer")
     if main.close():
         STATE["quitting"] = True
@@ -1206,6 +1210,17 @@ def _keep_work_and_close(why):
     return STATE["left"]
 
 
+def _still_working():
+    """A long piece of work is going on (a lattice, a mesh step): it is stopped, and no design closes
+    before it has ended (FreeCAD crashed: the design went while it was being worked out)."""
+    from . import progress_window
+
+    if not progress_window.working():
+        return False
+    progress_window.stop_all()
+    return True
+
+
 def _leave(why):
     """The Quest asked Fission to quit (OpenXR's EXITING): the work is kept (_keep_work_and_close:
     no question, VR is gone) and Fission quits right after; VR is never started again. Never
@@ -1213,6 +1228,8 @@ def _leave(why):
     try:
         if STATE["left"] is not None:
             return
+        if _still_working():
+            return  # (asked again at the next look: _exit_asked)
         log("Quest mode: %s: the work is kept as recovery copies and Fission quits" % why)
         _progress("leaving: %s" % why)
         _vr_status("VR ended: %s; Fission quits" % why)
