@@ -32,6 +32,7 @@ import hashlib
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -118,7 +119,22 @@ def erc(design):
                 if place and side == "only ours":
                     place = [v / 1e6 for v in place]
                 out.append(finding("%s: %s" % (rule, side), text, place))
-    return {"what": "findings", "same": same, "found": out, "aside": aside}
+    # Findings are matched by the pins and ids they are about. compare_erc goes by the names alone for a few rules: there
+    # the place has to be one of those that KiCad gives, too.
+    by_name = set(compare_erc.NAMES) | {"endpoint_off_grid", "net_not_bus_member"}
+    spots = collections.defaultdict(set)
+    for one in known:
+        spots[one["type"]] |= {(round(item["x"], 2), round(item["y"], 2)) for item in one["items"]}
+    unmatched, moved = {(one[0], one[5]) for one in extra}, 0
+    for rule, level, sheet, _things, text, place in compare_erc.ours(path)[0]:
+        if rule not in by_name or place is None or not spots[rule] or (rule, place) in unmatched:
+            continue
+        x, y = (value / 1e6 for value in place)
+        if not any(abs(x - a) < 0.02 and abs(y - b) < 0.02 for a, b in spots[rule]):
+            moved += 1
+            text = "%s (%s) on %s" % (text, level, sheet)
+            out.append(finding("%s: KiCad names another place" % rule, text, [x, y]))
+    return {"what": "findings", "same": max(0, same - moved), "found": out, "aside": aside}
 
 
 @functools.cache
@@ -201,12 +217,23 @@ def _kind_of(layer):
     return ends.get(layer.split(".")[-1], "other layers")
 
 
-def _inside(place, box):
-    """Is a place of compare_gerbers (mm, y up) within a text (nm, y down) and the room around it?"""
-    left, top, right, bottom, size = (value / 1e6 for value in box)
-    more = 0.35 * size
-    x, y, wide, high = place["x"], -place["y"], place["wide"] / 2, place["high"] / 2
-    return left - more <= x - wide and x + wide <= right + more and top - more <= y - high and y + high <= bottom + more
+def _inside(place, boxes):
+    """The texts (nm, y down) and the room around them that together cover a place of compare_gerbers (mm, y up)."""
+    left, right = place["x"] - place["wide"] / 2, place["x"] + place["wide"] / 2
+    top, bottom = -place["y"] - place["high"] / 2, -place["y"] + place["high"] / 2
+    near = []
+    for box in boxes:
+        x1, y1, x2, y2, size = (value / 1e6 for value in box[:5])
+        more = (1.5 if box[5] else 0.35) * size
+        one = (x1 - more, y1 - more, x2 + more, y2 + more, box[5])
+        if one[0] <= right and left <= one[2] and one[1] <= bottom and top <= one[3]:
+            near.append(one)
+    for n in range(9):
+        for m in range(9):
+            x, y = left + (right - left) * n / 8, top + (bottom - top) * m / 8
+            if not any(one[0] <= x <= one[2] and one[1] <= y <= one[3] for one in near):
+                return []
+    return near
 
 
 def _texts(boxes, theirs, layer):
@@ -220,8 +247,11 @@ def _texts(boxes, theirs, layer):
         for x, y, x2, y2 in ((*one.start, *one.end) for one in theirs.items if isinstance(one, gerber_read.Stroke))
     ]
     for box in boxes:
-        left, top, right, bottom, size = box
-        more = 0.5 * size
+        left, top, right, bottom, size, face = box
+        if face:
+            continue  # another font has another width
+        # (less room than what counts as off: a neighbour that gets in does no harm, a text that moved falls short)
+        more = 0.2 * size
         near = [
             one for one in strokes
             if left - more <= one[0] and one[2] <= right + more and top - more <= one[1] and one[3] <= bottom + more
@@ -237,7 +267,7 @@ def _texts(boxes, theirs, layer):
                 )
             continue
         ends = [f(one[n] for one in near) for n, f in enumerate((min, min, max, max))]
-        off = max(abs(a - b) for a, b in zip(ends, box))
+        off = max(abs(a - b) for a, b in zip(ends, box[:4]))
         if off > 0.25 * size:
             text = "%s: a text %.2f mm high, its edges off by up to %.3f mm" % (layer, size / 1e6, off / 1e6)
             out.append(finding("%s: a text at another place or size" % _kind_of(layer), text, spot, area=off / 1e6))
@@ -261,7 +291,7 @@ def gerbers(design):
     names += ["User.%d" % number for number in range(1, 46)]
     called = {gerber.file_name(design.board.stem, layer, None, mine.board): layer for layer in names}
     options = gerber.Options()
-    letters = []  # (left, top, right, bottom, size) of every text of the layer in hand
+    letters = []  # (left, top, right, bottom, size, font) of every text of the layer in hand
 
     class Layers(gerber.Layers):
         def letters(self, text, style, *more, **others):
@@ -269,7 +299,7 @@ def gerbers(design):
             spots = [spot for op in ops for spot in (op.points or [q for ring in op.rings for q in ring])]
             if spots:
                 xs, ys = zip(*spots)
-                letters.append((min(xs), min(ys), max(xs), max(ys), max(style.width, style.height)))
+                letters.append((min(xs), min(ys), max(xs), max(ys), max(style.width, style.height), style.face))
             return ops
 
     layers = Layers(mine, options)
@@ -300,8 +330,11 @@ def gerbers(design):
                 side = "only ours" if place["in"] == "A" else "only KiCad"
                 text = "%s: %.4f mm2 in %.3f x %.3f mm" % (layer, place["area"], place["wide"], place["high"])
                 more = {"area": place["area"], "layer": layer}
-                if any(_inside(place, box) for box in boxes):
+                around = _inside(place, boxes)
+                if around:
                     side = "the shape of a letter"
+                    if any(box[4] for box in around):
+                        side = "a font of the computer"
                 out.append(finding("%s: %s" % (_kind_of(layer), side), text, [place["x"], -place["y"]], **more))
     return {"what": "layers", "same": same, "found": out, "facts": facts, "of": len(theirs)}
 
@@ -516,24 +549,51 @@ def _write(name, step, answer):
     draft.replace(_file(name, step))
 
 
-def work(design, step):
+def _stop(number):
+    """Ends a process of ours and everything it has started (KiCad sits in a process group of its own)."""
+    children = collections.defaultdict(list)
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            children[int(stat.read_text().rsplit(")", 1)[1].split()[1])].append(int(stat.parent.name))
+        except (OSError, ValueError, IndexError):
+            continue
+    todo = [number]
+    while todo:
+        one = todo.pop()
+        todo += children[one]
+        try:
+            os.kill(one, signal.SIGKILL)
+        except OSError:
+            pass
+
+
+def work(design, step, limit=LIMIT):
+    """The answer; None when `limit` was shorter than LIMIT and did not do: then it is noted as a long one."""
     line = [sys.executable, str(Path(__file__).resolve()), "--one", design.id, step]
-    try:
-        done = subprocess.run(
-            ["timeout", str(LIMIT)] + line, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False
-        )
-    except OSError as why:
-        return {"state": "failed", "why": str(why)}
+    with subprocess.Popen(line, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as run:
+        slow = False
+        try:
+            said, _ = run.communicate(timeout=limit)
+        except subprocess.TimeoutExpired:
+            slow = True
+            _stop(run.pid)
+            said, _ = run.communicate()
+    if slow and limit < LIMIT:
+        _long(design, step).touch()
+        return None
     answer = known(design.id, step)
-    if done.returncode or answer is None or answer["key"] != key(design, step):
-        slow = done.returncode == 124
+    if slow or run.returncode or answer is None or answer["key"] != key(design, step):
         answer = {
             "state": "timed out" if slow else "failed",
-            "why": "stopped after %d seconds" % LIMIT if slow else done.stdout.strip()[-300:],
+            "why": "stopped after %d seconds" % LIMIT if slow else said.strip()[-300:],
             "design": design.id, "step": step, "key": key(design, step), "seconds": LIMIT if slow else 0,
         }  # fmt: skip
         _write(design.id, step, answer)
     return answer
+
+
+def _long(design, step):
+    return KEPT / ("%s-%s.long" % (design.id, step))
 
 
 # ------------------------------------------------------------------------------------------------ summing it up
@@ -671,24 +731,31 @@ def tables(result):
 
 
 def piece(asked):
-    """What is to do, for about a minute. 0: all is done; 1: there is more."""
-    end = time.monotonic() + PIECE
+    """What is to do, for about a minute. 0: all is done; 1: there is more. In a short place (slot.sh --short, 90 seconds)
+    what does not fit is left for a normal one."""
+    start = time.monotonic()
+    short = asked.place == "short"
     left = 0
+    KEPT.mkdir(parents=True, exist_ok=True)
     for step in asked.only.split(","):
         for design in corpus.designs(asked.names):
             old = known(design.id, step)
             if old and old["key"] == key(design, step):
                 continue
-            if time.monotonic() > end:
+            if _long(design, step).exists() == short:
+                left += not short  # (a normal place waits for what the short ones find to be long)
+                continue
+            if time.monotonic() - start > (45 if short else PIECE):
                 left += 1
                 continue
-            KEPT.mkdir(parents=True, exist_ok=True)
             with open(KEPT / ("%s-%s.lock" % (design.id, step)), "w", encoding="utf-8") as mine:
                 try:
                     fcntl.flock(mine, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except OSError:
                     continue  # another one is at it
-                tell(work(design, step), asked.show)
+                answer = work(design, step, 82 - (time.monotonic() - start) if short else LIMIT)
+                if answer:
+                    tell(answer, asked.show)
     return int(bool(left))
 
 
@@ -730,7 +797,7 @@ def main(argv):
     parser.add_argument("names", nargs="*")
     parser.add_argument("--only", default=",".join(STEPS))
     parser.add_argument("--minutes", type=float, default=1)
-    parser.add_argument("--jobs", type=int, default=2, help="so many at once (each takes a place of slot.sh)")
+    parser.add_argument("--place", choices=("short", "normal"), default="normal", help=argparse.SUPPRESS)
     parser.add_argument("--again", action="store_true", help="also what has not changed")
     parser.add_argument("--show", type=int, default=0)
     parser.add_argument("--sum", action="store_true")
@@ -744,17 +811,20 @@ def main(argv):
             for step in asked.only.split(","):
                 for design in corpus.designs(asked.names):
                     _file(design.id, step).unlink(missing_ok=True)
-        line = [str(HERE / "slot.sh"), sys.executable, str(Path(__file__).resolve())]
-        line += [one for one in argv if one != "--again"]
+        mine = [sys.executable, str(Path(__file__).resolve())] + [one for one in argv if one != "--again"]
+        slot = str(HERE / "slot.sh")
 
-        def turns(_number):
+        def turns(place):
+            line = [slot] + (["--short"] if place == "short" else []) + mine + ["--place", place]
             code = 1
-            while code == 1 and time.monotonic() < end:
+            while code and time.monotonic() < end:
                 code = subprocess.run(line, check=False).returncode
+                if place == "normal" and code and not list(KEPT.glob("*.long")):
+                    time.sleep(20)
             return code
 
-        with concurrent.futures.ThreadPoolExecutor(asked.jobs) as pool:
-            codes = list(pool.map(turns, range(asked.jobs)))
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            codes = list(pool.map(turns, ("short", "normal")))
         print("nothing is left" if not any(codes) else "there is more to do: run it again")
     write_down()
     return 0
