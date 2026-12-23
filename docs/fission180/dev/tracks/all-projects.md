@@ -5,7 +5,6 @@ Branch `track/all-projects`, 2026-12-23. Made from `track/all`. Nothing of it is
 the window. The tracks did not always know of each other; now they do, and each seam has a test.
 
 ## The ten projects
-
 | Project | How | Proof (the program / by hand or a second way) |
 |---|---|---|
 | Drone arm, lattice inside, three lengths | AI | 33978, 43578, 53178 mm3 / the same; vibrates at 205.8, 114.6, 73.0 Hz / own beam sum 209, 116, 73.6 |
@@ -27,24 +26,25 @@ Each was drawn, photographed (a renderer was built here), read back from STEP an
    loosened the body's own corners. Test: `shell_form_check` (0.42 mm without the repair, 0.05 with it).
 2. **The heat study forgot fins.** With 13 fins instead of 11, the new ones gave off no heat. Air cooling can take the whole body now (track E).
 3. **A drawing of a split sculpted body, from above, could hang for good**, and the window with it. Now 14 seconds.
-4. **A lattice switched off hid the solid**: no STEP, no drawing, no study of the plain version (track C).
-5. **A body with its eye off came back** when Shell, Fillet, Hole and others opened, lay over what you wanted to click, and stayed after Cancel. Ten dialogs tested.
-6. **Exact volumes** of some coded parts were 0.002 % off and took 54 s; now right, in 1.7 s (track B).
-7. **Drawings** gave a wavy outline a false radius, and a row of fins one size each. Now no radius, and "8x 7.31".
-8. **Snap Fit** and **Thread** say when a catch does not hold, or a thread leaves almost no wall.
-9. **The AI connector:** 17 of 157 calls were refused; 14 of these now work or say what to do instead. It makes a table of versions in one call,
+4. **Drawings of modeled threads:** M10 x 40 bolt from the side 20 s, now 8; from its end more than 10 minutes, now 20 s; a bottle neck 11 and 258 s, now 3 and 5. Same lines: `test_drawing_threads_freecad`.
+5. **A lattice switched off hid the solid**: no STEP, no drawing, no study of the plain version (track C).
+6. **A body with its eye off came back** when Shell, Fillet, Hole and others opened, lay over what you wanted to click, and stayed after Cancel. Ten dialogs tested.
+7. **Exact volumes** of some coded parts were 0.002 % off and took 54 s; now right, in 1.7 s (track B).
+8. **Drawings** gave a wavy outline a false radius, and a row of fins one size each. Now no radius, and "8x 7.31".
+9. **Snap Fit** and **Thread** say when a catch does not hold, or a thread leaves almost no wall.
+10. **The AI connector:** 17 of 157 calls were refused; 14 of these now work or say what to do instead. It makes a table of versions in one call,
    knows code, lattices, buckling and photos when it plans, and tells you when an *earlier* step now needs a look.
-10. A lattice shows and renders the colour of its solid (tracks C and F).
+11. A lattice shows and renders the colour of its solid (tracks C and F).
 
 ## See it in five minutes
-
 1. SOLID > CREATE > **Code**, OK. MODIFY > **Volumetric Lattice**, click the block, OK. Right-click it in the timeline > Suppress Features: the block is back, and File > Export writes a STEP.
 2. A cylinder of 30 mm, Shell 2 mm, CREATE > **Thread** M30x3.5, Modeled: yellow words say that almost no wall is left.
 3. All of it by itself: `tools/fission180/run_tests.sh --scenario project_controller` (also `project_bottle`,
    `project_chair_leg`, `project_housing`, `project_keychain`), and `test_tracks_together_freecad`.
 
 ## Still wrong
-- **A drawing of a modeled thread takes minutes**, and again after each change. FreeCAD's own code. Way round: suppress the thread while you draw.
+- Views with many long modeled threads still take a while: a plate with four M10 x 40 bolts 47 s, a bolt seen from its end 20 s. The sheet says so; FreeCAD has no way to stop it.
+- Six quick tests are red on `track/all` itself (`test_configurations_repair_core`, `test_quest_mode_leaving`); not from here.
 - FreeCAD's drawings show some wavy or gentle curves *as* circles or arcs (no size is put on them now). Needs a change of FreeCAD's own files.
 - The strength of a lattice cannot be calculated. A lattice's colour can be set by the AI, not yet in the Appearance dialog.
 - A lattice of a million triangles needs 25 s for each change before it.
