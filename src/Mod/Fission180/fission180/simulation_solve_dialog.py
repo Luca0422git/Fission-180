@@ -647,6 +647,9 @@ def _finish_all():
     RUN["queue"] = []
     RUN["waiting"] = False
     _update_status(final=True)
+    if status_dialog() is not None:
+        # (after the results showed: they give the main window the keyboard)
+        QtCore.QTimer.singleShot(0, lambda: _alive(RUN["status"]) and _take_the_keyboard(RUN["status"]))
     _ui().refresh()
     done = RUN["last_done"]
     RUN["last_done"] = None
@@ -728,10 +731,40 @@ def show_status():
     if dialog is None or not _alive(dialog):
         dialog = StatusDialog()
         RUN["status"] = dialog
+    new = not dialog.isVisible()
     dialog.show()
+    if new:
+        _beside_the_model(dialog)
     dialog.raise_()
     _update_status()
     return dialog
+
+
+def _beside_the_model(dialog):
+    """In the lower right corner of the window: in its middle it lay over the results."""
+    try:
+        main = Gui.getMainWindow()
+        corner = main.mapToGlobal(QtCore.QPoint(main.width(), main.height()))
+        frame = dialog.frameGeometry()
+        dialog.move(corner.x() - max(frame.width(), 460) - 16, corner.y() - max(frame.height(), 380) - 56)
+    except Exception as exc:
+        log("job status: its place: %s" % exc)
+
+
+def _take_the_keyboard(dialog):
+    """The solve ended while the person watched it: Enter closes the window. Not while they type or
+    another dialog is open."""
+    try:
+        from . import taskui
+
+        app = QtWidgets.QApplication
+        typing = isinstance(app.focusWidget(), (QtWidgets.QLineEdit, QtWidgets.QAbstractSpinBox))
+        if dialog.isVisible() and not typing and app.activeModalWidget() is None and taskui.current() is None:
+            if app.activeWindow() in (None, Gui.getMainWindow(), dialog):
+                dialog.activateWindow()
+                dialog.close_button.setFocus()
+    except Exception as exc:
+        log("job status: the keyboard: %s" % exc)
 
 
 def status_dialog():

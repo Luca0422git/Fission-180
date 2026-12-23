@@ -390,8 +390,38 @@ class _TabButton(QtWidgets.QToolButton):
 class _GroupLabel(QtWidgets.QToolButton):
     """A group's name under its icons. In Neon Lights it sits between small bracket marks."""
 
+    def _narrow(self):
+        """The name drawn narrower, whole, where there is not room for it (150 % on a laptop): Qt cut
+        it in the middle, "MATE...LS". True when it was drawn so."""
+        text, room = self.text(), self.width() - 4
+        font = self.font()
+        need = QtGui.QFontMetrics(font).horizontalAdvance(text)
+        if need + 12 <= self.width():  # (6 px of padding on each side: it fits)
+            return False
+        font.setLetterSpacing(QtGui.QFont.AbsoluteSpacing, 0.0)
+        need = QtGui.QFontMetrics(font).horizontalAdvance(text)
+        option = QtWidgets.QStyleOptionToolButton()
+        self.initStyleOption(option)
+        option.text = ""
+        painter = QtWidgets.QStylePainter(self)
+        painter.drawComplexControl(QtWidgets.QStyle.CC_ToolButton, option)
+        painter.setFont(font)
+        painter.setPen(option.palette.color(QtGui.QPalette.ButtonText))
+        painter.setRenderHint(QtGui.QPainter.TextAntialiasing, True)
+        painter.translate(self.width() / 2.0, 0)
+        painter.scale(min(1.0, room / float(max(need, 1))), 1.0)
+        painter.drawText(QtCore.QRectF(-need, 0, 2 * need, self.height()), QtCore.Qt.AlignCenter, text)
+        painter.end()
+        return True
+
     def paintEvent(self, event):
-        super().paintEvent(event)
+        narrow = False
+        try:
+            narrow = self._narrow()
+        except Exception as exc:
+            _neon_warn("group name", exc)
+        if not narrow:
+            super().paintEvent(event)
         if not neon_paint.on():
             return
         try:
@@ -547,9 +577,12 @@ class GroupWidget(QtWidgets.QWidget):
 
     def show_first(self, count):
         """Only the first `count` big icons show (the window is narrow); every command stays
-        in the group's drop-down."""
+        in the group's drop-down. Where one alone fits it is the group's "one" (SOLVE: Solve, not
+        Pre-check)."""
+        one = "Fission180Big_" + str(self.group.get("one", "")).replace(" ", "_")
+        alone = [i for i, b in enumerate(self.buttons) if b.objectName() == one] if count == 1 else []
         for i, button in enumerate(self.buttons):
-            want = i < count
+            want = i in alone if alone else i < count
             if button.isVisibleTo(self) != want:
                 button.setVisible(want)
 
