@@ -2,8 +2,8 @@
 """SOLID > MODIFY > Volumetric Lattice, in its dialog. A block of 30 x 20 x 10 mm.
 
 A  From the ribbon: the dialog waits for a body, a click on the block takes it, the quick look shows
-   by itself: the lattice inside the see-through block. Typed values follow. OK: a "Volumetric Lattice" step, a closed mesh body as big as the
-   block, the block itself is used up.
+   by itself: the lattice inside the see-through block. Typed values follow. OK: a "Volumetric Lattice"
+   step, a closed mesh body as big as the block, the block itself is used up.
 B  Its volume is what the asked solidity makes it: skin 1 mm, 30 %: 6000 - 28 x 18 x 8 x 0.7 =
    3177.6 mm3.
 C  Double-click on the step: the values are back; another cell; Cancel leaves the step as it was; again
@@ -12,6 +12,8 @@ D  Between two faces, both clicked on the block while the dialog is open. Then w
    (clicked too), and with no skin at all: volumes by hand.
 E  A bigger one stopped by Esc in its progress window: the dialog says so and stays, the block shows.
 F  Only the rows that count are shown.
+G  A box of 30 x 20 x 16 mm with a closed hollow (walls of 2 mm): Fill shows, the hollow is filled, 25 %:
+   9600 - 26 x 16 x 12 x 0.75 = 5856 mm3.
 """
 
 import FreeCAD as App
@@ -398,6 +400,49 @@ def e_nothing():
     h.check("E: the block shows", bs.shown(s["body"]))
 
 
+# -- G: the hollow of a shelled body -------------------------------------------------------------
+def g_open():
+    import Part
+    from Fission180Tests.headless.lattice_check import solid
+
+    doc = App.ActiveDocument
+    s["body"].ViewObject.Visibility = False
+    outside = Part.makeBox(30, 20, 16)
+    s["case"] = solid(doc, outside.cut(Part.makeBox(26, 16, 12, V(2, 2, 2))), "Case")
+    h.fit()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(s["case"])
+    d.ribbon_menu("MODIFY", "Volumetric Lattice")
+
+
+g_open.done = ready
+g_open.done_what = "the dialog with the shelled body"
+
+
+def g_fill():
+    p = m.panel()
+    h.check("G: a body with a closed hollow has the Fill row", row(p.fill))
+    m.choose(p.fill, "Closed Hollow")
+    h.check("G: its own wall is the skin", not row(p.skin_on) and not row(p.numbers["skin"].widget))
+    value("size", "5")
+    value("solidity", "25")
+    h.caught_up(p)
+    h.check("G: no refusal", not p.message.text(), p.message.text())
+    h.shot("8-hollow")
+    h.task_button("OK")
+
+
+g_fill.done = lambda: m.panel() is None
+g_fill.done_what = "the dialog closed"
+g_fill.timeout_s = 60
+
+
+def g_made():
+    made, want = step(), 30 * 20 * 16 - 0.75 * 26 * 16 * 12
+    h.check("G: the hollow is filled: the volume by hand", m.closed(made)
+            and abs(m.volume(made) - want) < 0.02 * want, (m.volume(made), want))
+
+
 def end():
     h.expect_no_errors("Volumetric Lattice")
 
@@ -405,6 +450,7 @@ def end():
 h.run(
     "lattice_dialog",
     [setup, a_open, a_pick, a_values, b_made, c_cancel, c_again, c_thickness, c_undo, d_faces, d_end,
-     d_made, d_open, d_opened, d_bare, d_bared, e_open, e_stop, e_stopped, e_nothing, end],
+     d_made, d_open, d_opened, d_bare, d_bared, e_open, e_stop, e_stopped, e_nothing,
+     g_open, g_fill, g_made, end],
     paced_by="state",
 )

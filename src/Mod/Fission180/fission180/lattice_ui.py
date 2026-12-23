@@ -273,6 +273,7 @@ class LatticePanel(mesh_ui.MeshPanel):
         kept = self.kept_sources()
         self._see_through(kept[0] if kept and not self._picking() else None)
         if kept:
+            bodies.sync_consumed(self.doc)  # (hides the used-up body now, not a moment after this)
             self._show(kept[0], True)
             self._show(self.step, not self._picking())
 
