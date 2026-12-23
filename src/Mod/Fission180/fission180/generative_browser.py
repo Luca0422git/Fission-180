@@ -307,6 +307,7 @@ def build_menu(widget, item, node):
             font.setBold(True)
             action.setFont(font)
         widget._handlers[action] = fn
+        return action
 
     def run(name):
         from . import generative_ui
@@ -339,7 +340,9 @@ def build_menu(widget, item, node):
         add("Explore", lambda: _explore().open_explore(study, obj.Name), "gen_explore")
         menu.addSeparator()
         add("Make a Body of It", lambda: _explore().make(obj, "solid"), "gen_make")
-        add("Make an Editable Form of It", lambda: _explore().make(obj, "form"))
+        form = add("Make an Editable Form of It", lambda: _explore().make(obj, "form"))
+        form.setEnabled(not gen.FORM_NOT_YET)
+        form.setToolTip(gen.FORM_NOT_YET)
         menu.addSeparator()
         add("Rename", lambda key=node["key"]: widget._rename_key(key))
         add("Delete", lambda: delete(widget, [node]), "delete")

@@ -67,7 +67,7 @@ def label_text(row, say):
     """An outcome's words over it in the 3D view."""
     lines = [row["title"], say.mass(row["mass"])]
     if row.get("safety"):
-        lines.append("safety factor %s" % core.fmt(row["safety"], 3))
+        lines.append("SF %s" % core.fmt(row["safety"], 3))
     if row["state"] != core.MEETS:
         lines.append(core.STATES[row["state"]].lower())
     return "\n".join(lines)
@@ -472,7 +472,7 @@ class ExplorePanel(QtWidgets.QWidget):
         row.addWidget(self.meets)
         row.addStretch(1)
         self.make_body = self._button(row, "Make a Body of It", lambda: self._make("solid"), "A solid body in the design; its faces can be changed like any body's")
-        self.make_form = self._button(row, "Make an Editable Form of It", lambda: self._make("form"), "A form you can push and pull (Edit Form)")
+        self.make_form = self._button(row, "Make an Editable Form of It", lambda: self._make("form"), gen.FORM_NOT_YET or "A form you can push and pull (Edit Form)")
         self.drop = self._button(row, "Delete", self._delete, "Take the selected outcomes out of the study")
         self.again = self._button(row, "Generate", self._generate, "Work the outcomes out again")
         self._button(row, "Close", self.reject, "Back to the design (Esc)")
@@ -650,6 +650,8 @@ class ExplorePanel(QtWidgets.QWidget):
         self.table.horizontalHeader().setSortIndicator(-1, QtCore.Qt.AscendingOrder)  # (the best first, until a head is clicked)
         self.table.setSortingEnabled(True)
         self.table.resizeColumnsToContents()
+        for column in range(len(cells) if self.rows else 0):  # (some looks draw wider than the words measure)
+            self.table.setColumnWidth(column, self.table.columnWidth(column) + 14)
         self.table.horizontalHeader().setStretchLastSection(True)
         self._mark_table()
 
@@ -709,7 +711,7 @@ class ExplorePanel(QtWidgets.QWidget):
         self._chart()
         one = len(found) == 1
         self.make_body.setEnabled(one)
-        self.make_form.setEnabled(one)
+        self.make_form.setEnabled(one and not gen.FORM_NOT_YET)
         self.drop.setEnabled(bool(found))
         if _ui().active():
             before = len(generative_view.shown())
@@ -747,7 +749,7 @@ class ExplorePanel(QtWidgets.QWidget):
         if OPEN["explore"] is not self:
             return
         OPEN["explore"] = None
-        DOCK[0].hide()
+        _put_away(self)
         try:
             if _ui().active():
                 generative_view.show_outcomes(App.getDocument(self.design), [])
@@ -756,6 +758,26 @@ class ExplorePanel(QtWidgets.QWidget):
         except Exception as exc:
             warn("explore: %s" % exc)
         give_back_focus()
+
+
+def _put_away(panel):
+    """The dock gone, and the room at the bottom as it was: the window gives a dock shown there next (the timeline) the
+    height the last one had."""
+    dock = DOCK[0]
+    dock.setWidget(QtWidgets.QWidget())
+    panel.deleteLater()
+    Gui.getMainWindow().resizeDocks([dock], [_BOTTOM[0]], QtCore.Qt.Vertical)
+    dock.hide()
+
+
+def _bottom_height():
+    from . import timeline_ui
+
+    timeline = timeline_ui.widget()
+    return min(max(timeline.height() if timeline is not None else 60, 30), 200)
+
+
+_BOTTOM = [60]  # the height at the bottom before Explore opened
 
 
 def _dock():
@@ -788,6 +810,7 @@ def open_explore(study, chosen=None):
     panel = ExplorePanel(study, chosen)
     panel.camera = camera
     dock = _dock()
+    _BOTTOM[0] = _bottom_height()
     if dock.widget() is not None:
         dock.widget().deleteLater()
     dock.setWidget(panel)

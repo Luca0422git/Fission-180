@@ -288,6 +288,10 @@ def made():
 
 def in_design():
     h.shot("made")
+    from fission180 import timeline_ui
+
+    high = timeline_ui.widget().height()
+    h.check("the timeline is as low as before Explore", high < 120, high)
 
 
 steps = [design] + ws.leg("menu", lambda: ws.menu("generative"), "generative") + [new_study, keep_left, keep_right, avoid_one, space_set, loads]

@@ -71,7 +71,7 @@ SESSION = [
     {"tool": "list_outcomes", "args": {"way": "mill"}, "contains": ["0 outcomes"]},
     {"tool": "make_outcome", "args": {"outcome": "Outcome 9"}, "expect": "error", "contains": ["Outcome 1"]},
     {"tool": "make_outcome", "args": {"outcome": "Outcome 1"}, "check": _made, "save": "gen_made"},
-    {"tool": "make_outcome", "args": {"outcome": "Outcome 1", "as": "form"}, "check": _made},
+    {"tool": "make_outcome", "args": {"outcome": "Outcome 1", "as": "form"}, "expect": "error", "contains": ["solid"]},
     {"tool": "generative_study", "args": {"study": "Link", "clearance": 1}},
     {"tool": "list_outcomes", "args": {}, "contains": ["out_of_date"]},
     {"tool": "make_outcome", "args": {"outcome": "Outcome 1", "as": "form"}, "expect": "error", "contains": ["Generate"]},

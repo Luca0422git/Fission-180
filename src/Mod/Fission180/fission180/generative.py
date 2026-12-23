@@ -1204,6 +1204,8 @@ def create_now(obj, kind="solid", hide_kept=True, check=False):
         raise GenerativeError("%s has no body." % obj.Label)
     if kind not in ENGINE_CREATE:
         raise GenerativeError("A body is one of solid, form.")
+    if kind == "form" and FORM_NOT_YET:
+        raise GenerativeError(FORM_NOT_YET)
     body = ENGINE_CREATE[kind](doc, shape, obj)
     row = bodies.load_meta(obj, OUT_PROP)
     here = kept(study) if study is not None else []
@@ -1251,5 +1253,7 @@ def _as_form(doc, shape, obj):
     return generative_form.make(doc, shape, obj, _like(obj))
 
 
+# Why no editable form can be made of an outcome yet, "" once it can.
+FORM_NOT_YET = "A form over a part with holes does not come out as a closed body reliably yet: make a solid body of it."
 STEP_TYPE = "Generated"  # Fission180Type of the solid's step
 ENGINE_CREATE = {"solid": _as_solid, "form": _as_form}
