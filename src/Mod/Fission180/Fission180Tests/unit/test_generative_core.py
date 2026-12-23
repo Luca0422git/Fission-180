@@ -295,6 +295,11 @@ class Tries(unittest.TestCase):
         self.assertIsNotNone(core.next_try(self.goal, rows, 18.9))
         self.assertLess(core.next_try(self.goal, rows, 18.9)["mass"], 0.98 * 49.93)
 
+    def test_a_heavier_and_weaker_body_is_no_trend(self):
+        """The two bosses with 6,000 cubes (2026-12-23): 1.84 at 35.31 g, 1.48 at 39.65 g; the next one was asked for 67.4 g."""
+        new = core.next_try(self.goal, self.tries((1, 35.31, 1.84), (1, 39.65, 1.48)), 18.9)
+        self.assertTrue(46.0 < new["mass"] < 50.0, new)
+
     def test_much_too_strong_gets_thinner_first(self):
         new = core.next_try(self.goal, self.tries((1, 40.0, 3.4)), 18.9)
         self.assertEqual(new["shape"], 1)
