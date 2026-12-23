@@ -22,6 +22,20 @@ def check(name, ok, detail=""):
     print("%s %s %s" % ("ok  " if ok else "FAIL", name, detail), flush=True)
 
 
+def solve(study):
+    """Solves it for real and says what came out: shape_study.found()."""
+    from fission180 import shape_study, simulation as sim
+
+    job = sim.Job(study)
+    job.wait(1500)
+    done = shape_study.found(study) if job.state == "done" else {}
+    words = {k: done.get(k) for k in ("text", "doubt", "estimate", "advice", "facts", "cube", "cubes")}
+    print("   solved: %s %s %s %s" % (job.state, job.message, job.timings, words), flush=True)
+    print("   notes: %s" % sim.summary(study).get("notes"), flush=True)
+    check("solved, and checked by CalculiX", bool(done) and "cases" in done["new"], done.get("text") or job.message)
+    return done
+
+
 def near(name, value, wanted, tol):
     """tol: relative."""
     off = abs(value - wanted) / max(abs(wanted), 1e-12)
@@ -528,15 +542,13 @@ def the_thin():
     check found 0.23 and 1.25 mm where today it finds 1.2 and 0.10 mm), and what is too weak is said to be."""
     import FreeCAD as App
 
-    from fission180 import shape_study, shape_study_core as score, simulation as sim
+    from fission180 import shape_study, shape_study_core as score
 
     doc = new_doc("ShapeThin")
     body, study = cantilever(doc, (100.0, 20.0, 40.0), 500.0, "shape_optimization")
     shape_study.set_criteria(study, {"percent": 12.0, "detail": "coarse", "mirror": [False, True, True], "depth": 2.0})
-    sim.solve(study, timeout=1500)
-    done = shape_study.found(study)
+    done = solve(study)
     new, guess = done["new"], done["estimate"]
-    print("   timings", sim.summary(study).get("timings"), done["facts"], sim.summary(study).get("notes"), flush=True)
     near("the weight asked for", done["part"], 0.12, 0.02)
     apart = max(new["movement"] / guess["movement"], guess["movement"] / new["movement"])
     check("movement: the check and the estimate", apart < score.MOVEMENT_APART, "%.4g and %.4g mm" % (new["movement"], guess["movement"]))
@@ -552,14 +564,12 @@ def the_light():
     """"Lightest with a safety factor": CalculiX has the last word, and it is lighter than the stiffest at 35 %."""
     import FreeCAD as App
 
-    from fission180 import shape_study, simulation as sim
+    from fission180 import shape_study
 
     doc = new_doc("ShapeLight")
     body, study = cantilever(doc, (100.0, 20.0, 40.0), 1000.0, "shape_optimization")
     shape_study.set_criteria(study, {"goal": "light", "safety": 2.0, "cube": 2.5, "mirror": [False, True, True], "depth": 2.0})
-    sim.solve(study, timeout=1500)
-    done = shape_study.found(study)
-    print("   timings", sim.summary(study).get("timings"), done["estimate"], done["new"], sim.summary(study).get("notes"), flush=True)
+    done = solve(study)
     check("strong enough by CalculiX", done["state"] == "good" and done["new"]["safety"] >= 2.0, (done["text"], done["tries"]))
     check("and not much more than asked for", done["new"]["safety"] < 3.5, done["new"]["safety"])
     check("lighter than the 35 % of the_whole", done["part"] < 0.35, done["part"])
@@ -614,14 +624,12 @@ def the_bracket():
     """The real thing on a harder part: bolt holes, two load cases; the check again on a much finer mesh."""
     import FreeCAD as App
 
-    from fission180 import shape_setup, shape_study, shape_study_check, simulation as sim
+    from fission180 import shape_setup, shape_study, shape_study_check
 
     doc = new_doc("ShapeBracket")
     body, study, loads = l_bracket(doc, 2000.0, 700.0)
     shape_study.set_criteria(study, {"percent": 35.0, "cube": CUBE, "mirror": [False, True, False]})
-    sim.solve(study, timeout=1500)
-    first = shape_study.found(study)
-    print("   timings", sim.summary(study).get("timings"), "cube %.3g mm, %d" % (first["cube"], first["cubes"]), first["facts"], flush=True)
+    first = solve(study)
     near("the weight asked for", first["part"], 0.35, 0.02)
     check("both load cases are checked", len(first["new"]["cases"]) == 2, first["new"]["cases"])
     near("movement: the check and the estimate", first["new"]["movement"], first["estimate"]["movement"], 0.15)
@@ -645,21 +653,19 @@ def the_limit():
     check counts most, so it is made again on a much finer mesh."""
     import FreeCAD as App
 
-    from fission180 import shape_study, simulation as sim
+    from fission180 import shape_study
 
     doc = new_doc("ShapeLimit")
     body, study, loads = l_bracket(doc, 2000.0 * MORE, 700.0 * MORE)
     shape_study.set_criteria(study, {"percent": 35.0, "cube": CUBE, "mirror": [False, True, False]})
-    sim.solve(study, timeout=1500)
-    weak = shape_study.found(study)
+    weak = solve(study)
     check("near its limit", 1.0 < weak["new"]["safety"] < 2.0, (weak["new"], weak["estimate"]))
     near("near its limit: movement, the check and the estimate", weak["new"]["movement"], weak["estimate"]["movement"], 0.15)
     check("said to be too weak", weak["state"] == "weak" and "Weaker" in weak["text"], weak["text"])
     percent = (weak["advice"] or {}).get("percent")
     check("a heavier part is offered", bool(percent) and 35 < percent < 100, weak["advice"])
     shape_study.set_criteria(study, {"percent": float(percent or 60)})
-    sim.solve(study, timeout=1500)
-    done = shape_study.found(study)
+    done = solve(study)
     check("and that one is strong enough", done["state"] == "good", "%s %% : %s" % (percent, done["text"]))
     App.closeDocument(doc.Name)
 
