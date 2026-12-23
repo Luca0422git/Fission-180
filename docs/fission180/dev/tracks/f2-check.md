@@ -12,7 +12,7 @@ in one moment after a change.
 |---|---|
 | **A damaged `.exr` as surroundings was accepted and lit the design pink** (the renderer's color for "no picture"), even a text file with that name | Both are refused in words |
 | **A picture saved right after a change showed the old light** (up to 1/20 second after it; an AI app that changes a setting and saves at once hit it every time) | The window scenario `render_canvas` failed on it here every time, and passes now |
-| **A bolt with a modeled thread froze the window for 4.5 seconds at every change of color** | The triangles are kept: 0.002 s to read it again. The first reading takes 2.3 s instead of 6.4 |
+| **A bolt with a modeled thread froze the window for 4.5 seconds at every change of color** | The triangles are kept: 0.002 s to read it again. In the window: a pause of 0.03 s instead of 4.5. The first reading takes 2.3 s instead of 6.4 |
 | Big surroundings needed more memory than many computers have | A 20000 x 10000 photo: 1 GB instead of 3.3 GB. `.hdr` and `.exr` are read in strips; an `.hdr` of that size took 19 s |
 | An `.hdr` with a broken line about its exposure: nothing happened, no word. One saved with Windows line ends was refused | Both are read; other damage is said for what it is |
 | With a turntable going on, Render's dialog showed the turntable | Each dialog takes back its own; the turntable's has its Stop again |
@@ -28,7 +28,7 @@ in one moment after a change.
 - **It gives way:** with a simple design, a typed letter takes 14 ms instead of 10, drawing the view 18 instead of 14 (this machine draws with the processor
   too); with 500 bodies 12.4 instead of 11.4, and 49 instead of 38. No pause that was not there without it.
 - **In the picture in the view:** six colors, a Section Analysis, mesh bodies, a lattice, copied and turned components, 3 mm and 3 m, hidden bodies, 500
-  bodies (0.970: edge pixels), threads. Outlines 0.991 to 0.999. The assembly was not measured, only looked at by the program (it was finished).
+  bodies (0.970: edge pixels), threads. Outlines 0.991 to 0.999. The assembly: 0.9458.
 - **Surroundings:** CMYK, grey, 16 bit, black and white, with transparency, WebP, one pixel, 3000 x 2, umlauts and `&` in the path, a deleted file,
   empty and cut-off files.
 - **Lamps:** 24 at once, 0.01 mm small, 1 km big, 1 km away, inside the part, straight above and below, a cone of 1 and 170 degrees, 10000 %. 1000 lamps and size 0
