@@ -549,6 +549,28 @@ BRIEF = {
     "long: only_time says how long first.",
     "canvas_render": "The photo-like picture in the window's 3D view, finer by the second: start, "
     "status, pause, resume, save, stop. Needs the window.",
+    # -- electronics --------------------------------------------------------------------------
+    "electronics_design": "Start an electronics design (circuit: a schematic and its PCB, linked), open a KiCad project as one, "
+    "or rename. Then electronics_schematic, electronics_board, electronics_check, electronics_export. Recipe: docs_read "
+    "recipes/first-circuit-board.md.",
+    "electronics_info": "Read a circuit and its board by names (R1, U1.VCC, GND): summary with open pins and unrouted nets, or "
+    "parts, nets, pins, tracks, rules. Board places: mm, y up.",
+    "electronics_library": "Find electronic parts (resistor, LED, connector, chip), show one's pins and pads, or make one: a "
+    "package family with sizes, a box with your pins; numbers from its data sheet, never from memory.",
+    "electronics_schematic": "Draw or change the schematic: ops, one undo step, all or none. Whole circuit: place every part "
+    "with nets {pin: net}; without `at` it is laid out and wired for you. Also connect / disconnect pins, no_connect, wire, "
+    "label, name_net, move, set (value, footprint, name, fields, fitted), delete, sheet, arrange, number, text. The board "
+    "follows. mm from the sheet's lower left, y up.",
+    "electronics_board": "Make or change the PCB: ops, one undo step, all or none. Usual: outline, arrange, pour GND on B.Cu, "
+    "autoroute, then electronics_check. outline / cutout: size, points or diameter; hole; layers count; place refs at, by, "
+    "angle, side; lock; route from pad to pad or along points; via; pour; keepout; unroute; rules (the maker's smallest); "
+    "net_class; text; delete. mm, y up. Parts come from the schematic.",
+    "electronics_check": "ERC (the circuit's rules) and DRC (clearances, holes, edges, unrouted) with place and remedy of each "
+    "finding. No error may be left before the board is ordered.",
+    "electronics_export": "The files a board maker needs: gerber with drill (zip: one file), bom, positions for the machine; "
+    "or the design as a KiCad project.",
+    "electronics_picture": "A picture of the schematic or the board: look at your work after each arrange and before export.",
+    "electronics_3d": "The board with its parts in the 3D design; its outline from a sketch; a case round it.",
     # -- form ---------------------------------------------------------------------------------
     "create_form": "Make a free, smooth shape by pushing and pulling (Create Form, T-spline-like): "
     "mouse, handle, bottle, seat. Closed: a solid; open: a surface body. Flat, round or straight parts: "

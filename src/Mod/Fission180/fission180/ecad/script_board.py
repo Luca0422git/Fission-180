@@ -9,7 +9,7 @@ autoroute.py, the same as for the board editor. Places: x to the right, y up fro
 
 import importlib
 
-from . import auto_place, board_ops, place, script
+from . import auto_place, auto_text, board_ops, place, script
 from .script import Refused, mm, near, nm
 from .script_sch import made_up, shown
 
@@ -75,6 +75,7 @@ class Script:
     def __init__(self, design):
         self.design, self.board = design, design.board
         self.notes, self.changed, self.outlined = [], [], False
+        self.named = set()  # parts that moved: their names look for a place
         self.steps = {name: getattr(self, "do_" + name) for name in (
             "outline", "cutout", "hole", "layers", "arrange", "place", "lock", "route", "autoroute", "via", "pour", "keepout",
             "unroute", "rules", "net_class", "text", "delete")}
@@ -145,6 +146,7 @@ class Script:
         for uid, (x, y, angle) in found.places.items():
             board_ops.move_to(self.design, uid, x + dx, y + dy, angle, follow=False)
             self.changed.append(uid)
+            self.named.add(uid)
         if found.outline and not loops:
             left, top, right, bottom = found.outline
             board_ops.set_outline(self.design, board_ops.rectangle(left + dx, top + dy, right + dx, bottom + dy, script.MM))
@@ -161,6 +163,7 @@ class Script:
         design = self.design
         for name in op["refs"]:
             fp = footprint(design, name)
+            self.named.add(fp.uid)
             if "at" in op:
                 self.changed += board_ops.move_to(design, fp.uid, *spot(op["at"]))
             if "by" in op:
@@ -328,6 +331,8 @@ class Script:
 
     # -- the end
     def finish(self):
+        if self.named:
+            auto_text.arrange(self.design, self.named)
         pour = engine("pour")
         if pour is not None and any(z.keepout is None and not z.fresh for z in self.board.zones):
             pour.fill(self.design)
@@ -358,10 +363,11 @@ class Script:
 
 def size(design):
     """The board's size and place for an answer."""
-    box = board_ops.outline_box(design)
-    if box is None:
+    points = [p for _uids, ring, _closed in board_ops.edge_loops(design.board) for p in ring]
+    if not points:
         return "no outline yet"
-    x1, y1, x2, y2 = box
+    x1, y1 = min(p[0] for p in points), min(p[1] for p in points)
+    x2, y2 = max(p[0] for p in points), max(p[1] for p in points)
     return {"size": [mm(x2 - x1), mm(y2 - y1)], "lower_left": told(x1, y2)}
 
 

@@ -33,7 +33,7 @@ def near(name, names, most=5):
     names = [str(one) for one in names]
     if not names:
         return ""
-    found = difflib.get_close_matches(str(name), names, most, 0.5) or names[:12]
+    found = names if len(names) <= 12 else difflib.get_close_matches(str(name), names, most, 0.5) or names[:12]
     more = "..." if len(names) > len(found) else ""
     return " (there is %s%s)" % (", ".join(found), more)
 

@@ -205,13 +205,16 @@ class Pen:
                     x, y = x1, y2 - step * G
                     box = (x - 3 * G // 2, y - wide, x - G // 10, y)
                     over = max(0, y1 - (y - wide)) + 4 * G
+                if any(g != number and netlist.on_line(x, y, *a, *b) for a, b, g in self.router.wires):
+                    continue  # (where another net crosses, the name would be that one's too)
                 bad = sum(1 for other in busy if layout._meet(box, other))
                 bad += sum(1 for a, b, _g in self.router.wires if layout._meet(box, layout._span(*a, *b)))
                 cost = (bad, over, 0 if step else 1, step)
                 if best is None or cost < best[0]:
                     best = (cost, x, y, 0 if level else 90)
         if best is None:
-            (x, y), _b = lines[0]
+            x, y = next((p for line in lines for p in line if not any(
+                g != number and netlist.on_line(*p, *a, *b) for a, b, g in self.router.wires)), lines[0][0])
             best = (None, x, y, 0)
         self._put_label(best[1], best[2], name, kind, best[3], number)
 
