@@ -309,6 +309,11 @@ class Sheet:
         words = ["" if drawn.power else reference, m.field_value(one, "Value"), m.field_value(one, "Description")]
         return "  ".join(dict.fromkeys(word for word in words if word))
 
+    def _below(self, box):
+        """What counts on the sheet under a box: its texts say that."""
+        use = next((one for one in netlist.uses(self.design.schematic) if one.path == self.path + "/" + box.uid), None)
+        return textvars.of_sheet(self.design, use) if use is not None else self.words
+
     def _fields(self, one, reference="", drawn=None):
         items = []
         symbol = isinstance(one, m.SheetSymbol)
@@ -322,9 +327,11 @@ class Sheet:
                 if drawn is not None and drawn.units > 1:
                     words += _unit_letter(one, self.path, drawn)
             elif isinstance(one, m.SheetBox) and low in ("sheetname", "sheet name"):
-                words, role = one.name, "sheet"
+                words, role = textvars.expand(one.name, self.design, sheet=self._below(one)), "sheet"
             elif isinstance(one, m.SheetBox) and low in ("sheetfile", "sheet file"):
                 words = one.file
+            elif isinstance(one, m.SheetBox):
+                words = textvars.expand(words, self.design, sheet=self._below(one))
             elif symbol:
                 words = textvars.expand(words, self.design, one, more={"REFERENCE": reference}, sheet=self.words)
                 if low == "value" and drawn is not None and drawn.power:

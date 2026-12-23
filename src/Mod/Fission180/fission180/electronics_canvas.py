@@ -1169,6 +1169,7 @@ class EditorPage(QtWidgets.QWidget):
         self._said.timeout.connect(self._hint_back)
         canvas.moved.connect(self._moved)
         canvas.left.connect(lambda: self.place.setText(""))
+        canvas.tool_changed.connect(self._new_tool)
         canvas.hint_changed.connect(self._hint)
         canvas.told.connect(self.tell)
         self._grid_said()
@@ -1180,6 +1181,12 @@ class EditorPage(QtWidgets.QWidget):
         self.place.setText(
             "X %s   Y %s" % (length_text(x, self.unit, False), length_text(-y if self.y_up else y, self.unit))
         )
+
+    def _new_tool(self, tool):
+        """A new command says what it wants at once: what the last one said is over."""
+        if tool is not self.canvas.idle and self._said.isActive():
+            self._said.stop()
+            self._hint_back()
 
     def _hint(self, text):
         if not self._said.isActive():

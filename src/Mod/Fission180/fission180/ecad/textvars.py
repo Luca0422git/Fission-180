@@ -86,14 +86,23 @@ def of_project(design):
 
 
 def of_sheet(design, use):
-    """{name: value} that counts on a schematic's sheet (netlist.Use), for `sheet`: its title block, its name, its number."""
+    """{name: value} that counts on a schematic's sheet (netlist.Use), for `sheet`: its title block (also where it is empty: the project's
+    variable of that name is not asked), its name and number, what its box says of its own. As kicad-cli draws it."""
     from . import netlist
 
     own, title = of_project(design), use.sheet.title
-    found = {name: expand(getattr(title, key), None, more=own) for name, key in _TITLE.items()}
-    found.update(("COMMENT%s" % number, expand(text, None, more=own)) for number, text in title.comments.items())
+    found = {one.name: one.value for one in use.box.fields if one.name not in ("Sheetname", "Sheetfile")} if use.box is not None else {}
+    found.update((name, expand(getattr(title, key), None, more=own)) for name, key in _TITLE.items())
+    found.update(("COMMENT%s" % number, expand(title.comments.get(str(number), ""), None, more=own)) for number in range(1, 10))
     found.update({
-        "SHEETNAME": use.box.name if use.box is not None else "Root", "SHEETPATH": use.name, "SHEETFILE": use.file, "FILENAME": use.file,
-        "#": use.page or "1", "##": str(len(netlist.uses(design.schematic))), "PAPER": use.sheet.paper,
+        "SHEETNAME": use.box.name if use.box is not None else design.name, "SHEETPATH": use.name, "SHEETFILE": use.file,
+        "FILENAME": design.schematic.root, "#": use.page or "1", "##": str(len(netlist.uses(design.schematic))),
     })
     return found
+
+
+def sheet_name(design, use):
+    """What a sheet (netlist.Use) is called for people: the name on its box; the first one by its title, else "Sheet 1"."""
+    known = of_sheet(design, use)
+    words = known["TITLE"] if use.box is None else expand(use.box.name, design, sheet=known)
+    return " ".join(words.split()) or ("Sheet 1" if use.box is None else use.file)

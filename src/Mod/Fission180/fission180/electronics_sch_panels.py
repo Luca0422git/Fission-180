@@ -417,7 +417,8 @@ class InspectorPanel(QtWidgets.QScrollArea):
         try:
             keys = list(dict.fromkeys(key if isinstance(key, str) else key[1] for key in page.canvas.selection if key[0] != "finding"))
             things = [one for one in (page.thing(key) for key in keys) if one is not None]
-            state = (page.path, [one.uid for one in things], [repr(one.to_dict()) for one in things[:60]], len(things) and id(page.design))
+            state = (page.path, [one.uid for one in things], [repr(one.to_dict()) for one in things[:60]], len(things) and id(page.design),
+                     [page.net_name(one.uid) for one in things[:60] if not isinstance(one, (m.SheetSymbol, m.SheetBox, m.Graphic))])
             if not things:
                 sheet = sch_ops.sheet_of(page.design, page.sheet)
                 state = (page.path, sheet.paper, sheet.title.to_dict(), len(sheet.symbols), len(sheet.wires))
@@ -775,6 +776,29 @@ def _same(values):
 
 
 # ------------------------------------------------------------------------------------------------- Errors
+class _Wrapped(QtWidgets.QStyledItemDelegate):
+    """The lines of a tree with one column, whole: over several rows where they are long."""
+
+    def __init__(self, tree):
+        super().__init__(tree)
+        self.wide = 0
+        tree.viewport().installEventFilter(self)
+
+    def eventFilter(self, thing, event):  # noqa: N802
+        if event.type() == QtCore.QEvent.Resize and event.size().width() != self.wide:
+            self.wide = event.size().width()
+            self.parent().scheduleDelayedItemsLayout()
+        return super().eventFilter(thing, event)
+
+    def sizeHint(self, option, index):  # noqa: N802
+        deep, up = 1, index.parent()
+        while up.isValid():
+            deep, up = deep + 1, up.parent()
+        wide = max(60, self.parent().viewport().width() - deep * self.parent().indentation() - 8)
+        box = self.parent().fontMetrics().boundingRect(QtCore.QRect(0, 0, wide, 10_000), QtCore.Qt.TextWordWrap, str(index.data() or ""))
+        return QtCore.QSize(wide, box.height() + 4)
+
+
 class ErrorsPanel(QtWidgets.QWidget):
     """What the ERC found: a click goes there, Approve takes it off the list for good."""
 
@@ -800,12 +824,17 @@ class ErrorsPanel(QtWidgets.QWidget):
         self.tree.setHeaderHidden(True)
         self.tree.setIndentation(12)
         self.tree.setWordWrap(True)
+        self.tree.setItemDelegate(_Wrapped(self.tree))
         self.tree.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
         self.tree.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         over.addWidget(self.tree, 1)
         row = QtWidgets.QHBoxLayout()
         self.approve, self.disapprove = QtWidgets.QPushButton("Approve"), QtWidgets.QPushButton("Disapprove")
         self.approve.setToolTip("It is meant so: off the list, also in later checks")
+        self.fix = QtWidgets.QPushButton("Fix")
+        self.fix.setObjectName("Fission180ElecErcFix")
+        self.fix.hide()
+        over.addWidget(self.fix)
         row.addWidget(self.approve)
         row.addWidget(self.disapprove)
         over.addLayout(row)
@@ -816,6 +845,8 @@ class ErrorsPanel(QtWidgets.QWidget):
         self.tree.itemClicked.connect(lambda item, _c: self._go(item))
         self.tree.itemActivated.connect(lambda item, _c: self._go(item))
         self.tree.customContextMenuRequested.connect(self._menu)
+        self.fix.clicked.connect(lambda *_: self._mend())
+        self.tree.itemSelectionChanged.connect(self._fixes)
         self.approve.clicked.connect(lambda *_: self._accept(True))
         self.disapprove.clicked.connect(lambda *_: self._accept(False))
         self.refresh()
@@ -848,12 +879,14 @@ class ErrorsPanel(QtWidgets.QWidget):
             head.setForeground(0, palette.colour(role))
             self.tree.addTopLevelItem(head)
             for one in groups[name]:
-                item = QtWidgets.QTreeWidgetItem([one.text])
-                item.setToolTip(0, "%s\n%s" % (one.text, one.rule))
+                words = draw.plain(one.text)
+                item = QtWidgets.QTreeWidgetItem([words])
+                item.setToolTip(0, "%s\n%s" % (words, one.rule))
                 item.setData(0, ROLE, one.key())
                 head.addChild(item)
                 item.setSelected(one.key() in chosen)
             head.setExpanded(name != "Approved")
+        self._fixes()
         ran = self.page.findings or self.live
         open_ = len(groups["Errors"]) + len(groups["Warnings"])
         self.words.setText("The check has not run yet." if not ran else "Nothing found: the schematic follows the rules." if not open_ else "Click a line to go there.")
@@ -875,6 +908,27 @@ class ErrorsPanel(QtWidgets.QWidget):
         uid = next((uid for uid in one.items if sch_ops.find(self.page.design, uid) is not None), None)
         self.page.go_to(uid, one.place, one.sheet or None, choose=uid is not None)
 
+    def _fix_of(self, item):
+        try:
+            return self.page.fix_of(self._finding(item)) if item is not None else None
+        except Exception as exc:
+            warn("ERC, a fix: %s" % exc)
+            return None
+
+    def _fixes(self):
+        """The button for what one click can put right, while such a line is chosen."""
+        items = self.tree.selectedItems()
+        fix = self._fix_of(items[0]) if len(items) == 1 else None
+        self.fix.setVisible(fix is not None)
+        if fix is not None:
+            self.fix.setText(fix[0])
+
+    def _mend(self):
+        items = self.tree.selectedItems()
+        fix = self._fix_of(items[0]) if len(items) == 1 else None
+        if fix is not None:
+            fix[1]()
+
     def _accept(self, yes):
         keys = [item.data(0, ROLE) for item in self.tree.selectedItems() if item.data(0, ROLE)]
         if keys:
@@ -885,7 +939,8 @@ class ErrorsPanel(QtWidgets.QWidget):
         if item is None or item.data(0, ROLE) is None:
             return
         menu = QtWidgets.QMenu(self)
-        fill_menu(menu, [
+        fix = self._fix_of(item)
+        fill_menu(menu, ([fix] if fix else []) + [
             ("Go There", lambda: self._go(item)), ("Approve", lambda: self._accept(True)), ("Disapprove", lambda: self._accept(False)), None,
             ("Approve All", lambda: self.page.accept([one.key() for one in self.page.findings], True)),
         ])
@@ -1001,12 +1056,6 @@ class FindPanel(QtWidgets.QWidget):
 
 
 # ------------------------------------------------------------------------------------------------- the sheets
-def by_page(uses):
-    """In the order of their page numbers, where every one has a number of its own; else as they come."""
-    pages = [use.page for use in uses]
-    return sorted(uses, key=lambda use: netlist.natural(use.page)) if all(pages) and len(set(pages)) == len(pages) else list(uses)
-
-
 LONG = 26  # letters of a sheet's name on its tab
 
 
@@ -1054,7 +1103,7 @@ class SheetsBar(QtWidgets.QWidget):
 
     def refresh(self):
         page = self.page
-        uses = by_page(netlist.uses(page.design.schematic))
+        uses = netlist.by_page(netlist.uses(page.design.schematic))
         names = [self.name(use) for use in uses]
         state = [(use.path, use.name, use.page, name) for use, name in zip(uses, names)]
         if state != self._shown:
@@ -1080,10 +1129,8 @@ class SheetsBar(QtWidgets.QWidget):
                 self._filling = False
 
     def name(self, use):
-        """What a sheet is called: its box's name, the first one its title."""
-        known = textvars.of_sheet(self.page.design, use)
-        words = (known["TITLE"] if use.box is None else textvars.expand(use.box.name, self.page.design, sheet=known)).strip()
-        return words or ("Sheet %s" % (use.page or "1"))
+        """What its tab says: its name on the box, of the first sheet its title."""
+        return textvars.sheet_name(self.page.design, use)
 
     def tree(self):
         """[(the sheet's Use, its name, how deep)]: each sheet under the one its box stands on, side by side in the order of the pages."""
@@ -1094,7 +1141,7 @@ class SheetsBar(QtWidgets.QWidget):
 
         def go(use, deep):
             yield use, self.name(use), deep
-            for one in by_page(inside.get(use.path, [])):
+            for one in netlist.by_page(inside.get(use.path, [])):
                 yield from go(one, deep + 1)
 
         return list(go(uses[0], 0))
