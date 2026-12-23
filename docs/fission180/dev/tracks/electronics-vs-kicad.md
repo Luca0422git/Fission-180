@@ -264,4 +264,35 @@ What is not the same:
 | hatched pours, very small slits | kept | closed when smaller than the smallest hole | |
 | texts in outline fonts without the shapes in the file | drawn with the font | our stroke letters | we do not read font files |
 
+| corners rounded where two pours of a net overlap | now and then a slit at the zone's edge stays | closed | less than the smallest width |
+| a board whose edge crosses itself (view_base) | cuts at one of the arcs | cuts at the whole edge it can close, and says so | the edge is wrong |
+
 Custom rules for clearance, holes, the board's edge, thermal gap, spoke width and "zone_connection" are kept.
+
+KiCad 10.0.9 does not finish filling `neapolitan` (it stands still for minutes): that board is **not compared**.
+
+In mm2, both sides filled on 2026-12-23. No pour of ours was nearer to anything than its clearance allows on any of them.
+
+| Board | Copper poured | off | thick |
+| --- | --- | --- | --- |
+| StickHub | 725 | 0.5 | 0.00 |
+| ecc83 | 1 254 | 0.3 | 0.00 |
+| xy-limit | 3 558 | 0.5 | 0.01 |
+| chainlinkDriver | 5 211 | 0.6 | 0.01 |
+| sonde xilinx | 2 108 | 0.4 | 0.02 |
+| complex_hierarchy | 5 353 | 9.9 | 0.04 |
+| video | 40 955 | 17.8 | 0.08 |
+| tomu-fpga | 129 | 0.7 | 0.09 |
+| fomu | 129 | 0.7 | 0.09 |
+| coldfire | 30 021 | 5.4 | 0.24 |
+| bitaxeGamma | 9 496 | 1.5 | 0.26 |
+| One-Air-Max | 15 238 | 4.2 | 0.28 |
+| pic_programmer | 10 617 | 4.8 | 0.37 |
+| custom_pads_test | 8 716 | 3.4 | 0.51 |
+| kopflos | 9 539 | 3.6 | 0.70 |
+| ESP32-C3-DevKit-Lipo | 738 | 2.4 | 0.75 |
+| multichannel_mixer | 17 775 | 4.2 | 1.03 (two spokes KiCad leaves out) |
+| view_base | 6 179 | 3.7 | 1.30 (its crossing edge) |
+| pico-ice | 2 263 | 4.7 | 1.45 (pockets KiCad drops) |
+| interf_u | 5 565 | 10.0 | 1.61 (widths of texts) |
+

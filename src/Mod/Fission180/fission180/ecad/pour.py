@@ -289,7 +289,7 @@ class _Job:
             if not geom._boxes_apart(one.shape.bounds, bounds, by):
                 cut(geom.polygon(one.shape.grown(by), self.error))
         # copper and holes
-        own_pads, texts = [], set()
+        own_pads, texts, discs = [], set(), {}
         shapes = [geom.area(polygon) for polygon in area]
         for one in self.items.near(layer, bounds, margin):
             same = one.net == zone.net and bool(zone.net)
@@ -308,11 +308,16 @@ class _Job:
                     texts.add(id(one.thing))
                     cut([self.text_box(one, by, half)])
                 continue
-            cut(geom.polygon(self.around(one).grown(by), self.error))
+            around = self.around(one)
+            if len(around.points) == 1:
+                discs[around.points[0]] = max(discs.get(around.points[0], 0), around.radius + by)
+            cut(geom.polygon(around.grown(by), self.error))
         for one in self.items.near("holes", bounds, margin):
             if one.net == zone.net and zone.net and one.kind != "npth" or not self.reaches(one, layer):
                 continue
             by = self.beside_hole(zone, one, layer) + SAFE + half
+            if len(one.shape.points) == 1 and one.shape.radius + by <= discs.get(one.shape.points[0], 0):
+                continue  # (its ring needs more)
             cut(geom.polygon(one.shape.grown(by), self.error))
         for layers, polygons in self.keepouts:
             if layer in layers:
