@@ -17,7 +17,7 @@ between would start that over.
 (23 Dec): "take Fission 180 beyond Fusion parity into the most universal modeling program", seven tracks, hard stop Thu 24 Dec 5 PM
 Pacific. Then: "Just put the form release with everything else. Nothing needs my approval. Once it's done, release it"; and "lets aim
 for tonight? 9pm? no shortcuts". Reports with what works, what does not and what was decided: `docs/fission180/dev/tracks/<name>.md`;
-the rules for helpers: `docs/fission180/dev/briefs/tracks.md`, `swarm.md`. Everything is joined on `track/all`.
+the rules for helpers: `docs/fission180/dev/briefs/tracks.md`, `swarm.md`; the write-up for Luca: `docs/fission180/dev/tracks/README.md`. Everything is joined on `track/all`.
 - [x] **A reliability** (`a.md`, `a-check.md`): steps, sizes, joints, milling paths, sections and selection sets stay on their faces and
   edges after big edits of early steps; what cannot be found again is said. G-04 is narrowed to four rare cases.
 - [x] **B sculpt** (`b2-sculpt.md`, `b-check.md`): Create Form, Edit Form, brushes, Wrap Mesh, Clay Analysis, a shell after holes.
