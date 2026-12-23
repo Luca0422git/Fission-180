@@ -15,7 +15,7 @@ Jobs:
 | fine-cavity_warm | finished | 2026-12-23T22:17:14Z | 2026-12-23T22:22:08Z | 294.2 | 0.06 0.10 0.04 | 4.11 2.65 1.17 |
 | fine-cube_warm | finished | 2026-12-23T22:17:14Z | 2026-12-23T22:21:32Z | 258.5 | 0.06 0.10 0.04 | 4.20 2.48 1.06 |
 | fine-gaps | finished | 2026-12-23T22:17:14Z | 2026-12-23T22:19:10Z | 116.7 | 0.06 0.10 0.04 | 3.61 1.44 0.54 |
-| fine-heat_sink_upright | running | 2026-12-23T22:19:10Z |  |  | 3.61 1.44 0.54 |  |
+| fine-heat_sink_upright | finished | 2026-12-23T22:19:10Z | 2026-12-23T22:45:18Z | 1568.2 | 3.61 1.44 0.54 | 3.99 2.87 2.09 |
 | fine-heat_sink_blown | finished | 2026-12-23T22:20:45Z | 2026-12-23T22:25:07Z | 261.6 | 3.96 2.16 0.89 | 4.01 3.28 1.68 |
 | fine-step_back | finished | 2026-12-23T22:21:32Z | 2026-12-23T22:22:02Z | 30.0 | 4.20 2.48 1.06 | 4.12 2.62 1.15 |
 | fine-cavity_lid | finished | 2026-12-23T22:22:02Z | 2026-12-23T22:25:33Z | 211.0 | 4.12 2.62 1.15 | 4.00 3.33 1.74 |
@@ -82,7 +82,7 @@ Jobs:
 
 ## Fine
 
-63 rows so far, 13 marked MISS.
+65 rows so far, 14 marked MISS.
 
 | | Benchmark | What | Ours | Published | Difference | Tolerance | Source (how read) | Settled | Seconds |
 |---|---|---|---|---|---|---|---|---|---|
@@ -110,6 +110,8 @@ Jobs:
 | ok | heat_sink_upright | Upright heat sink, fins 25 mm, 125 W: W given to the air | 103 | 97.5 | +5.7 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 18, read off the chart (original) | settled | 0.0 |
 | **MISS** | heat_sink_upright | Upright heat sink, fins 5 mm, 25 W: degrees above the room | 44.54 | 34.5 | +29.1 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 8, read off the chart (original) | settled | 386.4 |
 | ok | heat_sink_upright | Upright heat sink, fins 5 mm, 25 W: W given to the air | 15.06 | 15.55 | -3.1 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 8, read off the chart (original) | settled | 0.0 |
+| **MISS** | heat_sink_upright | Upright heat sink, fins 5 mm, 125 W: degrees above the room | 162.8 | 132 | +23.3 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 18, read off the chart (original) | settled | 419.8 |
+| ok | heat_sink_upright | Upright heat sink, fins 5 mm, 125 W: W given to the air | 78.22 | 81.5 | -4.0 % | 10 % | Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures 18, read off the chart (original) | settled | 0.0 |
 | ok | heat_sink_blown | Heat sink with 4 fins, air at 3.7 m/s: K/W | 1.622 | 1.48 | +9.6 % | 25 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | swings a little; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 54.7 degrees on average and goes up to 55.4. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 136.0 |
 | ok | heat_sink_blown | Heat sink with 4 fins: pressure drop in Pa | 9.382 | 9.3 | +0.9 % | 40 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | swings a little; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 54.7 degrees on average and goes up to 55.4. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 0.0 |
 | ok | heat_sink_blown | Heat sink with 7 fins, air at 3.7 m/s: K/W | 1.047 | 1.04 | +0.7 % | 25 % | arXiv 2612.24937, table 4: a finer calculation (k-omega SST) (original) | swings a little; the solver's own words: "Swings a little: the air never comes to rest, but its average does. Floor is at 42.5 degrees on average and goes up to 43.1. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down. Parts that stand alone in a stream of air, slow or fast, may really be cooler than shown: a measured heated bar warmed up to about 45 % less." | 125.4 |
@@ -176,6 +178,8 @@ Jobs:
 - fine-gaps: gap_narrow: 5.9 s
 - fine-gaps: plates_channel: 110.1 s
 - fine-gaps: 12 of 12 within their tolerance, 116 s
+- fine-heat_sink_upright: heat_sink_upright: 1566.3 s
+- fine-heat_sink_upright: 4 of 8 within their tolerance, 1566 s
 - fine-heat_sink_blown: heat_sink_blown: 261.4 s
 - fine-heat_sink_blown: 5 of 5 within their tolerance, 261 s
 - fine-step_back: step_back: 29.7 s
