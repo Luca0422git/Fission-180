@@ -224,6 +224,18 @@ class NewFaces(Alike):
                 self.alike(out)
                 self.assertGreater(len(out.faces), len(shape.faces))
 
+    def test_a_line_beside_the_middle(self):
+        """Insert Edge on an edge in the mirror: one side only is refused with what to do, Both works."""
+        cage = create.box(100, 60, 30, (2, 2, 1), symmetry={"length": True})
+        middle = [e for e in cage.edges() if all(abs(cage.points[p][0]) < 1e-9 for p in e)
+                  and all(cage.points[p][2] > 0 for p in e)]  # fmt: skip
+        tool, picks = ft.TOOLS["InsertEdge"], {"edges": middle[:1]}
+        with self.assertRaisesRegex(fc.FormError, "Insertion Side to Both"):
+            tool(cage, picks)
+        out, _ = tool(cage, picks, {"side": "Both"})
+        self.alike(out)
+        self.assertGreater(len(out.faces), len(cage.faces))
+
     def test_ten_in_a_row(self):
         """The same ten tools, chance picks: alike after each, on four kinds of symmetry."""
         for name, cage in (

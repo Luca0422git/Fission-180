@@ -58,6 +58,14 @@ def _tool(key, needs, options, run, **more):
 
 
 # -------------------------------------------------------------------- lines and faces
+def _both_sides(values):
+    """What to try when a line would come on one side only of an edge in the middle of the symmetry."""
+    if values["side"] == "Both":
+        return ""
+    return ("The edge lies in the middle of the form's symmetry, so a line on one side of it would not be "
+            "the same on every side. Set Insertion Side to Both, or clear the symmetry first.")  # fmt: skip
+
+
 _tool("InsertEdge", ["edges"], [
     ft.choice("mode", "Insertion Mode", MODES),
     ft.choice("side", "Insertion Side", ("Single", "Both")),
@@ -65,7 +73,7 @@ _tool("InsertEdge", ["edges"], [
               tip="A part of the way to the neighbouring edge; below 0: on the other side"),
     *form_snap.ROWS,
 ], lambda c, p, v, _x: insert_edge(c, p["edges"], v["at"], v["side"].lower(), v["mode"].lower()),
-      settle=form_snap.settle)  # fmt: skip
+      settle=form_snap.settle, uneven=_both_sides)  # fmt: skip
 
 _tool("Subdivide", ["faces"], [
     ft.choice("mode", "Insert Mode", MODES),
