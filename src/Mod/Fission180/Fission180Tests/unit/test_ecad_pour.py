@@ -267,3 +267,38 @@ def test_a_text_cut_out_of_copper_is_a_box_with_letters_missing():
     assert sum(poly.area([geom.polygon(one.shape)]) for one in cut) > plain
     assert not any(geom.contains(one.shape, *chain[0]) for one in cut
                    for chain in stroke_font.strokes("HI", said.style, nm(5), nm(5), 0))
+
+
+# KiCad's numbers again
+@pytest.mark.parametrize("part, wanted", [
+    (dict(w=1.8, h=1.8, net="", drill=nm(1.8)), 93.8099),  # a plated hole without a ring keeps the pad's clearance
+    (dict(w=2.2, h=2.2, net="X", drill=nm(1.4), unused_layers="none"), 95.4475),
+])
+def test_a_plated_hole_without_copper(part, wanted):
+    design = filled(zone(clearance=nm(0.5)), pad(5, 5, "circle", kind="thru", layers=["*.Cu"], **part), pad(9.5, 0.5, w=0.2, h=0.2, zone_connect=2))
+    assert areas(design)[0] == pytest.approx(wanted, abs=0.05)
+
+
+def test_texts_stand_in_a_free_block():
+    said = model.Graphic(kind="text", text="HILLO", points=[(nm(5), nm(5))], layer="F.Cu", style=model.TextStyle(height=nm(1), width=nm(1), thickness=nm(0.15)))
+    for angle in (0, 30, 90):
+        said.angle = angle
+        (area,) = areas(filled(zone(), said))
+        assert area == pytest.approx(92.01, abs=0.5)
+    (hole,) = filled(zone(), said).board.zones[0].filled["F.Cu"][0][1:]
+    assert len(hole) == 4
+
+
+def test_a_text_boxs_inside_stays_free():
+    box = model.Graphic(kind="textbox", text="AB", points=[(nm(2), nm(3)), (nm(8), nm(7))], layer="F.Cu", border=False,
+                        style=model.TextStyle(height=nm(1), width=nm(1), thickness=nm(0.15), justify="left", vertical="top"))
+    assert areas(filled(zone(), box)) == [pytest.approx(75.9845, abs=0.02)]
+
+
+def test_neighbouring_pads_of_the_net_are_joined_across_their_gap():
+    """KiCad joins them though nothing is poured between them."""
+    part = pad(5, 4.1, "oval", 2.4, 1.6, kind="thru", drill=nm(0.8), layers=["*.Cu"])
+    part.pads.append(pad(0, 0, "oval", 2.4, 1.6, kind="thru", drill=nm(0.8), layers=["*.Cu"]).pads[0])
+    part.pads[1].y = nm(1.8 + 0.74)
+    design = filled(zone(clearance=nm(0.508), min_width=nm(0.3), thermal_gap=nm(0.508), thermal_width=nm(0.635)), part)
+    assert any(geom.contains(geom.area(p), nm(5), nm(5.37)) for p in design.board.zones[0].filled["F.Cu"])
