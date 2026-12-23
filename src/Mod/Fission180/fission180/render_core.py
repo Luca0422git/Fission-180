@@ -8,6 +8,7 @@ design is moved to the middle of the scene and made about 1 large there, so that
 0.1 mm nor a 100 m part, nor one far from the origin, meets the limits of its 32 bit numbers.
 """
 
+import copy
 import math
 import os
 import re
@@ -29,6 +30,7 @@ SHAPES = {  # picture shapes: (width, height) shares; None: the 3D view's own sh
     "2:3": (2, 3),
     "9:16": (9, 16),
 }
+OWN_PICTURE = "picture"  # the environment that is the design's own picture
 DEFAULTS = {
     "environment": "studio",
     "rotation": 0.0,  # degrees, counter-clockwise from above
@@ -42,6 +44,8 @@ DEFAULTS = {
     "exposure": 0.0,  # stops
     "shape": "view",
     "relief": True,  # the patterns' heights (render_relief.py)
+    "lamps": [],  # lamps placed in the scene (render_light.LAMP)
+    "picture": {},  # the design's own surroundings: {"name": the file's, "show": render_light}
 }
 LIMITS = {
     "rotation": (-360.0, 360.0),
@@ -63,6 +67,8 @@ NAMES = {
     "exposure": "Exposure",
     "shape": "Aspect Ratio",
     "relief": "Surface Relief",
+    "lamps": "Lamps",
+    "picture": "Picture",
 }
 
 # (key, name, light paths per pixel, tip)
@@ -128,7 +134,7 @@ def next_pass(done, setup, per_path, limit=LIVE_PATHS, turn=4.0):
 
 def settings(data=None):
     """Complete Scene Settings from what is stored: what is missing or no sense is the default."""
-    out = {k: (list(v) if isinstance(v, list) else v) for k, v in DEFAULTS.items()}
+    out = copy.deepcopy(DEFAULTS)
     for key, value in (data or {}).items():
         try:
             out.update(changed({}, {key: value}))
@@ -162,9 +168,15 @@ def changed(current, changes):
             value = bool(value)
         elif key == "color":
             value = _color(value)
+        elif key == "lamps":
+            from . import render_light
+
+            value = render_light.lamps(value)
+        elif key == "picture":
+            value = _picture(value)
         else:
             choices = {
-                "environment": images.ENVIRONMENT_KEYS,
+                "environment": images.ENVIRONMENT_KEYS + (OWN_PICTURE,),
                 "background": BACKGROUNDS,
                 "camera": CAMERAS,
                 "shape": tuple(SHAPES),
@@ -173,6 +185,42 @@ def changed(current, changes):
                 raise RenderError("%s is one of: %s." % (name, ", ".join(choices)))
         out[key] = value
     return out
+
+
+def shown_light(scene):
+    """What the light around the design is multiplied with where it is seen behind the design."""
+    show = scene["picture"].get("show", 1.0) if scene["environment"] == OWN_PICTURE else 1.0
+    return float(scene["brightness"] / 100.0 * show)
+
+
+def all_round(picture_file, width):
+    """A scene file that shows nothing but a picture of surroundings, all round: how the renderer
+    turns a kind of picture only it reads into one of ours."""
+    # (a camera that sees all round takes its directions as the map has them, when it is not turned)
+    matrix = "1 0 0 0  0 1 0 0  0 0 1 0  0 0 0 1"
+    return (
+        '<cycles>\n<integrator use_adaptive_sampling="false" use_denoise="false" />\n'
+        '<film filter_type="box" filter_width="1" />\n'
+        '<transform matrix="%s">\n<camera width="%d" height="%d" camera_type="panorama" '
+        'panorama_type="equirectangular" />\n</transform>\n<background>\n'
+        '<environment_texture name="sky" filename="%s" colorspace="scene_linear" />\n'
+        '<background name="light" strength="1" />\n<connect from="sky color" to="light color" />\n'
+        '<connect from="light background" to="output surface" />\n</background>\n</cycles>\n'
+        % (matrix, width, width // 2, picture_file)
+    )
+
+
+def _picture(value):
+    """What is known of the design's own surroundings (the picture itself is a file in the design)."""
+    if not value:
+        return {}
+    try:
+        name, show = str(value["name"])[:200], float(value.get("show", 1.0))
+    except (TypeError, KeyError, ValueError, AttributeError):
+        raise RenderError("The picture of the surroundings is said by its file.")
+    if not (math.isfinite(show) and 0.0 < show <= 1.0):
+        show = 1.0
+    return {"name": name, "show": show}
 
 
 def _color(value):
@@ -763,6 +811,11 @@ class Scene:
             out.append('<include src="%s" />' % model_file)
         if ground:
             out.append(self._ground(scene["reflections"]))
+        lit = [made for made in scene["lamps"] if made["on"] and made["brightness"] > 0.0]
+        for number, made in enumerate(lit):
+            from . import render_light
+
+            out.append(render_light.lamp_text(made, "lamp%d" % number, self.placed, self.scale))
         if model_file is None:
             out += [self._mesh(*mesh) for mesh in self.meshes]
         out.append("</cycles>\n")

@@ -5,6 +5,8 @@ the workspace's dialogs (fission180/render.py)."""
 
 import base64
 import os
+import shutil
+import tempfile
 
 from .. import bridge_core
 from ..executor import UserError
@@ -23,7 +25,11 @@ def _said(settings):
     """The settings in the tool's own words (aspect, color as #rrggbb)."""
     out = {}
     for key, value in settings.items():
-        if key == "shape":
+        if key == "lamps":
+            value = [_said(made) for made in value]
+        elif key == "picture":
+            value = value.get("name", "")
+        elif key == "shape":
             key = "aspect"
         elif key == "color":
             value = "#" + "".join("%02x" % int(round(c * 255)) for c in value)
@@ -42,11 +48,21 @@ def scene_settings(ctx, args):
         changes["shape"] = changes.pop("aspect")
     if args.get("reset"):
         changes = render.core.settings()
+        for kept in ("lamps", "picture"):  # (render_lamp's; a picture stays in the design, not used)
+            changes.pop(kept)
     before = render.scene_settings(doc)
+    folder, picture = None, None
     try:
-        after = render.change_scene(doc, changes, ctx.title) if changes else before
+        if "picture" in changes:
+            folder = tempfile.mkdtemp(prefix="fission180-surroundings-")
+            picture, changes["picture"] = render.read_picture(ctx.full_path(changes["picture"]), folder)
+            changes.setdefault("environment", render.core.OWN_PICTURE)
+        after = render.change_scene(doc, changes, ctx.title, picture=picture) if changes else before
     except render.RenderError as exc:
         raise UserError("Not done: %s" % exc)
+    finally:
+        if folder is not None:
+            shutil.rmtree(folder, ignore_errors=True)
     changed = [k for k in _said(after) if _said(after)[k] != _said(before)[k]]
     text = (
         "Done: %s changed." % ", ".join(changed)
@@ -57,6 +73,49 @@ def scene_settings(ctx, args):
     if reason:
         text += " (No picture can be rendered here: %s)" % reason
     return bridge_core.result("%s\n%s" % (text, bridge_core.compact_json(_said(after))))
+
+
+@action("render_lamp")
+def render_lamp(ctx, args):
+    render = _render()
+    from ... import render_light as light
+
+    doc = ctx.need_doc()
+    lamps = render.scene_settings(doc)["lamps"]
+    what = args.get("action", "list")
+    names = [made["name"] for made in lamps]
+    changes = {k: v for k, v in args.items() if k not in ("action", "name", "rename")}
+    text = "The design's lamps."
+    try:
+        if what == "add":
+            box = render.box_of(render.visible(doc))
+            if box is None:
+                raise UserError("Not done: there is nothing to light: no body of the design is visible.")
+            made = light.fitting(changes.get("kind", "box"), box, len(lamps))
+            made = light.lamp(changes, made)
+            made["name"] = light.free_name(args.get("name") or light.KINDS[made["kind"]], set(names))
+            lamps.append(made)
+            text = "Added %s." % made["name"]
+        elif what in ("change", "remove"):
+            name = args.get("name") or (names[0] if len(names) == 1 else None)
+            if name not in names:
+                raise UserError(
+                    "Not done: name says which lamp: %s." % (", ".join(names) or "there is none, add one first")
+                )
+            index = names.index(name)
+            if what == "remove":
+                del lamps[index]
+                text = "Removed %s." % name
+            else:
+                lamps[index] = light.lamp(changes, lamps[index])
+                if args.get("rename"):
+                    lamps[index]["name"] = args["rename"]
+                text = "Changed %s." % name
+        if what != "list":
+            lamps = render.change_scene(doc, {"lamps": lamps}, ctx.title)["lamps"]
+    except render.RenderError as exc:
+        raise UserError("Not done: %s" % exc)
+    return bridge_core.result("%s\n%s" % (text, bridge_core.compact_json({"lamps": [_said(m) for m in lamps]})))
 
 
 def _camera(ctx, doc, args, found, size):

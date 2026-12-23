@@ -9,6 +9,7 @@ timeline is away and the design's keys do nothing, as in every other workspace
     In-canvas Render the picture in the 3D view itself (render_canvas)
     Render           the dialog that makes a picture file (render_panels.RenderPanel)
     Scene Settings   light, background, ground, camera: saved in the design (ScenePanel)
+    Lamps            soft boxes and spots placed in the scene (render_lamps_ui)
     Appearance, Decal, Texture Map Controls: the design's own commands
 
 The picture is made by render.Job; here only what the window needs. Where no renderer is there
@@ -379,6 +380,18 @@ class SceneSettingsCommand(_Command):
             render_panels.open_scene(_doc())
 
 
+class LampsCommand(_Command):
+    label = "Lamps"
+    tip = "Soft boxes and spots placed round the design"
+    icon = "render_lamps"
+
+    def run(self):
+        if in_workspace() or enter_workspace():
+            from . import render_lamps_ui
+
+            render_lamps_ui.open_lamps(_doc())
+
+
 class CanvasCommand(_Command):
     label = "In-canvas Render"
     tip = "Show the photo-like picture in the 3D view itself, finer from second to second"
@@ -396,9 +409,11 @@ COMMANDS = {
     "Fission180_RenderPicture": RenderCommand,
     "Fission180_RenderScene": SceneSettingsCommand,
     "Fission180_RenderCanvas": CanvasCommand,
+    "Fission180_RenderLamps": LampsCommand,
 }
 NEEDS_RENDERER = {
     "Fission180_RenderPicture": "Render",
     "Fission180_RenderScene": "Scene Settings",
     "Fission180_RenderCanvas": "In-canvas Render",
+    "Fission180_RenderLamps": "Lamps",
 }

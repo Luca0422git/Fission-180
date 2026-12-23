@@ -117,6 +117,7 @@ class Live:
         self.finished = False
         self.reads = 0  # bodies read so far (tests)
         self._spent, self._since = 0.0, None  # seconds of this picture
+        self._surroundings = None
         self._view = None  # (camera, size, scene) asked for
         self._stale = True  # the design is to be looked at again
         self._waiting = None  # bodies still to be read
@@ -134,8 +135,10 @@ class Live:
         render._LIVE.append(self)
 
     # -- what it is to show
-    def show(self, camera, size, scene):
-        """Another view, size or light: the picture starts anew."""
+    def show(self, camera, size, scene, picture=None):
+        """Another view, size or light: the picture starts anew. picture: the file of the design's
+        own surroundings (render.picture_file)."""
+        self._surroundings = picture
         before, scene = self._view, core.settings(scene)
         self._view = (camera, core.live_size(*size), scene)
         if before is not None and before[2]["relief"] != scene["relief"]:
@@ -368,16 +371,17 @@ class Live:
         work = _Work(self.folder, self.program, paths)
         work.first, work.size, work.seed = first, tuple(size), self.passes
         work.asked, work.scene = self._camera(self._written), scene
-        work.made = self._written
+        work.made, work.picture = self._written, self._surroundings
         self._kind, self.state, self.small = "pass", "rendering", first
         self._work = work.begin(self._render)
         return False
 
-    def _sky(self, scene):
+    def _sky(self, work, scene):
         """The light around the design, in the renderer's file once."""
-        key = json.dumps([scene[k] for k in ("environment", "rotation")])
+        picture = work.picture if scene["environment"] == core.OWN_PICTURE else None
+        key = json.dumps([scene["environment"], scene["rotation"], picture])
         if key != self._sky_key:
-            light = render.light_around(scene)
+            light = render.light_around(scene, picture)
             images.write_exr(os.path.join(self.folder, "environment.exr"), light)
             self._sky_key, self._sky_light = key, light
         return self._sky_light
@@ -386,7 +390,7 @@ class Live:
         """In the background: one pass, averaged with those before, as a picture."""
         import numpy as np
 
-        sky = self._sky(work.scene)
+        sky = self._sky(work, work.scene)
         text = work.made.text(
             work.asked, work.size, work.scene, work.quality, open_background=True,
             denoise=self.denoise, seed=work.seed, model_file=MODEL,
@@ -408,7 +412,7 @@ class Live:
         key = (work.size, json.dumps([work.scene[k] for k in ("background", "brightness")]))
         behind = self._behind.get(key)
         if behind is None and work.scene["background"] != "color":
-            behind = images.seen(sky, work.asked.looks(width, height)) * (work.scene["brightness"] / 100.0)
+            behind = images.seen(sky, work.asked.looks(width, height)) * core.shown_light(work.scene)
             self._behind = {key: behind.astype(np.float32)}
         if work.scene["background"] == "color":
             behind = work.scene["color"]

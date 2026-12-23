@@ -347,8 +347,16 @@ class Canvas:
         """The Scene Settings: those of the open dialog, as they are on it now."""
         from . import render_panels
 
-        panel = render_panels.current_panel(render_panels.ScenePanel)
+        panel = render_panels.current_panel(render_panels.ScenePanel)  # (or its Lamps)
         return dict(panel.values) if panel is not None and panel.doc is doc else render.scene_settings(doc)
+
+    def surroundings(self, doc):
+        """The file of the design's own surroundings, or the one just chosen in the open dialog."""
+        from . import render_panels
+
+        panel = render_panels.current_panel(render_panels.ScenePanel)
+        chosen = getattr(panel, "picture_chosen", None) if panel is not None and panel.doc is doc else None
+        return chosen or render.picture_file(doc)
 
     def tick(self):
         from . import render_ui
@@ -386,14 +394,14 @@ class Canvas:
         if place != self._place:  # (turning: the ordinary view shows, the processor is free)
             self._place = place
             self.picture.hide()
-        key = place + json.dumps(scene, sort_keys=True)
+        key = place + json.dumps([scene, self.surroundings(doc)], sort_keys=True)
         if key != self._seen:
             if self._seen is not None:
                 self.live._stop_work()
             self._seen, self._since = key, now
         if key != self._shown and now - self._since >= VIEW_REST:
             self._shown = key
-            self.live.show(camera, size, scene)
+            self.live.show(camera, size, scene, self.surroundings(doc))
         if self.touched is not None and now - self.touched >= DESIGN_REST:
             self.touched = None
             self.live.design_changed()

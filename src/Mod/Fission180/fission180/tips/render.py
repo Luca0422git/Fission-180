@@ -60,4 +60,23 @@ TIPS = {
         ],
         "picture": "render_canvas.png",
     },
+    "Fission180_RenderLamps": {
+        "summary": "Place soft boxes and spots round the design.",
+        "what": (
+            "Adds lamps to the light of the Environment. Each is aimed at a point you click on the "
+            "design. Its brightness is measured there: 100 % alone makes white paper white. The lamps "
+            "are drawn as lines while the dialog is open and are not in the picture themselves."
+        ),
+        "steps": [
+            "Click Add Soft Box or Add Spot.",
+            "Click a point of the design to aim it.",
+            "Set where it stands with Direction, Height Angle and Distance.",
+            "Set its size and Brightness, then click OK.",
+        ],
+        "tips": [
+            "A large lamp, or one that is near, gives soft shadows; a small one sharp ones.",
+            "Choose Dark Studio or a low Brightness in Scene Settings to see the lamps' own light.",
+        ],
+        "picture": "render_lamps.png",
+    },
 }

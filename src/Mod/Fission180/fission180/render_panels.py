@@ -5,11 +5,12 @@ and typed here goes through its checks. Never lets an exception out of a timer o
 
 import json
 import os
+import tempfile
 import time
 
 import FreeCADGui as Gui
 
-from . import commands, layout_items, log, render, taskui, ui_icon, warn
+from . import commands, layout_items, log, os_files, render, render_surroundings, taskui, ui_icon, warn
 from . import render_core as core
 from . import render_images as images
 from .compat import QtCore, QtGui, QtWidgets
@@ -19,6 +20,7 @@ PREFIX = "Fission180Render_"
 HINT_STYLE = "color: #b8c4d0;"
 POLL_MS = 40
 SAVE_PICKER = [None]  # tests: a function(proposed path) -> path, instead of the file dialog
+OPEN_PICKER = [None]  # tests: a function() -> path of a picture to open
 LONG_SIDES = (  # Picture Size: (name, pixels of the longer side; None: as the 3D view)
     ("As the 3D View", None),
     ("Small", 800),
@@ -496,10 +498,23 @@ class ScenePanel(_Dialog):
         self._head("Environment")
         self.environment = self.choice(
             "environment",
-            [(key, row[0], row[1]) for key, row in images.ENVIRONMENTS.items()],
+            [(key, row[0], row[1]) for key, row in images.ENVIRONMENTS.items()]
+            + [(core.OWN_PICTURE, "Own Picture", "Light and surroundings from a picture of yours")],
             v["environment"],
         )
         self.layout.addRow("Environment", self.environment)
+        self.choose = self.named(QtWidgets.QPushButton("Choose Picture..."), "choose_picture")
+        self.choose.setToolTip(
+            "A picture of all that is around (.hdr, .exr), a panorama or a photo. It is kept in the design"
+        )
+        self.choose.clicked.connect(lambda *_a: self._safely(self._choose_picture))
+        self.layout.addRow("Picture", self.choose)
+        self.strip = render_surroundings.Strip(self._turned_by_hand)
+        self.strip.setObjectName(PREFIX + "strip")
+        self.layout.addRow(self.strip)
+        self.picture_chosen = None  # the file of a picture chosen here, not in the design yet
+        self._folder = None  # where such files are until OK
+        self._environment_before = v["environment"]
         self.rotation = self._number("rotation", " deg", 1, 15.0)
         self.layout.addRow("Rotation", self.rotation)
         self.brightness = self._number("brightness", " %", 0, 10.0)
@@ -535,12 +550,7 @@ class ScenePanel(_Dialog):
             "shape", [(k, SHAPE_NAMES.get(k, k), "") for k in core.SHAPES], v["shape"]
         )
         self.layout.addRow("Aspect Ratio", self.shape)
-        self.picture = self.named(QtWidgets.QLabel(""), "preview")
-        self.picture.setAlignment(QtCore.Qt.AlignCenter)
-        self.picture.setWordWrap(True)
-        self.picture.setMinimumHeight(PREVIEW_SIZE[1])
-        self.picture.setStyleSheet(HINT_STYLE)
-        self.layout.addRow(self.picture)
+        self._picture_row()
         self.defaults = self.named(QtWidgets.QPushButton("Reset to Default"), "reset")
         self.defaults.clicked.connect(lambda *_a: self._safely(self._reset))
         self.layout.addRow(self.defaults)
@@ -550,6 +560,17 @@ class ScenePanel(_Dialog):
             box.valueChanged.connect(lambda *_a: self._safely(self._changed))
         for box in (self.ground, self.reflections, self.relief):
             box.toggled.connect(lambda *_a: self._safely(self._changed))
+        self._start_preview()
+
+    def _picture_row(self):
+        self.picture = self.named(QtWidgets.QLabel(""), "preview")
+        self.picture.setAlignment(QtCore.Qt.AlignCenter)
+        self.picture.setWordWrap(True)
+        self.picture.setMinimumHeight(PREVIEW_SIZE[1])
+        self.picture.setStyleSheet(HINT_STYLE)
+        self.layout.addRow(self.picture)
+
+    def _start_preview(self):
         self.job = None
         self.parts = None  # the bodies, read by the first little picture
         self.shown = None  # what the little picture shows (_key)
@@ -594,6 +615,15 @@ class ScenePanel(_Dialog):
 
     def _show(self):
         """The fields that mean something now, and the color on its button."""
+        own = self.environment.currentData() == core.OWN_PICTURE
+        name = self.values["picture"].get("name", "")
+        self.choose.setText(name if own and name else "Choose Picture...")
+        self.strip.show_light(
+            self.environment.currentData(),
+            self._picture_file(),
+            self.rotation.value(),
+            self.values["picture"].get("show", 1.0) if own else 1.0,
+        )
         self.color.setEnabled(self.background.currentData() == "color")
         self.reflections.setEnabled(self.ground.isChecked())
         self.focal_length.setEnabled(self.camera.currentData() == "perspective")
@@ -603,7 +633,49 @@ class ScenePanel(_Dialog):
         self.color.setIconSize(QtCore.QSize(48, 16))
         self.color.setText(QtGui.QColor.fromRgbF(*self.values["color"]).name())
 
+    # -- a picture of one's own
+    def _picture_file(self):
+        return self.picture_chosen or render.picture_file(self.doc)
+
+    def _choose_picture(self):
+        """The file dialog, then the picture made ready; the design gets it with OK."""
+        picker = OPEN_PICKER[0]
+        if picker is not None:
+            chosen = picker()
+        else:
+            chosen, _filter = QtWidgets.QFileDialog.getOpenFileName(
+                Gui.getMainWindow(), "The Design's Surroundings", "", render_surroundings.FILTER
+            )
+        if not chosen:
+            return False
+        if self._folder is None:
+            self._folder = tempfile.mkdtemp(prefix="fission180-surroundings-")
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
+        try:
+            made, facts = render.read_picture(chosen, self._folder)
+        except render.RenderError as exc:
+            self.message.setText("⚠ %s" % exc)
+            return False
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        self.picture_chosen, self.values["picture"] = made, facts
+        self.environment.blockSignals(True)
+        self.environment.setCurrentIndex(self.environment.findData(core.OWN_PICTURE))
+        self.environment.blockSignals(False)
+        self._changed()
+        return True
+
+    def _turned_by_hand(self, degrees):
+        """The strip was dragged: the light turns with it."""
+        turned = (self.rotation.value() + degrees + 180.0) % 360.0 - 180.0
+        self.rotation.setValue(round(turned, 1))
+
     def _changed(self):
+        if self.environment.currentData() == core.OWN_PICTURE and self._picture_file() is None:
+            if not self._choose_picture():  # (nothing chosen: the light from before)
+                self.environment.setCurrentIndex(self.environment.findData(self._environment_before))
+            return
+        self._environment_before = self.environment.currentData()
         self.values.update(
             environment=self.environment.currentData(),
             rotation=self.rotation.value(),
@@ -631,7 +703,7 @@ class ScenePanel(_Dialog):
         self.reflections.setChecked(values["reflections"])
         self.relief.setChecked(values["relief"])
         self.values["color"] = values["color"]
-        self._changed()
+        self._changed()  # (the lamps stay: they have a dialog of their own)
 
     def set_color(self, name):
         color = QtGui.QColor(name)
@@ -660,7 +732,8 @@ class ScenePanel(_Dialog):
     # -- the little picture
     def _key(self, camera):
         place = [camera.kind, camera.extent, list(camera.position), list(camera.forward), list(camera.up)]
-        return json.dumps([self.values, place, view_size(self.doc)], sort_keys=True)
+        chosen = getattr(self, "picture_chosen", None)
+        return json.dumps([self.values, chosen, place, view_size(self.doc)], sort_keys=True)
 
     def _tick(self):
         """Every turn: the little picture's job goes on; a change (a field, the 3D view turned)
@@ -719,6 +792,7 @@ class ScenePanel(_Dialog):
                     "preview": True,
                     "parts": self.parts,
                     "scene": dict(self.values),
+                    "picture": getattr(self, "picture_chosen", None),
                     "camera": camera,
                     "width": max(core.MIN_PIXELS, shape[0] * scale),
                     "height": max(core.MIN_PIXELS, shape[1] * scale),
@@ -766,11 +840,14 @@ class ScenePanel(_Dialog):
         if job is not None:
             job.cancel()
             job.wait(10.0)
+        folder, self._folder = getattr(self, "_folder", None), None
+        if folder is not None:
+            os_files.drop_folder(folder)
 
     def accept(self):
         self._changed()
         try:
-            render.change_scene(self.doc, self.values, step=None)
+            render.change_scene(self.doc, self.values, step=None, picture=self.picture_chosen)
         except render.RenderError as exc:
             self.message.setText("⚠ %s" % exc)
             return False

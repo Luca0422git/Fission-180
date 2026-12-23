@@ -35,6 +35,7 @@ from . import render_images as images
 RenderError = core.RenderError
 STORE_TYPE = "RenderScene"
 PROP = "Fission180RenderScene"
+PICTURE_PROP = "Fission180RenderPicture"  # the design's own surroundings, an OpenEXR file kept in it
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Render"
 FOLDER = "fission180-renderer"
 TEXTURE_SIZE = 512
@@ -56,6 +57,7 @@ class SceneProxy:
     @staticmethod
     def ensure(obj):
         bodies.add_prop(obj, "App::PropertyString", PROP, "Fission180")
+        bodies.add_prop(obj, "App::PropertyFileIncluded", PICTURE_PROP, "Fission180")
 
     def onDocumentRestored(self, obj):
         SceneProxy.ensure(obj)
@@ -104,20 +106,111 @@ def scene_settings(doc):
     return core.settings(data if isinstance(data, dict) else {})
 
 
-def change_scene(doc, changes, step="Scene Settings"):
-    """Change Scene Settings in one undo step (step None: the caller has one open). Returns
+def picture_file(doc):
+    """The file with the design's own surroundings (read_picture made it), or None."""
+    obj = store(doc)
+    path = getattr(obj, PICTURE_PROP, "") if obj is not None else ""
+    return path if path and os.path.isfile(path) else None
+
+
+def read_picture(path, folder):
+    """A person's picture (.hdr, .exr, or one of the ordinary kinds) made ready as surroundings: a file
+    in `folder`, for change_scene(picture=...) and Job's "picture". Returns (that file, the setting
+    "picture": its name and how it is shown). RenderError says why not."""
+    from . import render_light as light
+
+    path = os.path.abspath(os.path.expanduser(str(path or "").strip()))
+    kind = os.path.splitext(path)[1].lower()
+    try:
+        if not os.path.isfile(path):
+            raise RenderError('There is no file "%s".' % path)
+        if kind in (".hdr", ".pic"):
+            with open(path, "rb") as handle:
+                pixels = light.read_hdr(handle.read())
+        elif kind == ".exr":
+            pixels = _exr_of_any_kind(path, folder)
+        else:
+            pixels = _ordinary(path)
+        around, show = light.surroundings(pixels, ordinary=kind not in (".hdr", ".pic", ".exr"))
+    except images.PictureError as exc:
+        raise RenderError(str(exc))
+    except OSError as exc:
+        raise RenderError(os_files.problem(exc))
+    except MemoryError:
+        raise RenderError("The picture is too big for this computer's memory.")
+    out = os.path.join(folder, "surroundings%d.exr" % (time.time_ns() % 10**12))
+    images.write_exr(out, around)
+    return out, {"name": os.path.basename(path), "show": show}
+
+
+def _ordinary(path):
+    """An ordinary picture's light (what its screen colors stand for), by Qt."""
+    import numpy as np
+
+    from .compat import QtCore, QtGui
+
+    reader = QtGui.QImageReader(path)
+    reader.setAutoTransform(True)  # (a phone's photo lies as it was taken)
+    if hasattr(reader, "setAllocationLimit"):
+        reader.setAllocationLimit(2048)
+    size = reader.size()
+    if size.isValid() and max(size.width(), size.height()) > 8192:
+        reader.setScaledSize(size.scaled(8192, 8192, QtCore.Qt.KeepAspectRatio))
+    image = reader.read()
+    if image.isNull():
+        raise images.PictureError("This picture cannot be read: %s." % (reader.errorString() or "unknown kind"))
+    image = image.convertToFormat(QtGui.QImage.Format_RGB888)
+    data = np.frombuffer(bytes(image.constBits()), dtype=np.uint8).reshape(image.height(), image.bytesPerLine())
+    curve = images.to_linear(np.arange(256) / 255.0).astype(np.float32)
+    return curve[data[:, : 3 * image.width()].reshape(image.height(), image.width(), 3)]
+
+
+def _exr_of_any_kind(path, folder):
+    """An OpenEXR picture; what our own reader does not know (another packing, tiles) the renderer
+    turns into one it does: it looks at nothing but the picture, all round."""
+    try:
+        return images.read_exr(path)[..., :3]
+    except images.PictureError as exc:
+        if program() is None:
+            raise images.PictureError(str(exc).replace("The renderer's picture", "The picture"))
+    source, scene, made = (os.path.join(folder, n) for n in ("source.exr", "source.xml", "round.exr"))
+    shutil.copyfile(path, source)
+    with open(scene, "w", encoding="utf-8") as handle:
+        handle.write(core.all_round("source.exr", 2 * images.ENV_WIDTH))
+    command, flags = _politely(core.command(program(), scene, made, 4))
+    try:
+        subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, env=os_files.program_environment(os.environ),
+                       creationflags=flags, timeout=120)  # fmt: skip
+        return images.read_exr(made)[..., :3]
+    except (subprocess.TimeoutExpired, OSError, images.PictureError):
+        raise images.PictureError("This OpenEXR picture cannot be read: save it as .hdr.")
+    finally:
+        for name in (source, scene, made):
+            if os.path.isfile(name):
+                os.remove(name)
+
+
+def change_scene(doc, changes, step="Scene Settings", picture=None):
+    """Change Scene Settings in one undo step (step None: the caller has one open). picture: the
+    file read_picture made, to be kept in the design (changes then has its "picture"). Returns
     them all. RenderError: what is wrong, and nothing is changed."""
     if doc is None:
         raise RenderError("Open a design first.")
     before = scene_settings(doc)
     after = core.changed(before, changes)
-    if after == before:
+    if after["environment"] == core.OWN_PICTURE and picture is None and picture_file(doc) is None:
+        raise RenderError("The design has no picture of its own yet: choose one for its surroundings first.")
+    if after == before and picture is None:
         return after
     text = json.dumps(after, sort_keys=True)
     if step is not None:
         doc.openTransaction(step)
     try:
         obj = store(doc, create=True)
+        if picture is not None:
+            SceneProxy.ensure(obj)  # (an object from before there were pictures)
+            setattr(obj, PICTURE_PROP, picture)
         setattr(obj, PROP, text)
         obj.purgeTouched()
     except Exception:
@@ -617,12 +710,21 @@ class Decal_:
 _SKIES = {}  # environment -> its light, not turned (the last few: making one takes a second)
 
 
-def light_around(scene):
-    """The light around the design as the Scene Settings say, turned (not yet its brightness)."""
+def light_around(scene, picture=None):
+    """The light around the design as the Scene Settings say, turned (not yet its brightness).
+    picture: the file of the design's own surroundings."""
     key = scene["environment"]
+    if key == core.OWN_PICTURE:
+        if picture is None or not os.path.isfile(picture):
+            raise RenderError("The picture of the design's surroundings is gone: choose one in Scene Settings.")
+        facts = os.stat(picture)
+        key = (picture, facts.st_mtime_ns, facts.st_size)
     light = _SKIES.get(key)
     if light is None:
-        light = images.environment(key)
+        if isinstance(key, tuple):
+            light = images.read_exr(picture)[..., :3]
+        else:
+            light = images.environment(key)
         while len(_SKIES) >= 3:
             _SKIES.pop(next(iter(_SKIES)))
         _SKIES[key] = light
@@ -667,7 +769,8 @@ class Job:
 
     options: "path" (a .png), "width", "height", "quality", "transparent" (leave the
     background open), "camera" (render_core.Camera; needed), "scene" (Scene Settings to use
-    instead of the design's), "denoise", "fit" (a number: the camera, one of the standard views,
+    instead of the design's), "picture" (the file of its own surroundings, default: the
+    design's), "denoise", "fit" (a number: the camera, one of the standard views,
     is moved until what the picture shows fills it and stands in its middle, then that many
     times closer).
     A preview (the Scene Settings dialog's little picture): "preview" True, no path; its pixels
@@ -693,6 +796,7 @@ class Job:
         self.transparent = bool(options.get("transparent"))
         self.denoise = bool(options.get("denoise", True))
         self.scene = core.settings(options.get("scene") or scene_settings(doc))
+        self.surroundings = options.get("picture") or picture_file(doc)
         self.waiting = visible(doc)
         box = box_of(self.waiting)
         if box is None:
@@ -845,9 +949,9 @@ class Job:
             return
         if self.fit:
             self._fit_camera(float(self.fit))
-        sky = light_around(self.scene)
+        sky = light_around(self.scene, self.surroundings)
         images.write_exr(self._file("environment.exr"), sky)
-        self._sky = sky * float(self.scene["brightness"] / 100.0)
+        self._sky = sky * core.shown_light(self.scene)
         if self._cancel:
             return
         text = self.made.text(

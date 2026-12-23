@@ -9,7 +9,7 @@ check its own work.)"""
 from .kit import boolean, enum, integer, number, schema, string, vector3
 from .registry import define, example
 
-ENVIRONMENTS = ("studio", "even", "strips", "dark", "day", "overcast", "evening")
+ENVIRONMENTS = ("studio", "even", "strips", "dark", "day", "overcast", "evening", "picture")
 ASPECTS = ("view", "16:9", "3:2", "4:3", "1:1", "3:4", "2:3", "9:16")
 QUALITIES = ("draft", "standard", "final")
 VIEWS = ("window", "iso", "front", "back", "top", "bottom", "left", "right")
@@ -35,17 +35,19 @@ define(
     "RENDER > SETUP > Scene Settings",
     "Read or change what is around the design in its photo-like pictures (render_picture), saved "
     "in the design: environment (the light: studio softboxes, even white, strips of light tubes, "
-    "dark studio, sunny day, overcast, evening sun), rotation (degrees the light is turned about "
+    "dark studio, sunny day, overcast, evening sun; picture: the "
+    "design's own, given with picture: a .hdr, .exr, panorama or photo, which is kept in the design), rotation (degrees the light is turned about "
     "the vertical, counter-clockwise from above), brightness (percent), background (color: one "
     "color; environment: the surroundings are seen), color, ground (the design stands on a floor "
     "that shows its shadow), reflections (the floor mirrors it), relief (the patterns of wood, knurl, carbon, leather... are "
     "real heights in millimetres, on by default; off: colors only), camera (view: as the 3D view; "
     "orthographic; perspective with focal_length in mm on a 36 x 24 mm picture), exposure (stops: "
-    "+1 is twice as bright), aspect (the picture's shape). Without arguments it only reads. "
+    "+1 is twice as bright), aspect (the picture's shape). Lamps: render_lamp. Without arguments it only reads. "
     "Answers every setting.",
     schema(
         {
             "environment": enum(ENVIRONMENTS, "the light around the design"),
+            "picture": string("a picture file (full path) as the design's surroundings: light and background"),
             "rotation": number("degrees the light is turned", minimum=-360, maximum=360),
             "brightness": number("percent of the light's normal strength", minimum=0, maximum=1000),
             "background": enum(("color", "environment"), "what is seen behind the design"),
@@ -71,7 +73,61 @@ define(
             "on a polished dark floor",
         ),
         example({"camera": "perspective", "focal_length": 35, "aspect": "16:9"}, "a wide lens"),
+        example({"picture": "~/pictures/workshop.hdr", "rotation": 90, "background": "environment"}, "a room of one's own"),
         example({}, "read the settings"),
+    ],
+)
+
+
+def _extra_lamp(args, problems):
+    what = args.get("action", "list")
+    if what in ("list", "remove") and set(args) - {"action", "name"}:
+        problems.append("%s takes no other values" % what)
+    if "rename" in args and what != "change":
+        problems.append("rename goes with action change")
+
+
+define(
+    "render_lamp",
+    "Lamps",
+    "render",
+    "RENDER > SETUP > Lamps",
+    "Lamps placed in the scene of the design's photo-like pictures, besides scene_settings' environment "
+    "(turn that down with its brightness, or use environment dark, to see them well). action add, "
+    "change, remove, list (default). kind box (a soft box: width x height, soft shadows) or spot (a "
+    "cone of angle degrees from a lamp size mm across). at: the point of the design it is aimed at; it "
+    "stands distance mm from there, azimuth degrees from the design's front to the right (90: right "
+    "side, 180: behind) and elevation degrees above the horizon. brightness in percent where it is "
+    "aimed: 100 alone makes white paper white. What add is not given fits the design. Lengths in mm. "
+    "The lamps are not in the picture themselves, only their light and their reflections. Answers all lamps.",
+    schema(
+        {
+            "action": enum(("list", "add", "change", "remove"), "what to do", default="list"),
+            "name": string("which lamp (add: its name)"),
+            "rename": string("change: its new name"),
+            "kind": enum(("box", "spot"), "soft box or spot"),
+            "at": vector3("[x, y, z] mm: what it is aimed at"),
+            "azimuth": number("degrees from the front to the right", minimum=-360, maximum=360),
+            "elevation": number("degrees above the horizon", minimum=-90, maximum=90),
+            "distance": number("mm from that point", minimum=0.01, maximum=1000000),
+            "width": number("mm, a soft box", minimum=0.01, maximum=1000000),
+            "height": number("mm, a soft box", minimum=0.01, maximum=1000000),
+            "size": number("mm across, a spot's lamp", minimum=0.01, maximum=1000000),
+            "angle": number("degrees, a spot's cone", minimum=1, maximum=170),
+            "brightness": number("percent, where it is aimed", minimum=0, maximum=10000),
+            "color": string('"#rrggbb"'),
+            "on": boolean("off: kept, but dark"),
+        }
+    ),
+    extra=_extra_lamp,
+    needs=("design",),
+    own_id=False,
+    title_fn=lambda a: "AI: Lamps",
+    examples=[
+        example({"action": "add", "kind": "box", "azimuth": -45, "elevation": 40}, "a soft box, front left"),
+        example({"action": "add", "kind": "spot", "at": [0, 0, 20], "angle": 25, "brightness": 200}, "a spot on one place"),
+        example({"action": "change", "name": "Spot", "color": "#ffd9a0", "brightness": 60}, "warmer and weaker"),
+        example({}, "list them"),
     ],
 )
 

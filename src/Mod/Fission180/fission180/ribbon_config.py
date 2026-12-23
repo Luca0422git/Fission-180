@@ -2637,6 +2637,7 @@ RENDER_SETUP = group(
     [
         item("Appearance", ("Fission180_Appearance", "Std_SetAppearance"), "appearance", "A"),
         item("Scene Settings", "Fission180_RenderScene", "render_scene"),
+        item("Lamps", "Fission180_RenderLamps", "render_lamps"),
         item("Decal", "Fission180_Decal", "decal", note="A picture on a face, flat or curved."),
         _same(SOLID_MODIFY, "Texture Map Controls"),
     ],
@@ -2678,6 +2679,7 @@ RENDER_MARKING_MENU = [
 ]
 RENDER_MARKING_LIST = [
     item("In-canvas Render", "Fission180_RenderCanvas", "render_canvas"),
+    item("Lamps", "Fission180_RenderLamps", "render_lamps"),
     item("Redo", "Std_Redo", "qa_redo", "Ctrl+Y"),
     _same(SOLID_MODIFY, "Texture Map Controls"),
     SEP,

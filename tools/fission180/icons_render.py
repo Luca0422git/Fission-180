@@ -58,3 +58,15 @@ def _():
         + '<path d="M24 11 A11 11 0 0 0 24 33" fill="none" stroke="%s" stroke-width="2.0"/>' % WHITE
         + line(24, 5, 24, 43, GREEN, 2.4)
     )
+
+
+@icon("render_lamps")
+def _():
+    # a soft box and a spot, their light meeting on the ground
+    return (
+        poly([(4, 10), (15, 4), (20, 14), (9, 20)], WHITE, 'stroke="%s" stroke-width="1.0"' % DARK)
+        + poly([(20, 14), (9, 20), (17, 41), (32, 41)], GOLD[1], 'opacity="0.30"')
+        + poly([(33, 5), (42, 9), (38, 17), (30, 13)], GOLD[1], 'stroke="%s" stroke-width="1.0"' % DARK)
+        + poly([(30, 13), (38, 17), (34, 41), (18, 41)], GOLD[1], 'opacity="0.45"')
+        + line(5, 42, 43, 42, WHITE, 2.0)
+    )

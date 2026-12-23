@@ -46,6 +46,37 @@ def _red(answer, run):
     return None
 
 
+def _lamp(**wanted):
+    def check(answer, run):
+        lamps = _data(answer)["lamps"]
+        ok = len(lamps) == 1 and all(lamps[0][k] == v for k, v in wanted.items())
+        return None if ok else "%s" % lamps
+
+    return check
+
+
+def _own_picture(answer, run):
+    data = _data(answer)
+    ok = (data["environment"], data["picture"]) == ("picture", "sky.png")
+    return None if ok else "%s" % data
+
+
+def _sky():
+    """A picture of surroundings, made here: a grey sky over a dark ground."""
+    import tempfile
+
+    import numpy as np
+
+    from fission180 import render_images as images
+
+    path = os.path.join(tempfile.mkdtemp(prefix="fission180-render-calls-"), "sky.png")
+    pixels = np.full((64, 128, 3), 180, np.uint8)
+    pixels[32:] = 70
+    with open(path, "wb") as handle:
+        handle.write(images.png_bytes(pixels))
+    return path
+
+
 def session():
     from fission180 import render
 
@@ -74,6 +105,24 @@ def session():
         },
         {"tool": "scene_settings", "args": {"focal_length": 3}, "expect": "error"},
         {"tool": "scene_settings", "args": {"color": "white"}, "expect": "error"},
+        {"tool": "scene_settings", "args": {"environment": "picture"}, "expect": "error", "contains": ["choose one"]},
+        {"tool": "scene_settings", "args": {"picture": "{tmp}/none.hdr"}, "expect": "error", "contains": ["no file"]},
+        {"tool": "scene_settings", "args": {"picture": _sky()}, "check": _own_picture},
+        {"tool": "scene_settings", "args": {"environment": "even"}},
+        {"tool": "render_lamp", "args": {}, "contains": ['"lamps":[]']},
+        {"tool": "render_lamp", "args": {"action": "change", "brightness": 5}, "expect": "error"},
+        {
+            "tool": "render_lamp",
+            "args": {"action": "add", "kind": "spot", "at": [15, 10, 10], "brightness": 20},
+            "check": _lamp(name="Spot", brightness=20, at=[15, 10, 10]),
+        },
+        {
+            "tool": "render_lamp",
+            "args": {"action": "change", "kind": "box", "rename": "Key", "color": "#ffeedd"},
+            "check": _lamp(name="Key", kind="box", color="#ffeedd", brightness=20),
+        },
+        {"tool": "render_lamp", "args": {"action": "add", "distance": -4}, "expect": "error"},
+        {"tool": "canvas_render", "args": {}, "expect": "error"},
         dict(
             {
                 "tool": "render_picture",
@@ -100,6 +149,7 @@ def session():
             "expect": "error",
         },
         {"tool": "scene_settings", "args": {"reset": True}, "check": _defaults},
+        {"tool": "render_lamp", "args": {"action": "remove"}, "contains": ["Removed Key", '"lamps":[]']},
     ]
 
 

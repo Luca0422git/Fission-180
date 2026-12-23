@@ -41,3 +41,14 @@ def _():
         + nb_lit_ball(24, 23, 10)
         + nb_line(24, 4, 24, 43, NB_T)
     )
+
+
+@neon_icon("render_lamps")
+def _():
+    return (
+        npoly([(4, 10), (15, 4), (20, 14), (9, 20)], NB_P, NW, 0.15)
+        + npoly([(33, 5), (42, 9), (38, 17), (30, 13)], NB_S, NW, 0.15)
+        + nl("M15 18 L22 40", NB_T, NI, dash="2.6 2", cap="butt", glow=0.1)
+        + nl("M34 16 L27 40", NB_T, NI, dash="2.6 2", cap="butt", glow=0.1)
+        + nb_line(5, 42, 43, 42, NB_P)
+    )

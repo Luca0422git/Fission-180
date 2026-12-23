@@ -5,6 +5,12 @@ with the real renderer and without a window, as render_check.py does the first:
     FISSION180_RENDERER=<folder of the renderer> \\
     freecadcmd -c "from Fission180Tests.headless import render2_check as c; c.main()"
 
+  lamps     a soft box and a spot, 100 %: white paper where they are aimed is white, at any size and
+            distance; the light beside that point falls off as the formulas say; the spot's cone has its
+            angle; two lamps add up; a lamp turned off is dark; a mirror shows the soft box's shape
+  around    a picture as surroundings: .hdr, .exr and .png say the same; its left is on the left behind
+            the design, it turns with Rotation; its light is the sum over the picture; it is kept in the
+            design (the file may go), one Undo takes it back
   relief    a knurl's flanks stand at 45 degrees (the cosine law under a lamp straight above) and its
             grooves 1.41 mm apart; twice the Scale: twice as far apart, the same slopes; brushed metal
             stretches a lamp's reflection across its strokes; the switch off: flat
@@ -178,12 +184,279 @@ class Lamp:
         render._SKIES.update(self.before)
 
 
+def _lit(doc, lamps, mm=12.0, pixels=120, **scene):
+    """The plate from above under these lamps alone (linear light, green)."""
+    SCENE.update(lamps=lamps, brightness=0.0, **scene)
+    try:
+        return _above(doc, mm, pixels)
+    finally:
+        for key in ("lamps", "brightness", *scene):
+            SCENE.pop(key, None)
+
+
+def _corner(x, y, d):
+    """The share of a rectangle x by y with one corner over the point, d above it."""
+    import numpy as np
+
+    a, b = x / d, y / d
+    p, q = np.sqrt(1 + a * a), np.sqrt(1 + b * b)
+    return (a / p * np.arctan(b / p) + b / q * np.arctan(a / q)) / (2 * np.pi)
+
+
+def lamps():
+    import numpy as np
+
+    from fission180 import render, render_light
+
+    doc = _plate(None, size=(200, 200))
+    render.appearance.set_body(render.visible(doc)[0], render.appearance.custom((0.8, 0.8, 0.8), 0.0, 0.0))
+    paper = float(np.median(_above(doc, 12.0, 60)))  # (under an even light of 1 from all round)
+    at, results = [10.0, 10.0, 2.0], []
+    for kind in ({"kind": "box", "width": 200, "height": 100, "distance": 300}, {"kind": "box", "width": 20, "height": 20, "distance": 50},
+                 {"kind": "spot", "size": 5, "distance": 80}, {"kind": "spot", "size": 40, "distance": 900}):  # fmt: skip
+        made = render_light.lamp(dict(kind, at=at, elevation=90, azimuth=0))
+        light = _lit(doc, [made], mm=2.0, pixels=40)
+        results.append(float(np.median(light)) / paper)
+    say(max(abs(r - 1.0) for r in results) < 0.04, "100 % makes white paper white, near or far, big or small",
+        ", ".join("%.3f" % r for r in results))
+    made = render_light.lamp({"at": at, "elevation": 90, "azimuth": 0, "width": 120, "height": 60, "distance": 60})
+    middle = float(np.median(_lit(doc, [made], mm=2.0, pixels=40)))
+    slanted = render_light.lamp(made, None)
+    slanted["elevation"] = 30.0
+    got = float(np.median(_lit(doc, [dict(slanted, width=10, height=10, distance=400)], mm=2.0, pixels=40))) / paper
+    say(abs(got - 0.5) < 0.03, "a lamp 30 degrees above the horizon gives a level plate half", "%.3f" % got)
+    # beside the point: the plate is moved under a camera that stays: 40 mm along the lamp's width
+    wide = _lit(doc, [made], mm=100.0, pixels=100)
+    row = np.median(wide[47:53], axis=0) / middle
+    worst = 0.0
+    for off in (10, 20, 30, 40):
+        share = (_corner(60 + off, 30, 60) + (_corner(60 - off, 30, 60))) * 2 / render_light.rectangle_share(120, 60, 60)
+        worst = max(worst, abs(float(row[50 + off - 1 : 50 + off + 2].mean()) - share))
+    say(worst < 0.03, "a soft box's light falls off as the formula of a rectangle says", "%.3f apart at most" % worst)
+    spot = render_light.lamp({"kind": "spot", "at": at, "elevation": 90, "azimuth": 0, "distance": 60, "size": 1, "angle": 60})
+    seen = _lit(doc, [spot], mm=100.0, pixels=200)
+    row = np.median(seen[97:103], axis=0)
+    lit = float((row > 0.01 * row.max()).sum()) * 0.5
+    say(abs(lit - 2 * 60 * np.tan(np.radians(30))) < 2.0, "a spot's cone has its angle", "%.1f mm across, by the angle %.1f"
+        % (lit, 2 * 60 * np.tan(np.radians(30))))  # fmt: skip
+    # (off its middle by 15 mm: the cosine three times, inside the soft edge's inner part)
+    fall = float(row[128:133].mean() / row[98:103].mean())
+    say(abs(fall - np.cos(np.arctan(15 / 60.0)) ** 3) < 0.05, "and falls off with the cosine cubed", "%.3f, by the formula %.3f"
+        % (fall, np.cos(np.arctan(15 / 60.0)) ** 3))  # fmt: skip
+    one = float(np.median(_lit(doc, [dict(made, brightness=60.0)], mm=2.0, pixels=40))) / paper
+    both = float(np.median(_lit(doc, [dict(made, brightness=60.0), spot], mm=2.0, pixels=40))) / paper
+    say(abs(one - 0.6) < 0.03 and abs(both - 1.6) < 0.06, "60 % and 100 % together are 160 %", "%.3f, %.3f" % (one, both))
+    dark = float(np.max(_lit(doc, [dict(made, on=False)], mm=2.0, pixels=40)))
+    say(dark < 1e-4, "a lamp that is off gives no light", dark)
+    red = _lit_rgb(doc, dict(made, color=[1.0, 0.2, 0.2]))
+    say(red[0] > 5 * red[1], "a red lamp shines red", [round(float(c), 3) for c in red])
+    App.closeDocument(doc.Name)
+    _mirrored()
+
+
+def _mirrored():
+    """A soft box in a flat mirror, seen along the line it is thrown back on: its own size and light."""
+    import numpy as np
+
+    from fission180 import render, render_light, render_live
+
+    doc = _plate(None, size=(200, 200))
+    render.appearance.set_body(render.visible(doc)[0], dict(render.appearance.find("mirror")))
+    lamp = render_light.lamp({"at": [10, 10, 2], "azimuth": 180, "elevation": 45, "distance": 100, "width": 40, "height": 20})
+    camera = render.core.Camera("orthographic", (10, -60, 72), (0, 1, -1), (0, 0, 1), 60.0)
+    live = render_live.Live(doc)
+    live.show(camera, (120, 120), dict(render.scene_settings(doc), ground=False, environment="even", brightness=0.0, lamps=[lamp]))
+    _until(live, lambda: live.paths >= 32 or live.state == "failed")
+    light = live.light[..., 1]
+    live.close()
+    App.closeDocument(doc.Name)
+    lit = light > 0.5 * light.max()
+    rows, columns = lit.any(axis=1).sum() * 0.5, lit.any(axis=0).sum() * 0.5
+    say(abs(columns - 40) < 1.6 and abs(rows - 20) < 1.6, "a mirror shows the soft box as large as it is",
+        "%.1f x %.1f mm" % (columns, rows))
+    own = 0.92 / render_light.rectangle_share(40, 20, 100)
+    say(abs(float(np.median(light[lit])) / own - 1) < 0.06, "and as bright", "%.1f, by the formula %.1f" % (np.median(light[lit]), own))
+
+
+def _lit_rgb(doc, lamp):
+    from fission180 import render, render_live
+
+    live = render_live.Live(doc)
+    camera = render.core.Camera("orthographic", (10, 10, 50), (0, 0, -1), (0, 1, 0), 2.0)
+    scene = dict(render.scene_settings(doc), ground=False, environment="even", brightness=0.0, lamps=[lamp])
+    live.show(camera, (48, 48), scene)
+    _until(live, lambda: live.paths >= 4 or live.state == "failed")
+    out = live.light[..., :3].reshape(-1, 3).mean(axis=0)
+    live.close()
+    return out
+
+
+def _hdr(path, light):
+    """A Radiance file of linear light, packed row by row as other programs write it."""
+    import numpy as np
+
+    height, width = light.shape[:2]
+    top = light.max(axis=2)
+    power = np.where(top > 1e-30, np.floor(np.log2(np.maximum(top, 1e-30))) + 1, 0).astype(int)
+    rgb = np.clip(light * np.ldexp(1.0, 8 - power)[..., None], 0, 255).astype(np.uint8)
+    rgbe = np.concatenate([rgb, (power + 128)[..., None].astype(np.uint8)], axis=2)
+    with open(path, "wb") as handle:
+        handle.write(b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y %d +X %d\n" % (height, width))
+        for row in rgbe:
+            handle.write(bytes((2, 2, width >> 8, width & 255)))
+            for channel in range(4):
+                line, at = row[:, channel].tobytes(), 0
+                while at < width:
+                    run = 1
+                    while at + run < width and run < 127 and line[at + run] == line[at]:
+                        run += 1
+                    if run > 2:
+                        handle.write(bytes((128 + run, line[at])))
+                    else:
+                        run = min(2, width - at)
+                        handle.write(bytes((run,)) + line[at : at + run])
+                    at += run
+
+
+def around():
+    import shutil
+
+    import numpy as np
+
+    from fission180 import render, render_images as images
+
+    folder = first.tempfile.mkdtemp(prefix="fission180-around-")
+    # a map drawn here: a grey sky, ground, a red panel left of the picture's middle, a blue one right,
+    # and a small bright lamp high above the middle
+    v, u = np.mgrid[0:256, 0:512]
+    sky = np.where((v < 128)[..., None], (0.5, 0.55, 0.6), (0.2, 0.18, 0.15)).astype(np.float32)
+    sky[90:140, 170:220] = (0.8, 0.05, 0.05)
+    sky[90:140, 292:342] = (0.05, 0.05, 0.8)
+    plain = sky.copy()
+    sky[40:46, 253:259] = 60.0
+    files = {kind: os.path.join(folder, "sky." + kind) for kind in ("hdr", "exr", "png")}
+    _hdr(files["hdr"], sky)
+    images.write_exr(files["exr"], sky)
+    with open(files["png"], "wb") as handle:
+        handle.write(images.png_bytes((images.to_screen(plain) * 255 + 0.5).astype(np.uint8)))
+    made = {kind: render.read_picture(path, folder) for kind, path in files.items()}
+    maps = {kind: images.read_exr(path)[..., :3] for kind, (path, _facts) in made.items()}
+    apart = np.abs(maps["hdr"] - maps["exr"]) / np.maximum(maps["exr"], 0.05)
+    say(float(np.percentile(apart, 99.5)) < 0.04, ".hdr and .exr of one sky are the same light", "%.4f apart" % np.percentile(apart, 99.5))
+    flat, _show = render.read_picture(files["png"], folder)[0], made["png"][1]["show"]
+    flat = images.read_exr(flat)[..., :3] * _show
+    want = np.roll(plain, -128, axis=1)
+    say(float(np.percentile(np.abs(flat - want), 99)) < 0.02, "a .png is seen as it is", "shown %.2f times its light" % _show)
+    real, first_time = images.read_exr, [True]
+
+    def once(path):
+        if first_time[0]:
+            first_time[0] = False
+            raise images.PictureError("packed in a way not read here")
+        return real(path)
+
+    images.read_exr = once
+    try:
+        other = render.read_picture(files["exr"], folder)[0]
+    finally:
+        images.read_exr = real
+    other = real(other)[..., :3]
+    small = [render.core.images.np.asarray(_shrunk(m, 32)) for m in (other, maps["exr"])]
+    if first.OUT:
+        for name, m in zip(("round_renderer", "round_own"), (other, maps["exr"])):
+            first_file((images.to_screen(images.roll_off(m[::4, ::4])) * 255).astype(np.uint8), name)
+    say(float(np.abs(small[0] - small[1]).max() / small[1].max()) < 0.03, "an .exr only the renderer can read: the same light",
+        "%.4f apart" % float(np.abs(small[0] - small[1]).max() / small[1].max()))
+
+    doc = design()
+    ball(doc, 5.0, color=(0.8, 0.8, 0.8))
+    path, facts = made["hdr"]
+    render.change_scene(doc, {"environment": "picture", "picture": facts, "ground": False, "background": "environment"}, picture=path)
+    for name in list(files.values()) + [p for p, _f in made.values()]:
+        os.remove(name)
+    camera = render.core.Camera("perspective", (0, -40, 0), (0, 1, 0), (0, 0, 1), 1.6)
+    pixels, _c = picture(doc, "around", None, (320, 160), camera=camera)
+    left, right = pixels[80, 60].astype(int), pixels[80, 260].astype(int)
+    say(left[0] > 2 * left[2] and right[2] > 2 * right[0], "its left is left behind the design, its right right", (list(left), list(right)))
+    _faces(doc, maps["hdr"], render.picture_file(doc))
+    turned, _c = picture(doc, "around_turned", {"rotation": 60.0}, (320, 160), camera=camera)
+    shift = 60.0  # (counter-clockwise from above: what was behind the design is now at its left)
+    here = turned[80].astype(int)
+    red, was = (np.flatnonzero((row[:, 0] > 2 * row[:, 2])) for row in (here, pixels[80].astype(int)))
+    say(len(red) == 0 or red.mean() < was.mean(), "Rotation turns it counter-clockwise from above", "%d degrees" % shift)
+    path = os.path.join(folder, "kept.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    again, _c = picture(doc, "around_again", None, (320, 160), camera=camera)
+    say(int(np.abs(again.astype(int) - pixels.astype(int)).max()) == 0, "saved and opened again, the files gone: the same picture")
+    doc.UndoMode = 1
+    before = render.picture_file(doc)
+    small_sky = os.path.join(folder, "other.png")
+    with open(small_sky, "wb") as handle:
+        handle.write(images.png_bytes(np.full((40, 80, 3), 200, np.uint8)))
+    new, facts = render.read_picture(small_sky, folder)
+    old_light = images.read_exr(before)
+    render.change_scene(doc, {"picture": facts}, picture=new)
+    say(images.read_exr(render.picture_file(doc)).shape != old_light.shape, "another picture takes its place", facts["name"])
+    doc.undo()
+    back = render.scene_settings(doc)["picture"]["name"], images.read_exr(render.picture_file(doc)).shape == old_light.shape
+    say(back == ("sky.hdr", True), "one Undo: the first one again", back)
+    for wrong, words in ((os.path.join(folder, "none.hdr"), "no file"), (path, "cannot be read")):
+        try:
+            render.read_picture(wrong, folder)
+            said = "nothing"
+        except render.RenderError as exc:
+            said = str(exc)
+        say(words in said, "%s is refused" % os.path.basename(wrong), said)
+    App.closeDocument(doc.Name)
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+def _faces(doc, light, path):
+    """Matt plates facing the front, the left and up under this map of light: as bright as the sum over
+    all of the map a plate can see, each direction by its cosine."""
+    import numpy as np
+
+    from fission180 import render, render_live
+    from fission180 import render_images as images
+
+    d = images.directions(light.shape[1])
+    size = np.sin(np.pi * (np.arange(d.shape[0]) + 0.5) / d.shape[0])[:, None] * (np.pi / d.shape[0]) ** 2
+    scene = {"environment": "even", "ground": False, "brightness": 100.0}
+    plate = design()
+    block(plate, (20, 20, 20), color=(0.8, 0.8, 0.8))
+    got, want = [], []
+    for normal, up in (((0, -1, 0), (0, 0, 1)), ((-1, 0, 0), (0, 0, 1)), ((0, 0, 1), (0, 1, 0))):
+        n = np.array(normal, float)
+        camera = render.core.Camera("orthographic", tuple(np.array([10, 10, 10]) + 50 * n), tuple(-n), up, 6.0)
+        seen = []
+        for name in ("even", "picture"):
+            live = render_live.Live(plate)
+            live.show(camera, (40, 40), dict(render.core.settings(), **dict(scene, environment=name)), path)
+            _until(live, lambda: live.paths >= 64 or live.state == "failed", 30)
+            seen.append(np.median(live.light[..., :3].reshape(-1, 3), axis=0))
+            live.close()
+        got.append(seen[1] / seen[0])
+        want.append((light * (np.clip(d @ n, 0, None) * size)[..., None]).sum(axis=(0, 1)) / np.pi)
+    App.closeDocument(plate.Name)
+    off = float(np.abs(np.array(got) / np.array(want) - 1).max())
+    say(off < 0.04, "plates facing front, left and up get the light the map sends there",
+        "%.3f off at most; front %s, by the sum %s" % (off, np.round(got[0], 3), np.round(want[0], 3)))
+
+
+def _shrunk(light, width):
+    from fission180 import render_light
+
+    return render_light.resized(light, width // 2, width)
+
+
 def _plate(texture, scale=100.0, rotation=0.0, metal=False, size=(20, 20)):
     """A design of one plate, 20 x 20 mm, with this pattern (its color all one)."""
     from fission180 import appearance
 
     doc = design()
-    body = block(doc, (size[0], size[1], 2))
+    body = block(doc, (size[0], size[1], 2), at=(10 - size[0] / 2, 10 - size[1] / 2, 0))  # (its middle: 10, 10)
     color = (0.6, 0.6, 0.6)
     look = appearance.custom(color, 0.75 if metal else 0.0, 0.0)
     if texture:
@@ -214,7 +487,8 @@ def _above(doc, mm, pixels):
     import numpy as np
 
     light = np.concatenate(light)
-    return np.minimum(light, 3.0 * np.median(light))  # (a stray bright pixel counts for hundreds)
+    most = float(np.median(light))
+    return np.minimum(light, 3.0 * most) if most > 0.0 else light  # (a stray bright pixel counts for hundreds)
 
 
 SCENE = {"environment": "even", "ground": False, "background": "color"}
@@ -327,7 +601,7 @@ def first_file(pixels, name):
             handle.write(images.png_bytes(pixels))
 
 
-CHECKS = (live, relief)
+CHECKS = (live, relief, lamps, around)
 
 
 def main(names=None):
