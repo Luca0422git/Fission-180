@@ -108,7 +108,9 @@ class Melt:
         at = rows[:, None] + np.log(r)[None, :]
         slope = (log_rate[1] - log_rate[0]) / (log_stress[1] - log_stress[0])
         rates = np.interp(at, log_stress, log_rate)
-        rates = np.exp(np.where(at < log_stress[0], log_rate[0] + slope * (at - log_stress[0]), rates))
+        rates = np.exp(
+            np.where(at < log_stress[0], log_rate[0] + slope * (at - log_stress[0]), rates)
+        )
         self.tables, self.backs = [], []
         for d in (1, 2):
             table = (d + 2.0) * (rates * (r**d * width)[None, :]) @ flows
@@ -259,9 +261,7 @@ class Cavity:
         self.slopes[:, 1:] = inverse.transpose(0, 2, 1)
         self.slopes[:, 0] = -self.slopes[:, 1:].sum(axis=1)
         count = len(self.points)
-        self.own = np.bincount(
-            self.tets.ravel(), np.repeat(self.volumes / 4.0, 4), minlength=count
-        )
+        self.own = np.bincount(self.tets.ravel(), np.repeat(self.volumes / 4.0, 4), minlength=count)
         self.volume = float(self.volumes.sum())
         self._outside()
         self._channel()
@@ -311,7 +311,10 @@ class Cavity:
             minlength=size,
         )
         matrix = sparse.coo_matrix(
-            (stiff.ravel(), (np.repeat(nodes, 10, axis=1).ravel(), np.tile(nodes, (1, 10)).ravel())),
+            (
+                stiff.ravel(),
+                (np.repeat(nodes, 10, axis=1).ravel(), np.tile(nodes, (1, 10)).ravel()),
+            ),
             shape=(size, size),
         ).tocsr()
         del stiff
@@ -319,8 +322,12 @@ class Cavity:
         wall[self.skin.ravel()] = True
         rim = np.sort(self.skin[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1)
         many = n + 1
-        wall[n + np.searchsorted(self.edges[:, 0] * many + self.edges[:, 1],
-                                 rim[:, 0] * many + rim[:, 1])] = True
+        wall[
+            n
+            + np.searchsorted(
+                self.edges[:, 0] * many + self.edges[:, 1], rim[:, 0] * many + rim[:, 1]
+            )
+        ] = True
         self.on_wall = wall[:n]
         free = np.flatnonzero(~wall)
         phi = np.zeros(size)
@@ -364,9 +371,7 @@ class Cavity:
         weight[weight == 0] = 1.0
         out = np.stack(
             [
-                np.bincount(
-                    self.tets.ravel(), np.repeat(rows[:, k] * self.volumes, 4), minlength=n
-                )
+                np.bincount(self.tets.ravel(), np.repeat(rows[:, k] * self.volumes, 4), minlength=n)
                 / weight
                 for k in range(rows.shape[1])
             ],
@@ -392,7 +397,8 @@ class Cavity:
         first = np.searchsorted(self.tets.ravel()[order], np.arange(len(self.points) + 1))
         for k in np.flatnonzero(out).tolist():
             around = np.unique(
-                np.concatenate([order[first[p] : first[p + 1]] for p in used[near[k]].tolist()]) // 4
+                np.concatenate([order[first[p] : first[p + 1]] for p in used[near[k]].tolist()])
+                // 4
             )
             offset = places[k] - self.points[self.tets[around, 0]]
             shares = np.einsum("eik,ek->ei", self.slopes[around, 1:], offset)
@@ -422,7 +428,10 @@ class Cavity:
         long = np.linalg.norm(self.points[self.edges[:, 0]] - self.points[self.edges[:, 1]], axis=1)
         graph = sparse.csr_matrix((np.maximum(long, 1e-9), self.edges.T), shape=(n, n))
         far, _before, source = csgraph.dijkstra(
-            graph, directed=False, indices=np.asarray(starts), min_only=True,
+            graph,
+            directed=False,
+            indices=np.asarray(starts),
+            min_only=True,
             return_predecessors=True,
         )
         return far, source
@@ -497,14 +506,21 @@ class _Again:
                 self.place[rows] = -1
                 if (where >= 0).all():
                     found = _solve_big(
-                        matrix, rhs, self.cancelled, start, tight, self.ROUNDS,
+                        matrix,
+                        rhs,
+                        self.cancelled,
+                        start,
+                        tight,
+                        self.ROUNDS,
                         self._near(matrix.diagonal(), where),
                     )
                     if found is not None:
                         return found
             _go_on(self.cancelled)
             self.parts = splu(
-                matrix.tocsc(), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0,
+                matrix.tocsc(),
+                permc_spec="MMD_AT_PLUS_A",
+                diag_pivot_thresh=0.0,
                 options={"SymmetricMode": True},
             )
             self.known = rows.copy()
@@ -769,7 +785,9 @@ class Fill:
         own, self.solver = self.solver, warm[0]
         kept = self.rate
         try:
-            pressure = self._solve(self._matrix(warm[1]), wet, nothing, 1.0, rate, None, warm[2], 1e-3)[0]
+            pressure = self._solve(
+                self._matrix(warm[1]), wet, nothing, 1.0, rate, None, warm[2], 1e-3
+            )[0]
             warm[1] = self._ease_now(warm[1], pressure, wet, 0.0)
             warm[2] = pressure
             return self.rate
@@ -781,7 +799,8 @@ class Fill:
         average since it got there, there and just around: a layer does not melt at once when more comes
         by. Nor does it count that a place gets more, or a little less, than it would without cold layers:
         else a place a little ahead would draw the flow into a few hot lanes, others on every mesh, and
-        the pressure would come out too low. Where the melt all but stops, the layer grows with it."""
+        the pressure would come out too low. Where the melt all but stops, the layer grows with it.
+        """
         import numpy as np
 
         cold = self.melt.cold
@@ -791,7 +810,9 @@ class Fill:
         since = np.where(np.isfinite(since), np.maximum(since, 0.0), 0.0).mean(axis=1)
         self.passed = np.where(since > 0.0, self.passed + step * self._counts(), 0.0)
         went = np.zeros(len(self.use))
-        went[self.use] = np.where(since > 0.0, self.passed / np.maximum(since, step), self._counts())
+        went[self.use] = np.where(
+            since > 0.0, self.passed / np.maximum(since, step), self._counts()
+        )
         for _k in range(AROUND):
             went = self.cavity.smooth(went)
         return cold.layer(since, self.far, went[self.use], self.half)
@@ -808,26 +829,22 @@ class Fill:
         if held is None:
             rhs = takes[rows]
             rhs[0] += rate  # (rows[0] is the gate)
-            pressure[rows] = self.solver.solve(
-                matrix[rows][:, rows], rows, rhs, last[rows], tight
-            )
+            pressure[rows] = self.solver.solve(matrix[rows][:, rows], rows, rhs, last[rows], tight)
         else:
             pressure[0] = held
             rows = rows[1:]
             if len(rows):
                 block = matrix[rows]
                 rhs = takes[rows] - block[:, [0]].toarray()[:, 0] * held
-                pressure[rows] = self.solver.solve(
-                    block[:, rows], rows, rhs, last[rows], tight
-                )
+                pressure[rows] = self.solver.solve(block[:, rows], rows, rhs, last[rows], tight)
         flow = -(matrix @ pressure)
         return pressure, flow, float(pressure[0])
 
 
 def _steady(recent):
-    """(the pressure at the gate now, the pressures) from the last steps, [(share filled, at the gate, all)]: a front
-    that is a row of corners makes the pressure jump from step to step, so it is the middle one of the
-    steps, each carried on to now along the middle slope between them."""
+    """(the pressure at the gate now, the pressures) from the last steps, [(share filled, at the gate,
+    all)]: a front that is a row of corners makes the pressure jump from step to step, so it is the
+    middle one of the steps, each carried on to now along the middle slope between them."""
     import numpy as np
 
     share, gate = np.array([r[0] for r in recent]), np.array([r[1] for r in recent])
@@ -839,9 +856,9 @@ def _steady(recent):
         return recent[-1][1:]
     slope = max(float(np.median((gate[b] - gate[a])[apart] / (share[b] - share[a])[apart])), 0.0)
     ahead = gate + slope * (share[-1] - share)
-    k = int(np.argsort(ahead)[len(recent) // 2])
-    now = float(ahead[k])
-    return now, recent[k][2] * (now / gate[k] if gate[k] > 0 else 1.0)
+    now = float(np.median(ahead))
+    # (the pressures of the last step, which has the front where it is)
+    return now, recent[-1][2] * (now / gate[-1] if gate[-1] > 0 else 1.0)
 
 
 # -- what the times say --------------------------------------------------------------------------------
@@ -990,9 +1007,19 @@ def _other_way(cavity, times, gates):
     # the gates' points, and the gates among each other, are one start
     starts = np.unique(np.concatenate([np.asarray(g, dtype=int) for g in gates])) if gates else []
     corners = np.sort(c.tets, axis=1)
-    faces = np.unique(np.concatenate([corners[:, list(f)] for f in ((0, 1, 2), (0, 1, 3), (0, 2, 3), (1, 2, 3))]), axis=0)
+    faces = np.unique(
+        np.concatenate([corners[:, list(f)] for f in ((0, 1, 2), (0, 1, 3), (0, 2, 3), (1, 2, 3))]),
+        axis=0,
+    )
     # edge numbers of every triangle p < q < r: value(pq) + value(qr) = value(pr)
-    sides = np.stack([number(faces[:, 0], faces[:, 1]), number(faces[:, 1], faces[:, 2]), number(faces[:, 0], faces[:, 2])], axis=1)
+    sides = np.stack(
+        [
+            number(faces[:, 0], faces[:, 1]),
+            number(faces[:, 1], faces[:, 2]),
+            number(faces[:, 0], faces[:, 2]),
+        ],
+        axis=1,
+    )
     if len(starts):
         _join(c, zero, starts)
     while True:
@@ -1284,7 +1311,8 @@ def easiest_seconds(cavity, melt, far, fastest_rate, shortest=0.05, longest=10.0
     """The injection time with the least pressure for a channel as long as the way to the last place
     and, at every part of the way, with the section and the wall the part has there. Slower, the melt
     gets cold; faster, it has to be pushed harder. Not so fast that the shear rate at the wall is above
-    fastest_rate (1/s), nor slower than machines are run (`longest`: in thick parts hardly anything sets). Returns (seconds, MPa, [(seconds, MPa)] of all that were tried)."""
+    fastest_rate (1/s), nor slower than machines are run (`longest`: in thick parts hardly anything sets). Returns (seconds, MPa, [(seconds, MPa)] of all that were tried).
+    """
     import numpy as np
 
     c = cavity
@@ -1297,7 +1325,9 @@ def easiest_seconds(cavity, melt, far, fastest_rate, shortest=0.05, longest=10.0
     use = weight > 0
 
     def mean(values):
-        return np.bincount(slot, values[known] * c.volumes[known], minlength=count)[use] / weight[use]
+        return (
+            np.bincount(slot, values[known] * c.volumes[known], minlength=count)[use] / weight[use]
+        )
 
     long = end / count
     section = weight[use] / long

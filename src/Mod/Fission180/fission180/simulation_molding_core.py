@@ -137,6 +137,7 @@ def thicker(plastic, melt):
 # How much more than evenly the heat of shearing works: it arises where the melt shears, and that is
 # where it thins. Found by comparing with a full numerical solution of the flow, the conduction and the
 # shearing across a wall (Fission180Tests/unit/molding_reference.py): the same number for all plastics.
+# It is set for fills up to about as slow as Automatic; slower ones come out too low (SLOW).
 HEAT_COUNTS = 1.33
 
 
@@ -199,7 +200,8 @@ def process(opts, plastic):
 
 def checks(opts, plastic, locations, bodies, degrees=None):
     """[(level, sentence)] for the pre-check. plastic: its row or None (said elsewhere); locations: how many
-    injection locations; bodies: how many bodies; degrees(°C): a temperature as the design shows it."""
+    injection locations; bodies: how many bodies; degrees(°C): a temperature as the design shows it.
+    """
     say = degrees or (lambda t: "%s °C" % fmt(t))
     out = []
     if bodies > 1:
@@ -227,10 +229,18 @@ def checks(opts, plastic, locations, bodies, degrees=None):
             )
         )
     elif not plastic["melt"][0] <= now["melt"] <= plastic["melt"][1]:
-        out.append(("warning", UNUSUAL % ("Melt", say(now["melt"]), name) + _span(plastic["melt"], say)))
-    if now["mold"] < plastic["eject"] and not plastic["mold"][0] <= now["mold"] <= plastic["mold"][1]:
         out.append(
-            ("warning", UNUSUAL % ("Mold Surface", say(now["mold"]), name) + _span(plastic["mold"], say))
+            ("warning", UNUSUAL % ("Melt", say(now["melt"]), name) + _span(plastic["melt"], say))
+        )
+    if (
+        now["mold"] < plastic["eject"]
+        and not plastic["mold"][0] <= now["mold"] <= plastic["mold"][1]
+    ):
+        out.append(
+            (
+                "warning",
+                UNUSUAL % ("Mold Surface", say(now["mold"]), name) + _span(plastic["mold"], say),
+            )
         )
     return out
 
@@ -251,9 +261,7 @@ NO_LOADS = (
 )
 NEXT_LOCATION = "Next: LOADS > Injection Locations, to click where the plastic comes in."
 NEXT_READY = "Ready: SOLVE estimates how it fills."
-LOCATIONS_FOR = (
-    "Injection Locations and Process Settings are for an Injection Molding study (New Simulation Study)."
-)
+LOCATIONS_FOR = "Injection Locations and Process Settings are for an Injection Molding study (New Simulation Study)."
 NO_ADAPTIVE = (
     "Adaptive refinement is not for Injection Molding studies. Make the Average Element Size smaller and "
     "compare the pressures."
@@ -310,7 +318,7 @@ VERDICTS = {
 
 
 def verdict(filled, pressure_share, set_share):
-    """"easy", "hard", "unlikely" or "short" (Fusion's four answers) of a whole fill."""
+    """ "easy", "hard", "unlikely" or "short" (Fusion's four answers) of a whole fill."""
     if filled < FILLED:
         return "short"
     if pressure_share >= 0.999 or set_share >= SET_MOST:
@@ -323,13 +331,15 @@ def verdict(filled, pressure_share, set_share):
 # A fill slower than SLOW times the Automatic one comes out too low, by up to this share: measured
 # against our own full solution of a slot (Fission180Tests/unit/molding_reference.py; the parity page has
 # the numbers). Every sentence with its pressure says so (is_slow).
-SLOW, TOO_LOW = 2.0, 0.20
+SLOW, TOO_LOW = 1.5, 0.25
 FILLED = 0.995  # (what is left are the last corners of the mesh)
 
 
 def is_slow(fill):
     """Whether the injection time was typed so long that the pressure is only a lower bound."""
-    return bool(fill.get("typed") and fill.get("automatic") and fill["typed"] > SLOW * fill["automatic"])
+    return bool(
+        fill.get("typed") and fill.get("automatic") and fill["typed"] > SLOW * fill["automatic"]
+    )
 
 
 def pressure_text(fill, say):
@@ -357,7 +367,9 @@ def seconds(value):
 
 
 def force_text(newtons):
-    """A clamp force: "46 kN (4.7 t)"."""
+    """A clamp force: "46 kN (4.7 t)", "20 N"."""
+    if newtons < 1000.0:
+        return "%s N" % fmt(newtons, 2)
     return "%s kN (%s t)" % (fmt(newtons / 1000.0, 2), fmt(newtons / 9806.65, 2))
 
 
@@ -402,11 +414,17 @@ def sentences(fill, stress=None, length=None):
     if is_slow(fill):
         out.append(slow_text(fill, say))
     if fill.get("limited") and state != "short":
-        out.append("The machine reached its highest pressure after %s and filled slower from there."
-                   % seconds(fill["limited"]))
+        out.append(
+            "The machine reached its highest pressure after %s and filled slower from there."
+            % seconds(fill["limited"])
+        )
     out.append(
         "Cooling takes about %s more: the thickest wall (%s, near %s) decides."
-        % (seconds(fill["cooling"]), length(fill["thickest"]), place_text(fill["thickest_at"], length))
+        % (
+            seconds(fill["cooling"]),
+            length(fill["thickest"]),
+            place_text(fill["thickest_at"], length),
+        )
     )
     out.append(
         "The mold has to be held shut with about %s, and the part weighs %s."
@@ -460,7 +478,10 @@ def next_steps(fill, length=None):
     if traps and state != "short":
         out.append(
             "%s more where air can be shut in: %s."
-            % (_count(len(traps), "place", "places"), "; ".join(place_text(t["place"], length) for t in traps[:3]))
+            % (
+                _count(len(traps), "place", "places"),
+                "; ".join(place_text(t["place"], length) for t in traps[:3]),
+            )
         )
     if fill.get("chunky"):
         out.append(
@@ -494,7 +515,10 @@ def rows(fill, say=None, stress=None, length=None):
         ("Material", known.get("name", fill.get("plastic", ""))),
         ("Filled", "%s %%" % fmt(100.0 * fill["filled"], 3)),
         ("Injection Pressure", pressure_text(fill, stress)),
-        ("Injection Time", "%s%s" % (seconds(fill["seconds"]), "" if fill.get("typed") else " (Automatic)")),
+        (
+            "Injection Time",
+            "%s%s" % (seconds(fill["seconds"]), "" if fill.get("typed") else " (Automatic)"),
+        ),
         ("Melt Temperature", say(fill["melt"])),
         ("Mold Surface Temperature", say(fill["mold"])),
         ("Clamp Force", force_text(fill["clamp"])),
@@ -552,7 +576,12 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
     automatic = flow.easiest_seconds(cavity, melt, far, plastic["rate"])[0]
     asked = now["seconds"] or automatic
     fill = flow.Fill(
-        cavity, melt, gates, asked, now["highest"], cancelled,
+        cavity,
+        melt,
+        gates,
+        asked,
+        now["highest"],
+        cancelled,
         lambda share: say(0.05 + 0.9 * share, "Filling: %d %%" % round(100.0 * share)),
     ).run()
     say(0.96, "Looking for weld lines and shut-in air")
@@ -567,11 +596,20 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
     sure = confidence(more * when / now["highest"], fill.frozen)
     sure = np.where(got, sure, np.nan)
     thick = float(np.average(cavity.thickness[here], weights=cavity.own[here]))
-    edge = float(np.median(np.linalg.norm(
-        cavity.points[cavity.edges[:, 0]] - cavity.points[cavity.edges[:, 1]], axis=1)))
-    met = flow.welds(cavity, np.where(got, fill.times, np.inf), max(FAR * thick, 2.5 * edge), gates, WELD)
+    edge = float(
+        np.median(
+            np.linalg.norm(
+                cavity.points[cavity.edges[:, 0]] - cavity.points[cavity.edges[:, 1]], axis=1
+            )
+        )
+    )
+    met = flow.welds(
+        cavity, np.where(got, fill.times, np.inf), max(FAR * thick, 2.5 * edge), gates, WELD
+    )
     until = cavity.to_points(
-        flow.cooling(cavity.half, cavity.d, spread(plastic), now["melt"], now["mold"], plastic["eject"])
+        flow.cooling(
+            cavity.half, cavity.d, spread(plastic), now["melt"], now["mold"], plastic["eject"]
+        )
     )
     volume = float(cavity.own.sum())
     longest = _top_share(until, cavity.own, 0.99)
@@ -588,7 +626,9 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
             {
                 "length": float(np.linalg.norm(np.ptp(spot, axis=0))),
                 "angle": float(np.median(met[rows])),
-                "place": _spot(spot[int(np.argmin(np.linalg.norm(spot - spot.mean(axis=0), axis=1)))]),
+                "place": _spot(
+                    spot[int(np.argmin(np.linalg.norm(spot - spot.mean(axis=0), axis=1)))]
+                ),
                 "seconds": float(np.median(fill.times[rows])),
             }
         )
@@ -623,7 +663,8 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
         "traps": traps,
         "last": last,
         "chunky": bool(
-            float(cavity.volumes[cavity.d > 2.3].sum()) > 0.2 * volume or far[here].max() < 4.0 * thick
+            float(cavity.volumes[cavity.d > 2.3].sum()) > 0.2 * volume
+            or far[here].max() < 4.0 * thick
         ),
         "history": [[float(v) for v in row] for row in fill.history],
         "steps": fill.steps,

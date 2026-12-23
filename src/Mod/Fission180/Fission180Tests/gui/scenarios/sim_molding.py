@@ -63,7 +63,9 @@ def a_type():
     if not h.check("New Study is open", dialog is not None):
         return
     types = dialog.types
-    row = next(types.item(i) for i in range(types.count()) if types.item(i).text() == "Injection Molding")
+    row = next(
+        types.item(i) for i in range(types.count()) if types.item(i).text() == "Injection Molding"
+    )
     types.scrollToItem(row)
     w.click(types.viewport(), types.visualItemRect(row).center())
     h.check("the text says it is an estimate", "estimate" in dialog.text.text(), dialog.text.text())
@@ -113,9 +115,19 @@ def b_check():
     h.check("one Injection Location", [i.Label for i in items] == ["Injection Location 1"], items)
     h.check("drawn", s.glyph_counts().get(items[0].Name) == 1, s.glyph_counts())
     labels = s.browser_labels()
-    h.check("in the browser", "Injection Location 1" in labels and "Process Settings" in labels, labels)
+    h.check(
+        "in the browser", "Injection Location 1" in labels and "Process Settings" in labels, labels
+    )
     h.check("no Contacts, no Constraints", not {"Contacts", "Constraints"} & set(labels), labels)
-    for name in ("Loads", "Constraints", "ThermalLoads", "Gravity", "AutoContacts", "ManualContacts", "ContactManager"):
+    for name in (
+        "Loads",
+        "Constraints",
+        "ThermalLoads",
+        "Gravity",
+        "AutoContacts",
+        "ManualContacts",
+        "ContactManager",
+    ):
         why = simulation_ui.refused("Fission180_Sim" + name)
         h.check("%s greyed with why" % name, "molten plastic" in why, why)
     button = _button("Structural Loads")
@@ -170,7 +182,9 @@ def d_check():
     steel, abs_ = combo.findData("steel"), combo.findData("abs")
     h.check("steel greyed", steel > 0 and not combo.model().item(steel).isEnabled(), steel)
     h.check("with why", "not known" in combo.model().item(steel).toolTip())
-    h.check("nothing about 3D printing", not p.prints.on.isVisible() and not p.prints.infill.isVisible())
+    h.check(
+        "nothing about 3D printing", not p.prints.on.isVisible() and not p.prints.infill.isVisible()
+    )
     h.check("ABS chosen", combo.currentIndex() == abs_ and combo.model().item(abs_).isEnabled())
     h.check("where its numbers come from", "From: " in p.props.text(), p.props.text())
     h.shot("materials")

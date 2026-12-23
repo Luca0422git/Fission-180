@@ -14,7 +14,9 @@ def grid(xs, ys, zs, keep=None, move=None):
     nx, ny, nz = len(xs), len(ys), len(zs)
     x, y, z = np.meshgrid(xs, ys, zs, indexing="ij")
     points = np.stack([x.ravel(), y.ravel(), z.ravel()], axis=1)
-    i, j, k = (v.ravel() for v in np.meshgrid(*(np.arange(n - 1) for n in (nx, ny, nz)), indexing="ij"))
+    i, j, k = (
+        v.ravel() for v in np.meshgrid(*(np.arange(n - 1) for n in (nx, ny, nz)), indexing="ij")
+    )
     corner = [
         (i + a) * ny * nz + (j + b) * nz + (k + c) for c in (0, 1) for b in (0, 1) for a in (0, 1)
     ]

@@ -259,7 +259,9 @@ class Molding(studies.Side):
         for item in locations(study, case):
             place = place_of(item)
             if place is None:
-                raise SimulationError("%s lost what it was on: edit it and pick again." % item.Label)
+                raise SimulationError(
+                    "%s lost what it was on: edit it and pick again." % item.Label
+                )
             places.append([place.x, place.y, place.z])
         if not places:
             raise SimulationError(molding.NO_LOCATION)
@@ -303,7 +305,9 @@ class Molding(studies.Side):
         middle = {}  # node in the middle of an element's edge -> the corners at its ends
         if rows.shape[1] == 10:
             for k, (a, b) in enumerate(((0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3)), 4):
-                middle.update(zip(rows[:, k].tolist(), zip(rows[:, a].tolist(), rows[:, b].tolist())))
+                middle.update(
+                    zip(rows[:, k].tolist(), zip(rows[:, a].tolist(), rows[:, b].tolist()))
+                )
         ends = np.array([at[list(middle.get(n, (n, n)))] for n in self.node_ids])
 
         def every(column):

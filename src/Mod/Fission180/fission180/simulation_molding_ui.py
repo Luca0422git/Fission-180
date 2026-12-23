@@ -55,7 +55,9 @@ class LocationsPanel(pickpanel.PickPanel):
         self.study = study
         sim = _sim()
         self.study_names = {b.Name for b in sim.chosen_bodies(study)}
-        self.places = []  # {"item": the load it is or None, "pick": (body, element name), "at": shares}
+        self.places = (
+            []
+        )  # {"item": the load it is or None, "pick": (body, element name), "at": shares}
         self.lost = 0
         self.current = 0
         for old in self._stored():
@@ -127,7 +129,8 @@ class LocationsPanel(pickpanel.PickPanel):
             return "%d: what it was on is gone" % number
         unit = panels.doc_units(self.doc).get("length")
         where = ", ".join(
-            panels.score.format_quantity(round(v, 6), "length", 4, unit) for v in (point.x, point.y, point.z)
+            panels.score.format_quantity(round(v, 6), "length", 4, unit)
+            for v in (point.x, point.y, point.z)
         )
         off = " (suppressed)" if row["item"] is not None and row["item"].Suppressed else ""
         return "%d: %s%s" % (number, where, off)
@@ -231,7 +234,9 @@ class LocationsPanel(pickpanel.PickPanel):
         return True
 
     def shown(self):
-        return []  # (the places are marked by their glyphs, so a second click on a face is a second place)
+        return (
+            []
+        )  # (the places are marked by their glyphs, so a second click on a face is a second place)
 
     # -- preview, OK -----------------------------------------------------------------------------------
     def _preview(self):
@@ -363,7 +368,13 @@ class ProcessPanel(dialogs._SimPanel):
         self.layout.addRow("Injection Time", self.time)
         typed = self.base["injection_time"]
         self.seconds = dialogs._spin(
-            "Fission180SimInjectionSeconds", molding.SHORTEST, molding.LONGEST, typed or 1.0, 2, " s", 0.1,
+            "Fission180SimInjectionSeconds",
+            molding.SHORTEST,
+            molding.LONGEST,
+            typed or 1.0,
+            2,
+            " s",
+            0.1,
             "From the moment the melt comes in until the part is full",
         )
         self.layout.addRow("Time", self.seconds)
@@ -371,8 +382,18 @@ class ProcessPanel(dialogs._SimPanel):
         self.time.currentIndexChanged.connect(self._time_changed)
         self.temperatures = {}
         for key, words, span, tip in (
-            ("melt_temperature", "Melt Temperature", known["melt"], "Of the plastic as it comes in"),
-            ("mold_temperature", "Mold Surface Temperature", known["mold"], "Of the steel the plastic touches"),
+            (
+                "melt_temperature",
+                "Melt Temperature",
+                known["melt"],
+                "Of the plastic as it comes in",
+            ),
+            (
+                "mold_temperature",
+                "Mold Surface Temperature",
+                known["mold"],
+                "Of the steel the plastic touches",
+            ),
         ):
             self._temperature(key, words, span, tip, known["name"])
         self.pressure_unit = panels.doc_units(doc).get("pressure", "MPa")
@@ -399,6 +420,16 @@ class ProcessPanel(dialogs._SimPanel):
             "air can get out. Automatic: where the part is seen largest"
         )
         self.layout.addRow("Mold Opens Along", self.opening)
+        for words, name in (
+            ("Packing", "Fission180SimPacking"),
+            ("Warping", "Fission180SimWarping"),
+        ):
+            grey = QtWidgets.QComboBox()
+            grey.setObjectName(name)
+            grey.addItem("Not estimated")
+            grey.setEnabled(False)
+            grey.setToolTip(molding.NO_WARP)
+            self.layout.addRow(words, grey)
         self.reset = QtWidgets.QPushButton("Reset to Default")
         self.reset.setObjectName("Fission180SimProcessReset")
         self.reset.clicked.connect(self._reset)
@@ -413,10 +444,21 @@ class ProcessPanel(dialogs._SimPanel):
     def _temperature(self, key, words, span, tip, name):
         own = molding.middle(span)
         box = dialogs._spin(
-            "Fission180Sim_" + key, self._shown(0.0), self._shown(500.0), self._shown(self.base[key] or own),
-            0, " " + self.heat, 5.0,
+            "Fission180Sim_" + key,
+            self._shown(0.0),
+            self._shown(500.0),
+            self._shown(self.base[key] or own),
+            0,
+            " " + self.heat,
+            5.0,
             "%s. Usual for %s: %s to %s %s"
-            % (tip, name, core.fmt(self._shown(span[0])), core.fmt(self._shown(span[1])), self.heat),
+            % (
+                tip,
+                name,
+                core.fmt(self._shown(span[0])),
+                core.fmt(self._shown(span[1])),
+                self.heat,
+            ),
         )
         self.temperatures[key] = (box, box.value(), own)
         self.layout.addRow(words, box)
@@ -545,8 +587,13 @@ class SummaryDialog(dialogs.FocusBack, QtWidgets.QDialog):
                 self.buttons[title] = button
             if why:
                 grid.addWidget(
-                    dialogs._note(why, dialogs.ERROR_STYLE if level == "error" else dialogs.NOTE_STYLE),
-                    2 * k + 1, 1, 1, 3,
+                    dialogs._note(
+                        why, dialogs.ERROR_STYLE if level == "error" else dialogs.NOTE_STYLE
+                    ),
+                    2 * k + 1,
+                    1,
+                    1,
+                    3,
                 )
         grid.setColumnStretch(2, 1)
         outer.addWidget(dialogs._note(molding.LIMITS))

@@ -17,11 +17,18 @@ HAS = all(importlib.util.find_spec(name) is not None for name in ("numpy", "scip
 class Rules(unittest.TestCase):
     def test_settings(self):
         self.assertEqual(core.settings()["molding"], core.DEFAULT_SETTINGS["molding"])
-        got = core.settings({"molding": {"injection_time": -3, "opening": "w", "max_pressure": 9e9}})
+        got = core.settings(
+            {"molding": {"injection_time": -3, "opening": "w", "max_pressure": 9e9}}
+        )
         self.assertEqual(got["molding"]["injection_time"], 0.0)
         self.assertEqual(got["molding"]["opening"], "auto")
         self.assertEqual(got["molding"]["max_pressure"], molding.MOST_PRESSURE)
-        self.assertEqual(core.settings({"molding": {"melt_temperature": float("nan")}})["molding"]["melt_temperature"], 0.0)
+        self.assertEqual(
+            core.settings({"molding": {"melt_temperature": float("nan")}})["molding"][
+                "melt_temperature"
+            ],
+            0.0,
+        )
         self.assertIn("molding", rules.NEW_SETTINGS)
 
     def test_process_is_the_plastics_own(self):
@@ -57,7 +64,9 @@ class Rules(unittest.TestCase):
         ok = core.check("load", molding.LOCATION, {"at": [0.5, 0.2]}, [("faces", "plane")])
         self.assertEqual(ok, [])
         self.assertTrue(core.check("load", molding.LOCATION, {}, []))
-        self.assertTrue(core.check("load", molding.LOCATION, {}, [("faces", None), ("faces", None)]))
+        self.assertTrue(
+            core.check("load", molding.LOCATION, {}, [("faces", None), ("faces", None)])
+        )
         self.assertTrue(core.check("load", molding.LOCATION, {"at": ["a"]}, [("faces", None)]))
 
     def test_verdicts(self):
@@ -77,7 +86,9 @@ class Rules(unittest.TestCase):
 
     def test_units_of_the_design(self):
         inch = lambda v: "%s in" % core.fmt(v / 25.4, 3)  # noqa: E731
-        text = " ".join(molding.sentences(_fill(), lambda v: "%s psi" % core.fmt(v * 145.038, 3), inch))
+        text = " ".join(
+            molding.sentences(_fill(), lambda v: "%s psi" % core.fmt(v * 145.038, 3), inch)
+        )
         self.assertIn("psi", text)
         self.assertNotIn(" mm", text)
         self.assertNotIn("MPa", text)
@@ -96,6 +107,49 @@ def _fill(**more):
     return dict(out, **more)
 
 
+class Words(unittest.TestCase):
+    """What the rest of the program says about a fill."""
+
+    def test_a_slow_fill_is_a_lower_bound(self):
+        fast = _fill(typed=0.9, automatic=0.8, pressure=60.0, highest=180.0)
+        slow = _fill(typed=4.0, automatic=0.8, pressure=60.0, highest=180.0)
+        own = _fill(typed=0.0, automatic=0.8, pressure=60.0, highest=180.0)
+        self.assertEqual([molding.is_slow(f) for f in (fast, slow, own)], [False, True, False])
+        self.assertNotIn("at least 60", " ".join(molding.sentences(fast)))
+        self.assertNotIn("at least", molding.short(fast)[1])
+        said = " ".join(molding.sentences(slow))
+        self.assertIn("5 times the Automatic one", said)
+        self.assertIn("at least 60 MPa, and can be 80 MPa", said)
+        self.assertIn("at least", molding.short(slow)[1])
+
+    def test_clamp_force(self):
+        self.assertEqual(molding.force_text(24.0), "24 N")
+        self.assertEqual(molding.force_text(46000.0), "46 kN (4.7 t)")
+
+    def test_every_configuration(self):
+        from fission180 import simulation_configurations_core as sizes
+
+        def row(name, **fill):
+            numbers, _case, note = sizes.numbers(molding.KIND, [("", {"molding": _fill(**fill)})])
+            return {
+                "id": name,
+                "name": name,
+                "state": "done",
+                "numbers": numbers,
+                "note": note,
+                "mass": 1.0,
+            }
+
+        easy = row("Easy", pressure=60.0, filled=1.0)
+        hard = row("Hard", pressure=120.0, filled=1.0)
+        short = row("Short", pressure=80.0, filled=0.7, verdict="short")
+        slow = row("Slow", pressure=80.0, filled=1.0, typed=4.0, automatic=0.8)
+        self.assertEqual(short["note"], "does not fill")
+        self.assertEqual(slow["note"], sizes.SLOW_FILL)
+        good = [sizes.reaches(molding.KIND, r, 90.0) for r in (easy, hard, short, slow)]
+        self.assertEqual(good, [True, False, False, False])  # (slow: 80 can be 107)
+
+
 @unittest.skipUnless(HAS, "numpy and SciPy are not here")
 class Flow(unittest.TestCase):
     def setUp(self):
@@ -111,7 +165,11 @@ class Flow(unittest.TestCase):
 
     def test_viscosity_as_published(self):
         # Pa s at 1000 1/s, of the published sets (research, C.1)
-        for key, celsius, due in (("abs", 240, 177), ("polystyrene", 220, 80.4), ("polypropylene", 230, 122)):
+        for key, celsius, due in (
+            ("abs", 240, 177),
+            ("polystyrene", 220, 80.4),
+            ("polypropylene", 230, 122),
+        ):
             law = molding.viscosity(molding.PLASTICS[key], celsius)
             self.near(1e6 * float(law(1000.0)), due, 0.005)
         self.assertEqual(float(molding.thicker(molding.PLASTICS["abs"], 240.0)(240.0)), 1.0)
@@ -144,14 +202,22 @@ class Flow(unittest.TestCase):
         for key in molding.PLASTICS:
             row = molding.PLASTICS[key]
             now = molding.process({}, row)
-            t = float(self.flow.cooling(1.0, 1.0, molding.spread(row), now["melt"], now["mold"], row["eject"]))
+            t = float(
+                self.flow.cooling(
+                    1.0, 1.0, molding.spread(row), now["melt"], now["mold"], row["eject"]
+                )
+            )
             middle = reference.plate_middle(molding.spread(row), 2.0, t, now["melt"], now["mold"])
             self.assertAlmostEqual(middle, row["eject"], delta=0.05)
 
     def test_reference_is_right_without_heat(self):
         from Fission180Tests.unit import molding_reference as reference
 
-        plain = dict(molding.PLASTICS["abs"], viscosity=(0.999, 1e12, 100.0, 373.15, 0.0, 51.6), conducts=1e-9)
+        plain = dict(
+            molding.PLASTICS["abs"],
+            viscosity=(0.999, 1e12, 100.0, 373.15, 0.0, 51.6),
+            conducts=1e-9,
+        )
         got = reference.slot_pressure(plain, 240.0, 45.0, 2.0, 100.0, 1.0, heated=False)
         # (Cross with n = 1 is half its viscosity at rest)
         self.near(got, reference.newton_slot(50e-6, 2.0, 100.0, 1.0), 0.02)
@@ -161,7 +227,12 @@ class Flow(unittest.TestCase):
         8 % (measured: -7 to +2 %) of the slot worked out in full with its heat."""
         from Fission180Tests.unit import molding_reference as reference
 
-        for key, h, seconds in (("abs", 1.0, 0.2), ("abs", 2.0, 0.8), ("polypropylene", 2.0, 0.8), ("polystyrene", 3.0, 1.6)):
+        for key, h, seconds in (
+            ("abs", 1.0, 0.2),
+            ("abs", 2.0, 0.8),
+            ("polypropylene", 2.0, 0.8),
+            ("polystyrene", 3.0, 1.6),
+        ):
             row = molding.PLASTICS[key]
             now = molding.process({}, row)
             due = reference.slot_pressure(row, now["melt"], now["mold"], h, 150.0, seconds)
@@ -177,7 +248,11 @@ class Flow(unittest.TestCase):
         the slot worked out in full (measured: -13, -13 and -18 %)."""
         from Fission180Tests.unit import molding_reference as reference
 
-        for key, h, seconds in (("abs", 1.0, 3.2), ("polystyrene", 2.0, 6.4), ("polypropylene", 1.0, 3.2)):
+        for key, h, seconds in (
+            ("abs", 1.0, 3.2),
+            ("polystyrene", 2.0, 6.4),
+            ("polypropylene", 1.0, 3.2),
+        ):
             row = molding.PLASTICS[key]
             now = molding.process({}, row)
             due = reference.slot_pressure(row, now["melt"], now["mold"], h, 150.0, seconds)
@@ -191,20 +266,26 @@ class Flow(unittest.TestCase):
                 self.assertLess(done["pressure"] / due, 1.0)
                 words = " ".join(molding.sentences(done))
                 self.assertIn("at least", words)
-                self.assertIn("20 % too low", words)
+                self.assertIn("25 % too low", words)
                 self.assertIn("at least", dict(molding.rows(done))["Injection Pressure"])
                 self.assertIn("at least", molding.short(done)[1])
 
     def test_how_far_it_flows(self):
         """The longest way over the wall at 100 to 150 MPa and 2 mm, against the ranges molders use (ABS 200
         to 250, polypropylene 250 to 350, polystyrene 250: research, C.3)."""
-        for key, low, high in (("abs", 200, 250), ("polypropylene", 250, 350), ("polystyrene", 250, 250)):
+        for key, low, high in (
+            ("abs", 200, 250),
+            ("polypropylene", 250, 350),
+            ("polystyrene", 250, 250),
+        ):
             row = molding.PLASTICS[key]
             now = molding.process({}, row)
 
             def needs(way):
                 cave = self.flow.Cavity(*self.shapes.plate(way, 20, 2, max(way / 50, 4)))
-                return self.flow.easiest_seconds(cave, molding.melt_of(row, now), cave.points[:, 0], row["rate"])[1]
+                return self.flow.easiest_seconds(
+                    cave, molding.melt_of(row, now), cave.points[:, 0], row["rate"]
+                )[1]
 
             with self.subTest(plastic=key):
                 self.assertLess(needs(2.0 * low * 0.95), 160.0)
@@ -214,7 +295,14 @@ class Flow(unittest.TestCase):
         points, tets = self.shapes.plate(120, 80, 2, 4)
         said = []
         done, columns, fields = molding.estimate(
-            points, tets, [(60, 40, 2)], "abs", {}, 1060.0, None, lambda share, words: said.append(share)
+            points,
+            tets,
+            [(60, 40, 2)],
+            "abs",
+            {},
+            1060.0,
+            None,
+            lambda share, words: said.append(share),
         )
         self.assertEqual(done["verdict"], "easy")
         self.near(done["mass"], 20.35, 0.001)

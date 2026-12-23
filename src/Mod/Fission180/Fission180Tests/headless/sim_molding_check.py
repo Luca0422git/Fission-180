@@ -117,9 +117,19 @@ def strip(doc):
 
     check("strip: clamp force (kN)", 25.14, flow.most_force(cave, now, (0, 0, 1)) / 1e3, 8)
     # (the melt also sticks to the two narrow sides: 12 η Q L / (W h³) / (1 - 0.63 h/W))
-    check("strip, Newton: pressure (MPa)", 6.0 / (1 - 0.63 * 2 / 50), fill(cave, newton, gate, 0.5).top, 5)
+    check(
+        "strip, Newton: pressure (MPa)",
+        6.0 / (1 - 0.63 * 2 / 50),
+        fill(cave, newton, gate, 0.5).top,
+        5,
+    )
     law = molding.viscosity(molding.PLASTICS["abs"], 240.0)
-    check("strip, ABS at 240 C, walls as hot: pressure (MPa)", 17.98, fill(cave, law, gate, 0.5).top, 5)
+    check(
+        "strip, ABS at 240 C, walls as hot: pressure (MPa)",
+        17.98,
+        fill(cave, law, gate, 0.5).top,
+        5,
+    )
     volume = float(cave.own.sum())
     check("strip: volume of the mesh (mm3)", 10000.0, volume, 0.01)
 
@@ -144,7 +154,12 @@ def finer(doc):
         way = 100.0 - float(cave.own[on(cave, lambda x, y, z: x < 1e-6)].sum()) / 100.0
         due = 0.1397 * (way / 100.0) ** (1 + 1 / THINS)
         like = 10.0 * (due / held.seconds_taken) ** THINS
-        check("strip, 10 MPa held (%.4f s, due %.4f): like (MPa)" % (held.seconds_taken, due), 10.0, like, 4)
+        check(
+            "strip, 10 MPa held (%.4f s, due %.4f): like (MPa)" % (held.seconds_taken, due),
+            10.0,
+            like,
+            4,
+        )
         first = cave.own[on(cave, lambda x, y, z: x < 1e-6)].sum()
         check("strip: melt that went in (mm3)", there, went, 1.0 + 100.0 * first / there)
 
@@ -156,7 +171,12 @@ def step(doc):
     for size, off in ((4.0, 8), (1.2, 4)):  # (the step is spread over an element or two)
         cave = cavity(doc, shape, size)
         now = fill(cave, power_law, [on(cave, lambda x, y, z: x < 1e-6)], 12500.0 / 20000.0)
-        check("3 mm wall, then 2 mm, elements of %s mm: pressure (MPa)" % core.fmt(size), 7.491, now.top, off)
+        check(
+            "3 mm wall, then 2 mm, elements of %s mm: pressure (MPa)" % core.fmt(size),
+            7.491,
+            now.top,
+            off,
+        )
 
 
 @case
@@ -181,12 +201,22 @@ def disc(doc):
 
 @case
 def tube(doc):
-    """Radius 2, 50 mm long, 20 cm3/s."""
+    """Radius 2, 50 mm long, 20 cm3/s. Straight elements make the round section a polygon, which is
+    narrower: the error has to go away with the size of the elements, and does."""
     volume = math.pi * 4 * 50
-    cave = cavity(doc, Part.makeCylinder(2, 50), 1.2)
-    gate = [on(cave, lambda x, y, z: z < 1e-6)]
-    check("tube, power law: pressure (MPa)", 9.153, fill(cave, power_law, gate, volume / 2e4).top, 6)
-    check("tube, Newton: pressure (MPa)", 15.92, fill(cave, newton, gate, volume / 2e4).top, 6)
+    tops = {}
+    for size in (1.2, 0.6):
+        cave = cavity(doc, Part.makeCylinder(2, 50), size)
+        gate = [on(cave, lambda x, y, z: z < 1e-6)]
+        lost = 1.0 - float(cave.own.sum()) / volume
+        print("(elements of %s mm: the polygon is %.1f %% smaller)" % (size, 100 * lost))
+        for name, law, due in (("power law", power_law, 9.153), ("Newton", newton, 15.92)):
+            top = fill(cave, law, gate, volume / 2e4).top
+            tops[name, size] = abs(top / due - 1.0)
+            # (the coarse one: what its smaller section adds as well, 1 / (1 - lost)²)
+            due = due / (1.0 - lost) ** 2 if size > 1 else due
+            check("tube, %s, elements of %s mm: pressure (MPa)" % (name, size), due, top, 6)
+    expect(tops["Newton", 0.6] < 0.6 * tops["Newton", 1.2], "a finer tube is not closer: %s" % tops)
 
 
 @case
@@ -223,9 +253,15 @@ def gates(doc):
     met = flow.welds(cave, now.times, 12.0, ends, molding.WELD)
     x = cave.points[met > 0, 0]
     expect(len(x) > 5, "two gates: no weld line")
-    expect(len(flow.groups(cave, met > 0)) == 1, "two gates: %d weld lines" % len(flow.groups(cave, met > 0)))
+    expect(
+        len(flow.groups(cave, met > 0)) == 1,
+        "two gates: %d weld lines" % len(flow.groups(cave, met > 0)),
+    )
     check("two gates: where they meet (mm)", 50.0, float(np.mean(x)), 2, 100)
-    expect(float(np.abs(x - 50).max()) < 6.0, "two gates: weld line from %.1f to %.1f" % (x.min(), x.max()))
+    expect(
+        float(np.abs(x - 50).max()) < 6.0,
+        "two gates: weld line from %.1f to %.1f" % (x.min(), x.max()),
+    )
 
 
 @case
@@ -238,7 +274,12 @@ def plate_cools(doc):
         ("polycarbonate", 0.09991, 300, 100, 130, 8.676),
         ("polystyrene", 0.07200, 220, 35, 96, 7.605),
     ):
-        check("cooling of 2 mm of %s (s)" % name, seconds, float(flow.cooling(1.0, 1.0, spread, melt, mold, eject)), 0.1)
+        check(
+            "cooling of 2 mm of %s (s)" % name,
+            seconds,
+            float(flow.cooling(1.0, 1.0, spread, melt, mold, eject)),
+            0.1,
+        )
     cave = cavity(doc, Part.makeBox(60, 60, 2), 4.0)
     middle = on(cave, lambda x, y, z: (abs(x - 30) < 15) & (abs(y - 30) < 15))
     check("wall of a 2 mm plate (mm)", 2.0, float(cave.thickness[middle].mean()), 0.5)
@@ -259,12 +300,16 @@ def study_of(doc, shape, key="abs", size=None, **opts):
 
 
 def top_face(body, height):
-    return one_face(body, lambda f: abs(f.CenterOfMass.z - height) < 1e-6 and f.normalAt(0, 0).z > 0.9)
+    return one_face(
+        body, lambda f: abs(f.CenterOfMass.z - height) < 1e-6 and f.normalAt(0, 0).z > 0.9
+    )
 
 
 def locate(study, body, height, point):
     face = top_face(body, height)
-    return sim.add_item(study, "load", molding.LOCATION, [(body, face)], {"at": side.at_of(body, face, V(*point))})
+    return sim.add_item(
+        study, "load", molding.LOCATION, [(body, face)], {"at": side.at_of(body, face, V(*point))}
+    )
 
 
 def refused(fn, words):
@@ -286,7 +331,10 @@ def whole(doc):
     expect((place - V(60, 40, 2)).Length < 1e-6, "the gate is at %s" % (place,))
     started = time.time()
     done = sim.solve(study, timeout=300)
-    print("lid: %.1f s, %d nodes; %s" % (time.time() - started, done["mesh"]["nodes"], " ".join(done["words"])))
+    print(
+        "lid: %.1f s, %d nodes; %s"
+        % (time.time() - started, done["mesh"]["nodes"], " ".join(done["words"]))
+    )
     now = done["molding"]
     expect(now["verdict"] == "easy" and now["filled"] > 0.999, "the lid: %s" % now)
     check("lid: weight (g)", 120 * 80 * 2 * 1.06e-3, now["mass"], 3)
@@ -301,7 +349,10 @@ def whole(doc):
     early = sim.results(study, "t5")
     unfilled = sum(1 for v in early.values("fill_time") if v != v)
     expect(0 < unfilled < len(early.node_ids), "after a quarter: %d places empty" % unfilled)
-    expect(sum(1 for v in early.values("weld_lines") if v != v) == unfilled, "weld lines ahead of the melt")
+    expect(
+        sum(1 for v in early.values("weld_lines") if v != v) == unfilled,
+        "weld lines ahead of the melt",
+    )
     expect(not sim.out_of_date(study), "out of date right after the solve")
     copy = sim.clone_study(study)
     expect(len(side.locations(copy)) == 1, "the clone has no injection location")
@@ -312,12 +363,18 @@ def whole(doc):
     try:
         study = sim.studies(again)[0]
         expect(not sim.out_of_date(study), "out of date after reopening")
-        expect(sim.summary(study)["molding"]["pressure"] == now["pressure"], "another pressure after reopening")
+        expect(
+            sim.summary(study)["molding"]["pressure"] == now["pressure"],
+            "another pressure after reopening",
+        )
         expect(len(sim.results(study).values("fill_time")) > 100, "no results after reopening")
         sim.set_settings(study, {"molding": {"melt_temperature": 255.0}})
         expect(sim.out_of_date(study), "still up to date after another melt temperature")
         hotter = sim.solve(study, timeout=300)["molding"]["pressure"]
-        expect(hotter < now["pressure"], "hotter melt needs %s MPa, not less than %s" % (hotter, now["pressure"]))
+        expect(
+            hotter < now["pressure"],
+            "hotter melt needs %s MPa, not less than %s" % (hotter, now["pressure"]),
+        )
     finally:
         App.closeDocument(again.Name)
         os.remove(path)
@@ -331,13 +388,19 @@ def short_shot(doc):
     done = sim.solve(study, timeout=300)
     now = done["molding"]
     print("short shot: %s" % " ".join(done["words"]))
-    expect(now["verdict"] == "short" and 0.05 < now["filled"] < 0.9, "0.6 mm x 300 mm: %s" % now["filled"])
+    expect(
+        now["verdict"] == "short" and 0.05 < now["filled"] < 0.9,
+        "0.6 mm x 300 mm: %s" % now["filled"],
+    )
     values = sim.results(study).values("fill_time")
     empty = sum(1 for v in values if v != v)
     expect(empty > 0, "no empty places")
     expect(not now["welds"], "weld lines on a strip with one gate: %s" % now["welds"])
     # (at a frozen front every place is a last one: none is told)
-    expect(not now["traps"] and not any("fills last" in w for w in done["words"]), "last places of a short shot")
+    expect(
+        not now["traps"] and not any("fills last" in w for w in done["words"]),
+        "last places of a short shot",
+    )
 
 
 @case
@@ -351,7 +414,9 @@ def ring(doc):
     expect(now["last"]["edge"], "the last place is not at the edge: %s" % now["last"])
     expect(len(now["welds"]) == 1, "%d weld lines, not one" % len(now["welds"]))
     for row in now["welds"][:1]:
-        expect(row["place"][0] > 85 and abs(row["place"][1] - 40) < 8, "weld line at %s" % row["place"])
+        expect(
+            row["place"][0] > 85 and abs(row["place"][1] - 40) < 8, "weld line at %s" % row["place"]
+        )
 
 
 @case
@@ -359,19 +424,29 @@ def tray(doc):
     """An open box with a rib and a boss: walls that turn and end, but no opening: no weld line. The same
     with a hole in its floor: one, behind it."""
     box = Part.makeBox(100, 60, 30).cut(Part.makeBox(96, 56, 28, V(2, 2, 2)))
-    box = box.fuse(Part.makeBox(1.2, 56, 10, V(70, 2, 2))).fuse(Part.makeCylinder(3, 12, V(20, 15, 2)))
+    box = box.fuse(Part.makeBox(1.2, 56, 10, V(70, 2, 2))).fuse(
+        Part.makeCylinder(3, 12, V(20, 15, 2))
+    )
     for shape, due in ((box, 0), (box.cut(Part.makeCylinder(6, 2, V(75, 40, 0))), 1)):
         study, body = study_of(doc, shape.removeSplitter(), size=4.0)
         for other in sim.design_bodies(doc):
             if other is not body:
                 doc.removeObject(other.Name)
         face = one_face(body, lambda f: abs(f.CenterOfMass.z) < 1e-6)
-        sim.add_item(study, "load", molding.LOCATION, [(body, face)], {"at": side.at_of(body, face, V(45, 30, 0))})
+        sim.add_item(
+            study,
+            "load",
+            molding.LOCATION,
+            [(body, face)],
+            {"at": side.at_of(body, face, V(45, 30, 0))},
+        )
         done = sim.solve(study, timeout=300)
         now = done["molding"]
         print("tray: %.1f s, %d nodes, %s" % (done["seconds"], done["mesh"]["nodes"], now["welds"]))
         expect(now["filled"] > 0.999, "the tray: %s filled" % now["filled"])
-        expect(len(now["welds"]) == due, "the tray: %d weld lines, not %d" % (len(now["welds"]), due))
+        expect(
+            len(now["welds"]) == due, "the tray: %d weld lines, not %d" % (len(now["welds"]), due)
+        )
         for row in now["welds"]:
             expect(row["place"][0] > 78, "the weld line is not behind the hole: %s" % row["place"])
         for old in sim.studies(doc):
@@ -384,11 +459,18 @@ def people(doc):
     study, body = study_of(doc, Part.makeBox(60, 40, 2), "steel")
     expect(side.plastic_of(study, body)[0] == "abs", "a steel part is not taken as ABS")
     face = top_face(body, 2.0)
-    refused(lambda: sim.add_item(study, "constraint", "fixed", [(body, face)]), "Only molten plastic")
+    refused(
+        lambda: sim.add_item(study, "constraint", "fixed", [(body, face)]), "Only molten plastic"
+    )
     refused(lambda: sim.add_item(study, "load", "force", [(body, face)]), "Only molten plastic")
-    refused(lambda: sim.add_item(study, "load", "convection", [(body, face)]), "Only molten plastic")
+    refused(
+        lambda: sim.add_item(study, "load", "convection", [(body, face)]), "Only molten plastic"
+    )
     static = sim.create_study(doc, "static_stress")
-    refused(lambda: sim.add_item(static, "load", molding.LOCATION, [(body, face)]), "Injection Molding study")
+    refused(
+        lambda: sim.add_item(static, "load", molding.LOCATION, [(body, face)]),
+        "Injection Molding study",
+    )
     item = locate(study, body, 2.0, (0, 0, 2))  # (the very corner)
     done = sim.solve(study, timeout=300)["molding"]
     expect(done["filled"] > 0.999, "from the corner: %s" % done["filled"])
@@ -413,6 +495,33 @@ def _json(text):
 
 
 @case
+def every_configuration(_doc):
+    """Solve Configurations: a plate 100 mm long, 2, 1 and 0.5 mm thick. The thinner, the harder."""
+    from Fission180Tests.headless import configurations_matrix_check as m
+
+    m.new("MoldSizes")
+    m.call("set_parameter", name="deep", value="2 mm")
+    outline = m.sketch([{"rect": [0, 0, 100, 30]}])
+    m.call("extrude", profile=outline, distance="deep", name="Lid")
+    m.call("physical_material", body=m.body("Lid").Name, material="abs")
+    m.edit("create")
+    m.edit("add_columns", columns=[{"kind": "parameter", "target": "deep"}])
+    m.edit("rename", configuration=m.table()["configurations"][0]["name"], name="Two")
+    m.edit("add", name="One", values={"deep": 1})
+    m.edit("add", name="Half", values={"deep": 0.5})
+    m.call("create_study", type="injection_molding")
+    m.call("add_load", kind="injection_location", point=[2, 15, 2])
+    text = m.call("solve_configurations", target=60)
+    rows = {r["configuration"]: r for r in _json(text)["configurations"]}
+    print("(sizes of a lid: %s)" % rows)
+    push = [rows[name]["injection_pressure_mpa"] for name in ("Two", "One", "Half")]
+    expect(push[0] < push[1] < push[2] <= 180.0, "the thinner the harder: %s" % push)
+    good = [rows[name]["good_enough"] for name in ("Two", "One", "Half")]
+    expect(good == [True, False, False], "good enough: %s of %s" % (good, push))
+    expect("estimate" in text.lower(), "not called an estimate: %s" % text)
+
+
+@case
 def by_ai(_doc):
     """An AI's whole way, with the tools it has: a plate, two gates, a slow machine, the numbers, the
     report, Undo, a gate moved and left out, and an inch design."""
@@ -423,30 +532,54 @@ def by_ai(_doc):
     m.call("create_study", type="injection_molding")
     refuse = lambda words, tool, **args: refused(lambda: m.call(tool, **args), words)  # noqa: E731
     refuse("no way in", "solve_study")
-    refuse("Only molten plastic", "add_load", kind="force", on=[{"face": {"normal": [0, 0, 1], "count": 1}}], magnitude=5)
+    refuse(
+        "Only molten plastic",
+        "add_load",
+        kind="force",
+        on=[{"face": {"normal": [0, 0, 1], "count": 1}}],
+        magnitude=5,
+    )
     refuse("Only molten plastic", "study_settings", gravity=True)
     refuse("needs point", "add_load", kind="injection_location")
     refuse("does not apply", "add_load", kind="injection_location", point=[1, 1, 2], magnitude=3)
     m.call("add_load", kind="injection_location", point=[10, 20, 9])
-    m.call("add_load", kind="injection_location", on=[{"face": {"normal": [0, 0, 1], "count": 1}}], point=[70, 20, 2])
+    m.call(
+        "add_load",
+        kind="injection_location",
+        on=[{"face": {"normal": [0, 0, 1], "count": 1}}],
+        point=[70, 20, 2],
+    )
     setup = _json(m.call("study_setup"))
     places = [row["at_mm"] for row in setup["items"]]
     expect(places == [[10.0, 20.0, 2.0], [70.0, 20.0, 2.0]], "the gates are at %s" % places)
-    now = _json(m.call("study_settings", molding={"injection_time": 1.0, "melt_temperature": 250}))["molding"]
+    now = _json(m.call("study_settings", molding={"injection_time": 1.0, "melt_temperature": 250}))[
+        "molding"
+    ]
     expect(now["injection_time"] == 1.0 and now["used"]["mold"] == 45.0, "settings: %s" % now)
     m.call("solve_study")
     text = m.call("study_results")
     found = _json(text)
     done = found["molding"]
-    expect("Estimate" in found["verdict"] and "30 %" in done["estimate"], "not called an estimate: %s" % text[:300])
-    expect(done["filled_percent"] > 99.9 and abs(done["injection_time_s"] - 1.0) < 0.05, "filled: %s" % done)
+    expect(
+        "Estimate" in found["verdict"] and "30 %" in done["estimate"],
+        "not called an estimate: %s" % text[:300],
+    )
+    expect(
+        done["filled_percent"] > 99.9 and abs(done["injection_time_s"] - 1.0) < 0.05,
+        "filled: %s" % done,
+    )
     lines = done["weld_lines"]
-    expect(len(lines) == 1 and abs(lines[0]["at"][0] - 40) < 3, "one weld line in the middle: %s" % lines)
+    expect(
+        len(lines) == 1 and abs(lines[0]["at"][0] - 40) < 3,
+        "one weld line in the middle: %s" % lines,
+    )
     half = _json(m.call("study_results", time=0.5))["molding"]["shown_moment"]
     expect(40 < half["filled_percent"] < 60, "half way: %s" % half)
     refuse("heat over time", "study_results", reaches=50)
     spot = _json(m.call("study_probe", points=[[40, 20, 1]]))
-    expect(0.7 < spot["points"][0]["values"]["fill_time"] <= 1.05, "the middle fills last: %s" % spot)
+    expect(
+        0.7 < spot["points"][0]["values"]["fill_time"] <= 1.05, "the middle fills last: %s" % spot
+    )
     path = os.path.join(tempfile.mkdtemp(prefix="fission180_molding_"), "report.html")
     m.call("study_report", path=path)
     with open(path, encoding="utf-8") as handle:
@@ -512,7 +645,10 @@ def sizes(doc):
         now = done["molding"]
         print("%s: %.1f s; %s" % (name, done["seconds"], " ".join(done["words"])))
         expect(math.isfinite(now["pressure"]) and now["mass"] > 0, "%s: %s" % (name, now))
-        expect(not now["welds"], "%s: weld lines with one gate and no opening: %s" % (name, now["welds"]))
+        expect(
+            not now["welds"],
+            "%s: weld lines with one gate and no opening: %s" % (name, now["welds"]),
+        )
         expect(now["chunky"] == (name == "cube 30"), "%s: too thick: %s" % (name, now["chunky"]))
         for old in sim.studies(doc):
             sim.delete_study(old)
