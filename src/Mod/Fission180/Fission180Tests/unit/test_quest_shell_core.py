@@ -128,7 +128,7 @@ class LeftOutTest(unittest.TestCase):
     def test_workspaces(self):
         self.assertTrue(core.left_out_workspace("simulation"))
         self.assertTrue(core.left_out_workspace("manufacture"))
-        for workspace in ("design", "animation", "view"):
+        for workspace in ("design", "render", "animation", "view"):
             self.assertFalse(core.left_out_workspace(workspace))
 
     def test_browser_menus_lose_create_drawing(self):

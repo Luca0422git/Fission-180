@@ -6,14 +6,14 @@ Fusion: (Fission 180's command list). Category: Help. Read-only. Needs nothing.
 
 ## What it does
 
-Find tools: by goal in plain words (goal "round the edges", "make it hollow", "turn a mesh into a solid": the best tools first), by workspace (design, simulation, manufacture, animation, drawing; any: help, files, the view) or by category; each with its purpose, its Fusion command, whether it changes the design and whether it can run now (and why not). Every tool works from any workspace. Without arguments: every tool, by category (no purposes: filter for those).
+Find tools: by goal in plain words (goal "round the edges", "make it hollow", "turn a mesh into a solid": the best tools first), by workspace (design, simulation, manufacture, animation, render, drawing; any: help, files, the view) or by category; each with its purpose, its Fusion command, whether it changes the design and whether it can run now (and why not). Every tool works from any workspace. Without arguments: every tool, by category (no purposes: filter for those).
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `category` | `help` \| `document` \| `inspect` \| `sketch` \| `create` \| `modify` \| `surface` \| `form` \| `sheet_metal` \| `plastic` \| `mesh` \| `construct` \| `assemble` \| `timeline` \| `parameters` \| `import_export` \| `drawing` \| `view` \| `simulate` \| `manufacture` \| `animation` \| `rebuild` |  |  |  |  |
-| `workspace` | `design` \| `simulation` \| `manufacture` \| `animation` \| `drawing` \| `any` |  |  |  | the workspace whose tools to list |
+| `category` | `help` \| `document` \| `inspect` \| `sketch` \| `create` \| `modify` \| `surface` \| `form` \| `sheet_metal` \| `plastic` \| `mesh` \| `construct` \| `assemble` \| `timeline` \| `parameters` \| `import_export` \| `drawing` \| `view` \| `simulate` \| `manufacture` \| `animation` \| `render` \| `rebuild` |  |  |  |  |
+| `workspace` | `design` \| `simulation` \| `manufacture` \| `animation` \| `render` \| `drawing` \| `any` |  |  |  | the workspace whose tools to list |
 | `goal` | string |  |  |  | what you want to do, in plain words |
 
 ## Answer

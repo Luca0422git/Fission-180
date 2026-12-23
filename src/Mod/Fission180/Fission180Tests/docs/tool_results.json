@@ -17765,5 +17765,148 @@
    "text": "Done: AI: Fit Curves to Mesh Section. Mesh Section plate now has 4 lines, 1 circle on 2 section lines, within 0.00831058 mm (tolerance 0.08 mm): line (60, 40) to (0, 40); line (0, 40) to (0, 0); line (0, 0) to (60, 0); line (60, 0) to (60, 40); circle r 3.99991 at (29.9998, 20). No solid body yet.",
    "is_error": false
   }
+ },
+ "scene_settings#1": {
+  "setup": "plate_boss",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        10,
+        20,
+        5
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch2",
+     "distance": 5
+    }
+   }
+  ],
+  "args": {
+   "environment": "day",
+   "rotation": 40,
+   "camera": "perspective",
+   "focal_length": 85
+  },
+  "note": "sunlight, turned 40 degrees, seen through a long lens",
+  "answer": {
+   "text": "Done: environment, rotation, camera, focal_length changed.\n{\"environment\":\"day\",\"rotation\":40,\"brightness\":100,\"background\":\"color\",\"color\":\"#ffffff\",\"ground\":true,\"reflections\":false,\"camera\":\"perspective\",\"focal_length\":85,\"exposure\":0,\"aspect\":\"view\"}",
+   "is_error": false
+  }
+ },
+ "render_picture#1": {
+  "setup": "plate_boss",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        10,
+        20,
+        5
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch2",
+     "distance": 5
+    }
+   }
+  ],
+  "args": {
+   "path": "{tmp}/plate.png",
+   "view": "iso",
+   "width": 640,
+   "height": 480,
+   "quality": "draft"
+  },
+  "note": "a first look at the plate, from the front right and above",
+  "answer": {
+   "text": "Rendered /home/me/fission180/plate.png: 640 x 480 pixels in 74.0 s.\n{\"file\":\"/home/me/fission180/plate.png\",\n\"width\":640,\n\"height\":480,\n\"quality\":\"draft\",\n\"seconds\":74,\n\"bodies\":[\"Body1\"],\n\"triangles\":300,\n\"scene\":{\"environment\":\"studio\",\"rotation\":0,\"brightness\":100,\"background\":\"color\",\"color\":\"#ffffff\",\"ground\":true,\"reflections\":false,\"camera\":\"view\",\"focal_length\":50,\"exposure\":0,\"aspect\":\"view\"}}",
+   "is_error": false,
+   "image": [
+    640,
+    480
+   ]
+  }
  }
 }

@@ -449,6 +449,15 @@ def load_results(path=RESULTS):
         return {}
 
 
+def _gone(ex):
+    """Why this example cannot run here ("program": what it needs), or None."""
+    if ex.get("program") == "renderer":
+        from fission180 import render
+
+        return render.problem()
+    return None
+
+
 def run_examples(record=False, text_filter="", gui=False, path=RESULTS):
     """The tool examples (only those that need the window when gui, only the others
     otherwise). Returns the report rows; with record, rewrites the recorded answers."""
@@ -480,9 +489,16 @@ def run_examples(record=False, text_filter="", gui=False, path=RESULTS):
                     break
             if not problems:
                 answer = session.call(ex["tool"], ex["args"])
-                if answer["is_error"] and not ex.get("error"):
+                gone = _gone(ex)
+                if gone:  # (the program the tool runs is not on this computer: it must say so)
+                    print("[Fission 180] docs example %s skipped: %s" % (key, gone))
+                    if not answer["is_error"] or gone not in answer["text"]:
+                        problems.append("should have said %r: %s" % (gone, answer["text"][:300]))
+                elif answer["is_error"] and not ex.get("error"):
                     problems.append("failed: %s" % answer["text"][:600])
-                if record:
+                if gone:
+                    pass
+                elif record:
                     if not problems:
                         recorded[key] = dict(spec, note=ex.get("note", ""), answer=answer)
                         changed = True

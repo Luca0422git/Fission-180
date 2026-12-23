@@ -1029,3 +1029,20 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **Some of FreeCAD's files end their lines with CRLF** (2026-12-23): a script that reads such a file as text and writes it
   back changes every line (`git diff --stat` showed 2,468 for a fix of 6), and the next FreeCAD merge would conflict all
   over it. Look at `git diff --stat` after editing one; `open(p, newline="")` keeps the endings.
+
+## The renderer, Cycles 5.3 (2026-12-23, track F)
+
+- **A license on the front page is not the license of every file.** Cycles is Apache-2.0, but four header files in it
+  said GPL. `build_renderer.py` now reads every source file it compiles and stops at a GPL notice; do the same for the
+  next library that is built from source.
+- **Its scene file takes a wrong word without a complaint**: `camera_type="orthographic"` gave a perspective picture (the
+  word is `orthograph`), `extension="extend"` repeated a decal's picture (the word is `clamp`), a picture without
+  `colorspace="__builtin_srgb"` is read as linear light (pale colors). So a new setting is only done when a number in the
+  picture shows it.
+- **Its shadow floor** (`is_shadow_catcher`) needs three things: the light of the background named as a light of its own (or a
+  sun gives specks), our patch (or a scene file's lamps leave no shadow on it), and the environment laid behind the picture by us (Cycles'
+  own mixing draws a dark line round every body).
+- `[skip ci]` in the last commit of a push keeps every workflow quiet, also one with `paths`; `workflow_dispatch` works
+  only for a workflow that is on `develop`. A push that starts one workflow of a branch starts **Fission 180 tests** as
+  well: cancel that run when it is not wanted.
+- A test that needs a folder that does not exist makes the name itself: `/nowhere/at` did exist on the sandbox.

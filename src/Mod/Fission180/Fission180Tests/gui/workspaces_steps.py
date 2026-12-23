@@ -14,19 +14,21 @@ from Fission180Tests.gui import blend_steps as bl
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import simsetup_steps as st
 
-WORKSPACE_TABS = ("sim_setup", "sim_results", "cam_milling", "anim_animation", "drawing")
+WORKSPACE_TABS = ("sim_setup", "sim_results", "cam_milling", "anim_animation", "drawing", "rnd_render")
 BUTTON = {
     "design": "DESIGN",
     "animation": "ANIMATION",
     "simulation": "SIMULATION",
     "manufacture": "MANUFACTURE",
     "drawing": "DRAWING",
+    "render": "RENDER",
 }
 MENU = {
     "design": "Design",
     "animation": "Animation",
     "simulation": "Simulation",
     "manufacture": "Manufacture",
+    "render": "Render",
 }
 # what only that workspace's browser shows (its top row)
 BROWSER_ROW = {"animation": "Storyboards", "manufacture": "Setups", "simulation": "Study Materials"}
@@ -51,9 +53,14 @@ def home_active():
 
 
 def modules():
-    from fission180 import animation_ui, manufacture_ui, simulation_ui
+    from fission180 import animation_ui, manufacture_ui, render_ui, simulation_ui
 
-    return {"animation": animation_ui, "simulation": simulation_ui, "manufacture": manufacture_ui}
+    return {
+        "animation": animation_ui,
+        "simulation": simulation_ui,
+        "manufacture": manufacture_ui,
+        "render": render_ui,
+    }
 
 
 def state():
@@ -89,7 +96,7 @@ def where():
 
 def problems(expected):
     """What the window shows that `expected` (design | animation | simulation | manufacture |
-    drawing | home) must not show, as sentences; [] when everything is right."""
+    render | drawing | home) must not show, as sentences; [] when everything is right."""
     s = state()
     out = []
     if expected == "home":
@@ -114,6 +121,7 @@ def problems(expected):
             "simulation": ("sim_setup", "sim_results"),
             "manufacture": ("cam_milling",),
             "drawing": ("drawing",),
+            "render": ("rnd_render",),
         }[expected]
         if not tabs or [t for t in tabs if t not in own] or own[0] not in tabs:
             out.append("the ribbon tabs are %s" % tabs)

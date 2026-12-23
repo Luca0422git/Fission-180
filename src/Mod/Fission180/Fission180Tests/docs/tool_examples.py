@@ -11,7 +11,9 @@ FISSION180_DOCS_RECORD the runner checks that every answer is still what the pag
 "{tmp}" in a path is a fresh temporary folder (shown as /home/me/fission180 on the pages).
 An example with "gui": True needs the Fission 180 window and is recorded by the GUI scenario
 ai_docs_gui; one with "volatile": True answers about the documentation itself, so only its
-first line (numbers masked) is compared. Plain Python data.
+first line (numbers masked) is compared; one with "program" needs a program that is not in every
+Fission 180 (render_picture's renderer) and is skipped, in words, where it is missing. Plain
+Python data.
 """
 
 TOP = {"normal": [0, 0, 1], "at": {"axis": "z", "value": "max"}, "count": 1}
@@ -2375,5 +2377,25 @@ EXAMPLES += [
         "setup": "mesh_plate_section",
         "args": {},
         "note": "four lines and a circle on that section, ready to extrude",
+    },
+    {
+        "tool": "scene_settings",
+        "setup": "plate_boss",
+        "args": {"environment": "day", "rotation": 40, "camera": "perspective", "focal_length": 85},
+        "note": "sunlight, turned 40 degrees, seen through a long lens",
+    },
+    {
+        "tool": "render_picture",
+        "setup": "plate_boss",
+        "program": "renderer",
+        "volatile": True,  # (it says how long it took)
+        "args": {
+            "path": "{tmp}/plate.png",
+            "view": "iso",
+            "width": 640,
+            "height": 480,
+            "quality": "draft",
+        },
+        "note": "a first look at the plate, from the front right and above",
     },
 ]
