@@ -40,6 +40,8 @@ class Cancelled(Exception):
 class FlowError(ValueError):
     """The estimate cannot be made; the message is for the person."""
 
+    whole = True  # (it says all there is to say)
+
 
 def _go_on(cancelled):
     if cancelled is not None and cancelled():
@@ -593,6 +595,7 @@ class Fill:
         held = None  # the pressure held at the gate, once the rate is not
         self.switched = self.limited = None
         self.history = [(0.0, 0.0, 0.0, rate)]
+        fields = [(0.0, np.zeros(count))]  # [(s, the pressures)]
         kept = calm = None
         layer = np.zeros(len(self.tets))
         self.steps = 0
@@ -666,6 +669,7 @@ class Fill:
             share = float(full @ own / volume)
             through = total if held is not None else rate
             self.history.append((now, min(share, 1.0), steady if held is None else held, through))
+            fields.append((now, np.maximum(calm if held is None else pressure, 0.0)))
             if self.told is not None:
                 self.told(min(share, 1.0))
             if share >= SWITCH_OVER and self.switched is None:
@@ -693,6 +697,11 @@ class Fill:
         at[(full < 0.5)] = np.inf
         self.times[inside] = at[self.row[inside]]
         self.pressure[inside] = np.maximum(kept[self.row[inside]], 0.0)
+        self.fields = []
+        for moment, field in fields:
+            whole = np.zeros(n)
+            whole[inside] = field[self.row[inside]]
+            self.fields.append((moment, whole))
         self.full = np.zeros(n)
         self.full[inside] = full[self.row[inside]]
         closed = np.zeros(len(c.tets))

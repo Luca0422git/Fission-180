@@ -49,6 +49,10 @@ def side_of(job):
         from . import simulation_time
 
         made = simulation_time.HeatOverTime
+    if kind_of(job.study) == rules.MOLDING:
+        from . import simulation_molding
+
+        made = simulation_molding.Molding
     return made(job) if made is not None and not job.mesh_only else None
 
 
@@ -1554,6 +1558,10 @@ def checks(study, case, touching, summary):
     out = []
     pushed = [r for r in summary["loads"] if not r[2]] or summary.get("moved")
     on_mass = bool(summary["gravity"])
+    if kind == rules.MOLDING:
+        from . import simulation_molding
+
+        return simulation_molding.checks(study, case)
     if shake_core.shakes(kind, opts):
         out += _shake_checks(study, case, opts, pushed)
     elif kind == "modal":

@@ -136,13 +136,7 @@ def thicker(plastic, melt):
 
 # -- the settings ----------------------------------------------------------------------------------------
 # A study's "molding" settings (simulation_core.DEFAULT_SETTINGS); 0: what the plastic or the solver says
-SETTINGS = {
-    "injection_time": 0.0,  # s; 0: Automatic, the time with the least pressure (Fusion's rule)
-    "melt_temperature": 0.0,  # °C
-    "mold_temperature": 0.0,  # °C
-    "max_pressure": 180.0,  # MPa the machine can give (the usual machine of Fusion's help)
-    "opening": "auto",  # the way the mold opens, for the clamp force: auto | x | y | z
-}
+SETTINGS = core.DEFAULT_SETTINGS["molding"]
 OPENINGS = (("auto", "Automatic"), ("x", "X"), ("y", "Y"), ("z", "Z"))
 SHORTEST, LONGEST = 0.01, 600.0  # s
 MOST_PRESSURE = 500.0  # MPa: no machine gives more
@@ -226,7 +220,11 @@ NO_LOADS = (
     "Only molten plastic moves in an Injection Molding study: no forces, nothing to hold and no contacts. Use "
     "Injection Locations and Process Settings."
 )
-LOCATIONS_FOR = "Injection Locations are for an Injection Molding study (New Simulation Study)."
+NEXT_LOCATION = "Next: LOADS > Injection Locations, to click where the plastic comes in."
+NEXT_READY = "Ready: SOLVE estimates how it fills."
+LOCATIONS_FOR = (
+    "Injection Locations and Process Settings are for an Injection Molding study (New Simulation Study)."
+)
 NO_ADAPTIVE = (
     "Adaptive refinement is not for Injection Molding studies. Make the Average Element Size smaller and "
     "compare the pressures."
@@ -241,17 +239,7 @@ NEEDS_SCIPY = (
 )
 
 # -- the results -----------------------------------------------------------------------------------------
-# (key, name, unit) as simulation_core.RESULTS; the names are Fusion's where it has the result
-RESULTS = (
-    ("fill_time", "Fill Time", "s"),
-    ("fill_confidence", "Fill Confidence", "%"),
-    ("fill_pressure", "Injection Pressure", "MPa"),
-    ("solidified", "Solidified Plastic", "%"),
-    ("eject_time", "Time to Ejection Temperature", "s"),
-    ("weld_lines", "Weld Lines", "°"),
-    ("air_traps", "Air Traps", ""),
-    ("wall_thickness", "Wall Thickness", "mm"),
-)
+RESULTS = core.MOLD_RESULTS
 KEYS = tuple(key for key, _title, _unit in RESULTS)
 # What each means, for the results list and the help
 MEANS = {
@@ -318,9 +306,20 @@ def grams(value):
     return "%s g" % fmt(value, 3)
 
 
-def sentences(fill, stress=None):
+def millimetres(value):
+    return "%s mm" % fmt(value, 3)
+
+
+def place_text(place, length=None):
+    """Where something is: "X 148 mm, Y 2 mm, Z 1 mm"."""
+    length = length or millimetres
+    return ", ".join("%s %s" % (axis, length(value)) for axis, value in zip("XYZ", place))
+
+
+def sentences(fill, stress=None, length=None):
     """What the results of a fill mean and what to try, the most important first. fill: the summary's
-    "molding" (simulation_molding.Molding). stress(MPa): a pressure as the design shows it."""
+    "molding" (simulation_molding.Molding). stress(MPa), length(mm): as the design shows them."""
+    length = length or millimetres
     say = stress or (lambda v: "%s MPa" % fmt(v, 2))
     state = fill["verdict"]
     share = fill["pressure"] / fill["highest"]
@@ -345,20 +344,18 @@ def sentences(fill, stress=None):
         out.append("The machine reached its highest pressure after %s and filled slower from there."
                    % seconds(fill["limited"]))
     out.append(
-        "Cooling takes about %s more: the thickest place (%s) decides."
-        % (seconds(fill["cooling"]), fill["thickest_text"])
-        if fill.get("thickest_text")
-        else "Cooling takes about %s more." % seconds(fill["cooling"])
+        "Cooling takes about %s more: the thickest wall (%s, near %s) decides."
+        % (seconds(fill["cooling"]), length(fill["thickest"]), place_text(fill["thickest_at"], length))
     )
     out.append(
         "The mold has to be held shut with about %s, and the part weighs %s."
         % (force_text(fill["clamp"]), grams(fill["mass"]))
     )
-    out += next_steps(fill)
+    out += next_steps(fill, length)
     return out
 
 
-def next_steps(fill):
+def next_steps(fill, length=None):
     """What would make it better, as sentences."""
     out = []
     state = fill["verdict"]
@@ -378,15 +375,15 @@ def next_steps(fill):
     welds, traps = fill.get("welds") or [], fill.get("traps") or []
     if welds:
         out.append(
-            "%s where fronts meet, the longest about %s: weak, and often visible. Moving the injection location "
+            "%s where fronts meet, the longest %s: weak, and often visible. Moving the injection location "
             "moves them." % (_count(len(welds), "weld line", "weld lines"), welds[0]["text"])
         )
     if fill.get("last") and state != "short":
-        out.append("It fills last near %s: the mold needs a gap there for the air." % fill["last"]["text"])
+        out.append("It fills last near %s: the mold needs a gap there for the air." % place_text(fill["last"]["place"], length))
     if traps and state != "short":
         out.append(
             "%s where air can be shut in: %s."
-            % (_count(len(traps), "place", "places"), "; ".join(t["text"] for t in traps[:3]))
+            % (_count(len(traps), "place", "places"), "; ".join(place_text(t["place"], length) for t in traps[:3]))
         )
     if fill.get("chunky"):
         out.append(
@@ -413,7 +410,7 @@ def rows(fill, say=None, stress=None, length=None):
     stress(MPa), length(mm): as the design shows them."""
     say = say or (lambda t: "%s °C" % fmt(t))
     stress = stress or (lambda v: "%s MPa" % fmt(v, 2))
-    length = length or (lambda v: "%s mm" % fmt(v, 3))
+    length = length or millimetres
     known = PLASTICS.get(fill.get("plastic")) or {}
     out = [
         ("Material", known.get("name", fill.get("plastic", ""))),
@@ -442,7 +439,7 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
     """The whole estimate for a mesh. places: where melt comes in ([x, y, z] mm); key: of PLASTICS; opts:
     the molding settings; solid: density of the plastic when cold (kg/m3), for the weight.
 
-    Returns (summary, {result key: array per point, nan where it has none}). told(share, words) hears how
+    Returns (summary, {result key: array per point, nan where it has none}, [(s, pressures (MPa) then)]). told(share, words) hears how
     far it is."""
     import numpy as np
 
@@ -554,7 +551,7 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
     for name in columns:
         columns[name] = np.where(here, columns[name], np.nan)
     assert all(len(v) == n for v in columns.values())
-    return done, columns
+    return done, columns, fill.fields
 
 
 def _spot(point):
