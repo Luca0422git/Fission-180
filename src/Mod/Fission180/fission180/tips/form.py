@@ -74,6 +74,13 @@ TIPS = {
         ["Hold Alt while you drag an arrow to pull new faces out.",
          "Ctrl+Z takes back the last drag; the dialog stays open.",
          "Soft Modification takes the clay round about along."]),
+    "Fission180_FormSculpt": _tip(
+        "sculpt", "Shapes the clay by hand, with brushes.",
+        "Grab pulls it, Inflate makes it swell, Smooth takes bumps away, Flatten makes a level place, Pinch draws a "
+        "sharper line.",
+        ["Choose a brush, its size and strength.", "Press on the clay and drag.", "Click OK."],
+        ["Ctrl presses in instead of out; Shift smooths meanwhile.", "A red ring: the faces are too wide there. Click "
+         "Refine Here."]),
     "Fission180_FormInsertEdge": _tip(
         "insert_edge", "Adds an edge beside the picked one.",
         "More edges give more detail. An edge close to another one makes the bend there tighter.",

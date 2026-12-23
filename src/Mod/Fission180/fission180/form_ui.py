@@ -833,6 +833,12 @@ def _edit_form():
     form_edit_ui.start(current())
 
 
+def _sculpt():
+    from . import form_brush_ui
+
+    form_brush_ui.start(current())
+
+
 COMMANDS = {
     "Fission180_CreateForm": _command(
         "Create", "Create Form", "Push and pull a body like clay: the FORM workspace",
@@ -852,6 +858,9 @@ COMMANDS = {
     "Fission180_FormEditForm": _command(
         "EditForm", "Edit Form", "Push, pull, turn and scale faces, edges and points",
         _edit_form, is_open),
+    "Fission180_FormSculpt": _command(
+        "Sculpt", "Sculpt", "Brushes for the clay: grab, inflate, smooth, flatten, pinch",
+        _sculpt, is_open),
     "Fission180_FormInsertEdge": _tool("InsertEdge"),
     "Fission180_FormSubdivide": _tool("Subdivide"),
     "Fission180_FormInsertPoint": _tool("InsertPoint"),

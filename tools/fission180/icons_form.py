@@ -161,6 +161,13 @@ def _():
     return out + arrow(24, 21, 24, 3, GREEN, 2.4) + arrow(25, 20, 41, 27, RED, 2.4) + arrow(23, 20, 7, 27, DBLUE[1], 2.4)
 
 
+@icon("form_sculpt")
+def _():
+    out = _fm_clay(up=_fm_hill(8), hot=[(1, 1), (0, 1), (1, 0)], oy=20)
+    out += ellipse(24, 23, 11, 6, "none", ORANGE, 2.4)
+    return out + line(27, 20, 39, 6, DARK, 5.2) + line(27, 20, 39, 6, GREY[0], 3.0) + circle(26, 21.5, 2.8, ORANGE)
+
+
 @icon("form_insert_edge")
 def _():
     return _fm_clay(edges=[((1.5, 0), (1.5, 1)), ((1.5, 1), (1.5, 2)), ((1.5, 2), (1.5, 3))]) + plus_badge(39, 11, 6.5)

@@ -7,6 +7,7 @@ edit does what the same clicks do; only what the mouse does in Edit Form has edi
      "scale": 1.2 | [x, y, z], "about": [x, y, z], "soft": mm}
     {"do": "pull_out", "pick": {"faces" | "edges": ...}, "by" | "out", "turn", "scale"}
     {"do": "reach", "through": [[place on the form, place it shall go through], ...]}
+    {"do": "brush", "kind": "inflate", "path": [place, ...], "size": mm, "strength": %}: a stroke of Sculpt
 
 Any other edit is a tool's name in small letters (box, bridge, mirror_duplicate...) with its rows by
 their names. Things are picked by where they are on the smooth surface, since every edit may number
@@ -23,7 +24,7 @@ from . import form_tools as ft
 
 FormError = fc.FormError
 KINDS = ("faces", "edges", "points")
-OWN = ("move", "pull_out", "reach")
+OWN = ("move", "pull_out", "reach", "brush")
 FAR = 0.35  # of the form's size: a place further off than this means nothing there
 RULES = ("box", "facing", "within", "all", "loop", "ring", "rim", "around", "near", "count")
 
@@ -488,6 +489,31 @@ def _reach(cage, edit, name):
     return out, {"points": sorted(goals)}
 
 
+BRUSH = ("kind", "path", "size", "strength", "by", "invert", "times", "refine")
+
+
+def _brush(cage, edit, name):
+    """A stroke of the Sculpt dialog's brushes along places on the form (one place: a dab)."""
+    from . import form_brush
+
+    kinds = " | ".join(k.lower() for k in form_brush.KINDS)
+    path = edit.get("path")
+    path = [path] if _is_place(path) else path
+    if set(edit) - {"do", *BRUSH} or not isinstance(path, (list, tuple)) or not path or not all(map(_is_place, path)):
+        raise FormError(
+            "%s takes kind (%s), path ([[x, y, z], ...] on the form), size (mm across), strength (%%), by ([x, y, z], "
+            "grab), invert (inflate, pinch), times, refine (true: finer faces first)." % (name, kinds))  # fmt: skip
+    if "size" not in edit:
+        raise FormError("%s needs size: how wide it is, mm." % name)
+    by, times = edit.get("by"), edit.get("times", 1)
+    if by is not None and not _is_place(by):
+        raise FormError("%s.by is [x, y, z] in mm." % name)
+    if isinstance(times, bool) or not isinstance(times, int) or not 1 <= times <= 50:
+        raise FormError("%s.times is a whole number from 1 to 50." % name)
+    return form_brush.run(cage, edit.get("kind"), path, edit["size"], edit.get("strength"), by,
+                          bool(edit.get("invert")), times, bool(edit.get("refine")))  # fmt: skip
+
+
 def _with_partners(cage, goals):
     out = dict(goals)
     for one in symmetry.clusters(cage):
@@ -518,6 +544,11 @@ def one(cage, edit, last=None, find=None, context=None):
     if name == "reach":
         new, after = _reach(cage, edit, name)
         return new, after, ""
+    if name == "brush":
+        if not cage.faces:
+            raise FormError("brush: the form is empty. Make a shape first, like box.")
+        new, note = _brush(cage, edit, name)
+        return new, {}, note
     key = there.get(name) or next(
         (k for n, k in there.items() if n.replace("_", "") == name.replace("_", "")), None
     )

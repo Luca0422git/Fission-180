@@ -333,6 +333,7 @@ ENTRIES = (
     ("Sweep", "CREATE", "Sweep", "Clay from a sketch curve along a path"),
     ("Loft", "CREATE", "Loft", "Clay through two or more sketch curves"),
     ("EditForm", "MODIFY", "Edit Form", "Push, pull, turn and scale faces, edges and points"),
+    ("Sculpt", "MODIFY", "Sculpt", "Brushes for the clay: grab, inflate, smooth, flatten, pinch"),
     ("InsertEdge", "MODIFY", "Insert Edge", "A new edge beside the picked ones"),
     ("Subdivide", "MODIFY", "Subdivide", "The picked faces cut into smaller ones"),
     ("InsertPoint", "MODIFY", "Insert Point", "New points on edges, joined across the faces"),
@@ -371,7 +372,7 @@ ENTRIES = (
 )  # fmt: skip
 TITLES = {key: title for key, _group, title, _tip in ENTRIES}
 # (these are the workspace's own work, not tools of the registry)
-OWN = ("EditForm", "DisplayMode", "BetterPerformance")
+OWN = ("EditForm", "Sculpt", "DisplayMode", "BetterPerformance")
 
 
 def missing():

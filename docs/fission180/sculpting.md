@@ -33,6 +33,7 @@ Form, everything after it (the shell, holes, roundings) is worked out again.
 |---|---|
 | start with a shape | CREATE: Box, Plane, Cylinder, Sphere, Torus, Quadball, Pipe, Face; or from sketch lines: Extrude, Revolve, Sweep, Loft |
 | push, pull, turn, make bigger | **Edit Form**. Hold **Alt** while you pull a face: new faces grow out of it, like a spout |
+| shape it by hand, as with real clay | **Sculpt**: five brushes, see below |
 | more places to pull at | **Insert Edge** (a new line beside the picked one), **Subdivide**, **Insert Point** |
 | a sharp edge | **Crease**; back to round: **UnCrease** |
 | a tight rounding instead of a sharp edge | **Bevel Edge**, or **Slide Edge** to bring two lines closer together |
@@ -51,6 +52,24 @@ Form, everything after it (the shell, holes, roundings) is worked out again.
 
 Start with **few faces**. A mouse needs about 40. With few faces every pull gives a calm, even surface; with hundreds it gets
 bumpy, and each bump has to be smoothed by hand.
+
+## Brushes: MODIFY > Sculpt
+
+Press on the clay and drag. The ring under the mouse shows how wide the brush is.
+
+| Brush | |
+|---|---|
+| **Grab** | takes hold of the clay and pulls it along |
+| **Inflate** | makes it swell, by up to a tenth of the brush's size a stroke; with `Ctrl` it goes in |
+| **Smooth** | evens out bumps; a ball stays a ball. `Shift` with any other brush does the same |
+| **Flatten** | brings the clay to the level where you began |
+| **Pinch** | draws the clay to the line you follow, for a crisper ridge; with `Ctrl` it spreads |
+
+- **Size** is in mm, across. `[` and `]` make it smaller and larger. **Strength** is how much of it happens.
+- `Ctrl` + `Z` takes the last stroke back. After **OK** each stroke is an undo step of its own.
+- **A red ring** means that the faces there are too wide for so small a brush. Take a larger one, or click **Refine
+  Here**: more faces, the same shape. Refine late: with few faces the clay stays calm.
+- Both sides of a symmetry follow, sharp edges stay sharp, and what is frozen (MODIFY > Freeze) does not move.
 
 ## When it says something
 

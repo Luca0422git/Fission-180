@@ -882,10 +882,12 @@ FORM_CREATE = group(
 FORM_MODIFY = group(
     "form_modify",
     "MODIFY",
-    ["Edit Form", "Insert Edge", "Subdivide", "Crease", "Bridge", "Fill Hole", "Thicken"],
+    ["Edit Form", "Sculpt", "Insert Edge", "Subdivide", "Crease", "Bridge", "Fill Hole", "Thicken"],
     [
         item("Edit Form", "Fission180_FormEditForm", "form_edit_form",
              note="Push, pull, turn and scale faces, edges and points."),
+        item("Sculpt", "Fission180_FormSculpt", "form_sculpt",
+             note="Brushes for the clay: grab, inflate, smooth, flatten, pinch."),
         SEP,
         item("Insert Edge", "Fission180_FormInsertEdge", "form_insert_edge",
              note="A new edge beside the picked ones."),

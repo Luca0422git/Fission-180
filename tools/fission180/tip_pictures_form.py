@@ -200,6 +200,21 @@ _tool("bevel_edge", lambda: _with(_mod().bevel_edge, *(lambda c: (c, _middle_edg
 _tool("slide_edge", lambda: _with(_mod().slide_edge, *(lambda c: (c, _middle_edges(c)))(block((2, 4, 2)))))
 
 
+def _sculpt():
+    from fission180 import form_brush
+
+    before = block((8, 8, 5))
+    top = float(before.points[:, 2].max())
+    wide = float(before.points[:, 0].max())
+    after = form_brush.run(before, "grab", [[0, 0, top]], 1.5 * wide, by=[0, 0, 0.55 * wide])[0]
+    path = [[-0.6 * wide, -0.55 * wide, top], [0.5 * wide, -0.6 * wide, top]]
+    after = form_brush.run(after, "inflate", path, 0.7 * wide, 100, turned=True, times=2)[0]
+    return before, {}, after, {}
+
+
+_tool("sculpt", _sculpt)
+
+
 @tp.picture("form_un_crease.png")
 def un_crease():
     cage = block()
