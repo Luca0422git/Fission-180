@@ -379,6 +379,19 @@ def the_study():
     done = shape_study.found(study)
     check("with it, green, and both are said", done["state"] == "good"
           and any("made twice" in n for n in sim.summary(study)["notes"]), (done["text"], sim.summary(study)["notes"]))
+    # an inch design reads inches, in every sentence of the result and before it
+    metric, doc.UnitSystem = doc.UnitSystem, doc.getEnumerationsOfProperty("UnitSystem")[3]
+    try:
+        shape_study.set_criteria(study, {"goal": "light", "safety": 1.5, "movement": 0.001, "cube": 9.0})
+        with StandIns():
+            sim.solve(study)
+        done = shape_study.found(study)
+        words = [done["text"], done["doubt"], (done["advice"] or {}).get("text")] + sim.summary(study)["notes"] + [
+            t for _level, t in shape_study.precheck(study)]
+        check("an inch design: no sentence in mm", "It moves too far" in done["text"] and " in, allowed 3.94e-5 in." in done["text"]
+              and any("for cubes of 0.197 in" in w for w in words if w) and not any(" mm" in w for w in words if w), words)
+    finally:
+        doc.UnitSystem = metric
     shape_study.set_criteria(study, old)
     with StandIns(movement=0.1):
         old = shape_study.criteria(study)

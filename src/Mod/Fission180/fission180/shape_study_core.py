@@ -7,6 +7,7 @@ Units: mm, N, MPa; a material's density in kg/m3 (as the studies keep it), a mas
 
 import json
 import math
+import re
 
 from . import simulation_core as core
 
@@ -503,7 +504,7 @@ def damaged(found, estimate):
 
 
 def _place(at):
-    return " (at %s)" % ", ".join(fmt(v, 3) for v in at) if at else ""
+    return " (at %s mm)" % ", ".join(fmt(v, 3) for v in at) if at else ""
 
 
 FILLET = "the number there depends on the mesh. A fillet there makes the part stronger and the number reliable."
@@ -540,7 +541,7 @@ def too_thin(thinnest, at, wanted):
     """A sentence when the body's thinnest place is much thinner than the ribs asked for or promised by the dialog."""
     if not thinnest or not wanted or thinnest >= 0.6 * wanted:
         return ""
-    return "The thinnest place is only %s mm (at %s), the ribs were to be %s mm: too little weight for cubes this big." % (
+    return "The thinnest place is only %s mm (at %s mm), the ribs were to be %s mm: too little weight for cubes this big." % (
         fmt(thinnest, 2), ", ".join(fmt(v, 3) for v in at), fmt(wanted, 2))
 
 
@@ -775,6 +776,17 @@ def weight_unit(kg, imperial=False):
     if imperial:
         return "lb" if kg >= 0.45359237 else "oz"
     return "kg" if kg >= 1.0 else "g"
+
+
+_NUMBER = r"-?\d+(?:\.\d+)?(?:e[-+]?\d+)?"
+_LENGTHS = re.compile(r"(%s(?:(?:, | and )%s)*) mm\b" % (_NUMBER, _NUMBER))
+
+
+def in_units(text, unit, factor):
+    """`text` with its lengths ("20 mm", "5, 3.3 mm") in the design's unit; `factor`: mm in one of it."""
+    if not text or factor == 1.0:
+        return text
+    return _LENGTHS.sub(lambda m: "%s %s" % (re.sub(_NUMBER, lambda n: fmt(float(n[0]) / factor, 3), m[1]), unit), text)
 
 
 def weight_text(kg, imperial=False, digits=3):

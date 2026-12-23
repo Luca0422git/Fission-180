@@ -117,8 +117,23 @@ def fingerprint(study):
     return json.dumps(criteria(study), sort_keys=True)
 
 
+def spoken(doc):
+    """A function that puts a sentence's lengths in the unit the design shows."""
+    from . import simulation_browser as browser
+    from . import simulation_setup_core as setup_core
+
+    unit = browser._units(doc).get("length") or "mm"
+    factor = setup_core.unit_factor("length", unit)
+    return lambda text: score.in_units(text, unit, factor)
+
+
 def precheck(study, case="active"):
     """[(level, sentence)]: "error" (cannot solve) or "warning"."""
+    say = spoken(study.Document)
+    return [(level, say(text)) for level, text in _precheck(study, case)]
+
+
+def _precheck(study, case):
     sim = _sim()
     out = [("error", why) for why in (problem(),) if why]
     opts = criteria(study)
@@ -278,9 +293,11 @@ class ShapeJob(own.OwnJob):
         self.check = None
         self.original = None
         self.timings = {}
+        self.say = spoken(study.Document)
 
     def poll(self):
         state = super().poll()
+        self.message = self.say(self.message)
         if App.GuiUp:
             from . import shape_study_view
 
@@ -487,6 +504,9 @@ class ShapeJob(own.OwnJob):
         thin_at = [float(v) for v in (np.asarray(facts.get("thinnest_at") or (0, 0, 0)) @ np.asarray(setup.frame, float))]
         thin = score.too_thin(facts.get("thinnest"), thin_at, opts["thinnest"] or score.THIN_CUBES * self.grid.step)
         notes += ([thin] if thin else []) + list((self.answer or {}).get("notes", []))
+        notes, text, doubt = [self.say(n) for n in notes], self.say(text), self.say(doubt)
+        if advice:
+            advice = dict(advice, text=self.say(advice["text"]))
         shape = {
             "state": state, "text": text, "advice": advice, "body": self.body.Name, "body_label": self.body.Label,
             "original": dict(self.original or {}, mass=setup.mass, volume=setup.volume), "target": target, "new": new,
