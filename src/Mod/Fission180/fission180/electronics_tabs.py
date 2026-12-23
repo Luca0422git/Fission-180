@@ -85,6 +85,11 @@ def pages(doc=None):
     return found
 
 
+def count(doc):
+    """How many tabs of the document are open."""
+    return sum(1 for tab in _open.values() if tab.key[0] == doc.Name and _valid(tab.page))
+
+
 def _object(key):
     try:
         return App.getDocument(key[0]).getObject(key[1])
