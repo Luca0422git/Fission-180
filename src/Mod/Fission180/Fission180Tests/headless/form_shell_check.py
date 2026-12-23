@@ -150,9 +150,25 @@ def late():
     App.closeDocument(it.doc.Name)
 
 
+def reopened():
+    """A jar hollowed by OpenCASCADE's own offset: a sound part also after the design was closed and opened (its
+    edges' tolerances are written with fewer digits)."""
+    it = after.After("jar")
+    it.do("shell", "shell", thickness=1.5, body=True)
+    check("the jar is sound", it.body().isValid())
+    path = os.path.join(tempfile.mkdtemp(), "jar.FCStd")
+    it.doc.saveAs(path)
+    App.closeDocument(it.doc.Name)
+    doc = App.openDocument(path)
+    wrong = [o.Label for o in doc.Objects if hasattr(o, "Shape") and not o.Shape.isNull() and not o.Shape.isValid()]
+    check("and after opening it again", not wrong, wrong)
+    App.closeDocument(doc.Name)
+    os.remove(path)
+
+
 def main(which=None):
     os.environ.setdefault("FISSION180_AI_NAMES", "off")
-    for part in (rough, opened, late):
+    for part in (rough, opened, late, reopened):
         if which and part.__name__ not in which:
             continue
         try:

@@ -2132,8 +2132,19 @@ def build(shape, names, options, tags=None, explain=True):
         if late and inside + outside > 0:
             raise FormFolds(FORM_LATE % " and ".join("%g mm" % t for t in (inside, outside) if t > 0))
         raise
+    _lasting(walls)
     _BUILT.update(key=key, walls=walls, note=_SAID["note"])
     return walls
+
+
+def _lasting(shape):
+    """The edges' and corners' tolerances a thousandth wider. OpenCASCADE's offset gives an edge exactly the
+    gap it measured, a saved file keeps eleven digits of it, and a sound knob was a faulty part (isValid False)
+    once its design was closed and opened. Those of the least size (1e-7) are no measured gaps."""
+    for part in shape.Edges + shape.Vertexes:
+        size = part.Tolerance
+        if size > 1.5e-7:
+            part.limitTolerance(size * 1.001)
 
 
 # The shell built last: the try before the step is changed, the step's own computing and the
