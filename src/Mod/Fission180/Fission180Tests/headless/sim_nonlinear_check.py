@@ -78,9 +78,9 @@ def push(study, kind, refs, **options):
     return sim.add_item(study, "load", kind, refs, options)
 
 
-def solve(study, stops=False):
+def solve(study, stops=False, timeout=900):
     began = time.time()
-    done = sim.solve(study, timeout=900)
+    done = sim.solve(study, timeout=timeout)
     ended = done["reached"] >= done["end"]
     if ended == stops:
         bad("%s: came to %s of %s" % (study.Label, done["reached"], done["end"]))

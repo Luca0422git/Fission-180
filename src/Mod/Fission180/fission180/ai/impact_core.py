@@ -4,42 +4,14 @@ Simulation: [[seconds, fx, fy, fz], ...] (simulation_event's "forces"). Pure Pyt
 
 import math
 
-TOUCHES = 0.01  # of the highest force: with less, the parts have let go (a part that lies still weighs less)
+from ..simulation_event_core import hit  # noqa: F401  (the engine's own: how long parts touch)
+
 MOST_ROWS = 40  # of a force over time in one answer
 
 
 def sizes(rows):
     """[(seconds, size of the force)]."""
     return [(float(r[0]), math.sqrt(sum(float(c) ** 2 for c in r[1:4]))) for r in rows]
-
-
-def hit(rows):
-    """{"from", "to", "touching", "times", "ended"} (s) of a hit, or None when nothing was: when the first
-    touch is, when the last one ends, how long they touch in all, in how many goes, and whether they had
-    parted when the event ended."""
-    points = sizes(rows)
-    level = TOUCHES * max([f for _t, f in points] or [0.0])
-    if level <= 0:
-        return None
-    spans, since = [], points[0][0] if points[0][1] > level else None
-    for (t0, f0), (t1, f1) in zip(points, points[1:]):
-        if (f0 > level) == (f1 > level):
-            continue
-        at = t0 + (t1 - t0) * (level - f0) / (f1 - f0)
-        if f1 > level:
-            since = at
-        else:
-            spans.append((since, at))
-            since = None
-    if since is not None:
-        spans.append((since, points[-1][0]))
-    return {
-        "from": spans[0][0],
-        "to": spans[-1][1],
-        "touching": sum(b - a for a, b in spans),
-        "times": len(spans),
-        "ended": since is None,
-    }
 
 
 def said(label, found, time_text):

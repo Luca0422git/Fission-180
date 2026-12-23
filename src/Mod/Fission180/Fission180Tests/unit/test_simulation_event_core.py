@@ -68,6 +68,13 @@ class Plans(unittest.TestCase):
         # slow swinging of a small model: nothing is gained by a hundred thousand steps
         self.assertEqual(event.plan(5e-3, 20, bar(300.0, 0.2), 300, 700, False)["way"], event.IMPLICIT)
 
+    def test_a_driven_part_that_meets_another(self):
+        slow = (5e-3, 20, bar(300.0, 0.2), 300, 700)
+        self.assertEqual(event.plan(*slow, True, driven=True)["way"], event.EXPLICIT)
+        self.assertEqual(event.plan(*slow, False, driven=True)["way"], event.IMPLICIT)
+        long = event.plan(1.0, 20, bar(300.0, 0.02), 300, 700, True, driven=True)
+        self.assertEqual(long["way"], event.IMPLICIT)  # (too many steps for the explicit way)
+
     def test_only_rigid_bodies(self):
         made = event.plan(1e-3, 20, [], 500, 1000, False)
         self.assertGreaterEqual(made["steps"], event.FEWEST_STEPS)
@@ -107,6 +114,9 @@ class Cards(unittest.TestCase):
         self.assertIn("*DYNAMIC\n", text)
         self.assertNotIn("DIRECT", text)
         self.assertIn("INNER\n*NODE FILE,TIME POINTS=T\nU,V,RF\n", text)
+        # (no number of steps adds up to a result's time: the solver would miss it by a rounding error)
+        step = float(text.split("*DYNAMIC\n")[1].split("\n")[0].split(",")[3])
+        self.assertAlmostEqual(step / made["step"], 1.001)
         made = event.plan(1e-3, 20, bar(), 500, 1000, True, way=event.EXPLICIT)
         self.assertIn("*DYNAMIC,EXPLICIT\n", event.dynamic_step(made, 1e-3, "", "FREQUENCY=7"))
 
@@ -195,6 +205,18 @@ class OverTime(unittest.TestCase):
 
     def test_peak(self):
         self.assertEqual(event.peak([(1.0, (3.0, 4.0, 0.0)), (2.0, (1.0, 0.0, 0.0))]), (5.0, 1.0))
+
+    def test_a_hit(self):
+        rows = [(0, 0, 0, 0), (1, 0, 0, 0), (2, 0, 0, 100), (3, 0, 60, 80), (4, 0, 0, 0), (5, 0, 0, 0)]
+        found = event.hit(rows)
+        self.assertEqual((found["times"], found["ended"]), (1, True))
+        self.assertAlmostEqual(found["from"], 1.01)
+        self.assertAlmostEqual(found["to"], 3.99)
+        self.assertFalse(event.hit(rows[:4])["ended"])
+        self.assertIsNone(event.hit(rows[:2]))
+        self.assertIsNone(event.hit([]))
+        said = event.sentences({"hits": {"Fixed 1": event.hit(rows[:4])}})
+        self.assertIn("still pushed on when the event ends", said[0])
 
     def test_a_big_mesh_writes_fewer_moments(self):
         self.assertEqual(event.finer(20, 5000), 5)
