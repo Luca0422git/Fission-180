@@ -13,7 +13,8 @@ import time
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtCore, QtGui, QtTest, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
+from PySide6 import QtTest
 
 from Fission180Tests import ecad_lamp
 from Fission180Tests.gui import harness as h
@@ -62,7 +63,8 @@ def setup():
     commands.tell = lambda text: (s["told"].append(text), tell(text))[1]
     s["folder"] = tempfile.mkdtemp()
     lamp = ecad_lamp.lamp()
-    lamp.schematic.extra = list(lamp.schematic.extra or []) + ['(made_by_a_newer_kicad "yes")']
+    sheet = lamp.schematic.sheets[lamp.schematic.root]
+    sheet.extra = list(sheet.extra) + ['(made_by_a_newer_kicad "yes")']
     project.save_project(lamp, path("Lamp"), "Lamp")
     home_ui.new_design().Label = "Desk"
 
