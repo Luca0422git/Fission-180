@@ -329,6 +329,17 @@ def add_constraint(ctx, args):
     )
 
 
+def _slow_fill(done):
+    """What an AI has to say about the pressure of a fill much slower than Automatic."""
+    rules = _molding()
+    if not rules.is_slow(done):
+        return {}
+    return {
+        "pressure_is": "a lower bound: a fill this slow comes out up to %d %% too low"
+        % round(100.0 * rules.TOO_LOW)
+    }
+
+
 def _molding():
     from ... import simulation_molding_core
 
@@ -1184,7 +1195,8 @@ def solve_configurations(ctx, args):
         said += " Written: %s." % path
     worst = sizes_core.worst(kind, rows)[None]
     names = {"stress": "max_stress_mpa", "movement": "max_movement_mm", "safety": "safety_factor",
-             "hz": "lowest_frequency_hz", "factor": "load_factor", "hot": "hottest_c", "cold": "coldest_c"}
+             "hz": "lowest_frequency_hz", "factor": "load_factor", "hot": "hottest_c", "cold": "coldest_c",
+             "push": "injection_pressure_mpa", "clamp": "clamp_force_n", "filled": "filled_percent"}
     out = []
     for row in rows:
         entry = {"configuration": row["name"], "status": sizes_core.status(row)}
@@ -1343,7 +1355,7 @@ def _filled(study, summary):
         "filled_percent": round(100.0 * done["filled"], 1),
         "injection_time_s": wc.sig(done["seconds"]),
         "injection_pressure_mpa": wc.sig(done["pressure"]),
-        **({"pressure_is": "at least that: a slow fill comes out up to 20 % too low"} if _molding().is_slow(done) else {}),
+        **_slow_fill(done),
         "max_pressure_mpa": done["highest"],
         "clamp_force_kn": wc.sig(done["clamp"] / 1000.0),
         "weight_g": wc.sig(done["mass"]),

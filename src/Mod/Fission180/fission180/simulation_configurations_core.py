@@ -16,7 +16,10 @@ out of date; None: not known yet) from the document side."""
 import csv
 import io
 
+from . import simulation_molding_core as molding
 from .simulation_core import fmt
+
+SLOW_FILL = "a slow fill: the pressure is at least this"  # (molding.is_slow)
 
 # key: (title, family of simulation_setup_core.QUANTITIES or None, which end is the bad one)
 COLUMNS = {
@@ -114,6 +117,8 @@ def numbers(kind, summaries):
             out[key] = float(fill[name]) * times if fill.get(name) is not None else None
             if fill.get("verdict") == "short":
                 note = "does not fill"
+            elif molding.is_slow(fill):
+                note = SLOW_FILL
         elif key == "factor":
             rows = summaries[0][1].get("modes") or []
             out[key] = float(rows[0]["factor"]) if rows else None
@@ -175,6 +180,8 @@ def reaches(kind, row, target):
         return None
     if (_value(row, "filled") or 100.0) < 99.5:
         return False  # (the pressure stopped at what the machine gives)
+    if row.get("note") == SLOW_FILL:
+        value /= 1.0 - molding.TOO_LOW  # (as much as it can really be)
     return value <= target if kind in AT_MOST else value >= target
 
 
@@ -259,6 +266,8 @@ def answer(kind, rows, target, shown):
     old = [r for r in rows if r.get("state") and r.get("fresh") is False]
     if old:
         out.append("Out of date: %s." % _names(old))
+    if kind == molding.KIND and known:
+        out.append("These are estimates: a pressure can easily be off by 30 %.")
     return out
 
 
