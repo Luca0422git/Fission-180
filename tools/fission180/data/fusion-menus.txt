@@ -54,7 +54,7 @@ APPLICATION BAR [in=quick,file]
 FILE MENU [in=file,quick]
   New Design
   # (no "New Design from File": Autodesk's product update of 2018-11-28 renamed it to Open)
-  New Electronics Design [out=electronics is out of scope]
+  New Electronics Design
   New Drawing
     From Design
     From Animation
@@ -123,7 +123,9 @@ SOLID [in=tab:solid]
     Thicken
     Boundary Fill
     Create Base Feature
-    Create PCB? [out=electronics is out of scope]
+    Create PCB
+      Create Associative PCB
+      Create Independent PCB
   FINISH BASE FEATURE
     Finish Base Feature
   MODIFY
@@ -937,3 +939,187 @@ ANIMATION [in=tab:anim_animation]
     View
   PUBLISH
     Publish Video
+
+# ELECTRONICS (in scope since 2026-12-23, Luca; docs/fission180/parity/electronics.md). The names are
+# from Autodesk's Electronics tool list and tutorials, read through search excerpts; the panels'
+# order, and which panel a command is in, are not sure. Fusion has several tabs per editor (Design,
+# Document, Validate / Rules DRC/ERC, Manufacturing, Automation, Library); here each editor is one
+# area with one scope, and those tabs are its last panels. "Copper Pour" was "Polygon Pour" until
+# October 2026. Panels both editors have (LIBRARY, SELECT) are listed once, under SCHEMATIC.
+ELECTRONICS DESIGN [in=tab:elec_schematic,tab:elec_pcb]
+  CREATE
+    New Schematic
+    Reference a Schematic
+    New PCB
+    Reference a PCB
+
+ELECTRONICS SCHEMATIC [in=tab:elec_schematic]
+  SWITCH
+    Switch to PCB Document
+  PLACE
+    Place Component
+    Move
+    Insert Electronic Design?
+  CONNECT
+    Net
+    Name
+    Label
+    Junction
+    Net Breakout
+    Bus
+    Bus Breakout
+    Module?
+    Port
+  MODIFY
+    Rotate
+    Mirror
+    Align
+    Value
+    Attribute?
+    Replace
+    Pin Swap
+    Gate Swap
+    Miter
+    Split
+    Optimize
+    Renumber Designators?
+    Delete
+  DOCUMENT
+    Line
+    Text
+    Arc
+    Circle
+    Rectangle
+    Polygon Shape
+  VALIDATE
+    ERC
+    Errors
+    Class
+  SIMULATE
+    Add Model
+    Voltage Probe
+    Phase Probe
+    Source Setup?
+    Simulate
+  AUTOMATE
+    Run ULP
+    Run Script
+  LIBRARY
+    Open Library Manager
+    Update Design from All Libraries
+  SELECT
+    Select
+    Info
+    Show
+    Grid Settings
+    Display Layers?
+
+ELECTRONICS 2D PCB [in=tab:elec_pcb]
+  SWITCH
+    Switch to Schematic Document
+    Push to 3D PCB
+    Push to 3D PCB with Options
+  PLACE
+    Board Shape
+    Move
+    Hole
+    Lock
+    Lock All
+  ROUTE
+    Route Manual
+    Route Differential Pair
+    Route Multiple
+    Via
+    Via Stitching?
+    Fanout Device
+    Fanout Signal
+    Meander
+    Ratsnest
+  QUICK ROUTE
+    QuickRoute Airwire
+    QuickRoute Signal
+    QuickRoute Multiple
+    QuickRoute Guided
+    QuickRoute Smooth
+    Autorouter
+  UNROUTE
+    Ripup
+    Ripup Connected
+    Ripup Part to Part
+    Ripup All
+  COPPER POUR
+    Copper Pour
+    Copper Pour from Outline
+    Copper Pour Cutout
+  MODIFY
+    Rotate
+    Flip
+    Align
+    Distribute
+    Name
+    Value
+    Replace
+    Miter
+    Split
+    Optimize
+    Slice
+    Delete
+  DOCUMENT
+    Line
+    Text
+    Arc
+    Circle
+    Rectangle
+    Polygon Shape
+    Dimension
+  RULES
+    Design Rules
+    DRC
+    Errors
+    Net Classes
+    Layer Stack Manager
+    Design Preferences?
+  MANUFACTURING
+    CAM Preview
+    CAM Processor
+    Export Gerber, NC Drill, Assembly and Drawing Outputs
+    Export ODB++
+    Bill of Materials?
+
+ELECTRONICS 3D PCB [in=tab:elec_pcb3d]
+  PCB
+    Push to 2D PCB
+    Link to 2D PCB
+    3D PCB Settings
+    Re-associate Derived Outline?
+  CREATE
+    PCB Hole
+  MODIFY
+    Move Component
+    Flip Component
+
+ELECTRONICS LIBRARY [in=tab:elec_library]
+  CREATE
+    Create New Component
+    Create New Symbol
+    Create New Footprint
+    Create New Package
+    Package Generator
+  SYMBOL
+    Pin
+    Pin Array
+  FOOTPRINT
+    SMD Pad
+    SMD Pad Array
+    PTH Pad
+    PTH Pad Array
+    Hole
+  PACKAGE
+    Align Package
+    Finish
+  CONNECT
+    Add Part
+    Connect
+    New Variant?
+    Prefix
+    Attribute
