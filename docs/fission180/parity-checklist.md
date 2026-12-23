@@ -9,9 +9,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 699 / 717 (97.5%)**
+**Fusion commands present: 706 / 857 (82.4%)**
 
-In the areas Fission 180 builds (without the 18 entries left out on purpose, see the end): **698 / 699 (99.9%)**.
+In the areas Fission 180 builds (without the 16 entries left out on purpose, see the end): **705 / 841 (83.8%)**.
 
 What the number means:
 
@@ -20,7 +20,7 @@ What the number means:
   nothing about whether every option of Fusion's dialog is there, or whether the
   result is as good. The depth check is `docs/fission180/dev/core-workflows.md` (everyday
   workflows, end to end) and the parity docs in `docs/fission180/parity/`.
-- Fusion's list is recorded by hand, by name, from memory of stock Fusion; 107 of its
+- Fusion's list is recorded by hand, by name, from memory of stock Fusion; 117 of its
   names are marked "(not sure)" below and wait for a look at real Fusion.
 - Entries are menu entries: a command in two places (Delete in MODIFY and in the
   marking menu) counts twice; panels Fusion repeats on several tabs count once.
@@ -39,16 +39,16 @@ What the number means:
 | **APPLICATION BAR** | all | **10** | **6** | **60.0%** |
 | | (top level) | 7 | 5 | 71.4% |
 | | Profile menu | 3 | 1 | 33.3% |
-| **FILE MENU** | all | **24** | **20** | **83.3%** |
-| | (top level) | 12 | 11 | 91.7% |
+| **FILE MENU** | all | **24** | **21** | **87.5%** |
+| | (top level) | 12 | 12 | 100.0% |
 | | New Drawing | 2 | 2 | 100.0% |
 | | Share | 2 | 0 | 0.0% |
 | | View | 8 | 7 | 87.5% |
 | **WORKSPACES** | all | **8** | **7** | **87.5%** |
 | | (top level) | 6 | 5 | 83.3% |
 | | Drawing | 2 | 2 | 100.0% |
-| **SOLID** | all | **136** | **132** | **97.1%** |
-| | CREATE | 27 | 26 | 96.3% |
+| **SOLID** | all | **137** | **132** | **96.4%** |
+| | CREATE | 28 | 26 | 92.9% |
 | | FINISH BASE FEATURE | 1 | 1 | 100.0% |
 | | MODIFY | 22 | 22 | 100.0% |
 | | CONFIGURE | 2 | 2 | 100.0% |
@@ -167,15 +167,201 @@ What the number means:
 | | ANNOTATION | 1 | 1 | 100.0% |
 | | VIEW | 1 | 1 | 100.0% |
 | | PUBLISH | 1 | 1 | 100.0% |
+| **ELECTRONICS DESIGN** | all | **4** | **2** | **50.0%** |
+| **ELECTRONICS SCHEMATIC** | all | **49** | **2** | **4.1%** |
+| | SWITCH | 1 | 1 | 100.0% |
+| | PLACE | 3 | 0 | 0.0% |
+| | CONNECT | 9 | 0 | 0.0% |
+| | MODIFY | 13 | 0 | 0.0% |
+| | DOCUMENT | 6 | 0 | 0.0% |
+| | VALIDATE | 3 | 0 | 0.0% |
+| | SIMULATE | 5 | 0 | 0.0% |
+| | AUTOMATE | 2 | 0 | 0.0% |
+| | LIBRARY | 2 | 1 | 50.0% |
+| | SELECT | 5 | 0 | 0.0% |
+| **ELECTRONICS 2D PCB** | all | **60** | **2** | **3.3%** |
+| | SWITCH | 3 | 2 | 66.7% |
+| | PLACE | 5 | 0 | 0.0% |
+| | ROUTE | 9 | 0 | 0.0% |
+| | QUICK ROUTE | 6 | 0 | 0.0% |
+| | UNROUTE | 4 | 0 | 0.0% |
+| | COPPER POUR | 3 | 0 | 0.0% |
+| | MODIFY | 12 | 0 | 0.0% |
+| | DOCUMENT | 7 | 0 | 0.0% |
+| | RULES | 6 | 0 | 0.0% |
+| | MANUFACTURING | 5 | 0 | 0.0% |
+| **ELECTRONICS 3D PCB** | all | **7** | **0** | **0.0%** |
+| | PCB | 4 | 0 | 0.0% |
+| | CREATE | 1 | 0 | 0.0% |
+| | MODIFY | 2 | 0 | 0.0% |
+| **ELECTRONICS LIBRARY** | all | **19** | **0** | **0.0%** |
+| | CREATE | 5 | 0 | 0.0% |
+| | SYMBOL | 2 | 0 | 0.0% |
+| | FOOTPRINT | 5 | 0 | 0.0% |
+| | PACKAGE | 2 | 0 | 0.0% |
+| | CONNECT | 5 | 0 | 0.0% |
 
 ## Not in Fission 180 yet
 
 Fusion commands Fission 180 does not have (the entries left out on purpose are at the end).
 "greyed": Fission180's menu already shows the entry, greyed out.
 
+### SOLID (2)
+
+- CREATE > Create PCB > Create Associative PCB (greyed)
+- CREATE > Create PCB > Create Independent PCB (greyed)
+
 ### MESH (1)
 
 - MODIFY > Convert Face Groups (not sure)
+
+### ELECTRONICS DESIGN (2)
+
+- CREATE > Reference a Schematic (greyed)
+- CREATE > Reference a PCB (greyed)
+
+### ELECTRONICS SCHEMATIC (47)
+
+- PLACE > Place Component (greyed)
+- PLACE > Move (greyed)
+- PLACE > Insert Electronic Design (greyed, not sure)
+- CONNECT > Net (greyed)
+- CONNECT > Name (greyed)
+- CONNECT > Label (greyed)
+- CONNECT > Junction (greyed)
+- CONNECT > Net Breakout (greyed)
+- CONNECT > Bus (greyed)
+- CONNECT > Bus Breakout (greyed)
+- CONNECT > Module (greyed, not sure)
+- CONNECT > Port (greyed)
+- MODIFY > Rotate (greyed)
+- MODIFY > Mirror (greyed)
+- MODIFY > Align (greyed)
+- MODIFY > Value (greyed)
+- MODIFY > Attribute (greyed, not sure)
+- MODIFY > Replace (greyed)
+- MODIFY > Pin Swap (greyed)
+- MODIFY > Gate Swap (greyed)
+- MODIFY > Miter (greyed)
+- MODIFY > Split (greyed)
+- MODIFY > Optimize (greyed)
+- MODIFY > Renumber Designators (greyed, not sure)
+- MODIFY > Delete (greyed)
+- DOCUMENT > Line (greyed)
+- DOCUMENT > Text (greyed)
+- DOCUMENT > Arc (greyed)
+- DOCUMENT > Circle (greyed)
+- DOCUMENT > Rectangle (greyed)
+- DOCUMENT > Polygon Shape (greyed)
+- VALIDATE > ERC (greyed)
+- VALIDATE > Errors (greyed)
+- VALIDATE > Class (greyed)
+- SIMULATE > Add Model (greyed)
+- SIMULATE > Voltage Probe (greyed)
+- SIMULATE > Phase Probe (greyed)
+- SIMULATE > Source Setup (greyed, not sure)
+- SIMULATE > Simulate (greyed)
+- AUTOMATE > Run ULP (greyed)
+- AUTOMATE > Run Script (greyed)
+- LIBRARY > Update Design from All Libraries (greyed)
+- SELECT > Select (greyed)
+- SELECT > Info (greyed)
+- SELECT > Show (greyed)
+- SELECT > Grid Settings (greyed)
+- SELECT > Display Layers (greyed, not sure)
+
+### ELECTRONICS 2D PCB (58)
+
+- SWITCH > Push to 3D PCB with Options (greyed)
+- PLACE > Board Shape (greyed)
+- PLACE > Move (greyed)
+- PLACE > Hole (greyed)
+- PLACE > Lock (greyed)
+- PLACE > Lock All (greyed)
+- ROUTE > Route Manual (greyed)
+- ROUTE > Route Differential Pair (greyed)
+- ROUTE > Route Multiple (greyed)
+- ROUTE > Via (greyed)
+- ROUTE > Via Stitching (greyed, not sure)
+- ROUTE > Fanout Device (greyed)
+- ROUTE > Fanout Signal (greyed)
+- ROUTE > Meander (greyed)
+- ROUTE > Ratsnest (greyed)
+- QUICK ROUTE > QuickRoute Airwire (greyed)
+- QUICK ROUTE > QuickRoute Signal (greyed)
+- QUICK ROUTE > QuickRoute Multiple (greyed)
+- QUICK ROUTE > QuickRoute Guided (greyed)
+- QUICK ROUTE > QuickRoute Smooth (greyed)
+- QUICK ROUTE > Autorouter (greyed)
+- UNROUTE > Ripup (greyed)
+- UNROUTE > Ripup Connected (greyed)
+- UNROUTE > Ripup Part to Part (greyed)
+- UNROUTE > Ripup All (greyed)
+- COPPER POUR > Copper Pour (greyed)
+- COPPER POUR > Copper Pour from Outline (greyed)
+- COPPER POUR > Copper Pour Cutout (greyed)
+- MODIFY > Rotate (greyed)
+- MODIFY > Flip (greyed)
+- MODIFY > Align (greyed)
+- MODIFY > Distribute (greyed)
+- MODIFY > Name (greyed)
+- MODIFY > Value (greyed)
+- MODIFY > Replace (greyed)
+- MODIFY > Miter (greyed)
+- MODIFY > Split (greyed)
+- MODIFY > Optimize (greyed)
+- MODIFY > Slice (greyed)
+- MODIFY > Delete (greyed)
+- DOCUMENT > Line (greyed)
+- DOCUMENT > Text (greyed)
+- DOCUMENT > Arc (greyed)
+- DOCUMENT > Circle (greyed)
+- DOCUMENT > Rectangle (greyed)
+- DOCUMENT > Polygon Shape (greyed)
+- DOCUMENT > Dimension (greyed)
+- RULES > Design Rules (greyed)
+- RULES > DRC (greyed)
+- RULES > Errors (greyed)
+- RULES > Net Classes (greyed)
+- RULES > Layer Stack Manager (greyed)
+- RULES > Design Preferences (greyed, not sure)
+- MANUFACTURING > CAM Preview (greyed)
+- MANUFACTURING > CAM Processor (greyed)
+- MANUFACTURING > Export Gerber, NC Drill, Assembly and Drawing Outputs (greyed)
+- MANUFACTURING > Export ODB++ (greyed)
+- MANUFACTURING > Bill of Materials (greyed, not sure)
+
+### ELECTRONICS 3D PCB (7)
+
+- PCB > Push to 2D PCB (greyed)
+- PCB > Link to 2D PCB (greyed)
+- PCB > 3D PCB Settings (greyed)
+- PCB > Re-associate Derived Outline (greyed, not sure)
+- CREATE > PCB Hole (greyed)
+- MODIFY > Move Component (greyed)
+- MODIFY > Flip Component (greyed)
+
+### ELECTRONICS LIBRARY (19)
+
+- CREATE > Create New Component (greyed)
+- CREATE > Create New Symbol (greyed)
+- CREATE > Create New Footprint (greyed)
+- CREATE > Create New Package (greyed)
+- CREATE > Package Generator (greyed)
+- SYMBOL > Pin (greyed)
+- SYMBOL > Pin Array (greyed)
+- FOOTPRINT > SMD Pad (greyed)
+- FOOTPRINT > SMD Pad Array (greyed)
+- FOOTPRINT > PTH Pad (greyed)
+- FOOTPRINT > PTH Pad Array (greyed)
+- FOOTPRINT > Hole (greyed)
+- PACKAGE > Align Package (greyed)
+- PACKAGE > Finish (greyed)
+- CONNECT > Add Part (greyed)
+- CONNECT > Connect (greyed)
+- CONNECT > New Variant (greyed, not sure)
+- CONNECT > Prefix (greyed)
+- CONNECT > Attribute (greyed)
 
 ## Present in another place
 
@@ -193,6 +379,8 @@ Counted as present: Fission 180 has the command, in another place than Fusion's.
 - SHEET METAL > FLAT PATTERN > Export DXF: FLAT PATTERN > EXPORT > Export DXF
 - SHEET METAL > FLAT PATTERN > Finish Flat Pattern: FLAT PATTERN > FINISH FLAT PATTERN > Finish Flat Pattern
 - PLASTIC > MODIFY > Plastic Rules: PLASTIC > SETUP > Manage Plastic Rules
+- ELECTRONICS DESIGN > CREATE > New Schematic: SCHEMATIC > SWITCH > New Electronics Design
+- ELECTRONICS DESIGN > CREATE > New PCB: SCHEMATIC > SWITCH > New Electronics Design
 
 ## One Fission 180 entry for several Fusion entries
 
@@ -202,12 +390,12 @@ Each of these Fusion entries counts as present through the same Fission 180 entr
 - SOLID > CONSTRUCT > Axis Perpendicular to Face at Point: SOLID > CONSTRUCT > Axis Perpendicular at Point; SOLID > CONSTRUCT > Axis Perpendicular to Face at Point
 - SHEET METAL > CREATE > Flange: SHEET METAL > CREATE > Flange; SHEET METAL > CREATE > Contour Flange
 - SKETCH > MODIFY > Chamfer: SKETCH > MODIFY > Chamfer > Equal Distance Chamfer; SKETCH > MODIFY > Chamfer > Distance and Angle Chamfer; SKETCH > MODIFY > Chamfer > Two Distance Chamfer
+- SCHEMATIC > SWITCH > New Electronics Design: ELECTRONICS DESIGN > CREATE > New Schematic; ELECTRONICS DESIGN > CREATE > New PCB
 
 ## Left out on purpose
 
 - accounts are out of scope (2 entries, 0 present): APPLICATION BAR > Profile menu > My Profile, APPLICATION BAR > Profile menu > Autodesk Account
 - cloud collaboration is out of scope (5 entries, 0 present): APPLICATION BAR > Job Status, APPLICATION BAR > Notifications, FILE MENU > Share > Public Link, FILE MENU > Share > Collaboration, FILE MENU > View > Show/Hide Comments
-- electronics is out of scope (2 entries, 0 present): FILE MENU > New Electronics Design, SOLID > CREATE > Create PCB
 - generative design is out of scope (1 entries, 0 present): WORKSPACES > Generative Design
 - online part catalogues are cloud services (3 entries, 0 present): SOLID > INSERT > Insert McMaster-Carr Component, SOLID > INSERT > Insert a manufacturer part, SOLID > INSERT > Insert TraceParts Supplier Components
 - Luca 2026-10-09: no MANAGE tab for now (3 entries, 0 present): MANAGE > New Change Order, MANAGE > Item, MANAGE > Release
@@ -234,6 +422,8 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints, Heat Curve, Shake Curve
 - `tab:cam_milling`: NC Program, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:rnd_render`: Scene Settings, Lamps, Texture Map Controls, In-canvas Render, Render, Turntable
+- `tab:elec_schematic`: 3D PCB
+- `tab:elec_pcb3d`: Schematic, 2D PCB, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `file`: Home, Version History, Export Everything, Print, Insert Mesh, Insert STEP, Insert SVG, Insert DXF, Canvas, Insert Design, Project and Recovery Settings, Connect a Cloud or NAS, AI Panel, Add an AI App, AI Activity, AI Chat, FreeCAD Tools
 - `quick`: Menu, New, Open
 - `nav`: Theme, River Rubicon, Cool Light, Rim Highlights, Ground Plane, Show All, Two Views Horizontal, Two Views Vertical
@@ -269,5 +459,5 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `timeline:settings`: Roll History Marker to End
 - `timeline:playback`: Timeline settings
 - `viewcube`: Set Current View as Home, Set Current View as Top
-- `workspace`: Drawing, View
+- `workspace`: Electronics, Drawing, View
 - `sheets`: Sheet Settings..., Document Settings..., Move Left, Move Right

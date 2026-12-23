@@ -1,0 +1,439 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Gerber, drill, BOM and position files: worked out by hand on a small board, and read back by a reader of a few lines
+that knows nothing of the writer. (Against kicad-cli on real boards: tools/fission180/ecad/fab_vs_kicad.py.)"""
+
+import csv
+import io
+import json
+import math
+import re
+import zipfile
+
+import pytest
+
+from fission180.ecad import bom, cut_in, drill, fab, gerber, positions, textvars
+from fission180.ecad.model import (
+    BoardFootprint, Graphic, Pad, SheetBox, SheetSymbol, Sheet, Symbol, Track, Via, Zone, new_design, set_field,
+)  # fmt: skip
+
+MM = 1_000_000
+SMD = ["F.Cu", "F.Mask", "F.Paste"]
+
+
+def board(copper=2):
+    design = new_design("Blinker", copper)
+    design.board.graphics.append(Graphic("rect", [(0, 0), (30 * MM, 20 * MM)], 100_000, layer="Edge.Cuts"))
+    return design
+
+
+def part(design, reference, x, y, pads, angle=0, value="", **more):
+    made = BoardFootprint(name="Pack", library="Lib", x=x * MM, y=y * MM, angle=angle, pads=pads, **more)
+    set_field(made, "Reference", reference, layer="F.SilkS", y=-2 * MM)
+    set_field(made, "Value", value, layer="F.Fab")
+    design.board.footprints.append(made)
+    return made
+
+
+def pad(number="1", shape="rect", w=2.0, h=1.0, **more):
+    more.setdefault("layers", list(SMD))
+    return Pad(number=number, shape=shape, width=round(w * MM), height=round(h * MM), **more)
+
+
+# --------------------------------------------------------------------------- a small reader of the files
+class Read:
+    """What a Gerber file holds: flashes (aperture text, x, y), strokes (width, points), arcs, areas."""
+
+    def __init__(self, text):
+        self.apertures, self.macros, self.flashes, self.strokes, self.arcs, self.areas = {}, {}, [], [], [], []
+        self.nets = []
+        assert text.isascii() and text.endswith("M02*\n")
+        for name, body in re.findall(r"%AM([^*]+)\*\n(.*?)%", text, re.S):
+            self.macros[name] = [
+                [float(n) for n in piece.replace("\n", "").split(",")] for piece in body.split("*") if piece.strip()
+            ]
+        now, at, mode, inside, net = None, None, "G01", None, None
+        for line in re.sub(r"%AM.*?%", "", text, flags=re.S).split("\n"):
+            define = re.match(r"%ADD(\d+)(.*)\*%", line)
+            if define:
+                assert define[1] not in self.apertures
+                self.apertures[define[1]] = define[2]
+            elif re.match(r"D\d\d+\*", line):
+                now = self.apertures[line[1:-1]]
+            elif line in ("G01*", "G02*", "G03*"):
+                mode = line[:3]
+            elif line == "G36*":
+                inside = []
+            elif line == "G37*":
+                assert inside[0] == inside[-1]
+                self.areas.append(inside[:-1])
+                inside = None
+            elif line.startswith("%TO.N,"):
+                net = line[6:-2]
+            elif line in ("%TD*%", "%TD.N*%"):
+                net = None
+            where = re.match(r"X(-?\d+)Y(-?\d+)(?:I(-?\d+)J(-?\d+))?D0([123])\*", line)
+            if not where:
+                continue
+            to = (int(where[1]), int(where[2]))
+            if inside is not None:
+                inside.append(to)
+            elif where[5] == "3":
+                self.flashes.append((now,) + to)
+                self.nets.append(net)
+            elif where[5] == "1" and mode != "G01":
+                self.arcs.append((mode, at, to, (at[0] + int(where[3]), at[1] + int(where[4]))))
+            elif where[5] == "1":
+                self.strokes.append((float(now.partition(",")[2]), at, to))
+            at = to
+
+
+def layer(design, name, **options):
+    return Read(gerber.layer_file(design, name, gerber.Options(**options)))
+
+
+def area(ring):
+    return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:] + ring[:1])) / 2
+
+
+# ------------------------------------------------------------------------------------------------- Gerber
+def test_pads_are_flashes_at_their_place_with_y_up():
+    design = board()
+    part(design, "D1", 10, 5, [pad("1", x=-MM, net="A"), pad("2", "circle", 1.5, 1.5, x=MM, net="B")], angle=90)
+    got = layer(design, "F.Cu")
+    # turned a quarter counter-clockwise on the screen: the pad on the left comes below
+    assert got.flashes == [("R,1.000000X2.000000", 10 * MM, -6 * MM), ("C,1.500000", 10 * MM, -4 * MM)]
+    assert got.nets == ["A", "B"]
+    text = gerber.layer_file(design, "F.Cu")
+    for line in ("%FSLAX46Y46*%", "%MOMM*%", "%TF.FileFunction,Copper,L1,Top*%", "%TO.P,D1,1*%"):
+        assert line in text
+    assert layer(design, "B.Cu").flashes == []
+
+
+@pytest.mark.parametrize("shape", ["rect", "oval", "roundrect"])
+def test_turned_pads_are_macros_of_the_right_size(shape):
+    design = board()
+    part(design, "U1", 0, 0, [pad("1", shape)], angle=30)
+    ((name, x, y),) = layer(design, "F.Cu").flashes
+    pieces = layer(design, "F.Cu").macros[name]
+    c, s = math.cos(math.radians(30)), math.sin(math.radians(30))
+    # the farthest reach along the pad's own axes (y up: a turn counter-clockwise)
+    reach = {"x": 0.0, "y": 0.0}
+    for piece in pieces:
+        kind = int(piece[0])
+        half = 0 if kind == 4 else piece[2] / 2
+        numbers = piece[3:-1] if kind in (4, 20) else piece[3:]
+        for px, py in zip(numbers[::2], numbers[1::2]):
+            reach["x"] = max(reach["x"], px * c + py * s + half)
+            reach["y"] = max(reach["y"], -px * s + py * c + half)
+    assert reach["x"] == pytest.approx(1.0, abs=2e-6) and reach["y"] == pytest.approx(0.5, abs=2e-6)
+
+
+def test_mask_and_paste():
+    design = board()
+    design.board.mask_margin = 50_000
+    own = pad("3", x=5 * MM)
+    own.mask_margin = 0
+    inner = pad("4", x=9 * MM)
+    inner.margins = {"mask": -100_000, "paste": -100_000}
+    paste = pad("5", x=13 * MM)
+    paste.paste_ratio = -0.1
+    part(design, "U1", 0, 0, [pad("1"), pad("2", "circle", 1, 1, x=3 * MM), own, inner, paste])
+    mask = layer(design, "F.Mask")
+    assert mask.flashes[1][0] == "C,1.100000"  # 0.05 on every side
+    assert mask.flashes[2][0] == "R,2.000000X1.000000" and mask.flashes[3][0] == "R,1.800000X0.800000"
+    rounded = mask.macros[mask.flashes[0][0]]  # the opening of a square pad has round corners, as if drawn with a pen
+    assert sum(1 for piece in rounded if piece[0] == 1 and piece[2] == 0.1) == 4
+    put = layer(design, "F.Paste")
+    assert put.flashes[3][0] == "R,1.800000X0.800000"
+    assert put.flashes[4][0] == "R,1.600000X0.800000"  # a tenth of each size on each side
+    assert "FilePolarity,Negative" in gerber.layer_file(design, "F.Mask")
+
+
+def test_vias_tented_or_not():
+    design = board()
+    design.board.vias = [Via(MM, MM), Via(3 * MM, MM, extra=["(tenting (front no) (back yes))"])]
+    assert [f[0] for f in layer(design, "F.Cu").flashes] == ["C,0.600000"] * 2
+    assert layer(design, "F.Mask").flashes == [("C,0.600000", 3 * MM, -MM)]
+    assert layer(design, "B.Mask").flashes == []
+    assert len(layer(design, "F.Mask", tent_vias=False).flashes) == 2
+    design.board.setup_extra = ["(tenting (front no) (back no))"]
+    assert len(layer(design, "B.Mask").flashes) == 1
+
+
+def test_blind_vias_and_inner_layers():
+    design = board(4)
+    design.board.vias = [Via(MM, MM, layers=["F.Cu", "In1.Cu"], kind="blind"), Via(2 * MM, MM)]
+    assert [len(layer(design, name).flashes) for name in ("F.Cu", "In1.Cu", "In2.Cu", "B.Cu")] == [2, 2, 1, 1]
+    names = gerber.files(design)
+    assert "Blinker-In1_Cu.g1" in names and "Blinker-In2_Cu.g2" in names
+    assert "Copper,L2,Inr" in names["Blinker-In1_Cu.g1"]
+
+
+def test_arcs_go_the_right_way():
+    design = board()
+    # over the top from left to right: clockwise, on the screen and in the file
+    design.board.tracks = [Track(0, 5 * MM, 10 * MM, 5 * MM, layer="F.Cu", mid=[5 * MM, 0])]
+    assert layer(design, "F.Cu").arcs == [("G02", (0, -5 * MM), (10 * MM, -5 * MM), (5 * MM, -5 * MM))]
+    design.board.tracks[0].mid = [5 * MM, 10 * MM]
+    assert layer(design, "F.Cu").arcs[0][0] == "G03"
+    design.board.tracks[0].mid = [4 * MM, 5 * MM]  # not an arc at all: straight
+    assert layer(design, "F.Cu").strokes == [(0.2, (0, -5 * MM), (10 * MM, -5 * MM))]
+
+
+def test_outline_with_round_corners_and_a_circle():
+    design = board()
+    design.board.graphics[0].radius = 2 * MM
+    design.board.graphics.append(Graphic("circle", [(15 * MM, 10 * MM), (18 * MM, 10 * MM)], 100_000, layer="Edge.Cuts"))
+    got = layer(design, "Edge.Cuts")
+    assert len(got.arcs) == 6 and len(got.strokes) == 4
+    for mode, start, end, centre in got.arcs:
+        r = 2 * MM if len({abs(start[0] - end[0]), 2 * MM}) == 1 else 3 * MM
+        assert mode == ("G02" if r == 2 * MM else "G03") and math.dist(start, centre) == pytest.approx(r, abs=2)
+        assert math.dist(end, centre) == pytest.approx(r, abs=2)
+    assert gerber.board_size(design) == (30 * MM, 20 * MM)
+
+
+def test_silkscreen_text_and_lines():
+    design = board()
+    made = part(design, "R1", 10, 10, [pad()])
+    made.graphics = [Graphic("line", [(-MM, 0), (MM, 0)], 120_000, layer="F.SilkS"),
+                     Graphic("text", [(0, 3 * MM)], text="${REFERENCE}", layer="F.Fab")]  # fmt: skip
+    got = layer(design, "F.SilkS")
+    assert (0.12, (9 * MM, -10 * MM), (11 * MM, -10 * MM)) in got.strokes
+    letters = [s for s in got.strokes if s[0] != 0.12]
+    assert letters and all(-9 * MM < s[1][1] < -7 * MM for s in letters)
+    assert "%TO.C,R1*%" in gerber.layer_file(design, "F.SilkS")
+    made.fields[0].hidden = True
+    assert len(layer(design, "F.SilkS").strokes) == 1
+    assert len(layer(design, "F.Fab").strokes) > 10  # the reference stands there
+
+
+def test_silkscreen_cut_where_the_mask_is_open():
+    design = board()
+    part(design, "R1", 10, 10, [pad()])
+    text = gerber.layer_file(design, "F.SilkS", gerber.Options(subtract_mask=True))
+    before, after = text.split("%LPC*%")
+    assert "D01*" in before and "D03*" in after and "D01*" not in after
+
+
+def test_dashed_lines():
+    # pen 0.2: 2.2 on, 0.8 off (KiCad's own numbers, read from a file it exported)
+    got = gerber.dashes([(0, 0), (5 * MM, 0)], "dash", 200_000)
+    assert got == [[(0, 0), (2_200_000, 0)], [(3 * MM, 0), (5 * MM, 0)]]
+    assert gerber.dashes([(0, 0), (5, 0)], "", 200_000) == [[(0, 0), (5, 0)]]
+
+
+def test_areas_with_holes_are_one_contour():
+    design = board()
+    outer = [(0, 0), (10 * MM, 0), (10 * MM, 10 * MM), (0, 10 * MM)]
+    holes = [[(x * MM, 2 * MM), ((x + 1) * MM, 3 * MM), (x * MM, 4 * MM)] for x in (1, 4, 7)]
+    zone = Zone(net="GND", layers=["B.Cu"], filled={"B.Cu": [[outer] + holes]})
+    design.board.zones = [zone]
+    (ring,) = layer(design, "B.Cu").areas
+    assert abs(area(ring)) == 100 * MM * MM - 3 * MM * MM
+    notes = []
+    zone.filled = {}
+    gerber.files(design, notes=notes)
+    assert any("not filled" in one for one in notes)
+
+
+def test_cut_in_many_holes_in_holes_shadow():
+    """Holes behind each other, at the same height, touching the outline: the area is what it must be, and every edge
+    of the contour is an edge of the shape or a level cut that is walked both ways."""
+    outer = [(0, 0), (1000, 0), (1000, 1000), (0, 1000)]
+    holes = [[(x, y), (x + 40, y), (x + 40, y + 40), (x, y + 40)] for x in range(50, 950, 100) for y in range(50, 950, 90)]
+    holes.append([(960, 500), (990, 520), (960, 540)])
+    ((ring),) = cut_in.contours([outer] + holes)
+    assert abs(area(ring)) == 1_000_000 - 90 * 1600 - 600
+    edges = list(zip(ring, ring[1:] + ring[:1]))
+    real = {frozenset(e) for r in [outer] + holes for e in zip(r, r[1:] + r[:1])}
+    cuts = [e for e in edges if frozenset(e) not in real and not (e[0][0] == e[1][0])]
+    for a, b in cuts:
+        assert a[1] == b[1]
+    assert cut_in.contours([outer]) == [outer] and cut_in.contours([[(0, 0), (1, 1)]]) == []
+
+
+def test_attributes_are_escaped():
+    assert gerber.escaped("A,B*%\\µ") == "A\\u002CB\\u002A\\u0025\\u005C\\u00B5"
+    design = board()
+    part(design, "R1", 1, 1, [pad(net="A,B")])
+    assert "%TO.N,A\\u002CB*%" in gerber.layer_file(design, "F.Cu")
+    assert "TO.N" not in gerber.layer_file(design, "F.Cu", gerber.Options(netlist=False))
+    old = gerber.layer_file(design, "F.Cu", gerber.Options(x2=False))
+    assert "%TO" not in old and "G04 #@! TO.N," in old
+
+
+def test_job_file_lists_every_file():
+    design = board()
+    made = gerber.files(design)
+    job = json.loads(made["Blinker-job.gbrjob"])
+    assert {one["Path"] for one in job["FilesAttributes"]} == set(made) - {"Blinker-job.gbrjob"}
+    assert job["GeneralSpecs"]["Size"] == {"X": 30.0, "Y": 20.0} and job["GeneralSpecs"]["LayerNumber"] == 2
+    assert "Blinker-F_Cu.gtl" in made and "Blinker-Edge_Cuts.gm1" in made
+    assert all(name.endswith((".gbr", ".gbrjob")) for name in gerber.files(design, gerber.Options(protel=False)))
+
+
+# -------------------------------------------------------------------------------------------------- drill files
+def drilled():
+    design = board()
+    design.board.vias = [Via(5 * MM, 5 * MM), Via(2 * MM, 5 * MM)]
+    part(design, "J1", 10, 10, [
+        pad("1", "circle", 1.8, 1.8, kind="thru", drill=MM, layers=["*.Cu", "*.Mask"]),
+        pad("2", "oval", 3, 2, kind="thru", x=5 * MM, drill=2 * MM, drill_height=MM, layers=["*.Cu", "*.Mask"]),
+        pad("", "circle", 3, 3, kind="npth", y=5 * MM, drill=3 * MM, layers=["*.Cu", "*.Mask"]),
+    ], angle=90)  # fmt: skip
+    return design
+
+
+def test_excellon():
+    made = drill.files(drilled(), drill.Options(date="2026-12-24T00:00:00+00:00"))
+    assert set(made) == {"Blinker-PTH.drl", "Blinker-NPTH.drl"}
+    body = made["Blinker-PTH.drl"].split("%\n")[1].split("\n")
+    # turned a quarter: the second pad is 5 mm above the first, its slot stands upright
+    assert body == ["G90", "G05", "T1", "X2.0Y-5.0", "X5.0Y-5.0", "T2", "X10.0Y-10.0", "X10.0Y-5.5G85X10.0Y-4.5", "G05",
+                    "M30", ""] or body[7] == "X10.0Y-4.5G85X10.0Y-5.5"  # fmt: skip
+    assert "T1C0.300" in made["Blinker-PTH.drl"] and "METRIC" in made["Blinker-PTH.drl"]
+    assert "T1C3.000" in made["Blinker-NPTH.drl"] and "X15.0Y-10.0" in made["Blinker-NPTH.drl"]
+
+
+def test_drill_choices():
+    design = drilled()
+    merged = drill.files(design, drill.Options(merge=True, unit="inch", slots="route"))
+    text = merged["Blinker.drl"]
+    assert "INCH" in text and "M15" in text and "G85" not in text and "MixedPlating,1,2" in text
+    assert "X0.07874Y-0.19685" in text
+    design.board.origin = [5 * MM, 5 * MM]
+    assert "\nX0.0Y0.0\n" in drill.files(design, drill.Options(origin="drill"))["Blinker-PTH.drl"]
+    x2 = Read(drill.files(design, drill.Options(format="gerber"))["Blinker-PTH-drl.gbr"])
+    assert len(x2.flashes) == 3 and x2.strokes[0][0] == 1.0
+    assert "Drillmap" in drill.files(design, drill.Options(map="gerber"))["Blinker-drl_map.gbr"]
+
+
+def test_blind_holes_have_files_of_their_own():
+    design = board(4)
+    design.board.vias = [Via(MM, MM, layers=["F.Cu", "In1.Cu"], kind="blind"), Via(2 * MM, MM),
+                         Via(MM, MM, layers=["In2.Cu", "In1.Cu"], kind="buried")]  # fmt: skip
+    made = drill.files(design)
+    assert set(made) == {"Blinker-PTH.drl", "Blinker-NPTH.drl", "Blinker-L1-L2.drl", "Blinker-L2-L3.drl"}
+    assert "Plated,1,2,Blind" in made["Blinker-L1-L2.drl"] and "Plated,2,3,Buried" in made["Blinker-L2-L3.drl"]
+    notes = []
+    design.board.vias[0].drill = 0
+    drill.files(design, notes=notes)
+    assert len(notes) == 1 and "no drill size" in notes[0]
+
+
+# -------------------------------------------------------------------------------------- the list of parts
+def schematic():
+    design = board()
+    sheet = design.schematic.top
+    design.schematic.symbols = {"Device:R": Symbol("R", "Device"), "power:GND": Symbol("GND", "power", power="global")}
+
+    def add(where, reference, value, symbol="Device:R", footprint="R:R_0603", **more):
+        one = SheetSymbol(symbol=symbol, **more)
+        for name, text in (("Reference", reference), ("Value", value), ("Footprint", footprint)):
+            set_field(one, name, text)
+        where.symbols.append(one)
+        return one
+
+    add(sheet, "R10", "10k")
+    add(sheet, "R2", "10k")
+    add(sheet, "R3", "4k7")
+    add(sheet, "R4", "10k", fitted=False)
+    add(sheet, "TP1", "test", in_bom=False)
+    add(sheet, "#PWR1", "GND", "power:GND")
+    set_field(add(sheet, "U1", "op amp"), "MPN", "=cmd|' /C calc'!A0")
+    set_field(add(sheet, "U1", "op amp", unit=2), "Datasheet", 'a "b", c')
+    return design, add
+
+
+def test_bom_groups_equal_parts():
+    design, _add = schematic()
+    got = [(row.references, row.quantity, row.fitted) for row in bom.rows(design)]
+    assert got == [(["R2", "R10"], 2, True), (["R3"], 1, True), (["R4"], 1, False), (["U1"], 1, True)]
+    lines = list(csv.reader(io.StringIO(bom.text(design))))
+    assert lines[0][:4] == ["Reference", "Qty", "Value", "Footprint"] and lines[1][:3] == ["R2,R10", "2", "10k"]
+    assert lines[3][-1] == "DNP" and lines[4][6] == "'=cmd|' /C calc'!A0" and lines[4][7] == 'a "b", c'
+    house = list(csv.reader(io.StringIO(bom.text(design, bom.Options(preset="jlcpcb")))))
+    assert house[0] == ["Comment", "Designator", "Footprint", "JLCPCB Part #"]
+    assert [line[1] for line in house[1:]] == ["R2,R10", "R3", "U1"] and house[1][2] == "R_0603"
+    assert len(bom.rows(design, bom.Options(group=(), excluded=True))) == 6
+    assert "R2,R10" in bom.text(design, bom.Options(format="text"))
+
+
+def test_bom_of_a_sheet_used_twice():
+    design, add = schematic()
+    top = design.schematic.top
+    top.symbols = []
+    inner = design.schematic.sheets["inner.kicad_sch"] = Sheet()
+    boxes = [SheetBox("A", "inner.kicad_sch"), SheetBox("B", "inner.kicad_sch", fitted=False)]
+    top.sheets = boxes
+    one = add(inner, "R1", "1k")
+    one.instances = {"/%s/%s" % (top.uid, boxes[0].uid): ["R1", 1], "/%s/%s" % (top.uid, boxes[1].uid): ["R2", 1]}
+    assert [(row.references, row.fitted) for row in bom.rows(design)] == [(["R1"], True), (["R2"], False)]
+
+
+def test_bom_from_the_board_alone():
+    design = board()
+    part(design, "R1", 1, 1, [pad()], value="1k")
+    assert [(row.references, row.get("Value"), row.get("Footprint")) for row in bom.rows(design)] == [(["R1"], "1k", "Lib:Pack")]
+
+
+def test_ranges_and_safe_cells():
+    assert bom.ranges(["R1", "R2", "R3", "R5", "R6", "C1"]) == "R1-R3,R5,R6,C1"
+    assert [bom.safe_cell(t) for t in ("-5", "+3V3", "-12 V", "=1+1", "@x", "+SUM(A1)", "")] == [
+        "-5", "+3V3", "-12 V", "'=1+1", "'@x", "'+SUM(A1)", ""]  # fmt: skip
+
+
+def test_positions():
+    design = board()
+    part(design, "R2", 10, 5, [pad()], angle=270, value="1k")
+    part(design, "R1", 3, 4, [pad()], angle=180, side="back", fitted=False)
+    part(design, "H1", 3, 4, [pad()], in_positions=False)
+    part(design, "J1", 1, 1, [pad(kind="thru", drill=MM)], kind="through_hole")
+    got = list(csv.reader(io.StringIO(positions.text(design))))
+    assert got == [["Ref", "Val", "Package", "PosX", "PosY", "Rot", "Side"],
+                   ["J1", "", "Pack", "1.000000", "-1.000000", "0.000000", "top"],
+                   ["R1", "", "Pack", "3.000000", "-4.000000", "180.000000", "bottom"],
+                   ["R2", "1k", "Pack", "10.000000", "-5.000000", "-90.000000", "top"]]  # fmt: skip
+    house = positions.text(design, positions.Options(preset="jlcpcb", smd_only=True)).split("\r\n")
+    assert house[:2] == ["Designator,Mid X,Mid Y,Layer,Rotation", "R2,10.0000mm,-5.0000mm,Top,-90.0000"]
+    design.board.origin = [0, 20 * MM]
+    row = positions.rows(design, positions.Options(origin="drill", negate_x=True, side="back"))[0]
+    assert (row.x, row.y) == (-3 * MM, 16 * MM)
+    assert set(positions.files(design, positions.Options(side="split"))) == {"Blinker-top-pos.csv", "Blinker-bottom-pos.csv"}
+    assert "## End" in positions.text(design, positions.Options(format="text", unit="inch"))
+
+
+# ------------------------------------------------------------------------------------------------- all of it
+def test_write_all(tmp_path):
+    design = drilled()
+    design.board.tracks = [Track(MM, MM, 5 * MM, MM, 180_000)]
+    before = design.to_dict()
+    report = fab.write_all(design, str(tmp_path / "out"), fab.Options(house="jlcpcb"))
+    assert design.to_dict() == before
+    assert sorted(report.files) == sorted(p.name for p in (tmp_path / "out").iterdir())
+    with zipfile.ZipFile(tmp_path / "out" / report.zip) as pack:
+        names = pack.namelist()
+        assert pack.testzip() is None
+    assert "Blinker-F_Cu.gtl" in names and "Blinker-PTH.drl" in names and not [n for n in names if n.endswith(".csv")]
+    facts = dict(report.summary)
+    assert facts["Size"] == "30 mm x 20 mm" and facts["Narrowest track"] == "0.18 mm" and facts["Copper layers"] == "2"
+    assert facts["Holes"] == "5 (4 plated, 1 not plated, 1 of them slots)"
+    assert "30 mm x 20 mm" in report.text()
+
+
+def test_what_is_wrong_is_said(tmp_path):
+    design = new_design("x")
+    report = fab.write_all(design, str(tmp_path))
+    assert any("no outline" in one for one in report.problems)
+    with pytest.raises(ValueError, match="no such board house"):
+        fab.make_all(design, fab.Options(house="nobody"))
+
+
+def test_text_variables():
+    design = board()
+    design.board.title.title = "Lamp"
+    one = part(design, "R1", 1, 1, [pad()], value="1k")
+    assert textvars.expand("${TITLE} ${VALUE} ${NOPE} ${R1:Value}", design, one) == "Lamp 1k ${NOPE} 1k"
+
+
