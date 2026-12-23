@@ -8,6 +8,8 @@ step holds on to afterwards (gaps G-01, G-04; real FreeCAD, no window).
     FISSION180_HARD_WALK=20:7             a walk of 20 random edits in a row, seed 7, on every part
     FISSION180_HARD_SAY=1                 say every edit, not only what went wrong
     FISSION180_HARD_UNDO=0                without the undo and redo of every edit (quicker)
+    FISSION180_HARD_QUICK=1               only hard_parts.QUICK, as the tests on GitHub do
+    FISSION180_HARD_PART=2/3              the second of every three parts
 
 A part is `steps(p)`: its steps for the values `p`, each pick worked out from the values. An edit
 gives some values another size (or draws an outline anew, switches a step off, drags one to
@@ -18,6 +20,7 @@ faces and edges again:
   LOST    a step is red, or says that it lost something, that the fresh part has
   WRONG   a step says nothing, but holds another face or edge than in the fresh part
   SILENT  a step whose face or edge is not in the fresh part any more, and that does not say so
+  WORDS   it says so in FreeCAD's words ("Invalid edge link: ?Edge59")
   SHAPE   nothing said and nothing found, but the part has another volume, area or middle
 
 Then the edit is undone (the part must be as it was), redone, and edited back the way a person
@@ -29,13 +32,14 @@ import itertools
 import json
 import os
 import random
+import re
 import shutil
 import time
 import traceback
 
 import FreeCAD as App
 
-KINDS = ("LOST", "WRONG", "SILENT", "SHAPE", "TEST")
+KINDS = ("LOST", "WRONG", "SILENT", "SHAPE", "WORDS", "TEST")
 TOL = 2e-4
 
 
@@ -251,12 +255,19 @@ def _other_picks(got, want):
     return more, left
 
 
+def _not_plain(said):
+    """FreeCAD's own words, or a number only the kernel knows: no help to the person reading."""
+    return re.search(r"^\W*(Error|Invalid)?\W*$|\b(Face|Edge|Vertex)\d|BRep|TopoShape|xception|Standard_", said)
+
+
 def compare(got, want, off=()):
     """[(kind, step, text)]: what is not as in the fresh part."""
     bad = []
     warned = False
     for key, now in got["steps"].items():
         fresh = want["steps"].get(key)
+        if now["problem"] and not (fresh and fresh["problem"]) and _not_plain(now["said"]):
+            bad.append(("WORDS", key, "it says: %s" % now["said"][:200]))
         if fresh is None:
             if key in off or now["off"]:
                 continue
@@ -563,6 +574,8 @@ def main():
             for seed in (seeds or "1").split("+"):
                 walk(one, count, int(length), int(seed))
         else:
+            if os.environ.get("FISSION180_HARD_QUICK"):
+                edits = hard_parts.QUICK[one.name]
             there_and_back(one, count, edits, os.environ.get("FISSION180_HARD_UNDO", "1") == "1")
         for doc in list(App.listDocuments()):
             App.closeDocument(doc)

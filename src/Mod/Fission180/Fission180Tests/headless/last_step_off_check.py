@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""The last step of every golden model, taken off and put on again: with it off (suppressed) the design
-must have the bodies it had before that step was made, and with it on again those it has with it.
+"""The last step of every golden model, taken off and put on again: with it off (suppressed, or the
+history marker before it) the design must have the bodies it had before that step was made, and with it on again those it has with it.
 A body that is one too many (a Split Body's other piece stood over the whole one, 2026-12-23), one
 that went, or one of another size is a silent wrong part: nothing is red. Real FreeCAD, no window:
 
@@ -15,15 +15,15 @@ import traceback
 import FreeCAD as App
 
 SKIP = ("check", "reopen", "age")
-OFF, ON = "suppressed", "on again"
+OFF, ON, BACK, FORTH = "suppressed", "on again", "the marker before it", "the marker at the end"
 
 
 def sizes(doc):
     """[(volume, area, middle)] of the bodies the design has, sorted."""
-    from fission180 import bodies
+    from fission180 import bodies, timeline_ops
 
     found = []
-    for body in bodies.present_bodies(doc):
+    for body in timeline_ops.bodies_at_marker(doc, bodies.present_bodies(doc)):
         shape = body.Shape
         if shape.isNull() or not shape.Faces:
             continue
@@ -62,7 +62,8 @@ def one(model):
     from Fission180Tests.golden.builder import Builder
     from fission180 import timeline_ops
 
-    steps = [s for s in model["steps"] if s["op"] not in SKIP]
+    rules = {"rules": model["rules"]} if "rules" in model else {}  # (as runner.run_model)
+    steps = [dict(rules, **s) for s in model["steps"] if s["op"] not in SKIP]
     if len(steps) < 2:
         return None
     builder = Builder(App.newDocument("last"))
@@ -76,11 +77,18 @@ def one(model):
         made = builder.objects.get(steps[-1].get("id"))
         if made is None or made.Name in there or not timeline_ops.can_suppress(made):
             return None
+        if made.Name not in timeline_ops.timeline(builder.doc).names():
+            return None  # (a flat pattern: no step of the timeline)
         bad = []
-        timeline_ops.suppress(builder.doc, [made.Name])
-        for what, want in ((OFF, before), (ON, after)):
-            if what == ON:
+        for what, want in ((OFF, before), (ON, after), (BACK, before), (FORTH, after)):
+            if what == OFF:
+                timeline_ops.suppress(builder.doc, [made.Name])
+            elif what == ON:
                 timeline_ops.unsuppress(builder.doc, [made.Name])
+            elif what == BACK:
+                builder.run({"op": "roll", "before": steps[-1]["id"]})
+            else:
+                builder.run({"op": "roll", "end": True})
             wrong = other(sizes(builder.doc), want)
             if wrong:
                 bad.append("%s: %s [%s] %s" % (what, wrong, steps[-1]["op"], told(builder.doc)))

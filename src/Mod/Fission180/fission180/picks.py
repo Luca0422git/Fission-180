@@ -352,7 +352,8 @@ def lost_projected(sketch):
     return names
 
 
-# {design name: ({step name: {property: [record of each pick]}}, {steps computed meanwhile})}
+# {design name: ({step name: {property: [record of each pick]}}, {steps computed meanwhile},
+# {(step, property) the operation itself pointed at the same edges on another step: placed})}
 # during a timeline operation: what each step had picked when it began. What a step rests on half
 # way through is not remembered as picked (remember); recompute_kept settles it first.
 _DURING = {}
@@ -371,7 +372,15 @@ def operation_begins(doc):
                     before[obj.Name] = records
         except Exception:
             continue
-    _DURING[doc.Name] = (before, set())
+    _DURING[doc.Name] = (before, set(), set())
+
+
+def placed(obj, prop):
+    """The running operation has just found the picks of `prop` itself, by their geometry (a chamfer
+    that now stands on a thread, the rim a little narrower): they are not lost for being another."""
+    during = _DURING.get(obj.Document.Name)
+    if during is not None:
+        during[2].add((obj.Name, prop))
 
 
 def operating(doc):
@@ -412,7 +421,7 @@ def _records(obj, memory=PICKS, each=False):
 
 def remember_now(doc):
     """The operation has settled which elements its steps rest on: remembered now."""
-    _before, computed = _DURING.get(doc.Name) or ({}, set())
+    _before, computed, _found = _DURING.get(doc.Name) or ({}, set(), set())
     names = sorted(computed)
     computed.clear()
     for name in names:
@@ -481,12 +490,13 @@ def _wrong(
 def _put_right(obj, prop, records, **how):
     """The picks of `prop` that are lost, or are another element than the one they were when the
     operation began (_wrong), pointed at that one. True when one changed."""
-    gone = []
+    during = _DURING.get(obj.Document.Name)
+    gone = None if during is not None and (obj.Name, prop) in during[2] else []
     found = _wrong(obj, prop, records, gone=gone, **how)
     if not found and not gone:
         return False
     fixed = [(linked, list(subs)) for linked, subs in _entries(obj, prop)]
-    for e, k, _linked, short in gone:
+    for e, k, _linked, short in gone or ():
         fixed[e][1][k] = "?" + short  # (FreeCAD's own way to say that a pick is lost)
     for e, k, _linked, _short, name in found:
         fixed[e][1][k] = name
@@ -595,7 +605,7 @@ def put_back(doc):
     deleted or suppressed again, a sketch on a side face the hole never touched lost the face
     and stayed red for good. Picks that are another element now go back too (_put_right). True
     when a pick changed (the caller recomputes)."""
-    before = (_DURING.get(doc.Name) or ({}, None))[0]
+    before = (_DURING.get(doc.Name) or ({},))[0]
     changed = False
     for obj in _steps_of_bodies(doc):
         try:
@@ -698,7 +708,7 @@ def go_on_without(doc):
             changed = sketch_kept.keep(obj) or changed
             changed = projected_curves.check(obj, drop=True) or changed
         if some_picks.handles(obj) and watched(obj):
-            before = ((_DURING.get(doc.Name) or ({}, None))[0].get(obj.Name) or {}).get("Base")
+            before = ((_DURING.get(doc.Name) or ({},))[0].get(obj.Name) or {}).get("Base")
             records = _records(obj, each=True).get("Base")
             if not records or not all(records):
                 records = before
@@ -906,6 +916,18 @@ def _refind_projected(sketch, exact=False):
     return done
 
 
+def _surface_goes_on(obj):
+    """A suppressed step gives the body as it was before it; FreeCAD does so only for a solid. On a
+    surface body a Scale, a Move Face or a Split came out empty, and the whole body was gone."""
+    if not getattr(obj, "Suppressed", False) or not obj.Shape.isNull():
+        return
+    if obj.Document.Restoring or obj.Document.Transacting:
+        return  # (the file, or the undo step, brings its own shape)
+    base = getattr(obj, "BaseFeature", None)
+    if base is not None and not base.Shape.isNull() and base.Shape.Faces:
+        obj.Shape = base.Shape.copy()
+
+
 class Keeper:
     """Document observer: remembers picks after each good compute and repairs a lost one
     as soon as the step that made it lost has been computed (before the step itself)."""
@@ -1006,6 +1028,7 @@ class Keeper:
         try:
             if curves.is_sketch(obj) and sketch_sides.settle(obj):
                 return  # (computed again from there: this was called for that already)
+            _surface_goes_on(obj)
             self.has_shape(obj)
             remember(obj)
         except Exception as exc:

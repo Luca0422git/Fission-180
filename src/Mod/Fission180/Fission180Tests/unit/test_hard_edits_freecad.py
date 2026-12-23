@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Eighteen real parts changed at an early step: every later step stays on the face and the edge it had,
+and the part is the one built from the start with the new sizes (gaps G-01, G-04). Runs a few of the
+edits of Fission180Tests/headless/hard_edits.py without a window, in three shares side by side; all of
+them, and the long random walks, are run by hand (that file says how). Skipped when FreeCAD is not
+found (run_tests.sh gives its command in FISSION180_FC_CMD)."""
+
+import os
+import re
+import shlex
+import subprocess
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MODULE = os.path.dirname(os.path.dirname(HERE))
+SHARES = 3
+PARTS, EDITS = 18, 58
+DONE = r"hard done parts (\d+) edits (\d+)"
+
+
+def _command():
+    cmd = os.environ.get("FISSION180_FC_CMD", "").strip()
+    return shlex.split(cmd) if cmd else None
+
+
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class HardEdits(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        code = (
+            "import sys; sys.path.insert(0, %r); "
+            "from Fission180Tests.headless import hard_edits as h; h.main()" % MODULE
+        )
+        quick = dict(os.environ, FISSION180_HARD_QUICK="1", FISSION180_HARD_UNDO="0")
+        runs = [
+            subprocess.Popen(
+                _command() + ["-c", code],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                env=dict(quick, FISSION180_HARD_PART="%d/%d" % (share, SHARES)),
+            )
+            for share in range(1, SHARES + 1)
+        ]
+        cls.output = "\n".join(run.communicate(timeout=900)[0].replace("\r", "\n") for run in runs)
+
+    def test_every_edit_ran(self):
+        done = [(int(p), int(e)) for p, e in re.findall(DONE, self.output)]
+        self.assertEqual(len(done), SHARES, self.output[-3000:])
+        self.assertEqual((sum(p for p, _e in done), sum(e for _p, e in done)), (PARTS, EDITS))
+
+    def test_nothing_was_lost_or_silently_wrong(self):
+        self.assertEqual(re.findall(r"hard BAD (.*)", self.output), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -790,9 +790,9 @@ def rolls_back(obj):
     try:
         if is_component(obj) or is_mesh_step(obj):
             return True
-        return getattr(obj, "Fission180Type", "") in ROLLING_TYPES or bool(
-            getattr(obj, ROLLS, False)
-        )
+        if getattr(obj, "Fission180Type", "") in ROLLING_TYPES or getattr(obj, ROLLS, False):
+            return True
+        return bool(_moved_copies(obj))
     except Exception:
         return False
 
@@ -1051,10 +1051,10 @@ def problem(obj, broken_before=None):
         except Exception:
             frozen = []
         if frozen:
+            what = "An edge it projected is" if len(frozen) == 1 else "%d edges it projected are" % len(frozen)
             return "warning", (
-                "Lost a reference to %s: its projected curve stays where it was. "
-                "Edit the sketch, delete that curve and project the edge again."
-                % ", ".join(frozen[:3])
+                "%s gone: the projected curve stays where it was. "
+                "Edit the sketch, delete that curve and project the edge again." % what
             )
         try:
             from . import sketch_auto_project
@@ -1076,7 +1076,9 @@ def problem(obj, broken_before=None):
             continue
         lost = [s for s in subs if s.startswith("?")]
         if lost:
-            return "warning", "Lost a reference to %s." % ", ".join(s[1:] for s in lost)
+            from . import design_units
+
+            return "warning", design_units.in_design_units(_lost_words(obj, prop, lost), obj.Document)
     said = _helper_failure(obj)
     if said:
         return "error", said
@@ -1091,6 +1093,31 @@ def problem(obj, broken_before=None):
     return ("warning", idle) if idle else ("", "")
 
 
+_CONSTRUCTED = ("PartDesign::Plane", "PartDesign::Line", "PartDesign::Point")
+_CONSTRUCTED += ("PartDesign::CoordinateSystem",)
+_ELEMENTS = {"Face": "face", "Edge": "edge", "Vertex": "corner"}
+
+
+def _lost_words(obj, prop, lost):
+    """What a step that still stands has lost, where that was, and what to do about it."""
+    kind = _ELEMENTS.get(re.sub(r"\d+$", "", lost[0].lstrip("?").rsplit(".", 1)[-1]), "face or edge")
+    if prop == "AttachmentSupport" or obj.TypeId in _CONSTRUCTED:
+        rows = _kept_picks(obj).get(prop) or []
+        at = rows[0][2].get("c") if len(rows) == 1 else None
+        last = ", last at %s" % _place(*at) if at else ""
+        if obj.TypeId == "Sketcher::SketchObject":
+            return (
+                "The %s it was drawn on is gone%s: the sketch stays where it was. Put it on "
+                "another face with Redefine Sketch Plane." % (kind, last)
+            )
+        return (
+            "The %s it was made from is gone%s: it stays where it was. Edit it and pick "
+            "another." % (kind, last)
+        )
+    said = "Some edges or faces it was applied to are gone. Edit it and pick them again."
+    return _lost_picks(obj) or said
+
+
 def _lost_across(sketch):
     """The words for a sketch on, or projected from, something of another component that is gone: its
     hidden copy (components.reference_binder) stays as it was."""
@@ -1102,9 +1129,10 @@ def _lost_across(sketch):
         source, subs = components.reference_source(ref)
         lost = [s.lstrip("?") for s in subs if s.startswith("?")]
         if lost or source is None or not components.alive(source):
-            what = "%s of %s" % (lost[0], source.Label) if lost else "a face or edge"
+            kind = _ELEMENTS.get(re.sub(r"\d+$", "", lost[0])) if lost else None
+            what = "The %s of %s" % (kind, source.Label) if kind else "What"
             return (
-                "Lost a reference to %s in another component: the sketch stays where it was. "
+                "%s in another component it was made from is gone: the sketch stays where it was. "
                 "Edit the sketch, delete the projected curve and project it again, or put the "
                 "sketch on another face with Redefine Sketch Plane." % what
             )
@@ -1347,8 +1375,8 @@ def _friendly_words(obj, text):
         return "There is no solid before it to build on."
     if "multiple solids" in low:
         return "The result would be separate pieces; a body must stay one solid."
-    if not text or text in ("Valid", "Touched"):
-        return "This step could not be computed."
+    if not text or text in ("Valid", "Touched", "Error", "Invalid"):
+        return _lost_picks(obj) or "This step could not be computed."
     kernel = core.kernel_reason(text, getattr(obj, "TypeId", ""), getattr(obj, "Label", ""))
     if kernel:
         return kernel
@@ -1392,15 +1420,22 @@ def _place(*numbers):
     return "(%s)" % ", ".join("%.6g" % (round(v, 3) + 0.0) for v in numbers)
 
 
+def _kept_picks(obj):
+    """{property: [[object, element, what it was like]]}: what picks.py keeps of a step's picks."""
+    from . import picks
+
+    try:
+        return json.loads(getattr(obj, picks.PICKS, "") or "{}")
+    except ValueError:
+        return {}
+
+
 def _lost_picks(obj):
     """ "1 of its 4 edges is gone, it was at (0, 50, 5)...": which picks of a fillet, a shell...
     an earlier step no longer makes, by the place kept with each pick (picks.py)."""
     try:
-        from . import picks
-
-        kept = json.loads(getattr(obj, picks.PICKS, "") or "{}")
         lost, count, kind = [], 0, "Edge"
-        for prop, rows in kept.items():
+        for prop, rows in _kept_picks(obj).items():
             now = _subs_of(getattr(obj, prop, None))
             count += len(now)
             for sub, row in zip(now, rows):
@@ -1935,11 +1970,11 @@ def _root_hides(doc, tl):
                 hide = item.state == "rolled_back" and not _done_inside(doc, tl, obj)
                 found.append((obj, hide))
                 found += [(copy, hide) for copy in _stepless_occurrences(obj, stepped)]
-            elif getattr(obj, ROLLS, False):
+            elif rolls_back(obj):
                 hide = item.state == "rolled_back" or is_suppressed(obj)
                 found += [(part, hide) for part in _pattern_parts(doc, obj)]
                 # a pattern of bodies: its new bodies
-                found += [(body, hide) for body in _pattern_bodies(obj)]
+                found += [(body, hide) for body in _pattern_bodies(obj) + _moved_copies(obj)]
                 from . import construct_pattern
 
                 if construct_pattern.is_construction_pattern(obj):
@@ -2051,6 +2086,13 @@ def _pattern_bodies(step):
         return pattern.copy_bodies(step) if pattern.is_body_pattern(step) else []
     except Exception:
         return []
+
+
+def _moved_copies(step):
+    """The new body of a Move with Create Copy: its step stands outside the bodies."""
+    if getattr(step, "Fission180Type", "") != "MoveCopy" or body_of(step) is not None:
+        return []
+    return [o for o in step.InList if o.TypeId == "PartDesign::Body" and o.BaseFeature is step]
 
 
 def _done_inside(doc, tl, part):
@@ -3498,6 +3540,8 @@ def _thread_slack(step):
 def _rebase(doc, order, geometry, tl):
     """After a move: point each rebased step at the same edges/faces on its new
     previous step (FreeCAD keeps the old names, which may mean other edges)."""
+    from . import picks
+
     for name in order:
         if name not in geometry:
             continue
@@ -3515,6 +3559,7 @@ def _rebase(doc, order, geometry, tl):
                 raise TimelineError("%s uses geometry made by a step it would move before." % title)
             # Always set it again: the same "Edge2" may hide a stale internal name.
             _set_ref(obj, prop, base, names)
+            picks.placed(obj, prop)
         recompute(doc)
 
 

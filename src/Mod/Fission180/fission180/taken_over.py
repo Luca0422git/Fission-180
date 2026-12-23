@@ -62,7 +62,7 @@ def put(holder, shape, made):
     )
     shape = _nameless(shape)
     try:
-        names = _names(shape, made)
+        names = {} if shape.isNull() else _names(shape, made)
         if names:
             shape.ElementMap = names
     except Exception as exc:  # (they go by number then, as those of an imported file)
@@ -95,9 +95,16 @@ def _nameless(shape):
     """A copy without FreeCAD's names (ElementMap = {} leaves every element an empty one)."""
     import Part
 
+    if shape.isNull():
+        return shape
     if shape.ShapeType == "Solid":
         return Part.Solid(shape)
-    return Part.Compound([Part.Solid(one) for one in shape.Solids])
+    solids = shape.Solids
+    if solids and sum(len(one.Faces) for one in solids) == len(shape.Faces):
+        return Part.Compound([Part.Solid(one) for one in solids])
+    bare = Part.Shape()  # (a surface body: written out and read again, as from a file)
+    bare.importBrepFromString(shape.exportBrepToString())
+    return bare
 
 
 def _call(kind, text):

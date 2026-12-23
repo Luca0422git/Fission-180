@@ -818,6 +818,7 @@ def _copies_used_up(copies, found):
 
 
 _CONSUMED_BEFORE = {}  # document name -> {body names} at the last sync
+_WAS_HIDDEN = {}  # document name -> {those a suppressed step's MAKERS took that were hidden before}
 PAUSED = set()  # documents with a body-tool dialog open: it shows the bodies it works on
 _OWN = {}  # document name -> function giving the open dialog's own steps (pause)
 
@@ -841,6 +842,7 @@ def resume(doc):
 
 def forget(doc_name):
     _CONSUMED_BEFORE.pop(doc_name, None)
+    _WAS_HIDDEN.pop(doc_name, None)
     _OWN.pop(doc_name, None)
 
 
@@ -886,13 +888,14 @@ def present_bodies(doc):
 
 
 def suppressed_components(doc):
-    """{names} of the components whose own step is suppressed (timeline_ops): such a
-    component is not in the design then (Fusion), nor anything in it."""
+    """{names} of the components whose own step is suppressed (timeline_ops), and of the copies
+    of a suppressed pattern of components: such a component is not in the design then
+    (Fusion), nor anything in it."""
     try:
         return {
             o.Name
             for o in doc.findObjects("App::Part")
-            if bool(getattr(o, "Fission180Suppressed", False))
+            if is_suppressed(o) or is_suppressed(getattr(o, "Fission180Pattern", None))
         }
     except Exception:
         return set()
@@ -964,18 +967,26 @@ def sync_consumed(doc, initial=False):
     if doc is None or doc.Name in PAUSED:
         return
     users = consumers(doc)
-    now = set(users)
+    # (the new bodies of a step that rolls back with the marker are hidden with it:
+    # timeline_ops._follow_root_steps)
+    now = {n for n, step in users.items() if kind(step) not in MAKERS or body_of(step) is not None}
     before = _CONSUMED_BEFORE.get(doc.Name)
     _CONSUMED_BEFORE[doc.Name] = now
     if before is None and initial:
         return
     before = before or set()
+    was_hidden = _WAS_HIDDEN.setdefault(doc.Name, set())
     for name in now - before:
         body = doc.getObject(name)
         if body is not None:
+            if kind(users[name]) in MAKERS and not is_shown(body):
+                was_hidden.add(name)  # (the user hid it: it comes back with its step, hidden)
             set_shown(body, False)
     for name in before - now:
         body = doc.getObject(name)
+        if name in was_hidden:
+            was_hidden.discard(name)
+            continue
         # a pattern's copy hidden by the history marker (timeline_ops.hide_by_marker) stays
         # hidden: the marker shows it again when it passes the pattern
         if body is not None and not getattr(body, "Fission180RolledHidden", False):

@@ -1414,3 +1414,26 @@ DERIVED = Part(
 
 PARTS = [BRACKET, BOX, PULLEY, HEATSINK, BLOCK, ELBOW, COVER, CLAMP, KNOB, CHASSIS, IMPORTED, FORMED,
          BOTTLE, VISE, PROJECTED, FRAMED, MACHINED, DERIVED]  # fmt: skip
+
+# What the tests run on every push (test_hard_edits_freecad.py): of each part a few of its edits, the
+# ones that broke something before 2026-12-23 first.
+QUICK = {
+    "bracket": ("all", "toe_again", "no_ring", "bevel_early"),
+    "box": ("ell", "corner_cut", "no_rounds", "vents_late"),
+    "pulley": ("everything", "no_holes", "key_early"),
+    "heatsink": ("big", "no_rounds", "bevel_early"),
+    "block": ("all", "no_press", "groove_early"),
+    "elbow": ("both", "no_ring", "bore_late"),
+    "cover": ("no_rounds",),
+    "clamp": ("all", "no_sinks", "bevel_late"),
+    "knob": ("all", "no_rounds", "bevel_early"),
+    "chassis": ("both", "no_lip", "slot_early"),
+    "imported": ("all", "no_scale", "no_move", "nothing_before"),
+    "formed": ("all", "no_foot", "dot_early"),
+    "bottle": ("all", "no_label", "dimple_early"),
+    "vise": ("all", "no_rounds"),
+    "projected": ("all", "bore_moved", "no_bore", "slot_early"),
+    "framed": ("corner_cut", "ell", "no_hole", "groove_early"),
+    "machined": ("all", "no_saw", "no_post", "saw_early"),
+    "derived": ("all", "slot", "no_corner", "drawn_anew"),
+}
