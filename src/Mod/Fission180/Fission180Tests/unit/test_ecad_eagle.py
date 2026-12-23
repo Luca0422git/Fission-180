@@ -226,8 +226,23 @@ def test_a_bus_and_a_net_that_end_on_one_place(tmp_path):
     nets = pads(design)[0]
     assert (nets["D0"], nets["D1"], nets["D2"]) == (["R1.1"], ["R2.1"], ["R3.1"]) and not design.schematic.top.junctions
     wires = design.schematic.top.wires
-    assert len(wires) == 7  # (R2's line is cut at the bus, the bus at R3's line)
-    assert [round(math.dist(*wire.points) / 1e4) for wire in wires if wire.bus] == [1016, 1016]
+    assert len(wires) == 6  # (R2's line is cut at the bus, the bus stays whole)
+    assert [round(math.dist(*wire.points) / 1e4) for wire in wires if wire.bus] == [2032]
+
+
+def test_a_bus_that_ends_on_a_pin(tmp_path):
+    bus = '<bus name="D[0..1]"><segment><wire x1="0" y1="0" x2="20.32" y2="0" width="0.7" layer="92"/></segment></bus>'
+    page = sheet(put("R1", 5.08, 0) + put("R2", 25.4, 0), busses=bus, nets=net("D0", pin("R1", 1)) + net("D1", pin("R2", 1)))
+    design, _report = eagle.read_design(saved(tmp_path, "a.sch", schematic(part("R1") + part("R2"), page)))
+    assert [round(math.dist(*wire.points)) for wire in design.schematic.top.wires if wire.bus] == [21_590_000]  # KiCad would join them
+
+
+def test_a_pin_that_is_not_connected_but_joined(tmp_path):
+    was = 'direction="pas" swaplevel="1"/>'
+    text = schematic(PARTS, SHEET).replace(was, 'direction="nc"/>', 1)
+    design, report = eagle.read_design(saved(tmp_path, "a.sch", text))
+    symbol = next(one for one in design.schematic.symbols.values() if any(pin.name == "1" for pin in one.pins))
+    assert [pin.kind for pin in symbol.pins if pin.name == "1"] == ["passive"] and any("passive now" in one for one in report.notes)
 
 
 def test_two_sheets_a_bus_and_gates(tmp_path):

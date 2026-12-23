@@ -468,6 +468,7 @@ _COUNTED = {
     "milling": ("%s on EAGLE's layer Milling: a layer of its own here. If that is a cut-out or a slot, draw it again as part of the outline.", "line"),
     "keep-out areas": None,
     "open keepout": ("In %s the keepout lines do not close: they are drawn on a layer of their own instead of being the courtyard.", "package"),
+    "nc pins": ('%s of the kind "not connected" though a net joins them: passive now.', "pin is", "pins are"),
     "pours on no copper layer": (_LOST, "pour on no copper layer", "pours on no copper layer"),
     "pours without an area": (_LOST, "pour without an area", "pours without an area"),
     "signal lines on no copper layer": (_LOST, "signal line on no copper layer", "signal lines on no copper layer"),

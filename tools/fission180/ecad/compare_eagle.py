@@ -129,10 +129,13 @@ def kicads_import(path):
 def beside(ours, theirs):
     """Our board and KiCad's of the same file: a sentence and the differences."""
     known = {one.reference for one in ours.footprints}
-    for one in theirs.footprints:  # (a name without a number: KiCad's import calls "PWR" PWR0, and "3/5V" UNK3/5V0)
-        for name in (one.reference[:-1], one.reference[3:-1]):
-            if one.reference.endswith("0") and one.reference not in known and name in known:
-                model.set_field(one, "Reference", name)
+    for one in theirs.footprints:  # (a name without a number: KiCad's import calls "PWR" PWR0, "3/5V" UNK3/5V0, "3V1" UNK3V1)
+        name = one.reference
+        if name.startswith("UNK_HOLE_"):
+            model.set_field(one, "Reference", "HOLE%d" % (int(name[9:]) + 1))
+        elif name not in known:
+            plain = name.removeprefix("UNK")
+            model.set_field(one, "Reference", next((other for other in (name[:-1], plain, plain[:-1]) if other in known), name))
     dx, dy = ours.origin
     here, nets = spots(ours, dx, dy)
     there, their_nets = spots(theirs)
