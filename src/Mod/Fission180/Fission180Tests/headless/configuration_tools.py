@@ -102,7 +102,29 @@ SESSION = [
         "args": {"folder": "{tmp}/variants"},
         "check": _two_files,
     },
-]
+    {"tool": "export_configuration_table", "args": {"path": "{tmp}/variants.xlsx"},
+     "contains": ['"configurations": 2', '"columns": 1']},
+    {"tool": "export_configuration_table", "args": {"path": "{tmp}/variants.txt"},
+     "expect": "error", "contains": [".xlsx or .csv"]},
+    _edit("set", configuration="Thick", values={"d1": 20}),
+    {"tool": "import_configuration_table", "args": {"path": "{tmp}/variants.xlsx", "preview": True},
+     "contains": ['"done": false', '"old": "20 mm"', '"new": "15 mm"']},
+    {"tool": "import_configuration_table", "args": {"path": "{tmp}/variants.xlsx"},
+     "contains": ["1 value changes in 1 configuration", "36000 mm3"]},
+    {"tool": "import_configuration_table", "args": {"path": "{tmp}/variants.xlsx"},
+     "contains": ["Nothing changes"]},
+    {"tool": "add_configuration_series", "args": {"preview": True, "name": "T{d1}",
+     "series": [{"column": "d1", "from": 5, "to": "2 cm", "step": 5}]},
+     "contains": ["2 new configurations", "2 are there already", '"T5"', '"T20"', '"done": false']},
+    {"tool": "add_configuration_series", "args": {"name": "T{d1}",
+     "series": [{"column": "d1", "values": [5, "2 cm", 5]}]}, "contains": ["T5, T2 cm", "as before"]},
+    {"tool": "add_configuration_series", "args": {"series": [{"column": "d1", "from": 5}]},
+     "expect": "error", "contains": ["to is missing"]},
+    {"tool": "check_configurations", "args": {"configurations": ["T5", "T2 cm"]},
+     "contains": ["2 of 2 configurations can be built", '"volume_mm3": 12000', '"volume_mm3": 48000']},
+    dict(_edit("activate", configuration="T2 cm"), contains=["48000 mm3"]),
+    {"tool": "repair_configuration_table", "expect": "error", "contains": ["Nothing is wrong"]},
+]  # fmt: skip
 
 
 def main():

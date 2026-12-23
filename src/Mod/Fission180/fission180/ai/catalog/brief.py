@@ -254,6 +254,12 @@ BRIEF = {
     "edit_theme_tables": "Columns of the configuration table that change together, as named "
     "themes: make, add_theme, use...",
     "export_configurations": "Write each configuration to its own file.",
+    "add_configuration_series": "Many configurations at once: a range (from, to, step), a list, every "
+    "combination of columns, named by a pattern.",
+    "check_configurations": "Build every configuration aside: which fail and why, volume, mass, size.",
+    "repair_configuration_table": "A damaged configuration table: keep what is whole, say what is lost.",
+    "export_configuration_table": "The configuration table as a spreadsheet (.xlsx, .csv).",
+    "import_configuration_table": "Read that spreadsheet back; preview: true only tells what changes.",
     "run_steps": "Several tools in one call and one Undo step: the way to build a planned part. "
     'An earlier step: its name, its id or "$2". A failing step stops the run (what came before '
     'stands, unless on_error "undo"). Not in it: deleting, undo, get_help.',

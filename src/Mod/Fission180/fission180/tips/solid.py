@@ -934,6 +934,9 @@ TIPS = {
         ],
         "tips": [
             "Create Configured Design makes the table first.",
+            "Add Series makes many at once; Check All builds each one aside and says what fails.",
+            "Spreadsheet writes the table for Excel or LibreOffice and reads it back; what will "
+            "change is listed first.",
         ],
         "picture": "solid_configuration_table.png",
     },

@@ -21,11 +21,12 @@ import tempfile
 import FreeCAD as App
 
 from . import appearance, bodies, body_visibility, components, log, material, parameters
-from . import configurations_core as core
+from . import configurations_core as core, configurations_more as more
 from . import parameters_core, parameters_text, primitive_sizes, text_core, timeline_ops, warn
 
 STORE = "Fission180Configurations"  # the hidden object's name (saved in designs: keep it)
 Error = core.ConfigurationError
+ACTIVATING = set()  # the same, until the undo step is closed (configurations_rows.py)
 SWITCHING = set()  # names of the designs that are changing to another configuration now
 
 
@@ -80,9 +81,19 @@ def stored(doc):
 def _refuse_unreadable(doc):
     """A table that is there but cannot be read is left alone, never written over."""
     if store(doc) is not None and (store(doc).Table or "").strip() and stored(doc) is None:
+        from . import configurations_repair
+
+        try:
+            newer = configurations_repair.look(doc).newer
+        except Exception:
+            newer = ""
         raise Error(
-            "This design has a configuration table that cannot be read: a newer Fission 180 made it, "
-            "or it is damaged. It is left as it is."
+            "This design has a configuration table that cannot be read: "
+            + (
+                "%s. It is left as it is." % newer
+                if newer
+                else "it is damaged. CONFIGURE > Configuration Table shows what can be repaired."
+            )
         )
 
 
@@ -202,6 +213,8 @@ def exists(doc, column):
         obj = doc.getObject(column["object"])
         if obj is None:
             return False
+        if column["kind"] in more.KINDS:
+            return more.there(doc, column)
         if column["kind"] == "insert":
             return _shown_row(obj) is not None  # (Break Link: a part of this design now)
         if column["kind"] == "model":
@@ -268,6 +281,7 @@ def aspects(doc):
         found.append(
             {"group": owner, "label": label, "aspect": dict(aspect, kind="model", label=label)}
         )
+    found += more.aspects(doc, names)
     for name, label in core.PROPERTIES.items():
         found.append(_aspect("This Configuration", label, "property", name=name))
     for part in components.list_components(doc):
@@ -407,6 +421,8 @@ def read_live(doc, column, kept=None, along=()):
         return _size_text(doc, obj, path, kept)
     if kind == "property":
         return kept or ""
+    if kind in more.KINDS:
+        return more.live(doc, column, kept)
     obj = doc.getObject(column["object"]) if column.get("object") else None
     if kind == "insert":
         return _shown_row(obj)[0]
@@ -467,6 +483,45 @@ def _size_text(doc, obj, path, kept, user=None):
         except Exception:
             pass
     return formula or number_text(value, unit)
+
+
+def unit_of(doc, column):
+    """The unit a number of a size column is in when none is typed with it ("" for a count)."""
+    if column["kind"] == "parameter":
+        return parameters.unit_of_parameter(doc, column["name"]) or ""
+    if column["kind"] in more.SIZES:
+        size = more.KINDS[column["kind"]].measure(column)
+    else:
+        size = parameters.kind_of_path(*_place(doc, column))
+    return {"length": parameters.design_unit(doc), "angle": "deg"}.get(size, "")
+
+
+def same_size(doc, column, one, other):
+    """Whether two cells of a size column say the same ("3 in", "76.2 mm"; "a/2", "a / 2")."""
+    if one == other:
+        return True
+    if column["kind"] in more.SIZES:
+        kind = more.KINDS[column["kind"]].measure(column)
+        read = lambda text: parameters.read(doc, text, kind)
+        return _same_read(read, one, other)
+    if column["kind"] == "parameter":
+        user = column["name"]
+        obj, path = parameters.container(doc), parameters_core.prop_name(user)
+    else:
+        (obj, path), user = _place(doc, column), None
+    return _same_read(lambda text: _read(doc, text, obj, path, user), one, other)
+
+
+def _same_read(read, one, other):
+    try:
+        a, b = read(str(one)), read(str(other))
+    except Exception:
+        return False
+    if a.plain != b.plain:
+        return False
+    if a.plain:
+        return abs(a.value - b.value) <= 1e-9 * max(1.0, abs(b.value))
+    return a.freecad == b.freecad
 
 
 def _formula_and_value(obj, path, expr):
@@ -541,6 +596,8 @@ def checked_value(doc, column, value):
         return number_text(got.value, unit) if got.plain and _BARE.match(text) else text
     if kind in core.SWITCHES:
         return bool(value)
+    if kind in more.KINDS:
+        return more.checked(doc, column, value)
     if kind == "property":
         return str(value or "").strip()
     if kind == "insert":
@@ -593,6 +650,8 @@ def value_words(doc, column, value):
     kind = column["kind"]
     if kind in core.SWITCHES:
         return core.SWITCHES[kind][0 if value else 1]
+    if kind in more.KINDS:
+        return more.words(doc, column, value)
     if kind == "material":
         row = material.entry(value)
         return row["label"] if row else str(value)
@@ -615,12 +674,13 @@ def cell_words(doc, table, row_id, column):
     """A configuration's value as a drawing's table says it: a formula worked out with that
     configuration's own values ("width / 2" is "15 mm" where width is 30 mm)."""
     value = core.resolve(table, row_id).get(column["id"])
-    if _is_text(doc, column):
+    if _is_text(doc, column) or column["kind"] == "text":
         try:
-            return text_core.evaluate(value, _texts_of(doc, table, row_id, (column["name"],)))
-        except text_core.TextError:
+            own = (column["name"],) if column["kind"] == "parameter" else ()
+            return text_core.evaluate(value, _texts_of(doc, table, row_id, own))
+        except (text_core.TextError, KeyError):
             return str(value)
-    if column["kind"] not in ("parameter", "model") or parameters.is_plain_number(str(value)):
+    if column["kind"] not in ("parameter", "model", "joint_limit") or not value or parameters.is_plain_number(str(value)):
         return value_words(doc, column, value)
     try:
         if column["kind"] == "parameter":
@@ -629,6 +689,8 @@ def cell_words(doc, table, row_id, column):
                 holder.getTypeIdOfProperty(parameters_core.prop_name(user))
             )
             unit = parameters.unit_of_parameter(doc, user)
+        elif column["kind"] == "joint_limit":
+            kind, unit = more.KINDS["joint_limit"].measure(column), unit_of(doc, column)
         else:
             obj, path = _place(doc, column)
             kind = parameters.kind_of_path(obj, path)
@@ -705,6 +767,9 @@ def column_label(doc, column):
         return "%s: Plastic Rule" % doc.Label
     if obj is None:
         return column.get("label", "")
+    if kind in more.KINDS:
+        steps = lambda: timeline_ops.display_names(doc, [step for step, _body in timeline_ops.steps(doc)])
+        return more.title(doc, column, steps)
     if kind == "suppress" and not components.is_component(obj):
         # (every step is asked for: they are numbered per kind)
         steps = [step for step, _body in timeline_ops.steps(doc)]
@@ -745,6 +810,8 @@ def _apply(doc, table, values):
         except ValueError as exc:
             raise Error(str(exc))
     _set_rules(doc, by_kind)
+    if more.apply_first(doc, by_kind) and not (by_kind.get("parameter") or by_kind.get("model")):
+        timeline_ops.recompute_kept(doc)
     _set_sizes(doc, by_kind.get("parameter", []) + by_kind.get("model", []))
     if on:
         timeline_ops.unsuppress(doc, on, hold=True)
@@ -775,6 +842,7 @@ def _apply(doc, table, values):
         store(doc).Table += " "
     for column, value in by_kind.get("visible", []):
         set_shown(doc.getObject(column["object"]), value)
+    more.apply_joints(doc, table, by_kind)
 
 
 def _with_bodies_inside(doc, table, wanted):
@@ -915,11 +983,14 @@ def activate(doc, row_id):
         _switch(doc, table, row_id)
 
     now, then = core.resolve(table, table["active"]), core.resolve(table, row_id)
+    ACTIVATING.add(doc.Name)
     try:
         with _inserts_ready(doc, table, now, then):
             _edit(doc, "Activate Configuration", change)
     except ValueError as exc:
         raise Error(str(exc))
+    finally:
+        ACTIVATING.discard(doc.Name)
     log("configurations: %s is active" % item["name"])
     return _broken_words(doc, item["name"])
 
@@ -1057,23 +1128,40 @@ def set_values(doc, row_id, values):
     _write_and_follow(doc, write)
 
 
-def _write_and_follow(doc, write):
+def rewrite(doc, title, write, gone=()):
+    """write(table) changes the table as it likes (a file read into it, many rows at once), one undo
+    step; it may be called twice, on copies. The design follows its active configuration, which may be
+    another one after it. gone: ids of the configurations it deletes. Raises Error, with nothing
+    changed, when the active one cannot be built with it."""
+    from . import animation
+
+    _write_and_follow(doc, write, title, lambda: animation.forget_configurations(doc, gone))
+
+
+def _write_and_follow(doc, write, title="Edit Configuration Table", after=None):
     def change(table):
-        now = core.resolve(table, table["active"])
+        now, shown = core.resolve(table, table["active"]), table["active"]
         write(table)
         then = core.resolve(table, table["active"])
-        values = {k: v for k, v in then.items() if now.get(k) != v}
+        values = {k: v for k, v in then.items() if k not in now or now[k] != v}
         if values:
             before = parameters.broken_problems(doc)
-            _apply(doc, table, values)
+            if table["active"] != shown:
+                SWITCHING.add(doc.Name)  # (as in _switch)
+            try:
+                _apply(doc, table, values)
+            finally:
+                SWITCHING.discard(doc.Name)
             broken = _broken_words(doc, core.active(table)["name"], before)
             if broken:
                 raise Error(broken)
+        if after is not None:
+            after()
 
     table = need(doc)
     try:
         with _inserts_ready(doc, table, *_tried(table, write)):
-            _edit(doc, "Edit Configuration Table", change)
+            _edit(doc, title, change)
     except ValueError as exc:
         raise Error(str(exc))
 

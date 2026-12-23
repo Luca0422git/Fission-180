@@ -15,7 +15,11 @@ import FreeCADGui as Gui
 from . import appearance, commands, components, doc_epoch, layout_items, material
 from . import configurations as conf
 from . import configurations_core as core
-from . import parameters_complete, ui_icon, ui_icon_path, warn
+from . import configurations_more as more
+from . import configurations_repair, configurations_repair_ui
+from . import configurations_rows_ui, configurations_series_ui, configurations_sheet_ui
+from . import parameters_complete
+from . import ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtWidgets
 from .parameters_ui import ERROR_STYLE
 from .number_box import WholeBox
@@ -128,7 +132,11 @@ class Grid(QtWidgets.QTableWidget):
             self.setRowCount(len(holder["rows"]))
             for r, item in enumerate(holder["rows"]):
                 self._fill_row(table, holder, r, item)
+            # (filled a second time, the last column kept its own width and a white bar stood
+            # beside it: the stretch is only worked out when it is switched on)
+            self.horizontalHeader().setStretchLastSection(False)
             self.resizeColumnsToContents()
+            self.horizontalHeader().setStretchLastSection(True)
         finally:
             self._loading = False
 
@@ -144,6 +152,10 @@ class Grid(QtWidgets.QTableWidget):
             font = name.font()
             font.setBold(True)
             name.setFont(font)
+        why = self.owner.marks.get(item["id"])
+        if why:
+            name.setIcon(configurations_rows_ui.warning_icon(self))
+            name.setToolTip(why)
         for c, column in enumerate(holder["columns"]):
             value = item["cells"].get(column["id"])
             if column["kind"] == core.THEME:
@@ -160,9 +172,12 @@ class Grid(QtWidgets.QTableWidget):
             switch = column["kind"] in core.SWITCHES
             cell = self._cell(r, self.lead + c, text, item["id"], column["id"], edit=not switch)
             cell.setData(VALUE, value)
-            if column["kind"] == "property":
+            if column["kind"] in ("property", "text"):
                 cell.setData(PLAIN, True)
             if choices:
+                if value is not None and all(value != v for v, _words in choices):
+                    # (not in the list: the editor showed the first entry, and leaving it took it)
+                    choices = [(value, text)] + list(choices)
                 cell.setData(CHOICES, choices)
                 cell.setToolTip("Double-click to pick another one")
             if switch:
@@ -433,8 +448,9 @@ class ConfigurationTable(QtWidgets.QDialog):
         self.setWindowTitle("Configuration Table")
         self.setWindowIcon(ui_icon("configuration_table"))
         self.setAttribute(QtCore.Qt.WA_DeleteOnClose)
-        self.resize(760, 380)
+        self.resize(900, 420)
         self._shown = None
+        self.marks = {}  # {configuration's id: why it cannot be built} (Check All)
         self._gate = doc_epoch.Gate()
         self._choices = {}
         layout = QtWidgets.QVBoxLayout(self)
@@ -450,6 +466,13 @@ class ConfigurationTable(QtWidgets.QDialog):
             "New configurations at the bottom, each a copy of the active one",
             lambda: self.run(lambda: conf.add_rows(self.doc, self.count.value())),
         )
+        self.series_button = self._button(
+            head,
+            "Add Series...",
+            "Many configurations in one go: a range of a size (50 to 200 in steps of 25), or every "
+            "combination of two columns",
+            lambda: configurations_series_ui.open_series(self),
+        )
         self.configure_button = self._button(
             head,
             "Configure...",
@@ -464,6 +487,21 @@ class ConfigurationTable(QtWidgets.QDialog):
             "then picks one of its rows",
             self.make_theme,
         )
+        self.sheet_button = self._button(
+            head,
+            "Spreadsheet",
+            "Write this table to a spreadsheet (XLSX, CSV), change it there and read it back",
+            lambda: None,
+        )
+        self.sheet_button.setMenu(configurations_sheet_ui.menu(self))
+        self.check_button = self._button(
+            head,
+            "Check All",
+            "Build every configuration aside, the design untouched: which ones have a step that "
+            "fails, and the volume, mass and size of the others",
+            lambda: configurations_rows_ui.open_check(self),
+        )
+        self.checker = None
         head.addStretch(1)
         self.export_button = self._button(
             head,
@@ -482,6 +520,11 @@ class ConfigurationTable(QtWidgets.QDialog):
         self.message.setWordWrap(True)
         self.message.setStyleSheet(ERROR_STYLE)
         layout.addWidget(self.message)
+        self.note = QtWidgets.QLabel("")
+        self.note.setObjectName("Fission180ConfigurationNote")
+        self.note.setWordWrap(True)
+        self.note.setVisible(False)
+        layout.addWidget(self.note)
         buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Close)
         for button in buttons.buttons():
             button.setAutoDefault(False)  # Enter in a cell ends the cell, not the window
@@ -537,6 +580,7 @@ class ConfigurationTable(QtWidgets.QDialog):
         self._shown = shown
         self._choices = {}
         self.setWindowTitle("Configuration Table: %s" % self.doc.Label)
+        self.marks = self.checker.marks() if self.checker is not None else {}
         self.top.fill(table)
         wanted = [t["id"] for t in table["themes"]]
         if [g.theme_id for g in self.grids()] != wanted:
@@ -553,6 +597,7 @@ class ConfigurationTable(QtWidgets.QDialog):
             self.themes.widget(i).fill(table)
         self.themes.setVisible(bool(wanted))
         self.theme_button.setEnabled(any(c["kind"] != core.THEME for c in table["columns"]))
+        self.series_button.setEnabled(bool(core.places(table)))
 
     def choices(self, column):
         """[(value, label)] of a cell picked from a list, or None."""
@@ -562,6 +607,8 @@ class ConfigurationTable(QtWidgets.QDialog):
         if kind in ("sheet_rule", "plastic_rule"):
             names = [(name, name) for name in conf.rule_names(self.doc, kind)]
             return ([("", "None")] if kind == "plastic_rule" else []) + names
+        if kind in more.KINDS:
+            return more.choices(self.doc, column)
         if kind not in ("material", "appearance"):
             return None
         if kind not in self._choices:
@@ -584,6 +631,12 @@ class ConfigurationTable(QtWidgets.QDialog):
     # -- doing ---------------------------------------------------------------------------------
     def say(self, text):
         self.message.setText(("⚠ " + text) if text else "")
+        self.tell("")
+
+    def tell(self, text):
+        """What was done, when the table itself does not show it."""
+        self.note.setText(text)
+        self.note.setVisible(bool(text))
 
     def run(self, change):
         """One change of the table; why not, in red. Returns what it returned."""
@@ -639,6 +692,8 @@ class ConfigurationTable(QtWidgets.QDialog):
         calling close(): Qt's closeEvent calls reject(), took the close for refused, and the
         window stayed and kept FreeCAD from quitting.)"""
         self.timer.stop()
+        if self.checker is not None:
+            self.checker.close()
         if _open["dialog"] is self:
             _open["dialog"] = None
         super().done(result)
@@ -1089,6 +1144,9 @@ class CreateCommand(_Command):
     def run(self, doc):
         if not _finish_open_command():
             return
+        if configurations_repair.is_damaged(doc):
+            configurations_repair_ui.open_repair(doc)
+            return
         if conf.is_configured(doc):
             show_table(doc)
             commands.tell("This design is a configured one already: here is its table.")
@@ -1103,9 +1161,13 @@ class TableCommand(_Command):
     icon = "configuration_table"
 
     def IsActive(self):
-        return conf.is_configured(App.ActiveDocument)
+        doc = App.ActiveDocument
+        return conf.is_configured(doc) or configurations_repair.is_damaged(doc)
 
     def run(self, doc):
+        if configurations_repair.is_damaged(doc):
+            configurations_repair_ui.open_repair(doc)
+            return
         show_table(doc)
 
 

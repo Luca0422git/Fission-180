@@ -299,6 +299,19 @@ SETUPS = {
         ),
         call("edit_configurations", action="add", name="Thick"),
     ],
+    "table_damaged": [call("open_design", path="{tmp}/plates.FCStd")],
+    "table_in_a_file": PLATE
+    + [
+        call("edit_configurations", action="create"),
+        call(
+            "edit_configurations",
+            action="add_columns",
+            columns=[{"kind": "size", "target": "Extrude1", "size": "Distance"}],
+        ),
+        call("edit_configurations", action="add", name="Thick", values={"d1": 15}),
+        call("export_configuration_table", path="{tmp}/plates.csv"),
+        call("edit_configurations", action="set", configuration="Thick", values={"d1": 20}),
+    ],
     "parameter": PLATE + [call("set_parameter", name="gap", value=2, unit="mm")],
     "surface_line": EMPTY
     + [call("create_curve_sketch", plane="XY", curves=[{"line": [0, 0, 30, 0]}])],
@@ -1862,6 +1875,37 @@ EXAMPLES += [
         "setup": "configured",
         "args": {"folder": "{tmp}/plates"},
         "note": "a STEP file of each configuration",
+    },
+    {
+        "tool": "add_configuration_series",
+        "setup": "configured",
+        "args": {"series": [{"column": "d1", "from": 12, "to": 20, "step": 4}], "name": "Plate {d1}"},
+        "note": "three more thicknesses, 4 mm apart",
+    },
+    {
+        "tool": "check_configurations",
+        "setup": "configured",
+        "args": {},
+        "note": "each one built aside and measured",
+    },
+    {
+        "tool": "export_configuration_table",
+        "setup": "configured",
+        "args": {"path": "{tmp}/plates.xlsx"},
+        "note": "the table as a spreadsheet",
+    },
+    {
+        "tool": "import_configuration_table",
+        "setup": "table_in_a_file",
+        "args": {"path": "{tmp}/plates.csv", "preview": True},
+        "note": "what a file would change; nothing is done yet",
+    },
+    {
+        "tool": "repair_configuration_table",
+        "setup": "table_damaged",
+        "files": {"plates.FCStd": "configurations_damaged.FCStd"},
+        "args": {"preview": True},
+        "note": "a design whose table lost a value and its end: what can be kept",
     },
 ]
 
