@@ -4,7 +4,8 @@
     <a python with shapely> tools/fission180/ecad/poly_check.py [cases] [seed]     (FreeCAD's own python has it)
 
 For each case and operation: the area of the symmetric difference of the two answers must be no more than what rounding to
-whole numbers can move (the length of the edges times about two units), and what comes out must be sound polygons."""
+whole numbers can move (the length of the edges times about two units), and what comes out must be sound polygons.
+"""
 
 import math
 import random
@@ -23,7 +24,11 @@ from fission180.ecad import poly  # noqa: E402
 
 def judge(polygons):
     made = [Polygon(p[0], p[1:]) for p in polygons if len(p[0]) > 2]
-    return unary_union([shapely.make_valid(one) if not one.is_valid else one for one in made]) if made else Polygon()
+    return (
+        unary_union([shapely.make_valid(one) if not one.is_valid else one for one in made])
+        if made
+        else Polygon()
+    )
 
 
 def blob(rnd, x, y, size, corners, whole=1):
@@ -53,7 +58,13 @@ def case(rnd):
         elif kind == 2:
             out.append([blob(rnd, x, y, size, rnd.randrange(3, 40))])
         elif kind == 3:  # with a hole
-            ring = [(x + round(size * math.cos(t / 9 * math.pi)), y + round(size * math.sin(t / 9 * math.pi))) for t in range(18)]
+            ring = [
+                (
+                    x + round(size * math.cos(t / 9 * math.pi)),
+                    y + round(size * math.sin(t / 9 * math.pi)),
+                )
+                for t in range(18)
+            ]
             out.append([ring, [(x + (p - x) // 2, y + (q - y) // 2) for p, q in ring]])
         elif kind == 4:  # the same one again, moved by 0 or 1
             ring = out[0][0] if out else blob(rnd, x, y, size, 12)
@@ -61,7 +72,16 @@ def case(rnd):
             out.append([[(p + a, q + b) for p, q in ring]])
         elif kind == 5:  # thin slivers
             a, b = rnd.randrange(room), rnd.randrange(room)
-            out.append([[(x, y), (a, b), (a + rnd.randrange(3), b + rnd.randrange(3)), (x + rnd.randrange(3), y)]])
+            out.append(
+                [
+                    [
+                        (x, y),
+                        (a, b),
+                        (a + rnd.randrange(3), b + rnd.randrange(3)),
+                        (x + rnd.randrange(3), y),
+                    ]
+                ]
+            )
         else:  # round things
             n = rnd.choice([8, 16, 32])
             out.append([[(x + round(size * math.cos(2 * math.pi * t / n)), y + round(size * math.sin(2 * math.pi * t / n))) for t in range(n)]])  # fmt: skip
@@ -85,7 +105,11 @@ def compare(name, got, want, loose):
     wrong = sound(got)
     mine = judge(got) if wrong else MultiPolygon([Polygon(p[0], p[1:]) for p in got])
     off = mine.symmetric_difference(want).area
-    return wrong or ("" if off <= loose else "%s: off by %g, allowed %g (area %g)" % (name, off, loose, want.area))
+    return wrong or (
+        ""
+        if off <= loose
+        else "%s: off by %g, allowed %g (area %g)" % (name, off, loose, want.area)
+    )
 
 
 def cases_only(cases, seed):
@@ -109,11 +133,23 @@ def cases_only(cases, seed):
         by = max(3, round(reach))
         fine = max(1, by // 60)
         full = {"quad_segs": 200}
-        jobs.append(("grown", lambda: poly.offset(a, by, fine), lambda: sa.buffer(by, **full),
-                     (edge + 7 * by * len(a)) * (fine + 2.5) + 10))
+        jobs.append(
+            (
+                "grown",
+                lambda: poly.offset(a, by, fine),
+                lambda: sa.buffer(by, **full),
+                (edge + 7 * by * len(a)) * (fine + 2.5) + 10,
+            )
+        )
         ua = poly.union(a)
-        jobs.append(("shrunk", lambda: poly.offset(ua, -by, fine), lambda: judge(ua).buffer(-by, **full),
-                     (edge + 7 * by * len(a)) * (fine + 2.5) + 10))
+        jobs.append(
+            (
+                "shrunk",
+                lambda: poly.offset(ua, -by, fine),
+                lambda: judge(ua).buffer(-by, **full),
+                (edge + 7 * by * len(a)) * (fine + 2.5) + 10,
+            )
+        )
         for name, mine, theirs, allowed in jobs:
             try:
                 wrong = compare(name, mine(), theirs(), allowed)
@@ -137,11 +173,15 @@ def main(cases=3000, seed=1):
     made = poly.union(many)
     took = time.time() - start
     want = unary_union([Polygon(p[0]) for p in many])
-    print("union of 5000 discs of 16 corners: %.2f s, %d polygons, area %.9f of shapely's" % (
-        took, len(made), poly.area(made) / want.area))
+    print(
+        "union of 5000 discs of 16 corners: %.2f s, %d polygons, area %.9f of shapely's"
+        % (took, len(made), poly.area(made) / want.area)
+    )
     start = time.time()
     shrunk = poly.offset(made, -100_000)
-    print("shrunk: %.2f s; sound: %s" % (time.time() - start, sound(shrunk) or sound(made) or "yes"))
+    print(
+        "shrunk: %.2f s; sound: %s" % (time.time() - start, sound(shrunk) or sound(made) or "yes")
+    )
     return bad
 
 
