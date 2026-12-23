@@ -51,7 +51,6 @@ LEFT_OUT_COMMANDS = frozenset((
     "Fission180_VR",  # VR is the only screen: it is on and cannot be ended (quest_mode)
     "Fission180_Sim",  # (the workspaces' own entry commands)
     "Fission180_Cam",
-    "Fission180_SimulationWorkspace",
     "Fission180_SelectOther",  # what is under the laser: picked from the palette, that is the palette
 ))
 LEFT_OUT_EXPORT_TYPES = ("DWG",)  # (the Export dialog's Type list: a DWG needs a PC program)
@@ -225,8 +224,7 @@ ON_THE_PHONE = "Simulation and Manufacture are on the PC"
 PHONE_REFUSED = ("Simulation and Manufacture are on the PC: open this design there to use them "
                  "(its studies and setups are kept)")
 PHONE = LeaveOut(ON_THE_PHONE, workspaces=("simulation", "manufacture"),
-                 tabs=("sim_setup", "sim_results", "cam_milling"), commands=("Fission180_DrawingExportDWG", "Fission180_DrawingPrint",
-                                                                   "Fission180_SimulationWorkspace"),
+                 tabs=("sim_setup", "sim_results", "cam_milling"), commands=("Fission180_DrawingExportDWG", "Fission180_DrawingPrint"),
                  of_tabs=True, export_types=("DWG",))
 
 
