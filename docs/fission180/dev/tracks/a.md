@@ -55,6 +55,11 @@ The silent ones, worst first (each was a wrong part without a word):
     had switched off by hand came on by themselves.
 12. **A corner's round deleted**: a hole sized from the *other* edges of that face landed 9 mm outside the
     plate instead of 9 mm inside.
+13. **A step put in earlier** (drag the history marker back, add a hole, drag it to the end): a sheet metal
+    flange took another edge while the marker was back and folded the wrong way, and steps after it
+    remembered that wrong shape: a corner lost its edges for good.
+14. **A Shell turned from Inside to Outside or Both**: what stood on the outside of a wall was on the inside
+    afterwards (a sketch 2 mm deep in the wall, a round on the inner corner instead of the outer one).
 
 And the loud ones (a step was red or switched off although its face was there):
 

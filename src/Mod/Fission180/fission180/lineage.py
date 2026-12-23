@@ -297,6 +297,18 @@ def alike(was, are, what=None):
     return True
 
 
+def without_side(origins):
+    """`origins` without which side of a Shell's wall it is (carried.INSIDE, OUTSIDE)."""
+    from . import carried
+
+    bare = []
+    for one in origins:
+        for side in (carried.INSIDE, carried.OUTSIDE, "/GTHK"):  # (the last: FreeCAD's Thickness)
+            one = one.replace(side, "")
+        bare.append(one)
+    return tuple(sorted(bare))
+
+
 def root(origin):
     """What an origin began with ("Sketch1.g4" of "Sketch1.g4/GXTR/GTHK")."""
     return origin.split("/", 1)[0]

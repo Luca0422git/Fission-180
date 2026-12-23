@@ -291,14 +291,24 @@ class Pool:
                 made = self.origins(kind, i)
                 for way in lineage.ways(made) if made else ():
                     index.setdefault(way, []).append(i)
-        hits = sorted({i for way in lineage.ways(wanted) for i in index.get(way, ())})
-        found = [
-            i
-            for i in hits
-            if self.shape_rec(kind, i).get("t") == rec.get("t")
-            and self._on_its_side(kind, i, rec)
-            and ("" not in wanted or _neighbours_alike(rec.get("n"), self.neighbours(kind, i)))
-        ]
+                    bare = lineage.without_side(way)
+                    index.setdefault(("either side",) + bare, []).append(i)
+
+        def hits(ways):
+            return [
+                i
+                for i in sorted({i for way in ways for i in index.get(way, ())})
+                if self.shape_rec(kind, i).get("t") == rec.get("t")
+                and self._on_its_side(kind, i, rec)
+                and ("" not in wanted or _neighbours_alike(rec.get("n"), self.neighbours(kind, i)))
+            ]
+
+        ways = lineage.ways(wanted)
+        found = hits(ways)
+        if not found and "" not in wanted:
+            # a Shell turned from Inside to Outside: what was the outside of the wall is its inside
+            # now, and the other side of it faces the way the outside did
+            found = hits([("either side",) + lineage.without_side(way) for way in ways])
         if len(found) > 1:  # (two edges between the same two faces: the one facing as it did)
             close = [
                 i
@@ -596,10 +606,16 @@ def strayed(pool, name, rec):
     was, kind = origins_of(rec), kind_of(name)
     if not was or rec.get("k") != kind:
         return False
-    now = pool.origins(kind, int(name[len(kind) :]))
+    index = int(name[len(kind) :])
+    now = pool.origins(kind, index)
     if len(now) != len(was) or "" in was or "" in now:
         return False
-    return not lineage.alike(was, now, lineage.root)
+    if not lineage.alike(was, now, lineage.root):
+        return True
+    if pool._on_its_side(kind, index, rec):
+        return False
+    made = pool.made_by(kind, rec)  # (a Shell turned from Inside to Outside: the wall's other side)
+    return bool(made) and index not in made
 
 
 def the_same(pool, name, rec):
@@ -625,6 +641,10 @@ def another_now(pool, name, rec):
     if strayed(pool, name, rec):
         return True
     index = int(name[len(kind) :])
+    if rec.get("mc") == 1 and "" not in (origins_of(rec) or [""]):
+        made = pool.made_by(kind, rec)
+        if made and index not in made:
+            return True
     here = pool.place_rec(kind, index)
     scale = _scale(pool.box() or rec.get("b"))
     if _same_place(rec, here, scale):

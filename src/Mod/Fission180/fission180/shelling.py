@@ -2684,21 +2684,36 @@ def _swap(value, old, new, rename=None):
     return value, False
 
 
+def _finder(old, new):
+    """Old element name -> the same face/edge/corner on the new feature, or None (the two kinds of
+    feature number their faces differently). What made it tells first: the outside edge of a wall
+    that grew 3 mm outwards and 1 mm inwards lies nearer to the new inside one."""
+    from . import follow, refind
+
+    def find(name):
+        try:
+            rec = refind.describe(refind.pool_of(old.Shape, old), name)
+            again = refind.find_again(refind.pool_of(new.Shape, new), rec) if rec else None
+            if again is not None and again.name and again.why in refind.SURE:
+                return again.name
+        except Exception:
+            pass
+        try:
+            return follow.find(new.Shape, old.Shape.getElement(name))
+        except Exception:
+            return None
+
+    return find
+
+
 def _renamer(old, new):
-    """Old element name -> the same face/edge/corner on the new feature (found by where
-    it is: the two kinds of feature number their faces differently)."""
-    from . import follow
+    find = _finder(old, new)
 
     def rename(sub):
         name = (sub or "").split(".")[-1].lstrip("?")
         if not name.startswith(("Face", "Edge", "Vertex")):
             return sub
-        try:
-            element = old.Shape.getElement(name)
-            found = follow.find(new.Shape, element)
-        except Exception:
-            found = None
-        return found or name
+        return find(name) or name
 
     return rename
 
@@ -2706,15 +2721,10 @@ def _renamer(old, new):
 def _repoint(old, new):
     """Steps that used `old` (a sketch on one of its faces, a later fillet...) use `new`,
     and the same faces of it."""
-    from . import follow, sketch_external
+    from . import sketch_external
 
     rename = _renamer(old, new)
-
-    def projected(name):  # a sketch's projected edge on `new` (None: not there)
-        try:
-            return follow.find(new.Shape, old.Shape.getElement(name))
-        except Exception:
-            return None
+    projected = _finder(old, new)  # a sketch's projected edge on `new` (None: not there)
 
     for dep in list(old.InList):
         if dep is new or dep.TypeId == "PartDesign::Body":

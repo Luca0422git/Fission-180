@@ -6,6 +6,9 @@ big early edit: a milling setup and its operations, a section analysis, a patter
 
 The body ends with a step that keeps no element names (a Press Pull): FreeCAD itself then keeps such
 a pick by its number alone, and a toolpath was silently on another face after the edit.
+
+Also: a Revolve about an upright edge, and what stands on the walls of a Shell that turns from Inside
+to Outside.
 """
 
 import math
@@ -375,6 +378,42 @@ def _revolves(older):
 QUICK = os.environ.get("FISSION180_OUTSIDE")  # "revolves": only those
 
 
+def _shell_turned():
+    """An open box 80 x 50 x 20 with a peg outside on a wall (5 long), a foot under the floor (1), a post on
+    the floor (6) and its rim; the Shell goes from Inside to Both and Outside, and back: every one
+    stays on its side of the wall. Volumes worked out by hand."""
+    from Fission180Tests.headless import hard_edits as h
+    from Fission180Tests.headless.edits_kept_check import (
+        DOWN, UP, X, circle, disc, extrude, face, fillet, rect, sketch
+    )  # fmt: skip
+
+    b = h.build("Turned", [
+        sketch("s1", "XY", [rect("r", 0, 0, 80, 50)]), extrude("e1", "s1", 20, "new_body"),
+        {"op": "sf_shell", "id": "sh", "faces": face(UP, z=20), "inside": 2},
+        sketch("s2", "YZ", [disc("peg", 25, 10, 3)], 80, face(X, x=80)), extrude("e2", "s2", 5),
+        sketch("s3", "XY", [rect("foot", 10, 10, 30, 20)], 0, face(DOWN, z=0)),
+        extrude("e3", "s3", 1, flip=True),
+        sketch("s4", "XY", [disc("post", 50, 25, 4)], 2, face(UP, z=2)), extrude("e4", "s4", 6),
+        fillet("f1", circle(4, z=8), 1),
+    ])  # fmt: skip
+    # the post without the ring a round of radius 1 takes off its rim (Pappus)
+    ring = 2 * math.pi * ((1 - math.pi / 4) * 4 - (1 / 2 - (math.pi / 4 - 1 / 3)))
+    more = math.pi * 9 * 5 + 200 + math.pi * 16 * 6 - ring
+    for inside, outside, way in ((2, 1, "both"), (2, 0, "inside"), (0, 2, "outside"),
+                                 (1, 3, "both"), (2, 0, "inside")):  # fmt: skip
+        sizes = {k: v for k, v in (("inside", inside), ("outside", outside)) if v}
+        b.run({"op": "sf_shell_edit", "target": "sh", "set": dict(sizes, direction=way)})
+        i, o = inside, outside
+        wall = (80 + 2 * o) * (50 + 2 * o) * (20 + o) - (80 - 2 * i) * (50 - 2 * i) * (20 - i)
+        shape = b.objects["f1"].getParentGeoFeatureGroup().Shape
+        box, want = shape.BoundBox, wall + more
+        _say(abs(shape.Volume - want) < 1e-3, "shell %s %g/%g: the volume" % (way, i, o),
+             "%.3f instead of %.3f" % (shape.Volume, want))  # fmt: skip
+        _say(abs(box.XMax - 85 - o) < 1e-5 and abs(box.ZMin + 1 + o) < 1e-5,
+             "...its peg and its foot stand outside", (box.XMax, box.ZMin))  # fmt: skip
+    App.closeDocument(b.doc.Name)
+
+
 def main():
     from fission180 import timeline_ops
 
@@ -410,4 +449,8 @@ def main():
             _revolves(older)
         except Exception:
             _say(False, "revolves ran", " | ".join(traceback.format_exc().split("\n")[-9:]))
+    try:
+        _shell_turned()
+    except Exception:
+        _say(False, "shell turned ran", " | ".join(traceback.format_exc().split("\n")[-9:]))
     print("\noutside done %d" % _count[0], flush=True)

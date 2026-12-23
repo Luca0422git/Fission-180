@@ -37,7 +37,7 @@ class OutsidePicks(unittest.TestCase):
 
     def test_every_check_ran(self):
         done = re.findall(r"outside done (\d+)", self.output)
-        self.assertTrue(done and int(done[0]) >= 240, self.output[-3000:])
+        self.assertTrue(done and int(done[0]) >= 270, self.output[-3000:])
 
     def test_every_pick_is_on_its_own_face(self):
         self.assertEqual(re.findall(r"outside BAD (.*)", self.output), [])
