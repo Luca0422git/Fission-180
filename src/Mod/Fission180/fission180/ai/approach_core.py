@@ -41,7 +41,8 @@ tools: {name: {"title", "category", "ribbon", "input_schema"}} of the tools that
 
 import re
 
-from . import everyday
+from .. import simulation_nonlinear_core as nl
+from . import everyday, study_kinds
 
 # -- workspaces -------------------------------------------------------------------------------
 # (key, as the window names it, what is in it). Every tool works from any workspace: an AI never
@@ -266,7 +267,8 @@ GOALS = (
     ("plastic part, injection moulding, bosses, snap fits, lip, design advice",
      ("plastic_rule", "boss", "snap_fit", "lip", "design_advice")),
     ("will it break, strength, stress, load, force, safety factor, simulation, FEA, natural "
-     "frequency, vibration, resonance, buckling, temperature, heat, cooling",
+     "frequency, vibration, resonance, buckling, temperature, heat, cooling, large bending, yielding, "
+     "rubber, nonlinear",
      ("create_study", "add_constraint", "add_load", "solve_study", "study_results")),
     ("which size is strong enough, compare variants by strength and weight, lightest configuration",
      ("edit_configurations", "create_study", "solve_configurations")),
@@ -1489,7 +1491,43 @@ def study_type(text):
         asked or has(text, "buckling", "load*", "force*", "not buckle", "never buckle*", "kg", "kilos?", "newtons?")
     ):
         return "buckling"
+    for kind, asks in ((nl.EVENT, _falls), (nl.QUASI, _snaps), (nl.NONLINEAR, _bends_far)):
+        if study_kinds.available(kind) and asks(text):
+            return kind
     return ""
+
+
+def _falls(text):
+    """A drop or an impact."""
+    return has(
+        text, "drop tests?", "impact (?:tests?|stud(?:y|ies)|analysis|simulations?|loads?|forces?)", "event simulations?"
+    ) or bool(_DROPPED.search(text))
+
+
+def _snaps(text):
+    """A slow movement with parts that snap or press together."""
+    return has(text, "quasi.?static", "snap fits? (?:force|stress\\w*|break\\w*)", "(?:push|snap|press)\\w* in force")
+
+
+def _bends_far(text):
+    """More than Static Stress can say: large movements, a material past its yield point, rubber."""
+    if has(text, "nonlinear", "non linear", "large (?:deformations?|deflections?|displacements?|movements?)"):
+        return True
+    if has(text, "bends? for good", "permanent(?:ly)? (?:bend\\w*|bent|deform\\w*|set|strain)", "plastic(?:ally)? "
+           "(?:deform\\w*|strain|hinge)", "past (?:its |the )?yield*", "stays? bent", "elasto.?plastic"):  # fmt: skip
+        return True
+    rubber = has(text, "rubber", "silicone", "hyperelastic*", "tpu", "elastomer*", "gasket", "o ring")
+    asked = has(text, "simulat*", "analys*", "analyz*", "calculate", "stud(?:y|ies)", "how far", "how much")
+    return rubber and asked and has(
+        text, "squash*", "squeez*", "compress*", "stretch*", "force*", "stress*", "deform*", "load*"
+    )
+
+
+_DROPPED = re.compile(
+    r"(?<![a-z])(?:surviv\w*|withstand|break\w*|crack\w*|happens|damag\w*|simulat\w*|test)(?![a-z]).{0,40}(?<![a-z])"
+    r"(?:drops?|dropped|falls?|falling|hits?)(?![a-z])"
+    r"|(?<![a-z])(?:drops?|dropped|falls?)(?![a-z]).{0,40}(?<![a-z])(?:surviv\w*|break\w*|crack\w*|metre|meter|m high)(?![a-z])"
+)
 
 
 _STUDY_GOALS = {  # study type: (goal, what the study finds, questions)
@@ -1518,7 +1556,61 @@ _STUDY_GOALS = {  # study type: (goal, what the study finds, questions)
         "the temperatures, and the stress and movement they cause",
         ["material", "heat", "fixed_where", "safety"],
     ),
+    nl.NONLINEAR: (
+        "find out how it bends far, yields or stretches (Nonlinear Static Stress)",
+        "every moment: how far it moves, its stress, the strain that stays, how far it could be followed",
+        ["material", "fixed_where", "load"],
+    ),
+    nl.QUASI: (
+        "find out what a slow movement does to it (Quasi-Static Event Simulation)",
+        "every moment: how far it moves, its stress, the strain that stays",
+        ["material", "fixed_where", "load"],
+    ),
+    nl.EVENT: (
+        "find out what a fall or an impact does to it (Event Simulation)",
+        "every moment: how far it moves, its stress, the strain that stays",
+        ["material", "fixed_where", "load"],
+    ),
 }
+# what a study cannot answer, and what to do about it (the types that cannot be solved are not promised)
+_SMALL_ONLY = (
+    "Static Stress takes small movements and a material that springs back. Past about a tenth of the "
+    "part's length or half the thickness of a thin plate, or past the yield strength, "
+)
+
+
+def _study_notes(kind):
+    """What to know about a study before it is made, by its type and by the types there are."""
+    if nl.stepped(kind):
+        notes = [
+            "It is solved step by step: tens of seconds to minutes, so start coarse (study_settings "
+            "mesh_size, steps 10) and read followed_to: less than 1 means the solver could not follow the "
+            "part further, often because it gave way there."
+        ]
+        if kind == nl.NONLINEAR:
+            notes.append(
+                "To see what stays bent, let the load off again (study_settings load_curve unload). Set how "
+                "the material behaves with set_study_material behaviour when its data is known."
+            )
+        return notes
+    notes = []
+    follow = study_kinds.available(nl.NONLINEAR)
+    if kind == "static_stress":
+        notes.append(
+            _SMALL_ONLY
+            + (
+                "and for rubber or parts that open or slide a lot, make a nonlinear_static study instead."
+                if follow
+                else "its numbers are only a warning, and Fission 180 cannot follow the part further yet."
+            )
+        )
+    else:
+        notes.append(
+            "Fission 180's study of this type is for small movements and a material that stays elastic."
+        )
+    if kind in ("thermal", "thermal_stress"):
+        notes.append("Temperatures are those that have settled (over time: study_settings heat_over_time).")
+    return notes
 
 
 def _route_strength(text, facts, target):
@@ -1527,10 +1619,7 @@ def _route_strength(text, facts, target):
     kind = study_type(text) or "static_stress"
     goal, found, questions = _STUDY_GOALS[kind]
     steps = []
-    notes = [
-        "Fission 180's studies are linear and steady: small movements, a material that stays "
-        "elastic, temperatures that have settled. No drop tests, fatigue or flowing air."
-    ]
+    notes = _study_notes(kind)
     if studies:
         notes.append(
             "The design has %d stud%s already (%s): check it with precheck_study before making "
@@ -1558,7 +1647,16 @@ def _route_strength(text, facts, target):
         "modal": [held],
         "thermal": [heated],
         "thermal_stress": [heated, held],
-    }[kind]
+    }.get(kind, [held, pushed])
+    if nl.stepped(kind):
+        set_up = set_up + [
+            _step(
+                "study_settings",
+                "how the load comes on; unload lets go again, to see what stays bent",
+                {"load_curve": "unload"},
+                when="when the person wants to know what stays bent",
+            )
+        ]
     steps += [
         _step(
             "set_study_material",
@@ -2403,9 +2501,6 @@ def _route_inspect(text, facts, target):
 UNAVAILABLE = (
     (("generative design", "topology optimi*"), "Fission 180 has no generative design or "
      "topology optimisation: a Static Stress study shows where material is needed."),
-    (("drop test", "impact", "fatigue", "nonlinear", "cfd", "airflow", "fluid*"),
-     "Fission 180's SIMULATION has no drop, impact, fatigue, nonlinear or flow studies (it has "
-     "Static Stress, Modal Frequencies, Structural Buckling, Thermal and Thermal Stress)."),
     (("lathe", "turning", "turned on a lathe"), "MANUFACTURE mills only (no turning): a round "
      "part can still be milled or its drawing made for a lathe."),
     (("electronics (?:workspace|design)", "schematic", "(?:pcb|circuit board)s? (?:layouts?|design|traces?|routing)",
@@ -2416,6 +2511,32 @@ UNAVAILABLE = (
     ((".f3d", "f3d file", "fusion file"), "Fusion's .f3d files cannot be opened (a closed "
      "format): export STEP from Fusion and import_file it."),
 )  # fmt: skip
+# studies asked for: (their words, how a sentence calls them, the type that answers them)
+_STUDIES_ASKED = (
+    (("drop tests?", "drop simulations?"), "drop", nl.EVENT),
+    (("impacts?",), "impact", nl.EVENT),
+    (("fatigue",), "fatigue", None),
+    (("nonlinear", "non linear"), "nonlinear", nl.NONLINEAR),
+    (("cfd", "airflow", "fluid*"), "flow", None),
+)
+
+
+def _no_such_study(text):
+    """The sentence about a study asked for that Fission 180 cannot solve, "" when there is none."""
+    missing = [name for _w, name, kind in _STUDIES_ASKED if kind is None or not study_kinds.available(kind)]
+    asked = [name for words, name, _k in _STUDIES_ASKED if name in missing and has(text, *words)]
+    if "drop" in missing and _falls(text):
+        asked.append("drop")
+    if not asked:
+        return ""
+    rest = "%s or %s" % (", ".join(missing[:-1]), missing[-1])
+    said = "Fission 180's SIMULATION has no %s studies (it has %s)." % (rest, study_kinds.names())
+    if {"drop", "impact"} & set(asked):
+        said += (
+            " A static load worked out by hand (the weight times how hard it is stopped) is only a rough "
+            "idea of a fall: say so, and do not call the part safe to drop."
+        )
+    return said
 
 
 # (goal id, the words that mean it, the route). Order: the order a job's parts are done in.
@@ -2513,6 +2634,8 @@ def _checked_once(route):
         if row is not None:
             out.append(dict(row, step=len(out) + 1))
     return out
+
+
 _SAID_BY_A_WISH = ("fix", "edit", "new_part", "plastic", "assembly", "strength", "print")
 
 
@@ -3110,6 +3233,7 @@ def plan(request, facts=None, target=None, tools=None):
     if wish or any(p["id"] in _BUILDS + ("single",) for p in parts):
         notes += everyday.know(text, wish)
     not_here = [sentence for words, sentence in UNAVAILABLE if has(text, *words)]
+    not_here += [_no_such_study(text)] if _no_such_study(text) else []
     notes += not_here
     # the route: every part's steps in order, a tool repeated only where a part needs it again
     route, seen = [], set()

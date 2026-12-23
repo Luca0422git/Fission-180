@@ -97,6 +97,7 @@ Sketch keys (the SKETCH tab is open):
 | Which size is strong enough? (not in Fusion) | SIMULATION > SOLVE > **Solve Configurations**: solves the study for every row you tick and compares them in one table: mass, safety factor, stress, movement (or frequency, load factor, temperature), which are good enough and the lightest of those. **Show** makes a row the active one with its coloured results; **Export CSV** for Excel |
 | A picture of every size (not in Fusion) | Workspace RENDER > **Render**: **Configurations** All or Choose...; all at the same scale, or each filling its picture. One file for each row |
 | How far does a part with a lattice bend? (not in Fusion) | SIMULATION > a **Static Stress** study: pick the faces of the solid you made the lattice in. The skin is solid, the inside as soft and light as its cells. Grey in the results = the lattice: its own stress is **not** worked out |
+| It bends a lot, stays bent, or is rubber | SIMULATION > New Simulation Study > **Nonlinear Static Stress**: follows the part step by step. Settings > Load Curve > Comes on, then off again shows what stays bent; Study Materials > Advanced Properties how it yields ([nonlinear.md](nonlinear.md)) |
 | Lattices of several densities (not in Fusion) | Right-click the lattice in the timeline > **Configure**: Cell Size, Solidity, Wall Thickness, Skin Thickness and the rest are columns; **Export Configurations** writes an STL or 3MF for each row |
 
 - A row that cannot be built (a round too big for that size) says which step fails and why. It is not exported,
@@ -114,6 +115,6 @@ Sketch keys (the SKETCH tab is open):
 
 ## Not the same as Fusion (yet)
 
-- Turning and multi-axis CAM, nonlinear simulation, electronics and Fusion's cloud do not exist here.
+- Turning and multi-axis CAM, drop and impact simulation, electronics and Fusion's cloud do not exist here.
 - Where a dialog differs from Fusion's, the gap is listed at the end of the matching
   `docs/fission180/parity/*.md`; tell Luca's assistant what Fusion does and it gets built.
