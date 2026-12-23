@@ -2885,12 +2885,13 @@ TABS.append(
 ELEC_PCB_SWITCH = group(
     "elec_pcb_switch",
     "SWITCH",
-    ["Switch to Schematic Document", "Push to 3D PCB"],
+    ["Switch to Schematic Document", "Push to 3D PCB", "Update from Schematic"],
     [
         item("Switch to Schematic Document", "Fission180_ElecSwitchSchematic", "elec_schematic", "Ctrl+1"),
         item("Push to 3D PCB", "Fission180_Elec3DPCB", "elec_pcb3d", note="The 3D board follows by itself: this shows it"),
         item("Push to 3D PCB with Options", None),
         SEP,
+        item("Update from Schematic", "Fission180_ElecPcbUpdate", "elec_update"),
         item("New Electronics Design", "Fission180_NewElectronicsDesign", "elec_new"),
         item("Reference a PCB", None),
     ],
@@ -2900,11 +2901,11 @@ ELEC_PCB_PLACE = group(
     "PLACE",
     ["Board Shape", "Move"],
     [
-        item("Board Shape", None, "elec_board_shape"),
-        item("Move", None, "move", "M"),
-        item("Hole", None, "elec_hole", "H"),
-        item("Lock", None),
-        item("Lock All", None),
+        item("Board Shape", "Fission180_ElecPcbShape", "elec_board_shape"),
+        item("Move", "Fission180_ElecPcbMove", "move", "M"),
+        item("Hole", "Fission180_ElecPcbHole", "elec_hole", "H"),
+        item("Lock", "Fission180_ElecPcbLock", "elec_lock"),
+        item("Lock All", "Fission180_ElecPcbLockAll", "elec_lock_all"),
     ],
 )
 ELEC_PCB_ROUTE = group(
@@ -2912,16 +2913,16 @@ ELEC_PCB_ROUTE = group(
     "ROUTE",
     ["Route Manual", "Via", "Ratsnest"],
     [
-        item("Route Manual", None, "elec_route", "R"),
+        item("Route Manual", "Fission180_ElecPcbRoute", "elec_route", "R"),
         item("Route Differential Pair", None, None, "Ctrl+R"),
         item("Route Multiple", None, None, "Shift+R"),
-        item("Via", None, "elec_via", "Alt+V"),
-        item("Via Stitching", None),
+        item("Via", "Fission180_ElecPcbVia", "elec_via", "Alt+V"),
+        item("Via Stitching", "Fission180_ElecPcbStitch", "elec_stitch"),
         SEP,
         item("Fanout Device", None),
         item("Fanout Signal", None),
         item("Meander", None),
-        item("Ratsnest", None, "elec_ratsnest"),
+        item("Ratsnest", "Fission180_ElecPcbRatsnest", "elec_ratsnest"),
     ],
 )
 ELEC_PCB_QUICK = group(
@@ -2943,10 +2944,10 @@ ELEC_PCB_UNROUTE = group(
     "UNROUTE",
     ["Ripup"],
     [
-        item("Ripup", None, "elec_ripup", "U"),
-        item("Ripup Connected", None),
-        item("Ripup Part to Part", None),
-        item("Ripup All", None),
+        item("Ripup", "Fission180_ElecPcbRipup", "elec_ripup", "U"),
+        item("Ripup Connected", "Fission180_ElecPcbRipupNet", "elec_ripup_net"),
+        item("Ripup Part to Part", "Fission180_ElecPcbRipupPath", "elec_ripup_path"),
+        item("Ripup All", "Fission180_ElecPcbRipupAll", "elec_ripup_all"),
     ],
 )
 ELEC_PCB_POUR = group(
@@ -2954,9 +2955,9 @@ ELEC_PCB_POUR = group(
     "COPPER POUR",
     ["Copper Pour"],
     [
-        item("Copper Pour", None, "elec_pour"),
-        item("Copper Pour from Outline", None),
-        item("Copper Pour Cutout", None),
+        item("Copper Pour", "Fission180_ElecPcbPour", "elec_pour"),
+        item("Copper Pour from Outline", "Fission180_ElecPcbPourOutline", "elec_pour_outline"),
+        item("Copper Pour Cutout", "Fission180_ElecPcbKeepout", "elec_keepout"),
     ],
 )
 ELEC_PCB_MODIFY = group(
@@ -2964,20 +2965,27 @@ ELEC_PCB_MODIFY = group(
     "MODIFY",
     ["Rotate", "Flip"],
     [
-        item("Rotate", None, "elec_rotate"),
-        item("Flip", None, "elec_flip"),
-        item("Align", None),
-        item("Distribute", None),
+        item("Rotate", "Fission180_ElecPcbRotate", "elec_rotate"),
+        item("Flip", "Fission180_ElecPcbFlip", "elec_flip"),
+        item("Align Left", "Fission180_ElecPcbAlignLeft", "elec_align_left"),
+        item("Align Right", "Fission180_ElecPcbAlignRight", "elec_align_right"),
+        item("Align Top", "Fission180_ElecPcbAlignTop", "elec_align_top"),
+        item("Align Bottom", "Fission180_ElecPcbAlignBottom", "elec_align_bottom"),
+        item("Align in a Column", "Fission180_ElecPcbAlignColumn", "elec_align_column"),
+        item("Align in a Row", "Fission180_ElecPcbAlignRow", "elec_align_row"),
+        item("Distribute Across", "Fission180_ElecPcbSpreadX", "elec_spread_x"),
+        item("Distribute Down", "Fission180_ElecPcbSpreadY", "elec_spread_y"),
+        item("Array", "Fission180_ElecPcbArray", "elec_array"),
         SEP,
-        item("Name", None, "elec_name", "N"),
-        item("Value", None, "elec_value", "V"),
+        item("Name", "Fission180_ElecPcbName", "elec_name", "N"),
+        item("Value", "Fission180_ElecPcbValue", "elec_value", "V"),
         item("Replace", None),
         SEP,
         item("Miter", None),
-        item("Split", None),
+        item("Split", "Fission180_ElecPcbSplit", "elec_split"),
         item("Optimize", None),
         item("Slice", None),
-        item("Delete", None, "delete", "Del"),
+        item("Delete", "Fission180_ElecPcbDelete", "delete", "Del"),
     ],
 )
 ELEC_PCB_DOCUMENT = group(
@@ -2985,12 +2993,12 @@ ELEC_PCB_DOCUMENT = group(
     "DOCUMENT",
     ["Line", "Text"],
     [
-        item("Line", None, "sk_line"),
-        item("Text", None, "sk_text", "T"),
-        item("Arc", None, "sk_arc"),
-        item("Circle", None, "sk_circle"),
-        item("Rectangle", None, "sk_rectangle"),
-        item("Polygon Shape", None),
+        item("Line", "Fission180_ElecPcbLine", "sk_line"),
+        item("Text", "Fission180_ElecPcbText", "sk_text", "T"),
+        item("Arc", "Fission180_ElecPcbArc", "sk_arc"),
+        item("Circle", "Fission180_ElecPcbCircle", "sk_circle"),
+        item("Rectangle", "Fission180_ElecPcbRectangle", "sk_rectangle"),
+        item("Polygon Shape", "Fission180_ElecPcbPolygon", "elec_polygon"),
         item("Dimension", None),
     ],
 )
@@ -2999,11 +3007,11 @@ ELEC_PCB_RULES = group(
     "RULES",
     ["Design Rules", "DRC", "Layer Stack Manager"],
     [
-        item("Design Rules", None, "elec_rules"),
-        item("DRC", None, "elec_erc", "Ctrl+D"),
-        item("Errors", None, "elec_errors"),
-        item("Net Classes", None),
-        item("Layer Stack Manager", None, "elec_stack"),
+        item("Design Rules", "Fission180_ElecPcbRules", "elec_rules"),
+        item("DRC", "Fission180_ElecPcbDrc", "elec_erc", "Ctrl+D"),
+        item("Errors", "Fission180_ElecPcbErrors", "elec_errors"),
+        item("Net Classes", "Fission180_ElecPcbClasses", "elec_classes"),
+        item("Layer Stack Manager", "Fission180_ElecPcbStack", "elec_stack"),
         item("Design Preferences", None),
     ],
 )
@@ -3031,13 +3039,15 @@ ELEC_PCB_LIBRARY = group(
 ELEC_PCB_SELECT = group(
     "elec_pcb_select",
     "SELECT",
-    [],
+    ["Select", "View from Below"],
     [
-        item("Select", None, "select"),
-        item("Info", None),
-        item("Show", None),
+        item("Select", "Fission180_ElecPcbSelect", "select"),
+        item("Info", "Fission180_ElecPcbInfo", "elec_info"),
+        item("Show", "Fission180_ElecPcbShow", "elec_show"),
+        item("Measure", "Fission180_ElecPcbMeasure", "elec_measure"),
         item("Grid Settings", None),
-        item("Display Layers", None),
+        item("Display Layers", "Fission180_ElecPcbLayers", "elec_layers"),
+        item("View from Below", "Fission180_ElecPcbBelow", "elec_below", "F"),
     ],
 )
 TABS.append(

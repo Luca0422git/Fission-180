@@ -201,9 +201,9 @@ def graphic_shapes(one, matrix=None, error=geom.ARC_ERROR, thick=None, text=None
     kind = one.kind
     if kind in ("text", "textbox"):
         return _text_shapes(one, matrix, one.text if text is None else text)
-    width = (one.width or DEFAULT_LINE) if thick is None else thick
-    half = max(0, width) // 2
     full = bool(one.fill)
+    width = (one.width or (0 if full else DEFAULT_LINE)) if thick is None else thick  # (a filled shape needs no line)
+    half = max(0, width) // 2
     if matrix is not None and kind != "rect":
         points = [place.apply(matrix, *p) for p in points]
     if kind == "line" or kind == "polyline":
