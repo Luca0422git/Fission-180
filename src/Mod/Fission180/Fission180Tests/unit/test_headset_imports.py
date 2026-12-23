@@ -19,6 +19,7 @@ CODE = os.path.join(HERE, "fission180")
 ELSEWHERE = {
     "Fem": "Simulation is left out", "ObjectsFem": "Simulation is left out", "femmesh": "Simulation is left out",
     "femsolver": "Simulation is left out", "feminout": "Simulation is left out",
+    "scipy": "Shape Optimization, Electronics Cooling and Generative Design are left out",
     "Path": "Manufacture is left out", "PathScripts": "Manufacture is left out", "ocl": "Manufacture is left out",
     "opencamlib": "Manufacture is left out",
     "PIL": "the simulation report's pictures", "OCC": "tried first, else FreeCAD's Part",

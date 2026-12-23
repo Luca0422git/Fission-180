@@ -8,7 +8,7 @@ The rules are cooling_core.py's, the document side cooling.py's, the pictures co
 
 import FreeCADGui as Gui
 
-from . import bodies, commands, cooling, log, warn
+from . import bodies, commands, cooling, layout_items, log, warn
 from . import cooling_core as core
 from . import simulation_core, simulation_panels
 from .compat import QtCore, QtGui, QtWidgets
@@ -62,7 +62,9 @@ class CoolingPanel(simulation_panels.ItemPanel):
             field = _number_field(key, opts[key], family, tip, self.units.get(family))
             field.editingFinished.connect(self._value_typed)
             self._row(form, key, label, field)
-            self.rows[key].layout().itemAt(0).widget().setMinimumWidth(110)
+            row = self.rows[key].layout()
+            row.itemAt(0).widget().setMinimumWidth(110)
+            layout_items.release(row)  # (PySide kept the item asked for: layout_items.py)
         if kind == "fan":
             flip = _toggle("flip", "Flip Direction", opts["flip"], "Blow the other way")
             flip.toggled.connect(lambda _on: self.schedule())
