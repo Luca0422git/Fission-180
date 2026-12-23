@@ -9,6 +9,7 @@ import os
 import re
 import shlex
 import subprocess
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -32,17 +33,28 @@ class HardEdits(unittest.TestCase):
             "from Fission180Tests.headless import hard_edits as h; h.main()" % MODULE
         )
         quick = dict(os.environ, FISSION180_HARD_QUICK="1", FISSION180_HARD_UNDO="0")
+        # (into files: a pipe nobody reads yet would stop the others)
+        said = [tempfile.TemporaryFile("w+", errors="replace") for _share in range(SHARES)]
         runs = [
             subprocess.Popen(
                 _command() + ["-c", code],
-                stdout=subprocess.PIPE,
+                stdout=said[share - 1],
                 stderr=subprocess.STDOUT,
-                text=True,
                 env=dict(quick, FISSION180_HARD_PART="%d/%d" % (share, SHARES)),
             )
             for share in range(1, SHARES + 1)
         ]
-        cls.output = "\n".join(run.communicate(timeout=900)[0].replace("\r", "\n") for run in runs)
+        try:
+            for run in runs:
+                run.wait(timeout=900)
+        finally:
+            cls.output = ""
+            for run, out in zip(runs, said):
+                if run.poll() is None:
+                    run.kill()
+                out.seek(0)
+                cls.output += out.read().replace("\r", "\n") + "\n"
+                out.close()
 
     def test_every_edit_ran(self):
         done = [(int(p), int(e)) for p, e in re.findall(DONE, self.output)]

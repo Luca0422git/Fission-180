@@ -1365,6 +1365,15 @@ def _friendly_words(obj, text):
         if lost:
             return lost
         return "Some edges or faces it was applied to no longer exist. Edit it and pick them again."
+    if "no longer exist" in low or re.search(r"\?(face|edge|vertex)\d", low):
+        lost = _lost_picks(obj)
+        if lost:
+            return lost
+        text = re.sub(r"\b(face|edge|corner|point|plane) \?[A-Z][a-z]+\d+", r"\1 it picked", text)
+        text = re.sub(
+            r"\?(Face|Edge|Vertex)\d+", lambda m: "the %s it picked" % _ELEMENTS[m.group(1)], text
+        )
+        text = text[:1].upper() + text[1:]
     if "attachengine" in low and "not found" in low:
         # (a sketch on a pattern's copy that is no longer made, on a boss that was deleted)
         return (

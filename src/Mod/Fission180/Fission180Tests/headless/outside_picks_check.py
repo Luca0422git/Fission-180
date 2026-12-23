@@ -274,6 +274,35 @@ def _reopened(b, body, out):
     return b.doc.getObject(there), {name: b.doc.getObject(had) for name, had in rest.items()}
 
 
+def _off_and_on():
+    """The hole suppressed: what stood on its rim says so, in words; switched on again, all is back.
+    A setup whose corner is gone says that too."""
+    from fission180 import manufacture, timeline_ops
+
+    b = _build()
+    body, out = _stand(b)
+    p = {"w": 80, "d": 50, "h": 20, "hole": 15}
+    timeline_ops.suppress(b.doc, [b.objects["hole"].Name])
+    for name, key, prop in (("contour", "contour", "References"), ("pegs", "pegs", "Axis")):
+        value = getattr(out[key], prop)
+        sub = (value[0] if isinstance(value, list) else value)[1][0]
+        _say(sub.startswith("?"), "the hole off: the %s lost its rim" % name, value)
+    said = timeline_ops.problem(out["pegs"])[1]
+    _say("edge is gone" in said and "?" not in said, "the hole off: the pegs say so", said)
+    timeline_ops.unsuppress(b.doc, [b.objects["hole"].Name])
+    _look("the hole off and on", body, out, p)
+    _corner_cut(b, p)
+    b.doc.recompute()
+    timeline_ops.settle(b.doc)
+    try:
+        manufacture.frame(out["setup"])
+        said = "nothing"
+    except manufacture.CamError as exc:
+        said = str(exc)
+    _say("origin is gone" in said, "the setup says that its corner is gone", said)
+    App.closeDocument(b.doc.Name)
+
+
 def main():
     from fission180 import timeline_ops
 
@@ -299,4 +328,8 @@ def main():
             _say(False, "%s ran" % name, " | ".join(traceback.format_exc().split("\n")[-9:]))
         if b is not None:
             App.closeDocument(b.doc.Name)
+    try:
+        _off_and_on()
+    except Exception:
+        _say(False, "off and on ran", " | ".join(traceback.format_exc().split("\n")[-9:]))
     print("\noutside done %d" % _count[0], flush=True)
