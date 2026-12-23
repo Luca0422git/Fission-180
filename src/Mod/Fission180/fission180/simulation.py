@@ -801,6 +801,28 @@ def _bearing_direction(kind, given, opts, refs):
     return opts
 
 
+SURFACES = ("convection", "radiation")  # (loads that are on much of a part's outside)
+
+
+def _face_counts(refs):
+    """{body name: how many faces it has} of the bodies with picked faces: when a body gets more
+    of them later (a tenth fin), the pre-check asks whether they belong to the load too."""
+    found = {}
+    for obj, sub in _picks(refs):
+        body = obj if bodies.is_body(obj) else bodies.body_of(obj)
+        if sub and body is not None:
+            found[body.Name] = len(body.Shape.Faces)
+    return found
+
+
+def new_faces(item):
+    """[(body, how many faces more it has than when the item was put on faces of it)]."""
+    was = item_data(item).get("faces") or {}
+    now = _face_counts(item.References)
+    doc = item.Document
+    return [(doc.getObject(n), now[n] - was[n]) for n in now if now[n] > was.get(n, now[n])]
+
+
 def add_item(study, category, kind, refs, opts=None, label=None, case=None, roles=None):
     """A new constraint (category "constraint") or load ("load") of `kind` on `refs`, in
     load case `case` (the study's active one by default). roles: one word per pick, for the
@@ -828,6 +850,8 @@ def add_item(study, category, kind, refs, opts=None, label=None, case=None, role
     number = _label_number(_all_item_labels(doc, obj), info["title"])
     obj.Label = label or "%s %d" % (info["title"], number)
     data = {"category": category, "kind": kind, "options": opts, "sigs": _signatures(refs)}
+    if kind in SURFACES:
+        data["faces"] = _face_counts(refs)
     if info.get("roles"):
         data["roles"] = roles
     if category not in ("mesh", "simplify"):
@@ -858,6 +882,8 @@ def update_item(item, refs=None, opts=None, suppressed=None, roles=None):
             data["roles"] = extras.ordered_roles(refs, new_roles)
         item.References = _link_list(refs)
         data["sigs"] = _signatures(refs)
+        if kind in SURFACES:
+            data["faces"] = _face_counts(refs)
     data["options"] = new_opts
     _save(item, ITEM_PROP, data)
     if suppressed is not None:
@@ -2096,6 +2122,32 @@ def not_held(study, touching=None, case="active"):
 
 
 # -- pre-check -------------------------------------------------------------------------------------
+LATTICE = (
+    "%s is filled with a lattice, and a study needs the solid part: suppress %s in the timeline, "
+    "solve, and unsuppress it afterwards. The numbers are then those of the solid part: with the "
+    "lattice it is lighter and less stiff."
+)
+
+
+def mesh_kind(obj):
+    from . import mesh
+
+    return mesh.kind(obj)
+
+
+def step_title(obj):
+    """A step as the timeline names it ("Volumetric Lattice 1")."""
+    try:
+        from . import timeline_ops
+
+        for item in timeline_ops.timeline(obj.Document, deps=False).items:
+            if item.name == obj.Name:
+                return item.display
+    except Exception:
+        pass
+    return obj.Label
+
+
 def _mesh_bodies(doc):
     """The design's mesh bodies (imported STL / OBJ), which a study cannot use."""
     try:
@@ -2182,18 +2234,25 @@ def precheck(study, case="active"):
     if not found:
         meshes = _mesh_bodies(study.Document)
         if meshes:
-            # (an imported STL is a mesh: a beginner sees "no solid body" and his part)
-            checks.append(
-                (
-                    "error",
-                    "%s %s a mesh (an imported STL or OBJ, made of triangles): a study needs a "
-                    "solid body. MESH > Convert Mesh makes a solid body of it."
-                    % (", ".join(m.Label for m in meshes), "is" if len(meshes) == 1 else "are"),
+            lattices = [m for m in meshes if mesh_kind(m) == "Lattice"]
+            others = [m for m in meshes if m not in lattices]
+            for made in lattices:
+                checks.append(("error", LATTICE % (made.Label, step_title(made))))
+            if others:
+                # (an imported STL is a mesh: a beginner sees "no solid body" and his part)
+                checks.append(
+                    (
+                        "error",
+                        "%s %s a mesh (an imported STL or OBJ, made of triangles): a study needs a "
+                        "solid body. MESH > Convert Mesh makes a solid body of it."
+                        % (", ".join(m.Label for m in others), "is" if len(others) == 1 else "are"),
+                    )
                 )
-            )
     checks += [row for row in extras.checks(study, case, touching) if row not in checks]
     checks += simplify.checks(study)
     names = set(b.Name for b in found)
+    if not found:  # (said above: a body a lattice or a Tessellate used up cannot be included)
+        names |= bodies.consumed(study.Document)
     for item in items(study):
         if item.Suppressed or _needs_no_pick(item):
             continue
