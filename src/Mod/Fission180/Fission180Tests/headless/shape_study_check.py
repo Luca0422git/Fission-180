@@ -714,6 +714,7 @@ def the_bracket():
     first = solve(study)
     near("the weight asked for", first["part"], 0.35, 0.02)
     check("both load cases are checked", len(first["new"]["cases"]) == 2, first["new"]["cases"])
+    check("as stiff as its weight allows, about", first["efficiency"] > 0.8, first["efficiency"])
     near("movement: the check and the estimate", first["new"]["movement"], first["estimate"]["movement"], 0.15)
     near("safety: the check and the estimate", first["new"]["safety"], first["estimate"]["safety"], 0.35)
     solid = shape_study.solid_of(study)
@@ -728,6 +729,30 @@ def the_bracket():
     near("safety: the same with a much finer mesh (%s nodes, was %s)" % (fine.result["nodes"], first["new"]["nodes"]),
          first["new"]["safety"], fine.result["safety"], 0.15)
     App.closeDocument(doc.Name)
+
+
+def the_sharp():
+    """The same bracket with a sharp inside corner, as people draw them: no fault of the body, and the person is told what to do."""
+    import FreeCAD as App
+
+    from fission180 import shape_study, shape_study_check
+
+    doc = new_doc("ShapeSharp")
+    body, study, loads = l_bracket(doc, 800.0, 280.0, sharp=True)
+    shape_study.set_criteria(study, {"percent": 35.0, "cube": CUBE, "mirror": [False, True, False]})
+    done = solve(study)
+    near("movement: the check and the estimate", done["new"]["movement"], done["estimate"]["movement"], 0.15)
+    inside = shape_study_check.inside_corner(body.Shape, done["new"]["at"])
+    said = [n for n in sim_notes(study) if "sharp inside corner of the original" in n]
+    check("the highest stress is at the corner, and that is said once", inside and len(said) == 1 and "fillet" in said[0], (done["new"]["at"], said))
+    check("the body is not blamed", "cut through" not in done["doubt"] and "do not rely" not in done["text"], (done["text"], done["doubt"]))
+    App.closeDocument(doc.Name)
+
+
+def sim_notes(study):
+    from fission180 import simulation as sim
+
+    return sim.summary(study)["notes"]
 
 
 def the_limit():
@@ -753,7 +778,8 @@ def the_limit():
 
 
 PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools,
-         "whole": the_whole, "bracket": the_bracket, "limit": the_limit, "thin": the_thin, "light": the_light, "ways": the_ways}
+         "whole": the_whole, "bracket": the_bracket, "sharp": the_sharp,
+         "limit": the_limit, "thin": the_thin, "light": the_light, "ways": the_ways}
 
 
 def main(*names):
