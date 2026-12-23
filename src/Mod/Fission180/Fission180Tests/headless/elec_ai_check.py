@@ -203,7 +203,7 @@ def in_3d(c, folder):
     doc.undo()
     c.ok(same(doc) == before, "its undo")
     doc.redo()
-    _text, data = c.call("electronics_board", ops=[{"do": "arrange"}, {"do": "hole", "at": [35, 4], "diameter": 3.2}])
+    _text, data = c.call("electronics_board", ops=[{"do": "arrange"}, {"do": "hole", "at": [45, 9], "diameter": 3.2}])
     c.ok(data["board"]["size"] == [40, 25] and "outside_the_board" not in data, "the sketch's size: %s" % data)
     _text, data = c.call("electronics_to_design")
     case = data["for_a_case"]

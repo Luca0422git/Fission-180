@@ -50,7 +50,7 @@ The answer:
 
 ```text
 At rest, in V and A. Not simulated: J1.
-{"rest":{"I(D1)":0.009472,"I(R1)":0.009472,"I(Vsupply1)":-0.009472,"V(+5V)":5,"V(LED_A)":1.874},
+{"rest":{"I(D1)":0.009472,"I(R1)":0.009472,"I(supply +5V)":-0.009472,"V(+5V)":5,"V(GND)":0,"V(LED_A)":1.874},
 "supplies":{"+5V":"DC 5"},
 "left_out":{"J1":"a connector or test point does nothing by itself; supply its nets"},
 "notes":["+5V is supplied with 5 V, as its name says."]}

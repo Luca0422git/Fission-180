@@ -467,7 +467,7 @@ def _row(layout, keys):
         if x > x1 and x + wide - x1 > width:
             x, top, deep = x1, top + deep + 4 * G, 0
         layout.stands[key] = (_up(x - stand.outer[0]), _up(top - stand.outer[1]), stand)
-        x += wide + 3 * G
+        x += wide + 5 * G
         deep = max(deep, high)
 
 
