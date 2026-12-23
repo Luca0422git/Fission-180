@@ -537,7 +537,7 @@ def electronics_simulate(ctx, args):
         # (first the supplies alone: "dc +5V ..." means the source of that net)
         analysis = spice_told.named(spice_design.deck(design, supplies), args.get("analysis", "op"))
         deck, result = spice_design.simulate(design, analysis, supplies)
-        out = spice_told.tell(result, args.get("curves"), args.get("points", 40))
+        out = spice_told.tell(spice_told.with_supplies(deck, result), args.get("curves"), args.get("points", 40))
     except spice.Problem as exc:
         raise UserError(str(exc))
     kind = analysis.split()[0].lower()
