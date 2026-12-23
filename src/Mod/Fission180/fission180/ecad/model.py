@@ -455,6 +455,7 @@ class Part(Thing):
     pads: dict = plain(dict)
     fields: dict = plain(dict)  # {"MPN": ..., "Manufacturer": ...}
     datasheet: str = ""
+    source: str = ""  # where its numbers and pins are from
     spice: dict = plain(dict)
     extra: list = plain(list)
 
@@ -483,7 +484,7 @@ class SheetSymbol(Thing):
     x: int = 0
     y: int = 0
     angle: float = 0  # 0, 90, 180, 270
-    mirror: str = ""  # "x": turned over about the x axis (up <-> down), "y": left <-> right; before the angle
+    mirror: str = ""  # "x": turned over about the x axis (up <-> down), "y": left <-> right; after the angle
     unit: int = 1
     body: int = 1
     fields: list = things(Field)
