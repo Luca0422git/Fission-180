@@ -170,8 +170,10 @@ def origin(owner, name, sketches):
     """The origin of face `name` of `owner`'s shape, or "". `sketches`: {ID: name} of the design's
     sketches (sketches_of)."""
     doc = owner.Document
+    from . import picks
+
     tails = _tails.get(doc.Name)
-    if tails is None and doc.Recomputing:
+    if tails is None and picks.computing(doc):  # (also step by step, after one that failed)
         tails = _tails[doc.Name] = Tails()
     steps, began = history(owner.Shape, name, tails)
     if not began:

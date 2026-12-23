@@ -178,7 +178,7 @@ class Pool:
         self.shape = shape
         self.owner = owner  # the object whose shape it is (its elements' history: lineage.py)
         self._origins = {}  # face index -> lineage.origin
-        self._by_origins = {}  # kind -> {origins: [index]}: made_by()'s
+        self._by_origins = {}  # (kind, type) -> {origins: [index]}: made_by()'s
         self._sketches = None
         self._box = None
         self._items = {}
@@ -284,10 +284,12 @@ class Pool:
         wanted = origins_of(rec)
         if not wanted or self.owner is None:
             return []
-        index = self._by_origins.get(kind)
+        index = self._by_origins.get((kind, rec.get("t")))
         if index is None:  # (once for the shape: a hundred rims each looked through them all)
-            index = self._by_origins[kind] = {}
+            index = self._by_origins[(kind, rec.get("t"))] = {}
             for i in range(1, self.count(kind) + 1):
+                if self.shape_rec(kind, i).get("t") != rec.get("t"):
+                    continue
                 made = self.origins(kind, i)
                 for way in lineage.ways(made) if made else ():
                     index.setdefault(way, []).append(i)
