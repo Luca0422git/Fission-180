@@ -75,7 +75,8 @@ pictures a second leave 33. Drawing them on a real graphics card cannot be measu
 
 1. **SOLID > CREATE > Create Form**, then **CREATE > Sphere**, click the **XY** plane, Diameter `60`, **OK**.
 2. **MODIFY > Crease**, click **one** edge at the top, **OK**. The ball has one sharp line that fades out.
-3. **MODIFY > Edit Form**, click a face on the side, pull its arrow out by `15`. **OK**. **Finish Form**.
+3. **MODIFY > Edit Form**, set Coordinate Space to *Selection Space*, click a face on the side, pull the blue arrow (it points
+   away from the ball) out by `15`. **OK**. **Finish Form**.
 4. **MODIFY > Shell**, click the body in the browser, type `40`: it says that this does not go, and how thick would.
    Type `2`, wait some seconds, **OK**. Before, every thickness was refused here, with a reason that was wrong.
 5. **INSPECT > Section Analysis**, click the **XZ** plane: look at the wall. It is even, under the sharp line too.

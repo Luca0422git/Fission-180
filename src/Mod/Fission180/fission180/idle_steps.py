@@ -24,9 +24,14 @@ def problem(obj):
     try:
         cuts = obj.TypeId.startswith(SUBTRACTIVE) or _code_cuts(obj)
         swept = obj.TypeId in PIPES and _swept(obj)
-        if not (cuts or swept) or obj.Shape.isNull():
-            return ""
         base = getattr(obj, "BaseFeature", None)
+        if cuts and _all_gone(obj, base):
+            return ("This cut takes the whole body away: nothing is left of it. Edit it: make the profile or the "
+                    "distance smaller.")
+        shell = obj.TypeId == "PartDesign::Thickness"
+        thread = getattr(getattr(obj, "Proxy", None), "__module__", "").endswith(".thread")
+        if not (cuts or swept or shell or thread) or obj.Shape.isNull():
+            return ""
         if base is not None and base.Shape.isNull():
             base = None
         key = (obj.Document.Name, obj.Name)
@@ -38,6 +43,11 @@ def problem(obj):
             said = swept.folded(obj) if swept else ""
             if not said and cuts and base is not None:
                 said = _reason(obj, base)
+            elif not said and shell and base is not None and _same(obj.Shape, base.Shape):
+                said = "The wall is too thick for this body, so nothing was hollowed out. Edit it: type a thinner wall."
+            elif not said and thread and base is not None and obj.Shape.Volume > 1.02 * base.Shape.Volume:
+                said = ("This thread is thicker than the rod it is on now, and makes the rod thicker. Edit it: pick "
+                        "the size that fits, or make the rod thicker again.")
             known = _KNOWN[key] = (stamp, said)
         return known[1]
     except Exception:
@@ -67,12 +77,20 @@ def _forget_closed():
         del _KNOWN[key]
 
 
-def _reason(obj, base):
-    a, b = obj.Shape, base.Shape
+def _all_gone(obj, base):
+    """A cut that left no solid of a body that had one: the body was simply not there any more."""
+    return base is not None and bool(base.Shape.Solids) and obj.isValid() and not obj.Shape.Solids
+
+
+def _same(a, b):
+    """Two solids with the same number of faces, edges and corners, and the same volume."""
     if any(a.countElement(kind) != b.countElement(kind) for kind in ("Face", "Edge", "Vertex")):
-        return ""
-    size = b.Volume
-    if abs(size - a.Volume) > 1e-9 * abs(size):
+        return False
+    return abs(b.Volume - a.Volume) <= 1e-9 * abs(b.Volume)
+
+
+def _reason(obj, base):
+    if not _same(obj.Shape, base.Shape):
         return ""
     from . import extrude_bodies
 

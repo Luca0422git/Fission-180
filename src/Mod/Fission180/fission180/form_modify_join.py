@@ -193,7 +193,9 @@ def bridge(cage, first, second, faces=1, twists=0, curve=None, shift=0, keep_cre
     """Bridge: a tube or a strip of faces between two sides, on one body or two. A side: {"faces":
     [...]} (they go; their outline is bridged) or {"edges": [...]} at a rim (all the way round, or
     a line). faces: how many there are from one side to the other. twists: whole turns on the way.
-    curve: a row of places the bridge follows. shift: starts that many edges further round.
+    curve: a row of places the bridge follows. shift: starts that many edges further round. Two faces that
+    look the same way (the ends of two spouts) have nothing between them a straight bridge could be: it
+    bends out from the one and back into the other, as a cup's handle does.
     -> (Cage, the new faces)."""
     count = fb.whole(faces, "The number of faces", 1, 200)
     twists = fb.whole(twists, "The number of twists", -20, 20)
@@ -223,6 +225,10 @@ def bridge(cage, first, second, faces=1, twists=0, curve=None, shift=0, keep_cre
     if set(one) & set(two):
         raise fc.FormError("The two sides touch each other. A bridge needs room between them.")
     _multiple(one, two, closed, "The two sides")
+    bend = None
+    if curve is None and all(kind == "faces" for kind, _chosen in sides):
+        bend = _bend(cage, [chosen for _kind, chosen in sides], (one, two))
+        curve = bend if count >= BENDS else None
     shells = _shells(cage)
     around = cage.around()
     pieces = [{shells[n] for p in line for n in around[p]} for line in (one, two)]
@@ -274,7 +280,36 @@ def bridge(cage, first, second, faces=1, twists=0, curve=None, shift=0, keep_cre
             creases -= {fc.edge(a, b) for a, b in zip(line, line[1:] + line[:1])}
     out, _number = fb.rebuild(cage, kept + new, np.array(points), creases, tees)
     fb.done(out, "The bridge would run into the form's own faces. Pick other sides, or fewer edges.")
-    return out, fb.picked(faces=range(len(kept), len(kept) + len(new)))
+    after = fb.picked(faces=range(len(kept), len(kept) + len(new)))
+    if bend is not None and count < BENDS:
+        after["note"] = "The bridge is flat. Give it %d faces or more: it bends round like a handle." % BENDS
+    return out, after
+
+
+BENDS = 3  # faces a bridge needs to bend round
+SIDEWAYS = 0.2  # the cosine of the angle between a side's look and the way to the other one, below: flat
+
+
+def _bend(cage, faces, lines):
+    """The curve of a bridge between two sides that look the same way across the way from one to the
+    other, or None."""
+    looks = []
+    for chosen in faces:
+        look = sum(np.cross(p, np.roll(p, -1, axis=0)).sum(axis=0) for p in (
+            cage.points[list(cage.faces[n])] - cage.points[cage.faces[n][0]] for n in chosen))  # fmt: skip
+        size = np.linalg.norm(look)
+        if size < 1e-12:
+            return None
+        looks.append(look / size)
+    a, b = (cage.points[line].mean(axis=0) for line in lines)
+    way = b - a
+    far = np.linalg.norm(way)
+    if far < 1e-12 or looks[0] @ looks[1] < 0.5 or max(abs(look @ way) for look in looks) > SIDEWAYS * far:
+        return None
+    s = np.linspace(0.0, 1.0, 33)[:, None]
+    lead = 1.5 * far
+    return ((2 * s**3 - 3 * s**2 + 1) * a + (s**3 - 2 * s**2 + s) * lead * looks[0]
+            + (3 * s**2 - 2 * s**3) * b - (s**3 - s**2) * lead * looks[1])  # fmt: skip
 
 
 def _between(low, high, count, twists, curve):

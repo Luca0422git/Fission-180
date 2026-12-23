@@ -34,7 +34,8 @@ Each has an AI tool, undo, save and reopen. 477 new checks run in FreeCAD withou
 - A hole can only take sizes of its own standard and kind (metric stays metric, tapped stays tapped).
 - A repaired cell whose value was lost has the design's value now. It is listed, but you have to put the right one in.
 - Never tried: Windows, a headset, real Excel, Google Sheets. On a Quest, Check All works row by row between clicks.
-- An older Fission 180 cannot read a table that has one of the new columns. It says so and leaves it alone.
+- 0.1.0-beta.5.0 does not know the new columns. It works with the others and keeps the new ones untouched (this said before
+  that it refuses such a table: wrong, it damaged one value; repaired in the upgrade check).
 
 ## Decided without asking
 

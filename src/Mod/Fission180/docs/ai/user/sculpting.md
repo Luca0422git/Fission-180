@@ -41,7 +41,7 @@ Form, everything after it (the shell, holes, roundings) is worked out again.
 | more places to pull at | **Insert Edge** (a new line beside the picked one), **Subdivide**, **Insert Point** |
 | a sharp edge | **Crease**; back to round: **UnCrease** |
 | a tight rounding instead of a sharp edge | **Bevel Edge**, or **Slide Edge** to bring two lines closer together |
-| a handle or a hole through | **Bridge**: a face here, a face there, and faces between them |
+| a handle or a hole through | **Bridge**: a face here, a face there, and faces between them. Two ends that look the same way, with 3 faces or more between them: it bends round like a cup's handle |
 | close an opening | **Fill Hole** |
 | both sides alike | the **SYMMETRY** group, or Symmetry in the first shape's dialog |
 | a sheet with a thickness | **Thicken** |

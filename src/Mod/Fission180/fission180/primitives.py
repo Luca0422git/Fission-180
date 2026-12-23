@@ -46,7 +46,7 @@ import FreeCAD as App
 from . import extrude
 from . import primitives_core as core
 from . import merge_faces
-from . import primitive_sizes
+from . import primitive_sizes, shape_checks
 from .bodies import has_result
 
 KINDS = core.KINDS
@@ -335,7 +335,7 @@ def auto_operation(base_shape, tool):
     if base_shape is None or base_shape.isNull() or not base_shape.Solids or tool is None:
         return "new_body"
     try:
-        inside = base_shape.common(tool).Volume
+        inside = shape_checks.common_volume(base_shape, tool)
     except Exception:
         return "join"
     gap = 0.0

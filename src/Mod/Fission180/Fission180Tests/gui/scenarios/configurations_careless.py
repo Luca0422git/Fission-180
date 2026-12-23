@@ -85,9 +85,11 @@ a_open.done_what = "the Configuration Table is open"
 
 
 def b_nonsense():
+    from fission180 import screens
+
     window = Gui.getMainWindow().width()
     h.check("A: the window is 1000 px wide", window <= 1010, window)
-    room = cs.table().screen().availableGeometry()
+    room = screens.of(cs.table()).availableGeometry()
     h.check("A: the table is on the screen", room.contains(cs.table().frameGeometry()), cs.table().frameGeometry())
     h.shot("A-table")
     for text in ("-", "abc", "10 kg", ""):

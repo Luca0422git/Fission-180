@@ -139,14 +139,26 @@ def mesh_bodies(doc, include_hidden=True):
     if doc is None:
         return []
     used = bodies.consumed(doc)
-    found = []
-    for obj in doc.Objects:
-        if not is_mesh(obj) or obj.Name in used or rolled_back(obj) or empty_piece(obj):
-            continue
-        if not include_hidden and not bodies.is_shown(obj):
-            continue
-        found.append(obj)
-    return found
+    ends = [obj for obj in doc.Objects if is_mesh(obj) and obj.Name not in used
+            and not rolled_back(obj) and not empty_piece(obj)]
+    if any(kind(obj) == LINKED_COPY for obj in ends):
+        ends = _with_original(ends)
+    return [obj for obj in ends if include_hidden or bodies.is_shown(obj)]
+
+
+LINKED_COPY = "MeshInstanceCopy"  # a mesh body in a linked copy of its component (mesh_copies.py)
+
+
+def _with_original(ends):
+    """Without the linked copies whose original is no body now (a later step or the history marker took
+    its place, until mesh_copies.sync has followed). One whose original was deleted stays."""
+    names = {obj.Name for obj in ends}
+    while True:
+        gone = {o.Name for o in ends if o.Name in names and kind(o) == LINKED_COPY
+                and o.Source is not None and o.Source.Name not in names}
+        if not gone:
+            return [o for o in ends if o.Name in names]
+        names -= gone
 
 
 def container_placement(obj):
@@ -3887,6 +3899,7 @@ ICONS = {
     "Tessellate": "mesh_tessellate",
     "Lattice": "lattice",
     PIECE: "insert_mesh",
+    LINKED_COPY: "insert_mesh",
 }
 
 
@@ -4141,7 +4154,7 @@ def history(obj):
                 users = [
                     u
                     for u in link.InList
-                    if u.TypeId not in ("App::Part", "App::DocumentObjectGroup")
+                    if u.TypeId not in ("App::Part", "App::DocumentObjectGroup") and kind(u) != LINKED_COPY
                 ]
                 if all(u.Name in names for u in users):
                     chosen.append(link)

@@ -67,7 +67,7 @@ def _subtree(root):
 def stand_ins(heir):
     """{name of the heir's copy body, its first step or copy step, or nested holder: the
     original's body / body Tip / nested component it stands for}."""
-    from . import instances
+    from . import instances, mesh_copies
 
     found = {}
     for feature, body in instances.copy_features(heir):
@@ -80,6 +80,9 @@ def stand_ins(heir):
             for step in body.Group:
                 if step.TypeId == "PartDesign::FeatureBase":
                     found[step.Name] = src.Tip if src.Tip is not None else src
+    for copy in mesh_copies.copies_of(heir):
+        if copy.Source is not None:
+            found[copy.Name] = copy.Source
     for holder in instances.nested_holders(heir):
         comp = instances._link(holder, instances.NESTED_OF)
         if comp is not None:
@@ -348,10 +351,12 @@ def move_definition(source, heir):
 def drop_copies(heir):
     """The heir's copy bodies, copy steps and nested holders (the original's bodies and
     components are in it now)."""
-    from . import instances
+    from . import instances, mesh_copies
 
     doc = heir.Document
     pairs = instances.copy_features(heir)
+    for copy in mesh_copies.copies_of(heir):
+        doc.removeObject(copy.Name)
     for feature, body in pairs:
         if body is not None and bodies.alive(body):
             bodies.remove_body(body)

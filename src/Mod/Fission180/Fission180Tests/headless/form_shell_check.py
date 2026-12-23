@@ -131,9 +131,81 @@ def opened():
     os.remove(path)
 
 
+def late():
+    """A wall refused after a rounding: at once, and the words say what helps; it does."""
+    after.FORMS["grip"] = [
+        {"do": "box", "length": 40, "width": 34, "height": 110, "length_faces": 2, "width_faces": 2, "height_faces": 5},
+        {"do": "move", "pick": {"points": {"box": [-40, -40, 75, 40, 40, 125]}}, "by": [14, 0, 0]},
+        {"do": "crease", "pick": {"edges": {"around": {"facing": [0, 0, -1], "within": 50}}}}]
+    it = after.After("grip")
+    bottom = {"type": "plane", "normal": [0, 0, -1], "count": 1}
+    it.do("fillet", "fillet", edges={"on_faces": bottom}, radius=1)
+    text, bad = after.call("shell", thickness=1.5, faces=bottom)
+    check("after a rounding: refused with what helps", bad and "Put the Shell before that rounding in the timeline" in text, text)
+    it.do("marker back", "roll_timeline", after=it.step.Name)
+    it.do("shell", "shell", thickness=1.5, faces=bottom)
+    it.do("marker to the end", "roll_timeline", to="end")
+    check("the Shell before the rounding: both there", it.sound(moved=True) is True and not it.failed()
+          and after.volume(it.body()) < 0.2 * it.volume, (it.sound(moved=True), after.volume(it.body())))  # fmt: skip
+    App.closeDocument(it.doc.Name)
+
+
+def kernels_own():
+    """Walls of OpenCASCADE's own offset pass the check of a part for booleans too: their edges say their real
+    gaps (a ball drawn out with the brush, a pebble with a sharp line all round)."""
+    after.FORMS["drawn ball"] = [
+        {"do": "quadball", "diameter": 60, "span_faces": 6},
+        {"do": "brush", "kind": "grab", "path": [[30, 0, 0]], "size": 40, "by": [15, 0, 0]}]
+    for name, thick in (("drawn ball", 2), ("pebble", 1.5)):
+        it = after.After(name)
+        it.do("shell", "shell", thickness=thick, body=True)
+        check("%s hollow: sound for booleans" % name, sound(it.body()) is True, sound(it.body()))
+        App.closeDocument(it.doc.Name)
+
+
+def reopened():
+    """A jar hollowed by OpenCASCADE's own offset: a sound part also after the design was closed and opened (its
+    edges' tolerances are written with fewer digits)."""
+    it = after.After("jar")
+    it.do("shell", "shell", thickness=1.5, body=True)
+    check("the jar is sound", it.body().isValid())
+    path = os.path.join(tempfile.mkdtemp(), "jar.FCStd")
+    it.doc.saveAs(path)
+    App.closeDocument(it.doc.Name)
+    doc = App.openDocument(path)
+    wrong = [o.Label for o in doc.Objects if hasattr(o, "Shape") and not o.Shape.isNull() and not o.Shape.isValid()]
+    check("and after opening it again", not wrong, wrong)
+    App.closeDocument(doc.Name)
+    os.remove(path)
+
+
+def folded():
+    """A knob whose top bends more tightly than its wall is thick: OpenCASCADE's own offset folds over itself
+    there (isValid and the check for booleans see nothing; 19,724 triangles of its 3MF ran through each other)."""
+    from fission180 import export, form_shell
+
+    after.FORMS["tight knob"] = [
+        {"do": "cylinder", "diameter": 40, "height": 18, "diameter_faces": 18, "height_faces": 3,
+         "symmetry": "circular", "symmetric_faces": 6},
+        {"do": "move", "pick": {"faces": {"box": [14, 0, 5, 25, 7, 13]}}, "out": -3},
+        {"do": "fill_hole", "pick": {"edges": {"rim": [20, 0, 18]}}, "mode": "fill_star"},
+        {"do": "fill_hole", "pick": {"edges": {"rim": [20, 0, 0]}}, "mode": "fill_star"},
+        {"do": "crease", "pick": {"edges": {"around": [[0, 0, 0]]}}},
+        {"do": "move", "pick": {"faces": {"near": [0, 0, 17.8], "count": 1}}, "by": [0, 0, 2]}]
+    it = after.After("tight knob")
+    solid = it.body().Solids[0]
+    kernels = solid.makeOffsetShape(-1.5, 1e-7, False, False, 0, 2)
+    check("the kernel's own wall is seen to fold", form_shell.folds_over(kernels))
+    it.do("shell", "shell", thickness=1.5, body=True)
+    check("the knob's wall does not", not form_shell.folds_over(it.body()))
+    check("tight knob hollow: sound for booleans", sound(it.body()) is True, sound(it.body()))
+    check("its triangles do not cross", not export.mesh_of(it.body()).hasSelfIntersections())
+    App.closeDocument(it.doc.Name)
+
+
 def main(which=None):
     os.environ.setdefault("FISSION180_AI_NAMES", "off")
-    for part in (rough, opened):
+    for part in (rough, opened, late, reopened, kernels_own, folded):
         if which and part.__name__ not in which:
             continue
         try:

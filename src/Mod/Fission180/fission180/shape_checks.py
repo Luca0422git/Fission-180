@@ -106,7 +106,7 @@ _KEEP_VOLUMES = 8
 
 
 def volume(shape):
-    """shape.Volume, remembered for the last few shapes. The Hole dialog asks after every
+    """shape.Volume (exact where it has smooth faces), remembered for the last few shapes. The Hole dialog asks after every
     preview whether the hole misses the part: the part's volume and the result's, 28 ms each
     on a plate of 200 faces, 0.45 s on one of 3000, though the part does not change while the
     dialog is open; Hardware asked twice for each of its holes (sweep S06-02). Confirmed with
@@ -118,7 +118,56 @@ def volume(shape):
     for k, kept, found in _VOLUMES:
         if k == key and kept.isEqual(shape):
             return found
-    found = shape.Volume
+    found = None
+    try:  # (a finished form's many patches: exact, and only those that changed are summed)
+        from . import mass_exact
+
+        found = mass_exact.plain_numbers(shape, "Volume")
+    except Exception:
+        pass
+    found = shape.Volume if found is None else found
     _VOLUMES.append((key, shape, found))
     del _VOLUMES[:-_KEEP_VOLUMES]
+    return found
+
+
+NEARLY = 1e-6  # of a volume: two nearer to one another than this are told apart by FreeCAD's own numbers
+
+
+def grown(before, after):
+    """How much more volume `after` has than `before`. Two copies of one solid whose faces were trimmed anew differ
+    in volume() by some billionths, and "nothing was taken away" is a question of one: FreeCAD's own sums, which are
+    the same for both to the last digit, answer that (2026-12-23: a Shell of a mouse with every face taken away came
+    back as the whole mouse, and passed)."""
+    was, now = volume(before), volume(after)
+    if was != now and abs(now - was) <= NEARLY * abs(was):
+        return after.Volume - before.Volume
+    return now - was
+
+
+_COMMONS = []  # [(prints of the faces of both, volume)], newest last
+_KEEP_COMMONS = 16
+
+
+def common_volume(shape, tool):
+    """shape.common(tool).Volume, remembered: which body a new shape goes into, whether it joins one and what it does
+    there are asked one after another, each with a copy of the body of its own (a knob: 0.25 s each time). The copies are
+    known by their faces (face_facts.print_of)."""
+    key = None
+    try:
+        from . import face_facts
+
+        if shape.countElement("Face") <= BIG:
+            key = [face_facts.print_of(face) for face in shape.Faces], [face_facts.print_of(face) for face in tool.Faces]
+            key = None if None in key[0] or None in key[1] else key
+    except Exception:
+        key = None
+    if key is not None:
+        for known, found in _COMMONS:
+            if known == key:
+                return found
+    found = shape.common(tool).Volume
+    if key is not None:
+        _COMMONS.append((key, found))
+        del _COMMONS[:-_KEEP_COMMONS]
     return found

@@ -36,6 +36,7 @@ import math
 
 import FreeCAD as App
 
+from . import kernel_offset
 from . import emboss_core as core
 from . import extrude, flat_faces, warn
 from . import merge_faces
@@ -534,7 +535,7 @@ def tool_shape(profile_faces, wrap, depth, effect):
                 facing = on.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
                 along = 1.0 if facing.dot(wrap.face_normal) >= 0 else -1.0
                 reach = (depth + core.EPS) * along * (1.0 if effect == "emboss" else -1.0)
-                thick = on.makeOffsetShape(reach, 1e-6, False, False, 0, 0, True)
+                thick = kernel_offset.offset(on, reach, 1e-6, False, False, 0, 0, True)
         except Exception as exc:
             raise EmbossError(
                 "The profile cannot be made %s mm thick on this face: %s. Try a smaller depth."
@@ -612,12 +613,12 @@ def _skin(face, start_at, thick):
     the two closed skins become solids and one is cut from the other."""
     import Part
 
-    start = face.makeOffsetShape(start_at, 1e-6)
+    start = kernel_offset.offset(face, start_at, 1e-6)
     try:
-        return start.makeOffsetShape(thick, 1e-6, False, False, 0, 0, True)
+        return kernel_offset.offset(start, thick, 1e-6, False, False, 0, 0, True)
     except Exception:
         inner = Part.Shell(start.Faces)
-        outer = Part.Shell(start.makeOffsetShape(thick, 1e-6).Faces)
+        outer = Part.Shell(kernel_offset.offset(start, thick, 1e-6).Faces)
         if not (inner.isClosed() and outer.isClosed()):
             raise
         a, b = Part.Solid(inner), Part.Solid(outer)

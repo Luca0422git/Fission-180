@@ -23,6 +23,7 @@ pp_slanted_neighbours).
 """
 
 import math
+from . import kernel_offset
 from . import flat_faces, merge_faces, seam_edges
 from . import presspull_freeform
 
@@ -58,7 +59,7 @@ def slab(face, distance):
         elif kind == "Sphere" and _sphere_patch_slab(face, distance) is not None:
             solid = _sphere_patch_slab(face, distance)
         else:
-            solid = _closed_solid(face.makeOffsetShape(distance, TOL, False, False, 0, 0, True))
+            solid = _closed_solid(kernel_offset.offset(face, distance, TOL, False, False, 0, 0, True))
     except PressPullError:
         raise
     except Exception as exc:
@@ -249,7 +250,7 @@ def _sphere_patch_slab(face, distance):
         if solid.isNull() or not solid.Solids:
             return None
         solid = solid.Solids[0] if len(solid.Solids) == 1 else solid
-        check = _closed_solid(face.makeOffsetShape(distance, TOL, False, False, 0, 0, True))
+        check = _closed_solid(kernel_offset.offset(face, distance, TOL, False, False, 0, 0, True))
         if abs(abs(check.Volume) - solid.Volume) > 1e-4 * max(1.0, solid.Volume):
             return None
     except Exception:
@@ -1143,7 +1144,7 @@ def _add_clipped(base, faces, distance, refine=True):
             flip = -1.0 if face.Orientation == "Reversed" else 1.0
             big.append(
                 _closed_solid(
-                    extended.makeOffsetShape(distance * flip, TOL, False, False, 0, 0, True)
+                    kernel_offset.offset(extended, distance * flip, TOL, False, False, 0, 0, True)
                 )
             )
         grown = base.fuse(big)

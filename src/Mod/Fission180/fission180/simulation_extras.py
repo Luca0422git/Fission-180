@@ -10,6 +10,8 @@ and the browser come with them. An item whose picks are for different things (a 
 nut, a connector's anchor and what it joins, Point Mass (Auto)'s bodies and faces) keeps one
 word per pick beside them ("roles", in the order of its picks)."""
 
+import math
+
 import FreeCAD as App
 
 from . import bodies
@@ -690,6 +692,38 @@ def _bolt(out, item, subs):
             ],
         }
     )
+
+
+def heat_bolts(study, case, mesh, model, subs):
+    """[{"label", "ends" ({node: weight} below the head and the nut), "places", "conductance"
+    (W/K: k A / L of its shank)}] of the active Bolt Connectors: the ways heat has through them."""
+    import types
+
+    out = types.SimpleNamespace(mesh=mesh, model=model)
+    found = []
+    for item in _sim().items(study, "constraint", case):
+        if item.Suppressed or kind_of(item) != "bolt_connector":
+            continue
+        opts = core.options("constraint", "bolt_connector", _sim().item_data(item)["options"])
+        frame, mine = bolt_frame(item), subs[item.Name]
+        ends = [_under(out, mine["head"], frame, frame["head"])]
+        if opts["subtype"] == "threaded":
+            threads = [s for s in mine["nut"] if s.startswith("Face")]
+            ends.append(_sim()._weights_on(mesh, model, threads)[0])
+        else:
+            ends.append(_under(out, mine["nut"], frame, frame["nut"]))
+        if any(not sum(w.values()) > 0 for w in ends) or not frame["length"] > 0:
+            continue  # (the static solve says what is wrong with it)
+        area = math.pi * frame["diameter"] ** 2 / 4.0
+        found.append(
+            {
+                "label": item.Label,
+                "ends": ends,
+                "places": (tuple(frame["head"]), tuple(frame["nut"])),
+                "conductance": core.BOLT_CONDUCTS[opts["material"]] * area / frame["length"] / 1000.0,
+            }
+        )
+    return found
 
 
 def bolt_offset(bolt, number, by, loads):

@@ -254,8 +254,8 @@ KIND_NOTES = {
     "remote": "Holds the faces from a point away from them, like a stiff arm to a wall that is not "
     "drawn: as a whole they do not move (U) or turn (R) about that point, but they can still "
     "change shape.",
-    "frictionless": "The faces cannot move through themselves; they may slide along them (a "
-    "support without friction, a symmetry plane).",
+    "frictionless": "The faces cannot move in or out, but they may slide: like a drawer in "
+    "its rails, or the cut face of a symmetric part drawn as a half.",
     "pin": "Round faces only. Fusion's default holds Radial and Axial and lets the part turn "
     "(Tangential off).",
     "fixed": "Faces, edges or corners. Untick directions to let it slide that way (a roller).",

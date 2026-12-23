@@ -551,6 +551,9 @@ class PlanePicker:
                 return  # a face of the part: the selection observer takes it
             # (a square is drawn on top, never picked itself)
             if role is not None:
+                from . import selection_ui
+
+                selection_ui.press_used()
                 plane = self.objects[role]
                 QtCore.QTimer.singleShot(0, lambda: self._take_square(plane))
         except Exception as exc:

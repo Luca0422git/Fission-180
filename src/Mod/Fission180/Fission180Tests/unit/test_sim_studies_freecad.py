@@ -51,8 +51,23 @@ class SimStudies(unittest.TestCase):
     def test_heat_and_its_stress(self):
         self._check("sim_heat_check", "heat", 15)
 
+    def test_load_cases_and_refinement(self):
+        self._check("sim_cases_check", "cases", 8)
+
+    def test_shaking_and_a_tightened_wire(self):
+        self._check("sim_shake_check", "shake", 5)
+
+    def test_printed_bodies(self):
+        self._check("sim_print_check", "print", 6)
+
+    def test_heat_over_time(self):
+        self._check("sim_time_check", "time", 7)
+
+    def test_the_second_round(self):
+        self._check("sim_second_check", "second", 14)
+
     def test_what_people_do_wrong(self):
-        self._check("sim_mistakes_check", "mistakes", 12)
+        self._check("sim_mistakes_check", "mistakes", 14)
 
     def test_published_benchmarks(self):
         # (each on its finer mesh; by hand on both: the error against the mesh size)

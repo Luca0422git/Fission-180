@@ -49,6 +49,8 @@ TIPS = {
         ],
         "tips": [
             "A body without a physical material gets one in DESIGN > Physical Material.",
+            "3D-printed takes its infill, walls and layers into account: an estimate. Brown lines on the "
+            "part show the layers.",
         ],
         "picture": "sim_study_materials.png",
     },
@@ -794,6 +796,45 @@ TIPS = {
         ],
         "tips": [],
         "picture": "simr_iso.png",
+    },
+    "Fission180_SimResultsHeatCurve": {
+        "summary": "Draw the temperature of picked points over the time.",
+        "what": (
+            "For a Thermal study solved with Heat over Time (Study Settings): every point you click "
+            "gets a line from the start to the end, over a grey area from the part's coldest to its "
+            "hottest place. Type a temperature to read when each point, and the whole part, "
+            "reaches it."
+        ),
+        "steps": [
+            "Click Heat Curve.",
+            "Click on the part, as many points as you like.",
+            "Type a temperature beside When does it reach.",
+            "Move the mouse over the chart to read every line at one time. Close keeps the points.",
+        ],
+        "tips": [
+            "Points inside the part made with Point Probes are drawn too.",
+        ],
+        "picture": "simr_heat_curve.png",
+    },
+    "Fission180_SimResultsShakeCurve": {
+        "summary": "Draw how far picked points swing at every frequency.",
+        "what": (
+            "For a Modal Frequencies study solved with Shake at a Frequency (Study Settings): every "
+            "point you click gets a line over the frequency. The peaks are the part's own "
+            "vibrations. Type a frequency to read how far each point, and the whole part, swings "
+            "there, without solving again."
+        ),
+        "steps": [
+            "Click Shake Curve.",
+            "Click on the part, as many points as you like.",
+            "Type a frequency beside How far at.",
+            "Move the mouse over the chart to read every line at one frequency.",
+        ],
+        "tips": [
+            "The upright scale goes in steps of ten: a peak is often a hundred times as high as the "
+            "rest.",
+        ],
+        "picture": "simr_shake_curve.png",
     },
     "Fission180_SimResultsSolverData": {
         "summary": "See how the study was solved: time taken, mesh size and quality, messages.",

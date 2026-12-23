@@ -239,6 +239,42 @@ part -= cylinder(ring, thick).move(x=-w / 2 - size * 0.45)
 make(part + letters.extrude(1).move(z=thick, x=ring * 0.3))
 '''
 
+BOLT = '''# A bolt to print, and with "nut" ticked the nut that turns on it.
+size = param("size", "M10", choices=["M6", "M8", "M10", "M12"])
+long = param("long", 25, "mm", min=8, max=40, note="Of the thread")
+room = param("room", 0.1, "mm", min=0, max=0.2, note="More: turns more easily")
+nut = param("nut", False)
+
+flats = {"M6": 10, "M8": 13, "M10": 16, "M12": 18}[size]    # the wrench
+head = regular_polygon(6, flats, flats=True)
+
+if nut:
+    high = flats / 2
+    part = head.extrude(high) - thread(size, high, inside=True, room=room)
+else:
+    part = head.extrude(flats * 0.4).chamfer(0.5, "bottom")
+    part += thread(size, long, room=room).move(z=flats * 0.4)
+
+make(part)
+'''
+
+GEAR = '''# A gear on a shaft with a flat side. Two of them run together when
+# their module is the same, (teeth + teeth) * module / 2 apart.
+teeth = param("teeth", 24, min=16, max=80)
+module = param("module", 1.5, min=1, max=3, note="The size of a tooth, in mm")
+thick = param("thick", 8, "mm", min=3)
+slant = param("slant", 0, "deg", min=-20, max=20, note="Slanted teeth; the other gear needs minus this")
+shaft = param("shaft", 5, "mm", min=2, max=8)
+room = param("room", 0.1, "mm", min=0, max=0.2)
+
+part = gear(teeth, module, room=room).extrude(thick, twist=slant)
+part += cylinder(shaft + 6, thick + 6)
+
+# the shaft's hole, a flat side left standing
+hole = circle(shaft) - rectangle(shaft, shaft).move(x=shaft * 0.9)
+make(part - hole.extrude(thick + 6))
+'''
+
 EXAMPLES = [
     ("Block with a hole", "The shortest one: three numbers, a block, a hole", BLANK),
     ("Box with a lid", "A box and its slip-on lid, with one tick between them", BOX),
@@ -250,6 +286,8 @@ EXAMPLES = [
     ("Pulley", "Turned like on a lathe, with a keyway", PULLEY),
     ("Pipe bend", "A swept pipe with two flanges", ELBOW),
     ("Name tag", "Raised letters on a tag for a key ring", TAG),
+    ("Bolt and nut", "Real threads, with room for printing; a tick gives the nut", BOLT),
+    ("Gear wheel", "A gear with a hub, for a shaft with a flat side", GEAR),
 ]
 
 

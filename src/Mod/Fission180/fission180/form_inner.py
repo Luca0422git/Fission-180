@@ -26,6 +26,7 @@ from . import form_subdiv as fs
 NEAR = 0.01  # mm: how far the wall may be from its thickness somewhere...
 SHARE = 0.01  # ... or this much of the thickness (twice that where a finer inside would have too many faces)
 MOST = 10000  # faces of the inside at most
+ROUGH = 0.1  # of the thickness: a wall further off somewhere is none; one between that and twice NEAR is said
 TIGHT = "The form bends more tightly than this wall is thick."
 FLAT = 0.02  # the sine of the angle at a face's corner under which it is none
 ROOM = 4  # how far beside a crease the points still make room, in times it moves along the face
@@ -63,6 +64,7 @@ class Outside:
         for one in self.base.creases:
             self.sharp[self.fine.lines[one]] = True
         self.limit = fs.limit(self.base)
+        self._laid = None
 
     def _halve(self):
         self.base, _weights, below = fs.refine(self.base)
@@ -149,6 +151,22 @@ class Outside:
         corner = self.sheet.reshape(-1, 4)
         self.pairs = _pairs(corner)
         self.creased = np.bincount(self.of_sheet, minlength=len(self.spot)) > 1
+        self._lines()
+
+    def _lines(self):
+        """The points in the middle of a crease, which can slide along it (line; tangent: the way), and their
+        neighbours on it, each both ways round (ends)."""
+        count = len(self.spot)
+        spread, whole = np.zeros((count, 3, 3)), np.zeros(count, dtype=np.int64)
+        np.add.at(spread, self.of_sheet, np.einsum("ki,kj->kij", self.out, self.out))
+        value, way = np.linalg.eigh(spread)
+        sharp = np.array(list(self.base.creases), dtype=np.int64).reshape(-1, 2)
+        np.add.at(whole, sharp.ravel(), 1)
+        sheets = np.bincount(self.of_sheet, minlength=count)
+        self.line = (whole == 2) & (sheets == 2) & (value[:, 0] < 1e-3) & (value[:, 1] > 1e-3)
+        self.tangent = way[:, :, 0]
+        ends = np.concatenate([sharp, sharp[:, ::-1]])
+        self.ends = ends[self.line[ends[:, 0]] & self.creased[ends[:, 1]]]
 
     # ---------------------------------------------------------------- the places of the inside
     def _moved(self, depth, still):
@@ -161,7 +179,7 @@ class Outside:
         if not self.creased.any():
             return self.spot + move
         for _ in range(3):
-            move = self._settled(self._room(move), want, flat, 8)
+            move = self._settled(self._room(self._along(move)), want, flat, 8)
         return self.spot + self._settled(move, want, flat, 30)
 
     def _settled(self, move, want, flat, rounds):
@@ -199,33 +217,44 @@ class Outside:
         """For each sheet's place the sheet of the same smooth piece whose point is nearest."""
         return _walk(self.pairs, self.spot[self.of_sheet], places, np.arange(len(self.out)))
 
+    def _along(self, move):
+        """The points on a crease go along with its ends, each like its two neighbours and less with every step
+        away: where the sides lean, a short edge's ends slide a good way along it, and one moved over the middle."""
+        a, b = self.ends.T
+        if not len(a) or not (~self.line[b]).any():
+            return move
+        count = len(move)
+        way = self.spot[b] - self.spot[a]
+        step = np.maximum(np.linalg.norm(way, axis=1), 1e-300)
+        way = way / step[:, None]
+        slid = np.where(self.line[b], 0.0, np.einsum("ki,ki->k", move[b], way))[:, None] * way
+        reach = ROOM * float(np.linalg.norm(slid, axis=1).max()) + 1e-9 * self.size
+        share = 1.0 / step**2
+        many = np.bincount(a, share + 1.0 / reach**2, minlength=count)
+        inner = self.line[b]
+        rest = np.stack([np.bincount(a, share * slid[:, k], minlength=count) for k in range(3)], 1)
+        value = _spread(a[inner], b[inner], share[inner], many, rest)
+        free = np.unique(a)
+        t = self.tangent[free]
+        out = move.copy()
+        out[free] += np.einsum("ki,ki->k", value[free] - move[free], t)[:, None] * t
+        return out
+
     def _room(self, move):
         """The points beside a crease go along with it, each like its neighbours and less with every step away:
         else those nearer to it than the wall is thick would end up behind it."""
         mine, held = self.of_sheet, self.creased[self.of_sheet]
         slide = move[mine] - np.einsum("ki,ki->k", move[mine], self.out)[:, None] * self.out
         a, b = self.pairs[~held[self.pairs[:, 0]]].T
-        many = np.bincount(a, minlength=len(mine)).astype(float)
-        step = np.linalg.norm(self.spot[mine[a]] - self.spot[mine[b]], axis=1)
+        step = np.maximum(np.linalg.norm(self.spot[mine[a]] - self.spot[mine[b]], axis=1), 1e-9 * self.size)
         reach = ROOM * float(np.linalg.norm(slide[held], axis=1).max()) + 1e-9 * self.size
-        many += np.bincount(a, (step / reach) ** 2, minlength=len(mine))
-        value = np.where(held[:, None], slide, 0.0)
-
-        def pull(v):
-            return np.stack([np.bincount(a, v[b, k], minlength=len(mine)) for k in range(3)], 1) - many[:, None] * v
-
-        off = pull(value)
-        off[held] = 0.0
-        way, length = off.copy(), float((off * off).sum())
-        for _ in range(300):
-            if length <= 1e-16 * len(mine) * self.size**2:
-                break
-            across = -pull(np.where(held[:, None], 0.0, way))
-            across[held] = 0.0
-            step = length / float((way * across).sum())
-            value, off = value + step * way, off - step * across
-            length, before = float((off * off).sum()), length
-            way = off + length / before * way
+        # (a near neighbour counts for more: across a narrow strip the points spread evenly, however long its
+        # faces are)
+        share = 1.0 / step**2
+        many = np.bincount(a, share + 1.0 / reach**2, minlength=len(mine))
+        fast = held[b]
+        rest = np.stack([np.bincount(a[fast], share[fast] * slide[b[fast], k], minlength=len(mine)) for k in range(3)], 1)
+        value = np.where(held[:, None], slide, _spread(a[~fast], b[~fast], share[~fast], many, rest))
         value -= np.einsum("ki,ki->k", value, self.out)[:, None] * self.out
         out = move.copy()
         up = np.einsum("ki,ki->k", move[mine], self.out)[:, None] * self.out
@@ -260,11 +289,19 @@ class Outside:
         return self.base.copy(points)
 
     # ---------------------------------------------------------------- is it right
+    def _lay(self, still):
+        """The small faces under a wall and how they lie (_round): the same for every thickness, kept for one opening."""
+        name = still.tobytes()
+        if self._laid is None or self._laid[0] != name:
+            quads = self.fine.quads[~still[self.fine.source]]
+            self._laid = name, quads, _round(quads, len(self.fine.points))
+        return self._laid[1:]
+
     def off(self, inner, depth, still, most=0):
         """How far the wall is from being `depth` thick, at the worst of places all over the inside (most: of
         about so many). The faces of an opening do not count. Raises Folded where the inside looks the other way."""
         made, points = self.fine, self.fine.places(inner.points)
-        quads = made.quads[~still[made.source]]
+        quads, lay = self._lay(still)
         a, b = (np.cross(p[quads[:, 2]] - p[quads[:, 0]], p[quads[:, 3]] - p[quads[:, 1]])
                 for p in (made.points, points))  # fmt: skip
         turned = np.einsum("ij,ij->i", a, b) <= 0.05 * np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1)
@@ -272,14 +309,35 @@ class Outside:
             raise Folded(TIGHT)
         used = np.unique(quads)
         used = used[:: max(1, len(used) // most)] if most else used
-        far, at = _nearest(made.points, quads, points[used], used)
+        far, at = _nearest(made.points, lay, points[used], used)
         # (under the bottom of a sharp valley the wall is thicker, as in every sharp shell)
         smooth = far[~self.sharp[at]]
-        return max(abs(depth) - float(far.min()), float(smooth.max(initial=0.0)) - abs(depth))
+        self.span = float(far.min()), max(float(smooth.max(initial=0.0)), abs(depth))
+        return max(abs(depth) - self.span[0], self.span[1] - abs(depth))
 
     def inside(self, depth, still):
         """The cage of the inside. Raises Folded."""
         return self._cage(self._moved(depth, still))
+
+
+def _spread(a, b, share, many, rest):
+    """The values v with many * v = rest + the sum of share * v[b] over the pairs (a, b), which are there both
+    ways round: by conjugate gradients. many 0: 0."""
+    count, there = len(many), many > 0
+    scale = np.where(there, 1.0 / np.sqrt(np.where(there, many, 1.0)), 0.0)[:, None]
+    weight = share * scale[a, 0] * scale[b, 0]
+    value, off = np.zeros_like(rest), rest * scale
+    way, length = off.copy(), float((off * off).sum())
+    enough = 1e-20 * length
+    for _ in range(500):
+        if length <= enough:
+            break
+        across = way - np.stack([np.bincount(a, weight * way[b, k], minlength=count) for k in range(3)], 1)
+        step = length / float((way * across).sum())
+        value, off = value + step * way, off - step * across
+        length, before = float((off * off).sum()), length
+        way = off + length / before * way
+    return value * scale
 
 
 def _pairs(quads):
@@ -308,16 +366,21 @@ def _walk(pairs, points, places, start):
     return at
 
 
-def _nearest(points, quads, places, start):
-    """(the distance of each place from the small faces, the point of theirs it is nearest to), looked for from
-    the point `start` on."""
-    at = _walk(_pairs(quads), points, places, start)
-    # the triangles round the point found
+def _round(quads, count):
+    """What _nearest asks of small faces: which corners share one, and the triangles round each point."""
     corner = np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]], quads[:, [1, 2, 3]], quads[:, [0, 1, 3]]])
     name = np.repeat(np.arange(len(corner)), 3)
     order = np.argsort(corner.ravel(), kind="stable")
     on, name = corner.ravel()[order], name[order]
-    first = np.searchsorted(on, np.arange(len(points) + 1))
+    return _pairs(quads), corner, name, np.searchsorted(on, np.arange(count + 1))
+
+
+def _nearest(points, lay, places, start):
+    """(the distance of each place from the small faces, the point of theirs it is nearest to), looked for from
+    the point `start` on. lay: _round of the faces."""
+    pairs, corner, name, first = lay
+    at = _walk(pairs, points, places, start)
+    # the triangles round the point found
     many = first[at + 1] - first[at]
     who = np.repeat(np.arange(len(places)), many)
     which = name[np.repeat(first[at] - np.cumsum(many) + many, many) + np.arange(many.sum())]
@@ -349,7 +412,7 @@ class Walls:
     """The insides of one closed form, for any wall (a depth below 0: a form round it instead)."""
 
     def __init__(self, cage):
-        self.cage, self._ready, self._made = cage, [], {}
+        self.cage, self._ready, self._made, self._spans = cage, [], {}, {}
 
     def outside(self, finer=0):
         while len(self._ready) <= finer:
@@ -369,6 +432,10 @@ class Walls:
             return True
         except Folded:
             return False
+
+    def uneven(self, depth, opening=()):
+        """(the thinnest, the thickest) of a wall inside() made that is not everywhere near enough, or None."""
+        return self._spans.get((depth, frozenset(opening)))
 
     def inside(self, depth, opening=()):
         """(the inside's cage, the form's face under each of its faces) for a wall `depth` mm thick. opening:
@@ -412,8 +479,10 @@ class Walls:
         off, inner, one, still = best
         if off > near:  # (looked at in few places only)
             off = one.off(inner, depth, still)
-        if off > 2 * near:
+        if off > max(2 * near, ROUGH * abs(depth)):
             raise Folded("The wall would come out %.2g mm uneven." % off)
+        if off > 2 * near:
+            self._spans[depth, opening] = one.span
         if form_check.note(inner):
             raise Folded("The walls run into each other.")
         return inner, one.source

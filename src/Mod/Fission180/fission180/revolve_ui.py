@@ -33,7 +33,7 @@ from . import bodies_row_ui, commands, curve_pick, drag_guard, extrude, extrude_
 from . import extrude_finish
 from . import handle_look
 from . import handles3d, log, preview
-from . import origin_look, profile_pick, protractor, revolve, taskui, ui_icon_path
+from . import origin_look, profile_pick, protractor, revolve, selection_ui, taskui, ui_icon_path
 from . import value_limits, warn
 from .compat import QtCore, QtWidgets
 from .taskui import BoxCarrier, DistanceField, Panel, ValueBoxes
@@ -678,6 +678,7 @@ class AxisPicker:
             hit = self.line_at(info["Position"])
             if hit is not None:
                 self.last_click = time.time()
+                selection_ui.press_used()
                 ref = hit[0]
                 QtCore.QTimer.singleShot(0, lambda: self.on_pick(ref))
         except Exception as exc:
@@ -897,6 +898,7 @@ class ToPlanes:
             hit = self.plane_at(position)
             if hit is not None:
                 self.last_click = time.time()
+                selection_ui.press_used()
                 plane = hit[0]
                 QtCore.QTimer.singleShot(0, lambda: self.on_pick(plane, ""))
         except Exception as exc:

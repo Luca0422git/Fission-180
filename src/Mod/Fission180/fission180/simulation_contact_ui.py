@@ -5,7 +5,7 @@ each other. The Contact Manager lists the pair with the others; both write the s
 
 import FreeCADGui as Gui
 
-from . import bodies, commands, hole_common, log, pickpanel, warn
+from . import bodies, body_gap, commands, hole_common, log, pickpanel, warn
 from . import simulation_core as core
 from . import simulation_setup_core as score
 from .compat import QtWidgets
@@ -202,7 +202,7 @@ def gap_problem(study, a, b, kind):
     contact that joins nothing is worse than a refusal: the study would solve without it."""
     settings = _sim().settings(study)
     near, far = float(settings["contact_tolerance"]), float(settings["offset_search"])
-    gap = bodies.global_shape(a).distToShape(bodies.global_shape(b))[0]
+    gap = body_gap.distance(*(body_gap.Measured(bodies.global_shape(x)) for x in (a, b)))
     if gap <= near or kind == "no_contact":
         return None
     unit = doc_units(study.Document)["length"]

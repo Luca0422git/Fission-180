@@ -248,6 +248,18 @@ class WordsTests(unittest.TestCase):
         names |= {"RenderWorkspace", "SimulationWorkspace"}  # (in the workspace menu, not in a ribbon tab)
         self.assertEqual(sorted(set(self.words) - names), [])
 
+    def test_two_of_one_name_say_where_they_are(self):
+        rows = [
+            {"name": "Fission180_Box", "text": "Box", "ribbon": True, "place": "SOLID > CREATE"},
+            {"name": "Fission180_FormBox", "text": "Box", "ribbon": True, "place": "FORM > CREATE"},
+            {"name": "Fission180_Shell", "text": "Shell", "ribbon": True, "place": "SOLID > MODIFY"},
+            {"name": "Std_Box", "text": "Box"},
+        ]
+        found = search_core.places(search_core.once(rows))
+        self.assertEqual([(e["name"], e["where"]) for e in found],
+                         [("Fission180_Box", "SOLID > CREATE"), ("Fission180_FormBox", "FORM > CREATE"),
+                          ("Fission180_Shell", "")])  # fmt: skip
+
     def test_what_a_beginner_calls_the_new_things(self):
         from fission180 import search_words
 

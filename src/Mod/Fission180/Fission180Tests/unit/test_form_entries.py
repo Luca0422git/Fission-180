@@ -49,6 +49,7 @@ class Entries(unittest.TestCase):
         return out, after
 
     def test_none_is_missing(self):
+        ft.load()  # (as the workspace does: a tool may live in a file of its own, as Wrap Mesh)
         mine = [
             key for key, group, *_ in ft.ENTRIES if group in ("CREATE", "SYMMETRY", "UTILITIES")
         ]

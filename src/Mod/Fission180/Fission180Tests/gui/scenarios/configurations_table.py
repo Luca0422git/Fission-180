@@ -274,6 +274,27 @@ g_undo.done = lambda: cell(1, 3).text() == "Suppressed"
 g_undo.done_what = "Undo shows in the table"
 
 
+def key_in_table(key):
+    front()
+    QtTest.QTest.keyClick(table().top, key, QtCore.Qt.ControlModifier)
+
+
+def g_redo():
+    key_in_table(QtCore.Qt.Key_Y)
+
+
+g_redo.done = lambda: cell(1, 3).text() == "Unsuppressed"
+g_redo.done_what = "Ctrl+Y works while the table has the keyboard"
+
+
+def g_again():
+    key_in_table(QtCore.Qt.Key_Z)
+
+
+g_again.done = lambda: cell(1, 3).text() == "Suppressed"
+g_again.done_what = "Ctrl+Z works while the table has the keyboard"
+
+
 def h_parameter():
     is_volume("G: the fillet is off again", 10000)
     from fission180 import parameters, transactions
@@ -373,6 +394,8 @@ h.run(
         e_copy,
         f_all,
         g_undo,
+        g_redo,
+        g_again,
         h_parameter,
         i_timeline,
         i_check,

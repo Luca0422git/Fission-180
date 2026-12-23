@@ -32,6 +32,7 @@ import math
 
 import FreeCAD as App
 import Part
+from . import kernel_offset
 from . import merge_faces
 
 from . import sheetmetal_core as sm_core, sheetmetal_pockets as pockets
@@ -429,7 +430,7 @@ def _bend_slab_folded(fmap, thickness):
     """The material under a bend face, in the folded solid (for kept bends)."""
     face = fmap.face
     try:
-        slab = face.makeOffsetShape(-thickness, 1e-6, fill=True)
+        slab = kernel_offset.offset(face, -thickness, 1e-6, fill=True)
         if slab.Volume < 0:
             slab.reverse()
         if slab.isValid() and abs(slab.Volume) > 1e-9:

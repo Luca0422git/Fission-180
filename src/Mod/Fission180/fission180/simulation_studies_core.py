@@ -30,11 +30,18 @@ MOST_MODES = 100
 # The settings that came with these studies, with their defaults: left out of a study's
 # fingerprint while they are at them (a study solved before they existed is not out of date).
 NEW_SETTINGS = ("modes", "preload", "frequency_min", "frequency_max", "stress_free")
+NEW_SETTINGS += ("over_time", "start_temperature", "duration", "moments")
+NEW_SETTINGS += ("shake", "shake_hz", "damping", "shake_by", "shake_g", "shake_direction")
 
 
 def has_modes(kind):
     """Whether the results of a study of this type are modes."""
     return kind in MODE_STUDIES
+
+
+def swings(kind):
+    """Whether what is shown swings to both sides (a mode, a shaking part)."""
+    return kind in MODE_STUDIES or kind == SHAKE
 
 
 def has_heat(kind):
@@ -57,11 +64,6 @@ def mode_count(kind, opts):
 
 # -- what a type offers ----------------------------------------------------------------------------
 # What the menus, the dialogs and the AI connector refuse for a type, with the reason.
-ONLY_STATIC_CASES = (
-    "Load cases are for Static Stress studies. Clone the study to compare other loads."
-)
-
-
 THERMAL_LOADS_FOR = (
     "Thermal loads are for a Thermal or a Thermal Stress study (New Simulation Study)."
 )
@@ -154,24 +156,51 @@ def contact_note(kind):
     return ""
 
 
-def no_adaptive(kind):
-    """Why a study of this type has no adaptive mesh refinement ("" when it has)."""
-    if kind in HEAT_STUDIES:
+def no_adaptive(kind, over_time=False):
+    """Why a study of this type has no adaptive mesh refinement ("" when it has). over_time: its
+    Heat over Time is on."""
+    if kind == "buckling":
         return (
-            "Adaptive refinement is for Static Stress studies. Make the Average Element Size smaller "
-            "and compare the results."
+            "Adaptive refinement is not for Structural Buckling studies. Make the Average Element Size "
+            "smaller and compare the load factors."
         )
-    if kind in MODE_STUDIES:
+    if over_time:
         return (
-            "Adaptive refinement follows a stress or a displacement, and a mode has none (only a "
-            "shape). Make the Average Element Size smaller and compare the modes."
+            "Adaptive refinement is left out with Heat over Time, which already solves many times. "
+            "Refine the steady study first, or make the Average Element Size smaller."
         )
     return ""
 
 
+# What adaptive refinement can watch in each type: (key, name); the first is its own choice
+_STRESSES = (
+    ("von_mises", "Von Mises Stress"),
+    ("displacement", "Displacement"),
+    ("principal_1", "1st Principal Stress"),
+    ("principal_3", "3rd Principal Stress"),
+)
+_HEAT = (("temperature", "Temperature (hottest less coldest)"), ("heat_flux", "Heat Flux"))
+ADAPTIVE_RESULTS = {
+    "modal": (("frequency", "Lowest Frequency"),),
+    "thermal": _HEAT,
+    "thermal_stress": _STRESSES + _HEAT[1:],
+}
+
+
+def adaptive_results(kind):
+    return ADAPTIVE_RESULTS.get(kind, _STRESSES)
+
+
+def adaptive_result(kind, chosen):
+    """What a study's refinement watches: the setting, or the type's own when it has no such
+    result."""
+    known = [key for key, _name in adaptive_results(kind)]
+    return chosen if chosen in known else known[0]
+
+
 def uses_loads(kind, opts):
     """Whether the forces of the study push in its solve (a point mass always counts)."""
-    return kind != "modal" or bool(opts.get("preload"))
+    return kind != "modal" or bool(opts.get("preload") or opts.get("shake"))
 
 
 def needs_holding(kind, opts):
@@ -179,7 +208,7 @@ def needs_holding(kind, opts):
     cannot carry loads; in a thermal study nothing moves)."""
     if kind == "thermal":
         return False
-    return kind != "modal" or bool(opts.get("preload"))
+    return kind != "modal" or bool(opts.get("preload") or opts.get("shake"))
 
 
 def material_problems(kind, name, props):
@@ -191,6 +220,11 @@ def material_problems(kind, name, props):
         out.append("%s has no thermal conductivity: %s" % (name, TYPE_IT))
     if kind == "thermal_stress" and not core._number_ok(props.get("expansion")):
         out.append("%s has no thermal expansion: %s" % (name, TYPE_IT))
+    if kind == "thermal" and "specific_heat" in props:  # (asked for with heat over time)
+        if not core._positive(props["specific_heat"]):
+            out.append("%s has no specific heat, and heat over time needs it: %s" % (name, TYPE_IT))
+        if not core._positive(props.get("density")):
+            out.append("%s has no density, and heat over time needs it: %s" % (name, TYPE_IT))
     return out
 
 
@@ -213,32 +247,90 @@ def results_of(kind):
     return core.RESULTS
 
 
+SHAKE_RESULTS = ("displacement", "dx", "dy", "dz", "von_mises")
+
+
 def result_keys(kind):
+    if kind == SHAKE:
+        return list(SHAKE_RESULTS)
     return [key for key, _title, _unit in results_of(kind)]
 
 
 def default_result(kind):
     """The result shown first."""
+    if kind == SHAKE:
+        return "displacement"
     if kind in MODE_STUDIES:
         return "mode"
     return "temperature" if kind == "thermal" else "safety"
 
 
-# -- modes as result sets --------------------------------------------------------------------------
-MODE_PREFIX = "m"  # (a load case's id is a number)
+# -- result sets -----------------------------------------------------------------------------------
+# What a solve gives besides a plain load case (whose id is its number): modes and moments, each a
+# result of its own, named by a mark and a number: "m3", or "2:m3" of load case "2".
+MODE_PREFIX = "m"
+MOMENT_PREFIX = "t"
+SHAKE_PREFIX = "s"  # (s0: the push at rest, s1: shaking; simulation_shake.py)
+SHAKE = "shake"  # what the results of such a set are shown as (shown_kind)
+FIRST_CASE = "1"  # (simulation.FIRST_CASE)
 
 
-def mode_id(number):
-    return "%s%d" % (MODE_PREFIX, number)
+def set_id(mark, number, case=None):
+    own = "%s%d" % (mark, number)
+    return own if case in (None, FIRST_CASE) else "%s:%s" % (case, own)
+
+
+def set_parts(text):
+    """(load case, mark, number) of a result set's id; a plain load case's mark is ""."""
+    case, colon, own = str(text or "").rpartition(":")
+    if own[:1] in (MODE_PREFIX, MOMENT_PREFIX, SHAKE_PREFIX) and own[1:].isdigit():
+        return (case if colon else FIRST_CASE), own[0], int(own[1:])
+    return str(text or FIRST_CASE), "", 0
+
+
+def set_order(ids):
+    """The ids in the order of their load cases and numbers (how it shakes before the modes)."""
+
+    def place(text):
+        case, mark, number = set_parts(text)
+        return len(case), case, mark != SHAKE_PREFIX, mark, number
+
+    return sorted(ids, key=place)
+
+
+def load_case_of(text):
+    """The load case a result set belongs to."""
+    return set_parts(text)[0]
+
+
+def is_set(text):
+    """Whether this is a mode's or a moment's id, not a plain load case's."""
+    return bool(set_parts(text)[1])
+
+
+def shown_kind(kind, case):
+    """What the results of a result set are shown as: the study's type, or SHAKE."""
+    return SHAKE if set_parts(case)[1] == SHAKE_PREFIX else kind
+
+
+def mode_id(number, case=None):
+    return set_id(MODE_PREFIX, number, case)
 
 
 def is_mode(case):
-    text = str(case or "")
-    return text[:1] == MODE_PREFIX and text[1:].isdigit()
+    return set_parts(case)[1] == MODE_PREFIX
 
 
 def mode_number(case):
-    return int(str(case)[1:]) if is_mode(case) else 0
+    return set_parts(case)[2] if is_mode(case) else 0
+
+
+def moment_id(number, case=None):
+    return set_id(MOMENT_PREFIX, number, case)
+
+
+def is_moment(case):
+    return set_parts(case)[1] == MOMENT_PREFIX
 
 
 def hz_text(value):
@@ -272,8 +364,8 @@ def first_mode(rows):
 LIMITS_OF = {
     "modal": (
         "Linear vibration: small movements, no damping, the material stays elastic and the same in "
-        "every direction (3D-printed parts are not). The shapes have no size: only the frequencies "
-        "are numbers. Results are a guide, not a guarantee."
+        "every direction (for a print tick 3D-printed in Study Materials). The shapes have no size: "
+        "only the frequencies are numbers. Results are a guide, not a guarantee."
     ),
     "buckling": (
         "Linear buckling: a perfectly straight, elastic model whose loads grow together. Real parts "
@@ -288,7 +380,7 @@ LIMITS_OF = {
     "thermal_stress": (
         "Steady temperatures and linear static stress: small deflections, the material stays "
         "elastic, its values do not change with temperature and are the same in every direction "
-        "(3D-printed parts are not). Results are a guide, not a guarantee."
+        "(for a print tick 3D-printed in Study Materials). Results are a guide, not a guarantee."
     ),
 }
 USUAL_MARGIN = 3.0  # load factor: a usual margin against buckling
@@ -415,6 +507,11 @@ def buckling_rows(text):
 
 def heat_totals(text):
     """{NODE SET NAME: heat (mW) the solver had to put in there} of a heat solve's .dat file."""
+    return {name: values[-1] for name, values in heat_totals_over(text).items()}
+
+
+def heat_totals_over(text):
+    """{NODE SET NAME: [heat (mW) at each moment printed]} of a heat solve's .dat file."""
     out, name = {}, None
     for line in (text or "").splitlines():
         words = line.split()
@@ -423,7 +520,7 @@ def heat_totals(text):
         elif name is not None and len(words) == 1:
             row = _numbers(line)
             if row:
-                out[name] = row[0]
+                out.setdefault(name, []).append(row[0])
                 name = None
     return out
 
@@ -576,9 +673,9 @@ DISAGREE = (
     "one. A finer mesh usually settles it."
 )
 HALF_MODEL = (
-    "%s keeps a flat face in its plane, as where a symmetric part is cut in half. Then only the modes "
-    "that are the same on both sides are found: a part that %s across that plane is not seen, and the "
-    "lowest %s can be several times too high. Use the whole part to be sure."
+    "%s lets a flat face slide but not move in or out. That is right where half of a symmetric part was cut "
+    "away, but a part that %s sideways through that face is then missed, and the lowest %s shown can be "
+    "several times too high. To be sure, draw the whole part and hold it where it is really held (Fixed)."
 )
 RANGE_BACKWARDS = (
     "The frequency range ends at %s, not above its start at %s: change Highest Frequency (0: any) "
@@ -622,8 +719,9 @@ HEAT_UNEVEN = (
 )
 WARM_BOLT = (
     "%s is taken at %s, the middle between the faces it presses on, and grows as its material does "
-    "(%s µm/m·K). No heat flows through it."
+    "(%s µm/m·K). %s."
 )
+BOLT_HEAT = "%s flow through it, from its %s to its %s"
 TOO_COLD = (
     "More heat is taken away than can flow in: some of the model would be colder than absolute zero "
     "(-273.15 °C), which cannot be. Check the size, the sign and the unit of the heat."
@@ -701,7 +799,7 @@ def heat_sentences(done, unit="°C"):
             through = [r for r in heat["rows"] if r["watts"] < -0.005 * heat["out"]]
             through.sort(key=lambda r: r["watts"])
             out.append(
-                "%s go in and out again, through %s."
+                "%s go in, and leave again through %s."
                 % (
                     watts(heat["into"], unit),
                     ", ".join(
@@ -792,10 +890,11 @@ def modal_sentences(rows, low=0.0, high=0.0):
     return out
 
 
-def buckling_sentences(rows, reversed_factor=None, stress=0.0, yields=None):
+def buckling_sentences(rows, reversed_factor=None, stress=0.0, yields=None, breaks=False):
     """What the load factors mean. reversed_factor: the first factor with the loads turned
     round (None: none); stress: the largest von Mises stress of the loads (MPa); yields: the
-    factor at which the weakest body yields (None: not known)."""
+    factor at which the weakest body yields (None: not known); breaks: that body's material breaks
+    before it yields (simulation_core.breaks_first)."""
     out = []
     first = rows[0]["factor"] if rows else None
     if first is None:
@@ -825,7 +924,14 @@ def buckling_sentences(rows, reversed_factor=None, stress=0.0, yields=None):
     if yields is not None and yields < first:
         out.append(
             "The material gives way before that: at %s times these loads its highest stress "
-            "reaches the yield strength, so the yielding decides, not the buckling." % fmt(yields)
+            "reaches the %s, not the buckling."
+            % (
+                fmt(yields),
+                "ultimate tensile strength (this material has it below its yield strength), so the "
+                "breaking decides"
+                if breaks
+                else "yield strength, so the yielding decides",
+            )
         )
     if reversed_factor is not None and reversed_factor < first:
         out.append(

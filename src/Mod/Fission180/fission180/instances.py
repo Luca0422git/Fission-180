@@ -260,6 +260,8 @@ def follow(doc):
     the same), and they lagged one move behind: after OK three of the Robotic Hand's four
     fingers stayed bent (wave 7, replay-f). True when something was recomputed."""
     touched = False
+    from . import mesh_copies
+
     try:
         for part in [o for o in components.of_type(doc, "App::Part") if is_instance(o)]:
             for feature, _body in copy_features(part):
@@ -268,6 +270,9 @@ def follow(doc):
                 # frame rebuilt all 289 copies of a robot, 2 s, when 3 had moved).
                 if not _up_to_date(feature):
                     feature.touch()
+                touched = True
+            for copy in mesh_copies.copies_of(part):  # (asks itself whether anything changed)
+                copy.touch()
                 touched = True
         if touched:
             doc.recompute()
@@ -640,25 +645,17 @@ def source_bodies(source):
     return [b for b in found if not is_copy_body(b) or _nested_copy(b, source)]
 
 
-def meshes_in(source):
-    """The mesh bodies of a component: a linked copy of it does not have them (InstanceCopy holds a
-    solid), an independent one (paste_new) does."""
-    if source is None:
-        return []
-    from . import mesh
+def without_words(part):
+    """What to tell about a linked copy that could not get all the mesh bodies of its original ("":
+    nothing; mesh_copies.sync gives them)."""
+    from . import mesh_copies
 
-    return [m for m in mesh.mesh_bodies(source.Document) if components.is_inside(m, source)]
-
-
-def without_words(source):
-    """What to tell about a linked copy of a component that holds mesh bodies ("": nothing)."""
-    source = repeated(source)
-    found = meshes_in(source)
+    found = mesh_copies.missing(part)
     if not found:
         return ""
     names = ", ".join(m.Label for m in found)
-    return ("The linked copy of %s is without its mesh %s %s: a linked copy has solid bodies only. Paste New "
-            "copies mesh bodies too." % (source.Label, "body" if len(found) == 1 else "bodies", names))
+    return "%s is without the mesh %s %s of its original: Paste New copies %s." % (
+        part.Label, "body" if len(found) == 1 else "bodies", names, "it" if len(found) == 1 else "them")
 
 
 def _nested_copy(body, source):
@@ -904,7 +901,9 @@ def sync(doc):
             changed = _sync_one(part) or changed
         except Exception as exc:
             warn("instance %s: %s" % (part.Label, exc))
-    return changed
+    from . import mesh_copies
+
+    return mesh_copies.sync(doc) or changed
 
 
 def _sync_one(part):
@@ -986,7 +985,7 @@ def hand_over(source, leaving=None):
     def staying(part):
         return part is not leaving and not components.is_inside(part, leaving)
 
-    from . import component_pattern, handover
+    from . import component_pattern, handover, mesh_copies
 
     everyone = [p for p in instances_of(source) if staying(p)]
     plain = [p for p in everyone if pattern_of(p) is None]
@@ -1011,6 +1010,8 @@ def hand_over(source, leaving=None):
         setattr(part, INSTANCE_OF, heir)
         for feature, _body in copy_features(part):
             feature.Root = heir
+        for copy in mesh_copies.copies_of(part):
+            copy.Root = heir
     for step in steps:
         component_pattern.reseed(step, seed, heir)
     for prop in (INSTANCE_OF, PATTERN, INDEX, NESTED):
@@ -1028,7 +1029,7 @@ def _out_of_pattern(heir, source):
     """A pattern's copy that takes the component over leaves its pattern: the pattern leaves
     its place out (as Suppress does) and the copies after it are numbered down. Returns the
     placement (in its container) that stands it where its copy stood."""
-    from . import component_pattern
+    from . import component_pattern, mesh_copies
 
     pattern = pattern_of(heir)
     pairs = copy_features(heir)
@@ -1055,7 +1056,7 @@ def _out_of_pattern(heir, source):
             continue
         if int(getattr(part, INDEX, 0) or 0) > index:
             setattr(part, INDEX, int(getattr(part, INDEX)) - 1)
-        for feature, _body in copy_features(part):
+        for feature in [f for f, _body in copy_features(part)] + mesh_copies.copies_of(part):
             if int(feature.Index) > index:
                 feature.Index = int(feature.Index) - 1
     outer = components._container_placement(components.container_of(heir))

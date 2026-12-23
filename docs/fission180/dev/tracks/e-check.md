@@ -48,7 +48,6 @@ The report's own steps work as written, every number too; I clicked them for rea
 - **A coarse mesh flatters thin parts**: a clamped 2 mm plate with 25 mm elements carries 17 % too much. The default mesh follows
   thin walls, a size typed by hand with that switched off does not.
 - A study cannot be turned into another type: Clone Study keeps the type. (So there was nothing to test.)
-- No heat flows through a bolt (the note says it).
 - The NAFEMS and ISO sites are blocked here: I took the values from search results that quote the pages, not from the originals.
 
 ## Decided

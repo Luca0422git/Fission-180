@@ -989,6 +989,46 @@ def _moved(shapes, vec):
 
 
 def build(faces, normal, spec, reach=(), wires=()):
+    """_build(). A face to end on that is a piece of a smooth skin (extrude_smooth; spec "wide", "wide2":
+    functions that give (the whole skin, the piece), or None): the extrusion ends on the skin, where it
+    meets it first. Only when the picked piece is not there (it is on the far side of the body) does
+    it go on to that one and the faces beside it."""
+    wide = {}
+    for key in ("", "2"):
+        found = spec["wide" + key]() if spec.get("wide" + key) and spec.get("target" + key) else None
+        if found is not None:
+            wide[key] = found
+    if wide:
+        skins = {"target" + key: skin for key, (skin, _piece) in wide.items()}
+        try:
+            made = _build(faces, normal, dict(spec, **skins), reach, wires)
+            if all(_ends_on(made, piece, float(spec.get("offset" + key) or 0.0), normal)
+                   for key, (_skin, piece) in wide.items()):  # fmt: skip
+                return made
+        except PrismError:
+            pass
+    return _build(faces, normal, spec, reach, wires)
+
+
+def _ends_on(made, piece, offset, normal):
+    """Whether a face of `made` lies on the face `piece` (moved by the offset past the object)."""
+    import Part
+
+    from . import extrude
+
+    for face in made.Faces:
+        try:
+            spot = extrude.interior_point(face)
+            for by in {offset, -offset}:
+                at = App.Vector(spot) + App.Vector(normal).normalize() * by
+                if piece.distToShape(Part.Vertex(at))[0] < 1e-4:
+                    return True
+        except Exception:
+            continue
+    return False
+
+
+def _build(faces, normal, spec, reach=(), wires=()):
     """The full prism. spec keys: side_type ("One side" | "Two sides" | "Symmetric"),
     reversed, start_offset, type, length, taper, target, extend, offset, type2, length2,
     taper2, target2, extend2, offset2, within (Two sides that go the same way: what lies between

@@ -27,8 +27,13 @@ design with Extrude still open, which crashed.
 
 ## What was tried and held
 
-- The whole Quest check on an overloaded machine (load 7 to 14 on 4 cores): 6 of 10 runs done so far, all green (519 checks each); 4 still running.
-- Quitting with a design saved, changed, or its sketch open; the neighbouring scenarios (closing, saving, recovery, VR menus and pointer): green so far.
+- The whole Quest check on an overloaded machine (4 cores, load 5 to 7), 10 times on the final code: 10 of 10 green,
+  519 checks each. The series before it was 9 of 10: a third flake, in the test (`vs2_lands`). It counted as
+  flicker what is not: the dot leaves a guide, then settles on a grid line. It now fails when the dot goes *back*.
+- Load alone never brought the lost press back, also with the old code; the timed runs under 3 are its proof.
+- Quitting with a design saved, changed or its sketch open; quitting with Extrude or Fillet open; a sketch's
+  dimension box with a number typed. The AI connector refuses to close a design while a command is open.
+- 28 neighbouring scenarios (closing, saving, recovery, drawings, simulation, VR menus, pointer, app): green.
 
 ## Look at it in five minutes
 

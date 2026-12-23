@@ -14,7 +14,7 @@ The design (every number worked out by hand):
       (r^2 - pi r^2 / 4) x 40 = (9 - 7.0686) x 40 = 77.256 mm3.
   V1 = 19000 - 282.743 + 77.256 = 18794.51 mm3.
   Physical material PLA (FreeCAD's PLA-Generic card): density 1240 kg/m3 -> 23.31 g,
-      E = 3640 MPa, Poisson 0.36, yield strength 35.9 MPa (safety basis "Yield Strength").
+      E = 3640 MPa, Poisson 0.36, yield strength 35.9 MPa and ultimate 26.4 MPa (safety basis "Yield Strength": the lower counts).
 
 The study: Fixed on the two hole walls; Force 50 N on the arm's top face (5 x 40 at z = 40),
   pointing across the arm (Direction Type Vector, Fx = -50 N: away from the holes).
@@ -39,7 +39,7 @@ Hand estimates (beam theory):
       width, 16.1 MPa across the bolt line (40 - 2 x 6 = 28 mm left): the highest von Mises is
       there, raised by the holes (a hole in a bent plate roughly doubles it) and by the hole
       walls held rigid: expected 12 .. 60 MPa. It does not change with the arm's thickness.
-  Safety factor = 35.9 MPa / highest von Mises (checked exactly against the numbers shown).
+  Safety factor = 26.4 MPa / highest von Mises (checked exactly against the numbers shown).
   Arm tip sideways movement: the arm alone F L^3 / (3 E I) = 50 x 35^3 / (3 x 3640 x 416.7) =
       0.47 mm, plus the base plate turning under M between the arm and the bolts (about
       M L / (E I) = 1875 x 35 / (3640 x 416.7) = 0.043 rad, x 37.5 mm = 1.6 mm): about 2.1 mm,
@@ -76,7 +76,7 @@ FILLET_R = 3.0
 FILLET = (FILLET_R**2 - math.pi * FILLET_R**2 / 4.0) * 40.0  # 77.256
 V1 = V0 - 2 * HOLE + FILLET  # 18794.51
 PLA_DENSITY = 1.24e-3  # g / mm3
-PLA_YIELD = 35.9
+PLA_STRONG = 26.4  # the ultimate tensile strength: lower than the card's yield strength (35.9)
 PLA_E = 3640.0
 FORCE = 50.0
 ARM_W = 40.0  # the arm's width along Y
@@ -505,6 +505,7 @@ def study_steps():
         text = p.props.text()
         S["props"] = text
         h.check("7 PLA's yield strength 35.9 MPa shown", "35.9" in text, text)
+        h.check("7 and that the lower one counts", "26.4" in text and "breaks before it yields" in text, text)
         h.check("7 its Young's modulus 3640 MPa shown", "3640" in text or "3.64" in text, text)
 
     def materials_close():
@@ -707,9 +708,9 @@ def results_steps(report_dir):
         S["vm_max"] = stats.get("von_mises", {}).get("max", 0.0)
         S["sf_min"] = stats.get("safety", {}).get("min", 0.0)
         S["disp_max"] = stats.get("displacement", {}).get("max", 0.0)
-        sf = PLA_YIELD / S["vm_max"] if S["vm_max"] else 0.0
+        sf = PLA_STRONG / S["vm_max"] if S["vm_max"] else 0.0
         h.check(
-            "12 safety factor = 35.9 / highest von Mises (%.3f)" % sf,
+            "12 safety factor = 26.4 / highest von Mises (%.3f)" % sf,
             near(S["sf_min"], min(sf, 15.0), 1e-3 * max(1.0, sf)),
             (S["sf_min"], S["vm_max"]),
         )

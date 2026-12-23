@@ -38,7 +38,7 @@ def salvage(text):
     """Raises Newer for a whole table of a newer version."""
     found = Salvage()
     try:
-        data = json.loads(text)
+        data = core.unpack(json.loads(text))
     except ValueError:
         data = None
     if isinstance(data, dict) and data.get("rows"):
@@ -71,6 +71,13 @@ def _dicts(items):
 def _pieces(text, found):
     """{"columns", "rows", "themes", "active"} of the whole pieces. The table is written with its keys
     in the order of the alphabet: active, columns, next, pushed, rows, themes, version."""
+    later, at = None, text.find('"later": ')
+    if at >= 0:  # (the columns older versions do not know, core.pack: whole, or picked apart like the rest)
+        try:
+            later, end = _DECODER.raw_decode(text, at + 9)
+            text = text[:at] + text[end:].lstrip(", ")
+        except ValueError:
+            pass
     themes_at = _section(text, "themes", 0)
     columns_at = _section(text, "columns", 0)
     before = themes_at if themes_at is not None else len(text)
@@ -107,6 +114,10 @@ def _pieces(text, found):
     active = re.search(r'"active":\s*"(r\d+)"', text)
     if active:
         data["active"] = active.group(1)
+    if later is not None and "active" in data:
+        data = core.unpack(dict(data, later=later))
+        data.pop("behind", None)
+        data["columns"] = [c for c in data["columns"] if c.get("kind") != "?"]
     return data
 
 
@@ -227,19 +238,11 @@ def _columns(items, ids, found, where, top):
     columns = []
     for item in _dicts(items):
         kind = item.get("kind")
-        whole = kind in core.ASPECTS or (top and kind == core.THEME)
-        needs = {
-            core.THEME: ("theme",),
-            "parameter": ("name",),
-            "property": ("name",),
-            "plastic_rule": (),
-            "model": ("object", "path"),
-            "joint_limit": ("object", "path"),
-            "joint_value": ("object", "path"),
-        }.get(kind, ("object",))
+        whole = isinstance(kind, str) and (kind in core.ASPECTS or (top and kind == core.THEME))
+        needs = core.NEEDS.get(kind, ("object",)) if whole else ()
         if not whole or any(not _word(item.get(k)) for k in needs):
             found.lost.append(
-                "A column of %s cannot be read (%s)." % (where, _word(item.get("label")) or kind or "no name")
+                "A column of %s cannot be read (%s)." % (where, _word(item.get("label")) or _word(kind) or "no name")
             )
             continue
         old = item.get("id")

@@ -97,12 +97,32 @@ class Host:
             working = None
         return working if working is not None else bodies.find_body(doc)
 
-    def ensure_body(self, doc):
-        from .. import bodies
+    def solid_body(self, doc):
+        """The body for a sketch or a solid step. As in the window (commands.find_body) a surface body takes
+        none: an extrude became its next step, and an open form was gone without a word."""
+        from .. import components, surface
 
         body = self.find_body(doc)
+        if body is not None and surface.is_surface_body(body):
+            there = components.bodies_in(doc, components.container_of(body))
+            body = next((b for b in reversed(there) if not surface.is_surface_body(b)), None)
+            body = body or self._new_body(doc)
+            self.set_active_body(body)
+        return body
+
+    def _new_body(self, doc):
+        """An empty one, in the component of the body that was worked in last."""
+        from .. import bodies, components
+
+        last = doc.getObject(self._active.get(doc.Name) or "")
+        if last is None or not bodies.alive(last):
+            return bodies.new_body(doc)
+        return components.new_body_in(doc, components.container_of(last))
+
+    def ensure_body(self, doc):
+        body = self.find_body(doc)
         if body is None:
-            body = bodies.new_body(doc)
+            body = self._new_body(doc)
         self.set_active_body(body)
         return body
 
@@ -741,7 +761,9 @@ class Context:
         from .ops import core
 
         doc = doc or self.need_doc()
-        body = self.host.find_body(doc) or self.host.ensure_body(doc)
+        solid = (catalog.tool(self.tool) or {}).get("category") in ("sketch", "create")
+        find = getattr(self.host, "solid_body", self.host.find_body) if solid else self.host.find_body
+        body = find(doc) or self.host.ensure_body(doc)
         builder = _BUILDERS.get(doc.Name)
         if builder is None or builder.doc is not doc or not _alive(builder.body):
             builder = _BUILDERS[doc.Name] = core.Builder.attach(doc, body)
@@ -934,6 +956,10 @@ class Context:
                 said += change_notes.pattern_words(made) + where_words.words(self.tool, made)
                 if self.tool == "create_sketch":
                     said += where_words.size_words(made, said)
+            if made is not None and _alive(made):  # (what the timeline shows in yellow at the new step)
+                yellow = str(getattr(made, "Fission180Warning", "") or "").strip()
+                if yellow and yellow.rstrip(".").lower() not in said.lower():
+                    said += " Look at it: %s." % yellow.rstrip(".")
             if self.tool == "set_parameter":
                 said += change_notes.own_value_words(doc, {s.get("name") for s in steps})
             said += _look(doc, through, places, pieces)
@@ -971,6 +997,7 @@ class Context:
         solids_before = _bodies_with_solid(doc)
         builder.given, builder.tied = dict(self.formulas or {}), {}
         shots = parameters._sketch_shots(doc) if self.tool == "set_parameter" else {}
+        signs = parameters.signs_of(doc) if shots else None
         doc.openTransaction(self.title)
         try:
             for n, step in enumerate(steps):
@@ -987,7 +1014,7 @@ class Context:
             settled_recompute(doc)  # (in this undo step: it can point later steps elsewhere)
             if shots:
                 # (as Change Parameters: a fixed curve that a size pulled along was "Done")
-                held = parameters.keep_sketches(doc, shots)
+                held = parameters.keep_sketches(doc, shots, signs)
                 if held:
                     raise BuildError(held)
             lost = _lost_solids(doc, before, solids_before)
@@ -1512,6 +1539,9 @@ def resolve(doc, ident, what="step, body or component"):
     found = [o for o in doc.Objects if o.Label == ident]
     if len(found) > 1:  # (Tessellate and Volumetric Lattice give their mesh body the name of the solid)
         found = [o for o in found if not _gone(o)] or found
+        from .. import mesh_copies  # (a mesh body in linked copies: the original is meant, they follow it)
+
+        found = [o for o in found if not mesh_copies.is_copy(o)] or found
     if len(found) == 1:
         return _in_design(found[0])
     # A body by its name with its component, "Body1 (Bracket)": bodies are numbered per
