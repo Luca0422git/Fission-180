@@ -22,5 +22,42 @@ again, and the steps after it follow. An AI app does the same with `create_form`
    split, a hole in a flattened face, STEP and 3MF out and in, a section, mass, and the form edited again under them.
 4. Numbers for speed with 100, 500 and 2,000 faces, taken twice.
 
+## What Luca named, one by one
+
+Every cell is a headless test in real FreeCAD. **Visit** = `unit/test_form_visit_freecad.py`
+(`headless/form_visit_check.py`): for each row it runs the tool as its dialog does, takes every tool back and does
+it again, saves, closes and opens the design in the middle of the form, finishes it, measures the result against a formula,
+undoes and redoes Finish Form, saves and opens it finished, works it out anew, opens it by Edit Feature, cancels, and
+makes the same cage with the AI connector's `create_form`.
+
+| Named | From its dialog | AI connector | Documented | Undo | Save, reopen | Its measure against |
+|---|---|---|---|---|---|---|
+| Box | Visit | Visit, `form_calls` | `sculpting.md`, `parity/form-create.md` | Visit | Visit | the size typed, 60 x 40 x 20 |
+| Plane | Visit | Visit | the same | Visit | Visit | the size typed; a surface body |
+| Cylinder | Visit | Visit | the same | Visit | Visit | pi x 40 x 30; open, a surface body |
+| Sphere | Visit | Visit | the same | Visit | Visit | 4/3 pi 20^3 within 1 % (clay is not a perfect ball) |
+| Edit Form: move, turn, scale, pull out | Visit, `test_form_edit` | Visit, `form_calls` | `sculpting.md`, `parity/form-window.md` | Visit | Visit | how far the box reaches |
+| Insert Edge | Visit, `test_form_modify` | Visit | `parity/form-modify.md` | Visit | Visit | Exact: the volume stays the same to 1e-6 |
+| Crease | Visit, `test_form_modify` | Visit | the same | Visit | Visit | every edge creased: 48,000 mm3 to 1e-9 |
+| Bridge | Visit, `test_form_modify` | Visit | the same | Visit | Visit | two boxes one body, 160 mm long |
+| Symmetry | Visit, `test_form_symmetry` | Visit | `sculpting.md`, `parity/form-create.md` | Visit | Visit | mirrored, it lies on itself |
+| Finish Form: a valid solid | Visit, `form_solid_check`, `form_step_check` | Visit, `form_ai_check` | `parity/form-solid.md` | Visit | Visit | see below |
+
+The other tools of the workspace: `test_form_modify` (and its hammer: 40 random cases for each of 24 tools),
+`test_form_create`, `test_form_entries`, `test_form_utilities`, `form_modify_check`, `form_convert_check`; that no AI tool
+goes without a headless call: `test_every_tool_called`. The clicks themselves (arrows, box selection, the dialogs' rows) are
+window checks, all paced by the program's state: `gui/scenarios/form_*.py`.
+
+**Holes found, and closed by this track**
+
+- `create_form`, `edit_form`, `get_form` had no call in the headless run: `form_calls` (done on `track/base`, merged).
+- Undo, save and reopen in the middle of a form, Cancel and Edit Feature were only proven by window scenarios: Visit.
+- Shell, fillet, hole, Combine, Split, Section, STEP, 3MF, mass and edits under later steps were proven on two or three
+  forms, partly in the window only: `unit/test_form_after_freecad.py` on ten.
+- Nothing had looked for broken solids at random: `unit/test_form_search_freecad.py`.
+- FreeCAD's volume was the measure of a form, and is wrong there: `unit/test_exact_volume_freecad.py`.
+
+**Holes left**: Display Mode and Enable Better Performance have no AI tool (they change how the clay is drawn, not what it is).
+
 Left out: hands in the headset (forms are made on a computer), another name for the workspace, a rounded outside
 corner of a sheet, anything `form.md` left out.

@@ -79,6 +79,22 @@ def _forms(measure):
     check("a join that left the box out is still found", bool(wrong))
 
 
+def _beside_a_big_tool(_measure):
+    """A small body and a box of 200 mm: the box's size says nothing about how exact the small one is."""
+    from fission180 import boolean_guard
+
+    ball, half = Part.makeSphere(3), Part.makeBox(200, 200, 200, App.Vector(-100, 0, -100))
+    for operation in ("cut", "intersect"):
+        try:
+            got = boolean_guard.run(ball, [half], operation).Volume
+        except boolean_guard.BooleanRefused as exc:
+            got = str(exc)[:90]
+        got = got if isinstance(got, float) else None
+        _near("half a small ball (%s a big box)" % operation, got, 18 * math.pi, 1e-6)
+    facts = boolean_guard._Facts(ball, [half])
+    check("a cut that took nothing away is found", bool(boolean_guard.judge(ball.copy(), facts, "cut")[0]))
+
+
 def _walls(measure):
     from fission180 import form_brep, form_cage as fc, shelling
 
@@ -93,7 +109,7 @@ def _walls(measure):
 def main():
     from fission180 import volume_exact
 
-    for part in (_formulas, _forms, _walls):
+    for part in (_formulas, _forms, _beside_a_big_tool, _walls):
         try:
             part(volume_exact.measure)
         except Exception as exc:

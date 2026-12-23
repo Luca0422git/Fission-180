@@ -230,13 +230,14 @@ def crossed(cage, size):
     return max([(r[2] - r[3]).Length for r in rows if (r[2] - r[3]).Length > 1e-6 * size], default=0.0)
 
 
-def off_surface(shape, cage):
-    """How far the solid's faces are from the surface at most, mm (from places all over them)."""
+def off_surface(shape, cage, finer=0):
+    """How far the solid's faces are from the surface at most, mm (from places all over them). `finer`: the
+    small faces it is held against are halved so many times more."""
     from scipy.spatial import cKDTree
 
     from fission180 import form_subdiv as fs
 
-    made = fs.Refined(cage, 5 if len(cage.faces) < 60 else 4 if len(cage.faces) < 250 else 3)
+    made = fs.Refined(cage, finer + (5 if len(cage.faces) < 60 else 4 if len(cage.faces) < 250 else 3))
     p, q = made.points, made.quads
     tree, spots = cKDTree(p[q].mean(axis=1)), []
     for face in shape.Faces:
@@ -317,8 +318,11 @@ def judge_body(cage):
         return "volume", "%.6g of %.6g: %.1e" % (there, true, there / abs(true) - 1)
     if abs(shape.Volume / there - 1) > SUMMED:
         return "FreeCAD's volume", "%.6g of %.6g: %.1e" % (shape.Volume, there, shape.Volume / there - 1)
-    off = off_surface(shape, cage)
-    if off > 2e-3 * size:
+    for finer in (0, 1, 2):  # (long faces: the small flat ones are far off themselves)
+        off = off_surface(shape, cage, finer)
+        if off <= 2e-3 * size:
+            break
+    else:
         return "off the surface", "%.3g of %.3g mm" % (off, size)
     return "", "good"
 

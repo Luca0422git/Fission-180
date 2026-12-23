@@ -21,6 +21,8 @@ copied or split from can be deleted: its copies keep their shape.
 
 Everything is one undo step.
 """
+import os
+
 import FreeCAD as App
 
 from . import transactions
@@ -766,6 +768,42 @@ def _points_inside(face):
 
 
 def _heal(shape, faces, refine=True):
+    """_heal_here, with a time limit where the kernel may not come back: between the freeform
+    faces of a loft or a finished form it can look for minutes for where they meet (the top of
+    a loft, 2026-12-23). Raises DeleteError in plain words."""
+    from . import kernel_limit, presspull_core
+
+    faces = list(faces)
+    if os.environ.get("FISSION180_KERNEL_JOB") or not presspull_core.freeform_corner(shape, faces):
+        return _heal_here(shape, faces, refine)
+    try:
+        got = kernel_limit.run(
+            "delete_faces",
+            [shape] + faces,
+            {"refine": bool(refine)},
+            "Closing the gap. This shape takes the geometry kernel a while.",
+        )
+    except kernel_limit.Cancelled:
+        raise DeleteError("Cancelled: nothing was deleted.")
+    except kernel_limit.TooLong:
+        raise DeleteError(_TOO_LONG % kernel_limit.LIMIT_S[0])
+    except kernel_limit.Refused as exc:
+        raise DeleteError(str(exc) or _GAVE_UP)
+    return _heal_here(shape, faces, refine) if got is None else got[1][0]
+
+
+_WHAT_TO_DO = (
+    " Pick all the faces of the feature together (a boss's sides and top, a pocket's walls and "
+    "floor), delete the step that made them in the timeline, or use Replace Face."
+)
+_TOO_LONG = (
+    "The faces around this one could not be made to meet within %.0f seconds, so nothing was "
+    "deleted." + _WHAT_TO_DO
+)
+_GAVE_UP = "The faces around this one could not be made to meet, so nothing was deleted." + _WHAT_TO_DO
+
+
+def _heal_here(shape, faces, refine=True):
     from . import direct_core
 
     kinds = [type(f.Surface).__name__ for f in faces]

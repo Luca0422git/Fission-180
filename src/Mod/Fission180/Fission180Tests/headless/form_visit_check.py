@@ -70,7 +70,7 @@ def edit_form(kind, places, pull=False, **moved):
     def step(cage):
         from fission180 import form_edit, form_script as fs
 
-        picks = {kind: near(cage, kind, *places)}
+        picks = places(cage) if callable(places) else {kind: near(cage, kind, *places)}
         if pull:  # (Alt)
             cage, picks = form_edit.pull_out(cage, picks)
         here = fs.Places(cage).points
@@ -110,6 +110,35 @@ def _alike(shape):
     """Both sides of the mirror x = 0 the same, and wider than the box was."""
     box = shape.optimalBoundingBox(True)
     return abs(box.XMin + box.XMax) < 1e-4 and box.XMax > 32, (round(box.XMin, 4), round(box.XMax, 4))
+
+
+# The walk-through of docs/fission180/sculpting.md, step by step
+MOUSE = dict(length=110, width=62, height=38, length_faces=4, width_faces=2, height_faces=2, length_symmetry=False,
+             width_symmetry=True)  # fmt: skip
+
+
+def _nose(cage):
+    """A box drawn round the upper points at the right end, seen from the front."""
+    from fission180 import form_script as fs
+
+    at = fs.Places(cage).points
+    return {"points": np.nonzero((at[:, 0] > 20) & (at[:, 2] > 25))[0].tolist()}
+
+
+def _under(cage):
+    """A double click on an edge of each side of the underside's rim, Ctrl held."""
+    from fission180 import form_pick
+
+    clicked = near(cage, "edges", [-15, -31, 0], [-15, 31, 0], [-55, 15, 0], [55, 15, 0])
+    return {"edges": sorted({e for one in clicked for e in form_pick.loop(cage, one)})}
+
+
+def _stands(shape):
+    """It stands flat, is as long and wide as asked, and both sides are the same."""
+    foot = [f for f in shape.Faces if type(f.Surface).__name__ == "Plane" and abs(f.CenterOfMass.z) < 1e-9]
+    size, middle = _size(shape), shape.optimalBoundingBox(True).Center
+    good = len(foot) == 1 and foot[0].Area > 5000 and abs(middle.y) < 1e-4 and abs(size[0] - 110) < 0.01
+    return good, ([f.Area for f in foot], size.round(3).tolist(), middle.y)
 
 
 def features():
@@ -157,6 +186,14 @@ def features():
         "symmetry": ([tool("Box", symmetry="Mirror", **BOX), edit_form("faces", [[30, 10, 5]], move=(9, 0, 0))],
                      [dict(box, symmetry="mirror"), {"do": "move", "pick": {"faces": [[30, 10, 5]]}, "by": [9, 0, 0]}],
                      _alike, True),
+        "the mouse of the sculpting page": (
+            [tool("Box", symmetry="Mirror", **MOUSE), edit_form("points", _nose, move=(0, 0, -14)),
+             edit_form("points", [[0, -31, 19]], move=(0, 5, 0)), tool("Crease", _under)],
+            [dict(MOUSE, do="box", symmetry="mirror"),
+             {"do": "move", "pick": {"points": {"box": [20, -40, 25, 60, 40, 40]}}, "by": [0, 0, -14]},
+             {"do": "move", "pick": {"points": [[0, -31, 19]]}, "by": [0, 5, 0]},
+             {"do": "crease", "pick": {"edges": {"around": {"facing": [0, 0, -1], "within": 50}}}}],
+            _stands, True),
     }  # fmt: skip
 
 

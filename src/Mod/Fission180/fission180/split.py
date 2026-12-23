@@ -225,6 +225,7 @@ def _global_face(obj, sub):
     return face
 
 
+OVERLOOKED = (1e-5, 1e-4, 1e-3)  # mm
 LOST = 1e-6  # of the body's size: pieces that hold less (or more) than this together are not a clean cut
 
 
@@ -274,20 +275,21 @@ def _log(text):
 
 def _ways(tools, across):
     """How to cut, one after the other until the pieces are clean: (what, the tools, how much OpenCASCADE may
-    overlook). A plane that lies along the seams of curved faces (the middle plane of a finished form), or
-    only just touches one (the plane it stands on), now and then gives a broken piece or none: beside it, by
-    a ten-thousandth or a thousandth of a mm, all is well."""
+    overlook). A plane that lies along the seams of curved faces (the middle plane of a finished form) now and
+    then gives a broken piece or none; told to take what is nearer than a hair as one, it cuts along the seams
+    themselves. One that only just touches a face (the plane a form stands on) gives none either: there the
+    plane is moved, by a ten-thousandth or a thousandth of a mm."""
     from . import section
 
     yield "as it is", tools, 0.0
+    for fuzzy in OVERLOOKED:
+        yield "%g mm overlooked" % fuzzy, tools, fuzzy
     ways = across()
     for hair in section.HAIRS if ways else ():
         moved = [tool.copy() for tool in tools]
         for i, normal in ways.items():
             moved[i].translate(normal * hair)
         yield "%g mm beside it" % hair, moved, 0.0
-    for fuzzy in section.HAIRS:
-        yield "%g mm overlooked" % fuzzy, tools, fuzzy
 
 
 def _across(shape, tools):

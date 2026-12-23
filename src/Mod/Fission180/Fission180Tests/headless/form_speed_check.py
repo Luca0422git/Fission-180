@@ -41,6 +41,35 @@ def shape(n):
     return cage.copy(p)
 
 
+def stars(n):
+    """An egg of n triangles, each cut into three four-sided faces: the slowest there is, for every face lies
+    at a star point and none can be made one with its neighbours."""
+    from scipy.spatial import ConvexHull
+
+    from fission180 import form_cage as fc
+
+    k = np.arange(n // 2 + 2) + 0.5
+    up, round_ = np.arccos(1 - 2 * k / len(k)), np.pi * (1 + 5**0.5) * k
+    ball = np.stack([np.cos(round_) * np.sin(up), np.sin(round_) * np.sin(up), np.cos(up)], 1)
+    places = [tuple(p) for p in (ball * (50, 30, 20)).tolist()]
+    middles, faces = {}, []
+
+    def middle(a, b):
+        if (min(a, b), max(a, b)) not in middles:
+            middles[min(a, b), max(a, b)] = len(places)
+            places.append(tuple((np.array(places[a]) + places[b]) / 2))
+        return middles[min(a, b), max(a, b)]
+
+    for a, b, c in ConvexHull(ball).simplices.tolist():
+        if np.cross(ball[b] - ball[a], ball[c] - ball[a]) @ ball[a] < 0:
+            b, c = c, b
+        ab, bc, ca = middle(a, b), middle(b, c), middle(c, a)
+        heart = len(places)
+        places.append(tuple((np.array(places[a]) + places[b] + places[c]) / 3))
+        faces += [(a, ab, heart, ca), (b, bc, heart, ab), (c, ca, heart, bc)]
+    return fc.Cage(places, faces)
+
+
 def _took(work, times=1):
     """(the clock's seconds, the processor's) of the quickest of some runs."""
     best = None
@@ -114,4 +143,10 @@ def main():
         check("%d faces: Finish Form below %g s" % (count, limit), whole[1] < limit, "%.2f" % whole[1])
         check("%d faces: 30 pictures a second" % count, max(v[1] for v in moves.values()) < 1 / 30,
               {k: round(1 / v[1]) for k, v in moves.items()})  # fmt: skip
+    cage = stars(320)
+    whole, parts, good, faces = finish(cage)
+    print("form speed %d faces, each at a star point: Finish Form %.2f s (processor %.2f), %d faces on the solid"
+          % (len(cage.faces), *whole, faces), flush=True)  # fmt: skip
+    check("%d faces at star points: a sound solid" % len(cage.faces), good)
+    check("%d faces at star points: Finish Form below 10 s" % len(cage.faces), whole[1] < 10, "%.2f" % whole[1])
     print("form speed done %d" % DONE[0], flush=True)

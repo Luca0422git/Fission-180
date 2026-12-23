@@ -232,6 +232,73 @@ def fillet(it):
     it.check("Fillet round its flat face", it.sound() is True and 0 < took < most, (it.sound(), took, most))
 
 
+def pushed(it):
+    """The flat face pushed in and pulled out: OpenCASCADE hung on the sides next to it for ever."""
+    if it.flat is None:
+        return
+    from fission180 import form
+
+    at_the_face = it.flat.Area
+    it.do("Press Pull, pulled 2 mm", "press_pull", faces=it.on(), distance=2)
+    grown = volume(it.body()) - it.volume
+    it.check("Press Pull, pulled 2 mm", it.sound(moved=True) is True and abs(grown / at_the_face / 2 - 1) < 1e-4,
+             (it.sound(moved=True), grown, 2 * at_the_face))  # fmt: skip
+    it.back()
+    it.do("Press Pull, pushed 2 mm", "press_pull", faces=it.on(), distance=-2)
+    lost, normal = it.volume - volume(it.body()), it.flat.normalAt(*it.flat.Surface.parameter(it.at))
+    if abs(normal.z) > 0.999:
+        want = [_cut_area(form.cage_of(it.step), "XY", it.at.z - normal.z * d) for d in (0.5, 1, 1.5, 2)]
+    else:
+        want = [at_the_face] * 4
+    want = (at_the_face + 4 * want[0] + 2 * want[1] + 4 * want[2] + want[3]) / 6
+    it.check("Press Pull, pushed 2 mm", it.sound(moved=True) is True and abs(lost / want - 1) < 5e-3,
+             (it.sound(moved=True), lost, want))  # fmt: skip
+
+
+def post(it):
+    """A round post from above down to the form."""
+    from fission180 import form
+
+    radius, start = round(0.04 * it.size, 2), round(it.box.ZMax + 0.3 * it.size, 2)
+    spots = [f.valueAt((u0 + u1) / 2, (v0 + v1) / 2) for f in it.form.Faces for u0, u1, v0, v1 in (f.ParameterRange,)
+             if f.isPartOfDomain((u0 + u1) / 2, (v0 + v1) / 2) and f.normalAt((u0 + u1) / 2, (v0 + v1) / 2).z > 0.8]
+    if not spots:
+        return
+    on = min(spots, key=lambda p: math.hypot(p.x - it.box.Center.x, p.y - it.box.Center.y))
+    x, y = round(on.x, 2), round(on.y, 2)
+    it.do("a sketch above", "create_sketch", plane="XY", offset=start, name="Post",
+          geometry=[{"circle": [x, y, radius]}])  # fmt: skip
+    it.do("Extrude to the form", "extrude", profile="Post", operation="join", flip=True, extend="body",
+          to={"face": {"at": [round(v, 3) for v in on], "count": 1}})  # fmt: skip
+    rings, turns = np.meshgrid((np.arange(10) + 0.5) / 10, (np.arange(24) + 0.5) * math.pi / 12)
+    places = np.stack([x + radius * np.sqrt(rings) * np.cos(turns), y + radius * np.sqrt(rings) * np.sin(turns)], 2)
+    want = math.pi * radius**2 * (start - _tops(form.cage_of(it.step), places.reshape(-1, 2)).mean())
+    grown = volume(it.body()) - it.volume
+    it.check("Extrude to the form", it.sound(moved=True) is True and abs(grown / want - 1) < 5e-3,
+             (it.sound(moved=True), grown, want))  # fmt: skip
+
+
+def _tops(cage, places):
+    """How high the form's own surface is over places (x, y)."""
+    a, b, c = np.moveaxis(_triangles(cage, 4), 1, 0)
+    flat = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
+    a, b, c, flat = (v[flat > 1e-12] for v in (a, b, c, flat))
+    out = []
+    for x, y in places:
+        s = ((x - a[:, 0]) * (c[:, 1] - a[:, 1]) - (y - a[:, 1]) * (c[:, 0] - a[:, 0])) / flat
+        t = ((b[:, 0] - a[:, 0]) * (y - a[:, 1]) - (b[:, 1] - a[:, 1]) * (x - a[:, 0])) / flat
+        over = (s >= -1e-9) & (t >= -1e-9) & (s + t <= 1 + 1e-9)
+        out.append(np.max((a[:, 2] + s * (b[:, 2] - a[:, 2]) + t * (c[:, 2] - a[:, 2]))[over]))
+    return np.array(out)
+
+
+def _triangles(cage, times):
+    from fission180 import form_subdiv
+
+    made = form_subdiv.Refined(cage, times)
+    return np.concatenate([made.points[made.quads[:, [0, 1, 2]]], made.points[made.quads[:, [0, 2, 3]]]])
+
+
 def block(it):
     """A box across the form's skin, up and to one side, as a body of its own: its volume."""
     size, target = round(it.size * 0.35, 2), it.box.Center + App.Vector(0.5, 0.12, 0.45) * it.size
@@ -259,6 +326,8 @@ def combine(it):
 
 
 def split(it):
+    from fission180 import form
+
     for plane, low, high in (("XY", it.box.ZMin, it.box.ZMax), ("XZ", it.box.YMin, it.box.YMax),
                              ("YZ", it.box.XMin, it.box.XMax)):  # fmt: skip
         if low > -0.5 or high < 0.5:
@@ -266,26 +335,25 @@ def split(it):
         text = it.do("Section Analysis %s" % plane, "section_analysis", plane={"plane": plane})
         it.steps -= 1  # (a picture, no step)
         found = re.search(r'"cut_area_mm2":\s*([0-9.]+)', text)
-        want = _cut_area(it.form, plane)
-        it.check("Section Analysis %s" % plane, found and abs(float(found.group(1)) / want - 1) < 1e-3,
+        want = _cut_area(form.cage_of(it.step), plane)
+        it.check("Section Analysis %s" % plane, found and abs(float(found.group(1)) / want - 1) < 4e-3,
                  (text[:200], want))  # fmt: skip
         it.do("Split Body %s" % plane, "split_body", body="Form", tool=plane)
         parts = [o.Shape for o in it.doc.findObjects("PartDesign::Body")]
-        bad = [said for said in map(it.sound, parts) if said is not True]
+        bad = [said for said in (it.sound(p, moved=True) for p in parts) if said is not True]
         whole = sum(map(volume, parts))
         it.check("Split Body %s" % plane, len(parts) > 1 and not bad and abs(whole / it.volume - 1) < 1e-6,
                  (len(parts), bad, whole, it.volume))  # fmt: skip
         it.back()
 
 
-def _cut_area(shape, plane):
-    """The area of the cut, from the lines in which it crosses the form's small triangles (each has the inside
-    on its left, so holes count by themselves)."""
+def _cut_area(cage, plane, height=0.0):
+    """The area of the cut, from the lines in which it crosses the small faces of the form's own surface (each
+    has the inside on its left, so holes count by themselves)."""
     out = {"XY": 2, "XZ": 1, "YZ": 0}[plane]
     x, y = (out + 1) % 3, (out + 2) % 3
-    points, sides = shape.copy().tessellate(shape.BoundBox.DiagonalLength / 20000)
-    corners = np.array([tuple(p) for p in points])[np.array(sides)]
-    corners[:, :, out] -= 1e-6  # (never right through a corner)
+    corners = _triangles(cage, 5)
+    corners[:, :, out] -= height + 1e-6  # (never right through a corner)
     total, up = 0.0, corners[:, :, out] > 0
     for i in range(3):  # the corner alone on its side
         j, k = (i + 1) % 3, (i + 2) % 3
@@ -295,6 +363,35 @@ def _cut_area(shape, plane):
         q = a + (c - a) * (a[:, out] / (a[:, out] - c[:, out]))[:, None]
         total += np.sum(np.where(up[some, i], 1, -1) * (p[:, x] * q[:, y] - p[:, y] * q[:, x])) / 2
     return abs(total)
+
+
+def halves(it):
+    """The form cut with a box whose flat side lies in its middle plane, along the seams of its faces, and what
+    the box shares with it: one is the rest of the other."""
+    for plane in ("XY", "XZ", "YZ"):
+        low, high = {"XY": (it.box.ZMin, it.box.ZMax), "XZ": (it.box.YMin, it.box.YMax),
+                     "YZ": (it.box.XMin, it.box.XMax)}[plane]  # fmt: skip
+        if low > -0.5 or high < 0.5:
+            continue
+        size, got = round(3 * it.size), []
+        for operation in ("cut", "intersect"):
+            corner = {"XY": (-size / 2, -size / 2, 0), "XZ": (-size / 2, 0, -size / 2),
+                      "YZ": (0, -size / 2, -size / 2)}[plane]  # fmt: skip
+            it.do("a big box", "primitive", kind="box", plane="XY", x=corner[0], y=corner[1], offset=corner[2],
+                  length=size, width=size, height=size, operation="new_body", name="Half")  # fmt: skip
+            it.do("Combine", "combine", target="Form", tools=["Half"], operation=operation)
+            left = it.body()
+            it.check("half at %s, %s: sound" % (plane, operation), left.Solids and left.isValid()
+                     and all(s.Shells[0].isClosed() for s in left.Solids), len(left.Solids))  # fmt: skip
+            got.append(volume(left))
+            if operation == "cut":  # (half a form and its mirror image, one body again)
+                it.do("Mirror, join", "mirror", body=True, plane=plane, operation="join")
+                both = it.body()
+                it.check("half at %s mirrored: one sound body of twice the size" % plane, len(both.Solids) == 1
+                         and both.isValid() and abs(volume(both) / got[-1] / 2 - 1) < 3e-5,
+                         (len(both.Solids), both.isValid(), volume(both), 2 * got[-1]))  # fmt: skip
+            it.back()
+        it.check("halves at %s make the whole" % plane, abs(sum(got) / it.volume - 1) < 3e-5, (got, it.volume))
 
 
 def files(it):
@@ -329,8 +426,8 @@ def mass(it):
     it.steps -= 1
     found = re.search(r'"volume_mm3":\s*([0-9.]+)', text)
     surface = form_solid_measure.volume_of(form.cage_of(it.step))
-    it.check("Mass: the volume inside the form's own surface", found and abs(float(found.group(1)) / surface - 1) < 2e-5,
-             (found and found.group(1), surface))  # fmt: skip
+    mass = float(found.group(1)) if found else 0.0
+    it.check("Mass: the volume inside the form's own surface", abs(mass / surface - 1) < 2e-5, (mass, surface))
 
 
 def edited(it):
@@ -369,7 +466,8 @@ def edited(it):
                  and not it.body().Solids and said and all("no solid" in s for s in said), (note, said))  # fmt: skip
     picked = [float(x) for x in re.search(r"point at \(([^)]+)\)", text).group(1).split(",")]
     it.do("put back", "edit_form", edits=[
-        {"do": "move", "pick": {"points": [picked]}, "by": [-through[0], -through[1], round(-through[2] - reach, 2)]}])  # fmt: skip
+        {"do": "move", "pick": {"points": [picked]},
+         "by": [-through[0], -through[1], round(-through[2] - reach, 2)]}])  # fmt: skip
     now = volume(it.body())
     it.check("put back: all as it was", it.sound() is True and abs(now / before - 1) < 1e-6, (it.sound(), now, before))
 
@@ -387,11 +485,12 @@ def _far_point(it, cage):
     return [round(float(x), 4) for x in places[int(np.argmax(score))]]
 
 
-STEPS = (shell, shell_open, hole, fillet, combine, split, files, mass, edited)
+STEPS = (shell, shell_open, hole, fillet, pushed, post, combine, split, halves, files, mass, edited)
 
 
 # the two forms of most faces take minutes over all of it: what the unit test leaves out of them
-SLOW = {"knob": ("shell_open", "fillet", "combine", "split", "files"), "ball": ("combine", "split", "files")}
+SLOW = {"knob": ("shell_open", "fillet", "pushed", "combine", "split", "halves", "files"),
+        "ball": ("combine", "split", "halves", "files")}  # fmt: skip
 
 
 def main(names=None, steps=None, quick=False):

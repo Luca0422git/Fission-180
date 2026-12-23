@@ -18,7 +18,8 @@ import numpy as np
 
 PLACES = 8  # Gauss points in a stretch
 SUMS = 14  # volume, area, 3 for the middle, 6 for the moments, 3 for the direction
-OPEN = 1e-6  # of the area: directions that add up to more than this are not those of a closed solid
+OPEN = 1e-5  # of the area: directions that add up to more than this are not those of a closed solid (a
+# piece cut off a form is 2e-6 off: OpenCASCADE draws the line of the cut to a ten-thousandth of a mm)
 STEPS = 16  # an outline's curve in so many stretches, at least
 OTHERS = ("Cylinder", "Cone", "Sphere", "Toroid", "SurfaceOfExtrusion", "SurfaceOfRevolution", "BezierSurface")
 WAYS = ((0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2))  # derived so often along u and v

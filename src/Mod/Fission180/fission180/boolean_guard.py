@@ -30,7 +30,11 @@ exactly (mass_exact): on a finished form's large smooth faces FreeCAD's are up t
 join of a computer mouse and a box was refused for being "bigger than both together" (2026-12-23).
 
 A wrong answer is tried again: with a fuzzy value (OpenCASCADE then treats faces closer than
-it as one: near-coincident faces), then one tool at a time, then both. The first answer that
+it as one: near-coincident faces), then one tool at a time, then both. Where free-form faces take part
+(a finished form) the answer has to be a sound solid too: the flat side of a box that lies along the seams of a
+form, in its middle plane, left the form whole or gave a broken solid (2026-12-23). There a fuzzy value cuts
+along the seams themselves; where the flat side only just touches the form, the tools are at last moved a hair
+aside (HAIRS). The first answer that
 passes is used (said in the log); when none does, BooleanRefused says why in plain words
 instead of a wrong body being reported as done.
 
@@ -47,6 +51,10 @@ REL = 1e-4  # volumes agree when within this share of the biggest one (OpenCASCA
 # volume of a curved body is an integration: never trusted to the last digits)
 PIECES = 4  # a cut into more than this many times its inputs' pieces is suspect...
 MIN_PIECES = 8  # ...and into more than this many
+
+COARSE = 1e-3  # mm: the last fuzzy value, for free-form bodies
+HAIRS = (1e-4, 8e-4)  # mm: a tool is moved so little aside (free-form bodies)
+ASIDE = (0.77, 0.53, 0.35)  # ... this way: along no axis, so every flat side moves
 
 PROBES = 6  # points per body: a fixed number, so a body of 2000 faces costs no more
 NEAR = 2e-4  # mm: a point closer than this to a surface is not used (twice the biggest fuzzy)
@@ -112,7 +120,19 @@ class _Facts:
         self.vt = [_volume(t, v) for t, v in zip(self.tools, self.signs[1:])]
         self.pieces = len(_solids(base)) + sum(max(1, len(_solids(t))) for t in self.tools)
         self.eps = max(1e-6, REL * max([self.vb] + self.vt + [sum(self.vt)]))
-        self._points = self._exact = None
+        self._points = self._exact = self._free = None
+
+    def free(self):
+        """A free-form body takes part, and all of them are sound: so the answer has to be sound too."""
+        if self._free is None:
+            from . import mass_exact
+
+            bodies = [self.base] + self.tools
+            try:
+                self._free = any(map(mass_exact.free_form, bodies)) and all(b.isValid() for b in bodies)
+            except Exception:
+                self._free = False
+        return self._free
 
     def exact(self):
         """(target's volume, [the tools'], how far apart volumes may be), read exactly, once."""
@@ -328,9 +348,15 @@ def _by_points(result, facts, operation, budget=None, volumes=None):
                 "the cut left in place what %s should take away"
                 % ", ".join(_what(i) for i in sorted(kept))
             )
-        for p in points[0]:  # the target's points outside every tool: kept
+        for p in points[0]:  # the target's points outside every tool: kept; those in a tool: gone
             clear = [_holds(t, p, budget, NEAR) for t in facts.tools]
-            if None in clear or any(clear):
+            if None in clear:
+                continue
+            if any(clear):
+                deep = [i for i, t in enumerate(facts.tools) if clear[i] and _deep_in(t, p, budget)]
+                if deep and not kept and _holds(result, p, budget):
+                    wrong.append("the cut left in place what %s should take away" % _what(deep[0] + 1))
+                    break
                 continue
             if _holds(result, p, budget) is False:
                 wrong.append("the cut took away material no tool body covers")
@@ -346,7 +372,8 @@ def _by_points(result, facts, operation, budget=None, volumes=None):
                 wrong.append("the intersection holds material outside one of its bodies")
                 break
         # (an empty shell "holds" every point: with no volume nothing is held)
-        empty = abs(_volume(result, volumes)) <= facts.eps
+        # (compared with the smallest body: next to a box of 200 mm a chip of 400 mm3 was "nothing")
+        empty = abs(_volume(result, volumes)) <= 1e-6 * min([facts.vb] + facts.vt)
         for p in points[0]:
             inside = [_deep_in(t, p, budget) for t in facts.tools]
             if None in inside or not all(inside):
@@ -355,6 +382,16 @@ def _by_points(result, facts, operation, budget=None, volumes=None):
                 wrong.append("the intersection left out material every body shares")
                 break
     return wrong
+
+
+def _aside(tools, hair):
+    """The tools, moved a hair."""
+    out = []
+    for tool in tools:
+        tool = tool.copy()
+        tool.translate(App.Vector(*ASIDE) * hair)
+        out.append(tool)
+    return out
 
 
 def _do(base, tools, operation, fuzzy=0.0, one_by_one=False):
@@ -403,7 +440,7 @@ def _by_volume(v, vb, vt, eps, operation):
     """What the volume of an answer (v) says is wrong with it: vb the target's, vt the tools'."""
     wrong = []
     if operation == "cut":
-        if v > vb + eps:
+        if v > vb + max(1e-6, REL * vb):  # (a big tool says nothing about how exact a small body is)
             wrong.append("the cut added material (%.1f mm3 before, %.1f mm3 after)" % (vb, v))
         if v < vb - sum(vt) - eps:
             wrong.append(
@@ -424,7 +461,7 @@ def _by_volume(v, vb, vt, eps, operation):
             )
     else:
         smallest = min([vb] + vt)
-        if v > smallest + eps:
+        if v > smallest + max(1e-6, REL * smallest):
             wrong.append(
                 "the intersection came out bigger (%.1f mm3) than its smallest body (%.1f mm3)"
                 % (v, smallest)
@@ -473,6 +510,8 @@ def judge(result, facts, operation, pieces=True, budget=None):
                     lost.append("%s (%.2f mm3 of it)" % (what, outside))
             if lost:
                 hard.append("the join left out part of %s" % ", ".join(lost))
+    if not hard and n and facts.free() and not result.isValid():
+        hard.append("the result is not a sound solid")
     if not hard:
         hard.extend(_by_points(result, facts, operation, _Budget(budget or BUDGET), volumes))
     return hard, soft
@@ -507,9 +546,13 @@ def run(base, tools, operation, what="", check=True, pieces=True, budget=BUDGET)
     first_error = None
     first_problems = None
     seen = []
-    for how, fuzzy, one_by_one in _ways(operation, len(tools)):
+    ways = [(*way, tools) for way in _ways(operation, len(tools))]
+    if facts.free():
+        ways.append(("with a fuzzy value of %g mm" % COARSE, COARSE, False, tools))
+        ways += [("with a hair between (%g mm)" % hair, 0.0, False, _aside(tools, hair)) for hair in HAIRS]
+    for how, fuzzy, one_by_one, some in ways:
         try:
-            result = _do(base, tools, operation, fuzzy, one_by_one)
+            result = _do(base, some, operation, fuzzy, one_by_one)
         except Exception as exc:
             if first_error is None:
                 first_error = exc
