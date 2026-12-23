@@ -66,7 +66,7 @@ class Melt:
 
     softens (MPa, or None): shearing heats the melt by the pressure it has lost since the gate, over its
     density x specific heat, and that makes it thinner: the slope of the pressure falls to
-    exp(-pressure lost / softens) of what it would be (soft)."""
+    exp(-pressure lost / softens) of what it would be (Fill._soft_now)."""
 
     ACROSS = 160
     STRESSES = 700
@@ -167,16 +167,8 @@ class Melt:
         apparent = np.atleast_1d(np.asarray(apparent, dtype=float))
         return self._read(self.backs, self.first, self.pace, apparent, d, layer)
 
-    def soft(self, lost):
-        """How thick the melt still is (1: as at the gate) after the shearing of so many MPa."""
-        import numpy as np
-
-        if self.softens is None:
-            return np.ones(np.shape(lost))
-        return np.exp(-np.maximum(lost, 0.0) / self.softens)
-
     def softened(self, needs):
-        """The MPa a way needs that would need `needs` without that heat (soft, added up along it)."""
+        """The MPa a way needs that would need `needs` without that heat (added up along it)."""
         if self.softens is None:
             return needs
         return self.softens * math.log(1.0 + needs / self.softens)
@@ -607,6 +599,24 @@ class Fill:
 
         return np.sqrt((np.einsum("ei,eik->ek", pressure[self.tets], self.slopes) ** 2).sum(axis=1))
 
+    def _soft_now(self, lost, empty):
+        """How thick the melt still is in every element, exp(-lost / softens), 1 at the gate. lost: MPa
+        since the gate in the last solve, with the melt as thin as it was taken to be then.
+
+        That of the last solve's `lost` swings ever wider once more than `softens` is lost: too thin a melt
+        needs too little pressure, then it comes out too thick. So go by the MPa it would have lost without
+        that heat (cold_push): lost / cold_push is ln(1 + x) / x at x = cold_push / softens (softened), which
+        gives cold_push from this solve at once, and with it the melt."""
+        import numpy as np
+
+        softens = self.melt.softens
+        if softens is None:
+            return np.ones(len(lost))
+        x = self.cold_push / softens
+        share = np.where(x > 1e-6, np.log1p(x) / np.maximum(x, 1e-6), 1.0)
+        self.cold_push = np.where(empty, 0.0, np.maximum(lost, 0.0) / share)
+        return 1.0 / (1.0 + self.cold_push / softens)
+
     def _ease_now(self, ease, pressure, wet, layer):
         """The eases that go with the flow of the last solve: between what its slope and what its speed
         say. (Each alone settles only where melt flows one after the other, or side by side.) Where
@@ -623,8 +633,7 @@ class Fill:
         slope = np.where(there == 0, usual / ease, slope)
         slope = np.maximum(slope, SLOWEST * self.usual / ease)
         # (speed = ease x slope / viscosity, viscosity = stress / rate, stress = length x slope)
-        soft = melt.soft(pressure[0] - pressure[self.tets].mean(axis=1))
-        soft = np.where(there == 0, 1.0, soft)
+        soft = self._soft_now(pressure[0] - pressure[self.tets].mean(axis=1), there == 0)
         stress = self.length * slope
         by_slope = self.ease * melt.apparent(stress / soft, d, layer) / stress
         speed = ease * slope
@@ -664,7 +673,8 @@ class Fill:
         self.steps = 0
         nothing, recent = np.zeros(count), []
         self.solver = _Again(count, self.cancelled)
-        warm = [_Again(count, self.cancelled), ease, pressure]  # (_warm_rate)
+        self.cold_push = np.zeros(len(self.tets))  # (_soft_now)
+        warm = [_Again(count, self.cancelled), ease, pressure, self.cold_push]  # (_warm_rate)
         while True:
             _go_on(self.cancelled)
             self.steps += 1
@@ -781,18 +791,19 @@ class Fill:
 
     def _warm_rate(self, warm, wet, nothing, rate):
         """The shear rates (1/s) of the same front without cold layers. warm: what is kept from step to
-        step (its solver, eases and pressures)."""
+        step (its solver, eases, pressures and cold_push)."""
         own, self.solver = self.solver, warm[0]
-        kept = self.rate
+        kept, push = self.rate, self.cold_push
+        self.cold_push = warm[3]
         try:
             pressure = self._solve(
                 self._matrix(warm[1]), wet, nothing, 1.0, rate, None, warm[2], 1e-3
             )[0]
             warm[1] = self._ease_now(warm[1], pressure, wet, 0.0)
-            warm[2] = pressure
+            warm[2], warm[3] = pressure, self.cold_push
             return self.rate
         finally:
-            self.solver, self.rate = own, kept
+            self.solver, self.rate, self.cold_push = own, kept, push
 
     def _layer(self, now, at, step):
         """The cold layer (Cold.layer) in every element. What counts is how fast the melt has gone by on
