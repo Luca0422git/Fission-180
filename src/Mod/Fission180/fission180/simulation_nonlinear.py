@@ -688,7 +688,7 @@ class Steps(studies.Side):
                 "number": k,
                 "seconds": t,
                 "share": share,
-                "falling": bool(k and t > 0 and share < nl.share_at(self.curve, fields[k - 1]["seconds"])),
+                "falling": bool(k) and nl.falls(self.curve, fields[k - 1]["seconds"], t),
                 "off": bool(k and self._all_off(t, full)),
             }
             row["label"] = nl.moment_label(self.kind, row)
