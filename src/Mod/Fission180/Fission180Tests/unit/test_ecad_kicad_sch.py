@@ -404,3 +404,17 @@ def test_colours_come_back():
 def test_an_arc_that_says_its_centre():
     node = sexpr.parse("(arc (start 0 1) (end 0 -1) (radius (at 0 0) (length 1) (angles 89.9 -89.9)) (stroke (width 0)))")
     assert pieces.read_graphic(node).points == [(0, MM), (MM, 0), (0, -MM)]
+
+
+def test_wires_and_lines_stand_in_one_row_as_in_kicad():
+    lines = "".join('(%s (pts (xy 0 0) (xy 1 1)) (stroke (width 0) (type default)) (uuid "%s"))' % one
+                    for one in (("wire", "a"), ("polyline", "b"), ("bus", "c"), ("polyline", "d")))  # fmt: skip
+    text = '(kicad_sch (version 20250114) (generator "eeschema") (uuid "t") (paper "A4") (lib_symbols) %s)' % lines
+    tree = sexpr.parse(sch.write(sch.read({"t": text}, "t"))["t"])
+    assert [node[0] for node in tree[1:] if node[0] in ("wire", "bus", "polyline")] == ["wire", "polyline", "bus", "polyline"]
+
+
+def test_a_damaged_embedded_file_is_kept():
+    text = '(kicad_sch (version 20250114) (uuid "t") (paper "A4") (lib_symbols) (embedded_files (file (data (x) |aa| |bb| |cc|))))'
+    made = sch.write(sch.read({"t": text}, "t"))["t"]
+    assert "|aa|" in made and "|cc|" in made
