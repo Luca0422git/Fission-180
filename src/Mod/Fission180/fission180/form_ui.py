@@ -639,8 +639,11 @@ class ToolPanel(taskui.Panel):
         if self._closed:
             return
         self.result = None
-        if self.tool.waiting(self.boxes) is not None:
-            self._say("")
+        waiting = self.tool.waiting(self.boxes)
+        if waiting is not None:
+            # (a box that takes several keeps the clicks: the second side of a Bridge went into the first)
+            other = waiting.name != self.active and any(self.picks().values())
+            self._say("Next: click the box %s, then pick for it." % waiting.label if other else "")
             self.session.show()
             self._place_arrows()
             return

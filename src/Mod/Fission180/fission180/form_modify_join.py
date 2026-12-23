@@ -282,8 +282,7 @@ def bridge(cage, first, second, faces=1, twists=0, curve=None, shift=0, keep_cre
     fb.done(out, "The bridge would run into the form's own faces. Pick other sides, or fewer edges.")
     after = fb.picked(faces=range(len(kept), len(kept) + len(new)))
     if bend is not None and count < BENDS:
-        after["note"] = ("Both sides look the same way, so the bridge between them is flat. Give it %d faces or "
-                         "more: then it bends round like a handle." % BENDS)  # fmt: skip
+        after["note"] = "The bridge is flat. Give it %d faces or more: it bends round like a handle." % BENDS
     return out, after
 
 

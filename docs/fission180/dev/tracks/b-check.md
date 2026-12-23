@@ -22,15 +22,15 @@ solid without a word. What was wrong lay mostly just behind it, in the steps peo
    sentence.
 8. **Finish Form did not say that a form is open** (so a surface, no solid), though the manual promised it. It does now.
 9. **What you see**: black dots sprinkled on a finished ball are gone; "Select sketch lines + 1 more" in some dialogs is a whole
-   sentence; no warning sign before you have done anything; "T-Spline", Autodesk's word, is out of the dialogs.
+   sentence; Bridge says to go on to Side Two; no warning sign before you have done anything; "T-Spline", Autodesk's word, is out of the dialogs.
 
 ## See it in five minutes
 
 1. **SOLID > CREATE > Create Form**, **CREATE > Cylinder**, **XY** plane, Diameter `70`, Height `160`, Height Faces `6`, **OK**.
 2. **MODIFY > Edit Form**, Coordinate Space *Selection Space*. Click a face high on the side. Hold **Alt** and pull its blue
    arrow out by about 25. Do the same with the face low down on the same side. **OK**.
-3. **MODIFY > Bridge**, Side One: the end of the upper spout; Side Two: the end of the lower one. Read the sentence, then
-   type Faces `4`: a handle.
+3. **MODIFY > Bridge**: click the end of the upper spout; click the box *Side Two* (the dialog says it), then the end of the
+   lower spout. Read the sentence, then type Faces `4`: a handle. **OK**.
 4. Try the workspace button > **Simulation**: it says to finish the form first. **Finish Form**: it says the body is open.
 5. Double-click the form in the timeline, **MODIFY > Fill Hole** at the top and at the bottom, **Finish Form**: a solid, no dots.
 
@@ -42,7 +42,7 @@ solid without a word. What was wrong lay mostly just behind it, in the steps peo
 - **Other programs read the files:** lib3mf finds every 3MF closed; CGAL, which calculates exactly, finds no crossing in any;
   another build of the STEP reader finds every solid sound.
 - **Volumes** of the eight against the smooth surface: at most 2 millionths off. Gaps in a finished form: 0.0000001 mm.
-- **15 long sessions** of 8 to 25 tools with symmetry, creases, stars and holes: every state back by Undo and again by Redo, the
+- **14 long sessions** of 8 to 25 tools with symmetry, creases, stars and holes: every state back by Undo and again by Redo, the
   same after saving in the middle, after Finish and its Undo, and after Cancel.
 - Esc in the middle of a drag, Cancel, a second design in front, inches, symmetry cleared next to creases, copy and paste,
   suppress, delete, two forms in one design, a moved component and its copies.
