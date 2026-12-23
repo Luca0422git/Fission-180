@@ -749,7 +749,7 @@ def the_bracket():
     check("both load cases are checked", len(first["new"]["cases"]) == 2, first["new"]["cases"])
     check("as stiff as its weight allows, about", first["efficiency"] > 0.8, first["efficiency"])
     near("movement: the check and the estimate", first["new"]["movement"], first["estimate"]["movement"], 0.15)
-    # (the estimate leaves the worst 0.5 % of the material out: a hot spot is the check's to find, and the person is told)
+    # (the estimate is mostly too kind, cubes cannot show a fillet: a hot spot is the check's to find, and the person is told)
     apart = first["estimate"]["safety"] / first["new"]["safety"]
     check("an estimate that is far kinder than the check is said", (apart > 2.0) == bool(first["doubt"]), (apart, first["doubt"]))
     solid = shape_study.solid_of(study)

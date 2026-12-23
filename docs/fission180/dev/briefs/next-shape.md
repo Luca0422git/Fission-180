@@ -39,6 +39,10 @@ From Autodesk's public help, lessons and forum (addresses below), in own words:
 honest scale in between, and a slider would show parts nobody has worked out. Another weight is another run ("Try again
 with ..."). The colours show how hard each place works (an estimate, said so).
 
+**The engine's stress is an estimate before the check**, mostly too kind (cubes cannot show a fillet or a sharp corner): it is never
+shown as the part's strength. The safety factor people see is CalculiX's; a narrow pass (under 1.25 times the wanted one) is checked
+on a second, finer mesh, and is not green without that answer.
+
 ## How it works inside
 
 - `shape_study_core.py` (no FreeCAD): the study's settings, the target's rules, grid size, sentences, the verdict.
