@@ -1065,6 +1065,7 @@ class Run:
         if found:
             row = {"shape": box["shape"], "wanted": box["wanted"], "found": found.get("safety"), "moved": found.get("movement"), "mass": found.get("mass")}
             row["good"] = core.good(goal, found)
+            row["met"] = getattr(box["result"], "met", None) is not False  # (the way of making and the ribs' thickness, on its cubes)
             row.update(found=found.get("safety"), result=found, made=box["made"], density=box["result"], searched=box.get("searched"))
             row["apart"] = _apart(found, box["result"])
             high = getattr(box["result"], "highest", None)
@@ -1098,6 +1099,7 @@ class Run:
         """The tries are over: the lightest one that passed the real study, or the strongest when none did."""
         if best is None:
             fine = [t for t in task.tries if t["good"]]
+            fine = [t for t in fine if t["met"]] or fine
             best = min(fine, key=lambda t: t["mass"] or 0.0) if fine else max(task.tries, key=lambda t: t["found"] or 0.0)
         self._best = best
         task.words, task.share = "Measuring how well it can be made", max(task.share, 0.96)
@@ -1133,7 +1135,10 @@ class Run:
             why = shape_study_core.verdict(found, *core.asked_of(wish["goal"]))[1] if found else "The Static Stress check could not be done: %s" % best.get("why", "")
         elif state == core.BELOW:
             why = " ".join(x for x in (_below(wish["goal"], found), self._weakest(found)) if x)
+        elif not best.get("met", True):
+            why = "Strong enough, but the search could not keep everything that was asked (see the notes), so it is not recommended."
         row = {
+            "met": best.get("met", True),
             "key": wish["key"],
             "number": task.number,
             "making": wish["making"],
