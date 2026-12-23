@@ -721,7 +721,8 @@ jobs:
           else
             home="package/rattler-build/linux/AppDir/usr/"
           fi
-          py="$(ls "${home}bin/python.exe" "${home}bin/python" 2>/dev/null | head -1)"
+          py="${home}bin/python"  # (not `ls` of both: one of them is never there, and pipefail ends the step)
+          if [ -f "${py}.exe" ]; then py="${py}.exe"; fi
           "$py" -I tools/fission180/render/test_scene.py "${home}fission180-renderer"
 
   # The GUI scenarios on the built Linux AppImage, in 11 parts side by side (as fission180-tests.yml). They test the

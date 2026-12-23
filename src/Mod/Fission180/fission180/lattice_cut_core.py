@@ -1127,8 +1127,8 @@ def _turned(points, faces, flat, near):
         d = int(faces[other].sum()) - u - v
         if d == c or (c, d) in sides or (d, c) in sides:
             continue
-        old, low = _way(*points[[(u, v), (v, u), (c, d)]])
-        new, high = _way(*points[[(u, d), (d, v), (c, c)]])
+        old, low = _way(*points[np.array([(u, v), (v, u), (c, d)])])
+        new, high = _way(*points[np.array([(u, d), (d, v), (c, c)])])
         if high.min() > low.min() and (new @ old[1]).min() > 0.5:
             faces[number], faces[other] = (u, d, c), (d, v, c)
             changed.update((number, other))
