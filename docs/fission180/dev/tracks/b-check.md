@@ -11,7 +11,9 @@ solid without a word. What was wrong lay mostly just behind it, in the steps peo
 2. **An AI app without a window lost an open form**: an extrude made after a sheet took the sheet's place. In the window it
    was right. It also put a form beside a new component instead of into it, and refused lengths like `"2 in"`.
 3. **A hollow knob or jar became a faulty part by saving and opening it.** Same shape, but later steps could fail on it.
-   Repaired for every Shell made or worked out again from now on (`form_shell_check`, "reopened").
+   And FreeCAD's strict check found fault with nearly every hollow form (the track had taken that as unavoidable): edges
+   claimed smaller gaps than they had. Now they say the real ones, at most 0.0005 mm, and all pass (`form_shell_check`). For
+   every Shell made or worked out again from now on; a STEP file read back still shows the strict fault, as a valid solid.
 4. **Shell after a rounding** searched for 40 to over 100 seconds and then said "too thick". Now it says within seconds what
    helps: make the Shell before the rounding, and how. I followed the sentence on two bodies: it works.
 5. **Shell refused a face mask** (a thick sheet with leaning edges) at every useful wall. 1 mm goes now. In a few places it is
