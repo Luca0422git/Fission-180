@@ -179,6 +179,44 @@ def held_as_a_whole(nodes, points, weights, at, moves, turns, blocked=()):
     return out, {keys[c] for c in used}
 
 
+def solve_equations(rows, blocked, first_choice):
+    """[terms] of the equations `rows` [(label, terms)] solved for one movement each that is in
+    no other of them (as held_as_a_whole): a free one of a node in `first_choice` (the mesh's),
+    another node's only where a constraint holds all of those. An equation left without anything
+    free says nothing and is dropped."""
+    import numpy as np
+
+    keys = sorted({(n, d) for _label, terms in rows for n, d, _c in terms})
+    column = {key: c for c, key in enumerate(keys)}
+    a = np.zeros((len(rows), len(keys)))
+    for r, (_label, terms) in enumerate(rows):
+        for node, dof, coef in terms:
+            a[r, column[(node, dof)]] += coef
+    free = np.array([key not in blocked and key[0] in first_choice for key in keys])
+    rest = np.array([key not in blocked and key[0] not in first_choice for key in keys])
+    used = {}
+    for r in range(len(rows)):
+        for choice in (free, rest):
+            size = np.abs(a[r]) * choice
+            pivot = int(size.argmax())
+            if size[pivot] > 1e-9:
+                break
+        else:
+            continue
+        a[r] /= a[r, pivot]
+        for other in range(len(rows)):
+            if other != r:
+                a[other] -= a[other, pivot] * a[r]
+        used[r] = pivot
+    out = []
+    for r, pivot in used.items():
+        others = np.flatnonzero(np.abs(a[r]) > 1e-12)
+        out.append(
+            [keys[pivot] + (1.0,)] + [keys[c] + (float(a[r, c]),) for c in others if c != pivot]
+        )
+    return out
+
+
 def combine(parts):
     """[(node, dof, coefficient)] of sum(factor x terms), like terms added, near-zero ones
     dropped."""

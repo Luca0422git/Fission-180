@@ -1,0 +1,481 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The study types besides Static Stress: Modal Frequencies and Structural Buckling (each result
+is a mode: a shape, and a frequency or a load factor). The rules, without FreeCAD and without Qt,
+so they are unit tested on their own: what each type offers in its setup and shows as results,
+CalculiX's tables read, which modes are a loose part moving as a whole, how the loads of a
+buckling study are scaled so that CalculiX finds every factor, and the sentences.
+
+The document side is simulation_studies.py. Spec: docs/fission180/dev/briefs/track-e.md and
+docs/fission180/parity/simulation.md, "Modal, buckling and thermal studies".
+
+Units: mm, N, MPa, tonnes, seconds."""
+
+import math
+
+from . import simulation_core as core
+
+fmt = core.fmt
+
+STATIC = "static_stress"
+MODE_STUDIES = ("modal", "buckling")
+
+# How many modes a study solves for until it is told otherwise (its "modes" setting is 0 then).
+# Buckling's 3 is Fusion's; its help does not say Modal's.
+DEFAULT_MODES = {"modal": 8, "buckling": 3}
+MOST_MODES = 100
+
+# The settings that came with these studies, with their defaults: left out of a study's
+# fingerprint while they are at them (a study solved before they existed is not out of date).
+NEW_SETTINGS = ("modes", "preload", "frequency_min", "frequency_max")
+
+
+def has_modes(kind):
+    """Whether the results of a study of this type are modes."""
+    return kind in MODE_STUDIES
+
+
+def mode_count(kind, opts):
+    """How many modes a study solves for (0 for a type without modes)."""
+    if kind not in DEFAULT_MODES:
+        return 0
+    asked = int(opts.get("modes") or 0)
+    return min(asked, MOST_MODES) if asked > 0 else DEFAULT_MODES[kind]
+
+
+# -- what a type offers ----------------------------------------------------------------------------
+# What the menus, the dialogs and the AI connector refuse for a type, with the reason.
+ONLY_STATIC_CASES = (
+    "Load cases are for Static Stress studies. Clone the study to compare other loads."
+)
+
+
+def no_adaptive(kind):
+    """Why a study of this type has no adaptive mesh refinement ("" when it has)."""
+    if kind in MODE_STUDIES:
+        return (
+            "Adaptive refinement follows a stress or a displacement, and a mode has none (only a "
+            "shape). Make the Average Element Size smaller and compare the modes."
+        )
+    return ""
+
+
+def uses_loads(kind, opts):
+    """Whether the forces of the study push in its solve (a point mass always counts)."""
+    return kind != "modal" or bool(opts.get("preload"))
+
+
+def needs_holding(kind, opts):
+    """Whether a model that can still move cannot be solved (a free part vibrates too, but it
+    cannot carry loads)."""
+    return kind != "modal" or bool(opts.get("preload"))
+
+
+# -- results ---------------------------------------------------------------------------------------
+MODE_RESULTS = (
+    # (key, name, unit): a mode is a shape, its size means nothing (the largest movement is 1)
+    ("mode", "Mode Shape: Total", ""),
+    ("mode_x", "Mode Shape: X", ""),
+    ("mode_y", "Mode Shape: Y", ""),
+    ("mode_z", "Mode Shape: Z", ""),
+)
+
+
+def results_of(kind):
+    """The results a study of this type has, as simulation_core.RESULTS."""
+    return MODE_RESULTS if kind in MODE_STUDIES else core.RESULTS
+
+
+def result_keys(kind):
+    return [key for key, _title, _unit in results_of(kind)]
+
+
+def default_result(kind):
+    """The result shown first."""
+    return "mode" if kind in MODE_STUDIES else "safety"
+
+
+# -- modes as result sets --------------------------------------------------------------------------
+MODE_PREFIX = "m"  # (a load case's id is a number)
+
+
+def mode_id(number):
+    return "%s%d" % (MODE_PREFIX, number)
+
+
+def is_mode(case):
+    text = str(case or "")
+    return text[:1] == MODE_PREFIX and text[1:].isdigit()
+
+
+def mode_number(case):
+    return int(str(case)[1:]) if is_mode(case) else 0
+
+
+def hz_text(value):
+    """A frequency with its unit: "209.1 Hz", "12.4 kHz"."""
+    value = abs(float(value))
+    return "%s kHz" % fmt(value / 1000.0) if value >= 10000.0 else "%s Hz" % fmt(value)
+
+
+def mode_label(kind, row):
+    """A mode as the lists and the legend name it: "Mode 1: 209.1 Hz", "Mode 2: 0 Hz (moves
+    freely)", "Mode 1: 3.25 x Load"."""
+    head = "Mode %d: " % row["number"]
+    if kind == "buckling":
+        return "%s%s x Load" % (head, fmt(row["factor"]))
+    if row.get("rigid"):
+        return head + "0 Hz (moves freely)"
+    if row.get("buckled"):
+        return head + "no frequency (buckled)"
+    return head + hz_text(row["hz"])
+
+
+def first_mode(rows):
+    """The mode shown first: the first that is not a free part moving as a whole."""
+    for row in rows or []:
+        if not row.get("rigid"):
+            return row["number"]
+    return rows[0]["number"] if rows else 1
+
+
+# -- CalculiX's tables -----------------------------------------------------------------------------
+def _spaced(text):
+    """The words of a heading CalculiX prints with a space between letters."""
+    return "".join(text.split()).upper()
+
+
+def _tables(text):
+    """[(heading without spaces, [lines])] of a .dat file, in order."""
+    out = []
+    for line in (text or "").splitlines():
+        letters = line.split()
+        # ("     E I G E N V A L U E   O U T P U T": nearly every word one letter long)
+        if len(letters) > 4 and sum(len(w) == 1 and w.isalpha() for w in letters) > len(letters) - 2:
+            out.append((_spaced(line), []))
+        elif out:
+            out[-1][1].append(line)
+    return out
+
+
+def _numbers(line):
+    try:
+        return [float(word) for word in line.split()]
+    except ValueError:
+        return []
+
+
+def frequency_rows(text):
+    """[{"mode", "eigenvalue", "hz"}] of the last frequency step in a .dat file; hz is below 0
+    where CalculiX found an imaginary frequency (the part does not swing back)."""
+    found = []
+    for heading, lines in _tables(text):
+        if heading == "EIGENVALUEOUTPUT":
+            found = []
+            for line in lines:
+                row = _numbers(line)
+                if len(row) == 5:
+                    hz = row[3] if row[3] else -abs(row[4]) / (2.0 * math.pi)
+                    found.append({"mode": int(row[0]), "eigenvalue": row[1], "hz": hz})
+    return found
+
+
+def effective_masses(text):
+    """({mode: [x, y, z]}, [x, y, z] of the whole model) in tonnes: how much of the mass swings
+    in each direction in each mode ({}, None where CalculiX printed none)."""
+    modes, total = {}, None
+    for heading, lines in _tables(text):
+        if heading == "EFFECTIVEMODALMASS":
+            modes = {}
+            for line in lines:
+                row = _numbers(line)
+                if len(row) == 7:
+                    modes[int(row[0])] = row[1:4]
+        elif heading == "TOTALEFFECTIVEMASS":
+            rows = [r for r in map(_numbers, lines) if len(r) == 6]
+            total = rows[0][:3] if rows else None
+    return modes, total
+
+
+def participation(masses, total, mode):
+    """[x, y, z] shares (0..1) of the mass that moves in a mode, None where unknown."""
+    row = masses.get(mode)
+    if row is None or not total:
+        return None
+    return [min(m / t, 1.0) if t and t > 0 else 0.0 for m, t in zip(row, total)]
+
+
+def buckling_rows(text):
+    """[[{"mode", "factor"}]] of a .dat file, one list per buckling step."""
+    out = []
+    for heading, lines in _tables(text):
+        if heading == "BUCKLINGFACTOROUTPUT":
+            rows = [r for r in map(_numbers, lines) if len(r) == 2]
+            out.append([{"mode": int(r[0]), "factor": r[1]} for r in rows])
+    return out
+
+
+# -- a free part moving as a whole -----------------------------------------------------------------
+RIGID_SHARE = 1e-3  # a shape this close to a movement and a turn bends nothing
+
+
+def pieces_of(rows, count):
+    """[array of row numbers] of the separate pieces of a mesh: `rows` is a (elements, nodes)
+    array of row numbers below `count`; nodes no element has are left out."""
+    import numpy as np
+
+    rows = np.asarray(rows, dtype=np.int64)
+    if not rows.size:
+        return []
+    label = np.arange(count, dtype=np.int64)
+    while True:  # (the smallest label of its elements' nodes, until nothing changes)
+        low = label[rows].min(axis=1)
+        new = label.copy()
+        np.minimum.at(new, rows.ravel(), np.repeat(low, rows.shape[1]))
+        new = new[new]
+        if (new == label).all():
+            break
+        label = new
+    used = np.unique(rows)
+    return [used[label[used] == k] for k in np.unique(label[used])]
+
+
+def bends(points, shape, pieces):
+    """How much of a mode's shape is not a plain movement and turn of the pieces: 0 for a loose
+    part moving as a whole, about 1 for a part that bends. points, shape: (n, 3) arrays;
+    pieces: [row numbers] (pieces_of)."""
+    import numpy as np
+
+    left, whole = 0.0, 0.0
+    for rows in pieces:
+        p, u = points[rows], shape[rows]
+        size = float((u * u).sum())
+        whole += size
+        if not size:
+            continue
+        r = p - p.mean(axis=0)
+        reach = float(np.abs(r).max()) or 1.0
+        r = r / reach
+        n = len(r)
+        a = np.zeros((3 * n, 6))
+        a[0::3, 0] = a[1::3, 1] = a[2::3, 2] = 1.0
+        a[0::3, 4], a[0::3, 5] = r[:, 2], -r[:, 1]
+        a[1::3, 3], a[1::3, 5] = -r[:, 2], r[:, 0]
+        a[2::3, 3], a[2::3, 4] = r[:, 1], -r[:, 0]
+        b = u.reshape(-1)
+        x = np.linalg.lstsq(a.T @ a, a.T @ b, rcond=None)[0]
+        rest = b - a @ x
+        left += float(rest @ rest)
+    return math.sqrt(left / whole) if whole > 0 else 0.0
+
+
+# -- buckling: the size the loads are written in ---------------------------------------------------
+# CalculiX looks for factors just above 1 of the loads it is given, and skips lower ones without a
+# word: loads 4.6 times too large came back as "Mode 1: 1.9", the second mode. So the loads are
+# written far too small first, to find the first factor, and then so that it comes out as
+# FIRST_FACTOR; the two must agree.
+SCAN_STRAIN = 1e-9  # the largest stress of the first try, as a share of Young's modulus
+FIRST_FACTOR = 1.5
+AGREE = 0.05
+
+
+def scan_scale(stress, youngs):
+    """What the loads are multiplied by to find the first factor. stress: the largest von Mises
+    stress of the real loads (MPa)."""
+    if not stress or not stress > 0:
+        raise core.SimulationError(NOTHING_LOADS)
+    return SCAN_STRAIN * float(youngs) / float(stress)
+
+
+def first_factor(rows, scale, stress, youngs):
+    """The smallest load factor above 0 in a step's rows (of the real loads), or None when there
+    is none: a factor whose stress is above Young's modulus is no buckling, but what CalculiX
+    makes of loads that only pull."""
+    found = [r["factor"] * scale for r in rows if r["factor"] > 0]
+    found = [f for f in found if f * stress < youngs]
+    return min(found) if found else None
+
+
+def load_factors(rows, scale, stress, youngs):
+    """[(CalculiX's mode number, load factor of the real loads)] above 0, smallest first."""
+    out = [(r["mode"], r["factor"] * scale) for r in rows if r["factor"] > 0]
+    return sorted((f for f in out if f[1] * stress < youngs), key=lambda f: f[1])
+
+
+def more_modes(rows, solved, asked, low=0.0, high=0.0):
+    """How many modes to solve for next, or 0 when there are enough: the ones that are no
+    vibration, or lie outside the frequency range, do not use up the number asked."""
+    if solved >= MOST_MODES or len(rows) < solved:
+        return 0  # (fewer than asked: the model has no more)
+    real = [r for r in rows if not r.get("rigid")]
+    inside = [r for r in real if in_range(r, low, high)]
+    if len(inside) >= asked:
+        return 0
+    if high and real and real[-1]["hz"] > high:
+        return 0
+    if len(inside) == len(real):  # (only the free part's modes were in the way)
+        return min(solved + asked - len(inside), MOST_MODES)
+    return min(max(2 * solved, solved + asked), MOST_MODES)
+
+
+def in_range(row, low, high):
+    if row.get("rigid") or row.get("buckled"):
+        return True
+    return row["hz"] >= (low or 0.0) and (not high or row["hz"] <= high)
+
+
+def agrees(first, second):
+    return abs(first - second) <= AGREE * max(abs(first), abs(second))
+
+
+# -- the sentences ---------------------------------------------------------------------------------
+NOTHING_LOADS = (
+    "The loads do not stress the model at all, so nothing can make it buckle: check where they "
+    "push."
+)
+BUCKLING_NEEDS_LOADS = (
+    "A Structural Buckling study asks how many times its loads the model carries before it "
+    "gives way: add a load."
+)
+PRELOAD_NEEDS_LOADS = (
+    "Compute Preloaded Modes is on but nothing pushes on the model: add a load, or switch it off "
+    "in Study Settings."
+)
+LOADS_IGNORED = (
+    "The loads of this Modal Frequencies study are left out (only point masses count): switch on "
+    "Compute Preloaded Modes in Study Settings to find the frequencies under them."
+)
+GRAVITY_IGNORED = (
+    "Gravity changes nothing here: a Modal Frequencies study counts it only with Compute "
+    "Preloaded Modes on."
+)
+ROUND_PRESSURE = (
+    "%s presses on a round face. The solver keeps the direction the pressure started with while "
+    "the wall buckles; a real fluid follows the wall, and a long thin pipe pressed from outside "
+    "then gives way at down to three quarters of the factor shown."
+)
+DISAGREE = (
+    "CalculiX gave two different first load factors (%s and %s): the smaller one is shown, treat "
+    "it with care. A finer mesh usually settles it."
+)
+NO_DENSITY = "%s: %s has no density, and a vibration needs one: choose another study material."
+NO_MODES = "CalculiX found no modes in this model."
+MOVES_THROUGH = (
+    "%s and %s have a %s contact, which opens and closes: a %s study needs parts whose stiffness "
+    "stays the same. Make it Bonded or Sliding in the Contact Manager."
+)
+TIGHTENED_LEFT_OUT = "The tightening of %s is left out: a %s study counts the bolt's stiffness only."
+
+
+def modal_sentences(rows, low=0.0, high=0.0):
+    """What the modes of a Modal Frequencies study mean, in words."""
+    out = []
+    rigid = [r for r in rows if r.get("rigid")]
+    real = [r for r in rows if not r.get("rigid")]
+    buckled = [r for r in real if r.get("buckled")]
+    if buckled:
+        out.append(
+            "The model buckles under these loads: it does not swing back, so %s no frequency. A "
+            "Structural Buckling study shows how much it can carry."
+            % (
+                "its first mode has"
+                if len(buckled) == 1
+                else "its first %d modes have" % len(buckled)
+            )
+        )
+    if rigid:
+        numbers = [r["number"] for r in rigid]
+        out.append(
+            "%s the model moving or turning as a whole (0 Hz) because nothing stops it: no vibration."
+            % (
+                "Mode %d is" % numbers[0]
+                if len(numbers) == 1
+                else "Modes %d to %d are" % (numbers[0], numbers[-1])
+            )
+        )
+    swinging = [r for r in real if not r.get("buckled")]
+    if swinging:
+        first = swinging[0]
+        out.append(
+            "%s vibration is at %s: something that shakes the part at about that rate makes it "
+            "swing more and more (resonance)."
+            % (
+                "The lowest" if not low else "The lowest in the range",
+                hz_text(first["hz"]),
+            )
+        )
+    elif not buckled:
+        if low or high:
+            out.append("No vibration was found in the frequency range of the study.")
+        else:
+            out.append("No vibration was found besides those: ask for more modes.")
+    return out
+
+
+def buckling_sentences(rows, reversed_factor=None, stress=0.0, yields=None):
+    """What the load factors mean. reversed_factor: the first factor with the loads turned
+    round (None: none); stress: the largest von Mises stress of the loads (MPa); yields: the
+    factor at which the weakest body yields (None: not known)."""
+    out = []
+    first = rows[0]["factor"] if rows else None
+    if first is None:
+        if reversed_factor is not None:
+            out.append(
+                "The model does not buckle under these loads. Turned round, they would buckle it "
+                "at %s times their size." % fmt(reversed_factor)
+            )
+        else:
+            out.append("The model does not buckle under these loads, whatever their size.")
+        return out
+    if first < 1.0:
+        out.append(
+            "The model BUCKLES under these loads: it carries only %s times them (%s %%)."
+            % (fmt(first), fmt(first * 100.0, 3))
+        )
+    elif first < 1.5:
+        out.append(
+            "The model is close to buckling: it gives way at %s times these loads. Real parts are "
+            "never perfectly straight and buckle earlier; 3 or more is a usual margin." % fmt(first)
+        )
+    else:
+        out.append(
+            "The model buckles at %s times these loads. Real parts are never perfectly straight "
+            "and buckle earlier; 3 or more is a usual margin." % fmt(first)
+        )
+    if yields is not None and yields < first:
+        out.append(
+            "The material gives way before that: at %s times these loads its highest stress "
+            "reaches the yield strength, so the yielding decides, not the buckling." % fmt(yields)
+        )
+    if reversed_factor is not None and reversed_factor < first:
+        out.append(
+            "Turned round, the loads would buckle it sooner: at %s times their size."
+            % fmt(reversed_factor)
+        )
+    return out
+
+
+def mode_rows(kind, rows):
+    """[[text]] of the list of modes: number, frequency or load factor, period or what it means,
+    the share of the mass in X, Y and Z (modal); header first."""
+    if kind == "buckling":
+        out = [["Mode", "Load Factor", "Meaning"]]
+        for r in rows:
+            meaning = "buckles under the loads" if r["factor"] < 1.0 else (
+                "carries %s times the loads" % fmt(r["factor"])
+            )
+            out.append([str(r["number"]), "%s x Load" % fmt(r["factor"]), meaning])
+        return out
+    out = [["Mode", "Frequency", "Period", "Mass in X", "Mass in Y", "Mass in Z"]]
+    for r in rows:
+        if r.get("rigid"):
+            text, period = "0 Hz (moves freely)", "-"
+        elif r.get("buckled"):
+            text, period = "none (buckled)", "-"
+        else:
+            text, period = hz_text(r["hz"]), "%s ms" % fmt(1000.0 / r["hz"])
+        share = r.get("mass")
+        shares = ["%s %%" % fmt(100.0 * s, 3) if s >= 5e-4 else "0 %" for s in share] if share else (
+            ["-"] * 3
+        )
+        out.append([str(r["number"]), text, period] + shares)
+    return out

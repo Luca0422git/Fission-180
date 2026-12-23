@@ -355,7 +355,10 @@ def write_input(path, mesh, materials, pressures, gravity, extra, cancelled=None
     Tightened bolts take a step of their own before the loads: with contacts that open or
     slide the bolts are then held where they got to (*BOUNDARY, FIXED) and the loads come on
     top; a linear model solves the two apart and the results are added up (add_sets), because
-    CalculiX does not carry a linear step's state into the next."""
+    CalculiX does not carry a linear step's state into the next.
+
+    Study types besides Static Stress (simulation_studies.py): "density" (True: written without
+    gravity too) and "write_steps", a function that writes the steps in place of the static one."""
     extra = extra or {}
     with open(path, "w", encoding="utf-8") as f:
         f.write("** written by Fission 180 for CalculiX\n")
@@ -381,7 +384,7 @@ def write_input(path, mesh, materials, pressures, gravity, extra, cancelled=None
         for k, (name, youngs, poisson, density, _elements) in enumerate(materials, 1):
             f.write("** %s\n" % name.replace("\n", " "))
             f.write("*MATERIAL, NAME=SimMaterial%d\n*ELASTIC\n%r,%r\n" % (k, youngs, poisson))
-            if gravity is not None:
+            if gravity is not None or extra.get("density"):
                 # kg/m3 -> t/mm3
                 f.write("*DENSITY\n%.13e\n" % (float(density) * 1e-12))
         for k in range(1, len(materials) + 1):
@@ -391,7 +394,9 @@ def write_input(path, mesh, materials, pressures, gravity, extra, cancelled=None
         if extra.get("model"):
             f.write(extra["model"])
         preload = extra.get("preload") or []
-        if preload:
+        if extra.get("write_steps"):
+            extra["write_steps"](f)
+        elif preload:
             still = {n: {dof: 0.0 for dof in row} for n, row in (extra.get("spc") or {}).items()}
             _step(f, extra, _boundary(still, extra), ["*CLOAD"] + list(preload))
             if extra.get("nonlinear"):
@@ -748,6 +753,69 @@ def tie_cards(mesh, ties, held=(), in_equations=None, glued_to=None):
 
 
 # -- results -----------------------------------------------------------------------------------
+def read_fields(path, wanted, cancelled=None):
+    """[(name, step number, [node ids], (nodes, columns) array)] of the result blocks of an frd
+    file whose name is in `wanted` ("DISP", "NDTEMP", "FLUX"), in the file's order (FreeCAD's
+    reader keeps one block of a kind per mode and drops the rest)."""
+    import numpy as np
+
+    out = []
+    name, step, columns, ids, rows, seen = None, 0, 0, [], [], 0
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            head = line[:3]
+            if head == " -1":
+                if name is None:
+                    continue
+                ids.append(int(line[3:13]))
+                text = line[13:].rstrip("\r\n").replace("NAN(IND)", "NAN     ")
+                rows.append([text[k : k + 12] for k in range(0, 12 * columns, 12)])
+                seen += 1
+                if cancelled is not None and not seen % 20000 and cancelled():
+                    raise Cancelled()
+            elif head == " -4":
+                words = line[3:].split()
+                name = words[0] if words and words[0] in wanted else None
+                ids, rows, columns = [], [], 0
+            elif head == " -5":
+                # (a component CalculiX only names, "ALL", has no numbers: its last field is 1)
+                if name is not None and line[3:].split()[0] != "ALL":
+                    columns += 1
+            elif head == " -3":
+                if name is not None:
+                    values = np.array(rows, dtype="S12").astype(float) if rows else np.zeros((0, 1))
+                    out.append((name, step, ids, values.reshape(len(ids), -1)))
+                name = None
+            elif line.startswith("    1PSTEP"):
+                step = int(line.split()[-1]) if line.split()[-1].isdigit() else step
+    return out
+
+
+def result_mesh(mesh, node_ids):
+    """The result's mesh from the solve's: (new number of each node id, [(new number, x, y, z)],
+    [each volume's new numbers in FreeCAD's order]) for the nodes `node_ids`, numbered from 1 in
+    their order; the same shape of data as result_arrays'."""
+    new_id = {old: k for k, old in enumerate(node_ids, 1)}
+    volumes = [tuple(new_id[n] for n in mesh.smesh[e]) for e in sorted(mesh.smesh)]
+    return new_id, [(new_id[n],) + tuple(mesh.nodes[n]) for n in node_ids], volumes
+
+
+def flat_push(mesh, faces, value):
+    """{node: [x, y, z]} (N) of a pressure `value` (MPa, pushing in) on `faces` when they are
+    flat and look the same way, None for a round face or several: a force that keeps its
+    direction while the part moves."""
+    import numpy as np
+
+    _shares, pushes, _total, _first = face_loads(mesh, faces, lambda p: np.full(len(p), 1.0))
+    rows = np.array([v for v in pushes.values()], dtype=float).reshape(-1, 3)
+    whole = rows.sum(axis=0)
+    size = float(np.linalg.norm(whole))
+    sizes = float(np.linalg.norm(rows, axis=1).sum())
+    if not size or abs(np.abs(rows @ (whole / size)).sum() - sizes) > 1e-6 * sizes:
+        return None
+    return {n: [-value * c for c in v] for n, v in pushes.items()}
+
+
 def last_sets(frd):
     """The result sets of a parsed frd (FreeCAD's read_frd_result) that are the end of a step:
     a nonlinear step (contacts) writes one per increment; the last one of each step counts.

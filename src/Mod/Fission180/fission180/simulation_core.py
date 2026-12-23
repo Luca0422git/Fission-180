@@ -24,10 +24,10 @@ import math
 # and greys out every type Fission 180 cannot solve yet with a sentence that says so.
 STUDY_TYPES = (
     ("static_stress", "Static Stress", True),
-    ("modal", "Modal Frequencies", False),
+    ("modal", "Modal Frequencies", True),
     ("thermal", "Thermal", False),
     ("thermal_stress", "Thermal Stress", False),
-    ("buckling", "Structural Buckling", False),
+    ("buckling", "Structural Buckling", True),
     ("nonlinear_static", "Nonlinear Static Stress", False),
     ("event", "Event Simulation", False),
     ("quasi_static", "Quasi-Static Event Simulation", False),
@@ -92,6 +92,13 @@ DEFAULT_SETTINGS = {
     # keep the mesh and the results in the design file (off: only the summary is saved, the
     # coloured results need a new solve after reopening; a fine mesh can add many MB)
     "keep_results": True,
+    # Modal Frequencies and Structural Buckling (simulation_studies_core.py): how many modes, 0 =
+    # the type's own number; only frequencies in this range (Hz, 0: no limit); whether the loads
+    # press and pull on the model while it vibrates (Fusion's Compute Preloaded Modes, off)
+    "modes": 0,
+    "frequency_min": 0.0,
+    "frequency_max": 0.0,
+    "preload": False,
 }
 
 ADAPTIVE_LEVELS = {
@@ -162,6 +169,9 @@ def settings(data=None):
     out["offset_search"] = min(max(search, 0.0), 100.0) if search == search else 1.0
     if not contact_type_available(out["contacts"]):
         out["contacts"] = DEFAULT_SETTINGS["contacts"]
+    out["modes"] = min(max(int(out["modes"]), 0), 100)
+    for key in ("frequency_min", "frequency_max"):
+        out[key] = max(float(out[key]), 0.0)
     return out
 
 
@@ -2096,12 +2106,14 @@ def solve_again(attempt, output, code=None):
 
 def with_spooles(text):
     """(CalculiX input, changed): the input with SPOOLES as its equation solver (the first
-    *STATIC line without a SOLVER= gets one), the solver every Fission 180 accuracy test runs
-    with; changed False when there is no such line."""
+    *STATIC line without a SOLVER= gets one, and every step of the other study types), the
+    solver every Fission 180 accuracy test runs with; changed False when there is no such line."""
     out, changed = [], False
+    others = ("*FREQUENCY", "*BUCKLE", "*HEAT TRANSFER")
     for line in text.splitlines(True):
         head = line.strip().upper()
-        if not changed and head.startswith("*STATIC") and "SOLVER" not in head:
+        static = not changed and head.startswith("*STATIC")
+        if (static or head.startswith(others)) and "SOLVER" not in head:
             body = line.rstrip("\r\n")
             line = body + ", SOLVER=SPOOLES" + line[len(body) :]
             changed = True
@@ -2518,10 +2530,16 @@ def precheck(summary):
     "safety_basis", "bases": {body: its own basis}, "lost": [item labels whose picks are gone], "loose": [bodies held by
     nothing], "overlaps": [(body, body, volume mm3)], "twice": [(item, item)] constrained on
     the same face, "remove_rigid": bool, "order": "parabolic" | "linear", "mesh_nodes": about
-    how many nodes the mesh gets, "moved": a constraint pushes a face some distance, "held_loads": [load labels] only on faces held completely}"""
+    how many nodes the mesh gets, "moved": a constraint pushes a face some distance,
+    "held_loads": [load labels] only on faces held completely, "type": the study's type (what
+    each asks for besides is simulation_studies.checks), "free": the study's type can solve a
+    model nothing holds, "loadless": it needs nothing that pushes}"""
     out = []
     bodies = summary.get("bodies") or []
     remove_rigid = bool(summary.get("remove_rigid"))
+    free = bool(summary.get("free"))
+    loadless = bool(summary.get("loadless"))
+    static = summary.get("type", "static_stress") == "static_stress"
     if not bodies:
         out.append(("error", "The study has no solid body to simulate."))
     for body, (name, props) in sorted((summary.get("materials") or {}).items()):
@@ -2536,7 +2554,7 @@ def precheck(summary):
                 )
             )
         basis = (summary.get("bases") or {}).get(body) or summary.get("safety_basis", "yield")
-        if strength(props, basis) is None:
+        if static and strength(props, basis) is None:
             out.append(
                 (
                     "warning",
@@ -2545,7 +2563,7 @@ def precheck(summary):
                 )
             )
     active = [c for c in summary.get("constraints") or [] if not c[2]]
-    if bodies and not active and not remove_rigid:
+    if bodies and not active and not remove_rigid and not free:
         out.append(
             (
                 "error",
@@ -2553,7 +2571,9 @@ def precheck(summary):
                 "switch on Remove rigid body modes if its loads balance each other.",
             )
         )
-    if remove_rigid and active:
+    if free:
+        pass
+    elif remove_rigid and active:
         out.append(
             (
                 "warning",
@@ -2570,7 +2590,8 @@ def precheck(summary):
             )
         )
     loads = [c for c in summary.get("loads") or [] if not c[2]]
-    if bodies and not loads and not summary.get("gravity") and not summary.get("moved"):
+    pushed = loads or summary.get("gravity") or summary.get("moved")
+    if bodies and static and not loadless and not pushed:
         out.append(("warning", "Nothing pushes on the model: add a load or switch gravity on."))
     for label in summary.get("held_loads") or []:
         out.append(
@@ -2600,7 +2621,7 @@ def precheck(summary):
         out.append(("error" if nodes > TOO_MANY_NODES else "warning", text))
     for label in summary.get("lost") or []:
         out.append(("error", "%s lost what it was on: edit it and pick again." % label))
-    if not remove_rigid:
+    if not remove_rigid and not free:
         for body in summary.get("loose") or []:
             out.append(
                 (
