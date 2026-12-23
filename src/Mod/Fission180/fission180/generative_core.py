@@ -53,7 +53,7 @@ DEFAULTS = {
     "detail": "standard",
 }
 MARGIN = 0.2
-TRIES = 3  # how often the optimizer works again when the real study finds the part too weak or too strong
+TRIES = 4  # how often the optimizer works at most: again (three times) when the real study finds the part too weak or too strong
 SIDE_VECTORS = {
     "+x": (1.0, 0.0, 0.0), "-x": (-1.0, 0.0, 0.0), "+y": (0.0, 1.0, 0.0),
     "-y": (0.0, -1.0, 0.0), "+z": (0.0, 0.0, 1.0), "-z": (0.0, 0.0, -1.0),
@@ -230,27 +230,36 @@ def step_for(box, chosen):
 
 
 # -- the optimizer's target against the real study's answer ----------------------------------------
+def near_limit(goal, row):
+    """How near its limits the real study found a try: 1 = just there, more = too weak or too soft. None: not known."""
+    if not row.get("found") or row["found"] <= 0:
+        return None
+    near = goal["safety"] / row["found"]
+    if goal.get("movement") and row.get("moved"):
+        near = max(near, row["moved"] / goal["movement"])
+    return near
+
+
 def next_safety(goal, tries):
-    """The safety factor to ask of the optimizer in the next try, or None when the last one will do.
-    tries: [{"asked", "found" (the real study's), "moved", "mass"}], the newest last. The real study is judged; the
+    """The safety factor to ask of the optimizer in the next try, or None when no other try is worth it.
+    tries: [{"asked", "found" (the real study's), "moved", "mass", "good"}], the newest last. The real study is judged; the
     optimizer's own estimate on cubes can be off by a corner's stress."""
     if goal["goal"] != LIGHT or not tries or len(tries) >= TRIES:
         return None
-    last = tries[-1]
-    found = last.get("found")
-    if not found or found <= 0:
-        return None
-    ratio = goal["safety"] / found
-    if goal.get("movement") and last.get("moved"):
-        ratio = max(ratio, last["moved"] / goal["movement"])
-    if 0.87 <= ratio <= 1.0:
+    known = [(t["asked"], near_limit(goal, t), t["good"]) for t in tries]
+    asked, near, _good = known[-1]
+    if near is None or any(g and n >= 0.87 for _a, n, g in known):
         return None  # (as asked, at most 15 % stronger)
-    if ratio < 0.87 and any(not t["good"] for t in tries):
-        return None  # (between a try that was too weak and this one: good enough)
-    if ratio > 1.0:
-        ratio *= 1.05
-    ratio = min(max(ratio, 0.4), 2.5)
-    return last["asked"] * ratio
+    fine = [k for k in known if k[2]]
+    weak = [k for k in known if not k[2]]
+    if fine and weak:  # between the two: along a straight line in logarithms, a little to the safe side
+        (a, n, _g), (c, m, _w) = min(fine, key=lambda k: k[0]), max(weak, key=lambda k: k[0])
+        if a <= 1.05 * c or m <= n:
+            return None
+        return float(c * (a / c) ** min(max(np.log(m / 0.95) / np.log(m / n), 0.15), 0.85))
+    if len(known) > 1 and abs(known[-2][1] / near - 1.0) < 0.05:
+        return None  # (asking for more or less changes nothing: the weakest place is not the optimizer's to change)
+    return asked * min(max(1.05 * near, 0.4), 2.5)
 
 
 def short_words(words):

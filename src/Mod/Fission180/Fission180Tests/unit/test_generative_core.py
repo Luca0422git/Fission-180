@@ -239,8 +239,21 @@ class Tries(unittest.TestCase):
         self.assertTrue(core.good(goal, {"safety": 2.0, "movement": 0.5}))
 
     def test_an_end(self):
-        three = [{"asked": 2.0, "found": 1.0, "moved": 0.1, "good": False}] * 3
-        self.assertIsNone(core.next_safety(self.goal, three))
+        found = [(2.0, 0.6), (4.0, 0.8), (8.0, 1.1), (16.0, 1.5)]
+        tries = [{"asked": a, "found": f, "moved": 0.1, "good": False} for a, f in found]
+        self.assertIsNotNone(core.next_safety(self.goal, tries[:3]))
+        self.assertIsNone(core.next_safety(self.goal, tries))
+
+    def test_no_other_try_when_asking_for_more_changes_nothing(self):
+        tries = [{"asked": a, "found": f, "moved": 0.1, "good": False} for a, f in ((2.0, 0.65), (5.0, 0.66))]
+        self.assertIsNone(core.next_safety(self.goal, tries))
+
+    def test_between_a_weak_one_and_a_strong_one(self):
+        tries = [{"asked": a, "found": f, "moved": 0.1, "good": f >= 2} for a, f in ((2.0, 1.0), (4.2, 4.0))]
+        for order in (tries, tries[::-1]):
+            asked = core.next_safety(self.goal, order)
+            self.assertAlmostEqual(asked, 2.0 * 2.1 ** (np.log(2 / 0.95) / np.log(4)))
+            self.assertTrue(2.0 < asked < 4.2)
 
 
 @unittest.skipIf(np is None, "NumPy needed")

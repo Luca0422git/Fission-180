@@ -677,6 +677,7 @@ class Task:
         self.stopped = False
         self.outcome = None
         self.tries = []
+        self.notes = []
         self.view = None  # the newest density on the way there (generative_view draws it)
         self.seconds = 0.0
 
@@ -844,6 +845,12 @@ class Run:
                 return
             self._thread = None
             error = self._box.pop("error", None)
+            if error is not None and task.tries and not task.stopped and isinstance(error, (_voxel_error(), GenerativeError)):
+                # (nothing stronger or lighter can be made: the best of the tries before stays, with what the check found)
+                log("%s: outcome %d, no other try: %s" % (self.label, task.number, error))
+                task.notes.append("Another try was not possible: %s" % error)
+                self._settle(task)
+                return
             if error is not None:
                 raise error
             if task.stopped:
@@ -915,7 +922,7 @@ class Run:
                     task.view = (grid, density)
                 return not task.stopped
 
-            result = ENGINE["optimize"](problem_, options, progress)
+            result = ENGINE["optimize"](problem_, options, progress, *_from_before(task, asked))
             if task.stopped:
                 return
             task.words = "Making a smooth body"
@@ -965,6 +972,10 @@ class Run:
             row = {"asked": box["asked"], "found": found.get("safety"), "moved": found.get("movement"), "mass": found.get("mass")}
             row["good"] = core.good(goal, found)
             row.update(found=found.get("safety"), result=found, made=box["made"], density=box["result"])
+            row["apart"] = _apart(found, box["result"], task.wish["material"]["yield_mpa"])
+            log("%s: outcome %d, %s asked: safety factor %s, movement %s mm. %s" % (
+                self.label, task.number, core.fmt(box["asked"] or 0.0, 3), core.fmt(found.get("safety") or 0.0, 3),
+                core.fmt(found.get("movement") or 0.0, 4), row["apart"] or "The estimate says about the same"))
             task.tries.append(row)
             again = core.next_safety(goal, task.tries)
             if again is not None:
@@ -972,11 +983,20 @@ class Run:
                 task.words = "Trying again: the check found a safety factor of %s" % core.fmt(found.get("safety"), 3)
                 self._start(task, again)
                 return
-            fine = [t for t in task.tries if t["good"]]
-            best = min(fine, key=lambda t: t["mass"]) if fine else max(task.tries, key=lambda t: t["found"] or 0.0)
+            best = None
+        elif task.tries:  # (a check that could not be done takes nothing from the tries before it)
+            task.notes.append("Another try could not be checked: %s" % (getattr(check, "message", "") or "the study did not solve"))
+            best = None
         else:
             why = getattr(check, "message", "") or "the study did not solve"
             best = {"good": False, "result": {}, "made": box["made"], "density": box["result"], "why": str(why)}
+        self._settle(task, best)
+
+    def _settle(self, task, best=None):
+        """The tries are over: the lightest one that passed the real study, or the strongest when none did."""
+        if best is None:
+            fine = [t for t in task.tries if t["good"]]
+            best = min(fine, key=lambda t: t["mass"] or 0.0) if fine else max(task.tries, key=lambda t: t["found"] or 0.0)
         self._best = best
         task.words, task.share = "Measuring how well it can be made", max(task.share, 0.96)
         self._box = {}
@@ -997,7 +1017,7 @@ class Run:
         best, box, wish = self._best, self._box, task.wish
         found, material = best["result"], wish["material"]
         state = core.UNCHECKED if not found else core.MEETS if best["good"] else core.BELOW
-        notes = list(getattr(best["density"], "notes", None) or []) + list(found.get("notes") or []) + self.space.notes
+        notes = task.notes + ([best["apart"]] if best.get("apart") else []) + list(getattr(best["density"], "notes", None) or []) + list(found.get("notes") or []) + self.space.notes
         why = ""
         if state == core.UNCHECKED:
             why = "The Static Stress check could not be done: %s" % best.get("why", "")
@@ -1111,6 +1131,33 @@ def _below(goal, found):
     if goal.get("movement") and (found.get("movement") or 0) > goal["movement"]:
         out.append("it moves %s mm where %s mm were allowed" % (core.fmt(found["movement"], 3), core.fmt(goal["movement"], 3)))
     return "Checked with a Static Stress study: %s." % (", and ".join(out) or "the limits are not kept")
+
+
+def _apart(found, result, yield_mpa):
+    """A sentence when the real study and the optimizer's estimate are far apart (a rib nearly cut through?), or ""."""
+    from . import shape_study_core
+
+    highest = getattr(result, "highest", None)
+    estimate = {"movement": getattr(result, "movement", None), "safety": yield_mpa / highest if highest and yield_mpa else None}
+    return shape_study_core.disagree(found, estimate)
+
+
+def _voxel_error():
+    from .voxel_core import VoxelError
+
+    return VoxelError
+
+
+def _from_before(task, asked):
+    """(None or the engine's tuning): another try near the last one begins with that one's density."""
+    if not task.tries:
+        return ()
+    last = task.tries[-1]
+    if not 2 / 3 <= asked / last["asked"] <= 1.5:
+        return ()  # (far from it the old shape would only be in the way)
+    from .shape_opt_core import Tuning
+
+    return (Tuning(start=last["density"].density),)
 
 
 def _options(voxel_core, wish, chosen, planes, asked, off=0.0):

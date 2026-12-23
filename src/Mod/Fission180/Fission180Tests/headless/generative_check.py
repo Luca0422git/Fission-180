@@ -135,7 +135,7 @@ STATE = {"asked": [], "problems": [], "slow": 0.0, "options": []}
 
 
 def stand_in():
-    def optimize(problem, options, progress):
+    def optimize(problem, options, progress, *_tuning):
         STATE["problems"].append(problem)
         STATE["options"].append(options)
         STATE["asked"].append(options.safety)
