@@ -134,6 +134,7 @@ SOLID [in=tab:solid]
     Draft
     Scale
     Combine
+    Volumetric Lattice
     Offset Face
     Replace Face
     Split Face

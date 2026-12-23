@@ -791,10 +791,14 @@ def make(points, faces, pattern, density, skin, refinement="Medium", thickness=F
             all_points.append(grid.start + grid.step * q.astype(float))
             all_faces.append(g[:, ::-1].astype(np.int64) + count)
             count += len(q)
+    if len(all_faces) == 1:
+        raise LatticeError(NO_HOLES)
     facts.update(step=step, passes=again + 1)
     return np.concatenate(all_points), np.concatenate(all_faces), facts
 
 
+NO_HOLES = ("Nothing inside would be left empty: the walls or struts are too thick for these cells, or the "
+            "cells too big for this body. Make the walls thinner or the cells smaller.")
 NO_ROOM = ("The skin leaves no room for a lattice inside: make it thinner, or use it on a bigger body.")
 
 

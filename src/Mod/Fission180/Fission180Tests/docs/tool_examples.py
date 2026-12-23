@@ -2302,6 +2302,13 @@ EXAMPLES += [
         "note": "the plate as a mesh body, one face group per face",
     },
     {
+        "tool": "lattice",
+        "setup": "plate",
+        "volatile": True,
+        "args": {"body": "Body", "solidity": 30, "skin": 1, "cell_size": 5, "name": "Light plate"},
+        "note": "a gyroid fills 30 % of the plate's inside, under a skin of 1 mm",
+    },
+    {
         "tool": "mesh_section_sketch",
         "setup": "mesh_plate",
         "args": {"plane": "XY", "distance": 5},

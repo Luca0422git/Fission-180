@@ -17234,6 +17234,53 @@
    "is_error": false
   }
  },
+ "lattice#1": {
+  "setup": "plate",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   }
+  ],
+  "args": {
+   "body": "Body",
+   "solidity": 30,
+   "skin": 1,
+   "cell_size": 5,
+   "name": "Light plate"
+  },
+  "note": "a gyroid fills 30 % of the plate's inside, under a skin of 1 mm",
+  "answer": {
+   "text": "Done: AI: Lattice in Body. The mesh body Light plate (id 'VolumetricLattice'): 232,736 triangles, 60 x 40 x 10 mm, closed (watertight), 11665.3 mm3. 30.1 % of its inside is filled (asked: 30 %); it weighs 48.6 % of the solid body. Body1 is used up by it (hidden; undo brings it back). It is a mesh body: export or print_3d writes it, mesh_modify changes it; fillet, hole and the other solid tools cannot. No solid body yet.\nTook about 4 s.",
+   "is_error": false
+  }
+ },
  "mesh_section_sketch#1": {
   "setup": "mesh_plate",
   "setup_calls": [

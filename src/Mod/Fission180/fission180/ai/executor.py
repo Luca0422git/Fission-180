@@ -223,7 +223,7 @@ def _doc_name(label):
 
 # -- the state tools need ---------------------------------------------------------------------
 class _State(dict):
-    """What catalog.availability reads ("gui", "design", "solid", "drawing", "reference"):
+    """What catalog.availability reads ("gui", "design", "solid", "mesh", "drawing", "reference"):
     "gui" and "design" at once, the others each worked out when first asked. Each of those
     read the whole design, on every AI call, and most tools need only "design" (a design of
     6,000 objects: tens of ms a call, sweep S02-09)."""
@@ -234,10 +234,17 @@ class _State(dict):
 
     def __missing__(self, key):
         doc = self._doc
-        if key not in ("solid", "drawing", "reference"):
+        if key not in ("solid", "mesh", "drawing", "reference"):
             raise KeyError(key)
         if doc is None:
             value = False
+        elif key == "mesh":
+            try:
+                from .. import mesh
+
+                value = bool(mesh.mesh_bodies(doc))
+            except Exception:
+                value = False
         elif key == "solid":
             try:
                 from .. import bodies

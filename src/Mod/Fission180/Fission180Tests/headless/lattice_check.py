@@ -23,6 +23,7 @@ from fission180 import bodies, components, export, lattice, mesh, mesh_boolean_c
 from Fission180Tests.headless import print_files_check as files
 
 _count = [0]
+_HOST = []
 V = App.Vector
 
 
@@ -250,7 +251,7 @@ def check_values():
             ({"CellSize": 0.0}, "cell size"),
             ({"CellSize": 0.05}, "million triangles"),
             ({"DensityBy": "Thickness", "Thickness": 0.0}, "thickness"),
-            ({"DensityBy": "Thickness", "Thickness": 9.0}, "solid"),
+            ({"DensityBy": "Thickness", "Thickness": 9.0}, "left empty"),
             ({"CellSizing": "Non Uniform", "CellSizeY": 0.0}, "cell size"),
             ({"Grading": "Between Faces"}, "Pick the faces"),
         ):
@@ -266,7 +267,7 @@ def check_values():
         doc.recompute()
         _print(not mesh.problem(step) and abs(volume(step) - good) < 1e-6, "good values again: the lattice again")
         big = fill(doc, solid(doc, Part.makeBox(8, 8, 8)), CellSize=80.0, Solidity=20.0)
-        _print(not mesh.problem(big) or "no" in mesh.problem(big),
+        _print("left empty" in mesh.problem(big) and abs(volume(big) - 512) < 1e-6,
                "a cell far bigger than the body: %s %s" % (big.StepInfo, mesh.problem(big)))
         empty = doc.addObject("PartDesign::Body", "Empty")
         none = fill(doc, empty)
@@ -276,10 +277,12 @@ def check_values():
 
 
 def call(tool, **args):
-    from fission180.ai import executor
+    from fission180.ai import headless
 
-    answer = executor.run(tool, args, executor.HeadlessHost())
-    return not answer.get("is_error"), answer["text"]
+    if not _HOST:
+        _HOST.append(headless.HeadlessHost())
+    answer = headless.call(tool, args, _HOST[0])
+    return not answer["is_error"], answer["text"]
 
 
 def check_ai():
@@ -307,8 +310,8 @@ def check_ai():
             "kind": "between_faces", "start": {"normal": [0, 0, -1], "count": 1},
             "end": {"normal": [0, 0, 1], "count": 1}, "to_thickness": 0.8}, thickness=2.0)
         _print(ok and len(step.StartFaces) == 1 and clean(step), text)
-        ok, text = call("fillet", body="Light handle", edges={"all": True}, radius=1)
-        _print(not ok and "mesh" in text.lower(), "fillet on it: %s" % text)
+        ok, text = call("fillet", edges={"all": True}, radius=1)
+        _print(not ok and "mesh bodies" in text, "fillet on it: %s" % text)
         ok, text = call("lattice", lattice=step.Name, skin=20)
         _print(not ok and "no room" in text and abs(step.Skin.Value - 1.2) < 1e-9, text)
         ok, text = call("undo")
@@ -325,6 +328,7 @@ CASES = {
 
 
 def main(names=None):
+    names = names or os.environ.get("LATTICE_CASES", "").split()
     for name in names or CASES:
         print("\nlattice start %s" % name, flush=True)
         try:

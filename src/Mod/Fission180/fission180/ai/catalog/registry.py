@@ -48,6 +48,11 @@ NEEDS = {
     "command line).",
     "drawing": "The design has no drawing yet: call create_drawing first.",
 }
+# (added to "solid" when the design does have mesh bodies)
+ONLY_MESHES = (
+    " Its mesh bodies take the mesh tools (inspect_mesh, mesh_modify); convert_mesh makes a solid of "
+    "one, but not of a lattice: undo or suppress_step the lattice, change the solid, then bring it back."
+)
 
 
 def _plain_steps(op, with_id=True):

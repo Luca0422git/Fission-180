@@ -281,6 +281,13 @@ def seconds(obj):
 
 def compute(obj):
     """(mesh in the design, None, what to say) of a step: called by mesh._compute."""
+    try:
+        return _compute(obj)
+    except LatticeError as exc:
+        raise MeshError(str(exc))
+
+
+def _compute(obj):
     from . import mesh
 
     skin = skin_mesh(obj)
@@ -296,8 +303,8 @@ def compute(obj):
     points, faces = mesh._arrays(skin)
     found = mesh_fast_core.check(points, faces)
     if not found["closed"]:
-        raise MeshError("The body is not closed (%s), so it has no inside to fill. MESH > Repair can "
-                        "close a mesh body." % (mesh_fast_core.note(found) or "it has gaps"))
+        raise MeshError("The body is not closed (it has gaps), so it has no inside to fill. MESH > Repair "
+                        "can close a mesh body.")
     if found["inside_out"]:
         raise MeshError("The body's faces point inward: MESH > Reverse Normal, or Repair, first.")
     whole = abs(core._volume(points, faces))
@@ -308,17 +315,14 @@ def compute(obj):
     def work(report):  # (plain numbers only: it may run beside the window)
         return core.make(points, faces, pattern, density, wall, refinement, thickness, report)
 
-    try:
-        points, faces, facts = mesh.aside(work)
-    except LatticeError as exc:
-        raise MeshError(str(exc))
+    points, faces, facts = mesh.aside(work)
     result = mesh.from_topology(points, faces)
     if result.CountFacets != len(faces):
         raise MeshError("The lattice's triangles could not all be kept: try another refinement.")
     if moved:
         result.transform(container.toMatrix())
     facts["volume"], facts["whole"] = whole - facts["empty"], whole
-    facts["triangles"] = len(faces)
+    facts["triangles"], facts["thickness"] = len(faces), thickness
     mesh._cache(obj)["lattice"] = facts
     return result, None, words(facts, draft=refinement == "Draft")
 
@@ -327,9 +331,13 @@ def words(facts, draft=False):
     """The line under the dialog's options, and what the step keeps about itself."""
     if draft:
         return "a quick look, coarser than the result"
-    return "%s triangles, %.1f %% of the inside filled, %.0f %% of the solid body's volume" % (
+    text = "%s triangles, %.1f %% of the inside filled, %.0f %% of the solid body's volume" % (
         format(facts["triangles"], ","), 100.0 * facts["share"], 100.0 * facts["volume"] / facts["whole"]
     )
+    asked = facts["asked"]
+    if not facts["thickness"] and abs(facts["share"] - asked) > 0.02:
+        text += ". It is not the %.1f %% asked for: the inside has room for only a few cells" % (100.0 * asked)
+    return text
 
 
 def facts_of(obj):

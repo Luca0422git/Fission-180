@@ -878,6 +878,7 @@ COVERAGE = {
     ),
     "modify": dict(
         {
+            "Volumetric Lattice": "lattice",
             "Press Pull": "press_pull",
             "Fillet": "fillet / fillet_sets / rule_fillet / full_round_fillet",
             "Chamfer": "chamfer / fillet_sets (chamfer)",
@@ -1105,5 +1106,5 @@ _SINGLE = {
     "extrude", "revolve", "sweep", "loft", "rib", "web", "emboss", "hole", "thread",
     "primitive", "coil", "gear", "pipe", "mirror", "surface", "joint", "fillet", "chamfer",
     "shell", "draft", "scale", "combine", "align", "appearance", "measure", "interference",
-    "decal", "canvas", "derive", "analysis", "position", "contact",
+    "decal", "canvas", "derive", "analysis", "position", "contact", "lattice",
 }  # fmt: skip

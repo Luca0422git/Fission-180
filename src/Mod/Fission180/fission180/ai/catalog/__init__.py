@@ -400,6 +400,8 @@ def availability(tool_name, state):
         if need == "solid" and not state.get("design"):
             return False, NEEDS["design"]
         if not state.get(need):
+            if need == "solid" and state.get("mesh"):
+                return False, NEEDS[need] + registry.ONLY_MESHES
             return False, NEEDS[need]
     return True, ""
 

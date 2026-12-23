@@ -183,6 +183,8 @@ def lattice(ctx, args):
     step = ctx.change(work)
     seconds = time.perf_counter() - began
     facts, _info, _m = _facts(step)
+    # (an outside and the empty spaces in it, each closed: that is how it should be)
+    facts["problems"] = [p for p in facts["problems"] if "separate shells" not in p]
     made = lattices.facts_of(step) or {}
     text = "Done: %s. The mesh body %s." % (ctx.title, _facts_words(facts))
     if made:
