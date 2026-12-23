@@ -890,7 +890,8 @@ class Job(simulation_own.OwnJob):
         by_index = {p.index: p for p in self.plan.parts if p.index is not None}
         grid, room = settings(self.study)["grid"], self.plan.case.ambient
         said = [(note, core.grid_words(note, grid)) for note in r.notes]
-        air_doubt = core.grid_doubt(r.notes)  # (coarse gaps let too much air through: parts may be warmer)
+        # (coarse gaps let too much air through, turbulent air takes up heat within a band: parts may be warmer)
+        air_doubt = min(1.0, core.grid_doubt(r.notes) + core.turbulent_doubt(r.words))
         parts, rows = [], {}
         for n, solved in enumerate(r.solids):
             part = by_index[n]

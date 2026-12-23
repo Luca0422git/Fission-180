@@ -191,6 +191,8 @@ class Window(unittest.TestCase):
         self.assertEqual(cool.grid_doubt(["A gap of 8 mm has only 2 cells across it (6 are wanted): up to 50 % too much."]), 0.5)
         self.assertAlmostEqual(cool.grid_doubt(["Fan 2 is only 3 cells wide: a rough guess.", "Lid is thin."]), 2.0 / 9.0)
         self.assertEqual(cool.grid_doubt(["A gap of 8 mm has only 6 cells across it"]), 0.0)
+        rough = "Settled: still. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down."
+        self.assertEqual((cool.turbulent_doubt(rough), cool.turbulent_doubt("Settled: off by about 5 %.")), (0.2, 0.0))
         try:
             from fission180 import air_grid_core as ag
         except ImportError:

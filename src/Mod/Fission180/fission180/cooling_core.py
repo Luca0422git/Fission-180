@@ -360,6 +360,15 @@ def grid_doubt(notes):
     return max([min(1.0, 2.0 / max(1, n) ** 2) for n in cells if n < GAP_ENOUGH] or [0.0])
 
 
+_TURBULENT = re.compile(r"turbulent[^.]*about (\d+) %")
+
+
+def turbulent_doubt(words):
+    """The part (0 .. 1) of a rise over the room that the solver's words on turbulent air leave open."""
+    found = _TURBULENT.search(str(words or ""))
+    return min(1.0, int(found.group(1)) / 100.0) if found else 0.0
+
+
 def cells_of(grid):
     return dict((row[0], row[2]) for row in GRIDS)[grid]
 
