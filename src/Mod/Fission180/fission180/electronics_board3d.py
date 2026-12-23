@@ -334,7 +334,12 @@ def set_model_folder(path):
 
 def resolve(path, doc=None):
     """A model's file on this computer: ${KICAD9_3DMODEL_DIR} and its older names are model_folder(), ${KIPRJMOD} and a
-    path without a folder start at the design's own file; a .wrl's STEP file of the same name. "" when it is not there."""
+    path without a folder start at the design's own file; a .wrl's STEP file of the same name. "" when it is not there.
+    "design:..." is a shape kept in the design (electronics_library.Kept)."""
+    if path.startswith("design:"):
+        from . import electronics_library
+
+        return electronics_library.kept(doc, path) or ""
     beside = os.path.dirname(doc.FileName) if doc is not None and doc.FileName else ""
     text = path.replace("\\", "/")
 
@@ -362,6 +367,9 @@ _FILES = {}  # (file, its stamp) -> (shape, colours): a STEP file is read once
 def _file_key(path):
     from . import step_import
 
+    if path.startswith("design:"):  # (another shape has another name)
+        return str(path), ""
+
     return path, step_import.file_stamp(path)
 
 
@@ -371,6 +379,8 @@ def _read_file(path):
 
     from . import step_import
 
+    if path.startswith("design:"):
+        return path.read()
     key = _file_key(path)
     if key not in _FILES:
         solids, colors = [], []
