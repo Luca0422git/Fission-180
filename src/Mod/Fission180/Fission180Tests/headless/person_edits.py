@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Twenty-five things people make (person_parts.py), and their first sketch changed as a person changes it
+"""Things people make (person_parts.py), and their first sketch changed as a person changes it
 (gaps G-01, G-04; real FreeCAD, no window): a line dragged, a corner cut off or deleted, a hole drawn in it, a side
 swapped for an arc, the Extrude turned round, another count in a pattern, a step put in in the middle.
 

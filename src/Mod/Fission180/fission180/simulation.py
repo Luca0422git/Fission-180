@@ -1103,12 +1103,14 @@ def _refind(shape, sig, tol, other=lambda name: False):
     if same:
         return same
     if moved:
-        moved = sorted(one for one in moved if not other(one[1]))
-    if moved:
+        moved.sort()
         size = max(sig["box"][3] - sig["box"][0], sig["box"][4] - sig["box"][1])
         size = max(size, sig["box"][5] - sig["box"][2], 1.0)
-        if moved[0][0] <= 0.5 * size:
-            return [moved[0][1]]
+        for far, name in moved:
+            if far > 0.5 * size:
+                break
+            if not other(name):
+                return [name]
     return []
 
 

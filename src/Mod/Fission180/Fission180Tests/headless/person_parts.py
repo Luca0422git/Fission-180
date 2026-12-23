@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""The twenty-five things person_edits.py changes, as people make them (an enclosure and its lid, a bracket, half a
+"""The things person_edits.py changes, as people make them (an enclosure and its lid, a bracket, half a
 gearbox, a phone stand, a hinge, a pipe clamp, a folded box, a plastic shell with bosses...). `o` is the outline
 of the first sketch as it is for the values p (person_edits.Outline)."""
 
@@ -794,14 +794,92 @@ TEE = Thing(
 )  # fmt: skip
 
 
+# 27 ---- a bracket for a gadget: a drafted front, a threaded post, a rounded rib, a sunk label
+def _gadget(p, o):
+    top = near(face(UP, z=10), 50, 50, 10)
+    post = cylinder(8, x=30, y=30)
+    return [
+        extrude("e1", "s1", 10, "new_body"),
+        {"op": "sf_draft", "id": "dr", "plane": {"face": face(DOWN, z=0)}, "angle": 4,
+         "faces": face(FRONT, y=o.corner("front")[1])},
+        fillet("f1", uprights(o, "back"), 6),
+        sketch("s2", "XY", [disc("post", 30, 30, 8)], 10, top),
+        extrude("e2", "s2", 20),
+        {"op": "thread", "id": "t1", "faces": post, "modeled": False},
+        {"op": "construct", "id": "ax", "preset": "AxisCylinder", "refs": [{"face": post}]},
+        sketch("s3", "XY", [rect("rib", 55, 20, 58, 50)], 10, top),
+        extrude("e3", "s3", 8),
+        {"op": "full_round", "id": "fr", "faces": [face(UP, z=18)]},
+        sketch("s4", "XZ", [rect("label", 60, 2, 80, 7)]),
+        {"op": "emboss", "id": "em", "sketch": "s4", "faces": near(face(Y, y=60), 50, 60, 5), "depth": 0.6,
+         "effect": "deboss"},
+        hole("h1", top, [80, 45, 10], 5),
+        chamfer("c1", circle(8, z=30), 1),
+        chamfer("c2", circle(2.5, z=0), 0.5),
+    ]  # fmt: skip
+
+
+GADGET = Thing(
+    "gadget", lambda p: box4(100, 60), _gadget, {},
+    [("drag", {"s1": (("drag", "right", 40, 0),)}), ("arc", {"s1": (("arc", "right", 10),)}),
+     ("hole", {"s1": (("hole", 90, 12, 3),)}), ("corner_cut", {"s1": (("cut", "right", 12),)}),
+     ("deeper", {"s1": (("drag", "front", 0, -15),)})],
+)  # fmt: skip
+
+
+# 28 ---- half a case with a lip and a rest for a button
+def _lipped(p, o):
+    rim = [line(X, z=20, y=2), line(X, z=20, y=38), line(Y, z=20, x=2)]
+    lip = {"type": "lip", "lip_width": 1, "lip_height": 1, "inner_draft": 0, "outer_draft": 0}
+    return [
+        extrude("e1", "s1", 20, "new_body"),
+        {"op": "sf_shell", "id": "sh", "faces": face(UP, z=20), "inside": 2},
+        {"op": "sf_lip", "id": "l1", "of": "sh", "options": lip, "edges": {"any_of": rim}},
+        {"op": "sf_rest", "id": "rs", "plane": "XY", "offset": -3, "rect": [20, 10, 40, 30], "thickness": 2, "draft": 0},
+        sketch("s2", "XZ", [rect("jack", 10, 5, 16, 10)], 0, face(FRONT, y=0)),
+        extrude("e2", "s2", 4, "cut", flip=True),
+        fillet("f1", {"any_of": [line(BACK, x=x, z=z, y=1) for x in (10, 16) for z in (5, 10)]}, 1),
+    ]  # fmt: skip
+
+
+LIPPED = Thing(
+    "lipped_case", lambda p: box4(70, 40), _lipped, {},
+    [("drag", {"s1": (("drag", "right", 30, 0),)}), ("arc", {"s1": (("arc", "right", 8),)}),
+     ("hole", {"s1": (("hole", 60, 20, 3),)})],
+)  # fmt: skip
+
+
+# 29 ---- a bar mirrored about its end
+def _bar(p, o):
+    return [
+        extrude("e1", "s1", 12, "new_body"),
+        sketch("s2", "XY", [disc("knob", 20, 20, 6)], 12, face(UP, z=12)),
+        extrude("e2", "s2", 8),
+        {"op": "move_face", "id": "mf", "faces": face(UP, z=20), "move": [0, 0, 3]},
+        fillet("f1", circle(6, z=12), 1),
+        chamfer("c1", circle(6, z=23), 1),
+        {"op": "fusion_mirror", "id": "mb", "body": True, "plane": {"face": face(LEFT, x=0)}, "operation": "join"},
+        hole("h1", near(face(UP, z=12), -40, 30, 12), [-40, 30, 12], 4),
+        chamfer("c2", circle(2, z=12), 0.4),
+        fillet("f2", line(UP, x=-o.corner("right")[0], y=0, z=6), 4),
+    ]
+
+
+BAR = Thing(
+    "mirrored_bar", lambda p: box4(60, 40), _bar, {},
+    [("drag", {"s1": (("drag", "right", 25, 0),)}), ("hole", {"s1": (("hole", 50, 30, 3),)}),
+     ("arc_back", {"s1": (("arc", "back", 6),)}), ("corner_cut", {"s1": (("cut", "back", 8),)})],
+)  # fmt: skip
+
+
 PARTS = [ENCLOSURE, LID, BRACKET, GEARBOX, STAND, HINGE, CLAMP, FOLDED, PLASTIC, HOOK, KNOB, FLANGE, CARRIAGE, MOTOR, JAW,
-         WHEEL, KEYPAD, RACK, BATTERY, LAMP, CUP, BOOKEND, VENTS, EAR, VALVE, TEE]  # fmt: skip
+         WHEEL, KEYPAD, RACK, BATTERY, LAMP, CUP, BOOKEND, VENTS, EAR, VALVE, TEE, GADGET, LIPPED, BAR]  # fmt: skip
 
 # A step of these is tied to the origin (a pattern along X, a sketch on an origin plane, a Mirror): with the first
 # sketch on another plane they are another part, as in Fusion.
 TIED = {
     "enclosure", "lid", "shelf_bracket", "gearbox", "hinge", "pipe_clamp", "carriage", "tool_rack", "battery_holder",
-    "cup", "bookend", "vent_cover", "rack_ear", "valve_body",
+    "cup", "bookend", "vent_cover", "rack_ear", "valve_body", "gadget", "lipped_case",
 }  # fmt: skip
 
 # What the tests run on every push (test_person_edits_freecad.py): what broke something first.

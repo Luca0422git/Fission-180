@@ -821,7 +821,7 @@ def follow(obj, shape):
     or (None, None, None) when the face is gone."""
     rec = _record(obj)
     tol = _tolerance(shape)
-    faces = [f for f in _named_faces(shape, obj.FaceName) if not _is_other(obj, rec, f[0])]
+    faces = _named_faces(shape, obj.FaceName)
     if rec is not None:
         identity = App.Placement()
         for name, face in faces:  # the same face where it was
@@ -833,7 +833,7 @@ def follow(obj, shape):
         movers = []
         for name, face in faces:  # the same face, moved
             place = _rigid(rec, face, tol)
-            if place is not None:
+            if place is not None and not _is_other(obj, rec, name):
                 movers.append((name, face, place))
         if movers:
             name, face, place, whole = _likeliest(obj, rec, shape, movers, tol)
