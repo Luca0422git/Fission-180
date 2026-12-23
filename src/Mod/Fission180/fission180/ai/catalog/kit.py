@@ -142,7 +142,7 @@ DIMENSIONS_HELP = (
 )
 
 DIMENSIONS_ARG = (
-    "how outlines are dimensioned: sizes = lengths of their sides; origin = every corner from the "
+    "of outlines: sizes = lengths of their sides; origin = every corner from the "
     "sketch's axes (a profile to revolve: radii and heights); none = only joined, still loose "
     "(rect, circle and slot always have theirs)"
 )

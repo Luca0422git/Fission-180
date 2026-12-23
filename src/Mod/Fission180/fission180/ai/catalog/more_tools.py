@@ -557,16 +557,16 @@ define(
 
 _JOINT_SIDE = obj(
     {
-        "component": step_id("the component or body this side is on (a step in it works)"),
-        "face": kit.selector("the face clicked (on that component)"),
-        "edge": kit.selector("the edge clicked", "edges"),
+        "component": step_id("the component or body (or a step in it) of this side"),
+        "face": kit.selector("its face"),
+        "edge": kit.selector("its edge", "edges"),
         "vertex": kit.point3("the corner clicked"),
         "snap": enum(
             ["centre", "vertex", "midpoint", "circle", "point", "origin"],
             "which snap point of the element (default: the nearest to point, else " "its centre)",
         ),
-        "point": kit.point3("where on the element (design coordinates)"),
-        "joint_origin": step_id("a joint origin (joint_origin) instead of an element"),
+        "point": kit.point3("where on it (design coordinates)"),
+        "joint_origin": step_id("instead of an element"),
     },
     ["component"],
     "a component and an element of it with a snap point",

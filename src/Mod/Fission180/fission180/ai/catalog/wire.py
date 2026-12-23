@@ -146,7 +146,9 @@ def _argument_text(tool_name, name, node, seen):
             return brief.ARGS[key]
     found = _NAME.match(full)
     if found:
-        return "name for %s" % found.group(1).split(":")[0].split(" (")[0]
+        what = found.group(1).split(":")[0].split(" (")[0]
+        # (the instructions ask for a descriptive name of every new body and sketch)
+        return "" if what in ("the new body", "the new sketch") else "name for %s" % what
 
     def once(key, first, later):
         if key in seen:
