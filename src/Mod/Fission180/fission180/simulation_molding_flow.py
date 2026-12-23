@@ -21,7 +21,7 @@ EDGES = ((0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3))
 FACES = ((1, 2, 3), (0, 3, 2), (0, 1, 3), (0, 2, 1))  # (opposite corner 0, 1, 2, 3)
 
 # The machine goes from a set speed to a set pressure when this share is filled (a usual setting)
-SWITCH_OVER = 0.98
+SWITCH_OVER = 0.99
 FULL = 0.9995  # share of the volume that counts as everything
 STALLED = 0.002  # less than this share of the set flow: the melt has stopped
 LONGEST = 12.0  # times the injection time a slowed-down melt is followed
@@ -29,6 +29,7 @@ STEP_SHARE = 0.02  # at most so much of the part's volume in one step
 FRONT_SHARE = 0.5  # about so many of the pieces at the front fill in one step
 ROUNDS = 6  # at most so many solves for the thickness of the melt in one step
 SETTLED = 0.02  # the pressures change by less than this share of the highest: enough
+SLOWED = 3.0  # a place so many times slower than without cold layers counts as slower (_layer)
 AROUND = 2  # so many elements around count for how fast the melt goes by (_layer)
 SLOWEST = 1e-3  # of the usual speed: slower melt is as thick as at this speed
 CLOSED = 1e-7  # a channel that has set lets so much through (the numbers need some)
@@ -647,6 +648,7 @@ class Fill:
         self.steps = 0
         nothing, recent = np.zeros(count), []
         self.solver = _Again(count, self.cancelled)
+        warm = [_Again(count, self.cancelled), ease, pressure]  # (_warm_rate)
         while True:
             _go_on(self.cancelled)
             self.steps += 1
@@ -662,16 +664,16 @@ class Fill:
                 change = np.abs(pressure - before).max()
                 if again and change < SETTLED * max(pressure[0], 1e-12):
                     break
-            # (a front that is a row of corners makes the pressure jump from step to step: what counts
-            # is the middle one of the last five)
-            recent = recent[-4:] + [(gate_pressure, pressure)]
-            steady, calm = sorted(recent, key=lambda r: r[0])[len(recent) // 2]
-            if held is None and steady > self.highest and gate_pressure > self.highest:
+            recent = recent[-6:] + [(float(full @ own) / volume, gate_pressure, pressure)]
+            steady, calm = _steady(recent)
+            if held is None and steady > self.highest:
                 held = self.highest
                 self.limited = self.limited if self.limited is not None else now
                 pressure, flow, gate_pressure = self._solve(
                     matrix, wet, nothing, 1.0, rate, held, pressure, 1e-5
                 )
+            if self.melt.cold is not None:
+                self.warm_rate = self._warm_rate(warm, wet, nothing, rate)
             coming = np.where(wet, 0.0, np.maximum(flow, 0.0))
             total = coming.sum()
             if held is not None and self.switched is None and total > rate:
@@ -714,7 +716,8 @@ class Fill:
             now += step
             share = float(full @ own / volume)
             through = total if held is not None else rate
-            self.history.append((now, min(share, 1.0), steady if held is None else held, through))
+            said = min(steady, self.highest) if held is None else held
+            self.history.append((now, min(share, 1.0), said, through))
             fields.append((now, np.maximum(calm if held is None else pressure, 0.0)))
             if self.told is not None:
                 self.told(min(share, 1.0))
@@ -722,7 +725,7 @@ class Fill:
                 self.switched = now
                 kept = calm
                 if held is None:
-                    held = steady
+                    held = min(steady, self.highest)
             if share >= FULL:
                 at[~np.isfinite(at)] = now  # (the last corners)
                 full = np.maximum(full, 1.0)
@@ -755,11 +758,30 @@ class Fill:
         self.frozen = c.to_points(closed)
         return self
 
+    def _counts(self):
+        import numpy as np
+
+        return np.minimum(self.rate * SLOWED, self.warm_rate)
+
+    def _warm_rate(self, warm, wet, nothing, rate):
+        """The shear rates (1/s) of the same front without cold layers. warm: what is kept from step to
+        step (its solver, eases and pressures)."""
+        own, self.solver = self.solver, warm[0]
+        kept = self.rate
+        try:
+            pressure = self._solve(self._matrix(warm[1]), wet, nothing, 1.0, rate, None, warm[2], 1e-3)[0]
+            warm[1] = self._ease_now(warm[1], pressure, wet, 0.0)
+            warm[2] = pressure
+            return self.rate
+        finally:
+            self.solver, self.rate = own, kept
+
     def _layer(self, now, at, step):
         """The cold layer (Cold.layer) in every element. What counts is how fast the melt has gone by on
         average since it got there, there and just around: a layer does not melt at once when more comes
-        by. (With the rate of the moment, a place a little ahead drew all of the flow into a few hot
-        lanes, and the rest of a wide wall set.)"""
+        by. Nor does it count that a place gets more, or a little less, than it would without cold layers:
+        else a place a little ahead would draw the flow into a few hot lanes, others on every mesh, and
+        the pressure would come out too low. Where the melt all but stops, the layer grows with it."""
         import numpy as np
 
         cold = self.melt.cold
@@ -767,9 +789,9 @@ class Fill:
             return np.zeros(len(self.tets))
         since = now - at[self.tets]
         since = np.where(np.isfinite(since), np.maximum(since, 0.0), 0.0).mean(axis=1)
-        self.passed = np.where(since > 0.0, self.passed + step * self.rate, 0.0)
+        self.passed = np.where(since > 0.0, self.passed + step * self._counts(), 0.0)
         went = np.zeros(len(self.use))
-        went[self.use] = np.where(since > 0.0, self.passed / np.maximum(since, step), self.rate)
+        went[self.use] = np.where(since > 0.0, self.passed / np.maximum(since, step), self._counts())
         for _k in range(AROUND):
             went = self.cavity.smooth(went)
         return cold.layer(since, self.far, went[self.use], self.half)
@@ -802,9 +824,28 @@ class Fill:
         return pressure, flow, float(pressure[0])
 
 
+def _steady(recent):
+    """(the pressure at the gate now, the pressures) from the last steps, [(share filled, at the gate, all)]: a front
+    that is a row of corners makes the pressure jump from step to step, so it is the middle one of the
+    steps, each carried on to now along the middle slope between them."""
+    import numpy as np
+
+    share, gate = np.array([r[0] for r in recent]), np.array([r[1] for r in recent])
+    if len(recent) < 3:
+        return recent[-1][1:]
+    a, b = np.triu_indices(len(recent), 1)
+    apart = share[b] - share[a] > 1e-9
+    if not apart.any():
+        return recent[-1][1:]
+    slope = max(float(np.median((gate[b] - gate[a])[apart] / (share[b] - share[a])[apart])), 0.0)
+    ahead = gate + slope * (share[-1] - share)
+    k = int(np.argsort(ahead)[len(recent) // 2])
+    now = float(ahead[k])
+    return now, recent[k][2] * (now / gate[k] if gate[k] > 0 else 1.0)
+
+
 # -- what the times say --------------------------------------------------------------------------------
 MEET_ANGLE = 60.0  # degrees between two flows from where they count as two fronts that met
-PAST, APART = 4.0, 1.5  # two fronts were apart so far when they were so far back (times `back`)
 LATER = 0.03  # of the fill time: a place that fills so much later than all ways out of it is a last place
 
 
@@ -835,66 +876,242 @@ def upstream(cavity, times, back):
     return at
 
 
-def welds(cavity, times, back, angle=MEET_ANGLE):
-    """Where two fronts met: per point the angle (degrees) between them, 0 where none did. Two
-    neighbours whose melt came from different sides, and towards each other."""
-    import numpy as np
-
-    c = cavity
-    n = len(c.points)
-    came = c.points - c.points[upstream(c, times, back)]
-    size = np.linalg.norm(came, axis=1)
-    known = size > 0.3 * back  # (not beside the gate, where all ways are short)
-    came = came / np.maximum(size, 1e-12)[:, None]
-    a, b = c.edges.T
-    way = c.points[b] - c.points[a]
-    way /= np.maximum(np.linalg.norm(way, axis=1), 1e-12)[:, None]
-    between = np.degrees(np.arccos(np.clip((came[a] * came[b]).sum(axis=1), -1.0, 1.0)))
-    ahead = (came[a] * way).sum(axis=1) - (came[b] * way).sum(axis=1)
-    lead = np.minimum((came[a] * way).sum(axis=1), -(came[b] * way).sum(axis=1))
-    met = known[a] & known[b] & (between >= angle) & (ahead > 0.5) & (lead > -0.2)
-    met &= np.isfinite(times[a]) & np.isfinite(times[b])
-    # (a ragged front closes on itself: such melt went by the same place a little earlier)
-    from_ = c.points[upstream(c, times, PAST * back)]
-    met &= np.linalg.norm(from_[a] - from_[b], axis=1) > APART * back
-    out = np.zeros(n)
-    np.maximum.at(out, a[met], between[met])
-    np.maximum.at(out, b[met], between[met])
-    out = _without_specks(c, out, back)
-    return np.maximum(out, _behind_holes(c, times, back))
-
-
-HOLE_ANGLE = 15.0  # degrees between the two ways round a hole, from where they are looked at
-
-
-def _behind_holes(cavity, times, back):
-    """The same behind a hole too small for that: two neighbours whose melt went by on the two sides
-    of it, so that what is halfway between the places it came from is not in the part."""
+def welds(cavity, times, back, gates=(), angle=MEET_ANGLE):
+    """Where two fronts met: per point the angle (degrees) between them, 0 where none did. Only melt that
+    went round a hole on its two sides, or came from two gates (gates: rows of points), can meet itself: in a
+    part without either the answer is 0 everywhere, however ragged the front is on the mesh."""
     import numpy as np
 
     c = cavity
     out = np.zeros(len(c.points))
-    a, b = c.edges.T
+    a, b = c.edges[_other_way(c, times, gates)].T
     ok = np.isfinite(times[a]) & np.isfinite(times[b])
     a, b = a[ok], b[ok]
-    edge = np.linalg.norm(c.points[a] - c.points[b], axis=1)
-    for far in (back / 2.0, back):
-        from_ = c.points[upstream(c, times, far)]
-        came = c.points - from_
-        came /= np.maximum(np.linalg.norm(came, axis=1), 1e-12)[:, None]
-        apart = np.linalg.norm(from_[a] - from_[b], axis=1)
+    for far in (back / 2.0, back):  # (behind a small hole the two are soon side by side)
+        came = c.points - c.points[upstream(c, times, far)]
+        size = np.linalg.norm(came, axis=1)
+        came /= np.maximum(size, 1e-12)[:, None]
         between = np.degrees(np.arccos(np.clip((came[a] * came[b]).sum(axis=1), -1.0, 1.0)))
-        # (they came nearer to each other on the way)
-        rows = np.flatnonzero((between > HOLE_ANGLE) & (apart > 1.2 * edge))
-        middle = 0.5 * (from_[a[rows]] + from_[b[rows]])
-        rows = rows[c.outside(middle, 0.2 * apart[rows])]
-        np.maximum.at(out, a[rows], between[rows])
-        np.maximum.at(out, b[rows], between[rows])
-    many = np.zeros(len(out), dtype=int)  # (one pair alone is the mesh's doing)
-    both = (out[a] > 0) & (out[b] > 0)
-    np.add.at(many, a[both], 1)
-    np.add.at(many, b[both], 1)
-    return np.where(many >= 2, out, 0.0)
+        # (not beside the gate, where all ways are short)
+        met = (between >= angle) & (size[a] > 0.3 * far) & (size[b] > 0.3 * far)
+        np.maximum.at(out, a[met], between[met])
+        np.maximum.at(out, b[met], between[met])
+    return _without_specks(c, out, back / 2.0)
+
+
+def _tree(cavity, times, gates):
+    """(per point the one its melt came from (itself at the start), per point the number of its gate)."""
+    import numpy as np
+    from scipy import sparse
+    from scipy.sparse.csgraph import breadth_first_order
+
+    c = cavity
+    n = len(c.points)
+    a, b = np.concatenate([c.edges, c.edges[:, ::-1]]).T
+    gap = np.linalg.norm(c.points[a] - c.points[b], axis=1)
+    with np.errstate(invalid="ignore"):
+        fall = (times[a] - times[b]) / gap
+    fall = np.where(np.isfinite(times[a]) & np.isfinite(times[b]), fall, -np.inf)
+    order = np.lexsort((-fall, a))
+    points, first = np.unique(a[order], return_index=True)
+    best = order[first]
+    before = np.arange(n)
+    down = fall[best] > 0
+    before[points[down]] = b[best][down]
+    own = np.zeros(n, dtype=int)
+    starts = {}
+    for k, rows in enumerate(gates or [[int(np.argmin(times))]]):
+        for row in rows:
+            starts.setdefault(int(row), k)
+            before[int(row)] = int(row)
+    # points without an earlier neighbour that are no gate (two filled in one step), and those that never
+    # filled, hang on to what is beside them
+    root = _root(before)
+    fixed = np.zeros(n, dtype=bool)
+    fixed[list(starts)] = True
+    if not fixed[root].all():
+        near = sparse.csr_matrix((np.ones(len(a)), (a, b)), shape=(n, n))
+        joined = sparse.csr_matrix((np.ones(n), (np.arange(n), root)), shape=(n, n))
+        known = fixed[root]
+        while not known.all():
+            edge = np.flatnonzero(known[a] & ~known[b])
+            if not len(edge):
+                break
+            late = np.where(np.isfinite(times), times, np.nanmax(times[np.isfinite(times)]) + 1.0)
+            edge = edge[np.argsort(np.maximum(late[a[edge]], late[b[edge]]), kind="stable")]
+            groups, at = np.unique(root[b[edge]], return_index=True)
+            for g, k in zip(groups, edge[at]):  # (its own tree is turned round to hang from b)
+                rows = np.flatnonzero(root == g)
+                inside = near[rows][:, rows]
+                start = int(np.searchsorted(rows, b[k]))
+                turn, up = breadth_first_order(inside, start, directed=False)
+                before[rows[turn[1:]]] = rows[up[turn[1:]]]
+                before[b[k]] = a[k]
+            root = _root(before)
+            known = fixed[root]
+        del joined
+    for row, k in starts.items():
+        own[root == row] = k
+    return before, own
+
+
+def _root(before):
+    at = before
+    while True:
+        on = at[at]
+        if (on == at).all():
+            return at
+        at = on
+
+
+def _other_way(cavity, times, gates):
+    """Per edge of the mesh: whether the melt at its two ends came from two gates, or by ways that have a
+    hole of the part between them (the loop of the two ways cannot be drawn together inside the part).
+
+    An edge along which melt went counts 0, and round every triangle the sum is 0: so an edge with 0 closes
+    a loop that can be drawn together. What is left gets a letter; two answers for one edge are an
+    equation between the letters."""
+    import numpy as np
+
+    c = cavity
+    n, count = len(c.points), len(c.edges)
+    before, own = _tree(c, times, gates)
+    codes = c.edges[:, 0].astype(np.int64) * n + c.edges[:, 1]  # (the smaller number first)
+    order = np.argsort(codes)
+    codes = codes[order]
+
+    def number(a, b):
+        return order[np.searchsorted(codes, np.minimum(a, b) * np.int64(n) + np.maximum(a, b))]
+
+    zero = np.zeros(count, dtype=bool)
+    rows = np.flatnonzero(before != np.arange(n))
+    zero[number(rows, before[rows])] = True
+    differs = own[c.edges[:, 0]] != own[c.edges[:, 1]]
+    # the gates' points, and the gates among each other, are one start
+    starts = np.unique(np.concatenate([np.asarray(g, dtype=int) for g in gates])) if gates else []
+    corners = np.sort(c.tets, axis=1)
+    faces = np.unique(np.concatenate([corners[:, list(f)] for f in ((0, 1, 2), (0, 1, 3), (0, 2, 3), (1, 2, 3))]), axis=0)
+    # edge numbers of every triangle p < q < r: value(pq) + value(qr) = value(pr)
+    sides = np.stack([number(faces[:, 0], faces[:, 1]), number(faces[:, 1], faces[:, 2]), number(faces[:, 0], faces[:, 2])], axis=1)
+    if len(starts):
+        _join(c, zero, starts)
+    while True:
+        done = zero[sides]
+        third = done.sum(axis=1) == 2
+        if not third.any():
+            break
+        zero[sides[third][~done[third]]] = True
+    left = sides[~zero[sides].all(axis=1)]
+    return differs | _loops(left, zero)
+
+
+def _join(cavity, zero, starts):
+    """The starts as one tree: edges between them (a gate is a patch of points) count 0 where they do not
+    close a loop; gates that do not touch stay apart (their melt differs anyway)."""
+    import numpy as np
+
+    first = np.full(len(cavity.points), -1)
+    first[starts] = starts
+
+    def top(k):
+        while first[k] != k:
+            k = first[k]
+        return k
+
+    for k in np.flatnonzero((first[cavity.edges] >= 0).all(axis=1)):
+        a, b = (top(p) for p in cavity.edges[k])
+        if a != b:
+            first[a] = b
+            zero[k] = True
+
+
+def _loops(sides, zero):
+    """The edges that are not 0 for certain, from what is left of the triangles (value 0 + value 1 = value 2):
+    every one is written in letters, and the letters' equations are solved."""
+    import numpy as np
+
+    out = np.zeros(len(zero), dtype=bool)
+    if not len(sides):
+        out[~zero] = True  # (none, or edges in no triangle: a mesh of tetrahedra has none)
+        return out & False
+    value, uses = {}, {}
+    for t, row in enumerate(sides.tolist()):
+        for e in row:
+            uses.setdefault(e, []).append(t)
+            if zero[e]:
+                value[e] = {}
+    rows = sides.tolist()
+    equations, letters = [], 0
+
+    def plus(x, y, sign):
+        z = dict(x)
+        for k, v in y.items():
+            z[k] = z.get(k, 0) + sign * v
+            if not z[k]:
+                del z[k]
+        return z
+
+    waiting = list(range(len(rows)))
+    seen = [False] * len(rows)
+    unknown = [e for e in uses if e not in value]
+    while True:
+        while waiting:
+            t = waiting.pop()
+            if seen[t]:
+                continue
+            p, q, r = rows[t]
+            missing = [e for e in (p, q, r) if e not in value]
+            if len(missing) > 1:
+                continue
+            seen[t] = True
+            if not missing:
+                left = plus(plus(value[p], value[q], 1), value[r], -1)
+                if left:
+                    equations.append(left)
+                continue
+            e = missing[0]
+            if e == r:
+                value[e] = plus(value[p], value[q], 1)
+            else:
+                value[e] = plus(value[r], value[q if e == p else p], -1)
+            waiting += uses[e]
+        while unknown and unknown[-1] in value:
+            unknown.pop()
+        if not unknown:
+            break
+        e = unknown.pop()
+        value[e] = {letters: 1}
+        letters += 1
+        waiting += uses[e]
+    # numbers for the letters that keep every equation, by chance otherwise: 0 is then 0 for certain
+    prime = 2147483629
+    solved = {}
+    for left in equations:
+        left = _put_in(left, solved, prime)
+        if not left:
+            continue
+        k, v = next(iter(left.items()))
+        back = pow(v, prime - 2, prime)
+        rule = {j: (-w * back) % prime for j, w in left.items() if j != k}
+        solved = {i: _put_in(old, {k: rule}, prime) for i, old in solved.items()}
+        solved[k] = rule
+    chance = np.random.default_rng(1).integers(1, prime, size=max(letters, 1)).tolist()
+    number = [
+        sum(w * chance[j] for j, w in solved[k].items()) % prime if k in solved else chance[k]
+        for k in range(letters)
+    ]
+    for e, letters_of in value.items():
+        out[e] = sum(v * number[k] for k, v in letters_of.items()) % prime != 0
+    return out
+
+
+def _put_in(row, solved, prime):
+    """An equation with the solved letters written in the others."""
+    out = {}
+    for k, v in row.items():
+        for j, w in (solved[k].items() if k in solved else ((k, 1),)):
+            out[j] = (out.get(j, 0) + v * w) % prime
+    return {k: v for k, v in out.items() if v}
 
 
 def _without_specks(cavity, values, least):

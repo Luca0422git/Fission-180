@@ -158,7 +158,7 @@ class Flow(unittest.TestCase):
 
     def test_pressure_against_a_full_solution(self):
         """Walls of 1, 2 and 3 mm, 150 mm long, filled about as fast as Automatic: the estimate is within
-        15 % (measured: -14 to +1 %) of the slot worked out in full with its heat."""
+        8 % (measured: -7 to +2 %) of the slot worked out in full with its heat."""
         from Fission180Tests.unit import molding_reference as reference
 
         for key, h, seconds in (("abs", 1.0, 0.2), ("abs", 2.0, 0.8), ("polypropylene", 2.0, 0.8), ("polystyrene", 3.0, 1.6)):
@@ -170,7 +170,30 @@ class Flow(unittest.TestCase):
             gate = [self.np.flatnonzero(cave.points[:, 0] < 1e-6).tolist()]
             fill = self.flow.Fill(cave, molding.melt_of(row, now), gate, seconds, 1e4).run()
             with self.subTest(plastic=key, wall=h):
-                self.near(fill.top, due, 0.15)
+                self.near(fill.top, due, 0.08)
+
+    def test_a_slow_fill_says_so(self):
+        """Many times slower than Automatic the estimate is too low, by at most the share it names: against
+        the slot worked out in full (measured: -13, -13 and -18 %)."""
+        from Fission180Tests.unit import molding_reference as reference
+
+        for key, h, seconds in (("abs", 1.0, 3.2), ("polystyrene", 2.0, 6.4), ("polypropylene", 1.0, 3.2)):
+            row = molding.PLASTICS[key]
+            now = molding.process({}, row)
+            due = reference.slot_pressure(row, now["melt"], now["mold"], h, 150.0, seconds)
+            points, tets = self.shapes.plate(150, 60, h, 5)
+            opts = {"injection_time": seconds, "max_pressure": 500.0}
+            places = [(0, y, 0) for y in range(0, 61, 5)]
+            done = molding.estimate(points, tets, places, key, opts)[0]
+            with self.subTest(plastic=key, wall=h):
+                self.assertTrue(molding.is_slow(done))
+                self.assertGreater(done["pressure"] / due, 1.0 - molding.TOO_LOW)
+                self.assertLess(done["pressure"] / due, 1.0)
+                words = " ".join(molding.sentences(done))
+                self.assertIn("at least", words)
+                self.assertIn("20 % too low", words)
+                self.assertIn("at least", dict(molding.rows(done))["Injection Pressure"])
+                self.assertIn("at least", molding.short(done)[1])
 
     def test_how_far_it_flows(self):
         """The longest way over the wall at 100 to 150 MPa and 2 mm, against the ranges molders use (ABS 200
@@ -213,6 +236,12 @@ class Flow(unittest.TestCase):
             return molding.estimate(points, tets, gates, "abs", {}, 1060.0)[0]["welds"]
 
         self.assertEqual(of(None, [(0, 0, 2)], 4, 200), [])
+        # a wall that thins to a third, and one that turns: a ragged front, but nothing to go round
+        self.assertEqual(of(lambda x, y, z: ~((x > 60) & (y > 40)), [(0, 0, 2)]), [])
+        many = lambda x, y, z: ~((abs(x % 30 - 15) < 4) & (abs(y % 40 - 20) < 4))  # noqa: E731
+        points, tets = self.shapes.plate(120, 80, 2, 4, 1, many)
+        done = molding.estimate(points, tets, [(0, 40, 2)], "abs", {}, 1060.0)[0]
+        self.assertGreaterEqual(done["weld_count"], 6)  # (eight holes)
         behind = of(lambda x, y, z: ~((abs(x - 50) < 10) & (abs(y - 40) < 10)), [(4, 40, 2)])
         self.assertEqual(len(behind), 1)
         self.assertGreater(behind[0]["place"][0], 60)

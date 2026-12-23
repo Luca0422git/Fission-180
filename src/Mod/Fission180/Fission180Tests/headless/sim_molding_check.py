@@ -220,9 +220,10 @@ def gates(doc):
     ends = [on(cave, lambda x, y, z: x < 1e-6), on(cave, lambda x, y, z: x > 100 - 1e-6)]
     now = fill(cave, power_law, ends, 0.5)
     check("two gates: pressure (MPa)", 3.864, now.top, 6)
-    met = flow.welds(cave, now.times, 12.0, molding.WELD)
+    met = flow.welds(cave, now.times, 12.0, ends, molding.WELD)
     x = cave.points[met > 0, 0]
     expect(len(x) > 5, "two gates: no weld line")
+    expect(len(flow.groups(cave, met > 0)) == 1, "two gates: %d weld lines" % len(flow.groups(cave, met > 0)))
     check("two gates: where they meet (mm)", 50.0, float(np.mean(x)), 2, 100)
     expect(float(np.abs(x - 50).max()) < 6.0, "two gates: weld line from %.1f to %.1f" % (x.min(), x.max()))
 
@@ -291,6 +292,7 @@ def whole(doc):
     check("lid: weight (g)", 120 * 80 * 2 * 1.06e-3, now["mass"], 3)
     check("lid: wall (mm)", 2.0, now["thickest"], 5)
     expect(done["words"][0].startswith("Estimate"), "not called an estimate: %s" % done["words"][0])
+    expect(not now["welds"], "weld lines on a plain lid: %s" % now["welds"])
     expect(len(done["moments"]) == side.MOMENTS + 1, "%d moments" % len(done["moments"]))
     results = sim.results(study)
     for key in molding.KEYS:
@@ -333,6 +335,7 @@ def short_shot(doc):
     values = sim.results(study).values("fill_time")
     empty = sum(1 for v in values if v != v)
     expect(empty > 0, "no empty places")
+    expect(not now["welds"], "weld lines on a strip with one gate: %s" % now["welds"])
     # (at a frozen front every place is a last one: none is told)
     expect(not now["traps"] and not any("fills last" in w for w in done["words"]), "last places of a short shot")
 
@@ -349,6 +352,30 @@ def ring(doc):
     expect(len(now["welds"]) == 1, "%d weld lines, not one" % len(now["welds"]))
     for row in now["welds"][:1]:
         expect(row["place"][0] > 85 and abs(row["place"][1] - 40) < 8, "weld line at %s" % row["place"])
+
+
+@case
+def tray(doc):
+    """An open box with a rib and a boss: walls that turn and end, but no opening: no weld line. The same
+    with a hole in its floor: one, behind it."""
+    box = Part.makeBox(100, 60, 30).cut(Part.makeBox(96, 56, 28, V(2, 2, 2)))
+    box = box.fuse(Part.makeBox(1.2, 56, 10, V(70, 2, 2))).fuse(Part.makeCylinder(3, 12, V(20, 15, 2)))
+    for shape, due in ((box, 0), (box.cut(Part.makeCylinder(6, 2, V(75, 40, 0))), 1)):
+        study, body = study_of(doc, shape.removeSplitter(), size=4.0)
+        for other in sim.design_bodies(doc):
+            if other is not body:
+                doc.removeObject(other.Name)
+        face = one_face(body, lambda f: abs(f.CenterOfMass.z) < 1e-6)
+        sim.add_item(study, "load", molding.LOCATION, [(body, face)], {"at": side.at_of(body, face, V(45, 30, 0))})
+        done = sim.solve(study, timeout=300)
+        now = done["molding"]
+        print("tray: %.1f s, %d nodes, %s" % (done["seconds"], done["mesh"]["nodes"], now["welds"]))
+        expect(now["filled"] > 0.999, "the tray: %s filled" % now["filled"])
+        expect(len(now["welds"]) == due, "the tray: %d weld lines, not %d" % (len(now["welds"]), due))
+        for row in now["welds"]:
+            expect(row["place"][0] > 78, "the weld line is not behind the hole: %s" % row["place"])
+        for old in sim.studies(doc):
+            sim.delete_study(old)
 
 
 @case
@@ -485,6 +512,7 @@ def sizes(doc):
         now = done["molding"]
         print("%s: %.1f s; %s" % (name, done["seconds"], " ".join(done["words"])))
         expect(math.isfinite(now["pressure"]) and now["mass"] > 0, "%s: %s" % (name, now))
+        expect(not now["welds"], "%s: weld lines with one gate and no opening: %s" % (name, now["welds"]))
         expect(now["chunky"] == (name == "cube 30"), "%s: too thick: %s" % (name, now["chunky"]))
         for old in sim.studies(doc):
             sim.delete_study(old)

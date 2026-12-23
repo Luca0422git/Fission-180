@@ -170,6 +170,7 @@ def d_check():
     steel, abs_ = combo.findData("steel"), combo.findData("abs")
     h.check("steel greyed", steel > 0 and not combo.model().item(steel).isEnabled(), steel)
     h.check("with why", "not known" in combo.model().item(steel).toolTip())
+    h.check("nothing about 3D printing", not p.prints.on.isVisible() and not p.prints.infill.isVisible())
     h.check("ABS chosen", combo.currentIndex() == abs_ and combo.model().item(abs_).isEnabled())
     h.check("where its numbers come from", "From: " in p.props.text(), p.props.text())
     h.shot("materials")
@@ -228,11 +229,13 @@ def f_results():
                 "wall_thickness"):  # fmt: skip
         session.set_result(key)
         h.check("%s drawn" % key, session.result == key and session.legend_info is not None)
-        if key in ("fill_confidence", "fill_pressure", "weld_lines"):
-            h.shot(key)
     session.set_result("fill_pressure")
     h.check("in MPa", session.unit() == "MPa", session.unit())
     r.click_widget(r.legend_widget("Fission180SimDetailsButton"))
+
+
+def f_shot():
+    h.shot("pressure")
 
 
 def f_details():
@@ -295,7 +298,7 @@ h.run(
     [
         new_plate, a_enter, a_type, a_summary, b_pick, b_typed, b_ok, b_check, c_open, c_values, c_undo,
         c_redo, d_open, d_check, e_solve, e_go, s.wait_solved("molding_solved"), e_close, e_results,
-        e_earlier, f_results, f_details, g_setup, g_edit, g_delete, g_second, g_ok, g_check, g_undone,
+        e_earlier, f_results, f_shot, f_details, g_setup, g_edit, g_delete, g_second, g_ok, g_check, g_undone,
     ],
     paced_by="state",
 )  # fmt: skip

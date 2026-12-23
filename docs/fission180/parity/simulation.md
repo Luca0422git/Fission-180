@@ -558,6 +558,64 @@ that Heisler's charts are drawn from:
 Known gaps: loads that change with time; the stress over time; melting; values that change with temperature. 20 moments of a
 mesh of 10,000 nodes take about a minute and 10 MB in the file.
 
+## Injection Molding: a fill estimate
+
+(next/simulation-molding, 2026-12-23; spec `docs/fission180/dev/briefs/track-h4-molding.md`; Fusion's names and the plastics' numbers:
+`docs/fission180/dev/research/fusion-injection-molding.md`.) Rules, plastics and sentences `simulation_molding_core.py`, the flow
+`simulation_molding_flow.py` (numpy and SciPy, our own; no CalculiX), the study `simulation_molding.py`, the window
+`simulation_molding_ui.py`.
+
+- **What it is**: a quick estimate of how molten plastic fills one part, called an estimate wherever a result shows (legend, Results
+  Details, report, AI). A pressure can easily be off by 30 %.
+- **Setup**: Setup Summary opens with a new study. LOADS > Injection Locations: click where the melt comes in (more than one is fine; X, Y, Z for an
+  exact place; it moves along when the part grows). MANAGE > Process Settings: Injection Time Automatic (the time with the least pressure,
+  0.05 to 10 s) or Specified, Melt Temperature, Mold Surface Temperature, Maximum Injection Pressure (180 MPa), Mold Opens Along.
+  Structural and thermal loads, constraints, contacts and gravity are greyed: only plastic moves.
+- **Results**: Fill Time, Fill Confidence, Injection Pressure, Solidified Plastic, Time to Ejection Temperature, Weld Lines, Air Traps, Wall
+  Thickness; the time slider plays the melt through the part (grey: not there yet). In words: whether it fills, time, pressure, clamp force,
+  weight, cooling, weld lines, where it fills last and what would make it easier.
+- **Plastics**: ABS, polypropylene and polystyrene, typical values of a kind of plastic, not of a grade; every other material is greyed in Study
+  Materials because no sourced viscosity is here.
+
+| Plastic | Viscosity (Cross-WLF) | The rest |
+|---|---|---|
+| ABS | J. Polymers 2013, 720209 | data sheet of Terluran GP-22 |
+| Polypropylene | PP505P, PAMM 2024, 202400101 | LyondellBasell's primer; ejection temperature of a filled grade, Isofil H 40 C2 F |
+| Polystyrene | Styron 615, University of Michigan | data sheet of Styrolution PS 158N |
+
+  These numbers were read in search results, not in the papers themselves: check them there before relying on one. Limits of shear stress and
+  shear rate: Moldex3D's published table.
+- **AI**: `create_study` type injection_molding, `add_load` injection_location with point, `study_settings` molding, `study_results` (molding: every
+  number, weld lines and air traps with where; time), `study_probe`, `study_report`.
+
+Proof against closed formulas, on Fission 180's own meshes (`headless/sim_molding_check.py`):
+
+| Case | Formula | Fission 180 | Off |
+|---|---|---|---|
+| Strip 100 x 50 x 2 mm, power-law melt: pressure (MPa) | 10.06 | 9.905 | -1.5 % |
+| The same, a Newtonian melt | 6.155 | 6.065 | -1.5 % |
+| The same, ABS at 240 °C, walls as hot (Rabinowitsch) | 17.98 | 17.69 | -1.6 % |
+| The same with elements of 8, 4 and 2.5 mm | 10.06 | 9.816, 9.905, 9.864 | -2.4, -1.5, -1.9 % |
+| Strip with 10 MPa held: how far the melt is (as MPa) | 10 | 10.09 to 10.30 | +0.9 to +3.0 % |
+| 3 mm wall, then 2 mm: elements of 4 mm; of 1.2 mm | 7.491 | 7.030; 7.258 | -6.2; -3.1 % |
+| Disc filled from its middle: pressure | 5.651 | 5.894 | +4.3 % |
+| Disc: the front after 0.5, 1 and 2 s (mm) | 39.94, 56.45, 79.81 | 39.36, 56.31, 79.71 | -1.5, -0.3, -0.1 % |
+| Clamp force of the strip; of the disc (kN) | 25.14; 46.09 | 23.36; 42.85 | -7.1; -7.0 % |
+| Round bar: power law; Newtonian (MPa) | 9.153; 15.92 | 9.134; 16.85 | -0.2; +5.8 % |
+| Two legs of 3 and 2 mm: how much further the thick one is | 1.5 | 1.517 | +1.1 % |
+| Two gates: pressure (MPa); where the fronts meet (mm) | 3.864; 50 | 3.824; 50.02 | -1.0; 0.0 % |
+| Cooling of a 2 mm wall: ABS (s) | 8.059 | 8.058 | 0.0 % |
+| Melt that went in = volume that is full | | | 0.0 % |
+
+The clamp force is 7 % low because it is taken at the switch-over, when 98 % is full: what the machine presses after that, to pack the part, is
+left out (on the strip the last 2 % would make it +1.2 %). With cooling, against a full numerical solution
+across the wall (`unit/molding_reference.py`; no formula exists), a 150 mm way in ABS, PP and PS, 1 to 3 mm: -2 to -9 % from fast to automatic
+injection times, **-13 to -26 % for a fill several times slower than Automatic** (the estimate is too easy there). How far each plastic flows per millimetre
+of wall comes out inside the ranges molders use (ABS 200 to 250, PP 250 to 350, PS about 250).
+
+Known gaps: runner, sprue and gate losses, packing, shrinkage, warping, sink marks, fibres, jetting, cooling channels, several bodies or inserts; no
+measured molding was compared. Walls less than four times as wide as thick are said to be rough. Parts of 75,000 nodes take about half a minute.
+
 ## Shaking at a frequency
 
 (track/e2-simulation, 2026-12-23. **(Fission 180)**: Fusion's modal study gives the frequencies only.) Rules

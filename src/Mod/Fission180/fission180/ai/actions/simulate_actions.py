@@ -1249,6 +1249,7 @@ def _filled(study, summary):
         "filled_percent": round(100.0 * done["filled"], 1),
         "injection_time_s": wc.sig(done["seconds"]),
         "injection_pressure_mpa": wc.sig(done["pressure"]),
+        **({"pressure_is": "at least that: a slow fill comes out up to 20 % too low"} if _molding().is_slow(done) else {}),
         "max_pressure_mpa": done["highest"],
         "clamp_force_kn": wc.sig(done["clamp"] / 1000.0),
         "weight_g": wc.sig(done["mass"]),

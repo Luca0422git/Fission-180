@@ -6,9 +6,11 @@ from [../research/fusion-injection-molding.md](../research/fusion-injection-mold
 
 ## What a person does
 
-New Simulation Study > **Injection Molding**. Choose the plastic (Study Materials). Click where the plastic comes in
-(**Injection Locations**: a point on a face, one or several). **Process Settings**: melt and mold temperature, injection time
-(automatic or typed), highest pressure of the machine, which way the mold opens. Solve.
+New Simulation Study > **Injection Molding**: **Setup Summary** opens (part, material, injection locations, temperatures, time, with
+a mark on what is missing and an Edit for each). Choose the plastic (Study Materials: ABS, polypropylene, polystyrene; the others are
+greyed because their viscosity is not known here). Click where the plastic comes in (**Injection Locations**: a point on a face, one or
+several; none is chosen for the person). **Process Settings**: Injection Time (Automatic / Specified), Melt Temperature, Mold Surface
+Temperature, highest pressure of the machine, which way the mold opens. Solve.
 
 ## What they get
 
@@ -28,8 +30,10 @@ New Simulation Study > **Injection Molding**. Choose the plastic (Study Material
 3. The front: every corner of the mesh owns a piece of the volume. The melt goes in at a constant rate; pieces fill, the
    part of the mesh with melt grows. At 98 % the pressure is held instead of the rate (guess: a usual switch-over).
    Pressure above the machine's limit: the limit is held, the melt slows down, and may stop: a **short shot**.
-4. Frozen skin: the smaller of two textbook layers, a still melt cooling against the wall (it grows with time) and a
-   flowing one (it stops growing). It narrows the channel; a closed channel does not fill.
+4. Cold layer: the smaller of two textbook layers, a still melt cooling against the wall (it grows with time) and a
+   flowing one (it stops growing). The melt gets thicker through it, and stands still below the plastic's ejection temperature.
+   Shearing warms the melt: the pressure it has lost says by how much (one number, 1.33, was set against our own full solution of
+   flow, conduction and shearing across a wall, `unit/molding_reference.py`).
 5. After it: weld lines where fronts meet, last places by how much later they fill than their surroundings, cooling time
    of a plate with the local thickness, clamp force = pressure over the area seen along the opening direction.
 
@@ -38,8 +42,7 @@ with the solver step replaced.
 
 ## Left out (said in the program)
 
-Runner, sprue and gate losses, packing, shrinkage, warping, sink marks, fibres, heating by friction, melt that cools before
-the front reaches a place, inertia and gravity (jetting), several bodies or inserts, cooling channels. Loads, constraints, contacts and
+Runner, sprue and gate losses, packing, shrinkage, warping, sink marks, fibres, inertia and gravity (jetting), several bodies or inserts, cooling channels. Loads, constraints, contacts and
 gravity have no place in this study: greyed with that reason.
 
 ## Proof
@@ -47,7 +50,7 @@ gravity have no place in this study: greyed with that reason.
 Against formulas, in unit tests (made-up meshes) and headless (real parts through Gmsh): pressure in a strip and in a disc
 for a power-law melt; a round bar; two legs of different thickness (which is ahead, and how far); two gates (the
 weld in the middle); a hole (weld behind it); cooling time of a plate; volume in = volume filled at all times; mass; a finer
-mesh changes little. Every error is written in the parity page. No measured molding is compared: that is why it is an estimate.
+mesh changes little. Every error is written in the parity page. No measured molding is compared: that is why it is an estimate, and the program says that a pressure can easily be off by 30 %.
 
 ## Guesses
 

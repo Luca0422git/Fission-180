@@ -279,7 +279,8 @@ MEANS = {
     "fill_pressure": "The pressure in the melt when the machine stops pushing at a set speed.",
     "solidified": "How much of the wall has set when the part is full.",
     "eject_time": "How long until the middle of the wall is stiff enough to push the part out.",
-    "weld_lines": "Where two fronts met, by the angle between them: 180 is head-on. A weak and visible line.",
+    "weld_lines": "Where melt that went round an opening, or came in at two places, meets again, by the angle "
+    "between the two: 180 is head-on. A weak and visible line. Fronts that close behind a thick rim are not told.",
     "air_traps": "Coloured: places that fill later than everything around them. Air is shut in there unless "
     "the mold has a gap.",
     "wall_thickness": "The wall as the melt feels it. Even walls fill and cool evenly.",
@@ -287,7 +288,7 @@ MEANS = {
 HALF = 0.5  # of the machine's pressure: Fusion's help asks to stay below it
 HARD = 0.8  # of it: difficult
 SET_LEAST, SET_MOST = 0.25, 0.5  # share of the wall that has set: fine below, no confidence above
-WELD = 60.0  # degrees between two fronts from where it counts as a line
+WELD = 45.0  # degrees between two fronts from where it counts as a line
 
 
 def confidence(pressure_share, set_share):
@@ -319,7 +320,35 @@ def verdict(filled, pressure_share, set_share):
     return "easy"
 
 
+# A fill slower than SLOW times the Automatic one comes out too low, by up to this share: measured
+# against our own full solution of a slot (Fission180Tests/unit/molding_reference.py; the parity page has
+# the numbers). Every sentence with its pressure says so (is_slow).
+SLOW, TOO_LOW = 2.0, 0.20
 FILLED = 0.995  # (what is left are the last corners of the mesh)
+
+
+def is_slow(fill):
+    """Whether the injection time was typed so long that the pressure is only a lower bound."""
+    return bool(fill.get("typed") and fill.get("automatic") and fill["typed"] > SLOW * fill["automatic"])
+
+
+def pressure_text(fill, say):
+    """The injection pressure, with "at least" where it is known to come out too low."""
+    return ("at least %s" if is_slow(fill) else "%s") % say(fill["pressure"])
+
+
+def slow_text(fill, say):
+    return (
+        "The injection time is %s times the Automatic one (%s). For a fill that slow this estimate comes out up "
+        "to %d %% too low: the pressure is at least %s, and can be %s."
+        % (
+            fmt(fill["typed"] / fill["automatic"], 2),
+            seconds(fill["automatic"]),
+            round(100.0 * TOO_LOW),
+            say(fill["pressure"]),
+            say(fill["pressure"] / (1.0 - TOO_LOW)),
+        )
+    )
 
 
 def seconds(value):
@@ -366,10 +395,12 @@ def sentences(fill, stress=None, length=None):
                 ESTIMATE,
                 VERDICTS[state][1],
                 seconds(fill["seconds"]),
-                say(fill["pressure"]),
+                pressure_text(fill, say),
                 fmt(100.0 * share, 2),
             )
         )
+    if is_slow(fill):
+        out.append(slow_text(fill, say))
     if fill.get("limited") and state != "short":
         out.append("The machine reached its highest pressure after %s and filled slower from there."
                    % seconds(fill["limited"]))
@@ -408,7 +439,7 @@ def next_steps(fill, length=None):
             "%s where fronts meet, the longest %s long near %s: weak, and often visible. Moving the "
             "injection location moves them."
             % (
-                _count(len(welds), "weld line", "weld lines"),
+                _count(fill.get("weld_count") or len(welds), "weld line", "weld lines"),
                 (length or millimetres)(welds[0]["length"]),
                 place_text(welds[0]["place"], length),
             )
@@ -448,7 +479,8 @@ def _count(number, one, many):
 def short(fill):
     """(state, a few words) for the legend."""
     state, words = VERDICTS[fill["verdict"]]
-    return state, "%s: %s" % (ESTIMATE, words[0].lower() + words[1:])
+    more = "; a slow fill, so pressures are at least what is shown" if is_slow(fill) else ""
+    return state, "%s: %s%s" % (ESTIMATE, words[0].lower() + words[1:], more)
 
 
 def rows(fill, say=None, stress=None, length=None):
@@ -461,7 +493,7 @@ def rows(fill, say=None, stress=None, length=None):
     out = [
         ("Material", known.get("name", fill.get("plastic", ""))),
         ("Filled", "%s %%" % fmt(100.0 * fill["filled"], 3)),
-        ("Injection Pressure", stress(fill["pressure"])),
+        ("Injection Pressure", pressure_text(fill, stress)),
         ("Injection Time", "%s%s" % (seconds(fill["seconds"]), "" if fill.get("typed") else " (Automatic)")),
         ("Melt Temperature", say(fill["melt"])),
         ("Mold Surface Temperature", say(fill["mold"])),
@@ -529,12 +561,15 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
     times = np.where(got, fill.times, np.nan)
     clock, _shares, pushed, _flow = np.array(fill.history).T
     when = np.interp(np.where(got, fill.times, clock[-1]), clock, np.maximum.accumulate(pushed))
-    sure = confidence(when / now["highest"], fill.frozen)
+    # (a slow fill needs up to so much more than what comes out: is_slow)
+    slow = is_slow({"typed": now["seconds"], "automatic": automatic})
+    more = 1.0 / (1.0 - TOO_LOW) if slow else 1.0
+    sure = confidence(more * when / now["highest"], fill.frozen)
     sure = np.where(got, sure, np.nan)
     thick = float(np.average(cavity.thickness[here], weights=cavity.own[here]))
     edge = float(np.median(np.linalg.norm(
         cavity.points[cavity.edges[:, 0]] - cavity.points[cavity.edges[:, 1]], axis=1)))
-    met = flow.welds(cavity, np.where(got, fill.times, np.inf), max(FAR * thick, 2.5 * edge), WELD)
+    met = flow.welds(cavity, np.where(got, fill.times, np.inf), max(FAR * thick, 2.5 * edge), gates, WELD)
     until = cavity.to_points(
         flow.cooling(cavity.half, cavity.d, spread(plastic), now["melt"], now["mold"], plastic["eject"])
     )
@@ -546,8 +581,8 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
     if opening == "auto":
         opening = max("zyx", key=lambda k: round(flow.seen_area(cavity, axes[k]), 6))
     traps, spots, last = _air(cavity, fill, flow, flow.at_edge(cavity, axes[opening]))
-    lines = []
-    for rows in flow.groups(cavity, met > 0)[:PLACES]:
+    lines, meetings = [], flow.groups(cavity, met > 0)
+    for rows in meetings[:PLACES]:
         spot = cavity.points[rows]
         lines.append(
             {
@@ -562,7 +597,7 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
     share = fill.top / now["highest"]
     done = {
         "plastic": key,
-        "verdict": verdict(fill.filled, share, set_share),
+        "verdict": verdict(fill.filled, more * share, set_share),
         "filled": fill.filled,
         "pressure": fill.top,
         "highest": now["highest"],
@@ -584,6 +619,7 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
         "mass": volume * float(solid or plastic["dense"]) * 1e-6,
         "locations": len(gates),
         "welds": lines,
+        "weld_count": len(meetings),
         "traps": traps,
         "last": last,
         "chunky": bool(

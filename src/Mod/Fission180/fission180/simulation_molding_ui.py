@@ -36,8 +36,7 @@ def only_known_plastics(panel):
                 item = combo.model().item(k)
                 item.setEnabled(False)
                 item.setToolTip(molding.no_data(combo.itemText(k)))
-    panel.prints.on.setEnabled(False)
-    panel.prints.on.setToolTip("A molded part is not 3D-printed")
+    panel.prints.hide()  # (a molded part is not 3D-printed)
 
 
 # -- Injection Locations ---------------------------------------------------------------------------------
@@ -555,7 +554,9 @@ class SummaryDialog(dialogs.FocusBack, QtWidgets.QDialog):
         box.addStretch(1)
         self.solve = QtWidgets.QPushButton("Solve")
         self.solve.setObjectName("Fission180SimSummarySolve")
-        self.solve.setEnabled(all(r[3] != "error" for r in self.rows))
+        ready = all(r[3] != "error" for r in self.rows)
+        self.solve.setEnabled(ready)
+        self.solve.setAutoDefault(ready)  # (greyed, it does not look like the one to press)
         self.solve.clicked.connect(lambda: self._open("solve"))
         close = QtWidgets.QPushButton("Close")
         close.setObjectName("Fission180SimSummaryClose")
