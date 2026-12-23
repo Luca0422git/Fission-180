@@ -319,6 +319,7 @@ class InspectorPanel(QtWidgets.QScrollArea):
         self.setWidgetResizable(True)
         self.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
         self.setFrameShape(QtWidgets.QFrame.NoFrame)
+        self.viewport().setAutoFillBackground(False)
         self.rows = {}  # {name: its editor}
         self._shown = None
 
@@ -341,6 +342,7 @@ class InspectorPanel(QtWidgets.QScrollArea):
         self.over.addStretch(1)
         old = self.takeWidget()
         self.setWidget(self.body)
+        self.body.setAutoFillBackground(False)  # (setWidget turns it on: white in every look)
         if old is not None:
             old.deleteLater()
 
@@ -1004,6 +1006,7 @@ class SheetsBar(QtWidgets.QWidget):
         self.tabs.setObjectName("Fission180ElecSheetTabs")
         self.tabs.setExpanding(False)
         self.tabs.setDrawBase(False)
+        self.tabs.setSizePolicy(QtWidgets.QSizePolicy.Maximum, QtWidgets.QSizePolicy.Fixed)
         self.tabs.setUsesScrollButtons(True)
         self.tabs.setElideMode(QtCore.Qt.ElideRight)
         self.tabs.setFocusPolicy(QtCore.Qt.NoFocus)

@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 from . import gerber
 from .bom import Options as CsvOptions
-from .bom import csv_text, natural
+from .bom import csv_text, marked_unfitted, natural
 from .units import INCH
 
 
@@ -97,7 +97,8 @@ def rows(design, options=None):
     for one in design.board.footprints:
         if not one.in_positions and not options.excluded:
             continue
-        if not one.fitted and not options.unfitted:
+        fitted = one.fitted and not marked_unfitted(one)
+        if not fitted and not options.unfitted:
             continue
         if options.smd_only and one.kind != "smd":
             continue
@@ -111,7 +112,7 @@ def rows(design, options=None):
         angle = angle - 360 if angle > 180 else angle
         out.append(
             Row(one.reference, one.value, one.name, -x if back and options.negate_x else x, oy - one.y, angle,
-                "bottom" if back else "top", one.fitted, one.kind)
+                "bottom" if back else "top", fitted, one.kind)
         )  # fmt: skip
     return sorted(out, key=lambda row: (natural(row.reference), row.x, row.y))
 
