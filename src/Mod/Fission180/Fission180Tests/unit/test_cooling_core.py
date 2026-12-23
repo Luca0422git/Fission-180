@@ -221,6 +221,28 @@ class Window(unittest.TestCase):
             self.assertEqual(cool.state_of(done), "below")
         self.assertEqual(cool.judged(self._cool(), self._cool()["parts"][0]), "ok")
 
+    def test_a_solver_that_calls_it_settled_is_not_believed_alone(self):
+        fine = self._cool(steady="settled", words="Settled: nothing changes.")
+        self.assertTrue(cool.trusted(fine))
+        heat = dict(fine["balance"])
+        for bad in (
+            dict(balance=dict(heat, missing=0.61)),
+            dict(balance=dict(heat, by_air=0.1)),  # (it says 0 missing; its own numbers do not add up)
+            dict(balance=dict(heat, by_air=9.0)),
+            dict(balance=dict(heat, by_air=None)),
+            dict(balance=dict(heat, missing=float("nan"))),
+            dict(words="Not settled: 61 % of the heat is unaccounted for."),
+            dict(steady="moving"),
+        ):
+            done = dict(fine, **bad)
+            self.assertFalse(cool.trusted(done), bad)
+            self.assertEqual(cool.judged(done, done["parts"][0]), "unknown")
+            said = cool.sentences(done)
+            self.assertEqual(said[0], cool.NOT_SETTLED)
+            if "balance" in bad:
+                self.assertEqual(said[1], cool.HEAT_LOST)
+                self.assertNotIn(fine["words"], said)
+
     def test_air_that_swings_much_is_not_settled(self):
         done = self._cool(converged=False, steady="moving", words="Not settled: the air keeps swinging.")
         done["parts"][0]["swing"] = 9.0

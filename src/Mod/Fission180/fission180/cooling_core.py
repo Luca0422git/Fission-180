@@ -454,10 +454,31 @@ def part_state(highest, limit, unsure=None):
     return "close" if highest > limit - max(MARGIN, float(unsure or 0.0)) else "ok"
 
 
+def heat_missing(cooling):
+    """The share of the heat that is not found again: the solver's own word for it or what its numbers add up to, whichever
+    is worse. None: it cannot be told."""
+    balance = cooling.get("balance") or {}
+    if "missing" not in balance:
+        return 0.0  # (nothing was said of the heat)
+    parts = [balance[key] for key in ("missing", "made", "by_air", "by_sides", "by_radiation") if key in balance]
+    if any(v is None or v != v for v in parts):
+        return None
+    made, out = balance.get("made", 0.0), [balance.get(key, 0.0) for key in ("by_air", "by_sides", "by_radiation")]
+    most = max(abs(v) for v in [made] + out)
+    return max(abs(balance["missing"]), abs(made - sum(out)) / most if most > 1e-9 else 0.0)
+
+
 def trusted(cooling):
-    """Whether a solve settled and its heat adds up."""
-    missing = abs(float((cooling.get("balance") or {}).get("missing") or 0.0))
-    return bool(cooling.get("converged")) and missing <= MISSING_MOST
+    """Whether a solve settled and its heat adds up. The solver's word for it is not enough: its sentence and its numbers
+    must say so too."""
+    missing = heat_missing(cooling)
+    return bool(
+        cooling.get("converged")
+        and cooling.get("steady") != "moving"
+        and "not settled" not in str(cooling.get("words") or "").lower()
+        and missing is not None
+        and missing <= MISSING_MOST
+    )
 
 
 def judged(cooling, part):
@@ -491,6 +512,7 @@ def _closest(parts):
 NO_DOUBT_KNOWN = (
     "How far off the temperatures are is not known: no second grid could be compared. Solve again with a finer grid."
 )
+HEAT_LOST = "The heat that leaves is not the heat the parts make: the calculation did not work out for this design."
 NOT_SETTLED = "The airflow did not settle: do not trust these numbers."
 ONLY_AVERAGES = "The airflow did not settle, the temperatures keep moving: these numbers are only averages."
 
@@ -529,8 +551,11 @@ def sentences(cooling, units=None):
     out = []
     if not trusted(cooling):
         out.append(ONLY_AVERAGES if _moved(parts) and cooling.get("steady") == "moving" else NOT_SETTLED)
-        if cooling.get("words"):
-            out.append(cooling["words"])
+        words, missing = str(cooling.get("words") or ""), heat_missing(cooling)
+        if (missing is None or missing > MISSING_MOST) and "not settled" not in words.lower():
+            out.append(HEAT_LOST)  # (the solver called it settled: that is not repeated)
+        elif words:
+            out.append(words)
     over = sorted((p for p in parts if judged(cooling, p) == "over"), key=lambda p: p["limit"] - peak(p))
     close = [p for p in parts if p["state"] == "close"]
     hottest, closest = (_hottest(parts), _closest(parts)) if trusted(cooling) else (None, None)
