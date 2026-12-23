@@ -148,8 +148,9 @@ class Form:
     goes on past the original's faces), `shape` (the part: the clay cut to the original, with the kept volumes: cut())
     and `facts`: cage_faces, faces, volume, valid, pieces, average and largest (mm from the part to the smooth mesh)."""
 
-    def __init__(self, cage, clay, shape, facts):
+    def __init__(self, cage, clay, shape, facts, original=None, volumes=()):
         self.cage, self.clay, self.shape, self.facts = cage, clay, shape, facts
+        self.original, self.volumes = original, list(volumes)  # (what voxel_form's second step cuts it with)
 
 
 def form(made, faces=800, progress=None):
@@ -190,7 +191,7 @@ def form(made, faces=800, progress=None):
         say(1.0, "Done")
         return Form(cage, clay, shape, {
             "cage_faces": len(cage.faces), "faces": len(shape.Faces), "volume": shape.Volume, "valid": True,
-            "pieces": len(shape.Solids), "average": float(off.mean()), "largest": float(off.max())})
+            "pieces": len(shape.Solids), "average": float(off.mean()), "largest": float(off.max())}, made.original, made.volumes)
     raise VoxelError("This body could not be made into a form that can be edited: it has thin or crowded places. "
                      "Take the solid, or a body with a larger smallest thickness.")
 

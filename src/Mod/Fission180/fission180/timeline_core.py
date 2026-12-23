@@ -103,6 +103,7 @@ KINDS = {
     "insert_step": ("Insert STEP", "insert_step"),
     "base": ("Base Feature", "base_feature"),
     "form": ("Form", "form_create"),
+    "form_cut": ("Cut to the Original", "combine"),
     "remove": ("Remove", "remove"),
     "align": ("Align", "align"),
     "silhouette_split": ("Silhouette Split", "silhouette_split"),
@@ -229,6 +230,7 @@ KIND_BY_FISSION180_TYPE = {
     "Tangent": "tangent",
     "BaseFeature": "base",
     "Form": "form",
+    "FormCut": "form_cut",  # voxel_form.py
     "Remove": "remove",
     "Align": "align",
     "SilhouetteSplit": "silhouette_split",
