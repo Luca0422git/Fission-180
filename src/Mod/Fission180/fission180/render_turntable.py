@@ -105,7 +105,14 @@ class Turntable(render.Job):
             raise
 
     def _where(self, options):
-        return checked_path(options.get("path"), self.kind)
+        path = checked_path(options.get("path"), self.kind)
+        if any(os.path.normcase(j.path or "") == os.path.normcase(path) for j in render._LIVE):
+            raise RenderError("A turntable with this name is being made now: choose another name.")
+        if self.kind == "video":
+            render._try_place(path)
+        else:  # (the folder it is made in stands beside it)
+            render._try_place(os.path.join(os.path.dirname(path), ".turntable-try"))
+        return path
 
     def _begin(self):
         self.camera = geometry.in_sight(self.camera, (self.made.low, self.made.high), self.size)

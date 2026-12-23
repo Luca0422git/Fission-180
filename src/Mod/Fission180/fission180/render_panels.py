@@ -134,6 +134,7 @@ class _Dialog(taskui.Panel):
 class RenderPanel(_Dialog):
     title = "Render"
     icon = "render_picture"
+    TURNING = False  # (the turntable's dialog is made of this one)
 
     def __init__(self, doc):
         super().__init__(doc, self.title)
@@ -195,7 +196,7 @@ class RenderPanel(_Dialog):
         self.poller.timeout.connect(lambda: self._safely(self._poll))
         self.finish_layout()
         self._size_changed()
-        going = _taken_back(doc)
+        going = _taken_back(doc, self.TURNING)
         if going is not None:  # (the picture whose dialog went is shown again, with its Stop)
             self.path.setText(going.path)
             self._watch(going)
@@ -439,11 +440,12 @@ def _go_on(job):
     _GOING["timer"].start()
 
 
-def _taken_back(doc):
+def _taken_back(doc, turning=False):
     """This design's job whose dialog went, for the dialog opened now (None: there is none).
-    Another design's goes on by itself."""
+    Another design's goes on by itself, and so does a turntable when Render is opened (turning: it is
+    the turntable's dialog)."""
     for job in _GOING["jobs"]:
-        if job.doc_name == doc.Name and job.made_of is doc and not job.finished:
+        if job.doc_name == doc.Name and job.made_of is doc and not job.finished and hasattr(job, "frames") == turning:
             _GOING["jobs"].remove(job)
             return job
     return None
