@@ -152,11 +152,11 @@ Pin directions: NC, In, Out, IO (default), OC, Hiz, Pas, Pwr, Sup [A10]. KiCad h
 
 | # | Fusion behaviour | Build | Src |
 |---|---|---|---|
-| R1 | `R`, click an airwire, pad, via or trace: the trace starts at the nearest end; the airwire to the nearest target is shown; the net's other copper is highlighted | Same | A5 |
+| R1 | `R`, click an airwire, pad, via or trace: the trace starts at the nearest end; the airwire to the nearest target is shown; the net's other copper is highlighted | Same | A5 / Guess |
 | R2 | Click fixes the corner; a click on the target pad **ends** that connection; then the tool waits for the next airwire. Esc drops the loose piece, Esc again leaves the tool | Same; Backspace takes the last corner back | E2 / Guess |
 | R3 | Corner styles, changed by right-click (Shift+right-click backwards; Ctrl+right-click swaps a style with its partner): 0 = along X then Y, 1 = straight then 45, 2 = direct at any angle, 3 = 45 then straight, 4 = along Y then X, 5 = arc then straight, 6 = straight then arc, 7 = free arc | 1 and 3 toggled by right-click; 0, 2, 4 in the panel. Arcs later. Always an octilinear path in the default | E2 (83, 86) |
 | R4 | Layer change: `Space` or middle-click, or another layer in the panel; the **via goes in at the last fixed corner / the click**, and routing goes on on the other layer. Shift+click ends with a via. Ctrl+click starts in the middle of a trace | Same. The via sits at the cursor, checked against the rules like a trace | A5 E2 |
-| R5 | Width comes from the **net class**, never below the design rule's minimum (6 mil = 0.1524 mm); a number typed or chosen while routing overrides it; the panel also has via diameter, drill and shape, and miter radius | Same order: typed > class > rule. The value box takes the width | S2 A5 |
+| R5 | Width comes from the **net class**, never below the design rule's minimum (6 mil = 0.1524 mm); a number typed or chosen while routing overrides it; the panel also has via diameter, drill and shape, and miter radius (Guess) | Same order: typed > class > rule. The value box takes the width | S2 A5 |
 | R6 | Clearance used while routing = the best matching rule's **Preferred** value; DRC judges by its **Minimum** | Same two numbers: this is why routed boards pass DRC | A7 |
 | R7 | Obstacle modes: **Walkaround** (default in EAGLE 9.5), **Push** (shoves traces and vias away), **Ignore** (no help at all, may make DRC errors). Changed while routing, from the panel or the bar at the bottom ("Violators"; Push Vias can be off) | First: Stop at Obstacle (ours: the trace ends before the clearance) and Ignore, Walkaround next, Push last (greyed with why) | E1 B5 F2 F13 |
 | R8 | Loop removal on: a new trace that makes the old one redundant takes the old one away | Same, on by default | E1 |
@@ -202,16 +202,16 @@ Ring, Shapes, Supply, Masks, Misc) still show in parts of the help. We build the
 | Drill Size | unary | 0.35 mm | Guess (EAGLE) |
 | Drill Clearance (hole to hole) | binary | 6 mil in EAGLE; we use 0.25 mm | Guess (fabs) |
 | Annular Ring | unary, min only | 25 % of the drill; at least 10 mil pads, 8 mil vias, 4 mil micro vias; at most 20 mil | A7; max: Guess |
-| Solder Mask Opening; Stencil Opening | unary, min only | mask 4 mil larger all round; paste 0 (= the pad) | E1; EAGLE |
+| Solder Mask Opening; Stencil Opening | unary, min only | mask 4 mil larger all round; paste 0 (= the pad) | EAGLE 4.1 and 5 manuals (user.eng.umd.edu/~neil/cots/eaglemanual.pdf) |
 | Solder Mask to Silkscreen Clearance | binary | 0 = not checked, warning only | Guess |
-| Via Restrict Clearance; restrict areas | binary | 0 | A7 |
+| Via Restrict Clearance; restrict areas | binary | 0 | Guess |
 
 Also found by DRC whatever the rules: overlap of two nets (short), airwire left (unrouted), trace of no net, stop-mask missing, outline not closed, part over the edge [partly A7, Guess].
 In EAGLE a pad's copper = drill + 2 x ring unless the library gives a larger one: **the rule changes the pad**. We store real pad sizes (as KiCad does) and only check the ring.
 
 - **Live DRC** runs by itself at the **end** of each edit, not during the drag; DRC (`Ctrl+D`, "Check Design Rules") checks everything. Both fill the Errors panel; a line shows the
   place and links to its rule; Approve as in ERC [A7]. Build: check only what is near the changed object live, everything on DRC, and always everything before an export.
-- **Layer stack**: number of copper layers (2 or 4 usual, up to 64), copper weight, dielectrics (core / prepreg), finish, blind / buried spans [A7]. Defaults: Guess: 2 layers, 1.6 mm board, 35 µm copper, 1 oz. The total sets the 3D board's thickness [A9].
+- **Layer stack**: number of copper layers (2 or 4 usual, up to 64), copper weight, dielectrics (core / prepreg), finish, blind / buried spans [A7]. Our defaults (Guess): 2 layers, 1.6 mm board, 35 µm copper, 1 oz. The total sets the 3D board's thickness [A9].
 - **Layer numbers** (EAGLE's, still in files): Top 1, inner **2 and 15** on a 4-layer board (not 2 and 3), Bottom 16, Pads 17, Vias 18, Unrouted 19, Dimension 20, tPlace / bPlace 21 / 22,
   tNames 25 / 26, tValues 27 / 28, tStop 29 / 30, tCream 31 / 32 (now Stencil Top / Bottom), tKeepout 39 / 40, tRestrict 41 / 42, vRestrict 43, Drills 44, Holes 45, Milling 46, tDocu 51 / 52 [B9; 19, 25 to 28, 39 to 43, 52: Guess].
   Names people see now: Copper Top, Soldermask Top, StencilTop, m1 BoardOutline, m6 Milling, d2 Document... Colours: top red, bottom blue, airwires yellow (Guess).
