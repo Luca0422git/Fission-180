@@ -11,6 +11,7 @@ from . import pieces, sexpr
 from .pieces import keep, kept, kept_one, on, q
 from .sexpr import nm, word
 
+EMPTY = 20250318  # in files older than this "~" is the name of a pin that has none, since then it is a name
 OFFSET = 508_000  # KiCad's own distance of a pin's name
 MOST = 1000  # units of one symbol: a number above that is a broken file
 
@@ -32,6 +33,9 @@ def read(text, name=""):
                 pass  # who wrote it: the writer says its own name
             else:
                 keep(library.extra, node)
+    if library.version < EMPTY:
+        for one in library.symbols:
+            no_tilde(one)
     return library
 
 
@@ -137,6 +141,13 @@ def _read_unit(node, one):
     return unit, body
 
 
+def no_tilde(symbol):
+    """The pins of a symbol from an older file (see EMPTY): "~" is no name."""
+    for pin in symbol.pins:
+        pin.name = "" if pin.name == "~" else pin.name
+    return symbol
+
+
 def read_pin(node, unit=0, body=0):
     pin = model.Pin(kind=word(node), shape=word(node, 2), unit=unit, body=body, length=0)
     for part in node[3:]:
@@ -202,7 +213,7 @@ def symbol_node(one, name, new=False):
     out += [pieces.field(field, new) for field in _fields(one)]
     if not one.extends or one.pins or one.graphics:
         base = name.split(":", 1)[-1]
-        out += [_unit_node(one, base, unit, body) for unit, body in _unit_keys(one)]
+        out += [_unit_node(one, base, unit, body, new) for unit, body in _unit_keys(one)]
     out += kept_one(one.extra, "embedded_fonts") or [["embedded_fonts", "no"]]
     done = ("body_styles", "pin_numbers", "pin_names", "embedded_fonts") + (("in_pos_files", "duplicate_pin_numbers_are_jumpers") if new else ())
     return out + kept(one.extra, without=done)
@@ -226,24 +237,25 @@ def _unit_keys(one):
     return sorted(keys)
 
 
-def _unit_node(one, base, unit, body):
+def _unit_node(one, base, unit, body, new=False):
     out = ["symbol", q("%s_%d_%d" % (base, unit, body))]
     title = one.unit_names.get(str(unit))
     if title:
         out.append(["unit_name", q(title)])
     out += [pieces.graphic(g, symbol=True) for g in one.graphics if (g.unit, g.body) == (unit, body)]
-    out += [pin_node(pin) for pin in one.pins if (pin.unit, pin.body) == (unit, body)]
+    out += [pin_node(pin, new) for pin in one.pins if (pin.unit, pin.body) == (unit, body)]
     return out + kept(one.unit_extra.get("%d_%d" % (unit, body), ()))
 
 
-def pin_node(pin):
+def pin_node(pin, new=False):
     out = ["pin", pin.kind, pin.shape, pieces.at(pin.x, pin.y, pin.angle), ["length", mm_text(pin.length)]]
     if pin.hidden:
         out.append(["hide", "yes"])
     for tag in ("name", "number"):
         size = mm_text(getattr(pin, tag + "_size"))
         looks = [more for node in kept_one(pin.extra, tag) for more in node[1:]]
-        out.append([tag, q(getattr(pin, tag))] + (looks or [["effects", ["font", ["size", size, size]]]]))
+        text = getattr(pin, tag) or ("~" if tag == "name" and not new else "")
+        out.append([tag, q(text)] + (looks or [["effects", ["font", ["size", size, size]]]]))
     out += [["alternate", q(name), kind, shape] for name, kind, shape in pin.alternates]
     return out + kept(pin.extra, without=("name", "number"))
 

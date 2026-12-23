@@ -376,3 +376,54 @@ def test_a_turned_and_mirrored_symbol_stands_as_in_kicad():
         assert place.symbol_text(placed, 0, "left", "bottom") == texts[angle, mirror], (angle, mirror)
         for want in ((0, "left", ""), (90, "right", "top"), (0, "", "")):
             assert place.symbol_text(placed, *place.symbol_text_for(placed, *want)) == want
+
+
+# --------------------------------------------------------------------------------------- wires that join only what they should
+def _joined(design):
+    """The sets of pins that hang together."""
+    return {frozenset(pin[:2] for pin in pins) for pins in netlist.build(design.schematic).nets.values()}
+
+
+def test_connect_joins_only_the_pins_it_is_asked_to():
+    import random
+
+    dice, drawn = random.Random(180), 0
+    for _turn in range(60):
+        design = m.new_design()
+        for part, reference in (("Pin header 1x02", "J1"), ("Resistor 0805", "R1"), ("LED 0805", "D1")):
+            x, y = (dice.randrange(20, 44) * ops.GRID for _i in "xy")
+            ops.place_part(design, part, x, y, angle=dice.choice((0, 90, 180, 270)), reference=reference)
+        for one, two in ((("J1", "1"), ("R1", "1")), (("R1", "2"), ("D1", "2")), (("D1", "1"), ("J1", "2"))):
+            before = _joined(design)
+            if any({one, two} <= many for many in before) or ops.pin_place(design, *one) == ops.pin_place(design, *two):
+                continue
+            did = ops.connect(design, one, two)
+            drawn += bool(did.added) and isinstance(did.thing, m.Wire)
+            both = frozenset().union(*(many for many in before if one in many or two in many))
+            assert _joined(design) == {many for many in before if not many & both} | {both}, did.notes
+    assert drawn > 150  # (nearly always a wire, not a pair of labels)
+
+
+def test_connect_without_a_way_puts_labels_and_says_so(monkeypatch):
+    design = m.new_design()
+    ops.place_part(design, "Resistor 0805", 20 * ops.GRID, 20 * ops.GRID, reference="R1")
+    ops.place_part(design, "Resistor 0805", 60 * ops.GRID, 20 * ops.GRID, reference="R2")
+    monkeypatch.setattr(ops, "_way", lambda *_a: None)
+    did = ops.connect(design, ("R1", 1), ("R2", 2))
+    assert [one.text for one in did.added] == ["R1_1", "R1_1"] and did.notes == [
+        "There is no free way for a wire: joined by the net name R1_1."
+    ]
+    assert frozenset({("R1", "1"), ("R2", "2")}) in _joined(design)
+
+
+def test_a_wire_says_which_nets_it_joined():
+    design = m.new_design()
+    for n, x in enumerate((20, 40, 60, 80)):
+        ops.place_part(design, "Resistor 0805", x * ops.GRID, 20 * ops.GRID, reference="R%d" % (n + 1))
+    first = ops.connect(design, ("R1", 1), ("R2", 1))
+    ops.connect(design, ("R3", 1), ("R4", 1))
+    assert not first.notes  # (single pins: nothing to say)
+    a, b = ops.pin_place(design, "R2", 1)[1:], ops.pin_place(design, "R3", 1)[1:]
+    assert ops.wire(design, [a, b]).notes == ["This joined net Net-(R1-Pad1) and net Net-(R3-Pad1)."]
+    a, b = ops.pin_place(design, "R1", 2)[1:], ops.pin_place(design, "R3", 2)[1:]
+    assert ops.wire(design, [a, b]).notes == ["The wire runs over R2.2 and is joined to it."]
