@@ -76,9 +76,9 @@ through). A real case is in between. Choose **Data sheet** in the Fan's dialog a
   judges a part by the higher one. When it swings more, the study says it did not settle and calls no part cool enough or too hot.
 - Narrow slots and fins need a fine grid. With a coarse one too much air goes through and parts look cooler than they are. The
   results say so, and a part near its limit is amber then, not green.
-- The air is worked out in small boxes, and a very thin wall in a big case can be too thin for them. Fission 180 then does not
-  solve and names the part: choose a finer Grid (Airflow Settings), or draw the wall thicker. A gap under about half a
-  millimetre can get lost too: then you see a warning, because the parts are calculated as if they touched.
+- The air is worked out in small boxes. Should a wall be too thin for them, Fission 180 does not solve and names the part:
+  choose a finer Grid (Airflow Settings), or draw the wall thicker. Thin walls that stand slanted are worked out in steps,
+  and how much heat they spread is a rough guess. Parts less than 0.1 mm apart count as touching.
 - Dust, water and phase change are not in it.
 
 A real case differs from the best calculation by several degrees. If a part comes out close to its limit, measure it.
