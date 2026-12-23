@@ -464,6 +464,12 @@ def ranked(rows):
     return sorted(able, key=key)
 
 
+def ordered(rows):
+    """All of them: those that may be recommended, best first, then the others as they are."""
+    best = ranked(rows)
+    return best + [r for r in rows if not any(r is b for b in best)]
+
+
 def reasons(rows, say_mass=None, say_length=None):
     """(the recommended outcome or None, why in words)."""
     say_mass = say_mass or (lambda kg: "%s g" % fmt(1000.0 * kg, 3))

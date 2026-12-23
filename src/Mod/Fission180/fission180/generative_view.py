@@ -175,7 +175,8 @@ def _label(text, place, color=(1.0, 1.0, 1.0)):
     sep.addChild(font)
     words = coin.SoText2()
     words.justification = coin.SoText2.CENTER
-    lines = text.split("\n")
+    words.spacing.setValue(-1.1)  # (the lines go up from the place, away from the part)
+    lines = text.split("\n")[::-1]
     for i, line in enumerate(lines):
         words.string.set1Value(i, line)
     sep.addChild(words)
@@ -215,6 +216,12 @@ def refresh(doc, study, force=False):
         if parts is None:
             clear()
             return
+        if STATE["shown"]:  # (outcomes: they have coats of their own)
+            parts[0].removeAllChildren()
+            STATE["key"] = None
+            _draw_space(parts[1], study, force)
+            _hide_design()
+            return
         key = _coat_key(study)
         if force or key != STATE["key"]:
             STATE["key"] = key
@@ -225,8 +232,6 @@ def refresh(doc, study, force=False):
                 points, triangles = _mesh(shape, shape.BoundBox.DiagonalLength)
                 parts[0].addChild(_skin(points, triangles, color, 0.35 if role != "start" else 0.6, over=True))
         _draw_space(parts[1], study, force)
-        if STATE["shown"]:
-            _hide_design()
     except Exception as exc:
         warn("generative view: %s" % exc)
 

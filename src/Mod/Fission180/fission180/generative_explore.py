@@ -590,7 +590,7 @@ class ExplorePanel(QtWidgets.QWidget):
             self._choices(self.way, [(w, core.WAY_TITLES[w]) for w in ways], "All")
             self._choices(self.material, [(m, m) for m in dict.fromkeys(r["material"] for r in every)], "All")
             way, material = self.way.currentData(), self.material.currentData()
-            self.rows = core.filtered(every, [way] if way else None, [material] if material else None, self.meets.isChecked())
+            self.rows = core.filtered(core.ordered(every), [way] if way else None, [material] if material else None, self.meets.isChecked())
             best, why = core.reasons(self.rows, self.say.mass, self.say.length)
             self.best = best["name"] if best is not None else None
             self.advice.setText(("Recommended: " if best is not None else "") + why)
@@ -647,6 +647,7 @@ class ExplorePanel(QtWidgets.QWidget):
             for column, cell in enumerate(cells):
                 cell.setToolTip(facts(r, self.say))
                 self.table.setItem(i, column, cell)
+        self.table.horizontalHeader().setSortIndicator(-1, QtCore.Qt.AscendingOrder)  # (the best first, until a head is clicked)
         self.table.setSortingEnabled(True)
         self.table.resizeColumnsToContents()
         self.table.horizontalHeader().setStretchLastSection(True)

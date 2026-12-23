@@ -31,11 +31,20 @@ def _type(study):
     return _sim().study_data(study)["type"]
 
 
-def _study(ctx, ident=None):
-    """The study an id or name names; without one the newest study."""
+def _study(ctx, ident=None, generative=False):
+    """The study an id or name names; without one the newest study. generative: a generative study will do too (what
+    holds and loads it is set with the same tools); named without that, it is refused in words."""
     sim = _sim()
     doc = ctx.need_doc()
     found = sim.studies(doc)
+    others = [s for s in sim.studies(doc, every=True) if s not in found]
+    if generative and (ident or not found):
+        found = others + found if ident else others
+    elif ident in [w for s in others for w in (s.Name, s.Label)]:
+        raise UserError(
+            "%s is a generative study: generative_study, generate_outcomes and list_outcomes work on it, "
+            "add_constraint, add_load, load_case, study_setup and edit_study_item too." % ident
+        )
     if not found:
         raise UserError("The design has no simulation study yet: call create_study first.")
     if not ident:
@@ -200,7 +209,7 @@ def _cases_rows(study):
 
 def _add(ctx, args, category, kind, opts, bodies_too=False):
     sim = _sim()
-    study = _study(ctx, args.get("study"))
+    study = _study(ctx, args.get("study"), category != "mesh")
     refs = _refs(ctx, args.get("on"), bodies_too)
     roles = [w for pick, n in zip(args.get("on") or [], refs.counts) for w in [_role(pick)] * n]
     case = _case(study, args.get("load_case")) if category != "mesh" else None
@@ -640,7 +649,7 @@ def study_settings(ctx, args):
 @action("load_case")
 def load_case(ctx, args):
     sim = _sim()
-    study = _study(ctx, args.get("study"))
+    study = _study(ctx, args.get("study"), True)
     action_name = args["action"]
     if action_name == "list":
         rows = _cases_rows(study)
@@ -898,6 +907,24 @@ def _wait(job, timeout, what):
             job.poll()
         except Exception:
             pass
+        raise
+
+
+def _wait_turns(run, timeout, words):
+    """Turns of a generative run until it ends or `timeout` seconds are over; then it goes on by itself."""
+    import time
+
+    from .. import workspaces_core as wc
+
+    alive = None if wc.has_progress() else _window_alive()
+    end = time.time() + timeout
+    try:
+        while run.poll() == "working" and time.time() < end:
+            if not wc.safe_point(words()) and alive:
+                alive()
+            time.sleep(0.03)
+    except BaseException:  # (Stopped by the person)
+        run.cancel()
         raise
 
 
@@ -1262,8 +1289,13 @@ def _reached(study, case, asked):
 @action("delete_study")
 def delete_study(ctx, args):
     sim = _sim()
-    study = _study(ctx, args["study"])
+    study = _study(ctx, args["study"], True)
     label = study.Label
+    from ... import generative
+
+    if generative.is_study(study):
+        ctx.change(lambda: generative.delete_study(study))
+        return bridge_core.result("Done: %s deleted with its constraints, loads and outcomes." % label)
     ctx.change(lambda: sim.delete_study(study))
     return bridge_core.result("Done: %s deleted with its constraints, loads and results." % label)
 
@@ -1811,7 +1843,7 @@ def _item_row(item):
 def study_setup(ctx, args):
     sim = _sim()
     core = _core()
-    study = _study(ctx, args.get("study"))
+    study = _study(ctx, args.get("study"), True)
     lost = {i.Name for i in sim.lost_items(study)}
     rows = []
     for item in sim.items(study):
@@ -1918,7 +1950,7 @@ def _item(ctx, study_ident, ident):
     sim = _sim()
     doc = ctx.need_doc()
     found = []
-    for study in sim.studies(doc):
+    for study in sim.studies(doc, every=True):
         if study_ident and study_ident not in (study.Name, study.Label):
             continue
         found += sim.items(study)

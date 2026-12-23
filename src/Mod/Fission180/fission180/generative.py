@@ -1098,33 +1098,68 @@ def _options(voxel_core, wish, chosen, planes, asked, off=0.0):
 
 
 # -- the chosen one in the design ------------------------------------------------------------------
-def create(obj, kind="solid"):
-    """The outcome as a body of the design, in one undo step: "solid", or "form" (an editable one). Returns the body."""
-    study = getattr(obj, STUDY_LINK, None)
-    shape = solid_of(obj)
-    if shape is None:
-        raise GenerativeError("%s has no body." % obj.Label)
-    doc = obj.Document
-    name = "Design from %s" % obj.Label
-
-    def change():
-        body = ENGINE_CREATE[kind](doc, shape, obj)
-        material_key = bodies.load_meta(obj, OUT_PROP).get("material_from", "")
-        from . import material
-
-        if material_key and not material_key.startswith("own:") and material.entry(material_key):
-            material.assign(body, material_key)
-        elif study is not None and kept(study):
-            material.assign(body, material.key_of(kept(study)[0]) or material.default_key())
-        return body
-
-    body = transactions.step(doc, name, change)
-    log("%s made %s" % (name, body.Label))
+def create(obj, kind="solid", hide_kept=True, check=False):
+    """create_now as one undo step."""
+    body = transactions.step(obj.Document, "Design from %s" % obj.Label, lambda: create_now(obj, kind, hide_kept, check))
+    log("%s made from %s" % (body.Label, obj.Label))
     return body
 
 
+def create_now(obj, kind="solid", hide_kept=True, check=False):
+    """The outcome as a body of the design (inside the caller's undo step): "solid", or "form" (one to push and pull). The
+    kept bodies are in it, so they are hidden; neither they nor the avoided ones are changed. check: also the Static Stress
+    study the outcome was checked with, on the new body, to open and solve. Returns the body."""
+    study, shape, doc = getattr(obj, STUDY_LINK, None), solid_of(obj), obj.Document
+    if shape is None:
+        raise GenerativeError("%s has no body." % obj.Label)
+    if kind not in ENGINE_CREATE:
+        raise GenerativeError("A body is one of solid, form.")
+    body = ENGINE_CREATE[kind](doc, shape, obj)
+    row = bodies.load_meta(obj, OUT_PROP)
+    here = kept(study) if study is not None else []
+    from . import material
+
+    key = row.get("material_from", "")
+    if key and not key.startswith("own:") and material.entry(key):
+        material.assign(body, key)
+    elif here:
+        material.assign(body, material.key_of(here[0]) or material.default_key())
+    if hide_kept:
+        from . import body_visibility
+
+        start = starting(study) if study is not None else None
+        for other in here + ([start] if start is not None else []):
+            body_visibility.show_body(other, False)
+    if check and kind == "solid" and here:
+        from . import shape_study_check
+
+        rows = [m for m in materials(study) if m["key"] == key] or materials(study)[:1]
+        setup = _setup(study, here, rows[0], core.step_for(Space(study).box, settings(study)))
+        shape_study_check.make_study(doc, body, setup, "Check of %s" % body.Label)
+    return body
+
+
+def _like(obj):
+    """The kept body whose component a new body goes into: the first one's when all are in the same, else none."""
+    study = getattr(obj, STUDY_LINK, None)
+    here = kept(study) if study is not None else []
+    from . import shape_study_body
+
+    places = {getattr(shape_study_body._container(b), "Name", "") for b in here}
+    return here[0] if len(places) == 1 else None
+
+
 def _as_solid(doc, shape, obj):
-    raise GenerativeError("Making a body of an outcome is not built yet.")
+    from . import shape_study_body
+
+    return shape_study_body.body_from(doc, shape, "Design from %s" % obj.Label, _like(obj), "solid", step=STEP_TYPE)
 
 
-ENGINE_CREATE = {"solid": _as_solid, "form": _as_solid}
+def _as_form(doc, shape, obj):
+    from . import generative_form
+
+    return generative_form.make(doc, shape, obj, _like(obj))
+
+
+STEP_TYPE = "Generated"  # Fission180Type of the solid's step
+ENGINE_CREATE = {"solid": _as_solid, "form": _as_form}
