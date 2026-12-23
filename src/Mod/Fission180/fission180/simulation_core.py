@@ -136,8 +136,11 @@ REMOTE_HOLDS = ("x", "y", "z", "rx", "ry", "rz")  # (movement, then turning, of 
 PER_BODY = "per_body"  # (the summary's basis when the study's bodies differ)
 
 
-def basis_title(basis):
-    """What a safety factor divides, in words."""
+def basis_title(basis, breaks=False):
+    """What a safety factor divides, in words; breaks: breaks_first of a body judged by its yield
+    strength."""
+    if breaks and basis == "yield":
+        return "Yield strength, or the ultimate tensile strength where that is lower"
     return {
         "ultimate": "Ultimate tensile strength",
         PER_BODY: "Per body (Study Materials)",
@@ -1051,10 +1054,25 @@ def material_problems(name, props):
 def strength(props, basis):
     """The strength the safety factor divides (MPa): the yield strength or the ultimate
     tensile strength, as the study's safety basis says; None when the material has none (the
-    other strength is never used quietly in its place)."""
-    key = "yield_mpa" if basis == "yield" else "ultimate_mpa"
+    other strength is never used quietly in its place). A material whose card has the yield
+    strength above the ultimate one breaks before it yields: the lower one counts, and BREAKS_FIRST
+    says so wherever the safety factor's basis is shown."""
+    key = "yield_mpa" if basis == "yield" and not breaks_first(props) else "ultimate_mpa"
     value = props.get(key)
     return float(value) if _positive(value) else None
+
+
+BREAKS_FIRST = (
+    "%s: the material's yield strength is above its ultimate tensile strength, so it breaks before it "
+    "yields. %s uses the lower of the two, the ultimate tensile strength."
+)
+
+
+def breaks_first(props):
+    """Whether a material has both strengths and the yield strength is the higher one (many of the
+    plastics' and rubbers' cards: PLA 35.9 over 26.4 MPa)."""
+    high, low = props.get("yield_mpa"), props.get("ultimate_mpa")
+    return bool(_positive(high) and _positive(low) and high > low)
 
 
 def _positive(value):

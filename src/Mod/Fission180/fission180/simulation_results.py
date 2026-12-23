@@ -343,6 +343,7 @@ def verdict(study, lower=None, upper=None, case=None, rows=None):
             upper,
             weakest_body(study, rows, case),
             doubt(study, case),
+            breaks(study, case),
         )
         return state, head, advice + said(study, case)
     done = dict(simulation.summary(study, case), words=said(study, case))
@@ -370,7 +371,7 @@ def short_verdict(study, lower, upper, case=None):
 def _short_verdict(study, lower, upper, case=None):
     kind = kind_of(study)
     if rules.has_safety(kind):
-        return core.short_verdict(min_safety(study, case), lower, upper, doubt(study, case))
+        return core.short_verdict(min_safety(study, case), lower, upper, doubt(study, case), breaks(study, case))
     done = simulation.summary(study, case)
     if done.get("shake"):
         units = _shake_units(study)[:2]
@@ -386,6 +387,9 @@ def said(study, case=None):
     done = simulation.summary(study, case)
     words = [str(w) for w in done.get("words") or []]
     words += [n for n in done.get("notes") or [] if "ESTIMATE" in n]
+    first = [label for label, b in (done.get("bodies") or {}).items() if b.get("breaks_first")]
+    if first:
+        words.append(sim.BREAKS_FIRST % (", ".join(first), "The safety factor"))
     if done.get("shake"):
         return shake_core.sentences(done["shake"], *_shake_units(study)) + words
     if done.get("moments"):
@@ -588,7 +592,7 @@ def out_of_date(study):
 
 # -- what Results Details and the report show ------------------------------------------------------
 # (what the other study types keep per body)
-OTHER_BODY_KEYS = ("mode_max", "temperature_min", "temperature_max", "conductivity")
+OTHER_BODY_KEYS = ("breaks_first", "mode_max", "temperature_min", "temperature_max", "conductivity")
 
 
 def body_rows(study, case=None):
@@ -601,7 +605,7 @@ def body_rows(study, case=None):
     rows = []
     found = {b.Label: b for b in simulation.study_bodies(study)}
     for label, entry in per_body.items():
-        strength = None
+        strength, breaks = None, {}
         material = simulation.material_label(entry.get("material"))
         body = found.get(label)
         used = entry.get("basis") or basis  # (a study solved before bodies had their own)
@@ -613,6 +617,8 @@ def body_rows(study, case=None):
             try:
                 name, props, _source = simulation.study_material(study, body)
                 strength = sim.strength(props, used)
+                if used == "yield" and strength is not None and sim.breaks_first(props):
+                    breaks = {"breaks_first": True}
             except Exception:
                 strength = None
         rows.append(
@@ -624,6 +630,7 @@ def body_rows(study, case=None):
                 "von_mises_max": entry.get("von_mises_max"),
                 "safety_min": entry.get("safety_min"),
                 "displacement_max": entry.get("displacement_max"),
+                **breaks,
                 **{key: entry[key] for key in OTHER_BODY_KEYS if key in entry},
             }
         )
@@ -646,6 +653,18 @@ def weakest_body(study, rows=None, case=None):
     if len(rows) < 2:
         return None
     return min(rows, key=lambda r: r["safety_min"])["body"]
+
+
+def breaks(study, case=None):
+    """Whether the body with the lowest safety factor breaks there instead of yielding: it is judged
+    by its ultimate tensile strength (chosen, or because that is the lower one)."""
+    rows = [
+        b
+        for b in (simulation.summary(study, case).get("bodies") or {}).values()
+        if b.get("safety_min") is not None
+    ]
+    weakest = min(rows, key=lambda b: b["safety_min"]) if rows else {}
+    return bool(weakest.get("breaks_first")) or weakest.get("basis") == "ultimate"
 
 
 def balance(study, case=None):
@@ -780,6 +799,7 @@ def report_data(
     mesh = settings["mesh"]
     gravity = simulation.case_gravity(study, loads_of)
     basis = simulation.study_basis(study)
+    breaking = any(b.get("breaks_first") for b in (done.get("bodies") or {}).values())
     heat = heat_unit(study.Document)
     if unit_of is not None and core.unit_ok("temperature", unit_of("temperature")):
         heat = unit_of("temperature")
@@ -791,7 +811,7 @@ def report_data(
         ("Element order", "Parabolic" if mesh["order"] == "parabolic" else "Linear"),
         ("Curved elements", "Yes" if mesh["curved"] else "No"),
         *([] if kind == "thermal" else [("Gravity", weighs)]),
-        *([("Safety factor based on", sim.basis_title(basis))] if rules.has_safety(kind) else []),
+        *([("Safety factor based on", sim.basis_title(basis, breaking))] if rules.has_safety(kind) else []),
         *rules.setting_rows(kind, settings, core.convert, heat),
         *(
             time_core.setting_rows(settings, lambda t: rules.degrees(t, heat))
@@ -830,7 +850,11 @@ def report_data(
                 core.fmt_plain(props.get("density")),
                 core.fmt_plain(props.get("yield_mpa")),
                 core.fmt_plain(props.get("ultimate_mpa")),
-                sim.basis_title(simulation.body_basis(study, body)),
+                (
+                    "Ultimate tensile strength (it is lower than the yield strength)"
+                    if sim.breaks_first(props) and simulation.body_basis(study, body) == "yield"
+                    else sim.basis_title(simulation.body_basis(study, body))
+                ),
             )
             + (
                 (core.fmt_plain(props.get("conductivity")), core.fmt_plain(props.get("expansion")))

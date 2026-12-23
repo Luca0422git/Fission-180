@@ -101,7 +101,7 @@ WALL_SIZE = 1.2  # elements this many times a print's thinnest wall see it well 
 WALL_ELEMENTS = 40000  # and no more than about this many of them
 WALL_NOTE = (
     "%s: its printed walls and top layers (%s mm) are thinner than the mesh's elements (%s mm), so it "
-    "bends a little more in the study than it should: up to about %d %%. A smaller element size (Study "
+    "bends more in the study than it should: up to about %d %%. A smaller element size (Study "
     "Settings, Mesh) comes closer and takes longer."
 )
 
@@ -127,11 +127,13 @@ def thinnest(opts):
 
 def wall_note(label, opts, size):
     """What elements of `size` mm do to a print's bending, None when they are small enough. Measured on a
-    120 x 16 x 12 mm bar with 1 mm of top layers: 1.5 times the skin 9 %, 2.5 times 20 %, 6 times 24 %."""
+    160 x 20 x 12 mm bar without walls, 0.6 to 3 mm of top layers, 10 to 50 % infill, against the sandwich
+    beam: the most at 1.6 times the skin 16 %, 2.5 times 34 %, 4 times 46 %, 8 times 68 %, 12 times 82 %."""
     thin = thinnest(opts)
     if not thin or size <= 1.5 * thin:
         return None
-    off = 10 if size < 1.7 * thin else 20 if size <= 2.5 * thin else 25
+    steps = ((1.7, 20), (2.5, 35), (4.0, 50), (8.0, 70))
+    off = next((most for times, most in steps if size <= times * thin), 85)
     return WALL_NOTE % (label, fmt(thin, 3), fmt(size, 3), off)
 
 

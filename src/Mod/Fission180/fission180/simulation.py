@@ -62,6 +62,7 @@ from . import simulation_extras_core as xcore
 from . import simulation_io as sio
 from . import simulation_print as printing
 from . import simulation_print_core as print_core
+from . import simulation_shake_core as shake_core
 from . import simulation_simplify as simplify
 from . import simulation_studies as studies_side
 from . import simulation_studies_core as rules
@@ -6229,6 +6230,9 @@ def signature(study):
         h.update(json.dumps(_shape_key(body)).encode())
         name, props, _source = study_material(study, body)
         h.update(json.dumps([name, props], sort_keys=True, default=str).encode())
+        if core.breaks_first(props) and _judged(study) and body_basis(study, body) == "yield":
+            # (solved before the lower strength counted: its safety factor was too high)
+            h.update(b"the lower strength")
     data = dict(study_data(study))
     # (whether the results are kept in the file changes nothing they say)
     data["settings"] = {k: v for k, v in data["settings"].items() if k != "keep_results"}
@@ -6247,6 +6251,13 @@ def signature(study):
     for item in items(study, "all"):
         h.update(json.dumps(_item_key(item), sort_keys=True).encode())
     return h.hexdigest()
+
+
+def _judged(study):
+    """Whether a study compares stresses with the materials' strength."""
+    data = study_data(study)
+    kind = data["type"]
+    return rules.has_safety(kind) or kind == "buckling" or shake_core.shakes(kind, data["settings"])
 
 
 def _mesh_key(mesh):
@@ -6365,6 +6376,7 @@ def _finish(
                     "nodes": set(),
                     "strength": s,
                     "basis": basis,
+                    "breaks_first": basis == "yield" and core.breaks_first(props),
                     "material": name,
                     "name": body.Name,
                 },
@@ -6445,6 +6457,7 @@ def _finish(
             "displacement_max": float(np.max(lengths[idx])),
             "safety_min": float(sf.min()) if sf.size else None,
             **({"printed": True} if entry.get("printed") else {}),
+            **({"breaks_first": True} if entry["breaks_first"] else {}),
         }
     far, some = core.moves_far(
         stats.get("displacement", {}).get("max"),
