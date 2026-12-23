@@ -6,7 +6,7 @@ Fusion: SIMULATION > SETUP > SOLVE > Solve Configurations. Category: Simulation.
 
 ## What it does
 
-Which size is strong enough: solve a study for every configuration of the design and compare them. One table: each configuration's (or only those named) mass (kg) and the study's main numbers (static and thermal stress: lowest safety factor, largest von Mises stress MPa, largest displacement mm; modal: lowest frequency Hz; buckling: load factor; thermal: hottest and coldest °C), which one is the worst, which reach the target and the lightest of those. A configuration that cannot be built or solved keeps its row with the reason. The design is not changed: the active configuration stays the active one, and it is not an undo step. The table is kept with the study; solve false reads it again without solving and says which rows are out of date. csv: also write it as a CSV file. Needs a design with configurations (edit_configurations) and a study that is set up; it takes as long as solve_study for each of them. study: the study's id or name (create_study answers it; default the newest study).
+Which size is strong enough: solve a study for every configuration of the design and compare them. One table: each configuration's (or only those named) mass (kg) and the study's main numbers (static and thermal stress: lowest safety factor, largest von Mises stress MPa, largest displacement mm; modal: lowest frequency Hz; buckling: load factor; thermal: hottest and coldest °C), which one is the worst, which reach the target and the lightest of those (a design with a lattice never does: its walls' stress is not known). A configuration that cannot be built or solved keeps its row with the reason. The design is not changed: the active configuration stays the active one, and it is not an undo step. The table is kept with the study; solve false reads it again without solving and says which rows are out of date. csv: also write it as a CSV file. Needs a design with configurations (edit_configurations) and a study that is set up; it takes as long as solve_study for each of them. study: the study's id or name (create_study answers it; default the newest study).
 
 ## Arguments
 
@@ -15,8 +15,8 @@ Which size is strong enough: solve a study for every configuration of the design
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
 | `configurations` | array of strings |  |  | at least 1 item(s) | default: all |
 | `target` | number |  |  |  | what is asked of the part, kept with the study: the least safety factor or load factor (default 3), the least frequency in Hz, or the highest temperature in °C, by the study's type |
-| `solve` | boolean |  | `true` |  | false: only read the table that is kept |
-| `csv` | string |  |  |  | also write the table to this CSV file (a full path) |
+| `solve` | boolean |  | `true` |  | false: only read the kept table |
+| `csv` | string |  |  |  | also write a CSV file (full path) |
 | `timeout` | number |  | `1800` | > 0, <= 36000 | stop after this many seconds |
 | `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 

@@ -211,7 +211,9 @@ define(
     "for the study only with set_study_material) and the bodies as they are now; bodies "
     "that touch (or are closer than 0.1 mm) are glued. bodies: the bodies it simulates "
     "(default: every solid body of the design, shown or hidden; not the tools a Combine "
-    "used up). copy_of: a study to copy (the browser's Clone Study: its bodies, settings, "
+    "used up). A body with a lattice is solved as a softer solid (static_stress; even solidity, "
+    "equal cells): pick the faces of the solid it was made in. How far it moves is right to about "
+    "10 %; the stress in the lattice's own walls is NOT worked out: never call it strong enough. copy_of: a study to copy (the browser's Clone Study: its bodies, settings, "
     "materials, constraints, loads and mesh controls, no results; its type too), to try another "
     "material or load side by side. Answers the study's id. Linear static only: small deflections, "
     "materials that stay elastic and isotropic (3D-printed parts are not); results are a "
@@ -755,7 +757,7 @@ define(
     "study's main numbers (static and thermal stress: lowest safety factor, largest von Mises "
     "stress MPa, largest displacement mm; modal: lowest frequency Hz; buckling: load factor; "
     "thermal: hottest and coldest \u00b0C), which one is the worst, which reach the target and the "
-    "lightest of those. A configuration that cannot be built or solved keeps its row with the "
+    "lightest of those (a design with a lattice never does: its walls' stress is not known). A configuration that cannot be built or solved keeps its row with the "
     "reason. The design is not changed: the active configuration stays the active one, and it "
     "is not an undo step. The table is kept with the study; solve false reads it again without "
     "solving and says which rows are out of date. csv: also write it as a CSV file. Needs a design "
@@ -764,14 +766,14 @@ define(
     schema(
         {
             "study": _study(),
-            "configurations": array(string("a configuration's name"), "default: all", min_items=1),
+            "configurations": array(string("name"), "default: all", min_items=1),
             "target": number(
                 "what is asked of the part, kept with the study: the least safety factor or load "
                 "factor (default 3), the least frequency in Hz, or the highest temperature in "
                 "\u00b0C, by the study's type"
             ),
-            "solve": boolean("false: only read the table that is kept", default=True),
-            "csv": string("also write the table to this CSV file (a full path)"),
+            "solve": boolean("false: only read the kept table", default=True),
+            "csv": string("also write a CSV file (full path)"),
             "timeout": positive("stop after this many seconds", default=1800, maximum=36000),
         }
     ),

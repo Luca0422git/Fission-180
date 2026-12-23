@@ -151,7 +151,7 @@ Fission 180 offers 247 tools to AI apps (through MCP, the built-in chat panel an
 | [`docs_search`](fission180://docs/reference/docs_search.md) | Search the documentation | Help | (Fusion's help search, for Fission 180) | read-only | nothing |
 | [`docs_read`](fission180://docs/reference/docs_read.md) | Read documentation | Help | (Fusion's help page, for Fission 180) | read-only | nothing |
 | [`examples_search`](fission180://docs/reference/examples_search.md) | Search examples | Help | (Fusion's sample designs, for Fission 180) | read-only | nothing |
-| [`create_study`](fission180://docs/reference/create_study.md) | New simulation study | Simulation | SIMULATION > SETUP > STUDY > New Simulation Study | changes the design (one undo step) | a solid body |
+| [`create_study`](fission180://docs/reference/create_study.md) | New simulation study | Simulation | SIMULATION > SETUP > STUDY > New Simulation Study | changes the design (one undo step) | a solid body (one with a lattice in it will do) |
 | [`add_constraint`](fission180://docs/reference/add_constraint.md) | Structural constraint | Simulation | SIMULATION > SETUP > CONSTRAINTS > Structural Constraints | changes the design (one undo step) | an open design |
 | [`add_load`](fission180://docs/reference/add_load.md) | Structural load | Simulation | SIMULATION > SETUP > LOADS > Structural Loads / Thermal Loads | changes the design (one undo step) | an open design |
 | [`local_mesh_control`](fission180://docs/reference/local_mesh_control.md) | Local mesh control | Simulation | SIMULATION > SETUP > MANAGE > Local Mesh Control | changes the design (one undo step) | an open design |

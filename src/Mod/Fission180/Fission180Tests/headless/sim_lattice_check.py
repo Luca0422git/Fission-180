@@ -13,7 +13,6 @@ Prints "| case | elsewhere | Fission 180 | off |" rows, "softer BAD <what>" for 
 "softer done <n>"."""
 
 import json
-import math
 import os
 import traceback
 

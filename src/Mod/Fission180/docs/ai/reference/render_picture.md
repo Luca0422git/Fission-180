@@ -21,8 +21,8 @@ Make a photo-like picture of the visible bodies with their appearances (path-tra
 | `height` | integer |  |  | >= 16, <= 8000 | pixels (default: by the aspect) |
 | `quality` | `draft` \| `standard` \| `final` |  | `"standard"` |  | how clean the picture is |
 | `transparent` | boolean |  | `false` |  | leave the background out |
-| `configurations` | array of strings |  |  | at least 1 item(s), at most 200 item(s) | one picture for each of these rows; ["all"]: every one |
-| `scale` | `same` \| `each` \| `view` |  | `"same"` |  | configurations: how big each is in its picture |
+| `configurations` | array of strings |  |  | at least 1 item(s), at most 200 item(s) | a picture for each of these rows; ["all"] |
+| `scale` | `same` \| `each` \| `view` |  | `"same"` |  | with configurations |
 | `timeout` | integer |  | `900` | >= 5, <= 7200 | stop after this many seconds |
 | `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
