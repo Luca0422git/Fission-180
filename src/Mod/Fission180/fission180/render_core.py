@@ -257,6 +257,9 @@ def _unit(v):
     return v / size
 
 
+FIT = 1.12  # a view fitted to the design is this much bigger than the design
+
+
 class Camera:
     """Where the picture is taken from, in design coordinates.
 
@@ -284,10 +287,12 @@ class Camera:
             return self.extent
         return 2.0 * max(1e-6, self.depth(middle)) * math.tan(self.extent / 2.0)
 
-    def changed(self, camera, focal_length, middle):
+    def changed(self, camera, focal_length, middle, box=None, size=(3, 2)):
         """The camera the Scene Settings ask for: another kind or lens shows the design's
         middle at the size the view shows it, from the same side: only the perspective
-        changes."""
+        changes. A lens makes what is near bigger: with the design's `box` (low, high) and the
+        picture's `size` it stands as far back as it takes to keep in the picture what the view
+        shows (a board seen from its corner lost that corner)."""
         if camera == "view":
             return self
         seen = self.seen(middle)
@@ -296,7 +301,31 @@ class Camera:
         angle = field_of_view(focal_length)
         away = seen / 2.0 / math.tan(angle / 2.0)
         place = self.position + self.forward * (self.depth(middle) - away)
-        return Camera("perspective", place, self.forward, self.up, angle)
+        found = Camera("perspective", place, self.forward, self.up, angle)
+        if box is None:
+            return found
+        back = found._too_near(self, box, size)
+        return Camera("perspective", place - self.forward * back, self.forward, self.up, angle)
+
+    def _too_near(self, before, box, size):
+        """How far (mm) this perspective camera must go back so that the corners of `box` that
+        the camera `before` has in a picture of this size are in this one's too, no closer to
+        the edge than there (or than a fitted view leaves them)."""
+        corners = np.array([[x, y, z] for x in (box[0][0], box[1][0])
+                            for y in (box[0][1], box[1][1]) for z in (box[0][2], box[1][2])], float)
+        half = np.array(size, dtype=np.float64) / 2.0
+        if before.kind != "orthographic":  # (behind the lens: not in the picture)
+            corners = corners[[before.depth(c) > 1e-9 for c in corners]]
+        if not len(corners):
+            return 0.0
+        was = np.abs(before.project(corners, *size) - half) / half  # (1: at the edge)
+        inside = (was <= 1.0).all(axis=1)
+        room = np.maximum(was[inside], 1.0 / FIT)
+        p = corners[inside] - self.position
+        across = np.abs(np.stack([p @ self.right, p @ self.up], axis=1))
+        lens = math.tan(self.extent / 2.0) * half / half.min()
+        need = across / (room * lens) - (p @ self.forward)[:, None]
+        return float(max(0.0, need.max(initial=0.0)))
 
     def zoomed(self, factor, middle):
         """The same view, the design's middle `factor` times as big."""

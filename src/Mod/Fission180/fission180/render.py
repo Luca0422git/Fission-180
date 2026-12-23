@@ -231,7 +231,7 @@ def standard_camera(low, high, view="iso", kind="orthographic", shape=(4, 3)):
     flat = eye.project(corners, 2, 2) - 1.0
     wide, tall = (abs(flat[:, i]).max() for i in (0, 1))  # (halves, in mm: extent 1, 2 x 2 px)
     short = min(shape)
-    extent = max(1e-6, 1.12 * max(wide * short / shape[0], tall * short / shape[1]))
+    extent = max(1e-6, core.FIT * max(wide * short / shape[0], tall * short / shape[1]))
     if kind == "perspective":
         angle = core.field_of_view(50.0)
         distance = extent / 2.0 / math.tan(angle / 2.0) + size / 2.0
@@ -675,7 +675,9 @@ class Job:
         view = options.get("camera")
         if view is None:
             raise RenderError("Say where the picture is taken from.")
-        self.camera = view.changed(self.scene["camera"], self.scene["focal_length"], self.made.middle)
+        self.camera = view.changed(
+            self.scene["camera"], self.scene["focal_length"], self.made.middle, box, self.size
+        )
         self.tolerance = self._tolerance()
         self.parts = list(options.get("parts") or [])
         if self.parts:

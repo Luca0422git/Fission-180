@@ -122,6 +122,31 @@ class Cameras(unittest.TestCase):
                 other.project([middle], 640, 480), camera.project([middle], 640, 480), atol=1e-6
             )
 
+    def test_a_lens_keeps_in_the_picture_what_the_view_shows(self):
+        low, high = (-60.0, -45.0, -8.0), (60.0, 45.0, 42.0)
+        corners = [(x, y, z) for x in (-60, 60) for y in (-45, 45) for z in (-8, 42)]
+        middle, size = (0.0, 0.0, 17.0), (1280, 800)
+
+        def far_out(camera):  # (how far out the farthest corner is; 1: at the picture's edge)
+            half = np.array(size) / 2.0
+            return np.abs((camera.project(corners, *size) - half) / half).max()
+
+        view = core.Camera("orthographic", (300, -300, 317), (-1, 1, -1), (0, 0, 1), 100.0)
+        view = core.Camera("orthographic", view.position, view.forward, view.up,
+                           100.0 * far_out(view) * core.FIT)  # (fitted to the board)
+        self.assertAlmostEqual(far_out(view), 1.0 / core.FIT, places=6)
+        for lens in (15, 50, 200):
+            plain = view.changed("perspective", lens, middle)
+            kept = view.changed("perspective", lens, middle, (low, high), size)
+            self.assertGreater(far_out(plain), 1.0 / core.FIT)
+            self.assertAlmostEqual(far_out(kept), 1.0 / core.FIT, places=6)  # (no farther than needed)
+            np.testing.assert_allclose(kept.forward, view.forward, atol=1e-12)
+        # close to one corner: the others were not in the picture, the camera does not run away
+        near = core.Camera("orthographic", view.position, view.forward, view.up, 5.0)
+        a, b = near.changed("perspective", 50, middle), near.changed(
+            "perspective", 50, middle, (low, high), size)
+        np.testing.assert_allclose(a.position, b.position, atol=1e-9)
+
     def test_a_lens_and_its_angle(self):
         self.assertAlmostEqual(core.focal_length(core.field_of_view(85.0)), 85.0)
         self.assertAlmostEqual(math.degrees(core.field_of_view(50.0)), 26.99, 2)

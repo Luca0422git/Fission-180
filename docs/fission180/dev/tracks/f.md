@@ -32,6 +32,7 @@ scenario `render_workspace`, 90 checks). "By physics" means: the right number is
 |---|---|
 | The light is right | A white ball that reflects 80 % under an even light of 1 is 0.7993 bright; by physics 0.8. The same number from the Windows and the Linux renderer |
 | The body stands where the 3D view shows it | The outline against FreeCAD's own picture of the same view: 99.97 % the same, perspective and orthographic |
+| The whole design is in the picture | With a perspective lens the camera stands back far enough: found in review (a board lost its front corner), a test with three lenses keeps it so |
 | Colors | A red body is red, a green one in a component inside a component (both moved and turned) green; one red face on a blue body; a mesh body, a form body; decals on a flat face and round a cylinder |
 | Hidden things are not there | A hidden body, a body in a hidden component, a hidden decal |
 | Glass | A red block behind glass is seen; behind paint it is not |
