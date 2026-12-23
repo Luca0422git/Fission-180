@@ -543,6 +543,9 @@ def at_points(grid, values, points):
 
 # -- what the simulation's shared code asks (simulation_own.py) -------------------------------------------
 FAMILIES = {CATEGORY: "Preserve Region is for a Shape Optimization study (New Simulation Study)."}
+GROUPS = ("sim_shape", "simr_shape")
+NO_ROWS = ("sim_contacts", "sim_mesh")
+NO_GROUPS = ("sim_contacts", "simr_tools", "simr_deformation", "simr_display", "simr_inspect")
 COMMANDS = {
     name: "For a Shape Optimization study (New Simulation Study)."
     for name in ("Fission180_SimPreserveRegion", "Fission180_SimShapeSymmetry", "Fission180_SimShapeCriteria",

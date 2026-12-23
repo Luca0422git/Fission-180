@@ -211,8 +211,9 @@ def _stamp(study):
     return simulation.summary(study).get("solved"), study.Document.Name
 
 
+WIDTH = 344
 CARD_STYLE = view_mod.LEGEND_STYLE.replace("Fission180SimLegend", "Fission180ShapeCard")
-ROWS = {"weight": "Weight", "share": "", "safety": "Safety factor", "movement": "Moves"}
+ROWS = {"weight": "Weight", "share": "Of the original", "safety": "Safety factor", "movement": "Moves"}
 GOOD_COLOUR, BAD_COLOUR = ("#7ee0a0", "#1b7f3f"), ("#ff8a80", "#c62828")
 
 
@@ -247,7 +248,7 @@ class Card(QtWidgets.QFrame):
         self.again = self._button(box, "Fission180ShapeAgain", "", self._again)
         self.create = self._button(box, "Fission180ShapeCreate", "Create Body", lambda: _command("Fission180_SimShapeCreate"))
         self.create.setToolTip("Put the new shape in the design, with the Static Stress study that checked it")
-        self.setFixedWidth(304)
+        self.setFixedWidth(WIDTH)
         self.fill()
         self.show()
         self.place()
@@ -328,7 +329,10 @@ class Card(QtWidgets.QFrame):
 
         shape_study_ui.try_again(self.study, self.advice["percent"])
 
-    place = view_mod.Legend.place
+    def place(self):
+        self.layout().activate()
+        self.setFixedHeight(self.layout().totalHeightForWidth(WIDTH))  # (its texts wrap)
+        view_mod.Legend.place(self)
 
     def remove(self):
         try:

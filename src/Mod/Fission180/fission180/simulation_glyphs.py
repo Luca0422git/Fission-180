@@ -501,7 +501,7 @@ def glyphs_for(
     if category == "preserve":
         from . import shape_study_view
 
-        elements = [bodies.global_shape(o, copy=False).getElement(s) for o, s in refs if s]
+        elements = [bodies.global_shape(o, copy=False).getElement(s) for o, s in simulation._picks(refs)]
         sep.addChild(shape_study_view.region_nodes(None, opts, elements))
         return sep, 1
     if core.kind_info(category, kind).get("family") == "thermal":
