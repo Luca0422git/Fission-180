@@ -17,8 +17,9 @@ _SHOWN = {}  # (document, design) -> what is shown (texts)
 NAME = "Fission180BoardPrint"
 
 
-def image_of(design, back, pixels=PIXELS):
-    """(QImage with clear parts, its box on the board in nm) of one side, as seen from the front."""
+def image_of(design, back, pixels=PIXELS, everything=None):
+    """(QImage with clear parts, its box on the board in nm) of one side, as seen from the front. `everything`: items.everything
+    of the board, for who has it already."""
     from . import electronics_draw as draw
     from .compat import QtGui
     from .ecad import board_ops, items, outline
@@ -35,7 +36,7 @@ def image_of(design, back, pixels=PIXELS):
     image.fill(0)
     letter = "B" if back else "F"
     seen = {}
-    for one in items.everything(board):
+    for one in everything or items.everything(board):
         if one.layer in (letter + ".Cu", letter + ".Mask", letter + ".SilkS"):
             seen.setdefault(one.layer[2:], []).append(one)
     mask = electronics_board3d._mask(design, letter + ".Mask")
@@ -100,6 +101,9 @@ def _texture(coin, image):
 def _node(design):
     from pivy import coin
 
+    from .ecad import items
+
+    everything = items.everything(design.board)
     root = coin.SoSeparator()
     root.setName(NAME)
     pick = coin.SoPickStyle()
@@ -115,7 +119,7 @@ def _node(design):
     root.addChild(material)
     high = electronics_board3d.top_of(design)
     for back in (False, True):
-        image, box = image_of(design, back)
+        image, box = image_of(design, back, everything=everything)
         if image is None:
             continue
         side = coin.SoSeparator()

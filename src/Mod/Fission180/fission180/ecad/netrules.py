@@ -8,7 +8,7 @@
     rules.clearance("GND", "VCC")  -> nm
     rules.clearance("GND", "VCC", 50_000, None) -> with a pad's own clearance (see own_clearance())
 
-How the numbers go together (measured with kicad-cli 10.0.9, tools/fission180/ecad/compare_drc.py --probe):
+How the numbers go together (measured with kicad-cli 10.0.9 on small boards made for it):
 
 - A net can be in several classes, by name (Rules.assignments) and by pattern (Rules.patterns: * and ?, or a regular
   expression; the whole name, upper and lower case differ). Each value comes from the first class that gives it, by

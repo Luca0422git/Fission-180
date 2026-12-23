@@ -13,7 +13,7 @@ import time
 
 import FreeCAD as App
 
-from . import electronics, electronics_probe, electronics_ui, warn
+from . import electronics, electronics_probe, electronics_tabs, electronics_ui, warn
 from . import electronics_pcb_dialogs as dialogs
 from . import electronics_pcb_tools as tools
 from .compat import QtCore
@@ -375,15 +375,38 @@ class PcbPage(BoardEditor):
 
 
 def open_editor(obj):
-    """The board of an electronics design, in its tab."""
-    return electronics_ui.open_tab(obj, KIND, lambda: PcbPage(obj))
+    """The board of an electronics design, in its tab. The first time the schematic's parts come to it (parity D3)."""
+    said = _first_parts(obj)
+    page = electronics_ui.open_tab(obj, KIND, lambda: PcbPage(obj))
+    if said and current() is not None:
+        current().say(said)
+    return page
+
+
+def _first_parts(obj):
+    """A board without parts gets the schematic's, side by side and joined by airwires, as one undo step. What to say then."""
+    from .ecad import sync
+
+    try:
+        design = electronics.read(obj)
+        if design.board.footprints or not any(sheet.symbols for sheet in design.schematic.sheets.values()):
+            return ""
+        with electronics.edit(obj, "Push to 2D PCB") as design:
+            done = sync.follow(design)
+        count = len(design.board.footprints)
+        if not count and not done.problems:
+            return ""
+        said = "%d part%s came from the schematic." % (count, "" if count == 1 else "s")
+        return " ".join([said] + done.problems[:3] + (["%d more could not come: Update from Schematic lists them." % (len(done.problems) - 3)]
+                                                      if len(done.problems) > 3 else []))
+    except Exception as exc:
+        warn("electronics, the board's first parts: %s" % exc)
+        return ""
 
 
 def page_of(obj):
-    for _sub, tab in electronics_ui.tabs(obj.Document):
-        if tab.kind == KIND and tab.object_name == obj.Name and isinstance(tab.editor, PcbPage):
-            return tab.editor
-    return None
+    page = electronics_tabs.page_of(obj, electronics_ui.EDITORS[KIND][1])
+    return page if isinstance(page, PcbPage) else None
 
 
 def current():

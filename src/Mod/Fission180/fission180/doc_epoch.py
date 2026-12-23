@@ -18,6 +18,7 @@ The pure part (Gate: the decision) has no FreeCAD in it and is unit tested
 (test_doc_epoch.py); install() and key() need FreeCAD.
 """
 
+import contextlib
 import time
 
 SAFETY = 5.0  # seconds: the longest a poll trusts an unchanged key
@@ -156,12 +157,39 @@ def install():
         _info("design change watch (views): %s" % exc)
 
 
+_HELD = [0]
+
+
+@contextlib.contextmanager
+def hold():
+    """In this block many things are made and the window is kept alive in between (a progress bar): the panels and
+    what is drawn beside the bodies look at the design once it is done. (A 3D circuit board of 350 parts: each part was
+    followed by a look at all of them, 90 s instead of 9.)"""
+    _HELD[0] += 1
+    try:
+        yield
+    finally:
+        _HELD[0] -= 1
+
+
+def held(again):
+    """True inside hold(): `again` is called a moment later instead."""
+    if not _HELD[0]:
+        return False
+    from .compat import QtCore
+
+    QtCore.QTimer.singleShot(250, again)
+    return True
+
+
 def busy():
     """True while a document recomputes or is being opened. FreeCAD keeps the window alive
     during a long recompute (and while reading a file) by running Qt's events from inside
     it, so the panels' polls came in the middle of one and read a half-built design every
     tick (33 browser and 35 timeline reads, 4 s of a 20 s edit of a 120-step design; 30 reads
     while opening it); they wait for the end instead."""
+    if _HELD[0]:
+        return True
     try:
         import FreeCAD as App
 

@@ -11,14 +11,14 @@
 
 `mode`: "ignore" (goes through; `.blocked` names what it is too near to), "stop" (ends in front of it), "walk" (goes round
 it: the result always keeps the rules). `corner`: "45" (first straight, then at 45 degrees; `swap()`: the other way
-round), "90", "free", "arc". Another mode (push and shove) is one more method in Router.MODES: it gets the goal and gives
-back a Proposal, whose `moves` tell what else has to change ({uid: Track or Via as it would be, None: gone}); commit()
-does them. What is in the way, and how near a trace may come to it, is World's."""
+round), "90", "free", "arc". "push": traces and vias in the way move aside (shove.py), it goes round the rest; the
+Proposal's `moves` tell what else changes ({uid: Track or Via as it would be, None: gone}); commit() does them. What is in the way, and how near a trace may come to it, is World's."""
 
 import math
+import time
 from dataclasses import dataclass, field
 
-from . import board_ops, geom, items, model, place
+from . import board_ops, geom, items, model, place, shove
 from .geom import Shape
 from .netrules import NetRules, own_clearance
 from .route_field import Block, Field, legs, length, tidy
@@ -193,12 +193,15 @@ def spot_of(item, x, y):
 
 
 class Router:
-    MODES = {"ignore": "_ignore", "stop": "_stop", "walk": "_walk"}
+    MODES = {"ignore": "_ignore", "stop": "_stop", "walk": "_walk", "push": "_push"}
     CORNERS = ("45", "90", "free", "arc")
 
     def __init__(self, design, mode="walk", corner="45", state=None, loops=True):
         self.design = design
         self.world = World(design, state)
+        self._there = self.world.items  # (world.items: with what was pushed aside where it is now)
+        self._known = {}  # shove.Shover's
+        self.moved = {}  # what fixed pieces have pushed aside
         self.mode, self.corner, self.loops = mode, corner, loops
         self.turned = False  # first at 45 degrees (or upright), then straight
         self.typed_width = self.typed_via = self.typed_drill = 0  # what the person typed; 0: the net class's
@@ -212,7 +215,13 @@ class Router:
         self.begun_on = None
         self.proposal = Proposal()
         self.goal = None
+        self.moved = {}
+        self._see()
         self._field, self.quick, self._reach = None, False, 0
+
+    def _see(self):
+        self.world.items = shove.View(self._there, self.moved) if self.moved else self._there
+        self._field = None
 
     @property
     def active(self):
@@ -542,9 +551,41 @@ class Router:
             return None
         return f.pull(best[1], before, self.turned)
 
+    # ---- push and shove
+    def _soft_field(self, held=()):
+        """What a trace has to go round when the rest gives way."""
+        world, layer, net, own, half = self.world, self.layer, self.net, self._own(), (self.width + 1) // 2
+        return Field(lambda bounds: [b for b in world.blocks(layer, net, bounds, own) if not shove.can_move(b.item, held)], half, half + 2)
+
+    def _shover(self, seconds=0.6):
+        return shove.Shover(self.world, self.pieces, self.quick, seconds, self._known)
+
+    def _push(self, goal):
+        """Straight on through traces and vias, which move aside; what cannot move is gone round, and where nothing can
+        be moved it is walking round."""
+        held, until = set(), time.monotonic() + (0.12 if self.quick else 0.8)
+        if self.corner not in ("free", "arc"):
+            for _n in range(2 if self.quick else 5):
+                usual, self._field = self._field, self._soft_field(held)
+                try:
+                    made = self._walk(goal)
+                finally:
+                    self._field = usual
+                if len(made.points) < 2 or not made.legal:
+                    break
+                pusher = self._shover(until - time.monotonic())
+                moves = pusher.push(self._as_tracks(made))
+                if moves is not None:
+                    made.moves = moves
+                    return made
+                if pusher.failed <= held or time.monotonic() > until:
+                    break
+                held |= pusher.failed
+        return self._walk(goal)
+
     # ---- clicks
     def _keep(self):
-        self._steps.append((len(self.pieces), self.at, self.layer, self.begun_on))
+        self._steps.append((len(self.pieces), self.at, self.layer, self.begun_on, dict(self.moved)))
 
     def fix(self):
         """The proposal becomes part of the trace. -> True: it has arrived (commit() is next)."""
@@ -562,14 +603,16 @@ class Router:
     def pending_moves(self, made):
         """(for push and shove) What the proposal moves aside is fixed with it."""
         if made.moves:
-            self.moved = dict(getattr(self, "moved", {}), **made.moves)
+            self.moved = dict(self.moved, **made.moves)
+            self._see()
 
     def back(self):
         """Takes the last click back; False when there is none."""
         if not self._steps:
             return False
-        count, self.at, layer, self.begun_on = self._steps.pop()
+        count, self.at, layer, self.begun_on, self.moved = self._steps.pop()
         del self.pieces[count:]
+        self._see()
         if layer != self.layer:
             self.layer, self._field = layer, None
         self._again()
@@ -605,6 +648,9 @@ class Router:
                 and made.reached:
             self.fix()  # there is a hole there already
             return
+        if self.mode == "push" and self._push_via(end):
+            del self._steps[steps + 1:]
+            return
         spot = end
         if self.mode != "ignore":
             f = self.field_now()
@@ -627,6 +673,32 @@ class Router:
                 raise RouteError("There is no room for a via here.")
         self._keep_via(spot)
         del self._steps[steps + 1:]
+
+    def _push_via(self, end):
+        """The via goes in at `end` (or near it, where something does not move) and pushes too. False: no room that way."""
+        world, copper, own = self.world, self.world.copper, self._own()
+
+        def fits(x, y):
+            return not any(not shove.can_move(b.item) for b in world.via_blocks(x, y, self.via_size, self.via_drill, self.net, None, own))
+
+        ring = [(0, 0)] + [(round(r * math.cos(n * math.tau / 16)), round(r * math.sin(n * math.tau / 16)))
+                           for r in range(100_000, 1_500_000, 100_000) for n in range(16)]
+        spot = next(((end[0] + dx, end[1] + dy) for dx, dy in ring if fits(end[0] + dx, end[1] + dy)), None)
+        if spot is None:
+            return False
+        goal = self.goal
+        made = self.move(*spot) if spot != end else self.proposal
+        self.goal = goal
+        if made.end is None or made.end != spot:
+            return False
+        via = model.Via(*spot, self.via_size, self.via_drill, [copper[0], copper[-1]], "through", self.net)
+        moves = self._shover().push([via] + made.tracks)
+        if moves is None:
+            return False
+        made.moves = moves
+        self.proposal = made
+        self._keep_via(spot)
+        return True
 
     def _keep_via(self, spot):
         self._keep()
@@ -656,18 +728,17 @@ class Router:
             self.fix()
         design = design or self.design
         board, new = design.board, _joined([one.copy() for one in self.pieces])
-        moved = getattr(self, "moved", {})
+        moved = list(self.moved)
         if moved:
-            _apply_moves(board, moved)
+            _apply_moves(board, dict(self.moved))
         gone = remove_loops(design, new, self.world.copper) if self.loops and new else []
         board.tracks += [one for one in new if isinstance(one, model.Track)]
         board.vias += [one for one in new if isinstance(one, model.Via)]
         if new:
             board_ops.add_net(design, self.net)
             board_ops.stale(design)
-        self.moved = {}
         self.clear()
-        return [one.uid for one in new], gone
+        return [one.uid for one in new] + moved, gone
 
 
 def _apply_moves(board, moves):

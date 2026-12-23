@@ -649,19 +649,26 @@ def _without_jogs(ring, least=100):
     return out
 
 
-def nested(rings, what="The board's edge", rule="invalid_outline"):
+def nested(rings, what="The board's edge", rule="invalid_outline", together=False):
     """Closed rings, one inside the other, as polygons: [(ring, uids)] -> ([[outer, hole, ...]], [Problem]). Rings that
-    cross themselves or each other are named, and each place that is inside an odd number of them counts as board."""
+    cross themselves or each other are named, and each place that is inside an odd number of them counts as board.
+    `together`: two rings may cross, they are then one area (a courtyard with a mark for pin 1 at its corner)."""
     from . import poly
 
     rings = [(_without_jogs(ring), uids) for ring, uids in rings]
     rings = [(ring, uids) for ring, uids in rings if len(ring) > 2]
     problems = []
     found = poly.crossings([ring for ring, _ in rings])
+    joined = sorted({number for one, two, _spot in found for number in (one, two) if one != two}) if together else []
+    if together:
+        found = [(one, two, spot) for one, two, spot in found if one == two]
     for one, two, spot in found[:20]:
         text = "%s crosses itself." % what if one == two else "%s: two closed lines cross." % what
         problems.append(Problem(text, spot, tuple(dict.fromkeys(rings[one][1] + rings[two][1])), rule))
-    return poly.clean([ring for ring, _ in rings], "odd"), problems
+    polygons = poly.clean([ring for ring, _ in rings], "odd")
+    for number in joined:
+        polygons = poly.union(polygons, poly.clean([rings[number][0]], "odd"))
+    return polygons, problems
 
 
 def _edge_chains(board, error):
@@ -719,7 +726,7 @@ def courtyard(footprint, side="front", tolerance=JOIN, error=geom.ARC_ERROR):
         return [], []
     what = "The courtyard of %s" % (getattr(footprint, "reference", "") or footprint.name or "a footprint")
     rings, problems = join(chains, tolerance, what, "malformed_courtyard")
-    polygons, more = nested(rings, what, "malformed_courtyard")
+    polygons, more = nested(rings, what, "malformed_courtyard", True)
     return polygons, problems + more
 
 

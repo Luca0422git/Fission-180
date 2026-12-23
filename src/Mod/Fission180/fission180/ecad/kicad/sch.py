@@ -35,10 +35,11 @@ def read(texts, root, project="", notes=None):
         raise KiCadFileError("the schematic %s is not there" % root)
     schematic = model.Schematic(root=root, project=project)
     old = {}  # what KiCad 6 filed in the root: references and pages
+    renamed = set()
     waiting = [(root, text)]
     while waiting:
         name, text = waiting.pop()
-        sheet = schematic.sheets[name] = _read_file(text, name, schematic, old if name == root else None)
+        sheet = schematic.sheets[name] = _read_file(text, name, schematic, old if name == root else None, renamed)
         for box in sheet.sheets:
             if box.file and box.file not in schematic.sheets and box.file not in [one[0] for one in waiting]:
                 text = texts.get(box.file)
@@ -46,6 +47,8 @@ def read(texts, root, project="", notes=None):
                     notes.append('The file %s of the sheet "%s" is missing: the sheet is empty.' % (box.file, box.name))
                 else:
                     waiting.append((box.file, text))
+    for value, name in sorted(renamed):
+        notes.append('Power symbols "%s" are named %s now, after the net they are on (since KiCad 8 the name decides).' % (value, name))
     where = paths(schematic)
     _own_instances(schematic, where)
     _from_kicad_6(schematic, old, where)
@@ -88,14 +91,14 @@ def paths(schematic):
     return found
 
 
-def _read_file(text, name, schematic, old):
+def _read_file(text, name, schematic, old, renamed):
     try:
-        return _read_tree(sexpr.parse(text), name, schematic, old)
+        return _read_tree(sexpr.parse(text), name, schematic, old, renamed)
     except sexpr.SexprError as problem:
         raise KiCadFileError("%s: %s" % (name, problem)) from problem
 
 
-def _read_tree(tree, name, schematic, old):
+def _read_tree(tree, name, schematic, old, renamed):
     if sexpr.name(tree) != "kicad_sch":
         raise KiCadFileError("this is no schematic of KiCad 6 or newer: it starts with (%s" % sexpr.name(tree))
     sheet = model.Sheet(uid="")
@@ -122,11 +125,28 @@ def _read_tree(tree, name, schematic, old):
             if isinstance(keys[used], tuple):
                 keys[used] = _file_symbol(schematic, used, keys[used][0])
             one.drawn_as = "" if keys[used] == one.symbol else keys[used]
+            if sheet.version < _BY_VALUE:
+                _name_by_pin(one, schematic.symbols[keys[used]], renamed)
     for used in sorted(unused):  # (KiCad throws these away when it saves; we do not)
         keep(sheet.extra, ["lib_symbols", keys[used][1]])
     sheet.graphics, sheet.labels = _in_order(sheet.graphics), _in_order(sheet.labels)
     sheet.uid = sheet.uid or model.new_uid()
     return sheet
+
+
+_BY_VALUE = 20230221  # from this version on a power symbol joins the net its value names, before it was its hidden pin's
+
+
+def _name_by_pin(one, drawn, renamed):
+    """A power symbol of an older file gets its pin's name as its value, so that it stays on its net. (kicad-cli's own
+    upgrade leaves the value, and the parts there lose their connection.)"""
+    if not drawn.power:
+        return
+    pin = next((pin for pin in drawn.pins if pin.hidden and pin.kind == "power_in" and pin.name and pin.unit in (0, one.unit)), None)
+    value = model.find_field(one, "Value")
+    if pin is not None and value is not None and value.value != pin.name:
+        renamed.add((value.value, pin.name))
+        value.value = pin.name
 
 
 def _file_symbol(schematic, name, symbol):

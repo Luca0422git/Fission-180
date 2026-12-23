@@ -4,8 +4,6 @@ board are changed by lists of operations, one undo step for a call, all of them 
 fission180/ai/actions/electronics_actions.py, on the code the editors use (fission180/ecad/, electronics*.py). Pure Python
 (the MCP server imports it)."""
 
-import os
-
 from .kit import array, boolean, enum, integer, number, numbers, obj, positive, schema, string
 from .registry import define, example
 
@@ -527,12 +525,12 @@ def define_simulate():
         "electronics_simulate",
         "Simulate Circuit",
         "electronics",
-        "ELECTRONICS > SIMULATION > Simulate",
+        "ELECTRONICS > SIMULATE > Simulate",
         "Calculate what the drawn circuit does (SPICE), before a board is made: voltages of all nets against GND and the parts' "
         'currents. analysis: "op" (at rest), "tran 10u 5m" (over time: step, end), "dc +5V 0 12 0.1" (a supply net swept: from, '
         'to, step), "ac dec 20 10 1meg" (over frequency: points each decade, from, to Hz). A net called +5V or 3V3 is supplied '
         "with that voltage by itself; supplies says the others: a number of volts, or a source in SPICE's words "
-        "(PULSE(0 5 0 1n 1n 1u 2u), SIN(0 1 1k), DC 0 AC 1: ac needs one with AC). Answers op with every value; the others with "
+        "(PULSE(0 5 0 1n 1n 1u 2u), SIN(0 1 1k), DC 0 AC 1: ac needs one with AC); sources the person set in the window count too. Answers op with every value; the others with "
         "min, max, last, period or corner frequency of each curve, and with points for the curves you name. What it "
         "leaves out for want of a model it says in left_out: judge the result with that. Changes nothing.",
         schema(
@@ -558,17 +556,19 @@ def _extra_export(args, problems):
         problems.append("zip packs what gerber writes: ask for gerber too")
 
 
-def define_export(kinds):
+def define_export(kinds=("gerber", "bom", "positions", "drawing", "kicad")):
     words = {
         "gerber": "gerber (the copper, mask, silkscreen and outline layers with the drill files: what a board maker needs; zip true packs them into the one file most makers take)",
         "bom": "bom (the parts list, CSV)",
         "positions": "positions (where a machine puts the parts, CSV)",
+        "drawing": "drawing (both sides in real size, PDF, to print and lay the parts on)",
         "kicad": "kicad (the whole project as KiCad files)",
     }
     usual = [k for k in kinds if k != "kicad"]
     examples = []
     if "gerber" in kinds:
         examples.append(example({"folder": "~/boards/lamp", "zip": True}, "everything to order the board and its parts"))
+        examples.append(example({"folder": "~/boards/lamp", "maker": "jlcpcb", "zip": True}, "the same for one maker's order page"))
     if "kicad" in kinds:
         examples.append(example({"folder": "~/boards/lamp/kicad", "what": ["kicad"]}, "as a KiCad project"))
     define(
@@ -584,6 +584,7 @@ def define_export(kinds):
             {
                 "folder": string("where (a full path; made when it is not there)"),
                 "what": array(enum(tuple(kinds)), "the files", 1, len(kinds)),
+                "maker": enum(("any", "jlcpcb", "pcbway", "seeed"), "whose columns the two lists get", default="any"),
                 "zip": boolean("also one .zip for the board maker", default=False),
                 "design": _which(),
             },
@@ -657,25 +658,13 @@ def define_3d():
     )
 
 
-# ------------------------------------------------------------------------------------------ what this copy can do
-def _there(*path):
-    """Whether a part of the program is in this copy (looked at as a file: nothing is imported)."""
-    here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    return os.path.exists(os.path.join(here, *path))
-
-
-define_design(opens=_there("ecad", "kicad", "project.py"))
+define_design()
 define_info()
 define_library()
 define_schematic()
-define_board(autoroute=_there("ecad", "autoroute.py"))
-_checks = tuple(kind for kind in ("erc", "drc") if _there("ecad", kind + ".py"))
-if _checks:
-    define_check(_checks)
-if _there("ecad", "spice_design.py"):
-    define_simulate()
-if _there("electronics_pcb_draw.py") and _there("electronics_sch_draw.py"):
-    define_picture()
-if _there("electronics_board3d.py"):
-    define_3d()
-define_export(["gerber", "bom", "positions"] + (["kicad"] if _there("ecad", "kicad", "project.py") else []))
+define_board()
+define_check()
+define_simulate()
+define_picture()
+define_3d()
+define_export()

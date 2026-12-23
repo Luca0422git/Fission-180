@@ -6,7 +6,7 @@ Fusion: ELECTRONICS > SCHEMATIC. Category: Electronics. Changes the design (one 
 
 ## What it does
 
-Draw or change the schematic: ops is a list, done in order as one undo step; when one cannot be done nothing is changed. Give a circuit the way a netlist does: place every part with nets {pin: net name}, or place, then connect. Without at the parts are laid out for you (signals left to right, supplies up, grounds down): wires at right angles, power symbols for GND, +5V, VCC and the like, labels where a wire would be long. The board follows by itself. place: part (a name of electronics_library), ref (else the next free: R1), value, nets, at, angle, mirror, unit, fields. connect: pins, all on one net; net names it; how: auto, wire, label or power. disconnect: pins (or a whole net) lose their wires. no_connect: pins left open on purpose. wire: along points. label: a net's name at a pin or a point; kind local (this sheet), global (every sheet), sheet (up to the sheet above). name_net: net gets another name. move: refs to at, or by [dx, dy], turned to angle; wires follow. set: value, footprint, name (another R number), fields, fitted. delete: parts, or a net's wires. sheet: a new sheet inside the first one. arrange: draws the sheet anew, the circuit stays the same. number: R1, R2... in order. text: a note. Sheet coordinates: mm, x to the right, y up, from the sheet's lower left corner; pins stand on a 1.27 mm grid. The answer says what changed in the nets and which pins are open.
+Draw or change the schematic: ops is a list, done in order as one undo step; when one cannot be done nothing is changed. Give a circuit the way a netlist does: place every part with nets {pin: net name}, or place, then connect. Without at the parts are laid out for you (signals left to right, supplies up, grounds down): wires at right angles, power symbols for GND, +5V, VCC and the like, labels where a wire would be long. The board follows by itself. place: part (a name of electronics_library), ref (else the next free: R1), value, nets, at, angle, mirror, unit, fields. connect: pins, all on one net; net names it; how: auto, wire, label or power. disconnect: pins (or a whole net) lose their wires. no_connect: pins left open on purpose (refs: every pin of these parts that is still free). wire: along points. label: a net's name at a pin or a point; kind local (this sheet), global (every sheet), sheet (up to the sheet above). name_net: net gets another name. move: refs to at, or by [dx, dy], turned to angle; wires follow. set: value, footprint, name (another R number), fields, fitted. delete: parts, or a net's wires. sheet: a new sheet inside the first one. arrange: draws the sheet anew, the circuit stays the same. number: R1, R2... in order. text: a note. Sheet coordinates: mm, x to the right, y up, from the sheet's lower left corner; pins stand on a 1.27 mm grid. The answer says what changed in the nets and which pins are open.
 
 ## Arguments
 
@@ -17,7 +17,7 @@ Draw or change the schematic: ops is a list, done in order as one undo step; whe
 
 ## Answer
 
-A plain sentence. The example below shows a real one.
+A plain sentence, then JSON with: `placed`, `nets`, `open_pins`, `new_on_board`. The example below shows a real one.
 
 ## Errors
 
@@ -25,6 +25,33 @@ A plain sentence. The example below shows a real one.
 - Called without arguments, the arguments are refused before anything runs: `Not done: ops is missing.`
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
+
+## Example 1: a whole circuit given as nets: placed and wired by itself, and on the board
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "electronics_design", "args": {"action": "new", "name": "Lamp"}}
+]
+```
+
+The call:
+
+```json
+{"tool": "electronics_schematic", "args": {"ops": [{"do": "place", "part": "Pin header 1x02", "ref": "J1", "nets": {"1": "+5V", "2": "GND"}}, {"do": "place", "part": "Resistor 0805", "ref": "R1", "value": "330", "nets": {"1": "+5V", "2": "LED_A"}}, {"do": "place", "part": "LED 0805", "ref": "D1", "nets": {"A": "LED_A", "K": "GND"}}]}}
+```
+
+The answer:
+
+```text
+Lamp: the schematic is changed (one undo step).
+{"placed":{"D1":"Red [LED_0805]","J1":"Header 1x02 [PinHeader_1x02_2.54mm]","R1":"330 [R_0805]"},
+"nets":{"+5V":["J1.1","R1.1"],"LED_A":["D1.2","R1.2"],"GND":["D1.1","J1.2"]},
+"open_pins":[],
+"new_on_board":["D1","J1","R1"]}
+```
 
 ## More argument examples
 
