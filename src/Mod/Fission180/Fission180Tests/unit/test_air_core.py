@@ -134,6 +134,20 @@ class Air(unittest.TestCase):
 
 
 @needs_scipy
+class Grid(unittest.TestCase):
+    def test_the_gaps_between_fins_come_before_empty_air(self):
+        """A heat sink in a long empty duct: with 2 cells between the fins it came out 48 % too hot."""
+        case = ag.Case((0, 0, 0), (300, 50, 43))
+        case.sides = {"x+": ag.Side("open")}
+        fins = [((92, 7 + 5.67 * i, 3), (128, 9 + 5.67 * i, 41)) for i in range(7)]
+        case.solids = [ag.Solid("Sink", boxes=[((85, 0, 0), (135, 50, 3))] + fins, conductivity=130.0, power=25.0)]
+        case.fans = [ag.Fan("Fan", (0, 0, 3), (0, 50, 43), flow=0.0074)]
+        grid = ag.make_grid(case, ag.Options(cells=40000))
+        self.assertLessEqual(grid.cells, 40000)
+        self.assertGreaterEqual(int(((grid.y > 9.01) & (grid.y < 12.66)).sum()) + 1, 4)
+
+
+@needs_scipy
 class Person(unittest.TestCase):
     def test_cancel_stops(self):
         with self.assertRaises(ag.Stopped):

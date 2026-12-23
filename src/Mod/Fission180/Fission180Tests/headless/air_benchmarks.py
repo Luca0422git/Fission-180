@@ -388,7 +388,8 @@ def block_in_channel(rows, fine):
 
 @bench
 def heat_sink_blown(rows, fine):
-    """Cast aluminium heat sinks with plate fins in a small wind tunnel (RF-4 and RF-7 of the paper)."""
+    """Cast aluminium heat sinks with plate fins in a small wind tunnel (RF-4 and RF-7 of the paper), on the grid
+    that make_grid() chooses by itself."""
     air = ag.Air(1.204, 1.8e-5, 0.0255, 1005.0, 1 / 294.65)
     paper = "arXiv 2612.24937, table 4: a finer calculation (k-omega SST)"
     for fins, warm, drop in ((4, 1.48, 9.3), (7, 1.04, 11.2)):
@@ -404,7 +405,6 @@ def heat_sink_blown(rows, fine):
         # 25 W into the underside of the plate: a thin layer of the same metal makes them
         case.solids.append(ag.Solid("Heater", boxes=[((85, 0, 0), (135, 50, 0.5))], conductivity=130.0, power=25.0))
         case.fans = [ag.Fan("Fan", (0, 0, 3), (0, 50, 43), flow=3.7 * 0.05 * 0.04)]
-        case.refine = [ag.Refine((88, 0, 0), (132, 50, 43), 1.5 if fine else 3.0)]
         r = ah.solve(case, ag.Options(cells=250000 if fine else 40000, check=False, radiation=False, rounds=800))
         base = r.solid_result("Heater").mean
         rows.add(f"Heat sink with {fins} fins, air at 3.7 m/s: K/W", (base - 21.5) / 25.0, warm, 0.25, paper, "original", r.converged)
