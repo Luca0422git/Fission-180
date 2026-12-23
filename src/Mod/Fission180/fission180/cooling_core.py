@@ -817,7 +817,8 @@ def short_headline(done):
 
 LIMITS = (
     "Steady airflow and heat: the state after a long time. Parts that touch pass heat freely (no paste, no gaps); a board "
-    "is one even plate; a fan blows straight, without its swirl; the air is much slower than sound. "
+    "is one even plate; a fan blows straight, without its swirl. The Fast grid is only a first look: use Normal for numbers. "
+    "Parts beside narrow slots may really be warmer than shown, a part alone in a fan's air cooler. "
     "Results are a guide, not a guarantee: measure a real case before you rely on it."
 )
 
