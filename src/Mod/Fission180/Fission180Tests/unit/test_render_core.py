@@ -147,6 +147,34 @@ class Cameras(unittest.TestCase):
             "perspective", 50, middle, (low, high), size)
         np.testing.assert_allclose(a.position, b.position, atol=1e-9)
 
+    def test_fitted_fills_the_picture_and_stands_in_its_middle(self):
+        chance, needles = np.random.default_rng(4), 0
+        for n in range(200):
+            points = chance.normal(size=(40, 3)) * chance.uniform(0.01, 300, 3) + chance.normal(size=3) * 900
+            size = tuple(int(v) for v in chance.integers(50, 2000, 2))
+            kind = ("orthographic", "perspective")[n % 2]
+            aim = chance.normal(size=3)
+            start = core.Camera(kind, chance.normal(size=3) * 500, aim, (0.1, 0.2, 1.0),
+                                chance.uniform(0.1, 1.4) if n % 2 else 77.0)
+            found = start.fitted(points, size)
+            np.testing.assert_allclose(found.forward, start.forward, atol=1e-12)
+            at = found.project(points, *size) / np.array(size) * 2.0 - 1.0  # (-1..1: the picture)
+            np.testing.assert_allclose(at.min(axis=0), -at.max(axis=0), atol=1e-6)
+            near = min(found.depth(p) for p in points)
+            self.assertGreater(near if n % 2 else 1.0, 0.0)
+            deep = max(found.depth(p) for p in points) - near
+            if n % 2 and near < 0.021 * max(deep, 1e-6):
+                self.assertLess(at.max(), 1.0 / core.FIT)  # (a needle seen from its end: not onto its tip)
+                needles += 1
+                continue
+            self.assertAlmostEqual(at.max(), 1.0 / core.FIT, places=6)  # (full, but for the room round it)
+        self.assertLess(needles, 20)
+        # one point, and a line seen from its end: a camera all the same
+        for few in ([(5.0, 5.0, 5.0)], [(0.0, 0.0, z) for z in range(9)]):
+            for kind, extent in (("orthographic", 9.0), ("perspective", 0.8)):
+                camera = core.Camera(kind, (0, 0, 50), (0, 0, -1), (0, 1, 0), extent).fitted(few, (640, 480))
+                np.testing.assert_allclose(camera.project(few[:1], 640, 480)[0], (320, 240), atol=1e-6)
+
     def test_a_lens_and_its_angle(self):
         self.assertAlmostEqual(core.focal_length(core.field_of_view(85.0)), 85.0)
         self.assertAlmostEqual(math.degrees(core.field_of_view(50.0)), 26.99, 2)

@@ -313,16 +313,32 @@ def f_down():
     xi.tap("bracketright", ("ctrl",))
 
 
-f_down.done = lambda: _workspace() == "animation"
-f_down.done_what = "the Animation workspace (Ctrl+])"
+f_down.done = lambda: _workspace() == "render"
+f_down.done_what = "the Render workspace, the next in the list (Ctrl+])"
+
+
+def f_down_again():
+    xi.tap("bracketright", ("ctrl",))
+
+
+f_down_again.done = lambda: _workspace() == "animation"
+f_down_again.done_what = "the Animation workspace (Ctrl+] again)"
 
 
 def f_up():
     xi.tap("bracketleft", ("ctrl",))
 
 
-f_up.done = lambda: _workspace() == "design"
-f_up.done_what = "Design again (Ctrl+[)"
+f_up.done = lambda: _workspace() == "render"
+f_up.done_what = "Render again (Ctrl+[)"
+
+
+def f_up_again():
+    xi.tap("bracketleft", ("ctrl",))
+
+
+f_up_again.done = lambda: _workspace() == "design"
+f_up_again.done_what = "Design again (Ctrl+[)"
 
 
 def g_more():
@@ -408,6 +424,7 @@ steps = [setup, b_new_design, b_nothing_selected, b_body_stays]
 steps += [c_line, c_escape, c_nothing_left, c_trim_says, c_plane, c_first, c_second, c_extrude]
 steps += [c_size, c_circle_on_face, c_circle, c_finish]
 steps += [d_hide, d_show, d_sketch, d_sketch_done, e_closer, e_equal, e_back, e_dialog, e_leave]
-steps += [e_after_dialog, f_one_body, f_joint, f_close, f_up_at_the_top, f_down, f_up, g_more, g_round]
+steps += [e_after_dialog, f_one_body, f_joint, f_close, f_up_at_the_top, f_down, f_down_again]
+steps += [f_up, f_up_again, g_more, g_round]
 steps += [a_home, a_letters, a_no_dialog, a_nothing_undone, a_new_from_box, end]
 h.run("keys_fusion_list", steps, paced_by="state")

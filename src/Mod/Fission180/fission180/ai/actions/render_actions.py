@@ -60,30 +60,31 @@ def scene_settings(ctx, args):
 
 
 def _camera(ctx, doc, args, found, size):
+    """(camera, fit): fit is how many times closer than what fills the picture, None for the
+    window's own view (it stays as the person turned it)."""
     render = _render()
     import FreeCAD as App
 
     view = ctx.host.view(doc) if ctx.host.gui else None
     asked = args.get("view")
+    zoom = float(args.get("zoom", 1.0))
     if asked == "window" and view is None:
         raise UserError("Not done: view window needs the design's 3D view; give iso, front, ...")
     if asked == "window" or (asked is None and "direction" not in args and view is not None):
         camera = render.camera_of_view(view)
-    else:
-        where = asked or "iso"
-        if "direction" in args:
-            up = args.get("up") or ([0, 1, 0] if _upright(args["direction"]) else [0, 0, 1])
-            where = (args["direction"], up)
-        elif "up" in args:
-            from .. import render_core as views
+        if zoom != 1.0:
+            middle = App.Vector(*[(a + b) / 2.0 for a, b in zip(*render.box_of(found))])
+            camera = camera.zoomed(zoom, tuple(middle))
+        return camera, None
+    where = asked or "iso"
+    if "direction" in args:
+        up = args.get("up") or ([0, 1, 0] if _upright(args["direction"]) else [0, 0, 1])
+        where = (args["direction"], up)
+    elif "up" in args:
+        from .. import render_core as views
 
-            where = (views.VIEWS[where][0], args["up"])
-        camera = render.standard_camera(*render.box_of(found), view=where, shape=size)
-    zoom = float(args.get("zoom", 1.0))
-    if zoom != 1.0:
-        middle = App.Vector(*[(a + b) / 2.0 for a, b in zip(*render.box_of(found))])
-        camera = camera.zoomed(zoom, tuple(middle))
-    return camera
+        where = (views.VIEWS[where][0], args["up"])
+    return render.standard_camera(*render.box_of(found), view=where, shape=size), zoom
 
 
 def _upright(direction):
@@ -121,6 +122,7 @@ def render_picture(ctx, args):
         except Exception:
             pass
     height = int(args.get("height") or render.core.height_for(width, settings["shape"], seen))
+    camera, fit = _camera(ctx, doc, args, found, (width, height))
     try:
         job = render.Job(
             doc,
@@ -130,7 +132,8 @@ def render_picture(ctx, args):
                 "height": height,
                 "quality": args.get("quality", "standard"),
                 "transparent": args.get("transparent", False),
-                "camera": _camera(ctx, doc, args, found, (width, height)),
+                "camera": camera,
+                "fit": fit,
             },
         )
     except render.RenderError as exc:

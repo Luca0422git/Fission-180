@@ -51,6 +51,8 @@ _DRAWN_BY = re.compile(r'("DrawnBy":\s*)"[^"]*"')
 _TOOK = re.compile(r'(took |"seconds":\s*|"solve_seconds":\s*)\d+(?:\.\d+)?')
 # ... nor the random id a new library tool gets (cam_tool_library: a UUID, as FreeCAD's tool
 # bits have)
+# (what a tool adds where this computer has no renderer: true there, not on the reference page)
+_NO_RENDERER = re.compile(r" \(No picture can be rendered here: .*\)$", re.M)
 _UUID = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b")
 # ... and a written file's size is the size on the computer that ran the example: a STEP file
 # names the program that wrote it in its header (6,805 bytes from FreeCAD 1.1.4, 6,808 from
@@ -207,6 +209,7 @@ def same_answer(recorded, now, rel=1e-4, absolute=1e-3):
     a, b = _DRAWN_BY.sub(r'\1"<user>"', a), _DRAWN_BY.sub(r'\1"<user>"', b)
     a, b = _TOOK.sub(r"\1<s>", a), _TOOK.sub(r"\1<s>", b)
     a, b = _UUID.sub("<id>", a), _UUID.sub("<id>", b)
+    a, b = _NO_RENDERER.sub("", a), _NO_RENDERER.sub("", b)
     sizes_a = [int(size) for _key, size in _BYTES.findall(a)]
     sizes_b = [int(size) for _key, size in _BYTES.findall(b)]
     a, b = _BYTES.sub(r"\1<bytes>", a), _BYTES.sub(r"\1<bytes>", b)
