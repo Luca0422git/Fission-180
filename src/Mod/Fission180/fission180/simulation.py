@@ -2888,19 +2888,20 @@ def _thin_sizes(study, model_shape, owners):
     lattice = getattr(owners, "inside", {})
     for name, (body, indexes) in solids_of.items():
         try:
-            if any(i in lattice for i in indexes):  # (the skin is what is thin)
+            shape = simplify.shape_of(study, body)
+            volume, area = shape.Volume, shape.Area
+            soft = any(i in lattice for i in indexes)
+            if soft:
                 indexes[:] = [i for i in indexes if i not in lattice]
-                parts = [model_shape.Solids[i - 1] for i in indexes]
-                volume, area = sum(p.Volume for p in parts), sum(p.Area for p in parts)
-            else:
-                shape = simplify.shape_of(study, body)
-                volume, area = shape.Volume, shape.Area
         except Exception:
             continue
         if volume <= 0 or area <= 0:
             continue
         got = min(per_part.get(i, size) for i in indexes)
-        rows.append((name, got, 2.0 * volume / area, volume))
+        thick = 2.0 * volume / area
+        if soft:
+            thick = lattices.SKIN_ELEMENTS * lattices.skin_of(lattices.of(body))
+        rows.append((name, got, thick, volume))
     sizes = core.thin_wall_sizes(rows, opts["order"])
     out = {}
     for name, h in sizes.items():
@@ -2936,20 +2937,17 @@ def _fem_objects(doc, item, model, subs):
 def _wall_rows(owners, study=None):
     """[(label, wall thickness 2 V / A, [model solid indexes])] per body of the study, for the
     note on walls much thinner than their elements (simulation_io.thin_wall_rows measures the
-    elements)."""
+    elements). Not of a body with a lattice: that holds its skin (lattices.SKIN_ELEMENTS)."""
     per_body = {}
-    lattice = getattr(owners, "inside", {})
+    soft = {owners[i - 1].Name for i in getattr(owners, "inside", {})}
     for index, body in enumerate(owners, 1):
-        if index not in lattice:
+        if body.Name not in soft:
             per_body.setdefault(body.Name, (body, []))[1].append(index)
     rows = []
-    soft = {owners[i - 1].Name for i in lattice}
     for body, indexes in per_body.values():
         try:
             shape = body.Shape if study is None else simplify.shape_of(study, body)
             volume, area = shape.Volume, shape.Area
-            if body.Name in soft:  # (its skin: 2 V / A of a thin wall is its thickness)
-                volume, area = lattices.skin_of(lattices.of(body)), 2.0
         except Exception:
             continue
         if area > 0 and volume > 0:

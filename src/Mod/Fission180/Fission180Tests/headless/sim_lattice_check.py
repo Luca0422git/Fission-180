@@ -14,6 +14,7 @@ Prints "| case | elsewhere | Fission 180 | off |" rows, "softer BAD <what>" for 
 
 import json
 import os
+import time
 import traceback
 
 import FreeCAD as App
@@ -23,6 +24,7 @@ from fission180 import simulation as sim
 from fission180 import simulation_lattice as softer
 from fission180 import simulation_results as results
 from Fission180Tests.headless import configurations_matrix_check as m
+from Fission180Tests.headless import lattice_check as lattices
 
 _count = [0]
 CASES = []
@@ -163,10 +165,11 @@ def pulled_bar():
         data = results.data(study())
         import numpy as np
 
-        ux = data.displacement[:, 0]
-        ends = [float(np.mean(ux[np.abs(data.points[:, 0] - x) < 1.5])) for x in (20.0, 40.0)]
+        # (a straight line through every node of the middle: the same whatever the mesh)
+        x, ux = data.points[:, 0], data.displacement[:, 0]
+        middle = (x > 15.0) & (x < 45.0)
         near("bar%s, longer by (mm)" % (", cells turned 45" if turned else ""),
-             1000.0 * 20.0 / stiff, ends[1] - ends[0], 4.0)
+             1000.0 * 20.0 / stiff, 20.0 * float(np.polyfit(x[middle], ux[middle], 1)[0]), 3.0)
         stress = data.values("von_mises")
         middle = (np.abs(data.points[:, 0] - 30.0) < 4) & np.isfinite(stress)
         near("bar%s, stress in the skin (MPa)" % (", cells turned 45" if turned else ""),
@@ -376,6 +379,8 @@ def refused():
         ("too light", {"solidity": 6}, "buckle"),
         ("open faces", {"open_faces": {"normal": [0, 0, 1], "count": 1}}, "open"),
         ("a density that changes", {"grade": {"kind": "along", "axis": "x", "to_solidity": 60}}, "solidity changes"),
+        ("no skin", {"skin": 0}, "no skin"),
+        ("a skin like paper", {"skin": 0.5}, "tenth of a cell"),
         ("long cells", {"cell_sizes": [8, 8, 12], "cell_size": None}, "not the same size"),
     ):
         options = {k: v for k, v in dict(good, **change).items() if v is not None}
@@ -407,6 +412,54 @@ def says(what, words):
     text = m.call("precheck_study")
     check(words in text and "cannot solve" in text, what + ": the pre-check", text)
     m.refused(words, what + ": the solve", "solve_study")
+
+
+@case
+def other_parts():
+    """Parts that are no blocks, by hand: a cylinder, a part with rounded edges, one with a hole through
+    it. What they weigh is the lattice's own triangles; the lattice never makes them stiffer than solid."""
+    import Part
+
+    V = App.Vector
+    whole = Part.makeBox(40, 20, 14)
+    for what, shape in (
+        ("cylinder", Part.makeCylinder(10, 30)),
+        ("rounded all over", whole.makeFillet(2, whole.Edges)),
+        ("with a hole", whole.cut(Part.makeCylinder(4, 14, V(20, 10, 0)))),
+        ("an L", Part.makeBox(40, 14, 14).fuse(Part.makeBox(14, 14, 40)).removeSplitter()),
+    ):
+        moves = []
+        for filled in (False, True):
+            doc = App.newDocument("Other")
+            body = lattices.solid(doc, shape)
+            if filled:
+                lattices.fill(doc, body, CellSize=6.0, Solidity=30.0, Skin=1.2)
+            one = sim.create_study(doc)
+            faces = body.Shape.Faces
+            flat = [n for n, f in enumerate(faces, 1) if f.Surface.TypeId == "Part::GeomPlane"]
+            low = min(flat, key=lambda n: faces[n - 1].CenterOfMass.z)
+            high = max(flat, key=lambda n: faces[n - 1].CenterOfMass.z)
+            sim.add_item(one, "constraint", "fixed", [(body, "Face%d" % low)])
+            sim.add_item(one, "load", "force", [(body, "Face%d" % high)],
+                         {"magnitude": 100.0, "direction": "vector", "vector": [1.0, 0.0, 0.0]})
+            start = time.time()
+            done = sim.solve(one, timeout=300)
+            moves.append(moved(done))
+            check((done.get("balance") or {}).get("ok"), what + ": the loads arrive", done.get("balance"))
+            check(time.time() - start < 120, what + ": in a fair time", time.time() - start)
+            if filled:
+                weighs = sum(s.Volume * part for s, part in softer.weighed(one, body, body.Shape))
+                # (the lattice's triangles cut the corners of a round side, the study does not)
+                near(what + ": what it weighs (mm3)", mesh.signed_volume(light().Mesh), weighs,
+                     2.5 if what == "cylinder" else 1.0)
+            App.closeDocument(doc.Name)
+        check(moves[0] < moves[1], what + ": softer than solid", moves)
+    doc = App.newDocument("Thin")
+    tongue = whole.fuse(Part.makeBox(20, 20, 2, V(40, 0, 0))).removeSplitter()
+    body = lattices.solid(doc, tongue)
+    lattices.fill(doc, body, CellSize=6.0, Solidity=30.0, Skin=1.2)
+    found = " ".join(row[1] for row in softer.checks(sim.create_study(doc), [body]))
+    check("thinner than two skins" in found, "a tongue thinner than two skins", found)
 
 
 @case

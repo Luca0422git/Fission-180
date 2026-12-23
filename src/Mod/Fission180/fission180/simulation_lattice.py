@@ -19,7 +19,13 @@ import FreeCAD as App
 from . import bodies, lattice_stiffness, log, warn
 from .simulation_core import SimulationError
 
+LEAST_SKIN = 10  # (a skin of a tenth of a cell: thinner ones were up to 13 % off)
 MARGIN = "about 10 %"  # how far the movement was from really meshed lattices (docs: tracks/together.md)
+# A wall that bends by itself wants elements twice as long as it is thick (simulation_core.thin_wall_sizes);
+# a skin leans on the lattice behind it and may have this many times that. Measured on a beam with a
+# skin of 0.4 mm: from 0.8 to 4 mm long elements changed how far it moves by 0.2 %, and 48,000 nodes
+# became 4,600.
+SKIN_ELEMENTS = 3.0
 _KEPT = {}  # {key: the inside of a body}: the last 16
 
 
@@ -70,13 +76,18 @@ def problem(step):
         if lattice.fills_hollow(step):
             return "it fills a closed hollow (only a lattice in the whole body is worked out)"
         if step.SkinOn == lattice.OPEN:
-            return "some of its faces are open (All Faces is worked out)"
+            return "some of its faces are open (only a skin on All Faces is worked out)"
+        if step.SkinOn == lattice.BARE or not skin_of(step) > 0:
+            return ("it has no skin, and cells that are cut off at a bare face are up to 40 % stiffer or softer "
+                    "than the ones inside (only a skin on All Faces is worked out)")
         first, last = lattice.values_of(step)
         if step.Grading != lattice.EVEN and first != last:
             return "its solidity changes through the body (Even is worked out)"
         size = lattice.cell_size(step)
         if max(size) > min(size) * (1 + 1e-9):
             return "its cells are not the same size along X, Y and Z (Uniform is worked out)"
+        if skin_of(step) < min(size) / LEAST_SKIN * (1 - 1e-9):
+            return "its skin is thinner than a tenth of a cell (a thicker skin or smaller cells will do)"
     except Exception as exc:
         return str(exc)
     return ""
@@ -131,8 +142,8 @@ def said(step, facts):
         "%s is solved as a softer solid with the stiffness of its cells: how far it moves is right "
         "to %s, but the stress in the lattice's own walls or struts is not worked out."
         % (step.Label, MARGIN)
-    ) + (" It has room for only %.1f cells, so it may be farther off." % facts["cells"]
-         if facts["cells"] < 2.0 else "")
+    ) + (" It is less than one cell thick somewhere, so it may be farther off."
+         if facts["cells"] < 1.0 else "")
 
 
 # -- the inside ------------------------------------------------------------------------------------
@@ -159,8 +170,6 @@ def _key(body, shape, skin):
 def room(study, body, step):
     """The solids the lattice is in (the body without its skin), in design coordinates."""
     shape, skin = _shape(study, body), skin_of(step)
-    if not skin > 0:
-        return [s.copy() for s in shape.Solids]
     key = _key(body, shape, skin)
     if key not in _KEPT:
         if len(_KEPT) >= 16:
@@ -205,7 +214,31 @@ def _without_skin(solid, skin):
         looked += 1
         if looked >= 120:
             break
-    return found
+    return [_plain(s, skin) for s in found]
+
+
+def _plain(solid, skin):
+    """The inside with sharp corners where it is hardly rounded: the inner side of a 2 mm fillet under a
+    1.2 mm skin has a radius of 0.8 mm, and the mesh would follow it with ten times the elements."""
+    small = []
+    for face in solid.Faces:
+        surface = face.Surface
+        radius = getattr(surface, "MinorRadius", None) or getattr(surface, "Radius", None)
+        if radius is None or not radius < 1.5 * skin or surface.TypeId == "Part::GeomPlane":
+            continue
+        u0, u1, v0, v1 = face.ParameterRange
+        most = max(face.curvatureAt((u0 + u1) / 2.0, (v0 + v1) / 2.0), key=abs)
+        if (most > 0) == (face.Orientation == "Reversed"):  # (it bulges out: a rounding, no hole)
+            small.append(face)
+    if not small:
+        return solid
+    try:
+        sharp = solid.defeaturing(small)
+        if len(sharp.Solids) == 1 and sharp.isValid() and 0 <= sharp.Volume / solid.Volume - 1.0 < 0.05:
+            return sharp.Solids[0]
+    except Exception:
+        pass
+    return solid
 
 
 def filled(study, body, step):
@@ -218,7 +251,7 @@ def filled(study, body, step):
         # (round faces lose a little as triangles, which is no part of the inside)
         volume += own.Volume - lattice.skin_mesh(step).Volume
     skin = skin_of(step)
-    deep = own.Volume if not skin > 0 else sum(s.Volume for s in _own_room(body, own, skin, study, step))
+    deep = sum(s.Volume for s in _own_room(body, own, skin, study, step))
     return (volume - (own.Volume - deep)) / deep
 
 
