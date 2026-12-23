@@ -12,7 +12,7 @@ import numpy as np
 from . import form_cage as fc, form_check, form_knots, form_snap, form_tools as ft
 from .form_modify_base import picked
 from .form_modify_edges import (
-    bevel_edge, crease, freeze, slide_edge, thicken, uncrease, unfreeze)  # fmt: skip
+    beside, bevel_edge, crease, freeze, slide_edge, thicken, uncrease, unfreeze)  # fmt: skip
 from .form_modify_join import (
     bridge, delete, erase_and_fill, fill_hole, merge_edge, unweld_edges, weld_vertices)  # fmt: skip
 from .form_modify_lines import insert_edge, insert_point, subdivide
@@ -206,9 +206,17 @@ def _fill_hole(cage, picks, values, _context):
     return cage, after
 
 
-_tool("FillHole", [ft.Need("edges", prompt="Select an edge of the hole")], _FILL, _fill_hole)
+def _fill_alike(values):
+    """What fills a hole the same way on every side."""
+    if values["mode"] != FILLS[0]:
+        return ""
+    return "Reduced Star does not come out the same on every side of this form. Choose Fill Star or Collapse."
+
+
+_tool("FillHole", [ft.Need("edges", prompt="Select an edge of the hole")], _FILL, _fill_hole,
+      uneven=_fill_alike)  # fmt: skip
 _tool("EraseFill", ["faces"], _FILL, lambda c, p, v, _x: erase_and_fill(
-    c, p["faces"], _FILL_NAMES[v["mode"]], v["creases"], v["weld"]))  # fmt: skip
+    c, p["faces"], _FILL_NAMES[v["mode"]], v["creases"], v["weld"]), uneven=_fill_alike)  # fmt: skip
 
 _WELDS = {"Vertex To Vertex": "vertex", "Vertex To Midpoint": "midpoint", "Weld To Tolerance": "tolerance"}
 _tool("WeldVertices", [ft.Need("points", least=2)], [
@@ -231,7 +239,7 @@ _tool("Crease", [ft.Need(("edges", "points"), prompt="Select edges")], [], _same
 _tool("UnCrease", [ft.Need(("edges", "points"), prompt="Select edges")], [], _same_picks(uncrease))
 _tool("BevelEdge", ["edges"], [
     ft.number("at", "Bevel Location", 0.5, unit="", low=0.001, high=0.999,
-              tip="A part of the way to the neighbouring edges"),
+              handle=lambda c, p, _v, _x: beside(c, p["edges"]), tip="A part of the way to the neighbouring edges"),
     ft.count("segments", "Segments", 1, high=50),
 ], lambda c, p, v, _x: bevel_edge(c, p["edges"], v["at"], v["segments"]))  # fmt: skip
 
@@ -244,7 +252,7 @@ def _slide(cage, picks, values, _context):
 
 _tool("SlideEdge", ["edges"], [
     ft.number("at", "Slide Location", 0, unit="", low=-1, high=1,
-              tip="A part of the way to the neighbouring edge; below 0: to the other side"),
+              handle=lambda c, p, v, _x: beside(c, p["edges"], v["at"] < 0), tip="A part of the way to the neighbouring edge; below 0: to the other side"),
 ], _slide)  # fmt: skip
 
 

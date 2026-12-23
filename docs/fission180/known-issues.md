@@ -113,8 +113,9 @@ time you start it, but treat that as a safety net, not a plan.
 
 - **Not all of Fusion's features.** Fission 180 covers the Design workspace: sketches, solid and
   surface modeling, patterns, components and joints, mesh, drawings, 3D printing, and more;
+  the Form workspace (sculpting: [sculpting.md](sculpting.md));
   the Simulation workspace's Static Stress study; Animation; and Manufacture's milling. It
-  does **not** have Render (rendered pictures), sculpting (T-splines),
+  does **not** have Render (rendered pictures),
   the other simulation studies (thermal, vibration modes, buckling, nonlinear, event, shape
   optimization), turning, multi-axis or additive CAM, electronics, Generative
   Design, or cloud collaboration. Some options inside the tools that do exist are shown greyed

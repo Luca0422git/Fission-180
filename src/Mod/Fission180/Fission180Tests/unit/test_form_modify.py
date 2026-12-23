@@ -524,6 +524,25 @@ class Moves(Case):
         self.assertEqual([y.tolist() for y in ys], [[2.5] * 5, [-2.5] * 5])
         self.assertTrue((fm.slide_edge(sheet, line, 0.25)[0].points[:, 0] == sheet.points[:, 0]).all())
 
+    def test_the_arrow_ends_where_the_line_goes(self):
+        """The arrow of Slide Edge stands on the line (its middle, on the surface) and its tip where the value
+        puts the line, on both sides of it, though the rows are not alike; Bevel Edge's on one of its lines."""
+        sheet = fc.sheet(40, 40, (4, 4))
+        sheet.points[:, 1] = np.where(sheet.points[:, 1] > 15, 30, sheet.points[:, 1])  # rows 10, 10, 10, 20 high
+        line = [(i, i + 1) for i in range(15, 19)]  # y = 10, the next one at 30
+        for at in (0.25, -0.25, 0.6):
+            (_x, y, _z), way, long = fm.beside(sheet, line, at < 0)
+            self.assertAlmostEqual(np.linalg.norm(way), 1)
+            tip = way[1] * long * at
+            self.assertAlmostEqual(fm.slide_edge(sheet, line, at)[0].points[15, 1], 10 + tip)
+            self.assertAlmostEqual(tip, 20 * at if at > 0 else 10 * at)
+            self.assertGreater(y, 9)
+        tool = fm.ft.TOOLS["BevelEdge"]
+        way, long = tool.options[0].handle(sheet, {"edges": line}, tool.defaults(), None)[1:]
+        made = fm.bevel_edge(sheet, line, 0.5)[0]
+        self.assertIn(round(10 + way[1] * long * 0.5, 6), np.round(made.points[:, 1], 6).tolist())
+        self.assertIsNone(fm.beside(fc.Cage([[0, 0, 0], [1, 0, 0], [1, 0, 0], [0, 0, 0]], [(0, 1, 2, 3)]), [(0, 1)]))
+
     def test_frozen_stays(self):
         sheet = fc.sheet(40, 40, (4, 4))
         line = [(i, i + 1) for i in range(10, 14)]

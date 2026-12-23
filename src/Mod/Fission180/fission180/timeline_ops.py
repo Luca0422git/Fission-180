@@ -1212,9 +1212,29 @@ def _friendly(obj, text):
     return design_units.in_design_units(_friendly_words(obj, text), obj.Document)
 
 
+def _no_solid_before(obj):
+    """A step that needs a solid, after one that gives none now (a form edited until it crosses itself is a
+    surface body), or ""."""
+    try:
+        before = getattr(obj, "BaseFeature", None)
+        while before is not None and not before.isValid() and getattr(before, "BaseFeature", None) is not None:
+            before = before.BaseFeature  # (that one failed for the same reason)
+        if before is None or before.Shape.Solids:
+            return ""
+        if before.Shape.isNull() or not before.Shape.Faces:
+            return "There is no solid before it to build on." if not before.isValid() else ""
+        return ("%s is no solid now but a surface body, so this step has nothing to work on. Put %s right and "
+                "this step is there again." % ((shown_label(before),) * 2))  # fmt: skip
+    except Exception:
+        return ""
+
+
 def _friendly_words(obj, text):
     from . import pattern, pattern_sizes
 
+    before = _no_solid_before(obj)
+    if before:
+        return before
     text = _plain(text)
     low = text.lower()
     profile = getattr(obj, "Profile", None) if "Profile" in obj.PropertiesList else 0

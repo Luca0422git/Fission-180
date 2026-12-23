@@ -13,7 +13,7 @@ How Fusion does it, and what Fission 180 does. The help pages and forum answers 
 | Insert Edge, Exact: the shape stays, more faces are added where it takes them | help, Insert Edge [2] | `form_subdiv.insert`: exact to 1e-11 mm; the line ends in T points where it may, else it goes on |
 | Insert Edge, Simple: no other point moves, the shape may change | help, Insert Edge [2] | the MODIFY tools' own (form_modify_lines) |
 | Exact at 0.50 makes the fewest faces | help, Insert Edge [2] | the same |
-| A form that crosses itself cannot be finished; Repair Body shows where | forum [3] | it IS finished and kept, with a warning in the timeline (`form_check`), so that no work is lost |
+| A form that crosses itself cannot be finished; Repair Body shows where | forum [3] | it IS finished and kept, so that no work is lost, but never as a broken solid: it is a surface body, a sentence and the timeline say so (`form_check`), and it is a solid again when the faces are pulled apart. The same for a form that touches itself (a wall of no thickness) |
 | One Form entry in the timeline for all bodies of a visit | brief | the first body's step leads, the others follow it |
 
 1. https://help.autodesk.com/view/fusion360/ENU/index.html?guid=FRM-UTILITIES and the threads found with it

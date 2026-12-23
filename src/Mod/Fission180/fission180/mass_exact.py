@@ -293,7 +293,7 @@ def _face_area(face):
     return _converged(face, lambda pieces: sum(p.Area for p in pieces), plain)[0]
 
 
-def _by_knots(solid):
+def _by_knots(solid, plain=None):
     """volume_exact's numbers for a solid, or None; kept for the one asked last (volume, area and mass
     are asked one after another)."""
     from . import volume_exact
@@ -301,7 +301,7 @@ def _by_knots(solid):
     last = _KNOTS.get("solid")
     if last is None or not last.isSame(solid) or last.Orientation != solid.Orientation:
         found = volume_exact.measure(solid)
-        plain = solid.Volume
+        plain = solid.Volume if plain is None else plain
         if found is not None and abs(found.volume - plain) > GRID_SANE * abs(plain):
             found = None
         _KNOTS.update(solid=solid, found=found)
@@ -330,7 +330,7 @@ def _solid_volume(solid):
     plain = solid.Volume
     if plain <= 0 or not _worth_it(solid):
         return plain
-    own = _by_knots(solid)
+    own = _by_knots(solid, plain)
     if own is not None:
         return own.volume
     parted = None if _stretched(solid) else _by_face(solid)
@@ -393,7 +393,7 @@ def solid_properties(solid):
     }
     if plain["volume"] <= 0 or not _worth_it(solid):
         return plain
-    own = _by_knots(solid)
+    own = _by_knots(solid, plain["volume"])
     if own is not None:
         return {"volume": own.volume, "area": own.area, "center": own.center, "inertia": own.inertia}
     total, pieces = _solid_converged(solid, _volumes, plain["volume"])

@@ -586,7 +586,8 @@ def _line(number, name, old, new, after, note):
 # -------------------------------------------------------------------- what is there
 def facts(cage):
     """A form body in plain numbers."""
-    made = fs.Refined(cage, 3 if len(cage.faces) < 300 else 2)
+    level = 3 if len(cage.faces) < 300 else 2
+    made = fs.Refined(cage, level)
     low, high = made.points.min(axis=0), made.points.max(axis=0)
     out = {
         "faces": len(cage.faces),
@@ -597,7 +598,9 @@ def facts(cage):
         "size": _round(high - low),
     }
     if out["closed"]:
-        out["volume"] = round(made.volume(), 1)
+        # (flat pieces cut the bends short, a quarter as much on pieces half as long: without that part)
+        rough = fs.Refined(cage, level - 1).volume()
+        out["volume"] = round((4.0 * made.volume() - rough) / 3.0, 1)
     else:
         out["open rims"] = _rims(Places(cage))
     if cage.creases:

@@ -425,7 +425,7 @@ class ToolPanel(taskui.Panel):
         self.boxes = {n.name: nothing() for n in self.tool.needs}
         self.fields, self.rows = {}, {}
         self.touched, self.result, self.active = set(), None, None
-        self.handles, self.arrows, self._still = None, {}, None
+        self.handles, self.arrows, self._still, self._long = None, {}, None, {}
         self.value_boxes = taskui.ValueBoxes(self)
         self._take_first_picks()
         for need in self.tool.needs:
@@ -661,12 +661,13 @@ class ToolPanel(taskui.Panel):
             stand = self.session.placement
             origin = stand.multVec(App.Vector(*map(float, at[0])))
             way = stand.Rotation.multVec(App.Vector(*map(float, at[1])))
+            self._long[option.name] = long = float(at[2]) if len(at) > 2 else 1.0
             if arrow is None:
                 self.arrows[option.name] = self._arrow(option, origin, way)
             else:
                 arrow.set_line(origin, way)
-                if abs(arrow.value() - self.values[option.name]) > 1e-9:
-                    arrow.set_value(self.values[option.name])
+                if abs(arrow.value() - self.values[option.name] * long) > 1e-9 * long:
+                    arrow.set_value(self.values[option.name] * long)
 
     def _arrow_at(self, handle):
         picks = self.picks()
@@ -686,7 +687,7 @@ class ToolPanel(taskui.Panel):
         name, view = option.name, self.session.view3d
 
         def dragged(value):
-            low, high = option.low, option.high
+            low, high, value = option.low, option.high, value / self._long[name]
             value = max(value, low) if low is not None else value
             self.set_value(name, round(min(value, high) if high is not None else value, 3))
 
@@ -699,8 +700,8 @@ class ToolPanel(taskui.Panel):
                 self._say("⚠ %s" % exc)
                 return False
 
-        arrow = handles3d.LinearHandle(origin, way, self.values[name], taskui.handle_size_at(view, origin),
-                                       on_drag=dragged, view=view)  # fmt: skip
+        arrow = handles3d.LinearHandle(origin, way, self.values[name] * self._long[name],
+                                       taskui.handle_size_at(view, origin), on_drag=dragged, view=view)  # fmt: skip
         self.value_boxes.attach(arrow, name, lambda: self.rows[name][1].text(), typed)
         return arrow
 

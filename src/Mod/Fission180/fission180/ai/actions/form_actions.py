@@ -195,7 +195,7 @@ def _told(made):
             text += "; open (a surface body): %d rim%s" % (
                 len(facts["open rims"]), "" if len(facts["open rims"]) == 1 else "s")  # fmt: skip
         wrong = form.problem(step)
-        out.append(text + ("; WARNING: %s" % wrong if wrong else ""))
+        out.append(text + ("; WARNING: %s" % wrong.rstrip(".") if wrong else ""))
     return ". ".join(out) + "."
 
 

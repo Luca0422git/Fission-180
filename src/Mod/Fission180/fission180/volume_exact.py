@@ -73,6 +73,35 @@ def volume(solid):
     return None if found is None else found.volume
 
 
+def lost(whole, pieces):
+    """How much of the volume of `whole` the `pieces` it was cut into lack (mm3; below 0: they hold more), or
+    None when a face is of a kind this cannot read. Only the faces the cut changed are read: a face that went
+    into a piece as it was counts the same in both, and one that lies between two pieces counts to neither."""
+    middle = whole.BoundBox.Center
+    origin = np.array([middle.x, middle.y, middle.z])
+    left = {}
+    for way, faces in ((1.0, whole.Faces), (-1.0, [f for piece in pieces for f in piece.Faces])):
+        for face in faces:
+            same = left.setdefault(face.hashCode(), [])
+            for k, (sign, other) in enumerate(same):
+                turned = face.Orientation != other.Orientation
+                if other.isSame(face) and (sign != way) != turned:
+                    del same[k]
+                    break
+            else:
+                same.append((way, face))
+    total = np.zeros(SUMS)
+    try:
+        for way, face in (one for same in left.values() for one in same):
+            share = _share(face, origin)
+            if share is None:
+                return None
+            total += way * share
+    except Exception:
+        return None
+    return float(total[0]) if np.isfinite(total).all() else None
+
+
 def _share(face, origin):
     """The face's part of every sum, or None."""
     kind = type(face.Surface).__name__
