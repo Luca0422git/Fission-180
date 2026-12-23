@@ -448,7 +448,7 @@ def next_steps(fill, length=None):
         cures.append("make the thin walls thicker")
         if plastic and fill["melt"] < plastic["melt"][1] - 1.0:
             cures.append("make the melt hotter")
-        if fill.get("typed") and fill.get("automatic") and fill["typed"] > 1.5 * fill["automatic"]:
+        if is_slow(fill):
             cures.append("fill faster (Automatic: %s)" % seconds(fill["automatic"]))
         out.append("To fill it more easily: %s." % "; ".join(cures))
     welds, traps = fill.get("welds") or [], fill.get("traps") or []
@@ -462,6 +462,8 @@ def next_steps(fill, length=None):
                 place_text(welds[0]["place"], length),
             )
         )
+    else:
+        out.append("No weld lines found. " + WELDS_TOLD)
     if fill.get("last") and state != "short":
         out.append(
             "It fills last near %s: %s."
@@ -533,6 +535,10 @@ def rows(fill, say=None, stress=None, length=None):
 
 
 # -- one estimate ----------------------------------------------------------------------------------------
+WELDS_TOLD = (
+    "Only weld lines behind an opening or between two injection locations are told; fronts can also "
+    "close behind a thick rim."
+)
 FAR = 6.0  # times the thickness: how far back the flows are followed that meet at a weld line
 PLACES = 12  # most weld lines and air traps that are listed
 

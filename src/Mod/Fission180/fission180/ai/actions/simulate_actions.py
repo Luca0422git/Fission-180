@@ -1383,6 +1383,7 @@ def _filled(study, summary):
             {"at": spot(w["place"]), "mm": wc.sig(w["length"]), "angle": round(w["angle"])}
             for w in done["welds"]
         ],
+        "weld_lines_note": _molding().WELDS_TOLD,
         "air_traps": [spot(t["place"]) for t in done["traps"]],
         "fills_last_at": spot((done.get("last") or {}).get("place")),
     }

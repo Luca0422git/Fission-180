@@ -122,6 +122,10 @@ class Words(unittest.TestCase):
         self.assertIn("at least 60 MPa, and can be 80 MPa", said)
         self.assertIn("at least", molding.short(slow)[1])
 
+    def test_no_weld_lines_says_what_is_not_told(self):
+        self.assertIn("behind a thick rim", " ".join(molding.sentences(_fill(welds=[]))))
+        self.assertNotIn("behind a thick rim", " ".join(molding.sentences(_fill())))
+
     def test_clamp_force(self):
         self.assertEqual(molding.force_text(24.0), "24 N")
         self.assertEqual(molding.force_text(46000.0), "46 kN (4.7 t)")
