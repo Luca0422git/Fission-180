@@ -607,15 +607,15 @@ def _solid(grid, density, shape, keep, volume, known, progress):
         raise
 
 
-def _setup(study, keep, material_row):
+def _setup(study, keep, material_row, step):
     """What holds and loads the kept bodies, in the design's own axes (the directions of making and the symmetry are)."""
     from . import shape_setup
 
     key = material_row["key"]
     if not key.startswith("own:"):
-        return shape_setup.setup_of(study, keep, material=key, square=False)
+        return shape_setup.setup_of(study, keep, material=key, step=0.5 * step, square=False)
     first = [b for b in keep if _sim().model_material(b)[0] == key[4:]]
-    return shape_setup.setup_of(study, first + [b for b in keep if b not in first], square=False)
+    return shape_setup.setup_of(study, first + [b for b in keep if b not in first], step=0.5 * step, square=False)
 
 
 def _cases(setup, grid, solid):
@@ -720,12 +720,12 @@ class Run:
                 number = last
             self.tasks.append(Task(wish, number))
         keep = kept(study)
-        self.setups = {m["key"]: ENGINE["setup"](study, keep, m) for m in found}
+        step = core.step_for(self.space.box, self.chosen)
+        self.setups = {m["key"]: ENGINE["setup"](study, keep, m, step) for m in found}
         for setup in self.setups.values():
             refused = list(getattr(setup, "refused", None) or [])
             if refused:
                 raise GenerativeError(" ".join(refused))
-        step = core.step_for(self.space.box, self.chosen)
         self.meshes = {
             "keep": [_tessellated(s, step) for s in self.space.keep],
             "avoid": [_tessellated(s, step) for s in self.space.taken],

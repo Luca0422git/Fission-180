@@ -162,7 +162,7 @@ def stand_in():
     gen.ENGINE.update(
         optimize=optimize,
         solid=solid,
-        setup=lambda study, keep, row: Setup(row),
+        setup=lambda study, keep, row, step: Setup(row),
         cases=lambda setup, grid, solid_: ["case"],
         check=Check,
     )
@@ -446,8 +446,8 @@ def main():
     import traceback
 
     stand_in()
-    import faulthandler; faulthandler.dump_traceback_later(40, exit=True)
-    for one in (the_real_study,studies_apart, checks_before, the_space, outcomes_made, corrected, cancelled, the_real_study, undone):
+
+    for one in (studies_apart, checks_before, the_space, outcomes_made, corrected, cancelled, the_real_study, undone):
         try:
             one()
         except Exception:
