@@ -6,7 +6,7 @@ from . import electronics_library as library
 from . import electronics_library_draw as lib_draw
 from . import layout_items, warn
 from .compat import QtCore, QtWidgets
-from .ecad import lib_ops
+from .ecad import lib_ops, spice_design
 from .ecad import model as m
 from .electronics_canvas import fill_menu
 from .electronics_pcb_dialogs import Form, Window
@@ -291,7 +291,7 @@ class PartPanel(QtWidgets.QWidget):
             row("Source", "source", source, "Who drew it, or where it was taken from. Empty: shown as not stated"),
             row("Checked with", "facts", part.source, "Where its pins and sizes are from: the data sheet, its page"),
             Row("Simulation", "head"),
-            Row("SPICE", "info", spice_words(part.spice)),
+            Row("SPICE", "info", spice_words(part.spice), hint=spice_design.says(part.spice.get("card"))),
         ]
         if mine:
             rows.append(Row("Simulation Model...", "button", apply=lambda: SpiceWindow(page).show_()))

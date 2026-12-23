@@ -96,9 +96,10 @@ The two lists also have a place of their own in the same menu, as tables to look
   them all. A net called `OUT` on one sheet is the same net as `OUT` on another.
 - **A pin that stays open on purpose** gets a cross: **CONNECT > No Connect**, or click its line in the ERC list, then **Mark as Unused**.
 - **Try the circuit before you build it:** **SIMULATE > Simulate** works out the voltages and currents, at rest, over time or over frequency.
-  Click **Voltage Probe** and a net to see its curve. Resistors, capacitors, inductors, diodes, transistors and op-amps have a model
-  built in. Chips such as the NE555 and the voltage regulators have none yet: the panel lists what it leaves out, and you can give a
-  part a SPICE model from its maker.
+  Click **Voltage Probe** and a net to see its curve. Resistors, capacitors, inductors, diodes, transistors, op-amps, comparators,
+  voltage regulators and the NE555 have a model built in. The models show how a part works, not everything it does: what one leaves out
+  (heat, for example) stands with the results. Other chips (microcontrollers, logic, switching regulators) have none: the panel lists what it
+  leaves out, and you can give a part a SPICE model from its maker.
 - **Wider traces for one net:** right-click the net in the schematic, **Class**. The board takes it over.
 - **Title block:** click an empty place on the sheet; title, date and revision are in the Inspector. `${NAME}` stands for a variable of the
   project, as in KiCad.
