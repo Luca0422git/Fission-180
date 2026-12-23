@@ -44,6 +44,15 @@ def _bent(youngs):
             return "a force before they meet or after they part: %s" % push["over_the_moments"]
         if "The largest force it takes: " not in data["verdict"]:
             return data["verdict"]
+        if rows[-1]["von_mises"] > 0.1:
+            return "the pin went back and the post stays at %s MPa: %s" % (
+                rows[-1]["von_mises"],
+                [(r["is"], r["von_mises"]) for r in rows],
+            )
+        # (the bending stress at the foot, F L / W, and what the pin presses: nowhere near three times it)
+        most = 3.0 * 1.5 * youngs * THICK * BENT / HIGH**2
+        if max(r["von_mises"] for r in rows) > most:
+            return "a stress of %s MPa in a post bent by 2 mm" % max(r["von_mises"] for r in rows)
         force = 3.0 * youngs * DEEP * THICK**3 / 12.0 * BENT / HIGH**3
         # (3 %: the post is not a line, sim_quasi_check.pin_pushes)
         return _off("the force that bends the post (N)", force, push["largest"], 0.03)
@@ -53,7 +62,7 @@ def _bent(youngs):
 
 def _dragged(answer, run):
     data = _numbers(answer)
-    drag, floor = data["forces"]["Drag"], data["forces"]["Fixed 1"]
+    drag, floor = data["forces"]["Drag"], data["forces"]["Floor"]
     return _off("the drag (N)", FRICTION * PRESS, abs(drag["xyz"][0]), 0.01) or _off(
         "what the floor carries (N)", PRESS, abs(floor["xyz"][2]), 0.01
     )
@@ -81,7 +90,7 @@ def _set_up(answer, run):
     push = next(r for r in data["items"] if r["label"] == "Push")["options"]
     if [push[a] for a in "xyz"] != [3, 0, 0] or push["curve"] != [[0, 0], [1, 1], [2, 0]]:
         return "Push is %s" % push
-    pin = next(r for r in data["materials"] if r["id"] == run.ids["pin"])["behaviour"]
+    pin = next(r for r in data["materials"] if r["body"] == "Pin")["behaviour"]
     if pin["model"] != "rigid" or "does not bend" not in pin["means"]:
         return "the pin is %s" % pin
     return None if data["free_motions"] == [] else "free motions %s" % data["free_motions"]
@@ -115,7 +124,7 @@ def session(youngs):
     drag = [  # each one undo step
         _call("create_study", type=KIND, label="Dragged", bodies=["$floor", "$slider"]),
         _call("set_study_material", "is rigid", study="Dragged", body="$floor", behaviour={"model": "rigid"}),
-        _call("add_constraint", study="Dragged", kind="fixed", on=[_top("$floor")]),
+        _call("add_constraint", study="Dragged", kind="fixed", on=[_top("$floor")], label="Floor"),
         _call(
             "add_load",
             study="Dragged",
@@ -150,6 +159,7 @@ def session(youngs):
                 "diameter": 6,
                 "height": 14,
                 "operation": "new_body",
+                "name": "Pin",
             },
             "save": "pin",
         },
@@ -191,7 +201,7 @@ def session(youngs):
         _call("study_results", check=_bent(youngs)),
         _call("study_results", check=_half_way, time=0.7, results=["displacement"]),
         _refused("study_results", {"time": 5}, "2 steps"),
-        _refused("study_results", {"results": ["exx"]}, "equivalent strain"),
+        _refused("study_probe", {"points": [[0, 0, 5]], "results": ["exx"]}, "equivalent strain"),
         _call("study_probe", "over_time", points=[[THICK / 2, 0, HIGH]], results=["dx", "von_mises"]),
         {"tool": "study_report", "args": {"path": "{tmp}/quasi.html"}},
         # -- a block dragged along a floor, then the study undone

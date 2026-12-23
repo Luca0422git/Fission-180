@@ -209,7 +209,7 @@ def session(youngs, poisson):
             "args": {"body": "$strip", "material": "steel", "behaviour": {"model": "elastic"}},
             "contains": ["springs back"],
         },
-        _refused("add_constraint", {"kind": "fixed", "on": FOOT, "curve": "unload"}, "displacement"),
+        _refused("add_constraint", {"kind": "fixed", "on": FOOT, "curve": "unload"}, "prescribed movement"),
         {"tool": "add_constraint", "args": {"kind": "fixed", "on": FOOT}},
         _refused("add_load", {"kind": "linear_global", "curve": "unload"}, "load_curve"),
         {

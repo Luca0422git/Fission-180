@@ -888,7 +888,9 @@ def _worth(study, summary, target):
     if force is not None:
         total, xyz, largest, label = force
         facts["supports_carry"] = {"total_n": total, "xyz_n": xyz}
-        if total > 1e-3 * largest:
+        if _steps().is_moving(study):
+            pass  # (the forces are what the movements take: forces says them)
+        elif total > 1e-3 * largest:
             said.append(
                 "The supports carry %s N in all (%s): that must be the load you meant."
                 % (
