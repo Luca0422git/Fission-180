@@ -20,6 +20,8 @@ STATIC = "static_stress"
 MODE_STUDIES = ("modal", "buckling")
 HEAT_STUDIES = ("thermal", "thermal_stress")
 
+KELVIN = 273.15  # what 0 °C is; the solver works in kelvin
+
 # How many modes a study solves for until it is told otherwise (its "modes" setting is 0 then).
 # Buckling's 3 is Fusion's; its help does not say Modal's.
 DEFAULT_MODES = {"modal": 8, "buckling": 3}
@@ -303,6 +305,8 @@ def headline(kind, done):
             state = "below" if factor < 1.0 else "meets" if factor < USUAL_MARGIN else "above"
     elif any(r.get("buckled") for r in done.get("modes") or []):
         state = "below"
+    elif done.get("heat") and not done["heat"].get("ok", True):
+        state = "meets"  # (amber: take care)
     return state, head, rest
 
 
@@ -324,7 +328,7 @@ def short_headline(kind, done):
         if real[0].get("buckled"):
             return state, "Buckles under these loads"
         return state, "Lowest vibration: %s" % hz_text(real[0]["hz"])
-    return state, head
+    return state, head.rstrip(".")
 
 
 # -- CalculiX's tables -----------------------------------------------------------------------------
@@ -400,6 +404,21 @@ def buckling_rows(text):
         if heading == "BUCKLINGFACTOROUTPUT":
             rows = [r for r in map(_numbers, lines) if len(r) == 2]
             out.append([{"mode": int(r[0]), "factor": r[1]} for r in rows])
+    return out
+
+
+def heat_totals(text):
+    """{NODE SET NAME: heat (mW) the solver had to put in there} of a heat solve's .dat file."""
+    out, name = {}, None
+    for line in (text or "").splitlines():
+        words = line.split()
+        if line.strip().lower().startswith("total heat generation for set") and len(words) > 5:
+            name = words[5].upper()
+        elif name is not None and len(words) == 1:
+            row = _numbers(line)
+            if row:
+                out[name] = row[0]
+                name = None
     return out
 
 
@@ -552,6 +571,118 @@ MOVES_THROUGH = (
     "stays the same. Make it Bonded or Sliding in the Contact Manager."
 )
 TIGHTENED_LEFT_OUT = "The tightening of %s is left out: a %s study counts the bolt's stiffness only."
+
+
+NO_THERMAL_LOADS = (
+    "A %s study needs to know what is hot and what is cold: add an Applied Temperature, Convection "
+    "or Radiation (LOADS > Thermal Loads)."
+)
+NO_WAY_OUT = (
+    "Nothing sets how hot %s gets: its heat has nowhere to go (or to come from). Add an Applied "
+    "Temperature, Convection or Radiation on it, or let it touch a part that has one."
+)
+SAME_EVERYWHERE = (
+    "Every temperature given is %s and nothing adds heat, so the whole model will be at it: give "
+    "another part another temperature, or add a heat source."
+)
+COVERED = (
+    "%s is only on faces that another body covers: it acts on open faces, so pick one that is."
+)
+TEMPERATURES_AGREE = (
+    "%s and %s ask for different temperatures at the same corner or edge: %s wins there."
+)
+HEAT_UNEVEN = (
+    "TAKE CARE: %s W go in and %s W go out. They should be the same, so the temperatures are not "
+    "exact: solve again with a smaller Average Element Size."
+)
+HEAT_AGREES = 0.02  # heat in and out of a solve this close (share of the larger) are the same
+
+
+def heat_balance(rows):
+    """{"rows", "into", "out" (W), "ok"} of [{"label", "kind", "watts" (above 0: into the
+    model)}]."""
+    into = sum(r["watts"] for r in rows if r["watts"] > 0)
+    out = -sum(r["watts"] for r in rows if r["watts"] < 0)
+    largest = max(into, out)
+    ok = largest <= 1e-9 or abs(into - out) <= max(HEAT_AGREES * largest, 1e-6)
+    return {"rows": rows, "into": into, "out": out, "ok": ok}
+
+
+def degrees(value, unit="°C"):
+    """A temperature (°C) as a text in °C, °F or K."""
+    shown = {"°F": value * 1.8 + 32.0, "K": value + 273.15}.get(unit, value)
+    # (whole hundredths at most, whatever the size: 1204.3 °C, not 1204)
+    text = ("%.2f" % shown if abs(shown) < 100 else "%.1f" % shown).rstrip("0").rstrip(".")
+    return "%s %s" % ("0" if text in ("-0", "") else text, unit)
+
+
+def watts(value):
+    """A heat flow as a text: "12.5 W", "340 mW", "2.1 kW"."""
+    size = abs(value)
+    if 0 < size < 0.1:
+        return "%s mW" % fmt(value * 1000.0, 3)
+    if size >= 10000.0:
+        return "%s kW" % fmt(value / 1000.0, 3)
+    return "%s W" % fmt(value, 3)
+
+
+def heat_sentences(done, unit="°C"):
+    """What the temperatures of a thermal study mean, with temperatures in `unit`."""
+    out = []
+    span = (done.get("stats") or {}).get("temperature") or {}
+    low, high = span.get("min"), span.get("max")
+    if low is not None and high is not None:
+        if high - low < 0.005:
+            out.append("The whole model is at %s." % degrees(high, unit))
+        else:
+            out.append(
+                "The temperatures go from %s to %s." % (degrees(low, unit), degrees(high, unit))
+            )
+    heat = done.get("heat") or {}
+    if heat.get("rows"):
+        if not heat["ok"]:
+            out.append(HEAT_UNEVEN % (fmt(heat["into"], 3), fmt(heat["out"], 3)))
+        elif max(heat["into"], heat["out"]) > 1e-6:
+            through = [r for r in heat["rows"] if r["watts"] < -0.005 * heat["out"]]
+            through.sort(key=lambda r: r["watts"])
+            out.append(
+                "%s go in and out again, through %s."
+                % (
+                    watts(heat["into"]),
+                    ", ".join(
+                        r["label"]
+                        if len(through) == 1
+                        else "%s (%s)" % (r["label"], watts(-r["watts"]))
+                        for r in through[:4]
+                    ),
+                )
+                if through
+                else "%s go in." % watts(heat["into"])
+            )
+        else:
+            out.append("No heat flows.")
+    if done.get("type") == "thermal_stress" and done.get("stress_free") is not None:
+        out.append(
+            "The stresses are what is left of the model growing and shrinking from %s, where it has "
+            "none." % degrees(done["stress_free"], unit)
+        )
+    return out
+
+
+def heat_rows(heat):
+    """[[text]] of what each thermal load gives or takes; header first."""
+    out = [["Load", "Heat", "Meaning"]]
+    for r in (heat or {}).get("rows") or []:
+        value = r["watts"]
+        nothing = abs(value) < 1e-9
+        out.append(
+            [
+                r["label"],
+                "0 W" if nothing else watts(abs(value)),
+                "nothing" if nothing else "goes into the model" if value > 0 else "leaves the model",
+            ]
+        )
+    return out
 
 
 def modal_sentences(rows, low=0.0, high=0.0):

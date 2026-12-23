@@ -25,8 +25,8 @@ import math
 STUDY_TYPES = (
     ("static_stress", "Static Stress", True),
     ("modal", "Modal Frequencies", True),
-    ("thermal", "Thermal", False),
-    ("thermal_stress", "Thermal Stress", False),
+    ("thermal", "Thermal", True),
+    ("thermal_stress", "Thermal Stress", True),
     ("buckling", "Structural Buckling", True),
     ("nonlinear_static", "Nonlinear Static Stress", False),
     ("event", "Event Simulation", False),
@@ -103,6 +103,7 @@ DEFAULT_SETTINGS = {
     "stress_free": 25.0,
 }
 ABSOLUTE_ZERO = -273.15  # °C
+STEFAN_BOLTZMANN = 5.670374419e-11  # mW/(mm2 K4): W/(m2 K4) x 1e-3
 
 ADAPTIVE_LEVELS = {
     # level: (passes, tolerance %, portion %)

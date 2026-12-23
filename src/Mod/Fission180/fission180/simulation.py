@@ -75,6 +75,13 @@ RESULT_PROP = "Fission180SimResult"  # JSON: the summary of the last solve
 MESH_PROP = "Fission180SimMesh"  # JSON: the statistics of the last mesh (Generate Mesh or solve)
 CASE_PROP = "Fission180SimCase"  # a result object's load case id
 CONTACT_PRESSURE_PROP = "Fission180ContactPressure"  # per node (MPa), with such contacts
+HEAT_PROPS = {  # per node, of the studies that find temperatures (°C, kW/m2, °C/mm)
+    "temperature": "Fission180Temperature",
+    "heat_flux_x": "Fission180HeatFluxX",
+    "heat_flux_y": "Fission180HeatFluxY",
+    "heat_flux_z": "Fission180HeatFluxZ",
+    "gradient": "Fission180ThermalGradient",
+}
 TYPE_PROP = "Fission180Type"
 GEOMETRY_TOL = 1e-3  # mm: a model face lies on a picked face when its points are this close
 
@@ -1697,6 +1704,8 @@ def _held_loads(study, case="active"):
     out = []
     for item in items(study, "load", case):
         on = picked(item)
+        if is_thermal(item):
+            continue
         if on and not item.Suppressed and all(p in held for p in on):
             out.append(item.Label)
     return out
@@ -2944,6 +2953,24 @@ def _input_materials(study, owners, model, plain, mesh_obj):
     return out
 
 
+def _mesh_on_faces(subs, model, plain, mesh_obj):
+    """(Gmsh's surface elements, [(volume, face)] found otherwise) of the mesh on model faces."""
+    elements, found = [], []
+    for sub in subs:
+        if not sub.startswith("Face"):
+            continue
+        group = plain.groups.get("Face", {}).get(int(sub[4:]))
+        if group is not None and group[0]:
+            elements += group[0]
+            continue
+        try:
+            nodes = set(mesh_obj.FemMesh.getNodesByFace(_model_element(model, sub)))
+        except Exception:
+            nodes = set()
+        found += sio.faces_on_nodes(plain, nodes)
+    return elements, found
+
+
 def _input_pressures(study, model, subs, plain, mesh_obj, case=None):
     """[(label, MPa, Gmsh's surface elements or None, [(volume, face)] found otherwise)] of
     the study's pressures (positive pushes into the face; a negative size or Flip pulls, as
@@ -2957,19 +2984,7 @@ def _input_pressures(study, model, subs, plain, mesh_obj, case=None):
         value = abs(float(opts["magnitude"]))
         if bool(opts.get("flip")) != (float(opts["magnitude"]) < 0):
             value = -value
-        elements, found = [], []
-        for sub in subs[item.Name]:
-            if not sub.startswith("Face"):
-                continue
-            group = plain.groups.get("Face", {}).get(int(sub[4:]))
-            if group is not None and group[0]:
-                elements += group[0]
-                continue
-            try:
-                nodes = set(mesh_obj.FemMesh.getNodesByFace(_model_element(model, sub)))
-            except Exception:
-                nodes = set()
-            found += sio.faces_on_nodes(plain, nodes)
+        elements, found = _mesh_on_faces(subs[item.Name], model, plain, mesh_obj)
         if found:
             out.append((item.Label, value, None, sorted(set(found))))
         if elements:
@@ -3699,8 +3714,8 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         if item.Suppressed or kind == "pressure":
             continue
         family = core.kind_info("load", kind).get("family")
-        if family == "global":
-            continue  # (extras.uniform_acceleration, extras.turning_fields)
+        if family in ("global", "thermal"):
+            continue  # (extras.uniform_acceleration, extras.turning_fields; simulation_studies)
         if family == "point_mass":
             forces = extras.mass_forces(study, item, case, mesh, model, subs[item.Name])
         else:
@@ -3735,6 +3750,14 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         "tied": tied,
         "equations": len(merged["equations"]),
     }
+
+
+def _solver_env():
+    """The environment CalculiX runs in: every core but one, unless told otherwise."""
+    env = dict(os.environ)
+    if not env.get("OMP_NUM_THREADS"):
+        env["OMP_NUM_THREADS"] = str(max(1, (os.cpu_count() or 2) - 1))
+    return env
 
 
 def _use_spooles(path):
@@ -4696,6 +4719,8 @@ class Job:
             if self.mesh_only
             else _contact_plan(self.study, self._model_shape, self._owners)
         )
+        if self._side is not None:
+            pairs = self._side.contact_pairs(pairs)
         self._offset = (
             [] if self.mesh_only else _offset_plan(self.study, self._model_shape, self._owners)
         )
@@ -4810,7 +4835,8 @@ class Job:
 
     def _stage_input(self):
         if self._slices is None and self.stage == "input":
-            self._slices = self._input_slices()
+            own = self._side.input_slices() if self._side is not None else None
+            self._slices = own if own is not None else self._input_slices()
 
     def _input_slices(self):
         """(turns on the caller's thread) what the solver input needs from the design: the
@@ -4945,10 +4971,7 @@ class Job:
                 "element size solves faster)"
             )
         self._solve_attempts = 1
-        env = dict(os.environ)
-        if not env.get("OMP_NUM_THREADS"):
-            env["OMP_NUM_THREADS"] = str(max(1, (os.cpu_count() or 2) - 1))
-        self._solve_env = env
+        env = self._solve_env = _solver_env()
         mesh_opts = opts["mesh"]
         self._curved = None
         check = mesh_opts["order"] == "parabolic" and mesh_opts["curved"] and not self._straight
@@ -5007,6 +5030,8 @@ class Job:
         t = time.time()
         if self._side is not None and self._side.ready:
             self._slices = self._side.slices()
+            return
+        if self._side is not None and self._side.goes_on():
             return
         frd = os.path.join(self.work, self._input + ".frd")
         if self._returncode not in (0, None) or not os.path.isfile(frd) or not os.path.getsize(frd):
@@ -5106,6 +5131,11 @@ class Job:
                 )
                 setattr(result, CONTACT_PRESSURE_PROP, a["contact_pressure"].tolist())
                 yield
+            if self._side is not None:  # (the temperatures of a Thermal Stress study)
+                for name, values in self._side.columns(a["old_node_ids"]).items():
+                    result.addProperty("App::PropertyFloatList", name, "Fission180", "per node")
+                    setattr(result, name, values.tolist())
+                    yield
             self._analysis.addObject(result)
         except BaseException:
             for obj in made:
@@ -5231,7 +5261,9 @@ class Job:
         many = len(self._cases) > 1
         for case in self._cases:
             self.check_held(case, self._case_results[case][2])
-        plan = core.adaptive_plan(settings(self.study)["adaptive"])
+        plan = None
+        if self._side is None:  # (adaptive refinement is for Static Stress)
+            plan = core.adaptive_plan(settings(self.study)["adaptive"])
         judged = active_case(self.study)
         if judged not in self._case_results:
             judged = self._cases[0]
@@ -5714,6 +5746,13 @@ class Results:
             if CONTACT_PRESSURE_PROP not in r.PropertiesList:
                 raise SimulationError("These results have no contact pressure.")
             return list(getattr(r, CONTACT_PRESSURE_PROP))
+        if key in HEAT_PROPS:
+            if HEAT_PROPS[key] not in r.PropertiesList:
+                raise SimulationError("These results have no %s." % core.result_title(key))
+            return list(getattr(r, HEAT_PROPS[key]))
+        if key == "heat_flux":
+            rows = zip(*(self.values("heat_flux_" + axis) for axis in "xyz"))
+            return [(x * x + y * y + z * z) ** 0.5 for x, y, z in rows]
         raise SimulationError("Unknown result %r." % key)
 
     def displacements(self):
@@ -6110,6 +6149,12 @@ def _finish(
                 for k in ("smallest", "largest", "worst_aspect", "over_limit", "mesher")
             }
         )
+    side = getattr(job, "_side", None)
+    if side is not None and arrays is not None:
+        rows = {}
+        for key, entry in per_body.items():
+            rows[key] = [position[n] for n in entry["nodes"] if n in position]
+        side.finish(out, rows, arrays)
     if save:
         _save(study, RESULT_PROP, out)
     if balance is None or not balance["ok"]:

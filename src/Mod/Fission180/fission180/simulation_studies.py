@@ -39,7 +39,7 @@ def kind_of(study):
 
 def side_of(job):
     """The Side of a job's study type, None for Static Stress."""
-    kinds = {"modal": Modal, "buckling": Buckling}
+    kinds = {"modal": Modal, "buckling": Buckling, "thermal": Heat, "thermal_stress": Heat}
     made = kinds.get(kind_of(job.study))
     return made(job) if made is not None and not job.mesh_only else None
 
@@ -55,6 +55,26 @@ class Side:
         self.ready = False  # the results are read: slices() makes the objects
 
     # -- asked by the job
+    def contact_pairs(self, pairs):
+        """(caller's thread) the contacts the mesh is cut apart at (simulation._contact_plan)."""
+        return pairs
+
+    def input_slices(self):
+        """(caller's thread) turns that write the solver's input in place of the job's, or
+        None."""
+        return None
+
+    def goes_on(self):
+        """(caller's thread) a background read is done and the side goes on to another solve."""
+        return False
+
+    def columns(self, node_ids):
+        """{property: values at the job's result nodes} the result object gets besides."""
+        return {}
+
+    def finish(self, done, rows, arrays):
+        """What the type adds to the job's own result summary. rows: {body key: node rows}."""
+
     def cards(self, cards):
         """(caller's thread) the constraints' and loads' cards of the load case, to change."""
 
@@ -707,6 +727,435 @@ class Buckling(_Modes):
         return dict(self.more, words=words, reversed_factor=self.reverse, yields_at=self.yields)
 
 
+class Heat(Side):
+    """Thermal: the steady temperatures. Thermal Stress: those first, then the static solve with
+    them on every node."""
+
+    def __init__(self, job):
+        super().__init__(job)
+        self.phase = "heat"
+        self.rows = []  # what each thermal load gives (simulation_studies_core.heat_balance)
+        self.temps = self.flux = self.slope = None  # °C, kW/m2, °C/mm per node of node_ids
+        self.at = {}  # node -> its row
+        self.unsure = False  # (glue across a gap at a kept temperature: its heat is not known)
+
+    def contact_pairs(self, pairs):
+        # (heat passes wherever two bodies touch, whatever their contact, except No Contact; the
+        # static solve of Thermal Stress needs them all)
+        if self.kind == "thermal":
+            return [p for p in pairs if p["type"] == "no_contact"]
+        return pairs
+
+    # -- the temperatures
+    def input_slices(self):
+        return self._heat_slices() if self.phase == "heat" else None
+
+    def _heat_slices(self):
+        job, sim = self.job, _sim()
+        study, plain, model = job.study, job._plain, job._model_shape
+        t = time.time()
+        job.slice_step = "input: heat"
+        mesh = sim._MeshData(job._mesh.FemMesh, plain.groups, plain)
+        zero = rules.KELVIN
+        fixed, owner, films, glows, sources, sets, bodies_heat = {}, {}, [], [], {}, {}, []
+        self.watts = {}  # label -> W put in
+        open_faces = {
+            "Face%d" % k for k, solids in sim._face_solids(model).items() if len(solids) == 1
+        }
+        references = []
+        for item in sim.items(study, "load"):
+            if item.Suppressed or not sim.is_thermal(item):
+                continue
+            data = sim.item_data(item)
+            kind, opts = data["kind"], core.options("load", data["kind"], data["options"])
+            subs = job._subs[item.Name]
+            if kind == "applied_temperature":
+                nodes = []
+                for sub in subs:
+                    nodes += mesh.nodes_of(model, sub)
+                if not nodes:
+                    raise SimulationError(
+                        "%s found no mesh nodes on what it is on: make the mesh finer there."
+                        % item.Label
+                    )
+                value, mine = opts["temperature"] + zero, []
+                references.append(value)
+                for node in sorted(set(nodes)):
+                    if node in fixed:
+                        if abs(fixed[node] - value) > 1e-9:
+                            self._note(
+                                rules.TEMPERATURES_AGREE
+                                % (owner[node], item.Label, owner[node])
+                            )
+                        continue
+                    fixed[node], owner[node] = value, item.Label
+                    mine.append(node)
+                sets["SHT%d" % (len(sets) + 1)] = (item.Label, mine)
+            elif kind in ("convection", "radiation"):
+                faces = [s for s in subs if s in open_faces]
+                if not faces:
+                    raise SimulationError(rules.COVERED % item.Label)
+                ambient = opts["ambient"] + zero
+                references.append(ambient)
+                size = opts["film"] * 1e-3 if kind == "convection" else opts["emissivity"]
+                surface = sim._mesh_on_faces(faces, model, plain, job._mesh)
+                (films if kind == "convection" else glows).append(
+                    (item.Label, surface, size, ambient)
+                )
+            else:
+                groups = (
+                    sim.map_pick_groups(item, model, job._owners) if opts["per_entity"] else [subs]
+                )
+                self.watts[item.Label] = 0.0
+                for group in groups:
+                    if kind == "internal_heat":
+                        elements = []
+                        for sub in group:
+                            elements += sim._volumes_of_solid(
+                                plain, job._mesh.FemMesh, model, int(sub[5:])
+                            )
+                        bodies_heat.append((item.Label, elements, opts["magnitude"]))
+                        continue
+                    self._spread(item, opts, group, mesh, model, sources)
+            yield
+        if not references:
+            raise SimulationError(rules.NO_THERMAL_LOADS % core.study_type_title(self.kind))
+        materials = self._conductivities()
+        yield
+        lines = ["**", "** Fission 180: node sets, contacts and the temperature it starts from"]
+        self._contacts(lines, fixed)
+        for name, (_label, nodes) in sets.items():
+            lines.append("*NSET,NSET=%s" % name)
+            nodes = nodes + [n for n in self.twins if self.twins[n] in set(nodes)]
+            for i in range(0, len(nodes), 16):
+                lines.append(",".join(str(n) for n in nodes[i : i + 16]))
+        start = sum(references) / len(references)
+        lines += ["*INITIAL CONDITIONS, TYPE=TEMPERATURE", "Nall,%.13g" % start, "**"]
+        self.heat = {
+            "fixed": fixed,
+            "films": films,
+            "radiation": glows,
+            "sources": sources,
+            "sets": sets,
+        }
+        if self.kind == "thermal_stress":
+            self._expansions()
+        cancelled = job._cancelled_check
+
+        def before(path):
+            for key in ("films", "radiation"):
+                self.heat[key] = [
+                    (
+                        label,
+                        sorted(set(sio.element_faces(plain, elements) + found)),
+                        size,
+                        ambient,
+                    )
+                    for label, (elements, found), size, ambient in self.heat[key]
+                ]
+            for label, elements, heat in bodies_heat:
+                shares = xcore.field_forces(
+                    plain.nodes,
+                    {e: plain.volumes[e] for e in elements},
+                    {e: 1.0 for e in elements},
+                    ([[0.0] * 3] * 3, [1.0, 0.0, 0.0]),
+                    cancelled=cancelled,
+                )
+                self._add(label, {n: f[0] for n, f in shares.items()}, heat, sources)
+            sio.write_input(
+                path,
+                plain,
+                materials,
+                [],
+                None,
+                {
+                    "model": "\n".join(lines) + "\n",
+                    "material": lambda row: "*CONDUCTIVITY\n%.13g\n" % row[1],
+                    "write_steps": lambda f: sio.heat_step(f, self.heat),
+                },
+                cancelled,
+            )
+
+        job.timings["input"] = job.timings.get("input", 0.0) + time.time() - t
+        job._solve_env = sim._solver_env()
+        nodes = "{:,}".format(plain.node_count).replace(",", " ")
+        job.stage = "solve"
+        self.run(
+            "SimHeat",
+            "Solving %s nodes for %sthe temperatures with CalculiX"
+            % (nodes, "" if self.kind == "thermal" else "stress: first "),
+            before,
+        )
+
+    def _note(self, text):
+        if text not in self.job.notes:
+            self.job.notes.append(text)
+
+    def _spread(self, item, opts, subs, mesh, model, sources):
+        """A Heat Source on picks (one pick, or all of them together) as heat at the nodes."""
+        sim = _sim()
+        surfaces = [s for s in subs if s.startswith(("Face", "Edge"))]
+        if surfaces:
+            weights, _owner = sim._weights_on(mesh, model, surfaces)
+        else:
+            weights = {}
+            for sub in subs:
+                for node in mesh.nodes_of(model, sub):
+                    weights[node] = 1.0
+        if not sum(weights.values()) > 0:
+            raise SimulationError(
+                "%s found no mesh nodes on what it is on: make the mesh finer there." % item.Label
+            )
+        heat = opts["magnitude"]
+        if opts["spread"] == "area":  # (W/m2 x mm2)
+            heat = opts["flux"] * sum(weights.values()) * 1e-6
+        self._add(item.Label, weights, heat, sources)
+
+    def _add(self, label, weights, heat, sources):
+        """`heat` W spread over nodes as their weights, added to `sources` (mW)."""
+        whole = sum(weights.values())
+        if not whole:
+            raise SimulationError("%s: no mesh was found in the body it heats." % label)
+        for node, weight in weights.items():
+            sources[node] = sources.get(node, 0.0) + heat * 1000.0 * weight / whole
+        self.watts[label] += heat
+
+    def _conductivities(self):
+        """[(name, W/(m K), None, None, volume ids or None)] per study material."""
+        job, sim = self.job, _sim()
+        groups = {}
+        for index, body in enumerate(job._owners, 1):
+            name, props, _source = sim.study_material(job.study, body)
+            groups.setdefault((name, props["conductivity"]), []).append(index)
+        out = []
+        for (name, value), indexes in groups.items():
+            elements = None
+            if len(groups) > 1:
+                elements = []
+                for index in indexes:
+                    elements += sim._volumes_of_solid(
+                        job._plain, job._mesh.FemMesh, job._model_shape, index
+                    )
+            out.append((name, float(value), None, None, elements))
+        return out
+
+    def _contacts(self, lines, fixed):
+        """Heat passes where the mesh is cut apart (Thermal Stress: Separation, Sliding...) and
+        across Offset Bonded gaps."""
+        job = self.job
+        self.twins = {}  # node -> the node its temperature is kept equal to
+        for info in job._contact_info or ():
+            if info["type"] == "no_contact":
+                continue
+            for node, twin in info["pairs"]:
+                first, second = (twin, node) if twin not in fixed else (node, twin)
+                if first in fixed or first in self.twins:
+                    continue  # (both kept at a temperature)
+                self.twins[first] = second
+                lines += ["*EQUATION", "2", "%d,11,1.,%d,11,-1." % (first, second)]
+        if job._offset and job._plain.groups.get("Face"):
+            others = set()
+            cards, counts = sio.tie_cards(
+                job._plain, job._offset, fixed, set(self.twins), others
+            )
+            lines += cards
+            self.unsure = bool(others & set(fixed))
+            for label, count in counts:
+                if not count and self.kind == "thermal":
+                    self._note(
+                        "Offset Bonded %s: no faces within the search distance were found, so no "
+                        "heat passes there." % label
+                    )
+
+    def solved(self):
+        job = self.job
+        if self.phase != "heat":
+            return False
+        if not self.ran_well(".frd"):
+            return self.failed()
+        job.stage, job.message = "results", "Reading the temperatures"
+        job._background_call(self._read, "results")
+        return True
+
+    def _read(self):
+        import numpy as np
+
+        job = self.job
+        plain, zero = job._plain, rules.KELVIN
+        found = {}
+        for name, _step, ids, values in sio.read_fields(
+            self.base(job._input + ".frd"), ("NDTEMP", "FLUX"), job._cancelled_check
+        ):
+            found[name] = (ids, values)  # (the last increment's)
+        if "NDTEMP" not in found or "FLUX" not in found:
+            raise SimulationError("the solver's result file has no temperatures.")
+        used = set()
+        for nodes in plain.volumes.values():
+            used.update(nodes)
+        ids, temps = found["NDTEMP"]
+        keep = [k for k, n in enumerate(ids) if n in used]
+        self.node_ids = [ids[k] for k in keep]
+        kelvin = temps[keep][:, 0]
+        if not np.isfinite(kelvin).all() or (kelvin < -1.0).any():
+            raise SimulationError(
+                "the temperatures do not settle: check the sizes of the heat and of the ambient "
+                "temperatures."
+            )
+        self.at = {n: k for k, n in enumerate(self.node_ids)}
+        self.temps = kelvin - zero
+        ids, flux = found["FLUX"]
+        rows = {n: k for k, n in enumerate(ids)}
+        self.flux = flux[[rows[n] for n in self.node_ids]][:, :3]  # (mW/mm2 = kW/m2)
+        rise = sio.slopes(plain, self.node_ids, self.temps, job._cancelled_check)
+        self.slope = np.sqrt((rise * rise).sum(axis=1))
+        self.rows = self._heat_through(dict(zip(self.node_ids, kelvin.tolist())))
+        if self.kind == "thermal":
+            self.ready = True
+        else:
+            self.phase = "read"
+
+    def _heat_through(self, kelvin):
+        """[{"label", "kind", "watts"}] of what every thermal load gives or takes."""
+        import numpy as np
+
+        plain, heat = self.job._plain, self.heat
+        out, there = [], dict(heat["sources"])  # node -> mW that loads put in there
+        for key, kind in (("films", "convection"), ("radiation", "radiation")):
+            for label, faces, size, ambient in heat[key]:
+                if kind == "convection":
+                    law = lambda t, h=size, a=ambient: h * (a - t)  # noqa: E731
+                else:
+                    law = lambda t, e=size, a=ambient: (  # noqa: E731
+                        e * core.STEFAN_BOLTZMANN * (a**4 - np.maximum(t, 0.0) ** 4)
+                    )
+                shares, total = sio.face_heat(plain, faces, kelvin, law)
+                for node, value in shares.items():
+                    there[node] = there.get(node, 0.0) + value
+                out.append({"label": label, "kind": kind, "watts": total / 1000.0})
+        out += [
+            {"label": label, "kind": "source", "watts": watts}
+            for label, watts in self.watts.items()
+        ]
+        totals = rules.heat_totals(self.text()) if heat["sets"] else {}
+        for name, (label, nodes) in heat["sets"].items():
+            mine = set(nodes)
+            mine |= {n for n, other in self.twins.items() if other in mine}
+            given = totals.get(name.upper(), 0.0) - sum(there.get(n, 0.0) for n in mine)
+            out.append({"label": label, "kind": "applied_temperature", "watts": given / 1000.0})
+        order = {i.Label: k for k, i in enumerate(_sim().items(self.job.study, "load"))}
+        return sorted(out, key=lambda r: order.get(r["label"], 0))
+
+    # -- the results
+    def _columns(self):
+        return {
+            "temperature": self.temps,
+            "heat_flux_x": self.flux[:, 0],
+            "heat_flux_y": self.flux[:, 1],
+            "heat_flux_z": self.flux[:, 2],
+            "gradient": self.slope,
+        }
+
+    def _stats(self):
+        import numpy as np
+
+        columns = self._columns()
+        size = np.sqrt((self.flux * self.flux).sum(axis=1))
+        return self.stats_of({**columns, "heat_flux": size})
+
+    def _body_row(self, rows):
+        return {
+            "temperature_min": float(self.temps[rows].min()),
+            "temperature_max": float(self.temps[rows].max()),
+            "heat_flux_max": float((self.flux[rows] ** 2).sum(axis=1).max() ** 0.5),
+        }
+
+    def _balance(self):
+        heat = rules.heat_balance(self.rows)
+        heat["ok"] = heat["ok"] or self.unsure
+        return heat
+
+    def slices(self):
+        """The results of a Thermal study."""
+        job, sim = self.job, _sim()
+        yield from self.result_objects(
+            [
+                {
+                    "case": sim.FIRST_CASE,
+                    "label": "",
+                    "columns": {
+                        sim.HEAT_PROPS[key]: values.tolist()
+                        for key, values in self._columns().items()
+                    },
+                }
+            ]
+        )
+        done = self.summary(
+            {
+                "stats": self._stats(),
+                "bodies": self.body_rows(self._body_row),
+                "heat": self._balance(),
+                "notes": list(job.notes),
+            }
+        )
+        yield
+        sim._save(job.study, sim.RESULT_PROP, done)
+        job.summary = sim.summary(job.study)
+        log(
+            "simulation %s solved: %d nodes. %s"
+            % (job.study.Label, done["mesh"]["nodes"], " ".join(rules.heat_sentences(done)))
+        )
+        job.keep_run()
+
+    # -- Thermal Stress: the static solve with the temperatures
+    def goes_on(self):
+        if self.phase != "read":
+            return False
+        self.phase = "stress"
+        self.job.stage, self.job.message = "input", "Writing the solver input"
+        return True
+
+    def _expansions(self):
+        """The thermal expansion (1/K) of each study material, by its name."""
+        sim, study = _sim(), self.job.study
+        self.free = float(sim.settings(study)["stress_free"])
+        self.growth = {}
+        for body in self.job._owners:
+            name, props, _source = sim.study_material(study, body)
+            self.growth[name] = float(props["expansion"]) * 1e-6
+
+    def write(self, path, plain, materials, faces, gravity, extra):
+        zero = rules.KELVIN
+        free = self.free + zero
+        extra = dict(
+            extra,
+            model=extra["model"] + "*INITIAL CONDITIONS, TYPE=TEMPERATURE\nNall,%.13g\n" % free,
+            expansion=lambda row: "*EXPANSION, ZERO=%.13g\n%.13g\n" % (free, self.growth[row[0]]),
+            step="*TEMPERATURE\n"
+            + "".join(
+                "%d,%.13g\n" % (n, t + zero) for n, t in zip(self.node_ids, self.temps.tolist())
+            ),
+        )
+        super().write(path, plain, materials, faces, gravity, extra)
+
+    def columns(self, node_ids):
+        sim = _sim()
+        rows = [self.at[n] for n in node_ids]
+        return {sim.HEAT_PROPS[key]: values[rows] for key, values in self._columns().items()}
+
+    def finish(self, done, rows, arrays):
+        import numpy as np
+
+        done["type"] = self.kind
+        done["stats"].update(self._stats())
+        done["heat"] = self._balance()
+        done["stress_free"] = self.free
+        ids = arrays["old_node_ids"]
+        for key, found in rows.items():
+            if found and key in done["bodies"]:
+                here = np.array([self.at[ids[k]] for k in found], dtype=np.int64)
+                done["bodies"][key].update(self._body_row(here))
+
+
 class _Lines:
     """A file-like list of lines (simulation_io writes *DLOAD blocks into it)."""
 
@@ -744,6 +1193,8 @@ def checks(study, case, touching, summary):
             out.append(("warning", rules.GRAVITY_IGNORED))
     elif kind == "buckling" and summary["bodies"] and not pushed and not on_mass:
         out.append(("error", rules.BUCKLING_NEEDS_LOADS))
+    if kind in rules.HEAT_STUDIES and summary["bodies"]:
+        out += _heat_checks(study, kind, touching)
     if kind == "buckling" or opts["preload"]:
         out += [("warning", rules.ROUND_PRESSURE % label) for label in _on_round(study, case)]
     if kind in rules.MODE_STUDIES:
@@ -757,6 +1208,80 @@ def checks(study, case, touching, summary):
                         % (a.Label, b.Label, core.contact_title(contact), title),
                     )
                 )
+    return out
+
+
+def _heat_checks(study, kind, touching):
+    """What a thermal study's loads leave open: every part that is not joined to the others needs
+    something that sets how hot it gets."""
+    sim = _sim()
+    active = [i for i in sim.items(study, "load") if not i.Suppressed and sim.is_thermal(i)]
+    kinds = {i.Name: sim.item_data(i)["kind"] for i in active}
+    settles = ("applied_temperature", "convection", "radiation")
+    title = core.study_type_title(kind)
+    if not any(k in settles for k in kinds.values()):
+        return [("error", rules.NO_THERMAL_LOADS % title)]
+    out = []
+    set_on = set()  # {(body name, solid number)} with a load that settles its temperature
+    solids = {}
+    for body in sim.study_bodies(study):
+        solids[body.Name] = (body, sim.simplify.shape_of(study, body).Solids)
+    shapes = {}
+    for item in active:
+        if kinds[item.Name] not in settles:
+            continue
+        for obj, names, _moved in sim.resolve_picks(item):
+            body = obj if bodies.is_body(obj) else bodies.body_of(obj)
+            if body is None or body.Name not in solids:
+                continue
+            own = solids[body.Name][1]
+            for name in names:
+                if len(own) == 1 or not name:
+                    set_on |= {(body.Name, k) for k in range(len(own))}
+                    continue
+                element = sim._global_once(obj, shapes).getElement(name.split(".")[-1])
+                set_on |= {
+                    (body.Name, k)
+                    for k, solid in enumerate(own)
+                    if element.distToShape(solid)[0] <= 1e-5
+                }
+    links = [(a.Name, b.Name) for a, b, contact in touching if contact != "no_contact"]
+    links += [(name, name) for name, (_body, own) in solids.items() if len(own) > 1]
+    joined = []
+    for a, b in links:
+        for i, one in enumerate(solids[a][1]):
+            for k, other in enumerate(solids[b][1]):
+                if a == b and k <= i:
+                    continue
+                alone = len(solids[a][1]) == len(solids[b][1]) == 1
+                if alone or one.distToShape(other)[0] <= 1e-5:
+                    joined.append(((a, i), (b, k)))
+    grown = True
+    while grown:
+        grown = False
+        for one, other in joined:
+            if (one in set_on) != (other in set_on):
+                set_on |= {one, other}
+                grown = True
+    for name, (body, own) in solids.items():
+        left = [k for k in range(len(own)) if (name, k) not in set_on]
+        if left:
+            label = body.Label if len(left) == len(own) else "a separate piece of %s" % body.Label
+            out.append(("error", rules.NO_WAY_OUT % label))
+    if kind == "thermal" and not any(k in ("heat_source", "internal_heat") for k in kinds.values()):
+        given = set()
+        for item in active:
+            opts = core.options("load", kinds[item.Name], sim.item_data(item)["options"])
+            given.add(round(opts.get("temperature", opts.get("ambient", 0.0)), 6))
+        if len(given) == 1:
+            unit = "°C"
+            try:
+                from . import simulation_results
+
+                unit = simulation_results.heat_unit(study.Document)
+            except Exception:
+                pass
+            out.append(("warning", rules.SAME_EVERYWHERE % rules.degrees(given.pop(), unit)))
     return out
 
 

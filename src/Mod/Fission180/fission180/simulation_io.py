@@ -358,7 +358,10 @@ def write_input(path, mesh, materials, pressures, gravity, extra, cancelled=None
     CalculiX does not carry a linear step's state into the next.
 
     Study types besides Static Stress (simulation_studies.py): "density" (True: written without
-    gravity too) and "write_steps", a function that writes the steps in place of the static one."""
+    gravity too), "material" (a function of a row of `materials`: its cards in place of the
+    elastic ones), "expansion" (a function of a row: cards after them), "write_steps" (a function
+    that writes the steps in place of the static one) and "step" (text inside the step with the
+    loads: the temperatures)."""
     extra = extra or {}
     with open(path, "w", encoding="utf-8") as f:
         f.write("** written by Fission 180 for CalculiX\n")
@@ -381,12 +384,19 @@ def write_input(path, mesh, materials, pressures, gravity, extra, cancelled=None
             else:
                 _write_ids(f, sorted(elements))
         f.write("*PHYSICAL CONSTANTS, ABSOLUTE ZERO=0, STEFAN BOLTZMANN=5.670374419e-11\n")
-        for k, (name, youngs, poisson, density, _elements) in enumerate(materials, 1):
+        for k, row in enumerate(materials, 1):
+            name, youngs, poisson, density, _elements = row
             f.write("** %s\n" % name.replace("\n", " "))
-            f.write("*MATERIAL, NAME=SimMaterial%d\n*ELASTIC\n%r,%r\n" % (k, youngs, poisson))
+            f.write("*MATERIAL, NAME=SimMaterial%d\n" % k)
+            if extra.get("material"):
+                f.write(extra["material"](row))
+                continue
+            f.write("*ELASTIC\n%r,%r\n" % (youngs, poisson))
             if gravity is not None or extra.get("density"):
                 # kg/m3 -> t/mm3
                 f.write("*DENSITY\n%.13e\n" % (float(density) * 1e-12))
+            if extra.get("expansion"):
+                f.write(extra["expansion"](row))
         for k in range(1, len(materials) + 1):
             f.write(
                 "*SOLID SECTION, ELSET=SimMaterial%dSolid, MATERIAL=SimMaterial%d\n" % (k, k)
@@ -398,7 +408,8 @@ def write_input(path, mesh, materials, pressures, gravity, extra, cancelled=None
             extra["write_steps"](f)
         elif preload:
             still = {n: {dof: 0.0 for dof in row} for n, row in (extra.get("spc") or {}).items()}
-            _step(f, extra, _boundary(still, extra), ["*CLOAD"] + list(preload))
+            # (the temperatures come with the loads: a linear solve adds the two steps up)
+            _step(f, dict(extra, step=""), _boundary(still, extra), ["*CLOAD"] + list(preload))
             if extra.get("nonlinear"):
                 fixed = ["*BOUNDARY,FIXED"] + ["%d,1,1" % n for n in extra["tightened"]]
                 held = _boundary(extra.get("spc"), extra) + fixed
@@ -814,6 +825,134 @@ def flat_push(mesh, faces, value):
     if not size or abs(np.abs(rows @ (whole / size)).sum() - sizes) > 1e-6 * sizes:
         return None
     return {n: [-value * c for c in v] for n, v in pushes.items()}
+
+
+# -- heat --------------------------------------------------------------------------------------
+_TRI6 = (  # Strang and Fix's 6 points: (u, v, weight)
+    (0.445948490915965, 0.445948490915965, 0.111690794839005),
+    (0.108103018168070, 0.445948490915965, 0.111690794839005),
+    (0.445948490915965, 0.108103018168070, 0.111690794839005),
+    (0.091576213509771, 0.091576213509771, 0.054975871827661),
+    (0.816847572980459, 0.091576213509771, 0.054975871827661),
+    (0.091576213509771, 0.816847572980459, 0.054975871827661),
+)
+
+
+def face_heat(mesh, faces, temperature, law):
+    """The heat through element faces whose flow depends on the temperature there: faces
+    [(volume id, CalculiX face number)], temperature {node: value}, law(array of temperatures)
+    -> heat flow into the model per area. Returns ({node: its share}, the sum)."""
+    import numpy as np
+
+    if not faces:
+        return {}, 0.0
+    u, v, w = [np.array(c) for c in zip(*_TRI6)]
+    t = 1.0 - u - v
+    zero, one = np.zeros_like(u), np.ones_like(u)
+    rows = []
+    for volume, number in faces:
+        vn = mesh.volumes[volume]
+        ids = [vn[k] for k in CCX_TET_FACES[number - 1]]
+        if len(vn) == 10:
+            ids += [vn[k] for k in _TET10_MIDS[number - 1]]
+        rows.append(ids)
+    if len(rows[0]) == 6:
+        shape = [t * (2 * t - 1), u * (2 * u - 1), v * (2 * v - 1), 4 * t * u, 4 * u * v, 4 * v * t]
+        du = [1 - 4 * t, 4 * u - 1, zero, 4 * (t - u), 4 * v, -4 * v]
+        dv = [1 - 4 * t, zero, 4 * v - 1, -4 * u, 4 * u, 4 * (t - v)]
+    else:
+        shape, du, dv = [t, u, v], [-one, one, zero], [-one, zero, one]
+    shape, du, dv = np.array(shape), np.array(du), np.array(dv)  # (nodes, points)
+    xyz = np.array([[mesh.nodes[n] for n in ids] for ids in rows], dtype=float)
+    temps = np.array([[temperature[n] for n in ids] for ids in rows], dtype=float)
+    a = np.einsum("np,fnc->fpc", du, xyz)
+    b = np.einsum("np,fnc->fpc", dv, xyz)
+    area = np.linalg.norm(np.cross(a, b), axis=2) * w  # (faces, points)
+    flow = law(temps @ shape) * area
+    shares = np.einsum("fp,np->fn", flow, shape)
+    out = {}
+    for ids, row in zip(rows, shares.tolist()):
+        for n, value in zip(ids, row):
+            out[n] = out.get(n, 0.0) + value
+    return out, float(flow.sum())
+
+
+def _tet10_slopes():
+    """dN/d(xi, eta, zeta) of CalculiX's 10-node tetrahedron at its 10 nodes: (10, 10, 3)
+    [place, node, direction]."""
+    import numpy as np
+
+    corners = np.eye(4)
+    pairs = ((0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3))
+    places = np.vstack([corners, [(corners[i] + corners[j]) / 2.0 for i, j in pairs]])
+    out = np.zeros((10, 10, 3))
+    for p, volume in enumerate(places):
+        by_corner = np.zeros((10, 4))  # dN/dL
+        for i in range(4):
+            by_corner[i, i] = 4.0 * volume[i] - 1.0
+        for k, (i, j) in enumerate(pairs, 4):
+            by_corner[k, i], by_corner[k, j] = 4.0 * volume[j], 4.0 * volume[i]
+        out[p] = by_corner[:, 1:] - by_corner[:, :1]
+    return out
+
+
+def slopes(mesh, node_ids, values, cancelled=None):
+    """(nodes, 3) array of how fast a nodal value changes along X, Y and Z (per mm) at the nodes
+    `node_ids` (the mean of the elements that meet there), from their `values`."""
+    import numpy as np
+
+    at = {n: k for k, n in enumerate(node_ids)}
+    values = np.asarray(values, dtype=float)
+    points = np.array([mesh.nodes[n] for n in node_ids], dtype=float)
+    rows = np.array([[at[n] for n in nodes] for nodes in mesh.volumes.values()], dtype=np.int64)
+    total, count = np.zeros((len(node_ids), 3)), np.zeros(len(node_ids))
+    if not len(rows):
+        return total
+    if rows.shape[1] == 10:
+        table = _tet10_slopes()
+    else:
+        table = np.repeat(
+            np.array([[-1.0, -1.0, -1.0], [1, 0, 0], [0, 1, 0], [0, 0, 1]])[None], 4, axis=0
+        )
+    for start in range(0, len(rows), 20000):
+        if cancelled is not None and cancelled():
+            raise Cancelled()
+        part = rows[start : start + 20000]
+        turn = np.einsum("pnd,enc->epdc", table, points[part])  # d(x, y, z)/d(xi, eta, zeta)
+        size = np.abs(np.linalg.det(turn))
+        good = size > 1e-12 * max(float(size.max()), 1e-30)
+        turn[~good] = np.eye(3)  # (an element squeezed flat at a node: that place is left out)
+        local = np.einsum("pnd,en->epd", table, values[part])
+        slope = np.linalg.solve(turn, local[..., None])[..., 0]
+        slope[~good] = 0.0
+        for c in range(3):
+            np.add.at(total[:, c], part.ravel(), slope[..., c].ravel())
+        np.add.at(count, part.ravel(), good.astype(float).ravel())
+    return total / np.maximum(count, 1.0)[:, None]
+
+
+def heat_step(f, heat):
+    """The step of a steady heat solve. heat (mm, mW, kelvin): "fixed" {node: temperature},
+    "films" and "radiation" [(label, [(volume, face)], film or emissivity, ambient)], "sources"
+    {node: mW}, "sets" {set name: (label, [nodes])} of the applied temperatures."""
+    f.write("*STEP, INC=500\n*HEAT TRANSFER, STEADY STATE\n1.0,1.0\n")
+    if heat["fixed"]:
+        f.write("*BOUNDARY\n")
+        for node, value in sorted(heat["fixed"].items()):
+            f.write("%d,11,11,%.13g\n" % (node, value))
+    for card, face, key in (("*FILM", "F", "films"), ("*RADIATE", "R", "radiation")):
+        for label, faces, value, ambient in heat[key]:
+            f.write("** %s\n%s\n" % (label, card))
+            for volume, number in faces:
+                f.write("%d,%s%d,%.13g,%.13g\n" % (volume, face, number, ambient, value))
+    if heat["sources"]:
+        f.write("*CFLUX\n")
+        for node, value in sorted(heat["sources"].items()):
+            f.write("%d,11,%.13g\n" % (node, value))
+    f.write("*NODE FILE\nNT\n*EL FILE\nHFL\n")
+    for name in heat["sets"]:
+        f.write("*NODE PRINT, NSET=%s, TOTALS=ONLY\nRFL\n" % name)
+    f.write("*END STEP\n")
 
 
 def last_sets(frd):
