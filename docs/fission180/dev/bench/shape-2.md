@@ -13,15 +13,16 @@ Jobs:
 
 | Job | State | Started | Ended | Seconds | Load at start (1, 5, 15 min) | Load at end |
 |---|---|---|---|---|---|---|
-| shape-mbb | running | 2026-12-23T23:18:51Z |  |  | 0.17 0.05 0.01 |  |
+| shape-mbb | finished | 2026-12-23T23:18:51Z | 2026-12-23T23:27:31Z | 519.2 | 0.17 0.05 0.01 | 1.81 1.98 1.21 |
 | shape-cantilever | finished | 2026-12-23T23:18:51Z | 2026-12-23T23:21:12Z | 140.6 | 0.17 0.05 0.01 | 5.59 2.35 0.88 |
 | shape-michell | finished | 2026-12-23T23:18:51Z | 2026-12-23T23:21:06Z | 134.6 | 0.17 0.05 0.01 | 5.90 2.36 0.88 |
 | shape-beams | finished | 2026-12-23T23:18:51Z | 2026-12-23T23:18:58Z | 6.8 | 0.17 0.05 0.01 | 0.47 0.11 0.04 |
 
 | | Case | What | Ours | Published | Difference | Tolerance | Source | Note | Settled | Seconds (whole case) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| ok | mbb | MBB beam 150 x 50, half full, filter 6: compliance after 300 rounds | 235.82  | 235.73  | +0.04 % | +-2 % | He, Wei and Tian 2025 (SOPTX), Fig. 10, read | with their flat squares; 235.7 with our own cubes | not reported |  |
-| ok | mbb | The same, filter 4.5, black and white by a step: compliance after 280 rounds | 195.24  | 191.49  | +1.96 % | -10 % to +2 % | He, Wei and Tian 2025 (SOPTX), Fig. 10, read | with their flat squares; 195.0 with our own cubes | not reported |  |
+| ok | mbb | MBB beam 150 x 50, half full, filter 6: compliance after 300 rounds | 235.82  | 235.73  | +0.04 % | +-2 % | He, Wei and Tian 2025 (SOPTX), Fig. 10, read | with their flat squares; 235.7 with our own cubes | not reported | 513 |
+| ok | mbb | The same, filter 4.5, black and white by a step: compliance after 280 rounds | 195.24  | 191.49  | +1.96 % | -10 % to +2 % | He, Wei and Tian 2025 (SOPTX), Fig. 10, read | with their flat squares; 195.0 with our own cubes | not reported | 513 |
+| **MISS** | mbb | MBB beam 300 x 100, half full, filter 8.75: compliance after 600 rounds | 224.84  | 252.7  | -11.02 % | +-2 % | Ferrari and Sigmund 2020, Table 2 (T1, 2500 rounds), read | with their flat squares; 224.7 with our own cubes | not reported | 513 |
 | ok | cantilever | 3D cantilever 48 x 24 x 24, 12 %, filter zero beyond the edge: compliance after 100 rounds | 4055.5  | 4074.3  | -0.46 % | +-2 % | Ferrari and Sigmund 2020, Fig. 8, read | the steepness of the step, 2, is our assumption: the paper does not give it for this part | not reported | 134 |
 | ok | cantilever | 3D cantilever 48 x 24 x 24, 12 %, filter mirrored beyond the edge: compliance after 100 rounds | 4068.1  | 3993.7  | +1.86 % | +-2 % | Ferrari and Sigmund 2020, Fig. 8, read | the steepness of the step, 2, is our assumption: the paper does not give it for this part | not reported | 134 |
 | ok | michell | Load between two fixed points, 12 % of 160 x 140 cells: compliance | 36.097  | 31.471  | +14.70 % | -3 % to +25 % | Michell 1904, formula | his frame is the limit for ever thinner bars | not reported | 128 |
