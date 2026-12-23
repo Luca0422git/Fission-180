@@ -109,7 +109,7 @@ def erc(design):
     out = []
     for side, many in (("only KiCad", missing), ("only ours", extra)):
         for one in many:
-            rule, level, sheet, things, text, place = one
+            rule, level, sheet, things, text, place = one[:6]
             if side == "only KiCad" and rule in set(compare_erc.erc.NOT_CHECKED) | compare_erc.LIBRARIES:
                 aside[rule] += 1
             elif side == "only ours" and rule in compare_erc.OURS | compare_erc.LIBRARIES:
@@ -126,7 +126,8 @@ def erc(design):
     for one in known:
         spots[one["type"]] |= {(round(item["x"], 2), round(item["y"], 2)) for item in one["items"]}
     unmatched, moved = {(one[0], one[5]) for one in extra}, 0
-    for rule, level, sheet, _things, text, place in compare_erc.ours(path)[0]:
+    for one in compare_erc.ours(path)[0]:
+        rule, level, sheet, _things, text, place = one[:6]
         if rule not in by_name or place is None or not spots[rule] or (rule, place) in unmatched:
             continue
         x, y = (value / 1e6 for value in place)
@@ -189,7 +190,11 @@ def drc(design):
         for f in one["theirs"]:
             things = " | ".join("%s %s" % (item["text"], item["uuid"]) for item in f["items"])
             place = [f["items"][0]["x"], f["items"][0]["y"]] if f["items"] else None
-            out.append(finding(rule + ": only KiCad", "%s | %s" % (f["text"], things), place))
+            side = ": only KiCad"
+            asked = re.search(r"([\d.]+) mm; actual (-?[\d.]+) mm", f["text"])
+            if asked and 0 <= float(asked[1]) - float(asked[2]) < 0.0005:
+                side += ", by less than 0.0005 mm"
+            out.append(finding(rule + side, "%s | %s" % (f["text"], things), place))
     nets = answer["nets"].get("unconnected_items")
     if nets:
         same += nets["theirs"]
