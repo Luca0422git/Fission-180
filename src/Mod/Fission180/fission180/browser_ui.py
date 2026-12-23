@@ -2800,7 +2800,12 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 obj = doc.getObject(name)
                 if obj is None:
                     continue
-                if mesh.is_mesh(obj):
+                if mesh.kind(obj) == mesh.LINKED_COPY and obj.Source is not None:
+                    from . import commands
+
+                    commands.tell("%s is in a linked copy: delete it in the original, or delete the whole copy."
+                                  % obj.Label)
+                elif mesh.is_mesh(obj):
                     mesh.delete_body(obj)
                 else:
                     doc.removeObject(name)

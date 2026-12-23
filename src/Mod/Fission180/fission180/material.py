@@ -1018,6 +1018,9 @@ def assign(body, key):
     if row is None:
         raise MaterialError("Unknown material %r." % key)
     if _is_mesh(body):
+        from . import mesh_copies
+
+        body = mesh_copies.original(body)  # (the linked copies are the same part)
         if MESH_MATERIAL not in body.PropertiesList:
             body.addProperty("App::PropertyString", MESH_MATERIAL, "Base", "Physical Material", 4)
         setattr(body, MESH_MATERIAL, key)

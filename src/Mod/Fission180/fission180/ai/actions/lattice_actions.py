@@ -34,7 +34,8 @@ def _body(ctx, ident):
             return mesh_body(ctx, ident)
         body = ctx.body_of(ident)
     else:
-        all_ = bodies.solid_bodies(doc) + mesh.mesh_bodies(doc)
+        all_ = bodies.solid_bodies(doc) + [
+            m for m in mesh.mesh_bodies(doc) if mesh.kind(m) != mesh.LINKED_COPY]
         if len(all_) != 1:
             raise UserError(
                 "This design has %d bodies: say which with body." % len(all_)

@@ -1538,6 +1538,9 @@ def resolve(doc, ident, what="step, body or component"):
     found = [o for o in doc.Objects if o.Label == ident]
     if len(found) > 1:  # (Tessellate and Volumetric Lattice give their mesh body the name of the solid)
         found = [o for o in found if not _gone(o)] or found
+        from .. import mesh_copies  # (a mesh body in linked copies: the original is meant, they follow it)
+
+        found = [o for o in found if not mesh_copies.is_copy(o)] or found
     if len(found) == 1:
         return _in_design(found[0])
     # A body by its name with its component, "Body1 (Bracket)": bodies are numbered per
