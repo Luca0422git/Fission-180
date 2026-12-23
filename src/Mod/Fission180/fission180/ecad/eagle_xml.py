@@ -133,6 +133,10 @@ def parse(data, name="The file"):
         reader.parser.Parse(data, True)
     except expat.ExpatError as problem:
         raise EagleFileError("%s is damaged: line %d, %s." % (name, problem.lineno, expat.errors.messages.get(problem.code, problem))) from problem
+    except EagleFileError:
+        raise
+    except (LookupError, ValueError) as problem:  # (an encoding that there is none of, or that expat does not take)
+        raise EagleFileError("%s cannot be read: %s." % (name, problem)) from problem
     root = reader.root
     if root is None or root.tag != "eagle":
         raise EagleFileError("%s is no EAGLE file: it is XML, but its first element is not <eagle>." % name)
