@@ -43,7 +43,7 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 
 ## Answer
 
-A plain sentence, then JSON with: `study`, `id`, `mesh_size`, `mesh_size_mm`, `element_order`, `curved_elements`, `gravity`, `gravity_direction`, `remove_rigid_body_modes`, `contact_tolerance`, `contact_type`, `offset_search`, `contacts`, `thin_walls`, `safety_basis`, `keep_results`, `adaptive_refinement`, `local_mesh_controls`, `simplify`, `type`, `airflow`. The example below shows a real one.
+A plain sentence, then JSON with: `study`, `id`, `mesh_size`, `mesh_size_mm`, `element_order`, `curved_elements`, `gravity`, `gravity_direction`, `remove_rigid_body_modes`, `contact_tolerance`, `contact_type`, `offset_search`, `contacts`, `thin_walls`, `safety_basis`, `keep_results`, `adaptive_refinement`, `local_mesh_controls`, `simplify`, `type`. The example below shows a real one.
 
 ## Errors
 
@@ -94,40 +94,6 @@ Done: Study 1 - Static Stress's settings changed.
 "local_mesh_controls":[],
 "simplify":"nothing",
 "type":"static_stress"}
-```
-
-## Example 2: an Electronics Cooling study: a warm room, air under the board too, a first look
-
-Starting from this design (made by these calls):
-
-```json
-[
-  {"tool": "new_design", "args": {"name": "Example"}},
-  {"tool": "primitive", "args": {"kind": "box", "plane": "XY", "length": 80, "width": 50, "height": 1.6, "name": "Board"}},
-  {"tool": "primitive", "args": {"kind": "box", "plane": "XY", "x": 32, "y": 17, "offset": 1.6, "length": 16, "width": 16, "height": 2, "operation": "new_body", "name": "Chip"}},
-  {"tool": "physical_material", "args": {"body": "Board", "material": "fibreglass"}},
-  {"tool": "physical_material", "args": {"body": "Chip", "material": "aluminium_6061"}},
-  {"tool": "create_study", "args": {"type": "electronics_cooling"}},
-  {"tool": "add_load", "args": {"kind": "part_heat", "on": [{"body": "Chip"}], "options": {"power": 1, "limited": true, "limit": 85}}},
-  {"tool": "add_load", "args": {"kind": "circuit_board", "on": [{"body": "Board"}], "options": {"layers": 4}}}
-]
-```
-
-The call:
-
-```json
-{"tool": "study_settings", "args": {"airflow": {"room": 35, "stands": "free", "grid": "fast"}}}
-```
-
-The answer:
-
-```text
-Done: Study 1 - Electronics Cooling's settings changed.
-{"study":"Study 1 - Electronics Cooling",
-"id":"SimStudy",
-"type":"electronics_cooling",
-"airflow":{"room":35,"natural":true,"down":[0,0,-1],"stands":"free","radiation":true,"altitude":0,"grid":"fast"},
-"keep_results":true}
 ```
 
 ## More argument examples
