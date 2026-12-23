@@ -602,18 +602,14 @@ def report_data(
     heat = heat_unit(study.Document)
     if unit_of is not None and core.unit_ok("temperature", unit_of("temperature")):
         heat = unit_of("temperature")
+    weighs = "Off"
+    if gravity["on"]:
+        weighs = "On, %s m/s2 along %s" % (core.fmt(gravity["g"] / 1000.0), gravity["direction"])
     rows = [
         ("Average element size", "%s %% of the model size" % core.fmt(mesh["size_pct"])),
         ("Element order", "Parabolic" if mesh["order"] == "parabolic" else "Linear"),
         ("Curved elements", "Yes" if mesh["curved"] else "No"),
-        (
-            "Gravity",
-            (
-                "On, %s m/s2 along %s" % (core.fmt(gravity["g"] / 1000.0), gravity["direction"])
-                if gravity["on"]
-                else "Off"
-            ),
-        ),
+        *([] if kind == "thermal" else [("Gravity", weighs)]),
         *([("Safety factor based on", sim.basis_title(basis))] if rules.has_safety(kind) else []),
         *rules.setting_rows(kind, settings, core.convert, heat),
         (

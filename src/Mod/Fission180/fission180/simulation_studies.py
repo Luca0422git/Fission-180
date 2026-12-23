@@ -734,6 +734,7 @@ class Heat(Side):
     def __init__(self, job):
         super().__init__(job)
         self.phase = "heat"
+        self.conducts = {}  # study material -> its conductivity, W/(m K)
         self.rows = []  # what each thermal load gives (simulation_studies_core.heat_balance)
         self.temps = self.flux = self.slope = None  # °C, kW/m2, °C/mm per node of node_ids
         self.at = {}  # node -> its row
@@ -927,6 +928,7 @@ class Heat(Side):
         for index, body in enumerate(job._owners, 1):
             name, props, _source = sim.study_material(job.study, body)
             groups.setdefault((name, props["conductivity"]), []).append(index)
+            self.conducts[name] = props["conductivity"]
         out = []
         for (name, value), indexes in groups.items():
             elements = None
@@ -1069,6 +1071,12 @@ class Heat(Side):
             "heat_flux_max": float((self.flux[rows] ** 2).sum(axis=1).max() ** 0.5),
         }
 
+    def _with_conductivity(self, rows):
+        """The conductivity the solve used in each body's row."""
+        for row in rows.values():
+            row["conductivity"] = self.conducts.get(row.get("material"))
+        return rows
+
     def _balance(self):
         heat = rules.heat_balance(self.rows)
         heat["ok"] = heat["ok"] or self.unsure
@@ -1092,7 +1100,7 @@ class Heat(Side):
         done = self.summary(
             {
                 "stats": self._stats(),
-                "bodies": self.body_rows(self._body_row),
+                "bodies": self._with_conductivity(self.body_rows(self._body_row)),
                 "heat": self._balance(),
                 "notes": list(job.notes),
             }
@@ -1154,6 +1162,7 @@ class Heat(Side):
             if found and key in done["bodies"]:
                 here = np.array([self.at[ids[k]] for k in found], dtype=np.int64)
                 done["bodies"][key].update(self._body_row(here))
+        self._with_conductivity(done["bodies"])
 
 
 class _Lines:
@@ -1191,6 +1200,9 @@ def checks(study, case, touching, summary):
             out.append(("warning", rules.LOADS_IGNORED))
         elif not opts["preload"] and on_mass:
             out.append(("warning", rules.GRAVITY_IGNORED))
+        low, high = opts["frequency_min"], opts["frequency_max"]
+        if high and high <= low:
+            out.append(("error", rules.RANGE_BACKWARDS % (rules.hz_text(high), rules.hz_text(low))))
     elif kind == "buckling" and summary["bodies"] and not pushed and not on_mass:
         out.append(("error", rules.BUCKLING_NEEDS_LOADS))
     if kind in rules.HEAT_STUDIES and summary["bodies"]:

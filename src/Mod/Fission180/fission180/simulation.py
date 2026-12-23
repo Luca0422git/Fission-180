@@ -4261,6 +4261,7 @@ class Job:
         self._held_points, self._held_moments, self._held_middles = {}, {}, {}
         self._held = {}  # held node -> [(constraint label, direction it holds)]
         self._held_forces = None  # constraint label -> its reaction (node by node)
+        self._held_inside = 0.0  # N: every held node's force added up, whichever way it points
         self._held_error = None
         self._netgen_out = None
         self._gmsh_problem = None
@@ -4637,6 +4638,11 @@ class Job:
                 inp, dat, held, project, steps, connectors, nodes
             )
             self._held_moments = core.reaction_moments(nodes, self._held_points, self._held_middles)
+            self._held_inside = sum(
+                sum(c * c for c in force) ** 0.5
+                for forces in nodes.values()
+                for force in forces.values()
+            )
             self._bolts_now = extras.read_bolts(connectors, dat, steps)
             sets = sio.last_sets(data)
             if steps > 1:
@@ -5221,6 +5227,8 @@ class Job:
         inside = sum(
             abs(b.get(k) or 0.0) for b in self._bolts_now.values() for k in ("preload", "axial")
         )
+        if self._side is not None:  # (heat pushes the held nodes hard, and they cancel out)
+            inside += self._held_inside
         return simulation_balance.compare(asked, rows, size, remove and not rows, inside)
 
     def check_held(self, case, arrays):

@@ -1520,6 +1520,7 @@ class DetailsDialog(QtWidgets.QDialog):
             "font-weight: bold; }" % colours.get(state, "#3b4250")
         )
         self.advice.setText("\n".join("- " + a for a in advice))
+        self.advice.setVisible(bool(advice))
         self.stale.setVisible(results_data.out_of_date(study))
         if self.modes is not None:
             self._fill_modes(study)

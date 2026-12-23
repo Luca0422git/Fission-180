@@ -568,6 +568,10 @@ DISAGREE = (
     "CalculiX gave two different first load factors (%s and %s): the smaller one is shown, treat "
     "it with care. A finer mesh usually settles it."
 )
+RANGE_BACKWARDS = (
+    "The frequency range ends at %s, not above its start at %s: change Highest Frequency (0: any) "
+    "in Settings."
+)
 NO_MODES = "CalculiX found no modes in this model."
 MOVES_THROUGH = (
     "%s and %s have a %s contact, which opens and closes: a %s study needs parts whose stiffness "

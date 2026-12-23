@@ -318,6 +318,10 @@ def frequency_range(doc):
     except sim.SimulationError as exc:
         if "frequency range" not in str(exc):
             bad("range: %s" % exc)
+    sim.set_settings(bar.study, {"frequency_min": 500.0, "frequency_max": 100.0})
+    said = [text for level, text in sim.precheck(bar.study) if level == "error"]
+    if len(said) != 1 or "ends at 100 Hz" not in said[0]:
+        bad("a range that ends before it starts: %s" % said)
 
 
 @case

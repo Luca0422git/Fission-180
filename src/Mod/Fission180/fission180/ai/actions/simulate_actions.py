@@ -1383,17 +1383,32 @@ def study_report(ctx, args):
         raise UserError("Not done: %s" % exc)
     return bridge_core.result(
         "Written %s (%d kB): the report of %s%s: setup (materials, constraints, loads, mesh), "
-        "every result's minimum and maximum with where, per body, reaction forces, and the "
-        "verdict against a safety factor target of %s to %s%s."
+        "%s%s."
         % (
             written,
             max(1, os.path.getsize(written) // 1024),
             study.Label,
             (" with %s" % ", ".join(s.Label for s in more)) if more else "",
-            _core().fmt(lower),
-            _core().fmt(upper),
+            _report_holds(study, lower, upper),
             ", with pictures from the window" if pictures else "",
         )
+    )
+
+
+def _report_holds(study, lower, upper):
+    """What the results part of a study's report says, by its type."""
+    kind = _type(study)
+    if kind == "modal":
+        return "the frequencies with the share of the mass in each"
+    if kind == "buckling":
+        return "the load factors, and whether the loads buckle the part"
+    if kind == "thermal":
+        return "the temperatures and the heat flux, per body, and where the heat goes in and out"
+    more = ", the temperatures and the heat flux" if kind == "thermal_stress" else ""
+    return (
+        "every result's minimum and maximum with where, per body, reaction forces%s, and the "
+        "verdict against a safety factor target of %s to %s"
+        % (more, _core().fmt(lower), _core().fmt(upper))
     )
 
 

@@ -67,6 +67,10 @@ def solve(study, **settings):
     done = sim.solve(study, timeout=600)
     if not done["heat"]["ok"]:
         bad("%s: %s W in, %s W out" % (study.Label, done["heat"]["into"], done["heat"]["out"]))
+    if done["type"] == "thermal_stress":
+        balance = done["balance"]
+        if not balance or not balance["ok"] or done["notes"]:
+            bad("%s: the forces: %s, %s" % (study.Label, balance, done["notes"]))
     return done
 
 
@@ -103,7 +107,8 @@ def wall(doc):
     if "from 20 °C to 100 °C" not in words[0]:
         bad("wall: %s" % words)
     print("wall:", words, flush=True)
-    if abs(done["bodies"][body.Label]["temperature_max"] - 100.0) > 1e-6:
+    row = done["bodies"][body.Label]
+    if abs(row["temperature_max"] - 100.0) > 1e-6 or row["conductivity"] != k:
         bad("wall: body row %s" % done["bodies"])
     if sim.results(study).values("heat_flux_x")[0] <= 0:
         bad("wall: the heat does not flow from the hot face to the cold one")
@@ -252,7 +257,9 @@ def held_and_heated(doc):
         bad("already warm: moves %s" % done["stats"]["displacement"]["max"])
     # with a pull on the free end too: the two add up
     load(study, "force", [at_x(bar, 100)], magnitude=8000.0, direction="vector", vector=[1.0, 0, 0])
-    solve(study, stress_free=20.0)
+    done = solve(study, stress_free=20.0)
+    if not near(done["balance"]["loads"][0], 8000.0, 1e-6):
+        bad("grows and pulled: the loads are %s" % done["balance"]["loads"])
     pulled = 8000.0 * 100.0 / (props["youngs_mpa"] * 400.0)
     check("grows and pulled (mm)", grow + pulled, mean(along(study, "dx", 100.0)), 1.5)
     check("pulled, stress (MPa)", 20.0, mean(sim.results(study).values("sxx")))
@@ -412,6 +419,47 @@ def a_study_lives(doc):
     copy = sim.clone_study(study)
     if sim.study_data(copy)["type"] != "thermal" or len(sim.items(copy, "load")) != 2:
         bad("clone: %s" % len(sim.items(copy, "load")))
+
+
+@case
+def held_at_one_end(doc):
+    """A bar that is fixed at its hot end: the fixing takes no force in all, though it holds each
+    of its points hard, and the forces are not doubted."""
+    bar = box(doc, 0, 200, 20, 10)
+    study = sim.create_study(doc, "thermal_stress", study_bodies=[bar])
+    sim.add_item(study, "constraint", "fixed", [at_x(bar, 0)])
+    load(study, "applied_temperature", [at_x(bar, 0)], temperature=120.0)
+    load(study, "convection", [at_x(bar, 200)], film=200.0, ambient=20.0)
+    done = solve(study)
+    k = material(study, bar)["conductivity"]
+    # the wall's formula with a film at one side: q = dT / (L / k + 1 / h)
+    check("held end, heat (W)", 100.0 / (0.2 / k + 1 / 200.0) * 2e-4, done["heat"]["into"])
+
+
+@case
+def a_component_in_inches(doc):
+    """A wall inside a component that is turned and moved, in a design in inches: the same
+    numbers, told in degrees Fahrenheit; a step suppressed: solved again without it."""
+    from fission180 import simulation_results as results_data
+
+    doc.UnitSystem = doc.getEnumerationsOfProperty("UnitSystem")[3]  # (inches)
+    body = box(doc, 0, 50.8, 50.8, 25.4)
+    part = doc.addObject("App::Part", "Component")
+    part.addObject(body)
+    part.Placement = App.Placement(V(100, -40, 15), App.Rotation(V(1, 2, 3), 70))
+    doc.recompute()
+    hot = one_face(body, lambda f: near(f.CenterOfMass.x, 0.0) and _flat_x(f))
+    cold = one_face(body, lambda f: near(f.CenterOfMass.x, 50.8) and _flat_x(f))
+    study = sim.create_study(doc, "thermal_stress", study_bodies=[body])
+    load(study, "applied_temperature", [(body, hot)], temperature=100.0)
+    load(study, "applied_temperature", [(body, cold)], temperature=0.0)
+    sim.add_item(study, "constraint", "fixed", [(body, cold)])
+    k = material(study, body)["conductivity"]
+    done = solve(study)
+    check("turned component, heat (W)", k * 100 / 0.0508 * 0.0508 * 0.0254, done["heat"]["into"])
+    verdict = " ".join(str(v) for v in results_data.verdict(study)[1:])
+    if "212 °F" not in verdict:
+        bad("in inches: %s" % verdict)
 
 
 def main():
