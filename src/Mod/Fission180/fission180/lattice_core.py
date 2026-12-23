@@ -115,6 +115,7 @@ class Marcher:
         self.count = 0
         self.k = 0
         self.below = None
+        self.wanted = None  # which of the cubes under the next layer to do (all), [j, i]
         flat = nx * ny
         # the numbers of the points on the grid's edges: x edges of the layer below and of this one,
         # y edges of both, and the edges between the two
@@ -171,6 +172,8 @@ class Marcher:
         code = low[:-1, :-1] | low[:-1, 1:] << 1 | low[1:, :-1] << 2 | low[1:, 1:] << 3
         code = code | up[:-1, :-1] << 4 | up[:-1, 1:] << 5 | up[1:, :-1] << 6 | up[1:, 1:] << 7
         code = code.reshape(-1)
+        if self.wanted is not None:
+            code = np.where(self.wanted.reshape(-1), code, 0)
         at = np.flatnonzero((code != 0) & (code != 255))
         if not len(at):
             return
@@ -477,16 +480,22 @@ FAR = 1e6
 class Depth:
     """How deep the grid's points are inside the closed mesh, less `skin`, in mm: right to a small
     part of a step where that is less than about a step (where the skin's inner side is), elsewhere
-    only on the right side of it (`reach` more makes it right up to that much deeper)."""
+    only on the right side of it (`reach` more makes it right up to that much deeper).
 
-    def __init__(self, points, faces, grid, skin, reach=0.0):
+    `skinned`: which faces have a skin (all). Beyond the others the skin goes on as it is: outside the
+    body, what is behind the plane of the nearest face with a skin counts as inside it."""
+
+    def __init__(self, points, faces, grid, skin, reach=0.0, skinned=None):
         self.grid, self.skin = grid, float(skin)
         self.points, self.faces = np.asarray(points, dtype=float), np.asarray(faces, dtype=np.int64)
         self.inside = winding(points, faces, grid) > 0
         self.band = 1.05 * grid.step
         self.reach = self.skin + self.band + max(0.0, float(reach))
+        self.open = skinned is not None and not np.all(skinned)
+        if self.open:
+            self.faces = self.faces[np.asarray(skinned, dtype=bool)]
         apart = min(grid.step, max(0.75 * self.skin, 0.5 * grid.step))
-        at, self.on = samples(points, faces, apart)
+        at, self.on = samples(points, self.faces, apart)
         self.at = (at - grid.start) / grid.step
         self._pairs()
 
@@ -520,13 +529,19 @@ class Depth:
         order = np.argsort(keys, kind="stable")
         self.keys, self.owners = keys[order], owners[order]
 
+    def _places(self, at, first):
+        """The points with these numbers in a slab whose first layer is `first`."""
+        nx, ny, _nz = self.grid.n
+        q = np.stack([at % nx, at // nx % ny, first + at // (nx * ny)], axis=1)
+        return self.grid.start + self.grid.step * q
+
     def slab(self, number):
         """The layers of the blocks' row `number`: [k, j, i]."""
         nx, ny, nz = self.grid.n
         bx, by, _bz = self.blocks
         first, last = number * BLOCK, min(nz, (number + 1) * BLOCK)
         inside = self.inside[first:last]
-        out = np.where(inside, np.float32(FAR), np.float32(-FAR))
+        out = np.where(inside | self.open, np.float32(FAR), np.float32(-FAR))
         base = number * bx * by
         a, b = np.searchsorted(self.keys, [base, base + bx * by])
         if a == b:
@@ -559,15 +574,28 @@ class Depth:
         within = inside.reshape(-1)[at]
         depth = np.where(within, near, -near)
         # (only near the skin's inner side does it have to be exact)
-        some = np.flatnonzero(depth > self.skin - 1.5 * self.band)
-        some = some[depth[some] < self.reach + 0.5 * self.band]
-        place = at[some]
-        q = np.stack([place % nx, place // nx % ny, first + place // (nx * ny)], axis=1)
-        p = self.grid.start + self.grid.step * q
-        exact = _to_triangles(p, self.points[self.faces[on[some]]])
+        near_it = (depth > self.skin - 1.5 * self.band) & (depth < self.reach + 0.5 * self.band)
+        some = np.flatnonzero(near_it & (within | (not self.open)))
+        exact = _to_triangles(self._places(at[some], first), self.points[self.faces[on[some]]])
         depth[some] = np.where(within[some], exact, -exact)
+        if self.open:
+            some = np.flatnonzero(~within)
+            depth[some] = _behind(
+                self._places(at[some], first), self.points[self.faces[on[some]]])
         out.reshape(-1)[at] = (depth - self.skin).astype(np.float32)
         return out
+
+
+def _behind(p, t):
+    """How far each point is behind the plane of its triangle, or, in front of it, less than 0: how far
+    it is from the triangle."""
+    from . import mesh_distance_core
+
+    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    n /= np.maximum(np.linalg.norm(n, axis=1), 1e-300)[:, None]
+    gap = p - mesh_distance_core._closest(p, t)
+    front = np.einsum("ij,ij->i", gap, n)
+    return np.where(front < 0, -front, -np.linalg.norm(gap, axis=1))
 
 
 def _to_triangles(p, t, chunk=200000):
@@ -729,9 +757,10 @@ def _thinnest(pattern, value, thickness):
     return float(Levels(pattern, min(pattern.size) / 24.0).level_of(value))
 
 
-def estimate(pattern, refinement, low, high, thickness, skin, volume, sides):
+def estimate(pattern, refinement, low, high, thickness, skin, volume, sides, open_=0.0):
     """About how many (grid points, triangles) a lattice in a body of this volume and these sides
-    comes to, before it is made; `low`, `high`: its density."""
+    comes to, before it is made; `low`, `high`: its density; `open_`: the part of the body's surface
+    that has no skin."""
     step = grid_step(pattern, refinement, _thinnest(pattern, low, thickness), skin)
     levels = Levels(pattern, step)
     at = 0.25 * (low + high) if thickness else float(levels.level_of(0.5 * (low + high)))
@@ -743,33 +772,45 @@ def estimate(pattern, refinement, low, high, thickness, skin, volume, sides):
     inner = np.maximum(sides - 2.0 * skin, 0.0)
     region = volume * float(np.prod(inner / sides))
     round_ = 2.0 * (a * b + b * c + c * a) * (region / float(np.prod(sides))) ** (2.0 / 3.0)
-    surface = grown * region + round_ * (1.0 - float(levels.share_of(at)))
-    return float(np.prod(sides / step)), FACES_A_STEP * surface / step**2
+    share = float(levels.share_of(at))
+    surface = grown * region + (1.0 - open_) * round_ * (1.0 - share)
+    cut = open_ * round_ * (CUT_A_STEP[0] * share + CUT_A_STEP[1])
+    return float(np.prod(sides / step)), (FACES_A_STEP * surface + cut) / step**2
 
 
 FACES_A_STEP = 3.1  # triangles that marching cubes make of a surface of one step by one step
+CUT_A_STEP = (9.0, 6.0)  # and where the body cuts the lattice: on its face, and in the cubes beside it
 
 
 def make(points, faces, pattern, density, skin, refinement="Medium", thickness=False,
-         progress=None):
+         progress=None, skinned=None):
     """The body with the lattice in it: (points, faces, facts).
 
     `points`, `faces`: the body's closed mesh, facing out. `density`: Even, Along or Between, of the
     solidity (0..1), or with `thickness` of the walls' or struts' thickness in mm. `skin`: how thick
-    the solid wall round the lattice is, in mm."""
+    the solid wall round the lattice is, in mm; 0: no wall, the lattice is cut off by the body's faces.
+    `skinned`: which of the faces have the wall (all of them); the others are left open."""
     p, f = np.asarray(points, dtype=float), np.asarray(faces, dtype=np.int64)
-    lo, hi = p.min(axis=0) + skin, p.max(axis=0) - skin
-    if np.any(hi - lo <= 0):
+    if not skin > 0:
+        skin, skinned = 0.0, np.zeros(len(f), dtype=bool)
+    elif skinned is not None and np.all(skinned):
+        skinned = None
+    through = skinned is not None  # the lattice reaches some of the faces
+    if skin > 0 and not through and np.any(np.ptp(p, axis=0) <= 2.0 * skin):
         raise LatticeError(NO_ROOM)
     if not thickness and not 0.0 < density.low <= density.high < 1.0:
         raise LatticeError("The solidity must be more than 0 % and less than 100 %.")
     if thickness and not density.low > 0:
         raise LatticeError("The thickness must be more than 0.")
     step = grid_step(pattern, refinement, _thinnest(pattern, density.low, thickness), skin)
-    many = estimate(pattern, refinement, density.low, density.high, thickness, skin,
-                    abs(_volume(p, f)), p.max(axis=0) - p.min(axis=0))[1]
+    volume = abs(_volume(p, f))
+    many = estimate(pattern, refinement, density.low, density.high, thickness, skin, volume,
+                    np.ptp(p, axis=0), _part_open(p, f, skinned))[1]
     if many > MOST:
         raise LatticeError(TOO_MANY % (many * 1e-6, MOST * 1e-6))
+    if through:
+        return _reaching(p, f, pattern, density, skin, refinement, thickness, progress, skinned, step)
+    lo, hi = p.min(axis=0) + skin, p.max(axis=0) - skin
     first = np.floor((lo - pattern.origin) / step).astype(np.int64) - 2
     start = pattern.origin + (first + np.array(PHASE)) * step
     grid = Grid(start, step, np.ceil((hi - start) / step).astype(np.int64) + 2)
@@ -793,10 +834,142 @@ def make(points, faces, pattern, density, skin, refinement="Medium", thickness=F
             count += len(q)
     if len(all_faces) == 1:
         raise LatticeError(NO_HOLES)
-    facts.update(step=step, passes=again + 1)
+    facts.update(step=step, passes=again + 1, pieces=1, loose=0)
     return np.concatenate(all_points), np.concatenate(all_faces), facts
 
 
+def _part_open(p, f, skinned):
+    """What part of the body's surface has no skin."""
+    if skinned is None:
+        return 0.0
+    t = p[f]
+    area = np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1)
+    return float(area[~skinned].sum() / max(area.sum(), 1e-300))
+
+
+def _reaching(p, f, pattern, density, skin, refinement, thickness, progress, skinned, step):
+    """`make` where the lattice reaches some of the body's faces, or all."""
+    from . import lattice_cut_core as cutting
+
+    levels = depth = inside = None
+    shift = 0.0
+    lo, hi = p.min(axis=0), p.max(axis=0)
+    base = np.floor((lo - pattern.origin) / step).astype(np.int64) - 2
+    volume = _volume(p, f)
+    for luck in range(6):
+        start = pattern.origin + (base + cutting.place(p, pattern.origin, step, luck)) * step
+        grid = Grid(start, step, np.ceil((hi - start) / step).astype(np.int64) + 3)
+        levels = None if thickness else Levels(pattern, step, start)
+        if skin > 0:
+            depth = Depth(p, f, grid, skin, 0.8 * step, skinned)
+            inside = depth.inside
+        else:
+            inside = winding(p, f, grid) > 0
+        try:
+            for again in range(3):
+                def tell(part, again=again):
+                    if progress is not None:
+                        progress((again + part) / 3.0)
+
+                fields, facts = _fields(pattern, density, levels, depth, grid, inside, shift, tell)
+                if skin <= 0:
+                    facts["region"] = volume
+                if not facts["region"] > 0:
+                    raise LatticeError(NO_ROOM)
+                if not any(np.any(x[inside] > 0) for x in fields):
+                    raise LatticeError(NO_HOLES)
+                result = cutting.cut(p, f, grid, fields, inside, tell)
+                points, faces = result.mesh()
+                empty = volume - _volume(points, faces)
+                facts.update(empty=empty, share=1.0 - empty / facts["region"])
+                off = facts["asked"] - facts["share"]
+                if thickness or refinement == "Draft" or abs(off) <= 0.01 * facts["asked"]:
+                    break
+                if again < 2:
+                    shift += off
+            if refinement != "Draft":
+                result.tidy()
+                points, faces = result.mesh()
+        except cutting.Unlucky:
+            continue
+        small = LOOSE * facts["share"] * float(np.prod(pattern.size))
+        points, faces, pieces, loose = without_loose(points, faces, small)
+        if not pieces:
+            raise LatticeError(NOTHING_LEFT)
+        empty = volume - _volume(points, faces)
+        facts.update(empty=empty, share=1.0 - empty / facts["region"], step=step, passes=again + 1,
+                     pieces=pieces, loose=loose)
+        return points, faces, facts
+    raise LatticeError(cutting.NOT_CLEAN)
+
+
+def _fields(pattern, density, levels, depth, grid, inside, shift, progress):
+    """The empty spaces' formulas on all the grid's points, in grid steps, and what they come to."""
+    from .lattice_cut_core import STILL
+
+    nx, ny, nz = grid.n
+    fields = [np.empty((nz, ny, nx), dtype=np.float32) for _ in range(pattern.spaces)]
+    x, y = grid.axis(0)[None, :], grid.axis(1)[:, None]
+    region = asked = 0.0
+    slab, number = None, -1
+    for k in range(nz):
+        if progress is not None and k % BLOCK == 0:
+            progress(0.6 * k / nz)
+        here = inside[k].astype(float)
+        deep = None
+        if depth is not None:
+            if k // BLOCK != number:
+                number = k // BLOCK
+                slab = depth.slab(number)
+            deep = slab[k % BLOCK] / np.float32(grid.step)
+            here = here * np.clip(deep + 0.5, 0.0, 1.0)
+        value = density.layer(grid, k)
+        region += float(here.sum())
+        asked += float((here * value).sum())
+        level = 0.5 * value if levels is None else levels.level_of(np.clip(value + shift, 0.002, 0.998))
+        for field, s in zip(fields, pattern.at(x, y, grid.start[2] + grid.step * k)):
+            f = (s - level) / grid.step
+            if deep is not None:
+                f = np.minimum(f, deep)
+            # (none so near 0 that a triangle would be too small to matter)
+            field[k] = np.where(np.abs(f) < STILL, np.where(f > 0, STILL, -STILL), f)
+    return fields, {"region": region * grid.step**3, "asked": asked / region if region else 0.0}
+
+
+LOOSE = 0.5  # a piece that hangs on nothing is left out if it is smaller than this part of one cell's
+# walls or struts: the corners of a body cut such crumbs off
+
+
+def without_loose(points, faces, small):
+    """Without the separate pieces, and the closed hollows, that hold less than `small`: (points,
+    faces, how many pieces there are, how many were left out)."""
+    from . import mesh_fast_core
+
+    if not len(faces):
+        return points, faces, 0, 0
+    f = faces.astype(np.int64)
+    part = mesh_fast_core.labels(
+        len(points), np.concatenate((f[:, 0], f[:, 1])), np.concatenate((f[:, 1], f[:, 2])))
+    names, of = np.unique(part[f[:, 0]], return_inverse=True)
+    of = of.reshape(-1)
+    p = points.astype(float) - points.mean(axis=0)
+    a, b, c = (p[f[:, k]] for k in range(3))
+    held = np.bincount(of, weights=np.einsum("ij,ij->i", a, np.cross(b, c))) / 6.0
+    keep = np.abs(held) >= small
+    if not keep.any():
+        return points, faces[:0], 0, len(held)
+    pieces, loose = int((held[keep] > 0).sum()), int((held[~keep] > 0).sum())
+    if keep.all():
+        return points, faces, pieces, loose
+    f = f[keep[of]]
+    used = np.zeros(len(points), dtype=bool)
+    used[f] = True
+    number = np.cumsum(used) - 1
+    return points[used], number[f], pieces, loose
+
+
+NOTHING_LEFT = ("Nothing of the lattice hangs together in this body: the cells are too big for it, or the "
+                "walls or struts too thin.")
 NO_HOLES = ("Nothing inside would be left empty: the walls or struts are too thick for these cells, or the "
             "cells too big for this body. Make the walls thinner or the cells smaller.")
 NO_ROOM = ("The skin leaves no room for a lattice inside: make it thinner, or use it on a bigger body.")

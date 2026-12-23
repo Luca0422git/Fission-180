@@ -1,0 +1,333 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""SOLID > MODIFY > Volumetric Lattice, in its dialog. A block of 30 x 20 x 10 mm.
+
+A  From the ribbon: the dialog waits for a body, a click on the block takes it, the quick look shows
+   by itself. Typed values follow. OK: a "Volumetric Lattice" step, a closed mesh body as big as the
+   block, the block itself is used up.
+B  Its volume is what the asked solidity makes it: skin 1 mm, 30 %: 6000 - 28 x 18 x 8 x 0.7 =
+   3177.6 mm3.
+C  Double-click on the step: the values are back; another cell; Cancel leaves the step as it was; again
+   with OK it changes. Undo and Redo.
+D  Between two faces, both clicked on the block while the dialog is open.
+E  A bigger one stopped by Esc in its progress window: the dialog says so and stays, the block shows.
+F  Only the rows that count are shown.
+"""
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtCore, QtWidgets
+from PySide6 import QtTest
+
+from Fission180Tests.gui import bodies_steps as bs
+from Fission180Tests.gui import direct_steps as d
+from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import mesh_steps as m
+
+V = App.Vector
+s = {}
+
+
+def by_hand(skin, percent):
+    inside = (30 - 2 * skin) * (20 - 2 * skin) * (10 - 2 * skin)
+    return 6000.0 - inside * (1 - percent / 100.0)
+
+
+def step():
+    found = m.steps("Lattice")
+    return found[-1] if found else None
+
+
+def ready():
+    p = m.panel()
+    return p is not None and p.step is not None and p.step.Mesh.CountFacets > 0
+
+
+def value(key, text):
+    m.type_field(m.panel().numbers[key].widget, text)
+
+
+def row(widget):
+    return widget.isVisible()
+
+
+def setup():
+    from fission180 import bodies
+
+    Gui.activateWorkbench("Fission180Workbench")
+    doc = App.newDocument("LatticeDialog")
+    body = doc.addObject("PartDesign::Body", "Body")
+    body.Label = "Block"
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    box.Length, box.Width, box.Height = 30, 20, 10
+    doc.recompute()
+    s["body"] = body
+    h.check("setup: the block", bodies.has_solid(body), body.Shape.Volume)
+    h.fit()
+    Gui.Selection.clearSelection()
+
+
+# -- A: made ----------------------------------------------------------------------------------
+def a_open():
+    d.ribbon_menu("MODIFY", "Volumetric Lattice")
+
+
+a_open.done = lambda: m.panel() is not None
+a_open.done_what = "the Volumetric Lattice dialog is open"
+
+
+def a_pick():
+    p = m.panel()
+    h.check("A: the dialog", p.title == "Volumetric Lattice", p.title)
+    h.check("A: it waits for a body", "Click the solid body" in p.message.text() + p.info.text(),
+            p.message.text() + p.info.text())
+    h.shot("1-empty")
+    h.click(V(15, 10, 10))
+
+
+a_pick.done = ready
+a_pick.done_what = "the quick look"
+
+
+def a_values():
+    p = m.panel()
+    h.check("A: the block is picked", p.body is s["body"], p.body)
+    h.check("A: the quick look came by itself", p.preview.isChecked())
+    h.check("A: the block is hidden, the lattice shows",
+            not bs.shown(s["body"]) and m.shown(p.step))
+    value("size", "5")
+    value("solidity", "30")
+    value("skin", "1")
+    h.caught_up(p)
+    h.check("A: the step took them",
+            [round(float(v), 6) for v in (p.step.CellSize, p.step.Solidity, p.step.Skin)] == [5, 30, 1])
+    text = p.info.text()
+    h.check("A: says how big it gets", "OK makes about" in text, text)
+    h.check("A: no refusal", not p.message.text(), p.message.text())
+    s["draft"] = p.step.Mesh.CountFacets
+    h.shot("2-quick-look")
+    h.task_button("OK")
+
+
+a_values.done = lambda: m.panel() is None
+a_values.done_what = "the dialog closed"
+a_values.timeout_s = 60
+
+
+def b_made():
+    from fission180 import bodies
+
+    made = step()
+    s["step"], s["volume"] = made, m.volume(made)
+    h.check("B: a mesh body", [o.Name for o in m.bodies()] == [made.Name], [o.Name for o in m.bodies()])
+    h.check("B: closed", m.closed(made))
+    h.check("B: finer than the quick look", made.Mesh.CountFacets > s["draft"],
+            (made.Mesh.CountFacets, s["draft"]))
+    want = by_hand(1.0, 30)
+    h.check("B: the volume by hand", abs(s["volume"] - want) < 0.02 * want, (s["volume"], want))
+    size = made.Mesh.BoundBox
+    h.check("B: as big as the block",
+            [round(v, 4) for v in (size.XLength, size.YLength, size.ZLength)] == [30, 20, 10], str(size))
+    h.check("B: the block is used up", s["body"].Name in bodies.consumed(App.ActiveDocument)
+            and not bs.shown(s["body"]))
+    h.check("B: in the timeline", m.timeline_title(made).startswith("Volumetric Lattice"),
+            m.timeline_title(made))
+    h.check("B: in the browser", made.Label in m.browser_labels(), m.browser_labels())
+    h.shot("3-made")
+    bs.timeline_double_click(made)
+
+
+b_made.done = ready
+b_made.done_what = "the dialog for editing"
+
+
+# -- C: edited ---------------------------------------------------------------------------------
+def c_cancel():
+    p = m.panel()
+    h.check("C: the values are back",
+            [p.numbers[k].value() for k in ("size", "solidity", "skin")] == [5, 30, 1])
+    m.choose(p.shape, "Octet")
+    h.caught_up(p)
+    h.check("C: an octet now", p.step.CellShape == "Octet")
+    h.task_button("Cancel")
+
+
+c_cancel.done = lambda: m.panel() is None
+c_cancel.done_what = "the dialog closed"
+c_cancel.timeout_s = 60
+
+
+def c_again():
+    made = s["step"]
+    h.check("C: Cancel leaves it as it was",
+            made.CellShape == "Gyroid" and abs(m.volume(made) - s["volume"]) < 1e-3,
+            (made.CellShape, m.volume(made), s["volume"]))
+    h.check("C: at the picked refinement", made.Mesh.CountFacets > s["draft"], made.Mesh.CountFacets)
+    bs.timeline_double_click(made)
+
+
+c_again.done = ready
+c_again.done_what = "the dialog for editing"
+c_again.timeout_s = 60
+
+
+def c_thickness():
+    p = m.panel()
+    m.choose(p.shape, "Octet")
+    m.choose(p.density, "Thickness")
+    h.check("F: Strut Thickness instead of Solidity",
+            row(p.numbers["thickness"].widget) and not row(p.numbers["solidity"].widget))
+    h.check("F: struts are called struts",
+            p.layout.labelForField(p.numbers["thickness"].widget).text() == "Strut Thickness")
+    h.check("F: no rows of the other choices", not any(
+        row(p.numbers[k].widget)
+        for k in ("size_x", "end_solidity", "end_thickness", "length", "move_x", "turn_z")))
+    value("thickness", "0.8")
+    h.caught_up(p)
+    h.shot("4-octet")
+    h.task_button("OK")
+
+
+c_thickness.done = lambda: m.panel() is None
+c_thickness.done_what = "the dialog closed"
+c_thickness.timeout_s = 60
+
+
+def c_undo():
+    made = s["step"]
+    s["octet"] = m.volume(made)
+    h.check("C: an octet of 0.8 mm struts", made.CellShape == "Octet" and m.closed(made)
+            and abs(s["octet"] - s["volume"]) > 50, (s["octet"], s["volume"]))
+    bs.undo()
+    h.check("C: undo", made.CellShape == "Gyroid" and abs(m.volume(made) - s["volume"]) < 1e-3,
+            m.volume(made))
+    bs.redo()
+    h.check("C: redo", made.CellShape == "Octet" and abs(m.volume(made) - s["octet"]) < 1e-3,
+            m.volume(made))
+    bs.undo()
+    bs.timeline_double_click(made)
+
+
+c_undo.done = ready
+c_undo.done_what = "the dialog for editing"
+c_undo.timeout_s = 90
+
+
+# -- D: between two faces ----------------------------------------------------------------------
+def d_faces():
+    p = m.panel()
+    m.choose(p.grading, "Between Faces")
+    h.check("F: the rows of Between Faces", row(p.fields["start"].widget) and row(p.fields["end"].widget)
+            and row(p.numbers["end_solidity"].widget) and not row(p.direction))
+    h.caught_up(p)
+    h.check("D: says what is missing", bool(p.message.text()), p.message.text())
+    value("solidity", "20")
+    value("end_solidity", "50")
+    bs.click_box("start")
+    h.settle()
+    h.check("D: the block shows while its faces are picked", bs.shown(s["body"]))
+    h.click(V(15, 10, 10))
+
+
+def d_end():
+    p = m.panel()
+    h.check("D: the top face is taken", len(p.links["start"]) == 1, p.links)
+    bs.click_box("end")
+    h.settle()
+    h.click(V(30, 10, 5))
+    h.settle()
+    h.check("D: the side face is taken", len(p.links["end"]) == 1, p.links)
+    h.shot("5-faces")
+    h.caught_up(p)
+    h.check("D: no refusal", not p.message.text(), p.message.text())
+    h.task_button("OK")
+
+
+d_end.done = lambda: m.panel() is None
+d_end.done_what = "the dialog closed"
+d_end.timeout_s = 60
+
+
+def d_made():
+    made = s["step"]
+    h.check("D: closed, between 20 and 50 %",
+            m.closed(made) and by_hand(1, 20) < m.volume(made) < by_hand(1, 50),
+            (m.volume(made), by_hand(1, 20), by_hand(1, 50)))
+    h.shot("6-between")
+    bs.undo()
+    bs.undo()
+    h.check("undo to the block", step() is None and bs.shown(s["body"]))
+
+
+# -- E: stopped --------------------------------------------------------------------------------
+def look():
+    """Esc into the progress window as soon as it shows."""
+    from fission180 import mesh_progress
+
+    w = mesh_progress.STATE["open"]
+    if w is not None and w.isVisible() and s.get("press"):
+        s["pressed"] += 1
+        s["title"] = " ".join(x.text() for x in w.findChildren(QtWidgets.QLabel))
+        QtTest.QTest.keyClick(w, QtCore.Qt.Key_Escape)
+
+
+def e_open():
+    box = App.ActiveDocument.getObject("Box")
+    box.Length, box.Width, box.Height = 90, 80, 30
+    App.ActiveDocument.recompute()
+    h.fit()
+    s["names"] = sorted(o.Name for o in App.ActiveDocument.Objects)
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(s["body"])
+    d.ribbon_menu("MODIFY", "Volumetric Lattice")
+
+
+e_open.done = ready
+e_open.done_what = "the dialog with the block picked before"
+
+
+def e_stop():
+    p = m.panel()
+    value("size", "5")
+    value("solidity", "20")
+    h.caught_up(p)
+    h.check("E: says that it takes some time", "Esc stops it" in p.info.text(), p.info.text())
+    s.update(press=True, pressed=0, timer=QtCore.QTimer())
+    s["timer"].timeout.connect(look)
+    s["timer"].start(20)
+    h.task_button("OK")
+
+
+e_stop.done = lambda: s["pressed"] and "ancelled" in m.panel().message.text()
+e_stop.done_what = "the dialog says it was stopped"
+e_stop.timeout_s = 90
+
+
+def e_stopped():
+    s["timer"].stop()
+    p = m.panel()
+    h.check("E: the window said what it does", "lattice" in s.get("title", "").lower(), s.get("title"))
+    h.check("E: the dialog is still open", p is not None)
+    h.shot("7-stopped")
+    h.press(QtCore.Qt.Key_Escape)
+
+
+e_stopped.done = lambda: m.panel() is None
+e_stopped.done_what = "the dialog closed"
+
+
+def e_nothing():
+    names = sorted(o.Name for o in App.ActiveDocument.Objects)
+    h.check("E: nothing is left", names == s["names"], names)
+    h.check("E: the block shows", bs.shown(s["body"]))
+
+
+def end():
+    h.expect_no_errors("Volumetric Lattice")
+
+
+h.run(
+    "lattice_dialog",
+    [setup, a_open, a_pick, a_values, b_made, c_cancel, c_again, c_thickness, c_undo, d_faces, d_end,
+     d_made, e_open, e_stop, e_stopped, e_nothing, end],
+    paced_by="state",
+)

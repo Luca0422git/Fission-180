@@ -21,6 +21,7 @@ DENSITIES = ("Solidity", "Thickness")
 EVEN, ALONG, INWARD, FACES = GRADINGS = (
     "Even", "Along a Direction", "From the Skin Inward", "Between Faces")
 DIRECTIONS = ("X", "Y", "Z")
+CLOSED, OPEN, BARE = SKINS = ("All Faces", "With Open Faces", "None")
 REFINEMENTS = ("Low", "Medium", "High")
 
 DEFAULTS = {
@@ -64,8 +65,11 @@ def ensure_properties(obj, group, add, enum):
         "From the Skin Inward: how deep the change goes", DEFAULTS["GradeLength"])
     add(obj, "App::PropertyLinkSubListGlobal", "StartFaces", group, "Between Faces: where it starts")
     add(obj, "App::PropertyLinkSubListGlobal", "EndFaces", group, "Between Faces: where it ends")
+    enum(obj, "SkinOn", group, "Which faces have a solid wall behind them", SKINS, CLOSED)
     add(obj, "App::PropertyLength", "Skin", group,
         "How thick the solid wall round the lattice is", DEFAULTS["Skin"])
+    add(obj, "App::PropertyLinkSubListGlobal", "OpenFaces", group,
+        "With Open Faces: the faces without a wall, which the lattice reaches")
     enum(obj, "Refinement", group, "How fine the triangles are", REFINEMENTS, DEFAULTS["Refinement"])
 
 
@@ -91,22 +95,78 @@ def _source(obj):
 
 def skin_mesh(obj):
     """The body the step fills, as triangles in the design, at the step's refinement."""
+    return _skin(obj)[0]
+
+
+def _skin(obj):
+    """(skin_mesh, which of the solid's faces each triangle is of (None: a mesh body), the solid)."""
     from . import export, mesh
 
     source = _source(obj)
     if mesh.is_mesh(source):
-        return mesh.global_mesh(source)
+        return mesh.global_mesh(source), None, None
     shape = bodies.global_shape(source, copy=False)
     if shape.isNull() or not shape.Solids:
         raise MeshError("%s has no solid to put a lattice in." % source.Label)
     level = "Low" if is_draft(obj) else obj.Refinement
-    return mesh.tessellate_shape(shape, *export.REFINEMENT[level])[0]
+    return mesh.tessellate_shape(shape, *export.REFINEMENT[level]) + (shape,)
+
+
+def wall_of(obj):
+    """How thick the wall is; 0: none."""
+    return 0.0 if obj.SkinOn == BARE else float(obj.Skin)
+
+
+def _skinned(obj, groups, solid):
+    """Which of the triangles have a wall behind them; None: all of them."""
+    import numpy as np
+
+    if obj.SkinOn != OPEN:
+        return None
+    if solid is None:
+        raise MeshError("Open faces can be picked on a solid body only, not on a mesh body. Choose All "
+                        "Faces or None, or plane-cut the mesh after the lattice.")
+    picked = list(_faces(obj.OpenFaces))
+    if not picked:
+        raise MeshError("Pick the faces that stay open (none was picked).")
+    if None in picked:
+        raise MeshError(FACES_GONE)
+    known = [(f.CenterOfMass, f.Area) for f in solid.Faces]
+    opened = set()
+    for face in picked:
+        at, area = face.CenterOfMass, face.Area
+        found = [n for n, (c, a) in enumerate(known)
+                 if c.distanceToPoint(at) < 1e-5 and abs(a - area) <= 1e-6 * max(a, area)]
+        if not found:
+            raise MeshError(FACES_GONE)
+        opened.update(found)
+    if len(opened) == len(known):
+        raise MeshError("All the faces are open: choose Skin: None instead.")
+    return ~np.isin(np.asarray(groups), sorted(opened))
+
+
+FACES_GONE = "Some of the open faces are gone from the body: edit the step and pick them again."
+
+
+def _faces(links):
+    """The faces (shapes in the design) of a link's picks; None for one that is gone."""
+    import Part
+
+    for obj, subs in links or []:
+        for sub in [subs] if isinstance(subs, str) else subs:
+            if not sub.split(".")[-1].startswith("Face"):
+                continue
+            try:
+                shape = Part.getShape(obj, sub, needSubElement=True)
+            except Exception:
+                shape = None
+            yield shape if shape is not None and not shape.isNull() and shape.ShapeType == "Face" else None
 
 
 def source_stamp(obj):
     """What the bodies it reads are now: the same again, the same lattice."""
     read = [obj.Source]
-    for prop in ("StartFaces", "EndFaces"):
+    for prop in ("StartFaces", "EndFaces", "OpenFaces"):
         read += [o for o, _subs in getattr(obj, prop) or []]
     return tuple(_stamp(o) for o in read)
 
@@ -175,7 +235,7 @@ def density_of(obj, points, faces, inverse=None):
     first, last = values_of(obj)
     if obj.Grading == EVEN or first == last:
         return core.Even(first)
-    lo, hi, skin = points.min(axis=0), points.max(axis=0), float(obj.Skin)
+    lo, hi, skin = points.min(axis=0), points.max(axis=0), wall_of(obj)
     if obj.Grading == ALONG:
         axis = DIRECTIONS.index(obj.GradeDirection)
         return core.Along(first, last, [float(axis == i) for i in range(3)],
@@ -195,25 +255,17 @@ def density_of(obj, points, faces, inverse=None):
 def face_triangles(links, inverse=None):
     """(points, faces) of linked faces, in the component's coordinates; None: there are none."""
     import numpy as np
-    import Part
 
     points, faces, count = [], [], 0
-    for obj, subs in links or []:
-        for sub in [subs] if isinstance(subs, str) else subs:
-            if not sub.split(".")[-1].startswith("Face"):
-                continue
-            try:
-                shape = Part.getShape(obj, sub, needSubElement=True)
-            except Exception:
-                return None
-            if shape is None or shape.isNull() or shape.ShapeType != "Face":
-                return None
-            p, f = shape.tessellate(0.05)
-            if inverse is not None:
-                p = [inverse.multVec(q) for q in p]
-            points.append(np.array([(q.x, q.y, q.z) for q in p]))
-            faces.append(np.array(f, dtype=np.int64) + count)
-            count += len(p)
+    for shape in _faces(links):
+        if shape is None:
+            return None
+        p, f = shape.tessellate(0.05)
+        if inverse is not None:
+            p = [inverse.multVec(q) for q in p]
+        points.append(np.array([(q.x, q.y, q.z) for q in p]))
+        faces.append(np.array(f, dtype=np.int64) + count)
+        count += len(p)
     if not count:
         return None
     return np.concatenate(points), np.concatenate(faces)
@@ -229,6 +281,7 @@ def uses(obj, prop):
     return {
         "Solidity": not thick, "Thickness": thick, "EndSolidity": graded and not thick,
         "EndThickness": graded and thick, "GradeLength": obj.Grading == INWARD,
+        "Skin": obj.SkinOn != BARE,
     }.get(prop, True)
 
 
@@ -256,14 +309,17 @@ def estimate(obj, refinement=None):
     try:
         source = _source(obj)
         if mesh.is_mesh(source):
-            volume, box = abs(source.Mesh.Volume), source.Mesh.BoundBox
+            volume, box, area = abs(source.Mesh.Volume), source.Mesh.BoundBox, 0.0
         else:
-            volume, box = source.Shape.Volume, source.Shape.BoundBox
+            volume, box, area = source.Shape.Volume, source.Shape.BoundBox, source.Shape.Area
+        bare = 1.0 if obj.SkinOn == BARE else 0.0
+        if obj.SkinOn == OPEN and area > 0:
+            bare = min(1.0, sum(f.Area for f in _faces(obj.OpenFaces) if f is not None) / area)
         first, last = values_of(obj)
         low, high = (first, first) if obj.Grading == EVEN else sorted((first, last))
         points, triangles = core.estimate(
             pattern_of(obj), refinement or refinement_of(obj), low, high, by_thickness(obj),
-            float(obj.Skin), volume, (box.XLength, box.YLength, box.ZLength))
+            wall_of(obj), volume, (box.XLength, box.YLength, box.ZLength), bare)
         return triangles, 0.5 + SECONDS_A_POINT * points + SECONDS_A_TRIANGLE * triangles
     except Exception:
         return None
@@ -290,7 +346,7 @@ def compute(obj):
 def _compute(obj):
     from . import mesh
 
-    skin = skin_mesh(obj)
+    skin, groups, solid = _skin(obj)
     if bodies.is_suppressed(obj) or mesh.held(obj):
         return skin, None, ""
     from . import mesh_fast_core
@@ -310,10 +366,14 @@ def _compute(obj):
     whole = abs(core._volume(points, faces))
     pattern = pattern_of(obj)
     density = density_of(obj, points, faces, container.inverse() if moved else None)
-    thickness, wall, refinement = by_thickness(obj), float(obj.Skin), refinement_of(obj)
+    thickness, wall, refinement = by_thickness(obj), wall_of(obj), refinement_of(obj)
+    if obj.SkinOn != BARE and not wall > 0:
+        raise MeshError("The skin must be thicker than 0 (or choose Skin: None).")
+    skinned = _skinned(obj, groups, solid)
 
     def work(report):  # (plain numbers only: it may run beside the window)
-        return core.make(points, faces, pattern, density, wall, refinement, thickness, report)
+        return core.make(points, faces, pattern, density, wall, refinement, thickness, report,
+                         skinned)
 
     points, faces, facts = mesh.aside(work)
     result = mesh.from_topology(points, faces)
@@ -334,6 +394,10 @@ def words(facts, draft=False):
     text = "%s triangles, %.1f %% of the inside filled, %.0f %% of the solid body's volume" % (
         format(facts["triangles"], ","), 100.0 * facts["share"], 100.0 * facts["volume"] / facts["whole"]
     )
+    if facts["pieces"] > 1:
+        text += ", %d separate pieces" % facts["pieces"]
+    if facts["loose"]:
+        text += ", %d loose crumb%s left out" % (facts["loose"], "" if facts["loose"] == 1 else "s")
     asked = facts["asked"]
     if not facts["thickness"] and abs(facts["share"] - asked) > 0.02:
         text += ". It is not the %.1f %% asked for: the inside has room for only a few cells" % (100.0 * asked)
@@ -346,18 +410,3 @@ def facts_of(obj):
 
     return mesh._cache(obj).get("lattice")
 
-
-def check_values(shape, size, density_by, solidity, thickness, skin):
-    """What is wrong with the values, in words ('': nothing)."""
-    if shape not in core.SHAPES:
-        return "There is no cell shape %s." % shape
-    if not all(math.isfinite(s) and s > 0 for s in size):
-        return "The cell size must be more than 0."
-    if density_by == "Thickness":
-        if not thickness > 0:
-            return "The thickness must be more than 0."
-    elif not 0 < solidity < 100:
-        return "The solidity must be more than 0 % and less than 100 %."
-    if not skin > 0:
-        return "The skin must be more than 0."
-    return ""

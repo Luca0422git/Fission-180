@@ -36,6 +36,7 @@ VALUES = (
     ("turn_y", "TurnY", "Turn about Y", "deg"),
     ("turn_z", "TurnZ", "Turn about Z", "deg"),
 )
+LINKS = (("start", "StartFaces"), ("end", "EndFaces"), ("open", "OpenFaces"))
 PLACE = tuple(key for key, _p, _l, _u in VALUES if key[:4] in ("move", "turn"))
 
 
@@ -57,7 +58,7 @@ class LatticePanel(mesh_ui.MeshPanel):
         for axis in "XYZ":
             start["CellSize" + axis] = start["CellSize"]
         self.numbers, self.formulas, self.formula_errors = {}, {}, {}
-        self.links = {"start": [], "end": []}
+        self.links = {"start": [], "end": [], "open": []}
         self.shape = self.combo("Cell Shape", SHAPES, start["CellShape"], self.changed)
         self.sizing = self.combo("Cell Size", lattice.SIZINGS, lattice.SIZINGS[0], self.changed)
         self._values(start, "size", "size_x", "size_y", "size_z")
@@ -68,7 +69,10 @@ class LatticePanel(mesh_ui.MeshPanel):
         self.direction = self.combo("Direction", lattice.DIRECTIONS, "Z", self.changed)
         self.add_field("start", "Start Faces", "Select faces")
         self.add_field("end", "End Faces", "Select faces")
-        self._values(start, "length", "skin")
+        self._values(start, "length")
+        self.skin_on = self.combo("Skin", lattice.SKINS, lattice.CLOSED, self.changed)
+        self.add_field("open", "Open Faces", "Select faces")
+        self._values(start, "skin")
         self.place = self.check("Move or Turn the Cells", False, self.changed)
         self._values(start, *PLACE)
         self.refinement = self.combo(
@@ -105,6 +109,7 @@ class LatticePanel(mesh_ui.MeshPanel):
             "end_solidity": not thick and grading != lattice.EVEN,
             "end_thickness": thick and grading != lattice.EVEN,
             "length": grading == lattice.INWARD,
+            "skin": self.skin_on.currentText() != lattice.BARE,
         }
         for key in PLACE:
             shown[key] = self.place.isChecked()
@@ -113,6 +118,7 @@ class LatticePanel(mesh_ui.MeshPanel):
         self._row(self.direction, grading == lattice.ALONG)
         for name in ("start", "end"):
             self._row(self.fields[name].widget, grading == lattice.FACES)
+        self._row(self.fields["open"].widget, self.skin_on.currentText() == lattice.OPEN)
         walls = is_walls(self.shape.currentText())
         self.layout.labelForField(self.numbers["thickness"].widget).setText(
             "Wall Thickness" if walls else "Strut Thickness")
@@ -125,6 +131,7 @@ class LatticePanel(mesh_ui.MeshPanel):
         step.Grading = self.grading.currentText()
         step.GradeDirection = self.direction.currentText()
         step.Refinement = self.refinement.currentText()
+        step.SkinOn = self.skin_on.currentText()
         for key, prop, _label, unit in VALUES:
             value = float(self.numbers[key].value())
             if key in PLACE and not self.place.isChecked():
@@ -138,14 +145,16 @@ class LatticePanel(mesh_ui.MeshPanel):
                 if unit == "mm" and key[:4] != "move":
                     value = max(value, 0.0)
                 setattr(step, prop, value)
-        step.StartFaces, step.EndFaces = list(self.links["start"]), list(self.links["end"])
+        for name, prop in LINKS:
+            setattr(step, prop, list(self.links[name]))
 
     def load(self, feature):
         self._quiet = True
         try:
             for box, prop in ((self.shape, "CellShape"), (self.sizing, "CellSizing"),
                               (self.density, "DensityBy"), (self.grading, "Grading"),
-                              (self.direction, "GradeDirection"), (self.refinement, "Refinement")):
+                              (self.direction, "GradeDirection"), (self.refinement, "Refinement"),
+                              (self.skin_on, "SkinOn")):
                 box.setCurrentText(getattr(feature, prop))
             for key, prop, _label, _unit in VALUES:
                 self.numbers[key].set_value(float(getattr(feature, prop)))
@@ -154,7 +163,7 @@ class LatticePanel(mesh_ui.MeshPanel):
                     self.formulas[key] = formula
             self.place.setChecked(any(
                 key in self.formulas or abs(self.numbers[key].value()) > 1e-12 for key in PLACE))
-            for name, prop in (("start", "StartFaces"), ("end", "EndFaces")):
+            for name, prop in LINKS:
                 self.links[name] = [(o, list(subs)) for o, subs in getattr(feature, prop) or []]
         finally:
             self._quiet = False
@@ -238,7 +247,7 @@ class LatticePanel(mesh_ui.MeshPanel):
             self._show(self.step, False)
 
     def pick_other(self, name, obj, sub, _point):
-        """Start Faces and End Faces: a click takes a face, the same again lets it go."""
+        """Start, End and Open Faces: a click takes a face, the same again lets it go."""
         if name not in self.links:
             return
         short = (sub or "").split(".")[-1]
@@ -287,6 +296,8 @@ class LatticePanel(mesh_ui.MeshPanel):
         if self.formula_errors:
             self.message.setText("⚠ " + list(self.formula_errors.values())[0])
             return False
+        if self.active in self.links:  # (the lattice shows again, not the body it is picked on)
+            self.set_active(None)
         if self.step is not None and bodies.alive(self.step):
             lattice.draft(self.step, False)
         ok = super()._accept()

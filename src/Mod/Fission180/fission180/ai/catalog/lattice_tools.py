@@ -23,6 +23,8 @@ def _extra(args, problems):
         problems.append("give solidity or thickness, not both")
     if "body" in args and "lattice" in args:
         problems.append("give body (a new lattice in it) or lattice (one to change), not both")
+    if "open_faces" in args and args.get("skin") == 0:
+        problems.append("open_faces needs a skin on the others: give skin more than 0, or leave open_faces out")
     if "cell_size" in args and "cell_sizes" in args:
         problems.append("give cell_size (one for all) or cell_sizes ([x, y, z]), not both")
     grade = args.get("grade")
@@ -46,7 +48,8 @@ define(
     "modify",
     "SOLID > MODIFY > Volumetric Lattice",
     "Fill a solid body (or a closed mesh body) with a lattice inside a solid skin: lighter parts for 3D "
-    "printing. The outside stays exactly as it is. cell_shape gyroid (default; strong every way, "
+    "printing. The outside stays exactly as it is. open_faces leaves the skin away on some faces, skin 0 "
+    "everywhere: the lattice then ends in the body's own flat faces and sharp edges. cell_shape gyroid (default; strong every way, "
     "prints without supports), schwarz_p, schwarz_d (walls), cross, x_cell, octet (struts: cubic, body "
     "centred, octet truss) or x_cell_2_5d (standing walls). solidity (percent of the inside that is "
     "filled, met within 2 %) or thickness (mm of the walls or struts). grade changes the density "
@@ -77,7 +80,12 @@ define(
                 ["kind"],
                 "a density that changes through the body",
             ),
-            "skin": positive("how thick the solid wall round the lattice is (mm)", default=1.2),
+            "skin": number("how thick the solid wall round the lattice is (mm); 0: none, the body's "
+                           "faces cut the lattice off", default=1.2, minimum=0),
+            "open_faces": selector("faces without that wall: the lattice reaches them and is open there "
+                                   "(powder and resin can run out)"),
+            "skin_on": enum(("all_faces", "open_faces", "none"),
+                            "only to change a lattice back: which faces have the wall"),
             "move": array(length(), "the cells moved by [x, y, z] (mm)", 3, 3),
             "turn": array(angle(), "the cells turned about x, then y, then z (degrees)", 3, 3),
             "refinement": enum(("low", "medium", "high"), default="medium"),
@@ -101,6 +109,10 @@ define(
                 "grade": {"kind": "along", "axis": "z", "to_solidity": 15},
             },
             "denser at the bottom",
+        ),
+        example(
+            {"body": "Body", "solidity": 20, "skin": 2, "open_faces": {"type": "plane", "normal": [0, 0, -1]}},
+            "open at the bottom, so that resin or powder runs out",
         ),
         example({"lattice": "VolumetricLattice", "solidity": 35}, "change one that is there"),
     ],

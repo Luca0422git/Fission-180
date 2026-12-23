@@ -4,10 +4,8 @@ docs/fission180/dev/briefs/track-c.md). Run in FreeCAD processes of its own by
 Fission180Tests/unit/test_lattice_freecad.py. Prints "lattice start <case>", "lattice ok|BAD <what>" and
 "lattice done <n>".
 
-What is known from elsewhere: the solids' volumes by hand; a gyroid wall of half thickness s in a cell of
-size a fills 2 (3.0915 (s/a) - 8 pi/6 ... (s/a)^3) of it (the tube formula with the surface's known area
-and Euler number: test_lattice_core.py), so walls measured in a section must be as thick as that says; a
-Cross of round struts of radius r fills 3 pi r^2 - 8 sqrt(2) r^3 of a cell of size 1. The files are read
+What is known from elsewhere: the solids' volumes by hand; how much of a section through the lattice is
+filled is measured on the triangles themselves (`filled`), not asked of the lattice. The files are read
 back by print_files_check's own readers (struct, zipfile, ElementTree), and "no crossing triangles" is
 said by mesh_boolean_core.untangle, which works with whole numbers and knows nothing of the lattice."""
 
@@ -62,6 +60,27 @@ def clean(step):
 
 def volume(step):
     return mesh.signed_volume(step.Mesh)
+
+
+def filled(m, at, normal=(0, 0, 1)):
+    """The area a mesh fills in the plane through `at`: from its cut lines alone (Green's formula; which
+    way round each runs comes from its triangle)."""
+    import numpy as np
+
+    points, facets = mesh._arrays(m)
+    n = np.array(normal, dtype=float)
+    high = (points - np.array(at, dtype=float)) @ n
+    t, h = points[facets], high[facets]
+    t, h = t[(h.min(axis=1) < 0) & (h.max(axis=1) > 0)], h[(h.min(axis=1) < 0) & (h.max(axis=1) > 0)]
+    ends = np.zeros((len(t), 2, 3))
+    for k in range(3):
+        m_ = (k + 1) % 3
+        cross = (h[:, k] < 0) != (h[:, m_] < 0)
+        p = t[:, k] + (t[:, m_] - t[:, k]) * (h[:, k] / np.where(cross, h[:, k] - h[:, m_], 1))[:, None]
+        up = cross & (h[:, k] < 0)
+        ends[up, 0] = p[up]
+        ends[cross & ~up, 1] = p[cross & ~up]
+    return float(abs(np.einsum("ij,j->i", np.cross(ends[:, 0], ends[:, 1]), n).sum()) / 2)
 
 
 def dome():
@@ -276,6 +295,194 @@ def check_values():
         App.closeDocument(doc.Name)
 
 
+def check_open():
+    """No skin, and a skin with open faces: a block of 24 x 20 x 16 and the dome."""
+    folder = tempfile.mkdtemp(prefix="fission180-lattice-")
+    doc = App.newDocument("Open")
+    doc.UndoMode = 1
+    try:
+        block = doc.addObject("PartDesign::Body", "Block")
+        box = doc.addObject("PartDesign::AdditiveBox", "Box")
+        block.addObject(box)
+        box.Length, box.Width, box.Height = 24, 20, 16
+        doc.recompute()
+        step = fill(doc, block, SkinOn=lattice.BARE, Solidity=30.0, Refinement="Medium")
+        got = volume(step)
+        _print(not mesh.problem(step) and clean(step), "no skin: closed, nothing crossing: %s %s"
+               % (step.StepInfo, mesh.problem(step)))
+        _print(abs(got - 0.3 * 7680) < 0.02 * 0.3 * 7680, "no skin: volume %.1f, 30 %% is %.1f" % (got, 2304.0))
+        points, facets = mesh._arrays(step.Mesh)
+        on = ((abs(points) < 1e-5) | (abs(points - (24, 20, 16)) < 1e-5))
+        edge = on.sum(axis=1) == 2
+        _print(points.min() > -1e-5 and (points.max(axis=0) - (24, 20, 16)).max() < 1e-5 and edge.sum() > 50,
+               "no skin: flat faces and sharp edges: %d points just on the block's edges" % edge.sum())
+        # what is cut off in a face is what the lattice fills just behind it
+        face = sum(
+            0.5 * abs(float((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])))
+            for a, b, c in points[facets] if a[2] > 16 - 1e-5 and b[2] > 16 - 1e-5 and c[2] > 16 - 1e-5)
+        behind = filled(step.Mesh, (0, 0, 15.98))
+        _print(abs(face - behind) < 0.02 * behind, "no skin: %.1f mm2 of the top are left, %.1f just under it"
+               % (face, behind))
+        path = os.path.join(folder, "bare.3mf")
+        export.export_mesh_files(doc, [step], "3MF", path)
+        triangles = files.read(path)[0][0][1]
+        _print(files.open_edges(triangles) == 0 and abs(files.volume(triangles) - got) < 1e-3 * got,
+               "no skin: the 3MF read back: volume %.1f" % files.volume(triangles))
+        # the bottom open: a skin of 1.5 on the other five faces
+        bottom = [n for n, f in enumerate(block.Shape.Faces) if f.CenterOfMass.z < 1e-6][0]
+        step.OpenFaces = [(block, ["Face%d" % (bottom + 1)])]
+        step.SkinOn, step.Skin = lattice.OPEN, 1.5
+        doc.recompute()
+        room = 21.0 * 17.0 * 14.5
+        by_hand = 7680 - 0.7 * room
+        _print(clean(step) and abs(volume(step) - by_hand) < 0.02 * by_hand,
+               "open at the bottom: volume %.1f, by hand %.1f %s" % (volume(step), by_hand, mesh.problem(step)))
+        low, high = filled(step.Mesh, (0, 0, 0.02)), filled(step.Mesh, (0, 0, 15.5))
+        rim = 24 * 20 - 21 * 17
+        _print(abs(high - 480) < 1e-2 and rim < low < rim + 0.6 * 21 * 17,
+               "open at the bottom: %.1f of 480 mm2 filled there, %.1f in the top skin" % (low, high))
+        doc.openTransaction("Longer")
+        box.Length = 40
+        doc.recompute()
+        doc.commitTransaction()
+        by_hand = 40 * 20 * 16 - 0.7 * 37 * 17 * 14.5
+        _print(clean(step) and abs(volume(step) - by_hand) < 0.02 * by_hand,
+               "the block longer: volume %.1f, by hand %.1f" % (volume(step), by_hand))
+        doc.undo()
+        path = os.path.join(folder, "open.FCStd")
+        was = volume(step)
+        doc.saveAs(path)
+        name = doc.Name
+        App.closeDocument(name)
+        doc = App.openDocument(path)
+        step = mesh.mesh_bodies(doc)[0]
+        step.touch()
+        doc.recompute()
+        _print(step.SkinOn == lattice.OPEN and abs(volume(step) - was) < 1e-6 and not mesh.problem(step),
+               "saved, opened and worked out again: the same")
+        # a round body, open at its flat bottom; and with no skin at all
+        round_ = solid(doc, dome(), "Dome")
+        under = [n for n, f in enumerate(round_.Shape.Faces) if f.CenterOfMass.z < 1e-6][0]
+        domed = fill(doc, round_, SkinOn=lattice.OPEN, OpenFaces=[(round_, ["Face%d" % (under + 1)])],
+                     Skin=1.2, Solidity=25.0, CellShape="Octet")
+        whole = math.pi * 144 * 15 + 2.0 / 3.0 * math.pi * 12**3
+        room = math.pi * 10.8**2 * 15 + 2.0 / 3.0 * math.pi * 10.8**3
+        by_hand = whole - 0.75 * room
+        _print(clean(domed) and abs(volume(domed) - by_hand) < 0.02 * by_hand,
+               "the dome, open below: volume %.1f, by hand %.1f %s" % (volume(domed), by_hand, mesh.problem(domed)))
+        domed.SkinOn = lattice.BARE
+        doc.recompute()
+        _print(clean(domed) and abs(volume(domed) - 0.25 * whole) < 0.025 * 0.25 * whole,
+               "the dome without a skin: volume %.1f, 25 %% is %.1f" % (volume(domed), 0.25 * whole))
+        # refused in words
+        domed.SkinOn, domed.OpenFaces = lattice.OPEN, []
+        doc.recompute()
+        _print("Pick the faces that stay open" in mesh.problem(domed), mesh.problem(domed))
+        ball = doc.addObject("Mesh::Feature", "Ball")
+        import Mesh
+
+        ball.Mesh = Mesh.createSphere(9.0, 40)
+        inner = fill(doc, ball, SkinOn=lattice.BARE, Solidity=30.0, CellSize=5.0)
+        _print(clean(inner) and abs(volume(inner) - 0.3 * ball.Mesh.Volume) < 0.03 * 0.3 * ball.Mesh.Volume,
+               "a mesh ball without a skin: volume %.1f of %.1f" % (volume(inner), ball.Mesh.Volume))
+        inner.SkinOn = lattice.OPEN
+        doc.recompute()
+        _print("solid body only" in mesh.problem(inner), mesh.problem(inner))
+    finally:
+        App.closeDocument(doc.Name)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def check_grade():
+    """Denser here than there: how much of sections through a block of 30 x 30 x 30 is filled."""
+    doc = App.newDocument("Grade")
+    try:
+        body = solid(doc, Part.makeBox(30, 30, 30), "Cube")
+        step = fill(doc, body, SkinOn=lattice.BARE, CellSize=5.0, Solidity=50.0, EndSolidity=10.0,
+                    Grading=lattice.ALONG, GradeDirection="Z")
+
+        def share(where, axis=2, size=900.0):
+            """Over one cell's length round `where`: what is filled, in percent."""
+            at, n = [0, 0, 0], [0, 0, 0]
+            n[axis] = 1
+            total = 0.0
+            for k in range(10):
+                at[axis] = where + 5.0 * (k - 4.5) / 10
+                total += filled(step.Mesh, at, n)
+            return 100.0 * total / 10 / size
+
+        for where in (5.0, 15.0, 25.0):
+            want = 50 - 40 * where / 30
+            got = share(where)
+            _print(abs(got - want) < 2.0, "along Z: %.1f %% filled at z = %g, asked %.1f %%" % (got, where, want))
+        step.GradeDirection = "X"
+        doc.recompute()
+        _print(abs(share(5.0, 0) - 43.33) < 2.0 and abs(share(25.0, 0) - 16.67) < 2.0,
+               "along X: %.1f and %.1f %%" % (share(5.0, 0), share(25.0, 0)))
+        # between the side at y = 0 and the side at y = 30: the same as along Y
+        sides = {round(f.CenterOfMass.y): "Face%d" % (n + 1) for n, f in enumerate(body.Shape.Faces)
+                 if abs(f.normalAt(0, 0).y) > 0.9}
+        step.StartFaces, step.EndFaces = [(body, [sides[0]])], [(body, [sides[30]])]
+        step.Grading = lattice.FACES
+        doc.recompute()
+        got = [share(y, 1) for y in (5.0, 15.0, 25.0)]
+        _print(all(abs(g - w) < 2.0 for g, w in zip(got, (43.33, 30.0, 16.67))) and clean(step),
+               "between two faces: %s %%" % [round(g, 1) for g in got])
+        # from the faces inward, 10 mm deep: in the middle there is the end's density
+        step.Grading, step.GradeLength = lattice.INWARD, 10.0
+        doc.recompute()
+        inside = 0.0
+        for k in range(10):
+            m = mesh.global_mesh(step)
+            inside += _core_share(m, 15 + 5.0 * (k - 4.5) / 10) / 10
+        _print(abs(inside - 10.0) < 2.0 and clean(step), "from the faces inward: %.1f %% in the middle" % inside)
+        # thickness, not solidity: walls of 0.6 mm to 1.2 mm
+        step.DensityBy, step.Thickness, step.EndThickness = "Thickness", 1.2, 0.6
+        step.Grading, step.GradeDirection = lattice.ALONG, "Z"
+        doc.recompute()
+        low, high = share(5.0), share(25.0)
+        tube = [100 * 3.0915 * (1.2 - 0.6 * z / 30) / 5 for z in (5.0, 25.0)]
+        _print(abs(low - tube[0]) < 2.5 and abs(high - tube[1]) < 2.0,
+               "by thickness: %.1f and %.1f %%, area x thickness says %.1f and %.1f" % (low, high, *tube))
+        # cells of three sizes, turned and moved
+        step.Grading, step.DensityBy, step.Solidity = lattice.EVEN, "Solidity", 30.0
+        step.CellSizing = lattice.SIZINGS[1]
+        step.CellSizeX, step.CellSizeY, step.CellSizeZ = 4.0, 6.0, 9.0
+        step.TurnZ, step.MoveX = 30.0, 1.0
+        doc.recompute()
+        _print(clean(step) and abs(volume(step) - 8100) < 0.02 * 8100,
+               "cells of 4 x 6 x 9, turned: volume %.1f, 30 %% is 8100" % volume(step))
+    finally:
+        App.closeDocument(doc.Name)
+
+
+def _core_share(m, z):
+    """How much of the middle 10 x 10 of the section at z is filled, in percent: by lines through it."""
+    import numpy as np
+
+    points, facets = mesh._arrays(m)
+    t = points[facets]
+    t = t[(t[:, :, 2].min(axis=1) < z) & (t[:, :, 2].max(axis=1) > z)]
+    ends = []
+    for k in range(3):
+        a, b = t[:, k], t[:, (k + 1) % 3]
+        cross = (a[:, 2] < z) != (b[:, 2] < z)
+        part = np.where(cross, (z - a[:, 2]) / np.where(cross, b[:, 2] - a[:, 2], 1), np.nan)
+        ends.append(a[:, :2] + (b - a)[:, :2] * part[:, None])
+    e = np.stack(ends, axis=1)
+    order = np.isnan(e[:, :, 0]).argsort(axis=1, kind="stable")
+    e = np.take_along_axis(e, order[:, :, None], axis=1)[:, :2]
+    held = 0.0
+    lines = np.linspace(10.05, 19.95, 100)
+    for y in lines:
+        a, b = e[:, 0], e[:, 1]
+        cross = (a[:, 1] < y) != (b[:, 1] < y)
+        x = np.sort(a[cross, 0] + (b - a)[cross, 0] * (y - a[cross, 1]) / (b - a)[cross, 1])
+        x = np.clip(x, 10, 20)
+        held += (x[1::2] - x[0::2]).sum()
+    return held / len(lines) / 10 * 100
+
+
 def call(tool, **args):
     from fission180.ai import headless
 
@@ -323,7 +530,7 @@ def check_ai():
 
 CASES = {
     "print": check_print, "follow": check_follow, "places": check_places, "values": check_values,
-    "ai": check_ai,
+    "open": check_open, "grade": check_grade, "ai": check_ai,
 }
 
 

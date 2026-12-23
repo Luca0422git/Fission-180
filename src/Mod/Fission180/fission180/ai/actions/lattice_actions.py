@@ -17,6 +17,8 @@ GRADINGS = {
     "between_faces": "Between Faces",
 }
 
+SKINS = {"all_faces": "All Faces", "open_faces": "With Open Faces", "none": "None"}
+
 
 def _body(ctx, ident):
     """The body to fill: the named one, or the only solid or mesh body of the design."""
@@ -63,8 +65,7 @@ def _faces(body, spec, what):
 
     if _mesh().is_mesh(body):
         raise UserError(
-            "Not done: grade between_faces needs the faces of a solid body; %s is a mesh body. "
-            "Use grade along or from_skin." % body.Label)
+            "Not done: %s are picked on a solid body; %s is a mesh body." % (what, body.Label))
     try:
         names, _note = selectors.select_in_design(
             body.Shape, spec, "faces", body.getGlobalPlacement().multiply(body.Shape.Placement.inverse()))
@@ -115,7 +116,17 @@ def _values(args, body, step):
             values["GradeLength"] = float(grade["within"])
         for key, prop in (("start", "StartFaces"), ("end", "EndFaces")):
             if key in grade:
-                values[prop] = _faces(body, grade[key], key)
+                values[prop] = _faces(body, grade[key], "grade's faces")
+    if "open_faces" in args:
+        values["SkinOn"], values["OpenFaces"] = lattice.OPEN, _faces(body, args["open_faces"], "open_faces")
+    if "skin_on" in args:
+        values["SkinOn"] = SKINS[args["skin_on"]]
+    elif args.get("skin") == 0:
+        values["SkinOn"] = lattice.BARE
+    elif "skin" in args and "open_faces" not in args and step is not None and step.SkinOn == lattice.BARE:
+        values["SkinOn"] = lattice.CLOSED
+    if values.get("Skin") == 0:
+        del values["Skin"]
     return values
 
 
@@ -194,6 +205,14 @@ def lattice(ctx, args):
         ) if not lattices.by_thickness(step) else (
             " %s %% of its inside is filled; it weighs %s %% of the solid body."
             % (_num(100.0 * made["share"], 3), _num(100.0 * made["volume"] / made["whole"], 3)))
+        if made["pieces"] > 1:
+            text += " It is in %d separate pieces that hang on nothing: a smaller cell or a skin joins them." % (
+                made["pieces"])
+        if made["loose"]:
+            text += " %d loose crumbs were left out." % made["loose"]
+    if step.SkinOn == lattices.CLOSED:
+        text += (" The skin is closed all round: loose powder or resin stays inside (open_faces lets it "
+                 "out); for filament printing that is no matter.")
     if len(ctx.untied) < len(ctx.formulas):
         text += " It follows: %s." % ", ".join(
             "%s = %s" % (p, f) for p, (f, _v) in ctx.formulas.items() if p not in ctx.untied)
