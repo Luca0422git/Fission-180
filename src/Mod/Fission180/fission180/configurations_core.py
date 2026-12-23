@@ -630,6 +630,45 @@ def copied(table):
     return copy.deepcopy(table)
 
 
+# what a column of a kind cannot do without; the others: "object"
+NEEDS = {
+    THEME: ("theme",),
+    "parameter": ("name",),
+    "property": ("name",),
+    "plastic_rule": (),
+    "model": ("object", "path"),
+    "joint_limit": ("object", "path"),
+    "joint_value": ("object", "path"),
+}
+# what the program remembers beside the rows; the table is whole without it
+REMEMBERED = ("signs", "home", "frames", "held", "put", "own", "along", "needs", "pushed")
+
+
+def _is_words(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _whole(holder):
+    """The columns and rows of the table, or of a theme table, are what the program writes: one letter
+    changed in a file made a name a number, and every command answered with an error of its own."""
+    ids = [item["id"] for item in holder["columns"] + holder["rows"]]
+    if len(set(ids)) < len(ids) or not all(_is_words(i) for i in ids):
+        return False
+    for column in holder["columns"]:
+        if not all(_is_words(column.get(key)) for key in NEEDS.get(column["kind"], ("object",))):
+            return False
+        if column["kind"] != THEME and not isinstance(column["label"], str):
+            return False
+    for item in holder["rows"]:
+        if not _is_words(item["name"]):
+            return False
+        for column in holder["columns"]:
+            value = item["cells"].get(column["id"])  # (None: there was nothing to read)
+            if value is not None and not isinstance(value, bool if column["kind"] in SWITCHES else str):
+                return False
+    return True
+
+
 def check(table):
     """`table` read from a file, or None when it is not one this version can use."""
     try:
@@ -642,8 +681,18 @@ def check(table):
         for column in table["columns"]:
             if column["kind"] == THEME:
                 theme(table, column["theme"])
+        if type(table["next"]) is not int or not all(map(_whole, [table] + table["themes"])):
+            return None
+        if not all(item["rows"] and _is_words(item["name"]) for item in table["themes"]):
+            return None
         for item in table["rows"]:
             resolve(table, item["id"])
+        used = [i for h in [table] + table["themes"] for i in [h.get("id", "")] + [x["id"] for x in h["rows"] + h["columns"]]]
+        table["next"] = max([table["next"]] + [int(i[1:]) + 1 for i in used if i[1:].isdigit()])
+        for key in REMEMBERED:
+            value = table.get(key, {})
+            if not isinstance(value, dict) or not all(isinstance(v, (dict, list)) for v in value.values()):
+                del table[key]
         return table
     except (AttributeError, KeyError, TypeError, IndexError, ConfigurationError):
         return None
