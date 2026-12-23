@@ -29,7 +29,7 @@ from fission180.ecad.kicad import pro  # noqa: E402
 LIBRARIES = {"lib_symbol_issues", "footprint_link_issues", "footprint_filter"}
 # found by us; kicad-cli says nothing of them (KiCad's window wants the numbers in order before it starts the ERC)
 OURS = set(erc.OURS) | {"duplicate_reference", "unannotated", "extra_units", "unit_value_mismatch"}
-PIN = re.compile(r"^Symbol (.*?) (?:Hidden )?[Pp]in (.+?)(?: \[.*)?$")
+PIN = re.compile(r"^Symbol (\S+) (?:Hidden )?[Pp]in +(\S*?)(?: ?\[.*)?$")
 
 
 LABEL = re.compile(r"^(?:Global |Hierarchical )?Label '(.*)'$", re.S)
@@ -53,8 +53,12 @@ class Spy(erc._Check):
             self.found[-1].things = things
             if rule == "endpoint_off_grid":
                 self.found[-1].things = [one.symbol.uid if one in pins else one.uid for one in items]
+            if rule == "no_connect_connected" and len(items) > 1 and isinstance(items[1], model.NoConnect):  # (which of the pins, too)
+                self.found[-1].things = [items[1].uid]
+            if rule == "label_multiple_wires":  # (which of the wires is named, is chance)
+                self.found[-1].things = [items[0].uid]
             if rule == "net_not_bus_member":
-                self.found[-1].things = [next(g.net for g in self.nets.groups if items[0] in g.entries)]
+                self.found[-1].things = [next(g.net for g in self.nets.groups if g.use is use and items[0] in g.entries)]
             if rule in NAMES:
                 self.found[-1].things = [one.power_name if one in pins else one.text for one in items]
 
@@ -120,6 +124,10 @@ def kicads(path, keep=None, powers=None):
             elif f["type"] == "endpoint_off_grid" and match:  # (one finding for a part: which of its pins is named, is chance)
                 thing = (powers or {}).get((thing, round(one["x"], 3), round(one["y"], 3)), thing)
             things.append(thing)
+        if f["type"] == "no_connect_connected" and f["items"][-1]["text"] == "No Connect":
+            things = [f["items"][-1]["uuid"]]
+        if f["type"] == "label_multiple_wires":
+            things = things[:1]
         if f["type"] == "net_not_bus_member":  # (which of the places where the net leaves the bus is named, too)
             things = [f["text"].split(" is graphically")[0][4:]]
         place = (f["items"][0]["x"], f["items"][0]["y"]) if f["items"] else None

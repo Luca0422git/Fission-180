@@ -105,7 +105,7 @@ def test_an_order_makes_the_same_as_write_all_and_changes_nothing():
     order.look_over()
     texts, report = order.files()
     whole, told = made(design)
-    drop = lambda texts: {k: [l for l in v.splitlines() if "CreationDate" not in l] for k, v in texts.items()}  # noqa: E731, E741
+    drop = lambda texts: {k: [l for l in v.splitlines() if "CreationDate" not in l and not l.startswith("; DRILL file")] for k, v in texts.items()}  # noqa: E731, E741
     assert drop(texts) == drop(whole) and set(report.upload) == set(told.upload) and report.summary == told.summary
     assert report.problems == told.problems and design.to_dict() == before
     only, report = order.files("jlcpcb", ("positions",))

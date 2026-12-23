@@ -180,7 +180,7 @@ class _Env:
 
     def __init__(self, checker):
         self.checker = checker
-        self._areas, self._groups, self._yards = {}, None, None
+        self._areas, self._groups, self._yards = {}, None, {}
 
     def classes(self, net):
         return self.checker.nets.classes(net)
@@ -237,24 +237,32 @@ class _Env:
                     return True
         return False
 
-    def _in_courtyard(self, node, name, side):
-        if self._yards is None:
-            self._yards = {}
-            for item in self.checker.courtyards()[0]:
-                self._yards.setdefault(item.owner.uid, []).append(item)
-        from fnmatch import fnmatchcase
+    def _rooms(self, name, side):
+        """The courtyards of the footprints that `name` means."""
+        found = self._yards.get((name, side))
+        if found is None:
+            from fnmatch import fnmatchcase
 
-        shapes, want = self.checker.shapes_of(node), name.lower()
-        for footprint in self.checker.board.footprints:
-            words = (footprint.id, footprint.reference) if ":" in name else (footprint.id, footprint.name, footprint.reference)
-            if not any(fnmatchcase(word.lower(), want) for word in words):
-                continue
-            for item in self._yards.get(footprint.uid, ()):
-                if side and item.layer[0] != side:
-                    continue
-                if any(geom.touches(one, item.shape) for one in shapes):
-                    return True
-        return False
+            want, found = name.lower(), []
+            for item in self.checker.courtyards()[0]:
+                footprint = item.owner
+                words = (footprint.id, footprint.reference) if ":" in name else (footprint.id, footprint.name, footprint.reference)
+                if (not side or item.layer[0] == side) and any(fnmatchcase(word.lower(), want) for word in words):
+                    found.append(item.shape)
+            self._yards[name, side] = found
+        return found
+
+    def _in_courtyard(self, node, name, side):
+        rooms = self._rooms(name, side)
+        return bool(rooms) and any(geom.touches(one, room) for one in self.checker.shapes_of(node) for room in rooms)
+
+
+def _place_in(kept):
+    """The first point of a drawing that is kept as the file's text (a dimension)."""
+    if kept.points:
+        return kept.points[0]
+    found = re.search(r"\(xy (-?[\d.]+) (-?[\d.]+)\)", " ".join(one for one in kept.extra if isinstance(one, str)))
+    return tuple(round(float(one) * 1_000_000) for one in found.groups()) if found else None
 
 
 def _inside(shape, area):
@@ -1090,6 +1098,8 @@ class Checker:
                 for one in silk:
                     seen = set()
                     for mask in self.state.near(side + ".Mask", one.shape.bounds, most + max(0, -self.board.mask_margin)):
+                        if mask.thing is one.thing:
+                            continue
                         if mask.kind != "pad":
                             self._silk_on_mask(one, mask)
                         elif id(mask.thing) not in seen:
@@ -1113,7 +1123,7 @@ class Checker:
         narrow between two of them is gone too."""
         web = self.board.mask_min_width
         for one in silk:
-            near = self.state.near(side + ".Mask", one.shape.bounds, web)
+            near = [mask for mask in self.state.near(side + ".Mask", one.shape.bounds, web) if mask.thing is not one.thing]
             if not near:
                 continue
             hit = next((mask for mask in near if _overlap(one.shape, mask.shape)), None)
@@ -1152,7 +1162,7 @@ class Checker:
     def _silk_pair(self, a, b):
         if a.thing is b.thing:
             return
-        if a.kind != "text" and b.kind != "text" and a.owner is b.owner:
+        if a.owner is b.owner and (a.kind == b.kind != "text" or not {a.kind, b.kind} & {"text", "pad"}):
             return  # the lines of one drawing
         want, level = self.rules.silk_clearance, None
         found = self.custom_limit("silk_clearance", a, b, a.layer)
@@ -1194,7 +1204,9 @@ class Checker:
     def _mask_over(self, opening, under, side, free):
         """An opening alone joins nothing: it has to bare copper of two nets, or run into another net's opening."""
         first = None
-        if opening.owner is not None and (free or any("allow_soldermask_bridges" in one for one in opening.owner.extra)):
+        if opening.owner is not None and any("allow_soldermask_bridges" in one for one in opening.owner.extra):
+            return  # a jumper for solder: that is what it is for
+        if opening.owner is not None and free:
             under = [pair for pair in under if pair[0].owner is not opening.owner]
         seen = set()
         for one, reach in under:
@@ -1220,8 +1232,11 @@ class Checker:
         if _bare_hole(a) or _bare_hole(b):
             return  # nothing there that solder could stick to
         if not a.net or not b.net:
-            if a.kind != "pad" and b.kind != "pad" or a.owner is b.owner and a.owner is not None and a.net == b.net:
+            if a.kind != "pad" and b.kind != "pad":
                 return
+            if a.owner is b.owner and a.owner is not None and a.net == b.net and (
+                    a.kind != b.kind or a.thing.number and a.thing.number == b.thing.number):
+                return  # one pad made of pieces (two free pins beside each other are two things)
             if a.kind == "graphic" and not a.net and b.kind != "zone" or b.kind == "graphic" and b.layer.endswith(".Mask"):
                 return
         if a.owner is not None and a.owner is b.owner and (
@@ -1477,7 +1492,7 @@ class Checker:
         for one in self.board.graphics:
             if one.kind == "other" and one.text == "dimension" and one.layer == "Edge.Cuts":
                 self.add("text_on_edge_cuts", "A dimension is on the layer of the board's edge.", [one.uid],
-                         one.points[0] if one.points else (0, 0), one.layer)
+                         _place_in(one), one.layer)
         for uid, one, text, layer, spot, footprint in self.texts_of():
             style = one.style or TextStyle()
             shown = items.shown_text(text, self.board, footprint)
@@ -1824,7 +1839,7 @@ class Live:
             self.wires.update(moved)
         look = self._base
         look.found, look._nodes, look._shapes, look.let = {}, {}, {}, set()
-        look._courtyards = (self._courtyards(moved), [])
+        look._courtyards, look.env = (self._courtyards(moved), []), _Env(look)
         state, most = self.state, self._most
         order = {}
         for uid in moved:

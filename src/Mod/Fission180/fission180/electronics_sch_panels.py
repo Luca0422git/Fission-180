@@ -77,11 +77,11 @@ class Picture(QtWidgets.QWidget):
 
 
 def footprint_scene(footprint):
-    """A footprint as a Scene; the board's own drawing when it is there."""
+    """A footprint as a Scene; the library's own drawing when it is there."""
     try:
-        from . import electronics_pcb_draw
+        from . import electronics_library_draw
 
-        return electronics_pcb_draw.footprint_scene(footprint)
+        return electronics_library_draw.footprint_scene(footprint)
     except (ImportError, AttributeError):
         pass
     from .ecad import board_ops, geom
@@ -887,7 +887,7 @@ class ErrorsPanel(QtWidgets.QWidget):
                 item.setSelected(one.key() in chosen)
             head.setExpanded(name != "Approved")
         self._fixes()
-        ran = self.page.findings or self.live
+        ran = self.page.checked
         open_ = len(groups["Errors"]) + len(groups["Warnings"])
         self.words.setText("The check has not run yet." if not ran else "Nothing found: the schematic follows the rules." if not open_ else "Click a line to go there.")
         if ran and self.page.erc_notes:
