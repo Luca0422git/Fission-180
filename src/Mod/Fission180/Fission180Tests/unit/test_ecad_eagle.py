@@ -287,6 +287,15 @@ def test_a_board_with_its_schematic(tmp_path):
     assert report.counts["footprints"] == 3 and report.counts["nets"] == 3
 
 
+def test_a_name_that_is_shown_twice(tmp_path):
+    names = "".join('<attribute name="NAME" x="%d" y="12" size="1" layer="%d"/>' % one for one in ((5, 25), (7, 27)))
+    design, report = eagle.read_design(None, saved(tmp_path, "a.brd", board(element("R1", 5, 10, more=' smashed="yes">' + names), "", EDGE)))
+    one = design.board.footprints[0]
+    again = [(g.text, g.layer, g.points) for g in one.graphics if g.kind == "text" and g.text == "${REFERENCE}"]
+    assert again == [("${REFERENCE}", "F.Fab", [(nm(2), nm(-2))])] and (one.fields[0].x, one.fields[0].layer) == (0, "F.SilkS")
+    assert not any("could not be shown" in one for one in report.notes)
+
+
 def test_pads_and_design_rules(tmp_path):
     design, _report = eagle.read_design(None, saved(tmp_path, "a.brd", board(element("IC1", 0, 0, package="DIL"), "", EDGE)))
     one = design.board.footprints[0]

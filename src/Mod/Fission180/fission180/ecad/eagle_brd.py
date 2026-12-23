@@ -286,12 +286,15 @@ class Source:
                 if name.upper() in ("NAME", "VALUE"):
                     field.hidden = True
                 continue
-            if name.upper() in taken:
-                self.counts["texts shown twice"] += 1
-                continue
-            taken.add(name.upper())
             own = turn_of(text)
             angle, style = draw.stand(draw.style_of(text), own)
+            if name.upper() in taken:  # (shown a second time: a text of the part's that says the same)
+                words = "${%s}" % {"NAME": "REFERENCE"}.get(name.upper(), name.upper() if name.upper() == "VALUE" else name)
+                more = model.Graphic("text", layer=self.layers.name(int(text.number("layer"))), text=words)
+                put(more, angle, style, self.frame(text.point()), own.spin)
+                one.graphics.append(more)
+                continue
+            taken.add(name.upper())
             put(field, angle, style, self.frame(text.point()), own.spin)
             field.layer, field.hidden = self.layers.name(int(text.number("layer"))), False
             field.show_name = text.get("display") in ("name", "both")

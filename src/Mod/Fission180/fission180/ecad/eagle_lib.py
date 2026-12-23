@@ -462,19 +462,24 @@ def read_library(root, stem, report):
     return out
 
 
+_LOST = "%s could not be shown."
 _COUNTED = {
     "dimensions": ("%s became lines and texts: they no longer measure.", "dimension"),
-    "milling": ("%s on EAGLE's layer Milling lie on a layer of their own. If they are cut-outs or slots, draw them again as part of the outline.", "line"),
+    "milling": ("%s on EAGLE's layer Milling: a layer of its own here. If that is a cut-out or a slot, draw it again as part of the outline.", "line"),
     "keep-out areas": None,
     "open keepout": ("In %s the keepout lines do not close: they are drawn on a layer of their own instead of being the courtyard.", "package"),
+    "pours on no copper layer": (_LOST, "pour on no copper layer", "pours on no copper layer"),
+    "pours without an area": (_LOST, "pour without an area", "pours without an area"),
+    "signal lines on no copper layer": (_LOST, "signal line on no copper layer", "signal lines on no copper layer"),
+    "tracks without a width": (_LOST, "track without a width", "tracks without a width"),
 }  # fmt: skip
 
 
 def say_counts(counts, report):
     for what, count in counts.items():
-        words = _COUNTED.get(what, ("%s could not be shown.", what))
+        words = _COUNTED.get(what, (_LOST, "thing (%s)" % what, "things (%s)" % what))
         if words and count:
-            report.say(words[0] % number_of(count, words[1]))
+            report.say(words[0] % number_of(count, *words[1:]))
 
 
 def missing_footprints(names, report):
