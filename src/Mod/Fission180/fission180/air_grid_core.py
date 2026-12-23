@@ -46,9 +46,8 @@ A Fan or a Vent is a flat rectangle or a box around one: it **cuts through every
 (a grille drawn as forty small slots is one Vent over the whole field with free=0.4). If it touches a
 side of the space, it leads outside; otherwise it stands inside the space.
 
-What is not in it: air that changes its density other than by the buoyancy term (Boussinesq), water
-or other liquids, sound, dust, changes over time, radiation between two parts (only from a surface
-to the surroundings, see Options.radiation), solder joints and wires. air_heat_core says when a
+What is not in it: air that takes more room as it warms up on its way (only its lift is counted), water
+or other liquids, sound, dust, changes over time, solder joints and wires. air_heat_core says when a
 result is not to be trusted.
 """
 
@@ -66,6 +65,7 @@ except ImportError:  # Quest, Android: the commands are grey there
 SIDES = ("x-", "x+", "y-", "y+", "z-", "z+")
 GRAVITY = 9.80665
 ZERO_C = 273.15
+SURE_GAP = 6  # cells across a gap between two warm faces for a sure result: see gap_error()
 
 
 class Stopped(Exception):
@@ -178,10 +178,10 @@ class Case:
 class Options:
     cells: int = 200000  # about this many cells
     edges: Any = None  # (x, y, z) arrays of grid planes in mm: used as they are, instead of `cells`
-    gap_cells: int = 4  # at least this many cells across an air gap between two solids
+    gap_cells: int = SURE_GAP  # this many cells across an air gap between two solids, if `cells` allows
     growth: float = 1.3  # how much larger a cell may be than the one before it
     turbulence: str = "auto"  # "auto" | "laminar" | "lvel" (always)
-    radiation: bool = True  # outside surfaces to the surroundings, by Solid.emissivity
+    radiation: bool = True  # to the surroundings and between parts, by Solid.emissivity
     check: bool = True  # solve a coarser grid too: gives the start and the error estimate
     rounds: int = 600  # at most this many rounds on the fine grid
     tolerance: float = 1e-3  # when a result counts as settled (see air_heat_core)
@@ -429,6 +429,32 @@ def grille_loss(free):
     speed in front of the plate: I. E. Idelchik, Handbook of Hydraulic Resistance, diagram 8-1."""
     s = min(max(float(free), 0.01), 1.0)
     return ((0.707 * (1.0 - s) ** 0.375 + 1.0 - s) / s) ** 2
+
+
+def gap_error(cells):
+    """By which part too much slow air goes through a gap with this many equal cells across: 2 / n^2, which
+    follows from the way the walls' friction is worked out (air_benchmarks.gap_narrow measures the same).
+    Always too much air, so the parts look cooler than they are."""
+    return 2.0 / max(int(cells), 1) ** 2
+
+
+def narrow_gaps(grid, label, shut=((False, False),) * 3, least=0.5):
+    """[(cells across, mm, axis)] of the air gaps between two bodies (or a body and a closed side of the
+    space, shut[axis]) with fewer than SURE_GAP cells, the worst first. Gaps under `least` mm are left out:
+    hardly any air moves in them, with few cells or many."""
+    found = {}
+    for n in range(3):
+        lab = np.moveaxis(label, n, 0)
+        m, e = lab.shape[0], grid.edges[n]
+        for cells in range(1, min(SURE_GAP, m + 1)):
+            for i in range(m - cells + 1):
+                low = lab[i - 1] >= 0 if i else np.full(lab[0].shape, shut[n][0])
+                high = lab[i + cells] >= 0 if i + cells < m else np.full(lab[0].shape, shut[n][1])
+                both = low & high
+                if e[i + cells] - e[i] >= least and both.any() and (both & (lab[i : i + cells] < 0).all(axis=0)).any():
+                    key = (cells, round(float(e[i + cells] - e[i]), 3), n)
+                    found[key] = True
+    return sorted(found)
 
 
 def fan_pressure(curve, flow):
@@ -716,7 +742,7 @@ def make_grid(case, options):
 
     # As fine as the number of cells allows. When thin walls and small parts use up the cells, let the cells
     # grow faster and put fewer into the gaps, before the rest of the space becomes too coarse.
-    tries = [(options.gap_cells, options.growth), (options.gap_cells, 1.45), (3, 1.45), (3, 1.7), (2, 1.7), (2, 2.0), (1, 2.2)]
+    tries = [(options.gap_cells, options.growth), (options.gap_cells, 1.45), (4, 1.45), (3, 1.45), (3, 1.7), (2, 1.7), (2, 2.0), (1, 2.2)]
     for gap_cells, growth in tries:
         gap_cells = min(gap_cells, max(1, options.gap_cells))
         growth = max(growth, options.growth)
