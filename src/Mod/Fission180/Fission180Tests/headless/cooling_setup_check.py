@@ -257,8 +257,8 @@ def not_settled():
         cooling.solver = cooling_stub.solve
     state, head, _words = simulation_results.verdict(study)
     answer, chip = told()
-    expect("swinging air in the headline", "on average" in head, head)
-    expect("and in the AI's answer", "average" in answer.get("average_only", "") and chip["goes_up_and_down_by_c"] == 0.3, str(answer))
+    expect("swinging air in the headline", state == "below" and head == cooling_core.ONLY_AVERAGES, head)
+    expect("and in the AI's answer", not answer["settled"] and "average" in answer.get("average_only", "") and chip["goes_up_and_down_by_c"] == 0.3, str(answer))
     count = len(doc.Objects)
     job = sim.Job(study)
     while job.stage in ("model",) and job.state == "running":

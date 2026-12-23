@@ -16,11 +16,11 @@ Fission 180 says how hot every part gets with the air moving round it, by itself
 
 ## What does not work, or not well
 
-- **Open: a fault in the solver when air makes eddies** (behind a chip or a step, so mostly with a fan). The air stays restless
-  where it should stand still, and the average is called settled. It is found and being repaired; until then the numbers with a
-  fan, also the ones here, may move.
-- **Fast air (a strong fan) is rough.** A chip or fins in it came out too hot next to measurements. By how much is open until
-  that fault is repaired. The results say when the air is that fast.
+- **With a fan the answer may be "did not settle".** Air behind a fan often keeps swinging a little. Then the study shows red, gives
+  only averages and judges no part, even when the swing is small. In the test case the small grid settled. The Normal grid still
+  swung by 0.2 °C, in a run made before the last solver repairs, and has not been run again since.
+- **Parts that stand alone in a fan's air come out too hot.** A measured heated bar warmed up to about 45 % less than calculated.
+  The cause is not found. It errs on the safe side, and the results of every case with a fan say it.
 - **Narrow slots and fins need the Normal or Fine grid.** On the Fast one parts beside them look cooler than they are. The results
   say so, and such a part is not called fine when it is near its limit.
 - **The closed case is only roughly confirmed**: its walls get 10.7 °C warmer than the room, 7.6 by a simple sum by hand.

@@ -66,7 +66,7 @@ def results(study, summary):
     balance = done.get("balance") or {}
     return {
         "settled": cooling_core.trusted(done),
-        **({"average_only": "the air never comes to rest: every number is an average"} if cooling_core.swings(done) else {}),
+        **({"average_only": "the air never comes to rest: every number is only an average, judge no part by it"} if cooling_core.swings(done) else {}),
         "units": "°C, W, m³/h, Pa, m/s",
         "cooling": {
             "room_c": _sig(done.get("room")),

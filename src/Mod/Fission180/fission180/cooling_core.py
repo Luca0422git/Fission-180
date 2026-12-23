@@ -365,8 +365,7 @@ _TURBULENT = "Part of the air is turbulent"
 # look cooler than they are; a bar and fins in fast air come out clearly too hot. Only the first is a doubt when a part is judged.
 TURBULENT_DOUBT = 0.10
 FAST_AIR = (
-    "Part of the air is turbulent, which is worked out roughly: a chip or fins standing in fast air may really be cooler "
-    "than shown, parts elsewhere up to 10 % of their rise over the room warmer."
+    "Part of the air is turbulent, which is worked out roughly: parts may really be warmer by up to 10 % of their rise over the room."
 )
 
 
@@ -447,11 +446,8 @@ def judged(cooling, part):
 
 
 def swings(cooling):
-    """Whether the air never came to rest, so that every number is an average."""
-    return trusted(cooling) and (
-        str(cooling.get("words") or "").startswith(SWINGS)
-        or any(float(p.get("swing") or 0.0) > 0 for p in cooling.get("parts") or [])
-    )
+    """Whether the air never came to rest, so that every number is only an average (never called settled)."""
+    return not trusted(cooling) and str(cooling.get("words") or "").startswith(SWINGS)
 
 
 def _hottest(parts):
@@ -467,6 +463,7 @@ NO_DOUBT_KNOWN = (
     "How far off the temperatures are is not known: no second grid could be compared. Solve again with a finer grid."
 )
 NOT_SETTLED = "The airflow did not settle: do not trust these numbers."
+ONLY_AVERAGES = "The airflow did not settle, it keeps swinging: these numbers are only averages."
 
 
 def state_of(cooling):
@@ -497,7 +494,7 @@ def sentences(cooling, units=None):
     parts = cooling.get("parts") or []
     out = []
     if not trusted(cooling):
-        out.append(NOT_SETTLED)
+        out.append(ONLY_AVERAGES if swings(cooling) else NOT_SETTLED)
         if cooling.get("words"):
             out.append(cooling["words"])
     over = sorted((p for p in parts if judged(cooling, p) == "over"), key=lambda p: p["limit"] - p["highest"])
@@ -523,8 +520,6 @@ def sentences(cooling, units=None):
         out.append("The hottest place is in %s: %s." % (hottest["label"], shown(hottest["highest"], "temperature")))
     if hottest is not None and closest is None:
         out.append("No part has a highest temperature to compare with: give one in its Heat Source or a Temperature Limit.")
-    if out and swings(cooling):
-        out[0] = out[0][:-1] + ", on average: the air never comes to rest."
     unsure = max([float(p.get("unsure") or 0.0) for p in parts] or [0.0])
     if unsure > 0:
         out.append("The temperatures may be off by about %s because of the grid." % apart(unsure))
@@ -532,9 +527,9 @@ def sentences(cooling, units=None):
         out.append(NO_DOUBT_KNOWN)
     out += [text for text in cooling.get("rough") or [] if text]
     swing = max([float(p.get("swing") or 0.0) for p in parts] or [0.0])
-    if swing >= 0.5:
+    if swing > 0:
         out.append("The air never comes to rest: the hottest places go up and down by about %s round these numbers."
-                   % apart(swing))
+                   % apart(max(swing, 0.1)))
     for fan in cooling.get("fans") or []:
         out.append(
             "%s moves %s of air%s."
@@ -624,12 +619,12 @@ _DOUBTS = ("The temperatures may be off by", "The air never comes to rest", NO_D
 def solver_words(words):
     """The solver's own words without its numbers in degrees: `sentences` says those, in the design's unit."""
     said = [text for text in re.split(r"(?<=[.])\s+(?=[A-Z])", str(words or "").strip()) if text]
-    said = [text for text in said if not text.startswith(("Finer cells could", "The numbers are the mean"))]
-    ours = {"Settled around a mean": SWINGS, _TURBULENT: FAST_AIR}
+    said = [text for text in said if not text.startswith(("Finer cells could", "The numbers are only the mean"))]
+    ours = {"Not settled: the air keeps swinging": SWINGS, _TURBULENT: FAST_AIR}
     return " ".join(next((new for old, new in ours.items() if text.startswith(old)), text) for text in said)
 
 
-SWINGS = "Settled around a mean: the air keeps swinging, and the numbers are the mean."
+SWINGS = "Not settled: the air keeps swinging, and the numbers are the mean of that."
 
 
 LIMITS_SHORT = "Steady air and heat on a grid of small boxes: a good guide, not a measurement. Check a critical part on the real thing."
@@ -745,18 +740,16 @@ def short_headline(done):
     cooling = done.get("cooling") or {}
     state = state_of(cooling)
     if not trusted(cooling):
-        return state, "Did not settle: not to be trusted"
+        return state, "Did not settle: only averages" if swings(cooling) else "Did not settle: not to be trusted"
     parts = cooling.get("parts") or []
     over = [p for p in parts if p["state"] == "over"]
     closest = _closest(parts)
     if over:
         worst = min(over, key=lambda p: p["limit"] - p["highest"])
-        said = "%s is too hot" % worst["label"] if len(over) == 1 else "%d parts are too hot" % len(over)
-    elif closest is None:
-        said = "No limits given"
-    else:
-        said = "%s is close to its limit" % closest["label"] if state == "meets" else "All cool enough"
-    return state, said + (" (on average)" if swings(cooling) else "")
+        return state, "%s is too hot" % worst["label"] if len(over) == 1 else "%d parts are too hot" % len(over)
+    if closest is None:
+        return state, "No limits given"
+    return state, ("%s is close to its limit" % closest["label"]) if state == "meets" else "All cool enough"
 
 
 LIMITS = (

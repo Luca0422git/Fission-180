@@ -221,15 +221,15 @@ class Window(unittest.TestCase):
             self.assertEqual(cool.state_of(done), "below")
         self.assertEqual(cool.judged(self._cool(), self._cool()["parts"][0]), "ok")
 
-    def test_air_that_swings_is_said_in_the_headline(self):
-        plain = self._cool()
-        self.assertFalse(cool.swings(plain))
-        self.assertNotIn("average", cool.sentences(plain)[0])
-        for done in (dict(plain, words=cool.SWINGS), dict(plain, parts=[dict(p, swing=0.2) for p in plain["parts"]])):
-            self.assertTrue(cool.swings(done))
-            self.assertTrue(cool.sentences(done)[0].endswith(", on average: the air never comes to rest."), cool.sentences(done)[0])
-            self.assertIn("on average", cool.short_headline({"cooling": done})[1])
-        self.assertIn("on average", cool.short_headline({"cooling": dict(self.DONE, words=cool.SWINGS)})[1])
+    def test_air_that_swings_is_not_settled(self):
+        done = self._cool(converged=False, words=cool.solver_words(
+            "Not settled: the air keeps swinging, and the highest temperatures with it by about 0.1 degrees up and down. "
+            "The numbers are only the mean of that."))
+        self.assertTrue(cool.swings(done))
+        self.assertFalse(cool.swings(self._cool()))
+        self.assertEqual(cool.sentences(done)[0], cool.ONLY_AVERAGES)
+        self.assertEqual((cool.state_of(done), cool.judged(done, done["parts"][0])), ("below", "unknown"))
+        self.assertEqual(cool.short_headline({"cooling": done}), ("below", "Did not settle: only averages"))
 
     def test_doubt_is_never_left_out(self):
         unknown = dict(self.DONE, parts=[dict(p, unsure=None) for p in self.DONE["parts"]])
@@ -237,10 +237,10 @@ class Window(unittest.TestCase):
         swinging = dict(self.DONE, parts=[dict(p, swing=1.5) for p in self.DONE["parts"]])
         self.assertIn("up and down by about 1.5 °C", " ".join(cool.sure_words(swinging)))
         self.assertEqual(cool.solver_words("Settled: still. Finer cells could still change it by 2.0 degrees."), "Settled: still.")
-        self.assertEqual(cool.solver_words("Settled around a mean: it swings by about 0.3 degrees up."), cool.SWINGS)
+        self.assertEqual(cool.solver_words("Not settled: the air keeps swinging, by about 0.3 degrees up."), cool.SWINGS)
         rough = "Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down."
         self.assertEqual(cool.solver_words("Settled: still. Finer cells could still change it by 2.0 degrees. " + rough), "Settled: still. " + cool.FAST_AIR)
-        self.assertEqual(cool.solver_words("Settled around a mean: by about 0.3 degrees up and down. The numbers are the mean. " + rough),
+        self.assertEqual(cool.solver_words("Not settled: the air keeps swinging, by about 0.3 degrees up and down. The numbers are only the mean of that. " + rough),
                          cool.SWINGS + " " + cool.FAST_AIR)
 
     def test_every_kind_has_its_words(self):

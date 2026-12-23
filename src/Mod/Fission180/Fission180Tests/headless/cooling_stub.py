@@ -56,7 +56,8 @@ def solve(case, options=None, progress=None, kelvin_per_watt=8.0, converged=True
     vents = [ag.VentResult(v.name, 0.0, 0.001, case.ambient + 5.0, 0.4, 0.5 * made) for v in case.vents]
     words = "The airflow settled." if converged else "The airflow kept changing."
     if swing:
-        words = "Settled around a mean: the air keeps swinging. The numbers are the mean."
+        words = "Not settled: the air keeps swinging, by some degrees. The numbers are only the mean of that."
+        converged = False
         for solid in solids:
             solid.swing = swing
     return ag.Result(
