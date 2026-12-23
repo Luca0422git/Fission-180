@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 from .. import __version__
 from . import cut_in, drawings, geom, poly, stroke_font, textvars
+from .index import Grid
 from .model import TextStyle, copper_order
 from .place import apply, expand_layers, footprint_matrix, pad_matrix, via_layers
 
@@ -298,6 +299,28 @@ def shrink(points, by):
         for a, b, line in zip(out[-1:] + out[:-1], out, lines)
     ):
         return []
+    return out
+
+
+def op_shapes(op):
+    """An op as geom.Shapes."""
+    if op.kind == "area":
+        return [geom.Shape(ring, 0, True) for ring in op.rings]
+    if op.kind == "draw":
+        return [geom.Shape(_apart(op.points), op.width // 2)]
+    if op.kind == "arc":
+        return [geom.Shape(arc_points(*op.points), op.width // 2)]
+    (x, y), kind = op.at, op.aperture[0]
+    if kind == "C":
+        return [geom.disc(x, y, op.aperture[1])]
+    if kind == "R" or kind == "O":
+        w, h = op.aperture[1:3]
+        return [geom.box(x - w // 2, y - h // 2, x - w // 2 + w, y - h // 2 + h, min(w, h) // 2 if kind == "O" else 0)]
+    out = [
+        geom.Shape([(px + x, py + y) for px, py in points], size // 2, piece == "poly")
+        for piece, size, points in op.aperture[1]
+        if piece != "dot" or len(op.aperture[1]) == 1
+    ]
     return out
 
 
@@ -785,7 +808,45 @@ class Layers:
 
     # -- the narrow bridges of the solder mask
     def with_minimum_web(self, ops):
-        return ops
+        """Where less mask than the board's minimum would stand between two openings, or in a slot of one, the bridge is
+        taken away: it would come off anyway, and then lie somewhere on the board."""
+        width = self.board.mask_min_width
+        if width <= 0 or not ops:
+            return ops
+        shapes = [op_shapes(op) for op in ops]
+        grid = Grid()
+        for number, those in enumerate(shapes):
+            for shape in those:
+                grid.add(number, shape.bounds)
+        group = list(range(len(ops)))
+
+        def root(n):
+            while group[n] != n:
+                group[n] = group[group[n]]
+                n = group[n]
+            return n
+
+        wanted = {n for n, those in enumerate(shapes) if len(those) > 1 or ops[n].kind == "area"}
+        for a, b in grid.pairs(width):
+            if any(geom.closer(one, two, width) is not None for one in shapes[a] for two in shapes[b]):
+                wanted.add(a)
+                group[root(a)] = root(b)
+        groups = {}
+        for n in range(len(ops)):
+            groups.setdefault(root(n), []).append(n)
+        out, half = list(ops), width / 2 - 500
+        for members in groups.values():
+            if not wanted.intersection(members):
+                continue
+            whole = poly.union([geom.polygon(shape, 1_000, False) for n in members for shape in shapes[n]])
+            closed = poly.offset(poly.offset(whole, _whole(half), 1_000), -_whole(half), 1_000)
+            added = poly.opened(poly.difference(closed, whole), 2_000)
+            if added:
+                # (a little way into the openings, so that no hair is left between them and the bridge)
+                added = poly.intersection(poly.offset(added, 2_000), poly.union(closed, whole))
+                rings = [ring for polygon in added for ring in cut_in.contours(polygon)]
+                out.append(Op("area", rings=rings, function="Material"))
+        return out
 
 
 def _what(one):
