@@ -45,13 +45,30 @@ def problem(obj):
                 said = _reason(obj, base)
             elif not said and shell and base is not None and _same(obj.Shape, base.Shape):
                 said = "The wall is too thick for this body, so nothing was hollowed out. Edit it: type a thinner wall."
-            elif not said and thread and base is not None and obj.Shape.Volume > 1.02 * base.Shape.Volume:
-                said = ("This thread is thicker than the rod it is on now, and makes the rod thicker. Edit it: pick "
-                        "the size that fits, or make the rod thicker again.")
+            elif not said and thread and base is not None:
+                said = _misfit(obj)
             known = _KNOWN[key] = (stamp, said)
         return known[1]
     except Exception:
         return ""
+
+
+def _misfit(obj):
+    """A modeled thread that no longer fits what it is on: a rod or a hole made another size in an earlier step. (A
+    thread put on a plain hole of its own size makes the hole narrower, as in Fusion: that is no misfit.)"""
+    from . import thread
+
+    for one, lay in zip(thread.computed(obj).get("threads", []), thread.layouts(obj)):
+        radii = [corner[0] for corner in lay.corners]
+        root = max(radii) if lay.internal else min(radii)
+        half = abs(root - lay.crest) / 2.0
+        if lay.internal and one["radius"] > root + half:
+            return ("This thread is smaller than the hole it is in now, and makes the hole narrower. Edit it: pick the "
+                    "size that fits, or make the hole smaller again.")
+        if not lay.internal and one["radius"] < lay.crest - half:
+            return ("This thread is thicker than the rod it is on now, and makes the rod thicker. Edit it: pick the "
+                    "size that fits, or make the rod thicker again.")
+    return ""
 
 
 def _code_cuts(obj):

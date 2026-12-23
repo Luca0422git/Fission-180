@@ -351,6 +351,7 @@ class _Copy:
             self._write(self.copy)
         try:
             self.doc = App.openDocument(self.copy, True)  # hidden: no tab of its own
+            self.doc.UndoMode = 0  # (only read: nothing done to it is part of an undo step)
         except Exception as exc:
             self._remove_file()
             raise DeriveError(

@@ -773,5 +773,7 @@ def main():
                 App.closeDocument(open_)
         done += 1
         print("(%s: %.0f s)" % (name, time.time() - start), flush=True)
+    for key in _MADE.values():  # (none stays behind in this profile's own materials)
+        materials.delete_user_material(key)
     print("\npublished done %d" % done, flush=True)
     os._exit(0)

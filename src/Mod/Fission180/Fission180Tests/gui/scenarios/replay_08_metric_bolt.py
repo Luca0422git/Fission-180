@@ -292,7 +292,7 @@ def c_rev():
     QtTest.QTest.keyClicks(popup._edit, "rev")
     QtWidgets.QApplication.processEvents()
     found = [popup._list.item(k).text().split("    [")[0] for k in range(popup._list.count())]
-    h.check('C "rev" lists Revolve first', found and found[0] == "Revolve", found[:4])
+    h.check('C "rev" lists Revolve first', found and found[0].startswith("Revolve    (SOLID"), found[:4])
     QtTest.QTest.keyClick(popup._edit, QtCore.Qt.Key_Return)
 
 
