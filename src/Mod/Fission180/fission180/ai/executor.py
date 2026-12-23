@@ -250,7 +250,7 @@ def _doc_name(label):
 
 # -- the state tools need ---------------------------------------------------------------------
 class _State(dict):
-    """What catalog.availability reads ("gui", "design", "solid", "mesh", "drawing", "reference"):
+    """What catalog.availability reads ("gui", "design", "solid", "mesh", "drawing", "reference", ...):
     "gui" and "design" at once, the others each worked out when first asked. Each of those
     read the whole design, on every AI call, and most tools need only "design" (a design of
     6,000 objects: tens of ms a call, sweep S02-09)."""
@@ -261,7 +261,7 @@ class _State(dict):
 
     def __missing__(self, key):
         doc = self._doc
-        if key not in ("solid", "study_body", "mesh", "drawing", "reference"):
+        if key not in ("solid", "study_body", "lattice_refused", "mesh", "drawing", "reference"):
             raise KeyError(key)
         if doc is None:
             value = False
@@ -288,6 +288,12 @@ class _State(dict):
                 from .. import simulation_lattice
 
                 value = bool(simulation_lattice.solid_bodies(doc))
+        elif key == "lattice_refused":
+            value = ""
+            if self["mesh"]:
+                from .. import simulation_lattice
+
+                value = simulation_lattice.refused(doc)
         elif key == "drawing":
             value = any(o.TypeId == "TechDraw::DrawPage" for o in doc.Objects)
         else:  # (beta 3, at-tools: a rebuild going on: rebuild_tools)

@@ -166,6 +166,10 @@ def against(rows):
         facts = softer.inside(study(), solid())
         found = facts["share"]
         near(what + ": cells across", min(cells), facts["cells"], 4.0)
+        if "blend" in more:
+            # (the step itself remembers it until the design is closed; the study reads it off the triangles)
+            left, told = softer.own_walls(study(), solid(), light()) / found, lattice.facts_of(light())["part"]
+            check(abs(left - told) < 0.07, what + ": what the blend leaves the walls", (left, told))
         said = " ".join(row[1] for row in softer.checks(study(), sim.study_bodies(study())))
         check(("drain holes are not in the study" in said) == ("drain" in more), what + ": drain holes said", said)
         near(what + ": share filled", share, found, 1.5)
@@ -318,12 +322,12 @@ def suppressed_undone_saved():
 @case
 def in_a_component_beside_another():
     """The lattice's body in a component that is moved and turned, on a solid block of the design."""
-    small("Alone")
-    alone = moved(solve()[0])
+    small("Alone", blend=0.5)
+    alone, walls = moved(solve()[0]), softer.own_walls(study(), solid(), light())
     App.closeDocument(App.ActiveDocument.Name)
     m.new("Moved")
     m.call("new_component", label="Turned")
-    block(None, (30.0, 12.0, 12.0), cell_shape="gyroid", cell_size=8, solidity=30, skin=1.5)
+    block(None, (30.0, 12.0, 12.0), cell_shape="gyroid", cell_size=8, solidity=30, skin=1.5, blend=0.5)
     part = solid().getParentGeoFeatureGroup()
     check(part is not None and part.Label == "Turned", "it is in the component", part)
     part.Placement = App.Placement(App.Vector(5, 7, 9), App.Rotation(App.Vector(0, 0, 1), 90))
@@ -332,6 +336,7 @@ def in_a_component_beside_another():
     m.call("add_constraint", kind="fixed", on=picks(solid(), -1))
     m.call("add_load", kind="force", on=picks(solid(), 1), magnitude=100, direction="vector", vector=[0, 0, -1])
     near("in a component turned 90 degrees (mm)", alone, moved(solve()[0]), 0.5)
+    near("and what its walls fill", walls, softer.own_walls(study(), solid(), light()), 1.0)
 
 
 def picks(body, end):
@@ -426,8 +431,10 @@ def refused():
         ("a skin like paper", {"skin": 0.5}, "tenth of a cell"),
         ("a Cross with a blend", {"cell_shape": "cross", "cell_size": 6, "blend": 0.5}, "up to a fifth stiffer"),
         ("a big blend", {"solidity": 45, "blend": 1.5}, "more than an eighth of a cell"),
-        ("a blend in a light lattice", {"solidity": 18, "blend": 0.9}, "a lattice this light"),
+        ("a blend that takes the walls' material", {"cell_shape": "schwarz_d", "solidity": 18, "blend": 1},
+         "rounds of its Blend Distance"),
         ("a Cross less than two cells thick", {"cell_shape": "cross", "cell_size": 10}, "from 2 cells on"),
+        ("an X-Cell less than three cells thick", {"cell_shape": "x_cell", "cell_size": 7}, "from 3 cells on"),
         ("a blend less than a cell thick", {"cell_size": 20, "skin": 2, "blend": 1}, "from 1 cell on"),
         ("long cells", {"cell_sizes": [8, 8, 12], "cell_size": None}, "not the same size"),
     ):
@@ -447,7 +454,7 @@ def refused():
     fill(cell_shape="x_cell", cell_size=5, solidity=30, skin=1)
     said = m.headless.call("create_study", {"name": "Thin"}, m.HOST)["text"]
     found = " ".join(row[1] for row in softer.checks(study(), sim.study_bodies(study())))
-    check("from 2 cells on" in found, "an L of thin walls", said + found)
+    check("from 3 cells on" in found, "an L of thin walls", said + found)
     block("Printed", size, **good)
     held(x=-1)
     m.call("add_load", kind="force", on=at(x=1), magnitude=100, direction="vector", vector=[0, 0, -1])
@@ -459,7 +466,7 @@ def refuses(what, words):
     """The study of the one body there is: refused when it is made, or by its pre-check and its solve."""
     answer = m.headless.call("create_study", {"name": "No"}, m.HOST)
     if answer["is_error"]:
-        check(words in answer["text"] or "lattice" in answer["text"], what, answer["text"])
+        check(words in answer["text"], what, answer["text"])
         return
     if not sim.study_bodies(study()):
         found = " ".join(row[1] for row in softer.checks(study(), []))

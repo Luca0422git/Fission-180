@@ -22,8 +22,9 @@ from .simulation_core import SimulationError
 INSTEAD = " Or suppress it in the timeline and solve the solid part: that is heavier and stiffer."
 TOO_FEW = ("%s: most of its inside is only %.2g cells thick, and a study can work out %s from %g cell%s on: with fewer, "
            "the skin holds the lattice stiffer than that. Smaller cells%s will do." + INSTEAD)
-TOO_LIGHT = ("%s: its Blend Distance takes so much of a lattice this light that the walls in the middle get thin, and a "
-             "study would call it stiffer than it is. A smaller Blend Distance or a higher Solidity will do." + INSTEAD)
+TOO_LIGHT = ("%s: more than half of the lattice's material is in the rounds of its Blend Distance, so its walls are thin "
+             "in the middle, and a study would call it stiffer than it is. A smaller Blend Distance or a higher Solidity "
+             "will do." + INSTEAD)
 STATIC_ONLY = ("%s: a lattice can be in a Static Stress study only. Or suppress it in the timeline and solve "
                "the solid part: that is heavier and stiffer.")
 PRINTED = ("%s: 3D-printed in Study Materials makes the body one with a printer's own infill, and a lattice "
@@ -31,14 +32,15 @@ PRINTED = ("%s: 3D-printed in Study Materials makes the body one with a printer'
 LEAST_SKIN = 10  # (a skin of a tenth of a cell: thinner ones were up to 16 % off)
 # How many cells the inside must be thick, for most of it. A strut that ends in a skin nearby cannot turn there, so
 # in a flat block it is stiffer than in a lattice without end, and the whole block with it: with 1 cell of Cross 20 %,
-# of X-Cell 18 %, with half a cell of Octet 23 %, of Schwarz P 17 %; with these numbers of cells 14.5 % at most.
-LEAST_CELLS = {"Cross": 2.0, "X-Cell": 2.0, "Octet": 1.0, "Schwarz P": 1.0}
+# with 2 cells of X-Cell 16 % (turned by 45 degrees, or in a wall that stands aslant), with half a cell of Octet 23 %,
+# of Schwarz P 17 %; with these numbers of cells 14.5 % at most.
+LEAST_CELLS = {"Cross": 2.0, "X-Cell": 3.0, "Octet": 1.0, "Schwarz P": 1.0}
 LEAST = 0.5  # (the other shapes: 9 % off at most)
 MOST_BLEND = 8  # (a Blend Distance of an eighth of a cell; larger ones: 18 % off)
-# In a light lattice the round at the skin takes so much of the solidity that the walls in the middle get thin, and the
-# block is softer than a study says: Schwarz D, 20 % filled, an eighth of a cell: 20 %. So a cell times this much of
-# the solidity, at most.
-LIGHT_BLEND = 1 / 2.2
+# The rounds at the skin take their material from the walls in the middle, and those carry the load: a block is softer than
+# a study says, the more so the less is left. Schwarz D, 30 % filled, cells turned by 45 degrees, an eighth of a cell: 29 %
+# left, 26 % off; 20 % filled, not turned: 27 % left, 20 % off. With 48 % and more left: 14.5 % at most (own_walls).
+LEAST_WALLS = 0.45
 MARGIN = "about 15 %"  # how far the movement was from really meshed lattices (docs: tracks/together.md)
 # A wall that bends by itself wants elements twice as long as it is thick (simulation_core.thin_wall_sizes);
 # a skin leans on the lattice behind it and may have this many times that. Measured on a beam with a
@@ -47,6 +49,7 @@ MARGIN = "about 15 %"  # how far the movement was from really meshed lattices (d
 SKIN_ELEMENTS = 3.0
 _KEPT = {}  # {key: the inside of a body}: the last 16
 _THICK = {}  # {key: how thick most of that is (mm)}
+_WALLS = {}  # {key: the solidity of a lattice's own walls}
 
 
 def is_lattice(obj):
@@ -129,6 +132,15 @@ def solid_bodies(doc, shown=False):
     return sorted(found + more, key=lambda b: b.ID) if more else found
 
 
+REFUSED = "%s cannot be in a study: %s.%s"
+
+
+def refused(doc):
+    """Why the design's lattices cannot be in a study, in sentences ("" when each of them can)."""
+    whys = ((step, problem(step)) for _body, step in of_design(doc))
+    return " ".join(REFUSED % (step.Label, why, INSTEAD) for step, why in whys if why)
+
+
 def checks(study, found):
     """[(level, sentence)] for the pre-check: found: the study's bodies."""
     from . import simulation_studies_core as rules
@@ -142,11 +154,8 @@ def checks(study, found):
         why = problem(step)
         if why:
             asked = body.Name in names or not found
-            out.append((
-                "error" if asked else "warning",
-                "%s cannot be in a study: %s.%s"
-                % (step.Label, why, INSTEAD if asked else " It is left out of this one."),
-            ))
+            out.append(("error" if asked else "warning",
+                        REFUSED % (step.Label, why, INSTEAD if asked else " It is left out of this one.")))
             continue
         if body.Name not in names:
             continue
@@ -233,6 +242,42 @@ def cells_across(study, body, step):
             thickness_core.mostly(np.array([tuple(p) for p in points]), np.array(faces))
             for points, faces in (s.tessellate(cell / 50.0) for s in solids))
     return _THICK[key] / cell
+
+
+def own_walls(study, body, step):
+    """The solidity (0..1) the lattice's walls have themselves, without the rounds of a Blend Distance: read off its
+    triangles, which are what is saved. Deep in the body all their corners lie on one level of the cell's pattern;
+    how much of a cell is on the solid side of it is what the walls fill."""
+    import numpy as np
+    import Part
+
+    from . import lattice, mesh
+
+    pattern, blend, found = lattice.pattern_of(step), lattice.blend_of(step), mesh.global_mesh(step)
+    back = mesh.container_placement(step).inverse()  # (the pattern is in the component's coordinates)
+    key = (_key(body, _shape(study, body), skin_of(step)), pattern.shape, tuple(pattern.size), tuple(pattern.origin),
+           pattern.turn.tobytes(), blend, found.CountPoints, found.CountFacets, round(found.Volume, 6))
+    if key in _WALLS:
+        return _WALLS[key]
+    solids = [(s, Part.makeCompound(s.Shells)) for s in room(study, body, step)]
+    points, deep = found.Points, []
+    for n in np.random.default_rng(1).permutation(len(points))[:4000]:
+        at = App.Vector(points[n].x, points[n].y, points[n].z)
+        if any(s.isInside(at, 1e-7, False) and border.distToShape(Part.Vertex(at))[0] > blend for s, border in solids):
+            deep.append(tuple(back.multVec(at)))
+            if len(deep) == 300:
+                break
+
+    def level(at):
+        return np.max(np.broadcast_arrays(*pattern.at(*np.asarray(at, dtype=float).T)), axis=0)
+
+    middles = (np.arange(48) + 0.5) / 48.0
+    cell = np.stack(np.meshgrid(middles, middles, middles, indexing="ij"), axis=-1).reshape(-1, 3) * pattern.size
+    walls = float((level(cell @ pattern.turn.T + pattern.origin) < np.median(level(deep))).mean()) if deep else 0.0
+    if len(_WALLS) >= 16:
+        _WALLS.pop(next(iter(_WALLS)))
+    _WALLS[key] = walls
+    return walls
 
 
 def _without_skin(solid, skin):
@@ -338,7 +383,7 @@ def inside(study, body, step=None):
     if cells < 0.96 * least:  # (cells_across is right to 4 %)
         raise SimulationError(TOO_FEW % (step.Label, cells, step.CellShape, least, "s" if least > 1 else "",
                                          "" if step.CellShape not in LEAST_CELLS else ", or Gyroid as the Cell Shape,"))
-    if lattice.blend_of(step) > cell * share * LIGHT_BLEND:
+    if lattice.blend_of(step) > 0 and own_walls(study, body, step) < LEAST_WALLS * share:
         raise SimulationError(TOO_LIGHT % step.Label)
     density = props.get("density")
     return dict(
