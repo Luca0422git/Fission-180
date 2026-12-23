@@ -18,6 +18,7 @@ import time
 from . import log
 from . import simulation_core as core
 from . import simulation_io as sio
+from . import simulation_meeting as meeting
 from . import simulation_motion_core as motion
 from . import simulation_nonlinear_core as nl
 from . import simulation_studies as studies
@@ -136,7 +137,7 @@ def study_curve(study, opts=None):
     return nl.curve_points(opts["load_curve"], opts["load_table"])
 
 
-class Steps(studies.Side):
+class Steps(meeting.Meeting, studies.Side):
     """The moments of a study that follows its model step by step."""
 
     def __init__(self, job):
@@ -167,6 +168,7 @@ class Steps(studies.Side):
         self.fields = None
         self.crushed = False  # whether moments were left out: a mesh element lost its volume there
         self.reached = 0.0
+        self._fresh_meeting()
 
     def begin(self):
         super().begin()
