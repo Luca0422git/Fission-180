@@ -16,6 +16,7 @@ from . import simulation_nonlinear_core as nl
 QUASI, EVENT = nl.QUASI, nl.EVENT
 MOVING = (QUASI, EVENT)
 MOTION = "motion"  # family of Prescribed Translation / Rotation (simulation_core.CONSTRAINTS)
+MOVES = ("displacement", "prescribed_translation", "prescribed_rotation")  # constraints that move
 START = "start"  # family of the speeds a body starts with (simulation_core.LOADS)
 MOST_STEPS = 20  # steps of a Quasi-Static curve
 

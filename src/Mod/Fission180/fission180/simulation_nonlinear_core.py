@@ -228,8 +228,13 @@ def rubber_numbers(props):
     return shear / 2.0, 2.0 / bulk
 
 
-def material_problem(name, props, choice=None):
-    """Why a body's material cannot be used as chosen ("" when it can)."""
+def _mpa(value):
+    return "%s MPa" % fmt(value)
+
+
+def material_problem(name, props, choice=None, stress=_mpa):
+    """Why a body's material cannot be used as chosen ("" when it can). stress: writes a MPa in the
+    design's units."""
     choice = choice or {}
     model = model_of(props, choice)
     given = choice.get("numbers") or {}
@@ -241,7 +246,7 @@ def material_problem(name, props, choice=None):
         if not 0.0 <= tangent < float(props["youngs_mpa"]):
             return (
                 "%s: the Tangent Modulus is the slope past the yield point, from 0 to less than "
-                "Young's modulus (%s MPa)." % (name, fmt(props["youngs_mpa"]))
+                "Young's modulus (%s)." % (name, stress(props["youngs_mpa"]))
             )
     elif model == "curve":
         return table_problem(name, props, choice.get("table"))
@@ -266,7 +271,7 @@ def table_problem(name, props, table):
     except (TypeError, ValueError):
         rows = []
     if not rows:
-        return "%s: the table needs rows of true stress (MPa) and plastic strain." % name
+        return "%s: the table needs rows of true stress and plastic strain." % name
     if len(rows) > 200:
         return "%s: the table can have at most 200 rows." % name
     if not all(math.isfinite(s) and math.isfinite(p) and s > 0 for s, p in rows):
@@ -280,9 +285,10 @@ def table_problem(name, props, table):
     return ""
 
 
-def behaviour(name, props, choice=None):
+def behaviour(name, props, choice=None, stress=_mpa):
     """What a body's material does: {"model", "cards" (CalculiX's after *MATERIAL, without the density),
-    "yield" (MPa, None: does not yield), "said": sentence or ""}."""
+    "yield" (MPa, None: does not yield), "said": sentence or ""}. stress: writes a MPa in the design's
+    units."""
     choice = choice or {}
     model = model_of(props, choice)
     given = choice.get("numbers") or {}
@@ -298,9 +304,9 @@ def behaviour(name, props, choice=None):
         cards = elastic + "*PLASTIC\n%.13g,0.\n" % sy
         if slope > 0:
             cards += "%.13g,10.\n" % (sy + 10.0 * slope)
-        said = "%s yields at %s MPa" % (name, fmt(sy))
+        said = "%s yields at %s" % (name, stress(sy))
         if slope > 0:
-            said += " and then gets stronger by %s MPa per unit of strain." % fmt(tangent)
+            said += " and then gets stronger by %s per unit of strain." % stress(tangent)
         elif known:
             said += " and then stretches at that stress."
         else:
@@ -312,7 +318,7 @@ def behaviour(name, props, choice=None):
     if model == "curve":
         rows = [(float(s), float(p)) for s, p in choice["table"]]
         cards = elastic + "*PLASTIC\n" + "".join("%.13g,%.13g\n" % row for row in rows)
-        said = "%s yields at %s MPa and then follows its table." % (name, fmt(rows[0][0]))
+        said = "%s yields at %s and then follows its table." % (name, stress(rows[0][0]))
         return {"model": model, "cards": cards, "yield": rows[0][0], "said": said}
     if model in RUBBER_MODELS:
         c10, d1 = rubber_numbers(props) if nu < 0.5 else (e / 6.0, 0.0)
@@ -321,11 +327,11 @@ def behaviour(name, props, choice=None):
         if model == "mooney":
             c01 = float(given.get("c01") or 0.0)
             cards = "*HYPERELASTIC,MOONEY-RIVLIN\n%.13g,%.13g,%.13g\n" % (c10, c01, d1)
-            said = "%s stretches as a Mooney-Rivlin rubber (C10 %s, C01 %s MPa)." % (
-                name, fmt(c10), fmt(c01))
+            said = "%s stretches as a Mooney-Rivlin rubber (C10 %s, C01 %s)." % (
+                name, stress(c10), stress(c01))
         else:
             cards = "*HYPERELASTIC,NEO HOOKE\n%.13g,%.13g\n" % (c10, d1)
-            said = "%s stretches as a Neo-Hookean rubber (C10 %s MPa)." % (name, fmt(c10))
+            said = "%s stretches as a Neo-Hookean rubber (C10 %s)." % (name, stress(c10))
         return {"model": model, "cards": cards, "yield": None, "said": said}
     return {"model": "elastic", "cards": elastic, "yield": None, "said": ""}
 
@@ -340,10 +346,11 @@ MOST_INCREMENTS = 10000
 # The first try's: a tenth of CalculiX's own limit on the forces left over (with 0.5 % a strip's first
 # step was 0.7 % off, with this 0.04 %, at no more work), and steps that may grow after 7 rounds in
 # place of 4, to twice in place of one and a half times their size (a strip rolled up: 238 rounds for 340)
-CLOSER = (
-    "*CONTROLS,PARAMETERS=FIELD\n0.0005,0.01\n"
-    "*CONTROLS,PARAMETERS=TIME INCREMENTATION\n6,10,9,16,14,7,,6\n0.25,0.5,0.75,0.85,,,2.0\n"
-)
+CLOSER = "*CONTROLS,PARAMETERS=FIELD\n0.0005,0.01\n"
+GROWING = "*CONTROLS,PARAMETERS=TIME INCREMENTATION\n6,10,9,16,14,7,,6\n0.25,0.5,0.75,0.85,,,2.0\n"
+# Where bodies touch: more rounds before a step is given up. A pin that bent a post was not followed
+# back off it with the numbers above, however small the steps; with these it is, at the same tolerance.
+PATIENT = "*CONTROLS,PARAMETERS=TIME INCREMENTATION\n10,14,9,20,20,7,,10\n0.25,0.5,0.75,0.85,,,2.0\n"
 WIDER = "*CONTROLS,PARAMETERS=FIELD\n0.02,0.05\n"
 TIMES = "SFTIMES"  # the *TIME POINTS of the results
 OUTPUT = "TIME POINTS=" + TIMES
@@ -359,7 +366,7 @@ def static_step(times, large=True, inner="", wider=False, most=None, plastic=Tru
     first = min(FIRST_SHARE * end, min(gaps), most)
     out = "*STEP%s,INC=%d\n*STATIC\n" % (",NLGEOM" if large else "", MOST_INCREMENTS)
     out += "%.13g,%.13g,%.13g,%.13g\n" % (first, end, SMALLEST * end, most)
-    out += (WIDER if wider else CLOSER) + inner
+    out += (WIDER if wider else CLOSER) + (PATIENT if wider or contact else GROWING) + inner
     out += "*NODE FILE,%s\nU,RF\n*EL FILE,%s\nS,E%s\n" % (OUTPUT, OUTPUT, ",PEEQ" if plastic else "")
     if contact:
         out += "*CONTACT FILE,%s\nCDIS,CSTR\n" % OUTPUT
@@ -449,9 +456,11 @@ def share_text(share):
 
 def moment_label(kind, row):
     """A moment as the lists name it: the share of the load in a Nonlinear Static Stress study
-    ("40 % of the load"), the time in the others."""
+    ("40 % of the load"), the step in a Quasi-Static one ("Step 1.5"), the time in an Event one."""
     if row["seconds"] <= 0:
         return "Start"
+    if kind == QUASI:
+        return "Step %s" % fmt(row["seconds"], 3)
     if kind == NONLINEAR:
         share = row.get("share", row["seconds"])
         if row.get("falling"):
@@ -469,7 +478,7 @@ def strain_text(value):
 
 def stopped_sentence(kind, reached, end, yielding, contact):
     """What it means that the solver stopped before the end."""
-    if kind == NONLINEAR:
+    if kind in (NONLINEAR, QUASI):
         head = "It could be followed only up to %s of the way." % share_text(reached / end)
     else:
         from . import simulation_time_core as time_core
@@ -486,7 +495,7 @@ def stopped_sentence(kind, reached, end, yielding, contact):
     if contact:
         return head + (
             " Often a body lost its contact there and nothing else holds it, or it snapped over: hold it "
-            "in the directions it should not move, or move it by a Prescribed Displacement."
+            "in the directions it should not move, or move it a given way in place of pushing it."
         )
     return head + (
         " Often that is the moment the part snaps or buckles to another shape: push it there by a "
@@ -535,9 +544,10 @@ def sentences(kind, done, length=None, stress=None):
     return out
 
 
-def short(kind, done):
+def short(kind, done, length=None):
     """(state, a few words) for the legend: red when the solve stopped early, amber when something
-    yields, blue when nothing does."""
+    yields, blue when nothing does. length: writes a mm in the design's units."""
+    length = length or (lambda v: "%s mm" % fmt(v))
     rows = [r for r in done.get("moments") or [] if r["seconds"] > 0]
     if not rows:
         return "none", ""
@@ -549,4 +559,4 @@ def short(kind, done):
         return "meets", "Yields: %s permanent strain" % strain_text(plastic)
     if done.get("can_yield"):
         return "above", "Nothing yields"
-    return "none", "Moves %s mm" % fmt(max(r["displacement"] for r in rows))
+    return "none", "Moves %s" % length(max(r["displacement"] for r in rows))

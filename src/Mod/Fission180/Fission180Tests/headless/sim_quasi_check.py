@@ -8,12 +8,16 @@ Prints the same rows as sim_nonlinear_check; "quasi done <n>" at the end. QUASI_
 those."""
 
 import os
+import shutil
+import tempfile
 
+import FreeCAD as App
 import Part
 
 from fission180 import simulation as sim
 from fission180 import simulation_motion as motion
 from fission180 import simulation_nonlinear as steps
+from fission180 import transactions
 from Fission180Tests.headless import sim_nonlinear_check as base
 from Fission180Tests.headless.sim_nonlinear_check import V, check, flat, hold, make_body, solve
 from Fission180Tests.headless.sim_nonlinear_check import materials
@@ -60,6 +64,161 @@ def friction(doc):
     last = done["moments"][-1]
     check("Block dragged with friction 0.3 under 1000 N: the drag, N", 300.0, abs(last["reactions"][drag.Label][0]))
     check("Block dragged: what the floor carries, N", 1000.0, abs(last["reactions"]["Fixed 1"][2]))
+
+
+@case
+def pin_pushes(doc):
+    """A rigid pin 1 mm away from a springy post meets it and bends it 2 mm: F = 3 E I d / L3."""
+    post = block(doc, "Post", (4, 10, 95), (0, -5, 0))
+    pin = make_body(doc, Part.makeCylinder(3.0, 14.0, V(-4.0, -7.0, 90.0), V(0, 1, 0)), "Pin")
+    materials.assign(pin, "steel")
+    study = study_of(doc, [post, pin], 4.0, friction=0.0, step_intervals=3)
+    motion.set_rigid(study, [pin])
+    steps.set_choice(study, post, {"model": "elastic"})
+    hold(study, [flat(post, 2, 0.0)])
+    push = sim.add_item(
+        study, "constraint", "prescribed_translation", [(pin, "")], {"x": 3.0, "y": 0.0, "z": 0.0}
+    )
+    steps.set_item_curve(push, [[0, 0], [1, 1], [2, 0]])
+    done = solve(study)
+    young = base.material(study, post)["youngs_mpa"]
+    rows = done["moments"]
+    if [r["label"] for r in rows][2:5] != ["Step 0.667", "Step 1", "Step 1.33"]:
+        bad("the moments' names: %s" % [r["label"] for r in rows])
+    force = 3.0 * young * (10.0 * 4.0**3 / 12.0) * 2.0 / 90.0**3
+    check("Pin bends a post 2 mm: force, N", force, abs(rows[3]["reactions"][push.Label][0]), 3.0)
+    if abs(rows[1]["reactions"][push.Label][0]) > 1e-3 * force:
+        bad("the pin feels a force before it touches: %s" % rows[1]["reactions"])
+    if abs(rows[-1]["reactions"][push.Label][0]) > 1e-3 * force or rows[-1]["von_mises"] > 0.1:
+        bad("the pin went back and the post does not: %s" % rows[-1])
+
+
+@case
+def turned(doc):
+    """A rigid bar turned by a quarter about an axis at its end, and one held in part that slides."""
+    bar = block(doc, "Bar", (40, 6, 6), (0, -3, -3))
+    study = study_of(doc, [bar], 6.0, step_intervals=4)
+    motion.set_rigid(study, [bar])
+    hold(study, [flat(bar, 0, 0.0)])
+    sim.add_item(
+        study,
+        "constraint",
+        "prescribed_rotation",
+        [(bar, "")],
+        {"angle": 90.0, "axis": [0, 0, 1], "point": [0, 0, 0]},
+    )
+    done = solve(study)
+    x, y, _z = base.moved(study, "t4", (0, 40.0))
+    check("Bar turned by 90 degrees: its end in X, mm", -40.0, x, 0.1)
+    check("Bar turned by 90 degrees: its end in Y, mm", 40.0, y, 0.1)
+    if done["moments"][-1]["von_mises"] > 1e-3:
+        bad("a rigid body has a stress: %s" % done["moments"][-1])
+
+
+@case
+def rigid_slider(doc):
+    """A rigid block, free to sink, pressed on a soft floor by a force and dragged: friction again."""
+    floor = block(doc, "Floor", (40, 20, 6), (0, 0, -6), "aluminium_6061")
+    slider = block(doc, "Slider", (10, 10, 10), (5, 5, 0))
+    study = study_of(doc, [floor, slider], 5.0, friction=0.2, step_intervals=4)
+    motion.set_rigid(study, [slider])
+    hold(study, [flat(floor, 2, -6.0)])
+    drag = sim.add_item(
+        study, "constraint", "prescribed_translation", [(slider, "")], {"x": 6.0, "y": 0.0, "z": None}
+    )
+    steps.set_item_curve(drag, [[0, 0], [1, 0], [2, 1]])
+    base.push(
+        study, "force", [flat(slider, 2, 10.0)], magnitude=2000.0, direction="vector", vector=[0, 0, -1]
+    )
+    last = solve(study)["moments"][-1]
+    check("Rigid block dragged under 2000 N, friction 0.2, N", 400.0, abs(last["reactions"][drag.Label][0]))
+    check("Rigid block: what the floor carries, N", 2000.0, abs(last["reactions"]["Fixed 1"][2]))
+
+
+@case
+def glued(doc):
+    """Two halves of a beam glued in the Contact Manager bend as one beam: F = 3 E I d / L3."""
+    parts = [block(doc, "Root", (50, 10, 5), (0, -5, 0)), block(doc, "Tip", (50, 10, 5), (50, -5, 0))]
+    study = study_of(doc, parts, 5.0, step_intervals=2)
+    for body in parts:
+        steps.set_choice(study, body, {"model": "elastic"})
+    sim.set_contact(study, parts[0], parts[1], "bonded")
+    hold(study, [flat(parts[0], 0, 0.0)])
+    down = sim.add_item(
+        study, "constraint", "prescribed_translation", [flat(parts[1], 0, 100.0)], {"x": None, "z": -1.0}
+    )
+    last = solve(study)["moments"][-1]
+    young = base.material(study, parts[0])["youngs_mpa"]
+    force = 3.0 * young * (10.0 * 5.0**3 / 12.0) / 100.0**3  # (moved in Z only, the end may tilt)
+    check("Glued halves bent by 1 mm: force, N", force, abs(last["reactions"][down.Label][2]), 3.0)
+
+
+@case
+def used(doc):
+    """What a person does with it: undo, contacts switched off, wrong inputs, save and open again."""
+    doc.UndoMode = 1
+    plate = block(doc, "Plate", (12, 12, 3), (0, 0, 0))
+    tool = block(doc, "Tool", (4, 4, 4), (4, 4, 3.5))
+    study = study_of(doc, [plate, tool], 4.0, step_intervals=2)
+    hold(study, [flat(plate, 2, 0.0)])
+
+    def said(text):
+        return any(text in t for level, t in sim.precheck(study) if level == "error")
+
+    if not said("Nothing holds Tool") or not said("Nothing moves"):
+        bad("a loose body is not told: %s" % sim.precheck(study))
+    with transactions.undo_step(doc, "Rigid Bodies"):
+        motion.set_rigid(study, [tool])
+    doc.undo()
+    if motion.rigid_names(study):
+        bad("undo kept the rigid body")
+    doc.redo()
+    if motion.rigid_names(study) != [tool.Name]:
+        bad("redo lost the rigid body")
+    turn = sim.add_item(study, "constraint", "prescribed_rotation", [(plate, "")], {"angle": 5.0})
+    if not said("turns rigid bodies only"):
+        bad("a soft body can be turned: %s" % sim.precheck(study))
+    doc.removeObject(turn.Name)
+    for kind, category in (("displacement", "constraint"), ("linear_velocity", "load")):
+        try:
+            sim.add_item(study, category, kind, [flat(plate, 2, 3.0)])
+            bad("%s was taken" % kind)
+        except sim.SimulationError as exc:
+            print("  (said: %s)" % exc)
+    press = sim.add_item(
+        study, "constraint", "prescribed_translation", [(tool, "")], {"x": 0.0, "y": 0.0, "z": -0.51}
+    )
+    old = sim.signature(study)
+    done = solve(study)
+    force = abs(done["moments"][-1]["reactions"][press.Label][2])
+    if not force > 100.0 or done["moments"][-1]["von_mises"] < 10.0:
+        bad("the tool does not press: %s" % done["moments"][-1])
+    if sim.signature(study) != old:
+        bad("solving changed the study")
+    path = os.path.join(tempfile.mkdtemp(prefix="fission180_quasi_"), "quasi.FCStd")
+    doc.saveAs(path)
+    name = study.Name
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    study = doc.getObject(name)
+    if motion.rigid_names(study) != [tool_name(doc)] or sim.out_of_date(study):
+        bad("opened again: %s, out of date %s" % (motion.rigid_names(study), sim.out_of_date(study)))
+    if len(sim.results(study, "t2").values("von_mises")) != done["mesh"]["nodes"]:
+        bad("opened again: the results are gone")
+    bodies = sim.study_bodies(study)
+    sim.set_contact(study, bodies[0], bodies[1], "no_contact")
+    if not sim.out_of_date(study):
+        bad("contacts off: the results still count")
+    if not any("pass through" in t for _level, t in sim.precheck(study)):
+        bad("contacts off is not told")
+    last = solve(study)["moments"][-1]
+    if last["von_mises"] > 1e-3:
+        bad("contacts off: the plate feels %s MPa" % last["von_mises"])
+    shutil.rmtree(os.path.dirname(path))
+
+
+def tool_name(doc):
+    return next(o.Name for o in doc.Objects if o.Label == "Tool")
 
 
 def main():
