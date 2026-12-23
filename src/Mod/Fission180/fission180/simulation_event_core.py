@@ -1,0 +1,442 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Event Simulation: the rules for short events in which speed and mass matter (a drop, an impact, a
+sudden load), without FreeCAD and without Qt. How the time is cut up and which of CalculiX's two ways
+follows it, the solver's step, the speeds bodies start with, the energies the solver tells, what they
+say about the result, and the sentences.
+
+The solver side is simulation_event.py; what moves, touches and is rigid: simulation_motion_core.py; how
+a load comes on and what a material does: simulation_nonlinear_core.py. What CalculiX 2.23 does with
+each card was measured first: docs/fission180/dev/research/calculix-dynamics.md.
+
+Units: mm, N, MPa, tonnes, seconds; so mm/s for speeds, mm/s^2 for accelerations and mJ (N mm) for
+energies."""
+
+import math
+import re
+
+from . import simulation_core as core
+
+fmt = core.fmt
+
+SHORTEST, LONGEST = 1e-6, 10.0  # s: an event's length
+FASTEST = 1e6  # mm/s: 1 km/s; past this a part does not behave like a solid any more
+SHARE_OF_SOUND = 0.1  # a part faster than this share of its own speed of sound: said
+
+# -- how the time is cut up ------------------------------------------------------------------------
+# CalculiX has two ways to go through time.
+#   implicit  finds the balance at each moment: few steps of any length, each of them dear
+#   explicit  goes from moment to moment without solving anything: cheap steps, but a step may not be
+#             longer than sound needs through the smallest element, so there are very many
+# Both gave the textbook's numbers; which one is quicker depends on the mesh and on how long the event is.
+IMPLICIT, EXPLICIT = "implicit", "explicit"
+PER_CROSSING = 50  # implicit steps while sound goes through a part and back (2 L / c)
+FEWEST_STEPS, MOST_STEPS = 50, 1000  # implicit steps of a whole event
+TURN = 0.1  # rad: the most a part may turn in one implicit step (0.6 % of its energy off at 0.1)
+SHORTER = 4  # with contact the solver may cut a step into so many (more, and it creeps)
+COARSE = 12  # fewer steps than this per crossing: the stress wave is smoothed out
+STABLE = 0.18  # the solver's explicit step, as a share of (smallest height / speed of sound)
+MOST_EXPLICIT = 5_000_000
+# Seconds of one processor, measured on 10-node tetrahedra: an implicit pass and an explicit step
+PASS_SECONDS, PASS_NODES, PASS_POWER = 0.19, 1700.0, 1.5
+STEP_SECONDS = 9e-6  # per element
+STEP_LEAST = 1.5e-3  # what a step costs however small the model
+PASSES = 2.2  # implicit passes per step
+CONTACT_PASSES = 1.5  # so many times as many steps where parts meet
+
+
+def wave_speed(youngs, density, poisson=0.0):
+    """The speed of sound (mm/s) in a material: along a slender bar, and with a Poisson's ratio in the
+    middle of a thick part. density: kg/m^3."""
+    c = math.sqrt(float(youngs) / (float(density) * 1e-12))
+    nu = min(max(float(poisson or 0.0), 0.0), 0.499)
+    return c * math.sqrt((1.0 - nu) / ((1.0 + nu) * (1.0 - 2.0 * nu)))
+
+
+def crossing(length, speed):
+    """How long sound needs through a part `length` mm long and back: 2 L / c."""
+    return 2.0 * length / speed
+
+
+def least_height(corners):
+    """The smallest height of tetrahedra. corners: an array (elements, 4, 3)."""
+    import numpy as np
+
+    c = np.asarray(corners, float)
+    volume = np.abs(np.einsum("ij,ij->i", np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]), c[:, 3] - c[:, 0]))
+    areas = [
+        np.linalg.norm(np.cross(c[:, b] - c[:, a], c[:, d] - c[:, a]), axis=1)
+        for a, b, d in ((0, 1, 2), (0, 1, 3), (0, 2, 3), (1, 2, 3))
+    ]
+    return float((volume / np.max(areas, axis=0)).min())
+
+
+def plan(duration, intervals, parts, elements, nodes, touches, calm=False, spin=0.0, way=None):
+    """How an event is followed: {"way", "step" (s, the longest), "least", "first", "steps", "seconds"
+    (a guess, one processor), "per_crossing" (None: nothing sends a wave), "coarse"}.
+
+    parts: [(length mm, speed of sound along it, smallest element height mm, speed of sound in the
+    middle)] of the bodies that bend; touches: whether bodies can meet; calm: nothing pushes or stops any
+    part of a body more than the rest (a throw); spin: the fastest turning (rad/s); way: chosen by the
+    person, else the quicker one."""
+    duration = float(duration)
+    back = min([crossing(length, c) for length, c, _h, _cd in parts] or [duration])
+    fewest = max(FEWEST_STEPS, int(intervals))
+    step = duration / fewest
+    if not calm:
+        step = min(step, back / PER_CROSSING)
+    if spin:
+        step = min(step, TURN / abs(spin))
+    count = int(math.ceil(duration / step - 1e-9))
+    wanted = count
+    count = min(count, max(MOST_STEPS, int(intervals)))
+    step = duration / count
+    passes = count * PASSES * (CONTACT_PASSES if touches else 1.0)
+    slow = passes * PASS_SECONDS * (max(nodes, 100) / PASS_NODES) ** PASS_POWER
+    small = min([h / cd for _l, _c, h, cd in parts] or [duration / FEWEST_STEPS / STABLE]) * STABLE
+    many = int(math.ceil(duration / small))
+    quick = many * (STEP_LEAST + STEP_SECONDS * elements)
+    if way not in (IMPLICIT, EXPLICIT):
+        # (one that would have to skip over the waves loses to one that can follow them, if that is
+        # not much dearer)
+        slack = 3.0 if wanted > count else 1.0
+        way = EXPLICIT if quick < slack * slow and many <= MOST_EXPLICIT and not calm else IMPLICIT
+    if way == EXPLICIT:
+        return {
+            "way": EXPLICIT,
+            "step": small,
+            "least": 0.0,
+            "first": small,
+            "steps": many,
+            "seconds": quick,
+            "per_crossing": None if calm else back / small,
+            "coarse": False,
+        }
+    per = back / step
+    return {
+        "way": IMPLICIT,
+        "step": step,
+        "least": step / SHORTER,
+        "first": step,
+        "steps": count,
+        "seconds": slow,
+        "per_crossing": None if calm else per,
+        "coarse": bool(not calm and per < COARSE),
+    }
+
+
+def shorter(made, tried):
+    """The plan of another try when the solver stopped: implicit steps a quarter as long, twice; then
+    the explicit way, which has no balance to miss. None: nothing left. tried: how many there were."""
+    if made["way"] == EXPLICIT:
+        return None
+    if tried <= 2:
+        out = dict(made, first=made["first"] / 4, step=made["step"] / 4, least=made["least"] / 4)
+        out["steps"] = made["steps"] * 4
+        out["seconds"] = made["seconds"] * 4
+        return out
+    return None
+
+
+# -- the solver's cards ----------------------------------------------------------------------------
+def start_speeds(rows, points):
+    """{node: (vx, vy, vz)} at the start. rows: [("linear", (vx, vy, vz), nodes)] and ("angular", (rad/s,
+    axis as a unit vector, a point on it), nodes)]; points: {node: (x, y, z)}. Two on one body add up."""
+    out = {}
+    for kind, value, nodes in rows:
+        for node in nodes:
+            v = out.setdefault(node, [0.0, 0.0, 0.0])
+            if kind == "linear":
+                add = value
+            else:
+                speed, a, p = value
+                r = [points[node][k] - p[k] for k in range(3)]
+                add = (
+                    speed * (a[1] * r[2] - a[2] * r[1]),
+                    speed * (a[2] * r[0] - a[0] * r[2]),
+                    speed * (a[0] * r[1] - a[1] * r[0]),
+                )
+            for k in range(3):
+                v[k] += float(add[k])
+    return {n: tuple(v) for n, v in out.items()}
+
+
+def speed_cards(speeds):
+    """*INITIAL CONDITIONS of {node: (vx, vy, vz)}: they go before the step."""
+    rows = [
+        "%d,%d,%.13g" % (node, k + 1, v[k])
+        for node, v in sorted(speeds.items())
+        for k in range(3)
+        if v[k]
+    ]
+    return ["*INITIAL CONDITIONS,TYPE=VELOCITY"] + rows if rows else []
+
+
+def damping_cards(on, alpha, beta, way):
+    """(the material's lines, a sentence or ""): Rayleigh damping, alpha x mass + beta x stiffness.
+    CalculiX's explicit way takes the mass's share only."""
+    if not on or not (alpha or beta):
+        return "", ""
+    said = ""
+    if way == EXPLICIT and beta:
+        beta, said = 0.0, NO_BETA
+    return ("*DAMPING,ALPHA=%.13g,BETA=%.13g\n" % (alpha, beta) if alpha or beta else ""), said
+
+
+NO_BETA = (
+    "Damping with the stiffness (Beta) is left out here: with it, the solver could not follow this event "
+    "in the small time steps it needs. Alpha is used."
+)
+
+
+def dynamic_step(made, duration, inner, results, plastic=True, contact=False):
+    """The step of an event. made: plan()'s; inner: its loads, boundaries and printed output; results:
+    the parameter that says when the results are written ("TIME POINTS=..." or "FREQUENCY=...")."""
+    out = "*STEP,NLGEOM,INC=%d\n" % 100_000_000
+    if made["way"] == EXPLICIT:
+        out += "*DYNAMIC,EXPLICIT\n%.13g,%.13g\n" % (made["step"], duration)
+    else:
+        out += "*DYNAMIC\n%.13g,%.13g,%.13g,%.13g\n" % (
+            made["first"],
+            duration,
+            made["least"],
+            made["step"],
+        )
+    out += inner
+    out += "*NODE FILE,%s\nU,V,RF\n*EL FILE,%s\nS,E%s\n" % (results, results, ",PEEQ" if plastic else "")
+    if contact:
+        out += "*CONTACT FILE,%s\nCDIS,CSTR\n" % results
+    return out + "*END STEP\n"
+
+
+# -- Drop Test -------------------------------------------------------------------------------------
+HIGHEST_DROP = 1e6  # mm: a kilometre (the air is not worked out)
+DROP_NOTHING = "Drop Test needs a body that falls besides the floor."
+GAP_SHARE = 0.02  # of the event is the last bit of the fall
+ROUND_ABOUT = 0.25  # of what falls: how far the floor reaches past it on each side
+PLATE = 0.1  # its thickness, as a share of its longer side
+
+
+def drop_problem(height):
+    """What is wrong with the height of a drop ("" when nothing is)."""
+    if not core._number_ok(height) or float(height) <= 0:
+        return "Drop Test needs a height above 0."
+    if float(height) > HIGHEST_DROP:
+        return "Drop Test goes up to 1 km: the air, which slows a longer fall, is not worked out."
+    return ""
+
+
+def floor_under(boxes, way):
+    """((x, y, z), (length, width, thickness)) of the plate under what falls. boxes: [(x0, y0, z0, x1, y1,
+    z1)] with Z up; way: how far the bodies would go in the whole event (mm)."""
+    low = [min(b[k] for b in boxes) for k in range(3)]
+    high = [max(b[k + 3] for b in boxes) for k in range(3)]
+    reach = max(high[k] - low[k] for k in range(2))
+    room = ROUND_ABOUT * reach
+    length, width = (high[k] - low[k] + 2 * room for k in range(2))
+    thick = PLATE * max(length, width)
+    return (low[0] - room, low[1] - room, low[2] - GAP_SHARE * way - thick), (length, width, thick)
+
+
+# -- the energies ----------------------------------------------------------------------------------
+_ENERGY = {
+    "initial energy (at start of step)": "start",
+    "external work": "work",
+    "work performed by the damping forces": "damping",
+    "internal energy": "internal",
+    "kinetic energy": "kinetic",
+    "elastic contact energy": "contact",
+    "energy lost due to friction": "friction",
+}
+_TIME = re.compile(r"^\s*actual total time=\s*(\S+)")
+_VALUE = re.compile(r"^\s*([a-z][a-z ()]*[a-z)])\s*=\s*(\S+)\s*$")
+
+
+def energies(output):
+    """[{"seconds", "start", "work", "damping", "internal", "kinetic", "contact", "friction"}] (mJ) from
+    what the solver says while it runs: one row per increment that ended well, in the order of time."""
+    rows, time, row = [], None, None
+    for line in (output or "").splitlines():
+        found = _TIME.match(line)
+        if found:
+            time, row = _number(found.group(1)), None
+            continue
+        found = _VALUE.match(line)
+        key = _ENERGY.get(found.group(1)) if found else None
+        if key is None or time is None:
+            continue
+        if key == "start":
+            row = {"seconds": time}
+        if row is None:
+            continue
+        row[key] = _number(found.group(2))
+        if key == "friction" and all(v is not None for v in row.values()):
+            while rows and rows[-1]["seconds"] >= time:  # (a step tried again)
+                rows.pop()
+            rows.append(row)
+            row = None
+    return rows
+
+
+def _number(text):
+    try:
+        value = float(text)
+    except ValueError:
+        return None
+    return value if math.isfinite(value) else None
+
+
+def drift(rows):
+    """[share] of the energy that came from nowhere (+) or was lost to the arithmetic (-), at each row
+    of energies(): what is there and what friction and damping took, less what was there at the start
+    and what the loads put in. A share of the most energy there was up to then."""
+    out, most = [], 0.0
+    for r in rows:
+        there = r["internal"] + r["kinetic"] + r["contact"]
+        most = max(most, abs(r["start"]), abs(there), abs(r["work"]))
+        off = there + abs(r["friction"]) + abs(r.get("damping") or 0.0) - r["start"] - r["work"]
+        out.append(off / most if most > 0 else 0.0)
+    return out
+
+
+def losing(rows):
+    """(share that came or went, time it was worst) over a whole event."""
+    shares = drift(rows)
+    if not shares:
+        return 0.0, 0.0
+    k = max(range(len(shares)), key=lambda i: abs(shares[i]))
+    return shares[k], rows[k]["seconds"]
+
+
+def thinned(rows, most=200):
+    """At most `most` rows, evenly, with the first and the last."""
+    if len(rows) <= most:
+        return list(rows)
+    return [rows[int(round(k * (len(rows) - 1) / (most - 1)))] for k in range(most)]
+
+
+# -- the results over time -------------------------------------------------------------------------
+SET_BYTES = 520  # of the solver's result file per node and moment
+MOST_BYTES = 600e6  # of the whole file
+FINER = 5  # so many moments between two results, for the curves (forces, accelerations)
+
+
+def finer(count, nodes):
+    """How many times as many moments the solver writes as results are kept: the force of an impact is
+    looked for in all of them. A big mesh gets fewer (its file grows with each)."""
+    room = MOST_BYTES / (SET_BYTES * max(nodes, 1) * max(count, 1))
+    return max(1, min(FINER, int(room)))
+
+
+def nearest(stamps, times, end):
+    """[(index into `stamps`, its own time)] of the solver's moments nearest to `times` (its explicit way
+    writes where its steps end, not where it was asked); each once."""
+    out, used = [], set()
+    for t in times:
+        if t <= 0 or not stamps:
+            continue
+        k = min(range(len(stamps)), key=lambda i: abs(stamps[i] - t))
+        if k not in used and abs(stamps[k] - t) <= 0.5 * end:
+            used.add(k)
+            out.append((k, stamps[k]))
+    return sorted(out)
+
+
+def acceleration(times, velocities, k):
+    """The acceleration at moment k: the change of the speed from the moment before to the one after
+    (at an end: to its neighbour). velocities: {moment: array}."""
+    a, b = k - 1 if k - 1 in velocities else k, k + 1 if k + 1 in velocities else k
+    if a == b or times[b] <= times[a]:
+        return 0.0 * velocities[k]
+    return (velocities[b] - velocities[a]) / (times[b] - times[a])
+
+
+def peak(rows):
+    """(size, time) of the largest force in [(time, (fx, fy, fz))]."""
+    best = (0.0, 0.0)
+    for t, f in rows:
+        size = math.sqrt(sum(c * c for c in f))
+        if size > best[0]:
+            best = (size, t)
+    return best
+
+
+# -- the sentences ---------------------------------------------------------------------------------
+def time_text(seconds):
+    """ "0.4 ms", "38.7 µs", "0.25 s": an event's times are short."""
+    s = float(seconds)
+    if s <= 0:
+        return "0 s"
+    if s < 0.9995e-3:
+        return "%s µs" % fmt(s * 1e6, 3)
+    if s < 0.09995:
+        return "%s ms" % fmt(s * 1e3, 3)
+    return "%s s" % fmt(s, 3)
+
+
+def speed_text(value):
+    """A speed in mm/s, from 1 m/s on in m/s."""
+    return "%s m/s" % fmt(value / 1000.0, 3) if abs(value) >= 1000 else "%s mm/s" % fmt(value, 3)
+
+
+LIMITS = (
+    "A short event followed moment by moment, with every part's mass and speed. The material is the same "
+    "in every direction, does not tear or crack, and is not stronger when it is hit fast (real metals and "
+    "plastics are). Results are a guide, not a guarantee."
+)
+DRIFT_SAID, DRIFT_BAD = 0.03, 0.10
+COARSE_SAID = (
+    "The event is long for parts this small: the time steps are longer than sound needs to cross them, so "
+    "movements and forces are followed but the first sharp stress peak of a hit is smoothed out. A shorter "
+    "Total Event Duration shows it."
+)
+FAST_SAID = (
+    "%s starts at more than a tenth of the speed of sound in it: real materials break or heat up then, "
+    "which is not worked out here."
+)
+NOTHING_HAPPENS = (
+    "Nothing happens in this event: give a body an Initial Linear or Angular Velocity, a load or a "
+    "movement, or switch Gravity on."
+)
+STOPPED = "The solver came only to %s of %s; what it found up to there is kept."
+
+
+def energy_sentence(share, at):
+    """What the energy check says ("" when it is fine)."""
+    if abs(share) < DRIFT_SAID:
+        return ""
+    much = "%s %% of the energy" % fmt(100.0 * abs(share), 2)
+    if share > 0:
+        text = "%s came from nowhere by %s: the time steps are too long there." % (much, time_text(at))
+    else:
+        text = "%s got lost in the arithmetic by %s." % (much, time_text(at))
+    if abs(share) >= DRIFT_BAD:
+        return text + " Do not trust this result: use a finer mesh."
+    return text + " Speeds after a hit are off by about half of that share."
+
+
+def sentences(done, length=None):
+    """What an event's solve found besides what every stepped study says. done: its summary ("peak"
+    {"label", "force", "seconds"}, "energy" {"drift", "at"}, "coarse")."""
+    out = []
+    top = done.get("peak")
+    if top and top["force"] > 0:
+        out.append(
+            "The highest force on %s is %s N, at %s."
+            % (top["label"], fmt(top["force"], 4), time_text(top["seconds"]))
+        )
+    energy = done.get("energy") or {}
+    said = energy_sentence(energy.get("drift", 0.0), energy.get("at", 0.0))
+    if said:
+        out.append(said)
+    if done.get("coarse"):
+        out.append(COARSE_SAID)
+    return out
+
+
+def minutes(seconds):
+    """A guess in words: "about 5 minutes"."""
+    if seconds < 90:
+        return "about a minute"
+    if seconds < 5400:
+        return "about %d minutes" % max(2, int(round(seconds / 60.0)))
+    return "about %d hours" % max(2, int(round(seconds / 3600.0)))

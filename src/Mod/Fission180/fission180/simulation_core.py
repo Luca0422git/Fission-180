@@ -1201,6 +1201,8 @@ HEAT_RESULTS = (
 )
 # Of the studies that follow a model step by step: how far the material has stretched for good
 STEP_RESULTS = (("plastic_strain", "Strain: Equivalent Plastic", ""),)
+# Of an Event Simulation besides
+EVENT_RESULTS = (("velocity", "Velocity", "mm/s"), ("acceleration", "Acceleration", "mm/s²"))
 SAFETY_CAP = 15.0  # Fusion shows the safety factor capped at 15 (research 5.4)
 
 # Fusion's deformation scale (research 5.6): (key, name, multiple of "Adjusted"); Adjusted draws
@@ -1231,14 +1233,14 @@ def deformation_factor(key, max_displacement, diagonal):
 
 
 def result_title(key):
-    for k, title, _unit in RESULTS + MODE_RESULTS + HEAT_RESULTS + STEP_RESULTS:
+    for k, title, _unit in RESULTS + MODE_RESULTS + HEAT_RESULTS + STEP_RESULTS + EVENT_RESULTS:
         if k == key:
             return title
     return key
 
 
 def result_unit(key):
-    for k, _title, unit in RESULTS + MODE_RESULTS + HEAT_RESULTS + STEP_RESULTS:
+    for k, _title, unit in RESULTS + MODE_RESULTS + HEAT_RESULTS + STEP_RESULTS + EVENT_RESULTS:
         if k == key:
             return unit
     return ""

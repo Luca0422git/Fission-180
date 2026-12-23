@@ -59,6 +59,10 @@ def side_of(job):
         from . import simulation_motion
 
         made = simulation_motion.Moving
+        if kind_of(job.study) == motion.EVENT:
+            from . import simulation_event
+
+            made = simulation_event.Event
     return made(job) if made is not None and not job.mesh_only else None
 
 
@@ -1601,6 +1605,10 @@ def checks(study, case, touching, summary):
         from . import simulation_motion
 
         out += simulation_motion.checks(study, case, touching)
+    if kind == motion.EVENT:
+        from . import simulation_event
+
+        out += simulation_event.checks(study, case)
     if kind in rules.MODE_STUDIES:
         out += [("warning", text) for text in _half_model(study, kind, case)]
         title = core.study_type_title(kind)
