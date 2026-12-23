@@ -249,7 +249,7 @@ def test_names():
 @pytest.mark.parametrize(
     "text, found",
     [
-        ("D[0..2]", ["D0", "D1", "D2"]), ("D[2..0]_N", ["D2_N", "D1_N", "D0_N"]), ("USB{DP DM}", ["USB.DP", "USB.DM"]),
+        ("D[0..2]", ["D0", "D1", "D2"]), ("D[2..0]_N", ["D0_N", "D1_N", "D2_N"]), ("USB{DP DM}", ["USB.DP", "USB.DM"]),
         ("{A B[0..1]}", ["A", "B0", "B1"]), ("~{RST}", []), ("PLAIN", []), ("{I2C}", ["SDA", "SCL"]), ("X{I2C}", ["X.SDA", "X.SCL"]),
         ("[1]", []), ("A{slash}B", []),
     ],

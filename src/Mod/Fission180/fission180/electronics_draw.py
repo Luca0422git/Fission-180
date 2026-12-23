@@ -54,7 +54,7 @@ _BOARD_LIGHT = {
 _COMMON = {"error": "#ff5a4d", "warning": "#ffb02e", "accepted": "#8a94a3", "probe": "#ffd84d"}
 DARK = dict(
     _BOARD, **_COMMON,
-    paper="#23262b", grid="#525a66", grid_major="#737d8b", frame="#5f6875", text="#e8ebef", text_dim="#a9b1bd",
+    board="#2d323a", paper="#23262b", grid="#525a66", grid_major="#737d8b", frame="#5f6875", text="#e8ebef", text_dim="#a9b1bd",
     wire="#4fc47f", bus="#5a9bf0", junction="#4fc47f", symbol="#e08a7a", symbol_fill="#2f333a", pin="#e08a7a",
     pin_name="#8fc7d9", pin_number="#c39a92", pin_open="#e08a7a", reference="#e8ebef", value="#cfd6df", field="#97a1af",
     label="#e8ebef", label_global="#f0a35c", label_sheet="#c8b45a", label_class="#8fc7d9", power="#e08a7a", sheet="#c98fe0",
@@ -63,7 +63,7 @@ DARK = dict(
 )
 LIGHT = dict(
     dict(_BOARD, **_BOARD_LIGHT), **dict(_COMMON, error="#d32f2f", warning="#c77700", probe="#b07a00"),
-    paper="#ffffff", grid="#c6ccd5", grid_major="#a5adb9", frame="#a5adb9", text="#1f2329", text_dim="#5b6573",
+    board="#f3f5f2", paper="#ffffff", grid="#c6ccd5", grid_major="#a5adb9", frame="#a5adb9", text="#1f2329", text_dim="#5b6573",
     wire="#1e8a48", bus="#2460c4", junction="#1e8a48", symbol="#a8392c", symbol_fill="#fff7e0", pin="#a8392c",
     pin_name="#1c6f86", pin_number="#9a5b50", pin_open="#a8392c", reference="#1f2329", value="#3d4551", field="#6a7482",
     label="#1f2329", label_global="#b05a00", label_sheet="#7a6500", label_class="#1c6f86", power="#a8392c", sheet="#8a3fae",
@@ -82,7 +82,7 @@ def _neon(colours):
     dim, body = mix(text, back, 0.35), mix(back, first, 0.10)
     made = dict(DARK)
     made.update(
-        paper=back, grid=mix(back, second, 0.30), grid_major=mix(back, second, 0.48), frame=mix(back, second, 0.55), text=text, text_dim=dim,
+        board=body, paper=back, grid=mix(back, second, 0.30), grid_major=mix(back, second, 0.48), frame=mix(back, second, 0.55), text=text, text_dim=dim,
         wire=second, bus=mix(second, "#ffffff", 0.45), junction=second, symbol=first, symbol_fill=body, pin=first, pin_open=first,
         pin_name=mix(second, text, 0.5), pin_number=dim, reference=text, value=mix(text, back, 0.15), field=dim, label=text, label_global=alert,
         label_sheet=mix(alert, text, 0.4), label_class=mix(second, text, 0.5), power=first, sheet=mix(first, second, 0.5), sheet_fill=body,
@@ -485,47 +485,60 @@ class Scene:
 
 # ------------------------------------------------------------------------------------------------- the view
 class View:
-    """Which part is shown: `scale` pixels for a nanometre, (x0, y0) the place at the top left corner."""
+    """Which part is shown: `scale` pixels for a nanometre, (x0, y0) the place at the top left corner. `flip`: seen from
+    behind (a board from below): x runs to the left."""
 
-    __slots__ = ("scale", "x0", "y0")
+    __slots__ = ("scale", "x0", "y0", "flip")
     SMALLEST, BIGGEST = 1e-7, 4e-3  # a metre in 100 pixels ... a micrometre in 4
 
-    def __init__(self, scale=2e-5, x0=0.0, y0=0.0):
-        self.scale, self.x0, self.y0 = scale, x0, y0
+    def __init__(self, scale=2e-5, x0=0.0, y0=0.0, flip=False):
+        self.scale, self.x0, self.y0, self.flip = scale, x0, y0, flip
 
     def __eq__(self, other):
-        return isinstance(other, View) and (self.scale, self.x0, self.y0) == (other.scale, other.x0, other.y0)
+        return isinstance(other, View) and (self.scale, self.x0, self.y0, self.flip) == (
+            other.scale, other.x0, other.y0, other.flip)
 
     def copy(self):
-        return View(self.scale, self.x0, self.y0)
+        return View(self.scale, self.x0, self.y0, self.flip)
+
+    @property
+    def across(self):
+        """The pixels to the right for a nanometre in x."""
+        return -self.scale if self.flip else self.scale
 
     def to_px(self, x, y):
-        return (x - self.x0) * self.scale, (y - self.y0) * self.scale
+        return (x - self.x0) * self.across, (y - self.y0) * self.scale
 
     def to_nm(self, px, py):
-        return px / self.scale + self.x0, py / self.scale + self.y0
+        return px / self.across + self.x0, py / self.scale + self.y0
 
     def panned(self, dx, dy):
-        return View(self.scale, self.x0 - dx / self.scale, self.y0 - dy / self.scale)
+        return View(self.scale, self.x0 - dx / self.across, self.y0 - dy / self.scale, self.flip)
 
     def zoomed(self, px, py, factor):
         scale = max(self.SMALLEST, min(self.BIGGEST, self.scale * factor))
         x, y = self.to_nm(px, py)
-        return View(scale, x - px / scale, y - py / scale)
+        return View(scale, x - px / (-scale if self.flip else scale), y - py / scale, self.flip)
 
     def box(self, width, height):
-        return self.x0, self.y0, self.x0 + width / self.scale, self.y0 + height / self.scale
+        x = self.x0 + width / self.across
+        return min(self.x0, x), self.y0, max(self.x0, x), self.y0 + height / self.scale
+
+    def turned(self, width):
+        """The same place in the middle, seen from the other side."""
+        return View(self.scale, self.x0 + width / self.across, self.y0, not self.flip)
 
     @classmethod
-    def around(cls, box, width, height, margin=24):
+    def around(cls, box, width, height, margin=24, flip=False):
         """The view that shows `box` as big as it goes."""
         wide, high = max(box[2] - box[0], 1000.0), max(box[3] - box[1], 1000.0)
         scale = min(max(width - 2 * margin, 16) / wide, max(height - 2 * margin, 16) / high)
         scale = max(cls.SMALLEST, min(cls.BIGGEST, scale))
-        return cls(scale, (box[0] + box[2]) / 2 - width / 2 / scale, (box[1] + box[3]) / 2 - height / 2 / scale)
+        half = -width / 2 if flip else width / 2
+        return cls(scale, (box[0] + box[2]) / 2 - half / scale, (box[1] + box[3]) / 2 - height / 2 / scale, flip)
 
     def transform(self):
-        return QtGui.QTransform(self.scale, 0, 0, self.scale, -self.x0 * self.scale, -self.y0 * self.scale)
+        return QtGui.QTransform(self.across, 0, 0, self.scale, -self.x0 * self.across, -self.y0 * self.scale)
 
 
 # ------------------------------------------------------------------------------------------------- painting
@@ -717,7 +730,7 @@ class Grid:
         columns = range(math.ceil((x1 - ox) / step), math.floor((x2 - ox) / step) + 1)
         rows = range(math.ceil((y1 - oy) / step), math.floor((y2 - oy) / step) + 1)
         point, k = QtCore.QPointF, view.scale
-        xs = [(n % 10 == 0, (ox + n * step - view.x0) * k) for n in columns]
+        xs = [(n % 10 == 0, (ox + n * step - view.x0) * view.across) for n in columns]
         ys = [(n % 10 == 0, (oy + n * step - view.y0) * k) for n in rows]
         plain, major = palette.colour("grid"), palette.colour("grid_major")
         if self.style == "lines":
