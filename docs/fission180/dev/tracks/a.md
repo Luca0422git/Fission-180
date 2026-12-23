@@ -82,8 +82,8 @@ And the loud ones (a step was red or switched off although its face was there):
 
 ## What a lost face looks like now
 
-The step stays in the timeline, yellow or red, and its tooltip says in plain words what it lost, where
-that was, and what to do ("... Edit this step and pick it again"). Before, some of these said
+The step stays in the timeline, yellow or red, and its tooltip says in plain words what it lost, often
+where that was, and what to do ("... Edit this step and pick it again"). Before, some of these said
 `Lost a reference to Face3.` or just `Error`. Words such as `Invalid edge link: ?Edge59` are now a
 fault the tests look for.
 
@@ -140,4 +140,4 @@ Features**. Switch them on again in the wrong order: the hole first, then the ro
 
 **3. What a lost face looks like (1 minute).**
 Put a Fillet of 1 mm on the hole's rim. Then right-click the Extrude of the hole > **Delete**. The Fillet turns
-red; hold the mouse on it: it says that its edge is gone, where it was, and what to do. Ctrl+Z.
+red; hold the mouse on it: it says that the edge it was on no longer exists, and to edit it and pick again. Ctrl+Z.

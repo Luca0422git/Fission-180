@@ -37,6 +37,12 @@ def poly(name, corners):
 
 
 # -- how a person changes a value ------------------------------------------------------------------
+def of(target, change):
+    """`change`, marked with the step it is made in (hard_edits' marker is dragged there: ROLLED)."""
+    change.target = target
+    return change
+
+
 def size(target, **values):
     """Dimensions of a sketch typed anew: base_width=lambda p: p["w"]."""
 
@@ -46,7 +52,7 @@ def size(target, **values):
             text = "%r mm" % float(number)
             b.objects[target].setDatum(name.replace("_", ".", 1), App.Units.Quantity(text))
 
-    return change
+    return of(target, change)
 
 
 def deep(target, value, sign=1):
@@ -56,7 +62,7 @@ def deep(target, value, sign=1):
         number = value(p) if callable(value) else p[value]
         edit_extrude(target, distance=sign * float(number))(b, p)
 
-    return change
+    return of(target, change)
 
 
 def edit(op, target, **values):
@@ -64,7 +70,7 @@ def edit(op, target, **values):
         now = {k: v(p) if callable(v) else p[v] for k, v in values.items()}
         b.run({"op": op, "target": target, "set": now})
 
-    return change
+    return of(target, change)
 
 
 def props(target, **values):
@@ -72,7 +78,7 @@ def props(target, **values):
         for name, value in values.items():
             setattr(b.objects[target], name, value(p) if callable(value) else p[value])
 
-    return change
+    return of(target, change)
 
 
 def each(*changes):
@@ -119,7 +125,7 @@ def outline(target, corners, again=None):
                 lines[name] = _ids(s)[i]
         b.__dict__["lines"][target] = lines
 
-    return change
+    return of(target, change)
 
 
 def drawn(name, corners):

@@ -8,6 +8,7 @@ step holds on to afterwards (gaps G-01, G-04; real FreeCAD, no window).
     FISSION180_HARD_WALK=20:7             a walk of 20 random edits in a row, seed 7, on every part
     FISSION180_HARD_SAY=1                 say every edit, not only what went wrong
     FISSION180_HARD_UNDO=0                without the undo and redo of every edit (quicker)
+    FISSION180_HARD_ROLLED=1              the marker dragged to the step that is changed, and back
     FISSION180_HARD_QUICK=1               only hard_parts.QUICK, as the tests on GitHub do
     FISSION180_HARD_PART=2/3              the second of every three parts
     FISSION180_HARD_EMPTY=1               only: every sketch wiped once, so its step fails (with_empty)
@@ -32,6 +33,7 @@ does it. Prints "hard BAD <part>/<edit>: ..." and "hard done parts <n> edits <n>
 <n> silent <n> shape <n>".
 """
 
+import contextlib
 import itertools
 import json
 import os
@@ -446,7 +448,8 @@ class Bench:
                 f.before(b, p)  # (what is done elsewhere: in another design)
         with timeline_ops.joined(b.doc, title):
             for f in dict.fromkeys(changes):
-                f(b, p)
+                with rolled(b, f):
+                    f(b, p)
             wipe(b, was, p)
             if changes or p.get("empty") != was.get("empty"):
                 timeline_ops.recompute(b.doc)
@@ -464,6 +467,24 @@ class Bench:
 
     def undo(self, redo=False):
         undo(self.b.doc, redo)
+
+
+@contextlib.contextmanager
+def rolled(b, change):
+    """The history marker at the step that is changed meanwhile, and back at the end afterwards, as
+    the window does it while a step's dialog is open (ROLLED)."""
+    from fission180 import edit_rollback, timeline_core, timeline_ops
+
+    target = getattr(change, "target", None)
+    step = b.objects.get(target) if os.environ.get("FISSION180_HARD_ROLLED") else None
+    back = step is not None and edit_rollback.roll_to(step)
+    yield
+    if back:
+        (count, note), _now = back
+        timeline = timeline_ops.timeline(b.doc, deps=False)
+        timeline_ops.set_marker_untracked(
+            b.doc, timeline_core.tips_for_count(timeline, count), note
+        )
 
 
 def undo(doc, redo=False):
