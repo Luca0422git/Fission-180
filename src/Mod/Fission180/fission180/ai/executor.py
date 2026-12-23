@@ -913,6 +913,8 @@ class Context:
                 said += change_notes.pattern_words(made) + where_words.words(self.tool, made)
                 if self.tool == "create_sketch":
                     said += where_words.size_words(made, said)
+            if self.tool == "set_parameter":
+                said += change_notes.own_value_words(doc, {s.get("name") for s in steps})
             said += _look(doc, through, places, pieces)
         except Exception as exc:  # (the step is made: never "Not done" for want of a sentence)
             warn("AI tool %s: the notes of its answer: %s" % (self.tool, exc))
