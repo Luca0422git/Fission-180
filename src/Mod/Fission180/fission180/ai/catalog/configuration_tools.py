@@ -91,7 +91,8 @@ define(
     "SOLID > CONFIGURE > Create Configured Design, Configuration Table; browser > Switch "
     "Configuration",
     "Make and change the variants of one design, kept in a table (Fusion's Configurations). "
-    "action: create (the table, with one configuration: the design as it is) | add_columns "
+    "action: create (the table, with one configuration called name: the design as it is; with columns "
+    "too, those at once) | add_columns "
     "(what differs between the configurations: columns of kind parameter (target: a user "
     "parameter's name), size (target: a step, size: its label, e.g. Distance, as "
     "list_parameters says), suppress (target: a step or component), visibility (a body or "
@@ -116,7 +117,7 @@ define(
         {
             "action": enum(ACTIONS, "what to do"),
             "configuration": string("the configuration's name"),
-            "name": string("add: the new one's name; rename: the new name"),
+            "name": string("create: the first one's name; add: the new one's; rename: the new name"),
             "values": free_object("{column id or name: value}"),
             "columns": array(
                 obj(
@@ -127,7 +128,7 @@ define(
                     },
                     ["kind"],
                 ),
-                "add_columns: what differs",
+                "create, add_columns: what differs",
                 min_items=1,
             ),
             "column": string("remove_column, move_column: the column's id or name"),
@@ -144,6 +145,14 @@ define(
     title_fn=lambda a: "AI: Configurations (%s)" % str(a.get("action", "")).replace("_", " "),
     examples=[
         example({"action": "create"}, "make the design a configured one"),
+        example(
+            {
+                "action": "create",
+                "name": "Short",
+                "columns": [{"kind": "parameter", "target": "width"}],
+            },
+            "the design as it is becomes Short, with a column for its width; then add",
+        ),
         example(
             {
                 "action": "add_columns",

@@ -208,7 +208,18 @@ def _aspect(ctx, doc, wanted):
     if kind == "plastic_rule" and target is None:
         return conf.aspect_for(doc, "plastic_rule")
     if kind == "parameter":
-        return conf.aspect_for(doc, "parameter", name=target)
+        if target in {r["name"] for r in parameters.user_rows(doc)}:
+            return conf.aspect_for(doc, "parameter", name=target)
+        # (a value of a Code step, a size of any step: a parameter to whoever made it)
+        rows = parameters.model_parameters(doc)
+        called = [r for r in rows if target in (r["label"], r.get("name"))]
+        if len(called) != 1:
+            raise UserError(
+                "There is no user parameter %r%s. Kind size takes a step's size: target the step, "
+                "size its label (list_parameters)." % (
+                    target, ", and %d steps have a size of that name" % len(called) if called else "")
+            )
+        return conf.aspect_for(doc, "model", doc.getObject(called[0]["object"]), called[0]["path"])
     obj = ctx.resolve(target, "step, body or component")
     if kind == "size":
         rows = [r for r in parameters.model_parameters(doc) if r["object"] == obj.Name]
@@ -230,6 +241,13 @@ def _aspect(ctx, doc, wanted):
     return conf.aspect_for(doc, own.get(kind, kind), obj)
 
 
+def _add_columns(ctx, doc, columns):
+    conf, _core = _modules()
+    made = conf.add_columns(doc, [_aspect(ctx, doc, c) for c in columns])
+    names = {c["id"]: c["name"] for c in _described(doc)["columns"]}
+    return "Added the columns %s." % ", ".join("%r" % names.get(i, i) for i in made)
+
+
 @action("edit_configurations")
 def edit_configurations(ctx, args):
     conf, core = _modules()
@@ -243,19 +261,22 @@ def edit_configurations(ctx, args):
         row_id = _row(doc, args["configuration"])
     text = "Done."
     try:
-        # (one undo step for the two that do several things; the others are one already, and an
+        # (one undo step for those that do several things; the others are one already, and an
         # inserted part's design must be read before the step opens: design_insert.made_ready)
-        several = what in ("add", "duplicate")
+        several = what in ("create", "add", "duplicate")
         whole = conf.one_step(doc, ctx.title) if several else contextlib.nullcontext()
         with timeline_ops.undo_title(ctx.title), whole:
             if what == "create":
                 conf.create(doc)
+                if args.get("name"):
+                    conf.rename_row(doc, conf.load(doc)["rows"][0]["id"], args["name"])
                 text = "The design is a configured one; its configuration is %r." % (
                     conf.load(doc)["rows"][0]["name"]
                 )
+                if args.get("columns"):
+                    text += " " + _add_columns(ctx, doc, args["columns"])
             elif what == "add_columns":
-                made = conf.add_columns(doc, [_aspect(ctx, doc, c) for c in args["columns"]])
-                text = "Added the columns %s." % ", ".join(made)
+                text = _add_columns(ctx, doc, args["columns"])
             elif what == "remove_column":
                 conf.remove_column(doc, _column(doc, conf.need(doc), args["column"]))
             elif what == "move_column":

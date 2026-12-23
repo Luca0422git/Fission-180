@@ -6,7 +6,7 @@ Fusion: SOLID > CONFIGURE > Create Configured Design, Configuration Table; brows
 
 ## What it does
 
-Make and change the variants of one design, kept in a table (Fusion's Configurations). action: create (the table, with one configuration: the design as it is) | add_columns (what differs between the configurations: columns of kind parameter (target: a user parameter's name), size (target: a step, size: its label, e.g. Distance, as list_parameters says), suppress (target: a step or component), visibility (a body or component), material or appearance (a body), insert (a component inserted from a design with configurations: which of them each row has), part_number or description (of the configuration itself, no target), sheet_metal_rule (a body), plastic_rule (a component, or no target: the design)) | remove_column | move_column (to position, 1 is the first of its table) | add (a new configuration called name, a copy of the active one, with values) | duplicate | set (values of one configuration) | activate (the design becomes it) | rename | move (to position, 1 is the top one below the original) | delete | switch (a component that shows a configuration of another design shows another one). values: {column: value}, the column by its id or name; a size is a number in mm / degrees or text (a formula or a value with its unit), a parameter that holds a text takes that text, suppress and visibility take true / false (suppressed, shown), material, appearance and the rules a name of the libraries, insert a configuration's name of the inserted design. Only the active configuration changes the design; a size that would break it is refused with the reason. Values changed with other tools belong to the active configuration. The first configuration cannot be moved or deleted. One undo step a call. Columns that change together: edit_theme_tables. To insert one into another design: import_file with configuration.
+Make and change the variants of one design, kept in a table (Fusion's Configurations). action: create (the table, with one configuration called name: the design as it is; with columns too, those at once) | add_columns (what differs between the configurations: columns of kind parameter (target: a user parameter's name), size (target: a step, size: its label, e.g. Distance, as list_parameters says), suppress (target: a step or component), visibility (a body or component), material or appearance (a body), insert (a component inserted from a design with configurations: which of them each row has), part_number or description (of the configuration itself, no target), sheet_metal_rule (a body), plastic_rule (a component, or no target: the design)) | remove_column | move_column (to position, 1 is the first of its table) | add (a new configuration called name, a copy of the active one, with values) | duplicate | set (values of one configuration) | activate (the design becomes it) | rename | move (to position, 1 is the top one below the original) | delete | switch (a component that shows a configuration of another design shows another one). values: {column: value}, the column by its id or name; a size is a number in mm / degrees or text (a formula or a value with its unit), a parameter that holds a text takes that text, suppress and visibility take true / false (suppressed, shown), material, appearance and the rules a name of the libraries, insert a configuration's name of the inserted design. Only the active configuration changes the design; a size that would break it is refused with the reason. Values changed with other tools belong to the active configuration. The first configuration cannot be moved or deleted. One undo step a call. Columns that change together: edit_theme_tables. To insert one into another design: import_file with configuration.
 
 ## Arguments
 
@@ -14,9 +14,9 @@ Make and change the variants of one design, kept in a table (Fusion's Configurat
 |---|---|---|---|---|---|
 | `action` (required) | `create` \| `add_columns` \| `remove_column` \| `move_column` \| `add` \| `duplicate` \| `set` \| `activate` \| `rename` \| `move` \| `delete` \| `switch` |  |  |  | what to do |
 | `configuration` | string |  |  |  | the configuration's name |
-| `name` | string |  |  |  | add: the new one's name; rename: the new name |
+| `name` | string |  |  |  | create: the first one's name; add: the new one's; rename: the new name |
 | `values` | object |  |  |  | {column id or name: value} |
-| `columns` | array of objects |  |  | at least 1 item(s) | add_columns: what differs |
+| `columns` | array of objects |  |  | at least 1 item(s) | create, add_columns: what differs |
 | `column` | string |  |  |  | remove_column, move_column: the column's id or name |
 | `position` | integer |  |  | >= 1 | move: 1 is right below the original one; move_column: 1 is the first column |
 | `component` | string |  |  |  | switch: the component's id |
@@ -90,6 +90,8 @@ Thick is the active configuration. The body's size and place are as before.
 
 - make the design a configured one:
   `{"action": "create"}`
+- the design as it is becomes Short, with a column for its width; then add:
+  `{"action": "create", "name": "Short", "columns": [{"kind": "parameter", "target": "width"}]}`
 - the width and a fillet differ:
   `{"action": "add_columns", "columns": [{"kind": "parameter", "target": "width"}, {"kind": "suppress", "target": "Fillet1"}]}`
 - a 60 mm wide variant:
