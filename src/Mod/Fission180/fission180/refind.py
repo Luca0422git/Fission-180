@@ -58,6 +58,7 @@ VERSION = 2
 TOGETHER = "moved with the others like it"
 MADE = "made by the same sketch curves"
 STRETCHED = "on the same line, longer or shorter"
+TURNED = "the same circle's arc, turned about its axis"
 SAME = "in the same place"  # (Found.why: the alike element at the same place, of the same size)
 
 LINE_TYPES = ("Part::GeomLine", "Part::GeomLineSegment")
@@ -644,6 +645,31 @@ def _on_the_line(pool, kind, rec, alike, scale):
     return found
 
 
+def _turned(pool, kind, rec, alike, box_old, box_new, scale):
+    """The arc of `alike` that is the remembered one turned about its circle's own axis, else None: the crest at a
+    modeled thread's end starts at another angle when the thread gets another length, and a chamfer there was lost
+    (a bolt made shorter, 2026-12-23). On the same axis, and clearly the nearest along it."""
+    way, radius = rec.get("d"), rec.get("r")
+    if kind != "Edge" or not way or not radius or not box_old or not box_new:
+        return None
+    scored = []
+    for i in alike:
+        try:
+            centre = _vec(pool.element(kind, i).Curve.Center)
+        except Exception:
+            continue
+        off = [a - b for a, b in zip(rec["c"], centre)]
+        along = _dot(off, way)
+        beside = math.sqrt(max(0.0, _dot(off, off) - along * along))
+        if abs(beside - radius) > 1e-6 * scale:
+            continue  # (about another axis)
+        was = [c + along * w for c, w in zip(centre, way)]
+        scored.append((_gap(_where(centre, box_new), _where(was, box_old)), i))
+    if not scored or min(scored)[0] > FAR:
+        return None
+    return clear_best(scored)
+
+
 def _pieces_of(pool, kind, index, among):
     """Those of `among` that lie on the same line, circle or surface as element `index`: pieces
     of one element (a pattern's copies come from the same sketch curves too, but lie beside)."""
@@ -756,8 +782,11 @@ def find_again(pool, rec, taken=()):
 
     gaps = sorted((gap(pool.place_rec(kind, i).get("c", rec["c"])), i) for i in alike)
     best_gap, best = gaps[0]
+    turned = None
     if best_gap > FAR:
-        return Found(None, "gone: nothing like it near where it was", len(alike))
+        turned = _turned(pool, kind, rec, alike, box_old, box_new, scale)
+        if turned is None:
+            return Found(None, "gone: nothing like it near where it was", len(alike))
     if others is not None and "oc" not in rec:
         lost = 1 + len(lost_others)
         if len(alike) != lost:
@@ -766,6 +795,10 @@ def find_again(pool, rec, taken=()):
                 "not sure: %d like it were lost and %d are new" % (lost, len(alike)),
                 len(alike),
             )
+    if turned is not None:
+        if "%s%d" % (kind, turned) in taken:
+            return Found(None, "not sure: another pick of the step took it", len(alike))
+        return Found("%s%d" % (kind, turned), TURNED, len(alike))
     if len(gaps) > 1 and gaps[1][0] < MARGIN * best_gap + 1e-9:
         return Found(None, "not sure: %d like it, as near" % len(alike), len(alike))
     if "%s%d" % (kind, best) in taken:

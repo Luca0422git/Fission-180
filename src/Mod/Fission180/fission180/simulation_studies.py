@@ -799,7 +799,7 @@ class Buckling(_Modes):
         self.scan = self.reverse = None
         self.low = None  # the first factor, looked for a second time
         self.tries = 0
-        self.yields = None
+        self.yields, self.breaks = None, False
         self.more = {}
 
     def write(self, path, plain, materials, faces, gravity, extra):
@@ -824,10 +824,11 @@ class Buckling(_Modes):
             nodes = job._solid_nodes.get(index)
             nodes = arrays["old_node_ids"] if nodes is None else nodes
             values = [vm[at[n]] for n in nodes if n in at]
-            limit = print_core.weakest(sim.study_material(job.study, body)[1])
+            props = sim.study_material(job.study, body)[1]
+            limit = print_core.weakest(props)
             top = float(np.nanmax(values)) if values else 0.0
-            if limit and top > 0:
-                self.yields = min(limit / top, self.yields or float("inf"))
+            if limit and top > 0 and limit / top < (self.yields or float("inf")):
+                self.yields, self.breaks = limit / top, core.breaks_first(props)
         self.more = {"reactions": reactions, "balance": balance, "stress": self.stress}
         self.phase = "scan"
         self.scale = rules.scan_scale(self.stress, self.youngs)
@@ -892,7 +893,7 @@ class Buckling(_Modes):
                 self.reverse = rules.first_factor(steps[1], self.scale, self.stress, self.youngs)
             if self.scan is None:
                 raise SimulationError(
-                    rules.buckling_sentences([], self.reverse, self.stress, self.yields)[0]
+                    rules.buckling_sentences([], self.reverse, self.stress, self.yields, self.breaks)[0]
                     + " There is no shape to show."
                 )
             self.phase = "solve"
@@ -940,10 +941,11 @@ class Buckling(_Modes):
     def begin(self):
         super().begin()
         self.phase, self.scale, self.scan, self.reverse, self.yields = "static", None, None, None, None
+        self.breaks = False
         self.low, self.tries = None, 0
 
     def words(self, rows):
-        words = rules.buckling_sentences(rows, self.reverse, self.stress, self.yields)
+        words = rules.buckling_sentences(rows, self.reverse, self.stress, self.yields, self.breaks)
         first = rows[0]["factor"]
         other = min(self.scan, self.low or self.scan)
         if not rules.agrees(first, other):

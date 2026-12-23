@@ -13,7 +13,7 @@ Pushed to `track/e-check` (the only branch this session may push to), on top of 
    same to 0.01 %. A part that only a bolt cools can now be solved. A note says how much flows, and from which end.
 
 3. **Heat over time, load cases, shaking and 3D-printed bodies (`track/e2-simulation`) checked, on the code joined with everything here.**
-   Every number held but one sentence (below). Thirteen cases of my own (`sim_second_check`), none of them in its own tests:
+   Every number held but one sentence (below). Fourteen cases of my own (`sim_second_check`), none of them in its own tests:
 
 | What | Paper | Off |
 |---|---|---|
@@ -30,15 +30,19 @@ Pushed to `track/e-check` (the only branch this session may push to), on top of 
    **Was wrong, is right now:** shaken faster than the vibrations that were looked for (the first 100 at most), a part was told "The nearest vibration of
    its own is at 15.9 kHz, 60 % away" at 40 kHz, though others can lie between. Now an amber TAKE CARE, and no nearest one is named.
 
-   **Is the print estimate on the safe side?** In all seven bent bars tried, yes: safety factors 3.4 to 4.8 where a sandwich beam on paper gives 5.7 to 6.7
+   **Is the print estimate on the safe side?** In all seven bent bars tried, yes: safety factors 3.4 to 4.8 where a sandwich beam on paper gives 5.7 to 6.7 (PLA at 35.9 MPa then)
    (layers across the pull: 1.6 for 2.4), so up to 45 % too careful. At 100 % infill 5 % below paper. Infill's stiffness and strength stay below the
    theoretical upper bound (Hashin and Shtrikman) at every infill, and 100 % gives the solid's numbers. This tests the formulas, not a real print.
 
    **Few time steps:** two moments for the whole time are at most 0.4 of 100 degrees off. **Solver files:** no number over 20 characters.
 
    Also held: impossible settings, a material without a specific heat, printed steel, undo, clone, save and reopen, the report, 59 AI calls.
-   Told to its session, not repaired here: at "Start" the results say the part "has taken up 31.3 J since the start" (it is 0); the note on a print's
-   thin walls says "up to about 25 %", 34 % was measured.
+   Repaired too: heat over time at "Start" said "has taken up 31.3 J since the start" (it is 0); the note on a print's thin walls said "up to
+   about 25 %", but 37 bars measured gave 16 to 82 % by the elements' size: it now says 20 to 85.
+4. **The lower strength counts.** Ten cards (PLA 35.9 over 26.4 MPa, ABS, PET, polycarbonate, acetal, both rubbers, silicone, foam, leather) have
+   a yield strength above the ultimate one. The safety factor used the higher: PLA pulled at 30 MPa said 1.2, though it breaks at 26.4. Now it uses the
+   lower, solid or printed, in all study types and load cases, and says so in Study Materials (both numbers shown), Results Details, Solver Data,
+   the report and the AI's answers. Steel is as before. Such a study solved earlier says "out of date": solve it again. The cards are untouched.
 
 ## Not in it
 

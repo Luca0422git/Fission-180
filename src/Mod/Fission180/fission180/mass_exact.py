@@ -48,6 +48,8 @@ GRID_OFF = 0.037  # ... this part of a slab off the even places
 GRID_AGREE = 1e-6
 _GRIDS = {}  # the last solid cut so and its pieces: volume, area and mass ask one after another
 _KNOTS = {}  # the solid read last along its knots (volume_exact) and what came of it
+OWN_SANE = 0.1  # (volume_exact checks itself: its faces must close. FreeCAD's number of what a ball and a ring share
+# was 2 % off, and the area of a face of it 4 %)
 GRID_SANE = 0.03  # (OpenCASCADE's own number there is up to 1 % off)
 
 
@@ -287,10 +289,37 @@ def _outside_area(pieces):
 
 
 def _face_area(face):
-    plain = face.Area
-    if plain <= 0 or not _worth_it(face):
-        return plain
-    return _converged(face, lambda pieces: sum(p.Area for p in pieces), plain)[0]
+    from . import face_facts
+
+    def work():
+        plain = face.Area
+        if plain <= 0 or not _worth_it(face):
+            return plain
+        from . import volume_exact
+
+        own = volume_exact.face_area(face)
+        if own is not None and abs(own - plain) <= OWN_SANE * plain:  # (a ring cut by a ring: FreeCAD's 8e-4 off)
+            return own
+        return _converged(face, lambda pieces: sum(p.Area for p in pieces), plain)[0]
+
+    return face_facts.kept(face, "area", work)
+
+
+def plain_numbers(shape, name):
+    """shape.Volume or shape.Area to tell two shapes apart, from what is kept of their faces: a form's are
+    summed anew by FreeCAD in 0.3 s each. None: ask FreeCAD."""
+    if shape.ShapeType not in ("Solid", "Compound", "CompSolid") or not _worth_it(shape):
+        return None
+    solids = shape.Solids
+    if not solids or sum(len(s.Faces) for s in solids) != len(shape.Faces):
+        return None
+    total = 0.0
+    for solid in solids:
+        own = _by_knots(solid)
+        if own is None:
+            return None
+        total += own.area if name == "Area" else own.volume
+    return total
 
 
 def _by_knots(solid, plain=None):
@@ -301,20 +330,21 @@ def _by_knots(solid, plain=None):
     last = _KNOTS.get("solid")
     if last is None or not last.isSame(solid) or last.Orientation != solid.Orientation:
         found = volume_exact.measure(solid)
-        plain = solid.Volume if plain is None else plain
-        if found is not None and abs(found.volume - plain) > GRID_SANE * abs(plain):
+        if found is not None and not found.sane:
+            plain = solid.Volume if plain is None else plain
+        if found is not None and not found.sane and abs(found.volume - plain) > OWN_SANE * abs(plain):
             found = None
         _KNOTS.update(solid=solid, found=found)
     return _KNOTS["found"]
 
 
 def _solid_area(solid):
+    own = _by_knots(solid) if _worth_it(solid) else None
+    if own is not None:
+        return own.area
     plain = solid.Area
     if plain <= 0 or not _worth_it(solid):
         return plain
-    own = _by_knots(solid)
-    if own is not None:
-        return own.area
     parted = None if _stretched(solid) else _by_face(solid)
     if parted:
         rest = sum(face.Area for face in parted[1])
@@ -327,12 +357,12 @@ def _solid_area(solid):
 
 
 def _solid_volume(solid):
+    own = _by_knots(solid) if _worth_it(solid) else None
+    if own is not None:  # (FreeCAD's own numbers are only asked for where they are needed: 0.3 s on 40 patches)
+        return own.volume
     plain = solid.Volume
     if plain <= 0 or not _worth_it(solid):
         return plain
-    own = _by_knots(solid, plain)
-    if own is not None:
-        return own.volume
     parted = None if _stretched(solid) else _by_face(solid)
     if parted:
         import Part
@@ -385,6 +415,9 @@ def _rows(matrix):
 def solid_properties(solid):
     """{volume, area, center (x, y, z), inertia (3 x 3 rows, mm^5: density 1, about the
     centre, OpenCASCADE's signs)} of one solid, exact for a free-form one."""
+    own = _by_knots(solid) if _worth_it(solid) else None
+    if own is not None:
+        return {"volume": own.volume, "area": own.area, "center": own.center, "inertia": own.inertia}
     plain = {
         "volume": solid.Volume,
         "area": solid.Area,
@@ -393,9 +426,6 @@ def solid_properties(solid):
     }
     if plain["volume"] <= 0 or not _worth_it(solid):
         return plain
-    own = _by_knots(solid, plain["volume"])
-    if own is not None:
-        return {"volume": own.volume, "area": own.area, "center": own.center, "inertia": own.inertia}
     total, pieces = _solid_converged(solid, _volumes, plain["volume"])
     if not pieces or total <= 0:
         return plain

@@ -48,6 +48,10 @@ class Shapes:
         self.count += 1
         return owner
 
+    def from_design(self, found, _flat):
+        self.count += 1
+        return Shape(found[0], [])
+
     def binary(self, _sign, a, others):
         self.count += 1
         return Shape(a.kind, a.size)
@@ -193,6 +197,14 @@ class Attacks(unittest.TestCase):
         "x = []\nx.append(x)\ny = []\ny.append(y)\nx.index(y)", "[1].insert(0.5, 1)", "[1].insert(1)",
         "x: __import__('os') = 1", "x: (yield) = 1", "(1).x: int = 5", "print(1, sep=5)", "print(1, file=2)",
         "print(1, sep='a' * 9999, end=box)", "math.os", "math.sin.__self__", "box(1, 1, 1).fillet(1, ['top', 5])",
+        # the words that look at the design, and the small parts
+        "body('Lid').__class__", "body.__globals__", "x = body", "x = sketch", "body()", "body(1)", "body(None)", "body('')",
+        "body(['Lid'])", "body('__class__')", "body('../../etc/passwd')", "body('a' * 20000)", "body('Lid', 1)",
+        "body(name='Lid', step=1)", "sketch('S', flat=1)", "sketch('S', 'x')", "body(body('Lid'))", "body('L\\x00d')",
+        "for i in range(10 ** 7):\n    body(str(i))", "body('Lid').Document", "sketch('S').Geometry", "body('Lid').shape",
+        "design('body', 'Lid')", "thread(6, 1)", "thread('M6', 0)", "thread('M6', -1)", "thread('M6', 1, inside=1)",
+        "gear(1.5, 2)", "gear(10 ** 9, 1)", "gear(24, 'a')", "gear('24', 1)", "snap(0, 1)", "nut_pocket(4)",
+        "screw_hole('M4')", "screw_hole('M4', 5, 5)", "circle(5).offset(1, round=1)",
     ]
 
     def test_each_is_refused_in_words(self):
@@ -262,7 +274,7 @@ class Mistakes(unittest.TestCase):
             ("cylinder(r=5, h=10)", "diameter"), ("cylinder(radius=5, height=10)", "2 * the radius"),
             ("box(1, 1, 1).translate(1, 2, 3)", ".move("), ("box(1, 1, 1).rotate(0, 0, 45)", ".turn("),
             ("box(1, 1, 1).cut(box(1, 1, 1))", "a - b"), ("cube(10)", "box("), ("math.radians(30)", "degrees"),
-            ("radians(30)", "degrees"), ("hull([])", "loft"), ("thread(8, 1, 20)", "helix"),
+            ("radians(30)", "degrees"), ("hull([])", "loft"), ("thread(8, 1, 20)", "in quotes"),
             ("extrude(circle(5), 10)", ".extrude("), ("make(box(1, 1, 1), box(1, 1, 1))", "a + b"),
             ("make([box(1, 1, 1)])", "union("), ("union(box(1, 1, 1), box(1, 1, 1))", "union([a, b, c])"),
             ("x = 0\nx += box(1, 1, 1)", "union("), ("box((1, 2, 3))", "inner brackets"), ("x = 5 mm", "without a unit"),
@@ -342,6 +354,41 @@ class Words(unittest.TestCase):
             self.assertLessEqual(max(len(line) for line in text.split("\n")), 110, title)
             self.assertIn("param(", text)
             self.assertTrue(what)
+
+
+class Design(unittest.TestCase):
+    """body("Lid"): one shape by one name, asked for once."""
+
+    def walk(self, text, design):
+        limits = code_lang.Limits()
+        walker = code_lang.Walker(code_lang.parse(text, limits), Shapes(), None, limits, design=design)
+        walker.run()
+        return walker
+
+    def test_asked_once(self):
+        asked = []
+
+        def design(kind, name):
+            asked.append((kind, name))
+            return "solid" if kind == "body" else "flat", None, None
+
+        self.walk('for i in range(50):\n    b = body("Lid")\ns = sketch("Lid", flat=True)\nmake(b)', design)
+        self.assertEqual(asked, [("body", "Lid"), ("sketch", "Lid")])
+
+    def test_what_is_said(self):
+        for text, design, said in (
+                ('make(body("Lid"))', None, "no design to look at"),
+                ('make(body("Lid"))', lambda *_: "There is no body called Lid.", "line 1: There is no body called Lid."),
+                ('x = 1\nmake(body(" "))', lambda *_: ("solid", None, None), "line 2: body: write its name"),
+                ('for i in range(200):\n    b = body(str(i))\nmake(b)', lambda *_: ("solid", None, None), "at most"),
+                ('make(sketch("Outline"))', lambda *_: ("flat", None, None), ".extrude(5)"),
+                ('make(body("Lid").shape)', lambda *_: ("solid", None, None), "line 1")):
+            with self.assertRaises(CodeError) as caught:
+                self.walk(text, design)
+            self.assertIn(said, str(caught.exception))
+
+    def test_an_own_def_goes_first(self):
+        self.walk("def body(x):\n    return box(x, 1, 1)\nmake(body(3))", None)
 
 
 if __name__ == "__main__":

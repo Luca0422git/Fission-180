@@ -32,7 +32,7 @@ def _joins(shape, number):
             if seam_edges._degenerate(edge):
                 continue
             others = [f for f in sides.faces(edge) if not f.isSame(face)]
-            if len(others) == 1 and form_lines._normals(face, others[0], form_lines._places(edge)) is not None:
+            if len(others) == 1 and form_lines._normals(face, others[0], edge, form_lines._places(edge)) is not None:
                 out.add(sides.number(others[0]))
         found[number] = out - {None}
     return found[number]

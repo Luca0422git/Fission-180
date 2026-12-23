@@ -131,7 +131,7 @@ def b_refused():
     text = d.message.text()
     h.check(
         "STEP holds solid bodies only: convert first, or STL / 3MF / OBJ",
-        "STEP holds solid bodies only" in text and "Convert Mesh" in text,
+        "holds solid bodies only" in text and "Convert Mesh" in text,
         text,
     )
     h.check("nothing written", not os.path.exists(os.path.join(OUT, "part.step")), listing(OUT))

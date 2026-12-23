@@ -22,7 +22,8 @@ MAX_BYTES = 20_000_000
 MAX_PART = 100_000_000  # one part of an XLSX once unpacked
 MAX_LINES, MAX_COLUMNS = 20_000, 2_000
 Cell = namedtuple("Cell", "text number problem", defaults=(None, ""))
-Sheet = namedtuple("Sheet", "lines comma")  # comma: numbers in it have a decimal comma
+# comma: numbers in it have a decimal comma; note: what the person should know of the choice of sheet
+Sheet = namedtuple("Sheet", "lines comma note", defaults=("",))
 EMPTY = Cell("")
 
 
@@ -90,7 +91,19 @@ def read_csv(data):
             lines.append([Cell(c[1:] if _GUARDED.match(c) else c) for c in cells])
     except csv.Error as exc:
         raise SheetError("The file could not be read: %s" % exc)
-    return Sheet(lines, delimiter == ";")
+    return Sheet(lines, delimiter == ";" or _has_decimal_commas(lines))
+
+
+def _has_decimal_commas(lines):
+    """Some number in it can only have a decimal comma ("77,5") and none a decimal point: "1.250" is
+    1250 there, not 1.25 (a German sheet copied out with tabs)."""
+    commas = points = False
+    for line in lines:
+        for cell in line:
+            if cell.number is None and cell.text:
+                commas = commas or bool(re.fullmatch(r"[-+\u2212]?[\d.]*\d,(\d{1,2}|\d{4,})", cell.text))
+                points = points or bool(re.fullmatch(r"[-+\u2212]?[\d,]*\d\.(\d{1,2}|\d{4,})", cell.text))
+    return commas and not points
 
 
 def _check_size(line, columns):
@@ -351,26 +364,60 @@ def _sheet_lines(root, strings, dates, from_1904):
             line = lines[at]
             line += [EMPTY] * (column_at + 1 - len(line))
             line[column_at] = cell
+    _mark_merged(root, lines)
     return lines
 
 
+def _mark_merged(root, lines):
+    """Cells merged into one have one value, in the first of them; what the others are meant to have is
+    not in the file. Said, in the lines that have something of their own."""
+    for merged in _kids(_kid(root, "mergeCells"), "mergeCell"):
+        ends = (merged.get("ref", "") + ":").split(":")[:2]
+        (top, left), (bottom, right) = _position(ends[0], -1, -1), _position(ends[1], -1, -1)
+        if min(top, left, bottom, right) < 0 or top >= len(lines):
+            continue
+        first = lines[top][left] if left < len(lines[top]) else EMPTY
+        if first == EMPTY:
+            continue
+        for at in range(top, min(bottom + 1, len(lines))):
+            line = lines[at]
+            if at > top and not any(cell.text for cell in line):
+                continue
+            for column in range(left, min(right + 1, MAX_COLUMNS)):
+                if (at, column) == (top, left):
+                    continue
+                line += [EMPTY] * (column + 1 - len(line))
+                if line[column] == EMPTY:
+                    line[column] = Cell(
+                        "",
+                        None,
+                        "it is merged with %s (%s): split the cells and fill each one" % (ends[0], first.text),
+                    )
+
+
 def _sheet_parts(pack, book):
-    """The part names of the workbook's sheets, in the order of its tabs, hidden ones last."""
+    """[(part, name)] of the workbook's sheets: the one in front when it was saved, the others in the
+    order of their tabs, hidden ones last."""
     targets = {}
     for rel in _kids(_part(pack, "xl/_rels/workbook.xml.rels"), "Relationship"):
         target = rel.get("Target", "")
         full = target.lstrip("/") if target.startswith("/") else "xl/" + target
         targets[rel.get("Id")] = os.path.normpath(full).replace("\\", "/")
-    shown, hidden = [], []
-    for sheet in _kids(_kid(book, "sheets"), "sheet"):
+    front = _kid(_kid(book, "bookViews"), "workbookView")
+    front = front.get("activeTab", "0") if front is not None else "0"
+    opened, shown, hidden = [], [], []
+    for at, sheet in enumerate(_kids(_kid(book, "sheets"), "sheet")):
         part = targets.get(_attribute(sheet, "id"))
         if part:
-            (shown if sheet.get("state", "visible") == "visible" else hidden).append(part)
-    return shown + hidden
+            visible = sheet.get("state", "visible") == "visible"
+            place = opened if visible and str(at) == front else shown if visible else hidden
+            place.append((part, sheet.get("name", "")))
+    return opened + shown + hidden
 
 
 def read_xlsx(data, wanted=None):
-    """The first sheet for which wanted(lines) is true, else the first one."""
+    """The first sheet for which wanted(lines) is true, else the first one. When more than one is, the
+    note says which one it is."""
     if data.startswith(b"\xd0\xcf\x11\xe0"):
         raise SheetError("This is an old Excel file (.xls) or one with a password: save it as XLSX without one.")
     try:
@@ -382,15 +429,21 @@ def read_xlsx(data, wanted=None):
             dates = _date_styles(_part(pack, "xl/styles.xml"))
             props = _kid(book, "workbookPr")
             from_1904 = props is not None and props.get("date1904", "0") in ("1", "true")
-            first = None
-            for part in _sheet_parts(pack, book):
+            first, hits = None, []
+            for part, name in _sheet_parts(pack, book):
                 root = _part(pack, part)
                 if root is None:
                     continue
                 lines = _sheet_lines(root, strings, dates, from_1904)
                 first = lines if first is None else first
-                if wanted is None or wanted(lines):
-                    return Sheet(lines, False)
+                if wanted is None:
+                    break
+                if wanted(lines):
+                    hits.append((name, lines))
+            if hits:
+                (name, lines), more = hits[0], ", ".join("'%s'" % n for n, _l in hits[1:])
+                note = "The sheet '%s' is read, not %s, which has a table too." % (name, more) if more else ""
+                return Sheet(lines, _has_decimal_commas(lines), note)
     except SheetError:
         raise
     except (zipfile.BadZipFile, ElementTree.ParseError, NotImplementedError, RuntimeError, OSError, EOFError,
@@ -411,7 +464,10 @@ def read_file(path, wanted=None):
         with open(path, "rb") as handle:
             data = handle.read()
     except OSError as exc:
-        raise SheetError("The file could not be read: %s" % (exc.strerror or exc))
+        words = exc.strerror or str(exc)
+        if isinstance(exc, PermissionError):
+            words += " (is it open in the spreadsheet program? Close it there first)"
+        raise SheetError("The file could not be read: %s" % words)
     if data.startswith((b"PK", b"\xd0\xcf\x11\xe0")):  # (whatever it is called)
         return read_xlsx(data, wanted)
     if path.lower().endswith(".xlsx"):

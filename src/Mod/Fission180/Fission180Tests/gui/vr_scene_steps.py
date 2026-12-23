@@ -793,15 +793,19 @@ def s5_axes_seen():
         return
     red = pixels_where(picture, lambda r, g, b: r > 90 and g < 0.6 * r and b < 0.6 * r)
     green = pixels_where(picture, lambda r, g, b: g > 80 and r < 0.75 * g and b < 0.75 * g)
-    level = {}
-    for x, y in red:
-        level[y] = level.get(y, 0) + 1
-    upright = {}
-    for x, y in green:
-        upright[x] = upright.get(x, 0) + 1
-    seen = max(level.values(), default=0), max(upright.values(), default=0)
+    # along the line, not in one row of pixels: Monado's pretend head sways, and a line that is a
+    # degree off level goes over several rows (39 to 63 pixels in the fullest one, 217 in all)
+    level, upright = along(red), along([(y, x) for x, y in green])
     h.check("S5 the sketch's axis lines are seen through its origin: X red and level, Y green and upright",
-            min(seen) >= 60, (seen, len(red), len(green)))
+            min(level, upright) >= 100, ((level, upright), len(red), len(green)))
+
+
+def along(spots, band=8):
+    """How many columns a level line of these pixels covers, all of it within `band` rows."""
+    rows = {}
+    for x, y in spots:
+        rows.setdefault(y, set()).add(x)
+    return max((len(set().union(*(rows.get(y + k, set()) for k in range(band)))) for y in rows), default=0)
 
 
 def dimension_text(picture):

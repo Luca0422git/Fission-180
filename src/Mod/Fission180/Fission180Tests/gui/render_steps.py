@@ -39,8 +39,10 @@ def view_mask(path, size):
     for obj in App.ActiveDocument.Objects:  # (no edge lines: they are drawn a pixel outside)
         view = getattr(obj, "ViewObject", None)
         if view is not None and "Shaded" in getattr(view, "listDisplayModes", list)():
-            modes[obj.Name] = view.DisplayMode
-            view.DisplayMode = "Shaded"
+            try:
+                modes[obj.Name], view.DisplayMode = view.DisplayMode, "Shaded"
+            except ValueError:  # (a component's list names a way it does not take)
+                modes.pop(obj.Name, None)
     try:
         h.view().saveImage(path, size[0], size[1], "Transparent")
     finally:

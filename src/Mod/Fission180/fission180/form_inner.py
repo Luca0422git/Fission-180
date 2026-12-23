@@ -26,7 +26,7 @@ from . import form_subdiv as fs
 NEAR = 0.01  # mm: how far the wall may be from its thickness somewhere...
 SHARE = 0.01  # ... or this much of the thickness (twice that where a finer inside would have too many faces)
 MOST = 10000  # faces of the inside at most
-ROUGH = 0.06  # of the thickness: a wall further off somewhere is none; one between that and twice NEAR is said
+ROUGH = 0.1  # of the thickness: a wall further off somewhere is none; one between that and twice NEAR is said
 TIGHT = "The form bends more tightly than this wall is thick."
 FLAT = 0.02  # the sine of the angle at a face's corner under which it is none
 ROOM = 4  # how far beside a crease the points still make room, in times it moves along the face
@@ -64,6 +64,7 @@ class Outside:
         for one in self.base.creases:
             self.sharp[self.fine.lines[one]] = True
         self.limit = fs.limit(self.base)
+        self._laid = None
 
     def _halve(self):
         self.base, _weights, below = fs.refine(self.base)
@@ -288,11 +289,19 @@ class Outside:
         return self.base.copy(points)
 
     # ---------------------------------------------------------------- is it right
+    def _lay(self, still):
+        """The small faces under a wall and how they lie (_round): the same for every thickness, kept for one opening."""
+        name = still.tobytes()
+        if self._laid is None or self._laid[0] != name:
+            quads = self.fine.quads[~still[self.fine.source]]
+            self._laid = name, quads, _round(quads, len(self.fine.points))
+        return self._laid[1:]
+
     def off(self, inner, depth, still, most=0):
         """How far the wall is from being `depth` thick, at the worst of places all over the inside (most: of
         about so many). The faces of an opening do not count. Raises Folded where the inside looks the other way."""
         made, points = self.fine, self.fine.places(inner.points)
-        quads = made.quads[~still[made.source]]
+        quads, lay = self._lay(still)
         a, b = (np.cross(p[quads[:, 2]] - p[quads[:, 0]], p[quads[:, 3]] - p[quads[:, 1]])
                 for p in (made.points, points))  # fmt: skip
         turned = np.einsum("ij,ij->i", a, b) <= 0.05 * np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1)
@@ -300,7 +309,7 @@ class Outside:
             raise Folded(TIGHT)
         used = np.unique(quads)
         used = used[:: max(1, len(used) // most)] if most else used
-        far, at = _nearest(made.points, quads, points[used], used)
+        far, at = _nearest(made.points, lay, points[used], used)
         # (under the bottom of a sharp valley the wall is thicker, as in every sharp shell)
         smooth = far[~self.sharp[at]]
         self.span = float(far.min()), max(float(smooth.max(initial=0.0)), abs(depth))
@@ -357,16 +366,21 @@ def _walk(pairs, points, places, start):
     return at
 
 
-def _nearest(points, quads, places, start):
-    """(the distance of each place from the small faces, the point of theirs it is nearest to), looked for from
-    the point `start` on."""
-    at = _walk(_pairs(quads), points, places, start)
-    # the triangles round the point found
+def _round(quads, count):
+    """What _nearest asks of small faces: which corners share one, and the triangles round each point."""
     corner = np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]], quads[:, [1, 2, 3]], quads[:, [0, 1, 3]]])
     name = np.repeat(np.arange(len(corner)), 3)
     order = np.argsort(corner.ravel(), kind="stable")
     on, name = corner.ravel()[order], name[order]
-    first = np.searchsorted(on, np.arange(len(points) + 1))
+    return _pairs(quads), corner, name, np.searchsorted(on, np.arange(count + 1))
+
+
+def _nearest(points, lay, places, start):
+    """(the distance of each place from the small faces, the point of theirs it is nearest to), looked for from
+    the point `start` on. lay: _round of the faces."""
+    pairs, corner, name, first = lay
+    at = _walk(pairs, points, places, start)
+    # the triangles round the point found
     many = first[at + 1] - first[at]
     who = np.repeat(np.arange(len(places)), many)
     which = name[np.repeat(first[at] - np.cumsum(many) + many, many) + np.arange(many.sum())]

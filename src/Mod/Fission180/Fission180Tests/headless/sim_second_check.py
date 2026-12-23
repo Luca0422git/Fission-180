@@ -273,7 +273,7 @@ def print_is_never_flattered(doc):
         inside = max(b - 2 * side, 0) * max(h - 2 * high, 0) ** 3 / 12
         whole = b * h**3 / 12
         skin = 20.0 * (L / 2) * (h / 2) / (whole - inside + share * inside)
-        strong = printed["solid"]["yield_mpa"] * (printed["across"] if up == "x" else 1.0)
+        strong = sim.core.strength(printed["solid"], "yield") * (printed["across"] if up == "x" else 1.0)
         res = sim.results(study)
         found = min(
             v for p, v in zip(res.points, res.values("safety")) if abs(p.x - L / 2) < 4
@@ -366,7 +366,7 @@ def slanted_layers(doc):
         push(study, on(part, "x", 60), 4000.0, (1, 0, 0))
         done = solve(study)
         props = sim.study_material(study, part)[1]
-        strong, across = props["printed"]["solid"]["yield_mpa"], props["printed"]["across"]
+        strong, across = sim.core.strength(props["printed"]["solid"], "yield"), props["printed"]["across"]
         stress = 10.0
         pull, shear = stress * math.sin(a) ** 2, stress * math.sin(a) * math.cos(a)
         apart = math.sqrt(pull**2 + 3 * shear**2)
@@ -455,6 +455,10 @@ def they_live(doc):
             bad("%s: the clone's print settings" % name)
         if sim.settings(copy) != sim.settings(study) or sim.summary(copy):
             bad("%s: the clone differs" % name)
+    for moment, warmed in ((0, False), (4, True)):
+        text = " ".join(results_data.verdict(timed, case=sim.rules.moment_id(moment, "1"))[2])
+        if ("Since the start" in text) != warmed:
+            bad("moment %d, the heat it has taken up: %s" % (moment, text))
     for name, change in (
         ("time", lambda s: sim.set_settings(s, {"start_temperature": 30.0})),
         ("shake", lambda s: sim.set_settings(s, {"damping": 5.0})),
@@ -479,6 +483,112 @@ def they_live(doc):
             bad("%s: reopened, out of date %s" % (name, sim.out_of_date(study)))
         if sim.results(study) is None or not results_data.verdict(study)[1]:
             bad("%s: reopened without results" % name)
+
+
+@case
+def breaks_first(doc):
+    """A material whose card has the yield strength above the ultimate one (PLA 35.9 over 26.4 MPa): the
+    lower one counts everywhere, and it is said; steel stays as it was."""
+    from fission180 import material as materials
+    from fission180 import simulation_dialogs, simulation_results as results_data
+    from fission180.ai.actions import simulate_actions
+
+    words = "breaks before it yields"
+    own = materials.create_user_material(
+        "Brittle of my own",
+        "steel",
+        2.0,
+        {"YieldStrength": "50", "UltimateTensileStrength": "30"},
+    )
+    studies, parts = {}, {}
+    for number, (name, key, printed, strong) in enumerate(
+        (
+            ("solid", "pla", None, 26.4),
+            ("printed", "pla", {"infill": 100.0}, 26.4),
+            ("half", "pla", {"infill": 50.0, "walls": 0, "layers": 0}, None),
+            ("own", own, None, 30.0),
+            ("steel", "steel", None, None),
+        )
+    ):
+        part = body(doc, Part.makeBox(60, 20, 10, V(0, 40 * number, 0)))
+        materials.assign(part, key)
+        study = studies[name] = study_of(doc, "static_stress", [part], 8)
+        parts[name] = part
+        if printed:
+            printing.set_options(study, part, printed)
+        slide(study, on(part, "x", 0), on(part, "y", 40 * number), on(part, "z", 0))
+        stress = 100.0 if name == "steel" else 5.0
+        item = push(study, on(part, "x", 60), 200.0 * stress, (1, 0, 0))
+        second = sim.add_load_case(study, "Twice", copy_from="1")
+        solve(study)
+        props = sim.study_material(study, part)[1]
+        card = props["printed"]["solid"] if printed else props
+        lower = name != "steel"
+        if sim.core.breaks_first(card) != lower:
+            bad("%s: yield %s, ultimate %s" % (name, card["yield_mpa"], card["ultimate_mpa"]))
+        if strong is None:
+            strong = min(card["yield_mpa"], card["ultimate_mpa"])
+            if printed:
+                strong *= print_core.infill_shares(props["printed"])[2]
+        row = results_data.body_rows(study)[0]
+        check("%s: safety factor" % name, strong / stress, row["safety_min"], 1.5)
+        shown = simulation_dialogs._props_text(name, props, "yield")
+        report = os.path.join(tempfile.mkdtemp(), "r.html")
+        results_data.write_report(study, report)
+        table = results_data.core.body_table("static_stress", [row])[1][0][2]
+        said_in = {
+            "results": " ".join(results_data.verdict(study)[2]),
+            "the other load case": " ".join(results_data.verdict(study, case=second)[2]),
+            "Study Materials": shown,
+            "the report": open(report, encoding="utf-8").read().replace("&#x27;", "'"),
+            "the AI's material": str(simulate_actions._material_row(name, props, "body")),
+        }
+        for where, text in said_in.items():
+            if (words in text) != lower:
+                bad("%s: %s %s it" % (name, where, "says" if not lower else "does not say"))
+        if ("lower than yield" in table) != lower:
+            bad("%s: the table per body: %s" % (name, table))
+        if "%s" % sim.core.fmt(props["yield_mpa"]) not in shown or "Ultimate" not in shown:
+            bad("%s: Study Materials hides a strength: %s" % (name, shown))
+        if lower and not printed:
+            # (by the ultimate strength on purpose: the same number, nothing to explain)
+            sim.set_body_basis(study, part, "ultimate")
+            solve(study)
+            check("%s, ultimate" % name, strong / 5.0, results_data.min_safety(study), 1.5)
+            if words in " ".join(results_data.verdict(study)[2]):
+                bad("%s: explained without need" % name)
+            sim.set_body_basis(study, part, "yield")
+            solve(study)
+        if name == "solid":
+            sim.update_item(item, opts={"vector": [1.0, 0.0, 0.0], "magnitude": 6000.0})
+            solve(study)  # (30 MPa: under the yield strength, over the ultimate one)
+            head = results_data.verdict(study, case="1")[1]
+            print(head, flush=True)
+            if "the part breaks" not in head:
+                bad("pulled beyond its strength: %s" % head)
+    # the other study types that look at the strength
+    part = parts["own"]
+    for name, kind, extra in (
+        ("buckling", "buckling", {}),
+        ("shaking", "modal", {"shake": True, "shake_hz": 100.0}),
+    ):
+        study = studies[name] = study_of(doc, kind, [part], 8, **extra)
+        hold(study, on(part, "x", 0))
+        push(study, on(part, "x", 60), 100.0, (-1, 0, 0))
+        solve(study)
+        text = " ".join([results_data.verdict(study)[1]] + results_data.verdict(study)[2])
+        print(text, flush=True)
+        if "ultimate tensile strength" not in text:
+            bad("%s does not say which strength counts: %s" % (name, text))
+    path = os.path.join(tempfile.mkdtemp(), "lower.FCStd")
+    before = {n: (s.Name, sim.summary(s), results_data.verdict(s)) for n, s in studies.items()}
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    for name, (inner, summary, verdict) in before.items():
+        study = doc.getObject(inner)
+        if sim.out_of_date(study) or (sim.summary(study), results_data.verdict(study)) != (summary, verdict):
+            bad("%s: reopened it says something else" % name)
 
 
 def main():

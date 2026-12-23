@@ -476,7 +476,7 @@ Fission 180 offers 255 tools to AI apps (through MCP, the built-in chat panel an
 - [`list_parameters`](fission180://docs/reference/list_parameters.md): List the design's parameters, as Change Parameters shows them: user parameters (name, formula, comment, value in mm or degrees; shown: what the person reads, for one in inches), parameters brought in by a Derive (read-only), and model parameters: every dimension in the design (each step's values and each sketch dimension: the step id, its label, its name when it is another (d7: a formula can use it), value, unit when it is not mm, and formula).
 - [`delete_parameter`](fission180://docs/reference/delete_parameter.md): Delete a user parameter.
 - [`set_model_parameter`](fission180://docs/reference/set_model_parameter.md): Change a model parameter: one value of a step (label as list_parameters shows it: "Distance", "Radius", "Set 1 Size", "Quantity"...) or a sketch dimension (its name or label).
-- [`list_configurations`](fission180://docs/reference/list_configurations.md): The variants (configurations) of the design: each one's name, whether it is the active one (the one the design shows now) and its values by column; the columns with their id, kind and name; the theme tables (columns that change together) with their themes, each one's values and the configurations that use it; and the components here that show a configuration of another design.
+- [`list_configurations`](fission180://docs/reference/list_configurations.md): The variants (configurations) of the design: each one's name, whether it is the active one (the one the design shows now) and its values by column; the columns with their id, kind and name; off_with: steps that are off in it because one they stand on is suppressed; the theme tables (columns that change together) with their themes, each one's values and the configurations that use it; and the components here that show a configuration of another design.
 - [`edit_configurations`](fission180://docs/reference/edit_configurations.md): Make and change the variants of one design, kept in a table (Fusion's Configurations).
 - [`edit_theme_tables`](fission180://docs/reference/edit_theme_tables.md): A theme table holds columns of the configuration table that change together (a finish: colour and roughness; a size class: width, height and screw): its rows are themes, and each configuration names the theme it uses instead of every value.
 - [`export_configuration_table`](fission180://docs/reference/export_configuration_table.md): Write the configuration table to a spreadsheet (.xlsx, or .csv): a line per configuration, a column per aspect, theme tables spelled out, the unit of a size in its heading (length (mm)), formulas and sizes in another unit as text, the ID of each line last.
@@ -746,6 +746,14 @@ Fission 180's documentation for AI models is searchable: docs_search finds the s
 
 
 
+## The design (as it is just before this step)
+
+- `body(name)`: A body of the design, where it stands: body("Lid").size(), or cut it, join it. When it changes, the program runs again
+
+- `sketch(name, flat=False)`: The area a sketch encloses, where it was drawn: .extrude goes along its normal. flat: laid on z = 0, in the sketch's own x and y. A sketch of one open line is a path
+
+
+
 ## Solids
 
 - `box(width, depth, height)`: A block along x, y and z: centred on the z axis, standing on z = 0
@@ -757,6 +765,20 @@ Fission 180's documentation for AI models is searchable: docs_search finds the s
 - `sphere(diameter)`: A ball round (0, 0, 0)
 
 - `torus(diameter, thickness)`: A ring round (0, 0, 0), lying flat: diameter of its middle line, thickness of the ring
+
+
+
+## Threads, screws, nuts, gears, snaps
+
+- `thread(size, length, inside=False, room=0, left=False)`: A threaded rod on z = 0, real threads. Sizes: "M6", "M6x0.75", "1/4-20". inside=True: what is cut away for a tapped hole. room: play for printing (0.1 on both parts)
+
+- `screw_hole(size, depth, head="", fit="normal")`: To cut away: a screw's way through, z = 0 up to the depth, its head sunk in at the top. Heads: "flat", "socket", "button", "hex", "pan", "low", "cheese", "flange", or none. fit: "close", "normal", "loose"
+
+- `nut_pocket(size, depth=None, room=None)`: To cut away: a hexagon nut's place on z = 0, a corner on the x axis. depth: the nut's height; room: 0.1 mm
+
+- `gear(teeth, module, inside=False, room=0, angle=20)`: The outline of a gear, flat: .extrude(8), or .extrude(8, twist=15) for slanted teeth. module: the size of a tooth, in mm always; the diameter is teeth x module. inside=True: what is cut out of a ring for teeth inside. room: how much thinner each tooth is
+
+- `snap(length, width, thick=None, catch=None, inside=False, room=None)`: A springy arm on z = 0, behind x = 0, its hook at the top along x. thick: a sixth of the length; catch, how far the hook reaches: half of thick. inside=True: the pocket it snaps into, room (0.1 mm) wider
 
 
 
@@ -776,7 +798,7 @@ Fission 180's documentation for AI models is searchable: docs_search finds the s
 
 - `text(words, size=10, font="plain", bold=False)`: Letters, size: height of a capital, from (0, 0) to the right. Fonts: "plain", "tech"
 
-- `.offset(distance)`: Bigger all round (+) or smaller (-)
+- `.offset(distance, round=False)`: Bigger all round (+) or smaller (-). round: arcs at corners
 
 
 
@@ -800,7 +822,7 @@ Fission 180's documentation for AI models is searchable: docs_search finds the s
 
 - `.revolve(angle=360)` (of a flat): Turned round the z axis like on a lathe. In the flat shape x is the distance from the axis, y the height
 
-- `.sweep(path)` (of a flat): Pushed along a path; it is stood across the start of the path by itself. Its (0, 0) is on the path, its y points up and its x to the right, seen along the path. On a helix x points away from the axis and y along it, so a thread's tip is at +x; keep it lower than the pitch. On a path that starts straight up x and y stay x and y
+- `.sweep(path)` (of a flat): Pushed along a path, stood across its start by itself: (0, 0) on the path, y up, x to the right seen along it. On a helix x points away from the axis and y along it (keep it lower than the pitch). On a path that starts straight up x and y stay x and y
 
 
 
@@ -888,49 +910,7 @@ abs, min, max, sum, round, int, float, str, len, list, range, sorted, reversed, 
 
 
 
-## Two programs
-
-
-
-```
-
-# A knob to turn by hand, for a hexagon bolt pushed in from below.
-
-size = param("size", 40, "mm", min=20)
-
-height = param("height", 15, "mm", min=8)
-
-grips = param("grips", 8, min=3, max=16)
-
-bolt = param("bolt", 6, "mm", choices=[4, 5, 6, 8], note="M4, M5, M6 or M8")
-
-
-
-across = {4: 7, 5: 8, 6: 10, 8: 13}[bolt]    # the wrench size of its head
-
-head = {4: 2.8, 5: 3.5, 6: 4, 8: 5.3}[bolt]
-
-
-
-part = cylinder(size, height)
-
-dent = size / grips * 1.6
-
-part -= cylinder(dent, height).move(x=size / 2 + dent * 0.2).repeat_round(grips)
-
-part = part.fillet(1.5, "top, bottom")
-
-
-
-part -= cylinder(bolt + 0.4, height)
-
-part -= regular_polygon(6, across + 0.3, flats=True).extrude(head + 0.5)
-
-
-
-make(part)
-
-```
+## A program
 
 
 

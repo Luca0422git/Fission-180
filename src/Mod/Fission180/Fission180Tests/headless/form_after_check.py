@@ -271,7 +271,7 @@ def post(it):
     joins = []
     for edge, one, two in form_lines._pairs(it.form):
         places = form_lines._places(edge)
-        ways = form_lines._normals(one, two, places)
+        ways = form_lines._normals(one, two, edge, places)
         if ways and ways[1].z > 0.8:
             joins.append(places[1])
     away = [(p.distanceToPoint(q), p, q) for p in spots for q in joins]

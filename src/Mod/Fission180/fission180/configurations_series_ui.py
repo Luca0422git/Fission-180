@@ -141,7 +141,8 @@ class SeriesDialog(QtWidgets.QDialog):
         )
         form.addRow("Name", self.pattern)
         self.hint = QtWidgets.QLabel(
-            "In a name: %s, {n}" % ", ".join("{%s}" % c.word for c in self.columns)
+            "%s in the name writes the value of that column, {n} counts 1, 2, 3."
+            % " or ".join("{%s}" % c.word for c in self.columns)
         )
         self.hint.setTextFormat(QtCore.Qt.PlainText)
         self.hint.setWordWrap(True)
@@ -155,6 +156,7 @@ class SeriesDialog(QtWidgets.QDialog):
         self.list = QtWidgets.QTreeWidget()
         self.list.setObjectName("Fission180SeriesPreview")
         self.list.setRootIsDecorated(False)
+        self.list.setHeaderLabels(["Configuration"])
         layout.addWidget(self.list, 1)
         self.message = QtWidgets.QLabel("")
         self.message.setTextFormat(QtCore.Qt.PlainText)

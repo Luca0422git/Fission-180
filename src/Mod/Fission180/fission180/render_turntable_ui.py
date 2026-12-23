@@ -26,6 +26,7 @@ def open_turntable(doc):
 class TurntablePanel(render_panels.RenderPanel):
     title = "Turntable"
     icon = "render_turntable"
+    TURNING = True
 
     def _more_rows(self):
         kinds = [(key, name, "") for key, name in render_turntable.KINDS.items()]

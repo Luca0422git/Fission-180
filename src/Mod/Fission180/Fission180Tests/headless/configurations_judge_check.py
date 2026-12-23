@@ -110,7 +110,7 @@ class Design:
         call("new_design", name=name)
         self.doc = App.ActiveDocument
         self.doc.UndoMode = 1
-        u = {k: ("%.10g" % x) for k, x in self.v.items() if k not in ("qty", "cut")}
+        u = {k: ("%.10g" % x) for k, x in self.v.items() if k not in ("qty", "cut", "fits")}
         call("set_parameter", parameters=u, unit="mm")
         call("set_parameter", name="qty", value=str(self.v["qty"]), unit="")
 
@@ -1064,6 +1064,244 @@ def zero_keeps_the_side():
         check(box() == [low, low + 120], "%s again after the row with 0" % text, box())
 
 
+def a_part_nothing_holds():
+    """The post an arm is jointed to is off in two rows: there the arm stands where the original has
+    it, whatever row was shown before; moved by hand it keeps that place in that row only; an angle
+    it was turned to is there again when the post is."""
+    from fission180 import joints
+
+    rows = [{"boxh": "28 mm"}, {"boxh": "15 mm"}, {"Post": True}, {"Post": True, "boxh": "28 mm"}]
+    d, first, made, _ids = _table([(f_joint, None, 1)], ["boxh", "Post"], rows)
+    doc, every = d.doc, [first] + made
+    height = lambda: round(doc.getObject(d.o["C arm"]).Placement.Base.z, 4)
+    rng = random.Random(1)
+    for _n in range(25):
+        at = rng.randrange(5)
+        conf.activate(doc, every[at])
+        check(height() == (20, 28, 15, 20, 20)[at], "row %d: where the arm stands" % at, height())
+        if rng.random() < 0.3:
+            App.setActiveDocument(doc.Name)
+            call("undo")
+            call("redo")
+    conf.activate(doc, every[1])
+    (joint,) = joints.joints(doc)
+    joints.drive(joint, angle=33.0)
+    conf.activate(doc, every[3])
+    conf.activate(doc, every[1])
+    check(abs(joints.value(joint)[0] - 33) < 1e-4, "the angle is kept", joints.value(joint))
+    conf.activate(doc, every[3])
+    place = App.Placement(App.Vector(5, 6, 70), App.Rotation())
+    doc.getObject(d.o["C arm"]).Placement = place
+    for at, wanted in ((0, 20), (4, 20), (3, 70), (1, 28), (3, 70)):
+        conf.activate(doc, every[at])
+        check(height() == wanted, "moved by hand in row 3, now row %d" % at, height())
+
+
+def an_angle_while_the_joint_rests():
+    """45 degrees; then a row at 0 without the post the arm is jointed to; then one at 0 with it: the arm
+    came back at 45, and the cell said so too. With the arm's one body off its angle was refused, and
+    the row could not be shown."""
+    from fission180 import joints
+
+    off = [{}, {"Post": True}, {}, {"Arm": True}]
+    d, first, made, ids = _table([(f_joint, None, 1)], ["Post", "Arm"], off)
+    doc = d.doc
+    (joint,) = joints.joints(doc)
+    angle = next(e["aspect"] for e in conf.aspects(doc) if e["aspect"]["kind"] == "joint_value")
+    (column,) = conf.add_columns(doc, [angle])
+    conf.set_cell(doc, made[0], column, "45")
+    conf.set_cell(doc, made[3], column, "30")
+    orders = ((0, 1, 2), (0, 1, -1), (2, 1, 0), (0, 3, 2), (2, 3, 0))
+    for order in [[made[at] if at >= 0 else first for at in order] for order in orders]:
+        for row in order:
+            conf.activate(doc, row)
+        wanted = 45 if order[-1] == made[0] else 0
+        check(abs(joints.value(joint)[0] - wanted) < 1e-4, "at %d" % wanted, joints.value(joint))
+        said = core.resolve(conf.load(doc), order[-1])[column]
+        check(core.resolve(conf.load(doc), made[3])[column].split()[0] == "30", "the resting one's stays")
+        check(said.split()[0] == str(wanted), "the cell: %d" % wanted, said)
+
+
+def negative_sizes():
+    """A width of -20 mm turns a sketch inside out: refused by the AI connector, Change Parameters and
+    the table. An offset of -30 mm moves the part, and stays allowed in all three."""
+    call("new_design", name="Negative")
+    doc = App.ActiveDocument
+    call("set_parameter", parameters={"width": "60 mm", "off": "10 mm"}, unit="mm")
+    outline = {"rect": ["off", 0, "off + width", 40], "name": "r"}
+    call("create_sketch", plane="XY", geometry=[outline], name="Outline")
+    call("extrude", profile="Sketch1", distance=10, name="Block")
+    box = lambda: [round(x, 3) for x in look(doc)["Block"]["box"][:2]]
+
+    def by_ai(name, text):
+        try:
+            return call("set_parameter", name=name, value=text) and ""
+        except Bad as exc:
+            return str(exc)
+
+    def by_window(name, text):
+        holder, path = parameters.container(doc), parameters.core.prop_name(name)
+        change = lambda: parameters.set_user(doc, name, text)
+        return parameters.change_checked(doc, holder, path, change, "%s = %s" % (name, text))
+
+    for way in (by_ai, by_window):
+        said = way("width", "-20")
+        check("must be more than 0" in said and box() == [10, 70], "%s: -20 wide" % way.__name__, (said, box()))
+        check(way("off", "-30") == "" and box() == [-30, 30], "%s: 30 to the left" % way.__name__, box())
+        way("off", "10")
+    conf.create(doc)
+    width, off = conf.add_columns(doc, [conf.aspect_for(doc, "parameter", name=n) for n in ("width", "off")])
+    turned, left = conf.add_rows(doc, 2)
+    first = conf.load(doc)["rows"][0]["id"]
+    conf.set_cell(doc, turned, width, "-20")
+    conf.set_cell(doc, left, off, "-30")
+    for _n in range(2):
+        check("must be more than 0" in conf.activate(doc, turned), "the table: -20 wide is said")
+        check("must be more than 0" in conf.problems(doc), "and again when asked")
+        check(conf.activate(doc, left) == "" and box() == [-30, 30], "the table: 30 to the left", box())
+        check(conf.activate(doc, first) == "" and box() == [10, 70], "the first again", box())
+    done = configurations_export.export_configurations(doc, [first, turned, left], tempfile.mkdtemp())
+    check(len(done["files"]) == 2 and len(done["failed"]) == 1, "the turned one is no file", done)
+    conf.activate(doc, turned)
+    conf.set_cell(doc, turned, width, "25")
+    check(box() == [10, 35] and conf.problems(doc) == "", "put right in the cell", box())
+
+
+def cells_say_what_is_off_along():
+    """Every step a Suppress column, rows at random: the cells that say a step is off along with another
+    are those of the steps that are off, once a row was shown."""
+    for seed in (1, 9):
+        rng = random.Random(seed * 31)
+        d = build(plan(rng, rng.randint(4, 6)))
+        doc, keys = d.doc, [k for k in d.keys if k not in ("Plate", "S plate")]
+        conf.create(doc)
+        aspects = [conf.aspect_for(doc, "suppress", doc.getObject(d.o[k])) for k in keys]
+        ids = conf.add_columns(doc, aspects)
+        for row in conf.add_rows(doc, 5):
+            conf.set_values(doc, row, {i: rng.random() < 0.2 for i in ids})
+            conf.activate(doc, row)
+            table = conf.load(doc)
+            cells = core.resolve(table, row)
+            off = {i for i, k in zip(ids, keys) if timeline_ops.is_suppressed(doc.getObject(d.o[k]))}
+            said = set(conf.off_along(doc, table).get(row, {}))
+            check(said == {i for i in off if not cells[i]}, "seed %d: off along" % seed, said)
+
+
+FITS = {
+    "Screw": ("M5", "M4", "M8", "M10"),
+    "Tap": ("M6x1", "M8x1.25", "M10x1.5"),
+    "words": ("'S'", "'XL'", "'LONG 12'", "'i'"),
+    "Thread": ("M8x1.25", "M8x1"),
+}
+
+
+def fittings(d, _spot, _r):
+    """A block with a hole for a screw, a tapped one and letters, and a pin with a thread."""
+    from fission180 import text
+
+    fits = d.v["fits"]
+    d.sketch("S block", [], plane="XY", geometry=[{"rect": [0, 300, 80, 340], "name": "x"}])
+    d.step("Block", ["S block"], "extrude", profile=d.o.get("S block"), distance=12, name="Block")
+    at = lambda p: dict(face=TOP(12, p), at=p, through_all=True)
+    d.step("Screw", ["Block"], "hole", tap_type="clearance", size=fits["Screw"], **at([15, 320, 12]))
+    tap = dict(tap_type="tapped", designation=fits["Tap"])
+    d.step("Tap", ["Block"], "hole", **tap, **at([35, 320, 12]))
+    d.sketch("S text", ["S block"], plane="XY", offset=12, geometry=[])
+    if "S text" in d.o:
+        call("sketch_text", sketch=d.o["S text"], text=fits["words"], height=8, corner=[48, 315])
+        d.o["words"] = text.texts_of(d.doc.getObject(d.o["S text"]))[0].Name
+    d.step("Text", ["S text", "Block"], "extrude", profile=d.o.get("words"), distance=1, operation="join")
+    d.sketch("S pin", [], plane="XY", geometry=[{"circle": [0, 400, 4]}])
+    pin = dict(profile=d.o.get("S pin"), distance=10, name="Pin", operation="new_body")
+    d.step("Pin", ["S pin"], "extrude", **pin)
+    faces = {"type": "cylinder", "count": 1}
+    d.step("Thread", ["Pin"], "thread", faces=faces, designation=fits["Thread"], modeled=True)
+
+
+def holes_threads_and_letters():
+    """Sizes of holes and threads and the words of a text, with steps off and on at the same switch: every
+    row is the design made new. A longer word was broken over two lines in the frame of the first; a hole
+    whose block came back in the same switch could not take its size at all; the letters stayed without
+    the sketch they are in."""
+    from fission180 import text
+
+    first_of = {k: v[0] for k, v in FITS.items()}
+    recipe, off_too = [(fittings, None, 0)], ("Block", "S text", "Tap", "Pin")
+    d = build(recipe, {"fits": first_of})
+    doc = d.doc
+    conf.create(doc)
+    kinds = {"words": "text", "Thread": "thread_size"}
+    aspects = [
+        next(
+            e["aspect"]
+            for e in conf.aspects(doc)
+            if e["aspect"]["kind"] == kinds.get(k, "hole_size") and e["aspect"]["object"] == d.o[k]
+        )
+        for k in FITS
+    ] + [conf.aspect_for(doc, "suppress", doc.getObject(d.o[k])) for k in off_too]
+    ids = dict(zip(list(FITS) + ["off " + k for k in off_too], conf.add_columns(doc, aspects)))
+    rng = random.Random(3)
+    rows = {conf.load(doc)["rows"][0]["id"]: (first_of, set())}
+    frame = lambda: text.read_frame(doc.getObject(d.o["S text"]), list(doc.getObject(d.o["words"]).FrameIds))
+    was = frame()
+    for number, row in enumerate(conf.add_rows(doc, 5)):
+        fits = {k: rng.choice(v) for k, v in FITS.items()}
+        off = {k for k in off_too if number and rng.random() < 0.3}
+        off |= {"S text"} if "Block" in off else set()  # (letters can stand alone, and do)
+        conf.set_values(doc, row, dict({ids[k]: v for k, v in fits.items()}, **{ids["off " + k]: True for k in off}))
+        rows[row] = (fits, off)
+    want = {}
+    for row, (fits, off) in rows.items():
+        new = build(recipe, {"fits": fits}, off, "Fresh")
+        want[row] = look(new.doc)
+        App.closeDocument(new.doc.Name)
+    order = list(rows)[1:] + [rng.choice(list(rows)) for _n in range(5)] + list(rows)[:1]
+    for row in order:
+        conf.activate(doc, row)
+        check(diff(look(doc), want[row]) == [], "fits %s without %s" % rows[row], diff(look(doc), want[row]))
+    check(all(near(a, b) for a, b in zip(frame()[2:], was[2:])), "the first frame again", (frame(), was))
+
+
+def a_thread_goes_through():
+    """A modeled thread through a plate that is thicker in another row, or by Change Parameters: it ended
+    7.5 mm deep in 20 mm. Another size, with the plate coming back in the same switch."""
+
+    def made(thick, size="M10x1.5"):
+        call("new_design", name="Tapped")
+        call("set_parameter", parameters={"thick": "%g mm" % thick}, unit="mm")
+        call("create_sketch", plane="XY", geometry=[{"rect": [0, 0, 60, 40], "name": "x"}], name="S")
+        call("extrude", profile="S", distance="thick", name="B")
+        at = [30, 20, thick]
+        tap = dict(through_all=True, tap_type="tapped", designation=size, modeled=True)
+        call("hole", face=TOP(thick, at), at=at, **tap)
+        return App.ActiveDocument
+
+    volume = lambda doc: sum(b.Shape.Volume for b in bodies.list_bodies(doc) if bodies.has_solid(b))
+    thick = (6, 20, 12)
+    want = [volume(made(6)), volume(made(20)), volume(made(12, "M8x1.25")), 0.0]
+    doc = made(6)
+    call("set_parameter", parameters={"thick": "20 mm"})
+    check(abs(volume(doc) - want[1]) < 0.01, "Change Parameters", (volume(doc), want))
+    call("set_parameter", parameters={"thick": "6 mm"})
+    conf.create(doc)
+    size = next(e["aspect"] for e in conf.aspects(doc) if e["aspect"]["kind"] == "hole_size")
+    plate = next(b for b in bodies.list_bodies(doc)).Tip.BaseFeature
+    aspects = [conf.aspect_for(doc, "parameter", name="thick"), size, conf.aspect_for(doc, "suppress", plate)]
+    column, size, off = conf.add_columns(doc, aspects)
+    rows = [conf.load(doc)["rows"][0]["id"]] + conf.add_rows(doc, 3)
+    for row, t in zip(rows[1:], thick[1:]):
+        conf.set_cell(doc, row, column, "%g mm" % t)
+    conf.set_cell(doc, rows[2], size, "M8x1.25")
+    conf.set_cell(doc, rows[3], off, True)
+    for at in (1, 2, 0, 3, 2, 3, 1):
+        conf.activate(doc, rows[at])
+        check(abs(volume(doc) - want[at]) < 0.01, "row %d" % at, (volume(doc), want[at]))
+
+
+def near(a, b):
+    return abs(a - b) < 1e-6
+
+
 def random_designs():
     seeds = os.environ.get("FISSION180_SEEDS", "5 12").split()
     for seed in seeds:
@@ -1078,6 +1316,12 @@ PARTS = (
     jointed_parts_in_every_row,
     column_for_a_step_off_along,
     zero_keeps_the_side,
+    a_part_nothing_holds,
+    an_angle_while_the_joint_rests,
+    negative_sizes,
+    cells_say_what_is_off_along,
+    holes_threads_and_letters,
+    a_thread_goes_through,
     random_designs,
 )
 

@@ -15,7 +15,7 @@ the part itself, untouched, and nothing is offset that OpenCASCADE cannot. What 
 
 import math
 
-from . import bodies, log
+from . import bodies, face_facts, log, near_faces
 from . import form_cage as fc
 
 SAME = 1e-6  # mm
@@ -62,8 +62,12 @@ def _is(shape, solid):
     if (len(one.Faces), len(one.Edges), len(one.Vertexes)) != (
             len(solid.Faces), len(solid.Edges), len(solid.Vertexes)):  # fmt: skip
         return False
-    return all((a.Point - b.Point).Length < SAME for a, b in zip(one.Vertexes, solid.Vertexes)) and abs(
-        one.Area - solid.Area) < SAME * max(1.0, solid.Area)  # fmt: skip
+    if not all((a.Point - b.Point).Length < SAME for a, b in zip(one.Vertexes, solid.Vertexes)):
+        return False
+    prints = [[face_facts.print_of(f) for f in s.Faces] for s in (one, solid)]
+    if None not in prints[0] and prints[0] == prints[1]:
+        return True  # (the same faces to the last number: no need to sum their areas)
+    return abs(one.Area - solid.Area) < SAME * max(1.0, solid.Area)
 
 
 def plan(solid, faces, inside, outside, rounded, own_of):
@@ -233,7 +237,7 @@ class Plan:
         kept = [f for f in self.solid.Faces if not any(f.isSame(g) for g in self.faces)]
         lies = [next((k for k, flat in enumerate(flats) if _in_plane(f, flat)), None) for f in room.Faces]
         walls = [f for f, k in zip(room.Faces, lies) if k is None]
-        self._measure(walls, room, Part.Compound(kept))
+        self._measure(walls, kept)
         if not self.faces:
             made = Part.Solid(Part.Compound([self.solid.Shells[0]] + [s.reversed() for s in room.Shells]))
             made.mapSubElement([self.solid, room])
@@ -259,21 +263,20 @@ class Plan:
         made.mapSubElement([self.solid, room, ring])
         return made
 
-    def _measure(self, walls, room, kept):
+    def _measure(self, walls, kept):
         """Is the wall as thick as asked for? At places on each face of the inside: never nearer to the outside,
         and somewhere on it just as far."""
-        import Part
-
         near = max(EVEN * self.inside, 0.02)
+        outside = near_faces.Near(kept, near_faces.padded)
         for face in walls:
             far = []
             u0, u1, v0, v1 = face.ParameterRange
             for a, b in SPOTS:
                 uv = u0 + (u1 - u0) * a, v0 + (v1 - v0) * b
                 if face.isPartOfDomain(*uv):
-                    far.append(kept.distToShape(Part.Vertex(face.valueAt(*uv)))[0])
+                    far.append(outside.distance(face.valueAt(*uv)))
             if not far:
-                far = [kept.distToShape(Part.Vertex(_inner_spot(face)))[0]]
+                far = [outside.distance(_inner_spot(face))]
             if min(far) < self.inside - near or min(far) > self.inside + near and face.Area > self.inside**2:
                 raise Cannot("The wall would not be even here (%.3g mm in one place). %s" % (min(far), FIRST))
 

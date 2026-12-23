@@ -30,7 +30,7 @@ or exported report, G = guess (Fission 180's choice where the sources are silent
 |---|---|---|---|
 | E1 | Static Stress: linear, small deflections, elastic material, loads that do not change, no inertia | CalculiX linear static (`*STATIC`, geometric nonlinearity off); the limits sentence is in the New Study description and the AI tools' text | A[1] A[2] |
 | E2 | Study Materials: "(Same as Model)" = the body's physical material; another material for this study only; E, Poisson's ratio, density, yield and ultimate strength | Same; FreeCAD cards that lack a value a stress study needs (Steel-Generic's yield strength, Aluminum-Generic's, PMMA / PEEK's Poisson's ratio) are filled from handbook values and marked `filled`; a material without E or Poisson's ratio is refused; gravity on a material without density is refused | A[9] A[29] |
-| E3 | Safety factor = yield / von Mises (default) or ultimate / 1st principal, shown capped at 15 | Same, per node, each body with its own material's strength (two glued materials: each its own); on the ultimate basis a node pushed together harder than it is pulled divides by the 3rd principal stress in size (**(Fission 180)**: Fusion's help names only the 1st, which is 0 in compression, so a bar crushed at 100 MPa read 15, "very strong"; Rankine's maximum normal stress theory, on the safe side for brittle materials, QA case safety_basis) | A[30] F[89]; compression G |
+| E3 | Safety factor = yield / von Mises (default) or ultimate / 1st principal, shown capped at 15 | Same, per node, each body with its own material's strength (two glued materials: each its own); on the ultimate basis a node pushed together harder than it is pulled divides by the 3rd principal stress in size (**(Fission 180)**: Fusion's help names only the 1st, which is 0 in compression, so a bar crushed at 100 MPa read 15, "very strong"; Rankine's maximum normal stress theory, on the safe side for brittle materials, QA case safety_basis). **The lower strength counts**: a card whose yield strength is above its ultimate one (PLA 35.9 over 26.4 MPa; ABS, PET, polycarbonate, acetal, rubbers, silicone, polystyrene foam, leather; a material typed that way) breaks before it yields, so "yield" divides the ultimate strength there, and Study Materials, Results Details, Solver Data, the report and the AI say so; a study solved before that is out of date | A[30] F[89]; compression G |
 | E4 | Fixed: Ux, Uy, Uz on by default; turning some off is a roller | Same: a `*BOUNDARY` per held direction on every node of the faces / edges / corners | A[13] A[11] |
 | E5 | Pin: cylindrical faces; Radial + Axial on, Tangential off | Same; radial, axial and tangential are node equations along each node's own radial / axial / tangential direction (`*EQUATION`), so the hole keeps its size and place but may turn | A[14] F[91] |
 | E6 | Frictionless: no movement normal to the face, free to slide | Same, on any face (each node's own normal): symmetry planes, smooth supports; benchmark: half model = full model within 0.2 % | A[15] |
@@ -410,7 +410,7 @@ materials, the contacts, the browser, the results tab and the report with Static
 | B2 | Below 1 the model buckles | In red: "The model BUCKLES under these loads: it carries only 0.49 times them". Also said: when the material yields first, when the loads turned round would buckle it sooner, when only those would | A; words own |
 | T1 | Thermal: steady temperatures and heat flux | CalculiX `*HEAT TRANSFER, STEADY STATE`, in kelvin inside; Temperature, Heat Flux (and X, Y, Z), Thermal Gradient. Constraints and forces are greyed: only heat moves | A |
 | T2 | Thermal Loads: Applied Temperature, Heat Source, Convection, Radiation, Internal Heat | The same five in LOADS > Thermal Loads. Heat Source: watts in all, or per area; on faces, edges or corners. °C, K, °F, W, BTU/h, W/(m² K), BTU/(h ft² °F) are taken; an inch design shows °F and BTU | A |
-| T3 | (not found) | Each load's heat in or out is added up and held against the rest: "2.22 W go in and out again, through Convection 1"; an amber word when they differ by more than 2 % **(Fission 180)** | - |
+| T3 | (not found) | Each load's heat in or out is added up and held against the rest: "2.22 W go in, and leave again through Convection 1"; an amber word when they differ by more than 2 % **(Fission 180)** | - |
 | T4 | A model needs something that sets its temperature | The pre-check names each part that is not joined to one (an Applied Temperature, Convection or Radiation) | A |
 | T5 | Contacts | Parts that touch pass heat freely; No Contact stops it | G |
 | S1 | Thermal Stress: the static stress of those temperatures, with forces | The heat is solved first, then the static study with those temperatures on every node; safety factor, reactions and forces checked as in Static Stress, Temperature and Heat Flux beside them | A |
@@ -799,7 +799,7 @@ band in `Fission180Tests/gui/journey_sim_steps.py`):
 |---|---|---|---|
 | Largest movement (the arm's top) | 2.091 mm | 0.47 (arm) + 1.62 (base plate turning) = 2.09 mm | 1.0 .. 3.2 |
 | Highest von Mises (a bolt hole's edge) | 18.08 MPa | 16.1 MPa across the bolt line, raised by the hole | 12 .. 60 |
-| Safety factor (PLA yield 35.9 MPa) | 1.986 | 35.9 / 18.08 | exact |
+| Safety factor (PLA: 26.4 MPa, the lower of its strengths) | 1.460 | 26.4 / 18.08 | exact |
 | Surface Probe on the arm, z 14.2 | 7.38 MPa | 6 M / (b t^2) = 7.74 MPa | 0.80 .. 1.10 (a wide arm: plane strain) |
 | The arm 5 -> 7 mm from the timeline: the probe | 3.86 MPa, ratio 0.523 | (5/7)^2 = 0.510; 3.95 MPa | 0.45 .. 0.58 |
 | Reaction at the holes | 50, 0, 0 N | 50 N | exact |
@@ -867,5 +867,6 @@ Proof (`headless/sim_print_check.py`):
 | Weight held, hum, heat through infill, heat taken up, heat stress | formulas | | 0 to 0.2 % |
 
 The published test's number of walls is not known here (2 were taken). Elements larger than the walls
-smear them inwards, so a thin-walled print bends 10 to 25 % too much: automatic sizes follow the walls up to 40,000 elements,
+smear them inwards, so a thin-walled print bends too much, at most (37 bars without walls, against a sandwich beam)
+16 % with elements 1.6 times the skin, 34 % at 2.5, 46 % at 4, 68 % at 8 and 82 % at 12 times: automatic sizes follow the walls up to 40,000 elements,
 and a note says how far off it can be. The colours of the safety factor are grainy by about 10 % for the same reason.

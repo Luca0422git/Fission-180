@@ -148,6 +148,8 @@ def _described(doc):
     if table is not None:
         columns = _columns(doc, table)
         data["columns"] = columns
+        if conf.behind_words(table):
+            data["note"] = conf.behind_words(table) + " (action activate)"
         data["configurations"] = []
         for item in table["rows"]:
             values = core.resolve(table, item["id"])
@@ -165,6 +167,10 @@ def _described(doc):
                     },
                 }
             )
+        along, titles = conf.off_along(doc, table), {c["id"]: c["name"] for c in columns}
+        for told, item in zip(data["configurations"], table["rows"]):
+            if item["id"] in along:  # (its value says false, and it is off all the same)
+                told["off_with"] = {titles[c]: by for c, by in along[item["id"]].items()}
         if table["themes"]:
             data["theme_tables"] = [_theme_described(doc, table, t, columns) for t in table["themes"]]
     shown = [
