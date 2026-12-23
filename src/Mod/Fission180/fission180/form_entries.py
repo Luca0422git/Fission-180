@@ -7,7 +7,7 @@ sketch on it would."""
 
 import numpy as np
 
-from . import form_cage as fc, form_create as create, form_pipe, form_symmetry as symmetry
+from . import form_cage as fc, form_create as create, form_pipe, form_snap, form_symmetry as symmetry
 from . import form_tools as ft, form_utilities as utilities
 from .form_tools import Need, Option, Tool, check, choice, count, number
 
@@ -228,8 +228,8 @@ def _in_a_row(edges):
 ft.TOOLS["Face"] = Tool("Face", [
     Need("points", "Corners", least=0, prompt="Click the corners"),
     Need("edges", "Edge", least=0, prompt="Select an open edge"),
-], [choice("mode", "Mode", ("Simple", "Edge", "Chain"))], _face, needs_cage=False, symmetric=False,
-    handles=_with_the_mouse("Corners"))  # fmt: skip
+], [choice("mode", "Mode", ("Simple", "Edge", "Chain")), *form_snap.ROWS], _face, needs_cage=False,
+    symmetric=False, handles=_with_the_mouse("Corners"), settle=form_snap.settle)  # fmt: skip
 
 
 def _distance(cage, picks, values, context):

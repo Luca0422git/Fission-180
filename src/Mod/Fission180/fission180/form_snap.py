@@ -4,14 +4,37 @@
 Snap Direction World Space: each to the nearest place on them. View Space: straight along the view, onto
 what the person sees in front; a point with nothing behind or before it stays. Offset: that far out of
 the body. The targets are form_modify.BodyTarget, as for Pull; edit_form is form_edit_ui's.
+Face, Insert Edge, Subdivide and Insert Point have the box too (ROWS, settle): the points they add
+go to the nearest place on those bodies, so a form can be drawn over a scan.
 Spec: docs/fission180/parity/form-window.md."""
 
 import numpy as np
 
 from . import form_cage as fc
 from . import form_modify_shape as shape
+from . import form_tools as ft
 
 WORLD, VIEW = WAYS = ("World Space", "View Space")
+ROWS = [
+    ft.check("object_snap", "Object Snap", tip="The new points go onto the nearest body in sight"),
+    ft.number("snap_offset", "Offset", 0.0, tip="How far out of the body they stay: a little keeps the form in sight",
+              shown=lambda v: v["object_snap"]),
+]  # fmt: skip
+
+
+def targets_in_sight(context):
+    """The bodies the person sees beside the form, to snap to."""
+    from . import form_modify
+
+    return form_modify.targets_in_sight(context)
+
+
+def settle(before, after, values, context):
+    """form_tools.Tool.settle: the points a tool added (their numbers follow the old ones) snapped."""
+    new = range(len(before.points), len(after.points))
+    if not values["object_snap"] or not len(new):
+        return after
+    return snap(after, list(new), targets_in_sight(context), context.kind, values["snap_offset"])[0]
 
 
 def along(triangles, place, way):

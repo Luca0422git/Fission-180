@@ -9,7 +9,7 @@ form's own coordinates)."""
 import FreeCAD as App
 import numpy as np
 
-from . import taskui
+from . import form_snap, taskui
 from .form_entries import frame
 from .form_ui import Handles
 from .primitives_core import nice_floor, round_to
@@ -109,11 +109,12 @@ class Placing(Handles):
 
 class Corners(Handles):
     """Face: each click is a corner, a point of the form when one is under the mouse, else the place on
-    the plane through the corners there are (at first the form's own XY, or the plane seen face on)."""
+    the plane through the corners there are (at first the form's own XY, or the plane seen face on).
+    Object Snap: the place on the body under the mouse, so a form can be drawn over a scan."""
 
     def __init__(self, panel):
         super().__init__(panel)
-        self.corners, self.mode = [], "Simple"
+        self.corners, self.mode, self.targets = [], "Simple", None
         self.panel.boxes["placed"] = {"corners": self.corners}
         self.drawn = None
         self.update()
@@ -155,6 +156,17 @@ class Corners(Handles):
         there = session.placement.multVec(App.Vector(*map(float, places[i])))
         return i if gap[i] < 8.0 * taskui.drawn_mm_per_pixel(session.view3d, there) else None
 
+    def _on_body(self, origin, way):
+        """Object Snap: where the sight line meets the first body in sight, or None."""
+        if not self.panel.values["object_snap"]:
+            return None
+        if self.targets is None:
+            self.targets = form_snap.targets_in_sight(self.panel.session.context())
+        at, ray = _point(origin), _point(way)
+        hits = [form_snap.along(target.triangles, at, ray / np.linalg.norm(ray)) for target in self.targets]
+        hits = [one[0] for one in hits if one is not None]
+        return min(hits, key=lambda one: float((one - at) @ ray)) if hits else None
+
     def _need(self):
         values, picks = self.panel.values, self.panel.picks()
         if values["mode"] == "Edge":
@@ -171,11 +183,15 @@ class Corners(Handles):
             return False
         i = self._under(origin, way)
         if i is None:
-            point = _hit(origin, way, self._plane(way))
-            if point is None:
-                return True
-            step = _step(self.panel.session, point)
-            self.corners.append(tuple(round_to(float(x), step) for x in point))
+            point = self._on_body(origin, way)
+            if point is not None:  # (as clicked: rounded it would leave the body)
+                self.corners.append(tuple(float(x) for x in point))
+            else:
+                point = _hit(origin, way, self._plane(way))
+                if point is None:
+                    return True
+                step = _step(self.panel.session, point)
+                self.corners.append(tuple(round_to(float(x), step) for x in point))
         elif i in self.corners:
             if self.corners[-1] == i:
                 self.corners.pop()  # (clicked again it goes)

@@ -9,7 +9,7 @@ docs/fission180/parity/form-modify.md."""
 
 import numpy as np
 
-from . import form_cage as fc, form_check, form_knots, form_tools as ft
+from . import form_cage as fc, form_check, form_knots, form_snap, form_tools as ft
 from .form_modify_base import picked
 from .form_modify_edges import (
     bevel_edge, crease, freeze, slide_edge, thicken, uncrease, unfreeze)  # fmt: skip
@@ -63,13 +63,17 @@ _tool("InsertEdge", ["edges"], [
     ft.choice("side", "Insertion Side", ("Single", "Both")),
     ft.number("at", "Insertion Location", 0.5, unit="", low=-1, high=1,
               tip="A part of the way to the neighbouring edge; below 0: on the other side"),
-], lambda c, p, v, _x: insert_edge(c, p["edges"], v["at"], v["side"].lower(), v["mode"].lower()))  # fmt: skip
+    *form_snap.ROWS,
+], lambda c, p, v, _x: insert_edge(c, p["edges"], v["at"], v["side"].lower(), v["mode"].lower()),
+      settle=form_snap.settle)  # fmt: skip
 
 _tool("Subdivide", ["faces"], [
     ft.choice("mode", "Insert Mode", MODES),
     ft.count("length", "Length Faces", 2, high=20),
     ft.count("width", "Width Faces", 2, high=20),
-], lambda c, p, v, _x: subdivide(c, p["faces"], v["length"], v["width"], v["mode"].lower()))  # fmt: skip
+    *form_snap.ROWS,
+], lambda c, p, v, _x: subdivide(c, p["faces"], v["length"], v["width"], v["mode"].lower()),
+      settle=form_snap.settle)  # fmt: skip
 
 
 def places_in_order(cage, picks, places=()):
@@ -146,10 +150,10 @@ class Clicks:
 
 
 _tool("InsertPoint", [ft.Need(("edges", "points"), least=2, prompt="Click places on edges, one after another")], [
-    ft.choice("mode", "Insertion Mode", MODES),
+    ft.choice("mode", "Insertion Mode", MODES), *form_snap.ROWS,
     ft.Option("places", "", "check", False, shown=lambda _values: False),
 ], lambda c, p, v, _x: insert_point(c, places_in_order(c, p, v["places"] or ()), v["mode"].lower()),
-    handles=Clicks, symmetric=False)  # fmt: skip
+    handles=Clicks, symmetric=False, settle=form_snap.settle)  # fmt: skip
 
 
 # -------------------------------------------------------------------- joining and opening
@@ -288,29 +292,45 @@ class BodyTarget:
         return spots, ways
 
 
-def bodies_in_sight(context):
-    """Every solid, surface and mesh body the person sees, in the form's coordinates (the form's own
-    body is out of sight while it is edited)."""
+def _looks(obj):
+    """What changes when the body's surface or its place does."""
+    from . import mesh
+
+    at = tuple(obj.getGlobalPlacement().toMatrix().A)
+    if mesh.is_mesh(obj):
+        box = obj.Mesh.BoundBox
+        return obj.Name, at, obj.Mesh.CountPoints, obj.Mesh.CountFacets, box.XMin, box.YMin, box.ZMin, box.DiagonalLength
+    return obj.Name, at, obj.Shape.hashCode()
+
+
+def targets_in_sight(context):
+    """A BodyTarget for every solid, surface and mesh body the person sees, in the form's coordinates (the
+    form's own body is out of sight while it is edited). Those that did not change are read once: a scan
+    of a million triangles takes seconds."""
     if context.doc is None:
         return []
     from . import bodies, form_outside, mesh
 
     there = [b for b in bodies.present_bodies(context.doc) if bodies.is_shown(b)]
     there += [m for m in mesh.mesh_bodies(context.doc, include_hidden=False) if m not in there]
-    found = [form_outside.read(obj, "", ("models",), context.placement) for obj in there]
-    return [one for one in found if one is not None]
+    known, now = dict(context.kept), {}
+    for obj in there:
+        key = _looks(obj)
+        if key not in known:
+            one = form_outside.read(obj, "", ("models",), context.placement)
+            try:
+                known[key] = None if one is None else BodyTarget(one.shape)
+            except fc.FormError:  # (a body with nothing in it)
+                known[key] = None
+        now[key] = known[key]
+    context.kept.clear()
+    context.kept.update(now)
+    return [target for target in now.values() if target is not None]
 
 
 def _pull(cage, picks, values, context):
     auto = values["target"] == "Auto"
-    targets, empty = [], 0
-    for one in bodies_in_sight(context) if auto else picks["models"]:
-        try:
-            targets.append(BodyTarget(one.shape))
-        except fc.FormError:
-            empty += 1
-            if not auto:
-                raise
+    targets = targets_in_sight(context) if auto else [BodyTarget(one.shape) for one in picks["models"]]
     if not targets:
         raise fc.FormError("There is no other body in sight to pull to." if auto
                            else "Select the bodies to pull to.")  # fmt: skip

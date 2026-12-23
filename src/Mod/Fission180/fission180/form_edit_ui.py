@@ -339,22 +339,14 @@ class EditFormPanel(taskui.Panel):
 
     def _snapped(self, cage):
         """Object Snap: (the cage with the picked points on the bodies in sight, how many went)."""
-        from . import form_modify
-
         session = self.session
         if self.targets is None:
-            self.targets = []
-            for one in form_modify.bodies_in_sight(session.context()):
-                try:
-                    self.targets.append(form_modify.BodyTarget(one.shape))
-                except fc.FormError:  # (a body with nothing in it)
-                    continue
+            self.targets = form_snap.targets_in_sight(session.context())
         way = None
         if self.snap_way.currentText() == form_snap.VIEW:
             turn = session.placement.Rotation.inverted().multiply(session.view3d.getCameraOrientation())
             way = tuple(turn.multVec(V(0, 0, -1)))
-        kind = "surface" if session.view.look.mode == "Smooth" else "control"  # (the points as drawn)
-        return form_snap.snap(cage, form_pick.points_of(cage, self.held), self.targets, kind,
+        return form_snap.snap(cage, form_pick.points_of(cage, self.held), self.targets, session.context().kind,
                               self.snap_off.value(), way)  # fmt: skip
 
     def _remember(self, before=None):

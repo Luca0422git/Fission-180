@@ -32,6 +32,11 @@ out". 24 helpers, each with a report in `docs/fission180/dev/hunt-reports/`; les
   `.github/workflows/fission180-windows-hang.yml` (56 of 56). Three faults found by running `hang_check.py --window` over
   and over, three at a time (81 rounds, the last 36 without a miss): a question reached the new window before it had
   taken over; one slow copy switched the copies off for the whole session; nobody was told when nothing came back.
+- [x] **Quest: an arc, ellipse, polygon or slot sometimes stayed away after its last click** (about 1 full test round in 8;
+  2026-12-23): FreeCAD gives a sketch's axis lines their ends only when the desktop's camera moves, never in the headset;
+  until then they were picked through random memory, and a click on the upright axis went to the origin
+  (`fission180/sketch_axes.py`, `vr_grid.py`, core patch 36). 15 full rounds clean after it. The sketch's red and green
+  axes now show in the headset. The Quest and phone checks run on every push (job "Quest and phone").
 - [ ] The final version: the full tests and the test build (`fission180-build.yml`, `linux_runner=home-server`) on the same
   `develop` commit; when both are green **ask Luca, and release only on Luca's word**: `fission180-patch-release.yml` with
   `build=<that run>`. Push nothing to `develop` in between.

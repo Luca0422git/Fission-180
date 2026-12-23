@@ -142,11 +142,14 @@ class Tool:
         (form_symmetry.apply, called here: `run` need not know). As a rule for a tool with one
         selection box; False for one that sees to it itself or has nothing to do with it (the
         SYMMETRY tools). vectors, places, matrices: the options that are a direction, a place or a
-        move: they are turned with the partner."""
+        move: they are turned with the partner.
+    settle(cage before, cage after, values, context) -> cage: a last touch to the result, once, also
+        with a symmetry (form_snap.settle)."""
 
     def __init__(self, title, needs, options, run, begin=None, handles=None, needs_cage=True,
-                 changes=True, symmetric=None, vectors=(), places=(), matrices=()):  # fmt: skip
+                 changes=True, symmetric=None, vectors=(), places=(), matrices=(), settle=None):  # fmt: skip
         self.title, self.run, self.begin, self.handles = title, run, begin, handles
+        self.settle = settle
         self.needs = [n if isinstance(n, Need) else Need(n) for n in needs]
         names = [n.name for n in self.needs]
         if len(set(names)) != len(names):
@@ -188,6 +191,8 @@ class Tool:
         else:
             given = self.run(cage, together(boxes), whole, context)
         new, after = given if isinstance(given, tuple) else (given, {})
+        if self.settle is not None:
+            new = self.settle(cage, new, whole, context)
         return new, dict(empty_picks(), **(after or {}))
 
     def _boxes(self, given):
@@ -210,9 +215,12 @@ class Context:
     """What a tool may ask besides the cage. doc: the FreeCAD document (None in tests). names: the
     form bodies' names, one for each of cage.bodies(). view: the way the person looks (a unit
     vector) or None. placement: where the form's own coordinates stand in the design (a FreeCAD
-    Placement; None: they are the design's). All places are in the form's own coordinates."""
+    Placement; None: they are the design's). kind: what the person sees of a point: "surface", or
+    "control" in Box and Control Frame Display. kept: what form_modify read of the other bodies, for
+    the next time. All places are in the form's own coordinates."""
 
-    def __init__(self, doc=None, names=(), view=None, placement=None):
+    def __init__(self, doc=None, names=(), view=None, placement=None, kind="surface", kept=None):
+        self.kind, self.kept = kind, {} if kept is None else kept
         self.doc, self.names, self.view, self.placement = doc, list(names), view, placement
 
 

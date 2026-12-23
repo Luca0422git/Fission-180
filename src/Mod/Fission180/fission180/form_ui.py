@@ -50,7 +50,7 @@ class Session:
         self.placement = form_draft.placement(draft)
         self.view3d = Gui.getDocument(self.name).ActiveView
         self.view = self.ghost = None
-        self.mouse = None
+        self.mouse, self.kept = None, {}
         from . import form_view
 
         self.view = form_view.FormView(self.view3d, self.placement)
@@ -212,7 +212,9 @@ class Session:
             way = (look.x, look.y, look.z)
         except Exception:
             pass
-        return ft.Context(self.doc, [b.name for b in self.visit.bodies], way, self.placement)
+        look = getattr(getattr(self, "view", None), "look", None)
+        kind = "surface" if look is None or look.mode == "Smooth" else "control"
+        return ft.Context(self.doc, [b.name for b in self.visit.bodies], way, self.placement, kind, self.kept)
 
 
 def nothing(picks=None):
