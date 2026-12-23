@@ -4,18 +4,22 @@ mistake marked. Qt only."""
 
 import re
 
-from . import code_words
+from . import code_words, theme
 from .compat import QtCore, QtGui, QtWidgets
 
-BACK, TEXT, GUTTER, NUMBER = "#1b1f24", "#dfe6ee", "#23282f", "#76828f"
-HERE, WRONG = "#252b33", "#5a2327"
-COLOURS = {
-    "keyword": "#c792ea",
-    "word": "#82aaff",
-    "number": "#f7a072",
-    "text": "#a5d6a7",
-    "comment": "#7f8c99",
+# back, plain: the box and what has no colour of its own; gutter, lines: the line numbers; here, wrong: the line the
+# keyboard is at, and the one with the mistake
+DARK = {
+    "back": "#1b1f24", "plain": "#dfe6ee", "gutter": "#23282f", "lines": "#7f8b98", "here": "#252b33",
+    "wrong": "#5a2327", "keyword": "#c792ea", "word": "#82aaff", "number": "#f7a072", "text": "#a5d6a7",
+    "comment": "#8b98a5",
 }
+LIGHT = {
+    "back": "#fdfdfe", "plain": "#1d232b", "gutter": "#eceff3", "lines": "#626d79", "here": "#f1f4f8",
+    "wrong": "#ffd3d6", "keyword": "#8a39b0", "word": "#1c5bb8", "number": "#a0430c", "text": "#276b2d",
+    "comment": "#626d79",
+}
+KINDS = ("keyword", "word", "number", "text", "comment")
 KEYWORDS = "def return if elif else for while in and or not True False None break continue pass".split()
 INDENT = 4
 LINES, COLUMNS = 16, 40  # what shows at least
@@ -48,12 +52,12 @@ def coloured(line):
 
 
 class Colours(QtGui.QSyntaxHighlighter):
-    def __init__(self, document):
+    def __init__(self, document, look):
         super().__init__(document)
         self.formats = {}
-        for kind, colour in COLOURS.items():
+        for kind in KINDS:
             form = QtGui.QTextCharFormat()
-            form.setForeground(QtGui.QColor(colour))
+            form.setForeground(QtGui.QColor(look[kind]))
             self.formats[kind] = form
 
     def highlightBlock(self, line):
@@ -91,10 +95,11 @@ class Editor(QtWidgets.QPlainTextEdit):
         font.setPointSizeF(max(9.0, font.pointSizeF()))
         self.setFont(font)
         self.setLineWrapMode(QtWidgets.QPlainTextEdit.NoWrap)
-        self.setStyleSheet("QPlainTextEdit { background: %s; color: %s; }" % (BACK, TEXT))
+        self.look = LIGHT if theme.is_light() else DARK
+        self.setStyleSheet("QPlainTextEdit { background: %(back)s; color: %(plain)s; }" % self.look)
         self.wrong = 0
         self.gutter = _Numbers(self)
-        self.colours = Colours(self.document())
+        self.colours = Colours(self.document(), self.look)
         measure = self.fontMetrics()
         self.setMinimumHeight(measure.lineSpacing() * LINES + 12)
         self.setMinimumWidth(measure.horizontalAdvance("0") * COLUMNS)
@@ -127,7 +132,7 @@ class Editor(QtWidgets.QPlainTextEdit):
 
     def paint_numbers(self, event):
         painter = QtGui.QPainter(self.gutter)
-        painter.fillRect(event.rect(), QtGui.QColor(GUTTER))
+        painter.fillRect(event.rect(), QtGui.QColor(self.look["gutter"]))
         painter.setFont(self.font())
         block = self.firstVisibleBlock()
         top = self.blockBoundingGeometry(block).translated(self.contentOffset()).top()
@@ -135,8 +140,8 @@ class Editor(QtWidgets.QPlainTextEdit):
             height = self.blockBoundingRect(block).height()
             number = block.blockNumber() + 1
             if number == self.wrong:
-                painter.fillRect(QtCore.QRectF(0, top, self.gutter.width(), height), QtGui.QColor(WRONG))
-            painter.setPen(QtGui.QColor(TEXT if number == self.wrong else NUMBER))
+                painter.fillRect(QtCore.QRectF(0, top, self.gutter.width(), height), QtGui.QColor(self.look["wrong"]))
+            painter.setPen(QtGui.QColor(self.look["plain" if number == self.wrong else "lines"]))
             painter.drawText(QtCore.QRectF(0, top, self.gutter.width() - 5, height),
                              QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter, str(number))
             block, top = block.next(), top + height
@@ -152,8 +157,9 @@ class Editor(QtWidgets.QPlainTextEdit):
 
     def _mark(self):
         marks = []
-        for block, colour in ((self.textCursor().block(), HERE),
-                              (self.document().findBlockByNumber(self.wrong - 1) if self.wrong else None, WRONG)):
+        for block, colour in ((self.textCursor().block(), self.look["here"]),
+                              (self.document().findBlockByNumber(self.wrong - 1) if self.wrong else None,
+                               self.look["wrong"])):
             if block is None or not block.isValid():
                 continue
             mark = QtWidgets.QTextEdit.ExtraSelection()
