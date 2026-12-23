@@ -60,7 +60,7 @@ time you start it, but treat that as a safety net, not a plan.
 - **Quasi-Static Event Simulation** ([Snap fits and pressing parts together](nonlinear.md#snap-fits-and-pressing-parts-together))
   is for parts that are pushed together slowly: drops and blows are not in it. It takes minutes. Nothing cracks or wears. Two rigid bodies pass
   through each other. A hook that catches on a sharp edge can stop the solve early: it keeps what it reached and says how far
-  that is. Pulling a part out again often stops early too. Remote constraints and loads, Point Masses and connectors cannot be in it.
+  that is. Remote constraints and loads, Point Masses and connectors cannot be in it.
 - **A part with a lattice in a study is a softer solid**: Static Stress says how far it bends (right to
   about 15 %), and the stress in its skin and in the solid parts round it. It does **not** say whether the
   lattice's own thin walls hold: they are grey in the results, and no answer calls such a part strong
