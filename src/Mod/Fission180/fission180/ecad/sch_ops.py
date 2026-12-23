@@ -882,6 +882,12 @@ def place_part(
     if library is not None and not drawn.library:
         drawn.library = library.name
     name = drawn.id
+    if part is not None:
+        from . import lib_ops
+
+        why = lib_ops.unfinished(part, drawn, find_footprint(shelves, part.footprint) if part.footprint and not footprint else None)
+        if why:
+            raise NotPossible(why)
     if part is not None and part.pads:
         drawn, _changed = _with_pads(drawn, part.pads, part.name)
     if unit < 1 or unit > drawn.units:
@@ -890,6 +896,7 @@ def place_part(
     placed = m.SheetSymbol(
         symbol=name if key != name else key, drawn_as="" if key == name else key, x=x, y=y, angle=units.angle(angle),
         mirror=mirror, unit=unit, in_bom=drawn.in_bom, on_board=drawn.on_board, in_simulation=drawn.in_simulation,
+        part=part.name if part is not None else "",
     )
     for one in drawn.fields:
         if one.name.startswith("ki_"):
