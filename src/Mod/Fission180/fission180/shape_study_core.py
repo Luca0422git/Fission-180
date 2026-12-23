@@ -480,6 +480,14 @@ def disagree(found, estimate):
             "be nearly cut through." % "; ".join(said))
 
 
+def too_thin(thinnest, at, wanted):
+    """A sentence when the body's thinnest place is much thinner than the ribs asked for or promised by the dialog."""
+    if not thinnest or not wanted or thinnest >= 0.6 * wanted:
+        return ""
+    return "The thinnest place is only %s mm (at %s), the ribs were to be %s mm: too little weight for cubes this big." % (
+        fmt(thinnest, 2), ", ".join(fmt(v, 3) for v in at), fmt(wanted, 2))
+
+
 def finer(opts):
     """The next finer detail, None when there is none (or the size of the cubes was given)."""
     names = list(DETAILS)

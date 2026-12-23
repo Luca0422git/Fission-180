@@ -4,6 +4,7 @@ study_results work on it as on every study): its criteria (study_settings' `shap
 create_optimized_body. The work is in actions/shape_actions.py. Pure Python (the names below are shape_study_core's: the AI
 app's extension has none of the program's modules; test_shape_study_core compares them)."""
 
+from . import kit
 from .kit import array, boolean, enum, free_object, number, positive, schema, string
 from .registry import define, example
 
@@ -26,7 +27,7 @@ SOLVE = (
 
 
 def shape():
-    """study_settings' shape."""
+    """study_settings' shape: what check_shape holds a call to. The tool list only has SHORT of it (one tool may not be long)."""
     return {
         "type": "object",
         "description": "shape_optimization: what the new shape shall be, with what is given of these",
@@ -55,7 +56,17 @@ def shape():
     }
 
 
-SETTING = {"shape": shape()}
+SHORT = (
+    "shape_optimization, any of: goal stiff (default) or light (lightest with safety, movement mm); percent that stays (30) "
+    "or mass_g; safety (2); thinnest rib mm; mirror [x, y, z]; detail coarse, medium, fine or cube "
+    "mm; make any, print (up +z, overhang 45), mill (ways [+z, -z], tool mm), cut (along z); keep_loaded (true), depth mm"
+)
+SETTING = {"shape": free_object(SHORT)}
+
+
+def check_shape(args, problems):
+    if isinstance(args.get("shape"), dict):
+        kit.check(shape(), args["shape"], "shape", problems)
 
 
 def _region(args, problems):
@@ -73,19 +84,18 @@ define(
     "SIMULATION > SETUP > SHAPE OPTIMIZATION > Preserve Region",
     "Material a shape_optimization study must leave as it is. shape faces (default): the picked faces, `depth` mm deep; "
     "box, cylinder, sphere: that volume about the one face, hole, edge or corner picked (sizes 0: from the pick). The held "
-    "and loaded faces are kept anyway (study_settings shape keep_loaded). on: picks as in add_constraint. study: the "
-    "study's id or name (default the newest). Take one away with edit_study_item.",
+    "and loaded faces are kept anyway (shape keep_loaded). on: picks as in add_constraint. Delete: edit_study_item.",
     schema(
         {
             "study": string("the study's id or name (default: the newest study)"),
             "on": array(free_object("a pick on a body: {face | edge | vertex: selector, of: body}"), "what must stay", 1),
-            "shape": enum(("faces", "box", "cylinder", "sphere"), "faces with a depth, or a volume about the pick",
+            "shape": enum(("faces", "box", "cylinder", "sphere"), "faces, or a volume",
                           default="faces"),
             "depth": number("faces: how deep, mm (0: two cubes)", minimum=0),
-            "radius": number("cylinder, sphere: mm (0: one and a half times the hole's)", minimum=0),
+            "radius": number("mm (0: one and a half times the hole's)", minimum=0),
             "length": number("cylinder: mm (0: as long as the hole)", minimum=0),
             "sizes": array({"type": "number", "minimum": 0}, "box: its sizes along X, Y, Z, mm (0: the pick's)", 3, 3),
-            "label": string("its name (default: Preserve Region 1...)"),
+            "label": string("its name"),
         },
         required=("on",),
     ),
@@ -111,7 +121,7 @@ define(
         {
             "study": string("the study's id or name (default: the newest study)"),
             "as": enum(("solid", "mesh"), "what it becomes", default="solid"),
-            "check": boolean("solid: add and solve the Static Stress study (true)", default=True),
+            "check": boolean("solid: solve its check (true)", default=True),
             "weak_too": boolean("also when the check says it is too weak", default=False),
         }
     ),

@@ -6,7 +6,7 @@ Fusion: SIMULATION > SETUP > SHAPE OPTIMIZATION > Preserve Region. Category: Sim
 
 ## What it does
 
-Material a shape_optimization study must leave as it is. shape faces (default): the picked faces, `depth` mm deep; box, cylinder, sphere: that volume about the one face, hole, edge or corner picked (sizes 0: from the pick). The held and loaded faces are kept anyway (study_settings shape keep_loaded). on: picks as in add_constraint. study: the study's id or name (default the newest). Take one away with edit_study_item.
+Material a shape_optimization study must leave as it is. shape faces (default): the picked faces, `depth` mm deep; box, cylinder, sphere: that volume about the one face, hole, edge or corner picked (sizes 0: from the pick). The held and loaded faces are kept anyway (shape keep_loaded). on: picks as in add_constraint. Delete: edit_study_item.
 
 ## Arguments
 
@@ -16,12 +16,12 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 |---|---|---|---|---|---|
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
 | `on` (required) | array of objects |  |  | at least 1 item(s) | what must stay |
-| `shape` | `faces` \| `box` \| `cylinder` \| `sphere` |  | `"faces"` |  | faces with a depth, or a volume about the pick |
+| `shape` | `faces` \| `box` \| `cylinder` \| `sphere` |  | `"faces"` |  | faces, or a volume |
 | `depth` | number or string |  |  | >= 0 | faces: how deep, mm (0: two cubes) |
-| `radius` | number or string |  |  | >= 0 | cylinder, sphere: mm (0: one and a half times the hole's) |
+| `radius` | number or string |  |  | >= 0 | mm (0: one and a half times the hole's) |
 | `length` | number or string |  |  | >= 0 | cylinder: mm (0: as long as the hole) |
 | `sizes` | array of 3 numbers | mm |  |  | box: its sizes along X, Y, Z, mm (0: the pick's) |
-| `label` | string |  |  |  | its name (default: Preserve Region 1...) |
+| `label` | string |  |  |  | its name |
 
 ## Answer
 

@@ -37,24 +37,7 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 | `frequency_range` | array of 2 numbers |  |  |  | modal: only modes between these (Hz; 0: no limit) |
 | `stress_free_temperature` | number |  |  |  | thermal_stress: °C at which it has no stress |
 | `shake` | object or boolean |  |  |  | modal: the steady swinging at a frequency, with what is given of these; true / false: on / off |
-| `shape` | object |  |  |  | shape_optimization: what the new shape shall be, with what is given of these |
-| `shape.goal` | `stiff` \| `light` |  |  |  | stiff: the stiffest part at the weight (default); light: the lightest that still has `safety` |
-| `shape.percent` | number |  |  | >= 1, <= 100 | stiff: the weight that stays, % of the part's (30) |
-| `shape.mass_g` | number |  |  | > 0 | stiff: the weight wanted in grams, instead of percent |
-| `shape.safety` | number |  |  | > 0 | the safety factor the check must reach (2) |
-| `shape.movement` | number or string |  |  | >= 0 | light: the most a loaded place may move, mm (0: no limit) |
-| `shape.thinnest` | number or string |  |  | >= 0 | no rib or wall thinner than this, mm (0: as thin as the cubes allow) |
-| `shape.mirror` | array of strings |  |  | at least 0 item(s), at most 3 item(s) | same on both sides of the middle, across these axes |
-| `shape.detail` | `coarse` \| `medium` \| `fine` |  |  |  | how fine it is worked out (medium); finer is slower |
-| `shape.cube` | number or string |  |  | >= 0 | instead of detail: the size of the cubes it is worked out on, mm (0: from detail) |
-| `shape.make` | `any` \| `print` \| `mill` \| `cut` |  |  |  | how it will be made: any (default), print (no supports), mill (the cutter reaches all of it from `ways`), cut (the same all through, along `along`) |
-| `shape.up` | `+x` \| `-x` \| `+y` \| `-y` \| `+z` \| `-z` |  |  |  | print: which side is up (+z) |
-| `shape.overhang` | number | deg |  | >= 0, <= 89 | print: the flattest underside without support, degrees from the plate (45) |
-| `shape.ways` | array of strings |  |  | at least 1 item(s), at most 6 item(s) | mill: the sides the cutter comes from |
-| `shape.tool` | number or string |  |  | >= 0 | mill: the cutter's diameter, mm |
-| `shape.along` | `x` \| `y` \| `z` |  |  |  | cut: the axis it is cut along (z) |
-| `shape.keep_loaded` | boolean |  |  |  | the held and loaded faces stay (true) |
-| `shape.depth` | number or string |  |  | >= 0 | how deep under those faces the material stays, mm (0: two cubes) |
+| `shape` | object |  |  |  | shape_optimization, any of: goal stiff (default) or light (lightest with safety, movement mm); percent that stays (30) or mass_g; safety (2); thinnest rib mm; mirror [x, y, z]; detail coarse, medium, fine or cube mm; make any, print (up +z, overhang 45), mill (ways [+z, -z], tool mm), cut (along z); keep_loaded (true), depth mm |
 | `heat_over_time` | object or boolean |  |  |  | thermal: the temperatures over time, with what is given of these; true / false: on / off |
 
 ## Answer
