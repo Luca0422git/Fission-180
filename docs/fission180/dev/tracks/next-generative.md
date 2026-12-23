@@ -19,7 +19,7 @@ The same part each time: two small aluminium bosses 60 mm apart with a tool's ro
 | Way | Found | Weight | Time | Result |
 |---|---|---|---|---|
 | Any shape, lightest | 2.79 | 49.9 g | 84 s | holds, first try |
-| 3D print, upwards | | | | waits for its run |
+| 3D print, upwards | 2.18, and 2.07 on the finer mesh | 41.6 g | 227 s | holds; two weights tried; 0.9 % of the surface needs supports, and 7.1 % more on the bodies kept |
 | Milling from above and below, 6 mm cutter | | | | no result: the smooth body is refused as unsound; being looked into |
 | Cutting | | | | not run yet |
 | Two parts in one go | | | | not run yet |

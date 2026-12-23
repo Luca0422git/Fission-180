@@ -987,7 +987,10 @@ class Run:
             if box["base"] is not None:  # (the same shape, its ribs evenly thicker or thinner: only another body)
                 result = box["base"]["density"]
             else:
-                result = ENGINE["optimize"](problem_, options, progress, *_from_before(task, mass))
+                start = _from_before(task, mass)
+                log("%s: outcome %d, a search for %s%s" % (
+                    self.label, task.number, "%s g" % core.fmt(1e3 * mass, 4) if mass else "the objective", ", from the shape before" if start else ""))
+                result = ENGINE["optimize"](problem_, options, progress, *start)
             if task.stopped:
                 return
             task.words = "Making a smooth body"
