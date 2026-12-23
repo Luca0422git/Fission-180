@@ -37,6 +37,11 @@ time you start it, but treat that as a safety net, not a plan.
   faces that glow (Radiation) do it to their surroundings, not to each other. A buckling factor is that
   of a perfectly straight part: real ones give way earlier, so 3 or more is a usual margin. Many modes
   (50 and more) of a small part take minutes.
+- **A part with a lattice in a study is a softer solid**: Static Stress says how far it bends (right to
+  about 15 %), and the stress in its skin and in the solid parts round it. It does **not** say whether the
+  lattice's own thin walls hold: they are grey in the results, and no answer calls such a part strong
+  enough. It needs a skin on all faces, the same Solidity everywhere and cells as long as they are
+  wide; the other studies, and other lattices, say why they cannot.
 - **Static Stress**: a study can hold several load cases
   (right-click a Load Case in the browser: New Load Case), each with its own gravity. Bodies
   that touch are glued (Bonded) unless you pick

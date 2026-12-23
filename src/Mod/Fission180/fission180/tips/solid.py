@@ -666,6 +666,7 @@ TIPS = {
             "Density can change through the body: along a direction, from the skin inward, or "
             "between faces.",
             "Walls thinner than your printer's nozzle do not print: 0.8 mm suits most.",
+            "A Static Stress study says how far the light part bends (not how strong its walls are).",
         ],
         "picture": "solid_lattice.png",
     },

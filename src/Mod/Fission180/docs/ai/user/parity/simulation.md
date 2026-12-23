@@ -733,3 +733,28 @@ reading of the solver's result file and the check of the curved elements; the wo
 document is split in turns of at most about 3 s, so a timer keeps ticking. (The 84 s: FreeCAD
 searched the mesh by geometry for the nodes of each picked face; Fission 180 reads them from Gmsh's
 groups. The 10 minutes: the scaffold read the whole displacement list once per node.)
+
+## A lattice in a study
+
+(track/together, 2026-12-23; spec `docs/fission180/dev/briefs/track-together.md`, part 4. Fusion's Volumetric Lattice has
+to become a mesh or a solid with every wall before it can be simulated: **(Fission 180)** throughout.) No command of its own:
+a Static Stress study takes a body with a lattice like any other; `simulation_lattice.py` (what the study takes, the skin
+and the inside), `simulation_lattice_ui.py` (what SIMULATION draws), `lattice_stiffness.py` with its table
+`lattice_stiffness_data.py` (made by `tools/fission180/make_lattice_stiffness.py`).
+
+- The study works with the **solid the lattice was made in**: its faces are there to be picked, and SIMULATION draws it in
+  the lattice's place (the design is not changed: no eye is switched, nothing to undo).
+- The **skin** is the study's material. The **inside** is one block of a softer, lighter material with the stiffness of
+  the cells along their own axes (CalculiX's `*ELASTIC, TYPE=ENGINEERING CONSTANTS` and `*ORIENTATION`; a turned lattice is
+  turned there too). How much is filled is measured on the lattice's triangles, so the weight is that of the file you print.
+- **The stress in the lattice's walls is not worked out.** The inside has no stress and no safety factor: grey in the
+  results and in a slice, no number at a probe. The pre-check, Results Details and the report say so; the verdict is that
+  of the solid part only, and never "strong enough" for the whole.
+- **Taken**: the whole body, a skin on All Faces of a tenth of a cell or more, Even density of 10 % or more, Uniform cells.
+  **Refused, with the reason**: no skin, open faces, graded, long cells, a closed hollow, a lattice in a mesh body, every
+  other study type. Adaptive Mesh Refinement is left out with a note.
+- A changed solidity, cell, skin or angle makes the results out of date; Solve Configurations solves each row's lattice.
+- **How right it is**: 27 blocks of real lattices (all 7 shapes, 12 to 55 % filled, 1 to 4 cells across, pressed and
+  pushed aside) with every wall meshed: most within 6 %, all within 12.1 %, and the real one is mostly the stiffer one. We say
+  "about 15 %". With no skin it was up to 40 % off: refused.
+- Not in it: buckling of the thin walls, and what a printer makes of them.

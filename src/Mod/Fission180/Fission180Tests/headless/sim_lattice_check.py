@@ -115,15 +115,29 @@ def pressed(down=0.01, along=0.0):
 
 
 # ------------------------------------------------------------------ against elsewhere
-# (shape, asked solidity, skin mm, cells across): (share the triangles fill, compress, shear), the force in N
-# of a 2000 MPa solid of Poisson's ratio 0.3 moved 0.01 mm
-REAL = {}
+# (shape, asked solidity, skin mm, cells across): (share the triangles fill, (pressed, pushed aside) with
+# every wall of the lattice there, the same two for the softer solid), the force in N of a solid of
+# 2000 MPa and Poisson's ratio 0.3 moved 0.01 mm. Not FreeCAD's nor CalculiX's: a program of small cubes
+# (two sizes of cube, 0.53 and 0.32 mm, and where the two lead to), itself checked against CalculiX with
+# tetrahedra (docs/fission180/dev/tracks/together.md, "How the numbers of a real lattice were made")
+REAL = {
+    ("gyroid", 30, 1.6, 2): (0.30004, (162.49, 36.44), (161.14, 35.74)),
+    ("cross", 30, 1.6, 2): (0.30028, (168.76, 28.11), (170.98, 26.00)),
+    ("x_cell", 30, 1.6, 2): (0.30033, (144.73, 35.75), (136.23, 35.84)),
+    ("schwarz_p", 30, 1.6, 2): (0.30009, (157.98, 38.16), (152.47, 38.43)),
+    ("schwarz_d", 30, 1.6, 2): (0.30007, (167.48, 35.54), (168.04, 34.99)),
+    ("octet", 30, 1.6, 2): (0.30146, (150.51, 34.87), (147.94, 34.94)),
+    ("x_cell_2_5d", 30, 1.6, 2): (0.28903, (208.7, 38.54), (212.81, 39.17)),
+    ("cross", 30, 0.8, 2): (0.29790, (111.66, 17.22), (112.08, 15.15)),
+    ("x_cell", 55, 0.8, 2): (0.55165, (143.49, 40.94), (126.27, 39.84)),
+    ("gyroid", 12, 1.6, 2): (0.11808, (136.65, 26.19), (136.16, 25.88)),
+}
 
 
 @case
 def really_meshed():
     """Blocks of 2 x 2 x 2 cells of 8 mm in a skin, against the same lattices with every wall meshed."""
-    for (shape, asked, skin, across), (share, compress, shear) in REAL.items():
+    for (shape, asked, skin, across), (share, real, soft) in REAL.items():
         side = across * CELL + 2 * skin
         block("Real", (side,) * 3, cell_shape=shape, cell_size=CELL, solidity=asked, skin=skin)
         what = "%s %g %%, skin %g" % (shape, asked, skin)
@@ -131,8 +145,10 @@ def really_meshed():
         props = steel()
         found = softer.inside(study(), solid())["share"]
         near(what + ": share filled", share, found, 1.5)
-        near(what + ": pressed (N)", compress * props["youngs_mpa"] / 2000.0, force[0], 10.0)
-        near(what + ": pushed aside (N)", shear * props["youngs_mpa"] / 2000.0, force[1], 10.0)
+        for n, way in enumerate(("pressed", "pushed aside")):
+            stiffer = props["youngs_mpa"] / 2000.0
+            near("%s: %s (N), a real lattice" % (what, way), real[n] * stiffer, force[n], 15.0)
+            near("%s: %s (N), another program" % (what, way), soft[n] * stiffer, force[n], 2.0)
         App.closeDocument(App.ActiveDocument.Name)
 
 

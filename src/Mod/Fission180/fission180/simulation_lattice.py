@@ -19,8 +19,8 @@ import FreeCAD as App
 from . import bodies, lattice_stiffness, log, warn
 from .simulation_core import SimulationError
 
-LEAST_SKIN = 10  # (a skin of a tenth of a cell: thinner ones were up to 13 % off)
-MARGIN = "about 10 %"  # how far the movement was from really meshed lattices (docs: tracks/together.md)
+LEAST_SKIN = 10  # (a skin of a tenth of a cell: thinner ones were up to 16 % off)
+MARGIN = "about 15 %"  # how far the movement was from really meshed lattices (docs: tracks/together.md)
 # A wall that bends by itself wants elements twice as long as it is thick (simulation_core.thin_wall_sizes);
 # a skin leans on the lattice behind it and may have this many times that. Measured on a beam with a
 # skin of 0.4 mm: from 0.8 to 4 mm long elements changed how far it moves by 0.2 %, and 48,000 nodes

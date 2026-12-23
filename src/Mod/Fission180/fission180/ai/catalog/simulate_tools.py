@@ -213,8 +213,8 @@ define(
     "(default: every solid body of the design, shown or hidden; not the tools a Combine "
     "used up). A body with a lattice is solved as a softer solid (static_stress; even solidity, "
     "equal cells): pick the faces of the solid it was made in. How far it moves is right to about "
-    "10 %; the stress in the lattice's own walls is NOT worked out: never call it strong enough. copy_of: a study to copy (the browser's Clone Study: its bodies, settings, "
-    "materials, constraints, loads and mesh controls, no results; its type too), to try another "
+    "15 %; the stress in the lattice's own walls is NOT worked out: never call it strong enough. "
+    "copy_of: a study to copy (the browser's Clone Study: its bodies, settings, materials, constraints, loads and mesh controls, no results; its type too), to try another "
     "material or load side by side. Answers the study's id. Linear static only: small deflections, "
     "materials that stay elastic and isotropic (3D-printed parts are not); results are a "
     "guide.",

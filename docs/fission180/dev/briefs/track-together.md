@@ -49,7 +49,18 @@ after another. Proof: the outline's size in pixels against the row's length.
 
 ## 4. A lattice in a study, as a softer solid (only if 1 to 3 are proven by 2026-12-24 04:00 UTC)
 
-The body with its skin stands in the study as a solid; the inside gets the stiffness and weight its cells have at their
-density, worked out by our own calculation of one cell with CalculiX. Said clearly: no stress inside the walls. It goes in
-only if a small block with a really meshed lattice agrees within 15 %. Otherwise the refusal stays, and the report says
-what was found.
+**A person** made a part light with a Volumetric Lattice and wants to know how far it bends. The study takes the **solid the
+lattice was made in**: its faces are picked for what holds and loads it, as if the lattice were not there yet. The skin is
+the part's material; the inside is a softer and lighter material with the stiffness and weight of the cells.
+
+- **The stiffness of a cell** is our own calculation (`tools/fission180/make_lattice_stiffness.py`: one cell that repeats
+  for ever, small cubes, two sizes of cube, numpy): 7 shapes, 8 densities, 3 Poisson's ratios, kept as a table in
+  `lattice_stiffness_data.py`. How much is filled is measured on the lattice's own triangles, not taken from the typed number.
+- **Not known: the stress in the lattice's own walls.** The inside is grey in the results, has no safety factor, and the
+  verdict is never "strong enough". Said in the pre-check, in Results Details, in the report and to the AI.
+- **Taken**: Static Stress; the lattice in the whole body with a skin on all faces at least a tenth of a cell thick; the same
+  solidity everywhere; cells as long as they are wide and high; 10 % filled or more. **Refused, with the reason**: everything
+  else (graded, open faces, no skin, a closed hollow, long cells, a mesh body, the other study types).
+- **It goes in only if** blocks with a really meshed lattice agree within 15 %. Otherwise the refusal stays, and the report
+  says what was found.
+- Undo, a suppressed lattice, save and reopen, a component, inches, configurations, an older design: as every other study.
