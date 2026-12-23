@@ -1649,6 +1649,8 @@ def _direction_text(data, item=None):
         return str(exc)
     if data["category"] != "load" or core.kind_info("load", data["kind"]).get("roles"):
         return ""
+    if core.kind_info("load", data["kind"]).get("family") == "thermal":
+        return "-"  # (heat has none)
     if data["kind"] == "point_mass":
         return "At (%s) mm" % ", ".join(core.fmt(c) for c in opts["point"])
     if core.kind_info("load", data["kind"]).get("family") == "global" and item is not None:

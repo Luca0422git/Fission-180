@@ -191,7 +191,10 @@ TIPS = {
             "Click the bodies to replace, then click the Faces box and the faces that carry them.",
             "Click OK, and switch Gravity on (or add a global load): without one it weighs nothing.",
         ],
-        "tips": ["The mass comes from the body's material in Study Materials."],
+        "tips": [
+            "The mass comes from the body's material in Study Materials.",
+            "In a Modal Frequencies study it swings along: it needs no gravity there.",
+        ],
         "picture": "sim_point_mass_auto.png",
     },
     "Fission180_SimPointMassManual": {
@@ -205,7 +208,10 @@ TIPS = {
             "Click the faces that carry it and type the Mass.",
             "Type where its centre is (Point X, Y, Z). Click OK.",
         ],
-        "tips": ["The point starts in the middle of the faces."],
+        "tips": [
+            "The point starts in the middle of the faces.",
+            "In a Modal Frequencies study it swings along: it needs no gravity there.",
+        ],
         "picture": "sim_point_mass_manual.png",
     },
     "Fission180_SimRigidConnector": {

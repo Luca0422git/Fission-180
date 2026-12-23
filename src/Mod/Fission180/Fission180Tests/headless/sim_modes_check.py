@@ -158,6 +158,9 @@ def mass_on_a_beam(doc):
     own = 33.0 / 140.0 * bar.rho * bar.A * bar.L
     k = 3 * bar.E * bar.soft / bar.L**3
     first = hz(bar.solve())[0]
+    said = [text for _level, text in sim.precheck(bar.study)]
+    if said:  # (it needs no gravity: it swings along)
+        bad("a mass on the end: %s" % said)
     check("0.5 kg on the end (Hz)", math.sqrt(k / (0.5e-3 + own)) / (2 * math.pi), first)
     sim.update_item(item, opts={"mass": 0.5, "point": [260.0, 0, 0]})
     # (a rigid arm e: the mass moves by u + e t; 2 x 2 stiffness of the beam's end)

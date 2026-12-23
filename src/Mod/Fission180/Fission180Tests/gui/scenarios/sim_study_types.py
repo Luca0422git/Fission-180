@@ -251,6 +251,11 @@ def f_check():
         h.check("50 W/(m2 K), 20 °C", right, opts)
     checks = s.sim().precheck(s.active_study())
     h.check("the pre-check is content", not checks, checks)
+    from fission180 import simulation_dialogs
+
+    rows = [row[1:] for row in simulation_dialogs.attribute_rows(s.active_study())]
+    want = ["Beam: 1 face", "Applied Temperature 100 °C", "-", "OK"]
+    h.check("Load Case Attributes", len(rows) == 2 and list(rows[0][1:]) == want, rows)
 
 
 # -- G ------------------------------------------------------------------------------------------

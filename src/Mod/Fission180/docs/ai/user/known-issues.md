@@ -31,7 +31,13 @@ time you start it, but treat that as a safety net, not a plan.
   The details are in [parity/sheet-metal.md](parity/sheet-metal.md),
   [parity/sheet-metal-flat.md](parity/sheet-metal-flat.md) and
   [parity/plastic-2.md](parity/plastic-2.md).
-- **Simulation has Fusion's Static Stress study only.** A study can hold several load cases
+- **Simulation has Fusion's linear studies only**: Static Stress, Modal Frequencies, Structural
+  Buckling, Thermal and Thermal Stress. The last four have no load cases and no adaptive mesh
+  refinement. Heat is steady (the temperatures after a long time), parts that touch pass it freely, and
+  faces that glow (Radiation) do it to their surroundings, not to each other. A buckling factor is that
+  of a perfectly straight part: real ones give way earlier, so 3 or more is a usual margin. Many modes
+  (50 and more) of a small part take minutes.
+- **Static Stress**: a study can hold several load cases
   (right-click a Load Case in the browser: New Load Case), each with its own gravity. Bodies
   that touch are glued (Bonded) unless you pick
   another contact type: Separation, Sliding, Rough, No Contact and Offset Bonded (glued across a
@@ -115,10 +121,10 @@ time you start it, but treat that as a safety net, not a plan.
 
 - **Not all of Fusion's features.** Fission 180 covers the Design workspace: sketches, solid and
   surface modeling, patterns, components and joints, mesh, drawings, 3D printing, and more;
-  the Simulation workspace's Static Stress study; Animation; and Manufacture's milling. It
+  the Simulation workspace's linear studies (Static Stress, Modal Frequencies, Structural Buckling,
+  Thermal, Thermal Stress); Animation; and Manufacture's milling. It
   does **not** have Render (rendered pictures), sculpting (T-splines),
-  the other simulation studies (thermal, vibration modes, buckling, nonlinear, event, shape
-  optimization), turning, multi-axis or additive CAM, electronics, Generative
+  the other simulation studies (nonlinear, event, shape optimization), turning, multi-axis or additive CAM, electronics, Generative
   Design, or cloud collaboration. Some options inside the tools that do exist are shown greyed
   out with the reason. For example, the Fillet options Setback corners and Curvature (G2)
   continuity, and the Chamfer corner types Miter and Blend, need work

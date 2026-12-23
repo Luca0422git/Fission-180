@@ -732,7 +732,8 @@ def checks(study, case, touching):
     """[(level, sentence)] about the global loads, point masses and connectors of a load case."""
     sim = _sim()
     out = []
-    masses = acts_on_mass(study, case)
+    # (in a vibration a mass swings along, with or without gravity)
+    masses = acts_on_mass(study, case) or sim.study_data(study)["type"] == "modal"
     for item in sim.items(study, case=case):
         if item.Suppressed:
             continue
