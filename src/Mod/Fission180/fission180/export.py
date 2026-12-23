@@ -822,6 +822,11 @@ def _export_scene(
 
 
 # -- STEP ------------------------------------------------------------------------------------
+def _in_a_moved_component(body):
+    around = body.getGlobalPlacement().multiply(body.Placement.inverse())
+    return not around.isIdentity(1e-9)
+
+
 def export_step(body_list, path):
     """STEP of the bodies (exact solids, names, colours when the GUI is up)."""
     import FreeCAD as App
@@ -835,6 +840,12 @@ def export_step(body_list, path):
             "Mesh), or export them as STL, 3MF or OBJ."
         )
     path = with_extension(path, ".step")
+    if any(_in_a_moved_component(body) for body in body_list):
+        # (FreeCAD's writer takes a body where it stands in its component: one a joint had turned
+        # lay in the file as before the turn, 2026-12-23)
+        from . import exchange
+
+        return exchange.export_cad(body_list[0].Document, "step", path, scope="bodies", chosen=body_list)
     writer = None
     if App.GuiUp:
         try:
