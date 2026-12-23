@@ -1024,3 +1024,6 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   red where the ones of a push are green: "no headset found" is the right answer on GitHub's machine
   (`harness.NO_HEADSET`). To try that here: copy `Fission180XR.so` (made by `xr_check.sh`) into `src/Mod/Fission180/`, run
   the scenario, take it out again.
+- **Some of FreeCAD's files end their lines with CRLF** (2026-12-23): a script that reads such a file as text and writes it
+  back changes every line (`git diff --stat` showed 2,468 for a fix of 6), and the next FreeCAD merge would conflict all
+  over it. Look at `git diff --stat` after editing one; `open(p, newline="")` keeps the endings.
