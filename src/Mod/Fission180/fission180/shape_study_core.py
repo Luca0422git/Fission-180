@@ -466,6 +466,30 @@ def verdict(found, wanted, movement=0.0):
     return GOOD, "Strong enough: safety factor %s, wanted %s." % (fmt(safety, 3), fmt(wanted, 3))
 
 
+NEAR = 1.25  # times the wanted safety factor: under it a pass is checked again with elements FINER times as big (2026-12-23, a
+FINER = 0.6  # bracket: 2.00 of 2 wanted, and 1.80 on the finer mesh)
+
+
+ONCE = "This is close to the limit, and a second check with a finer mesh could not be made: see it as a guess."
+
+
+def near_limit(found, wanted, movement=0.0):
+    """True when the body passes so narrowly that the size of the mesh could decide it."""
+    if verdict(found, wanted, movement)[0] != GOOD:
+        return False
+    return found["safety"] < NEAR * wanted or bool(movement and found.get("movement") and found["movement"] > 0.95 * movement)
+
+
+def lower_of(first, second):
+    """One answer of two checks of a body: the lower safety factor and the larger movement count, and it is said."""
+    out = dict(second if second["safety"] <= first["safety"] else first)
+    out["movement"] = max(first["movement"], second["movement"])
+    said = "This close to the limit the check was made twice: safety factor %s, and %s with a finer mesh. The lower one counts." % (
+        fmt(first["safety"], 3), fmt(second["safety"], 3))
+    out["notes"] = [said] + [n for n in out.get("notes") or []]
+    return out
+
+
 def _apart(found, estimate, key, most):
     new, old = (found or {}).get(key), (estimate or {}).get(key)
     return bool(new and old and new > 0 and old > 0 and max(new / old, old / new) > most)
@@ -495,6 +519,8 @@ def disagree(found, estimate, corner=False):
     if damaged(found, estimate):
         return ("The check does not agree with the estimate the shape was worked out by (movement %s mm, estimated %s mm). Do not "
                 "rely on this body: a rib may be nearly cut through." % (fmt(found["movement"], 3), fmt(estimate["movement"], 3)))
+    if (estimate or {}).get("safety"):  # (the check stops counting at 15)
+        estimate = dict(estimate, safety=min(estimate["safety"], core.SAFETY_CAP))
     if not _apart(found, estimate, "safety", SAFETY_APART):
         return ""
     at = found.get("at")

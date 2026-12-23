@@ -206,6 +206,98 @@ def _face_opening(shape, face):
     return _flat_opening(point, normal, face.OuterWire.Edges, (0.0, 0.0))
 
 
+class _Rays:
+    """Where lines straight into a body, square to a face (point, along: outwards, across), go through its surface."""
+
+    def __init__(self, shape, point, along, across):
+        np = _np()
+        size = max(shape.BoundBox.DiagonalLength, 1e-6)
+        points, triangles = shape.tessellate(max(min(size * 0.001, 0.2), 0.01))
+        frame = np.array([tuple(across[0]), tuple(across[1]), tuple(along * -1.0)], float)
+        points = (np.array([(p.x, p.y, p.z) for p in points], float).reshape(-1, 3) - np.array(tuple(point))) @ frame.T
+        a, b, c = (points[np.array(triangles, int).reshape(-1, 3)[:, k]] for k in range(3))
+        double = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (b[:, 1] - a[:, 1])
+        seen = np.abs(double) > 1e-9 * size
+        self.a, self.b, self.c, self.double = a[seen], b[seen], c[seen], double[seen]
+
+    def depths(self, u, v):
+        """How deep below the face the line at (u, v) meets the surface, from the outside in."""
+        np = _np()
+        a, b, c = self.a, self.b, self.c
+        one = ((b[:, 0] - u) * (c[:, 1] - v) - (c[:, 0] - u) * (b[:, 1] - v)) / self.double
+        two = ((c[:, 0] - u) * (a[:, 1] - v) - (a[:, 0] - u) * (c[:, 1] - v)) / self.double
+        hit = (one >= 0) & (two >= 0) & (one + two <= 1)
+        deep = np.sort(one[hit] * a[hit, 2] + two[hit] * b[hit, 2] + (1 - one[hit] - two[hit]) * c[hit, 2])
+        return deep[np.append(True, np.diff(deep) > 1e-4)] if len(deep) else deep  # (an edge of two triangles: once)
+
+
+def _wall_only(opening, obj, shape):
+    """A flat face without a hole stands for a grille or fan that is not drawn: air goes through the wall behind the
+    face, but not down the side walls behind its edges, nor where another body lies against the wall. The opening is
+    made as small as that, and as deep as the wall."""
+    np = _np()
+    point, along, across = opening.middle, opening.along, opening.across
+    mine, size = _Rays(shape, point, along, across), max(opening.half)
+    box = shape.BoundBox
+    beside = []
+    for body in simulation.design_bodies(obj.Document):
+        if body.Name in (obj.Name, getattr(bodies.body_of(obj), "Name", "")):
+            continue
+        other = bodies.global_shape(body, copy=False)
+        if box.intersect(other.BoundBox):
+            beside.append(_Rays(other, point, along, across))
+
+    def thick(u, v):
+        """The wall's thickness there, None where it is not the clicked face or another body is right behind."""
+        deep = mine.depths(u, v)
+        if not len(deep) or np.abs(deep).min() > 1e-3 * size:
+            return None
+        behind = deep[deep > 1e-3 * size]
+        if not len(behind):
+            return None
+        at = behind[0] + 1e-3 * size
+        return None if any(np.count_nonzero(b.depths(u, v) > at) % 2 for b in beside) else float(behind[0])
+
+    # (never on the middle line: the edges of triangles lie there)
+    steps = (np.arange(24) + 0.4871) / 24.0 * 2.0 - 1.0
+    if opening.round:
+        steps = steps * math.sqrt(0.5)
+    us, vs = steps * opening.half[0], steps * opening.half[1]
+    found = np.array([[thick(u, v) or np.nan for v in vs] for u in us])
+    if np.isnan(found).all():
+        return opening
+    wall = float(np.nanmin(found))
+
+    def open_(u, v):
+        there = thick(u, v)
+        return there is not None and there <= 1.5 * wall
+
+    good = np.nan_to_num(found, nan=np.inf) <= 1.5 * wall
+
+    def edge(n, sign):
+        """How far the wall goes from the middle, along across[n]."""
+        rows = np.flatnonzero(good.any(axis=1 - n))
+        k = rows[-1] if sign > 0 else rows[0]
+        side = np.flatnonzero(good.take(k, axis=n))
+        fixed = (vs, us)[n][side[len(side) // 2]]
+        at = lambda t: open_(t, fixed) if n == 0 else open_(fixed, t)  # noqa: E731
+        inner, outer = (us, vs)[n][k], sign * opening.half[n] * (1.0 - 1e-6)
+        if at(outer):
+            return sign * opening.half[n]
+        for _ in range(24):
+            middle = 0.5 * (inner + outer)
+            inner, outer = (middle, outer) if at(middle) else (inner, middle)
+        return inner
+
+    ends = [(edge(n, -1), edge(n, 1)) for n in (0, 1)]
+    depth = (-wall, 0.0)
+    if opening.round:
+        radius = min(abs(e) for pair in ends for e in pair)
+        return Opening(point, along, across, (radius,) * 2, depth, True)
+    middle = point + across[0] * float(sum(ends[0]) / 2.0) + across[1] * float(sum(ends[1]) / 2.0)
+    return Opening(middle, along, across, tuple(float(hi - lo) / 2.0 for lo, hi in ends), depth, False)
+
+
 def drawn_share(picks):
     """How much of the picked faces is drawn as holes (%), None when they are not faces with holes."""
     found = openings_at(picks, "Vent")
@@ -223,8 +315,9 @@ def _wire_area(wire):
         return 0.0
 
 
-def _body_opening(shape, turn):
-    """A fan or grille drawn as a body: its box along the frame, air going along its thinnest."""
+def _body_opening(shape, turn, vent=False):
+    """A fan or grille drawn as a body: its box along the frame, air going along its thinnest. A square fan blows
+    through the circle in it; a grille or filter is as it is drawn."""
     rows = [App.Vector(*turn[k]) for k in range(3)]
     box = _box_in(shape, turn)
     size = [box[1][k] - box[0][k] for k in range(3)]
@@ -234,25 +327,54 @@ def _body_opening(shape, turn):
     for k in range(3):
         middle += rows[k] * ((box[0][k] + box[1][k]) / 2.0)
     square = abs(size[a] - size[b]) <= 0.02 * max(size[a], size[b])
+    if square and vent:  # (round when nothing of it is near the corners)
+        corner = 0.45 * (size[a] + size[b]) / 2.0
+        square = not any(
+            abs((p - middle).dot(rows[a])) > corner and abs((p - middle).dot(rows[b])) > corner
+            for p in shape.tessellate(max(0.002 * size[a], 0.01))[0]
+        )
     return Opening(middle, rows[n], (rows[a], rows[b]), (size[a] / 2.0, size[b] / 2.0),
                    (-size[n] / 2.0, size[n] / 2.0), square)
+
+
+def _over_a_hole(one, obj, shape):
+    """A plain filter plate that lies over the edge of its hole: only what is over the hole lets air through, the rim
+    stays (cut away, air would slip in under it). None when it does not lie on anything."""
+    depth = one.depth[1] - one.depth[0]
+    if shape.Volume < 0.98 * one.area * depth:
+        return None  # (a grille drawn with its holes)
+    best = None
+    for side in (1.0, -1.0):
+        along = one.along * side
+        flat = Opening(one.middle + along * (depth / 2.0), along, one.across, one.half, (0.0, 0.0), one.round)
+        small = _wall_only(flat, obj, shape)
+        if small.area < 0.98 * (best or one).area:
+            best = small
+    return best
 
 
 def openings_of(item, turn=None):
     """[Opening] of a Fan or Vent item, one for each hole, face or body it is on (two faces of
     one hole are one opening)."""
-    return openings_at(simulation._picks(item.References), item.Label, turn)
+    return openings_at(simulation._picks(item.References), item.Label, turn, simulation.item_data(item)["kind"])
 
 
-def openings_at(picks, label="Fan", turn=None):
+def openings_at(picks, label="Fan", turn=None, kind="fan"):
     found = []
     for obj, sub in picks:
         shape = bodies.global_shape(obj, copy=False)
         if not sub:
-            one = _body_opening(shape, turn or IDENTITY)
-            one.body = bodies.body_of(obj) or obj
+            one = _body_opening(shape, turn or IDENTITY, kind == "vent")
+            small = _over_a_hole(one, obj, shape) if kind == "vent" else None
+            if small is not None:  # (a wall with a grille, like a flat face)
+                one = small
+            else:
+                one.body = bodies.body_of(obj) or obj
         else:
-            one = _face_opening(shape, shape.getElement(sub.split(".")[-1]))
+            face = shape.getElement(sub.split(".")[-1])
+            one = _face_opening(shape, face)
+            if one is not None and one.depth == (0.0, 0.0) and not hasattr(one, "holes"):
+                one = _wall_only(one, obj, shape)
         if one is None:
             raise SimulationError(NOT_AN_OPENING % label)
         for other in found:
@@ -359,6 +481,7 @@ class Plan:
         self.case, self.parts, self.turn = None, [], IDENTITY
         self.openings, self.notes, self.box = {}, [], None
         self.cells = 0
+        self.leads_out = set()  # the vents inside the space where +axis leads out of the case
         self.unsized = []  # grilles whose hole size nobody gave, where only warm air's lift moves the air
 
     def to_frame(self, points):
@@ -458,6 +581,8 @@ def plan(study, meshes=True):
             box_lo, box_hi, axis, way = _opening_box(opening, turn, (lo, hi), name)
             out.openings[name] = (item, opening)
             if kind == "vent":
+                if way < 0:
+                    out.leads_out.add(name)
                 if opening.body is not None:
                     grilles.add(opening.body.Name)
                 hole = opts["hole"] or getattr(opening, "hole", 0.0)  # (given, or as wide as they are drawn)
@@ -972,8 +1097,8 @@ class Job(simulation_own.OwnJob):
                     for f in r.fans
                 ],
                 "vents": [
-                    {"label": v.name, "flow_in": number(v.flow_in), "flow_out": number(v.flow_out),
-                     "temperature": number(v.temperature_out), "pressure": number(v.pressure), "heat": number(v.heat)}
+                    dict({k: number(v) for k, v in vent_flow(r, self.plan, v).items()},
+                         label=v.name, pressure=number(v.pressure), heat=number(v.heat))
                     for v in r.vents
                 ],
                 "balance": {k: number(getattr(r.balance, k))
@@ -1047,6 +1172,28 @@ def read_msh(path):
 
 
 _CUBE = ((0, 1, 3, 4), (1, 2, 3, 6), (1, 4, 5, 6), (3, 4, 6, 7), (1, 3, 4, 6))
+
+
+def vent_flow(result, made, vent):
+    """{flow_in, flow_out (m³/s, into and out of the case), temperature (of the air that leaves it)} of a VentResult. For
+    a vent that is not at the space's own side the solver only knows +axis ("in") and -axis."""
+    one = next((v for v in made.case.vents if v.name == vent.name), None)
+    if one is None or vent.name not in made.leads_out or one.hi[one.axis] >= made.case.hi[one.axis] - 1e-6:
+        return {"flow_in": vent.flow_in, "flow_out": vent.flow_out, "temperature": vent.temperature_out}
+    np = _np()
+    axis, edges = one.axis, result.grid.edges
+    plane = int(np.argmin(np.abs(edges[axis] - 0.5 * (one.lo[axis] + one.hi[axis]))))
+    others = [n for n in range(3) if n != axis]
+    a, b = np.meshgrid(*(0.5 * (edges[n][1:] + edges[n][:-1]) for n in others), indexing="ij")
+    (ha, ma), (hb, mb) = ((0.5 * (one.hi[n] - one.lo[n]), 0.5 * (one.hi[n] + one.lo[n])) for n in others)
+    u, v = (a - ma) / ha, (b - mb) / hb
+    layer = max(plane - 1, 0)  # (the cells just before it: the air that leaves comes from there)
+    here = (np.hypot(u, v) < 1.0 if one.round else (np.abs(u) < 1.0) & (np.abs(v) < 1.0)) & (
+        result.solid.take(layer, axis=axis) < 0)
+    out = np.maximum(result.velocity[..., axis].take(layer, axis=axis), 0.0) * here
+    out = out * np.outer(*(np.diff(edges[n]) for n in others))
+    warm = float((out * result.temperature.take(layer, axis=axis)).sum() / out.sum()) if out.sum() > 0 else math.nan
+    return {"flow_in": vent.flow_out, "flow_out": vent.flow_in, "temperature": warm}
 
 
 def _with_blocks(found, missing, owners, result, made):

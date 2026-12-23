@@ -18,7 +18,7 @@ opened from where this was written), G = Fission 180's own choice.
 | C5 | The air is made by itself from the design | Same: the space the bodies leave free, plus the air around the case (one case length to every side, two above). A box closed all round is found and said | A |
 | C6 | Natural convection with gravity | Same: Airflow Settings, on by default, which way is down | A |
 | C7 | Ambient temperature 25 °C | Same, Airflow Settings | A |
-| C8 | - | **Vent**: a face or holes that are a grille (open share) or a filter (Pa at 1 m/s). Hole Size: fine holes brake slow air more; not given and no fan, the pre-check and the results say so. Holes drawn one by one need no Vent; picked anyway, share and size are measured from them | G |
+| C8 | - | **Vent**: a face or holes that are a grille (open share) or a filter (Pa at 1 m/s). Hole Size: fine holes brake slow air more; not given and no fan, the pre-check and the results say so. On a wall without a hole: the wall itself, not the side walls behind its edges nor where another body lies against it; the same for a plain filter plate over a hole. Holes drawn one by one need no Vent; picked anyway, share and size are measured from them | G |
 | C9 | - | **Circuit Board**: conducts along itself and through itself differently, from copper layers, thickness and coverage (layers side by side along, one after the other through; FR-4 0.8 and 0.3 W/(m K)) | G |
 | C10 | - | **Surface**: emissivity. Without it the material decides: metals 0.1, anodised 0.8, everything else 0.9. Radiation can be switched off | G |
 | C11 | - | On a table (no air under the case) or free in the air; height above the sea (thinner air) | G |

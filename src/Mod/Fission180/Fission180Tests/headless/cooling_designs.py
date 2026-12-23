@@ -9,6 +9,19 @@ from Fission180Tests.headless.sim_benchmarks import make_body
 V = App.Vector
 
 
+def switch_on():
+    """The study's card and its AI tools on in this program, whichever way they stand for people. Call it before the AI
+    tools are first loaded."""
+    import os
+
+    from fission180 import cooling_core, simulation_core
+
+    os.environ["FISSION180_TRY_COOLING"] = "1"
+    simulation_core.STUDY_TYPES = tuple(
+        (key, title, on or key == cooling_core.KIND) for key, title, on in simulation_core.STUDY_TYPES
+    )
+
+
 def set_material(body, key):
     from fission180 import material
 

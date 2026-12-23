@@ -20,6 +20,7 @@ def demo(items=True):
     from fission180 import simulation as sim
     from Fission180Tests.headless import cooling_designs as designs
 
+    designs.switch_on()
     cooling_core.GRIDS = tuple((key, words, CELLS) for key, words, _n in cooling_core.GRIDS)
     tp.new_design("Case")
     parts = designs.boxed(tp.doc(), vents=True, fan=True)
@@ -45,8 +46,7 @@ def panel_picture(open_it):
 
 
 def _solve(study):
-    """Here and now: the study's solver is a thread of this program, and tp.wait_for sleeps with Python's lock
-    held, so behind the Solve dialog it would hardly get a turn."""
+    """Here and now, without the Solve dialog."""
     from fission180 import simulation
 
     simulation.solve(study, timeout=600)

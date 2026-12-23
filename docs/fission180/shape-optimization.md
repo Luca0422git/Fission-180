@@ -29,6 +29,8 @@ Faces that are held or loaded stay by themselves. For everything else (the wall 
 ## Green or red
 
 - **Green**: the check says the new part reaches the safety factor you wanted (2 at first).
+- **Just enough** is checked twice, the second time with a finer mesh, and the lower number counts. So a part that seems to pass
+  may still turn out red.
 - **Red**: it does not. The card then offers a heavier part, for example "Try again with 45 % of the weight": one click.
 - If the part you started from is already too weak, taking material away cannot help. It says that too.
 - **Do not rely on it yet**: the check and the estimate the shape was worked out by are far apart. Something is wrong with the

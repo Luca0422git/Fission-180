@@ -92,6 +92,7 @@ class Verdict(unittest.TestCase):
         self.assertNotIn("fillet", said)
         sharp = score.disagree(corner, {"safety": 4.19, "movement": 0.0554}, True)
         self.assertIn("sharp inside corner of the original (at 20, 11, 20): the number there depends on the mesh. A fillet", sharp)
+        self.assertEqual(score.disagree({"safety": 15.0, "movement": 1}, {"safety": 60.0, "movement": 1}), "")
         self.assertIn("stronger", score.disagree({"safety": 9, "movement": 1}, {"safety": 3, "movement": 1}))
         self.assertEqual(score.finer(score.options({"detail": "coarse"})), "medium")
         self.assertIsNone(score.finer(score.options({"detail": "fine"})))
@@ -101,6 +102,19 @@ class Verdict(unittest.TestCase):
         self.assertIn("only 0.93 mm (at 53.6, 19.5, 31.2)", score.too_thin(0.932, (53.615, 19.534, 31.203), 5.0))
         self.assertEqual(score.too_thin(4.0, (0, 0, 0), 5.0), "")
         self.assertEqual(score.too_thin(None, (0, 0, 0), 5.0), "")
+
+    def test_a_narrow_pass_is_checked_again(self):
+        first = {"safety": 2.0015, "movement": 0.0517, "notes": ["a"], "element": 0.0}
+        self.assertTrue(score.near_limit(first, 2.0))
+        self.assertFalse(score.near_limit(dict(first, safety=1.9), 2.0))  # (too weak already)
+        self.assertFalse(score.near_limit(dict(first, safety=2.6), 2.0))
+        self.assertTrue(score.near_limit(dict(first, safety=2.6), 2.0, 0.052))
+        self.assertFalse(score.near_limit(None, 2.0))
+        both = score.lower_of(first, {"safety": 1.804, "movement": 0.0515, "notes": ["b"], "element": 2.5})
+        self.assertEqual((both["safety"], both["movement"], both["element"]), (1.804, 0.0517, 2.5))
+        self.assertIn("2, and 1.8 with a finer mesh", both["notes"][0])
+        self.assertEqual(score.verdict(both, 2.0)[0], score.WEAK)
+        self.assertEqual(score.lower_of(first, dict(first, safety=2.3))["safety"], 2.0015)
 
     def test_advice(self):
         self.assertEqual(score.advice(0.3, {"safety": 1.5}, {"safety": 5}, 2)["percent"], 45)
