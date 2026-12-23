@@ -157,8 +157,14 @@ def _inner_wires(face):
 
 def _hole_opening(shape, face):
     """The hole that `face` is the inside of: a flat face beside it has a hole whose edge it
-    shares. None when there is none."""
+    shares. None when there is none, or when it is the hollow of an open box: a flat inside face of
+    a hole lies between two faces with that hole (the wall's two sides)."""
     edges = {e.hashCode(): e for e in face.Edges}
+    if _plane(face) is not None and sum(
+        any(e.hashCode() in edges and e.isSame(edges[e.hashCode()]) for w in _inner_wires(other) for e in w.Edges)
+        for other in shape.Faces if not other.isSame(face)
+    ) < 2:
+        return None
     best = None
     for other in shape.Faces:
         if other.isSame(face):
@@ -193,6 +199,14 @@ def _face_opening(shape, face):
         field.holes = sum(_wire_area(w) for w in holes)
         return field
     return _flat_opening(point, normal, face.OuterWire.Edges, (0.0, 0.0))
+
+
+def drawn_share(picks):
+    """How much of the picked faces is drawn as holes (%), None when they are not faces with holes."""
+    found = openings_at(picks, "Vent")
+    if not found or not all(getattr(o, "holes", 0.0) for o in found):
+        return None
+    return min(100.0, 100.0 * sum(o.holes for o in found) / sum(o.area for o in found))
 
 
 def _wire_area(wire):
@@ -434,6 +448,7 @@ def plan(study, meshes=True):
         found = openings_of(item, turn)
         for n, opening in enumerate(found):
             name = item.Label if len(found) == 1 else "%s (%d)" % (item.Label, n + 1)
+            _holds_nothing(opening, out.parts, boxes, name)
             box_lo, box_hi, axis, way = _opening_box(opening, turn, (lo, hi), name)
             out.openings[name] = (item, opening)
             if kind == "vent":
@@ -486,6 +501,21 @@ def plan(study, meshes=True):
                        gravity=tuple(pull), pressure=core.air_pressure(air["altitude"]))
     out.radiation = air["radiation"]
     return out
+
+
+def _holds_nothing(opening, parts, boxes, name):
+    """A fan or grille drawn as a body has no other body inside: the case itself was clicked."""
+    if opening.body is None:
+        return
+    mine = [b for p, b in zip(parts, boxes) if p.body.Name == opening.body.Name]
+    for part, (a, b) in zip(parts, boxes):
+        if mine and part.body.Name != opening.body.Name and all(
+            mine[0][0][k] < a[k] and b[k] < mine[0][1][k] for k in range(3)
+        ):
+            raise SimulationError(
+                "%s is on the whole body %s, which has %s inside: edit it, switch Body Selection off and click the hole "
+                "itself." % (name, opening.body.Label, part.key)
+            )
 
 
 def _opening_box(opening, turn, box, name):

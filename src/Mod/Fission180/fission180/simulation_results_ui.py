@@ -1041,7 +1041,7 @@ class Session:
         return study.Label if study is not None else ""
 
     def _deform_text(self):
-        if self.kind == "thermal":
+        if self.kind == "thermal" or "displacement" not in rules.result_keys(self.kind) and not rules.has_modes(self.kind):
             return ""
         name = core.deformation_name(self.deformation)
         if rules.has_modes(self.kind) and self.deformation != "undeformed":

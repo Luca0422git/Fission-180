@@ -27,6 +27,16 @@ def _hint(text=""):
 class CoolingPanel(simulation_panels.ItemPanel):
     """Cooling: what makes heat, what moves air, what must stay cool."""
 
+    def _offer_bodies(self):
+        """Fans and vents start with faces (Heat Source, which takes only bodies, left Body
+        Selection on: a click on a hole then took the whole case)."""
+        if self.kind != getattr(self, "_offered", None) and not self.picks:
+            self.whole = False
+        elif "faces" in self.info()["targets"] and getattr(self, "_offered", self.kind) not in ("fan", "vent", self.kind):
+            self.whole, self.picks = False, []
+        self._offered = self.kind
+        super()._offer_bodies()
+
     def _build_options(self):
         self._clear_options()
         form, opts, kind = self.options_layout, self.opts, self.kind
@@ -95,6 +105,27 @@ class CoolingPanel(simulation_panels.ItemPanel):
             opts["layers"] = int(round(opts["layers"]))
         return simulation_core.options(self.category, self.kind, opts), problem
 
+    def picks_changed(self, added, dropped):
+        done = super().picks_changed(added, dropped)
+        self._drawn_holes()
+        return done
+
+    def _drawn_holes(self):
+        """A Vent on a wall whose holes are drawn: Open Area is what is drawn, until one is typed."""
+        try:
+            field = self.fields.get("free")
+            if self.kind != "vent" or field is None or not self.picks:
+                return
+            before = getattr(self, "_share", None if self.editing else core.KINDS["vent"]["options"]["free"])
+            if before is None or abs(_value(field) - before) > 1e-6:
+                return
+            share = cooling.drawn_share(self.picks)
+            if share is not None:
+                self._share = round(share, 1)
+                simulation_panels._put(field, self._share)
+        except Exception as exc:
+            log("Cooling: %s" % exc)
+
     def _preview(self):
         count = super()._preview()
         try:
@@ -120,6 +151,10 @@ class CoolingPanel(simulation_panels.ItemPanel):
                 return str(exc)
             area = core.area_words(sum(o.area for o in found), self.units)
             many = "" if len(found) == 1 else "%d openings, " % len(found)
+            holes = [o for o in found if getattr(o, "holes", 0.0)]
+            if self.kind == "vent" and holes and abs(opts["free"] - getattr(self, "_share", -1)) < 1e-6:
+                return "%s%s around the holes, %s of them holes." % (
+                    many, area, core.area_words(sum(o.holes for o in holes), self.units))
             if self.kind == "vent":
                 return "%s%s, of which %s %% is open." % (many, area, simulation_core.fmt(opts["free"], 3))
             way = "outwards" if opts["flip"] else "inwards"
