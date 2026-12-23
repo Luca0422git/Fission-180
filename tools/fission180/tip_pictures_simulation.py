@@ -998,6 +998,37 @@ def shake_curve():
         leave()
 
 
+@tp.picture("simr_step_curve.png")
+def step_curve():
+    """The bracket's plate pushed until it stays bent: how far its end moves over the steps."""
+    import FreeCAD as App
+
+    from fission180 import simulation as sim
+    from fission180 import simulation_core as sim_core
+    from fission180 import simulation_steps_ui
+
+    kind = "nonlinear_static"
+    sim_core.STUDY_TYPES = tuple((k, t, ok or k == kind) for k, t, ok in sim_core.STUDY_TYPES)
+
+    def bend(study, body):
+        sim.add_item(study, "constraint", "fixed", [(body, n) for n in wall_face(body)])
+        push = {"direction": "vector", "vector": [0, 0, -1], "magnitude": 700.0}
+        sim.add_item(study, "load", "force", [(body, n) for n in end_face(body)], push)
+        sim.set_settings(study, {"steps": 8, "load_curve": "unload"})
+
+    body, study, session = solved(kind=kind, extra=bend)
+    try:
+        panel = simulation_steps_ui.open_curve(session)
+        widget = tp.wait_for_panel()
+        session.add_point(App.Vector(75, 10, 3))
+        panel.refresh()
+        tp.settle()
+        shot = tp.render()
+        return tp.with_dialog(shot, ws.trim_panel(tp.grab(widget)), width=150)
+    finally:
+        leave()
+
+
 # -- FINISH RESULTS ----------------------------------------------------------------------------
 @tp.picture("simr_finish.png")
 def finish_results():

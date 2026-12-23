@@ -858,6 +858,25 @@ TIPS = {
         ],
         "picture": "simr_shake_curve.png",
     },
+    "Fission180_SimResultsStepCurve": {
+        "summary": "Draw a result, or the force that holds the part, over the steps.",
+        "what": (
+            "For a study that is solved step by step, such as Nonlinear Static Stress: every point you "
+            "click gets a line from the first step to the last, for the result chosen in the legend. "
+            "The grey area goes from the part's lowest to its highest value. Or choose a constraint "
+            "to see how the force that holds it changes."
+        ),
+        "steps": [
+            "Click Step Curve.",
+            "Click on the part, as many points as you like.",
+            "Choose another result in the legend, or a constraint in the list at the top.",
+            "Move the mouse over the chart to read every line at one step. Close keeps the points.",
+        ],
+        "tips": [
+            "A line that goes flat while the load still grows often means that the part yields there.",
+        ],
+        "picture": "simr_step_curve.png",
+    },
     "Fission180_SimResultsSolverData": {
         "summary": "See how the study was solved: time taken, mesh size and quality, messages.",
         "what": (

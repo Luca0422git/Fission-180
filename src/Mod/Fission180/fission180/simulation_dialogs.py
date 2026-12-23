@@ -16,13 +16,14 @@ import FreeCADGui as Gui
 from . import bodies, body_gap, contact_progress, log, theme, ui_icon, warn
 from . import transactions
 from . import simulation_core as core
+from . import simulation_nonlinear_core as nl
 from . import simulation_print, simulation_print_ui
 from . import simulation_print_core as print_core
 from . import simulation_setup_core as score
 from . import simulation_studies_core as rules
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
-from .taskui import Panel
+from .taskui import Panel, dialog_button
 from .number_box import NumberBox
 
 OPEN = {"new_study": None, "dialogs": []}  # the open windows (tests, and to keep them alive)
@@ -166,6 +167,13 @@ def tick_style(table):
         )
     except Exception as exc:
         log("simulation: tick boxes: %s" % exc)
+
+
+def ok_when(problem):
+    """The open task dialog's OK can be pressed only when nothing is wrong."""
+    button = dialog_button("accept", enabled_only=False)
+    if button is not None:
+        button.setEnabled(not problem)
 
 
 def _note(text, style=NOTE_STYLE):
@@ -498,6 +506,8 @@ class SettingsForm(QtWidgets.QTabWidget):
     """Fusion's Study Settings tabs (research 2.3): General, Mesh, Adaptive Mesh Refinement,
     Contacts. What Fission 180's mesher or solver cannot do is shown greyed with the reason."""
 
+    judged = QtCore.Signal(str)  # what is wrong with what was typed ("": nothing)
+
     def __init__(self, settings, parent=None, length_unit="mm", kind="static_stress"):
         super().__init__(parent)
         self.setObjectName("Fission180SimSettingsTabs")
@@ -741,7 +751,12 @@ class SettingsForm(QtWidgets.QTabWidget):
     def _own_rows(self, form):
         """The settings only this type of study has, at the top of General."""
         self.modes = self.low = self.high = self.preload = self.free = self.shake = None
+        self.steps = None
         kind = self.kind
+        if nl.stepped(kind):
+            from . import simulation_steps_settings
+
+            self.steps = simulation_steps_settings.StepRows(form, self.base, self.judged.emit)
         if rules.has_modes(kind):
             self.modes = _spin(
                 "Fission180SimModes",
@@ -830,9 +845,13 @@ class SettingsForm(QtWidgets.QTabWidget):
             from . import simulation_results_core as rcore
 
             out["stress_free"] = rcore.to_base(self.free.value(), self.heat_unit)
-        for rows in (self.time, self.shake):
+        for rows in (self.time, self.shake, self.steps):
             if rows is not None:
                 out.update(rows.values())
+
+    def problem(self):
+        """What is wrong with what was typed ("": nothing): OK waits for it."""
+        return self.steps.problem() if self.steps is not None else ""
 
     def _fit_narrow(self):
         """Fit the task panel's width (the four tab names and the long Mesh labels pushed it
@@ -930,6 +949,9 @@ class SettingsDialog(FocusBack, QtWidgets.QDialog):
         box.accepted.connect(self.accept)
         box.rejected.connect(self.reject)
         layout.addWidget(box)
+        ok = box.button(QtWidgets.QDialogButtonBox.Ok)
+        ok.setEnabled(not self.form.problem())
+        self.form.judged.connect(lambda wrong: ok.setEnabled(not wrong))
 
     def values(self):
         return self.form.values()
@@ -950,6 +972,7 @@ class SettingsPanel(_SimPanel):
             length_unit=design_units(doc)["length"],
             kind=_sim().study_data(study)["type"],
         )
+        self.tabs.judged.connect(ok_when)
         self.layout.addRow(QtWidgets.QLabel(study.Label))
         self.layout.addRow(self.tabs)
         self.finish_layout()
@@ -957,6 +980,8 @@ class SettingsPanel(_SimPanel):
     def apply(self):
         if not bodies.alive(self.study):
             return "The study is gone (undone or deleted)."
+        if self.tabs.problem():
+            return self.tabs.problem()
         _sim().set_settings(self.study, self.tabs.values())
         log("study settings of %s changed" % self.study.Label)
         return None
@@ -1187,6 +1212,19 @@ class MaterialsPanel(_SimPanel):
         self.prints = simulation_print_ui.PrintRows(
             self.layout, study, self.bodies, lambda: self._show_props(self._row())
         )
+        self.behaviour = None
+        if nl.stepped(self.kind):
+            from . import simulation_steps_settings
+
+            simulation_steps_settings.no_prints(self.prints)
+            self.behaviour = simulation_steps_settings.BehaviourRows(
+                self.layout,
+                study,
+                self.bodies,
+                design_units(doc)["pressure"],
+                lambda b: self._material(self.bodies.index(b)),
+                self._behaviour_changed,
+            )
         self.props = simulation_print_ui.TallLabel()
         self.props.setObjectName("Fission180SimMaterialProps")
         self.props.setWordWrap(True)
@@ -1241,22 +1279,12 @@ class MaterialsPanel(_SimPanel):
             if row is None or row < 0 or row >= len(self.bodies):
                 return
             body = self.bodies[row]
-            key = self._key(row)
             sim = _sim()
             if self.prints.name != body.Name:
                 self.prints.show(body)
-            if key:
-                from . import material
-
-                name, props = sim.card(
-                    material.material_of(material.entry(key)), rules.has_heat(self.kind)
-                )
-            else:
-                name, props = sim.model_material(body, rules.has_heat(self.kind))
-            opts = self.prints.opts(body)
-            if opts:
-                share = simulation_print.rough_share(body, opts)
-                name, props = print_core.effective(name, props, opts, share)
+            name, props = self._material(row)
+            if self.behaviour is not None:
+                self.behaviour.show(body)
             self._show_layers()
             text = _props_text(
                 sim.material_label(name),
@@ -1268,9 +1296,37 @@ class MaterialsPanel(_SimPanel):
             if not self.ticks[row].isChecked():
                 text = "%s is left out of this study.\n" % body_title(body) + text
             self.props.setText(text)
+            self._behaviour_changed()
         except Exception as exc:
             self.props.setText("")
             warn("study materials: %s" % exc)
+
+    def _material(self, row):
+        """(name, props) of a body's study material as the dialog has it now."""
+        body, key, sim = self.bodies[row], self._key(row), _sim()
+        heat = "strain" if nl.stepped(self.kind) else rules.has_heat(self.kind)
+        if key:
+            from . import material
+
+            name, props = sim.card(material.material_of(material.entry(key)), heat)
+        else:
+            name, props = sim.model_material(body, heat)
+        opts = self.prints.opts(body)
+        if opts:
+            share = simulation_print.rough_share(body, opts)
+            name, props = print_core.effective(name, props, opts, share)
+        return name, props
+
+    def _behaviour_problem(self):
+        """What is wrong with the Advanced Properties of the bodies in the study."""
+        if self.behaviour is None:
+            return ""
+        rows = [b for b, tick in zip(self.bodies, self.ticks) if tick.isChecked()]
+        return next((p for p in (self.behaviour.problem(b.Name) for b in rows) if p), "")
+
+    def _behaviour_changed(self):
+        if self.behaviour is not None:
+            ok_when(self._behaviour_problem())
 
     def cleanup(self):
         try:
@@ -1294,11 +1350,15 @@ class MaterialsPanel(_SimPanel):
         ticked = [b for b, t in zip(self.bodies, self.ticks) if t.isChecked()]
         if self.bodies and not ticked:
             return "Keep at least one body in the study."
+        if self._behaviour_problem():
+            return self._behaviour_problem()
         sim = _sim()
         for body, combo in zip(self.bodies, self.combos):
             sim.set_study_material(self.study, body, combo.currentData())
             if self.prints.opts(body) != simulation_print.options(self.study, body):
                 simulation_print.set_options(self.study, body, self.prints.opts(body))
+        if self.behaviour is not None:
+            self.behaviour.keep(self.study, ticked)
         every = {b.Name for b in sim.design_bodies(self.doc)}
         names = {b.Name for b in ticked}
         current = list(getattr(self.study, "SimBodies", None) or [])
