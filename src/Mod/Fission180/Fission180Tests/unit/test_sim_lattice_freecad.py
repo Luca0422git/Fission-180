@@ -14,7 +14,7 @@ from Fission180Tests.unit.test_configurations_freecad import _Check, _command  #
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class SofterSolid(_Check, unittest.TestCase):
-    module, words, least = "sim_lattice_check", "softer", 120
+    module, words, least = "sim_lattice_check", "softer", 185
 
 
 if __name__ == "__main__":
