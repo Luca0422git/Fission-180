@@ -92,7 +92,8 @@ says what to change. For most parts a cell of 8 mm or more is kinder to your sli
   lattice: the step stays in the timeline, so you can still change the solid under it. The dialog says so, and the tools
   refuse in a sentence. (Fusion's lattice is not a solid either.)
 - **Convert Mesh** can make a solid of a small lattice, but slowly (25,000 triangles took 86 s) and of thousands of tiny faces.
-- **No strength calculation.** SIMULATION takes solids only. That it is lighter is measured; that it is strong enough is not.
+- **No strength of its walls.** A Static Stress study says how far a part with a lattice bends (since track/together), not whether the
+  lattice's own walls hold.
 - **The blend is a true round only up to about an eighth of the cell** (1 mm for a cell of 8 mm). Above that, and where a wall meets the
   skin at a very flat angle (under about 37 degrees), it comes out smaller than typed. It rounds the lattice into the skin, not the
   lattice's own corners, nor the skin's inner edges.

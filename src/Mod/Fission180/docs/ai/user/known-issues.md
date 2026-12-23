@@ -1,6 +1,6 @@
 <!-- A copy of docs/fission180/known-issues.md for AI models, made by tools/fission180/make_ai_docs.py: edit the original, then run the script. -->
 
-# Known issues in Fission 180 0.1.0-beta.5
+# Known issues in Fission 180 0.1.0-beta.6
 
 This is a beta: it works, but it is not finished. These are the things you are most likely to
 run into, each with what you can do about it. The list is kept short on purpose and is updated
@@ -21,6 +21,21 @@ time you start it, but treat that as a safety net, not a plan.
 - **A design without components shows no Origin in the browser after its only body is
   deleted** (until you make the next body). A design with components keeps its Origin.
   *Workaround:* Undo the Delete, or start the next sketch: its body brings the Origin back.
+- **The new things of 0.1.0-beta.6.0** (sculpting, lattices, Render, Code, the new studies, big configuration tables)
+  are checked by a great many automatic tests, on Windows too, but hardly any person has used them yet. *Workaround:* save
+  often, and tell us what looks wrong.
+- **A lattice is a mesh body.** Fillet, Shell, Hole and drawings do not work on it: do them first, then the lattice; the step
+  stays in the timeline, so the solid under it can still be changed. Blend Distance is a true round up to about an eighth of the
+  cell and can make four times the triangles (the dialog says how many). In a 2.5D X-Cell, pipes too slim for a drain hole stay
+  closed; the dialog says how many. For resin choose another cell.
+- **Shell on a sculpted part** is refused where a step has added material to the form, or where the opened face has a rounded
+  edge; the reason is said. *Workaround:* Shell first, then add.
+- **Render works on the processor, not on the graphics card**, so a big picture takes minutes. Knurls and other reliefs turn the
+  light; the outline stays smooth. An ordinary photo as surroundings gives soft light: use an `.hdr` file for hard shadows.
+- **Code** cannot name a single face or edge of a body, only the body, and threads take some seconds the first time. Of OpenSCAD
+  files the common part is read; what is not (hull, minkowski, included files) is listed with its line.
+- **A configuration table as CSV** loses what a spreadsheet changes by itself: the part number 007 comes back as 7 (the list
+  before the import shows it). *Workaround:* use the Excel file (.xlsx).
 - **English only.** Fission 180's own screens, menus and messages are in English; there are no
   translations yet.
 - **The SHEET METAL and PLASTIC tabs** are still the least used so far. A few of Fusion's options
