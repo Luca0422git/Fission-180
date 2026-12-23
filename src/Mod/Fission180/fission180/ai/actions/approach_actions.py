@@ -22,7 +22,7 @@ MESH_CHECK = 300000  # (isSolid takes 0.05 s at 78,000 triangles)
 
 # -- the workspace the window shows --------------------------------------------------------------
 def shown_workspace(host, doc=None):
-    """{"workspace": design | simulation | manufacture | animation | render | drawing | view | flat_pattern,
+    """{"workspace": design | simulation | manufacture | animation | render | drawing | electronics | view | flat_pattern,
     "tab": the ribbon tab in front} the window shows, or None without the window. get_design
     and inspect_design answer it too."""
     if not getattr(host, "gui", False):
@@ -401,11 +401,11 @@ def ask_person(ctx, args):
 def _leave_all(doc):
     """Back to DESIGN through each workspace's own leaving (the workspace menu's Design)."""
     from ... import animation_ui, drawing_ui, flatpattern_ui, manufacture_ui, simulation_ui, view_ui
-    from ... import render_ui
+    from ... import electronics_ui, render_ui
 
     if flatpattern_ui.active() is not None:
         flatpattern_ui.leave()
-    for mod in (animation_ui, manufacture_ui, simulation_ui, view_ui, render_ui):
+    for mod in (animation_ui, manufacture_ui, simulation_ui, view_ui, render_ui, electronics_ui):
         if mod.in_workspace(doc) or mod.STATE.get("on"):
             if not mod.leave_workspace():
                 return False
@@ -491,6 +491,16 @@ def show_workspace(ctx, args):
             raise UserError("Fission 180 could not show RENDER (a dialog is open?).")
         if render_ui.problem():
             note = " " + render_ui.problem()
+    elif ws == "electronics":
+        from ... import electronics, electronics_ui
+
+        if not electronics.designs(doc):
+            raise UserError("This design has no electronics yet: electronics_design (action new) starts it.")
+        kind = {"schematic": "elec_schematic", "pcb": "elec_pcb", "library": "elec_library"}.get(tab)
+        shown = electronics_ui.show_board3d() if tab == "board_3d" else (
+            electronics_ui.open_editor(kind) if kind else electronics_ui.enter_workspace())
+        if shown is False:
+            raise UserError("Fission 180 could not show that part of ELECTRONICS (a dialog is open, or it is not in this copy).")
     elif ws == "view":
         from ... import view_ui
 

@@ -20,10 +20,12 @@ class Finding:
     sheet: str = ""  # the sheet path (ERC)
     value: float = None  # what was measured (nm)
     limit: float = None  # what the rule asks for (nm)
+    about: str = ""  # which pin, where the items alone do not say it ("U1.3")
 
     def key(self):
         """The same for the same finding after a save, a move or a new check: how an accepted one is kept."""
-        return "|".join([self.rule, self.sheet, self.layer] + sorted(set(self.items)))
+        more = ["about " + self.about] if self.about else []
+        return "|".join([self.rule, self.sheet, self.layer] + sorted(set(self.items)) + more)
 
 
 def sort(findings):

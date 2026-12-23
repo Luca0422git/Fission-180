@@ -2,6 +2,7 @@
 """Copper pours. The areas and pieces are what kicad-cli 10.0.9 made of the same small boards (pcb drc --refill-zones
 --save-board); that nothing comes too near is measured with geom.distance."""
 
+import math
 import os
 import random
 import sys
@@ -10,7 +11,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from fission180.ecad import geom, items, model, poly, pour  # noqa: E402
+from fission180.ecad import geom, items, model, poly, pour, stroke_font  # noqa: E402
 from fission180.ecad.units import nm  # noqa: E402
 
 
@@ -201,3 +202,103 @@ def test_nothing_is_ever_too_near():
             assert all(geom.closer(one.shape, piece, nm(0.25)) is None for piece in pieces)
     for one in items.edges(design.board):
         assert all(geom.closer(one.shape, piece, nm(0.5)) is None for piece in pieces)
+
+
+def test_a_footprints_zone_lies_in_the_footprints_frame():
+    part = pad(5, 5, net="X")
+    part.x, part.y, part.angle = nm(30), nm(10), 90
+    part.pads = []
+    part.zones = [zone(ring=square(1, 0, 11, 4))]
+    design = board(part)
+    pour.fill(design)
+    (piece,) = part.zones[0].filled["F.Cu"]
+    x1, y1, x2, y2 = poly.bounds([piece])
+    assert abs(x1 - nm(1)) < 2000 and abs(y1) < 2000 and abs(x2 - nm(11)) < 2000 and abs(y2 - nm(4)) < 2000
+    on_board = [one.shape.bounds for one in items.Items(design.board).on("F.Cu") if one.kind == "zone"]
+    assert [round(v / 1e6, 1) for v in on_board[0]] == [30, -1, 34, 9]
+    # a track on the board makes room in it, where it is on the board
+    design.board.tracks.append(track(32, 0, 32, 5, w=1))
+    pour.fill(design)
+    shape = [one.shape for one in items.Items(design.board).on("F.Cu") if one.kind == "zone"]
+    assert min(geom.distance(one, geom.segment(nm(32), 0, nm(32), nm(5), nm(1))) for one in shape) >= nm(0.3)
+
+
+def test_a_custom_rule_says_how_far_the_pour_keeps_away():
+    design = board(zone(), track(5, 2, 5, 8))
+    design.rules.custom = '(version 1)\n(rule far (condition "A.NetName == \'X\' || B.NetName == \'X\'") (constraint clearance (min 1mm)))'
+    pour.fill(design)
+    gap = min(geom.distance(geom.area(p), geom.segment(nm(5), nm(2), nm(5), nm(8), nm(0.25)))
+              for p in design.board.zones[0].filled["F.Cu"])
+    assert nm(1) <= gap < nm(1.02)
+
+
+def test_pieces_without_a_pad_are_marked_when_they_stay():
+    things = (pad(2, 5), track(5, -1, 5, 11, w=1))
+    kept = board(zone(islands="keep"), *things).board.zones[0]
+    kept.island_marks = {"F.Cu": [7]}
+    design = board(kept, *things)
+    pour.fill(design)
+    (alone,) = kept.island_marks["F.Cu"]
+    assert len(kept.filled["F.Cu"]) == 2 and poly.bounds([kept.filled["F.Cu"][alone]])[0] > nm(5)
+    kept.islands = "remove"
+    pour.fill(design)
+    assert len(kept.filled["F.Cu"]) == 1 and not kept.island_marks
+
+
+def test_a_pad_that_is_smaller_inside():
+    part = pad(5, 5, "circle", 3, 3, "X", kind="thru", drill=nm(1), layers=["*.Cu"])
+    part.pads[0].stack_mode = "front_inner_back"
+    part.pads[0].stack = [model.PadLayer(layer="Inner", shape="circle", width=nm(1.5), height=nm(1.5)),
+                          model.PadLayer(layer="B.Cu", shape="circle", width=nm(2), height=nm(2))]
+    one = zone()
+    design = board(one, part)
+    design.board.layers = model.default_layers(4)
+    one.layers = ["F.Cu", "In1.Cu", "B.Cu"]
+    pour.fill(design)
+    holes = [100 - poly.area(one.filled[layer]) / 1e12 for layer in one.layers]
+    assert [round(math.sqrt(h / math.pi) - 0.3, 1) for h in holes] == [1.5, 0.8, 1.0]
+
+
+def test_a_text_cut_out_of_copper_is_a_box_with_letters_missing():
+    said = model.Graphic(kind="text", text="HI", points=[(nm(5), nm(5))], layer="F.Cu", style=model.TextStyle())
+    plain = poly.area(poly.union(*[[geom.polygon(one.shape)] for one in items.of_graphic(said, ["F.Cu", "B.Cu"])]))
+    said.knockout = True
+    cut = items.of_graphic(said, ["F.Cu", "B.Cu"])
+    assert sum(poly.area([geom.polygon(one.shape)]) for one in cut) > plain
+    assert not any(geom.contains(one.shape, *chain[0]) for one in cut
+                   for chain in stroke_font.strokes("HI", said.style, nm(5), nm(5), 0))
+
+
+# KiCad's numbers again
+@pytest.mark.parametrize("part, wanted", [
+    (dict(w=1.8, h=1.8, net="", drill=nm(1.8)), 93.8099),  # a plated hole without a ring keeps the pad's clearance
+    (dict(w=2.2, h=2.2, net="X", drill=nm(1.4), unused_layers="none"), 95.4475),
+])
+def test_a_plated_hole_without_copper(part, wanted):
+    design = filled(zone(clearance=nm(0.5)), pad(5, 5, "circle", kind="thru", layers=["*.Cu"], **part), pad(9.5, 0.5, w=0.2, h=0.2, zone_connect=2))
+    assert areas(design)[0] == pytest.approx(wanted, abs=0.05)
+
+
+def test_texts_stand_in_a_free_block():
+    said = model.Graphic(kind="text", text="HILLO", points=[(nm(5), nm(5))], layer="F.Cu", style=model.TextStyle(height=nm(1), width=nm(1), thickness=nm(0.15)))
+    for angle in (0, 30, 90):
+        said.angle = angle
+        (area,) = areas(filled(zone(), said))
+        assert area == pytest.approx(92.01, abs=0.5)
+    (hole,) = filled(zone(), said).board.zones[0].filled["F.Cu"][0][1:]
+    assert len(hole) == 4
+
+
+def test_a_text_boxs_inside_stays_free():
+    box = model.Graphic(kind="textbox", text="AB", points=[(nm(2), nm(3)), (nm(8), nm(7))], layer="F.Cu", border=False,
+                        style=model.TextStyle(height=nm(1), width=nm(1), thickness=nm(0.15), justify="left", vertical="top"))
+    assert areas(filled(zone(), box)) == [pytest.approx(75.9845, abs=0.02)]
+
+
+def test_neighbouring_pads_of_the_net_are_joined_across_their_gap():
+    """KiCad joins them though nothing is poured between them."""
+    part = pad(5, 4.1, "oval", 2.4, 1.6, kind="thru", drill=nm(0.8), layers=["*.Cu"])
+    part.pads.append(pad(0, 0, "oval", 2.4, 1.6, kind="thru", drill=nm(0.8), layers=["*.Cu"]).pads[0])
+    part.pads[1].y = nm(1.8 + 0.74)
+    design = filled(zone(clearance=nm(0.508), min_width=nm(0.3), thermal_gap=nm(0.508), thermal_width=nm(0.635)), part)
+    assert any(geom.contains(geom.area(p), nm(5), nm(5.37)) for p in design.board.zones[0].filled["F.Cu"])

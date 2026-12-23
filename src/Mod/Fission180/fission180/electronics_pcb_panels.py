@@ -90,12 +90,13 @@ class ValueEdit(QtWidgets.QLineEdit):
 
 
 def _see_through(area):
-    """A scroll area without a ground of its own: the panel's shows, in every look."""
-    inner = area.widget()
-    if inner is not None:
-        inner.setObjectName("Fission180PcbPanelInner")
-    area.setStyleSheet("QScrollArea { background: transparent; } QWidget#qt_scrollarea_viewport, QWidget#Fission180PcbPanelInner { background: transparent; }")
-    area.viewport().setAutoFillBackground(False)
+    """A scroll area without a ground of its own: the panel's shows, in every look. (After each setWidget(), which gives
+    the widget a ground.)"""
+    for one in (area.viewport(), area.widget()):
+        if one is not None:
+            one.setAutoFillBackground(False)
+            one.setAttribute(QtCore.Qt.WA_StyledBackground, False)
+    area.setStyleSheet("QScrollArea { background: transparent; }")
 
 
 class Inspector(QtWidgets.QScrollArea):

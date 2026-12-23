@@ -191,7 +191,25 @@ def check_schematic(path, with_kicad=True, with_erc=True):
             answer["netlist"] = _same(path, goal / path.name, lambda p: _netlist(p, version))
             if with_erc:
                 answer["erc"] = _same(path, goal / path.name, lambda p: _erc(p, version))
+                if answer["erc"]:  # does it come from the order of the items alone? then nothing is lost
+                    for name, text in texts.items():
+                        (goal / name).write_text(ordered_as(files.get(name), text), "utf-8")
+                    if not _same(path, goal / path.name, lambda p: _erc(p, version)):
+                        notes.append("ERC is the same only with the items in the original's order: " + answer["erc"][:90])
+                        answer["erc"] = ""
     return answer
+
+
+def ordered_as(original, text):
+    """`text` with its items in the order they have in `original`: KiCad's ERC reports only the first of two findings that it
+    takes for the same, so what it says depends on the order (KiCad 7 and older have another one than KiCad 9)."""
+    ids = [sexpr.value(node, "uuid") for node in sexpr.children(sexpr.parse(original))]
+    place = {uid: n for n, uid in enumerate(ids) if uid}
+    tree = sexpr.parse(text)
+    known = [node for node in tree[1:] if isinstance(node, list) and node[0] != "uuid" and sexpr.value(node, "uuid") in place]
+    moved = {id(node) for node in known}
+    rest = [node for node in tree if id(node) not in moved]
+    return sexpr.write(rest + sorted(known, key=lambda node: place[sexpr.value(node, "uuid")]))
 
 
 def _netlist(path, version):

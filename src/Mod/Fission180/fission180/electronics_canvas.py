@@ -397,6 +397,8 @@ class Canvas(QtWidgets.QWidget):
         self.setObjectName("Fission180ElecCanvas")
         self.scene = scene or Scene()
         self.grid = grid or Grid()
+        self.closest = 6e-5  # go_to does not go closer (pixels for a nm)
+        self.opening = None  # a function: the box it opens with (None: everything)
         self.look = look  # None: the program's
         self.palette_ = Palette(look)
         self.view = View()
@@ -558,13 +560,18 @@ class Canvas(QtWidgets.QWidget):
         if box is not None:
             self.set_view(View.around(box, self.width(), self.height(), margin, self.view.flip))
 
+    def fit_first(self):
+        """How it opens, and follows the window's size until the person moves the picture: `opening()` gives the box."""
+        self.fit(self.opening() if self.opening is not None else None)
+        self._fit_wanted = True
+
     def go_to(self, box, part=0.35):
         """`box` in the middle; zoomed only when it would be hard to see or does not fit."""
         if box is None:
             return
         self._fit_wanted = False
         fitted = View.around(box, self.width() * part, self.height() * part, 0).scale
-        scale = min(max(self.view.scale, min(fitted, 6e-5)), max(fitted / part * 0.8, View.SMALLEST))
+        scale = min(max(self.view.scale, min(fitted, self.closest)), max(fitted / part * 0.8, View.SMALLEST))
         x, y = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
         half = -self.width() / 2 if self.view.flip else self.width() / 2
         self.set_view(View(scale, x - half / scale, y - self.height() / 2 / scale, self.view.flip))
@@ -738,8 +745,7 @@ class Canvas(QtWidgets.QWidget):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if self._fit_wanted:
-            self.fit()
-            self._fit_wanted = True  # (until the person moves the picture, it fits)
+            self.fit_first()
         if self.box is not None:
             self.box.follow()
 
@@ -1127,6 +1133,8 @@ class EditorPage(QtWidgets.QWidget):
         self.panels.setMinimumWidth(270)
         self.panels.setDocumentMode(True)
         self.panels.tabBar().setExpanding(False)
+        self.panels.tabBar().setDrawBase(False)
+        self.panels.tabBar().setUsesScrollButtons(False)
         self.split.addWidget(self.panels)
         self.split.setStretchFactor(0, 1)
         self.split.setStretchFactor(1, 0)
@@ -1245,6 +1253,7 @@ class EditorPage(QtWidgets.QWidget):
     def add_panel(self, title, widget, front=False):
         """A panel to the right, under a tab `title`."""
         self.panels.addTab(widget, title)
+        self._tabs_fit()
         if front:
             self.show_panel(widget)
         return widget
@@ -1259,6 +1268,18 @@ class EditorPage(QtWidgets.QWidget):
             wide = max(self.width(), 900)
             self.split.setSizes([wide - 320, 320])
 
+    def _tabs_fit(self):
+        """The panels are never narrower than their tabs (Neon Lights writes them wider)."""
+        try:
+            self.panels.setMinimumWidth(max(270, self.panels.tabBar().sizeHint().width() + 4))
+        except RuntimeError:  # (closed meanwhile)
+            pass
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QtCore.QEvent.StyleChange and getattr(self, "panels", None) is not None:
+            QtCore.QTimer.singleShot(0, self._tabs_fit)
+
     def hide_panels(self):
         self.panels.hide()
         self.canvas.setFocus()
@@ -1269,6 +1290,8 @@ class EditorPage(QtWidgets.QWidget):
             "#Fission180ElecFoot QLabel, #Fission180ElecFoot QToolButton { color: #c3cad4; font-size: 12px; }"
             "#Fission180ElecFoot QToolButton { border: none; padding: 1px 14px 1px 4px; }"
             "#Fission180ElecFoot QToolButton:hover { background: #56647a; }"
+            "#Fission180ElecPanels QTabBar::tab { padding-left: 9px; padding-right: 9px; min-width: 0px; }"
+            "#Fission180ElecPanels QPushButton:disabled, #Fission180ElecSimResults QToolButton:disabled { color: #8a94a3; }"
             "#Fission180ElecHint[told=\"true\"] { color: #ffb74d; }"
             "#Fission180ElecInline { background: #2f3540; color: #f5f5f5; border: 1px solid #3fa9f5; padding: 1px 3px; }"
         )

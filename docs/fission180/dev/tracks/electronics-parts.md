@@ -21,6 +21,7 @@ compare; none of their files or drawings is in Fission 180.
 | `opens` | KiCad opens and draws all 413 footprints and 203 symbols that we write |
 | `board` | one of each footprint on one board: KiCad's DRC has no finding (courtyard, silk, mask, clearance, holes) |
 | `lands` | 165 footprints against KiCad's of the same package: 119 within 0.15 mm, 46 not (below) |
+| in FreeCAD | the 3D shapes of all 399 footprints that have one are made by `electronics_board3d.package_shape`: valid solids, 34 s for all |
 | `spice` | all 46 SPICE cards run in ngspice; forward voltage, gain, on resistance, op amps as followers are in range |
 
 ## Pins of the real parts
@@ -65,7 +66,7 @@ TIP30, a type of the same family, and the data sheets below). The second is in t
 | AP2112K-3.3, MCP73831-2 | SparkFun's EAGLE libraries (IC-Power) |
 | LM2596S-3.3, LM2596S-5.0 | onsemi's data sheet LM2596/D, as quoted by a web search |
 | TP4056 | UMW's data sheet, as quoted by a web search |
-| 74HC00 SOIC-14, 74HC00 DIP-14 | WikiChip's and OpenHW Studio's pages on the 7400, as quoted by a web search |
+| 74HC00 SOIC-14, 74HC00 DIP-14 | TI's data sheet SCLS181H (pins 1 to 5, 7, 11 to 14) and WikiChip's page (outputs 6 and 8), as quoted by a web search; 9 and 10, the two equal inputs of gate 3, are what is left |
 | 74HC02 SOIC-14, 74HC02 DIP-14 | build-electronic-circuits.com and TI's data sheet SCHS125, as quoted by a web search |
 | 74HC04 SOIC-14, 74HC04 DIP-14 | NESdev's page and TI's data sheet CD74HC04, as quoted by a web search |
 | 74HC08 SOIC-14, 74HC08 DIP-14 | NESdev's and build-electronic-circuits.com's pages, as quoted by a web search: all pins |
@@ -80,7 +81,7 @@ TIP30, a type of the same family, and the data sheets below). The second is in t
 | DS1307 SOIC-8, DS1307 DIP-8 | SparkFun's EAGLE libraries (Clocks) |
 | ULN2003A SOIC-16, ULN2003A DIP-16 | TI's data sheet SLRS027, as quoted by a web search |
 | L293D DIP-16 | TI's data sheet SLRS008D (outputs 3, 6, 11, 14; supplies 8, 16) and components101, as quoted by a web search |
-| PC817 | web pages on the PC817: 1 anode, 2 cathode, 3 emitter, and so 4 collector |
+| PC817 | KTP's data sheet of its PC817C, as quoted by a web search |
 | ATmega328P-PU, ATmega328P-AU, ATtiny85-20PU, ATtiny85-20SU, RP2040 | SparkFun's EAGLE libraries (IC-Microcontroller) |
 | STM32F103C8T6 | ST's own pin data (STM32_open_pin_data, STM32F103C(8-B)Tx.xml) |
 | ESP32-WROOM-32E | Espressif's own library (ESP32-WROOM-E) |
