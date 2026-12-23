@@ -455,6 +455,7 @@ class Part(Thing):
     pads: dict = plain(dict)
     fields: dict = plain(dict)  # {"MPN": ..., "Manufacturer": ...}
     datasheet: str = ""
+    source: str = ""  # where its numbers and pins are from
     spice: dict = plain(dict)
     extra: list = plain(list)
 
