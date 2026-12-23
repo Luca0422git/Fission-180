@@ -688,9 +688,10 @@ def holes(board):
 
 class Items:
     """The board's Items, kept and found by place. Tell it what was changed: update(thing), remove(uid); a change of the
-    layers, or of everything (undo), needs a new one. `texts`: with the texts that are not on copper."""
+    layers, or of everything (undo), needs a new one. `texts`: with the texts that are not on copper. `zones`: with what is
+    poured."""
 
-    def __init__(self, board, error=geom.ARC_ERROR, texts=False):
+    def __init__(self, board, error=geom.ARC_ERROR, texts=False, zones=True):
         self.board, self.error, self.texts = board, error, texts
         self.copper = board.copper
         self._ends = _Ends(board)
@@ -704,8 +705,10 @@ class Items:
             self._put(one.uid, of_track(one, error))
         for one in board.vias:
             self._put(one.uid, of_via(one, self.copper, self._ends))
-        for one in board.zones:
-            self._put(one.uid, of_zone(one))
+        self._zones = zones
+        if zones:
+            for one in board.zones:
+                self._put(one.uid, of_zone(one))
         for one in board.graphics:
             self._put(one.uid, self._graphic(one))
 

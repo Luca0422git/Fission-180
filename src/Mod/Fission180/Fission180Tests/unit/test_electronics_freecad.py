@@ -11,7 +11,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
-CHECKS = {"document": ("elec_document_check", 51)}  # what it calls itself: (module, how many checks)
+CHECKS = {"document": ("elec_document_check", 51), "board3d": ("elec_board3d_check", 53)}  # what it calls itself: (module, how many checks)
 
 
 def _command():
