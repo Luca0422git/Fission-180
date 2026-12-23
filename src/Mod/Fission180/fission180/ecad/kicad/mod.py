@@ -391,7 +391,7 @@ SHAPES = {
     "line": "line", "rect": "rect", "circle": "circle", "arc": "arc", "poly": "poly", "curve": "curve", "text": "text",
     "text_box": "textbox", "bezier": "curve",
 }
-LINES = {"dash": "dash", "dot": "dot", "dash_dot": "dash_dot", "dash_dot_dot": "dash_dot_dot"}
+LINES = {"solid": "solid", "dash": "dash", "dot": "dot", "dash_dot": "dash_dot", "dash_dot_dot": "dash_dot_dot"}
 FILLS = {
     "yes": "solid", "solid": "solid", "no": "", "none": "", "hatch": "hatch", "reverse_hatch": "reverse_hatch",
     "cross_hatch": "cross_hatch",
@@ -439,7 +439,7 @@ def read_graphic(rd, node, word, inside=False):
                 if part[0] == "width":
                     out.width = length(part[1])
                 elif part[0] == "type":
-                    out.line = LINES.get(part[1], "")  # ("solid" and "default" are the same on a board)
+                    out.line = LINES.get(part[1], "")  # ("default" is solid on a board)
                 elif part[0] == "color":
                     out.color = _color(part)
                 else:
@@ -1402,7 +1402,7 @@ def graphic_node(wr, one, prefix="gr_", primitive=False):
 
 
 def _stroke(one):
-    node = ["stroke", ["width", mm_text(one.width)], ["type", one.line or "solid"]]
+    node = ["stroke", ["width", mm_text(one.width)], ["type", one.line or "default"]]
     if one.color:
         node.append(_color_node(one.color))
     return node

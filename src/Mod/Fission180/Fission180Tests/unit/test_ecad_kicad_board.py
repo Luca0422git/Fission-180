@@ -137,7 +137,7 @@ def test_nothing_is_lost(version):
             missing.remove(one)
     # what means the same in another way
     assert sorted(missing) == sorted(
-        [("generator", "pcbnew"), ("type", "default"), ("island",)]
+        [("generator", "pcbnew"), ("island",)]
     )
     assert ("from_the_future", "x y") in now and ("hatch_new", "7") in now and ("version", str(version)) in now
     assert ("at", "0.5", "0", "135") in now  # (the pad's angle with the footprint's)
@@ -266,7 +266,7 @@ BAD = {
     "no end": (board_file('(segment (start 0 0) (width 1) (layer "F.Cu") (net 1))'), "without its ends"),
     "empty start": (board_file('(segment (start) (end 1 1) (width 1) (layer "F.Cu") (net 1))'), "not whole"),
     "odd pad": (board_file('(footprint "L:X" (layer "F.Cu") (at 0 0) (pad "1" smd star (at 0 0) (size 1 1) (layers "F.Cu")))'), "shape 'star'"),
-    "deep": ("(" * 100000 + ")" * 100000, "begins with"),
+    "deep": ("(" * 100000 + ")" * 100000, "inside each other"),
 }
 
 

@@ -70,8 +70,6 @@ def normal(node, nets, inside=""):
             values = [""]
     if head == "net" and inside == "kicad_pcb":
         values = values[1:]
-    if head == "type" and inside == "stroke" and values == ["default"]:
-        values = ["solid"]
     if head == "data":
         values = ["".join(values)]
     if head == "layers" and inside == "zone":

@@ -19,6 +19,7 @@ KINDS = {
     "Form": ("form", "FormStep", "form"),
     "Code": ("code_step", "CodeFeature", "code part"),
     "RenderScene": ("render", "SceneProxy", "scene settings"),
+    "ElecDesign": ("electronics", "ElecDesignProxy", "electronics design"),
 }
 
 
