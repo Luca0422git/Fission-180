@@ -582,7 +582,8 @@ class Found:
 
 def origins_of(rec):
     """The origins `rec` remembers, [] when it is from before they could be read rightly."""
-    return (rec.get("m") or []) if rec.get("v", 0) >= VERSION else []
+    made = (rec.get("m") or []) if rec.get("v", 0) >= VERSION else []
+    return [one.replace("/SHL", "") for one in made]  # (written until 2026-12-23: sewn, the same face)
 
 
 def strayed(pool, name, rec):

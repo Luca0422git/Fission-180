@@ -30,8 +30,8 @@ _CURVE = re.compile(r"^g(\d+)(v[12])?;SKT$")
 _CODE = re.compile(r"^#([0-9a-f]+)(?::([0-9a-f]+))?$")
 _TAG = re.compile(r";:H(-?)([0-9a-f]*)(?::([0-9a-f]+))?,([A-Z])$")
 # "": taken over as it was; ;:M;CUT: trimmed; ;:M#b1;RFI: merged with the faces #b1 names; ;_2 a
-# pattern's second copy
-_SAME = re.compile(r"^(;:M\d*(?:#[0-9a-f]+(?::[0-9a-f]+)?)?;[A-Z0-9]+)?(;_\d+)?$")
+# pattern's second copy; ;SHL: sewn together with the others (Delete Face, Press Pull)
+_SAME = re.compile(r"^(;:M\d*(?:#[0-9a-f]+(?::[0-9a-f]+)?)?;[A-Z0-9]+|;SHL)?(;_\d+)?$")
 _MERGED = re.compile(r"^;:M\d*#([0-9a-f]+)(?::([0-9a-f]+))?;")
 _PIECE = re.compile(r"/K\d+")
 MERGED = 6  # flush faces merged into one that are told at most

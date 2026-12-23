@@ -140,7 +140,7 @@ def take_pieces(obj, records):
     for name, rec in zip(names, records):
         if not (rec and refind.origins_of(rec) and rec.get("mc")) or not name.startswith(rec["k"]):
             continue
-        if pool.origins(rec["k"], int(name[len(rec["k"]) :])) != rec["m"]:
+        if pool.origins(rec["k"], int(name[len(rec["k"]) :])) != refind.origins_of(rec):
             continue  # (another element by now)
         there = refind.pieces(pool, rec, name)
         if sum(one in there for one in names) != rec["mc"]:

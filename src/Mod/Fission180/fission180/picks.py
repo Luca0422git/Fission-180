@@ -693,12 +693,25 @@ def put_back(doc):
                         changed = _put_right(obj, prop, records) or changed
                 changed = some_picks.bring_back(obj) or changed
             changed = refind(obj, exact=True) or changed
+            changed = _link_again(obj) or changed
             changed = sketch_kept.back(obj) or changed
             if curves.is_sketch(obj) and watched(obj):
                 changed = projected_curves.check(obj) or changed
         except Exception as exc:
             log("%s: its picks stay as they are: %s" % (obj.Label, exc))
     return changed
+
+
+def _link_again(obj):
+    """A fillet, chamfer or draft that FreeCAD cannot compute although its edges are there under the
+    same numbers: with the step before it deleted, the link goes to the one before that and keeps
+    the inner names of the deleted one ("Invalid edge link"). Written again, it has the new ones."""
+    if "Invalid" not in obj.State or not re.match(r"Invalid \w+ link: ", obj.getStatusString()):
+        return False
+    if not watched(obj) or not _picks(obj, "Base") or _lost(_picks(obj, "Base")):
+        return False
+    obj.Base = obj.Base
+    return True
 
 
 def state_of(doc):

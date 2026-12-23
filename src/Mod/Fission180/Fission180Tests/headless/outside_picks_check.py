@@ -8,6 +8,7 @@ The body ends with a step that keeps no element names (a Press Pull): FreeCAD it
 a pick by its number alone, and a toolpath was silently on another face after the edit.
 """
 
+import math
 import os
 import shutil
 import tempfile
@@ -303,10 +304,81 @@ def _off_and_on():
     App.closeDocument(b.doc.Name)
 
 
+def _turned_volume(w):
+    """A plate w x 50 x 10; its side turned out 30 degrees about its lower edge (a sector of radius
+    10, 50 long); a rib 5 x 14 x 6; the rib's end, 5 wide, turned about the upright line through
+    (40, 10) until it points at the plate's corner (w, 0)."""
+    side = 0.5 * 10**2 * math.pi / 6 * 50
+    end = 0.5 * 5**2 * (math.pi - math.atan2(10, w - 40)) * 6
+    return w * 50 * 10 + side + 5 * 14 * 6 + end
+
+
+def _revolves(older):
+    """Faces and edges of the part as the profile, the axis and the end of a Revolve. `older`: a design
+    saved before the hidden helpers of a Revolve held links to them."""
+    from fission180 import picks, timeline_ops
+    from Fission180Tests.headless.edits_kept_check import line
+
+    what = "revolves%s: " % (", an older design" if older else "")
+    picks.install()
+    from fission180.ai import ops  # noqa: F401
+    from Fission180Tests.golden.builder import Builder
+
+    b = Builder(App.newDocument("Turned"))
+    b.doc.UndoMode = 1
+    for step in (
+        sketch("base", "XY", [rect("r", 0, 0, 80, 50)]),
+        extrude("plate", "base", 10),
+        {"op": "sf_revolve", "id": "side", "face": face(X, x=80),
+         "axis": {"edge": line([0, 1, 0], x=80, z=0)}, "angle": 30, "operation": "join"},
+        sketch("ribs", "XY", [rect("q", 35, 10, 40, 24)], 10, face(UP, z=10)),
+        extrude("rib", "ribs", 6),
+        {"op": "sf_revolve", "id": "end", "face": face([0, -1, 0], y=10, z=13),
+         "axis": {"edge": line(UP, x=40, y=10, z=13)}, "type": "to", "to": {"vertex": [80, 0, 10]},
+         "operation": "join"},
+    ):  # fmt: skip
+        b.run(step)
+    timeline_ops.recompute(b.doc)
+    body = b.objects["base"].getParentGeoFeatureGroup()
+
+    def right(name, w):
+        said = [timeline_ops.problem(o)[1] for o in b.objects.values() if timeline_ops.problem(o)[0]]
+        volume, want = body.Shape.Volume, _turned_volume(w)
+        _say(abs(volume - want) < 1e-6 * want and not said, what + name, (volume, want, said))
+
+    right("as built", 80)
+    held = [(o, p) for o in b.doc.Objects for p in o.PropertiesList if p.startswith("Picked")]
+    kept = [(o.Name, p, bool(getattr(o, p))) for o, p in held]
+    _say(sum(one[2] for one in kept) >= 4, what + "they hold their picks", kept)
+    if older:
+        for obj, prop in held:
+            setattr(obj, prop, [])
+        body, _none = _reopened(b, body, {})
+        for name in ("side", "end"):
+            b.objects[name].touch()
+        b.doc.recompute()
+        timeline_ops.settle(b.doc)
+        right("opened", 80)
+    for w in (160, 65):
+        b.doc.openTransaction("wider")
+        _outline(b.objects["base"], [(0, 0), (w, 0), (w, 50), (0, 50)])
+        b.doc.recompute()
+        timeline_ops.settle(b.doc)
+        b.doc.commitTransaction()
+        right("%d long, drawn again" % w, w)
+        b.doc.undo()
+        timeline_ops.recompute(b.doc)
+        right("%d undone" % w, 80)
+    App.closeDocument(b.doc.Name)
+
+
+QUICK = os.environ.get("FISSION180_OUTSIDE")  # "revolves": only those
+
+
 def main():
     from fission180 import timeline_ops
 
-    for name, change in EDITS:
+    for name, change in () if QUICK else EDITS:
         b = None
         try:
             b = _build()
@@ -329,7 +401,13 @@ def main():
         if b is not None:
             App.closeDocument(b.doc.Name)
     try:
-        _off_and_on()
+        if not QUICK:
+            _off_and_on()
     except Exception:
         _say(False, "off and on ran", " | ".join(traceback.format_exc().split("\n")[-9:]))
+    for older in (False, True):
+        try:
+            _revolves(older)
+        except Exception:
+            _say(False, "revolves ran", " | ".join(traceback.format_exc().split("\n")[-9:]))
     print("\noutside done %d" % _count[0], flush=True)

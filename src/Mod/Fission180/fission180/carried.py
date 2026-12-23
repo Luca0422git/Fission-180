@@ -243,7 +243,7 @@ def _same_order(now, old):
 
 def _on_the_same(now, old, size):
     """The faces that lie on the surface of just one face of the other, and over it."""
-    grid = {}
+    grid, points = {}, _Points()
     for i, face in enumerate(old, start=1):
         kind, numbers = _surface_key(face)
         grid.setdefault(kind, []).append((i, numbers))
@@ -259,19 +259,34 @@ def _on_the_same(now, old, size):
         if numbers is not None and len(near) == 1:
             found[i] = near[0]
         elif near:
-            over = [k for k in near if _over(face, old[k - 1], size)]
+            over = [k for k in near if points.over((0, i), face, (1, k), old[k - 1], size)]
             if len(over) == 1:
                 found[i] = over[0]
     return found
 
 
-def _over(face, other, size):
-    """A point of `face` lies on `other`, or one of `other` on `face`."""
-    for one, two in ((face, other), (other, face)):
-        spot = _inside(one)
-        if spot is not None and two.isInside(spot, TOL * size, True):
-            return True
-    return False
+class _Points:
+    """A point inside each face and the box around it, worked out once: the sides of a gear's teeth
+    are all of one kind of surface, each was looked at for every other (minutes for one recompute)."""
+
+    def __init__(self):
+        self._of = {}
+
+    def _spot(self, key, face):
+        if key not in self._of:
+            self._of[key] = (_inside(face), face.BoundBox)
+        return self._of[key]
+
+    def over(self, key, face, other_key, other, size):
+        """A point of `face` lies on `other`, or one of `other` on `face`."""
+        (a, box), (b, other_box) = self._spot(key, face), self._spot(other_key, other)
+        reach = 1e-3 * size  # (a box is a little too big, never too small)
+        for spot, there, two in ((a, other_box, other), (b, box, face)):
+            if spot is None or not _near_box(there, spot, reach):
+                continue
+            if two.isInside(spot, TOL * size, True):
+                return True
+        return False
 
 
 def _inside(face):

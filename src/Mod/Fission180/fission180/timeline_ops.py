@@ -359,14 +359,74 @@ def _pass_through_failures(doc):
     and planes between them) is computed again on that."""
     from . import picks
 
-    every = bodies(doc)
+    every, again = bodies(doc), {}
     with picks.passing(doc):
         for _round in range(len(every) + 1):  # (a body that uses another one waits for it)
             waiting = False
             for body in every:
-                waiting = _pass_through_body(body) or waiting
+                waiting = _pass_through_body(body, again) or waiting
             if not waiting:
                 break
+        if again:
+            _what_uses_them(doc, again)
+
+
+def _what_uses_them(doc, again):
+    """What stands on the steps computed `again` ({name: object}) from outside their body: the other
+    half of a split body, a body cut with this one, a sketch beside the bodies. FreeCAD leaves out
+    everything that depends on a failed step, and says so nowhere: a clamp's other half kept two
+    counterbores that had been deleted (found 2026-12-23)."""
+    users = {}
+    for obj in again.values():
+        users.update({u.Name: u for u in obj.InListRecursive if u.Name not in again})
+    users = {
+        n: u for n, u in users.items()
+        if "Shape" in u.PropertiesList and not u.TypeId.startswith("App::Link") and not is_suppressed(u)
+    }  # fmt: skip
+    if not users:
+        return
+    order = [o.Name for o in doc.TopologicalSortedObjects]
+    for name in sorted(users, key=order.index, reverse=_users_first(doc, order)):
+        obj = users[name]
+        if not _computed_again(obj) and _is_solid_step(obj) and body_of(obj) is not None:
+            _pass_on(obj)
+
+
+def _users_first(doc, order):
+    """FreeCAD's sorted list starts with what uses the others (it is asked, not known)."""
+    at = {n: i for i, n in enumerate(order)}
+    for obj in doc.Objects:
+        for used in obj.OutList:
+            if used is not obj and used.Name in at and obj.Name in at:
+                return at[obj.Name] < at[used.Name]
+    return False
+
+
+def _computed_again(obj):
+    try:
+        obj.touch()
+        obj.recompute()
+    except Exception:
+        pass
+    return "Invalid" not in list(obj.State)
+
+
+def _pass_on(obj):
+    """A step that cannot be computed: the body goes on as it was before it."""
+    import Part
+
+    from . import picks
+
+    base = getattr(obj, "BaseFeature", None)
+    try:
+        if base is not None and not base.Shape.isNull():
+            obj.Shape = shape_at(base.Shape, obj.Placement)
+        else:
+            obj.Shape = Part.Shape()
+    except Exception:
+        pass
+    _adds_nothing(obj)
+    picks.passed_through(obj)
 
 
 def _adds_nothing(obj):
@@ -387,22 +447,15 @@ def _skipped(obj):
     return "Touched" in state and not ("Invalid" in state or "Error" in state)
 
 
-def _pass_through_body(body):
-    """The steps of one body: True when some still wait for another body."""
-    import Part
-
-    from . import picks
-
+def _pass_through_body(body, every):
+    """The steps of one body: True when some still wait for another body. What was computed again
+    is added to `every` ({name: object})."""
     failed, waiting, again = False, False, set()
 
     def compute(obj):
         again.add(obj)
-        try:
-            obj.touch()
-            obj.recompute()
-        except Exception:
-            pass
-        return "Invalid" not in list(obj.State)
+        every[obj.Name] = obj
+        return _computed_again(obj)
 
     group = list(body.Group)
     for obj in group:
@@ -418,30 +471,16 @@ def _pass_through_body(body):
             continue
         state = list(obj.State)
         if "Invalid" in state or "Error" in state:
-            base = getattr(obj, "BaseFeature", None)
             again.add(obj)
-            try:
-                if base is not None and not base.Shape.isNull():
-                    obj.Shape = shape_at(base.Shape, obj.Placement)
-                else:
-                    obj.Shape = Part.Shape()
-            except Exception:
-                pass
-            _adds_nothing(obj)
-            picks.passed_through(obj)
+            every[obj.Name] = obj
+            _pass_on(obj)
             failed = True
         elif failed or skipped:  # FreeCAD skipped it: built again on the passed-through shape
             if not compute(obj):
-                base = getattr(obj, "BaseFeature", None)
-                try:
-                    passed = shape_at(base.Shape, obj.Placement) if base else Part.Shape()
-                    obj.Shape = passed
-                except Exception:
-                    pass
-                _adds_nothing(obj)
-                picks.passed_through(obj)
+                _pass_on(obj)
             failed = True
     if failed:
+        every[body.Name] = body
         try:
             body.recompute()
         except Exception:
@@ -3079,7 +3118,7 @@ def delete(doc, names):
             if body is not None and obj in body.Group:
                 body.removeObject(obj)
             doc.removeObject(n)
-        _remove_pattern_copies(doc)
+        _remove_what_they_made(doc)
         for obj in helpers:  # nothing uses them any more (they were never steps)
             if doc.getObject(obj.Name) is None:
                 continue
@@ -3111,13 +3150,18 @@ def delete(doc, names):
     return True
 
 
-def _remove_pattern_copies(doc):
-    """The bodies a deleted pattern or mirror of bodies made go with it, in the same undo step
-    (pattern_ui's watch took them away a moment later as a step of their own; without a
-    window they stayed)."""
-    from . import pattern
+def _remove_what_they_made(doc):
+    """The bodies a deleted pattern or mirror of bodies, Split Body or copy made go with it, in the
+    same undo step (pattern_ui's and bodies_gui's watches took them away a moment later as a step of
+    their own; without a window they stayed: the sawn-off end lay there beside the whole part)."""
+    from . import delete as delete_core, pattern
 
     pattern.remove_orphans(doc)
+    try:
+        if delete_core.orphans(doc):
+            delete_core.remove_orphans(doc)
+    except Exception as exc:
+        App.Console.PrintLog("[Fission 180] timeline delete: what the steps made (%s)\n" % exc)
 
 
 def _reroute_combines(doc, gone):

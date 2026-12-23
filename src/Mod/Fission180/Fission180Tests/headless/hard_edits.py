@@ -12,6 +12,8 @@ step holds on to afterwards (gaps G-01, G-04; real FreeCAD, no window).
     FISSION180_HARD_PART=2/3              the second of every three parts
     FISSION180_HARD_EMPTY=1               only: every sketch wiped once, so its step fails (with_empty)
     FISSION180_HARD_CROSSED=1             only: steps switched on again before what they stand on (crossed)
+    FISSION180_HARD_DELETED=1             only: steps deleted instead of switched off (deleted)
+    FISSION180_HARD_BETWEEN=7             only: a hole put in between at four places, seed 7 (between)
 
 A part is `steps(p)`: its steps for the values `p`, each pick worked out from the values. An edit
 gives some values another size (or draws an outline anew, switches a step off, drags one to
@@ -575,6 +577,107 @@ def crossed(part, count, only=()):
     bench.close()
 
 
+def deleted(part, count, only=()):
+    """The steps an edit switches off are deleted instead; what stood on them has to say so, and is
+    deleted then too; and all of that is undone."""
+    from fission180 import timeline_ops
+
+    bench = Bench(part)
+    base = dict(part.values)
+    bench.start(base)
+    count.parts += 1
+    print("\nhard part %s" % part.name, flush=True)
+    for name, values in part.edits:
+        if set(values) != {"off"} or (only and name not in only):
+            continue
+        since, p = time.time(), dict(base, **values)
+        try:
+            want, gone = bench.want(p)
+            count.edits += 1
+            names = {k: o.Name for k, o in bench.b.objects.items() if _alive(o)}
+            doc = bench.b.doc
+            timeline_ops.delete(doc, [names[n] for n in values["off"]])
+            rest = [names[n] for n in gone if n in names and doc.getObject(names[n]) is not None]
+            bad = []
+            if rest:
+                bad = [x for x in compare(look(bench.b), want, values["off"]) if x[0] in ("SILENT", "WORDS")]
+                timeline_ops.delete(doc, rest)
+            bad += bench.compare(p)
+            _say(count, part.name, "deleted " + name, "edited", bad, since)
+            if not bad:
+                since, bench.p = time.time(), base
+                for _one in range(2 if rest else 1):
+                    bench.undo()
+                bench.b.objects = {k: bench.b.doc.getObject(n) for k, n in names.items()}
+                bad = bench.compare(base)
+                _say(count, part.name, "deleted " + name, "undone", bad, since)
+        except Exception as exc:
+            traceback.print_exc()
+            bad = [("LOST", "", "%s: %s" % (type(exc).__name__, exc))]
+            _say(count, part.name, "deleted " + name, "edit", bad, since)
+        if bad:
+            bench.start(base)
+    bench.close()
+
+
+def _hole_for(b, rnd):
+    """(x, y, radius, lowest, highest) of a small hole straight down through the part as it is, somewhere
+    in the middle of a flat face that looks up; None when there is no such face."""
+    from fission180 import carried
+
+    shape = b.doc.getObject(b.body.Name).Shape
+    box = shape.BoundBox
+    tops = [f for f in shape.Faces if f.Surface.TypeId == "Part::GeomPlane"
+            and f.normalAt(0, 0).z > 0.999 and f.Area > 30.0]  # fmt: skip
+    if not tops:
+        return None
+    spot = carried._inside(rnd.choice(tops))
+    return spot.x, spot.y, 0.004 * box.DiagonalLength, box.ZMin - 5.0, box.ZMax + 5.0
+
+
+def between(part, count, seed, places=4):
+    """The history marker dragged back, a small hole put in there right through the part, and the
+    marker back to the end: it is the part built with that hole in its place."""
+    from Fission180Tests.headless.edits_kept_check import disc, extrude, sketch
+
+    rnd = random.Random("%s %s" % (part.name, seed))
+    base = dict(part.values)
+    steps, _gone = standing(part, base)
+    solid = [i for i, s in enumerate(steps) if s["op"] not in ("sketch", "sf_curves", "note", "use_body")]
+    if any(s["op"] == "use_body" or s.get("operation") == "new_body" for s in steps[solid[0] + 1 :]):
+        return  # (more bodies: which one the hole is for is another matter)
+    count.parts += 1
+    print("\nhard part %s" % part.name, flush=True)
+    for at in sorted(rnd.sample(solid[:-1], min(places, len(solid) - 1))):
+        since, after = time.time(), steps[at]["id"]
+        b = build("Early", steps[: at + 1])
+        hole = _hole_for(b, rnd)
+        shut(b)
+        if hole is None:
+            continue
+        x, y, r, low, high = hole
+        more = [sketch("hs", "XY", [disc("hh", x, y, r)], low), extrude("he", "hs", high - low, "cut")]
+        try:
+            b = build("Fresh", steps[: at + 1] + more + steps[at + 1 :])
+        except Exception:
+            continue  # (it goes through an edge another step picks: nobody's fault)
+        want = look(b)
+        shut(b)
+        count.edits += 1
+        b = build("Edited", steps)
+        try:
+            b.run({"op": "roll", "after": after})
+            for one in more:
+                b.run(one)
+            b.run({"op": "roll", "end": True})
+            bad = compare(look(b), want)
+        except Exception as exc:
+            traceback.print_exc()
+            bad = [("LOST", "", "%s: %s" % (type(exc).__name__, exc))]
+        _say(count, part.name, "a hole after " + after, "edited", bad, since)
+        shut(b)
+
+
 def walk(part, count, length, seed):
     """`length` random edits on top of each other, now and then undone, or saved and reopened."""
     rnd = random.Random("%s %s" % (part.name, seed))
@@ -636,9 +739,10 @@ def _list(name):
 
 def main():
     from Fission180Tests.headless import hard_parts, hard_parts_more
-    from fission180 import picks
+    from fission180 import picks, undo_fast
 
     picks.install()
+    undo_fast.install()  # (as in the window: an Undo that FreeCAD did right builds nothing again)
     quick = {**hard_parts.QUICK, **hard_parts_more.QUICK}
     count, since = Count(), time.time()
     names, edits = _list("FISSION180_HARD"), _list("FISSION180_HARD_EDITS")
@@ -657,6 +761,10 @@ def main():
             one.edits = list(one.edits) + with_empty(one)
         if os.environ.get("FISSION180_HARD_CROSSED"):
             crossed(one, count, edits)
+        elif os.environ.get("FISSION180_HARD_DELETED"):
+            deleted(one, count, edits)
+        elif os.environ.get("FISSION180_HARD_BETWEEN"):
+            between(one, count, os.environ["FISSION180_HARD_BETWEEN"])
         elif walks:
             length, _colon, seeds = walks.partition(":")
             for seed in (seeds or "1").split("+"):
@@ -670,3 +778,4 @@ def main():
         count.parts, count.edits, count.looks,
         " ".join("%s %d" % (k.lower(), count.of(k)) for k in KINDS), time.time() - since),
         flush=True)  # fmt: skip
+    print("\nhard undone without building %(skipped)d, built again %(rebuilt)d" % undo_fast.stats, flush=True)

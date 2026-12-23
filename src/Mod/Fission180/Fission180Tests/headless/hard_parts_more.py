@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """More parts for hard_edits.py, made with the tools hard_parts.py leaves out: Loft, Emboss, Split Face,
-Replace Face, the PLASTIC steps, hems, bends and corner closures, surfaces made solid, patterns on a
-path, a gear, a coil, screws from the library."""
+a lip, hems, bends and corner closures, patterns on a path, a gear, a coil, a Revolve of a face of the
+part and one up to a corner of it, flush faces that are merged."""
 
 import math
 
@@ -87,8 +87,8 @@ DUCT = Part(
 
 # ---- two halves of a plastic case
 def case(p):
-    """A case of two shelled halves: rounded corners, a screw boss through both, a lip along the rim, a
-    hook, slots in the floor and a cable hole in the front."""
+    """A case of two shelled halves: rounded corners, a lip along the rim, slots in the floor, a cable
+    hole in the front and one for a light in the lid."""
     w, d, h, up = p["w"], p["d"], p["h"], p["up"]
     rim = [line(X, z=h, y=2), line(X, z=h, y=d - 2), line(Y, z=h, x=2), line(Y, z=h, x=w - 2)]
     return [
@@ -104,7 +104,8 @@ def case(p):
         {"op": "rectangular_pattern", "id": "p1", "features": ["e3"], "direction": "X", "quantity": 3,
          "distance": 7, "distance_type": "spacing"},
         fillet("f1", {"any_of": [line(Z, 2, x=0, z=h / 2.0), line(Z, 2, x=w, z=h / 2.0)]}, 1.5),
-        {"op": "sf_lip", "id": "l1", "of": "f1", "edges": {"any_of": rim}},
+        {"op": "sf_lip", "id": "l1", "of": "p1" if "f1" in p.get("off", ()) else "f1",
+         "edges": {"any_of": rim}},
         {"op": "use_body", "id": "u2", "step": "e1"},
         sketch("s4", "XZ", [disc("cable", 45, 9, 3)], 0, face(FRONT, y=0)),
         extrude("e4", "s4", 4, "cut", flip=True),
@@ -156,7 +157,7 @@ def tray(p):
         {"op": "sf_sm_hem", "id": "h1", "edges": [[w, d / 2.0, 1 + wall]], "options": {"type": "open"}},
         sketch("s2", "XY", [disc("vent", 40, 25, 4)], 1, face(UP, z=1)),
         extrude("e1", "s2", 10, "cut", flip=True),
-        sketch("s3", "XY", [{"line": [16, -5, 16, d + 5]}], 1, face(UP, z=1)),
+        sketch("s3", "XY", [{"line": [16, -5, 16, 65]}], 1, face(UP, z=1)),
         {"op": "sf_sm_bend", "id": "b1", "face": [60, 10, 1], "lines": "s3",
          "options": {"angle": 45, "position": "start", "flip": True}},
         sketch("s4", "YZ", [disc("jack", 20, 9, 2)], w, face(X, x=w)),
@@ -198,7 +199,7 @@ def sprocket(p):
          "distance": 2 * math.pi * 14, "orientation": "path"},
         sketch("s4", "XY", [rect("key", 4, -1.5, 6.5, 1.5)], 0, face(DOWN, z=0)),
         extrude("e3", "s4", 60, "cut"),
-        chamfer("c1", circle(1.5, 6, z=wide + 3), 0.3),
+        dict(chamfer("c1", circle(1.5, 6, z=wide + 3), 0.3), needs=["p1"]),
         {"op": "hole_at", "id": "o1", "face": cylinder(9), "at": [0, 9, wide + hub / 2.0],
          "extent": "distance", "depth": 3.5, "diameter": 2, "tap_type": "simple",
          "drill_point": "flat"},
