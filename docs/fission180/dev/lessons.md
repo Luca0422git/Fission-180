@@ -374,6 +374,16 @@ test there only checks that the border is asked for.
   none is left after real use. Do not monkeypatch PySide's `itemAt` to trace it: patching a
   virtual method makes it a Python override, Qt's own layout passes then go through Python and
   make (and keep) item objects by the hundred.
+- **Never `widget.screen()`: `screens.of(widget)`.** (2026-12-23, parameters_csv: crashes that came and went, each time
+  somewhere else.) PySide writes down what a method without arguments gives as a *part of the object asked*, also Qt's
+  only QScreen. When that object goes in a loop of references, Python's collector deletes the "part". The same holds for
+  `window()`, `windowHandle()` and `thread()`: do not keep the Python object of a window Qt made in a closure or a kept error.
+  Found by a small library that prints the stack when `QScreen`'s destructor runs (gdb hid the fault; the place of the crash
+  said nothing); made frequent, 1 run in 4, with `GLIBC_TUNABLES=glibc.malloc.perturb=165`.
+- **No clock says whether two events are one click.** (2026-12-23, replay_solid_belt_pulley) What takes a press in the 3D
+  view on the press itself calls `selection_ui.press_used()`: a preview that takes 3 s sits between a press and its release.
+- **`id(widget)` names nothing** for a window Qt made: its Python object is made anew at each look. Mark the widget
+  (`setProperty`), as `dialog_fit.LOOKED`.
 - **An exception inside a Python `eventFilter` crashes FreeCAD** (SIGSEGV in shiboken's
   `storePythonOverrideErrorOrPrint`, the scenario "did not end cleanly" after a few dozen
   checks). A test's event filter catches everything. PySide6's flags are not ints:
