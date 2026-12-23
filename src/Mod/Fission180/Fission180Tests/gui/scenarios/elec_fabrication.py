@@ -148,6 +148,14 @@ def c_maker():
     h.check("C2 a kind that is not wanted is gone", "Bill of materials" not in titles() and "Copper, top" in titles(), titles())
     tick("Fission180ElecFab_bom")
     h.check("C3 and comes back", "Bill of materials" in titles(), titles())
+    kinds = ["Fission180ElecFab_" + kind for kind in ("gerber", "bom", "positions", "drawing")]
+    for name in kinds:
+        tick(name)
+    h.check("C4 nothing wanted: nothing shown, nothing to save", not part("Fission180ElecFabCanvas").scene.items and not titles()
+            and not part("Fission180ElecFabSave").isEnabled(), titles())
+    for name in kinds:
+        tick(name)
+    h.check("C5 all again", part("Fission180ElecFabCanvas").scene.items and part("Fission180ElecFabSave").isEnabled(), titles())
 
 
 # ------------------------------------------------------------------------------------------------- D

@@ -363,6 +363,9 @@ class FabricationWindow(QtWidgets.QDialog):
     def show_chosen(self):
         what = [one.data(QtCore.Qt.UserRole) for one in self.list.selectedItems()]
         if not what:
+            self.stack.setCurrentWidget(self.canvas)
+            self.canvas.changed(draw.Scene(paper="paper"))
+            self.caption.setText("Nothing to show: tick what you want on the left." if not self.kinds() else "")
             return
         kind, which = what[0]
         self.place.setText("")
