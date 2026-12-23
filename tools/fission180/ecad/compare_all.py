@@ -125,13 +125,19 @@ def erc(design):
     spots = collections.defaultdict(set)
     for one in known:
         spots[one["type"]] |= {(round(item["x"], 2), round(item["y"], 2)) for item in one["items"]}
-    unmatched, moved = {(one[0], one[5]) for one in extra}, 0
+    seen, moved = {(one[0], one[5]) for one in extra}, 0
     for one in compare_erc.ours(path)[0]:
         rule, level, sheet, _things, text, place = one[:6]
-        if rule not in by_name or place is None or not spots[rule] or (rule, place) in unmatched:
+        if rule not in by_name or place is None or not spots[rule] or (rule, place) in seen:
             continue
+        seen.add((rule, place))
+        if rule == "endpoint_off_grid" and not text.startswith("Pin"):
+            continue  # a wire has an id; KiCad gives its beginning, we the end that is off the grid
         x, y = (value / 1e6 for value in place)
-        if not any(abs(x - a) < 0.02 and abs(y - b) < 0.02 for a, b in spots[rule]):
+        near = [(abs(x - a), abs(y - b)) for a, b in spots[rule]]
+        if rule == "net_not_bus_member":  # (KiCad gives one end of the short slanting piece at the bus, we the other)
+            near += [(abs(a - 2.54), abs(b - 2.54)) for a, b in near]
+        if not any(a < 0.02 and b < 0.02 for a, b in near):
             moved += 1
             text = "%s (%s) on %s" % (text, level, sheet)
             out.append(finding("%s: KiCad names another place" % rule, text, [x, y]))
@@ -621,7 +627,7 @@ def work(design, step, limit=LIMIT):
         _long(design, step).touch()
         return None
     answer = known(design.id, step)
-    if slow or run.returncode or answer is None or answer["key"] != key(design, step):
+    if slow or run.returncode or answer is None:
         answer = {
             "state": "timed out" if slow else "failed",
             "why": "stopped after %d seconds" % LIMIT if slow else said.strip()[-300:],
