@@ -122,3 +122,31 @@ def volume(shape):
     _VOLUMES.append((key, shape, found))
     del _VOLUMES[:-_KEEP_VOLUMES]
     return found
+
+
+_COMMONS = []  # [(prints of the faces of both, volume)], newest last
+_KEEP_COMMONS = 16
+
+
+def common_volume(shape, tool):
+    """shape.common(tool).Volume, remembered: which body a new shape goes into, whether it joins one and what it does
+    there are asked one after another, each with a copy of the body of its own (a knob: 0.25 s each time). The copies are
+    known by their faces (face_facts.print_of)."""
+    key = None
+    try:
+        from . import face_facts
+
+        if shape.countElement("Face") <= BIG:
+            key = [face_facts.print_of(face) for face in shape.Faces], [face_facts.print_of(face) for face in tool.Faces]
+            key = None if None in key[0] or None in key[1] else key
+    except Exception:
+        key = None
+    if key is not None:
+        for known, found in _COMMONS:
+            if known == key:
+                return found
+    found = shape.common(tool).Volume
+    if key is not None:
+        _COMMONS.append((key, found))
+        del _COMMONS[:-_KEEP_COMMONS]
+    return found

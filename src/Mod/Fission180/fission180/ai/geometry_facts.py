@@ -23,6 +23,7 @@ import collections
 import math
 
 from .. import edge_kind
+from .. import face_facts as by_face
 from . import progress
 from .ops import selectors
 
@@ -74,7 +75,7 @@ def _exact_box(shape):
                 continue
             if kind in ("Sphere", "Toroid") and _add_round(box, face, kind):
                 continue
-            box.add(face.optimalBoundingBox(False, False))
+            box.add(by_face.kept(face, "box", lambda: face.optimalBoundingBox(False, False)))
         for edge in shape.Edges:
             _add_edge(box, edge)
         for vertex in shape.Vertexes:
@@ -224,6 +225,7 @@ def forget():
     """Drop every kept fact (the speed benchmark's cold calls)."""
     _KEPT.clear()
     _EXACT.clear()
+    by_face.forget()
 
 
 def _kept(shape, key, work):
@@ -295,7 +297,20 @@ def volume(shape):
 def quick(shape, name):
     """shape.Volume or shape.Area as FreeCAD measures it, kept (to tell two shapes apart; what
     is shown comes from volume / area)."""
-    return _kept(shape, "quick " + name, lambda: getattr(shape, name))
+
+
+    def work():
+        try:
+            from .. import mass_exact
+
+            found = mass_exact.plain_numbers(shape, name)
+            if found is not None:
+                return found
+        except Exception:
+            pass
+        return getattr(shape, name)
+
+    return _kept(shape, "quick " + name, work)
 
 
 def _face_area(face):
