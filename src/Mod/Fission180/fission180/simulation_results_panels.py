@@ -1383,8 +1383,8 @@ class DetailsDialog(QtWidgets.QDialog):
             self.modes.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
             self.modes.cellClicked.connect(self._mode_clicked)
             box.addWidget(self.modes, 1)
-        if rules.has_heat(kind):
-            self.heat_title = QtWidgets.QLabel("Heat")
+        if rules.has_heat(kind) or kind == rules.MOLDING:
+            self.heat_title = QtWidgets.QLabel("Heat" if rules.has_heat(kind) else "Fill Estimate")
             box.addWidget(self.heat_title)
             self.heat = self._table("Fission180SimDetailsHeat")
             box.addWidget(self.heat)
@@ -1529,11 +1529,14 @@ class DetailsDialog(QtWidgets.QDialog):
             warn("Results Details: %s" % exc)
 
     def _fill_heat(self, study):
-        heat = simulation.summary(study).get("heat")
+        heat, most = simulation.summary(study).get("heat"), 8
         rows = rules.heat_rows(heat, results_data.heat_unit(study.Document)) if heat else [[]]
+        if self.session.kind == rules.MOLDING:
+            rows = results_data.mold_rows(study)
+            heat, most = bool(rows), 14
         self.heat_title.setVisible(bool(heat))
         self.heat.setVisible(bool(heat))
-        self._fill_table(self.heat, rows[0], rows[1:], 8)
+        self._fill_table(self.heat, rows[0], rows[1:], most)
 
     def fill(self):
         session = self.session
@@ -2658,6 +2661,8 @@ def pictured(kind):
         return ("displacement", "von_mises")
     if kind == "thermal":
         return ("temperature", "heat_flux")
+    if kind == rules.MOLDING:
+        return ("fill_time", "fill_confidence", "fill_pressure", "weld_lines")
     return PICTURES + (("temperature",) if kind == "thermal_stress" else ())
 
 

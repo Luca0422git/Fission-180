@@ -1960,6 +1960,7 @@ SIM_LOADS = group(
     [
         item("Structural Loads", "Fission180_SimLoads", "sim_loads"),  # owner: sim-ui
         item("Thermal Loads", "Fission180_SimThermalLoads", "sim_heat_flux"),
+        item("Injection Locations", "Fission180_SimInjectionLocations", "sim_injection"),
         item(
             "Toggle Gravity On/Off",
             "Fission180_SimGravity",
@@ -2010,6 +2011,7 @@ SIM_MANAGE = group(
         item("Settings", "Fission180_SimSettings", "sim_settings"),  # owner: sim-ui
         item("Local Mesh Control", "Fission180_SimLocalMesh", "sim_local_mesh"),  # owner: sim-ui
         item("Load Case Attributes", "Fission180_SimAttributes", "sim_attributes"),  # sim-ui
+        item("Process Settings", "Fission180_SimProcessSettings", "sim_process"),
     ],
 )
 SIM_SOLVE = group(
@@ -2017,6 +2019,7 @@ SIM_SOLVE = group(
     "SOLVE",
     ["Pre-check", "Solve"],
     [
+        item("Setup Summary", "Fission180_SimSetupSummary", "sim_precheck"),
         item("Pre-check", "Fission180_SimPrecheck", "sim_precheck"),  # owner: sim-ui
         item("Solve", "Fission180_SimSolve", "sim_solve"),  # owner: sim-ui
         item("Solve Configurations", "Fission180_SimSolveConfigurations", "sim_solve_configurations"),

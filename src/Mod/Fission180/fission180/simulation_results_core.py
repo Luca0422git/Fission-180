@@ -81,7 +81,8 @@ SHAKE_LEGEND = tuple(
     for key, name, parts in LEGEND
     if key == want
 )
-ALL_LEGENDS = LEGEND + MODE_LEGEND + HEAT_LEGEND
+MOLD_LEGEND = tuple((key, title, ((key, title),)) for key, title, _unit in sim.MOLD_RESULTS)
+ALL_LEGENDS = LEGEND + MODE_LEGEND + HEAT_LEGEND + MOLD_LEGEND
 
 
 def legend_of(kind):
@@ -92,6 +93,8 @@ def legend_of(kind):
         return MODE_LEGEND
     if kind == "thermal":
         return HEAT_LEGEND
+    if kind == rules.MOLDING:
+        return MOLD_LEGEND
     if kind == "thermal_stress":
         return LEGEND + HEAT_LEGEND
     return LEGEND
@@ -196,6 +199,12 @@ UNIT_CHOICES = {
     "temperature": ("°C", "K", "°F"),
     "heat_flux": ("kW/m²", "W/m²", "W/mm²", "BTU/(h ft²)"),
     "gradient": ("°C/mm", "K/m", "°F/in"),
+    "fill_time": ("s",),
+    "eject_time": ("s",),
+    "fill_confidence": ("%",),
+    "solidified": ("%",),
+    "weld_lines": ("°",),
+    "air_traps": ("",),
 }
 # how many of each unit make one of the base unit (MPa, mm)
 _PER_BASE = {
@@ -219,6 +228,9 @@ _PER_BASE = {
     "°C/mm": 1.0,
     "K/m": 1000.0,
     "°F/in": 45.72,
+    "s": 1.0,
+    "%": 1.0,
+    "°": 1.0,
 }
 _ZERO_AT = {"K": 273.15, "°F": 32.0}  # what 0 °C is in the other temperature units
 
@@ -229,6 +241,8 @@ def kind_of(result):
     group = group_of(result)
     if group == "contact":
         return "stress"  # (a pressure: the stress units)
+    if group in ("fill_pressure", "wall_thickness"):
+        return "stress" if group == "fill_pressure" else "displacement"
     return group if group in UNIT_CHOICES else "strain"
 
 
@@ -659,6 +673,12 @@ def body_table(kind, rows, stress="MPa", length="mm", heat="°C"):
             lambda r: fmt(r["safety_min"]),
             lambda r: fmt(convert(r["displacement_max"], length)),
         ]
+    if kind == rules.MOLDING:
+        head += ["Full after (s)", "Thickest wall (%s)" % length]
+        columns += [
+            lambda r: fmt(r.get("fill_time_max")),
+            lambda r: fmt(convert(r.get("wall_thickness_max"), length)),
+        ]
     if rules.has_heat(kind):
         head += [
             "Lowest temperature (%s)" % heat,
@@ -729,6 +749,8 @@ def no_deformation(kind, key=None):
     """Why a study type does not draw its results bent (by scale `key`), "" when it does."""
     if kind == "thermal":
         return "A Thermal study finds temperatures, not movements: make a Thermal Stress study."
+    if kind == rules.MOLDING:
+        return "An Injection Molding study finds how the melt fills the part, not how the part moves."
     if key == "actual" and rules.has_modes(kind):
         return "A mode is a shape without a size: it has no true size to draw."
     return ""
@@ -1479,7 +1501,7 @@ def solver_rows(summary, mesh=None):
     meshed = []
     if info.get("nodes") is not None:
         meshed.append(("Nodes", "{:,}".format(int(info["nodes"]))))
-        per_node = 1 if summary.get("type") == "thermal" else 3
+        per_node = 1 if summary.get("type") in ("thermal", rules.MOLDING) else 3
         meshed.append(("Degrees of freedom", "{:,}".format(per_node * int(info["nodes"]))))
     if info.get("elements") is not None:
         meshed.append(("Elements", "{:,}".format(int(info["elements"]))))
@@ -1855,6 +1877,9 @@ def _study_html(data):
             or body_table(rules.STATIC, [], *(data.get("body_units") or ()))[0]
         )
         parts.append(_table(columns, data["bodies"]))
+    if data.get("molding"):
+        parts.append("<h2>Fill Estimate</h2>")
+        parts.append(_table(data["molding"][0], data["molding"][1:]))
     if data.get("heat"):
         parts.append("<h3>Heat</h3>")
         parts.append(_table(data["heat"][0], data["heat"][1:]))

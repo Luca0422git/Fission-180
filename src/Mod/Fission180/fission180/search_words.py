@@ -190,6 +190,9 @@ WORDS = {
     "SimNewStudy": "stress, strength, load, force, fea, fem, will it break, analysis, vibration, "
     "frequency, resonance, buckling, heat, temperature",
     "SimLoads": "force, pressure, weight, push",
+    "SimInjectionLocations": "gate, sprue, plastic, melt, mold, mould, injection molding",
+    "SimProcessSettings": "melt temperature, mold temperature, injection time, pressure, machine",
+    "SimSetupSummary": "injection molding, checklist, missing",
     "SimThermalLoads": "heat, temperature, hot, cold, cooling, convection, radiation, watt",
     "SimConstraints": "fixed, held, support",
     "SimSolve": "run, calculate, start",

@@ -17,6 +17,7 @@ import FreeCAD as App
 
 from . import simulation, simulation_balance, warn
 from . import simulation_core as sim
+from . import simulation_molding_core as molding_core
 from . import simulation_results_core as core
 from . import simulation_shake_core as shake_core
 from . import simulation_studies_core as rules
@@ -380,6 +381,8 @@ def _short_verdict(study, lower, upper, case=None):
     if done.get("shake"):
         units = _shake_units(study)[:2]
         return shake_core.state(done["shake"]), shake_core.short(done["shake"], *units)
+    if done.get("molding"):
+        return rules.short_headline(kind, done)
     if done.get("moments"):
         return "none", time_core.short(done, heat_unit(study.Document))
     return rules.short_headline(kind, dict(done, words=said(study, case)))
@@ -389,6 +392,9 @@ def said(study, case=None):
     """What the solve said about its results in the design's units: the sentences of a mode
     study, the temperatures and the heat of a thermal one."""
     done = simulation.summary(study, case)
+    if done.get("molding"):
+        shown = molding_core.sentences(done["molding"], *mold_units(study.Document)[1:])
+        return shown + [str(n) for n in done.get("notes") or []]
     words = [str(w) for w in done.get("words") or []]
     words += [n for n in done.get("notes") or [] if "ESTIMATE" in n]
     first = [label for label, b in (done.get("bodies") or {}).items() if b.get("breaks_first")]
@@ -403,6 +409,29 @@ def said(study, case=None):
     return words
 
 
+def mold_units(doc):
+    """(say(°C), stress(MPa), length(mm)): the numbers of a fill estimate as the design shows them."""
+    unit = design_length_unit(doc)
+    heat, stress, length = heat_unit(doc), core.design_unit("von_mises", unit), core.design_unit(
+        "displacement", unit
+    )
+    return (
+        lambda t: "%s %s" % (sim.fmt(core.convert(t, heat), 3), heat),
+        lambda v: "%s %s" % (sim.fmt(core.convert(v, stress), 2), stress),
+        lambda v: "%s %s" % (sim.fmt(core.convert(v, length), 3), length),
+    )
+
+
+def mold_rows(study, case=None):
+    """[[name, text]] of the numbers of a fill estimate, with a head; [] for other results."""
+    fill = simulation.summary(study, case).get("molding")
+    if not fill:
+        return []
+    return [["", molding_core.ESTIMATE]] + [
+        list(row) for row in molding_core.rows(fill, *mold_units(study.Document))
+    ]
+
+
 def heat_unit(doc):
     """The design's unit of temperature: °C, or °F in an inch or foot design."""
     return core.design_unit("temperature", design_length_unit(doc))
@@ -410,7 +439,7 @@ def heat_unit(doc):
 
 def limits(study, case=None):
     """What the study leaves out: the sentence under its results and in its report."""
-    if simulation.summary(study, case).get("moments"):
+    if simulation.summary(study, case).get("moments") and kind_of(study) != rules.MOLDING:
         return time_core.LIMITS
     if shown_kind(study, case) == rules.SHAKE:
         return shake_core.LIMITS
@@ -433,7 +462,7 @@ def history(study, case=None):
         for i in simulation.solved_cases(study)
         if rules.is_moment(i) and rules.load_case_of(i) == case
     ]
-    if not ids:
+    if not ids or kind_of(study) != "thermal":
         raise SimulationError(NO_HISTORY)
     mark = (simulation.summary(study).get("solved"), len(ids)) + tuple(
         getattr(simulation.result_object(study, i), "ID", None) for i in (ids[0], ids[-1])
@@ -597,6 +626,7 @@ def out_of_date(study):
 # -- what Results Details and the report show ------------------------------------------------------
 # (what the other study types keep per body)
 OTHER_BODY_KEYS = ("breaks_first", "mode_max", "temperature_min", "temperature_max", "conductivity")
+OTHER_BODY_KEYS += ("fill_time_max", "wall_thickness_max")
 
 
 def body_rows(study, case=None):
@@ -820,7 +850,7 @@ def report_data(
         ("Average element size", "%s %% of the model size" % core.fmt(mesh["size_pct"])),
         ("Element order", "Parabolic" if mesh["order"] == "parabolic" else "Linear"),
         ("Curved elements", "Yes" if mesh["curved"] else "No"),
-        *([] if kind == "thermal" else [("Gravity", weighs)]),
+        *([] if kind in ("thermal", rules.MOLDING) else [("Gravity", weighs)]),
         *([("Safety factor based on", sim.basis_title(basis, breaking))] if rules.has_safety(kind) else []),
         *rules.setting_rows(kind, settings, core.convert, heat),
         *(
@@ -829,13 +859,19 @@ def report_data(
             else []
         ),
         *(shake_core.setting_rows(settings) if shake_core.shakes(kind, settings) else []),
-        (
-            "Contacts",
-            "%s, %s mm tolerance"
-            % (
-                sim.contact_title(settings.get("contacts", "bonded")),
-                core.fmt(settings["contact_tolerance"]),
-            ),
+        *(
+            []
+            if kind == rules.MOLDING
+            else [
+                (
+                    "Contacts",
+                    "%s, %s mm tolerance"
+                    % (
+                        sim.contact_title(settings.get("contacts", "bonded")),
+                        core.fmt(settings["contact_tolerance"]),
+                    ),
+                )
+            ]
         ),
     ]
     simplified = simplify.describe(study)
@@ -848,6 +884,12 @@ def report_data(
         except Exception:
             continue
         label = simulation.material_label(name) + (" (study only)" if source == "study" else "")
+        if kind == rules.MOLDING:
+            from . import simulation_molding
+
+            row = simulation_molding.plastic_of(study, body)[1]
+            materials.append((body.Label, label, row["source"] if row else "-"))
+            continue
         if kind == "thermal":
             materials.append((body.Label, label, core.fmt_plain(props.get("conductivity"))))
             continue
@@ -939,13 +981,19 @@ def report_data(
     notes = []
     if done.get("solved"):
         notes.append(
-            "Solved on this computer by CalculiX (mesh by Gmsh) on %s in %s s."
-            % (done["solved"], core.fmt(done.get("seconds")))
+            "Solved on this computer by %s (mesh by Gmsh) on %s in %s s."
+            % (
+                "Fission 180" if kind == rules.MOLDING else "CalculiX",
+                done["solved"],
+                core.fmt(done.get("seconds")),
+            )
         )
     notes += [str(n) for n in done.get("notes") or [] if n]  # (what the solve said)
     extra = {"thermal": ["Conductivity (W/(m K))"]}
     material_columns = list(core.MATERIAL_COLUMNS)
-    if kind == "thermal":
+    if kind == rules.MOLDING:
+        material_columns = material_columns[:2] + ["Where its numbers come from"]
+    elif kind == "thermal":
         material_columns = material_columns[:2] + extra["thermal"]
     elif kind == "thermal_stress":
         material_columns += extra["thermal"] + ["Expansion (um/(m K))"]
@@ -971,7 +1019,7 @@ def report_data(
         "materials": materials,
         "constraints": constraints,
         "loads": loads,
-        "contacts": _contacts_text(study),
+        "contacts": "" if kind == rules.MOLDING else _contacts_text(study),
         "mesh": mesh_rows,
         "convergence": convergence,
         "results": results,
@@ -980,10 +1028,11 @@ def report_data(
             if done.get("modes")
             else (
                 time_core.moment_rows(done["moments"], lambda t: rules.degrees(t, heat))
-                if done.get("moments")
+                if done.get("moments") and not done.get("molding")
                 else None
             )
         ),
+        "molding": mold_rows(study, case),
         "heat": rules.heat_rows(done.get("heat"), heat) if done.get("heat") else None,
         "limits": limits(study, case),
         "material_columns": material_columns,

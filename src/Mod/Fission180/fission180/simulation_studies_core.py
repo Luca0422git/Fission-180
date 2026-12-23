@@ -89,14 +89,14 @@ _FORCES = (
 )
 
 
-_CONTACTS = ("AutomaticContacts", "ManualContacts", "ContactManager")  # (one part only)
+_CONTACTS = ("AutoContacts", "ManualContacts", "ContactManager")  # (one part only)
 
 
 def refuses(kind, command):
     """Why a SETUP command ("Fission180_SimLoads") is greyed for a study type, "" when it is
     not."""
     name = str(command).replace("Fission180_Sim", "", 1)
-    if name in ("InjectionLocations", "ProcessSettings"):
+    if name in ("InjectionLocations", "ProcessSettings", "SetupSummary"):
         return "" if kind == MOLDING else molding.LOCATIONS_FOR
     if kind == MOLDING and name in _FORCES + ("ThermalLoads",) + _CONTACTS:
         return molding.NO_LOADS

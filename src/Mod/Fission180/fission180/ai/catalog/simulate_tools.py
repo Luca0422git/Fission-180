@@ -24,7 +24,15 @@ LOAD_KINDS = (
     "hydrostatic",
 ) + MASS_LOADS
 THERMAL_LOADS = ("applied_temperature", "heat_source", "convection", "radiation", "internal_heat")
-STUDY_KINDS = ("static_stress", "modal", "buckling", "thermal", "thermal_stress")
+MOLD_LOADS = ("injection_location",)
+STUDY_KINDS = (
+    "static_stress",
+    "modal",
+    "buckling",
+    "thermal",
+    "thermal_stress",
+    "injection_molding",
+)
 RESULT_KEYS = (
     "safety",
     "von_mises",
@@ -54,6 +62,14 @@ TYPE_KEYS = (  # (the results of the other study types)
     "heat_flux_y",
     "heat_flux_z",
     "gradient",
+    "fill_time",
+    "fill_confidence",
+    "fill_pressure",
+    "solidified",
+    "eject_time",
+    "weld_lines",
+    "air_traps",
+    "wall_thickness",
 )
 
 PICKS_HELP = (
@@ -82,8 +98,8 @@ def _mode():
 
 def _time():
     return number(
-        "heat over time: the moment (s after the start) nearest to this (default: the one shown, "
-        "at first the end)",
+        "heat over time, or the filling of a mold: the moment (s after the start) nearest to this "
+        "(default: the one shown, at first the end)",
         minimum=0,
     )
 
@@ -173,8 +189,20 @@ def _extra_constraint(args, problems):
         problems.append("a prescribed displacement needs x, y or z (mm)")
 
 
+def _extra_location(args, problems):
+    """An injection location: a point of the part, or the middle of what is picked."""
+    _extra_picks(args, problems)
+    if "point" not in args and not args.get("on"):
+        problems.append("an injection location needs point [x, y, z] (mm) or on (a pick)")
+    for key in ("magnitude", "vector", "direction", "limit", "flip", "per_entity", "options"):
+        if key in args:
+            problems.append("%s does not apply to an injection location" % key)
+
+
 def _extra_load(args, problems):
     kind = args.get("kind")
+    if kind in MOLD_LOADS:
+        return _extra_location(args, problems)
     thermal = kind in THERMAL_LOADS
     _extra_picks(args, problems, bodies_too=thermal or kind == "point_mass_auto")
     if thermal:
@@ -225,7 +253,9 @@ define(
     "Make a simulation study. type: static_stress (default: how a part bends and where it is "
     "stressed), modal (the frequencies it vibrates at; needs no load, may be free), buckling "
     "(how many times its loads make it suddenly give way), thermal (how hot it gets, steady "
-    "state) or thermal_stress (that, and the stress of it growing, with constraints and loads). "
+    "state), thermal_stress (that, and the stress of it growing, with constraints and loads) or "
+    "injection_molding (an ESTIMATE of how molten plastic fills one part: only add_load "
+    "injection_location and study_settings molding; always pass on that it is an estimate). "
     "Then where a part is held "
     "(add_constraint), what pushes on it or heats it (add_load, or gravity in study_settings), "
     "solve_study and study_results. The study uses each body's physical material (change it "
@@ -261,6 +291,7 @@ define(
         example({}, "a study of every body"),
         example({"label": "Bracket load", "bodies": ["Body"]}, "a study of one body"),
         example({"type": "modal"}, "at which frequencies it vibrates"),
+        example({"type": "injection_molding", "bodies": ["Body"]}, "how a mold for it would fill"),
         example({"copy_of": "Study 1 - Static Stress", "label": "In steel"}, "a copy to change"),
     ],
 )
@@ -374,12 +405,14 @@ define(
     "air 5 to 25, a fan 25 to 250, water 100 to 10000; ambient °C; faces, or a {body}: its whole outside but for the "
     "faces with a heat load of their own, also when it gets more faces later), radiation (options "
     "emissivity 0 to 1, ambient °C; faces or a {body}), internal_heat (magnitude W made inside a {body}). "
-    "Thermal takes only these.",
+    "Thermal takes only these. injection_location (injection_molding studies): where the molten "
+    "plastic comes in, point [x, y, z] mm: the nearest point of the part (or on: the middle of a face, "
+    "edge or a corner).",
     schema(
         {
             "study": _study(),
             "load_case": _load_case(),
-            "kind": enum(LOAD_KINDS + THERMAL_LOADS, "the kind of load"),
+            "kind": enum(LOAD_KINDS + THERMAL_LOADS + MOLD_LOADS, "the kind of load"),
             "on": _picks("where it pushes"),
             "magnitude": number(
                 "N (force, bearing, remote_force), MPa (pressure), N mm (moment, remote_moment), "
@@ -394,7 +427,7 @@ define(
             "point": dict(
                 kit.point3(
                     "remote_force: where it acts from; hydrostatic: a point of the fluid's "
-                    "surface; with limit: the middle of the circle (mm)"
+                    "surface; with limit: the middle of the circle; injection_location: where (mm)"
                 )
             ),
             "limit": kit.positive("force: only within this radius of point (mm)"),
@@ -595,7 +628,8 @@ define(
     "thermal study finds how the temperatures change from the start on instead of where they end up (it "
     "then needs no way out for the heat; tens of seconds to minutes to solve); shake: a modal study also "
     "answers how far the held part swings, and its stress, at one frequency (a motor's turns a minute / "
-    "60). " + STUDY_HELP,
+    "60). molding: how an injection_molding study's machine works (melt, mold, time, pressure). "
+    + STUDY_HELP,
     schema(
         {
             "study": _study(),
@@ -740,6 +774,38 @@ define(
                         "description": "holding: its largest acceleration (1 = 9.81 m/s2)",
                     },
                     "direction": dict(kit.vector3("holding: which way it shakes")),
+                },
+            },
+            "molding": {
+                "type": "object",
+                "description": "injection_molding: Process Settings, what is given of these",
+                "properties": {
+                    "injection_time": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "s to fill it (0: the time that needs the least pressure)",
+                    },
+                    "melt_temperature": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "°C (0: the plastic's usual one)",
+                    },
+                    "mold_temperature": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "°C of the mold's surface (0: the plastic's usual one)",
+                    },
+                    "max_pressure": {
+                        "type": "number",
+                        "minimum": 1,
+                        "maximum": 500,
+                        "description": "MPa, the most the machine gives (180)",
+                    },
+                    "opening": {
+                        "type": "string",
+                        "enum": ["auto", "x", "y", "z"],
+                        "description": "which way the mold opens (auto: where the part is flattest)",
+                    },
                 },
             },
             "heat_over_time": {
@@ -908,6 +974,9 @@ define(
     "the first place and all of it get to a temperature. "
     "Solved with shake, a modal study answers the swinging (shake, displacement and von_mises: the "
     "largest of a swing); mode shows one of its modes, at_hz other frequencies. "
+    "An injection_molding study answers molding: whether it fills, injection time (s), pressure (MPa, "
+    "easily off by 30 %), clamp force, weight, cooling time, weld lines and air traps with where; with "
+    "time, how far it is filled then. "
     "study_probe reads values at points, on faces and on a section. " + STUDY_HELP,
     schema(
         {

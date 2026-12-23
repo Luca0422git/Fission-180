@@ -389,6 +389,11 @@ class NewStudyDialog(FocusBack, QtWidgets.QDialog):
             log("new study: %s" % self.study.Label)
             self.accept()
             _ui().set_active_study(self.study)
+            if kind == rules.MOLDING:
+                from . import simulation_molding_ui
+
+                simulation_molding_ui.open_summary(self.study)
+                return
             from . import simulation_panels
 
             simulation_panels.say_next(self.study)
@@ -810,6 +815,10 @@ class SettingsForm(QtWidgets.QTabWidget):
             )
             self._free_shown = self.free.value()
             form.addRow("Stress-free Temperature", self.free)
+        if kind == rules.MOLDING:
+            from .simulation_molding_core import SETTINGS_ELSEWHERE
+
+            form.addRow(_note(SETTINGS_ELSEWHERE))
         self.time = None
         if kind == "thermal":
             from . import simulation_time_settings
@@ -1187,6 +1196,10 @@ class MaterialsPanel(_SimPanel):
         self.prints = simulation_print_ui.PrintRows(
             self.layout, study, self.bodies, lambda: self._show_props(self._row())
         )
+        if self.kind == rules.MOLDING:
+            from . import simulation_molding_ui
+
+            simulation_molding_ui.only_known_plastics(self)
         self.props = simulation_print_ui.TallLabel()
         self.props.setObjectName("Fission180SimMaterialProps")
         self.props.setWordWrap(True)
@@ -1243,6 +1256,11 @@ class MaterialsPanel(_SimPanel):
             body = self.bodies[row]
             key = self._key(row)
             sim = _sim()
+            if self.kind == rules.MOLDING:
+                from . import simulation_molding
+
+                self.props.setText(simulation_molding.material_text(self.doc, body, key))
+                return
             if self.prints.name != body.Name:
                 self.prints.show(body)
             if key:

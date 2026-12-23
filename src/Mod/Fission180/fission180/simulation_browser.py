@@ -552,7 +552,7 @@ def _later(fn, *args):
 def handlers(widget, node):
     """{menu entry: function} for a simulation row."""
     from . import simulation_contact_ui, simulation_dialogs, simulation_panels
-    from . import simulation_solve_dialog
+    from . import simulation_molding_ui, simulation_solve_dialog
 
     doc = widget._doc
     obj = _object(doc, node)
@@ -577,6 +577,11 @@ def handlers(widget, node):
         "Thermal Loads": lambda: _in_case(
             doc, study, node, simulation_panels.open_item, study, "load", None, "applied_temperature"
         ),
+        "Injection Locations": lambda: _in_case(
+            doc, study, node, simulation_molding_ui.open_locations, study
+        ),
+        "Process Settings": lambda: simulation_molding_ui.open_process(study),
+        "Setup Summary": lambda: simulation_molding_ui.open_summary(study),
         "Activate Load Case": lambda: load_case(doc, study, "activate", node.get("case")),
         "New Load Case": lambda: load_case(doc, study, "new"),
         "Clone Load Case": lambda: load_case(doc, study, "clone", node.get("case")),
@@ -672,6 +677,10 @@ def double_clicked(widget, node):
         _later(simulation_dialogs.open_materials, study)
     elif kind == "sim_gravity":
         _later(_in_case, doc, study, node, simulation_panels.open_gravity, study)
+    elif kind == "sim_process":
+        from . import simulation_molding_ui
+
+        _later(simulation_molding_ui.open_process, study)
     elif kind == "sim_contacts":
         _later(simulation_dialogs.open_contact_manager, study)
     elif kind == "sim_mesh":

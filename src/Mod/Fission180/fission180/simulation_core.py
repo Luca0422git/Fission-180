@@ -1285,6 +1285,8 @@ def scale_for(key, lo, hi):
     (red low), anything else from its min to its max (red high)."""
     if key == "safety":
         return 0.0, SAFETY_CAP, True
+    if key == "fill_confidence":  # (red: it may not fill there)
+        return 0.0, 100.0, True
     return lo, hi, False
 
 

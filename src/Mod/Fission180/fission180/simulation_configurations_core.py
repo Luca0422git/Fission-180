@@ -27,6 +27,9 @@ COLUMNS = {
     "factor": ("Load Factor", None, "low"),
     "hot": ("Hottest", "temperature", "high"),
     "cold": ("Coldest", "temperature", "low"),
+    "push": ("Injection Pressure", "pressure", "high"),
+    "clamp": ("Clamp Force", "force", "high"),
+    "filled": ("Filled (%)", None, "low"),
 }
 KEYS = {
     "static_stress": ("safety", "stress", "movement"),
@@ -34,6 +37,7 @@ KEYS = {
     "modal": ("hz",),
     "buckling": ("factor",),
     "thermal": ("hot", "cold"),
+    "injection_molding": ("push", "clamp", "filled"),
 }
 # what a person asks of a type: (key, words of the field, words of the answer, default, how a
 # row that does not reach it is called)
@@ -44,9 +48,11 @@ WISHES = {
     "modal": ("hz", "Frequency at least", "%s", None, "too low"),
     "buckling": ("factor", "Load factor at least", "a load factor of %s", 3.0, "too weak"),
     "thermal": ("hot", "Not hotter than", "%s", None, "too hot"),
+    "injection_molding": ("push", "Injection pressure at most", "%s", 90.0, "too hard to fill"),
 }
-GOOD = {"modal": "high enough", "thermal": "cool enough"}  # (the others: strong enough)
-WORST = {"modal": "the lowest", "thermal": "the hottest"}  # (the others: the weakest)
+AT_MOST = ("thermal", "injection_molding")  # (asked is a number to stay below)
+GOOD = {"modal": "high enough", "thermal": "cool enough", "injection_molding": "easy enough to fill"}  # (the others: strong enough)
+WORST = {"modal": "the lowest", "thermal": "the hottest", "injection_molding": "the hardest to fill"}  # (the others: the weakest)
 
 
 def keys(kind):
@@ -102,6 +108,12 @@ def numbers(kind, summaries):
             out[key] = _most(summaries, "displacement", "max")[0]
         elif key in ("hot", "cold"):
             out[key] = _most(summaries, "temperature", "max" if key == "hot" else "min")[0]
+        elif key in ("push", "clamp", "filled"):
+            fill = summaries[0][1].get("molding") or {}
+            name, times = {"push": ("pressure", 1.0), "clamp": ("clamp", 1.0), "filled": ("filled", 100.0)}[key]
+            out[key] = float(fill[name]) * times if fill.get(name) is not None else None
+            if fill.get("verdict") == "short":
+                note = "does not fill"
         elif key == "factor":
             rows = summaries[0][1].get("modes") or []
             out[key] = float(rows[0]["factor"]) if rows else None
@@ -161,7 +173,9 @@ def reaches(kind, row, target):
     value = _value(row, wish(kind)[0])
     if target is None or value is None or not counts(row) or row.get("doubt") or row.get("lattice"):
         return None
-    return value <= target if kind == "thermal" else value >= target
+    if (_value(row, "filled") or 100.0) < 99.5:
+        return False  # (the pressure stopped at what the machine gives)
+    return value <= target if kind in AT_MOST else value >= target
 
 
 def _names(rows):
@@ -189,8 +203,8 @@ def answer(kind, rows, target, shown):
         weak = [r for r in known if reaches(kind, r, target) is False]
         asked = words % shown(key, target)
         if good:
-            one = "stays below" if kind == "thermal" else "reaches"
-            many = "stay below" if kind == "thermal" else "reach"
+            one = "stays below" if kind in AT_MOST else "reaches"
+            many = "stay below" if kind in AT_MOST else "reach"
             text = "%s %s %s" % (_names(good), one if len(good) == 1 else many, asked)
             weighed = [r for r in good if r.get("mass") is not None]
             if len(weighed) == len(good) > 1:
@@ -199,9 +213,9 @@ def answer(kind, rows, target, shown):
             out.append(text + ".")
         elif weak:
             best = (max if COLUMNS[key][2] == "low" else min)(weak, key=lambda r: _value(r, key))
-            does = "stays below" if kind == "thermal" else "reaches"
+            does = "stays below" if kind in AT_MOST else "reaches"
             if len(weak) == 1:
-                does = "does not stay below" if kind == "thermal" else "does not reach"
+                does = "does not stay below" if kind in AT_MOST else "does not reach"
                 text = "%s %s %s: it has %s." % (best["name"], does, asked, shown(key, _value(best, key)))
             else:
                 who = "None" if len(weak) == len(rows) else "None of %s" % _names(weak)
@@ -220,7 +234,7 @@ def answer(kind, rows, target, shown):
         row = next(r for r in known if r["id"] == first[0])
         out.append(
             "The %s has %s: %s."
-            % ({"hz": "lowest frequency", "hot": "highest temperature", "stress": "largest stress"}.get(
+            % ({"hz": "lowest frequency", "hot": "highest temperature", "stress": "largest stress", "push": "highest injection pressure"}.get(
                 by, "lowest " + COLUMNS[by][0].lower()), row["name"], shown(by, _value(row, by)))
         )
     yields = [r for r in known if key == "safety" and (_value(r, key) or 1.0) < 1.0]

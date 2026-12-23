@@ -73,6 +73,9 @@ class TimeBar(QtWidgets.QFrame):
         self.curve_button.setText("Heat Curve...")
         self.curve_button.setToolTip("The temperature of points you click, drawn over the time")
         self.curve_button.clicked.connect(lambda: open_curve(self.session))
+        if session.kind == rules.MOLDING:
+            self.slider.setToolTip("Drag to see how far the plastic has got")
+            self.curve_button.hide()
         row.addWidget(self.curve_button)
         self.timer = QtCore.QTimer(self)
         self.timer.setInterval(PLAY_MS)

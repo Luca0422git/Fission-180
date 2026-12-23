@@ -159,7 +159,11 @@ def _shown(study, args):
     if args.get("mode") is not None:
         raise UserError("A %s study has no modes: leave mode out." % title)
     case = _case(study, args.get("load_case"))
-    rows = sim.summary(study, case).get("moments")
+    summary = sim.summary(study, case)
+    rows = summary.get("moments")
+    filling = bool(summary.get("molding"))
+    if filling and args.get("reaches") is not None:
+        raise UserError("reaches is for a Thermal study's heat over time.")
     if not rows:
         if args.get("time") is not None or args.get("reaches") is not None:
             raise UserError(_results_module().NO_HISTORY)
@@ -169,7 +173,7 @@ def _shown(study, args):
         if rules.load_case_of(shown) == case:
             return shown
         return rules.moment_id(rows[-1]["number"], case)
-    if float(args["time"]) > rows[-1]["seconds"] * (1 + 1e-9):
+    if not filling and float(args["time"]) > rows[-1]["seconds"] * (1 + 1e-9):
         raise UserError(
             "%s was solved for %s only: study_settings heat_over_time follows it longer."
             % (study.Label, _time_core().time_text(rows[-1]["seconds"]))
@@ -267,6 +271,7 @@ _NEXT = {
     "thermal": "add_load (applied_temperature, convection or radiation, and what heats it)",
     "thermal_stress": "add_load (applied_temperature, convection or radiation, and what heats "
     "it), add_constraint (where it is held)",
+    "injection_molding": "add_load injection_location (where the plastic comes in)",
 }
 
 
@@ -305,9 +310,70 @@ def add_constraint(ctx, args):
     )
 
 
+def _molding():
+    from ... import simulation_molding_core
+
+    return simulation_molding_core
+
+
+def _place(study, refs, point):
+    """([(body, element)], "at") of an injection location: at `point`, on what is picked or else on
+    the study's nearest face; without a point the middle of what is picked."""
+    import FreeCAD as App
+
+    from ... import simulation_molding as engine
+
+    found = _sim().study_bodies(study)
+    if refs and refs[0][0] not in found:
+        raise UserError("%s is not in %s." % (refs[0][0].Label, study.Label))
+    if point is None:
+        return refs, None
+    point = App.Vector(*(float(c) for c in point))
+    if refs:
+        return refs, engine.at_of(refs[0][0], refs[0][1], point)
+    if not found:
+        raise UserError("%s has no body." % study.Label)
+    spots = [engine.nearest(body, point) for body in found]
+    gaps = [engine.place_on(b, name, at).distanceToPoint(point) for (b, name), at in spots]
+    ref, at = spots[gaps.index(min(gaps))]
+    return [ref], at
+
+
+def _add_location(ctx, args):
+    """add_load's injection_location (the window's Injection Locations)."""
+    sim, molding = _sim(), _molding()
+    study = _study(ctx, args.get("study"))
+    no = _rules().refused_item(_type(study), "load", molding.FAMILY)
+    if no:
+        raise UserError(no)
+    refs = list(_refs(ctx, args["on"])) if args.get("on") else []
+    if len(refs) > 1:
+        raise UserError("An injection location is one place: %d were picked (count: 1)." % len(refs))
+    refs, at = _place(study, refs, args.get("point"))
+    case = _case(study, args.get("load_case"))
+    try:
+        item = ctx.change(
+            lambda: sim.add_item(study, "load", molding.LOCATION, refs, {"at": at}, args.get("label"), case)
+        )
+    except _core().SimulationError as exc:
+        raise UserError(str(exc))
+    return bridge_core.result(
+        "Done: %r (id %r) in %s, at %s mm." % (item.Label, item.Name, study.Label, _spot(item))
+    )
+
+
+def _spot(item):
+    from ... import simulation_molding as engine
+
+    place = engine.place_of(item)
+    return [round(float(c), 3) + 0.0 for c in place] if place is not None else "a face that is gone"
+
+
 @action("add_load")
 def add_load(ctx, args):
     kind = args["kind"]
+    if kind == _molding().LOCATION:
+        return _add_location(ctx, args)
     if _core().kind_info("load", kind).get("family"):
         opts = dict(args.get("options") or {}, flip=bool(args.get("flip", False)))
         for key in ("magnitude", "vector", "point"):
@@ -482,6 +548,7 @@ def _settings_fit(study, args):
         ("stress_free_temperature", ("thermal_stress",)),
         ("heat_over_time", ("thermal",)),
         ("shake", ("modal",)),
+        ("molding", ("injection_molding",)),
     ):
         if key in args and kind not in kinds:
             raise UserError(
@@ -502,6 +569,10 @@ def _settings_fit(study, args):
         raise UserError(rules.no_rigid(kind))
     if args.get("gravity") and kind == "thermal":
         raise UserError(rules.NO_FORCES)
+    if kind == "injection_molding" and (
+        args.get("gravity") or args.get("contacts") or "contact_type" in args
+    ):
+        raise UserError(_molding().NO_LOADS)
     low, high = args.get("frequency_range") or (0, 0)
     if high and low >= high:
         raise UserError("frequency_range is [lowest, highest] Hz with lowest below highest.")
@@ -538,6 +609,9 @@ def study_settings(ctx, args):
                 change[name] = value
     if "adaptive_refinement" in args:
         change.setdefault("adaptive", {})["level"] = args["adaptive_refinement"]
+    if "molding" in args:
+        kept = dict(sim.settings(study)["molding"], **args["molding"])
+        change["molding"] = _molding().clean(kept)
     if "gravity" in args:
         change.setdefault("gravity", {})["on"] = bool(args["gravity"])
     if "gravity_direction" in args:
@@ -634,6 +708,13 @@ def study_settings(ctx, args):
     if kind == "thermal":
         names = ("start_temperature", "duration", "moments")
         out["heat_over_time"] = {k: s[k] for k in names} if s["over_time"] else False
+    if kind == "injection_molding":
+        from ... import simulation_molding as engine
+
+        out["molding"] = dict(s["molding"])
+        used = engine.process(study)
+        if used:  # (0 is what the plastic or the solver says)
+            out["molding"]["used"] = used
     return json_result(out, text)
 
 
@@ -1156,6 +1237,42 @@ def _heat(heat):
     }
 
 
+def _filled(study, summary):
+    """What an Injection Molding study found, as numbers (an estimate)."""
+    from .. import workspaces_core as wc
+
+    done = summary["molding"]
+    spot = lambda p: wc.point(p) if p else None  # noqa: E731
+    out = {
+        "estimate": _molding().LIMITS,
+        "verdict": done["verdict"],
+        "filled_percent": round(100.0 * done["filled"], 1),
+        "injection_time_s": wc.sig(done["seconds"]),
+        "injection_pressure_mpa": wc.sig(done["pressure"]),
+        "max_pressure_mpa": done["highest"],
+        "clamp_force_kn": wc.sig(done["clamp"] / 1000.0),
+        "weight_g": wc.sig(done["mass"]),
+        "cooling_time_s": wc.sig(done["cooling"]),
+        "thickest_wall": {"mm": wc.sig(done["thickest"]), "at": spot(done["thickest_at"])},
+        "melt_temperature": done["melt"],
+        "mold_temperature": done["mold"],
+        "weld_lines": [
+            {"at": spot(w["place"]), "mm": wc.sig(w["length"]), "angle": round(w["angle"])}
+            for w in done["welds"]
+        ],
+        "air_traps": [spot(t["place"]) for t in done["traps"]],
+        "fills_last_at": spot((done.get("last") or {}).get("place")),
+    }
+    rows = summary.get("moments") or []
+    if rows:
+        now = rows[summary["moment"]]
+        out["shown_moment"] = {
+            "s": wc.sig(now["seconds"]),
+            "filled_percent": round(100.0 * now["filled"], 1),
+        }
+    return out
+
+
 def _type_results(study, case, summary, results, args):
     """study_results of a study without a safety factor: modes, load factors or temperatures."""
     from .. import workspaces_core as wc
@@ -1202,7 +1319,10 @@ def _type_results(study, case, summary, results, args):
     if summary.get("heat"):
         out["heat"] = _heat(summary["heat"])
         out["units"] = "°C, kW/m2, °C/mm, W"
-    if summary.get("moments"):
+    if summary.get("molding"):
+        out["molding"] = _filled(study, summary)
+        out["units"] = "s, MPa, %, ° between fronts, mm"
+    elif summary.get("moments"):
         out["time_s"] = summary["moments"][summary["moment"]]["seconds"]
         out["moments"] = [
             {"s": wc.sig(r["seconds"]), "min": wc.sig(r["min"]), "max": wc.sig(r["max"])}
@@ -1280,6 +1400,7 @@ PROBE_TYPES = {  # (of the types without a safety factor)
     "buckling": ("mode",),
     "thermal": ("temperature", "heat_flux"),
     "thermal_stress": PROBE_DEFAULT + ("temperature",),
+    "injection_molding": ("fill_time", "fill_confidence", "fill_pressure"),
 }
 
 
@@ -1529,7 +1650,8 @@ def study_probe(ctx, args):
     if args.get("points"):
         rows = [_probe_point(data, values, p) for p in args["points"]]
         out["points"] = rows
-        if _rules().is_moment(data.case or _sim().shown_case(study)):
+        moment = _rules().is_moment(data.case or _sim().shown_case(study))
+        if moment and _type(study) != "injection_molding":
             out["times_s"] = _over_time(study, data, rows, args.get("reaches"))
         if args.get("at_hz"):
             found = _swings(study, _rules().load_case_of(data.case or _sim().shown_case(study)))
@@ -1680,6 +1802,8 @@ def _report_holds(study, lower, upper):
         return "the frequencies with the share of the mass in each"
     if kind == "buckling":
         return "the load factors, and whether the loads buckle the part"
+    if kind == "injection_molding":
+        return "whether it fills, the pressure, clamp force, weight, weld lines and air traps, as an estimate"
     if _sim().summary(study).get("moments"):
         return "the temperatures at every moment, and at the one shown the heat flux and the heat"
     if kind == "thermal":
@@ -1804,6 +1928,7 @@ def _item_row(item):
         "on": _results_module()._picks_text(item),
         "options": options,
         "suppressed": bool(item.Suppressed),
+        **({"at_mm": _spot(item)} if data["kind"] == _molding().LOCATION else {}),
     }
 
 
@@ -1938,6 +2063,38 @@ def _item(ctx, study_ident, ident):
     )
 
 
+def _edit_location(ctx, args, item):
+    sim = _sim()
+    wrong = sorted(set(args) - {"study", "item", "on", "point", "suppressed", "label"})
+    if wrong:
+        raise UserError("%s is an injection location: it has no %s." % (item.Label, ", ".join(wrong)))
+    refs, at = None, None
+    if "on" in args or "point" in args:
+        refs = list(_refs(ctx, args["on"])) if "on" in args else []
+        if len(refs) > 1:
+            raise UserError("An injection location is one place: %d were picked." % len(refs))
+        refs, at = _place(sim.study_of(item), refs, args.get("point"))
+    elif "suppressed" not in args and "label" not in args:
+        raise UserError("Give what to change: point, on, suppressed, label, or delete.")
+
+    def work():
+        sim.update_item(item, refs, {"at": at} if refs else None, args.get("suppressed"))
+        if args.get("label"):
+            item.Label = args["label"]
+
+    try:
+        ctx.change(work)
+    except _core().SimulationError as exc:
+        raise UserError("Not done: %s" % exc)
+    row = _item_row(item)
+    return json_result(
+        row,
+        "Done: %s is at %s mm%s."
+        % (row["label"], _spot(item), " (suppressed)" if row["suppressed"] else ""),
+        compact=True,
+    )
+
+
 @action("edit_study_item")
 def edit_study_item(ctx, args):
     sim = _sim()
@@ -1968,6 +2125,8 @@ def edit_study_item(ctx, args):
     for axis in ("x", "y", "z"):
         if axis in args:
             opts[axis] = args[axis] if kind == "displacement" else bool(args[axis])
+    if kind == _molding().LOCATION:
+        return _edit_location(ctx, args, item)
     known = set(_core().options(category, kind, {}))
     wrong = [k for k in opts if k not in known]
     if wrong:

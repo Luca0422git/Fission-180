@@ -410,15 +410,16 @@ BRIEF = {
     "sheet.",
     "export_drawing": "Export a drawing: pdf, dxf, dwg or csv (a table).",
     # -- simulate -----------------------------------------------------------------------------
-    "create_study": "Make a study: static_stress, modal (frequencies), buckling, thermal or "
-    "thermal_stress; then add_constraint (where it is held), add_load, solve_study, study_results. "
+    "create_study": "Make a study: static_stress, modal (frequencies), buckling, thermal, "
+    "thermal_stress or injection_molding (an estimate of how a mold fills: add_load "
+    "injection_location, study_settings molding); then add_constraint (where it is held), add_load, solve_study, study_results. "
     "A lattice counts as a softer solid: pick faces of the solid it came from.",
     "add_constraint": "Hold part of the model in a study: fixed, pin (round faces), "
     "frictionless, displacement, remote. The part must not be free to move or spin.",
     "add_load": "Push on part of the model: force (N), pressure (MPa), moment (N mm), bearing "
     "(N, round faces), remote_force (N at point), remote_moment, hydrostatic. Several picks "
     "share a force unless per_entity. Heat: applied_temperature, heat_source (W), convection, "
-    "radiation, internal_heat.",
+    "radiation, internal_heat. injection_location (point): where molten plastic comes in.",
     "local_mesh_control": "Finer mesh on picked faces, edges or bodies of a study.",
     "set_study_material": "Choose a body's material in one study only: steel, stainless, "
     "aluminium_6061, abs, pla, petg... or same_as_model; or as 3D-printed (infill, walls).",
@@ -773,6 +774,12 @@ ARGS = {
     "docs_read.path": "handbook.md, recipes/bracket.md#anchor, golden/<id>",
     "study_settings.by": "loads: its loads swing (default); holding: what holds it shakes",
     "study_settings.g": "holding: largest acceleration (1 = 9.81 m/s2)",
+    "study_settings.molding": "injection_molding: Process Settings",
+    "study_settings.injection_time": "s (0: automatic)",
+    "study_settings.melt_temperature": "°C (0: the plastic's)",
+    "study_settings.mold_temperature": "°C (0: the plastic's)",
+    "study_settings.max_pressure": "MPa of the machine (180)",
+    "study_settings.opening": "which way the mold opens",
     "study_settings.shake": "modal: steady swinging at a frequency; true / false",
     "study_settings.heat_over_time": "thermal: temperatures over time; true / false",
     "study_settings.start_temperature": "°C of the whole model (20)",
@@ -782,11 +789,11 @@ ARGS = {
     "study_settings.stress_free_temperature": "thermal_stress: °C without stress",
     "study_results.load_case": "its name (default: the active one)",
     "study_results.mode": "modal / buckling: which one",
-    "study_results.time": "heat over time: seconds after the start",
+    "study_results.time": "heat over time / filling: seconds after the start",
     "study_results.reaches": "heat over time: also when it reaches this (°C)",
     "study_results.at_hz": "solved with shake: the swing at these frequencies",
     "study_probe.mode": "modal / buckling: which one",
-    "study_probe.time": "heat over time: seconds after the start",
+    "study_probe.time": "heat over time / filling: seconds after the start",
     "study_probe.reaches": "heat over time: also when it reaches this (°C)",
     "study_probe.at_hz": "solved with shake: the swing at these frequencies",
     "show_study_results.mode": "modal / buckling: which one",
