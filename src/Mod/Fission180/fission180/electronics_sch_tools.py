@@ -400,7 +400,7 @@ class PlaceTool(PageTool):
     name = "Place Component"
     keys = ("R", "Space", "X", "Y", "Shift+R")
 
-    def __init__(self, page, what, angle=0, mirror="", replace=None):
+    def __init__(self, page, what, angle=0, mirror=""):
         super().__init__(page)
         self.what, self.angle, self.flipped = what, angle, mirror
         self.unit, self.units, self.reference = 1, 1, None
