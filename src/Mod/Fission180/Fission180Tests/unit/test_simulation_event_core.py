@@ -79,6 +79,17 @@ class Plans(unittest.TestCase):
         made = event.plan(1e-3, 20, [], 500, 1000, False)
         self.assertGreaterEqual(made["steps"], event.FEWEST_STEPS)
 
+    def test_the_step_the_solver_really_takes(self):
+        self.assertAlmostEqual(event.real_step([1.2e-7, 2.4e-7, 3.6e-7]), 1.2e-8)
+        self.assertIsNone(event.real_step([1.2e-7]))
+        there = event.crossing(100.0, STEEL)
+        thought = event.plan(1.5 * there, 30, bar(), 500, 1000, True, way=event.EXPLICIT)
+        known = event.plan(
+            1.5 * there, 30, bar(), 500, 1000, True, way=event.EXPLICIT, real=thought["step"] / 5
+        )
+        self.assertAlmostEqual(known["steps"] / thought["steps"], 5, delta=0.05)
+        self.assertGreater(known["seconds"], 4.9 * thought["seconds"])
+
     def test_tries(self):
         made = event.plan(1e-3, 20, bar(), 500, 1000, True, way=event.IMPLICIT)
         second = event.shorter(made, 1)
@@ -118,6 +129,7 @@ class Cards(unittest.TestCase):
         step = float(text.split("*DYNAMIC\n")[1].split("\n")[0].split(",")[3])
         self.assertAlmostEqual(step / made["step"], 1.001)
         made = event.plan(1e-3, 20, bar(), 500, 1000, True, way=event.EXPLICIT)
+        self.assertIn("INC=40\n", event.dynamic_step(made, 1e-3, "", "FREQUENCY=10", most=event.PROBE))
         self.assertIn("*DYNAMIC,EXPLICIT\n", event.dynamic_step(made, 1e-3, "", "FREQUENCY=7"))
 
 

@@ -74,7 +74,7 @@ def least_height(corners):
 
 
 def plan(
-    duration, intervals, parts, elements, nodes, touches, calm=False, spin=0.0, way=None, driven=False
+    duration, intervals, parts, elements, nodes, touches, calm=False, spin=0.0, way=None, driven=False, real=None
 ):
     """How an event is followed: {"way", "step" (s, the longest), "least", "first", "steps", "seconds"
     (a guess, one processor), "per_crossing" (None: nothing sends a wave), "coarse"}.
@@ -84,7 +84,8 @@ def plan(
     part of a body more than the rest (a throw); spin: the fastest turning (rad/s); way: chosen by the
     person, else the quicker one; driven: something is moved on a given way. (Where that meets another
     body the explicit way is taken: the implicit one leaves the work of a given movement out of its
-    energies, takes that for a mistake at the first touch, and makes its steps smaller without end.)"""
+    energies, takes that for a mistake at the first touch, and makes its steps smaller without end.)
+    real: the step the solver takes the explicit way, once it is known (PROBE)."""
     duration = float(duration)
     back = min([crossing(length, c) for length, c, _h, _cd in parts] or [duration])
     fewest = max(FEWEST_STEPS, int(intervals))
@@ -100,6 +101,7 @@ def plan(
     passes = count * PASSES * (CONTACT_PASSES if touches else 1.0)
     slow = passes * PASS_SECONDS * (max(nodes, 100) / PASS_NODES) ** PASS_POWER
     small = min([h / cd for _l, _c, h, cd in parts] or [duration / FEWEST_STEPS / STABLE]) * STABLE
+    small = real or small
     many = int(math.ceil(duration / small))
     quick = many * (STEP_LEAST + STEP_SECONDS * elements)
     if way not in (IMPLICIT, EXPLICIT):
@@ -130,6 +132,18 @@ def plan(
         "per_crossing": None if calm else per,
         "coarse": bool(not calm and per < COARSE),
     }
+
+
+# How long the solver's explicit steps are is seen only when it runs (a stiff contact made them five times
+# as short as the mesh alone would have), and it writes every so many steps: so a few steps come first.
+PROBE, PROBE_WRITES = 40, 10
+
+
+def real_step(times):
+    """The solver's explicit step, from the times of what a probe wrote (None: not told)."""
+    if len(times) < 2 or times[-1] <= times[0]:
+        return None
+    return (times[-1] - times[0]) / (len(times) - 1) / PROBE_WRITES
 
 
 def shorter(made, tried):
@@ -196,10 +210,11 @@ NO_BETA = (
 )
 
 
-def dynamic_step(made, duration, inner, results, plastic=True, contact=False):
+def dynamic_step(made, duration, inner, results, plastic=True, contact=False, most=100_000_000):
     """The step of an event. made: plan()'s; inner: its loads, boundaries and printed output; results:
-    the parameter that says when the results are written ("TIME POINTS=..." or "FREQUENCY=...")."""
-    out = "*STEP,NLGEOM,INC=%d\n" % 100_000_000
+    the parameter that says when the results are written ("TIME POINTS=..." or "FREQUENCY=..."); most: so
+    many steps, then the solver stops (a probe)."""
+    out = "*STEP,NLGEOM,INC=%d\n" % most
     if made["way"] == EXPLICIT:
         out += "*DYNAMIC,EXPLICIT\n%.13g,%.13g\n" % (made["step"], duration)
     else:

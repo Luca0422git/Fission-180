@@ -296,7 +296,7 @@ def ball(doc):
     mass, stiff = rho * 1e-12 * 4 / 3 * math.pi * r**3, e / (1 - nu**2)
     deep = (15 * mass * speed**2 / (16 * stiff * math.sqrt(r))) ** 0.4
     most, there = 4 / 3 * stiff * math.sqrt(r) * deep**1.5, 2.9432 * deep / speed
-    study = study_of(doc, [body, floor], 1.5, event_duration=1.4 * there, event_intervals=28, friction=0.0)
+    study = study_of(doc, [body, floor], 2.0, event_duration=1.4 * there, event_intervals=28, friction=0.0)
     steps.set_choice(study, body, {"model": "elastic"})
     motion.set_rigid(study, [floor])
     stop = hold(study, [flat(floor, 2, floor.Shape.BoundBox.ZMin)])
@@ -318,7 +318,7 @@ def ball(doc):
 def used(doc):
     """What a person does with it: Drop Test and undo, wrong inputs, save and open again."""
     doc.UndoMode = 1
-    part = block(doc, "Part", (10, 10, 10), (0, 0, 30), "aluminium_6061")
+    block(doc, "Part", (10, 10, 10), (0, 0, 30), "aluminium_6061")
     study = study_of(doc, [], 6.0, event_duration=2e-5, event_intervals=4)
 
     def said(text):
