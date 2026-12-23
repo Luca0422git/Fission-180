@@ -1306,7 +1306,7 @@ class MaterialsPanel(_SimPanel):
             if self.kind == rules.MOLDING:
                 from . import simulation_molding
 
-                self.props.setText(simulation_molding.material_text(self.doc, body, key))
+                self.props.setText(simulation_molding.material_text(self.doc, body, self._key(row)))
                 return
             if self.prints.name != body.Name:
                 self.prints.show(body)
