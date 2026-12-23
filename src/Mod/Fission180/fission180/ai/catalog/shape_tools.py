@@ -57,8 +57,8 @@ def shape():
 
 
 SHORT = (
-    "shape_optimization's criteria, any of: goal stiff (default) or light (lightest that keeps safety, movement mm); percent of "
-    "the weight that stays (30) or mass_g; safety (2); thinnest rib mm; mirror [x, y, z]; detail coarse, medium, fine or cube "
+    "shape_optimization, any of: goal stiff (default) or light (lightest with safety, movement mm); percent that stays (30) "
+    "or mass_g; safety (2); thinnest rib mm; mirror [x, y, z]; detail coarse, medium, fine or cube "
     "mm; make any, print (up +z, overhang 45), mill (ways [+z, -z], tool mm), cut (along z); keep_loaded (true), depth mm"
 )
 SETTING = {"shape": free_object(SHORT)}
@@ -89,13 +89,13 @@ define(
         {
             "study": string("the study's id or name (default: the newest study)"),
             "on": array(free_object("a pick on a body: {face | edge | vertex: selector, of: body}"), "what must stay", 1),
-            "shape": enum(("faces", "box", "cylinder", "sphere"), "faces with a depth, or a volume about the pick",
+            "shape": enum(("faces", "box", "cylinder", "sphere"), "faces, or a volume",
                           default="faces"),
             "depth": number("faces: how deep, mm (0: two cubes)", minimum=0),
             "radius": number("mm (0: one and a half times the hole's)", minimum=0),
             "length": number("cylinder: mm (0: as long as the hole)", minimum=0),
             "sizes": array({"type": "number", "minimum": 0}, "box: its sizes along X, Y, Z, mm (0: the pick's)", 3, 3),
-            "label": string("its name (default: Preserve Region 1...)"),
+            "label": string("its name"),
         },
         required=("on",),
     ),
@@ -121,7 +121,7 @@ define(
         {
             "study": string("the study's id or name (default: the newest study)"),
             "as": enum(("solid", "mesh"), "what it becomes", default="solid"),
-            "check": boolean("solid: add and solve the Static Stress study (true)", default=True),
+            "check": boolean("solid: solve its check (true)", default=True),
             "weak_too": boolean("also when the check says it is too weak", default=False),
         }
     ),

@@ -14,7 +14,7 @@ Put the shape a solved shape_optimization study found into the design. as solid 
 |---|---|---|---|---|---|
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
 | `as` | `solid` \| `mesh` |  | `"solid"` |  | what it becomes |
-| `check` | boolean |  | `true` |  | solid: add and solve the Static Stress study (true) |
+| `check` | boolean |  | `true` |  | solid: solve its check (true) |
 | `weak_too` | boolean |  | `false` |  | also when the check says it is too weak |
 
 ## Answer

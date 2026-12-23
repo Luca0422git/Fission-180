@@ -37,7 +37,7 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 | `frequency_range` | array of 2 numbers |  |  |  | modal: only modes between these (Hz; 0: no limit) |
 | `stress_free_temperature` | number |  |  |  | thermal_stress: °C at which it has no stress |
 | `shake` | object or boolean |  |  |  | modal: the steady swinging at a frequency, with what is given of these; true / false: on / off |
-| `shape` | object |  |  |  | shape_optimization's criteria, any of: goal stiff (default) or light (lightest that keeps safety, movement mm); percent of the weight that stays (30) or mass_g; safety (2); thinnest rib mm; mirror [x, y, z]; detail coarse, medium, fine or cube mm; make any, print (up +z, overhang 45), mill (ways [+z, -z], tool mm), cut (along z); keep_loaded (true), depth mm |
+| `shape` | object |  |  |  | shape_optimization, any of: goal stiff (default) or light (lightest with safety, movement mm); percent that stays (30) or mass_g; safety (2); thinnest rib mm; mirror [x, y, z]; detail coarse, medium, fine or cube mm; make any, print (up +z, overhang 45), mill (ways [+z, -z], tool mm), cut (along z); keep_loaded (true), depth mm |
 | `heat_over_time` | object or boolean |  |  |  | thermal: the temperatures over time, with what is given of these; true / false: on / off |
 
 ## Answer
