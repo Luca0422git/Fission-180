@@ -66,6 +66,50 @@ def _thermal(answer, run):
     return wrong or _off("the hot end", hot, data["results"]["temperature"]["max"], 0.01)
 
 
+def _swung(hz, own, rest):
+    """A mass on a spring of the lowest vibration `own`, the others as at rest (a cantilever's 97 %
+    of the end's give is its first shape: 12.36 / 3 against 4)."""
+    r = hz / own
+    first = 0.9707 * rest
+    return abs(rest - first + first / (1 - r * r + 2j * 0.05 * r))
+
+
+def _shaken(answer, run):
+    data, props = _numbers(answer), _props(run)
+    rest = 100.0 * LENGTH**3 / (3 * props["youngs_mpa"] * SOFT)
+    wrong = _off("the end at rest", rest, data["shake"]["at_rest_mm"], 0.02)
+    if wrong or data["shake"]["hz"] != 100 or data["results"]["displacement"]["unit"] != "mm":
+        return wrong or "shake %s" % data["shake"]
+    own = data["modes"][0]["hz"]
+    for hz, found in [(100, data["shake"]["swings_mm"])] + [
+        (row["hz"], row["most_mm"]) for row in data["swings"]
+    ]:
+        wrong = _off("the swing at %s Hz" % hz, _swung(hz, own, rest), found, 0.02)
+        if wrong:
+            return wrong
+    return None
+
+
+def _shaken_end(answer, run):
+    row = _numbers(answer)["points"][0]
+    return _off("the end's swing", row["values"]["displacement"], row["swings_mm"][0], 0.01)
+
+
+def _soon(answer, run):
+    """20 °C steel, one end put at 100 °C: before the far end feels it, a place x from the hot end
+    has erfc(x / (2 sqrt(a t))) of the difference (the thick wall of every heat textbook)."""
+    data, props = _numbers(answer), _props(run)
+    spread = props["conductivity"] / (props["density"] * props["specific_heat"])
+    rows = zip(data["times_s"], data["points"][0]["over_time"])
+    for seconds, found in list(rows)[1:]:
+        formula = 20.0 + 80.0 * math.erfc(0.02 / (2.0 * math.sqrt(spread * seconds)))
+        if abs(found - formula) > 0.8:  # (1 % of the 80 degrees)
+            return "%s s: %s °C, the formula says %.2f" % (seconds, found, formula)
+    # 60 °C is half the difference: erfc(0.4769)
+    when = (0.02 / (2 * 0.476936)) ** 2 / spread
+    return _off("60 °C after (s)", when, data["points"][0]["reaches_after_s"], 0.03)
+
+
 def _grown(answer, run):
     data, props = _numbers(answer), _props(run)
     # 75 degrees warmer than its stress-free 25, held at one end
@@ -80,7 +124,17 @@ def _shape(answer, run):
     return _off("how far the end moves in its shape", 1.0, values["mode"], 0.01)
 
 
+def _printed(answer, run):
+    """Pulled across its layers: 0.7 and 0.8 of the plastic's stiffness, a third of its strength."""
+    data, props = _numbers(answer), _props(run)["printed"]["solid"]
+    stress = 400.0 / (WIDTH * HEIGHT)
+    grow = stress * LENGTH / (0.56 * props["youngs_mpa"])
+    problem = _off("how far a print stretches", grow, data["results"]["dx"]["max"], 0.03)
+    return problem or None if "ESTIMATE" in str(data) else "not said to be an estimate"
+
+
 FOOT = [{"face": {"normal": [-1, 0, 0], "count": 1}}]
+NEAR_FOOT = [20, WIDTH / 2, HEIGHT / 2]
 END = [{"face": {"normal": [1, 0, 0], "count": 1}}]
 PUSH = {
     "kind": "force",
@@ -123,12 +177,6 @@ SESSION = [
         "contains": ["Thermal Stress"],
     },
     {
-        "tool": "load_case",
-        "args": {"action": "new"},
-        "expect": "error",
-        "contains": ["Static Stress"],
-    },
-    {
         "tool": "add_load",
         "args": {"kind": "heat_source", "on": END, "magnitude": 5},
         "expect": "error",
@@ -142,6 +190,24 @@ SESSION = [
         "args": {"mode": 1, "points": [[LENGTH, WIDTH / 2, HEIGHT / 2]]},
         "check": _shape,
     },
+    # -- ... and how much it shakes: 100 N up and down at half its lowest frequency
+    {
+        "tool": "add_load",
+        "args": {"kind": "force", "on": END, "magnitude": 100, "direction": "vector", "vector": [0, 0, 1]},
+    },
+    {
+        "tool": "study_settings",
+        "args": {"study": "Hum", "shake": {"hz": 100, "damping": 5}},
+        "contains": ["damping"],
+    },
+    {"tool": "solve_study", "args": {"study": "Hum"}, "contains": ["At 100 Hz the part swings"]},
+    {"tool": "study_results", "args": {"study": "Hum", "at_hz": [1, 150]}, "check": _shaken},
+    {
+        "tool": "study_probe",
+        "args": {"study": "Hum", "points": [[200, 10, 5]], "at_hz": [100]},
+        "check": _shaken_end,
+    },
+    {"tool": "study_results", "args": {"study": "Hum", "mode": 2}, "contains": ["shape has no size"]},
     # -- Structural Buckling
     {"tool": "create_study", "args": {"type": "buckling", "label": "Column"}},
     {"tool": "set_study_material", "args": {"body": "$types_bar", "material": "steel"}},
@@ -171,6 +237,56 @@ SESSION = [
     },
     {"tool": "solve_study", "args": {"study": "Warm"}, "contains": ["temperatures go from"]},
     {"tool": "study_results", "args": {"study": "Warm"}, "check": _thermal},
+    # -- Thermal, over time
+    {
+        "tool": "study_results",
+        "args": {"study": "Warm", "reaches": 40},
+        "expect": "error",
+        "contains": ["Heat over Time"],
+    },
+    {"tool": "create_study", "args": {"type": "thermal", "label": "Soon"}},
+    {"tool": "set_study_material", "args": {"body": "$types_bar", "material": "steel"}},
+    {
+        "tool": "add_load",
+        "args": {"kind": "applied_temperature", "on": FOOT, "options": {"temperature": 100}},
+    },
+    {
+        "tool": "study_settings",
+        "args": {
+            "study": "Soon",
+            "heat_over_time": {"start_temperature": 20, "duration": 60, "moments": 6},
+            "mesh_size_mm": 6,
+        },
+        "contains": ["duration", "60"],
+    },
+    {"tool": "solve_study", "args": {"study": "Soon"}, "contains": ["After 1 min"]},
+    {
+        "tool": "study_probe",
+        "args": {
+            "study": "Soon",
+            "points": [NEAR_FOOT],
+            "reaches": 60,
+            "results": ["temperature"],
+        },
+        "check": _soon,
+    },
+    {
+        "tool": "study_results",
+        "args": {"study": "Soon", "time": 20, "reaches": 60},
+        "contains": ["After 20 s", "at once", "not all of it"],
+    },
+    {
+        "tool": "study_results",
+        "args": {"study": "Soon", "time": 90},
+        "expect": "error",
+        "contains": ["1 min only"],
+    },
+    {
+        "tool": "study_settings",
+        "args": {"study": "Hum", "heat_over_time": True},
+        "expect": "error",
+        "contains": ["Thermal"],
+    },
     # -- Thermal Stress
     {"tool": "create_study", "args": {"type": "thermal_stress", "label": "Grown"}},
     {"tool": "set_study_material", "args": {"body": "$types_bar", "material": "steel"}},
@@ -193,6 +309,32 @@ SESSION = [
     },
     {"tool": "solve_study", "args": {"study": "Grown"}, "contains": ["100 °C", "von Mises"]},
     {"tool": "study_results", "args": {"study": "Grown"}, "check": _grown},
+    # -- a 3D-printed bar pulled across its layers
+    {"tool": "create_study", "args": {"type": "static_stress", "label": "Printed"}},
+    {
+        "tool": "set_study_material",
+        "args": {
+            "body": "$types_bar",
+            "material": "pla",
+            "printed": {"infill": 100, "direction": [1, 0, 0]},
+        },
+        "contains": ["estimate", "across_layers", "Prusament"],
+    },
+    {"tool": "add_constraint", "args": {"kind": "fixed", "on": FOOT}},
+    {"tool": "add_load", "args": dict(PUSH, magnitude=400, vector=[1, 0, 0])},
+    {"tool": "solve_study", "args": {"study": "Printed"}, "contains": ["ESTIMATE"]},
+    {"tool": "study_results", "args": {"study": "Printed"}, "check": _printed},
+    {
+        "tool": "set_study_material",
+        "args": {"body": "$types_bar", "printed": {"on": False}},
+        "contains": ["Done"],
+    },
+    {
+        "tool": "set_study_material",
+        "args": {"body": "$types_bar"},
+        "expect": "error",
+        "contains": ["Say what to change"],
+    },
 ]
 
 

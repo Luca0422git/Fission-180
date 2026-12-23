@@ -114,6 +114,10 @@ def recompute(doc):
             _resolve_patterns(doc)  # before: the copies must come from the right step
             doc.recompute()
             settle(doc)
+            from . import mesh_copies
+
+            if mesh_copies.sync(doc):
+                doc.recompute()
     finally:
         _settling.discard(doc.Name)
 
@@ -3573,7 +3577,7 @@ def profile_sketch(obj):
 # Helpers that read their step instead of being read by it (a mesh Separate's bodies): they
 # go when their step goes.
 # (SketchCurves: a sketch's Projected Curves and 3D curves, sketch_companions.py)
-GOES_WITH_STEP = ("MeshPiece", "SketchCurves")
+GOES_WITH_STEP = ("MeshPiece", "MeshInstanceCopy", "SketchCurves")
 
 
 def _helpers_of(doc, names, gone):

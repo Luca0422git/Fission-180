@@ -814,6 +814,9 @@ class Builder:
             self.objects[step["id"]] = feature
             self.ops[step["id"]] = step["op"]
             self._recompute(step, feature)
+            note = getattr(feature, "Fission180Warning", "")  # (a form's wall that is not quite even)
+            if note:
+                self.notes.append(note)
             return feature
         feature = self._add(step, "PartDesign::Thickness")
         feature.Base = (base, faces)

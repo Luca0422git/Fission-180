@@ -46,3 +46,37 @@ def _():
         + poly([(23, 16), (10, 20), (22, 38), (40, 26)], GOLD[1], 'opacity="0.28"')
         + _render_ball(31, 31, 8.5)
     )
+
+
+@icon("render_canvas")
+def _():
+    # half of the ball drawn as lines, as the 3D view has it, half of it lit
+    return (
+        rect(4, 7, 40, 32, DARK, 2, 'stroke="%s" stroke-width="2.0"' % WHITE)
+        + _render_ball(24, 22, 11)
+        + poly([(5, 8), (24, 8), (24, 38), (5, 38)], DARK, 'opacity="0.80"')
+        + '<path d="M24 11 A11 11 0 0 0 24 33" fill="none" stroke="%s" stroke-width="2.0"/>' % WHITE
+        + line(24, 5, 24, 43, GREEN, 2.4)
+    )
+
+
+@icon("render_lamps")
+def _():
+    # a soft box and a spot, their light meeting on the ground
+    return (
+        poly([(4, 10), (15, 4), (20, 14), (9, 20)], WHITE, 'stroke="%s" stroke-width="1.0"' % DARK)
+        + poly([(20, 14), (9, 20), (17, 41), (32, 41)], GOLD[1], 'opacity="0.30"')
+        + poly([(33, 5), (42, 9), (38, 17), (30, 13)], GOLD[1], 'stroke="%s" stroke-width="1.0"' % DARK)
+        + poly([(30, 13), (38, 17), (34, 41), (18, 41)], GOLD[1], 'opacity="0.45"')
+        + line(5, 42, 43, 42, WHITE, 2.0)
+    )
+
+
+@icon("render_turntable")
+def _():
+    # the ball on a turning plate
+    return (
+        ellipse(24, 35, 19, 7, DARK, 'stroke="%s" stroke-width="2.0"' % WHITE)
+        + _render_ball(24, 20, 11)
+        + arrow(14, 44, 35, 43, GREEN, 3.0, 6.0)
+    )

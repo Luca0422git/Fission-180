@@ -157,7 +157,7 @@ class Clicks:
         pass
 
 
-_tool("InsertPoint", [ft.Need(("edges", "points"), least=2, prompt="Click points along edges")], [
+_tool("InsertPoint", [ft.Need(("edges", "points"), least=2, prompt="Click places on edges")], [
     ft.choice("mode", "Insertion Mode", MODES), *form_snap.ROWS,
     ft.Option("places", "", "check", False, shown=lambda _values: False),
 ], lambda c, p, v, _x: insert_point(c, places_in_order(c, p, v["places"] or ()), v["mode"].lower()),

@@ -124,3 +124,102 @@ def render_scene():
     size = ((tp.SIZE[0] - 2 * gap) // 3, tp.SIZE[1])
     keys, names = ("studio", "day", "evening"), ("Studio", "Sunny Day", "Evening Sun")
     return row([rendered(size, key) for key in keys], gap, names)
+
+
+def settled(size, **scene):
+    """The view's picture under these Scene Settings, `size` pixels."""
+    from fission180 import render
+
+    render.change_scene(tp.doc(), scene)
+    return rendered(size, render.scene_settings(tp.doc())["environment"])
+
+
+def passes(size, counts):
+    """The picture in the 3D view after so many light paths, one of each (not cleaned: what a person
+    sees getting finer)."""
+    import time
+
+    from PIL import Image
+
+    from fission180 import render, render_live
+
+    render.change_scene(tp.doc(), dict(GROUND, environment="studio"))
+    live = render_live.Live(tp.doc(), denoise=False)
+    out = []
+    try:
+        live.show(render.camera_of_view(tp.view()), size, render.scene_settings(tp.doc()))
+        for count in counts:
+            while live.pixels is None or live.paths < count:
+                if live.state == "failed":
+                    raise RuntimeError(live.message)
+                live.poll()
+                time.sleep(0.005)
+            image = Image.fromarray(live.pixels)
+            out.append(image if image.size == size else image.resize(size, Image.NEAREST))
+    finally:
+        live.close()
+    return out
+
+
+@tp.picture("render_canvas.png")
+def render_canvas():
+    """The same view as it gets finer, side by side."""
+    things()
+    gap = tp.px(4)
+    size = ((tp.SIZE[0] - 2 * gap) // 3, tp.SIZE[1])
+    rough, _some, fine = passes(size, (0, 4, 400))
+    return row([in_view(size), rough, fine], gap, ("3D view", "At once", "Finer"))
+
+
+@tp.picture("render_lamps.png")
+def render_lamps():
+    """The design in a dark room with a soft box, then with a warm spot too."""
+    from fission180 import render, render_light
+
+    things()
+    size = ((tp.SIZE[0] - tp.GAP) // 2, tp.SIZE[1])
+    box = render.box_of(render.visible(tp.doc()))
+    soft = render_light.fitting("box", box, 0)
+    spot = dict(render_light.fitting("spot", box, 1), at=[20.0, 6.0, 20.0], angle=22.0, brightness=260.0, color=[1.0, 0.72, 0.42])
+    # (render_light.lamps names them)
+    first = settled(size, environment="dark", brightness=30.0, lamps=[soft], **GROUND)
+    second = settled(size, lamps=[dict(soft, brightness=35.0), spot])
+    return row([first, second], tp.SIZE[0] - 2 * size[0], ("Soft Box", "Soft Box and Spot"))
+
+
+@tp.picture("render_turntable.png")
+def render_turntable():
+    """Four pictures of one turn."""
+    from PIL import Image
+
+    from fission180 import render, render_turntable
+
+    things()
+    render.change_scene(tp.doc(), dict(GROUND, environment="studio"))
+    gap = tp.px(4)
+    size = ((tp.SIZE[0] - gap) // 2, (tp.SIZE[1] - gap) // 2)
+    folder = tempfile.mkdtemp(prefix="fission180-tip-")
+    try:
+        job = render_turntable.Turntable(
+            tp.doc(),
+            {
+                "path": os.path.join(folder, "round"),
+                "width": size[0] * 2,
+                "height": size[1] * 2,
+                "count": 8,
+                "quality": "standard",
+                "camera": render.camera_of_view(tp.view()),
+            },
+        )
+        if job.wait() != "done":
+            raise RuntimeError(job.message)
+        names = sorted(os.listdir(job.target))[:4]
+        shots = [Image.open(os.path.join(job.target, n)).convert("RGB").resize(size, Image.LANCZOS) for n in names]
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    out = Image.new("RGB", tp.SIZE, tp.BACKGROUND)
+    for n, shot in enumerate(shots):
+        x, y = (n % 2) * (size[0] + gap), (n // 2) * (size[1] + gap)
+        out.paste(shot, (x, y))
+        tp.text(out, (x + size[0] // 2, y + size[1] - tp.px(4)), "%d°" % (45 * n), tp.TEXT, px=11, anchor="mb")
+    return out

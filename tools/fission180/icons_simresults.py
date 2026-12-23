@@ -273,3 +273,23 @@ def _():
         + poly([(8, 29), (15, 32), (8, 35)], WHITE)
         + line(8, 32, 34, 32, WHITE, 1.4)
     )
+
+
+@icon("simr_heat_curve")
+def _():
+    # a chart: one line warming up, one following it later, over the time axis with its ticks
+    out = rect(6, 6, 36, 36, WHITE, 1.0, 'stroke="%s" stroke-width="1.2"' % STROKE)
+    out += line(10, 40, 10, 8, DARK, 1.2) + line(10, 40, 40, 40, DARK, 1.2)
+    for x in (18, 26, 34):
+        out += line(x, 40, x, 37, DARK, 1.0)
+    out += path("M11 34 C15 18 22 13 39 12", RED, 2.4)
+    return out + path("M11 35 C19 34 24 24 39 20", BLUE[2], 2.4)
+
+
+@icon("simr_shake_curve")
+def _():
+    # a chart: how far it swings over the frequency, with one sharp peak
+    out = rect(6, 6, 36, 36, WHITE, 1.0, 'stroke="%s" stroke-width="1.2"' % STROKE)
+    out += line(10, 40, 10, 8, DARK, 1.2) + line(10, 40, 40, 40, DARK, 1.2)
+    out += path("M11 32 C18 31 21 28 23 11 C25 28 28 34 39 36", BLUE[2], 2.4)
+    return out + circle(23, 11, 2.6, RED, DARK, 0.8)

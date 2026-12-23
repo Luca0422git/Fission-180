@@ -280,8 +280,7 @@ def design_facts(doc, objects=None, fmt="step", unit="Millimeter", per_body=Fals
     if key in core.MESH_FORMATS:
         out["open_meshes"] = _open_meshes(mesh_bodies)
         out["undone"] = _undone(mesh_bodies)
-        if history_scope == "design":
-            out["copies_without"] = _copies_without(doc)
+        out["copies_without"] = _copies_without(doc)
         out["curved"] = _curved_faces(solids)
         try:
             out["deviation"] = export.refinement_values(
@@ -523,11 +522,11 @@ def _undone(mesh_bodies):
 
 def _copies_without(doc):
     """How many mesh bodies the linked copies of components lack."""
-    from . import components, instances
+    from . import components, instances, mesh_copies
 
     try:
         parts = [p for p in components.of_type(doc, "App::Part") if instances.is_instance(p)]
-        return sum(len(instances.meshes_in(instances.source_of(p))) for p in parts)
+        return sum(len(mesh_copies.missing(p)) for p in parts)
     except Exception:
         return 0
 

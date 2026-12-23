@@ -257,7 +257,7 @@ def pushed(it):
 
 def post(it):
     """A round post from above down to the form."""
-    from fission180 import form
+    from fission180 import form_lines
 
     radius, start = round(0.04 * it.size, 2), round(it.box.ZMax + 0.3 * it.size, 2)
     spots = [f.valueAt((u0 + u1) / 2, (v0 + v1) / 2) for f in it.form.Faces for u0, u1, v0, v1 in (f.ParameterRange,)
@@ -265,16 +265,34 @@ def post(it):
     if not spots:
         return
     on = min(spots, key=lambda p: math.hypot(p.x - it.box.Center.x, p.y - it.box.Center.y))
+    _posted(it, on, radius, start)
+    it.back()
+    # over the rim of the patch that is clicked, where nobody sees a rim: it came out at the bottom of a knob
+    joins = []
+    for edge, one, two in form_lines._pairs(it.form):
+        places = form_lines._places(edge)
+        ways = form_lines._normals(one, two, places)
+        if ways and ways[1].z > 0.8:
+            joins.append(places[1])
+    away = [(p.distanceToPoint(q), p, q) for p in spots for q in joins]
+    if away:
+        _far, on, rim = min(away, key=lambda one: one[0])
+        _posted(it, on + (rim - on) * 0.9, radius, start, at=on, what=" over the rim of a patch")
+
+
+def _posted(it, on, radius, start, at=None, what=""):
+    from fission180 import form
+
     x, y = round(on.x, 2), round(on.y, 2)
     it.do("a sketch above", "create_sketch", plane="XY", offset=start, name="Post",
           geometry=[{"circle": [x, y, radius]}])  # fmt: skip
     it.do("Extrude to the form", "extrude", profile="Post", operation="join", flip=True, extend="body",
-          to={"face": {"at": [round(v, 3) for v in on], "count": 1}})  # fmt: skip
+          to={"face": {"at": [round(v, 3) for v in at or on], "count": 1}})  # fmt: skip
     rings, turns = np.meshgrid((np.arange(10) + 0.5) / 10, (np.arange(24) + 0.5) * math.pi / 12)
     places = np.stack([x + radius * np.sqrt(rings) * np.cos(turns), y + radius * np.sqrt(rings) * np.sin(turns)], 2)
     want = math.pi * radius**2 * (start - _tops(form.cage_of(it.step), places.reshape(-1, 2)).mean())
     grown = volume(it.body()) - it.volume
-    it.check("Extrude to the form", it.sound(moved=True) is True and abs(grown / want - 1) < 5e-3,
+    it.check("Extrude to the form" + what, it.sound(moved=True) is True and abs(grown / want - 1) < 5e-3,
              (it.sound(moved=True), grown, want))  # fmt: skip
 
 

@@ -17,8 +17,8 @@ installer (on Linux, the new AppImage), not the small update.
 
 ### Try this first
 
-- **Sculpting.** CREATE > **Create Form**, then **Box** on a plane. **Edit Form**: click a face, an edge or a point and pull its
-  arrow; the whole shape follows softly. **Finish Form** makes an ordinary solid of it: fillet it, cut it, print it.
+- **Sculpting.** CREATE > **Create Form**, then **Quadball** on a plane. **MODIFY > Sculpt**: press on the clay and pull. Or **Edit
+  Form**: click a face, an edge or a point and pull its arrow; the whole shape follows softly. **Finish Form** makes an ordinary solid of it: fillet it, cut it, print it.
   Double-click the form in the timeline to go back in; the steps after it follow.
 - **Lattices.** MODIFY > **Volumetric Lattice** fills a body with a gyroid, a honeycomb or a grid of struts, as dense as you
   say, denser on one side if you like, and exports it as STL or 3MF.
@@ -39,8 +39,16 @@ installer (on Linux, the new AppImage), not the small update.
   UnWeld Edges, Merge Edge, Thicken, Match, and symmetry, also round an axis.
 - **Form, over a scan:** with Object Snap the points you draw or pull land on the scan or body under them, and Pull brings a
   finished form onto it. A solid's faces or a mesh of four-sided faces become a form you can pull on.
+- **Form, brushes:** MODIFY > **Sculpt** pulls, inflates, smooths, flattens and pinches the clay under the mouse. Shift
+  smooths, Ctrl presses in, and both sides of a symmetry follow. **Refine Here** gives a place more detail.
+- **Wrap Mesh** (Form > CREATE) lays clay around a scan. **Clay Analysis** colours walls that get thinner than you say, tight
+  bends, or how far you are from the scan, while you sculpt.
+- **Shell after holes, pockets and roundings** on a sculpted part makes an even wall round them.
 - **Volumetric Lattice:** seven cells, density in percent or walls in millimetres, a skin all round, with open faces, or none.
   The closed hollow of a shelled body can be filled. The result is one watertight mesh body, checked for crossing walls.
+- **Configurations, big tables:** send the table to Excel or CSV and read it back, with a list of what would change first. Add a
+  whole series at once (50 to 200 in steps of 25). New columns: joints, hole sizes, thread sizes and engraved words. **Check
+  All** builds every row while you go on working and says which one fails and why. A damaged table can be repaired.
 - **Render:** seven lights from a studio to an evening sun, a floor that catches the shadow, a see-through background, and
   a small picture that follows while you set the scene. Stop works at once. On the processor, not yet on the graphics card.
 - **Code** is a small language of its own that cannot reach your files or the internet, and opening a design runs nothing.
@@ -51,8 +59,22 @@ installer (on Linux, the new AppImage), not the small update.
 
 ### Fixed
 
+- **Closing a design with a command open** could end the whole program, or lose what the command was about to make. Now the
+  command is finished first, with the number you were typing.
+- **STEP files of assemblies:** Export Configurations, Export Everything and an AI's export put moved or turned parts back at
+  their own origin. They stand where they belong now.
+- **Suppress:** the bodies a Split Body, Mirror, Pattern or Move/Copy had made stayed when the step was switched off: seen,
+  exported and weighed. They go and come back with their step now.
+- **A sketch or fillet jumped to another face without a word** when the face it was on disappeared through a changed number.
+  It stays where it was now, says so, and goes back when the face is there again.
+- **Extrude up to a sculpted or many-sided body** could run right through it. A hollow sculpted part could become faulty by saving.
 - **Configurations:** a row that cannot be built was exported, inserted and drawn anyway, without its rounds and without a
-  word. Now it is refused, with the step and the reason. Twelve more faults in tables are repaired.
+  word. Now it is refused, with the step and the reason. Parts on joints follow the row in files, inserts and drawings.
+- **Static Stress:** very small pressures and accelerations counted a million times too much, and the force in a bolt was wrong
+  when the parts it holds are moved. A Remote constraint on a fine mesh takes seconds, not minutes.
+- **F6 (Fit)** fits the part, not the grid. **Small windows:** when OK is refused, the reason scrolls into view. **Greyed
+  commands** say why they are grey in the first line of their tip. The **search** knows words like clay, vibration and realistic.
+- **Headset:** a press on a button counts also when the dialog has just changed its size.
 - **Shell, Press Pull, Delete Face and Split** next to smooth, free-form faces no longer hang, and Shell on them is up to
   three times faster.
 - **Weight and volume** of some smooth parts were up to 0.3 % wrong. Now they are right.

@@ -77,6 +77,30 @@ class Inside(unittest.TestCase):
         self.assertAlmostEqual(low, 1.5, delta=0.05)
         self.assertAlmostEqual(high, 1.5, delta=0.05)
 
+    def test_leaning_sides_make_room(self):
+        """A thick sheet with leaning sides, sharp all round, and a hole in it (a face mask): the short edge at a
+        corner slides along itself. It was refused as bent too tightly at every wall over 0.1 mm."""
+        form = cage(
+            {"do": "plane", "length": 180, "width": 140, "length_faces": 6, "width_faces": 6},
+            {"do": "move", "pick": {"points": {"box": [-70, -50, -5, 70, 50, 5]}}, "by": [0, 0, 30]},
+            {"do": "delete", "pick": {"faces": {"near": [45, 35, 20], "count": 1}}},
+            {"do": "thicken", "thickness": 4})  # fmt: skip
+        low, high, _inner = wall(form, 1.0)
+        self.assertGreater(low, 0.94)
+        self.assertLess(high, 1.06)
+
+    def test_uneven_is_told(self):
+        """Between two hundredths and six of its thickness off, a wall is made and said to be."""
+        walls = fi.Walls(cage(BALL))
+        walls.inside(3.0)
+        self.assertIsNone(walls.uneven(3.0))
+
+    def test_spread(self):
+        """Three places in a row between two held at 4 and 0: evenly between them."""
+        a, b = np.array([0, 1, 1, 2]), np.array([1, 0, 2, 1])
+        got = fi._spread(a, b, np.ones(4), np.array([2.0, 2.0, 2.0]), np.array([[4.0], [0.0], [0.0]]).repeat(3, 1))
+        np.testing.assert_allclose(got[:, 0], [3, 2, 1], atol=1e-9)
+
     def test_too_thick_folds(self):
         walls = fi.Walls(cage({"do": "torus", "diameter_1": 60, "diameter_2": 16}))
         walls.inside(3.0)

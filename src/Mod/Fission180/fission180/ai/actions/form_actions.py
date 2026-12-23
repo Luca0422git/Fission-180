@@ -185,8 +185,10 @@ def _run(cage, edits, find, home=None):
     from ... import form_script
     from ...form_cage import FormError
 
+    from ..executor import _length_reader
+
     try:
-        return form_script.run(cage, edits, find)
+        return form_script.run(cage, form_script.lengths_read(edits, _length_reader), find)
     except FormError as exc:
         where = _stands(home)
         raise UserError("Not done: %s Nothing was changed.%s" % (
@@ -228,6 +230,21 @@ def _num(value):
     return "%g" % round(float(value), 2)
 
 
+def _home(ctx, doc):
+    """The component a new form goes into (None: the top level). Without a window nobody but the host knows
+    which body is the active one: a form went into the design itself, beside the new component."""
+    import FreeCAD as App
+
+    from ... import components
+
+    home = components.active_component(doc)
+    if home is None and not App.GuiUp:
+        last = doc.getObject(getattr(ctx.host, "_active", {}).get(doc.Name) or "")  # (a surface body too)
+        body = last if last is not None else ctx.host.find_body(doc)
+        home = components.container_of(body) if body is not None else None
+    return home
+
+
 @action("create_form")
 def create_form(ctx, args):
     from ... import components, form_cage, form_visit
@@ -235,7 +252,7 @@ def create_form(ctx, args):
     form = _form()
     doc = ctx.need_doc(create=True)
     _not_open(doc)
-    home = components.active_component(doc)
+    home = _home(ctx, doc)
     cage, said = _run(form_cage.Cage([], []), args["edits"], _finder(ctx, doc, home), home)
     if not cage.faces:
         raise UserError("Not done: the edits make no shape. Begin with one, like box or cylinder.")

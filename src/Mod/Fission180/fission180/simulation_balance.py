@@ -97,12 +97,14 @@ def sentence(found, force="N", per=1.0):
 
 
 # -- what was asked, from the design ----------------------------------------------------------------
-def meant(study, case=None):
+def meant(study, case=None, densities=None):
     from . import simulation, simulation_simplify
 
     # (the bodies as the study has them: without what Simplify takes off, so a pressure on a face
     # with a hole taken off covers the hole too)
+    # (densities: the kg/m3 of 3D-printed bodies as the solve's mesh has them)
     shapes, rows = {"simplified": simulation_simplify.taken_off(study)}, []
+    shapes["densities"] = densities or {}
     for item in simulation.items(study, "load", case):
         if item.Suppressed:
             continue
@@ -325,6 +327,8 @@ def _on_mass(study, label, kind, field, shapes):
         _name, props, _source = simulation.study_material(study, body)
         shape = shapes.get("simplified", {}).get(body.Name)
         shape = shape if shape is not None else simulation._global_once(body, shapes)
+        found = shapes.get("densities", {}).get(body.Name)
+        props = props if found is None else dict(props, density=found)
         for solid in shape.Solids:
             density, c = _tonnes(props), list(solid.CenterOfMass)
             mass = density * solid.Volume

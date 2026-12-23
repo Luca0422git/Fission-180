@@ -420,7 +420,7 @@ BRIEF = {
     "radiation, internal_heat.",
     "local_mesh_control": "Finer mesh on picked faces, edges or bodies of a study.",
     "set_study_material": "Choose a body's material in one study only: steel, stainless, "
-    "aluminium_6061, abs, pla, petg... or same_as_model.",
+    "aluminium_6061, abs, pla, petg... or same_as_model; or as 3D-printed (infill, walls).",
     "study_settings": "Read or change a study's settings: mesh size, gravity, contacts, "
     "safety basis, adaptive refinement, number of modes.",
     "load_case": "Load cases of a study: list, new, clone, rename, delete, activate.",
@@ -539,6 +539,12 @@ BRIEF = {
     "photo-like pictures. No arguments: read.",
     "render_picture": "Make a photo-like picture (PNG) of the visible bodies: seconds (draft) to "
     "minutes. Set appearances and scene_settings first. To check your own work use render.",
+    "render_lamp": "Lamps for the photo-like pictures: add, change, remove, list soft boxes and spots, "
+    "aimed at a point of the design.",
+    "render_turntable": "Photo-like pictures (36) or a video of the design turning once round. Takes "
+    "long: only_time says how long first.",
+    "canvas_render": "The photo-like picture in the window's 3D view, finer by the second: start, "
+    "status, pause, resume, save, stop. Needs the window.",
     # -- form ---------------------------------------------------------------------------------
     "create_form": "Make a free, smooth shape by pushing and pulling (Create Form, T-spline-like): "
     "mouse, handle, bottle, seat. Closed: a solid; open: a surface body. Flat, round or straight parts: "

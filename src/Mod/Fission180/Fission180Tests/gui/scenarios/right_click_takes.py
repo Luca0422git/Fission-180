@@ -108,9 +108,11 @@ def row(label, done, what, name):
 
 
 def every_row_shown():
+    from fission180 import screens
+
     menu = si.marking_menu()
     listing, unseen = menu.list, []
-    screen = menu.screen().geometry()
+    screen = screens.of(menu).geometry()
     bar = listing.verticalScrollBar()
     if bar.maximum() > 0:  # (no room for all under the ring: a bar to be seen, and rows to scroll to)
         h.check("A the longer list has its scroll bar", bar.isVisible())

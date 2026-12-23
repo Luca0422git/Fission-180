@@ -80,6 +80,27 @@ def _mode():
     }
 
 
+def _time():
+    return number(
+        "heat over time: the moment (s after the start) nearest to this (default: the one shown, "
+        "at first the end)",
+        minimum=0,
+    )
+
+
+def _reaches():
+    return number("heat over time: also when it reaches this temperature (°C)")
+
+
+def _at_hz():
+    return array(
+        number("Hz", minimum=0),
+        "a modal study solved with shake: how far it swings at these frequencies (no new solve)",
+        1,
+        50,
+    )
+
+
 def _picks(description):
     return array(free_object("a pick on a body (see the tool's description)"), description, 1)
 
@@ -214,8 +235,8 @@ define(
     "used up). copy_of: a study to copy (the browser's Clone Study: its bodies, settings, "
     "materials, constraints, loads and mesh controls, no results; its type too), to try another "
     "material or load side by side. Answers the study's id. Linear static only: small deflections, "
-    "materials that stay elastic and isotropic (3D-printed parts are not); results are a "
-    "guide.",
+    "materials that stay elastic and isotropic (set_study_material printed estimates a 3D "
+    "print); results are a guide.",
     schema(
         {
             "type": enum(STUDY_KINDS, "what it finds out", default="static_stress"),
@@ -500,7 +521,11 @@ define(
     "the body's physical material. safety_basis: what this body's safety factor "
     "divides (study_settings sets it for every body; yield: yield strength / von Mises, Fusion's default; ultimate: ultimate "
     "tensile strength / 1st principal stress, or the 3rd where the part is pushed together "
-    "harder than pulled). Answers the values the study uses (E, "
+    "harder than pulled). printed: the body is 3D-printed (FDM) in this study: infill %, walls, line_width "
+    "mm, layers (solid ones on top and as many below), layer_height mm, direction (what was up on the "
+    "printer; a print is weakest pulled along it); what is left out stays as it was, or 20 %, 3 of "
+    "0.45 mm, 5 of 0.2 mm, Z; {on: false}: solid again. Its stiffness, strength and weight are then an "
+    "ESTIMATE from published tests: say so. Answers the values the study uses (E, "
     "Poisson's ratio, density, yield and ultimate strength; for a thermal study conductivity "
     "and expansion). " + STUDY_HELP,
     schema(
@@ -509,14 +534,30 @@ define(
             "body": string("the body (or a step in it)"),
             "material": string("a material key, or same_as_model"),
             "safety_basis": enum(("yield", "ultimate"), "what the safety factor divides"),
+            "printed": kit.obj(
+                {
+                    "on": boolean("false: solid again"),
+                    "infill": number("%", minimum=0, maximum=100),
+                    "walls": kit.integer("walls round each layer", minimum=0, maximum=100),
+                    "line_width": number("mm", above=0, maximum=5),
+                    "layers": kit.integer("solid ones on top, and below", minimum=0, maximum=1000),
+                    "layer_height": number("mm", above=0, maximum=5),
+                    "direction": kit.vector3("up on the printer [x, y, z]"),
+                },
+                description="3D-printed, with these settings ({}: the usual ones)",
+            ),
         },
-        required=("body", "material"),
+        required=("body",),
     ),
     id_base="StudyMaterial",
     title_fn=lambda a: "AI: Study material",
     examples=[
         example({"body": "Body", "material": "aluminium_6061"}, "this study in aluminium 6061"),
         example({"body": "Body", "material": "same_as_model"}, "back to the body's material"),
+        example(
+            {"body": "Body", "material": "petg", "printed": {"infill": 30, "walls": 4}},
+            "printed in PETG, 30 % infill, 4 walls",
+        ),
     ],
 )
 
@@ -544,10 +585,15 @@ define(
     "design file (on; off keeps only the numbers, the file stays small); adaptive_refinement "
     "(Fusion's Adaptive Mesh Refinement, none by default): solve, refine where the stress "
     "changes the most, solve again until the peak von Mises stress changes by less than "
-    "10 / 5 / 2 % (low / medium / high; Static Stress only). modes: how many modes a modal (8) "
+    "10 / 5 / 2 % (low / medium / high; a modal study watches its lowest frequency, a thermal one its "
+    "range of temperatures; not for buckling or heat over time). modes: how many modes a modal (8) "
     "or buckling (3) study finds; preload: a modal study pulled or pressed by its loads vibrates "
     "faster or slower (off); frequency_range [lowest, highest] Hz of a modal study (0: no limit); "
-    "stress_free_temperature (°C, 25): where a thermal_stress study has no stress. " + STUDY_HELP,
+    "stress_free_temperature (°C, 25): where a thermal_stress study has no stress; heat_over_time: a "
+    "thermal study finds how the temperatures change from the start on instead of where they end up (it "
+    "then needs no way out for the heat; tens of seconds to minutes to solve); shake: a modal study also "
+    "answers how far the held part swings, and its stress, at one frequency (a motor's turns a minute / "
+    "60). " + STUDY_HELP,
     schema(
         {
             "study": _study(),
@@ -668,6 +714,54 @@ define(
                 "description": "modal: only modes between these (Hz; 0: no limit)",
             },
             "stress_free_temperature": number("thermal_stress: °C at which it has no stress"),
+            "shake": {
+                "type": ["object", "boolean"],
+                "description": "modal: the steady swinging at a frequency, with what is given of "
+                "these; true / false: on / off",
+                "properties": {
+                    "hz": {"type": "number", "minimum": 0.001, "description": "how often a second (50)"},
+                    "damping": {
+                        "type": "number",
+                        "minimum": 0.01,
+                        "maximum": 99,
+                        "description": "% (2): metal 0.1 to 1, bolted 2 to 4, plastic 2 to 6",
+                    },
+                    "by": {
+                        "type": "string",
+                        "enum": ["loads", "holding"],
+                        "description": "loads: its loads swing, their sizes the largest of the "
+                        "swing (default); holding: its constraints shake",
+                    },
+                    "g": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "holding: its largest acceleration (1 = 9.81 m/s2)",
+                    },
+                    "direction": dict(kit.vector3("holding: which way it shakes")),
+                },
+            },
+            "heat_over_time": {
+                "type": ["object", "boolean"],
+                "description": "thermal: the temperatures over time, with what is given of these; "
+                "true / false: on / off",
+                "properties": {
+                    "start_temperature": {
+                        "type": "number",
+                        "description": "°C, of the whole model at the start (20)",
+                    },
+                    "duration": {
+                        "type": "number",
+                        "minimum": 0.01,
+                        "description": "seconds to follow it (600)",
+                    },
+                    "moments": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 100,
+                        "description": "at how many even times the results are kept (20)",
+                    },
+                },
+            },
         }
     ),
     id_base="StudySettings",
@@ -687,7 +781,7 @@ define(
     "Load case",
     "simulate",
     "SIMULATION > SETUP browser > Load Case (right-click)",
-    "Fusion's load cases (Static Stress studies only): one study can hold several sets of constraints and "
+    "Fusion's load cases: one study can hold several sets of constraints and "
     "loads (load cases) that share its bodies, materials, contacts and mesh; solve_study "
     "solves every one, study_results answers one at a time. action: list (the cases, which "
     "is active, their constraints and loads), new (an empty case, made active: add_constraint "
@@ -768,13 +862,20 @@ define(
     "(load_cases). A modal study answers its modes (Hz, rigid: moving as a whole, share of the "
     "mass per axis), a buckling one its load factors (below 1 the loads buckle the part; below 0 "
     "it buckles when they are reversed), a thermal one temperatures (°C), heat flux (kW/m2) and "
-    "heat: what each load gives or takes (W). "
+    "heat: what each load gives or takes (W). Over time (study_settings heat_over_time): the moment at "
+    "time, the coldest and hottest place at every moment, when it settles, and with reaches when "
+    "the first place and all of it get to a temperature. "
+    "Solved with shake, a modal study answers the swinging (shake, displacement and von_mises: the "
+    "largest of a swing); mode shows one of its modes, at_hz other frequencies. "
     "study_probe reads values at points, on faces and on a section. " + STUDY_HELP,
     schema(
         {
             "study": _study(),
             "load_case": string("which load case's results (name; default: the active one)"),
             "mode": _mode(),
+            "time": _time(),
+            "reaches": _reaches(),
+            "at_hz": _at_hz(),
             "target": positive("the safety factor the part should reach", default=2.0),
             "results": array(enum(RESULT_KEYS + TYPE_KEYS), "only these results (default: all)", 1),
         }
@@ -783,6 +884,7 @@ define(
     examples=[
         example({}, "every number of the newest study's results"),
         example({"results": ["safety", "von_mises"], "target": 1.5}, "two results, target 1.5"),
+        example({"reaches": 60}, "heat over time: when does it get to 60 °C?"),
     ],
 )
 
@@ -852,7 +954,8 @@ define(
     "minimum and maximum on the cut. results: which (default safety, von_mises, "
     "displacement; also principal_1 / 3, the stress components, dx / dy / dz, strain and "
     "its components; mode for a modal or buckling study, temperature, heat_flux and gradient for "
-    "a thermal one). Use it to check a spot the extremes of study_results do not name "
+    "a thermal one). Over time, each point answers its temperature at every moment too (over_time), and "
+    "with reaches when it gets to a temperature. Use it to check a spot the extremes of study_results do not name "
     "(the stress away from a fixed hole's edge, the deflection at a tip). Under 1 s on a "
     "mesh of 100,000 nodes. Changes nothing. " + STUDY_HELP,
     schema(
@@ -862,6 +965,9 @@ define(
             "on": _picks("faces, edges, corners or bodies to read the results over"),
             "section": _section(),
             "mode": _mode(),
+            "time": _time(),
+            "reaches": _reaches(),
+            "at_hz": _at_hz(),
             "results": array(enum(PROBE_KEYS), "the results to read", 1),
         }
     ),
@@ -1073,6 +1179,7 @@ define(
         {
             "study": _study(),
             "mode": _mode(),
+            "time": _time(),
             "result": enum(PROBE_KEYS, "the result the legend shows"),
             "deformation": enum(DEFORMATIONS, "how much the bend is drawn"),
             "mesh": boolean("the element edges drawn"),
@@ -1095,7 +1202,7 @@ define(
                 "type": ["number", "boolean", "null"],
                 "description": "the iso-surface's value (true: half way, null / false: none)",
             },
-            "animate": boolean("play the bending"),
+            "animate": boolean("play the bending, or heat over time"),
             "compare": step_ids("other studies to show side by side"),
             "view": enum(
                 ("iso", "front", "back", "top", "bottom", "left", "right"),

@@ -213,7 +213,7 @@ def _belongs(obj, tops):
 def _own_mirrored(doc, tops, new):
     """A mirrored component whose original (and mirror step) stay outside the copied things: its
     solids stay as they are, and it is a component of its own, not a copy of anything."""
-    from . import component_pattern, instances, pattern
+    from . import component_pattern, instances, mesh_copies, pattern
 
     for obj in [doc.getObject(n) for n in new]:
         if obj is None or not instances.is_instance(obj) or not _belongs(obj, tops):
@@ -226,6 +226,8 @@ def _own_mirrored(doc, tops, new):
             continue
         for feature, _body in instances.copy_features(obj):
             feature.Source = feature.Root = feature.Pattern = None
+        for copy in mesh_copies.copies_of(obj):  # (a mesh body of its own from now on)
+            copy.Source = copy.Root = copy.Pattern = None
         for part in [obj] + instances.nested_holders(obj):
             if part is not obj:
                 part.Fission180Timeline = True
