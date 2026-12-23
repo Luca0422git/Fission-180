@@ -1,0 +1,759 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Shape Optimization, the rules (no FreeCAD, no Qt): what a study is asked for, how fine its cubes are, how forces
+on the part's true faces become forces on the cubes' corners, which cubes stay, and what is said about the outcome.
+Spec: docs/fission180/dev/briefs/next-shape.md.
+
+Units: mm, N, MPa; a material's density in kg/m3 (as the studies keep it), a mass in kg."""
+
+import json
+import math
+
+from . import simulation_core as core
+
+fmt = core.fmt
+SimulationError = core.SimulationError
+
+KIND = "shape_optimization"
+CATEGORY = "preserve"  # (its Preserve Regions are study items of this category)
+
+# -- what is asked for (Shape Criteria), as JSON in the study ----------------------------------------
+GOALS = ("stiff", "light")  # the stiffest at a weight | the lightest with a safety factor
+MAKES = ("any", "print", "mill", "cut")
+MAKE_WORDS = {
+    "any": "Any way (3D printed with supports)",
+    "print": "3D printed without supports",
+    "mill": "Milled",
+    "cut": "Cut through (laser, water jet, 2D milling)",
+}
+SIDES = ("+x", "-x", "+y", "-y", "+z", "-z")
+DETAILS = {"coarse": 15000, "medium": 60000, "fine": 200000}  # about so many cubes of material
+DETAIL_WORDS = {"coarse": "Coarse", "medium": "Medium", "fine": "Fine"}
+MOST_CUBES = 1200000  # (of the box round the part: more does not fit a small computer)
+LEAST_ACROSS = 3  # cubes: a rib is never thinner
+KEEP_CUBES = 2.0  # how deep a held or loaded face stays when nothing is said
+DEFAULTS = {
+    "goal": "stiff",
+    "target": "percent",  # percent | mass
+    "percent": 30.0,  # of the part as it is (Fusion's start value)
+    "mass": 0.0,  # kg
+    "safety": 2.0,  # the safety factor wanted: the goal of "light", the limit of the check for both
+    "movement": 0.0,  # mm: the most it may move ("light"; 0: no limit)
+    "thinnest": 0.0,  # mm: no rib thinner (0: as thin as the cubes allow)
+    "detail": "medium",
+    "cube": 0.0,  # mm: the side of a cube (0: from the detail)
+    "keep_loaded": True,  # what is held or loaded stays
+    "depth": 0.0,  # mm: how deep (0: by itself)
+    "mirror": [False, False, False],  # the same on both sides of the middle in X, Y, Z
+    "make": "any",
+    "up": "+z",  # 3D printing: the build direction
+    "overhang": 45.0,  # degrees from the plate that still print without support
+    "ways": ["+z", "-z"],  # milling: the sides the cutter comes from
+    "tool": 6.0,  # mm: the cutter's diameter
+    "along": "z",  # cut through: the direction of the beam
+}
+
+
+def _clamp(value, low, high):
+    return min(max(float(value), low), high)
+
+
+def options(data=None):
+    """The criteria with `data` (a dict or JSON) on top: unknown keys dropped, wrong ones replaced."""
+    if isinstance(data, str):
+        try:
+            data = json.loads(data or "{}")
+        except ValueError:
+            data = {}
+    out = json.loads(json.dumps(DEFAULTS))
+    for key, value in (data if isinstance(data, dict) else {}).items():
+        if key in out and value is not None and core._same_kind(value, DEFAULTS[key]):
+            out[key] = value
+    for key, known in (("goal", GOALS), ("target", ("percent", "mass")), ("make", MAKES), ("detail", tuple(DETAILS)),
+                       ("up", SIDES), ("along", ("x", "y", "z"))):
+        if out[key] not in known:
+            out[key] = DEFAULTS[key]
+    out["percent"] = _clamp(out["percent"], 1.0, 100.0)
+    out["safety"] = _clamp(out["safety"], 0.01, 1000.0)
+    out["overhang"] = _clamp(out["overhang"], 0.0, 89.0)
+    for key in ("mass", "movement", "thinnest", "cube", "depth", "tool"):
+        out[key] = max(float(out[key]), 0.0)
+    mirror = list(out["mirror"])[:3]
+    out["mirror"] = [bool(m) for m in mirror] + [False] * (3 - len(mirror))
+    out["ways"] = [w for w in SIDES if w in out["ways"]] or list(DEFAULTS["ways"])
+    return out
+
+
+def problems(opts, part_mass=None):
+    """Sentences for criteria that cannot be, before anything is solved. part_mass: kg of the part as it is."""
+    out = []
+    if opts["goal"] == "stiff" and opts["target"] == "mass":
+        if opts["mass"] <= 0:
+            out.append("Type the target weight (Shape Criteria), or use a percentage.")
+        elif part_mass and opts["mass"] >= part_mass:
+            out.append("The target weight is not less than the part weighs now (%s g): make it smaller."
+                       % fmt(part_mass * 1000.0, 3))
+    return out
+
+
+def direction(side):
+    """The unit vector of "+x" ... "-z" ("z": +z)."""
+    sign = -1.0 if side.startswith("-") else 1.0
+    return tuple(sign if axis == side[-1] else 0.0 for axis in "xyz")
+
+
+def share(opts, part_mass):
+    """0..1: how much of the part shall stay (goal "stiff")."""
+    if opts["target"] == "mass" and part_mass:
+        return _clamp(opts["mass"] / part_mass, 1e-4, 1.0)
+    return opts["percent"] / 100.0
+
+
+def engine_options(opts, part_mass, safety=None):
+    """voxel_core.Options for the criteria. safety: another one to aim at than the one asked for."""
+    from . import voxel_core
+
+    make = None
+    if opts["make"] == "print":
+        make = voxel_core.Print(direction(opts["up"]), opts["overhang"])
+    elif opts["make"] == "mill":  # (the person says where the cutter comes from, the engine wants which way it goes)
+        make = voxel_core.Mill([tuple(-c + 0.0 for c in direction(w)) for w in opts["ways"]], opts["tool"])
+    elif opts["make"] == "cut":
+        make = voxel_core.Cut(direction(opts["along"]))
+    more = {"mirror": opts["mirror"], "thinnest": opts["thinnest"], "make": make}
+    if opts["goal"] == "light":
+        return voxel_core.Options(voxel_core.LIGHT, safety=safety or opts["safety"], movement=opts["movement"], **more)
+    return voxel_core.Options(voxel_core.STIFF, part=share(opts, part_mass), **more)
+
+
+def words(opts, weight=None, length=None):
+    """The criteria in a line, for the browser. weight(kg), length(mm): as the design shows them."""
+    weight = weight or (lambda kg: "%s g" % fmt(kg * 1000.0, 3))
+    length = length or (lambda mm: "%s mm" % fmt(mm, 3))
+    if opts["goal"] == "light":
+        out = "Lightest with a safety factor of %s" % fmt(opts["safety"], 3)
+        if opts["movement"] > 0:
+            out += ", moving %s at most" % length(opts["movement"])
+    elif opts["target"] == "mass":
+        out = "Stiffest at %s" % weight(opts["mass"])
+    else:
+        out = "Stiffest at %s %% of the weight" % fmt(opts["percent"], 3)
+    if opts["make"] != "any":
+        out += ", " + MAKE_WORDS[opts["make"]].lower().replace("3d", "3D")
+    planes = [a.upper() for a, on in zip("xyz", opts["mirror"]) if on]
+    if planes:
+        out += ", same on both sides in " + " and ".join(planes)
+    return out
+
+
+# -- preserve regions ----------------------------------------------------------------------------------
+SHAPES = ("faces", "box", "cylinder", "sphere")
+# (their options are simulation_core.PRESERVE's)
+
+
+def region_problems(opts, picks):
+    """Sentences for a Preserve Region that cannot be. picks: [(element kind, surface)]."""
+    if opts.get("shape") not in SHAPES:
+        return ["Preserve Region: the shape is one of faces, box, cylinder, sphere."]
+    if opts["shape"] == "faces" and any(kind != "faces" for kind, _s in picks):
+        return ["Preserve Region: pick faces, or choose Box, Cylinder or Sphere for an edge or a corner."]
+    sizes = [opts["depth"], opts["radius"], opts["length"]] + list(opts["sizes"])
+    if any(not core._number_ok(s) or s < 0 for s in sizes):
+        return ["Preserve Region: its sizes are numbers of 0 or more."]
+    return []
+
+
+def describe_region(opts, length=None):
+    length = length or (lambda mm: "%s mm" % fmt(mm, 3))
+    if opts["shape"] == "faces":
+        return "Stays: these faces, %s deep" % (length(opts["depth"]) if opts["depth"] else "two cubes")
+    if opts["shape"] == "box":
+        sizes = [length(s) if s else "auto" for s in opts["sizes"]]
+        return "Stays: a box of " + " x ".join(sizes)
+    out = "Stays: a %s, radius %s" % (opts["shape"], length(opts["radius"]) if opts["radius"] else "from the pick")
+    if opts["shape"] == "cylinder" and opts["length"]:
+        out += ", %s long" % length(opts["length"])
+    return out
+
+
+# -- the cubes -----------------------------------------------------------------------------------------
+def cube_size(volume, box, opts):
+    """The side of a cube in mm: about DETAILS[detail] cubes of material, the part's box a whole number of cubes in its
+    smallest direction. volume mm3, box (dx, dy, dz) mm."""
+    box = [max(float(b), 1e-6) for b in box]
+    if opts["cube"] > 0:
+        h = opts["cube"]
+    else:
+        h = (max(float(volume), 1e-9) / DETAILS[opts["detail"]]) ** (1.0 / 3.0)
+        if opts["thinnest"] > 0:
+            h = min(h, opts["thinnest"] / LEAST_ACROSS)
+    least = (box[0] * box[1] * box[2] / MOST_CUBES) ** (1.0 / 3.0)
+    h = max(h, least)
+    small = min(box)
+    if h < small:
+        h = small / math.ceil(small / h - 1e-9)
+        if h < least:
+            h = small / max(math.floor(small / least), 1)
+    return h
+
+
+def too_coarse(volume, area, h):
+    """A sentence when the part's walls are too thin for the cubes ("" when they are not): twice the volume over the
+    surface is how thick a plate is."""
+    wall = 2.0 * volume / max(area, 1e-9)
+    if wall >= 3.0 * h:
+        return ""
+    return (
+        "The part is thin (about %s mm) for cubes of %s mm: the shape may be rough or break up. Choose Fine, or a smaller "
+        "cube, in Shape Criteria." % (fmt(wall, 2), fmt(h, 2))
+    )
+
+
+def least_share(problem):
+    """The share (0..1) under which cubes this big cannot carry anything: what stays anyway, and one rib of LEAST_ACROSS cubes
+    square from what holds to the furthest load, the shortest way through the part. A real shape needs more: this is what is
+    surely too little. (voxel_core.Problem; NumPy, SciPy)"""
+    import numpy as np
+    from scipy import ndimage
+
+    solid = problem.design | problem.keep
+    count = max(int(solid.sum()), 1)
+    around = np.ones((3, 3, 3), bool)
+    kept, _n = ndimage.label(problem.keep, around)
+    grid, longest = problem.grid, 0
+
+    def touching(nodes):
+        flags = np.zeros(grid.node_count, bool)
+        flags[nodes] = True
+        flags = flags.reshape(grid.node_shape)
+        out = np.zeros(solid.shape, bool)
+        for i in (0, 1):
+            for j in (0, 1):
+                for k in (0, 1):
+                    out |= flags[i:i + solid.shape[0], j:j + solid.shape[1], k:k + solid.shape[2]]
+        return out & solid
+
+    for case in problem.cases:
+        if not len(case.nodes) or not len(case.held):
+            continue
+        reached, loaded, steps = touching(case.held), touching(case.nodes), 0
+        while True:
+            areas = np.unique(kept[reached])
+            reached |= np.isin(kept, areas[areas > 0])  # (what stays is there anyway: no rib needed through it)
+            if not (loaded & ~reached).any():
+                break
+            wider = ndimage.binary_dilation(reached, around) & solid
+            if wider.sum() == reached.sum():
+                break  # (a load on a piece of its own: the engine says so)
+            reached, steps = wider, steps + 1
+        longest = max(longest, steps)
+    return min((int((problem.keep & solid).sum()) + LEAST_ACROSS**2 * longest) / count, 1.0)
+
+
+def too_little(asked, least, h, finer_=None):
+    """The sentence for a target under least_share()."""
+    return (
+        "%s %% of the weight is too little for cubes of %s mm: what has to stay and one rib of %d cubes to the loads take at "
+        "least %d %%. Let more stay%s." % (
+            fmt(asked * 100.0, 3), fmt(h, 2), LEAST_ACROSS, math.ceil(least * 100.0),
+            ", keep less, or choose Detail: %s" % finer_.capitalize() if finer_ else " or keep less"))
+
+
+# -- from the true faces to the cubes (NumPy, SciPy) -----------------------------------------------------
+def split_triangles(points, triangles, size):
+    """(middles (m, 3), areas (m,), normals (m, 3)) of the triangles cut into pieces no longer than about `size`."""
+    import numpy as np
+
+    p = np.asarray(points, float)
+    t = np.asarray(triangles, int).reshape(-1, 3)
+    a, b, c = p[t[:, 0]], p[t[:, 1]], p[t[:, 2]]
+    cross = np.cross(b - a, c - a)
+    area = 0.5 * np.linalg.norm(cross, axis=1)
+    good = area > 1e-14
+    a, b, c, cross, area = a[good], b[good], c[good], cross[good], area[good]
+    if not len(area):
+        return np.zeros((0, 3)), np.zeros(0), np.zeros((0, 3))
+    sides = np.stack([((c - b) ** 2).sum(1), ((a - c) ** 2).sum(1), ((b - a) ** 2).sum(1)], axis=1) ** 0.5
+    far, corners, rows = sides.argmax(axis=1), np.stack([a, b, c], axis=1), np.arange(len(area))
+    top, left, right = corners[rows, far], corners[rows, (far + 1) % 3], corners[rows, (far + 2) % 3]
+    base = sides[rows, far]
+    # rows along the longest side, each cut across: s is how far from the top (0..1), t how far along (0..1)
+    layers = np.clip(np.ceil(2.0 * area / base / size), 1, 1000).astype(int)
+    which = np.repeat(rows, layers)
+    k = np.arange(len(which)) - np.repeat(np.cumsum(layers) - layers, layers)
+    s0, s1 = k / layers[which], (k + 1.0) / layers[which]
+    cuts = np.clip(np.ceil(base[which] * s1 / size), 1, 1000).astype(int)
+    slab = np.repeat(np.arange(len(which)), cuts)
+    t = (np.arange(len(slab)) - np.repeat(np.cumsum(cuts) - cuts, cuts) + 0.5) / cuts[slab]
+    part = s1**2 - s0**2
+    s = (2.0 / 3.0) * (s1**3 - s0**3) / part
+    of, s, t = which[slab], s[slab][:, None], t[:, None]
+    middles = top[of] + s * (left[of] - top[of] + t * (right[of] - left[of]))
+    normals = cross / (2.0 * area)[:, None]
+    return middles, area[of] * part[slab] / cuts[slab], normals[of]
+
+
+def _outside_cells(solid):
+    """The cells of `solid` (bool) with a side that is not covered."""
+    import numpy as np
+
+    pad = np.pad(solid, 1)
+    inner = pad[1:-1, 1:-1, 1:-1]
+    covered = (
+        pad[2:, 1:-1, 1:-1] & pad[:-2, 1:-1, 1:-1] & pad[1:-1, 2:, 1:-1] & pad[1:-1, :-2, 1:-1]
+        & pad[1:-1, 1:-1, 2:] & pad[1:-1, 1:-1, :-2]
+    )
+    return inner & ~covered
+
+
+def surface_nodes(grid, solid):
+    """Flat indices of the nodes on the outside of the cells `solid`."""
+    import numpy as np
+
+    pad = np.pad(solid, 1)
+    count = np.zeros(grid.node_shape, int)
+    nx, ny, nz = grid.node_shape
+    for i in (0, 1):
+        for j in (0, 1):
+            for k in (0, 1):
+                count += pad[i : i + nx, j : j + ny, k : k + nz]
+    return np.flatnonzero(((count > 0) & (count < 8)).ravel())
+
+
+class Snapper:
+    """Carries what is on the part's true surface over to the cubes of `solid`."""
+
+    NEAR = 0.75  # cubes: a surface node this close to a face is on it (a layer further in is a cube away)
+
+    def __init__(self, grid, solid):
+        import numpy as np
+        from scipy.spatial import cKDTree
+
+        self.grid = grid
+        if not solid.any():
+            raise SimulationError("The part is thinner than the cubes: choose a finer detail in Shape Criteria.")
+        self._cells = np.argwhere(_outside_cells(solid))
+        self._cell_tree = cKDTree(grid.origin + grid.step * (self._cells + 0.5))
+        self._nodes = surface_nodes(grid, solid)
+        ijk = np.stack(np.unravel_index(self._nodes, grid.node_shape), axis=1)
+        self._places = grid.origin + grid.step * ijk
+        self._tree = None
+
+    def forces(self, points, forces):
+        """(nodes, forces) on the cubes' corners for forces at points of the surface: the same sum exactly, the same
+        moment to rounding."""
+        import numpy as np
+
+        points, forces = np.asarray(points, float).reshape(-1, 3), np.asarray(forces, float).reshape(-1, 3)
+        used = np.abs(forces).max(axis=1) > 0 if len(forces) else np.zeros(0, bool)
+        points, forces = points[used], forces[used]
+        if not len(points):
+            return np.zeros(0, int), np.zeros((0, 3))
+        grid = self.grid
+        _d, nearest = self._cell_tree.query(points)
+        cell = self._cells[nearest]
+        at = np.clip((points - grid.origin) / grid.step - cell, 0.0, 1.0)
+        nodes, parts = [], []
+        for i in (0, 1):
+            for j in (0, 1):
+                for k in (0, 1):
+                    w = np.ones(len(points))
+                    for axis, end in enumerate((i, j, k)):
+                        w = w * (at[:, axis] if end else 1.0 - at[:, axis])
+                    nodes.append(grid.node_index(cell + np.array([i, j, k])))
+                    parts.append(w[:, None] * forces)
+        nodes, parts = np.concatenate(nodes), np.concatenate(parts)
+        found, back = np.unique(nodes, return_inverse=True)
+        out = np.zeros((len(found), 3))
+        np.add.at(out, back.ravel(), parts)
+        keep = np.abs(out).max(axis=1) > 0
+        found, out = found[keep], out[keep]
+        places = self.place(found)
+        middle = points.mean(axis=0)
+        short = np.cross(points - middle, forces).sum(0) - np.cross(places - middle, out).sum(0)
+        weights = np.linalg.norm(out, axis=1)
+        return found, out + turning(places, weights, short)
+
+    def place(self, nodes):
+        import numpy as np
+
+        ijk = np.stack(np.unravel_index(nodes, self.grid.node_shape), axis=1)
+        return self.grid.origin + self.grid.step * ijk
+
+    def on(self, points):
+        """(nodes of the outside that lie on what `points` sample, which point is nearest to each)."""
+        import numpy as np
+        from scipy.spatial import cKDTree
+
+        points = np.asarray(points, float).reshape(-1, 3)
+        if not len(points):
+            return np.zeros(0, int), np.zeros(0, int)
+        d, nearest = cKDTree(points).query(self._places)
+        near = d <= self.NEAR * self.grid.step
+        if near.sum() < 1:
+            near = d <= d.min() + 1e-9
+        return self._nodes[near], nearest[near]
+
+
+def turning(places, weights, moment):
+    """Forces (n, 3) that add up to nothing and turn with `moment` about any point, bigger further from the middle."""
+    import numpy as np
+
+    total = weights.sum()
+    if not total > 0 or not np.abs(moment).max() > 0:
+        return np.zeros_like(places)
+    arms = places - (weights[:, None] * places).sum(0) / total
+    inertia = (weights[:, None, None] * ((arms**2).sum(1)[:, None, None] * np.eye(3) - arms[:, :, None] * arms[:, None, :])).sum(0)
+    turn = np.linalg.lstsq(inertia, moment, rcond=1e-9)[0]
+    return weights[:, None] * np.cross(turn, arms)
+
+
+def cells_near(grid, solid, points, depth):
+    """bool cells of `solid` whose middle is within `depth` mm of the sampled surface."""
+    import numpy as np
+    from scipy.spatial import cKDTree
+
+    out = np.zeros(grid.shape, bool)
+    points = np.asarray(points, float).reshape(-1, 3)
+    if not len(points):
+        return out
+    cells = np.argwhere(solid)
+    d, _n = cKDTree(points).query(grid.origin + grid.step * (cells + 0.5), distance_upper_bound=depth * (1 + 1e-9))
+    out[tuple(cells[np.isfinite(d)].T)] = True
+    return out
+
+
+def cells_in(grid, solid, region):
+    """bool cells of `solid` inside a box, cylinder or sphere: {"shape", "centre", "axes" (3, 3) rows, "sizes" (box),
+    "radius", "length"}."""
+    import numpy as np
+
+    rel = grid.centers() - np.asarray(region["centre"], float)
+    if region["shape"] == "sphere":
+        inside = (rel**2).sum(-1) <= region["radius"] ** 2
+    else:
+        local = rel @ np.asarray(region["axes"], float).T
+        if region["shape"] == "box":
+            inside = (np.abs(local) <= np.asarray(region["sizes"], float) / 2.0 + 1e-9).all(-1)
+        else:  # (a cylinder along its third axis)
+            inside = (local[..., 0] ** 2 + local[..., 1] ** 2 <= region["radius"] ** 2) & (
+                np.abs(local[..., 2]) <= region["length"] / 2.0 + 1e-9)
+    return inside & solid
+
+
+# -- the verdict ---------------------------------------------------------------------------------------
+GOOD, WEAK, UNKNOWN = "good", "weak", "unknown"
+MOVEMENT_APART, SAFETY_APART = 1.5, 2.0  # times
+
+
+def verdict(found, wanted, movement=0.0):
+    """(state, sentence) of the check of the new body. found: {"safety", "movement"} of the Static Stress study (or
+    None: it could not be solved)."""
+    if not found:
+        return UNKNOWN, "The new body has not been checked: do not rely on it."
+    safety, moved = found.get("safety"), found.get("movement")
+    if safety is None:
+        return UNKNOWN, (
+            "Its material has no yield strength, so nobody can say how strong the new body is. Choose another in Study "
+            "Materials.")
+    if safety < 1.0:
+        return WEAK, "Too weak: it bends for good or breaks under these loads (safety factor %s)." % fmt(safety, 2)
+    if safety < wanted * (1.0 - 1e-6):
+        return WEAK, "Weaker than you asked for: safety factor %s, wanted %s." % (fmt(safety, 2), fmt(wanted, 3))
+    if movement and moved is not None and moved > movement * (1.0 + 1e-6):
+        return WEAK, "It moves too far: %s mm, allowed %s mm." % (fmt(moved, 3), fmt(movement, 3))
+    return GOOD, "Strong enough: safety factor %s, wanted %s." % (fmt(safety, 3), fmt(wanted, 3))
+
+
+def disagree(found, estimate):
+    """A sentence when the check of the body and the estimate on the cubes do not tell the same story (movement more than
+    MOVEMENT_APART times apart, safety factor more than SAFETY_APART), "" when they do. The estimate is about the shape as it was
+    worked out, the check about the body that was made of it: far apart, one of them is wrong."""
+    said = []
+    for key, most, words in (("movement", MOVEMENT_APART, "movement %s mm, estimated %s mm"),
+                             ("safety", SAFETY_APART, "safety factor %s, estimated %s")):
+        new, old = (found or {}).get(key), (estimate or {}).get(key)
+        if new and old and new > 0 and old > 0 and max(new / old, old / new) > most:
+            said.append(words % (fmt(new, 3), fmt(old, 3)))
+    if not said:
+        return ""
+    return ("The check does not agree with the estimate the shape was worked out by (%s). Do not rely on this body: a rib may "
+            "be nearly cut through." % "; ".join(said))
+
+
+def too_thin(thinnest, at, wanted):
+    """A sentence when the body's thinnest place is much thinner than the ribs asked for or promised by the dialog."""
+    if not thinnest or not wanted or thinnest >= 0.6 * wanted:
+        return ""
+    return "The thinnest place is only %s mm (at %s), the ribs were to be %s mm: too little weight for cubes this big." % (
+        fmt(thinnest, 2), ", ".join(fmt(v, 3) for v in at), fmt(wanted, 2))
+
+
+def finer(opts):
+    """The next finer detail, None when there is none (or the size of the cubes was given)."""
+    names = list(DETAILS)
+    at = names.index(opts["detail"])
+    return names[at + 1] if at + 1 < len(names) and not opts["cube"] else None
+
+
+def heavier(part, safety, wanted):
+    """The percentage to try next when a body of `part` (0..1 of the first weight) came out at `safety`: the stress falls
+    about as the material grows, with a tenth more to be sure; a multiple of 5, at most 100, at least 5 more."""
+    if not safety or safety <= 0:
+        factor = 2.0
+    else:
+        factor = min(max(wanted / safety, 1.0) * 1.1, 4.0)
+    percent = part * 100.0
+    return int(min(max(math.ceil(percent * factor / 5.0) * 5, math.ceil((percent + 5.0) / 5.0) * 5), 100))
+
+
+def advice(part, found, original, wanted, goal="stiff", detail=None):
+    """What to do about a weak body: {"percent": to try (as the stiffest part at that weight), "text"}; with `detail` (the
+    check and the estimate disagree) {"detail": to try, "text"}."""
+    safety = (found or {}).get("safety")
+    whole = (original or {}).get("safety")
+    if whole is not None and whole < wanted:
+        return {
+            "percent": None,
+            "text": "The part is too weak as it is (safety factor %s, wanted %s): taking material away cannot help. Use a "
+            "stronger material, make the part bigger, or ask for less." % (fmt(whole, 2), fmt(wanted, 3)),
+        }
+    if detail:
+        return {"percent": None, "detail": detail, "text": "Try again with Detail: %s." % detail.capitalize()}
+    percent = heavier(part, safety, wanted)
+    if percent >= 100:
+        return {"percent": None, "text": "There is nothing to take away here: the part needs all its material."}
+    text = "Try again with %d %% of the weight." if goal == "stiff" else "Try the stiffest part at %d %% of the weight instead."
+    return {"percent": percent, "text": text % percent}
+
+
+def compare(original, target, new):
+    """[(row, original, target, new)] numbers of the table: weight kg, share, safety factor, movement mm."""
+    def of(d, key):
+        return (d or {}).get(key)
+
+    whole = of(original, "mass")
+    rows = [("weight", whole, of(target, "mass"), of(new, "mass"))]
+    share_of = (lambda m: m / whole * 100.0 if whole and m is not None else None)
+    rows.append(("share", 100.0 if whole else None, share_of(of(target, "mass")), share_of(of(new, "mass"))))
+    rows.append(("safety", of(original, "safety"), of(target, "safety"), of(new, "safety")))
+    rows.append(("movement", of(original, "movement"), of(target, "movement") or None, of(new, "movement")))
+    return rows
+
+
+# -- keeping a grid of densities in the file ------------------------------------------------------------
+def pack(density):
+    """A density (0..1, nx x ny x nz) as text: a byte each, zipped."""
+    import base64
+    import zlib
+
+    import numpy as np
+
+    data = np.clip(np.rint(np.asarray(density, float) * 255.0), 0, 255).astype(np.uint8)
+    return base64.b64encode(zlib.compress(data.tobytes(), 6)).decode("ascii")
+
+
+def unpack(text, shape):
+    import base64
+    import zlib
+
+    import numpy as np
+
+    data = np.frombuffer(zlib.decompress(base64.b64decode(text)), np.uint8)
+    return data.reshape(shape).astype(np.float32) / 255.0
+
+
+GRAIN = 1e-4  # mm: a surface is kept on a raster this fine
+
+
+def pack_mesh(points, triangles, stress=None):
+    """A closed surface with a number at each point (MPa) as text."""
+    import base64
+    import zlib
+
+    import numpy as np
+
+    p = np.asarray(points, float).reshape(-1, 3)
+    t = np.asarray(triangles, np.int64).reshape(-1, 3)
+    values = np.zeros(len(p), np.float32) if stress is None else np.asarray(stress, np.float32)
+    whole = np.round(p / GRAIN).astype(np.int64)
+    first = whole.min(axis=0) if len(p) else np.zeros(3, np.int64)
+    head = json.dumps({"p": len(p), "t": len(t), "o": first.tolist()}).encode()
+    raw = b"".join(_planes(np.diff(a, prepend=0)) for a in list((whole - first).T) + list(t.T))
+    raw += values.astype("<f2").tobytes()
+    return "1:" + base64.b64encode(zlib.compress(head + b"\n" + raw, 6)).decode("ascii")
+
+
+def _planes(values):
+    """Whole numbers as four rows of bytes: small ones compress well."""
+    import numpy as np
+
+    v = values.astype("<i4")
+    return ((v << 1) ^ (v >> 31)).astype("<u4").view(np.uint8).reshape(-1, 4).T.tobytes()
+
+
+def unpack_mesh(text):
+    """(points, triangles, stress) of pack_mesh's text; SimulationError when it is damaged."""
+    import base64
+    import zlib
+
+    import numpy as np
+
+    try:
+        head, _, raw = zlib.decompress(base64.b64decode(text.partition(":")[2])).partition(b"\n")
+        head = json.loads(head)
+        n, m, at, columns = int(head["p"]), int(head["t"]), 0, []
+        for count in (n, n, n, m, m, m):
+            v = np.frombuffer(raw, np.uint8, 4 * count, at).reshape(4, count).T.copy().view("<u4").reshape(-1).astype(np.int64)
+            columns.append(np.cumsum((v >> 1) ^ -(v & 1)))
+            at += 4 * count
+        points = (np.stack(columns[:3], axis=1) + np.asarray(head["o"])) * GRAIN
+        return points, np.stack(columns[3:], axis=1), np.frombuffer(raw, "<f2", n, at).astype(np.float32)
+    except Exception as exc:
+        raise SimulationError("The kept shape is damaged (%s): solve again." % exc)
+
+
+def at_points(grid, values, points):
+    """The value of the cell with material nearest to each point (a surface point lies between cells)."""
+    import numpy as np
+    from scipy.spatial import cKDTree
+
+    if values is None:
+        return np.zeros(len(points), np.float32)
+    cells = np.argwhere(np.asarray(values) > 0)
+    if not len(cells):
+        return np.zeros(len(points), np.float32)
+    _d, nearest = cKDTree(grid.origin + grid.step * (cells + 0.5)).query(points)
+    return np.asarray(values)[tuple(cells[nearest].T)].astype(np.float32)
+
+
+# -- what the simulation's shared code asks (simulation_own.py) -------------------------------------------
+FAMILIES = {CATEGORY: "Preserve Region is for a Shape Optimization study (New Simulation Study)."}
+GROUPS = ("sim_shape", "simr_shape")
+NO_ROWS = ("sim_contacts", "sim_mesh")
+NO_GROUPS = ("sim_contacts", "simr_tools", "simr_deformation", "simr_display", "simr_inspect")
+COMMANDS = {
+    name: "For a Shape Optimization study (New Simulation Study)."
+    for name in ("Fission180_SimPreserveRegion", "Fission180_SimShapeSymmetry", "Fission180_SimShapeCriteria",
+                 "Fission180_SimShapeCreate", "Fission180_SimShapeCreateMesh")
+}
+_NOT_HERE = {
+    "ThermalLoads": "A shape is worked out for forces, not for heat.",
+    "BoltConnector": "Connectors join bodies, and a shape is worked out for one.",
+    "RigidConnector": "Connectors join bodies, and a shape is worked out for one.",
+    "AngularLoad": "A turning part loads itself by where its material is, which is not worked out yet.",
+    "PointMassAuto": "Point masses are not worked out yet: use a Remote Force of their weight.",
+    "PointMassManual": "Point masses are not worked out yet: use a Remote Force of their weight.",
+    "AutoContacts": "One body: nothing touches.",
+    "ManualContacts": "One body: nothing touches.",
+    "ContactManager": "One body: nothing touches.",
+    "LocalMesh": "This study has a grid of cubes: how fine is in Shape Criteria.",
+    "GenerateMesh": "This study makes its own grid when it solves: use Solve.",
+    "ShowMesh": "This study has a grid of cubes, not a mesh.",
+    "Simplify": "The shape is worked out for the part as it is.",
+    "Primitives": "The shape is worked out for the part as it is.",
+    "ReplacePrimitives": "The shape is worked out for the part as it is.",
+}
+
+
+def refuses(command):
+    """Why a SETUP command ("Fission180_SimLoads") is greyed in a Shape Optimization study."""
+    return _NOT_HERE.get(str(command).replace("Fission180_Sim", "", 1), "")
+
+
+def refused_item(category, family):
+    if family == "thermal":
+        return _NOT_HERE["ThermalLoads"]
+    return ""
+
+
+def next_step(held, pushed, heated=False):
+    if not held:
+        return "Next: CONSTRAINTS, to click where the part is held."
+    if not pushed:
+        return "Next: LOADS, to click where it is pushed or pulled."
+    return "Next: Shape Criteria, for the weight you want, and Preserve Region for what must stay. Then SOLVE."
+
+
+def no_rigid():
+    return "Every part of a Shape Optimization has to be held."
+
+
+def results_of():
+    return ()
+
+
+def default_result():
+    return ""
+
+
+_STATES = {GOOD: "above", WEAK: "below", UNKNOWN: "below"}
+
+
+def headline(done):
+    """(state, headline, [sentences]) of a solved study (as simulation_studies_core.headline)."""
+    shape = done.get("shape") or {}
+    if not shape:
+        return "none", "", []
+    part = "The new body has %s %% of the weight (%s of %s g)." % (
+        fmt(shape["part"] * 100.0, 3), fmt(shape["new"]["mass"] * 1000.0, 3), fmt(shape["original"]["mass"] * 1000.0, 3))
+    rest = [part] + ([shape["advice"]["text"]] if shape.get("advice") else [])
+    return _STATES[shape["state"]], shape["text"], rest
+
+
+def short_headline(done):
+    shape = done.get("shape") or {}
+    if not shape:
+        return "none", ""
+    safety = shape["new"].get("safety")
+    words = "%s %% of the weight" % fmt(shape["part"] * 100.0, 3)
+    if safety is None:
+        return _STATES[shape["state"]], words + ", not checked"
+    return _STATES[shape["state"]], "%s, safety factor %s%s" % (words, fmt(safety, 3), "" if shape["state"] == GOOD else ": too weak")
+
+
+# -- a weight as people read it --------------------------------------------------------------------------
+def weight_unit(kg, imperial=False):
+    if imperial:
+        return "lb" if kg >= 0.45359237 else "oz"
+    return "kg" if kg >= 1.0 else "g"
+
+
+def weight_text(kg, imperial=False, digits=3):
+    if kg is None:
+        return "-"
+    unit = weight_unit(kg, imperial)
+    return "%s %s" % (fmt(kg / {"kg": 1.0, "g": 1e-3, "lb": 0.45359237, "oz": 0.028349523125}[unit], digits), unit)
+
+
+# -- drawing -------------------------------------------------------------------------------------------
+def skin(density, solid_from=0.5):
+    """((n, 3) corner indices of the grid, (m, 4) quads) of the outside of the cells with material, seen from outside
+    counter-clockwise: the shape while it is worked out."""
+    import numpy as np
+
+    on = np.pad(np.asarray(density) >= solid_from, 1)
+    n = np.array(on.shape) - 1  # corners in each direction, the padding's inside ones
+    quads = []
+    for axis in range(3):
+        u, v = (axis + 1) % 3, (axis + 2) % 3
+        low = np.take(on, range(0, on.shape[axis] - 1), axis)
+        high = np.take(on, range(1, on.shape[axis]), axis)
+        for wall, flip in ((low & ~high, False), (~low & high, True)):
+            cells = np.argwhere(wall)
+            if not len(cells):
+                continue
+            cells[:, axis] += 1  # (the wall between a cell and the next)
+            corners = []
+            for du, dv in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                c = cells.copy()
+                c[:, u] += du
+                c[:, v] += dv
+                corners.append((c[:, 0] * (n[1] + 1) + c[:, 1]) * (n[2] + 1) + c[:, 2])
+            quads.append(np.stack(corners[::-1] if flip else corners, axis=1))
+    if not quads:
+        return np.zeros((0, 3), int), np.zeros((0, 4), int)
+    used, back = np.unique(np.concatenate(quads), return_inverse=True)
+    k = used % (n[2] + 1)
+    rest = used // (n[2] + 1)
+    corners = np.stack([rest // (n[1] + 1), rest % (n[1] + 1), k], axis=1) - 1
+    return corners, back.reshape(-1, 4)

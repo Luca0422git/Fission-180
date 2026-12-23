@@ -1974,6 +1974,31 @@ SIM_LOADS = group(
         item("Point Mass (Manual)", "Fission180_SimPointMassManual", "sim_point_mass_manual"),
     ],
 )
+SIM_COOLING = group(
+    "sim_cooling",
+    "COOLING",
+    ["Cooling"],
+    [
+        item(
+            "Cooling",
+            "Fission180_SimCooling",
+            "sim_cooling",
+            note="Electronics Cooling: heat sources, fans, vents, circuit boards (cooling_ui.py)",
+        ),
+        item("Airflow Settings", "Fission180_SimAirflow", "sim_airflow"),
+    ],
+)
+# (this group and SIMR_SHAPE show only in a study of their type: simulation_own.show_groups)
+SIM_SHAPE = group(
+    "sim_shape",
+    "SHAPE OPTIMIZATION",
+    ["Preserve Region", "Shape Criteria"],
+    [
+        item("Preserve Region", "Fission180_SimPreserveRegion", "sim_preserve"),
+        item("Symmetry", "Fission180_SimShapeSymmetry", "sim_shape_symmetry"),
+        item("Shape Criteria", "Fission180_SimShapeCriteria", "sim_shape_criteria"),
+    ],
+)
 SIM_CONTACTS = group(
     "sim_contacts",
     "CONTACTS",
@@ -2089,6 +2114,17 @@ SIMR_MARKING_LIST = [
     item("Set Orbit Center", "Fission180_SetOrbitCenter", "orbit_center"),
     item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),
 ]
+SIMR_SHAPE = group(
+    "simr_shape",
+    "SHAPE OPTIMIZATION",
+    ["Create Body", "Shape Criteria"],
+    [
+        item("Create Body", "Fission180_SimShapeCreate", "sim_shape_create"),
+        item("Create Mesh Body", "Fission180_SimShapeCreateMesh", "sim_shape_create"),
+        SEP,
+        item("Shape Criteria", "Fission180_SimShapeCriteria", "sim_shape_criteria"),
+    ],
+)
 SIMR_TOOLS = group(
     "simr_tools",
     "RESULT TOOLS",
@@ -2197,6 +2233,19 @@ SIMR_DISPLAY = group(
             toggle="simulation_results_ui:loads_on",
             note="The loads and constraints drawn on the results (with the SETUP tab's glyphs)",
         ),  # owner: sim-results
+    ],
+)
+SIMR_COOLING = group(
+    "simr_cooling",
+    "COOLING",
+    ["Cooling Results"],
+    [
+        item(
+            "Cooling Results",
+            "Fission180_SimResultsCooling",
+            "simr_cooling",
+            note="Electronics Cooling: every part against its limit, fans, vents, the air on a cut (cooling_ui.py)",
+        ),
     ],
 )
 SIMR_INSPECT = group(
@@ -2402,6 +2451,8 @@ TABS = [
             SIM_MATERIALS,
             SIM_CONSTRAINTS,
             SIM_LOADS,
+            SIM_COOLING,
+            SIM_SHAPE,
             SIM_CONTACTS,
             SIM_DISPLAY,
             SIM_MANAGE,
@@ -2415,10 +2466,12 @@ TABS = [
         "title": "RESULTS",
         "contextual": True,
         "groups": [
+            SIMR_SHAPE,
             SIMR_TOOLS,
             SIMR_DEFORMATION,
             SIMR_DISPLAY,
             SIM_MANAGE,
+            SIMR_COOLING,
             SIMR_INSPECT,
             SELECT,
             SIMR_FINISH,

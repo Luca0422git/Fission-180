@@ -1,0 +1,907 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""From cubes back to a body: a density per cube (Shape Optimization, Generative Design) as one smooth, closed mesh that
+can be printed. No FreeCAD, no Qt: NumPy and SciPy (BSD; the callers are grey without it). The plan:
+docs/fission180/dev/briefs/next-common.md. Tests: unit/test_voxel_body_core.py, headless/voxel_body_check.py.
+
+How:
+
+1. **The skin of what the solver kept** (where the density goes through a half) becomes a distance: how deep each cube's
+   middle lies in the material, less than 0 outside it. Cubes the solver had no say in (outside the original body,
+   inside a volume kept) take over what the nearest one it decided about says, so the material runs on past the
+   original's faces instead of stopping on their steps.
+2. **No stairs.** Cubes give steps, on a slanted face very long ones that no blurring takes out. So the smoothest field is
+   looked for (the least bent one: the thin plate's energy) that stays within `smooth` of a cube of the first one
+   everywhere. A slanted face's steps are half a cube off the plane between them: the plane fits. A thin rib cannot
+   go, since its middle has to stay well inside. (The idea of a smoothest surface within bounds: V. Lempitsky, "Surface
+   extraction from binary volumes with higher-order smoothness", CVPR 2010; the solver is Beck and Teboulle's fast
+   projected gradient, 2009. Both written from the formulas.)
+3. **The surface** of that field (lattice_core.Marcher: closed, no triangle through another), a little farther out or in
+   so that the volume comes right, with as few triangles as it needs.
+4. **The original's own faces.** The free surface runs past the original's faces, so what the two have in common
+   (mesh_boolean_core: exact) has the original's faces, holes and sharp edges as they were, and the free surface
+   between them. Volumes to keep are joined the same way. Nothing is fitted, so nothing is off there.
+5. Loose crumbs go, needles are tidied away, and what came out is measured (`facts`)."""
+
+import math
+
+import numpy as np
+
+from . import lattice_core, mesh_boolean_core, mesh_distance_core, mesh_region_core, voxelize_core
+from .voxel_core import Grid, Stopped, VoxelError
+
+SMOOTH = 0.5  # of a cube: how far the surface may go from the cubes' own to become smooth
+PAD = 4  # empty cubes round the grid, for the material to run past the body
+ROUNDS = 300  # of the smoothing
+THIN = 0.6  # of a rib's half width: how much of it may go at most
+WITHIN = 0.003  # of the volume asked for: near enough to stop looking
+HOLD = 1.3  # cubes: how thick the material under a kept face is at least
+BUBBLE = 8  # cubes: a closed space in the material smaller than this is filled
+FINE = 2.0**-17  # mm: the free surface's corners lie on multiples of this (keeps the exact cutting's numbers short)
+
+
+def body(grid, density, inside, keep=(), volume=None, smooth=SMOOTH, known=None, faces=None, progress=None):
+    """(points, triangles, facts): the material of `density` (cubes of `grid`, 0..1, solid from 0.5 on) as one closed
+    mesh.
+
+    inside    (points, triangles): the original body, closed. Nothing sticks out of it but `keep`'s volumes
+    keep      [(points, triangles), ...]: open: faces of the original that stay as they are; closed: volumes that are
+              part of the body whatever the density says
+    volume    mm3 the body shall have (within 1 %); None: what the density adds up to
+    smooth    0..1 of a cube: how far the surface may leave the cubes' to be smooth (0: hardly, stairs show)
+    known     bool cubes: the ones the density was worked out for (problem.solid); None: at least half in the original
+    faces     about how many triangles the free surface may have; None: as many as it needs to be within 0.03 cubes
+    progress  progress(fraction, words); it gives False to stop (Stopped is raised)
+
+    facts: see `measure`, and: asked (volume), pieces, dropped (mm3 of loose pieces left out), keep_deviation (mm),
+    shift (mm: how far the surface was moved for the volume), notes [sentence, ...]."""
+    work = Work(grid, density, inside, keep, smooth, known, faces, progress)
+    return work.run(volume)
+
+
+class Work:
+    """One body being made (`body`). After `run`: `free` (points in cubes, triangles) is the free surface before it was
+    cut to the original, for voxel_solid's coarser one."""
+
+    def __init__(self, grid, density, inside, keep, smooth, known, faces, progress):
+        self.grid, self.step = grid, grid.step
+        self.tell = progress
+        self.faces = faces
+        density = np.asarray(density, dtype=float)
+        if density.shape != grid.shape:
+            raise VoxelError("The density does not fit the grid.")
+        self.inside = _closed(*inside, "The original body")
+        self.patches, self.volumes = [], []
+        for points, triangles in keep or ():
+            p, f = _whole(points, triangles)
+            if len(f):
+                (self.volumes if mesh_boolean_core.is_closed(f) else self.patches).append((p, f))
+        self.volumes = [_closed(p, f, "A volume to keep") for p, f in self.volumes]
+        self.say(0.0, "Reading the cubes")
+        self.filled = voxelize_core.fill(grid, *self.inside)
+        self.held = np.zeros(grid.shape)
+        for p, f in self.volumes:
+            self.held = np.maximum(self.held, voxelize_core.fill(grid, p, f))
+        known = (self.filled >= 0.5) if known is None else np.asarray(known, dtype=bool)
+        known = known & (self.held < 0.5)
+        if not (density[known] >= 0.5).any() and not self.volumes:
+            raise VoxelError("Nothing is left of the body: no cube is at least half full.")
+        self.smooth = float(np.clip(smooth, 0.02, 1.0))
+        self.notes, self.dropped = [], 0.0
+        self.density, self.known = density, known
+        self.asked = None
+
+    def say(self, fraction, words):
+        if self.tell is not None and self.tell(fraction, words) is False:
+            raise Stopped()
+
+    # -------------------------------------------------------------- 1 and 2: the field
+    def field(self):
+        """How deep each cube's middle lies in the material, in cubes: (nx + 2 PAD, ...), smooth."""
+        rho = _run_on(np.pad(self.density, PAD), np.pad(self.known, PAD))
+        first = _depth(rho - 0.5)
+        # (in a thin rib, and in a thin gap, less may change: the middle of either stays what it is)
+        free = self.smooth * _guessed(rho, first)
+        lower, upper = first - _may_give(first, free), first + _may_give(-first, free)
+        for p, f in self.patches:
+            under = HOLD - self._far_from(p, f, HOLD)
+            lower = np.maximum(lower, under)
+            upper = np.maximum(upper, under)
+        return _smoothest(first, lower, upper, _bending(first), ROUNDS, lambda part: self.say(0.1 + 0.2 * part, "Smoothing the surface"))
+
+    def _far_from(self, p, f, reach):
+        """In cubes, from the middle of every padded cube to these triangles (inf beyond `reach`)."""
+        shape = np.array(self.grid.shape) + 2 * PAD
+        q = (p - self.grid.origin) / self.step + PAD
+        t = q[f]
+        lo = np.clip(np.floor(t.min(axis=(0, 1)) - reach - 0.5), 0, shape).astype(int)
+        hi = np.clip(np.ceil(t.max(axis=(0, 1)) + reach + 0.5), 0, shape).astype(int)
+        out = np.full(tuple(shape), np.inf)
+        if (hi <= lo).any():
+            return out
+        lines = [np.arange(a, b) + 0.5 for a, b in zip(lo, hi)]
+        at = np.stack(np.meshgrid(*lines, indexing="ij"), axis=-1).reshape(-1, 3) + np.array([1.1e-7, 1.3e-7, 1.7e-7])
+        far = np.linalg.norm(mesh_distance_core.nearest(at, t, reach) - at, axis=1)
+        far = np.where(far == 0, np.inf, far)
+        out[lo[0] : hi[0], lo[1] : hi[1], lo[2] : hi[2]] = far.reshape(tuple(hi - lo))
+        return out
+
+    def without_crumbs(self, field):
+        """The field without pieces that hold on to nothing, and without tiny bubbles in the material."""
+        from scipy import ndimage
+
+        n = tuple(slice(PAD, -PAD) for _ in range(3))
+        there = np.zeros(field.shape, dtype=bool)
+        there[n] = (np.maximum(self.filled, self.held) > 0.0) & (field[n] > 0) | (self.held > 0.0)
+        label, many = ndimage.label(there, structure=np.ones((3, 3, 3)))
+        if many > 1:
+            size = np.bincount(label.reshape(-1), minlength=many + 1)
+            size[0] = 0
+            stay = size == size.max()
+            for p, f in self.patches + self.volumes:
+                near = np.floor((p[f].mean(axis=1) - self.grid.origin) / self.step).astype(int) + PAD
+                stay[np.unique(label[tuple(np.clip(near, 0, np.array(field.shape) - 1).T)])] = True
+            stay[0] = True
+            gone = ~stay[label]
+            self.dropped += float((self.filled * gone[n]).sum()) * self.grid.cell_volume
+            field = np.where(ndimage.binary_dilation(gone, iterations=2) & ~(stay[label] & there), np.minimum(field, -0.3), field)
+        label, many = ndimage.label(field <= 0)
+        if many > 1:
+            size = np.bincount(label.reshape(-1), minlength=many + 1)
+            field = np.where((size[label] < BUBBLE) & (label > 0), 0.3, field)
+        return field
+
+    # -------------------------------------------------------------- 3: the surface
+    def surface(self, field):
+        """The surface where the field is 0, in cubes of the grid: closed, seen from outside counter-clockwise."""
+        from scipy import ndimage
+
+        fine = 2 if field.size < 150000 else 1
+        f = np.pad(field, 1, mode="edge").astype(np.float32)
+        if fine > 1:
+            n = [2 * s - 1 for s in f.shape]
+            f = ndimage.zoom(f, [a / b for a, b in zip(n, f.shape)], order=3, mode="nearest", grid_mode=False)
+        for axis in range(3):  # (closed at the far ends, whatever is there)
+            ends = np.moveaxis(f, axis, 0)
+            ends[0] = np.minimum(ends[0], -0.5)
+            ends[-1] = np.minimum(ends[-1], -0.5)
+        march = lattice_core.Marcher(f.shape[0], f.shape[1])
+        for k in range(f.shape[2]):
+            march.layer(f[:, :, k].T)
+        p, t = march.result()
+        if not len(t):
+            return np.zeros((0, 3)), np.zeros((0, 3), dtype=np.int64)
+        return p.astype(float) / fine - 1.0 - PAD + 0.5, t.astype(np.int64)
+
+    def around(self):
+        """The triangles of the original and of the kept volumes, in cubes of the grid."""
+        return np.vstack([((p - self.grid.origin) / self.step)[t] for p, t in [self.inside, *self.volumes]])
+
+    def in_mm(self, p):
+        return np.round((self.grid.origin + self.step * p) / FINE) * FINE
+
+    def volume_of(self, p, t):
+        """mm3 of what the free surface and the original have in common, with the kept volumes: cube by cube, exact
+        but for the cubes that more than one of the surfaces run through (there: as if they did not know each other)."""
+        if not len(t):
+            return float(self.held.sum()) * self.grid.cell_volume
+        own = voxelize_core.fill(Grid((0, 0, 0), 1.0, self.grid.shape), p, t)
+        return float((1.0 - (1.0 - own * self.filled) * (1.0 - self.held)).sum()) * self.grid.cell_volume
+
+    # -------------------------------------------------------------- 4: with the original
+    def joined(self, free, tick):
+        """The free surface's body cut to the original, with the kept volumes: (points, triangles)."""
+        p, t = free
+        # A kept volume mostly has walls in common with the original, but not the same triangles on them: cut the
+        # original first, and the two walls run in and out of each other, a thousandth of a mm apart. So the volumes come
+        # first, where they meet the free surface at real angles. That is only the same if none sticks out.
+        within = bool((self.held <= self.filled + 0.02).all())
+        steps = [("Join", *own) for own in self.volumes]
+        steps.insert(0 if not within else len(steps), ("Intersect", *self.inside))
+        try:
+            for what, q, g in steps:
+                if len(t):
+                    p, t = mesh_boolean_core.boolean(p, t, q, g, what, tick)
+                    p, t = _whole(p, t) if len(t) else (p, t)  # (new points in one place in floating point are one point)
+                elif what == "Join":
+                    p, t = q, g
+        except mesh_boolean_core.BooleanError as exc:
+            raise VoxelError("The smooth surface could not be cut to the original body: %s." % exc) from exc
+        return p, t
+
+    def run(self, volume):
+        self.say(0.03, "Smoothing the surface")
+        field = self.without_crumbs(self.field())
+        cell = self.grid.cell_volume
+        solid = np.where(self.known, self.density, 0.0) * self.filled
+        most = float(np.maximum(self.filled, self.held).sum() * cell)
+        self.asked = float(volume) if volume else float((np.maximum(solid, self.held)).sum() * cell)
+        if not 0 < self.asked <= most * 1.01:
+            raise VoxelError("The volume asked for is more than the body has, or none at all.")
+        half = _half_width(field)  # (how thick what is there is: a thin rib gives way less)
+
+        def at(shift):
+            """The surface moved out by `shift` cubes, and the volume it gives."""
+            self.say(min(0.55, 0.3 + 0.03 * len(tried)), "Finding the volume")
+            moved = field + (np.maximum(shift, -0.5 * half) if shift < 0 else shift)
+            free = self.surface(np.where((field > 0) & (half < 1.2), np.maximum(moved, 0.4 * field), moved))
+            have = self.volume_of(*free)
+            tried.append((shift, have))
+            return free, have
+
+        tried, best, off = [], None, 0.0  # (off: what the exact cutting gives more than volume_of)
+        for turn in range(3):
+            shift, free = _found(at, tried, self.asked - off, WITHIN * self.asked)
+            lo = 0.55 + 0.12 * turn
+            self.say(lo, "Making the surface")
+            p, t = _fewer(*free, self.faces, 0.03)
+            p = clear_of(p, t, self.around(), 0.15)
+            self.say(lo + 0.03, "Cutting it to the original body")
+            p, t = self.joined((self.in_mm(p), t), lambda part: self.say(
+                lo + 0.03 + 0.09 * min(1.0, part), "Cutting it to the original body"))
+            p, t, pieces, dropped = self.one_piece(p, t)
+            have = _volume(p, t)
+            if best is None or abs(have - self.asked) < abs(best[0] - self.asked):
+                best, self.free = (have, p, t, pieces, dropped, shift), free
+            if abs(have - self.asked) <= 2.0 * WITHIN * self.asked:
+                break
+            off += have - self.asked
+        have, p, t, pieces, dropped, shift = best
+        self.say(0.93, "Measuring it")
+        p, t = tidy(p, t, self.step)
+        facts = measure(p, t, self.step)
+        facts.update(
+            asked=self.asked, pieces=pieces, dropped=dropped + self.dropped, shift=shift * self.step,
+            keep_deviation=self.kept(p, t), notes=self.notes)
+        if abs(facts["volume"] - self.asked) > 0.01 * self.asked:
+            self.notes.append("The volume asked for could not be met: %.4g mm3 of %.4g mm3." % (facts["volume"], self.asked))
+        if pieces > 1:
+            self.notes.append("The body is in %d pieces." % pieces)
+        self.say(1.0, "Done")
+        return p, t, facts
+
+    def one_piece(self, p, t):
+        """Without loose pieces: (points, triangles, how many pieces are left, mm3 left out). The biggest piece stays and
+        each that holds something to keep; empty bubbles smaller than a few cubes are filled."""
+        if not len(t):
+            raise VoxelError("Nothing is left of the body.")
+        label, volumes = shells(p, t)
+        solid = volumes > 0
+        bubble = ~solid & (volumes > -BUBBLE * self.grid.cell_volume)
+        stay = solid & (volumes == volumes.max())
+        tri = p[t]
+        for q, g in self.patches + self.volumes:
+            places = q[g].mean(axis=1)
+            places = places[:: max(1, len(places) // 200)]
+            for shell in np.flatnonzero(solid & ~stay):
+                if len(tri[label == shell]) and not _all_far(places, tri[label == shell], 1e-3 * self.step):
+                    stay[shell] = True
+        gone = solid & ~stay
+        for shell in np.flatnonzero(~solid & ~bubble):  # (a hollow goes with the piece it is in)
+            corner = p[t[label == shell][0]].mean(axis=0)
+            round_ = [abs(_turns(corner, tri[label == s])) > 0.5 for s in np.flatnonzero(stay)]
+            stay[shell] = any(round_)
+        if stay.all():
+            return p, t, int((stay & solid).sum()), 0.0
+        p, t = _used(p, t[stay[label]])
+        return p, t, int((stay & solid).sum()), float(volumes[gone].sum())
+
+    def kept(self, p, t):
+        """The farthest any place of the kept faces is from the body's surface, in mm; None without any. (Of a kept
+        volume only the places on the outside count: inside the body there is no surface.)"""
+        worst = None
+        reach = 2.0 * self.step
+        for q, g in self.patches:
+            at = lattice_core.samples(q, g, 0.7 * self.step)[0]
+            far = np.linalg.norm(mesh_distance_core.nearest(at, p[t], reach) - at, axis=1)
+            worst = max(worst or 0.0, float(far.max()))
+        return worst
+
+
+# ------------------------------------------------------------------ the field
+def _run_on(rho, known):
+    """The density where nobody worked it out: as at the nearest cube where somebody did."""
+    from scipy import ndimage
+
+    if known.all() or not known.any():
+        return rho
+    at = ndimage.distance_transform_edt(~known, return_distances=False, return_indices=True)
+    return rho[tuple(at)]
+
+
+def _depth(f):
+    """How far the middle of each cube is from the surface where f (straight between the middles) is 0, in cubes; more
+    than 0 where f is."""
+    from scipy.spatial import cKDTree
+
+    g = np.pad(f.astype(np.float32), 1, constant_values=-0.5)
+    march = lattice_core.Marcher(g.shape[0], g.shape[1])
+    for k in range(g.shape[2]):
+        march.layer(g[:, :, k].T)
+    p, t = march.result()
+    if not len(t):
+        return np.where(f > 0, 1e3, -1e3)
+    p = p.astype(float) - 1.0
+    corners = p[t]
+    places = np.concatenate([corners.mean(axis=1), p])
+    normal = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    own = np.zeros_like(p)
+    for k in range(3):
+        for c in range(3):
+            own[:, c] += np.bincount(t[:, k], normal[:, c], len(p))
+    ways = np.concatenate([normal, own])
+    ways /= np.maximum(np.linalg.norm(ways, axis=1), 1e-12)[:, None]
+    at = np.stack(np.meshgrid(*[np.arange(n, dtype=float) for n in f.shape], indexing="ij"), axis=-1).reshape(-1, 3)
+    far, who = cKDTree(places).query(at, workers=2)
+    # (beside a place of the surface: as far as from the plane there, not from the place)
+    flat = np.abs(np.einsum("ij,ij->i", at - places[who], ways[who]))
+    along = np.sqrt(np.maximum(far**2 - flat**2, 0.0))
+    far = np.where(along < 0.45, flat, far).reshape(f.shape)
+    return np.where(f > 0, far, -far)
+
+
+def _may_give(first, free):
+    """How much shallower each cube may get, at most `free`: less in a thin rib, and in one of hardly more than two cubes
+    no cube that is in it may leave it (a slanted rod of single cubes would come apart)."""
+    deep = _deepest(first)
+    give = np.minimum(free, THIN * np.maximum(deep, 0.3))
+    thick = np.clip((deep - 0.9) / 0.6, 0.0, 1.0)
+    return np.where(first > 0, np.minimum(give, 0.75 * first + thick), give)
+
+
+def _guessed(rho, first):
+    """How much of its place the surface near each cube owes to the cubes: 1 where the density goes from 0 to 1 at once
+    (then all that is known is which side of a cube's middle it is on), 0.2 where it goes over a cube or more (then the
+    half way between is a place that means something)."""
+    from scipy import ndimage
+
+    band = (np.abs(first) < 0.9).astype(float)
+    soft = 4.0 * np.clip(rho, 0.0, 1.0) * (1.0 - np.clip(rho, 0.0, 1.0)) * band
+    many = ndimage.uniform_filter(band, 5, mode="nearest")
+    share = ndimage.uniform_filter(soft, 5, mode="nearest") / np.maximum(many, 1e-6)
+    return np.clip(1.2 - 2.0 * share, 0.2, 1.0)
+
+
+def _bending(first):
+    """How much bending counts: near the surface, but little in the middle of a rib or a gap, where the distance to
+    the surface has a ridge that is no bend of the surface."""
+    from scipy import ndimage
+
+    steep = np.sqrt(sum(d * d for d in np.gradient(ndimage.gaussian_filter(first, 0.7))))
+    return (np.abs(first) < 2.5) * (0.05 + 0.95 * np.clip((steep - 0.5) / 0.4, 0.0, 1.0)).astype(np.float32)
+
+
+def _smoothest(first, lower, upper, where, rounds, tick=None, near=0.02):
+    """The field with the least bending (the sum of its squared second differences, mixed ones too, weighted `where`)
+    between `lower` and `upper`, drawn a little to `first`."""
+    first, lower, upper = (a.astype(np.float32) for a in (first, lower, upper))
+    x = np.clip(first, lower, upper)
+    y, t = x.copy(), 1.0
+    rate = 1.0 / (144.0 + near)  # (144: the most the second differences of a field can be of itself)
+    for turn in range(rounds):
+        pull = _unbend(y, where) + near * (y - first)
+        new = np.clip(y - rate * pull, lower, upper)
+        step = new - x
+        if float((pull * step).sum()) > 0:  # (it went uphill: start the run-up anew)
+            t = 1.0
+        after = 0.5 * (1.0 + math.sqrt(1.0 + 4.0 * t * t))
+        y = new + ((t - 1.0) / after) * step
+        x, t = new, after
+        if tick is not None and turn % 10 == 0:
+            tick(turn / rounds)
+    return x.astype(float)
+
+
+def _unbend(a, where):
+    """How the bending grows with each value (half of it)."""
+    out = np.zeros_like(a)
+    for axis in range(3):
+        # (views with the axes in question first: what is added to them lands in `out`)
+        v, w, o = np.moveaxis(a, axis, 0), np.moveaxis(where, axis, 0), np.moveaxis(out, axis, 0)
+        d = np.diff(v, 2, axis=0) * w[1:-1]
+        o[:-2] += d
+        o[1:-1] -= 2.0 * d
+        o[2:] += d
+        other = (axis + 1) % 3
+        v, w, o = (np.moveaxis(q, (axis, other), (0, 1)) for q in (a, where, out))
+        d = 2.0 * np.diff(np.diff(v, axis=0), axis=1) * w[:-1, :-1]
+        o[:-1, :-1] += d
+        o[1:, :-1] -= d
+        o[:-1, 1:] -= d
+        o[1:, 1:] += d
+    return out
+
+
+def _deepest(field):
+    """The most the field is within two cubes."""
+    from scipy import ndimage
+
+    return ndimage.maximum_filter(field, size=5, mode="nearest")
+
+
+def _half_width(field):
+    """Near each cube, how deep the deepest place of the material is, in cubes, changing gently."""
+    from scipy import ndimage
+
+    return np.maximum(ndimage.uniform_filter(_deepest(field), 5, mode="nearest"), 0.05)
+
+
+def _found(at, tried, want, near, reach=1.5):
+    """(shift, surface) where the volume is `want`: at(shift) -> (surface, volume) grows with the shift. `tried`: what is
+    known already [(shift, volume)], added to."""
+    if not tried:
+        at(0.0)
+    for turn in range(8):
+        known = sorted(tried)
+        close = min(known, key=lambda k: abs(k[1] - want))
+        if abs(close[1] - want) <= near:
+            break
+        under = [k for k in known if k[1] < want]
+        over = [k for k in known if k[1] > want]
+        if under and over:
+            (a, va), (b, vb) = under[-1], over[0]
+            shift = a + (b - a) * float(np.clip((want - va) / (vb - va), 0.05, 0.95))
+        else:
+            edge = known[-1] if under else known[0]
+            shift = float(np.clip(edge[0] + (0.2 if under else -0.2) * 2**turn, -reach, reach))
+            if shift == edge[0]:
+                break
+        at(shift)
+    shift = min(tried, key=lambda k: abs(k[1] - want))[0]
+    known = len(tried)
+    free = at(shift)[0]
+    del tried[known:]
+    return shift, free
+
+
+# ------------------------------------------------------------------ meshes
+def _whole(points, triangles):
+    p, f = voxelize_core._mesh(points, triangles)
+    return _used(p, f)
+
+
+def _closed(points, triangles, what):
+    p, f = _whole(points, triangles)
+    if not mesh_boolean_core.is_closed(f):
+        raise VoxelError("%s has a hole in its surface. Repair it first." % what)
+    size = _volume(p, f)
+    if size == 0:
+        raise VoxelError("%s has no volume." % what)
+    return p, (f if size > 0 else f[:, ::-1].copy())
+
+
+def _used(p, f):
+    used, number = np.unique(f.reshape(-1), return_inverse=True)
+    return p[used], number.reshape(-1, 3)
+
+
+def _volume(p, f):
+    a, b, c = (p[f[:, k]] - p[0] for k in range(3))
+    return float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum() / 6.0)
+
+
+def _fewer(p, t, faces, tolerance):
+    """The same surface with fewer triangles: about `faces` of them, or as few as stay about within `tolerance`."""
+    whole = np.ones(len(t), dtype=bool)
+    if faces is None:
+        return mesh_region_core.reduce_region(p, t, whole, tolerance=0.4 * tolerance)[:2]
+    return mesh_region_core.reduce_region(p, t, whole, target=int(faces))[:2] if faces < len(t) else (p, t)
+
+
+def normals(p, f):
+    """The unit normal at each corner (its faces' own, by their size)."""
+    n = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])
+    out = np.column_stack([sum(np.bincount(f[:, k], n[:, c], len(p)) for k in range(3)) for c in range(3)])
+    return out / np.maximum(np.linalg.norm(out, axis=1), 1e-300)[:, None]
+
+
+def clear_of(p, f, tri, distance):
+    """The corners nearer than `distance` to the original's faces `tri` (n, 3, 3) slid along the free surface until they
+    are that far from them. (A facet cut off just beside its corner leaves an edge a thousandth of a mm long: a needle in
+    the printed mesh, and tiny elements in the check.)"""
+    p = p.copy()
+    for _ in range(2):
+        gap = p - mesh_distance_core.nearest(p, tri, distance)
+        far = np.linalg.norm(gap, axis=1)
+        at = np.flatnonzero((far > 1e-9) & (far < distance))
+        if not len(at):
+            break
+        away, normal = gap[at] / far[at][:, None], normals(p, f)[at]
+        along = away - normal * _dot(away, normal)[:, None]
+        steep = _dot(along, along)
+        some = steep > 0.1  # (where the two surfaces meet at more than about 20 degrees)
+        at, along, steep = at[some], along[some], steep[some]
+        moved = p.copy()
+        moved[at] += along * ((distance - far[at]) / steep)[:, None]
+        before, after = (np.cross(q[f[:, 1]] - q[f[:, 0]], q[f[:, 2]] - q[f[:, 0]]) for q in (p, moved))
+        held = np.unique(f[_dot(before, after) < 0.5 * _dot(before, before)])
+        moved[held] = p[held]
+        p = moved
+    return p
+
+
+def clear_of_edges(p, f, tri, distance):
+    """Where an edge of the original (between two of its faces `tri`) runs through the free surface it should not pass
+    just beside a side of a triangle there: that side would leave an edge a thousandth of a mm long. Such a side is slid
+    along until it is `distance` away."""
+    a, b = _edges_of(tri)
+    if not len(a) or not len(f):
+        return p
+    p = p.copy()
+    for _ in range(4):
+        which, at = _pierced(p, f, a, b)
+        moved, touched = p.copy(), np.zeros(len(p), dtype=bool)
+        for face, place in zip(which.tolist(), at):
+            own = f[face]
+            corners = p[own]
+            normal = np.cross(corners[1] - corners[0], corners[2] - corners[0])
+            size = np.linalg.norm(normal)
+            if size < 1e-12:
+                continue
+            best = None
+            for k in range(3):
+                side = corners[(k + 1) % 3] - corners[k]
+                inward = np.cross(normal / size, side) / max(np.linalg.norm(side), 1e-300)
+                far = float((place - corners[k]) @ inward)
+                if far < distance and (best is None or far < best[0]):
+                    best = far, inward, own[k], own[(k + 1) % 3]
+            if best is None or touched[[best[2], best[3]]].any():
+                continue
+            moved[[best[2], best[3]]] -= (distance * 1.05 - best[0]) * best[1]
+            touched[[best[2], best[3]]] = True
+        if not touched.any():
+            break
+        before, after = (np.cross(q[f[:, 1]] - q[f[:, 0]], q[f[:, 2]] - q[f[:, 0]]) for q in (p, moved))
+        held = np.unique(f[_dot(before, after) < 0.3 * _dot(before, before)])
+        moved[held] = p[held]
+        p = moved
+    return p
+
+
+def _edges_of(tri, least=0.94):
+    """(ends a, ends b) of the edges between triangles that are more than about 20 degrees off one plane."""
+    q, name = np.unique(np.round(tri.reshape(-1, 3), 9), axis=0, return_inverse=True)
+    t = name.reshape(-1, 3)
+    n = np.cross(q[t[:, 1]] - q[t[:, 0]], q[t[:, 2]] - q[t[:, 0]])
+    n /= np.maximum(np.linalg.norm(n, axis=1), 1e-300)[:, None]
+    a, b = t.reshape(-1), np.roll(t, -1, axis=1).reshape(-1)
+    key = np.minimum(a, b) * len(q) + np.maximum(a, b)
+    order = np.argsort(key, kind="stable")
+    pair = np.flatnonzero(key[order][1:] == key[order][:-1])
+    one, other = order[pair], order[pair + 1]
+    one = one[_dot(n[one // 3], n[other // 3]) < least]
+    return q[a[one]], q[b[one]]
+
+
+def _pierced(p, f, a, b):
+    """(triangle, place) wherever one of the lines a-b goes through a triangle."""
+    from scipy.spatial import cKDTree
+
+    corners = p[f]
+    middle = corners.mean(axis=1)
+    reach = float(np.linalg.norm(corners - middle[:, None], axis=2).max())
+    many = np.maximum(1, np.ceil(np.linalg.norm(b - a, axis=1) / reach)).astype(np.int64)
+    line, turn = lattice_core._spread(many)
+    way = (b - a)[line] / many[line][:, None]
+    start = a[line] + turn[:, None] * way
+    near = cKDTree(middle).query_ball_point(start + 0.5 * way, 1.5 * reach + 1e-9)
+    piece = np.repeat(np.arange(len(start)), [len(k) for k in near])
+    if not len(piece):
+        return np.zeros(0, dtype=np.int64), np.zeros((0, 3))
+    face = np.concatenate([np.asarray(k, dtype=np.int64) for k in near])
+    o, d = start[piece], way[piece]
+    c0, u, v = corners[face, 0], corners[face, 1] - corners[face, 0], corners[face, 2] - corners[face, 0]
+    h = np.cross(d, v)
+    det = _dot(u, h)
+    ok = np.abs(det) > 1e-12
+    o, d, c0, u, v, h, det, face = (x[ok] for x in (o, d, c0, u, v, h, det, face))
+    s = o - c0
+    x, k = _dot(s, h) / det, np.cross(s, u)
+    y, far = _dot(d, k) / det, _dot(v, k) / det
+    hit = (x >= 0) & (y >= 0) & (x + y <= 1) & (far >= 0) & (far < 1)
+    return face[hit], (o + far[:, None] * d)[hit]
+
+
+def shells(p, t):
+    """(which shell each triangle belongs to, the volume in each: less than 0 for a hollow)."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+
+    a, b = t.reshape(-1), np.roll(t, -1, axis=1).reshape(-1)
+    many, label = connected_components(coo_matrix((np.ones(len(a), dtype=np.int8), (a, b)), (len(p), len(p))), False)
+    label = label[t[:, 0]]
+    q = p - p.mean(axis=0)
+    six = np.einsum("ij,ij->i", q[t[:, 0]], np.cross(q[t[:, 1]], q[t[:, 2]]))
+    volumes = np.bincount(label, six, many) / 6.0
+    used, label = np.unique(label, return_inverse=True)
+    return label, volumes[used]
+
+
+def _all_far(places, tri, tolerance):
+    far = np.linalg.norm(mesh_distance_core.nearest(places, tri, 1.0 + tolerance) - places, axis=1)
+    on = mesh_distance_core.Surface(tri, tolerance)._closest_of(places)[1]
+    del far
+    return not on.any()
+
+
+def _turns(q, tri):
+    """How often a closed shell goes round the point q (Van Oosterom and Strackee's solid angles)."""
+    a, b, c = (tri[:, k] - q for k in range(3))
+    la, lb, lc = (np.linalg.norm(v, axis=1) for v in (a, b, c))
+    top = np.einsum("ij,ij->i", a, np.cross(b, c))
+    under = la * lb * lc + _dot(a, b) * lc + _dot(b, c) * la + _dot(c, a) * lb
+    return float(np.arctan2(top, under).sum() / (2.0 * math.pi))
+
+
+def _dot(a, b):
+    return np.einsum("ij,ij->i", a, b)
+
+
+def tidy(p, t, step):
+    """Without the needles that the cutting leaves (edges and heights down to a millionth of a mm, which vanish in the
+    single precision of an STL file and leave triangles lying across one another there). Nothing moves by more than a
+    thousandth of a mm, a twentieth of what a kept face may be off (0.02 mm)."""
+    before, small = _volume(p, t), min(1e-3, 1e-3 * step)
+
+    def right(f):
+        return len(f) and mesh_boolean_core.is_closed(f)
+
+    q, f = _welded(p, t, 0.5 * small)
+    if not right(f):
+        q, f = p, t
+    for _ in range(3):
+        many = len(f)
+        region = mesh_region_core.Region(q, f, np.ones(len(f), dtype=bool))
+        mesh_region_core.merge_edges(region, tolerance=0.4 * small, shorter=0.1 * step, longest=1e9)
+        new = region.result()[:2]
+        new = _without_needles(*new, small)
+        if not right(new[1]) or abs(_volume(*new) - before) > 1e-4 * abs(before):
+            break
+        q, f = new
+        if len(f) > 0.99 * many:
+            break
+    return (q, f) if abs(_volume(q, f) - before) < 1e-4 * abs(before) else (p, t)
+
+
+def _welded(p, t, near):
+    """Corners closer than `near` as one, and without the faces that then have no area or lie back to back."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from scipy.spatial import cKDTree
+
+    pairs = cKDTree(p).query_pairs(near, output_type="ndarray")
+    if len(pairs):
+        many, group = connected_components(coo_matrix((np.ones(len(pairs)), pairs.T), (len(p), len(p))), False)
+        first = np.full(many, len(p), dtype=np.int64)
+        np.minimum.at(first, group, np.arange(len(p)))
+        t = first[group][t]
+    return _used(p, _without_flat(t))
+
+
+def _without_flat(t):
+    """Without faces that have a corner twice, and without pairs on the same three corners that look opposite ways."""
+    t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 2] != t[:, 0])]
+    if not len(t):
+        return t
+    turned = np.take_along_axis(t, (t.argmin(axis=1)[:, None] + np.arange(3)) % 3, axis=1)
+    even = turned[:, 1] < turned[:, 2]
+    corners = np.sort(t, axis=1)
+    _same, group = np.unique(corners, axis=0, return_inverse=True)
+    group = group.reshape(-1)
+    total = np.bincount(group, np.where(even, 1.0, -1.0))
+    # (of each kind as many stay as there are more of it than of the other)
+    order = np.lexsort((even, group))
+    out = np.zeros(len(t), dtype=bool)
+    for side in (True, False):
+        some = order[even[order] == side]
+        g = group[some]
+        start = np.r_[True, g[1:] != g[:-1]] if len(g) else np.zeros(0, dtype=bool)
+        turn = np.arange(len(g)) - np.maximum.accumulate(np.where(start, np.arange(len(g)), 0)) if len(g) else g
+        out[some] = turn < (total[g] if side else -total[g])
+    return t[out]
+
+
+def _without_needles(p, t, small, rounds=12):
+    """Faces less than `small` high turned away: the edge along their longest side goes to the corner over it."""
+    n = len(p)
+    for _ in range(rounds):
+        side = np.stack([np.linalg.norm(p[t[:, (k + 1) % 3]] - p[t[:, k]], axis=1) for k in range(3)], axis=1)
+        k = side.argmax(axis=1)
+        row = np.arange(len(t))
+        area = np.linalg.norm(np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]), axis=1)
+        high = area / np.maximum(side[row, k], 1e-300)
+        at = np.flatnonzero(high < small)
+        if not len(at):
+            break
+        keys = t.reshape(-1) * n + np.roll(t, -1, axis=1).reshape(-1)  # (each side, the way its face goes)
+        order = np.argsort(keys, kind="stable")
+        ordered = keys[order]
+        u, v, c = (t[at, (k[at] + j) % 3] for j in range(3))
+        place = np.minimum(np.searchsorted(ordered, v * n + u), len(ordered) - 1)
+        twice = np.searchsorted(ordered, v * n + u, side="right") - np.searchsorted(ordered, v * n + u)
+        other = order[place]
+        g, j = other // 3, other % 3
+        d = t[g, (j + 2) % 3]
+
+        def there(x, y):
+            spot = np.minimum(np.searchsorted(ordered, x * n + y), len(ordered) - 1)
+            return ordered[spot] == x * n + y
+
+        ok = (twice == 1) & (c != d) & ~there(c, d) & ~there(d, c)
+        # (the new faces must not turn over, but for the ones that are needles themselves)
+        old = np.cross(p[u] - p[v], p[d] - p[v])
+        m1, m2 = np.cross(p[d] - p[u], p[c] - p[u]), np.cross(p[v] - p[d], p[c] - p[d])
+        for m in (m1, m2):
+            ok &= (_dot(m, old) > 0) | (np.linalg.norm(m, axis=1) < small * np.linalg.norm(p[c] - p[d], axis=1))
+        at, g, u, v, c, d = (x[ok] for x in (at, g, u, v, c, d))
+        if not len(at):
+            break
+        # of flips that share a corner only the flattest one's
+        rank = np.empty(len(at), dtype=np.int64)
+        rank[np.argsort(high[at], kind="stable")] = np.arange(len(at))
+        least = np.full(n, len(at), dtype=np.int64)
+        quad = np.column_stack([u, v, c, d])
+        np.minimum.at(least, quad.reshape(-1), np.repeat(rank, 4))
+        win = (least[quad] == rank[:, None]).all(axis=1)
+        t = t.copy()
+        t[at[win]] = np.column_stack([u, d, c])[win]
+        t[g[win]] = np.column_stack([d, v, c])[win]
+    return p, t
+
+
+def measure(p, t, step):
+    """What there is to say about a closed mesh: volume (mm3), area (mm2), triangles, watertight, hollows (closed spaces
+    inside: powder or support stays in there), thinnest (mm) and thinnest_at (the place), or None for both when nothing is
+    thinner than 12 cubes."""
+    volumes = shells(p, t)[1]
+    thin, at = thinnest(p, t, step)
+    area = 0.5 * float(np.linalg.norm(np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]), axis=1).sum())
+    return {
+        "volume": _volume(p, t), "area": area, "triangles": len(t), "watertight": mesh_boolean_core.is_closed(t),
+        "hollows": int((volumes < 0).sum()), "thinnest": thin, "thinnest_at": at,
+    }
+
+
+def thinnest(p, t, step):
+    """(mm, place): the smallest ball inside the body that touches two opposite walls: how thin the thinnest rib or wall
+    is. A ball is grown at each of many places on the surface until it touches the surface elsewhere (Ma, Bae, Choi:
+    "3D medial axis point approximation using nearest neighbors and the normal field", 2012: the shrinking ball).
+    Where two faces meet in a sharp edge there is no wall: such places do not count, and a straight line through the body
+    there has to say about the same. (None, None): nothing is thinner than THICK cubes."""
+    from scipy.spatial import cKDTree
+
+    area = 0.5 * np.linalg.norm(np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]), axis=1)
+    apart = max(0.25 * step, math.sqrt(float(area.sum()) / 400000.0))
+    at, who = lattice_core.samples(p, t, apart)
+    normal = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
+    normal = (normal / np.maximum(np.linalg.norm(normal, axis=1), 1e-300)[:, None])[who]
+    tree = cKDTree(at)
+    some = np.arange(0, len(at), max(1, len(at) // 60000))
+    q, n = at[some], normal[some]
+    r = np.full(len(q), 0.5 * THICK * step)
+    lean = np.zeros(len(q))  # the tangent of half the angle between the two walls
+    facing = np.ones(len(q))  # the cosine between the two places the ball touches, seen from its middle
+    against = np.ones(len(q))  # and the one between the two walls themselves
+    left = np.arange(len(q))
+    for _ in range(40):
+        middle = q[left] - r[left][:, None] * n[left]
+        far, other = tree.query(middle, eps=1e-3, workers=2)
+        gap = q[left] - at[other]
+        toward = _dot(gap, n[left])
+        smaller = (far < r[left] * (1.0 - 1e-4)) & (toward > 1e-9 * step)
+        left, gap, toward, other = left[smaller], gap[smaller], toward[smaller], other[smaller]
+        new = np.minimum(_dot(gap, gap) / (2.0 * toward), r[left])
+        ways = at[other] - (q[left] - new[:, None] * n[left])
+        cosine = _dot(n[left], ways) / np.maximum(np.linalg.norm(ways, axis=1), 1e-300)
+        walls = cosine < 0.8  # (else it only touches beside where it stands: the surface's own bend or facets)
+        left = left[walls]
+        if not len(left):
+            break
+        r[left], facing[left] = new[walls], cosine[walls]
+        same = np.clip(_dot(n[left], normal[other[walls]]), -1.0, 1.0)
+        against[left] = same
+        lean[left] = np.sqrt((1.0 + same) / np.maximum(1.0 - same, 1e-9))
+    # (towards a sharp edge walls that are not parallel run together to nothing: that is the edge, not a thin wall)
+    # (a small ball touches between the samples, so the way to the nearest one can be 20 degrees and more off: the two
+    # walls have to be opposite too)
+    wide = (facing < OPPOSITE) & (against < OPPOSITE)
+    for most, rule in ((60.0, lambda r, far, lean: r > 1.7 * far * lean + 1e-3 * step),
+                       (110.0, lambda r, far, lean: (far > apart) | (r > apart))):
+        edge = _sharp(p, t, normal, who, apart, most)
+        if len(edge) and wide.any():
+            far = cKDTree(edge).query(q[wide], workers=2)[0]
+            wide[wide] = rule(r[wide], far, lean[wide])
+    wide = np.flatnonzero(wide)
+    wide = wide[np.argsort(r[wide], kind="stable")][:4000]
+    a, u, v = p[t[:, 0]], p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]
+    for first in range(0, len(wide), 50):
+        some = wide[first : first + 50]
+        through = np.array([_through(q[k], -n[k], a, u, v) for k in some])
+        same = np.flatnonzero((through > 1.2 * r[some]) & (through < 3.0 * r[some]))
+        if len(same):
+            k = some[same[0]]
+            return float(min(2.0 * r[k], through[same[0]])), tuple(float(x) for x in q[k] - r[k] * n[k])
+    return None, None
+
+
+def _sharp(p, t, normal, who, apart, most):
+    """Places along the edges where the material ends in an edge of less than `most` degrees."""
+    of = np.zeros((len(t), 3))
+    of[who] = normal  # (every face has a sample)
+    a, b = t.reshape(-1), np.roll(t, -1, axis=1).reshape(-1)
+    key = np.minimum(a, b) * len(p) + np.maximum(a, b)
+    order = np.argsort(key, kind="stable")
+    key = key[order]
+    pair = np.flatnonzero(key[1:] == key[:-1])
+    one, other = order[pair], order[pair + 1]
+    f, g = one // 3, other // 3
+    outside = _dot(of[f], p[t[g, (other % 3 + 2) % 3]] - p[a[one]]) < 0  # (the other face lies behind this one)
+    sharp = one[(_dot(of[f], of[g]) < -math.cos(math.radians(most))) & outside]
+    if not len(sharp):
+        return np.zeros((0, 3))
+    u, v = p[a[sharp]], p[b[sharp]]
+    many = np.maximum(1, np.ceil(np.linalg.norm(v - u, axis=1) / (0.3 * apart))).astype(np.int64)
+    which, turn = lattice_core._spread(many)
+    return u[which] + ((turn + 0.5) / many[which])[:, None] * (v - u)[which]
+
+
+def _through(q, way, a, u, v):
+    """How far it is from q along `way` to the first triangle (corner a, sides u and v) beyond where q is."""
+    h = np.cross(way, v)
+    det = _dot(u, h)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        s = q - a
+        x = _dot(s, h) / det
+        k = np.cross(s, u)
+        y = (k @ way) / det
+        far = _dot(v, k) / det
+        hit = (x >= -1e-9) & (y >= -1e-9) & (x + y <= 1.0 + 1e-9) & (far > 1e-6)
+    return float(far[hit].min()) if hit.any() else math.inf
+
+
+THICK = 12.0  # cubes: thicker than this is not measured
+OPPOSITE = -0.7  # (the cosine: walls at less than about 45 degrees to each other are opposite walls)
+
+
+def printable(p, t, up=(0.0, 0.0, 1.0), angle=45.0, wall=None, step=None):
+    """What a 3D printer's owner asks of a mesh: a dict with
+    closed      every edge has one face on each side
+    crossing    faces go through one another
+    pieces, hollows, thinnest (mm)
+    overhang    0..1: the part of the surface that hangs flatter than `angle` degrees over the plate (support is needed)
+    problems    [sentence, ...]: empty when it can be printed as it is (needing support is no problem)."""
+    p, t = np.asarray(p, dtype=float), np.asarray(t, dtype=np.int64)
+    up = np.asarray(up, dtype=float) / np.linalg.norm(up)
+    normal = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
+    size = np.linalg.norm(normal, axis=1)
+    down = _dot(normal, np.broadcast_to(up, normal.shape)) / np.maximum(size, 1e-300)
+    high = p @ up
+    tall = high.max() - high.min()
+    on_plate = high[t].max(axis=1) < high.min() + 1e-3 * tall
+    hanging = (down < -math.cos(math.radians(angle)) - 1e-6) & ~on_plate
+    closed = bool(mesh_boolean_core.is_closed(t))
+    volumes = shells(p, t)[1]
+    step = step or 0.02 * float(np.linalg.norm(p.max(axis=0) - p.min(axis=0)))
+    out = {
+        "closed": closed, "crossing": crosses(p, t) if closed else None, "pieces": int((volumes > 0).sum()),
+        "hollows": int((volumes < 0).sum()), "thinnest": thinnest(p, t, step)[0],
+        "overhang": float(size[hanging].sum() / size.sum()),
+    }
+    problems = []
+    if not closed:
+        problems.append("The surface has holes.")
+    if out["crossing"]:
+        problems.append("Faces go through one another.")
+    if out["pieces"] > 1:
+        problems.append("It is in %d pieces." % out["pieces"])
+    if wall and out["thinnest"] is not None and out["thinnest"] < wall:
+        problems.append("The thinnest place is %.2g mm, less than %.2g mm." % (out["thinnest"], wall))
+    out["problems"] = problems
+    return out
+
+
+def crosses(p, t):
+    """Whether triangles of a closed mesh go through one another (exact: mesh_boolean_core's own numbers)."""
+    try:
+        return mesh_boolean_core.untangle(p, t) is not None
+    except mesh_boolean_core.BooleanError:
+        return True

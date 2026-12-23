@@ -1,0 +1,494 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Shape Optimization, the document side (no Qt): the study's criteria and Preserve Regions, its pre-check, its solve and
+what is kept of it. Spec: docs/fission180/dev/briefs/next-shape.md; rules: shape_study_core.py; what the part is asked for:
+shape_setup.py; the check of the new body: shape_study_check.py. simulation_own.py calls this module.
+
+A study is an ordinary simulation study of type "shape_optimization". Its criteria are JSON in CRITERIA_PROP, its Preserve
+Regions study items of category "preserve". What a solve found is on the study too: the numbers in its result summary
+("shape"), the body in SOLID_PROP and its surface with colours in MESH_PROP. A solve is no undo step; Create Body
+(shape_study_body.py) is one."""
+
+import hashlib
+import json
+import time
+
+import FreeCAD as App
+
+from . import bodies, log, shape_setup, shape_study_make
+from . import shape_study_check as checking
+from . import shape_study_core as score
+from . import simulation_core as core
+from . import simulation_extras as extras
+from . import simulation_own as own
+
+SimulationError = core.SimulationError
+CRITERIA_PROP = "Fission180ShapeCriteria"  # JSON, shape_study_core.options
+SOLID_PROP = "Fission180ShapeSolid"  # Part shape, design coordinates
+MESH_PROP = "Fission180ShapeMesh"  # shape_study_core.pack_mesh
+TRIES = 3  # "lightest": so many shapes at most until the check says it is strong enough
+_ORIGINALS = {}  # (what the part and its loads are) -> the numbers of its check
+
+
+def _sim():
+    from . import simulation
+
+    return simulation
+
+
+def optimize(problem, options, progress):
+    """The engine (a place for the tests to put another one)."""
+    from . import shape_opt_core
+
+    return shape_opt_core.optimize(problem, options, progress)
+
+
+# -- criteria and regions ------------------------------------------------------------------------------
+def is_shape(study):
+    return study is not None and _sim().study_data(study)["type"] == score.KIND
+
+
+def criteria(study):
+    return score.options(bodies.load_meta(study, CRITERIA_PROP))
+
+
+def set_criteria(study, new):
+    """Change some of the criteria (inside the caller's undo step)."""
+    data = dict(criteria(study), **(new or {}))
+    bodies.add_prop(study, "App::PropertyString", CRITERIA_PROP, "Fission180")
+    bodies.save_meta(study, CRITERIA_PROP, score.options(data))
+    _sim()._clean(study)
+    return criteria(study)
+
+
+def regions(study):
+    return _sim().items(study, score.CATEGORY)
+
+
+def add_region(study, refs, opts=None, label=None):
+    return _sim().add_item(study, score.CATEGORY, "region", refs, opts, label)
+
+
+def the_body(study):
+    """The one body the study works on: the only one it has, else the one its constraints and loads are on."""
+    sim = _sim()
+    found = sim.study_bodies(study)
+    if not found:
+        raise SimulationError("The study has no solid body.")
+    if len(found) == 1:
+        return found[0]
+    names = set()
+    for item in sim.items(study, "all"):
+        if item.Suppressed:
+            continue
+        for obj, _sub in sim._picks(item.References):
+            body = obj if bodies.is_body(obj) else bodies.body_of(obj)
+            if body is not None:
+                names.add(body.Name)
+    on = [b for b in found if b.Name in names]
+    if len(on) == 1:
+        return on[0]
+    if not on:
+        raise SimulationError("Hold the part first (Structural Constraints): the study works on the body that is held and loaded.")
+    raise SimulationError("A Shape Optimization study works on one body, and its constraints and loads are on %s. Make a "
+                          "study for each, or join them (Combine)." % " and ".join(b.Label for b in on))
+
+
+def problem():
+    """Why no shape can be worked out on this computer, "" when it can."""
+    try:
+        import numpy  # noqa: F401
+        import scipy.sparse.linalg  # noqa: F401
+    except Exception:
+        return "Shape Optimization needs SciPy, which this copy of Fission 180 does not have (a headset or a phone)."
+    try:
+        for name in ("gmsh", "ccx"):
+            _sim()._binary(name)
+    except Exception as exc:
+        return "Every new shape is checked with a Static Stress study, and that cannot run here: %s" % exc
+    return ""
+
+
+# -- what simulation_own.py asks -----------------------------------------------------------------------
+def clone(study, copy):
+    set_criteria(copy, criteria(study))
+
+
+def fingerprint(study):
+    return json.dumps(criteria(study), sort_keys=True)
+
+
+def precheck(study, case="active"):
+    """[(level, sentence)]: "error" (cannot solve) or "warning"."""
+    sim = _sim()
+    out = [("error", why) for why in (problem(),) if why]
+    opts = criteria(study)
+    try:
+        body = the_body(study)
+    except SimulationError as exc:
+        return out + [("error", str(exc))]
+    name, props, _source = sim.study_material(study, body)
+    out += [("error", "%s: %s" % (body.Label, t)) for t in core.material_problems(name, props)]
+    density = float(props.get("density") or 0.0)
+    if density <= 0:
+        out.append(("error", "%s has no density, so its weight is not known: choose another study material." % name))
+    if not core.strength(props, sim.body_basis(study, body)):
+        level = "error" if opts["goal"] == "light" else "warning"
+        out.append((level, "%s has no strength, so nobody can say whether the new shape holds: choose another study material."
+                    % name))
+    if props.get("printed"):
+        out.append(("error", "%s is 3D printed with an infill in this study: a shape is worked out for solid material. Set it "
+                    "to solid in Study Materials." % body.Label))
+    if sim.lattices.key(body) is not None:
+        out.append(("error", "%s has a lattice: a shape is worked out for solid material." % body.Label))
+    shape = bodies.global_shape(body, copy=False)
+    volume, area, box = shape.Volume, shape.Area, shape.BoundBox
+    if len(shape.Solids) > 1:
+        out.append(("error", "%s is made of %d separate pieces: join them, or make a study for each." % (body.Label, len(shape.Solids))))
+    out += [("error", t) for t in score.problems(opts, volume * density * 1e-9)]
+    if volume > 0:
+        thin = score.too_coarse(volume, area, score.cube_size(volume, (box.XLength, box.YLength, box.ZLength), opts))
+        if thin:
+            out.append(("warning", thin))
+    lost = [i.Label for i in sim.lost_items(study)]
+    if lost:
+        out.append(("error", "%s lost what %s on: edit and pick again." % (", ".join(lost), "it was" if len(lost) == 1 else "they were")))
+    held = loaded = False
+    for item in sim.items(study, case=case):
+        if item.Suppressed:
+            continue
+        data = sim.item_data(item)
+        category, kind = data["category"], data["kind"]
+        why = shape_setup.refusal(category, kind, data["options"]) if category in ("constraint", "load") else ""
+        if why:
+            out.append(("error", shape_setup.NOT_USED % (item.Label, why)))
+        held = held or category == "constraint"
+        loaded = loaded or category == "load"
+    if not held:
+        out.append(("error", "Nothing holds the part: add a constraint (a Fixed face is the simplest)."))
+    if not loaded and not extras.acts_on_mass(study, case) and not sim.case_gravity(study, sim.active_case(study) if case == "active" else case)["on"]:
+        out.append(("error", "Nothing pushes on the part: add a load. The shape follows the loads."))
+    if held:
+        for piece, free in sim.not_held(study, [], case):
+            if body in piece:
+                out.append(("error", "%s is not held enough: it could still %s. Add a constraint that stops it (a Fixed face is "
+                            "the simplest)." % (body.Label, " or ".join(free))))
+    return out
+
+
+def browser_handlers(study):
+    """{menu entry: function} for the rows of browser_rows."""
+    from . import shape_study_ui as ui
+
+    return {
+        "Shape Criteria": lambda: ui.open_criteria(study),
+        "Symmetry": lambda: ui.open_symmetry(study),
+        "Preserve Region": lambda: ui.open_region(study),
+    }
+
+
+def has_result(study):
+    return bool(found(study))
+
+
+def browser_rows(study):
+    from . import simulation_browser as browser
+    from . import simulation_setup_core as setup_core
+
+    units = browser._units(study.Document)
+    lost = {i.Name for i in _sim().lost_items(study)}
+    name = study.Name
+    rows = [setup_core._item_node(name, browser._item_row(i, lost, units)) for i in regions(study)]
+    words = score.words(criteria(study), lambda kg: score.weight_text(kg, units.get("mass") == "lb"),
+                        lambda mm: setup_core.format_quantity(mm, "length", 3, units.get("length")))
+    node = setup_core.bcore._node
+    return [
+        node("shape_criteria:" + name, words, "sim_shape_criteria", "sim_shape_criteria", name, None, study=name,
+             tip="What the shape is worked out for (double-click: Shape Criteria)"),
+        node("shape_preserve:" + name, "Preserve Regions", "folder", "sim_shape_regions", name, None, children=rows, study=name,
+             tip="Areas that stay as they are; what is held or loaded stays by itself"
+             if criteria(study)["keep_loaded"] else "Areas that stay as they are"),
+    ]
+
+
+def show(study):
+    if not App.GuiUp:
+        return False
+    from . import shape_study_view
+
+    return shape_study_view.show(study)
+
+
+def make_job(study):
+    return ShapeJob(study)
+
+
+# -- what is kept of a solve ---------------------------------------------------------------------------
+def found(study):
+    """The "shape" of the last solve's summary ({} when there is none): "state", "text", "advice", "original", "target",
+    "new" (the three columns of the table), "wanted", "cube", "facts", ..."""
+    return _sim().summary(study).get("shape") or {}
+
+
+def solid_of(study):
+    """The body the last solve found (design coordinates), or None."""
+    shape = getattr(study, SOLID_PROP, None)
+    return shape if shape is not None and not shape.isNull() else None
+
+
+def mesh_of(study):
+    """(points, triangles, stress for each point in MPa) of its surface, or None."""
+    text = getattr(study, MESH_PROP, "")
+    return score.unpack_mesh(text) if text else None
+
+
+def _keep(study, solid, mesh_text, summary):
+    sim = _sim()
+    bodies.add_prop(study, "Part::PropertyPartShape", SOLID_PROP, "Fission180")
+    bodies.add_prop(study, "App::PropertyString", MESH_PROP, "Fission180")
+    setattr(study, SOLID_PROP, solid)
+    setattr(study, MESH_PROP, mesh_text)
+    sim._save(study, sim.RESULT_PROP, summary)
+
+
+def _original_key(study, body):
+    """What the check of the part as it is depends on (not the criteria: another target solves it only once)."""
+    sim = _sim()
+    name, props, _source = sim.study_material(study, body)
+    rows = [sim._shape_facts(body), name, props, sim.body_basis(study, body)]
+    rows += [sim._item_key(i) for i in sim.items(study, "all") if sim.item_data(i)["category"] in ("constraint", "load")]
+    rows += [[c, extras.uniform_acceleration(study, c["id"])] for c in sim.load_cases(study)]
+    return hashlib.sha1(json.dumps(rows, sort_keys=True, default=str).encode()).hexdigest()
+
+
+# -- the solve -----------------------------------------------------------------------------------------
+class ShapeJob(own.OwnJob):
+    """density, grid, setup: the shape as it is now, for the preview (shape_study_view.py)."""
+
+    STAGES = (
+        ("model", "Reading the part"),
+        ("shape", "Working out the shape"),
+        ("body", "Making the body"),
+        ("check", "Checking the body with a Static Stress study"),
+        ("results", "Keeping the result"),
+    )
+
+    def __init__(self, study):
+        super().__init__(study)
+        self.setup = self.grid = self.density = None
+        self.check = None
+        self.original = None
+        self.timings = {}
+
+    def poll(self):
+        state = super().poll()
+        if App.GuiUp:
+            from . import shape_study_view
+
+            shape_study_view.preview(self)
+        return state
+
+    # -- the part
+    def stage_model(self):
+        sim = _sim()
+        errors = [t for level, t in sim.precheck(self.study, "every") if level == "error"]
+        if errors:
+            raise SimulationError(" ".join(errors))
+        self.signature = sim.signature(self.study)
+        self.opts = criteria(self.study)
+        self.body = the_body(self.study)
+        self.key = _original_key(self.study, self.body)
+        yield
+        self.setup = setup = shape_setup.setup_of(self.study, [self.body])
+        if setup.refused:
+            raise SimulationError(" ".join(setup.refused))
+        yield
+        local = setup.local_shape()
+        box = local.BoundBox
+        h = score.cube_size(setup.volume, (box.XLength, box.YLength, box.ZLength), self.opts)
+        points, triangles = local.tessellate(0.05 * h)
+        points = [tuple(p) for p in points]
+        self.text = local.exportBrepToString()
+        faces = [f for _l, f, _p in setup.kept] if self.opts["keep_loaded"] else []
+        faces += [f for r in setup.regions if r["shape"] == "faces" for f in r["faces"]]
+        self.kept = [setup.local_shape(f).exportBrepToString() for f in faces]
+        yield self.background(lambda: self._cubes(points, triangles, h))
+
+    def _cubes(self, points, triangles, h):
+        import numpy as np
+
+        from . import voxelize_core
+
+        self.tell(0.2, "Dividing the part into cubes")
+        self.grid, filled = voxelize_core.voxelize(points, triangles, h)
+        solid = filled >= 0.5
+        if not solid.any():
+            raise SimulationError("The part is thinner than the cubes: choose a finer detail in Shape Criteria.")
+        keep = shape_setup.keep_of(self.setup, self.grid, solid, self.opts["keep_loaded"], self.opts["depth"])
+        self.problem = shape_setup.problem_of(self.setup, self.grid, solid, keep)
+        self.solid = solid
+        self.density = solid.astype(np.float32)
+        if self.opts["goal"] == "stiff":
+            asked = score.share(self.opts, self.setup.mass)
+            least = score.least_share(self.problem)
+            if asked < least:
+                raise SimulationError(score.too_little(asked, least, self.grid.step, score.finer(self.opts)))
+
+    # -- the shape
+    def stage_shape(self):
+        self.tries, self.asked = 1, self.opts["safety"]
+        yield from self._shape()
+
+    def _shape(self):
+        started = time.time()
+        yield self.background(self._optimize)
+        self.found = self.given
+        self.density = self.found.density
+        self.timings["shape"] = self.timings.get("shape", 0.0) + time.time() - started
+
+    def _optimize(self):
+        options = score.engine_options(self.opts, self.setup.mass, self.asked)
+        first = "" if self.tries == 1 else "Try %d, a little stronger: " % self.tries
+
+        def progress(share, words="", density=None, *_more):
+            if density is not None:
+                self.density = density
+            return self.tell(share, first + (words or "Working out the shape"))
+
+        try:
+            return optimize(self.problem, options, progress)
+        except Exception as exc:
+            if self._cancel:
+                return None  # (Stopped)
+            raise SimulationError(str(exc)) if isinstance(exc, ValueError) else exc
+
+    # -- the body
+    def stage_body(self):
+        yield from self._make()
+
+    def _make(self):
+        import os
+
+        started = time.time()
+        folder = os.path.join(self.work, "body%d" % self.tries)
+        os.makedirs(folder)
+        volume = float(self.found.part) * self.setup.volume
+        yield self.background(lambda: shape_study_make.made(
+            folder, self.grid, self.found.density, self.text, keep=self.kept, volume=volume,
+            known=self.solid, tell=self.tell))
+        if self._cancel or self.given is None:
+            return
+        self.made = self.given
+        solid = shape_study_make.read_solid(self.made["solid"])
+        self.new = solid if self.setup.straight else solid.transformed(self.setup.placement().toMatrix(), True)
+        self.timings["body"] = self.timings.get("body", 0.0) + time.time() - started
+
+    # -- the check
+    def stage_check(self):
+        started = time.time()
+        self.original = _ORIGINALS.get(self.key)
+        if self.original is None:
+            yield from self._checked(self.setup.shape, "The part as it is", 0.0, 0.3)
+            self.original = self.answer
+            if self.original is not None:
+                _ORIGINALS[self.key] = self.original
+        yield from self._checked(self.new, "The new body", 0.3, 0.7)
+        while self._too_weak() and self.tries < TRIES:
+            # (the estimate on cubes was kinder than the real check: ask the engine for that much more)
+            self.asked *= max(self.opts["safety"] / self.answer["safety"], 1.0) * 1.05
+            self.tries += 1
+            kept = (self.found, self.made, self.new, self.answer)
+            try:
+                yield from self._shape()
+                yield from self._make()
+                yield from self._checked(self.new, "The new body, try %d" % self.tries, 0.3, 0.7)
+            except SimulationError as exc:  # (it cannot be made stronger: the last one stays, with its verdict)
+                self.found, self.made, self.new, self.answer = kept
+                self.notes.append("A stronger shape could not be found: %s" % exc)
+                break
+        self.timings["check"] = time.time() - started
+
+    def _too_weak(self):
+        safety = (self.answer or {}).get("safety")
+        whole = (self.original or {}).get("safety")
+        return (self.opts["goal"] == "light" and safety is not None and safety < self.opts["safety"]
+                and whole is not None and whole > self.opts["safety"])
+
+    def _checked(self, shape, words, start, share):
+        """self.answer: the check's numbers, or None (self.unchecked says why)."""
+        self.answer, self.unchecked = None, ""
+        self.check = check = checking.Check(shape, self.setup)
+        while check.poll() == "running":
+            if not self.tell(start + share * check.share, "%s: %s" % (words, check.message)):
+                return
+            if check.busy is not None:
+                yield self.background(lambda thread=check.busy: thread.join(0.2))
+            else:
+                yield
+        self.check = None
+        if check.state == "done":
+            self.answer = check.result
+        else:
+            self.unchecked = check.message
+
+    # -- the result
+    def stage_results(self):
+        import numpy as np
+
+        self.summary = self._summary()
+        points = self.made["points"]
+        stress = score.at_points(self.grid, self.found.stress, points)
+        placed = points if self.setup.straight else points @ np.asarray(self.setup.frame)
+        text = score.pack_mesh(placed, self.made["triangles"], stress)
+        yield
+        _keep(self.study, self.new, text, self.summary)
+        shape = self.summary["shape"]
+        log("%s: %s %s" % (self.study.Label, shape["text"], shape["facts"]))
+
+    def _summary(self):
+        import numpy as np
+
+        opts, setup, new = self.opts, self.setup, dict(self.answer or {})
+        density = float(setup.material["density"]) * 1e-9
+        new["mass"], new["volume"] = self.new.Volume * density, self.new.Volume
+        share = score.share(opts, setup.mass) if opts["goal"] == "stiff" else None
+        target = {"mass": setup.mass * share if share is not None else None, "safety": opts["safety"], "movement": opts["movement"]}
+        state, text = score.verdict(self.answer, opts["safety"], opts["movement"])
+        if self.answer is None and self.unchecked:
+            text += " The Static Stress study said: %s" % self.unchecked
+        part = self.new.Volume / max(setup.volume, 1e-9)
+        estimate = {"safety": self.found.safety, "movement": self.found.movement}
+        doubt = score.disagree(self.answer, estimate)
+        if doubt and state == score.GOOD:
+            state = score.UNKNOWN
+            text = "The check says safety factor %s, wanted %s, but do not rely on it yet." % (
+                core.fmt(self.answer["safety"], 3), core.fmt(opts["safety"], 3))
+        advice = None
+        if state == score.WEAK or doubt:
+            advice = score.advice(part, self.answer, self.original, opts["safety"], opts["goal"], score.finer(opts) if doubt else None)
+        facts = dict(self.made["facts"])
+        notes = ([doubt] if doubt else []) + list(self.notes) + list(getattr(self.found, "notes", [])) + list(facts.pop("notes", []) or [])
+        thin_at = [float(v) for v in (np.asarray(facts.get("thinnest_at") or (0, 0, 0)) @ np.asarray(setup.frame, float))]
+        thin = score.too_thin(facts.get("thinnest"), thin_at, max(opts["thinnest"], score.LEAST_ACROSS * self.grid.step))
+        notes += ([thin] if thin else []) + list((self.answer or {}).get("notes", []))
+        shape = {
+            "state": state, "text": text, "advice": advice, "body": self.body.Name, "body_label": self.body.Label,
+            "original": dict(self.original or {}, mass=setup.mass, volume=setup.volume), "target": target, "new": new,
+            "part": part, "wanted": opts["safety"], "criteria": opts, "material": setup.material.get("name"),
+            "cube": self.grid.step, "cubes": int(self.solid.sum()), "tries": self.tries, "facts": facts,
+            "estimate": estimate, "doubt": doubt, "met": bool(self.found.met),
+        }
+        return {
+            "solved": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "signature": self.signature,
+            "stats": {},
+            "bodies": {},
+            "notes": list(dict.fromkeys(notes)),
+            "shape": shape,
+            "seconds": round(time.time() - self.started, 2),
+            "timings": {k: round(v, 2) for k, v in self.timings.items()},
+        }
+
+    def drop(self):
+        check, self.check = self.check, None
+        if check is not None:
+            check.cancel()

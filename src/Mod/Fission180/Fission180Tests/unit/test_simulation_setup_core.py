@@ -21,7 +21,7 @@ class StudyRows(unittest.TestCase):
 
     def test_the_study_types_it_solves(self):
         available = [r[0] for r in s.study_rows() if r[2]]
-        self.assertEqual(available, ["static_stress", "modal", "thermal", "thermal_stress", "buckling"])
+        self.assertEqual(available, ["static_stress", "modal", "thermal", "thermal_stress", "buckling", "electronics_cooling"])
 
     def test_greyed_types_say_so(self):
         for key, _title, available, text in s.study_rows():
@@ -297,6 +297,12 @@ def _walk(node):
 
 
 class Tree(unittest.TestCase):
+    def test_a_study_without_elements_has_no_rows_for_them(self):
+        node = s.study_node({"name": "S", "label": "S", "type": "electronics_cooling", "own_rows": [],
+                             "own_without": ("sim_contacts", "sim_mesh")}, True)
+        self.assertEqual([c["label"] for c in node["children"]], ["Study Materials", "Load Case 1"])
+        self.assertEqual([c["label"] for c in node["children"][1]["children"]], ["Loads"])
+
     def test_fusions_study_tree(self):
         tree = s.tree(
             "Bracket",

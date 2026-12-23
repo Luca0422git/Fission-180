@@ -1,0 +1,237 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The check of a part made by Shape Optimization or Generative Design: an ordinary Static Stress study (Gmsh and
+CalculiX, simulation.Job) with the same loads, constraints and material. No optimized part is called finished without it.
+
+What was held and loaded is found on the new body by geometry: its faces (edges, corners) that lie on the old ones. Names of
+faces are never compared.
+
+- `Check(shape, setup)`: solves in a hidden throw-away document, in stages like simulation.Job (poll, cancel); nothing of
+  the person's design is touched.
+- `check_part(shape, setup)`: the same, waiting.
+- `make_study(doc, body, setup)`: the visible study on a body of the design."""
+
+import FreeCAD as App
+
+from . import bodies, log, warn
+from . import simulation_core as core
+
+SimulationError = core.SimulationError
+GONE = "%s: the face it was on is not in the new part, so it cannot be checked there."
+PARTLY = "%s: only %d %% of its face is left in the new part; it carries the same total."
+
+
+def _sim():
+    from . import simulation
+
+    return simulation
+
+
+def on_shape(shape, element, index=None):
+    """The names of the shape's faces (edges, corners) that lie on `element` (a Part face, edge or corner)."""
+    sim = _sim()
+    names = []
+    kind = {"Face": "faces", "Edge": "edges", "Vertex": "vertices"}[element.ShapeType]
+    sim._map_element(element, kind, index or sim._model_index(shape), names)
+    return names
+
+
+def make_study(doc, body, setup, label=None, kind="static_stress", element_size=0.0):
+    """(study, [notes]) a Static Stress study of `body` with the setup's loads, constraints, load cases and material (the
+    caller has the undo step)."""
+    sim = _sim()
+    study = sim.create_study(doc, kind, label, [body])
+    if setup.key:
+        sim.set_study_material(study, body, setup.key)
+    if setup.basis != sim.body_basis(study, body):
+        sim.set_settings(study, {"safety_basis": setup.basis})
+    if element_size > 0:
+        sim.set_settings(study, {"mesh": {"size_mm": float(element_size)}})
+    shape = bodies.global_shape(body, copy=False)
+    index = sim._model_index(shape)
+    notes, ids = [], {}
+    for number, row in enumerate(setup.cases):
+        if number == 0:
+            ids[row["id"]] = sim.load_cases(study)[0]["id"]
+            if len(setup.cases) > 1:
+                sim.rename_load_case(study, ids[row["id"]], row["label"])
+        else:
+            ids[row["id"]] = sim.add_load_case(study, row["label"])
+        pull = row["pull"]
+        size = sum(c * c for c in pull) ** 0.5 if pull else 0.0
+        if size > 0:
+            sim.set_case_gravity(study, ids[row["id"]], {"on": True, "direction": [c / size for c in pull], "g": size})
+    for item in setup.items:
+        groups = [(e, on_shape(shape, e, index)) for e in item["elements"]]
+        for element, names in groups:
+            if not names:
+                raise SimulationError(GONE % item["label"])
+            if element.ShapeType == "Face":
+                left = sum(shape.getElement(n).Area for n in names) / max(element.Area, 1e-12)
+                if left < 0.98:
+                    notes.append(PARTLY % (item["label"], round(100.0 * left)))
+        opts = dict(item["options"])
+        if opts.get("per_entity") and any(len(names) > 1 for _e, names in groups):
+            opts["per_entity"] = False  # (a face in two pieces is still one face: one load for each)
+            sets = [names for _e, names in groups]
+        else:
+            sets = [[n for _e, names in groups for n in names]]
+        for names in sets:
+            names = list(dict.fromkeys(names))
+            sim.add_item(study, item["category"], item["kind"], [(body, names)], opts, None, ids[item["case"]])
+    sim.set_active_case(study, ids[setup.cases[0]["id"]])
+    return study, list(dict.fromkeys(notes))
+
+
+def numbers(study):
+    """What a solved Static Stress study says: {"safety", "movement" mm, "stress" MPa, "at", "cases": [...]}: the worst
+    of its load cases."""
+    sim = _sim()
+    rows = []
+    for case in sim.load_cases(study):
+        stats = (sim.summary(study, case["id"]) or {}).get("stats") or {}
+        rows.append({
+            "id": case["id"],
+            "label": case["label"],
+            "safety": (stats.get("safety") or {}).get("min"),
+            "movement": (stats.get("displacement") or {}).get("max"),
+            "stress": (stats.get("von_mises") or {}).get("max"),
+            "at": (stats.get("von_mises") or {}).get("max_at"),
+        })
+    worst = max(rows, key=lambda r: r["stress"] or 0.0)
+    known = [r["safety"] for r in rows if r["safety"] is not None]
+    return {
+        "safety": min(known) if known else None,
+        "movement": max((r["movement"] or 0.0) for r in rows),
+        "stress": worst["stress"],
+        "at": worst["at"],
+        "cases": rows,
+    }
+
+
+class Check:
+    """One check, in stages: poll() until it is not "running" (a timer, the caller's thread); the slow programs run in
+    the background. result: numbers() with "mass" (kg), "volume" (mm3), "notes" and "seconds"."""
+
+    def __init__(self, shape, setup, element_size=0.0):
+        self.shape, self.setup, self.element_size = shape, setup, element_size
+        self.state, self.message, self.result = "running", "Preparing the check", None
+        self.notes = []
+        self.job = self._doc = None
+
+    @property
+    def share(self):
+        return 1.0 if self.state == "done" else (self.job.progress if self.job is not None else 0.0)
+
+    @property
+    def busy(self):
+        """The background thread that works now, or None."""
+        thread = getattr(self.job, "_thread", None)
+        return thread if thread is not None and thread.is_alive() else None
+
+    def _start(self):
+        import Part
+
+        from . import insert
+
+        design = App.ActiveDocument
+        active = design.Name if design is not None else None
+        doc = App.newDocument("Fission180ShapeCheck", "check", True, True)
+        self._doc = doc.Name
+        try:
+            insert.same_units(doc, design)
+            base = doc.addObject("Part::Feature", "Part")
+            plain = Part.Shape()  # (without the design's names of its faces: they mean nothing here)
+            plain.importBrepFromString(self.shape.exportBrepToString())
+            base.Shape = plain
+            body = doc.addObject("PartDesign::Body", "Body")
+            body.BaseFeature = base
+            doc.recompute()
+            if self.setup.card is not None:
+                body.ShapeMaterial = self.setup.card
+            study, self.notes = make_study(doc, body, self.setup, element_size=self.element_size)
+            self.job = _sim().Job(study)
+        finally:
+            insert.restore_active_document(active)
+
+    def poll(self):
+        if self.state != "running":
+            return self.state
+        try:
+            if self.job is None:
+                self._start()
+                return self.state
+            state = self.job.poll()
+            self.message = self.job.message
+            if state == "running":
+                return self.state
+            if state == "done":
+                study = self.job.study
+                self.result = dict(numbers(study), volume=self.shape.Volume)
+                self.result["mass"] = self.shape.Volume * float(self.setup.material.get("density") or 0.0) * 1e-9
+                self.result["notes"] = self.notes + self._worth_saying()
+                self.result["seconds"] = round(self.job.elapsed, 1)
+                mesh = (self.job.summary or {}).get("mesh") or {}
+                self.result["nodes"] = mesh.get("nodes")
+            self._end(state, self.job.message)
+        except SimulationError as exc:
+            self._end("failed", str(exc))
+        except Exception as exc:
+            warn("shape check: %s" % exc)
+            self._end("failed", "The check failed: %s" % exc)
+        return self.state
+
+    def _end(self, state, message):
+        self.state, self.message = state, message
+        name, self._doc = self._doc, None
+        if name and name in App.listDocuments():
+            from . import insert
+
+            design = App.ActiveDocument
+            active = design.Name if design is not None and design.Name != name else None
+            try:
+                App.closeDocument(name)
+            except Exception as exc:
+                warn("shape check: %s" % exc)
+            insert.restore_active_document(active)
+        self.job = None if state != "done" else self.job
+        log("shape check %s: %s" % (state, message))
+
+    def cancel(self):
+        """Stops Gmsh or CalculiX and closes the scratch document."""
+        if self.state != "running":
+            return
+        job = self.job
+        if job is not None:
+            job.cancel()
+            thread = job._thread
+            if thread is not None:
+                thread.join(20.0)
+            job.poll()
+        self._end("cancelled", "Cancelled.")
+
+    def _worth_saying(self):
+        """The solve's notes. A few stretched elements in a free-formed body are nothing a person can or need do something
+        about; many are."""
+        mesh = (self.job.summary or {}).get("mesh") or {}
+        few = int(mesh.get("over_limit") or 0) * 50 < int(mesh.get("elements") or 0)
+        return [n for n in self.job.notes if not (few and "mesh elements are stretched" in n)]
+
+    def wait(self, timeout=None):
+        import time
+
+        end = None if timeout is None else time.time() + timeout
+        while self.poll() == "running":
+            if end is not None and time.time() > end:
+                self.cancel()
+                self.state, self.message = "failed", "The check took longer than %d s." % timeout
+            elif self.busy is not None:
+                self.busy.join(0.05)
+        return self.state
+
+
+def check_part(shape, setup, element_size=0.0, timeout=None):
+    """Check.result, waiting; raises SimulationError with a sentence when the part cannot be checked."""
+    check = Check(shape, setup, element_size)
+    if check.wait(timeout) != "done":
+        raise SimulationError(check.message)
+    return check.result

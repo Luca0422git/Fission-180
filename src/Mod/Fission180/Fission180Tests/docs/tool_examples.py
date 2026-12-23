@@ -94,6 +94,13 @@ SIM_READY = SIM_HELD + [
     )
 ]
 SIM_SOLVED = SIM_READY + [call("solve_study")]
+# ... and the plate as a Shape Optimization study, on few cubes (the engine, the body and its check for real)
+SHAPE_READY = PLATE + [
+    call("create_study", type="shape_optimization"),
+    *SIM_READY[len(SIM_STUDY) :],
+    call("study_settings", shape={"percent": 60, "cube": 2.5}),
+]
+SHAPE_SOLVED = SHAPE_READY + [call("solve_study")]
 # ... and the same in a design of three thicknesses (track-together)
 SIM_SIZES = (
     PLATE
@@ -138,6 +145,20 @@ SIM_HUM_SOLVED = PLATE + [
     call("add_constraint", kind="fixed", on=[{"face": {"normal": [-1, 0, 0], "count": 1}}]),
     call("study_settings", modes=3),
     call("solve_study"),
+]
+
+# ... and a chip on a circuit board in the open air as an Electronics Cooling study
+COOL_BOARD = EMPTY + [
+    call("primitive", kind="box", plane="XY", length=80, width=50, height=1.6, name="Board"),
+    call("primitive", kind="box", plane="XY", x=32, y=17, offset=1.6, length=16, width=16, height=2,
+         operation="new_body", name="Chip"),
+    call("physical_material", body="Board", material="fibreglass"),
+    call("physical_material", body="Chip", material="aluminium_6061"),
+    call("create_study", type="electronics_cooling"),
+]
+COOL_READY = COOL_BOARD + [
+    call("add_load", kind="part_heat", on=[{"body": "Chip"}], options={"power": 1, "limited": True, "limit": 85}),
+    call("add_load", kind="circuit_board", on=[{"body": "Board"}], options={"layers": 4}),
 ]
 
 # --- SHEET METAL, PLASTIC, SURFACE > MODIFY: the parts of their golden models -------------------
@@ -345,6 +366,8 @@ SETUPS = {
     "grouped": PLATE_HOLE + [call("fillet", edges=TOP4, radius=2)],
     # --- sim-core (beta 3)
     "sim_study": SIM_STUDY,
+    "cool_board": COOL_BOARD,
+    "cool_ready": COOL_READY,
     "sim_warm": SIM_WARM,
     "sim_warm_solved": SIM_WARM_SOLVED,
     "sim_soon_solved": SIM_SOON_SOLVED,
@@ -352,6 +375,8 @@ SETUPS = {
     "sim_held": SIM_HELD,
     "sim_ready": SIM_READY,
     "sim_solved": SIM_SOLVED,
+    "shape_ready": SHAPE_READY,
+    "shape_solved": SHAPE_SOLVED,
     "sim_sizes": SIM_SIZES,
     # -- Auto Timeline (beta 3, at-tools): the plate with its hole as an imported STEP body --
     "rebuild_imported": REBUILD_IMPORTED,
@@ -1358,6 +1383,19 @@ EXAMPLES = [
         "note": "which of three thicknesses has a safety factor of 2",
     },
     {
+        "tool": "study_settings",
+        "setup": "shape_ready",
+        "args": {"shape": {"percent": 35, "mirror": ["y"], "safety": 3}},
+        "note": "a Shape Optimization study: 35 % of the weight, both sides the same, safety factor 3",
+    },
+    {
+        "tool": "preserve_region",
+        "setup": "shape_ready",
+        "args": {"on": [{"face": {"normal": [0, 0, 1], "count": 1}}], "depth": 3},
+        "note": "the top stays, 3 mm deep",
+    },
+    {"tool": "create_optimized_body", "setup": "shape_solved", "args": {}, "note": "the shape found as a body, checked"},
+    {
         "tool": "study_results",
         "setup": "sim_solved",
         "args": {"results": ["safety", "von_mises", "displacement"], "target": 2},
@@ -1573,6 +1611,18 @@ EXAMPLES = [
         "args": {"kind": "press_pull", "faces": {"normal": [0, 0, 1], "count": 1},
                  "distance": -5},
         "note": "push the floor of an open box of surfaces 5 mm down: the walls grow",
+    },
+    {
+        "tool": "add_load",
+        "setup": "cool_board",
+        "args": {"kind": "part_heat", "on": [{"body": "Chip"}], "options": {"power": 1, "limited": True, "limit": 85}},
+        "note": "a chip that makes 1 W and may get 85 °C hot (an Electronics Cooling study)",
+    },
+    {
+        "tool": "study_settings",
+        "setup": "cool_ready",
+        "args": {"airflow": {"room": 35, "stands": "free", "grid": "fast"}},
+        "note": "an Electronics Cooling study: a warm room, air under the board too, a first look",
     },
 ]
 

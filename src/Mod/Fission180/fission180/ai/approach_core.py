@@ -562,6 +562,10 @@ QUESTIONS = {
         "a fan, water, and how warm that is)?",
         "still air at 20 °C over every open face",
     ),
+    "chip_heat": (
+        "How many watts does each chip turn into heat, how hot may it get, and how warm is the room?",
+        "what the chip's data sheet says of its power, at most 85 °C, a room of 25 °C",
+    ),
     "machine": (
         "Which machine and controller (for the G-code), and which cutters do you have?",
         "a 3-axis mill with a Fanuc-style post, 6 mm and 3 mm flat end mills",
@@ -665,6 +669,8 @@ def _answered(qid, text, facts):
         return bool(re.search(warm, text)) and has(
             text, "air", "fan", "water", "convection", "ambient", "room"
         )
+    if qid == "chip_heat":
+        return bool(re.search(r"(?<![a-z0-9])\d+(?:\.\d+)? ?(?:w|watts?)(?![a-z])", text))
     if qid == "fixed_where":
         return has(text, "fixed", "bolted", "clamped", "held at", "mounted", "attached")
     if qid == "machine":
@@ -1474,6 +1480,11 @@ def study_type(text):
     """The simulation study a request asks for, "" when it names none of its own: a vibration
     damper or a temperature sensor's holder is a part to make, "how does it vibrate" is not."""
     asked = has(text, *_STUDIED)
+    if has(text, "electronics cooling", "air ?flow", "cfd") or (
+        has(text, "fans?", "vents?", "vented", "ventilat*", "grilles?") and (_HEAT.search(text) or has(text, "temperatures?"))
+        and (asked or _HEAT_ASKED.search(text) or has(text, "enough", "cool"))
+    ):
+        return "electronics_cooling"
     heat = has(text, "thermal (?:study|analysis|simulation|behaviou?r|stress)", "heat transfer") or (
         asked and has(text, "thermal*", "temperatures?")
     )
@@ -1513,6 +1524,12 @@ _STUDY_GOALS = {  # study type: (goal, what the study finds, questions)
         "the temperatures, the heat flux and where the heat goes",
         ["material", "heat"],
     ),
+    "electronics_cooling": (
+        "find out how hot the electronics get with the air moving round them (Electronics Cooling)",
+        "every part's hottest place against its limit, what the fans and vents move, how sure it is; "
+        "settled false: the numbers are worth nothing",
+        ["material", "chip_heat"],
+    ),
     "thermal_stress": (
         "find out what the heat does to it (Thermal Stress)",
         "the temperatures, and the stress and movement they cause",
@@ -1529,7 +1546,9 @@ def _route_strength(text, facts, target):
     steps = []
     notes = [
         "Fission 180's studies are linear and steady: small movements, a material that stays "
-        "elastic, temperatures that have settled. No drop tests, fatigue or flowing air."
+        "elastic, temperatures that have settled. No drop tests or fatigue."
+        if kind != "electronics_cooling"
+        else "Electronics Cooling is for air and heat in and around a case, steady: a good guide, not a measurement."
     ]
     if studies:
         notes.append(
@@ -1552,7 +1571,18 @@ def _route_strength(text, facts, target):
         "applied_temperature, heat_source, convection, radiation or internal_heat: what heats "
         "it and, always, what cools it",
     )
+    chips = _step(
+        "add_load",
+        "part_heat on each chip (power W, and limited with limit °C: the most it may have)",
+        {"kind": "part_heat"},
+    )
+    openings = _step(
+        "add_load",
+        "circuit_board on the board, fan on its hole, vent on each grille (a plain hole needs none)",
+    )
+    room = _step("study_settings", "airflow: the room's temperature, which way is down, how fine")
     set_up = {
+        "electronics_cooling": [chips, openings, room],
         "static_stress": [held, pushed],
         "buckling": [held, pushed],
         "modal": [held],
@@ -1569,7 +1599,12 @@ def _route_strength(text, facts, target):
         ),
         *set_up,
         _step("precheck_study", "everything the solve needs, before the long part"),
-        _step("solve_study", "mesh and solve (CalculiX); the window waits meanwhile"),
+        _step(
+            "solve_study",
+            "mesh and solve (CalculiX); the window waits meanwhile"
+            if kind != "electronics_cooling"
+            else "work out the air and the heat: some minutes",
+        ),
         _step("study_results", found),
         _step(
             "study_probe",
@@ -2403,9 +2438,10 @@ def _route_inspect(text, facts, target):
 UNAVAILABLE = (
     (("generative design", "topology optimi*"), "Fission 180 has no generative design or "
      "topology optimisation: a Static Stress study shows where material is needed."),
-    (("drop test", "impact", "fatigue", "nonlinear", "cfd", "airflow", "fluid*"),
-     "Fission 180's SIMULATION has no drop, impact, fatigue, nonlinear or flow studies (it has "
-     "Static Stress, Modal Frequencies, Structural Buckling, Thermal and Thermal Stress)."),
+    (("drop test", "impact", "fatigue", "nonlinear", "wind tunnel", "aerodynamic*", "water flow", "fluid*"),
+     "Fission 180's SIMULATION has no drop, impact, fatigue, nonlinear or general flow studies (it has "
+     "Static Stress, Modal Frequencies, Structural Buckling, Thermal, Thermal Stress and Electronics "
+     "Cooling, the air in and around a warm case)."),
     (("lathe", "turning", "turned on a lathe"), "MANUFACTURE mills only (no turning): a round "
      "part can still be milled or its drawing made for a lathe."),
     (("electronics (?:workspace|design)", "schematic", "(?:pcb|circuit board)s? (?:layouts?|design|traces?|routing)",

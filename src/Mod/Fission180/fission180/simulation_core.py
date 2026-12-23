@@ -32,7 +32,7 @@ STUDY_TYPES = (
     ("event", "Event Simulation", False),
     ("quasi_static", "Quasi-Static Event Simulation", False),
     ("shape_optimization", "Shape Optimization", False),
-    ("electronics_cooling", "Electronics Cooling", False),
+    ("electronics_cooling", "Electronics Cooling", True),
     ("injection_molding", "Injection Molding", False),
 )
 NOT_AVAILABLE = "Fission 180 does not solve studies of this type yet."
@@ -570,12 +570,36 @@ SIMPLIFY = {
     },
 }
 
+from . import cooling_core  # noqa: E402  (Electronics Cooling: its fans, vents, chips)
+
+LOADS.update(cooling_core.KINDS)
+
+# Shape Optimization's Preserve Region (shape_study_core.py): the picked faces, `depth` deep (0: two
+# cubes), or a box, cylinder or sphere about the first pick (0: a size that fits it)
+PRESERVE = {
+    "region": {
+        "title": "Preserve Region",
+        "family": "preserve",
+        "targets": TARGETS_ANY,
+        "options": {
+            "shape": "faces",
+            "depth": 0.0,
+            "radius": 0.0,
+            "length": 0.0,
+            "sizes": [0.0, 0.0, 0.0],
+        },
+        "built": True,
+    },
+}
+
 TABLES = {
     "constraint": CONSTRAINTS,
     "load": LOADS,
     "mesh": MESH_CONTROLS,
     "simplify": SIMPLIFY,
+    "preserve": PRESERVE,
 }
+STUDY_WIDE = ("mesh", "simplify", "preserve")  # (items of the study, not of a load case)
 CATEGORIES = tuple(TABLES)
 
 UNITS = {
@@ -677,6 +701,12 @@ def next_step(held, pushed):
     return "Ready: SOLVE works out how it bends and whether it holds."
 
 
+def _shape_rules():
+    from . import shape_study_core
+
+    return shape_study_core
+
+
 def check(category, kind, opts, picks, roles=None):
     """Problems with a constraint or load, as sentences (an empty list when it is fine).
     `picks`: [(element kind "faces"/"edges"/"vertices"/"bodies", surface "plane"/
@@ -702,8 +732,12 @@ def check(category, kind, opts, picks, roles=None):
         elif element == "faces" and info.get("faces") == "flat" and surface != "plane":
             problems.append("%s needs flat faces." % title)
     opts = options(category, kind, opts)
+    if category == "preserve":
+        return problems + _shape_rules().region_problems(opts, picks)
     if info.get("family") == "thermal":
         return problems + _check_thermal(title, kind, opts, picks)
+    if info.get("family") == cooling_core.FAMILY:
+        return problems + cooling_core.problems(kind, opts, picks)
     if category == "load":
         magnitude = opts.get("magnitude")
         if "magnitude" not in info["options"]:
@@ -946,6 +980,8 @@ def describe(category, kind, opts):
     info = kind_info(category, kind)
     opts = options(category, kind, opts)
     title = info["title"]
+    if info.get("family") == cooling_core.FAMILY:
+        return cooling_core.describe(kind, opts)
     if category == "constraint":
         if kind == "fixed":
             axes = [a.upper() for a in ("x", "y", "z") if opts.get(a)]
@@ -973,6 +1009,8 @@ def describe(category, kind, opts):
         if kind == "bolt_connector" and opts.get("preload") == "torque":
             return "%s (tightened with %s N mm)" % (title, fmt(opts["torque"]))
         return title
+    if category == "preserve":
+        return _shape_rules().describe_region(opts)
     if category == "mesh":
         return "%s %s mm" % (title, fmt(opts.get("size", 0.0)))
     if kind == "angular_global":

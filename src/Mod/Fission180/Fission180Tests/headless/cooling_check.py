@@ -1,0 +1,227 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Electronics Cooling from a design to its numbers with the real solver, in real FreeCAD without a
+window: a chip on a board in a box (closed, with vents, with a fan), heated upright plates against
+the published channel correlation, and a whole study made, solved and read with the AI tools.
+
+    COOLING_ONLY="closed fan" freecadcmd -c "from Fission180Tests.headless import cooling_check; cooling_check.main()"
+
+runs only those cases, COOLING_CELLS=15000 on another grid. The grids are small (a test, not a study): what is asked of the numbers says so."""
+
+import math
+import os
+import time
+import traceback
+
+import FreeCAD as App
+import Part
+
+from fission180 import cooling, cooling_core
+from fission180 import simulation as sim
+from Fission180Tests.headless import cooling_designs as designs
+from Fission180Tests.headless.cooling_setup_check import bad, expect, near
+from Fission180Tests.headless.sim_benchmarks import make_body
+
+CASES = []
+DONE = {}  # name -> the "cooling" of a solve, for the comparison at the end
+V = App.Vector
+
+
+def case(function):
+    CASES.append(function)
+    return function
+
+
+def solve(study, cells, timeout=1500):
+    """The study solved on about `cells` cells; its numbers printed and returned."""
+    cells = int(os.environ.get("COOLING_CELLS", cells))
+    kept = cooling_core.GRIDS
+    cooling_core.GRIDS = tuple((key, words, cells) for key, words, _n in kept)
+    start = time.time()
+    try:
+        summary = sim.solve(study, timeout=timeout)
+    finally:
+        cooling_core.GRIDS = kept
+    done = summary["cooling"]
+    print("cooling %s: %.0f s, %d cells, settled %s; %s" % (
+        study.Label, time.time() - start, done["cells"], done["converged"],
+        ", ".join("%s %.1f" % (p["label"], p["highest"]) for p in done["parts"])), flush=True)
+    for name in ("fans", "vents", "balance"):
+        print("cooling    %s %s" % (name, done[name]), flush=True)
+    print("cooling    %s" % " ".join(str(w) for w in cooling.said(study)), flush=True)
+    return done
+
+
+def balanced(done, made):
+    expect("it settled", done["converged"], done["words"])
+    b = done["balance"]
+    near("the heat made", b["made"], made, 1e-6 * made)
+    expect("the heat adds up", abs(b["missing"]) < 0.02, str(b))
+
+
+def boxed(vents, fan, power=2.0, flow=None):
+    doc = App.newDocument("Cooling")
+    parts = designs.boxed(doc, vents=vents, fan=fan)
+    study = sim.create_study(doc, cooling_core.KIND)
+    sim.add_item(study, "load", "part_heat", [(parts["chip"], "")], {"power": power, "limited": True, "limit": 85.0})
+    sim.add_item(study, "load", "circuit_board", [(parts["board"], "")])
+    if fan:
+        hole = designs.round_hole(parts["case"])
+        sim.add_item(study, "load", "fan", [(parts["case"], hole)], {"flow": flow})
+    doc.recompute()
+    return study, parts
+
+
+def chip(done):
+    return [p for p in done["parts"] if p["label"] == "Chip"][0]
+
+
+@case
+def closed():
+    """No air gets in or out: all the heat goes through the walls, whose outside is as warm as the hand
+    formula for a surface in still air says."""
+    study, _parts = boxed(False, False)
+    done = DONE["closed"] = solve(study, 40000)
+    balanced(done, 2.0)
+    expect("no fan and no vent", not done["fans"] and not done["vents"])
+    walls = {p["label"]: p for p in done["parts"]}
+    out = walls["Case"]["to_air"] + walls["Case"]["radiated"] + walls["Lid"]["to_air"] + walls["Lid"]["radiated"]
+    # (what the walls give the room less what the air inside gives them is all there is; the part
+    # numbers count both sides, so only the sum with the chip and the board is the 2 W)
+    inside = sum(walls[n]["to_air"] + walls[n]["radiated"] for n in ("Chip", "Board"))
+    near("the walls pass on what the parts give", out + inside, 2.0, 0.1)
+    # by hand: 0.0256 m2 of wall in still air, natural convection about 5 and radiation 0.9 x 5.9 W/(m2 K)
+    wall = 0.5 * (walls["Case"]["mean"] + walls["Lid"]["mean"]) - 25.0
+    by_hand = 2.0 / (0.0256 * (5.0 + 0.9 * 5.9))
+    print("cooling    walls %.1f K over the room, by hand %.1f K" % (wall, by_hand), flush=True)
+    expect("the walls are as warm as by hand", 0.6 * by_hand < wall < 1.6 * by_hand, "%.1f, by hand %.1f" % (wall, by_hand))
+
+
+@case
+def vents():
+    """Slots in both ends: cooler than closed, and air goes in and out by itself."""
+    study, _parts = boxed(True, False)
+    done = DONE["vents"] = solve(study, 40000)
+    balanced(done, 2.0)
+    if "closed" in DONE:
+        expect("vents cool the chip", chip(done)["highest"] < chip(DONE["closed"])["highest"] - 1.0,
+               "%.1f, closed %.1f" % (chip(done)["highest"], chip(DONE["closed"])["highest"]))
+
+
+@case
+def fan():
+    """A fan that always moves the same air: what it carries off warms it by P / (rho c Q)."""
+    study, _parts = boxed(True, True, flow=3.0)
+    done = DONE["fan"] = solve(study, 40000)
+    balanced(done, 2.0)
+    (row,) = done["fans"]
+    near("the fan's airflow", row["flow"], 3.0 / 3600.0, 1e-3 * 3.0 / 3600.0)
+    for other in ("closed", "vents"):
+        if other in DONE:
+            expect("a fan is better than %s" % other, chip(done)["highest"] < chip(DONE[other])["highest"] - 2.0)
+    # the air that leaves by the slots, on a probe row just inside them
+    result = cooling.air_result(study)
+    import numpy as np
+
+    x = 117.0
+    ys, zs = np.meshgrid(np.linspace(20.5, 59.5, 40), np.concatenate([np.linspace(k, k + 4, 9) for k in (12.2, 20.2, 28.2)]))
+    points = np.stack([np.full(ys.size, x), ys.ravel(), zs.ravel()], axis=1)
+    speed, warm = result.velocity_at(points)[:, 0], result.temperature_at(points)
+    out = np.maximum(speed, 0.0)
+    leaves = float((out * warm).sum() / out.sum())
+    rho_c = 1.184 * 1006.0
+    carried = done["balance"]["by_air"]
+    by_hand = 25.0 + carried / (rho_c * row["flow"])
+    print("cooling    air leaves at %.2f, by hand %.2f (%.2f W of 2)" % (leaves, by_hand, carried), flush=True)
+    expect("the air is warmed by P / (rho c Q)", abs(leaves - by_hand) < 0.35 * (by_hand - 25.0),
+           "%.2f, by hand %.2f" % (leaves, by_hand))
+
+
+# -- a published benchmark, as a design ------------------------------------------------------------------
+GAP, HIGH, WIDE = 8.0, 80.0, 120.0  # mm
+
+
+def channel_by_hand(warmer, gap=GAP, high=HIGH):
+    """W/(m2 K) of each of two upright plates at one temperature, `warmer` K over the room at 25 °C,
+    with air rising between them: A. Bar-Cohen, W. M. Rohsenow, "Thermally Optimum Spacing of
+    Vertical, Natural Convection Cooled, Parallel Plates", J. Heat Transfer 106 (1984), the composite
+    relation for symmetric isothermal plates Nu = (576 / El^2 + 2.873 / El^0.5)^-0.5."""
+    t = 273.15 + 25.0 + warmer / 2.0
+    k = 0.0241 * (t / 273.0) ** 1.5 * (273.0 + 194.0) / (t + 194.0)
+    mu = 1.716e-5 * (t / 273.0) ** 1.5 * (273.0 + 111.0) / (t + 111.0)
+    rho = 101325.0 / (287.05 * t)
+    b, length = gap * 1e-3, high * 1e-3
+    el = 9.80665 * (1.0 / t) * warmer * b**4 * rho**2 * 1006.0 / (mu * k * length)
+    return (576.0 / el**2 + 2.873 / math.sqrt(el)) ** -0.5 * k / b, el
+
+
+@case
+def plates():
+    """Two heated aluminium plates let into the sides of a plastic chimney, 8 mm apart and 80 mm
+    high: the heat they give the air against the published correlation."""
+    doc = App.newDocument("Plates")
+    back = 15.0
+    block = Part.makeBox(GAP + 2 * back, WIDE + 2 * back, HIGH, V(-back, -back, 0))
+    block = block.cut(Part.makeBox(GAP + 4.0, WIDE, HIGH, V(-2.0, 0, 0)))
+    foam = make_body(doc, block, "Chimney")
+    left = make_body(doc, Part.makeBox(2.0, WIDE, HIGH, V(-2.0, 0, 0)), "Left")
+    right = make_body(doc, Part.makeBox(2.0, WIDE, HIGH, V(GAP, 0, 0)), "Right")
+    doc.recompute()
+    study = sim.create_study(doc, cooling_core.KIND)
+    designs.set_material(foam, "abs")
+    for plate in (left, right):
+        designs.set_material(plate, "aluminium_6061")
+    sim.add_item(study, "load", "part_heat", [(left, ""), (right, "")], {"power": 3.0})
+    cooling.set_settings(study, {"stands": "free", "radiation": False})
+    done = DONE["plates"] = solve(study, 60000)
+    balanced(done, 6.0)
+    rows = [p for p in done["parts"] if p["label"] in ("Left", "Right")]
+    near("both alike", rows[0]["mean"], rows[1]["mean"], 0.5)
+    warmer = sum(p["mean"] for p in rows) / 2.0 - 25.0
+    found = sum(p["to_air"] for p in rows) / 2.0 / (WIDE * HIGH * 1e-6) / warmer
+    published, el = channel_by_hand(warmer)
+    print("cooling    plates %.1f K warmer: %.2f W/(m2 K), published %.2f (El %.0f), %+.0f %%"
+          % (warmer, found, published, el, 100.0 * (found / published - 1.0)), flush=True)
+    expect("within 15 % of the published value", abs(found / published - 1.0) < 0.15,
+           "%.2f, published %.2f" % (found, published))
+
+
+@case
+def by_ai():
+    """The fan's study once more with nothing but the AI tools, from an empty design to the answer."""
+    from fission180.ai.catalog import cooling_tools
+    from Fission180Tests.headless.ai_cam_sim_check import call, data
+
+    expect("the tools offer the study", cooling_tools.READY)
+    designs.by_ai(call)
+    expect("nothing in the way", data(call("precheck_study"))["verdict"] != "cannot solve")
+    kept = cooling_core.GRIDS
+    cooling_core.GRIDS = tuple((key, words, int(os.environ.get("COOLING_CELLS", 40000))) for key, words, _n in kept)
+    try:
+        call("solve_study")
+    finally:
+        cooling_core.GRIDS = kept
+    found = data(call("study_results"))
+    rows = {p["body"]: p for p in found["cooling"]["parts"]}
+    print("cooling    by AI: %s" % rows, flush=True)
+    expect("it settled", found["settled"], str(found["cooling"]))
+    expect("warmer than the room, judged against its limit",
+           25.0 < rows["Chip"]["hottest_c"] and rows["Chip"]["limit_c"] == 85, str(rows["Chip"]))
+    if "fan" in DONE:  # (the same chip and fan in a slightly smaller case)
+        near("much as the case drawn by hand", rows["Chip"]["hottest_c"], chip(DONE["fan"])["highest"], 12.0)
+
+
+def main():
+    only = os.environ.get("COOLING_ONLY", "").split()
+    done = 0
+    for function in CASES:
+        if only and function.__name__ not in only:
+            continue
+        try:
+            function()
+            done += 1
+            print("cooling ok %s" % function.__name__, flush=True)
+        except Exception:
+            bad("%s: %s" % (function.__name__, traceback.format_exc()))
+        for name in list(App.listDocuments()):
+            App.closeDocument(name)
+    print("\ncooling done %d" % done, flush=True)
