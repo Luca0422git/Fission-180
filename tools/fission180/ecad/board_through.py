@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Does KiCad see the same board after Fission 180 has read and written it?
+
+    python3 tools/fission180/ecad/board_through.py [--version 9|10] [--keep folder] board.kicad_pcb ...
+
+Reads and writes each board (ecad/kicad/pcb.py), then has kicad-cli make its DRC report, Gerber, drill and position
+files of the original and of ours and compares them, dates and file names apart. The project file and the custom rules
+beside the board go along. Prints one line for each board and each difference; ends with 1 when there is one."""
+
+import argparse
+import collections
+import re
+import shutil
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parents[2] / "src/Mod/Fission180"))
+
+import kicad_run as kicad  # noqa: E402
+from fission180.ecad.kicad import mod, pcb, sexpr  # noqa: E402
+
+_DATES = re.compile(r"^(%TF\.CreationDate|%TF\.GenerationSoftware|%TF\.ProjectId|G04 Created|G04 #@! TF\.(Creation|Generation|ProjectId)|; DRILL file|; #@! TF\.(Creation|Generation)|;  *TF|\{?.*\"(CreationDate|GUID|Version)\")")
+
+
+def _lines(data):
+    return [line for line in data.decode("utf-8", "replace").splitlines() if not _DATES.match(line)]
+
+
+def _drc(path, version):
+    found = kicad.drc(path, version=version, libraries=False)
+    out = collections.Counter()
+    for part, findings in found.items():
+        for one in findings:
+            items = tuple(sorted((x["text"], x["uuid"], x["x"], x["y"]) for x in one["items"]))
+            out[(part, one["type"], one["severity"], one["text"], one["excluded"], items)] += 1
+    return out
+
+
+def _files(path, version):
+    with tempfile.TemporaryDirectory(prefix="fission180-through-") as folder:
+        folder = Path(folder)
+        kicad.gerbers(path, folder / "gerber", version=version)
+        kicad.drill(path, folder / "drill", version=version)
+        out = {str(p.relative_to(folder)): _lines(p.read_bytes()) for p in sorted(folder.rglob("*")) if p.is_file()}
+    out["positions"] = ["%s" % sorted(row.items()) for row in kicad.pos(path, version=version)]
+    return out
+
+
+def compare(path, version, drc=True):
+    """[sentences]: what is not the same."""
+    path = Path(path).resolve()
+    text = path.read_text(encoding="utf-8")
+    found = pcb.load(text)
+    made, notes = pcb.save(found.board)
+    out = []
+    with tempfile.TemporaryDirectory(prefix="fission180-boards-") as folder:
+        sides = []
+        for name in ("was", "is"):
+            side = Path(folder) / name
+            side.mkdir()
+            for extra in list(path.parent.glob(path.stem + ".kicad_pro")) + list(path.parent.glob(path.stem + ".kicad_dru")):
+                shutil.copy(extra, side)
+            sides.append(side / path.name)
+        if ")filter_ratio " in text:  # (a slip of some KiCad 9: KiCad itself does not open such a file)
+            text = text.replace(")filter_ratio ", ")(filter_ratio ")
+            out.append("(KiCad does not open the original: its missing bracket was put in)")
+        sides[0].write_text(text, encoding="utf-8")
+        sides[1].write_text(made, encoding="utf-8")
+        first, second = (_files(side, version) for side in sides)
+        for name in sorted(set(first) | set(second)):
+            a, b = first.get(name), second.get(name)
+            if a == b:
+                continue
+            if a is None or b is None:
+                out.append("%s is only there %s" % (name, "before" if b is None else "after"))
+            elif sorted(a) == sorted(b):
+                out.append("%s: the same lines in another order" % name)
+            else:
+                gone, new = collections.Counter(a) - collections.Counter(b), collections.Counter(b) - collections.Counter(a)
+                out.append(
+                    "%s: %d lines only before, %d only after, as %s / %s"
+                    % (name, sum(gone.values()), sum(new.values()), list(gone)[:3], list(new)[:3])
+                )
+        if drc:
+            a, b = (_drc(side, version) for side in sides)
+            gone, new = a - b, b - a
+            if gone or new:
+                kinds = collections.Counter(), collections.Counter()
+                for index, bag in enumerate((gone, new)):
+                    for key, count in bag.items():
+                        kinds[index][key[1]] += count
+                out.append("DRC: only before %s, only after %s" % (dict(kinds[0]), dict(kinds[1])))
+                out += ["    was %s" % (key,) for key in list(gone)[:3]] + ["    is %s" % (key,) for key in list(new)[:3]]
+            out.append("(%d DRC findings)" % sum(a.values()))
+    return out, found.notes + notes
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--version", type=int, default=0, help="KiCad 9 or 10; default: 9, and 10 for a newer board")
+    parser.add_argument("--no-drc", action="store_true")
+    parser.add_argument("boards", nargs="+")
+    args = parser.parse_args(argv)
+    bad = 0
+    for path in args.boards:
+        start = time.time()
+        try:
+            with open(path, encoding="utf-8") as file:
+                head = re.search(r"\(version \"?(\d+)", file.read(400))
+            version = args.version or (10 if head and int(head.group(1)) > mod.VERSION else 9)
+            found, notes = compare(path, version, not args.no_drc)
+        except (mod.BoardFileError, sexpr.SexprError, kicad.KiCadError) as error:
+            found, notes, version = ["%s: %s" % (type(error).__name__, error)], [], 0
+        wrong = [x for x in found if not x.startswith("(")]
+        bad += bool(wrong)
+        print("%s [KiCad %d, %.0f s]: %s %s" % (path, version, time.time() - start, "DIFFERENT" if wrong else "the same", " ".join(x for x in found if x.startswith("("))), notes or "", flush=True)
+        for one in wrong:
+            print("    " + one[:900], flush=True)
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
