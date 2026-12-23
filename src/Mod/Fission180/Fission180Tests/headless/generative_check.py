@@ -362,8 +362,9 @@ def corrected():
 
     run, row = go(0.95)
     check(len(STATE["asked"]) == 1 and row["tries"] == 2, "a little too weak: the same shape again, a little thicker", (STATE["asked"], row["tries"]))
-    near(STATE["more"], (1 / 0.95 / core.AIM) ** 0.25, "as much as the study's answer says")
-    near(row["safety"], 2.0 / core.AIM, "then it holds", 0.001)
+    more = (1 / 0.95 / core.AIM) ** (1 / core.STEEP)
+    near(STATE["more"], more, "as much as the study's answer says")
+    near(row["safety"], 0.95 * 2.0 * more**4, "then it holds", 0.001)
     check(row["state"] == core.MEETS and row["tries"] == 2, "and the second one is the outcome", row)
     run, row = go(0.3)
     check(len(STATE["asked"]) > 1 and STATE["options"][-1].goal == "stiff" and STATE["options"][-1].mass, "much too weak: another shape of a mass", STATE["asked"])
