@@ -55,7 +55,11 @@ def _same(was, now):
 
 
 def _turned(was, now):
-    if was.get("k") != "Face" or was.get("t") != now.get("t") or not (was.get("d") and now.get("d")):
+    if (
+        was.get("k") != "Face"
+        or was.get("t") != now.get("t")
+        or not (was.get("d") and now.get("d"))
+    ):
         return False
     return sum(a * b for a, b in zip(was["d"], now["d"])) < -0.9
 

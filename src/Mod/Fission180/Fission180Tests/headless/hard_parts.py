@@ -308,8 +308,14 @@ def pulley(p):
     steps = [
         sketch("s1", "XZ", [poly("half", _pulley_profile(p))]),
         drawn("s1", _pulley_profile(p)),
-        {"op": "sf_revolve", "id": "r1", "profile": "s1", "axis": "Z", "type": "full",
-         "operation": "new_body"},
+        {
+            "op": "sf_revolve",
+            "id": "r1",
+            "profile": "s1",
+            "axis": "Z",
+            "type": "full",
+            "operation": "new_body",
+        },
         fillet("f1", circle(rh, z=web), 3),
         dict(fillet("f2", circle(ri, z=web), 2), needs=["crown"]),
         chamfer("c1", circle(rh, z=hh), 1),
@@ -320,8 +326,14 @@ def pulley(p):
         sketch("s3", "XY", [rect("key", -1.5, 0, 1.5, 10.5)], hh, face(UP, z=hh)),
         extrude("e3", "s3", 90, "cut", flip=True),
         sketch("s4", "XZ", [{"polyline": [[ring + 9, mid - 3], [ring, mid], [ring + 9, mid + 3]]}]),
-        {"op": "sf_revolve", "id": "r2", "profile": "s4", "axis": "Z", "type": "full",
-         "operation": "cut"},
+        {
+            "op": "sf_revolve",
+            "id": "r2",
+            "profile": "s4",
+            "axis": "Z",
+            "type": "full",
+            "operation": "cut",
+        },
         dict(fillet("f3", circle(ring, z=mid), 0.8), needs=["r2"]),
         chamfer("c3", near(circle(3.5, z=web), 23, 0, web), 0.7),
         sketch("s5", "XZ", [disc("screw", 0, 23, 1.2)]),
@@ -981,8 +993,11 @@ def _on_other(name, other, h, radius):
 
         owner = b.objects.get(other) or b.objects["e1"]  # (switched off: it is not built)
         tip = components.body_of(owner).Tip
-        top = next(i for i, f in enumerate(tip.Shape.Faces, 1)
-                   if f.Surface.TypeId == "Part::GeomPlane" and abs(f.CenterOfMass.z - h) < 1e-6)
+        top = next(
+            i
+            for i, f in enumerate(tip.Shape.Faces, 1)
+            if f.Surface.TypeId == "Part::GeomPlane" and abs(f.CenterOfMass.z - h) < 1e-6
+        )
         s = b.body.newObject("Sketcher::SketchObject", name)
         ref = components.reference_binder(b.body, tip, ["Face%d" % top], before=s)
         b.doc.recompute()
@@ -991,9 +1006,13 @@ def _on_other(name, other, h, radius):
         if radius is None:
             sketch_external.project_across(s, tip, "Face%d" % top)
         else:
-            rim = next(i for i, e in enumerate(tip.Shape.Edges, 1)
-                       if e.Curve.TypeId == "Part::GeomCircle" and abs(e.Curve.Radius - radius) < 1e-6
-                       and abs(e.CenterOfMass.z - h) < 1e-6)
+            rim = next(
+                i
+                for i, e in enumerate(tip.Shape.Edges, 1)
+                if e.Curve.TypeId == "Part::GeomCircle"
+                and abs(e.Curve.Radius - radius) < 1e-6
+                and abs(e.CenterOfMass.z - h) < 1e-6
+            )
             sketch_external.project_across(s, tip, "Edge%d" % rim)
         b.objects[name] = s
         b.ops[name] = "sketch"
@@ -1076,10 +1095,15 @@ def _with_projections(name, level, plane, elements, circles):
             before = len(s.ExternalGeo)
             if isinstance(one, tuple) and one[0] == "corner":
                 spot = V(*one[1])
-                sub = next("Vertex%d" % i for i, v in enumerate(tip.Shape.Vertexes, 1)
-                           if v.Point.isEqual(spot, 1e-6))
+                sub = next(
+                    "Vertex%d" % i
+                    for i, v in enumerate(tip.Shape.Vertexes, 1)
+                    if v.Point.isEqual(spot, 1e-6)
+                )
             else:
-                sub = selectors.select(tip.Shape, one[1] if cut else one, "faces" if cut else "edges")[0]
+                sub = selectors.select(
+                    tip.Shape, one[1] if cut else one, "faces" if cut else "edges"
+                )[0]
             s.addExternal(tip.Name, sub, False, cut)
             curves.append(-(before + 1))
         b.doc.recompute()
@@ -1094,7 +1118,9 @@ def _with_projections(name, level, plane, elements, circles):
                     pos = 3 if hasattr(s.ExternalGeo[-ref - 1], "Radius") else 1
                     kind = "DistanceX" if way == "x" else "DistanceY"
                     if abs(distance) < 1e-9:
-                        c = Sketcher.Constraint("Horizontal" if way == "y" else "Vertical", ref, pos, geo, 3)
+                        c = Sketcher.Constraint(
+                            "Horizontal" if way == "y" else "Vertical", ref, pos, geo, 3
+                        )
                     elif distance < 0:
                         c = Sketcher.Constraint(kind, geo, 3, ref, pos, float(-distance))
                     else:
@@ -1199,7 +1225,9 @@ def _on_whole_face(name, level, one, two, dx, dy):
         spot = V(tip.Shape.getElement(top).CenterOfMass)
         if not sketch_auto_project.auto_project(s, (tip, top), at=spot):
             raise ValueError("%s: nothing projected" % name)
-        edges = [tip.Shape.getElement(selectors.select(tip.Shape, e, "edges")[0]) for e in (one, two)]
+        edges = [
+            tip.Shape.getElement(selectors.select(tip.Shape, e, "edges")[0]) for e in (one, two)
+        ]
         _placed_from(b, s, name, edges, (dx, dy))
 
     return run
@@ -1215,7 +1243,9 @@ def _sized_across(name, other, level, one, dx, dy):
         _on_other(name, other, level, None)(b, step)
         tip = b.objects["e1"].getParentGeoFeatureGroup().Tip
         two = line(X, 1, y=0, z=level)
-        edges = [tip.Shape.getElement(selectors.select(tip.Shape, e, "edges")[0]) for e in (one, two)]
+        edges = [
+            tip.Shape.getElement(selectors.select(tip.Shape, e, "edges")[0]) for e in (one, two)
+        ]
         s = b.objects[name]
         for i in range(len(s.ExternalGeo) - 2):  # (they place the disc, they are no part of it)
             s.toggleConstruction(-(i + 3))
@@ -1343,7 +1373,9 @@ def _drawn_there(p):
             extrude("e4", "s4", 80, "cut")]  # fmt: skip
     if p.get("anew"):
         around = [("n", (w, 50)), ("w", (0, 50)), ("s", (0, 0)), ("e", (w, 0))]
-        plate = sketch("s0", "XY", [poly("plate", around), disc("b", 60, 38, 3), disc("a", 60, 12, 3)])
+        plate = sketch(
+            "s0", "XY", [poly("plate", around), disc("b", 60, 38, 3), disc("a", 60, 12, 3)]
+        )
         bore = sketch("s2", "XY", [disc("bore", 25, 25, 5)])
         return [plate, extrude("e0", "s0", h), *slot, *boss, *cut, bore,
                 extrude("e2", "s2", 80, "cut")]  # fmt: skip
@@ -1373,7 +1405,6 @@ def _save_there(bench, p):
 
         bench.path = tempfile.mkdtemp() + "/Bracket.FCStd"
     bench.b.doc.saveAs(bench.path)
-
 
 
 def _derive(p):

@@ -68,5 +68,5 @@ Done: AI: Press Pull 5 mm. Its id is 'PressPull1'. Bodies now: Body1: 36000 mm3,
 ## See also
 
 - Recipe: [is this bracket strong enough? (Static Stress)](fission180://docs/recipes/static-stress.md)
-- Golden models built with its steps (read one with docs_read golden/<id>): `blend_fillet_presspull_radius`, `direct_history_off_on`, `direct_split_face_then_press_pull`, `fillet2_presspull_set_radius`, `pp_boss_grow`, `pp_cone_side_pull`, `pp_cone_side_push`, `pp_edge_fillet`, `pp_edit_distance`, `pp_fillet_face_radius`, `pp_hole_grow`, `pp_hole_shrink` and 25 more
+- Golden models built with its steps (read one with docs_read golden/<id>): `blend_fillet_presspull_radius`, `direct_history_off_on`, `direct_split_face_beside_round_pull`, `direct_split_face_beside_round_push`, `direct_split_face_then_press_pull`, `fillet2_presspull_set_radius`, `pp_boss_grow`, `pp_cone_side_pull`, `pp_cone_side_push`, `pp_edge_fillet`, `pp_edit_distance`, `pp_fillet_face_radius` and 27 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

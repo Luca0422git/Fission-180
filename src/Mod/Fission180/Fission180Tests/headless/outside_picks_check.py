@@ -357,7 +357,9 @@ def _revolves(older):
     body = b.objects["base"].getParentGeoFeatureGroup()
 
     def right(name, w):
-        said = [timeline_ops.problem(o)[1] for o in b.objects.values() if timeline_ops.problem(o)[0]]
+        said = [
+            timeline_ops.problem(o)[1] for o in b.objects.values() if timeline_ops.problem(o)[0]
+        ]
         volume, want = body.Shape.Volume, _turned_volume(w)
         _say(abs(volume - want) < 1e-6 * want and not said, what + name, (volume, want, said))
 
@@ -494,7 +496,11 @@ def _boss_elsewhere():
 
     def looks(what, volume, top):
         shape, said = b.body.Shape, [timeline_ops.problem(o)[1] for o in b.objects.values()]
-        _say(abs(shape.Volume - volume) < 0.01, "a boss %s: its volume" % what, (shape.Volume, volume))
+        _say(
+            abs(shape.Volume - volume) < 0.01,
+            "a boss %s: its volume" % what,
+            (shape.Volume, volume),
+        )
         _say(abs(shape.BoundBox.ZMax - top) < 1e-6, "...its top", shape.BoundBox.ZMax)
         _say(not any(said), "...nothing lost", [s for s in said if s])
 
@@ -521,7 +527,9 @@ def _corners():
 
     def corners(p):
         turn, r = 2 * math.pi / p["n"], p["r"]
-        return [("c%d" % i, (r * math.cos(i * turn), r * math.sin(i * turn))) for i in range(p["n"])]
+        return [
+            ("c%d" % i, (r * math.cos(i * turn), r * math.sin(i * turn))) for i in range(p["n"])
+        ]
 
     def volume(n, r, rounds):
         half = math.pi / 2 - math.pi / n  # half the angle of a corner
@@ -641,5 +649,7 @@ def main():
         try:
             case()
         except Exception:
-            _say(False, "%s ran" % case.__name__, " | ".join(traceback.format_exc().split("\n")[-9:]))
+            _say(
+                False, "%s ran" % case.__name__, " | ".join(traceback.format_exc().split("\n")[-9:])
+            )
     print("\noutside done %d" % _count[0], flush=True)

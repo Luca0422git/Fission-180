@@ -238,7 +238,14 @@ def hand_over(user, old, new):
 
 def before_delete(doc, gone):
     """The steps `gone` are about to be deleted: what other steps picked on them is handed over
-    to the step before, where it is there."""
+    to the step before, where it is there. What stands on a face a Press Pull moved goes back to
+    where that face was, as when the Press Pull is suppressed."""
+    from . import timeline_ops as ops
+
+    for name, (step, _face, before) in ops._pressed(doc, set(gone)).items():
+        source = doc.getObject(step).Faces[0]
+        if source.Name not in gone and is_step(source):
+            doc.getObject(name).AttachmentSupport = [(source, (before,))]
     for step in [doc.getObject(n) for n in gone]:
         if step is None or not is_step(step):
             continue

@@ -29,7 +29,13 @@ def sizes(doc):
             continue
         box = shape.BoundBox
         found.append(
-            (shape.Volume, shape.Area, box.XMin + box.XMax, box.YMin + box.YMax, box.ZMin + box.ZMax)
+            (
+                shape.Volume,
+                shape.Area,
+                box.XMin + box.XMax,
+                box.YMin + box.YMax,
+                box.ZMin + box.ZMax,
+            )
         )
     return sorted(found)
 

@@ -301,18 +301,16 @@ def find(geos, known, made, lay, count, was):
 
 
 def _numbers_of(groups, number, was, ref="", place=0, count=0):
-    """The curves of the face a size was on. A face with one edge less than before moves every curve
-    after it up by one, so the number alone may be on the next face by now, or on nothing (the last
-    curve of all: the size went without a word, 2026-12-23)."""
+    """The curves of the face a size was on: the face by its name, else the one its curve is of now
+    (`number`, None when FreeCAD took that curve away), else by its place among the faces."""
     if ref in groups:
         return groups[ref]
+    by_curve = {n: numbers for numbers in groups.values() for n in numbers}
+    if number in by_curve:
+        return by_curve[number]
     if count == len(groups):
         return list(groups.values())[place]
-    for one in (number, was):
-        for numbers in groups.values():
-            if one in numbers:
-                return numbers
-    return []
+    return by_curve.get(was) or []
 
 
 def check(sketch, drop=False):
@@ -334,7 +332,7 @@ def check(sketch, drop=False):
     for i, ons in noted.items():
         for attr, end, made, lay, count, was, *face in ons:
             number = getattr(constraints[i], attr)
-            numbers = _numbers_of(groups, number, was, *face)
+            numbers = _numbers_of(groups, None if (i, attr) in lost else number, was, *face)
             if not numbers or _facade(geos[-numbers[0] - 1]).testFlag("Missing"):
                 continue
             if numbers[0] not in known:

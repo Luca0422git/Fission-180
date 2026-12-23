@@ -54,7 +54,9 @@ def pinned(doc, one, x, other, u, levels, **more):
     each) so that all the loops close."""
     x, u = (x if isinstance(x, tuple) else (x, 0.0)), (u if isinstance(u, tuple) else (u, 0.0))
     gap = HEIGHT * (levels[one.Label] - levels[other.Label] - 1)
-    return joint(doc, "revolute", rim(one, *x, top=False), rim(other, *u), offset={"z": gap}, **more)
+    return joint(
+        doc, "revolute", rim(one, *x, top=False), rim(other, *u), offset={"z": gap}, **more
+    )
 
 
 # -- 1 three loops: a leg of Theo Jansen's beach animal ----------------------------------------------------
@@ -88,7 +90,16 @@ def jansen_leg():
     joints = J()
     doc = design("JansenLeg")
     n, p = LEG, leg_points(30)
-    levels = {"Base": 0, "Crank": 1, "Upper": 2, "Lower": 3, "Hip": 4, "Strut": 5, "Calf": 6, "Shin": 7}
+    levels = {
+        "Base": 0,
+        "Crank": 1,
+        "Upper": 2,
+        "Lower": 3,
+        "Hip": 4,
+        "Strut": 5,
+        "Calf": 6,
+        "Shin": 7,
+    }
 
     def lay(point, to=None):
         """Near where it will be, never quite there."""
@@ -268,7 +279,9 @@ def crane():
     names = ("Revolute 1", "Slider 1", "Revolute 2", "Revolute 3")
 
     def truth(d):
-        rail, car, tow, boom_, jib_ = (called(d, n) for n in ("Rails", "Carriage", "Tower", "Boom", "Jib"))
+        rail, car, tow, boom_, jib_ = (
+            called(d, n) for n in ("Rails", "Carriage", "Tower", "Boom", "Jib")
+        )
         slide = joints.value(named(d, "Slider 1"))[1]
         c = inside(rail, car, 0)
         hinge, end = inside(tow, boom_, 0), inside(tow, boom_, 50)
@@ -384,7 +397,12 @@ def pushed_to_the_wall():
     start = at(blocks[0], 0, 0, 10)
     before = joints.placements(doc)
     drag = Drag(blocks[0], start)
-    for to, want in ((10, (10, 30, 60)), (25, (25, 41, 60)), (45, (45, 61, 77)), (400, (80, 96, 112))):
+    for to, want in (
+        (10, (10, 30, 60)),
+        (25, (25, 41, 60)),
+        (45, (45, 61, 77)),
+        (400, (80, 96, 112)),
+    ):
         drag.to(start + V(to, 0, 0))
         x = [at(b, 0).x for b in blocks]
         check("pushed %d: where the three stand" % to,
@@ -416,7 +434,10 @@ def changed_under_the_joints():
     side = [0.0]
 
     def truth(d):
-        sizes = [sketch_of(called(d, n)).getDatum("length").Value for n in ("Base", "Crank", "Rod", "Rocker")]
+        sizes = [
+            sketch_of(called(d, n)).getDatum("length").Value
+            for n in ("Base", "Crank", "Rod", "Rocker")
+        ]
         turned = heading(called(d, "Crank"))
         options = {s: rocker_angle(*sizes, turned, s)[0] for s in (1.0, -1.0)}
         now = heading(called(d, "Rocker"))
@@ -526,7 +547,10 @@ def joints_on_an_import():
     step("its top pressed 3 up", {"op": "press_pull", "id": "p1", "distance": 3, "faces": top},
          pin=[60, 12, 15])  # fmt: skip
     step("its side pressed 25 out", {"op": "press_pull", "id": "p2", "distance": 25, "faces": side})
-    step("another hole deleted", {"op": "delete_face", "id": "d1", "faces": h.cylinder(3, x=60, y=38)})
+    step(
+        "another hole deleted",
+        {"op": "delete_face", "id": "d1", "faces": h.cylinder(3, x=60, y=38)},
+    )
     step("moved 4 along", {"op": "move_bodies", "id": "m1", "bodies": ["imp"],
                            "move_type": "translate", "dx": 4}, pin=[64, 12, 15], knob=[29, 25, 26])  # fmt: skip
     step("made 1.25 times as big", {"op": "sf_scale", "id": "k1", "factor": 1.25},

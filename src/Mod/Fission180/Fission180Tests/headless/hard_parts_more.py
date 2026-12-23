@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """More parts for hard_edits.py, made with the tools hard_parts.py leaves out: Loft, Emboss, Split Face,
 a lip, hems, bends and corner closures, patterns on a path, a gear, a coil, a Revolve of a face of the
-part and one up to a corner of it, flush faces that are merged, an Extrude that goes to one side and then to two."""
+part and one up to a corner of it, flush faces that are merged, an Extrude that goes to one side and then to two.
+"""
 
 import math
 
@@ -319,7 +320,10 @@ WAYS = {  # (where it begins and ends, what is set in the dialog)
     "two": (lambda h: (-5, h), {"direction": "two_sides", "distance2": 5}),
     "both": (lambda h: (-h, h), {"direction": "symmetric", "measurement": "half"}),
     "whole": (lambda h: (-h / 2.0, h / 2.0), {"direction": "symmetric", "measurement": "whole"}),
-    "from_1": (lambda h: (1, h + 1), {"direction": "one_side", "start": "offset", "start_offset": 1}),
+    "from_1": (
+        lambda h: (1, h + 1),
+        {"direction": "one_side", "start": "offset", "start_offset": 1},
+    ),
 }
 
 
@@ -331,7 +335,9 @@ def _way(b, p):
 def plate(p):
     """A plate with something on its top, its bottom, a side, and more behind a Press Pull."""
     w, h, (z0, z1) = p["w"], p["h"], WAYS[p["way"]][0](p["h"])
-    knob = 4.5 if p["way"] == "from_1" else 3.5  # (a sketch on a side goes along when the start moves)
+    knob = (
+        4.5 if p["way"] == "from_1" else 3.5
+    )  # (a sketch on a side goes along when the start moves)
     return [
         sketch("s1", "XY", [rect("plate", 0, 0, w, 50)]),
         dict(extrude("e1", "s1", h, "new_body"), **WAYS[p["way"]][1]),

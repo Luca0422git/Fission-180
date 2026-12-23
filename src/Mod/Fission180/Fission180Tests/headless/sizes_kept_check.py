@@ -297,7 +297,9 @@ def counted():
     for on_ in (True, False):
         (timeline_ops.suppress if on_ else timeline_ops.unsuppress)(plate.doc, [pocket.Name])
         ok = "Whole" not in {o.Name for o in plate.doc.Objects if timeline_ops.is_suppressed(o)}
-        _print(ok and right_(), "counted: the holes switched %s" % ("off" if on_ else "on"), state())
+        _print(
+            ok and right_(), "counted: the holes switched %s" % ("off" if on_ else "on"), state()
+        )
     App.closeDocument(plate.doc.Name)
 
 
@@ -319,7 +321,9 @@ def gone():
     plate.doc.commitTransaction()
     kind, said = timeline_ops.problem(s)
     x, y, _z = _center(s, 0)
-    _print(near(x, 80) and near(y, 35) and "Invalid" not in s.State, "gone: it stays", (x, y, s.State))
+    _print(
+        near(x, 80) and near(y, 35) and "Invalid" not in s.State, "gone: it stays", (x, y, s.State)
+    )
     _print(kind == "warning" and "2 sizes" in said, "gone: and says so", (kind, said))
     plate.size(140)
     x, _y, _z = _center(s, 1)
@@ -367,7 +371,9 @@ def round_deleted():
         plate.compute()
         change(plate.doc, [fillet.Name])
         x, y, _z = _center(s, 0)
-        _print(near(x, 91) and near(y, 8), "a round before it %s: the hole stays inside" % what, (x, y))
+        _print(
+            near(x, 91) and near(y, 8), "a round before it %s: the hole stays inside" % what, (x, y)
+        )
         plate.size(70, 40)
         x, y, _z = _center(s, 0)
         _print(near(x, 61) and near(y, 8), "...%s, and a smaller plate" % what, (x, y))
