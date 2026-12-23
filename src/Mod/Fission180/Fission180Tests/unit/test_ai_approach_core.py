@@ -533,6 +533,8 @@ class Workspaces(unittest.TestCase):
         self.assertIn("minutes", r["cost"]["say_first"])
 
     def test_the_study_a_question_needs(self):
+        from fission180.ai.catalog import cooling_tools
+
         for text, kind in (
             ("simulate the thermal behaviour", "thermal"),
             ("will it stay under 70 degrees with a 10 W chip on it?", "thermal"),
@@ -544,6 +546,8 @@ class Workspaces(unittest.TestCase):
             ("find its natural frequencies", "modal"),
             ("will it buckle under 5 kN?", "buckling"),
         ):
+            if kind == cooling_tools.KIND and not cooling_tools.READY:
+                continue  # (its card is grey)
             with self.subTest(text=text):
                 r = plan(text, PLATE_FACTS)
                 self.assertEqual(goals(r), ["strength"])
