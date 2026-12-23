@@ -182,6 +182,8 @@ def _native_breaks(shape, names, options):
             or _unchanged(solid, result)
             or misplaced(solid, _kept(solid, faces), result, offset, False, faces) is not None
         )
+        if plan is not None and not broken:
+            _not_folded(result)
     except Exception:
         broken = True
     if len(_BREAKS) > 16:
@@ -2358,6 +2360,14 @@ def _form_plan(solid, faces, opts):
     return form_shell.plan(solid, faces, inside, outside, _join(opts) != 2)
 
 
+def _not_folded(walls):
+    from . import form_shell
+
+    if form_shell.folds_over(walls):
+        raise ShellError("The form bends more tightly than this wall is thick.")
+    return walls
+
+
 def _walls(shape, solid, faces, names, opts, join, tags, explain=True):
     """The shell. A finished form that OpenCASCADE does not offset gets walls made from its own cage."""
     plan = _form_plan(solid, faces, opts)
@@ -2365,7 +2375,7 @@ def _walls(shape, solid, faces, names, opts, join, tags, explain=True):
         return _cut_walls(shape, solid, faces, names, opts, join, tags, explain)
     if not plan.fades:
         try:
-            return _cut_walls(shape, solid, faces, names, opts, join, tags, False, True)
+            return _not_folded(_cut_walls(shape, solid, faces, names, opts, join, tags, False, True))
         except ShellError:
             pass
     why = plan.folds()
@@ -2380,7 +2390,7 @@ def _walls(shape, solid, faces, names, opts, join, tags, explain=True):
         except (ShellError, ValueError) as exc:
             why = plan.stuck or str(exc)
         try:  # (the ways round about, as for any other part)
-            return _cut_walls(shape, solid, faces, names, opts, join, tags, False)
+            return _not_folded(_cut_walls(shape, solid, faces, names, opts, join, tags, False))
         except ShellError:
             raise FormFolds(why)
     try:

@@ -179,9 +179,33 @@ def reopened():
     os.remove(path)
 
 
+def folded():
+    """A knob whose top bends more tightly than its wall is thick: OpenCASCADE's own offset folds over itself
+    there (isValid and the check for booleans see nothing; 19,724 triangles of its 3MF ran through each other)."""
+    from fission180 import export, form_shell
+
+    after.FORMS["tight knob"] = [
+        {"do": "cylinder", "diameter": 40, "height": 18, "diameter_faces": 18, "height_faces": 3,
+         "symmetry": "circular", "symmetric_faces": 6},
+        {"do": "move", "pick": {"faces": {"box": [14, 0, 5, 25, 7, 13]}}, "out": -3},
+        {"do": "fill_hole", "pick": {"edges": {"rim": [20, 0, 18]}}, "mode": "fill_star"},
+        {"do": "fill_hole", "pick": {"edges": {"rim": [20, 0, 0]}}, "mode": "fill_star"},
+        {"do": "crease", "pick": {"edges": {"around": [[0, 0, 0]]}}},
+        {"do": "move", "pick": {"faces": {"near": [0, 0, 17.8], "count": 1}}, "by": [0, 0, 2]}]
+    it = after.After("tight knob")
+    solid = it.body().Solids[0]
+    kernels = solid.makeOffsetShape(-1.5, 1e-7, False, False, 0, 2)
+    check("the kernel's own wall is seen to fold", form_shell.folds_over(kernels))
+    it.do("shell", "shell", thickness=1.5, body=True)
+    check("the knob's wall does not", not form_shell.folds_over(it.body()))
+    check("tight knob hollow: sound for booleans", sound(it.body()) is True, sound(it.body()))
+    check("its triangles do not cross", not export.mesh_of(it.body()).hasSelfIntersections())
+    App.closeDocument(it.doc.Name)
+
+
 def main(which=None):
     os.environ.setdefault("FISSION180_AI_NAMES", "off")
-    for part in (rough, opened, late, reopened, kernels_own):
+    for part in (rough, opened, late, reopened, kernels_own, folded):
         if which and part.__name__ not in which:
             continue
         try:
