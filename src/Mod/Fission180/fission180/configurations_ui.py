@@ -15,7 +15,8 @@ import FreeCADGui as Gui
 from . import appearance, commands, components, doc_epoch, layout_items, material
 from . import configurations as conf
 from . import configurations_core as core
-from . import configurations_sheet_ui, parameters_complete, ui_icon, ui_icon_path, warn
+from . import configurations_series_ui, configurations_sheet_ui, parameters_complete
+from . import ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtWidgets
 from .parameters_ui import ERROR_STYLE
 from .number_box import WholeBox
@@ -128,7 +129,11 @@ class Grid(QtWidgets.QTableWidget):
             self.setRowCount(len(holder["rows"]))
             for r, item in enumerate(holder["rows"]):
                 self._fill_row(table, holder, r, item)
+            # (filled a second time, the last column kept its own width and a white bar stood
+            # beside it: the stretch is only worked out when it is switched on)
+            self.horizontalHeader().setStretchLastSection(False)
             self.resizeColumnsToContents()
+            self.horizontalHeader().setStretchLastSection(True)
         finally:
             self._loading = False
 
@@ -450,6 +455,13 @@ class ConfigurationTable(QtWidgets.QDialog):
             "New configurations at the bottom, each a copy of the active one",
             lambda: self.run(lambda: conf.add_rows(self.doc, self.count.value())),
         )
+        self.series_button = self._button(
+            head,
+            "Add Series...",
+            "Many configurations in one go: a range of a size (50 to 200 in steps of 25), or every "
+            "combination of two columns",
+            lambda: configurations_series_ui.open_series(self),
+        )
         self.configure_button = self._button(
             head,
             "Configure...",
@@ -565,6 +577,7 @@ class ConfigurationTable(QtWidgets.QDialog):
             self.themes.widget(i).fill(table)
         self.themes.setVisible(bool(wanted))
         self.theme_button.setEnabled(any(c["kind"] != core.THEME for c in table["columns"]))
+        self.series_button.setEnabled(bool(core.places(table)))
 
     def choices(self, column):
         """[(value, label)] of a cell picked from a list, or None."""

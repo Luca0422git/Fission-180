@@ -113,6 +113,14 @@ SESSION = [
      "contains": ["1 value changes in 1 configuration", "36000 mm3"]},
     {"tool": "import_configuration_table", "args": {"path": "{tmp}/variants.xlsx"},
      "contains": ["Nothing changes"]},
+    {"tool": "add_configuration_series", "args": {"preview": True, "name": "T{d1}",
+     "series": [{"column": "d1", "from": 5, "to": "2 cm", "step": 5}]},
+     "contains": ["2 new configurations", "2 are there already", '"T5"', '"T20"', '"done": false']},
+    {"tool": "add_configuration_series", "args": {"name": "T{d1}",
+     "series": [{"column": "d1", "values": [5, "2 cm", 5]}]}, "contains": ["T5, T2 cm", "as before"]},
+    {"tool": "add_configuration_series", "args": {"series": [{"column": "d1", "from": 5}]},
+     "expect": "error", "contains": ["to is missing"]},
+    dict(_edit("activate", configuration="T2 cm"), contains=["48000 mm3"]),
 ]  # fmt: skip
 
 

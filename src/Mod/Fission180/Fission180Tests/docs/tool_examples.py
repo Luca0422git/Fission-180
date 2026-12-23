@@ -1818,6 +1818,12 @@ EXAMPLES += [
         "note": "a STEP file of each configuration",
     },
     {
+        "tool": "add_configuration_series",
+        "setup": "configured",
+        "args": {"series": [{"column": "d1", "from": 12, "to": 20, "step": 4}], "name": "Plate {d1}"},
+        "note": "three more thicknesses, 4 mm apart",
+    },
+    {
         "tool": "export_configuration_table",
         "setup": "configured",
         "args": {"path": "{tmp}/plates.xlsx"},

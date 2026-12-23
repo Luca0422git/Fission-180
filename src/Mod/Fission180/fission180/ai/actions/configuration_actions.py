@@ -455,3 +455,56 @@ def import_configuration_table(ctx, args):
         raise UserError(str(exc))
     ctx.host.after_change(doc)
     return ctx.done(bridge_core.compact_json(told) + "\n", doc, before)
+
+
+def _series(doc, wanted):
+    """[(column, values)] and the notes for the argument `series` of add_configuration_series."""
+    from ... import configurations_series as cs
+
+    conf, core = _modules()
+    table = conf.need(doc)
+    by_id = {c.id: c for c in cs.fields(doc, table)}
+    found, notes = [], []
+    for item in wanted:
+        column = by_id[_column(doc, table, item["column"])]
+        if "values" in item:
+            texts = [_value(doc, column.column, value) for value in item["values"]]
+            if not column.size and not column.is_text and column.kind != "property":
+                checked = [conf.checked_value(doc, column.column, text) for text in texts]
+                found.append((column, list(dict.fromkeys(checked))))
+            else:
+                found.append((column, cs.listed(column, texts)))
+            continue
+        if not column.size:
+            raise UserError("%s is no size: give its values." % column.label)
+        ends = [_value(doc, column.column, item[key]) for key in ("from", "to", "step")]
+        values, note = cs.ranged(column, *ends)
+        found.append((column, values))
+        notes.append(note)
+    return found, notes
+
+
+@action("add_configuration_series")
+def add_configuration_series(ctx, args):
+    from ... import configurations_series as cs, timeline_ops
+
+    doc = ctx.need_doc()
+    before = _broken(doc)
+    try:
+        found, notes = _series(doc, args["series"])
+        made = cs.plan(doc, found, args.get("name", ""), notes)
+        told = {
+            "summary": made.words(),
+            "new": [
+                {"configuration": r["name"], "values": dict(zip([c.label for c in made.columns], r["words"]))}
+                for r in made.rows
+            ],
+        }
+        if args.get("preview") or not made.rows:
+            return json_result(dict(told, done=False))
+        with timeline_ops.undo_title(ctx.title):
+            names = cs.make(doc, made)
+    except ValueError as exc:
+        raise UserError(str(exc))
+    ctx.host.after_change(doc)
+    return ctx.done("%s They are: %s." % (made.words(), ", ".join(names)), doc, before)

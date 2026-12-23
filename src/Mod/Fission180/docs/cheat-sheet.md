@@ -85,6 +85,7 @@ Sketch keys (the SKETCH tab is open):
 | Add an aspect to the table | **Configure** in the table, or right-click a step, body or component > **Configure**: user parameters, sizes of steps and sketches, a step on or off, eyes, materials, appearances, which configuration an inserted design shows, sheet metal and plastic rules, part number and description |
 | Activate a row | Click in front of it. The design **is** that row then: what you change in the design goes into it, and into no other |
 | Theme tables | Right-click a column > **Create Theme Table**: columns that change together, chosen by one name. Materials, appearances and rules have one from the start |
+| Many configurations at once | The table > **Add Series**: a column from 50 to 200 in steps of 25 or a list, every combination with a second column, names like `Arm {length} {material}`; the count, names and values show before anything is added |
 | The table in Excel, LibreOffice or Google Sheets | The table > **Spreadsheet** > Export (XLSX, or CSV), change it, then > Import: what changes and what cannot be read is listed first. A size is a number in the unit of its heading; a new line is a new configuration |
 | Insert a configuration | Insert Component and pick the row; later right-click the component > **Switch Configuration** |
 | A drawing of a configuration | Its dialog, and double-click a view, have a **Configuration** list; TABLES has the configuration table |

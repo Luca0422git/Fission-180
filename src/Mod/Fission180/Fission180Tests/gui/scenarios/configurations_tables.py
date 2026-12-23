@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""The Configuration Table's bigger tools (track D2, docs/fission180/dev/tracks/track-d2...), real clicks.
+"""The Configuration Table's bigger tools (track D2, docs/fission180/dev/tracks/d2-configurations.md), real clicks.
 
 The part: a 40 x 20 x 10 block, width a parameter; configurations Short (active, 8000 mm3) and Long
 (60 wide, 12000 mm3).
@@ -16,6 +16,7 @@ import FreeCADGui as Gui
 from PySide import QtWidgets
 
 from Fission180Tests.gui import configurations_steps as cs
+from Fission180Tests.gui import drawing_input as d
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import sketch_input as si
 from Fission180Tests.gui import widget_input as w
@@ -119,7 +120,54 @@ def a_done():
     h.check("A: the design follows", abs(h.solid_volume() - 10000) < 1e-6, h.solid_volume())
     h.check("A: one undo step", doc().UndoNames == ["Import Configuration Table"], doc().UndoNames)
     h.check("A: the table shows it", cs.table().top.rowCount() == 3, cs.table().top.rowCount())
+    grid = cs.table().top
+    wide = sum(grid.columnWidth(c) for c in range(grid.columnCount()))
+    h.check("A: the columns still fill the table", wide >= grid.viewport().width() - 1, wide)
     h.shot("A-done")
+
+
+def b_open():
+    w.click(cs.table().series_button)
+
+
+def series():
+    window = getattr(cs.table(), "series", None)
+    try:
+        return window if window is not None and window.isVisible() else None
+    except RuntimeError:
+        return None
+
+
+b_open.done = lambda: series() is not None
+b_open.done_what = "Add Series is open"
+
+
+def b_type():
+    slot = series().slots[0]
+    h.check("B: nothing to add yet", "first value" in series().message.text(), series().message.text())
+    for box, text in ((slot.first, "50"), (slot.last, "200"), (slot.step, "25"), (series().pattern, "Arm {width}")):
+        d.type_into(box, text)
+
+
+b_type.done = lambda: series().plan is not None and len(series().plan.rows) == 5
+b_type.done_what = "the count is there"
+
+
+def b_add():
+    said = series().summary.text()
+    h.check("B: the count, and what is there already", said.startswith("5 new configurations. 2 are there"), said)
+    h.shot("B-series")
+    cs.ok(series())
+
+
+b_add.done = lambda: series() is None and len(names()) == 8
+b_add.done_what = "they are in the table"
+
+
+def b_done():
+    h.check("B: their names", names()[3:] == ["Arm 75", "Arm 125", "Arm 150", "Arm 175", "Arm 200"], names())
+    h.check("B: the design stays", abs(h.solid_volume() - 10000) < 1e-6, h.solid_volume())
+    h.check("B: one more undo step", len(doc().UndoNames) == 2, doc().UndoNames)
 
 
 def end():
@@ -139,6 +187,10 @@ h.run(
         a_change,
         a_list,
         a_done,
+        b_open,
+        b_type,
+        b_add,
+        b_done,
         end,
     ],
     paced_by="state",

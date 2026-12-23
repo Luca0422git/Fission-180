@@ -54,6 +54,21 @@ def _extra_themes(args, problems):
             problems.append("action %s needs %s" % (args["action"], key))
 
 
+def _size(description):
+    return {"type": ["number", "string"], "description": description}
+
+
+def _extra_series(args, problems):
+    for i, item in enumerate(args.get("series") or []):
+        if not isinstance(item, dict) or "values" in item:
+            if isinstance(item, dict) and any(k in item for k in ("from", "to", "step")):
+                problems.append("series[%d]: values, or from, to and step, not both" % i)
+            continue
+        for key in ("from", "to", "step"):
+            if key not in item:
+                problems.append("series[%d] needs values, or from, to and step (%s is missing)" % (i, key))
+
+
 def _extra_edit(args, problems):
     for key in NEEDS.get(args.get("action"), ()):
         if key not in args:
@@ -302,5 +317,69 @@ define(
     examples=[
         example({"path": "~/brackets.xlsx", "preview": True}, "what the file would change"),
         example({"path": "~/brackets.xlsx"}, "take it over"),
+    ],
+)
+
+define(
+    "add_configuration_series",
+    "Add a series of configurations",
+    "parameters",
+    "SOLID > CONFIGURE > Configuration Table > Add Series",
+    "Many configurations in one call: a range of a size column (from, to, step, both ends in), a "
+    "list of values of any column, and with several columns every combination of them (3 lengths x "
+    "2 materials: 6). Everything else is as in the active configuration. name is a pattern: "
+    "{column} stands for its value (a size without its unit), {material}, {n} for the number; left "
+    "out: the values. A combination the table has already is not made again and is told. preview: "
+    "true answers the count, names and values and adds nothing. At most 500 a call, one undo step; "
+    "the design itself stays as it is. The columns must be in the table (edit_configurations, "
+    "add_columns).",
+    schema(
+        {
+            "series": array(
+                obj(
+                    {
+                        "column": string("the column's id or name"),
+                        "from": _size("the first value: a number in mm / degrees, or text with a unit"),
+                        "to": _size("the last value"),
+                        "step": _size("the step between two of them"),
+                        "values": array(
+                            {
+                                "type": ["number", "string", "boolean"],
+                                "description": "a value as edit_configurations takes it",
+                            },
+                            "instead of from, to and step: the values",
+                            min_items=1,
+                        ),
+                    },
+                    ["column"],
+                ),
+                "the columns that vary; the last one changes fastest",
+                min_items=1,
+                max_items=4,
+            ),
+            "name": string("the names' pattern, e.g. Arm {length} {material}"),
+            "preview": boolean("tell what would be added, add nothing", default=False),
+        },
+        ["series"],
+    ),
+    extra=_extra_series,
+    needs=("design",),
+    title_fn=lambda a: "AI: Add Configuration Series",
+    examples=[
+        example(
+            {"series": [{"column": "length", "from": 50, "to": 200, "step": 25}], "name": "Arm {length}"},
+            "7 lengths",
+        ),
+        example(
+            {
+                "series": [
+                    {"column": "length", "values": [50, 100]},
+                    {"column": "material", "values": ["PLA", "Steel"]},
+                ],
+                "name": "Arm {length} {material}",
+                "preview": True,
+            },
+            "what 2 lengths x 2 materials would add",
+        ),
     ],
 )

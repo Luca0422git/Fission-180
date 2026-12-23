@@ -251,6 +251,8 @@ BRIEF = {
     "edit_theme_tables": "Columns of the configuration table that change together, as named "
     "themes: make, add_theme, use...",
     "export_configurations": "Write each configuration to its own file.",
+    "add_configuration_series": "Many configurations at once: a range (from, to, step), a list, every "
+    "combination of columns, named by a pattern.",
     "export_configuration_table": "The configuration table as a spreadsheet (.xlsx, .csv).",
     "import_configuration_table": "Read that spreadsheet back; preview: true only tells what changes.",
     "run_steps": "Several tools in one call and one Undo step: the way to build a planned part. "
