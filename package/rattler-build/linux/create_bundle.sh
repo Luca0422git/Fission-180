@@ -72,6 +72,16 @@ rm -rf ${conda_env}/lib/cmake/
 find . -name "*.h" -type f -delete
 find . -name "*.cmake" -type f -delete
 
+# FISSION180: the renderer of the RENDER workspace, a program of its own with its own libraries in a
+# folder of its own (tools/fission180/render/build_renderer.py; docs/fission180/core-patches.md #37).
+# Without it the bundle is whole and the workspace's commands are greyed.
+if [ -f ../renderer/fission180-renderer/cycles ]; then
+    cp -a ../renderer/fission180-renderer ${conda_env}/fission180-renderer
+    chmod a+x ${conda_env}/fission180-renderer/cycles
+else
+    echo "No renderer was built: this bundle has none."
+fi
+
 python_version=$(${conda_env}/bin/python -c 'import platform; print("py" + platform.python_version_tuple()[0] + platform.python_version_tuple()[1])')
 version_name="Fission180_${BUILD_TAG}-Linux-$(uname -m)-${python_version}"  # FISSION180
 

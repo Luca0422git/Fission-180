@@ -53,8 +53,16 @@ class Mouse(QtCore.QObject):
 
     def _drop(self):
         press, self.press = self.press, None
+        brush = self._brush()
+        if brush is not None and brush.dragging():
+            brush.dropped()
         if press is not None and press.band is not None:
             press.band.stop()
+
+    def _brush(self):
+        """The Sculpt dialog while it is open (form_brush_ui): the whole mouse is its own."""
+        panel = getattr(self.session, "panel", None)
+        return panel if hasattr(panel, "dragging") and hasattr(panel, "hovered") else None
 
     # -- whose mouse it is --------------------------------------------------------------------
     def _ours(self):
@@ -129,8 +137,11 @@ class Mouse(QtCore.QObject):
                 return self._released(event)
             if kind == QtCore.QEvent.MouseButtonDblClick and event.button() == LEFT:
                 return self._double(event)
-            if kind == QtCore.QEvent.Leave and self.session.base.hover(None):
-                self.session.redraw()
+            if kind == QtCore.QEvent.Leave:
+                if self._brush() is not None:
+                    self._brush().hovered(None)
+                elif self.session.base.hover(None):
+                    self.session.redraw()
         except Exception as exc:
             self._drop()
             warn("Form, the mouse: %s" % exc)
@@ -145,6 +156,9 @@ class Mouse(QtCore.QObject):
         if not self._ours() or self.on_handle(pos):
             return False
         session, panel = self.session, self.session.panel
+        if self._brush() is not None:
+            self._skip_release = True
+            return panel.pressed(self._pixel(pos), event.modifiers())
         if panel is not None:
             taker = getattr(panel, "handles", None)
             if taker is not None and taker.clicked(*self.ray(pos)):
@@ -169,6 +183,14 @@ class Mouse(QtCore.QObject):
     def _moved(self, event):
         pos, press = QtCore.QPointF(event.position()), self.press
         self.at = pos
+        brush = self._brush()
+        if brush is not None:
+            if brush.dragging():
+                brush.dragged(self._pixel(pos))
+                return True
+            if not event.buttons() and self._ours():
+                brush.hovered(self._pixel(pos))
+            return False
         if press is None:
             if event.buttons() or not self._ours():
                 return False
@@ -194,6 +216,8 @@ class Mouse(QtCore.QObject):
     def _released(self, event):
         if self._skip_release:
             self._skip_release = False
+            if self._brush() is not None:
+                self._brush().released(self._pixel(QtCore.QPointF(event.position())))
             return True
         press = self.press
         if press is None:
@@ -312,6 +336,8 @@ class _Keys(QtCore.QObject):
         for (wanted, k), name in KEYS.items():
             if mods == wanted and key == k:
                 return "spread", name
+        if self.session.mouse._brush() is not None:
+            return ("size", event.text()) if event.text() in ("[", "]") and not mods & (ALT | CTRL) else None
         editing = hasattr(session.panel, "edit")  # (Edit Form: Del works inside it)
         if (session.panel is None or editing) and not mods:
             if key == QtCore.Qt.Key_Delete and "Delete" in form_tools.TOOLS:
@@ -330,6 +356,8 @@ class _Keys(QtCore.QObject):
             name, what = act
             if name == "mode":
                 session.set_mode(what)
+            elif name == "size":
+                session.panel.key(what)
             elif name == "spread":
                 session.spread(what)
             elif name == "clear":

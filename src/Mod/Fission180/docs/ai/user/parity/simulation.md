@@ -414,6 +414,7 @@ materials, the contacts, the browser, the results tab and the report with Static
 | T4 | A model needs something that sets its temperature | The pre-check names each part that is not joined to one (an Applied Temperature, Convection or Radiation) | A |
 | T5 | Contacts | Parts that touch pass heat freely; No Contact stops it | G |
 | S1 | Thermal Stress: the static stress of those temperatures, with forces | The heat is solved first, then the static study with those temperatures on every node; safety factor, reactions and forces checked as in Static Stress, Temperature and Heat Flux beside them | A |
+| S3 | (not found) | Heat goes through a Bolt Connector's shank: k A / L between the mean temperatures under its head and its nut (thermal stress only; steel 50, stainless 15, aluminium 167, titanium 6.7 W/(m K)); a note says how much. The threads and the joint itself resist nothing, so a real bolt carries less | own |
 | S2 | Stress-free temperature | In Settings, 25 °C at first | A; 25 is G |
 | K1 | Material values | Conductivity and expansion of the physical material, shown in Study Materials. Where a material has none the study says which and does not solve: nothing is made up. The library's own rows that are based on another card (lead on copper) have their own values (`material.THERMAL`) | own |
 
@@ -460,13 +461,67 @@ stresses or the heat flux (Thermal Stress); not in Buckling and not with Heat ov
 Proof (`headless/sim_cases_check.py`): every case gives, node by node, what the study gives with that case alone, in all five
 ways to solve, and its formula. Refined from a mesh far too coarse: a thin strip's hum 1.57 % off, then 0.76, then 0.74 %.
 
+### Published benchmarks (track/e-check, 2026-12-23)
+
+`Fission180Tests/headless/sim_published_check.py`: 31 cases, each on a coarse and a finer mesh; the finer one is held to the
+published value (run by `unit/test_sim_studies_freecad.py`). "NAFEMS" values were checked against the solver makers' public
+pages that quote them, the others are formulas of the books named.
+
+| Case | Published | Off, coarse mesh | Off, finer mesh |
+|---|---|---|---|
+| NAFEMS FV12, free thin plate, modes 7 to 12 (Hz) | 1.622 to 7.416 | +1.0 to +4.7 % | -0.4 to +0.3 % |
+| NAFEMS FV16, thin plate held on one side, modes 1 to 6 (Hz) | 0.421 to 6.555 | +0.9 to +13 % | -0.3 to +1.4 % |
+| NAFEMS FV32, tapered membrane, modes 1 to 6 (Hz) | 44.623 to 391.44 | +0.2 to +0.4 % | 0.0 to +0.1 % |
+| NAFEMS FV52, thick plate on its lower edges, modes 4 to 9 (Hz) | 45.897 to 206.19 | -3.9 to 0 % | -4.2 to 0 % (1) |
+| Clamped disc, three modes (Leissa) | 246 to 840 Hz | +2.1 to +5.7 % | +0.5 % |
+| Beams on two pins, held and pinned, held at both ends (Blevins) | 113 to 257 Hz | -0.1 to +0.3 % | -0.1 to +0.1 % |
+| Rod lengthwise and twisting; free ring; Lame's cube | formula | -0.3 to +0.4 % | -0.4 to +0.2 % |
+| Plates pressed: both ways, 3 : 1, one side free (Timoshenko) | k = 2, 4, 1.44 | +3.2 to +4.2 % | -0.2 to +0.3 % |
+| Plate clamped all round | k = 10.07 | **+17 %** (elements 12 times as long as the plate is thick) | +2.0 % |
+| Ring pressed from outside; pole under its own weight (Greenhill) | formula | -2.1, +0.3 % | -2.1, +0.1 % |
+| Deep cantilever tipping over; thin tube pressed on its ends | formula | +4.4, +6.7 % | +2.4, -1.7 % (2) |
+| NAFEMS T2, glowing bar: 927.0 K; NAFEMS T4, cooled plate: 18.25 °C | - | 0.0, +0.4 % | 0.0, 0.0 % |
+| ISO 10211 case 2, wall with a thermal bridge: 9.5 W/m | - | +0.1 % | -0.1 % |
+| Square with one hot side, hollow ball, pipe off the middle, insulated pipe, hot wire, round fin, air with radiation | formula | at most 0.1 % | at most 0.1 % |
+| Bar between walls, flat wall, warm disc, strip of two metals 1 : 3 | formula | at most 0.1 % | at most 0.3 % |
+| Hollow ball, hot inside: stress inside, outside | 195.9, 78.4 MPa | -7.5, +2.4 % | -3.3, +0.7 % |
+| Warm sleeve on a rod; bolt in a flange that grows more | 91.6 MPa; 17.5 kN | +4.3, +0.6 % | +1.4, +0.6 % |
+
+(1) The published value is the thin plate's formula; this plate is a tenth as thick as wide and held on its lower edges only.
+A frequency below it is right, and another program's page gives 44.09 Hz for the first mode (here 44.02).
+(2) With Poisson's ratio 0, as the formula has no held ends: with 0.3 the tube swells between them and buckles 6.5 % sooner.
+
+A coarse mesh makes a thin part seem stiffer: hum higher, carry more. The default mesh follows thin walls; a size typed by
+hand with "thin walls" off does not.
+
+### Coarse meshes on thin walls (track E2, 2026-12-23)
+
+Off, in %, against a fine mesh, with "Size elements to thin walls" off:
+
+| Part (mm) | Study | Element size: off |
+|---|---|---|
+| Plate 200 x 200 x 2, held all round | Static | 8: 0.9; 12: 2.4; 20: 10.8; 30: 39 |
+| The same 4 thick | Static | 12: 1.7; 20: 6.1; 30: 13 |
+| Plate 400 x 400 x 3, held all round | Static | 15: 1.2; 25: 3.4; 40: 14 |
+| Open box 120 x 80 x 40, 2 thick | Static; Modal (worst of 8) | 8: 8; 12: 22; 20: 39; Modal 8: 5; 12: 20 |
+| Tube 30 across, 1.5 thick | Static; Modal (worst of 8) | 8: 10; Modal 8: 33 |
+| Ribbed plate, angle, strips, plate held at one end | Static | at most 4, at up to 24 times the wall |
+| Angle, plate held at one end | Modal (worst of 8) | 12: 5, 2.7; 20: 6, 10 |
+
+What counts is whether a wall is held or joined to others round its edge. The pre-check works out
+300 x (size / span)^2.1 x (size / wall)^0.85 % for such walls (a third of it in Modal and Buckling for the others), says it from
+4.5 % on, and names the size at which it is 3 % (`simulation_core.too_stiff`). The housing at that size is within 5 %. It takes one wall
+thickness for the whole body (2 V / A): a thin wall on a thick block is not seen. Narrow strips are left out; their higher
+modes (7th, 8th) can still be 10 % high.
+
 ### Known gaps
 
+- **Symmetry planes** in Modal and Buckling hide the modes that differ on the two sides: a warning and a note say so.
 - **Adaptive refinement in Buckling, a safety factor** (but in Thermal Stress): greyed with the reason.
 - **Separation and Rough contacts, a bolt's preload** in Modal and Buckling: contacts that open have no single
   stiffness (the pre-check says so); a bolt counts with its stiffness, a note says that its tightening is left out.
 - **Heat**: over time only in a Thermal study (next section); no radiation from face to face, no resistance in a contact, no value that changes with the
-  temperature; both ends of a connector are not joined for heat.
+  temperature; a Rigid Body Connector passes no heat.
 - **Pressure on a round wall in Buckling**: CalculiX keeps the pressure's direction while the wall bends; the true factor can
   be a quarter lower. The pre-check says so.
 - **Many modes on a small mesh** (50 and more) take minutes: CalculiX's search, not Fission 180's work around it.

@@ -108,16 +108,32 @@ def _middle(edge):
         return None
 
 
-def _normal(face, point):
-    """The face's outward normal (its orientation counted) at a point on it, or None."""
+def _normal(face, point, way=None, t=0.0):
+    """The face's outward normal (its orientation counted) at a point on it, or None. way, t: the
+    point's place on an edge of the face (_way)."""
     try:
-        u, v = face.Surface.parameter(point)
+        u, v = way(t) if way else face.Surface.parameter(point)
         n = face.normalAt(u, v)
         if n.Length < 1e-12:
             return None
         return n.normalize()
     except Exception:
         return None
+
+
+def _way(face, edge):
+    """t -> the (u, v) of the edge's point on the face: the line OpenCASCADE keeps for it there. (Looking
+    for the point on a free-form surface took ten times as long: half of a hollow form's time.) None: none."""
+    try:
+        line = face.curveOnSurface(edge)[0]
+    except Exception:
+        return None
+
+    def way(t):
+        place = line.value(t)
+        return place.x, place.y
+
+    return way
 
 
 def _off(surface, point):
@@ -167,7 +183,11 @@ def one_surface(fa, fb, edge, tol=TOL, sa=None, sb=None):
     middle = _middle(edge)
     if middle is None:
         return False
-    na, nb = _normal(fa, middle), _normal(fb, middle)
+    if kind in FREE_FORM:
+        half = (edge.FirstParameter + edge.LastParameter) / 2.0
+        na, nb = _normal(fa, middle, _way(fa, edge), half), _normal(fb, middle, _way(fb, edge), half)
+    else:
+        na, nb = _normal(fa, middle), _normal(fb, middle)
     if na is None or nb is None or na.dot(nb) < 1.0 - ANGLE:
         return False  # a crease (or a fold back): a real edge
     if kind == "Part::GeomPlane":
@@ -207,9 +227,9 @@ FREE_FORM = (
 JOIN_SAMPLES = (0.1, 0.3, 0.5, 0.7, 0.9)  # where along the edge both sides are compared
 
 
-def _bending(face, point):
-    """(normal, sorted principal curvatures) of the face at a point on it, or None."""
-    u, v = face.Surface.parameter(point)
+def _bending(face, point, way, t):
+    """(normal, sorted principal curvatures) of the face at a point on it, or None. way, t: see _normal."""
+    u, v = way(t) if way else face.Surface.parameter(point)
     n = face.normalAt(u, v)
     if n.Length < 1e-12:
         return None
@@ -222,9 +242,11 @@ def smooth_join(fa, fb, edge):
     and the same bending (principal curvatures) on both sides."""
     try:
         t0, t1 = edge.FirstParameter, edge.LastParameter
+        here, there = _way(fa, edge), _way(fb, edge)
         for a in JOIN_SAMPLES:
-            p = edge.valueAt(t0 + (t1 - t0) * a)
-            one, two = _bending(fa, p), _bending(fb, p)
+            t = t0 + (t1 - t0) * a
+            p = edge.valueAt(t)
+            one, two = _bending(fa, p, here, t), _bending(fb, p, there, t)
             if one is None or two is None or one[0].dot(two[0]) < 1.0 - ANGLE:
                 return False
             for k1, k2 in zip(one[1], two[1]):

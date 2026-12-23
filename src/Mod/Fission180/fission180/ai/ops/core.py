@@ -58,6 +58,20 @@ def unknown_step(name, where=""):
     return exc
 
 
+def no_body(name, obj, where=""):
+    """The error for something that is in no solid body: a mesh body says what does change it."""
+    return BuildError(where + no_body_words(name, obj))
+
+
+def no_body_words(name, obj):
+    from fission180 import mesh
+
+    if mesh.is_mesh(obj):
+        return ("%r is a mesh body, which the solid tools cannot change. mesh_modify can (combine, "
+                "plane_cut, move and others)" % name)
+    return "%r is not in a body" % name
+
+
 def not_a_sketch(name, known, where):
     """The error for a name that is no sketch; one nothing has (`known` False) is looked up by
     the executor, as unknown_step's."""
@@ -800,6 +814,9 @@ class Builder:
             self.objects[step["id"]] = feature
             self.ops[step["id"]] = step["op"]
             self._recompute(step, feature)
+            note = getattr(feature, "Fission180Warning", "")  # (a form's wall that is not quite even)
+            if note:
+                self.notes.append(note)
             return feature
         feature = self._add(step, "PartDesign::Thickness")
         feature.Base = (base, faces)

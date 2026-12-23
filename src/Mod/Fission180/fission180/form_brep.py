@@ -58,9 +58,9 @@ def _knots(t, end=4):
 
 
 class Builder:
-    def __init__(self, cage, levels=fp.LEVELS):
+    def __init__(self, cage, levels=fp.LEVELS, longest=fp.LONGEST):
         self.surface = fp.Surface(cage, levels)
-        self.layout = fp.Layout(self.surface)
+        self.layout = fp.Layout(self.surface, longest)
         self.text = Text()
         self._vertices, self._edges = {}, []
         self.faces = self._faces()
@@ -149,8 +149,9 @@ class Builder:
         order = sorted(range(len(loops)), key=lambda i: -abs(size[i]))  # the outline first
         loops[:] = [loops[i] for i in order]
 
-    def finish(self):
-        """The whole as text: a solid for each closed piece, a shell for each open one."""
+    def finish(self, solid=True):
+        """The whole as text: a solid for each closed piece (solid False: a shell), a shell for each open
+        one."""
         lay, text = self.layout, self.text
         parent = list(range(len(lay.regions)))
 
@@ -176,7 +177,7 @@ class Builder:
         tops = []
         for key, faces in groups.items():
             self.order += [number for number in range(len(lay.regions)) if root(number) == key]
-            closed = key not in open_ones
+            closed = solid and key not in open_ones
             shell = text.add("Sh", ("", "0101100" if closed else "0101000", faces))
             tops.append(text.add("So", ("", "0100000", [(shell, True)])) if closed else shell)
         if len(tops) > 1:
@@ -221,8 +222,9 @@ class Made:
         self.shape, self.names = shape, names
 
 
-def build(cage, levels=fp.LEVELS):
-    """A Made. Raises FormError with a plain sentence."""
+def build(cage, levels=fp.LEVELS, solid=True):
+    """A Made. solid False: a closed cage gives a shell too (a form that crosses itself). Raises FormError
+    with a plain sentence."""
     import Part
 
     wrong = cage.problems()
@@ -232,7 +234,7 @@ def build(cage, levels=fp.LEVELS):
         raise fc.FormError("The form has no faces.")
     builder = Builder(_outward(cage), levels)
     made = Part.Shape()
-    made.importBrepFromString(builder.finish())
+    made.importBrepFromString(builder.finish(solid))
     if made.isNull():
         raise fc.FormError("The form could not be turned into a body.")
     return Made(made, builder.names())

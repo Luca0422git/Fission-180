@@ -220,6 +220,8 @@ def paste(into=None, new=False):
         transactions.close(doc)
         log("pasted %s" % ", ".join(p.Label for p in made))
         _refresh_browser()
+        for said in [] if new else filter(None, map(instances.without_words, parts)):
+            commands.tell(said)
         step = "Paste New" if new else "Paste"
         QtCore.QTimer.singleShot(0, lambda: _move_after(doc.Name, [p.Name for p in made], step))
     elif others:

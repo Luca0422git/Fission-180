@@ -611,3 +611,30 @@ def convert():
     tp.hide(body)
     after = tp.render()
     return tp.before_after(before, after)
+
+
+@tp.picture("solid_lattice.png")
+def lattice():
+    import FreeCAD as App
+
+    from fission180 import mesh
+
+    tp.new_design("Part")
+    feature = tp.doc().addObject("Part::Feature", "Part")
+    feature.Shape = part_shape()
+    tp.recompute()
+    tp.camera()
+    before = tp.render()
+    filled = step("Lattice", feature, CellSize=7.0, Solidity=25.0, Skin=1.0)
+    # (cut open for the picture, along a corner that faces the camera)
+    opened = step(
+        "MeshPlaneCut",
+        filled,
+        CutType="Trim",
+        FillType="Minimal",
+        PlaneFrame=mesh.frame_placement((24, 12, 6), (1, -1, 0)),
+    )
+    show_lines(opened, False)
+    tp.hide(feature, filled)
+    after = tp.render()
+    return tp.before_after(before, after, labels=("Before", "Inside"))

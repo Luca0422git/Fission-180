@@ -240,6 +240,30 @@ def g_undone():
     h.check("pre-check green again", s.light() == "green", s.light())
 
 
+def g_slow_change():
+    """The same slow light, and a change that is no SETUP command and no Undo."""
+    from fission180 import simulation_ui as ui_
+
+    state["clock"], state["now"] = ui_._clock, 1000.0
+    ui_._clock = lambda: state["now"]
+    ui_.STATE.update(light_slow=True, light_cost=0.5)
+    item("Fixed 1").Suppressed = True
+    ui_._tick()
+    state["now"] += 4.0
+    ui_._tick()
+    h.check("a slow light waits for the design to rest", s.light() == "green", s.light())
+    state["now"] += 2.0
+    ui_._tick()
+    h.check("then it is right: red", s.light() == "red", s.light())
+    ui_.STATE.update(light_slow=True, light_cost=0.5)
+    item("Fixed 1").Suppressed = False
+    ui_._tick()
+    state["now"] += 6.0
+    ui_._tick()
+    h.check("and green again", s.light() == "green", s.light())
+    ui_._clock = state["clock"]
+
+
 # -- H ------------------------------------------------------------------------------------------
 def h_clone():
     s.right_click_row("Study 1 - Static Stress", "Clone Study")
@@ -369,6 +393,7 @@ h.run(
         g_delete,
         g_check,
         g_undone,
+        g_slow_change,
         h_clone,
         h_check_clone,
         h_activated,

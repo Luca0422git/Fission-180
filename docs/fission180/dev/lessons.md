@@ -96,6 +96,15 @@ test there only checks that the border is asked for.
 
 ## Tests
 
+- **CalculiX reads 20 characters of a number** (2026-12-23): `%r` of a small float is 21 or more, and the exponent's
+  last digit is lost: 7.682101638860643e-06 MPa came in as 7.68 MPa, a million times as much, without a word. Write
+  `%.13g`. And in a linear solve it gets **springs wrong whose equations hold a corner that is moved some way**
+  (*BOUNDARY with a value not 0): a bolted pair moved as a whole got -12 kN in its bolt. Give such a movement as
+  forces (`simulation_extras.bolt_offset`). `sim_mistakes_check.py` holds both.
+- **CalculiX hangs after "Decascading the MPC's"**: an equation (*EQUATION) over hundreds of nodes ties each to each other, and
+  its solver SPOOLES needs minutes to put such a matrix in order. Write it as small sums in extra nodes, added up in a tree
+  (`simulation_extras_core.small_sums`): the same result to the last digit, 16 s became 1 s. Found with `gdb -p <ccx> -batch -ex bt`
+  after two wrong guesses; look where a slow program is before changing anything.
 - **No fixed waits** in GUI tests (`tools/fission180/check_waits.py`: 0 allowed). Behaviour that
   depends on time must read a clock the test can drive (in VR: the frame's time), never the
   wall clock: then the test moves the clock instead of sleeping.
@@ -374,6 +383,16 @@ test there only checks that the border is asked for.
   none is left after real use. Do not monkeypatch PySide's `itemAt` to trace it: patching a
   virtual method makes it a Python override, Qt's own layout passes then go through Python and
   make (and keep) item objects by the hundred.
+- **Never `widget.screen()`: `screens.of(widget)`.** (2026-12-23, parameters_csv: crashes that came and went, each time
+  somewhere else.) PySide writes down what a method without arguments gives as a *part of the object asked*, also Qt's
+  only QScreen. When that object goes in a loop of references, Python's collector deletes the "part". The same holds for
+  `window()`, `windowHandle()` and `thread()`: do not keep the Python object of a window Qt made in a closure or a kept error.
+  Found by a small library that prints the stack when `QScreen`'s destructor runs (gdb hid the fault; the place of the crash
+  said nothing); made frequent, 1 run in 4, with `GLIBC_TUNABLES=glibc.malloc.perturb=165`.
+- **No clock says whether two events are one click.** (2026-12-23, replay_solid_belt_pulley) What takes a press in the 3D
+  view on the press itself calls `selection_ui.press_used()`: a preview that takes 3 s sits between a press and its release.
+- **`id(widget)` names nothing** for a window Qt made: its Python object is made anew at each look. Mark the widget
+  (`setProperty`), as `dialog_fit.LOOKED`.
 - **An exception inside a Python `eventFilter` crashes FreeCAD** (SIGSEGV in shiboken's
   `storePythonOverrideErrorOrPrint`, the scenario "did not end cleanly" after a few dozen
   checks). A test's event filter catches everything. PySide6's flags are not ints:
@@ -599,6 +618,17 @@ test there only checks that the border is asked for.
   now" proves nothing when it also passed before: make it fail first, for the reason you think.
 - **Every push to any branch starts the full test run on GitHub** (`on: push`, no branch filter; 75
   minutes, 14 jobs). Helpers on their own branches put `[skip ci]` in every commit message.
+
+- **A design that closes takes the keyboard from whatever box has it, and the box then takes its
+  number.** (2026-12-23) `MDIView::canClose` gives the closing view the focus; the value box beside
+  Extrude's arrow took the number still being typed and asked the half-deleted view for its camera:
+  a crash with every open design. A dialog now goes before its design's views
+  (`taskui._design_closing`, a GUI document observer: called before the views go; the App observer
+  comes after). Python's stack at such a crash: `faulthandler.enable(open(path, "w"))` in the
+  script under test (FreeCAD's own trace shows only C++).
+- **A press in VR that does nothing: ask `vr_panels.last_presses()`** (it is in the GUI tests' failure
+  messages). To hit a race of a few milliseconds, tie the late event to the pretend hand's frames
+  ("13 frames before the pull") and make pictures slow (60 ms each); load alone never hit it.
 
 ## Changing files
 
@@ -889,6 +919,35 @@ test there only checks that the border is asked for.
 - `shape.copy()` drops the triangles the view made; `Mesh.Mesh((points, facets))` silently drops faces on an edge that
   four share.
 
+## Finished forms and OpenCASCADE (2026-12-23, the sculpting track)
+
+- **`Shape.Volume` is up to 0.3 % off on a finished form** (large patches of many spans). Compare with
+  `volume_exact.volume(solid)`; a Join that comes out "bigger than both together" is this.
+- **Never cut a smooth body exactly along its middle plane**: the plane runs along the borders of the patches and the
+  boolean may not come back, or answers with a broken solid. `split._ways`: a fuzzy value at the exact place first,
+  then a hair beside it.
+- **`defeaturing` next to two bounded free-form neighbours never comes back**: another process with a limit
+  (`kernel_worker.py`), and a Cancel.
+- **A hollow form is not an offset**: OpenCASCADE's thick solid gives up as soon as one crease fades out.
+  `form_inner.py` makes a second cage instead, `form_shell.py` the solid.
+- **The (u, v) of an edge's point on a face: `face.curveOnSurface(edge)`, not `Surface.parameter(point)`**
+  (six times faster for all lines of a form). It gives a `Base.Vector2d`: `.x`, `.y`; `tuple()` of it fails.
+- **Measure "before" and "after" with the same script on the same busy machine**: `git archive <commit>` into the
+  scratch folder and run both in turn. Two of my numbers were the machine's load, not the code.
+
+- **The inside of a wall after later steps is the form's own inside less what is nearer than the wall to a new face**
+  (`form_shell_after.py`): grow the step's own tool and cut, round the inside's edges by r - t (outside) or r + t (inside).
+  Nothing smooth is offset.
+- **A body's Shape and its step's are not `isSame`**: compare corners and area (`form_shell_after._is`).
+- **`merge_faces.refined` can break a sound shell of a smooth ring**: look at `isValid()` after it and keep the unmerged one.
+- **Exact Subdivide of many faces takes a minute** (`form_knots`); where the shape is fitted again anyway take Simple, or
+  halve the whole form (`form_subdiv.refine`: exact, 20 ms).
+- **A mesh in the very same place as the clay hides it**, colours and all: no check of numbers shows that, only the picture.
+- **A step of a GUI scenario must not wait for work that draws a progress window**: the window's own event loop runs the
+  step, which then holds up the work. Start the work inside the step (`form_scan.laid_now`).
+- **Work out a brush stroke from the whole line and the surface at its start**, not dab by dab: the same result however fast
+  the mouse went, and it can be tested with numbers.
+
 ## Building for the Quest (Android) (2026-12-14)
 
 The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
@@ -1027,3 +1086,37 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **Some of FreeCAD's files end their lines with CRLF** (2026-12-23): a script that reads such a file as text and writes it
   back changes every line (`git diff --stat` showed 2,468 for a fix of 6), and the next FreeCAD merge would conflict all
   over it. Look at `git diff --stat` after editing one; `open(p, newline="")` keeps the endings.
+
+## The renderer, Cycles 5.3 (2026-12-23, track F)
+
+- **A license on the front page is not the license of every file.** Cycles is Apache-2.0, but four header files in it
+  said GPL. `build_renderer.py` now reads every source file it compiles and stops at a GPL notice; do the same for the
+  next library that is built from source.
+- **Its scene file takes a wrong word without a complaint**: `camera_type="orthographic"` gave a perspective picture (the
+  word is `orthograph`), `extension="extend"` repeated a decal's picture (the word is `clamp`), a picture without
+  `colorspace="__builtin_srgb"` is read as linear light (pale colors). So a new setting is only done when a number in the
+  picture shows it.
+- **The Windows installer names every folder it installs** (`package/WindowsInstaller/setup/install.nsh`): a new folder in
+  the bundle is in the portable build and not in the installed program until it is named there too (2026-12-23, found by reading).
+- **A program from outside gets bare file names** and its folder as the working folder: on Windows many (Cycles too) read their
+  command line in the old code page and open files as UTF-8, so a path with an umlaut fails.
+- **Its shadow floor** (`is_shadow_catcher`) needs three things: the light of the background named as a light of its own (or a
+  sun gives specks), our patch (or a scene file's lamps leave no shadow on it), and the environment laid behind the picture by us (Cycles'
+  own mixing draws a dark line round every body).
+- `[skip ci]` in the last commit of a push keeps every workflow quiet, also one with `paths`; `workflow_dispatch` works
+  only for a workflow that is on `develop`. A push that starts one workflow of a branch starts **Fission 180 tests** as
+  well: cancel that run when it is not wanted.
+- A test that needs a folder that does not exist makes the name itself: `/nowhere/at` did exist on the sandbox.
+- **Code that works on triangle meshes is tested on real CAD bodies** (2026-12-23, lattices): FreeCAD's mesher leaves
+  gaps, doubled edges and crossings at fillets and threads that a box or a ball never shows. Every such tool needs a few
+  random parts with fillets, holes and thin walls, and a count of open and doubled edges after it.
+- **Random tables against fresh designs** (2026-12-23, configurations): switch a design through random rows in random order
+  and compare each with a new design made with those values. It found what hand-written tests did not.
+- **"Edge3" put back on another shape is silently another edge.** Store a pick by what it is (its place, its neighbours),
+  and find it again; never write the old index back.
+- **Without a window a change of visibility opens no undo step**, so a tool that only hides something cannot be undone in
+  a headless run unless it opens the step itself.
+- **A camera with perspective is fitted with depth counted**: what is nearer looks larger, so fitting the outline as seen
+  from far away cuts off the nearest corner (2026-12-23, Render: found by looking at the picture, no test saw it).
+- **CalculiX leaves out every buckling factor below 1 without a word**, exactly the dangerous ones (2026-12-23). Fission 180
+  solves in two steps for that reason (`dev/tracks/e.md` on track E). A solver's silence is not a "fine": test the case that must fail.

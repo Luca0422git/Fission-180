@@ -42,6 +42,12 @@ def _glyphs():
     return simulation_glyphs
 
 
+def _or_list(words):
+    """"faces, edges or corners"."""
+    words = list(words)
+    return " or ".join([", ".join(words[:-1])] * (len(words) > 1) + words[-1:])
+
+
 class _Gate:
     """FreeCAD names the top object and a path ("Body.Pad.Face6"): the panel is asked about
     the element itself."""
@@ -268,9 +274,11 @@ KIND_NOTES = {
     "however much heat that takes.",
     "heat_source": "Heat going into the picks. Total: shared by them, by area or length, unless "
     "Heat Per Entity.",
-    "convection": "The air or liquid at the picked faces takes heat away, more the hotter they are "
+    "convection": "The air or liquid at the picked faces (a body: its whole outside but for the faces "
+    "with a load of their own) takes heat away, more the hotter they are "
     "(or warms them when it is hotter).",
-    "radiation": "The picked faces glow heat away to what is around the part. It matters when they "
+    "radiation": "The picked faces (or a body's whole outside) glow heat away to what is around the part. "
+    "It matters when they "
     "are hot, or in a vacuum. Heat glowing from one face of the part to another is not counted.",
     "internal_heat": "Heat made inside the bodies, evenly: a chip, a wire with a current. Several "
     "bodies share it by their volume, unless Heat Per Entity.",
@@ -1157,11 +1165,11 @@ class ItemPanel(pickpanel.PickPanel):
                 error=True,
             )
         elif not self.picks:
-            words = " / ".join(
+            words = _or_list(
                 {"faces": "faces", "edges": "edges", "vertices": "corners", "bodies": "bodies"}[t]
                 for t in self.info()["targets"]
             )
-            self.say("Click the %s to put the %s on." % (words, self.info()["title"]))
+            self.say("%s: click the %s." % (self.info()["title"], words))
         else:
             self.say("")
         return count

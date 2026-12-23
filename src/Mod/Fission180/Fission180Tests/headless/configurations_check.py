@@ -765,7 +765,7 @@ def by_ai():
     text, wrong = call("edit_configurations", action="activate", configuration="Long")
     near(block.Shape.Volume, 30 * 15 * 5, "AI: Long is active")
     text, wrong = call(
-        "edit_configurations", action="set", configuration="Long", values={"Extrude 1 Distance": 0}
+        "edit_configurations", action="set", configuration="Long", values={"Extrude 1 Diameter": 0}
     )
     check(wrong and "column" in text, "AI: an unknown column says which there are", text)
     height = [c["name"] for c in data["columns"] if c["kind"] == "size"][0]
@@ -774,6 +774,9 @@ def by_ai():
     )
     check(wrong, "AI: a height of 0 is refused", text)
     near(block.Shape.Volume, 30 * 15 * 5, "AI: and changes nothing")
+    for name in ("Distance", "Extrude 1 Distance"):
+        text, wrong = call("edit_configurations", action="set", configuration="Long", values={name: 0})
+        check(wrong and "column" not in text, "AI: the size by its own name, %s" % name, text)
     text, wrong = call("export_configurations", folder=os.path.join(folder, "out"))
     files = sorted(os.listdir(os.path.join(folder, "out"))) if not wrong else text
     check(files == ["Arm-Arm.step", "Arm-Long.step"], "AI: exported", files)

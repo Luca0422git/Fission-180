@@ -272,7 +272,7 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
             from . import sketch_open_ends
 
             why = sketch_open_ends.why_nothing(self._open_sketches())
-            self.message.setText(why or "Make a solid first (Create Sketch, then Extrude).")
+            self.message.setText(commands.solid_words(why or "Make a solid first (Create Sketch, then Extrude)."))
 
     def _surface_shown(self):
         try:

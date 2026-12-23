@@ -514,7 +514,7 @@ LOADS = {
     "convection": {
         "title": "Convection",
         "family": "thermal",
-        "targets": ("faces",),
+        "targets": ("faces", "bodies"),  # (a body: outside_faces, also faces it gets later)
         # heat to a fluid at `ambient` (°C): film (W/(m2 K)) x (surface - ambient)
         "options": {"film": 10.0, "ambient": 20.0},
         "built": True,
@@ -522,7 +522,7 @@ LOADS = {
     "radiation": {
         "title": "Radiation",
         "family": "thermal",
-        "targets": ("faces",),
+        "targets": ("faces", "bodies"),
         # heat to surroundings at `ambient` (°C): emissivity x 5.67e-8 x (T4 - Tambient4)
         "options": {"emissivity": 0.9, "ambient": 20.0},
         "built": True,
@@ -688,7 +688,7 @@ def check(category, kind, opts, picks, roles=None):
     if info.get("roles"):
         problems += _check_roles(info, picks, roles)
     elif not picks and not info.get("optional"):
-        problems.append("Click where the %s goes first: %s." % (title, _places(info["targets"])))
+        problems.append("Click %s for the %s first." % (_places(info["targets"]), title))
     for element, surface in picks:
         if element not in info["targets"]:
             problems.append(
@@ -911,6 +911,12 @@ BOLT_MATERIALS = {
     "aluminum": ("Aluminum", 69000.0, 0.33),
     "titanium": ("Titanium", 114000.0, 0.34),
 }
+
+
+# their thermal expansion (um/(m K), 20 to 100 °C: Machinery's Handbook, EN 10088-1 for 1.4301)
+BOLT_EXPANSION = {"steel": 12.0, "stainless": 16.0, "aluminum": 23.6, "titanium": 8.6}
+# and conductivity (W/(m K)): medium carbon steel, 1.4301, 6061-T6, Ti-6Al-4V
+BOLT_CONDUCTS = {"steel": 50.0, "stainless": 15.0, "aluminum": 167.0, "titanium": 6.7}
 
 
 def _number_ok(value):
@@ -2175,6 +2181,14 @@ def solver_crashed(code):
         return False
 
 
+DISK_LEFT = 256 * 1024  # bytes: less than this free, a file of the solve may be cut short
+DISK_FULL = (
+    "The disk is full: a solve writes its files to %s and there is no room left. Your study and its "
+    "last results are as they were. Make room on that disk, or make the Average Element Size "
+    "larger, and solve again."
+)
+
+
 def solver_failure(output, code=None):
     """CalculiX's complaint (its printed output) as a sentence a person can act on. `code`: its
     exit code, when known."""
@@ -2533,6 +2547,61 @@ def thin_wall_sizes(bodies, order="parabolic", factor=THIN_WALL_FACTOR, budget=T
     return out
 
 
+# How much too stiff a wall comes out whose elements are much longer than it is thick: measured on
+# clamped plates, housings, tubes, angles, ribs and strips (parity/simulation.md, "Coarse meshes on
+# thin walls"): about STIFF x (size / span)^2.1 x (size / wall)^0.85 %. A strip that only bends one
+# way (free along its sides) is right even with elements 20 times as long as it is thick.
+STIFF, STIFF_SPAN, STIFF_WALL = 300.0, 2.1, 0.85
+STIFF_ALONE = 0.3  # of that in the higher modes of a wall that is free along its sides
+STIFF_SAID = 4.5  # % that is worth a word
+STIFF_GOOD = 3.0  # % at the size it proposes
+STIFF_RATIO = 4.0  # elements up to this many times the wall do no harm
+STIFF_WIDE = 15.0  # a wall is a face at least this many times as wide as the part is thick
+
+
+def too_stiff(size, wall, span, around=True):
+    """About how many % too stiff a wall (`wall` mm thick, `span` mm across) comes out with elements
+    of `size` mm. around: it is held or joined to others round most of its edge."""
+    if size <= STIFF_RATIO * wall or span < STIFF_WIDE * wall:
+        return 0.0
+    off = STIFF * (size / span) ** STIFF_SPAN * (size / wall) ** STIFF_WALL
+    return off if around else STIFF_ALONE * off
+
+
+def size_for_walls(wall, span, around=True):
+    """The largest element size (mm, two digits, rounded down) that is good for such a wall."""
+    share = STIFF_GOOD / (STIFF * (1.0 if around else STIFF_ALONE))
+    size = (share * span**STIFF_SPAN * wall**STIFF_WALL) ** (1.0 / (STIFF_SPAN + STIFF_WALL))
+    size = max(size, 2.0 * wall)
+    step = 10.0 ** (math.floor(math.log10(size)) - 1)
+    return math.floor(size / step + 1e-9) * step
+
+
+COARSE_WALLS = (
+    "%s's walls are about %s thick and its mesh elements about %s long: too coarse for them, so %s. "
+    "Set the Average Element Size to %s or less (Study Settings > Mesh)%s."
+)
+COARSE_MEANS = {
+    "modal": "it seems stiffer than it is and its frequencies come out too high",
+    "buckling": "it seems to carry more than it does",
+}
+COARSE_STIFF = "it seems stiffer than it is: it moves too little and its stress reads low"
+
+
+def coarse_walls(kind, label, wall, size, good, follows, length=None):
+    """The pre-check's sentence for a body whose elements are too long for its walls. follows:
+    "Size elements to thin walls" is on; length: how a length (mm) is written."""
+    length = length or (lambda mm: "%s mm" % fmt(mm, 2))
+    return COARSE_WALLS % (
+        label,
+        length(wall),
+        length(size),
+        COARSE_MEANS.get(kind, COARSE_STIFF),
+        length(good),
+        "" if follows else ', or switch on "Size elements to thin walls" there',
+    )
+
+
 def thin_wall_note(rows, ratio=THIN_WALL_RATIO):
     """A sentence for the bodies whose walls are much thinner than their mesh elements (a
     thin wall that bends comes out too stiff), else None. rows: [(body label, wall thickness
@@ -2693,6 +2762,7 @@ def precheck(summary):
     free = bool(summary.get("free"))
     loadless = bool(summary.get("loadless"))
     static = summary.get("type", "static_stress") == "static_stress"
+    judged = static or summary.get("type") == "thermal_stress"  # (by a safety factor)
     if not bodies:
         out.append(("error", "The study has no solid body to simulate."))
     for body, (name, props) in sorted((summary.get("materials") or {}).items()):
@@ -2708,7 +2778,7 @@ def precheck(summary):
                 )
             )
         basis = (summary.get("bases") or {}).get(body) or summary.get("safety_basis", "yield")
-        if static and strength(props, basis) is None:
+        if judged and strength(props, basis) is None:
             out.append(
                 (
                     "warning",
