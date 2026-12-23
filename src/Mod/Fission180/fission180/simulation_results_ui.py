@@ -217,6 +217,7 @@ def hide():
     """Take the results off the screen (sim-ui calls it when the workspace is left): the
     bodies show again."""
     try:
+        _shape_view().hide()
         session = ACTIVE["session"]
         if session is not None:
             session.deactivate()
@@ -293,6 +294,7 @@ def sync():
             compare.deactivate()
             COMPARE["session"] = None
         want = wanted()
+        _shape_view().sync()
         shown = ACTIVE["session"]
         if shown is not None and shown is not want:
             shown.deactivate()
@@ -311,6 +313,12 @@ def sync():
         WATCH["syncing"] = False
 
 
+def _shape_view():
+    from . import shape_study_view  # (Shape Optimization draws its own result)
+
+    return shape_study_view
+
+
 def refresh_tab():
     """Fusion shows the RESULTS tab once the study has results."""
     ribbon = _ribbon()
@@ -320,7 +328,9 @@ def refresh_tab():
         sim_mode = _sim_on() and bool(getattr(ribbon, "_sim_mode", True))
         drawing = bool(getattr(ribbon, "_drawing_mode", False))
         study = active_study(App.ActiveDocument)
-        has = study is not None and results_data.has_results(study)
+        has = study is not None and (
+            results_data.has_results(study) or bool(simulation.own_solver.ask(study, "has_result"))
+        )
         visible = sim_mode and not drawing and has
         button = ribbon.tab_buttons[RESULTS_TAB]
         if button.isVisible() != visible:

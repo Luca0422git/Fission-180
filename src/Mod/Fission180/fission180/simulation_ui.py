@@ -639,6 +639,10 @@ def _grey_refused(ribbon):
         name = button.property("fission180Command")
         if name and name in COMMANDS and name.startswith("Fission180_Sim"):
             button.setEnabled(not (STATE["on"] and refused(name)))
+    from . import simulation_own
+
+    study = active_study() if STATE["on"] else None
+    simulation_own.show_groups(ribbon, _sim().study_data(study)["type"] if study is not None else None)
 
 
 def light():
@@ -1194,5 +1198,8 @@ COMMANDS = {
 from . import cooling_core  # noqa: E402
 
 COMMANDS.update(cooling_core.setup_commands(_SetupCommand))
+from . import shape_study_ui  # noqa: E402  (Shape Optimization's; it uses _SetupCommand above)
+
+COMMANDS.update(shape_study_ui.COMMANDS)
 for _name, _command in COMMANDS.items():
     _command.NAME = _name

@@ -1355,6 +1355,10 @@ def edit_item(item):
         from . import cooling_ui
 
         return cooling_ui.open_cooling(study, item=item)
+    if data["category"] == "preserve":
+        from . import shape_study_ui
+
+        return shape_study_ui.open_region(study, item)
     if info.get("family") and info["family"] != "thermal":
         from . import simulation_extras_ui
 

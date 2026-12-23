@@ -1988,6 +1988,17 @@ SIM_COOLING = group(
         item("Airflow Settings", "Fission180_SimAirflow", "sim_airflow"),
     ],
 )
+# (this group and SIMR_SHAPE show only in a study of their type: simulation_own.show_groups)
+SIM_SHAPE = group(
+    "sim_shape",
+    "SHAPE OPTIMIZATION",
+    ["Preserve Region", "Shape Criteria"],
+    [
+        item("Preserve Region", "Fission180_SimPreserveRegion", "sim_preserve"),
+        item("Symmetry", "Fission180_SimShapeSymmetry", "sim_shape_symmetry"),
+        item("Shape Criteria", "Fission180_SimShapeCriteria", "sim_shape_criteria"),
+    ],
+)
 SIM_CONTACTS = group(
     "sim_contacts",
     "CONTACTS",
@@ -2103,6 +2114,17 @@ SIMR_MARKING_LIST = [
     item("Set Orbit Center", "Fission180_SetOrbitCenter", "orbit_center"),
     item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),
 ]
+SIMR_SHAPE = group(
+    "simr_shape",
+    "SHAPE OPTIMIZATION",
+    ["Create Body", "Shape Criteria"],
+    [
+        item("Create Body", "Fission180_SimShapeCreate", "sim_shape_create"),
+        item("Create Mesh Body", "Fission180_SimShapeCreateMesh", "sim_shape_create"),
+        SEP,
+        item("Shape Criteria", "Fission180_SimShapeCriteria", "sim_shape_criteria"),
+    ],
+)
 SIMR_TOOLS = group(
     "simr_tools",
     "RESULT TOOLS",
@@ -2430,6 +2452,7 @@ TABS = [
             SIM_CONSTRAINTS,
             SIM_LOADS,
             SIM_COOLING,
+            SIM_SHAPE,
             SIM_CONTACTS,
             SIM_DISPLAY,
             SIM_MANAGE,
@@ -2443,6 +2466,7 @@ TABS = [
         "title": "RESULTS",
         "contextual": True,
         "groups": [
+            SIMR_SHAPE,
             SIMR_TOOLS,
             SIMR_DEFORMATION,
             SIMR_DISPLAY,

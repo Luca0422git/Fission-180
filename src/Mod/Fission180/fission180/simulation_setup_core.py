@@ -297,6 +297,7 @@ STUDY_ICONS = {
     "thermal": "sim_thermal",
     "thermal_stress": "sim_thermal_stress",
     "electronics_cooling": "sim_electronics_cooling",
+    "shape_optimization": "sim_shape",
 }
 ITEM_ICONS = {
     ("constraint", "fixed"): "sim_fixed",
@@ -327,6 +328,8 @@ ITEM_ICONS = {
 
 
 def item_icon(category, kind):
+    if category == "preserve":
+        return "sim_preserve"
     if category == "constraint":
         return ITEM_ICONS.get((category, kind), "sim_constraints")
     if category == "load":
@@ -498,7 +501,8 @@ def study_node(study, active):
         ),
         mesh,
     ]
-    children += study.get("own_rows") or []
+    if study.get("own_rows"):  # (a type with a solver of its own: no elements, no touching bodies)
+        children = [c for c in children if c["kind"] not in study.get("own_without", ())] + study["own_rows"]
     if study.get("solved"):
         results = bcore._node(
             "sim_results:" + name,
@@ -610,6 +614,8 @@ MENUS = {
         "Delete",
     ],
     "sim_materials": ["Study Materials"],
+    "sim_shape_criteria": ["Shape Criteria", "Symmetry"],
+    "sim_shape_regions": ["Preserve Region"],
     "sim_loadcase": [
         "Activate Load Case",
         "Load Case Attributes",
@@ -670,6 +676,8 @@ def menu_for(node):
         what = "Load" if node.get("category") == "load" else "Constraint"
         if node.get("category") == "mesh":
             what = "Local Mesh Control"
+        if node.get("category") == "preserve":
+            what = "Preserve Region"
         entries = [("Edit %s" % what) if e == "Edit" else e for e in entries]
     return entries
 
@@ -1039,6 +1047,10 @@ def describe(category, kind, opts, units=None):
             return "%s %s" % (
                 title,
                 format_quantity(opts.get("magnitude", 0.0), family, 4, units.get(family)),
+            )
+        if category == "preserve":
+            return core._shape_rules().describe_region(
+                opts, lambda mm: format_quantity(mm, "length", 4, units.get("length"))
             )
         if category == "mesh":
             return "%s %s" % (

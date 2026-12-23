@@ -104,6 +104,8 @@ def _study_row(study, units=None):
     by_id = {c["id"]: c for c in cases}
     for item in sim.items(study):
         row = _item_row(item, lost, units)
+        if row["category"] == "preserve":
+            continue  # (shape_study.browser_rows)
         if row["category"] in ("constraint", "load"):
             case = by_id.get(sim.case_of(item)) or cases[0]
             case["constraints" if row["category"] == "constraint" else "loads"].append(row)
@@ -192,6 +194,7 @@ def tree(doc):
             warn("simulation browser: %s: %s" % (study.Label, exc))
     for row in studies:  # (what a type with a solver of our own adds: simulation_own.py)
         row["own_rows"] = _own().ask(doc.getObject(row["name"]), "browser_rows") or []
+        row["own_without"] = getattr(_own().rules_of(row.get("type")), "NO_ROWS", ())
     in_study = set()
     if active is not None:
         in_study = {b.Name for b in sim.study_bodies(active)}
@@ -566,6 +569,8 @@ def handlers(widget, node):
     obj = _object(doc, node)
     study = _study_of(doc, node)
     return {
+        **((_own().ask(study, "browser_handlers") if study is not None else None) or {}),
+        "Edit Preserve Region": lambda: simulation_panels.edit_item(obj),
         "Activate": lambda: activate(doc, study),
         "Settings": lambda: simulation_dialogs.open_settings(study),
         "Mesh Settings": lambda: _settings_on(study, "Mesh"),
@@ -694,6 +699,10 @@ def double_clicked(widget, node):
             _later(simulation_dialogs.open_attributes, study)
         else:
             _later(load_case, doc, study, "activate", node.get("case"))
+    elif score.menu_for(node):  # (a type with a solver of our own: the first entry of its row's menu)
+        run = handlers(widget, node).get(score.menu_for(node)[0])
+        if run is not None:
+            _later(run)
 
 
 RENAMABLE = ("sim_study", "sim_item", "sim_document", "sim_loadcase")

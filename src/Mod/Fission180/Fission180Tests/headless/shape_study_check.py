@@ -1,0 +1,343 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Shape Optimization in real FreeCAD without a window (shape_setup, shape_study_check, shape_study):
+
+    freecadcmd -c "from Fission180Tests.headless import shape_study_check; shape_study_check.main()"
+
+FISSION180_SHAPE_ONLY=setup,check,... runs some parts only. Writes shape-study.json to FISSION180_HEADLESS_OUT. The numbers
+it compares with come from statics and the beam formulas, not from the code."""
+
+import json
+import math
+import os
+import time
+import traceback
+
+from .sim_benchmarks import faces, make_body, one_face
+
+CHECKS = []
+
+
+def check(name, ok, detail=""):
+    CHECKS.append({"name": name, "ok": bool(ok), "detail": str(detail)})
+    print("%s %s %s" % ("ok  " if ok else "FAIL", name, detail), flush=True)
+
+
+def near(name, value, wanted, tol):
+    """tol: relative."""
+    off = abs(value - wanted) / max(abs(wanted), 1e-12)
+    check(name, off <= tol, "%.6g, by hand %.6g (%.3g %%)" % (value, wanted, off * 100.0))
+
+
+def new_doc(name="ShapeStudy"):
+    import FreeCAD as App
+
+    return App.newDocument(name)
+
+
+def at(axis, value, tol=1e-6):
+    return lambda f: abs(getattr(f.CenterOfMass, axis) - value) < tol and f.Surface.TypeId == "Part::GeomPlane"
+
+
+def cantilever(doc, size=(100.0, 20.0, 10.0), force=100.0, kind="static_stress", down=(0, 0, -1)):
+    """A bar held at x = 0 with a force on its other end: (body, study)."""
+    import Part
+
+    from fission180 import material, simulation as sim
+
+    body = make_body(doc, Part.makeBox(*size), "Bar")
+    material.assign(body, "steel")
+    study = sim.create_study(doc, kind, None, [body])
+    sim.add_item(study, "constraint", "fixed", [(body, one_face(body, at("x", 0.0)))])
+    sim.add_item(study, "load", "force", [(body, one_face(body, at("x", size[0])))],
+                 {"magnitude": force, "direction": "vector", "vector": list(down)})
+    return body, study
+
+
+# -- the forces on the cubes ------------------------------------------------------------------------------
+def forces_on_cubes():
+    """Every load and constraint on a grid of cubes, against statics."""
+    import FreeCAD as App
+    import numpy as np
+    import Part
+
+    from fission180 import shape_setup, simulation as sim, voxelize_core
+
+    doc = new_doc()
+    block = Part.makeBox(60, 40, 20)
+    hole = Part.makeCylinder(6, 20, App.Vector(45, 20, 0))
+    body = make_body(doc, block.cut(hole), "Lug")
+    study = sim.create_study(doc, "static_stress", None, [body])
+    left, right, top = (one_face(body, at(*w)) for w in (("x", 0.0), ("x", 60.0), ("z", 20.0)))
+    bore = one_face(body, lambda f: "Cylinder" in f.Surface.TypeId)
+    sim.add_item(study, "constraint", "fixed", [(body, left)])
+    middle_top = np.array(tuple(body.Shape.getElement(top).CenterOfMass))
+    wanted = {}  # label -> (force, moment about the origin)
+
+    def load(kind, on, opts, force, moment):
+        item = sim.add_item(study, "load", kind, [(body, on)], opts)
+        wanted[item.Label] = (np.array(force, float), np.array(moment, float))
+
+    area = body.Shape.getElement(top).Area
+    load("force", right, {"magnitude": 300.0, "direction": "normal"}, (-300, 0, 0), np.cross((60, 20, 10), (-300, 0, 0)))
+    load("force", top, {"magnitude": 50.0, "direction": "vector", "vector": [1, 2, 2]}, np.array((50, 100, 100)) / 3.0,
+         np.cross(middle_top, np.array((50, 100, 100)) / 3.0))
+    load("pressure", top, {"magnitude": 0.5}, (0, 0, -0.5 * area), np.cross(middle_top, (0, 0, -0.5 * area)))
+    load("moment", right, {"magnitude": 2000.0, "direction": "vector", "vector": [0, 0, 1]}, (0, 0, 0), (0, 0, 2000))
+    load("remote_force", right, {"magnitude": 10.0, "vector": [0, 0, -1], "point": [160.0, 20.0, 10.0]}, (0, 0, -10),
+         np.cross((160, 20, 10), (0, 0, -10)))
+    load("bearing", bore, {"magnitude": 80.0, "vector": [1, 0, 0]}, (80, 0, 0), np.cross((45, 20, 10), (80, 0, 0)))
+    # water 1000 kg/m3 to the brim of the block, on its right side: rho g b H2 / 2 at a third of the height
+    push = 1e-12 * 1000 * 9806.65 * 40 * 20**2 / 2
+    load("hydrostatic", right, {"magnitude": 1000.0, "vector": [0, 0, -1], "point": [0, 0, 20.0]}, (-push, 0, 0),
+         np.cross((60, 20, 20 / 3.0), (-push, 0, 0)))
+    edge = next("Edge%d" % i for i, e in enumerate(body.Shape.Edges, 1)
+                if (e.CenterOfMass - App.Vector(60, 20, 20)).Length < 1e-6)
+    load("force", edge, {"magnitude": 7.0, "direction": "vector", "vector": [0, 0, 1]}, (0, 0, 7), np.cross((60, 20, 20), (0, 0, 7)))
+    for turned in (False, True):
+        setup = shape_setup.setup_of(study, step=1.0)
+        if turned:  # (the grid's own axes askew: the same forces in them)
+            a = math.radians(30)
+            setup.frame = [[math.cos(a), math.sin(a), 0.0], [-math.sin(a), math.cos(a), 0.0], [0.0, 0.0, 1.0]]
+        shape = setup.local_shape()
+        points, triangles = shape.tessellate(0.05)
+        grid, filled = voxelize_core.voxelize([tuple(p) for p in points], triangles, 2.0)
+        solid = filled >= 0.5
+        snap = shape_setup.score.Snapper(grid, solid)
+        back = np.asarray(setup.frame)
+        inside = np.zeros(grid.node_count, bool)
+        inside[np.flatnonzero(grid.touched(solid).ravel())] = True
+        for push_ in setup.cases[0]["pushes"]:
+            nodes, forces = snap.forces(setup.local(push_["points"]), setup.local(push_["forces"]))
+            force, moment = wanted[push_["label"]]
+            places = snap.place(nodes) @ back
+            forces = forces @ back
+            size = max(np.linalg.norm(force), 1.0)
+            off = np.linalg.norm(forces.sum(0) - force) / size
+            turn = np.linalg.norm(np.cross(places, forces).sum(0) - moment) / max(np.linalg.norm(moment), 60.0 * size)
+            name = "%s%s" % (push_["label"], " (askew)" if turned else "")
+            check(name + ": force and moment", off < 2e-3 and turn < 2e-3 and inside[nodes].all(),
+                  "off by %.2g and %.2g, %d corners" % (off, turn, len(nodes)))
+        case = shape_setup.cases_of(setup, grid, solid)[0]
+        held = snap.place(case.held) @ back
+        check("held corners lie on the held face%s" % (" (askew)" if turned else ""),
+              len(held) and np.abs(held[:, 0]).max() <= 1.51, "%d corners, off by %.3g mm" % (len(held), np.abs(held[:, 0]).max()))
+    App.closeDocument(doc.Name)
+
+
+def frames():
+    """A part that stands askew is turned straight."""
+    import FreeCAD as App
+    import numpy as np
+    import Part
+
+    from fission180 import shape_setup
+
+    box = Part.makeBox(30, 20, 10)
+    check("a straight part keeps the design's axes", shape_setup.frame_of(box) == shape_setup.STRAIGHT)
+    box.rotate(App.Vector(), App.Vector(1, 2, 3), 35)
+    frame = np.array(shape_setup.frame_of(box))
+    check("the axes of a turned part are square", np.allclose(frame @ frame.T, np.eye(3)) and np.linalg.det(frame) > 0.99)
+    setup = shape_setup.Setup()
+    setup.shape, setup.frame = box, frame.tolist()
+    sides = setup.local_shape().BoundBox
+    check("turned straight, its box is the box", sorted(round(v, 4) for v in (sides.XLength, sides.YLength, sides.ZLength))
+          == [10, 20, 30], sides)
+    there = setup.local_shape().copy()
+    there = there.transformed(setup.placement().toMatrix())
+    check("and back", (there.CenterOfMass - box.CenterOfMass).Length < 1e-9)
+
+
+# -- the check --------------------------------------------------------------------------------------------
+def the_check():
+    """The check of a plain bar against the beam formulas, and against the same study made by hand."""
+    import FreeCAD as App
+
+    from fission180 import shape_setup, shape_study_check, simulation as sim
+
+    doc = new_doc()
+    body, study = cantilever(doc)
+    before = [o.Name for o in doc.Objects]
+    setup = shape_setup.setup_of(study)
+    found = shape_study_check.check_part(setup.shape, setup)
+    e, inertia = setup.material["youngs_mpa"], 20 * 10**3 / 12.0
+    near("bar: how far its end moves", found["movement"], 100 * 100**3 / (3 * e * inertia), 0.03)
+    near("bar: its weight", found["mass"], 100 * 20 * 10 * 1e-9 * setup.material["density"], 1e-9)
+    check("nothing is left behind", [o.Name for o in doc.Objects] == before and len(App.listDocuments()) == 1
+          and App.ActiveDocument is doc, App.listDocuments().keys())
+    by_hand = sim.solve(study)
+    near("the check is the study made by hand", found["stress"], by_hand["stats"]["von_mises"]["max"], 1e-6)
+    near("... and its safety factor", found["safety"], by_hand["stats"]["safety"]["min"], 1e-6)
+    # a hole in the middle: faces are other names, the same loads
+    import Part
+
+    drilled = body.Shape.cut(Part.makeCylinder(3, 10, App.Vector(50, 10, 0)))
+    found2 = shape_study_check.check_part(drilled, setup)
+    check("a part with a hole moves a bit more", 1.0 < found2["movement"] / found["movement"] < 1.1,
+          found2["movement"] / found["movement"])
+    try:
+        shape_study_check.check_part(body.Shape.cut(Part.makeBox(5, 20, 10)), setup)
+        check("a part without its held face is refused", False)
+    except sim.SimulationError as exc:
+        check("a part without its held face is refused", "Fixed" in str(exc), exc)
+    one = shape_study_check.Check(setup.shape, setup)
+    one.poll(), one.poll(), one.cancel()
+    check("cancelled: nothing left", one.state == "cancelled" and len(App.listDocuments()) == 1, one.message)
+    App.closeDocument(doc.Name)
+
+
+# -- the study with stand-ins for the engine and the mesher -------------------------------------------------
+class StandIns:
+    """A shape worked out in no time: a slot through the bar's middle, `width` mm high (a list: one for each try)."""
+
+    def __init__(self, widths=(6.0,), length=60.0):
+        from fission180 import shape_study, shape_study_make
+
+        self.widths, self.length, self.asked = list(widths), length, []
+        self.places = [(shape_study, "optimize", self.optimize), (shape_study_make, "made", self.made)]
+        self.now = None
+
+    def __enter__(self):
+        self.old = [(m, n, getattr(m, n)) for m, n, _f in self.places]
+        for module, name, fn in self.places:
+            setattr(module, name, fn)
+        return self
+
+    def __exit__(self, *_exc):
+        for module, name, fn in self.old:
+            setattr(module, name, fn)
+
+    def optimize(self, problem, options, progress):
+        import numpy as np
+
+        from fission180 import voxel_core
+
+        self.asked.append(options)
+        self.now = self.widths.pop(0) if len(self.widths) > 1 else self.widths[0]
+        solid = problem.design | problem.keep
+        middle = problem.grid.centers() - (problem.grid.origin + problem.grid.step * np.array(problem.grid.shape) / 2.0)
+        slot = (np.abs(middle[..., 0]) < self.length / 2) & (np.abs(middle[..., 2]) < self.now / 2) & ~problem.keep
+        density = (solid & ~slot).astype(np.float32)
+        for i in range(5):
+            if progress(i / 5.0, "Round %d" % i, density) is False:
+                raise voxel_core.Stopped("stopped")
+        return voxel_core.Result(density, part=float(density.sum() / solid.sum()), stress=density * 10.0, safety=9.0)
+
+    def made(self, folder, grid, density, shape, keep=(), volume=None, known=None, tell=None, **_more):
+        import FreeCAD as App
+        import numpy as np
+        import Part
+
+        whole = Part.Shape()
+        whole.importBrepFromString(shape)
+        box = whole.BoundBox
+        slot = Part.makeBox(self.length, box.YLength + 2, self.now)
+        slot.translate(box.Center - App.Vector(self.length / 2, box.YLength / 2 + 1, self.now / 2))
+        cut = whole.cut(slot)
+        cut.exportBrep(os.path.join(folder, "solid.brep"))
+        points, triangles = cut.tessellate(0.1)
+        return {"solid": os.path.join(folder, "solid.brep"), "points": np.array([tuple(p) for p in points]),
+                "triangles": np.array(triangles), "facts": {"valid": True, "watertight": True}}
+
+
+def the_study():
+    """The study from its criteria to its kept result; undo, copy, save and reopen."""
+    import tempfile
+
+    import FreeCAD as App
+
+    from fission180 import shape_study, simulation as sim, simulation_core as core
+
+    doc = new_doc()
+    doc.UndoMode = 1
+    body, study = cantilever(doc, kind="shape_optimization")
+    check("a new study: the stiffest at 30 %, nothing missing", shape_study.criteria(study)["percent"] == 30.0
+          and sim.precheck(study) == [], sim.precheck(study))
+    shape_study.set_criteria(study, {"percent": 60.0, "safety": 1.5})
+    edge = next("Edge%d" % i for i, e in enumerate(body.Shape.Edges, 1) if e.CenterOfMass.z > 9.9 and e.CenterOfMass.x == 50)
+    try:
+        shape_study.add_region(study, [(body, edge)])
+        check("faces deep on an edge are refused", False)
+    except sim.SimulationError as exc:
+        check("faces deep on an edge are refused", "Box, Cylinder or Sphere" in str(exc), exc)
+    region = shape_study.add_region(study, [(body, edge)], {"shape": "sphere", "radius": 5.0})
+    check("a region is of the study, not of a load case", sim.items(study, "preserve", "7") == [region]
+          and sim.item_data(region).get("case") is None, sim.item_data(region))
+    with StandIns() as fake:
+        job = sim.Job(study)
+        seen = set()
+        while job.poll() == "running":
+            seen.add(job.stage)
+        check("it solves in its stages", job.state == "done" and seen >= {"model", "shape", "body", "check"}, (job.state, job.message, seen))
+        check("no scratch design is left", list(App.listDocuments()) == [doc.Name] and App.ActiveDocument is doc)
+        done = shape_study.found(study)
+        near("part that stays", done["part"], 1 - 60 * 6 / 1000.0, 1e-6)
+        check("the original, the target and the new part", done["original"]["safety"] > done["new"]["safety"] > 1
+              and abs(done["target"]["mass"] - 0.6 * 0.158) < 1e-9 and done["state"] == "good", done)
+        check("what the engine was asked", fake.asked[0].part == 0.6 and fake.asked[0].goal == "stiff")
+        check("not out of date", not sim.out_of_date(study))
+        shape_study.set_criteria(study, {"safety": 50.0})
+        check("another criterion: out of date", sim.out_of_date(study))
+        sim.solve(study)
+        done = shape_study.found(study)
+        check("weaker than asked for is weak, and says what to do", done["state"] == "weak" and "too weak as it is" in done["advice"]["text"], done["text"])
+        shape_study.set_criteria(study, {"goal": "light", "safety": 5.0})
+        fake.widths, fake.asked = [9.0, 8.6, 2.0], []
+        sim.solve(study)
+        done = shape_study.found(study)
+        check("the lightest: tried again, stronger, until the check agrees", done["tries"] == 3 and done["state"] == "good"
+              and fake.asked[2].safety > fake.asked[1].safety > fake.asked[0].safety == 5.0, (done["tries"], done["text"]))
+        job = sim.Job(study)
+        while job.poll() == "running":
+            if job.stage == "check":
+                job.cancel()
+        check("cancelled in the check: the last result stays, nothing else does", job.state == "cancelled"
+              and shape_study.found(study) == done and list(App.listDocuments()) == [doc.Name], job.message)
+        two = sim.clone_study(study)
+        check("Clone Study takes the criteria and regions", shape_study.criteria(two) == shape_study.criteria(study)
+              and len(shape_study.regions(two)) == 1 and not sim.summary(two))
+        check("a solve is no undo step", doc.UndoCount == 0, doc.UndoNames)
+    points, triangles, stress = shape_study.mesh_of(study)
+    check("its surface is kept", len(points) > 10 and len(triangles) > 10 and stress.max() == 10.0)
+    path = os.path.join(tempfile.mkdtemp(), "shape.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    study = sim.studies(doc)[0]
+    check("save and reopen", shape_study.found(study) == done and abs(shape_study.solid_of(study).Volume - 100 * 200 + 60 * 2 * 20) < 1e-3
+          and not sim.out_of_date(study) and len(shape_study.regions(study)) == 1)
+    item = sim.items(study, "constraint")[0]
+    sim.delete_item(item)
+    said = [t for _l, t in sim.precheck(study)]
+    check("nothing holds it: said before the solve", any("Nothing holds" in t for t in said), said)
+    body = sim.study_bodies(study)[0]
+    sim.add_item(study, "constraint", "remote", [(body, one_face(body, at("x", 0.0)))], {"point": [0, 0, 0]})
+    said = [t for _l, t in sim.precheck(study)]
+    check("what cannot be used is refused with the reason", any("Remote constraint" in t and "Suppress" in t for t in said), said)
+    check("refused in other study types", bool(core.kind_info("preserve", "region")["family"]))
+    App.closeDocument(doc.Name)
+
+
+PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study}
+
+
+def main():
+    from fission180 import simulation_core as core
+
+    core.study_type_available = lambda _key: True  # (its card may still be grey)
+    only = [w for w in os.environ.get("FISSION180_SHAPE_ONLY", "").split(",") if w]
+    for name, part in PARTS.items():
+        if only and name not in only:
+            continue
+        started = time.time()
+        try:
+            part()
+        except Exception:
+            check(name, False, traceback.format_exc())
+        print("-- %s: %.1f s" % (name, time.time() - started), flush=True)
+    bad = [c for c in CHECKS if not c["ok"]]
+    out = os.environ.get("FISSION180_HEADLESS_OUT")
+    if out:
+        with open(os.path.join(out, "shape-study.json"), "w", encoding="utf-8") as handle:
+            json.dump(CHECKS, handle, indent=1)
+    print("SHAPE STUDY: %d checks, %d failed" % (len(CHECKS), len(bad)), flush=True)
+    os._exit(1 if bad else 0)
