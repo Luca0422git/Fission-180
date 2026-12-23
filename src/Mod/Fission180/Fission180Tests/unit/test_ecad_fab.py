@@ -13,7 +13,7 @@ import pytest
 
 from fission180.ecad import bom, cut_in, drawings, drill, fab, gerber, positions, textvars
 from fission180.ecad.model import (
-    BoardFootprint, Graphic, Pad, SheetBox, SheetSymbol, Sheet, Symbol, TextStyle, Track, Via, Zone, new_design,
+    BoardFootprint, Graphic, Pad, PadLayer, SheetBox, SheetSymbol, Sheet, Symbol, TextStyle, Track, Via, Zone, new_design,
     set_field,
 )  # fmt: skip
 
@@ -537,3 +537,28 @@ def test_narrow_bridges_of_the_mask_are_taken_away():
     assert abs(min(ys) - 4_500_000) < 2 and abs(max(ys) - 5_500_000) < 2
     design.board.mask_min_width = 0
     assert len(gerber.Layers(design).ops("F.Mask")) == 4
+
+
+def test_pads_and_vias_that_differ_by_layer():
+    design = board(4)
+    round_, long = PadLayer("Inner", "circle", MM, MM), PadLayer("B.Cu", "oval", 3 * MM, MM)
+    thru = pad(layers=["*.Cu", "*.Mask"], kind="thru", drill=600_000, stack_mode="front_inner_back", stack=[round_, long])
+    part(design, "J1", 5, 5, [thru])
+    small = PadLayer("Inner", width=500_000, height=500_000)
+    design.board.vias = [Via(MM, MM, size=900_000, stack_mode="front_inner_back", stack=[small])]
+    seen = {name: [f[0] for f in layer(design, name).flashes] for name in ("F.Cu", "In1.Cu", "B.Cu", "B.Mask")}
+    assert seen == {
+        "F.Cu": ["R,2.000000X1.000000", "C,0.900000"], "In1.Cu": ["C,1.000000", "C,0.500000"],
+        "B.Cu": ["O,3.000000X1.000000", "C,0.900000"], "B.Mask": ["O,3.000000X1.000000"],
+    }  # fmt: skip
+
+
+def test_hatched_areas_have_kicads_lines():
+    square = [(0, 0), (4 * MM, 0), (4 * MM, 4 * MM), (0, 4 * MM)]
+    lines = gerber.hatched(square, "hatch", 100_000, {})
+    assert sorted(sum(op.points[0]) for op in lines) == [n * MM for n in range(1, 9)][:7]
+    bars = gerber.hatched(square, "cross_hatch", 100_000, {})
+    assert {op.kind for op in bars} == {"area"}
+    design = board()
+    design.board.graphics.append(Graphic("rect", [(0, 0), (4 * MM, 4 * MM)], 100_000, fill="hatch", layer="Dwgs.User"))
+    assert len(layer(design, "Dwgs.User").strokes) >= 7 + 1

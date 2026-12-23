@@ -266,6 +266,47 @@ def _oval(w, h):
     return ([(-(w / 2 - r), 0), (w / 2 - r, 0)], r, False) if w > h else ([(0, -(h / 2 - r)), (0, h / 2 - r)], r, False)
 
 
+HATCHES = ("hatch", "reverse_hatch", "cross_hatch")
+
+
+def hatched(ring, style, width, common):
+    """The slanting lines in an area, as many as KiCad draws and in the same places: 10 line widths apart, counted from
+    the board's corner."""
+    out, half = [], math.sqrt(0.5)
+    if width <= 0 or len(ring) < 3:
+        return out
+    xs, ys = [p[0] for p in ring], [p[1] for p in ring]
+    x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+    if style == "cross_hatch":
+        step, bars, far = 10 * width / half, [], (x1 - x0) + (y1 - y0) + 2 * width
+        for sign in (1, -1):  # x + y, x - y
+            low, high = (x0 + y0, x1 + y1) if sign > 0 else (x0 - y1, x1 - y0)
+            for n in range(int(low // step), int(high // step) + 2):
+                a, b = step * n - 2 * width * half, step * n
+                bars.append(
+                    [[
+                        (_whole((v + u) / 2), _whole(sign * (v - u) / 2))
+                        for v, u in ((a, x0 - y1 - far), (b, x0 - y1 - far), (b, x1 + y1 + far), (a, x1 + y1 + far))
+                    ]]
+                )  # fmt: skip
+        for polygon in poly.intersection(poly.union(bars), poly.clean([ring], "nonzero")):
+            out.append(Op("area", rings=cut_in.contours(polygon), **common))
+        return out
+    sign, step = (1, 10 * width) if style == "hatch" else (-1, 10 * width)
+    values = [x + sign * y for x, y in ring]
+    for n in range(int(math.floor(min(values) / step)), int(math.ceil(max(values) / step)) + 1):
+        here, spots = step * n, []
+        for (a, va), (b, vb) in zip(zip(ring, values), zip(ring[1:] + ring[:1], values[1:] + values[:1])):
+            if (va > here) != (vb > here):
+                spots.append(a[0] + (b[0] - a[0]) * (here - va) / (vb - va))
+        spots.sort()
+        for a, b in zip(spots[::2], spots[1::2]):
+            ends = [(_whole(x), _whole(sign * (here - x))) for x in (a, b)]
+            if ends[0] != ends[1]:
+                out.append(Op("draw", width=width, points=ends, **common))
+    return out
+
+
 def _rounded(w, h, r):
     hw, hh = w / 2 - r, h / 2 - r
     if hw < 0.5 and hh < 0.5:
@@ -493,13 +534,16 @@ class Layers:
                     continue
                 if pad.drill and pad.unused_layers and not self.has_copper(placed, pad, layer):
                     continue
+                pad = on_layer(pad, layer)
                 shapes = pad_shapes(pad)
             elif side == "Mask":
                 grow = self.mask_margin(placed, pad)
+                pad = on_layer(pad, layer[:2] + "Cu")
                 shapes = pad_shapes(pad, grow, grow)
             elif side == "Paste":
                 grow = self.mask_margin(placed, pad, "paste")
                 ratio = self.paste_ratio(placed, pad)
+                pad = on_layer(pad, layer[:2] + "Cu")
                 shapes = pad_shapes(
                     pad, grow + _whole(ratio * pad.width), grow + _whole(ratio * pad.height), bool(ratio)
                 )
@@ -547,13 +591,13 @@ class Layers:
                     tented = via.tented.get(side, side in self.board.tented)
                 if tented:
                     continue
-                size = via.size + 2 * self.board.mask_margin
+                size = _via_size(via, layer[:2] + "Cu") + 2 * self.board.mask_margin
                 out.append(Op("flash", (via.x, via.y), ("C", size), function="Material", owner=via.uid))
                 continue
             if layer not in spans or (via.unused_layers and not self.has_copper(None, via, layer)):
                 continue
             out.append(
-                Op("flash", (via.x, via.y), ("C", via.size), function="ViaPad", net=via.net, owner=via.uid)
+                Op("flash", (via.x, via.y), ("C", _via_size(via, layer)), function="ViaPad", net=via.net, owner=via.uid)
             )
         return out
 
@@ -696,11 +740,13 @@ class Layers:
         return out + self.letters(text, style, x, y, angle, layer, one)
 
     def other(self, one, layer, matrix, placed):
-        """A dimension; what else is only kept as KiCad wrote it is told."""
+        """A dimension or an alignment mark; what else is only kept as KiCad wrote it is told."""
         drawn = None
         for text in one.extra:
             if text.startswith("(dimension"):
                 drawn = drawings.dimension(text)
+            elif text.startswith("(target"):
+                drawn = drawings.target(text)
         if drawn is None:
             self.note("A %s on %s is not written to the Gerber file." % (one.text or "drawing", layer))
             return []
@@ -756,12 +802,14 @@ class Layers:
         if one.kind == "circle":
             (cx, cy), (px, py) = points
             r = math.hypot(px - cx, py - cy)
-            if one.fill:
+            if one.fill in HATCHES:
+                out += hatched(circle_points(cx, cy, r), one.fill, width, common)
+            elif one.fill:
                 return [Op("flash", (cx, cy), ("C", _whole(2 * r + width)), **common)]
             far = (2 * cx - px, 2 * cy - py)
             if one.line in ("", "solid"):
                 up, down = (cx + (py - cy), cy - (px - cx)), (cx - (py - cy), cy + (px - cx))
-                return [
+                return out + [
                     Op("arc", width=width, points=[(px, py), up, far], **common),
                     Op("arc", width=width, points=[far, down, (px, py)], **common),
                 ]
@@ -778,7 +826,9 @@ class Layers:
             chain = curve_points(points)
         elif one.kind in ("poly", "rect"):
             chain = points + points[:1] if points and points[0] != points[-1] else points
-            if one.fill and len(points) > 2:
+            if one.fill in HATCHES and len(points) > 2:
+                out += hatched(_clean(points, True), one.fill, width, common)
+            elif one.fill and len(points) > 2:
                 out.append(Op("area", rings=[_clean(points, True)], **common))
         else:
             chain = points
@@ -867,6 +917,34 @@ def _upright(style, angle):
 def _apart(chain):
     """The chain without points that follow each other in the same place."""
     return [p for n, p in enumerate(chain) if not n or p != chain[n - 1]]
+
+
+def _of_stack(one, layer):
+    """The PadLayer of a pad or via for this copper layer; None: it is as on the first layer."""
+    if not one.stack_mode or layer == "F.Cu":
+        return None
+    for name in (layer, "Inner" if layer.startswith("In") else layer):
+        for piece in one.stack:
+            if piece.layer == name:
+                return piece
+    return None
+
+
+def on_layer(pad, layer):
+    """The pad as it is on one copper layer."""
+    piece = _of_stack(pad, layer)
+    if piece is None:
+        return pad
+    pad = pad.copy()
+    for name in ("shape", "width", "height", "offset_x", "offset_y", "corner", "chamfer", "chamfers", "delta_x", "delta_y",
+                 "anchor", "primitives"):  # fmt: skip
+        setattr(pad, name, getattr(piece, name))
+    return pad
+
+
+def _via_size(via, layer):
+    piece = _of_stack(via, layer)
+    return piece.width if piece is not None else via.size
 
 
 def _on_copper(pad):
