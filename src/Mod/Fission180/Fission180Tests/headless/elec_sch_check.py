@@ -643,6 +643,89 @@ class Scripts(Case):
         self.assertEqual(self.sheet.symbols, [])
 
 
+class AsAPerson(Case):
+    """What a whole session (scenario elec_session) showed."""
+
+    def chip(self):
+        self.page.do("t", sch_ops.place_part, "NE555 SOIC-8", 40 * G, 26 * G, reference="U1", connects=True)
+        return lambda number: sch_ops.pin_place(self.page.design, "U1", number)[1:]
+
+    def test_a_net_goes_round_other_pins(self):
+        pin = self.chip()
+        tool = self.page.net()
+        for a, b in (("2", "6"), ("7", "8")):
+            tool.press(*pin(a))
+            tool.move(*pin(b))
+            tool.press(*pin(b))
+        nets = self.nets()
+        self.assertEqual(nets[("U1", "2")], nets[("U1", "6")])
+        self.assertEqual(nets[("U1", "7")], nets[("U1", "8")])
+        self.assertEqual(len({nets.get(("U1", n)) for n in "345"} | {nets[("U1", "2")], nets[("U1", "7")]}), 5 if ("U1", "3") in nets else 3)
+
+    def test_a_name_goes_to_the_open_end_and_covers_nothing(self):
+        pin = self.chip()
+        x, y = pin("3")
+        wire = self.page.do("t", sch_ops.wire, [(x, y), (x + 3 * G, y)], connects=True).added[0]
+        self.page.canvas.choose([wire.uid])
+        self.assertIsNone(self.page._refused("Name", sch_ops.name_net, wire.uid, "A_LONG_NAME", "all", self.page.path))
+        label = self.sheet.labels[0]
+        self.assertEqual((label.x, label.y, label.angle), (x + 3 * G, y, 0))
+        self.assertIn("A_LONG_NAME", self.page.inspector.title.text())
+        short = self.page.do("t", sch_ops.wire, [pin("7"), pin("8")], connects=True)
+        self.page.do("t", sch_ops.name_net, short.added[0].uid, "BOTH", "all", self.page.path, connects=True)
+        box = sch_ops.bounds_of(self.page.design, self.sheet.labels[1])
+        body = sch_ops.body_of(self.page.design, self.sheet.symbols[0])
+        self.assertFalse(box[0] < body[2] and box[2] > body[0] and box[1] < body[3] and box[3] > body[1], (box, body))
+
+    def test_a_new_command_ends_the_last_message(self):
+        self.page.tell("Something went by.")
+        self.page.net()
+        self.assertIn("Click where the net begins", self.page.words.text())
+
+    def test_the_errors_are_read_whole(self):
+        self.chip()
+        self.page.show_panel(self.page.errors)
+        self.page.check()
+        APP.processEvents()
+        tree = self.page.errors.tree
+        items = [tree.topLevelItem(0).child(n) for n in range(tree.topLevelItem(0).childCount())]
+        self.assertFalse(any("~{" in one.text(0) for one in items))
+        one = max(items, key=lambda item: len(item.text(0)))
+        wide = tree.fontMetrics().horizontalAdvance(one.text(0))
+        rect = tree.visualItemRect(one)
+        self.assertGreaterEqual(rect.height() * rect.width(), wide * tree.fontMetrics().height())
+
+    def test_one_click_puts_right(self):
+        pin = self.chip()
+        self.page.do("t", sch_ops.place_part, "+5V", *pin("8"), connects=True)
+        self.page.check()
+        panel = self.page.errors
+        for rule, words, want in (("power_pin_not_driven", "Add Power Flag", None), ("pin_not_connected", "Mark as Unused", None)):
+            many = [one for one in self.page.findings if one.rule == rule]
+            one = many[0]
+            top = panel.tree.topLevelItem(0)
+            item = next(top.child(n) for n in range(top.childCount()) if top.child(n).data(0, QtCore.Qt.UserRole) == one.key())
+            panel.tree.clearSelection()
+            item.setSelected(True)
+            self.assertFalse(panel.fix.isHidden())
+            self.assertEqual(panel.fix.text(), words)
+            panel.fix.click()
+            self.assertEqual(len([o for o in self.page.findings if o.rule == rule]), len(many) - 1)
+        self.assertEqual(len(self.sheet.no_connects), 1)
+        self.assertTrue(panel.fix.isHidden())
+
+    def test_the_first_look_at_the_board_brings_the_parts(self):
+        from fission180 import electronics_pcb_ui
+
+        self.chip()
+        steps = self.doc.UndoCount
+        said = electronics_pcb_ui._first_parts(self.obj)
+        self.assertIn("1 part came", said)
+        self.assertEqual(self.doc.UndoCount, steps + 1)
+        self.assertEqual([one.reference for one in self.page.design.board.footprints], ["U1"])
+        self.assertEqual(electronics_pcb_ui._first_parts(self.obj), "")
+
+
 class SheetNames(Case):
     def test_variables_pages_and_the_list(self):
         with electronics.edit(self.obj, "t") as design:

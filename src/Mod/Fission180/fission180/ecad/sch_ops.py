@@ -434,7 +434,7 @@ def connect(design, one, two, sheet=None, first="h"):
     if ends[0][0] == ends[1][0]:
         if ends[0] == ends[1]:
             raise NotPossible("These two are at the same place: they are joined already.")
-        route = _way(design, nets, ends[0][0], ends[0][1:], ends[1][1:], first)
+        route = way(design, nets, ends[0][0], ends[0][1:], ends[1][1:], first)
         if route:
             return wire(design, route, ends[0][0])
         why = "There is no free way for a wire"
@@ -570,7 +570,7 @@ class _Obstacles:
         return not any(netlist.on_line(x, y, *p, *q) for p, q in self.wires)
 
 
-def _way(design, nets, sheet, start, end, first="h"):
+def way(design, nets, sheet, start, end, first="h"):
     """The points of a right-angled way from start to end that joins nothing else; None when there is none near by."""
     start, end = tuple(start), tuple(end)
     walls = _Obstacles(design, nets, sheet, start, end)
@@ -587,11 +587,11 @@ def _way(design, nets, sheet, start, end, first="h"):
     best[(begin, "")] = 0
     tries = 0
     while queue and tries < _TRIES:
-        _whole, cost, (i, j), way = heapq.heappop(queue)
-        if cost > best.get(((i, j), way), cost):
+        _whole, cost, (i, j), heading_ = heapq.heappop(queue)
+        if cost > best.get(((i, j), heading_), cost):
             continue
         if (i, j) == goal:
-            chain, key = [], ((i, j), way)
+            chain, key = [], ((i, j), heading_)
             while key is not None:
                 chain.append((xs[key[0][0]], ys[key[0][1]]))
                 key = came.get(key)
@@ -604,9 +604,9 @@ def _way(design, nets, sheet, start, end, first="h"):
                 continue
             a, b = (xs[i], ys[j]), (xs[to[0]], ys[to[1]])
             more = abs(a[0] - b[0]) + abs(a[1] - b[1])
-            if not way:
+            if not heading_:
                 more += 0 if heading == first else 1
-            elif heading != way:
+            elif heading != heading_:
                 if a not in corners_:
                     corners_[a] = walls.corner(*a)
                 if not corners_[a]:
@@ -619,7 +619,7 @@ def _way(design, nets, sheet, start, end, first="h"):
                 continue
             total, key = cost + more + prices[edge], (to, heading)
             if total < best.get(key, 1 << 62):
-                best[key], came[key] = total, ((i, j), way)
+                best[key], came[key] = total, ((i, j), heading_)
                 heapq.heappush(queue, (total + left(*to), total, to, heading))
     return None
 
@@ -677,6 +677,25 @@ def label(design, text, x, y, sheet=None, kind="global", angle=0, shape="passive
     return _add(design, sheet, "labels", one)
 
 
+def power_flag(design, x, y, sheet=None):
+    """A power flag on the net at (x, y): "power comes in here", for the ERC. Turned so that it covers the least."""
+    here = sheet_of(design, sheet)
+    walls = [_body(design, one) for one in here.symbols] + [bounds_of(design, one) for one in here.labels] + [_box(one.points) for one in here.wires]
+    for one in here.symbols:
+        walls += [_box(lead[1:]) for lead in _leads(design, one)] + [box for _text, box in field_boxes(design, one)]
+    best = None
+    for angle in (0, 180, 90, 270):
+        did = place_part(design, "PWR_FLAG", x, y, sheet, angle=angle)
+        x1, y1, x2, y2 = _body(design, did.thing)
+        for _text, box in field_boxes(design, did.thing):
+            x1, y1, x2, y2 = min(x1, box[0]), min(y1, box[1]), max(x2, box[2]), max(y2, box[3])
+        here.symbols.remove(did.thing)
+        count = sum(1 for w in walls if x1 < w[2] and x2 > w[0] and y1 < w[3] and y2 > w[1])
+        if best is None or count < best[0]:
+            best = count, angle
+    return place_part(design, "PWR_FLAG", x, y, sheet, angle=best[1])
+
+
 def no_connect(design, x, y, sheet=None):
     """The cross that says: this pin stays open on purpose. A second one at the same place takes it away."""
     did = Did(sheet or design.schematic.root)
@@ -714,13 +733,52 @@ def name_net(design, uid, name, scope="sheet", path=None):
                 text.text = name
                 did.changed.append(text)
     if not any(text.kind != "class" for text in group.labels):
-        wire_ = next((w for w in group.wires if w.uid == uid), group.wires[0] if group.wires else None)
-        x, y = wire_.points[0] if wire_ else _place_of(group)
-        did.added += label(design, name, x, y, group.use.file).added
+        x, y, way_ = _label_place(design, group, uid, name) if group.wires else _place_of(group) + (0,)
+        did.added += label(design, name, x, y, group.use.file, angle=way_).added
     joined = [n for n in nets.nets if n != old and n.rsplit("/", 1)[-1] == name]
     if joined:
         did.notes.append("%s was there already: the two are one net now." % name)
     return did
+
+
+def _label_place(design, group, uid, name):
+    """(x, y, angle) for a net's first label: at an open end of a wire, reading away from it; else beside the wire `uid` (or another one of
+    the net), where it covers the least."""
+    file, here = group.use.file, sheet_of(design, group.use.file)
+    joined = attached(design, file)
+    wires = sorted(group.wires, key=lambda w: w.uid != uid)
+    turned = {(1, 0): 0, (-1, 0): 180, (0, -1): 90, (0, 1): 270}
+    tries = []  # (what the kind of place costs, x, y, angle)
+    for n, one in enumerate(wires):
+        (x1, y1), (x2, y2) = one.points[0], one.points[-1]
+        way_ = ((x2 > x1) - (x2 < x1), (y2 > y1) - (y2 < y1))
+        for (x, y), (dx, dy) in (((x1, y1), (-way_[0], -way_[1])), ((x2, y2), way_)):
+            if len(joined.get((x, y), ())) < 2 and not any(netlist.on_line(x, y, *w.points[0], *w.points[-1]) for w in here.wires if w is not one):
+                tries.append((0 if n == 0 else 1, x, y, turned.get((dx, dy), 0)))
+        for k in range(1, 8):
+            x, y = (round((a + (b - a) * k / 8) / GRID) * GRID if a != b else a for a, b in ((x1, x2), (y1, y2)))
+            if netlist.on_line(x, y, x1, y1, x2, y2) and (x, y) not in ((x1, y1), (x2, y2)) and 0 in way_:
+                tries += [(4 + (n > 0) + abs(k - 4) / 4, x, y, angle) for angle in ((90, 270) if way_[0] else (0, 180))]
+        if n > 30:
+            break
+    if not tries:
+        return wires[0].points[0] + (0,)
+    walls = [_body(design, one) for one in here.symbols] + [bounds_of(design, one) for one in here.labels]
+    walls += [(one.x, one.y, one.x + one.width, one.y + one.height) for one in here.sheets]
+    for one in here.symbols:
+        walls += [_box(lead[1:]) for lead in _leads(design, one)]
+        walls += [box for _text, box in field_boxes(design, one)]
+    walls += [_box(one.points) for one in here.wires]
+
+    def cost(spot):
+        plain, x, y, angle = spot
+        box = bounds_of(design, m.Label("global", name, x, y, angle))
+        dx, dy = {0: (1, 0), 90: (0, -1), 180: (-1, 0), 270: (0, 1)}[angle]
+        box = (box[0] + (dx > 0) * GRID, box[1] + (dy > 0) * GRID, box[2] - (dx < 0) * GRID, box[3] - (dy < 0) * GRID)  # (its foot is on the wire)
+        return plain + 10 * sum(1 for w in walls if box[0] < w[2] and box[2] > w[0] and box[1] < w[3] and box[3] > w[1])
+
+    _plain, x, y, angle = min(tries, key=cost)
+    return x, y, angle
 
 
 def net_class(design, uid, name, path=None, spot=None):
@@ -1028,6 +1086,11 @@ def _body(design, placed):
             points = [(pin.x, pin.y) for pin, _x, _y in place.pins_of(placed, drawn)]
     matrix = place.symbol_matrix(placed)
     return _box([place.apply(matrix, px, py) for px, py in points] or [(placed.x, placed.y)])
+
+
+def body_of(design, one):
+    """The box of a symbol's drawing without its pins and texts."""
+    return _body(design, one)
 
 
 def _reach(one):
