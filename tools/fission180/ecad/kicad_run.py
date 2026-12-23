@@ -408,6 +408,7 @@ def drc(
     refill=False,
     all_track_errors=True,
     libraries=True,
+    timeout=240,
 ):
     """KiCad's DRC: {"findings": [...], "unconnected": [...], "parity": [...]}, mm.
 
@@ -415,6 +416,7 @@ def drc(
     parity            compare with the schematic of the same name too
     refill            fill the zones again first
     libraries         False: faster, but see erc()
+    timeout           seconds; KiCadError when it takes longer (some boards make KiCad hang)
     """
     args = ["pcb", "drc", "--format", "json", "--severity-all", "-o", "OUT/drc.json"]
     if all_track_errors:
@@ -423,7 +425,7 @@ def drc(
         args.append("--schematic-parity")
     if refill:
         args.append("--refill-zones")
-    result = _must(run(version, args + [Path(board)], root, libraries=libraries), "drc.json")
+    result = _must(run(version, args + [Path(board)], root, libraries=libraries, timeout=timeout), "drc.json")
     report = json.loads(result.files["drc.json"])
     return {
         "findings": [_finding(raw) for raw in report["violations"]],

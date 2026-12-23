@@ -46,12 +46,15 @@ def refilled(path, folder):
         beside = [one for one in (path.with_suffix(".kicad_pro"), path.with_suffix(".kicad_dru")) if one.exists()]
         done = kicad_run.run(
             10, ["pcb", "drc", "--refill-zones", "--save-board", "--format", "json", "-o", "OUT/report.json", "OUT/" + path.name],
-            root=path.parent, outdir=folder, copied_in=[path] + beside, timeout=900)  # fmt: skip
+            root=path.parent, outdir=folder, copied_in=[path] + beside, timeout=LIMIT)  # fmt: skip
         if not copy.exists() or done.code:
-            raise RuntimeError("KiCad did not fill %s: %s" % (path.name, done.text))
+            copy.unlink(missing_ok=True)  # (never take a copy for filled that is not)
+            raise kicad_run.KiCadError("KiCad did not fill it%s: %s" % (
+                " within %d s" % LIMIT if done.code == 124 else "", done.text[-200:]))
     return copy
 
 
+LIMIT = 120  # seconds for one call of KiCad (on some boards it hangs)
 ABOUT = ("clearance", "hole_clearance", "copper_edge_clearance", "shorting_items", "starved_thermal", "isolated_copper",
          "copper_sliver", "connection_width", "zones_intersect", "items_not_allowed")
 
@@ -64,7 +67,7 @@ def drc(path, design, folder):
         if Path(path).with_suffix(ending).exists():
             shutil.copy(Path(path).with_suffix(ending), ours.with_suffix(ending))
     out, new = {}, []
-    before, after = (kicad_run.drc(one, 10, libraries=False) for one in (Path(path), ours))
+    before, after = (kicad_run.drc(one, 10, libraries=False, timeout=LIMIT) for one in (Path(path), ours))
     key = lambda one: (one["type"], tuple(sorted((i["x"], i["y"]) for i in one["items"])))  # noqa: E731
     known = {key(one) for one in before["findings"]}
     for number, told in enumerate((before, after)):
@@ -126,6 +129,8 @@ def too_near(design, slack=1.0):
     out = []
     for zone in job.zones:
         for layer in place.expand_layers(zone.layers, design.board.copper):
+            if layer not in design.board.copper:
+                continue
             for polygon in job.placed(zone, zone.filled.get(layer, [])):
                 area = geom.area(polygon)
                 for one in job.items.near(layer, area.bounds, job.reach):
@@ -135,10 +140,11 @@ def too_near(design, slack=1.0):
                         if gap is not None:
                             out.append((gap, want, one, zone, layer))
                 for one in job.items.near("holes", area.bounds, job.reach):
-                    if one.net != zone.net or one.kind == "npth":
-                        gap = geom.closer(area, one.shape, design.rules.hole_clearance - slack)
+                    if (one.net != zone.net or one.kind == "npth") and job.reaches(one, layer):
+                        want = job.beside_hole(zone, one, layer)
+                        gap = geom.closer(area, one.shape, want - slack)
                         if gap is not None:
-                            out.append((gap, design.rules.hole_clearance, one, zone, layer))
+                            out.append((gap, want, one, zone, layer))
     return out
 
 
@@ -151,12 +157,14 @@ def main(argv):
     told = ask.parse_args(argv)
     folder = told.keep or tempfile.mkdtemp(prefix="fission180-pours-")
     Path(folder).mkdir(parents=True, exist_ok=True)
+    missing = []
     for path in told.boards:
         try:
             path = path if told.stored else refilled(path, folder)
             design = load(path)
         except (RuntimeError, ValueError) as error:
-            print("%s: %s" % (Path(path).name, error), flush=True)
+            print("%s: NOT COMPARED: %s" % (Path(path).name, error), flush=True)
+            missing.append(Path(path).name)
             continue
         board = design.board
         print("%s: %d layers, %d parts, %d pads, %d tracks, %d vias, %d zones" % (
@@ -166,13 +174,21 @@ def main(argv):
         near = too_near(design)
         print("   nearer than allowed: %d %s" % (len(near), [(round(g), w, i, z.net, la) for g, w, i, z, la in near[:3]] or ""), flush=True)
         if told.drc:
-            counts, new = drc(path, design, folder)
+            try:
+                counts, new = drc(path, design, folder)
+            except RuntimeError as error:
+                print("   KiCad's DRC: NOT COMPARED: %s" % error, flush=True)
+                missing.append(Path(path).name + " (DRC)")
+                continue
             print("   KiCad's DRC (its pours, ours): %s" % ", ".join("%s %d, %d" % (k, *v) for k, v in sorted(counts.items())))
             for one in new[:4]:
                 print("      new: %s %s" % (one["text"], [(i["text"][:60], i["x"], i["y"]) for i in one["items"]]), flush=True)
+    if missing:
+        print("NOT COMPARED: " + ", ".join(missing))
     if not told.keep:
         shutil.rmtree(folder)
+    return 1 if missing else 0
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    sys.exit(main(sys.argv[1:]))

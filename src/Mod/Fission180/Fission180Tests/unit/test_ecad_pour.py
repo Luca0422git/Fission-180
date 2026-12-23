@@ -324,3 +324,46 @@ def test_a_hatch_begins_at_the_boards_origin(turn):
     for ring in whole:
         for first in (min(x * c - y * s for x, y in ring), min(x * s + y * c for x, y in ring)):
             assert (first - nm(0.125) + 5) % nm(1.5) < 10
+
+
+def custom_pad():
+    """An oval stroke as a custom pad that asks pours to keep away from the hull round it."""
+    part = pad(5, 5, "custom", 0.5, 0.5, "X", zone_shape="convexhull")
+    part.pads[0].primitives = [model.Graphic(kind="line", points=[(nm(-2), 0), (nm(2), nm(1))], width=nm(1)),
+                               model.Graphic(kind="line", points=[(nm(-2), 0), (nm(2), nm(-1))], width=nm(1))]
+    return part
+
+
+def test_the_hull_round_a_custom_pad_has_its_round_ends():
+    design = filled(zone(), custom_pad())
+    pieces = [geom.area(p) for p in design.board.zones[0].filled["F.Cu"]]
+    for one in items.copper(design.board, "F.Cu"):
+        if one.kind == "pad":
+            assert all(geom.closer(one.shape, piece, nm(0.3)) is None for piece in pieces)
+    assert not any(geom.contains(piece, nm(6.9), nm(5)) for piece in pieces)  # (between the two strokes)
+
+
+def test_a_bare_hole_with_a_clearance_of_its_own():
+    design = filled(zone(), pad(5, 5, "circle", 2, 2, "", kind="npth", drill=nm(2), layers=["*.Cu"], clearance=nm(1.85)))
+    hole = geom.disc(nm(5), nm(5), nm(2))
+    assert min(geom.distance(geom.area(p), hole) for p in design.board.zones[0].filled["F.Cu"]) >= nm(1.85)
+
+
+def test_a_blind_vias_hole_is_not_on_the_other_layers():
+    via = model.Via(nm(5), nm(5), net="X", kind="micro", layers=["F.Cu", "In1.Cu"])
+    one = zone()
+    one.layers = ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"]
+    design = board(one, via)
+    design.board.layers = model.default_layers(4)
+    pour.fill(design)
+    assert [len(one.filled[layer][0]) for layer in one.layers] == [2, 2, 1, 1]
+
+
+def test_a_corner_inside_the_nets_next_pour_stays_sharp():
+    first = zone(ring=square(0, 0, 6, 10), corners="fillet", corner_radius=nm(2), uid="a")
+    alone = areas(filled(first), "a")[0]
+    beside = zone(ring=square(5, -1, 12, 11), uid="b")
+    assert areas(filled(first, beside), "a")[0] > 0 and alone < 58
+    both = filled(first, beside)
+    assert any(geom.contains(geom.area(p), nm(5.9), nm(0.1)) for z in both.board.zones for p in z.filled["F.Cu"])
+    assert poly.area(poly.union(*[z.filled["F.Cu"] for z in both.board.zones])) / 1e12 == pytest.approx(84 + 50 - 0.8584 * 2, abs=0.3)
