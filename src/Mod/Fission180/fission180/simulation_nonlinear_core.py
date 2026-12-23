@@ -80,10 +80,10 @@ def share_at(points, time):
     return points[-1][1]
 
 
-def result_times(count, curves=(), end=1.0):
+def result_times(count, curves=(), end=1.0, most=MOST_RESULTS):
     """The times the results are kept at: 0, `count` even steps to the end, and every corner of a curve
     (the full load of one that comes off again is looked at, wherever it lies)."""
-    count = min(max(int(count), LEAST_RESULTS), MOST_RESULTS)
+    count = min(max(int(count), LEAST_RESULTS), most)
     times = [end * k / count for k in range(count + 1)]
     for points in curves:
         times += [float(t) for t, _m in points if 0.0 < t < end]

@@ -125,6 +125,16 @@ DEFAULT_SETTINGS = {
     "steps": 10,
     "load_curve": "ramp",
     "load_table": [[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
+    # The event studies (simulation_motion_core.py): Quasi-Static's results per step; Event Simulation's
+    # length (s) and results in all; the friction of every pair of bodies that can meet; Rayleigh
+    # damping (alpha 1/s, beta s)
+    "step_intervals": 10,
+    "event_duration": 0.001,
+    "event_intervals": 20,
+    "friction": 0.1,
+    "rayleigh": False,
+    "rayleigh_alpha": 0.0,
+    "rayleigh_beta": 0.0,
 }
 ABSOLUTE_ZERO = -273.15  # °C
 STEFAN_BOLTZMANN = 5.670374419e-11  # mW/(mm2 K4): W/(m2 K4) x 1e-3
@@ -217,6 +227,12 @@ def settings(data=None):
     out["duration"] = min(max(float(out["duration"]), 0.01), 1e9)
     out["moments"] = min(max(int(out["moments"]), 2), 100)
     out["steps"] = min(max(int(out["steps"]), 1), 1000)
+    out["step_intervals"] = min(max(int(out["step_intervals"]), 1), 100)
+    out["event_intervals"] = min(max(int(out["event_intervals"]), 1), 100)
+    out["event_duration"] = min(max(float(out["event_duration"]), 1e-9), 1e4)
+    out["friction"] = min(max(float(out["friction"]), 0.0), 10.0)
+    for key in ("rayleigh_alpha", "rayleigh_beta"):
+        out[key] = max(float(out[key]), 0.0)
     if out["load_curve"] not in ("ramp", "unload", "table"):
         out["load_curve"] = DEFAULT_SETTINGS["load_curve"]
     rows = out["load_table"]
@@ -327,6 +343,30 @@ CONSTRAINTS = {
             "ry": True,
             "rz": True,
             "point": [0.0, 0.0, 0.0],
+        },
+        "built": True,
+    },
+    # Prescribed movements of the event studies (simulation_motion_core.py). None = free in that
+    # direction, 0 = held; by: displacement (mm) or velocity (mm/s, Event Simulation only). When: the
+    # item's own curve (simulation_nonlinear.item_curve)
+    "prescribed_translation": {
+        "title": "Prescribed Translation",
+        "family": "motion",
+        "targets": ("faces", "edges", "vertices", "bodies"),
+        "options": {"x": 0.0, "y": None, "z": None, "by": "displacement"},
+        "built": True,
+    },
+    # rigid bodies only; point: one of the axis (mm, design coordinates; [] = the body's middle)
+    "prescribed_rotation": {
+        "title": "Prescribed Rotation",
+        "family": "motion",
+        "targets": ("bodies",),
+        "options": {
+            "by": "angle",
+            "angle": 90.0,
+            "velocity": 10.0,
+            "axis": [0.0, 0.0, 1.0],
+            "point": [],
         },
         "built": True,
     },
@@ -508,6 +548,21 @@ LOADS = {
         "family": "point_mass",
         "targets": ("faces",),
         "options": {"mass": 1.0, "point": [0.0, 0.0, 0.0]},  # kg, mm (design coordinates)
+        "built": True,
+    },
+    # The speed a body starts with in Event Simulation (simulation_motion_core.py): mm/s, rad/s
+    "linear_velocity": {
+        "title": "Initial Linear Velocity",
+        "family": "start",
+        "targets": ("bodies",),
+        "options": {"vector": [0.0, 0.0, -1000.0]},
+        "built": True,
+    },
+    "angular_velocity": {
+        "title": "Initial Angular Velocity",
+        "family": "start",
+        "targets": ("bodies",),
+        "options": {"velocity": 10.0, "axis": [0.0, 0.0, 1.0], "point": []},
         "built": True,
     },
     # Thermal Loads (Fusion's own dialog): for Thermal and Thermal Stress studies only
@@ -807,6 +862,10 @@ def check(category, kind, opts, picks, roles=None):
             problems.append("Prescribed Displacement needs a value in X, Y or Z.")
         elif any(v is not None and not _number_ok(v) for v in values):
             problems.append("Prescribed Displacement needs numbers (mm) or nothing (free).")
+    if info.get("family") in ("motion", "start"):
+        from . import simulation_motion_core as motion
+
+        problems += motion.check(kind, opts, title)
     if category == "constraint" and kind == "rigid_connector":
         if not any(opts.get(axis) for axis in ("x", "y", "z")):
             problems.append("%s joins nothing with X, Y and Z all off: switch one on." % title)
@@ -961,6 +1020,10 @@ def describe(category, kind, opts):
     info = kind_info(category, kind)
     opts = options(category, kind, opts)
     title = info["title"]
+    if info.get("family") in ("motion", "start"):
+        from . import simulation_motion_core as motion
+
+        return motion.summary(kind, opts, title)
     if category == "constraint":
         if kind == "fixed":
             axes = [a.upper() for a in ("x", "y", "z") if opts.get(a)]

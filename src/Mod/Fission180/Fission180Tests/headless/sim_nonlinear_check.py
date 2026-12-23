@@ -26,6 +26,7 @@ from Fission180Tests.headless.sim_benchmarks import make_body, material, near, o
 V = App.Vector
 KIND = "nonlinear_static"
 CASES = []
+WORD = "nonlinear"  # (the checks of the event studies use these functions too)
 
 
 def case(function):
@@ -34,7 +35,7 @@ def case(function):
 
 
 def bad(text):
-    print("\nnonlinear BAD %s" % text, flush=True)
+    print("\n%s BAD %s" % (WORD, text), flush=True)
 
 
 def check(name, formula, found, tolerance=1.0, whole=None):
@@ -368,12 +369,13 @@ def loose(doc):
         print("  (said: %s)" % exc)
 
 
-def main():
-    done = 0
-    core.STUDY_TYPES = tuple((k, t, ok or k == KIND) for k, t, ok in core.STUDY_TYPES)
-    only = os.environ.get("NONLINEAR_ONLY", "").split()
-    for function in [f for f in CASES if not only or f.__name__ in only]:
-        doc = App.newDocument("Nonlinear")
+def run(cases, word, kind, only):
+    global WORD
+    WORD, done = word, 0
+    core.STUDY_TYPES = tuple((k, t, ok or k == kind) for k, t, ok in core.STUDY_TYPES)
+    only = only.split()
+    for function in [f for f in cases if not only or f.__name__ in only]:
+        doc = App.newDocument("Steps")
         try:
             function(doc)
             done += 1
@@ -381,5 +383,9 @@ def main():
             bad("%s: %s" % (function.__name__, traceback.format_exc()))
         for name in list(App.listDocuments()):
             App.closeDocument(name)
-    print("\nnonlinear done %d" % done, flush=True)
+    print("\n%s done %d" % (word, done), flush=True)
     os._exit(0)
+
+
+def main():
+    run(CASES, "nonlinear", KIND, os.environ.get("NONLINEAR_ONLY", ""))

@@ -206,7 +206,7 @@ def _add(ctx, args, category, kind, opts, bodies_too=False):
     case = _case(study, args.get("load_case")) if category != "mesh" else None
     if category == "load":
         no = _rules().refused_item(
-            _type(study), category, _core().kind_info(category, kind).get("family")
+            _type(study), category, _core().kind_info(category, kind).get("family"), kind
         )
         if no:
             raise UserError(no)
