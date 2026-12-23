@@ -7,6 +7,7 @@
         --rule clearance   only this rule (can be given again)
         --parity           with the comparison of board and schematic
         --json out.json    everything, for another program
+        --cache folder     keep KiCad's answers there, and take them from there next time
 
 A finding is the same one when it has the same rule and is about the same things (their uuids). The board's rules come from
 the .kicad_pro (and .kicad_dru) beside it, as KiCad takes them. Two of KiCad's habits are allowed for: it stops at 199
@@ -18,6 +19,7 @@ Every difference is explained in docs/fission180/dev/tracks/electronics-vs-kicad
 
 import argparse
 import collections
+import hashlib
 import json
 import re
 import sys
@@ -29,10 +31,10 @@ sys.path[:0] = [str(HERE), str(HERE.parents[2] / "src/Mod/Fission180")]
 
 import kicad_run as kicad  # noqa: E402
 
-from fission180.ecad import drc, model  # noqa: E402
+from fission180.ecad import drc, model, place  # noqa: E402
 
 MOST = 199  # KiCad's own limit of findings of one rule
-PARITY = ("missing_footprint", "extra_footprint", "net_conflict", "duplicate_footprints")
+PARITY = drc.PARITY_RULES
 SAME = {"shorting_items": "clearance"}
 
 
@@ -53,19 +55,56 @@ def load(path):
 
 
 def with_schematic(path, design):
-    from fission180.ecad.kicad import project
+    from fission180.ecad.kicad import sch
 
-    whole, _report = project.open_project(str(Path(path).with_suffix(".kicad_pro")))
-    design.schematic = whole.schematic
+    folder = Path(path).parent
+    texts = {str(one.relative_to(folder)): one.read_text(encoding="utf-8") for one in folder.rglob("*.kicad_sch")}
+    design.schematic = sch.read(texts, Path(path).stem + ".kicad_sch", Path(path).stem)
 
 
-def theirs(path, version, parity):
+def theirs(path, version, parity, cache=None):
+    """KiCad's findings; with a folder for them (`cache`) a board that has not changed is not asked about again."""
+    beside = [Path(path).with_suffix(end) for end in (".kicad_pcb", ".kicad_pro", ".kicad_dru")]
+    kept = None
+    if cache:
+        mark = hashlib.sha256(b"|".join(one.read_bytes() if one.exists() else b"" for one in beside)).hexdigest()[:24]
+        kept = Path(cache) / ("%s-%d%s.json" % (mark, version, "p" if parity else ""))
+        if kept.exists():
+            return json.loads(kept.read_text(encoding="utf-8"))
     found = kicad.drc(path, version=version, parity=parity, libraries=False)
-    return [one for part in found.values() for one in part]
+    found = [one for part in found.values() for one in part]
+    if kept:
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_text(json.dumps(found), encoding="utf-8")
+    return found
 
 
-def things(uids):
-    return frozenset(uid for uid in uids if uid)
+def names_of(path, design):
+    """How to name what a finding is about, so that both sides use the same name: (for ours, for KiCad's). That is the
+    uuid in the file; where the file gives none, or one twice, each program makes up its own: then the thing's place."""
+    count = collections.Counter(re.findall(r"[0-9a-f]{8}-[0-9a-f-]{27}", Path(path).read_text(encoding="utf-8")))
+    spots = {}
+    for footprint in design.board.footprints:
+        spots[footprint.uid] = (footprint.x, footprint.y)
+        for pad in footprint.pads:
+            spots[pad.uid] = place.pad_position(footprint, pad)
+
+    def ours(uid):
+        spot = spots.get(uid)
+        return uid if count[uid] == 1 or spot is None else _at(*spot)
+
+    def other(item):
+        return item["uuid"] if count[item["uuid"]] == 1 else _at(round(item["x"] * 1e6), round(item["y"] * 1e6))
+
+    return ours, other
+
+
+def _at(x, y):
+    return "at %.3f %.3f" % (x / 1e6, y / 1e6)
+
+
+def things(names):
+    return frozenset(name for name in names if name)
 
 
 def net_of(text):
@@ -73,7 +112,7 @@ def net_of(text):
     return found.group(1) if found else ""
 
 
-def compare(path, version=10, rules=None, parity=False):
+def compare(path, version=10, rules=None, parity=False, cache=None):
     """{rule: {"both": n, "ours": [Finding], "theirs": [their finding], "cut": bool}}, and what else there is to say."""
     design = load(path)
     if parity:
@@ -81,13 +120,14 @@ def compare(path, version=10, rules=None, parity=False):
     start = time.perf_counter()
     mine = drc.check(design, only=rules)
     taken = time.perf_counter() - start
-    other = theirs(path, version, parity)
+    other = theirs(path, version, parity, cache)
     skipped = collections.Counter()
+    name_ours, name_theirs = names_of(path, design)
     ours_by, theirs_by = collections.defaultdict(dict), collections.defaultdict(dict)
     count = collections.Counter(one["type"] for one in other)
     for one in mine:
         if parity or one.rule not in PARITY:
-            ours_by[one.rule][things(one.items)] = one
+            ours_by[one.rule][things(map(name_ours, one.items))] = one
     for one in other:
         rule = one["type"]
         if rules and rule not in rules:
@@ -95,7 +135,7 @@ def compare(path, version=10, rules=None, parity=False):
         if rule not in drc.SEVERITIES or (rule in PARITY and not parity):
             skipped[rule] += 1
             continue
-        theirs_by[rule][things(item["uuid"] for item in one["items"])] = one
+        theirs_by[rule][things(map(name_theirs, one["items"]))] = one
     out = {}
     lines = {}
     for rule in sorted(set(ours_by) | set(theirs_by)):
@@ -172,10 +212,11 @@ def main():
     parser.add_argument("--rule", action="append")
     parser.add_argument("--parity", action="store_true")
     parser.add_argument("--json")
+    parser.add_argument("--cache")
     asked = parser.parse_args()
     total, kept = 0, {}
     for path in boards_of(asked.boards):
-        found = compare(path, asked.version, set(asked.rule) if asked.rule else None, asked.parity)
+        found = compare(path, asked.version, set(asked.rule) if asked.rule else None, asked.parity, asked.cache)
         total += tell(path.stem, found, asked.show)
         kept[str(path)] = {
             "seconds": found["seconds"], "skipped": found["skipped"], "unconnected": found["nets"].get("unconnected_items"),

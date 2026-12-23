@@ -1,0 +1,5 @@
+V1 in 0 5
+R1 in a 330
+D1 a 0 LED
+.model LED D(IS=1e-20 N=1.8 RS=5)
+.op
