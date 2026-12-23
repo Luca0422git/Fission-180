@@ -7,11 +7,13 @@ centre measured from one corner (baseline), each hole and round once with how ma
 `elements`: the view's own lines, circles and arcs as drawing.edge_info gives them (visible
 ones), in the view's own mm, y up; `vertexes`: [(x, y)] in TechDraw's order (Vertex0, ...)."""
 
+import bisect
 import math
 
 TOL = 1e-3
 FIRST = 10.0  # mm on the sheet from the view to the first dimension line ...
 STEP = 10.0  # ... and from one to the next (at 8 the end of a line ran into the next number)
+IN_A_ROW = 4  # this many alike at the same distance (fins, slots, holes) are a row: "8x 7.5"
 MOST = 12  # dimensions along one axis at most: more is said, not drawn
 
 
@@ -118,10 +120,50 @@ def _placed(places, value):
     return any(abs(value - k) < 0.01 for k in places)
 
 
+def _is_there(values, value):
+    """Whether sorted `values` have this one (within 0.002)."""
+    i = bisect.bisect_left(values, value - 0.002)
+    return i < len(values) and values[i] < value + 0.002
+
+
+def _series(values, first, pitch):
+    """How many of `values` stand `pitch` apart, from the one at `first` on."""
+    count = 1
+    while _is_there(values, first + count * pitch):
+        count += 1
+    return count
+
+
+def rows_in(values):
+    """[(first, pitch, count, width or None)]: the rows of alike things in sorted coordinates, each
+    said by one distance ("8x 7.5") and, when both sides of each thing are there, its width ("9x 1.5").
+    (Nine fins gave 17 dimensions one above the other.)"""
+    best = None
+    for i, first in enumerate(values):
+        for other in values[i + 1 :]:
+            pitch = other - first
+            if pitch < 0.05 or _is_there(values, first - pitch):
+                continue  # (it starts earlier)
+            count = _series(values, first, pitch)
+            if count >= IN_A_ROW and (best is None or count > best[2]):
+                best = (first, pitch, count)
+    if best is None:
+        return []
+    first, pitch, count = best
+    width = None
+    for v in values:
+        if 0.01 < v - first < pitch - 0.01 and _series(values, v, pitch) == count:
+            width = v - first
+            break
+    mine = [first + k * pitch + w for k in range(count) for w in ((0.0,) if width is None else (0.0, width))]
+    rest = [v for v in values if not any(abs(v - m) < 0.01 for m in mine)]
+    return [(first, pitch, count, width)] + rows_in(rest)
+
+
 def plan(
     elements, vertexes, scale=1.0, sides=(1, 1), known=((), ()), rounds=((), ()), placed=((), ())
 ):
-    """{"dimensions": [...], "left": [sentences]}. A dimension is {"type": "DistanceX" |
+    """{"dimensions": [...], "left": [sentences], "covered": (xs, ys) said by a row (rows_in)}. A dimension is {"type": "DistanceX" |
     "DistanceY", "vertexes": (i, j), "at": (x, y), "value"} or {"type": "Diameter" | "Radius",
     "element": name, "at", "value", "count"}. sides: where the dimension lines go, (+1 above |
     -1 below, +1 right | -1 left). known: sizes along x and y other views give already.
@@ -130,7 +172,7 @@ def plan(
     views have located already (a size alone does not say which place it is of: 40 to a step was
     taken for the 40 of a hole from the other end, and nothing gave the hole)."""
     s = scale or 1.0
-    out, left = [], []
+    out, left, covered = [], [], ([], [])
     seen = [e for e in elements if not e.get("hidden") and not e.get("cosmetic")]
     points = []
     for e in seen:
@@ -143,12 +185,13 @@ def plan(
             else:
                 points += [tuple(e[k]) for k in ("p1", "p2") if k in e]
     if not points:
-        return {"dimensions": [], "left": ["the view shows nothing to measure"]}
+        return {"dimensions": [], "left": ["the view shows nothing to measure"], "covered": covered}
     low = [min(p[a] for p in points) for a in (0, 1)]
     high = [max(p[a] for p in points) for a in (0, 1)]
     for axis in (0, 1):
         edges, centres = _targets(seen, axis)
         values = sorted(v for v in edges if all(abs(v - r) > TOL for r in rounds[axis]))
+        values_of_edges = list(values)
         for c in centres:
             _add(values, c)
         values.sort()
@@ -166,30 +209,49 @@ def plan(
         base = _vertex(vertexes, start, axis, side)
         if base is None:
             continue
+        def across(a, b, row, count=1):
+            ends = _vertex(vertexes, a, axis, side), _vertex(vertexes, b, axis, side)
+            if None in ends:
+                return False
+            line = edge + side * (FIRST + row * STEP) / s
+            middle = (a + b) / 2.0
+            one = {
+                "type": ("DistanceX", "DistanceY")[axis],
+                "vertexes": ends,
+                "at": (middle, line) if axis == 0 else (line, middle),
+                "value": b - a,
+            }
+            out.append(dict(one, count=count) if count > 1 else one)
+            return True
+
+        row = 0
+        for first, pitch, count, width in rows_in(values_of_edges) + rows_in(sorted(centres)):
+            mine = [first + k * pitch for k in range(count)]
+            if width is not None:
+                mine += [v + width for v in mine]
+            if not any(any(abs(v - m) < TOL for m in mine) for v in rest):
+                continue  # (another view says it)
+            # (apart from each other and from the corner all the others start at: a line of one
+            # ran through the number of the next)
+            here, there = first + (count // 4) * pitch, first + (count * 3 // 4) * pitch
+            if not across(here, here + pitch, row, count - 1):
+                continue
+            row += 1
+            if width is not None:
+                row += across(there, there + width, row, count)
+            covered[axis].extend(mine)
+            keep = (first, values[-1])
+            rest = [v for v in rest if v in keep or not any(abs(v - m) < 0.01 for m in mine)]
         if len(rest) > MOST:
             left.append(
                 "%d more sizes along %s (type ordinate takes many points on one line)"
                 % (len(rest) - MOST, "xy"[axis])
             )
             rest = rest[: MOST - 1] + [rest[-1]]
-        row = 0
         for value in rest:
-            end = _vertex(vertexes, value, axis, side)
-            if end is None:
-                continue
-            line = edge + side * (FIRST + row * STEP) / s
-            middle = (start + value) / 2.0
-            out.append(
-                {
-                    "type": ("DistanceX", "DistanceY")[axis],
-                    "vertexes": (base, end),
-                    "at": (middle, line) if axis == 0 else (line, middle),
-                    "value": value - start,
-                }
-            )
-            row += 1
+            row += across(start, value, row)
     out += _rounds(seen, s, sides)
-    return {"dimensions": out, "left": left}
+    return {"dimensions": out, "left": left, "covered": covered}
 
 
 def _rounds(seen, s, sides):

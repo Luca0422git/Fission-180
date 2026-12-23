@@ -37,7 +37,7 @@ independent component named "<source> (1)".
 
 import FreeCAD as App
 
-from . import bodies, components, log, warn
+from . import bodies, components, log, made_bodies, warn
 from . import components_core as core
 
 INSTANCE_OF = "Fission180InstanceOf"  # on an instance part: the component it repeats
@@ -292,8 +292,9 @@ def suppressed_away(body):
 
 
 def emptied(body):
-    """True for an occurrence's copy body whose original is suppressed away: it holds nothing
-    (follow_suppressed), and no list, export, measure or drawing takes it."""
+    """True for an occurrence's copy body whose original is suppressed away, and for a body
+    whose maker is suppressed (made_bodies): it holds nothing (follow_suppressed), and no list,
+    export, measure or drawing takes it."""
     try:
         base = getattr(body, "BaseFeature", None)
         if base is None:
@@ -301,7 +302,7 @@ def emptied(body):
         if getattr(base, "Fission180Aside", False):  # design_insert._put_aside
             return True
         if bodies.kind(base) != COPY_TYPE:
-            return False
+            return made_bodies.is_off(body)
         return suppressed_away(_link(base, "Source"))
     except Exception:
         return False
@@ -341,6 +342,15 @@ def _follow_suppressed(doc):
                 _set_emptied(feature, False)
                 feature.touch()  # its original is back: built from it again
                 refill.append(feature)
+    # (the bodies a Split Body, a Mirror, a Pattern... made go and come back with that step)
+    for body, feature, maker in made_bodies.made(doc):
+        if made_bodies.is_off(body):
+            _empty(feature, body)
+        elif getattr(feature, EMPTIED, False):
+            _set_emptied(feature, False)
+            maker.touch()
+            feature.touch()
+            refill.append(feature)
     if refill:
         doc.recompute()
 
@@ -628,6 +638,27 @@ def source_bodies(source):
     doc = source.Document
     found = components.bodies_in(doc, source, recursive=True)
     return [b for b in found if not is_copy_body(b) or _nested_copy(b, source)]
+
+
+def meshes_in(source):
+    """The mesh bodies of a component: a linked copy of it does not have them (InstanceCopy holds a
+    solid), an independent one (paste_new) does."""
+    if source is None:
+        return []
+    from . import mesh
+
+    return [m for m in mesh.mesh_bodies(source.Document) if components.is_inside(m, source)]
+
+
+def without_words(source):
+    """What to tell about a linked copy of a component that holds mesh bodies ("": nothing)."""
+    source = repeated(source)
+    found = meshes_in(source)
+    if not found:
+        return ""
+    names = ", ".join(m.Label for m in found)
+    return ("The linked copy of %s is without its mesh %s %s: a linked copy has solid bodies only. Paste New "
+            "copies mesh bodies too." % (source.Label, "body" if len(found) == 1 else "bodies", names))
 
 
 def _nested_copy(body, source):

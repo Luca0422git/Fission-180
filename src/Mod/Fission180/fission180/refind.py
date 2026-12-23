@@ -54,7 +54,9 @@ FAR = 0.25  # (of the part's size, relative to its box) farther is no longer the
 MARGIN = 2.0  # the nearest must be this much nearer than the next
 RADIUS = 2.0  # a radius up to this many times smaller or bigger
 SIZE = 5.0  # an area or a length up to this many times smaller or bigger
+FAR_AWAY = 1e100  # (no part is there)
 OTHERS = 400  # alike elements remembered with an element at most (beyond: counted only)
+COPIES = 24  # places of others with the same origins remembered at most (its mirror image)
 VERSION = 3  # (3: the origins of 2026-12-23, lineage.py; those of an older record are not used)
 TOGETHER = "moved with the others like it"
 MADE = "made by the same sketch curves"
@@ -163,7 +165,8 @@ def _box(shape):
     try:
         b = shape.BoundBox
         box = [b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax]
-        return box if all(math.isfinite(x) and abs(x) < 1e99 for x in box) else None  # (empty)
+        # (an empty part's box is -1.8e308 wide: nothing could be compared by it)
+        return box if all(-FAR_AWAY < v < FAR_AWAY for v in box) else None
     except Exception:
         return None
 
@@ -351,7 +354,9 @@ class Pool:
         for one, other in (was, was[::-1]):
             if one[0] == end.get("t") == PLANE and opposite(one[1], end.get("d")):
                 flat = side.get("t") == PLANE
-                if other[0] == side.get("t") and (not flat or _same_way(other[1], side.get("d"), True)):
+                if other[0] == side.get("t") and (
+                    not flat or _same_way(other[1], side.get("d"), True)
+                ):
                     return True
         return False
 
@@ -372,8 +377,7 @@ class Pool:
         if len(was) != 2 or len(now) != 2:
             return True
         if any(
-            not turned(was[0], one) and not turned(was[1], other)
-            for one, other in (now, now[::-1])
+            not turned(was[0], one) and not turned(was[1], other) for one, other in (now, now[::-1])
         ):
             return True
         # (a side of the outline swapped for an arc: its wall is round now, and its corners are the corners
@@ -403,8 +407,12 @@ class Pool:
         }
 
     def pieces_now(self, kind, index, rec):
-        """How many pieces the element of `rec` (element `index`) is in: 1 for a whole one."""
-        return len(_pieces_of(self, kind, index, self.made_by(kind, rec)))
+        """(how many pieces the element of `rec` (element `index`) is in: 1 for a whole one, where the
+        others with its origins lie: its mirror image, the hole a copy was made of)"""
+        made = self.made_by(kind, rec)
+        mine = _pieces_of(self, kind, index, made)
+        others = [self.place_rec(kind, i).get("c") for i in made if i not in mine][:COPIES]
+        return len(mine), [c for c in others if c]
 
     def neighbours(self, kind, index):
         """[[t, d]] of the faces on both sides of edge `index` (sorted), or None."""
@@ -624,7 +632,9 @@ def describe(pool, name):
         way = pool.extruded_way(made)
         if way:
             rec["way"] = way
-        rec["mc"] = pool.pieces_now(kind, index, rec)
+        rec["mc"], copies = pool.pieces_now(kind, index, rec)
+        if copies:
+            rec["cp"] = copies
     others = []
     count = 0
     for i in pool.alike(kind, rec):
@@ -657,9 +667,13 @@ def turned(rec, turn):
     if "d" in rec:
         new["d"] = way(rec["d"])
     if rec.get("n"):
-        new["n"] = [[way(x) if isinstance(x, list) and len(x) == 3 else x for x in n] for n in rec["n"]]
+        new["n"] = [
+            [way(x) if isinstance(x, list) and len(x) == 3 else x for x in n] for n in rec["n"]
+        ]
     if rec.get("o"):
         new["o"] = [at(o[:3]) + list(o[3:]) for o in rec["o"]]
+    if rec.get("cp"):
+        new["cp"] = [at(c) for c in rec["cp"]]
     box = rec.get("b")
     if box:
         corners = [at((x, y, z)) for x in box[0::3] for y in box[1::3] for z in box[2::3]]
@@ -687,7 +701,9 @@ class Found:
 def origins_of(rec):
     """The origins `rec` remembers, [] when it is from before they could be read rightly."""
     made = (rec.get("m") or []) if rec.get("v", 0) >= VERSION else []
-    return [one.replace("/SHL", "") for one in made]  # (written until 2026-12-23: sewn, the same face)
+    return [
+        one.replace("/SHL", "") for one in made
+    ]  # (written until 2026-12-23: sewn, the same face)
 
 
 def strayed(pool, name, rec):
@@ -718,7 +734,32 @@ def the_same(pool, name, rec):
     was, kind = origins_of(rec), kind_of(name)
     if not was or "" in was or rec.get("mc") != 1:
         return False
-    return pool.made_by(kind, rec) == [int(name[len(kind) :])]
+    index = int(name[len(kind) :])
+    return pool.made_by(kind, rec) == [index] and _itself(pool, kind, index, rec) is True
+
+
+def _itself(pool, kind, index, rec):
+    """The only element left with the origins of `rec` is element `index`: True when that is the one
+    remembered, False when it is another of those there were (a hole and its mirror image come from
+    the same circle: with the Mirror switched off the bevel of the second hole went to the first
+    one's rim without a word, and stayed there; 2026-12-23), None when that cannot be told."""
+    copies = rec.get("cp")
+    if not copies:
+        return True
+    c, scale = pool.place_rec(kind, index).get("c", rec["c"]), _scale(pool.box() or rec.get("b"))
+    if _close(c, rec["c"], scale):
+        return True
+    if any(_close(c, one, scale) for one in copies):
+        return False
+    old, new = rec.get("b"), pool.box()
+    if old and new:
+        mine, there = _gap(_where(rec["c"], old), _where(c, new)), _where(c, new)
+        other = min(_gap(_where(one, old), there) for one in copies)
+    else:
+        mine, other = _gap(c, rec["c"]), min(_gap(c, one) for one in copies)
+    if mine * MARGIN < other:
+        return True
+    return False if other * MARGIN < mine else None
 
 
 def another_now(pool, name, rec):
@@ -750,6 +791,25 @@ def another_now(pool, name, rec):
         if _same_place({"c": o[:3], "s": o[3]}, here, scale):
             return True
     return any(_same_place(rec, pool.place_rec(kind, i), scale) for i in alike)
+
+
+def surely_another(pool, name, rec):
+    """True when the element called `name` cannot be the one `rec` remembers, whatever its size and place: another kind
+    of surface or curve, one that faces or runs another way, or an edge between other faces."""
+    kind = kind_of(name)
+    if kind not in ("Face", "Edge") or rec.get("k") != kind or "t" not in rec:
+        return False
+    index = int(name[len(kind) :])
+    then, now = (
+        {k: v for k, v in one.items() if k != "r"} for one in (rec, pool.shape_rec(kind, index))
+    )
+    if not _shape_alike(then, now):
+        return True
+    return (
+        kind == "Edge"
+        and rec.get("n") is not None
+        and not _neighbours_alike(rec["n"], pool.neighbours(kind, index))
+    )
 
 
 def _moved_together(pool, kind, rec, lost_others, alike, scale, taken):
@@ -834,6 +894,17 @@ def _of_other_sketches(pool, kind, name, rec):
     return not lineage.alike(was, are, lineage.sketch)
 
 
+def _unknown_round(pool, kind, index, rec):
+    """True for a circle or a round face of another radius that nothing is known of, where what made
+    the remembered one was known: no telling that it is that one. (A pipe with a flange switched
+    off and the bore through both on: the round between pipe and flange went to the bore's rim in the
+    flange, "the only one like it"; 2026-12-23.)"""
+    was, here = origins_of(rec), pool.shape_rec(kind, index)
+    if not was or "" in was or "" not in (pool.origins(kind, index) or []):
+        return False
+    return bool(rec.get("r") and here.get("r")) and abs(rec["r"] - here["r"]) > 1e-6
+
+
 def _was_another(pool, kind, name, rec):
     """True when the element called `name` comes from sketch curves that were all there already when
     `rec` was noted: it was another face then, or lies beside one, and is not the lost one drawn anew. (The line
@@ -847,10 +918,10 @@ def _was_another(pool, kind, name, rec):
     if pool.sure_ends(rec) and lineage.other_end(was, are):
         return True
     had = {lineage.root(one) for made in was for one in lineage.either(made)}
-    now = {lineage.root(one) for made in are for one in lineage.either(made)}
-    if kind != "Face" and now & had:
-        return False  # (a corner between a side it had and one that was elsewhere: a new corner)
-    new = now - had
+    new = {lineage.root(one) for made in are for one in lineage.either(made)}
+    if kind != "Face" and had & new:
+        return False  # (between one of its walls and another one: a new corner, at an end of that wall)
+    new -= had
     return bool(new) and all(lineage.was_there(one, rec.get("mi") or {}) for one in new)
 
 
@@ -859,7 +930,8 @@ BESIDE = 12  # elements like it, the nearest, that a note keeps
 
 def made_note(owner, name):
     """What says later that a face or edge found by its place is another one (made_otherwise): what made
-    element `name` of `owner`'s shape, and where the ones like it stand. None when nothing can be told."""
+    element `name` of `owner`'s shape, and where the ones like it stand. None when nothing can be told.
+    """
     rec = describe(pool_of(owner.Shape, owner), name)
     if rec is None or "c" not in rec:
         return None
@@ -874,7 +946,8 @@ def made_otherwise(owner, name, note):
     """True when element `name` is not the one `note` (made_note) was taken of, however well it fits: it is
     one of those that stood beside it, or something else made it, that was there already or in another sketch.
     (The side of a box swapped for an arc: the load on it went to the inside of the wall across, the nearest
-    flat face looking the same way. A row of holes made shorter: the screw of the last one went to the next.)"""
+    flat face looking the same way. A row of holes made shorter: the screw of the last one went to the next.)
+    """
     if not note or kind_of(name) != note.get("k"):
         return False
     pool, kind = pool_of(owner.Shape, owner), note["k"]
@@ -927,7 +1000,13 @@ def _by_origin(pool, kind, rec, taken, scale):
     if not found or (len(found) > 1 and (rec.get("mc") != 1 or kind == "Vertex")):
         return None
     if len(found) == 1:
-        return Found("%s%d" % (kind, found[0]), MADE, 1) if rec.get("mc") == 1 else None
+        if rec.get("mc") != 1:
+            return None
+        itself = _itself(pool, kind, found[0], rec)
+        if not itself:
+            why = "gone" if itself is False else "not sure"
+            return Found(None, why + ": one of several made by the same sketch curves is left", 1)
+        return Found("%s%d" % (kind, found[0]), MADE, 1)
     if len(_pieces_of(pool, kind, found[0], found)) != len(found):
         return None  # (copies of it: told by place)
     old, new = rec.get("b"), pool.box()
@@ -1025,6 +1104,10 @@ def find_again(pool, rec, taken=()):
                 return Found(None, "not sure: another one like it was as near", len(alike))
     if _of_other_sketches(pool, kind, "%s%d" % (kind, best), rec):
         return Found(None, "gone: what is like it now comes from another sketch", len(alike))
+    if _unknown_round(pool, kind, best, rec):
+        return Found(
+            None, "not sure: a round one of another size, made by something else", len(alike)
+        )
     if _was_another(pool, kind, "%s%d" % (kind, best), rec):
         return Found(None, "gone: what is like it now was another one before", len(alike))
     why = "the only one like it" if len(alike) == 1 else "the nearest of %d like it" % len(alike)

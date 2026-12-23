@@ -2079,6 +2079,11 @@ class BaseViewPanel(DrawingPanel):
                 changed = drawing_configuration.set_configuration(self.view, chosen)
         except drawing.DrawingError as exc:
             self.message.setText(str(exc))
+            # (the list says what the view shows: it stayed as it was)
+            shown = self.configuration.findData(drawing_configuration.configuration_of(self.view))
+            self.configuration.blockSignals(True)
+            self.configuration.setCurrentIndex(max(0, shown))
+            self.configuration.blockSignals(False)
             return
         except Exception as exc:
             self.message.setText("The configuration could not be shown: %s" % exc)

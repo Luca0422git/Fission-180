@@ -64,6 +64,13 @@ TIPS = {
         "loft", "Runs clay through two or more sketch curves.",
         "Draw the outline at several places; the clay joins them smoothly.",
         ["Select the curves in their order.", "Set the number of faces.", "Click OK."]),
+    "Fission180_FormWrapMesh": _tip(
+        "wrap_mesh", "Lays clay around a scan and pulls it onto it.",
+        "Turns a scanned or downloaded mesh into a smooth form with few faces, which you can shape, hollow and print. "
+        "It says how far the clay lies from the mesh.",
+        ["Select the mesh body.", "Choose how to start and about how many faces.", "Click OK."],
+        ["Faces over the Mesh follows holes through it; Box and Ball close them.",
+         "Refine Where Far makes the faces smaller where the clay is further off than the tolerance."]),
     # ---------------------------------------------------------------- MODIFY
     "Fission180_FormEditForm": _tip(
         "edit_form", "Pushes, pulls, turns and scales faces, edges and points.",
@@ -74,6 +81,13 @@ TIPS = {
         ["Hold Alt while you drag an arrow to pull new faces out.",
          "Ctrl+Z takes back the last drag; the dialog stays open.",
          "Soft Modification takes the clay round about along."]),
+    "Fission180_FormSculpt": _tip(
+        "sculpt", "Shapes the clay by hand, with brushes.",
+        "Grab pulls it, Inflate makes it swell, Smooth takes bumps away, Flatten makes a level place, Pinch draws a "
+        "sharper line.",
+        ["Choose a brush, its size and strength.", "Press on the clay and drag.", "Click OK."],
+        ["Ctrl presses in instead of out; Shift smooths meanwhile.", "A red ring: the faces are too wide there. Click "
+         "Refine Here."]),
     "Fission180_FormInsertEdge": _tip(
         "insert_edge", "Adds an edge beside the picked one.",
         "More edges give more detail. An edge close to another one makes the bend there tighter.",
@@ -217,6 +231,12 @@ TIPS = {
         "The lines on it are the edges you pick.",
         ["Choose UTILITIES > Display Mode > Smooth, or press Alt+3.",
          "Press Alt+1 or Alt+2 to see the cage."]),
+    "Fission180_FormAnalysis": _tip(
+        "analysis", "Shows thin walls or tight bends in colours while you shape.",
+        "See before you print where a wall is too thin (red), where the clay bends too tightly, or how far it lies from "
+        "a mesh.",
+        ["Choose what to show.", "Set the number from which it is red.", "Click OK: the colours stay on."],
+        ["Set it to Nothing to have the clay's own colour back."]),
     "Fission180_FormRepairBody": _tip(
         "repair_body", "Finds places that make trouble, and puts them right.",
         "Shows star points and T points, and where the clay goes through itself.",

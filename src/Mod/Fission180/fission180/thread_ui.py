@@ -356,7 +356,7 @@ class ThreadPanel(Panel):
                 self._use_body(owner)
         if self.base is None:
             if not common.has_solid(self.doc):
-                self.message.setText("⚠ Make a solid first: Create Sketch, then Extrude.")
+                self.message.setText(commands.solid_words("⚠ Make a solid first: Create Sketch, then Extrude."))
             # else: the active body is empty, a face of another body can still be clicked
             self._refresh()
             return

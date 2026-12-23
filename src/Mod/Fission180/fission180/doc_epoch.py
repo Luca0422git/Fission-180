@@ -24,6 +24,7 @@ SAFETY = 5.0  # seconds: the longest a poll trusts an unchanged key
 
 _count = [0]
 _eyes = [0]  # how many of them were only something shown or hidden
+_undos = [0]  # how many of them were an Undo or a Redo
 _observers = {"app": None, "gui": None}
 
 
@@ -43,8 +44,19 @@ def _changed_object(_obj=None, prop=None):
         _eyes[0] += 1
 
 
+def _undone(*_args):
+    _count[0] += 1
+    _undos[0] += 1
+
+
 def value():
     return _count[0]
+
+
+def undos():
+    """How often something was undone or redone: a panel that does not follow every change (its
+    reading takes too long) still follows these, which are one click each."""
+    return _undos[0]
 
 
 class Gate:
@@ -111,6 +123,9 @@ def _watcher(slots):
     calls = {name: staticmethod(bump) for name in slots}
     if "slotChangedObject" in calls:
         calls["slotChangedObject"] = staticmethod(_changed_object)
+    for name in ("slotUndoDocument", "slotRedoDocument"):
+        if name in calls:
+            calls[name] = staticmethod(_undone)
     cls = type("Fission180EpochWatch", (), calls)
     return cls()
 

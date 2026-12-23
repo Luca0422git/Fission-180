@@ -33,7 +33,15 @@ ASPECTS = (
     "sheet_rule",
     "plastic_rule",
     "property",
+    # configurations_more.py: a joint's limits and where it stands, the size of a hole or a
+    # thread, the words of a sketch's text
+    "joint_limit",
+    "joint_value",
+    "hole_size",
+    "thread_size",
+    "text",
 )
+FORMULAS = ("parameter", "model", "joint_limit", "text")  # a cell may name parameters
 THEME = "theme"
 # aspects that go into a theme table of their own by themselves, and what it is called
 OWN_THEMES = {
@@ -199,6 +207,14 @@ def add_rows(table, count=1):
     return made
 
 
+def append_row(table, name, cells):
+    """A configuration `name` more at the bottom, with a copy of `cells`. Returns its id."""
+    name = check_name(table["rows"], name)
+    item = {"id": _id(table, "r"), "name": name, "cells": dict(cells)}
+    table["rows"].append(item)
+    return item["id"]
+
+
 def copy_rows(table, row_ids):
     made = []
     for row_id in row_ids:
@@ -323,7 +339,7 @@ def _new_theme(table, kind, name):
 def make_theme(table, column_ids, name="Custom Theme"):
     """The top table's columns `column_ids` moved into a new custom theme table. Every
     configuration keeps its values: configurations with the same values share a theme row."""
-    columns = [_movable(table, column_id) for column_id in column_ids]
+    columns = [_movable(table, column_id) for column_id in dict.fromkeys(column_ids)]
     if not columns:
         raise ConfigurationError("Pick one or more columns for the theme table.")
     name = check_name(table["themes"], free_name(table["themes"], name), what="theme table")
@@ -543,6 +559,25 @@ def give(table, row_id, values):
     return True
 
 
+def give_many(table, wanted):
+    """give() for several rows, {row id: {column id: value}}. A theme all of whose configurations
+    get the same new values is changed itself, instead of a new one made beside it."""
+    wanted = {row_id: dict(values) for row_id, values in wanted.items()}
+    for holder in table["themes"]:
+        head = theme_column(table, holder["id"])["id"]
+        ids = [c["id"] for c in holder["columns"]]
+        for theme_row in holder["rows"]:
+            users = [r["id"] for r in table["rows"] if r["cells"].get(head) == theme_row["id"]]
+            cells = [
+                {i: wanted.get(u, {}).get(i, theme_row["cells"].get(i)) for i in ids} for u in users
+            ]
+            if not cells or cells[0] == theme_row["cells"] or any(c != cells[0] for c in cells):
+                continue
+            theme_row["cells"] = dict(cells[0])
+    for row_id, values in wanted.items():
+        give(table, row_id, values)
+
+
 # -- the design changed under the table --------------------------------------------------------
 def drop_gone(table, exists):
     """Columns whose step, body or parameter is gone go too. exists(column) -> bool."""
@@ -555,28 +590,37 @@ def drop_gone(table, exists):
     return gone
 
 
-def rename_parameter(table, old, new, replace):
+def _holds_words(column, texts):
+    return column["kind"] == "text" or column.get("name") in texts
+
+
+def rename_parameter(table, old, new, replace, texts=()):
     """A parameter is called `new` now: its column and every formula follow.
-    replace(text, fn): parameters_core._replace."""
+    replace(text, fn): parameters_core._replace; replace(text, fn, True) for a cell of a
+    parameter that holds a text, one of `texts` (their names now)."""
     for holder, column in places(table):
         if column["kind"] == "parameter" and column["name"] == old:
             column["name"] = column["label"] = new
-        if column["kind"] in ("parameter", "model"):
+        if column["kind"] in FORMULAS:
             for item in (holder or table)["rows"]:
                 text = item["cells"].get(column["id"])
                 if isinstance(text, str):
-                    item["cells"][column["id"]] = replace(text, lambda w: new if w == old else w)
+                    swap = lambda w: new if w == old else w
+                    words = (True,) if _holds_words(column, texts) else ()
+                    item["cells"][column["id"]] = replace(text, swap, *words)
 
 
-def uses_parameter(table, name, replace):
-    """Names of the configurations (or themes) with a formula that names the parameter."""
+def uses_parameter(table, name, replace, texts=()):
+    """Names of the configurations (or themes) with a formula that names the parameter
+    (replace, texts: as in rename_parameter)."""
     found = []
     for holder, column in places(table):
-        if column["kind"] not in ("parameter", "model"):
+        if column["kind"] not in FORMULAS:
             continue
         for item in (holder or table)["rows"]:
             seen = []
-            replace(str(item["cells"].get(column["id"]) or ""), lambda w: seen.append(w) or w)
+            words = (True,) if _holds_words(column, texts) else ()
+            replace(str(item["cells"].get(column["id"]) or ""), lambda w: seen.append(w) or w, *words)
             if name in seen and item["name"] not in found:
                 found.append(item["name"])
     return found
@@ -589,7 +633,11 @@ def copied(table):
 def check(table):
     """`table` read from a file, or None when it is not one this version can use."""
     try:
+        if table.get("version", VERSION) > VERSION:
+            return None  # (a newer Fission 180's: what it means cannot be known here)
         if not table["rows"] or _find(table["rows"], table["active"]) is None:
+            return None
+        if any(column["kind"] not in ASPECTS for _theme, column in places(table)):
             return None
         for column in table["columns"]:
             if column["kind"] == THEME:
@@ -597,5 +645,5 @@ def check(table):
         for item in table["rows"]:
             resolve(table, item["id"])
         return table
-    except (KeyError, TypeError, IndexError, ConfigurationError):
+    except (AttributeError, KeyError, TypeError, IndexError, ConfigurationError):
         return None

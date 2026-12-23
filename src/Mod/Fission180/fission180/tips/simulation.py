@@ -13,16 +13,17 @@ are on the SOLID tab too, so their entries live in tips/solid.py.
 TIPS = {
     # ------------------------------------------------------------------ SETUP
     "Fission180_SimNewStudy": {
-        "summary": "Start a new simulation study of the design (Static Stress).",
+        "summary": "Start a new simulation study of the design: stress, vibration, buckling, heat.",
         "what": (
-            "A study holds one simulation: its materials, what holds the part, the loads, the "
-            "mesh and the results. Fission 180 solves Static Stress: how much a part bends "
-            "and where it is stressed under steady loads. The other study types are shown "
-            "greyed."
+            "A study holds one simulation: materials, what holds the part, loads, mesh, results. "
+            "Static Stress shows how a part bends and where it is stressed; Modal Frequencies how "
+            "fast it vibrates; Structural Buckling how much load until it suddenly gives way; "
+            "Thermal how hot it gets; Thermal Stress what heat does to it. The other types are "
+            "shown greyed."
         ),
         "steps": [
             "Click New Simulation Study.",
-            "Click the Static Stress tile.",
+            "Click the tile of the study type, for example Static Stress.",
             "Optionally click the gear to change the Study Settings.",
             "Click Create Study: it shows in the browser as Study 1 - Static Stress.",
         ],
@@ -91,6 +92,26 @@ TIPS = {
             "Force Per Entity puts the full force on each picked face instead of sharing it.",
         ],
         "picture": "sim_loads.png",
+    },
+    "Fission180_SimThermalLoads": {
+        "summary": "Heat or cool the part: a temperature, a heat source, air that cools it.",
+        "what": (
+            "What heats and cools the part, for Thermal and Thermal Stress studies. Applied "
+            "Temperature keeps faces at a temperature; Heat Source puts heat in (watts); "
+            "Convection lets air or water take it away; Radiation lets hot faces glow it away; "
+            "Internal Heat warms a whole body from inside."
+        ),
+        "steps": [
+            "Click Thermal Loads and pick the Type, for example Heat Source.",
+            "Click the faces it acts on (Internal Heat: the body).",
+            "Type the values: 60 °C, 25 W, 10 W/(m² K); units like °F or BTU/h work too.",
+            "Click OK.",
+        ],
+        "tips": [
+            "Heat needs a way out: add a temperature, Convection or Radiation somewhere.",
+            "Convection in still air is about 5 to 10 W/(m² K), with a fan 25 to 100.",
+        ],
+        "picture": "sim_thermal_loads.png",
     },
     "Fission180_SimSimplify": {
         "summary": "Leave small features, faces or bodies out of a study.",
@@ -170,7 +191,10 @@ TIPS = {
             "Click the bodies to replace, then click the Faces box and the faces that carry them.",
             "Click OK, and switch Gravity on (or add a global load): without one it weighs nothing.",
         ],
-        "tips": ["The mass comes from the body's material in Study Materials."],
+        "tips": [
+            "The mass comes from the body's material in Study Materials.",
+            "In a Modal Frequencies study it swings along: it needs no gravity there.",
+        ],
         "picture": "sim_point_mass_auto.png",
     },
     "Fission180_SimPointMassManual": {
@@ -184,7 +208,10 @@ TIPS = {
             "Click the faces that carry it and type the Mass.",
             "Type where its centre is (Point X, Y, Z). Click OK.",
         ],
-        "tips": ["The point starts in the middle of the faces."],
+        "tips": [
+            "The point starts in the middle of the faces.",
+            "In a Modal Frequencies study it swings along: it needs no gravity there.",
+        ],
         "picture": "sim_point_mass_manual.png",
     },
     "Fission180_SimRigidConnector": {

@@ -61,6 +61,8 @@ from . import simulation_extras as extras
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
 from . import simulation_simplify as simplify
+from . import simulation_studies as studies_side
+from . import simulation_studies_core as rules
 
 STUDY = "SimStudy"
 ITEM = "SimItem"
@@ -73,6 +75,13 @@ RESULT_PROP = "Fission180SimResult"  # JSON: the summary of the last solve
 MESH_PROP = "Fission180SimMesh"  # JSON: the statistics of the last mesh (Generate Mesh or solve)
 CASE_PROP = "Fission180SimCase"  # a result object's load case id
 CONTACT_PRESSURE_PROP = "Fission180ContactPressure"  # per node (MPa), with such contacts
+HEAT_PROPS = {  # per node, of the studies that find temperatures (°C, kW/m2, °C/mm)
+    "temperature": "Fission180Temperature",
+    "heat_flux_x": "Fission180HeatFluxX",
+    "heat_flux_y": "Fission180HeatFluxY",
+    "heat_flux_z": "Fission180HeatFluxZ",
+    "gradient": "Fission180ThermalGradient",
+}
 TYPE_PROP = "Fission180Type"
 GEOMETRY_TOL = 1e-3  # mm: a model face lies on a picked face when its points are this close
 
@@ -235,7 +244,23 @@ def active_case(study):
     return chosen if chosen in ids else ids[0]
 
 
+def shown_case(study):
+    """The id of the result set shown: a mode of a study whose results are modes (the one chosen
+    last, else the first that is a vibration), the active load case of every other."""
+    if not rules.has_modes(study_data(study)["type"]):
+        return active_case(study)
+    rows = bodies.load_meta(study, RESULT_PROP).get("modes") or []
+    chosen = study_data(study).get("shown_mode")
+    if any(rules.mode_id(r["number"]) == chosen for r in rows):
+        return chosen
+    return rules.mode_id(rules.first_mode(rows))
+
+
 def case_label(study, case):
+    """A load case's name, or a mode's with its frequency or load factor."""
+    if rules.is_mode(case):
+        done = bodies.load_meta(study, RESULT_PROP).get("cases") or {}
+        return done.get(case, "Mode %d" % rules.mode_number(case))
     return next((c["label"] for c in load_cases(study) if c["id"] == case), str(case))
 
 
@@ -272,7 +297,16 @@ def case_of(item):
 
 
 def set_active_case(study, case):
-    """Make load case `case` the active one (its setup, glyphs and results are shown)."""
+    """Make load case `case` the active one (its setup, glyphs and results are shown); a mode's
+    id: the mode shown."""
+    if rules.is_mode(case):
+        if case not in solved_cases(study):
+            raise SimulationError("%s has no mode %d." % (study.Label, rules.mode_number(case)))
+        data = study_data(study)
+        if shown_case(study) != case:
+            data["shown_mode"] = case
+            _save(study, STUDY_PROP, data)
+        return
     if case not in [c["id"] for c in load_cases(study)]:
         raise SimulationError("%s has no load case %r." % (study.Label, case))
     data = study_data(study)
@@ -284,6 +318,8 @@ def set_active_case(study, case):
 def add_load_case(study, label=None, copy_from=None):
     """A new load case (Fusion: New Load Case; with `copy_from`, a case's id, its copy with
     the same constraints and loads: Clone Load Case), made active. Returns its id."""
+    if study_data(study)["type"] != rules.STATIC:
+        raise SimulationError(rules.ONLY_STATIC_CASES)
     cases = load_cases(study)
     labels = [c["label"] for c in cases]
     new_id = str(max(int(c["id"]) if c["id"].isdigit() else 0 for c in cases) + 1)
@@ -385,7 +421,7 @@ def _all_item_labels(doc, but=None):
 
 
 def create_study(doc, kind="static_stress", label=None, study_bodies=None):
-    """A new study of `kind` (only "static_stress" solves). Fusion names it "Study 1 - Static
+    """A new study of `kind` (simulation_core.STUDY_TYPES). Fusion names it "Study 1 - Static
     Stress"; `study_bodies` (default: the design's bodies, shown or hidden: design_bodies)."""
     if doc is None:
         raise SimulationError("Open a design first.")
@@ -421,6 +457,14 @@ def settings(study):
     out = study_data(study)["settings"]
     out["gravity"] = case_gravity(study, active_case(study))
     return out
+
+
+def removes_rigid(study):
+    """Whether Remove rigid body modes holds the model in this study. A free part of a Modal
+    Frequencies study is not held by it, whatever the setting says (it may come from a study of
+    another type): three corners held would give other frequencies."""
+    data = study_data(study)
+    return bool(data["settings"]["remove_rigid"]) and not rules.no_rigid(data["type"])
 
 
 def set_settings(study, new):
@@ -765,6 +809,28 @@ def _bearing_direction(kind, given, opts, refs):
     return opts
 
 
+SURFACES = ("convection", "radiation")  # (loads that are on much of a part's outside)
+
+
+def _face_counts(refs):
+    """{body name: how many faces it has} of the bodies with picked faces: when a body gets more
+    of them later (a tenth fin), the pre-check asks whether they belong to the load too."""
+    found = {}
+    for obj, sub in _picks(refs):
+        body = obj if bodies.is_body(obj) else bodies.body_of(obj)
+        if sub and body is not None:
+            found[body.Name] = len(body.Shape.Faces)
+    return found
+
+
+def new_faces(item):
+    """[(body, how many faces more it has than when the item was put on faces of it)]."""
+    was = item_data(item).get("faces") or {}
+    now = _face_counts(item.References)
+    doc = item.Document
+    return [(doc.getObject(n), now[n] - was[n]) for n in now if now[n] > was.get(n, now[n])]
+
+
 def add_item(study, category, kind, refs, opts=None, label=None, case=None, roles=None):
     """A new constraint (category "constraint") or load ("load") of `kind` on `refs`, in
     load case `case` (the study's active one by default). roles: one word per pick, for the
@@ -772,6 +838,9 @@ def add_item(study, category, kind, refs, opts=None, label=None, case=None, role
     info = core.kind_info(category, kind)
     if not info.get("built"):
         raise SimulationError("%s is not in Fission 180 yet." % info["title"])
+    refused = rules.refused_item(study_data(study)["type"], category, info.get("family"))
+    if refused:
+        raise SimulationError(refused)
     given = opts
     opts = _bearing_direction(kind, given, core.options(category, kind, opts), refs)
     problems = core.check(category, kind, opts, describe_picks(refs), roles)
@@ -789,6 +858,8 @@ def add_item(study, category, kind, refs, opts=None, label=None, case=None, role
     number = _label_number(_all_item_labels(doc, obj), info["title"])
     obj.Label = label or "%s %d" % (info["title"], number)
     data = {"category": category, "kind": kind, "options": opts, "sigs": _signatures(refs)}
+    if kind in SURFACES:
+        data["faces"] = _face_counts(refs)
     if info.get("roles"):
         data["roles"] = roles
     if category not in ("mesh", "simplify"):
@@ -819,6 +890,8 @@ def update_item(item, refs=None, opts=None, suppressed=None, roles=None):
             data["roles"] = extras.ordered_roles(refs, new_roles)
         item.References = _link_list(refs)
         data["sigs"] = _signatures(refs)
+        if kind in SURFACES:
+            data["faces"] = _face_counts(refs)
     data["options"] = new_opts
     _save(item, ITEM_PROP, data)
     if suppressed is not None:
@@ -842,6 +915,14 @@ def _link_list(refs):
             grouped[obj.Name][1].append(sub)
     # (a whole object is the element "": FreeCAD drops an entry with no element at all)
     return [(grouped[n][0], grouped[n][1] or [""]) for n in order]
+
+
+def is_thermal(item):
+    """True for a thermal load (a temperature, heat, air)."""
+    data = item_data(item)
+    if data["category"] != "load":
+        return False
+    return core.kind_info("load", data["kind"]).get("family") == "thermal"
 
 
 def is_holding(item):
@@ -1228,9 +1309,10 @@ def _number(mat, prop, unit):
         return None
 
 
-def card(mat):
+def card(mat, heat=False):
     """(name, {youngs_mpa, poisson, density (kg/m3), yield_mpa, ultimate_mpa}) of a FreeCAD
-    material, with simulation_core.FALLBACK filling what the card lacks."""
+    material, with simulation_core.FALLBACK filling what the card lacks. heat: with
+    "conductivity" (W/(m K)) and "expansion" (um/(m K)), None where it has none."""
     name = getattr(mat, "Name", "") or "Material"
     props = {
         "youngs_mpa": _number(mat, "YoungsModulus", "MPa"),
@@ -1244,6 +1326,10 @@ def card(mat):
         if current is None or current != current:  # missing or NaN
             props[key] = value
             props.setdefault("filled", []).append(key)
+    if heat:
+        from . import material
+
+        props.update(material.thermal_values(mat))
     return name, props
 
 
@@ -1286,11 +1372,11 @@ def material_label(name):
     return name
 
 
-def model_material(body):
+def model_material(body, heat=False):
     """The body's own physical material as a card (Fusion's "Same as Model")."""
     was = _touched(body)
     try:
-        return card(_material_object(body))
+        return card(_material_object(body), heat)
     finally:
         # (a material only this file has is read from the body's own property, which marks
         # the body as changed: taken away again when the body had no such mark)
@@ -1312,13 +1398,15 @@ def study_material(study, body):
     """(name, props, "model" | "study") of the material the study uses for `body`."""
     from . import material
 
-    key = study_data(study)["materials"].get(body.Name)
+    data = study_data(study)
+    heat = rules.has_heat(data["type"])  # (its thermal values too)
+    key = data["materials"].get(body.Name)
     if key:
         row = material.entry(key)
         if row is not None:
-            name, props = card(material.material_of(row))
+            name, props = card(material.material_of(row), heat)
             return name, props, "study"
-    name, props = model_material(body)
+    name, props = model_material(body, heat)
     return name, props, "model"
 
 
@@ -1679,6 +1767,8 @@ def _held_loads(study, case="active"):
     out = []
     for item in items(study, "load", case):
         on = picked(item)
+        if is_thermal(item):
+            continue
         if on and not item.Suppressed and all(p in held for p in on):
             out.append(item.Label)
     return out
@@ -2069,6 +2159,32 @@ def not_held(study, touching=None, case="active"):
 
 
 # -- pre-check -------------------------------------------------------------------------------------
+LATTICE = (
+    "%s is filled with a lattice, and a study needs the solid part: suppress %s in the timeline, "
+    "solve, and unsuppress it afterwards. The numbers are then those of the solid part: with the "
+    "lattice it is lighter and less stiff."
+)
+
+
+def mesh_kind(obj):
+    from . import mesh
+
+    return mesh.kind(obj)
+
+
+def step_title(obj):
+    """A step as the timeline names it ("Volumetric Lattice 1")."""
+    try:
+        from . import timeline_ops
+
+        for item in timeline_ops.timeline(obj.Document, deps=False).items:
+            if item.name == obj.Name:
+                return item.display
+    except Exception:
+        pass
+    return obj.Label
+
+
 def _mesh_bodies(doc):
     """The design's mesh bodies (imported STL / OBJ), which a study cannot use."""
     try:
@@ -2101,15 +2217,22 @@ def precheck(study, case="active"):
         "safety_basis": opts["safety_basis"],
         "bases": {b.Label: body_basis(study, b, data) for b in found},
         "lost": [i.Label for i in lost_items(study)],
-        "remove_rigid": bool(opts["remove_rigid"]),
+        "remove_rigid": removes_rigid(study),
         "twice": _twice(study, case),
         "order": opts["mesh"]["order"],
         "held_loads": _held_loads(study, case),
         "mesh_nodes": _expected_nodes(study, found),
+        "type": data["type"],
+        "free": not rules.needs_holding(data["type"], opts),
+        "loadless": not rules.uses_loads(data["type"], opts),
     }
     for body in found:
         name, props, _source = study_material(study, body)
         summary["materials"][body.Label] = (name, props)
+        if data["type"] != rules.STATIC:
+            summary.setdefault("material_problems", {})[body.Label] = rules.material_problems(
+                data["type"], name, props
+            )
     for item in items(study, case=case):
         d = item_data(item)
         try:
@@ -2144,21 +2267,29 @@ def precheck(study, case="active"):
     if found and any(not c[2] for c in summary["constraints"]):
         summary["loose"] = [b.Label for b in loose_bodies(study, touching, case)]
     checks = core.precheck(summary)
+    checks += studies_side.checks(study, case, touching, summary)
     if not found:
         meshes = _mesh_bodies(study.Document)
         if meshes:
-            # (an imported STL is a mesh: a beginner sees "no solid body" and his part)
-            checks.append(
-                (
-                    "error",
-                    "%s %s a mesh (an imported STL or OBJ, made of triangles): a study needs a "
-                    "solid body. MESH > Convert Mesh makes a solid body of it."
-                    % (", ".join(m.Label for m in meshes), "is" if len(meshes) == 1 else "are"),
+            lattices = [m for m in meshes if mesh_kind(m) == "Lattice"]
+            others = [m for m in meshes if m not in lattices]
+            for made in lattices:
+                checks.append(("error", LATTICE % (made.Label, step_title(made))))
+            if others:
+                # (an imported STL is a mesh: a beginner sees "no solid body" and his part)
+                checks.append(
+                    (
+                        "error",
+                        "%s %s a mesh (an imported STL or OBJ, made of triangles): a study needs a "
+                        "solid body. MESH > Convert Mesh makes a solid body of it."
+                        % (", ".join(m.Label for m in others), "is" if len(others) == 1 else "are"),
+                    )
                 )
-            )
     checks += [row for row in extras.checks(study, case, touching) if row not in checks]
     checks += simplify.checks(study)
     names = set(b.Name for b in found)
+    if not found:  # (said above: a body a lattice or a Tessellate used up cannot be included)
+        names |= bodies.consumed(study.Document)
     for item in items(study):
         if item.Suppressed or _needs_no_pick(item):
             continue
@@ -2184,8 +2315,12 @@ def precheck(study, case="active"):
                     ),
                 )
             )
+    freely = summary["free"] or summary["remove_rigid"]
     try:
-        for piece, free in not_held(study, touching if len(found) > 1 else [], case):
+        held_badly = (
+            [] if summary["free"] else not_held(study, touching if len(found) > 1 else [], case)
+        )
+        for piece, free in held_badly:
             checks.append(
                 (
                     "error",
@@ -2197,7 +2332,7 @@ def precheck(study, case="active"):
     except Exception as exc:
         warn("simulation pre-check (held enough): %s" % exc)
     try:
-        pieces = [] if opts["remove_rigid"] else _loose_pieces(study, found, case)
+        pieces = [] if freely else _loose_pieces(study, found, case)
         for label, count, loose in pieces:
             checks.append(
                 (
@@ -2207,9 +2342,7 @@ def precheck(study, case="active"):
                     % (label, count, "one of them is" if loose == 1 else "%d of them are" % loose),
                 )
             )
-        for label, count, free in (
-            [] if opts["remove_rigid"] else _half_held_pieces(study, found, case)
-        ):
+        for label, count, free in [] if freely else _half_held_pieces(study, found, case):
             checks.append(
                 (
                     "error",
@@ -2220,7 +2353,16 @@ def precheck(study, case="active"):
             )
     except Exception as exc:
         warn("simulation pre-check (separate pieces): %s" % exc)
-    for a, b, kind in slight:
+    for a, b, kind in slight if data["type"] == "thermal" else ():
+        checks.append(
+            (
+                "warning",
+                "%s and %s touch only %s: hardly any heat passes there. Let them share a face if "
+                "it should."
+                % (a.Label, b.Label, "along an edge" if kind == "edge" else "at a corner"),
+            )
+        )
+    for a, b, kind in slight if data["type"] != "thermal" else ():
         checks.append(
             (
                 "warning",
@@ -2231,6 +2373,8 @@ def precheck(study, case="active"):
             )
         )
     for a, b, kind in touching:
+        if data["type"] == "thermal":
+            break  # (nothing moves)
         if kind in ("separation", "sliding", "rough"):
             checks.append(
                 (
@@ -2905,6 +3049,24 @@ def _input_materials(study, owners, model, plain, mesh_obj):
     return out
 
 
+def _mesh_on_faces(subs, model, plain, mesh_obj):
+    """(Gmsh's surface elements, [(volume, face)] found otherwise) of the mesh on model faces."""
+    elements, found = [], []
+    for sub in subs:
+        if not sub.startswith("Face"):
+            continue
+        group = plain.groups.get("Face", {}).get(int(sub[4:]))
+        if group is not None and group[0]:
+            elements += group[0]
+            continue
+        try:
+            nodes = set(mesh_obj.FemMesh.getNodesByFace(_model_element(model, sub)))
+        except Exception:
+            nodes = set()
+        found += sio.faces_on_nodes(plain, nodes)
+    return elements, found
+
+
 def _input_pressures(study, model, subs, plain, mesh_obj, case=None):
     """[(label, MPa, Gmsh's surface elements or None, [(volume, face)] found otherwise)] of
     the study's pressures (positive pushes into the face; a negative size or Flip pulls, as
@@ -2918,19 +3080,7 @@ def _input_pressures(study, model, subs, plain, mesh_obj, case=None):
         value = abs(float(opts["magnitude"]))
         if bool(opts.get("flip")) != (float(opts["magnitude"]) < 0):
             value = -value
-        elements, found = [], []
-        for sub in subs[item.Name]:
-            if not sub.startswith("Face"):
-                continue
-            group = plain.groups.get("Face", {}).get(int(sub[4:]))
-            if group is not None and group[0]:
-                elements += group[0]
-                continue
-            try:
-                nodes = set(mesh_obj.FemMesh.getNodesByFace(_model_element(model, sub)))
-            except Exception:
-                nodes = set()
-            found += sio.faces_on_nodes(plain, nodes)
+        elements, found = _mesh_on_faces(subs[item.Name], model, plain, mesh_obj)
         if found:
             out.append((item.Label, value, None, sorted(set(found))))
         if elements:
@@ -3346,21 +3496,26 @@ def _constraint_rows(item, model, mesh, subs):
     return rows, nodes
 
 
-def _remote_equations(item, model, mesh, subs, blocked):
-    """([equations as term lists], {(node, dof) they work out}) of a Remote constraint."""
+def _remote_equations(item, model, mesh, subs, blocked, first):
+    """([equations as term lists], {(node, dof) they work out}, extra nodes [(number from `first`
+    on, place)]) of a Remote constraint."""
     opts = core.options("constraint", "remote", item_data(item)["options"])
     weights, _owner = _weights_on(mesh, model, [s for s in subs if s.startswith("Face")])
     nodes = sorted(weights)
+    points, shares = [mesh.point(n) for n in nodes], [weights[n] for n in nodes]
+    at = [float(c) for c in opts["point"]]
+    moves = [k for k in range(3) if opts.get("xyz"[k])]
+    turns = [k for k in range(3) if opts.get("r" + "xyz"[k])]
     try:
-        return xcore.held_as_a_whole(
-            nodes,
-            [mesh.point(n) for n in nodes],
-            [weights[n] for n in nodes],
-            [float(c) for c in opts["point"]],
-            [k for k in range(3) if opts.get("xyz"[k])],
-            [k for k in range(3) if opts.get("r" + "xyz"[k])],
-            blocked,
-        )
+        if first and len(nodes) > xcore.MANY_TIED:
+            along, about = xcore.average_terms(nodes, points, shares, at)
+            rows = [along[k] for k in moves] + [about[k] for k in turns]
+            split = xcore.small_sums(nodes, points, rows, blocked, first)
+            if split is not None:
+                extra, found, used = split
+                return found, used, extra
+        found, used = xcore.held_as_a_whole(nodes, points, shares, at, moves, turns, blocked)
+        return found, used, []
     except SimulationError as exc:
         raise SimulationError("%s: %s" % (item.Label, exc))
 
@@ -3629,7 +3784,7 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         ordered = sorted(nodes)
         for i in range(0, len(ordered), 16):
             model_lines.append(",".join(str(n) for n in ordered[i : i + 16]))
-    if settings(study)["remove_rigid"]:
+    if removes_rigid(study):
         rows += _rigid_rows(
             study, model, mesh, held, extras.joined_solids(study, case, owners or [])
         )
@@ -3644,12 +3799,22 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
     model_lines += core.inp_equations(merged["equations"])
     blocked = {(n, dof + 1) for n, values in merged["spc"].items() for dof in values}
     blocked |= {(n, dof) for n, _terms in merged["equations"] for dof in (1, 2, 3)}
+    first = max(mesh.plain.nodes) + 1 if mesh.plain is not None else 0
+    sums = []  # (the extra nodes of Remotes on finely meshed faces)
     for item in remotes:
-        found, used = _remote_equations(item, model, mesh, subs[item.Name], blocked | tied)
+        at = first + len(sums)
+        found, used, extra = _remote_equations(
+            item, model, mesh, subs[item.Name], blocked | tied, at
+        )
         tied |= used
+        sums += extra
+        if extra:
+            model_lines += ["*NODE"] + ["%d,%.13g,%.13g,%.13g" % ((n,) + p) for n, p in extra]
         for terms in found:
             model_lines += xcore.equation(terms)
-    connectors = extras.connector_cards(study, model, mesh, subs, case, directions)
+    connectors = extras.connector_cards(
+        study, model, mesh, subs, case, directions, merged["spc"], len(sums)
+    )
     if connectors is not None:
         model_lines += connectors.model_lines()
         print_lines += connectors.print_lines()
@@ -3660,8 +3825,8 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         if item.Suppressed or kind == "pressure":
             continue
         family = core.kind_info("load", kind).get("family")
-        if family == "global":
-            continue  # (extras.uniform_acceleration, extras.turning_fields)
+        if family in ("global", "thermal"):
+            continue  # (extras.uniform_acceleration, extras.turning_fields; simulation_studies)
         if family == "point_mass":
             forces = extras.mass_forces(study, item, case, mesh, model, subs[item.Name])
         else:
@@ -3670,6 +3835,8 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
             acc = loads.setdefault(node, [0.0, 0.0, 0.0])
             for i in range(3):
                 acc[i] += f[i]
+    if connectors is not None:
+        extras.moved_bolts(connectors, loads)
     for name in reactions:
         print_lines.append("*NODE PRINT, NSET=%s, TOTALS=ONLY" % name)
         print_lines.append("RF")
@@ -3694,8 +3861,17 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         "points": {n: mesh.point(n) for n in directions},
         "notes": notes,
         "tied": tied,
+        "sums": sums,
         "equations": len(merged["equations"]),
     }
+
+
+def _solver_env():
+    """The environment CalculiX runs in: every core but one, unless told otherwise."""
+    env = dict(os.environ)
+    if not env.get("OMP_NUM_THREADS"):
+        env["OMP_NUM_THREADS"] = str(max(1, (os.cpu_count() or 2) - 1))
+    return env
 
 
 def _use_spooles(path):
@@ -4199,6 +4375,7 @@ class Job:
         self._held_points, self._held_moments, self._held_middles = {}, {}, {}
         self._held = {}  # held node -> [(constraint label, direction it holds)]
         self._held_forces = None  # constraint label -> its reaction (node by node)
+        self._held_inside = 0.0  # N: every held node's force added up, whichever way it points
         self._held_error = None
         self._netgen_out = None
         self._gmsh_problem = None
@@ -4236,6 +4413,7 @@ class Job:
         self._cases = [c["id"] for c in load_cases(study)] if not mesh_only else [FIRST_CASE]
         self._case_index = 0
         self._case_results = {}
+        self._side = None  # where the study's type parts from Static Stress (simulation_studies)
         self.turns = []  # (seconds, stage) of the longest turns on the caller's thread
         self.slice_step = None  # where the work cut into turns is (tests stop it there)
         # the study's bodies as the job starts: one deleted while it runs stops it with a
@@ -4277,11 +4455,21 @@ class Job:
                 getattr(self, "_stage_" + self.stage)()
             self._turn(time.perf_counter() - started)
         except SimulationError as exc:
-            return self._stop("failed", str(exc))
+            return self._stop("failed", self._disk_full() or str(exc))
         except Exception as exc:
             warn("simulation: %s" % exc)
-            return self._stop("failed", "The solve failed: %s" % exc)
+            return self._stop("failed", self._disk_full() or "The solve failed: %s" % exc)
         return self.state
+
+    def _disk_full(self):
+        """The sentence for a disk without room for the solve's files, "" while there is some."""
+        try:
+            free = shutil.disk_usage(self.work).free
+        except Exception:
+            return ""
+        if free >= core.DISK_LEFT:
+            return ""
+        return core.DISK_FULL % (os.path.splitdrive(self.work)[0] or os.path.dirname(self.work))
 
     def wait(self, timeout=None, idle=None):
         """Run to the end on this thread (scripts, tests, the AI). idle(): called between the
@@ -4417,6 +4605,7 @@ class Job:
         # the model is built on the next turn (the window gets a moment between the two; a
         # further pass of the same solve starts there)
         self._checked = True
+        self._side = studies_side.side_of(self)
 
     def _build_model(self):
         self._slices = self._model_slices()
@@ -4498,6 +4687,9 @@ class Job:
         self._background([cmd, script], "mesh")
 
     def _after_background(self):
+        full = self._disk_full()
+        if full:  # (Gmsh and CalculiX say nothing of it: their files just end somewhere)
+            raise SimulationError(full)
         if self._run_error:
             raise SimulationError(self._run_error)
         if self.stage == "mesh":
@@ -4541,6 +4733,8 @@ class Job:
     def _start_read(self):
         """The solver's result file read (parsed) in the background: the slow part of
         reading results (tens of MB for a big mesh), done without the document."""
+        if self._side is not None and self._side.solved():
+            return
         self.stage, self.message = "results", "Reading the results"
         self._curved_note()
         frd = os.path.join(self.work, self._input + ".frd")
@@ -4571,6 +4765,11 @@ class Job:
                 inp, dat, held, project, steps, connectors, nodes
             )
             self._held_moments = core.reaction_moments(nodes, self._held_points, self._held_middles)
+            self._held_inside = sum(
+                sum(c * c for c in force) ** 0.5
+                for forces in nodes.values()
+                for force in forces.values()
+            )
             self._bolts_now = extras.read_bolts(connectors, dat, steps)
             sets = sio.last_sets(data)
             if steps > 1:
@@ -4653,6 +4852,8 @@ class Job:
             if self.mesh_only
             else _contact_plan(self.study, self._model_shape, self._owners)
         )
+        if self._side is not None:
+            pairs = self._side.contact_pairs(pairs)
         self._offset = (
             [] if self.mesh_only else _offset_plan(self.study, self._model_shape, self._owners)
         )
@@ -4767,7 +4968,8 @@ class Job:
 
     def _stage_input(self):
         if self._slices is None and self.stage == "input":
-            self._slices = self._input_slices()
+            own = self._side.input_slices() if self._side is not None else None
+            self._slices = own if own is not None else self._input_slices()
 
     def _input_slices(self):
         """(turns on the caller's thread) what the solver input needs from the design: the
@@ -4789,6 +4991,8 @@ class Job:
             owners=self._owners,
         )
         connectors = self._connectors = cards["connectors"]
+        if self._side is not None:
+            self._side.cards(cards)
         yield
         materials = _input_materials(self.study, self._owners, self._model_shape, plain, self._mesh)
         yield
@@ -4900,19 +5104,19 @@ class Job:
                 "element size solves faster)"
             )
         self._solve_attempts = 1
-        env = dict(os.environ)
-        if not env.get("OMP_NUM_THREADS"):
-            env["OMP_NUM_THREADS"] = str(max(1, (os.cpu_count() or 2) - 1))
-        self._solve_env = env
+        env = self._solve_env = _solver_env()
         mesh_opts = opts["mesh"]
         self._curved = None
         check = mesh_opts["order"] == "parabolic" and mesh_opts["curved"] and not self._straight
         spooles = self._spooles
+        side = self._side
 
         def before():
             # (background thread) the input written, curved elements turned inside out made
             # straight-sided
             t = time.time()
+            if check and side is not None:
+                side.straighten()
             faces = [
                 (
                     label,
@@ -4940,11 +5144,16 @@ class Job:
                     for k in range(3):
                         acc[k] += f[k]
             extra["loads"] = loads
-            sio.write_input(path, plain, materials, faces, gravity, extra, self._cancelled_check)
+            if side is not None:
+                side.write(path, plain, materials, faces, gravity, extra)
+            else:
+                sio.write_input(
+                    path, plain, materials, faces, gravity, extra, self._cancelled_check
+                )
             if spooles:  # (adaptive refinement's later passes: as the pass that needed it)
                 _use_spooles(path)
             self.timings["input_write"] = time.time() - t
-            if check:
+            if check and side is None:
                 try:
                     self._curved = _straighten_input(path) + (None,)
                 except Exception as exc:
@@ -4954,26 +5163,14 @@ class Job:
 
     def _stage_results(self):
         t = time.time()
+        if self._side is not None and self._side.ready:
+            self._slices = self._side.slices()
+            return
+        if self._side is not None and self._side.goes_on():
+            return
         frd = os.path.join(self.work, self._input + ".frd")
         if self._returncode not in (0, None) or not os.path.isfile(frd) or not os.path.getsize(frd):
-            opts = settings(self.study)["mesh"]
-            if (
-                "jacobian" in (self._output or "").lower()
-                and not self._straight
-                and opts["order"] == "parabolic"
-            ):
-                # curved elements turned inside out: the same mesh with straight sides
-                self._straight = True
-                if self._curved_text in self.notes:
-                    self.notes.remove(self._curved_text)
-                self.notes.append(
-                    "Some curved mesh elements turned inside out, so Fission 180 made the mesh "
-                    "again with straight-sided elements."
-                )
-                _remove_objects(self.doc, list(reversed(_run_members(self._analysis))))
-                self._analysis = None
-                self._case_index, self._case_results = 0, {}  # (every load case again)
-                self.stage, self.message = "model", "Meshing again with straight-sided elements"
+            if self._mesh_again_straight():
                 return
             if core.solve_again(self._solve_attempts, self._output, self._returncode):
                 if self._solve_again_with_spooles():
@@ -4981,8 +5178,34 @@ class Job:
             raise SimulationError(_solver_failure(self._output, self._returncode))
         if self._arrays is None:
             raise SimulationError(_solver_failure(self._output))
+        if self._side is not None and self._side.static_done():
+            return
         self.timings["results"] = time.time() - t
         self._slices = self._results_slices()
+
+    def _mesh_again_straight(self):
+        """The solver met a curved element turned inside out all the same: the mesh is made once
+        more with straight sides, and the study solved from the start. False when that is not
+        why it stopped, or was tried."""
+        if (
+            "jacobian" not in (self._output or "").lower()
+            or self._straight
+            or settings(self.study)["mesh"]["order"] != "parabolic"
+        ):
+            return False
+        self._straight = True
+        if self._curved_text in self.notes:
+            self.notes.remove(self._curved_text)
+        self.notes.append(
+            "Some curved mesh elements turned inside out, so Fission 180 made the mesh "
+            "again with straight-sided elements."
+        )
+        _remove_objects(self.doc, list(reversed(_run_members(self._analysis))))
+        self._analysis = None
+        self._case_index, self._case_results = 0, {}  # (every load case again)
+        self._side = studies_side.side_of(self)  # (its first solve again)
+        self.stage, self.message = "model", "Meshing again with straight-sided elements"
+        return True
 
     def _results_slices(self):
         """(turns on the caller's thread) FreeCAD's result object and its mesh made from the
@@ -5050,6 +5273,11 @@ class Job:
                 )
                 setattr(result, CONTACT_PRESSURE_PROP, a["contact_pressure"].tolist())
                 yield
+            if self._side is not None:  # (the temperatures of a Thermal Stress study)
+                for name, values in self._side.columns(a["old_node_ids"]).items():
+                    result.addProperty("App::PropertyFloatList", name, "Fission180", "per node")
+                    setattr(result, name, values.tolist())
+                    yield
             self._analysis.addObject(result)
         except BaseException:
             for obj in made:
@@ -5123,7 +5351,7 @@ class Job:
         when either is not known."""
         asked = self._meant.get(case)
         took = {k: v for k, v in reactions.items() if "origin" in v}
-        remove = settings(self.study)["remove_rigid"]
+        remove = removes_rigid(self.study)
         if asked is None or len(took) != len(reactions) or not (took or remove):
             return None
         if self._glue_at_supports:
@@ -5135,39 +5363,51 @@ class Job:
         inside = sum(
             abs(b.get(k) or 0.0) for b in self._bolts_now.values() for k in ("preload", "axial")
         )
+        if self._side is not None:  # (heat pushes the held nodes hard, and they cancel out)
+            inside += self._held_inside
         return simulation_balance.compare(asked, rows, size, remove and not rows, inside)
+
+    def check_held(self, case, arrays):
+        """Raises with a sentence when the solve moved the model farther than its own size."""
+        size = self._model_shape.BoundBox.DiagonalLength
+        head = "%s: " % case_label(self.study, case) if len(self._cases) > 1 else ""
+        try:
+            moved = float(arrays["lengths"].max()) if len(arrays["lengths"]) else 0.0
+        except Exception:
+            moved = 0.0
+        if moved > size and core.bends_that_far(moved, _largest(arrays["strain"]), size):
+            raise SimulationError("%s%s" % (head, core.OVERLOADED % core.fmt(moved)))
+        if not (moved == moved) or moved > size:
+            # CalculiX does not always notice a model that can still move: its numbers
+            # are then nonsense (it "moved" by more than its own size)
+            raise SimulationError(
+                "%sThe model is not held enough: the solve moved it by more than its own "
+                "size, so a part can still move or spin freely. Add constraints so every "
+                "body is held in X, Y and Z (a Fixed face is the simplest)." % head
+            )
+
+    def keep_run(self):
+        """The new run is the study's, the last one goes: the job is done."""
+        _remove_run(self.study, "SimRun")
+        _remove_run(self.study, "SimMeshRun")
+        self.study.SimRun = self._analysis
+        _save(self.study, MESH_PROP, self.mesh_info)
+        apply_keep_results(self.study)
+        _untouch(self.study)
+        self._analysis = None  # (kept)
+        self._stop("done", "Done")
 
     def _results_finish_all(self):
         """(results, last turn) every load case solved: the checks, the safety factor, the
         summaries (one per case), the run linked to the study (or the next adaptive pass,
         judged on the active load case)."""
         t = time.time()
-        size = self._model_shape.BoundBox.DiagonalLength
         many = len(self._cases) > 1
         for case in self._cases:
-            result, _reactions, arrays = self._case_results[case]
-            try:
-                moved = float(arrays["lengths"].max()) if len(arrays["lengths"]) else 0.0
-            except Exception:
-                moved = 0.0
-            if moved > size and core.bends_that_far(moved, _largest(arrays["strain"]), size):
-                raise SimulationError(
-                    "%s%s"
-                    % (
-                        "%s: " % case_label(self.study, case) if many else "",
-                        core.OVERLOADED % core.fmt(moved),
-                    )
-                )
-            if not (moved == moved) or moved > size:
-                # CalculiX does not always notice a model that can still move: its numbers
-                # are then nonsense (it "moved" by more than its own size)
-                raise SimulationError(
-                    "%sThe model is not held enough: the solve moved it by more than its own "
-                    "size, so a part can still move or spin freely. Add constraints so every "
-                    "body is held in X, Y and Z (a Fixed face is the simplest)."
-                    % ("%s: " % case_label(self.study, case) if many else "")
-                )
-        plan = core.adaptive_plan(settings(self.study)["adaptive"])
+            self.check_held(case, self._case_results[case][2])
+        plan = None
+        if self._side is None:  # (adaptive refinement is for Static Stress)
+            plan = core.adaptive_plan(settings(self.study)["adaptive"])
         judged = active_case(self.study)
         if judged not in self._case_results:
             judged = self._cases[0]
@@ -5200,14 +5440,7 @@ class Job:
             self.summary = summary(self.study)
         else:
             self.summary = per_case[self._cases[0]]
-        _remove_run(self.study, "SimRun")
-        _remove_run(self.study, "SimMeshRun")
-        self.study.SimRun = self._analysis
-        _save(self.study, MESH_PROP, self.mesh_info)
-        apply_keep_results(self.study)
-        _untouch(self.study)
-        self._analysis = None  # (kept)
-        self._stop("done", "Done")
+        self.keep_run()
 
     def _adapt(self, result, plan):
         """Fusion's adaptive mesh refinement, one pass: True when another solve starts on a
@@ -5267,7 +5500,8 @@ class Job:
             except sio.Cancelled:
                 pass
             except Exception as exc:
-                self._run_error = "%s: %s" % (problem, exc)
+                whole = getattr(exc, "whole", False)
+                self._run_error = str(exc) if whole else "%s: %s" % (problem, exc)
             finally:
                 self.timings[stage + "_read"] = time.time() - t
 
@@ -5642,8 +5876,10 @@ class Results:
                 key
             ]
             return list(getattr(r, "NodeStress" + name))
-        if key == "displacement":
+        if key in ("displacement", "mode"):
             return list(r.DisplacementLengths)
+        if key in ("mode_x", "mode_y", "mode_z"):
+            key = "d" + key[-1]
         if key in ("dx", "dy", "dz"):
             index = "xyz".index(key[1])
             return [v[index] for v in r.DisplacementVectors]
@@ -5655,6 +5891,13 @@ class Results:
             if CONTACT_PRESSURE_PROP not in r.PropertiesList:
                 raise SimulationError("These results have no contact pressure.")
             return list(getattr(r, CONTACT_PRESSURE_PROP))
+        if key in HEAT_PROPS:
+            if HEAT_PROPS[key] not in r.PropertiesList:
+                raise SimulationError("These results have no %s." % core.result_title(key))
+            return list(getattr(r, HEAT_PROPS[key]))
+        if key == "heat_flux":
+            rows = zip(*(self.values("heat_flux_" + axis) for axis in "xyz"))
+            return [(x * x + y * y + z * z) ** 0.5 for x, y, z in rows]
         raise SimulationError("Unknown result %r." % key)
 
     def displacements(self):
@@ -5687,7 +5930,7 @@ def result_object(study, case=None):
     found = [o for o in run.Group if o.isDerivedFrom("Fem::FemResultObject")]
     if not found:
         return None
-    case = case or active_case(study)
+    case = case or shown_case(study)
     for obj in found:
         if getattr(obj, CASE_PROP, FIRST_CASE) == case:
             return obj
@@ -5763,7 +6006,7 @@ def summary(study, case=None):
     per_case = done.get("by_case")
     if not per_case:
         return done
-    case = case or active_case(study)
+    case = case or shown_case(study)
     if case not in per_case:
         case = next(iter(per_case))
     out = {k: v for k, v in done.items() if k != "by_case"}
@@ -5778,6 +6021,8 @@ def solved_cases(study):
     done = bodies.load_meta(study, RESULT_PROP)
     if not done:
         return []
+    if rules.has_modes(study_data(study)["type"]):
+        return [rules.mode_id(r["number"]) for r in done.get("modes") or []]
     ids = [c["id"] for c in load_cases(study)]
     solved = set(done.get("by_case") or ())
     if not solved:
@@ -5806,8 +6051,12 @@ def signature(study):
     # out of date after an update)
     if data["settings"].get("offset_search") == core.DEFAULT_SETTINGS["offset_search"]:
         data["settings"].pop("offset_search", None)
-    # (which load case is active only changes what is shown)
+    for key in rules.NEW_SETTINGS:
+        if data["settings"].get(key) == core.DEFAULT_SETTINGS[key]:
+            data["settings"].pop(key, None)
+    # (which load case is active, or which mode is shown, only changes what is shown)
     data.pop("active_case", None)
+    data.pop("shown_mode", None)
     h.update(json.dumps(data, sort_keys=True).encode())
     for item in items(study, "all"):
         h.update(json.dumps(_item_key(item), sort_keys=True).encode())
@@ -6045,6 +6294,12 @@ def _finish(
                 for k in ("smallest", "largest", "worst_aspect", "over_limit", "mesher")
             }
         )
+    side = getattr(job, "_side", None)
+    if side is not None and arrays is not None:
+        rows = {}
+        for key, entry in per_body.items():
+            rows[key] = [position[n] for n in entry["nodes"] if n in position]
+        side.finish(out, rows, arrays)
     if save:
         _save(study, RESULT_PROP, out)
     if balance is None or not balance["ok"]:

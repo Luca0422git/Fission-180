@@ -32,9 +32,10 @@ CATEGORIES = (
     ("import_export", "Import and export"),
     ("drawing", "Drawings"),
     ("view", "View"),
-    ("simulate", "Simulation"),  # (beta 3, sim-core: Static Stress studies)
+    ("simulate", "Simulation"),  # (beta 3, sim-core: the simulation studies)
     ("manufacture", "Manufacture"),  # (wave 7: the MANUFACTURE workspace, milling)
     ("animation", "Animation"),  # (wave 7: the ANIMATION workspace, storyboards)
+    ("render", "Render"),  # (track F: the RENDER workspace, photo-like pictures)
 )
 CATEGORY_KEYS = tuple(c[0] for c in CATEGORIES)
 
@@ -48,6 +49,12 @@ NEEDS = {
     "command line).",
     "drawing": "The design has no drawing yet: call create_drawing first.",
 }
+# (added to "solid" when the design does have mesh bodies)
+ONLY_MESHES = (
+    " Its mesh bodies take the mesh tools (inspect_mesh, mesh_modify); convert_mesh makes a solid of "
+    "one. Not for a lattice, whose solid has thousands of small faces: suppress_step the lattice, change "
+    "the solid, then bring it back."
+)
 
 
 def _plain_steps(op, with_id=True):

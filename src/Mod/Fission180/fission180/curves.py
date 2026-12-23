@@ -304,15 +304,18 @@ def _items(value):
     return out
 
 
-def remember(feature, props, memory=MEMORY):
+def remember(feature, props, memory=MEMORY, now=False):
     """Store where the part elements linked by `props` are now (after a good compute), in the
     hidden property `memory` (saved with the file): refind.describe's records (what each
-    element is, where, and where the elements like it are)."""
+    element is, where, and where the elements like it are). In the middle of a timeline operation
+    only once that has settled (picks.later), or `now`."""
     import json
 
-    from . import pattern_copies
+    from . import pattern_copies, picks
     from . import refind as finder
 
+    if not now and picks.later(feature, memory):
+        return
     data = {}
     for prop in props:
         rows = []
@@ -352,11 +355,12 @@ def refind(feature, props, memory=MEMORY, exact=False, copies=False):
     `copies`: only those are looked at."""
     import json
 
+    name_of_memory = memory
     try:
         memory = json.loads(getattr(feature, memory, "") or "{}")
     except Exception:
         return {}
-    from . import pattern_copies
+    from . import pattern_copies, picks
     from . import refind as finder
 
     changed = {}
@@ -435,6 +439,8 @@ def refind(feature, props, memory=MEMORY, exact=False, copies=False):
                     else:
                         setattr(feature, prop, [(o, s) for o, s in fixed])
                 changed.update(renames)
+                if picks.later(feature, name_of_memory):
+                    picks._call_as_now(feature, prop, name_of_memory)
             except Exception:
                 pass
     return changed

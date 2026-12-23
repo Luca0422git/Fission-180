@@ -101,6 +101,14 @@ def _like(element):
     return type(curve).__name__, middle, size
 
 
+def _named(shape, name):
+    """_like() of an element by its name; a name that is nobody's is not where anything should be."""
+    try:
+        return _like(shape.getElement(name))
+    except Exception:
+        return "no such %s" % name, V(9e9, 0, 0), 0.0
+
+
 def _same(a, b, side=False):
     if a is None or b is None:
         return a is b
@@ -241,9 +249,9 @@ class Hung:
                 out[what, k] = [_like(shape.getElement(name))] if name else []
             elif what in ("force", "fixed"):
                 found = simulation.resolve_picks(thing)
-                out[what, k] = [_like(shape.getElement(s)) for _o, subs, _m in found for s in subs if s]
+                out[what, k] = [_named(shape, s) for _o, subs, _m in found for s in subs if s]
             elif what == "set":
-                out[what, k] = [_like(shape.getElement(s)) for _o, s in selection_sets.members(thing) if s]
+                out[what, k] = [_named(shape, s) for _o, s in selection_sets.members(thing) if s]
             elif what in ("section", "contour"):
                 if what == "section" and thing.Problem:  # (it stays where it was and says why)
                     out[what, k] = []
@@ -252,11 +260,11 @@ class Hung:
                 link = link[0] if isinstance(link, list) else link
                 subs = link[1] if isinstance(link[1], (list, tuple)) else [link[1]]
                 good = [s for s in subs if s and not s.split(".")[-1].startswith("?")]
-                out[what, k] = [_like(link[0].Shape.getElement(s.split(".")[-1])) for s in good]
+                out[what, k] = [_named(link[0].Shape, s.split(".")[-1]) for s in good]
             elif what == "joint":
                 sub = thing.Reference2[1][0].split(".")[-1]
                 lost = sub.startswith("?") or bool(timeline_ops.problem(thing)[1])
-                out[what, k] = [] if lost else [_like(shape.getElement(sub))]
+                out[what, k] = [] if lost else [_named(shape, sub)]
             elif what == "size":
                 shown = bool(thing.Visibility) and "Invalid" not in thing.State
                 out[what, k] = [round(float(thing.getRawValue()), 3)] if shown else []

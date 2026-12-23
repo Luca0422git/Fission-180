@@ -5,7 +5,7 @@ import unittest
 
 import numpy as np
 
-from fission180 import form_cage as fc, form_check
+from fission180 import form_cage as fc, form_check, form_script
 from Fission180Tests import form_shapes
 
 
@@ -45,6 +45,40 @@ class Crossings(unittest.TestCase):
         both = fc.Cage(np.vstack([one.points, two.points]),
                        one.faces + [tuple(i + n for i in f) for f in two.faces])  # fmt: skip
         self.assertEqual(form_check.crossings(both), [])
+
+    def test_a_face_folded_through_itself(self):
+        """By 0.2 mm in a form of 47, beside the bend of a pipe (found by the random search)."""
+        pipe = {"do": "pipe", "curves": [[30.6, 2.3, 19.2], [35.7, 19.7, 43.7], [39.7, 28.0, 14.9]],
+                "diameter": 8.4, "end_type": "Spike"}  # fmt: skip
+        places = [[35.674, 9.439, 35.825], [41.659, 24.237, 14.088], [32.896, 20.935, 45.107]]
+        cage = form_script.run(fc.Cage([], []), [pipe])[0]
+        self.assertEqual(form_check.note(cage), "")
+        edits = [{"do": "move", "pick": {"points": places}, "by": [-3.88, 1.11, 8.08]},
+                 {"do": "pull_out", "pick": {"faces": [[36.247, 24.076, 44.353]]}, "out": -2.94, "scale": 1.0}]  # fmt: skip
+        cage = form_script.run(cage, edits)[0]
+        self.assertEqual(len(form_check.crossings(cage)), 1)
+        self.assertIn("crosses itself at 1 of its faces", form_check.note(cage))
+
+    def test_a_thin_wall_does_not(self):
+        """0.05 mm between top and bottom of a plate 40 wide: thin, and right."""
+        cage = fc.box(40, 40, 0.05, (4, 4, 1))
+        self.assertEqual(form_check.crossings(cage), [])
+        self.assertEqual(form_check.note(cage), "")
+        p = cage.points.copy()  # (and bent like a saddle: coarse triangles of it do cross)
+        p[:, 2] += 0.02 * (p[:, 0] ** 2 - p[:, 1] ** 2)
+        self.assertEqual(form_check.note(cage.copy(p)), "")
+
+    def test_touching_is_said_too(self):
+        """The top pushed down until it lies on the bottom: a wall of no thickness is no solid."""
+        cage = fc.box(20, 20, 20, (6, 6, 1))
+        p = cage.points.copy()
+        p[(p[:, 2] > 9.9) & (abs(p[:, 0]) < 9) & (abs(p[:, 1]) < 9), 2] = -10.0
+        flat = cage.copy(p)
+        self.assertEqual(form_check.crossings(flat), [])
+        self.assertGreater(len(form_check.touches(flat)), 1)
+        self.assertIn("touches itself at", form_check.note(flat))
+        p[p[:, 2] > -9.9, 2] += 1.0  # (the rim alone moved: they still lie on each other)
+        self.assertIn("itself at", form_check.note(cage.copy(p)))
 
 
 if __name__ == "__main__":

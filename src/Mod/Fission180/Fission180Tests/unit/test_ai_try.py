@@ -14,6 +14,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -99,6 +100,7 @@ class WholeSession(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
+        self.addCleanup(self.sessions_gone)  # (before it: an ending session writes its files)
         self.code = os.path.join(self.tmp.name, "other")
         os.makedirs(os.path.join(self.code, "tools", "fission180"))
         program = os.path.join(self.code, "tools", "fission180", "fission180-cli")
@@ -106,6 +108,26 @@ class WholeSession(unittest.TestCase):
             handle.write(STAND_IN % sys.executable)
         os.chmod(program, 0o755)
         self.round = os.path.join(self.tmp.name, "round")
+
+    def sessions_gone(self):
+        """Every session's program has ended: the folder may go."""
+        for folder in ai_try.sessions_in([self.round]):
+            pid = (ai_try.read_json(os.path.join(folder, "session.json")) or {}).get("pid")
+            end = time.monotonic() + 20
+            while pid and self.runs(pid) and time.monotonic() < end:
+                time.sleep(0.02)
+
+    @staticmethod
+    def runs(pid):
+        try:
+            os.waitpid(pid, os.WNOHANG)  # (a child of this test that has ended is let go)
+        except OSError:
+            pass
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            return False
+        return True
 
     def ai(self, folder, *words):
         run = subprocess.run(

@@ -13,7 +13,8 @@ How Fusion does it, and what Fission 180 does. The help pages and forum answers 
 | Insert Edge, Exact: the shape stays, more faces are added where it takes them | help, Insert Edge [2] | `form_subdiv.insert`: exact to 1e-11 mm; the line ends in T points where it may, else it goes on |
 | Insert Edge, Simple: no other point moves, the shape may change | help, Insert Edge [2] | the MODIFY tools' own (form_modify_lines) |
 | Exact at 0.50 makes the fewest faces | help, Insert Edge [2] | the same |
-| A form that crosses itself cannot be finished; Repair Body shows where | forum [3] | it IS finished and kept, with a warning in the timeline (`form_check`), so that no work is lost |
+| A form that crosses itself cannot be finished; Repair Body shows where | forum [3] | it IS finished and kept, so that no work is lost, but never as a broken solid: it is a surface body, a sentence and the timeline say so (`form_check`), and it is a solid again when the faces are pulled apart. The same for a form that touches itself (a wall of no thickness) |
+| Shell on a finished form | Guess: as on any solid, refused where the form bends more tightly than the wall is thick | the same, first with OpenCASCADE's offset; where that gives up (a crease that runs out into a smooth face, many smooth faces at one point) `form_shell` makes the wall from the cage: a second form under the first (`form_inner`), within a hundredth of the wall's thickness, two at worst |
 | One Form entry in the timeline for all bodies of a visit | brief | the first body's step leads, the others follow it |
 
 1. https://help.autodesk.com/view/fusion360/ENU/index.html?guid=FRM-UTILITIES and the threads found with it
@@ -27,3 +28,6 @@ Boehm 1980 (knot insertion); Sederberg and others 1998 (uneven knots) and 2003 (
 T-spline patents' own local refinement. Peters' and Loop and Schaefer's patches were read and left out: both leave
 the surface by about a hundredth of a face; the way chosen follows it exactly but near star points, where up to 0.02
 mm on a 20 mm body, within a quarter of a face, buys the smoothness (`form_patches.py`'s first comment).
+
+The inside of a wall (`form_inner`) is a cage of the same make whose points on the surface lie at the wall's depth;
+the cage follows from them by conjugate gradients (Hestenes and Stiefel 1952). No fitting code of others was read.

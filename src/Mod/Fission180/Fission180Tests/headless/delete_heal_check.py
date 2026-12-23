@@ -161,8 +161,45 @@ def check_half():
     _print(refused, "two holes and the arm's end face: refused")
 
 
+def check_loft():
+    """Between the sides of a loft OpenCASCADE can look for ever for where they meet: done in
+    another program with a time limit, and refused in words when it is over."""
+    from fission180 import kernel_limit
+
+    square = Part.makePolygon([V(-20, -20), V(20, -20), V(20, 20), V(-20, 20), V(-20, -20)])
+    circle = Part.Wire(Part.makeCircle(10, V(0, 0, 30)))
+    loft = Part.makeLoft([square, circle], True)
+    limit, runs = kernel_limit.LIMIT_S[0], kernel_limit.STATE["runs"]
+    kernel_limit.LIMIT_S[0] = 4.0
+    try:
+        delete.heal(loft, [f for f in loft.Faces if f.CenterOfMass.z > 29.9])
+        said = ""
+    except delete.DeleteError as exc:
+        said = str(exc)
+    finally:
+        kernel_limit.LIMIT_S[0] = limit
+    _print("nothing was deleted" in said, "the top of a loft: refused in time (%s)" % said)
+    _print(kernel_limit.STATE["runs"] == runs + 1, "it was tried in another program")
+    corners = [V(20, -20), V(20, 20), V(-20, 20), V(-20, -20)]
+    turned = [V(12, 0, 30), V(0, 12, 30), V(-12, 0, 30), V(0, -12, 30)]
+    wires = [Part.makePolygon(row + row[:1]) for row in (corners, turned)]
+    twisted = Part.makeLoft(wires, True, True)
+    top = next(f for f in twisted.Faces if f.CenterOfMass.z > 29.9)
+    rounded = twisted.makeFillet(1, top.Edges)
+    rounds = [f for f in rounded.Faces if f.BoundBox.ZMin > 28 and f.CenterOfMass.z < 29.99]
+    healed = delete.heal(rounded, rounds)
+    _print(
+        kernel_limit.STATE["runs"] == runs + 2
+        and healed.isValid()
+        and len(healed.Faces) == len(twisted.Faces)
+        and abs(healed.Volume / twisted.Volume - 1) < 1e-5,
+        "the rounds of a twisted loft come off (%d faces, %.4f of %.4f)"
+        % (len(healed.Faces), healed.Volume, twisted.Volume),
+    )
+
+
 def main(timing=False):
-    for check in (check_memo, check_run, check_half) + ((time_them,) if timing else ()):
+    for check in (check_memo, check_run, check_half, check_loft) + ((time_them,) if timing else ()):
         try:
             check()
         except Exception as exc:

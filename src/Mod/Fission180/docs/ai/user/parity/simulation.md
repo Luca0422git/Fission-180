@@ -1,8 +1,10 @@
 <!-- A copy of docs/fission180/parity/simulation.md for AI models, made by tools/fission180/make_ai_docs.py: edit the original, then run the script. -->
 
-# Parity spec: Simulation workspace, Static Stress (beta 3, outline 7.18)
+# Parity spec: Simulation workspace, linear studies (outline 7.18)
 
-Fusion's Simulation workspace limited to its Static Stress study. Fusion's behaviour with
+Fusion's Simulation workspace limited to its linear studies: Static Stress (beta 3), and since
+2026-12-23 Modal Frequencies, Structural Buckling, Thermal and Thermal Stress (their own section,
+"Modal, buckling and thermal studies", says where they part from the rest). Fusion's behaviour with
 sources: `docs/fission180/dev/research/fusion-simulation.md`. Plan: `docs/fission180/plan-beta3.md`.
 Fission 180 solves on the person's own computer (FreeCAD's FEM module: Gmsh meshes, CalculiX
 solves); Fusion has solved Static Stress only in Autodesk's cloud since September 2022, so local
@@ -386,6 +388,111 @@ and 3rd principal stress; where the plot opens was not found).
 - **The legend's place** (top left of the 3D view) and the safety factor's colours (0 .. 15,
   red low) are guesses (research section 10, questions 1 and 6): a screenshot of Luca's Fusion
   would settle them.
+
+## Modal, buckling and thermal studies
+
+(track/e-simulation, 2026-12-23; spec `docs/fission180/dev/briefs/track-e.md`.) They share the setup, the mesh, the
+materials, the contacts, the browser, the results tab and the report with Static Stress.
+`fission180/simulation_studies_core.py` (no FreeCAD: what each type takes, CalculiX's tables, the words),
+`fission180/simulation_studies.py` (the solves; `simulation.Job` calls it where the types part),
+`material.thermal_values` (conductivity and expansion).
+
+### Behaviour
+
+| # | Fusion behaviour | Fission 180 | Src |
+|---|---|---|---|
+| M1 | Modal Frequencies: natural frequencies and shapes of the model as it is held | CalculiX `*FREQUENCY`; each mode is a result set, chosen in the legend ("Mode 1: 204.4 Hz"); a shape has no unit, its largest movement is 1; Results Details lists every mode with its period and the share of the mass that swings in X, Y and Z | A |
+| M2 | A part that nothing holds has modes at about 0 Hz | Found by their shape (a movement and a turn bend nothing), not by a small number; named "0 Hz (moves freely)"; they do not use up the Number of Modes **(Fission 180)**; the first real vibration is shown first | A; count G |
+| M3 | Number of Modes, Frequency Range, Compute Preloaded Modes | In Settings (the gear of New Study); 8 modes at first, at most 100. A range that ends before it starts is an error in the pre-check | A; 8 is G |
+| M4 | Loads change the frequencies only when the modes are preloaded | The same: a static step first, the frequencies on its stresses; loads in a study without preload get a warning. Loads that would buckle the part: said, no frequency is shown | A |
+| M5 | Point masses swing along | A `*MASS` node tied to its faces, with its lever; needs no gravity | A |
+| B1 | Structural Buckling: load factors (the loads times this buckle the model) and shapes | Static first (held, balanced, the largest stress), then `*BUCKLE`; 3 modes at first. CalculiX finds only factors above 1 of the loads it is given and skips lower ones without a word: Fission 180 writes the loads tiny, finds the first factor, writes them again so that it is 1.5, and the two must agree | A; the way G |
+| B2 | Below 1 the model buckles | In red: "The model BUCKLES under these loads: it carries only 0.49 times them". Also said: when the material yields first, when the loads turned round would buckle it sooner, when only those would | A; words own |
+| T1 | Thermal: steady temperatures and heat flux | CalculiX `*HEAT TRANSFER, STEADY STATE`, in kelvin inside; Temperature, Heat Flux (and X, Y, Z), Thermal Gradient. Constraints and forces are greyed: only heat moves | A |
+| T2 | Thermal Loads: Applied Temperature, Heat Source, Convection, Radiation, Internal Heat | The same five in LOADS > Thermal Loads. Heat Source: watts in all, or per area; on faces, edges or corners. °C, K, °F, W, BTU/h, W/(m² K), BTU/(h ft² °F) are taken; an inch design shows °F and BTU | A |
+| T3 | (not found) | Each load's heat in or out is added up and held against the rest: "2.22 W go in and out again, through Convection 1"; an amber word when they differ by more than 2 % **(Fission 180)** | - |
+| T4 | A model needs something that sets its temperature | The pre-check names each part that is not joined to one (an Applied Temperature, Convection or Radiation) | A |
+| T5 | Contacts | Parts that touch pass heat freely; No Contact stops it | G |
+| S1 | Thermal Stress: the static stress of those temperatures, with forces | The heat is solved first, then the static study with those temperatures on every node; safety factor, reactions and forces checked as in Static Stress, Temperature and Heat Flux beside them | A |
+| S2 | Stress-free temperature | In Settings, 25 °C at first | A; 25 is G |
+| K1 | Material values | Conductivity and expansion of the physical material, shown in Study Materials. Where a material has none the study says which and does not solve: nothing is made up. The library's own rows that are based on another card (lead on copper) have their own values (`material.THERMAL`) | own |
+
+Both read-only and writing AI tools take the types: `create_study` (type), `add_load` (the five thermal kinds),
+`study_settings`, `study_results`, `study_probe`, `show_study_results` (mode), `study_report`; recipe
+`docs/ai/recipes/heat-and-vibration.md`.
+
+### Proof
+
+`Fission180Tests/headless/sim_modes_check.py` and `sim_heat_check.py` (run by `unit/test_sim_studies_freecad.py`), at
+the study's default mesh where nothing else is said, 2026-12-23:
+
+| Case | Formula | Fission 180 | Off |
+|---|---|---|---|
+| Steel cantilever 200 x 20 x 10 mm: 1st bending, the stiff way, 2nd bending (Hz) | 203.2, 406.4, 1273 | 204.4, 405.6, 1268 | +0.6, -0.2, -0.4 % |
+| The same held by nothing: 1st bending after six free modes (Hz) | 1293 | 1283 | -0.8 % |
+| Slim cantilever, 20 mm then 5 mm mesh (Hz) | 30.48 | 30.63, 30.52 | +0.5, +0.1 % |
+| 0.5 kg on the cantilever's end, and 60 mm beyond it (Hz) | 74.24, 54.02 | 74.62, 52.61 | +0.5, -2.6 % |
+| Pressed, pulled with half its buckling load (Hz) | 144.6, 250.4 | 147.9, 245.9 | +2.3, -1.8 % |
+| Euler's column: free at one end, pinned at both, held and pinned, held at both (kN) | 20.56, 82.25, 168.2, 329 | 20.7, 80.53, 165.3, 322.5 | +0.6, -2.1, -1.8, -2.0 % |
+| 5 times what the column carries (factor) | 0.2 | 0.2013 | +0.6 % |
+| Square plate pressed from two sides (kN) | 28.92 | 28.91 | 0.0 % |
+| Wall: heat (W), three layers: heat and joints, air on both sides | 2000, 0.4981 | 2000, 0.4981 | 0.0 % |
+| Fin in air: heat (W), its end (°C) | 7.739, 40.29 | 7.732, 40.30 | -0.1, 0.0 % |
+| Plate that only glows its heat away (°C) | 501.8 | 501.8 | 0.0 % |
+| Bar held at both ends, 100 °C warmer (MPa); free to grow (mm) | -240, 0.12 | -240, 0.12 | 0.0 % |
+| Strip of two metals, heated (Timoshenko, 1/m) | 0.08295 | 0.08324 | +0.4 % |
+| Tube, 100 °C inside and 20 °C outside: stress at the inner and the outer wall (MPa) | 183.7, 90.5 | 177.3, 91.6 | -3.5, +1.1 % |
+| Tube with nothing holding it: 1st twisting (Hz) | 15600 | 15610 | 0.0 % |
+
+Euler's column is a line without thickness, so a slimmer one comes nearer: pinned at both ends 2.1 % off at 20 times
+as long as thick, 0.9 % at 40 times and 0.4 % at 80 times. What Static Stress solves, every type solves: twelve shapes with
+holes, fillets and tubes at three mesh sizes in all five types, 180 of 180 (`sim_shapes_check.py`, by hand: half an hour);
+in 11 of the 36 meshes curved elements that turned inside out were made straight first. In the window: `sim_study_types.py`, `simres_study_types.py`.
+
+### Published benchmarks (track/e-check, 2026-12-23)
+
+`Fission180Tests/headless/sim_published_check.py`: 31 cases, each on a coarse and a finer mesh; the finer one is held to the
+published value (run by `unit/test_sim_studies_freecad.py`). "NAFEMS" values were checked against the solver makers' public
+pages that quote them, the others are formulas of the books named.
+
+| Case | Published | Off, coarse mesh | Off, finer mesh |
+|---|---|---|---|
+| NAFEMS FV12, free thin plate, modes 7 to 12 (Hz) | 1.622 to 7.416 | +1.0 to +4.7 % | -0.4 to +0.3 % |
+| NAFEMS FV16, thin plate held on one side, modes 1 to 6 (Hz) | 0.421 to 6.555 | +0.9 to +13 % | -0.3 to +1.4 % |
+| NAFEMS FV32, tapered membrane, modes 1 to 6 (Hz) | 44.623 to 391.44 | +0.2 to +0.4 % | 0.0 to +0.1 % |
+| NAFEMS FV52, thick plate on its lower edges, modes 4 to 9 (Hz) | 45.897 to 206.19 | -3.9 to 0 % | -4.2 to 0 % (1) |
+| Clamped disc, three modes (Leissa) | 246 to 840 Hz | +2.1 to +5.7 % | +0.5 % |
+| Beams on two pins, held and pinned, held at both ends (Blevins) | 113 to 257 Hz | -0.1 to +0.3 % | -0.1 to +0.1 % |
+| Rod lengthwise and twisting; free ring; Lame's cube | formula | -0.3 to +0.4 % | -0.4 to +0.2 % |
+| Plates pressed: both ways, 3 : 1, one side free (Timoshenko) | k = 2, 4, 1.44 | +3.2 to +4.2 % | -0.2 to +0.3 % |
+| Plate clamped all round | k = 10.07 | **+17 %** (elements 12 times as long as the plate is thick) | +2.0 % |
+| Ring pressed from outside; pole under its own weight (Greenhill) | formula | -2.1, +0.3 % | -2.1, +0.1 % |
+| Deep cantilever tipping over; thin tube pressed on its ends | formula | +4.4, +6.7 % | +2.4, -1.7 % (2) |
+| NAFEMS T2, glowing bar: 927.0 K; NAFEMS T4, cooled plate: 18.25 °C | - | 0.0, +0.4 % | 0.0, 0.0 % |
+| ISO 10211 case 2, wall with a thermal bridge: 9.5 W/m | - | +0.1 % | -0.1 % |
+| Square with one hot side, hollow ball, pipe off the middle, insulated pipe, hot wire, round fin, air with radiation | formula | at most 0.1 % | at most 0.1 % |
+| Bar between walls, flat wall, warm disc, strip of two metals 1 : 3 | formula | at most 0.1 % | at most 0.3 % |
+| Hollow ball, hot inside: stress inside, outside | 195.9, 78.4 MPa | -7.5, +2.4 % | -3.3, +0.7 % |
+| Warm sleeve on a rod; bolt in a flange that grows more | 91.6 MPa; 17.5 kN | +4.3, +0.6 % | +1.4, +0.6 % |
+
+(1) The published value is the thin plate's formula; this plate is a tenth as thick as wide and held on its lower edges only.
+A frequency below it is right, and another program's page gives 44.09 Hz for the first mode (here 44.02).
+(2) With Poisson's ratio 0, as the formula has no held ends: with 0.3 the tube swells between them and buckles 6.5 % sooner.
+
+A coarse mesh makes a thin part seem stiffer: hum higher, carry more. The default mesh follows thin walls; a size typed by
+hand with "thin walls" off does not.
+
+### Known gaps
+
+- **Symmetry planes** in Modal and Buckling hide the modes that differ on the two sides: a warning and a note say so.
+- **Load cases, adaptive refinement, a safety factor** (but in Thermal Stress): refused or greyed with the reason.
+- **Separation and Rough contacts, a bolt's preload** in Modal and Buckling: contacts that open have no single
+  stiffness (the pre-check says so); a bolt counts with its stiffness, a note says that its tightening is left out.
+- **Heat**: steady only; no radiation from face to face, no resistance in a contact, no value that changes with the
+  temperature; both ends of a connector are not joined for heat.
+- **Pressure on a round wall in Buckling**: CalculiX keeps the pressure's direction while the wall bends; the true factor can
+  be a quarter lower. The pre-check says so.
+- **Many modes on a small mesh** (50 and more) take minutes: CalculiX's search, not Fission 180's work around it.
 
 ## Benchmarks
 

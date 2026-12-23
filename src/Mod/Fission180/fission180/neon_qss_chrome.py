@@ -214,6 +214,11 @@ QCheckBox::indicator {{ width: 13px; height: 13px; border: none; background: tra
 QCheckBox::indicator:hover {{ image: url({check}); }}
 QCheckBox::indicator:checked {{ image: url({check_on}); }}
 QCheckBox::indicator:disabled {{ image: url({check}); }}
+/* The ticks in a list or tree: without a rule they were black on black */
+QTreeView::indicator, QListView::indicator, QTableView::indicator {{ width: 13px; height: 13px; border: none;
+    background: transparent; image: url({check}); }}
+QTreeView::indicator:checked, QListView::indicator:checked, QTableView::indicator:checked {{
+    image: url({check_on}); }}
 QCheckBox:hover, QRadioButton:hover {{ color: {primary_hot}; }}
 QCheckBox:disabled, QRadioButton:disabled {{ color: {disabled}; }}
 QRadioButton::indicator {{ width: 13px; height: 13px; image: url({radio}); }}

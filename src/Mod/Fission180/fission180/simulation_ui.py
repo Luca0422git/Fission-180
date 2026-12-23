@@ -517,7 +517,11 @@ def _tick():
         if key != STATE["glyph_key"]:
             STATE["glyph_key"] = key
             simulation_glyphs.refresh(doc, study)
-        if not STATE.get("light_slow"):
+        if (
+            not STATE.get("light_slow")
+            or doc_epoch.undos() != STATE.get("light_undos")
+            or _light_waited((epoch, study.Name if study is not None else None, STATE["on"]))
+        ):
             # the design, its study and the change counter just read (the glyphs change no
             # design): not read a second time every half second
             refresh_light((doc, study, epoch))
@@ -539,6 +543,23 @@ def precheck_state(study):
     return score.light(checks), checks
 
 
+_clock = time.monotonic  # (the tests give their own)
+
+
+def _light_waited(key):
+    """A slow pre-check: whether the design (key: refresh_light's) has changed since the light was
+    made and then stayed as it is for a while, ten times as long as the pre-check takes. So the
+    light is right again after any change, without stopping a person at every one."""
+    if key == STATE.get("light_key"):
+        STATE["light_wait"] = None
+        return False
+    wait = STATE.get("light_wait")
+    if wait is None or wait[0] != key:
+        STATE["light_wait"] = (key, _clock())
+        return False
+    return _clock() - wait[1] >= max(1.0, 10.0 * (STATE.get("light_cost") or 0.0))
+
+
 def refresh_light(known=None):
     """The Pre-check button's icon and tooltip show the active study's state. `known`:
     (design, its active study, doc_epoch.key()) the caller has just read (the tick)."""
@@ -556,19 +577,22 @@ def refresh_light(known=None):
         if key == STATE["light_key"]:
             return
         STATE["light_key"] = key
-        import time
-
+        STATE["light_undos"] = doc_epoch.undos()
+        STATE["light_wait"] = None
         started = time.perf_counter()
         state, checks = precheck_state(study) if STATE["on"] else (None, [])
         # a pre-check that takes long (many bodies: contacts, overlaps) is not redone after
-        # every change, only after a SETUP command (refresh()) and on Pre-check
-        STATE["light_slow"] = time.perf_counter() - started > 0.3
+        # every change, only after a SETUP command (refresh()), an Undo or Redo, on Pre-check
+        # and when the design has stayed as it is for a while (_light_waited)
+        STATE["light_cost"] = time.perf_counter() - started
+        STATE["light_slow"] = STATE["light_cost"] > 0.3
         STATE["light"] = (doc.Name if doc else None, study.Name if study else None, state)
         ribbon = _ribbon()
         if ribbon is None:
             return
         from . import ui_icon
 
+        _grey_refused(ribbon)
         icon = score.light_icon(state)
         lines = [score.light_text(state)] + [text for _level, text in checks]
         for button in ribbon.findChildren(QtWidgets.QToolButton):
@@ -579,6 +603,15 @@ def refresh_light(known=None):
                 button.setToolTip("Pre-check\n" + "\n".join(lines))
     except Exception as exc:
         warn("pre-check light: %s" % exc)
+
+
+def _grey_refused(ribbon):
+    """The big icons of the commands the active study's type has no use for are greyed (their
+    tooltip says why)."""
+    for button in ribbon.findChildren(QtWidgets.QToolButton):
+        name = button.property("fission180Command")
+        if name and name in COMMANDS and name.startswith("Fission180_Sim"):
+            button.setEnabled(not (STATE["on"] and refused(name)))
 
 
 def light():
@@ -665,18 +698,48 @@ def _setup_active():
     return App.ActiveDocument is not None and in_workspace()
 
 
+_KINDS = {}  # (design, study, its ID) -> study type (it never changes)
+
+
+def active_kind():
+    """The type of the active study, "" without one."""
+    try:
+        from . import simulation
+
+        study = active_study()
+        if study is None:
+            return ""
+        key = (study.Document.Name, study.Name, study.ID)
+        if key not in _KINDS:
+            if len(_KINDS) > 500:
+                _KINDS.clear()
+            _KINDS[key] = simulation.study_data(study)["type"]
+        return _KINDS[key]
+    except Exception:
+        return ""
+
+
+def refused(command):
+    """Why a SETUP command is not for the active study's type, "" when it is (or no study)."""
+    from . import simulation_studies_core as rules
+
+    kind = active_kind()
+    return rules.refuses(kind, command) if kind else ""
+
+
 class _SetupCommand:
-    """A SETUP command: active in the SIMULATION workspace."""
+    """A SETUP command: active in the SIMULATION workspace, for the study types it is for."""
 
     TEXT = ""
     TIP = ""
     ICON = "workspace_simulation"
+    NAME = ""  # (its key in COMMANDS)
 
     def GetResources(self):
         return {"MenuText": self.TEXT, "ToolTip": self.TIP, "Pixmap": ui_icon_path(self.ICON)}
 
     def IsActive(self):
-        return _setup_active()
+        return _setup_active() and not refused(self.NAME)
 
     def Activated(self):
         _run(self.run)
@@ -687,7 +750,10 @@ class _SetupCommand:
 
 class NewStudyCommand(_SetupCommand):
     TEXT = "New Simulation Study"
-    TIP = "Make a new study of the design: pick the study type (Static Stress)"
+    TIP = (
+        "Make a new study of the design: pick the study type (Static Stress, Modal Frequencies, "
+        "Structural Buckling, Thermal, Thermal Stress)"
+    )
     ICON = "sim_new_study"
 
     def IsActive(self):
@@ -741,6 +807,22 @@ class LoadsCommand(_SetupCommand):
         study = require_study()
         if study is not None:
             simulation_panels.open_item(study, "load")
+
+
+class ThermalLoadsCommand(_SetupCommand):
+    TEXT = "Thermal Loads"
+    TIP = (
+        "Heat or cool the model: a temperature, a heat source, air that takes heat away "
+        "(Thermal and Thermal Stress studies)"
+    )
+    ICON = "sim_heat_flux"
+
+    def run(self):
+        from . import simulation_panels
+
+        study = require_study()
+        if study is not None:
+            simulation_panels.open_item(study, "load", kind="applied_temperature")
 
 
 class SimplifyCommand(_SetupCommand):
@@ -1009,11 +1091,34 @@ class ShowMeshCommand(_SetupCommand):
         simulation_solve_dialog.toggle_mesh()
 
 
+class WorkspaceCommand:
+    """The Simulation workspace for the search: "vibration" or "stress" typed in Design found nothing."""
+
+    def GetResources(self):
+        return {
+            "MenuText": "Simulation Workspace",
+            "ToolTip": "Switch to the Simulation workspace: does it break, bend, shake, fold or get hot?",
+        }
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        try:
+            from . import ribbon_ui
+
+            ribbon_ui.switch_workspace("simulation")
+        except Exception as exc:
+            warn("Simulation Workspace failed: %s" % exc)
+
+
 COMMANDS = {
+    "Fission180_SimulationWorkspace": WorkspaceCommand,
     "Fission180_SimNewStudy": NewStudyCommand,
     "Fission180_SimStudyMaterials": StudyMaterialsCommand,
     "Fission180_SimConstraints": ConstraintsCommand,
     "Fission180_SimLoads": LoadsCommand,
+    "Fission180_SimThermalLoads": ThermalLoadsCommand,
     "Fission180_SimGravity": GravityCommand,
     "Fission180_SimSimplify": SimplifyCommand,
     "Fission180_SimReplacePrimitives": ReplacePrimitivesCommand,
@@ -1036,3 +1141,5 @@ COMMANDS = {
     "Fission180_SimJobStatus": JobStatusCommand,
     "Fission180_SimShowMesh": ShowMeshCommand,
 }
+for _name, _command in COMMANDS.items():
+    _command.NAME = _name

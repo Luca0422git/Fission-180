@@ -13,6 +13,8 @@ editing earlier steps from the timeline) reports as usual.
 """
 
 import contextlib
+import math
+import time
 
 import FreeCAD as App
 from . import pointer
@@ -498,6 +500,15 @@ def formula_of(obj, prop):
     return parameters_core.from_freecad(expr) if expr else ""
 
 
+_ENTER = {"ran": -math.inf}  # when an Enter elsewhere last started a command
+
+
+def enter_started_a_command():
+    """An Enter in the command search starts a command: its letting go comes to the 3D view when the
+    dialog is already open there, and is no OK (Code made its first program and was gone)."""
+    _ENTER["ran"] = time.monotonic()
+
+
 class EnterKey:
     """Enter over the 3D view, from Coin's key events: seen(info) is True for each of them, and
     `act` is called once per press, as the key is let go. While the design is computed FreeCAD's
@@ -511,6 +522,7 @@ class EnterKey:
         self.act = act
         self.down = False  # pressed, not yet acted on
         self.late = False  # acted on without the letting go: when it comes after all, nothing
+        self.stray = time.monotonic() - _ENTER["ran"] < 2.0  # the letting go of that Enter is to come
         self.acting = False  # OK may look for the largest size that fits meanwhile: never twice
 
     def seen(self, info):
@@ -519,9 +531,12 @@ class EnterKey:
         if info.get("Key") not in ("RETURN", "PAD_ENTER", "ENTER"):
             return False
         if info.get("State") == "DOWN":
+            self.stray = False
             if not self.down and not self.late:  # (a held key repeats)
                 self.down = True
                 QtCore.QTimer.singleShot(self.LOST_MS, self._lost)
+        elif self.stray:
+            self.stray = False
         elif self.late:
             self.late = False
         else:

@@ -1,5 +1,7 @@
 """Fission 180's own commands plus the drop-down group commands."""
 
+import re
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
@@ -174,6 +176,35 @@ def first_words():
     return words if words and nothing_there() else ""
 
 
+_MAKE_A_SOLID = re.compile(r"make (?:one|a solid) first(?: \(Create Sketch, then Extrude\)|: Create Sketch, then Extrude)?", re.I)
+
+
+def solid_words(msg):
+    """"Make a solid first" is wrong where a body is in full view that is a mesh: a lattice, a scan.
+    What to do instead, then; any other words as they are."""
+    try:
+        if not _MAKE_A_SOLID.search(msg):
+            return msg
+        from . import lattice, mesh
+
+        found = mesh.mesh_bodies(App.ActiveDocument)
+        if not found:
+            return msg
+        if any(mesh.is_step(obj) and mesh.kind(obj) == lattice.KIND for obj in found):
+            what = ("the body here is a lattice, which is a mesh and no solid. Do this before the lattice: "
+                    "drag the marker in the timeline to just before the Volumetric Lattice step")
+        else:
+            what = ("the body here is a mesh and no solid. Use the tools of the MESH tab, or make a solid "
+                    "of it with MESH > Convert Mesh")
+        said = _MAKE_A_SOLID.sub(lambda _found: what, msg)
+        at = said.find(what)
+        start = said[:at].strip("⚠ ")
+        return said if start else said[:at] + what[0].upper() + said[at + 1:]
+    except Exception as exc:
+        warn("what a tool needs: %s" % exc)
+        return msg
+
+
 _TOLD = {"msg": None}  # the newest tell() message (an older one is not shown again)
 
 
@@ -194,6 +225,7 @@ def tell(msg):
     cannot start: silence made it look like the keys and buttons were broken. In VR, where no
     tooltip is seen, the same words show in VR's message line (vr_messages wraps this function
     while VR runs). Its lengths are shown in the design's units."""
+    msg = solid_words(msg)
     log(msg)
     msg = design_units.in_design_units(msg)
     try:

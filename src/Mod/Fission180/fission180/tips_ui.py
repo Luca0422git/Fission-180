@@ -101,6 +101,8 @@ class Card(QtWidgets.QFrame):
         self.picture = self._label("Fission180TipPicture")
         self.picture.setFixedSize(*tips.PICTURE_SIZE)
         self.picture.setAlignment(QtCore.Qt.AlignCenter)
+        self.reason = self._label("Fission180TipReason", wrap=True)  # (why it is greyed: read first)
+        layout.addWidget(self.reason)
         layout.addWidget(self.picture)
         self.summary = self._label("Fission180TipSummary", wrap=True)
         self.what = self._label("Fission180TipWhat", wrap=True)
@@ -146,7 +148,9 @@ class Card(QtWidgets.QFrame):
             "QLabel#Fission180TipTitle { font-weight: bold; }"
             "QLabel#Fission180TipKey, QLabel#Fission180TipNote { color: %s; }"
             "QLabel#Fission180TipStepsTitle { font-weight: bold; }"
-            "QLabel#Fission180TipHints { color: %s; }" % (back, line, text, dim, dim)
+            "QLabel#Fission180TipHints { color: %s; }"
+            "QFrame#Fission180Tip QLabel#Fission180TipReason { color: %s; font-weight: bold; }"
+            % (back, line, text, dim, dim, "#a85800" if theme.is_light() else "#ffb74d")
         )
 
     def picture_of(self, path, ratio=1.0):
@@ -188,6 +192,9 @@ class Card(QtWidgets.QFrame):
         self.key.setVisible(bool(info.get("key")))
         summary = info.get("summary") or ""
         note = info.get("note") or ""
+        reason = info.get("reason") or ""
+        self.reason.setText(reason)
+        self.reason.setVisible(bool(reason))
         pixmap = self.picture_of(tip.get("picture_path"), ratio) if tip else None
         self.picture.setVisible(pixmap is not None)
         if pixmap is not None:
@@ -208,16 +215,16 @@ class Card(QtWidgets.QFrame):
         self.note.setText(note)
         self.note.setVisible(bool(note))
         width = WIDTH + 20 if tip else None
-        for label in (self.summary, self.what, self.steps, self.hints, self.note):
+        for label in (self.reason, self.summary, self.what, self.steps, self.hints, self.note):
             label.setFixedWidth(WIDTH if tip else SMALL_WIDTH)
         if not tip:
             # a small one is as narrow as its words (up to SMALL_WIDTH)
             metrics = QtGui.QFontMetrics(self.summary.font())
-            longest = max([metrics.horizontalAdvance(t) for t in (summary, note) if t] + [0])
+            longest = max([metrics.horizontalAdvance(t) for t in (summary, note, reason) if t] + [0])
             head = QtGui.QFontMetrics(self.title.font()).horizontalAdvance(info["label"])
             head += self.key.sizeHint().width() + 16 if info.get("key") else 0
             inner = min(SMALL_WIDTH, max(head, longest) + 4)
-            for label in (self.summary, self.note):
+            for label in (self.reason, self.summary, self.note):
                 label.setFixedWidth(inner)
             width = inner + 20
         self.mode = "expanded" if tip else "small"
@@ -291,6 +298,7 @@ def neon_card_style(card=None):
         "QLabel#Fission180TipStepsTitle { font-weight: bold; color: %s; text-transform: uppercase;"
         " letter-spacing: 1px; }"
         "QLabel#Fission180TipHints { color: %s; }"
+        "QFrame#Fission180Tip QLabel#Fission180TipReason { color: %s; font-weight: bold; }"
         % (
             ground,
             border(frames, "tooltip"),
@@ -300,6 +308,7 @@ def neon_card_style(card=None):
             p["text_dim"],
             p["secondary"],
             p["text_dim"],
+            "#ffb74d",
         )
     )
 
@@ -311,16 +320,37 @@ def info_for(entry):
 
     tip = tips.for_entry(entry)  # (a greyed command shows its tooltip too, as in Fusion)
     note = entry.get("note") or ""
+    from . import search_core
+
+    reason = ""
     if not ribbon_ui.resolve(entry.get("command"), _available()):
         note = note or "Not available in Fission 180 yet"
+    else:
+        reason = _why_greyed(tips.command_id(entry), entry.get("note") or "")
+        if reason.strip(".") == note.strip("."):
+            note = ""  # (once is enough)
     return {
         "label": entry.get("label", ""),
         "key": ribbon_ui.shown_key(entry),
         "summary": (tip or {}).get("summary", ""),
         "note": note,
+        "reason": reason,
         "tip": tip,
         "command": tips.command_id(entry),
     }
+
+
+def _why_greyed(name, note):
+    """Why the command cannot start now, in the words the search uses for it; "" when it can."""
+    try:
+        from . import ribbon_ui, search_core, search_ui
+
+        if ribbon_ui.is_active((str(name), None)):
+            return ""
+        return search_core.why_greyed(str(name), note, search_ui._facts())
+    except Exception as exc:
+        warn("why a command is greyed: %s" % exc)
+        return ""
 
 
 _AVAILABLE = {"names": None, "at": 0.0}

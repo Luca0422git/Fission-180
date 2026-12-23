@@ -6,7 +6,7 @@ Fusion: SOLID > CONFIGURE > Configuration Table. Category: Parameters. Read-only
 
 ## What it does
 
-The variants (configurations) of the design: each one's name, whether it is the active one (the one the design shows now) and its values by column; the columns with their id, kind and name; and the components here that show a configuration of another design. A design without a table answers configured: false (edit_configurations, action create, makes it).
+The variants (configurations) of the design: each one's name, whether it is the active one (the one the design shows now) and its values by column; the columns with their id, kind and name; the theme tables (columns that change together) with their themes, each one's values and the configurations that use it; and the components here that show a configuration of another design. A design without a table answers configured: false (edit_configurations, action create, makes it).
 
 ## Arguments
 

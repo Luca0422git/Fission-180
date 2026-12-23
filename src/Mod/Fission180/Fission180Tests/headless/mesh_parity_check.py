@@ -117,8 +117,13 @@ def check_groups():
     App.closeDocument(doc.Name)
 
 
+def _mesh_files():
+    return {n for n in os.listdir(tempfile.gettempdir()) if n.startswith("fission180-") and n.endswith(".bms")}
+
+
 def check_read():
     print("mesh parity start read", flush=True)
+    before = _mesh_files()  # (what a program that was stopped left there is not this one's)
     m = Mesh.createSphere(10.0, 80)
     points, facets = m.Topology
     want = np.array([(p.x, p.y, p.z) for p in points]), np.array(facets)
@@ -129,8 +134,7 @@ def check_read():
     m.Placement = App.Placement(App.Vector(5, 0, 0), App.Rotation())
     points, _facets = m.Topology
     _print(abs(mesh._arrays(m)[0][0][0] - points[0].x) < 1e-9, "one with a placement of its own too")
-    _print(not [n for n in os.listdir(tempfile.gettempdir()) if n.startswith("fission180-") and
-                n.endswith(".bms")], "no file left behind")
+    _print(not _mesh_files() - before, "no file left behind")
 
 
 CASES = {"groups": check_groups, "read": check_read}

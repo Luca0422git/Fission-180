@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The actions of the simulate AI tools (beta 3, builder sim-core; the catalogue is
-fission180/ai/catalog/simulate_tools.py): Static Stress studies set up, solved and read with the
+fission180/ai/catalog/simulate_tools.py): studies set up, solved and read with the
 same engine as the SIMULATION workspace (fission180/simulation.py). Setting a study up is one
 undo step per call; a solve is none (its results are not part of the design's history)."""
 
@@ -19,6 +19,16 @@ def _core():
     from ... import simulation_core
 
     return simulation_core
+
+
+def _rules():
+    from ... import simulation_studies_core
+
+    return simulation_studies_core
+
+
+def _type(study):
+    return _sim().study_data(study)["type"]
 
 
 def _study(ctx, ident=None):
@@ -114,6 +124,28 @@ def _case(study, name):
     )
 
 
+def _shown(study, args):
+    """The id of the result set an answer is about: `mode` of a study whose results are modes,
+    `load_case` of the others."""
+    sim, rules = _sim(), _rules()
+    title = _core().study_type_title(_type(study))
+    if rules.has_modes(_type(study)):
+        if args.get("load_case"):
+            raise UserError("A %s study has modes, not load cases: give mode." % title)
+        if args.get("mode") is None:
+            return sim.shown_case(study)
+        case = rules.mode_id(int(args["mode"]))
+        if case not in sim.solved_cases(study):
+            raise UserError(
+                "%s has no mode %d: it has %d (study_settings modes finds more)."
+                % (study.Label, int(args["mode"]), len(sim.solved_cases(study)))
+            )
+        return case
+    if args.get("mode") is not None:
+        raise UserError("A %s study has no modes: leave mode out." % title)
+    return _case(study, args.get("load_case"))
+
+
 def _cases_rows(study):
     sim = _sim()
     active = sim.active_case(study)
@@ -135,6 +167,12 @@ def _add(ctx, args, category, kind, opts, bodies_too=False):
     refs = _refs(ctx, args.get("on"), bodies_too)
     roles = [w for pick, n in zip(args.get("on") or [], refs.counts) for w in [_role(pick)] * n]
     case = _case(study, args.get("load_case")) if category != "mesh" else None
+    if category == "load":
+        no = _rules().refused_item(
+            _type(study), category, _core().kind_info(category, kind).get("family")
+        )
+        if no:
+            raise UserError(no)
 
     def work():
         return sim.add_item(study, category, kind, refs, opts, args.get("label"), case, roles)
@@ -173,17 +211,26 @@ def create_study(ctx, args):
             "(set_study_material, study_settings, edit_study_item), then solve_study."
             % (study.Label, study.Name, source.Label, count, *(("" if count == 1 else "s",) * 3))
         )
+    kind = args.get("type") or "static_stress"
     try:
-        study = ctx.change(
-            lambda: sim.create_study(doc, "static_stress", args.get("label"), chosen or None)
-        )
+        study = ctx.change(lambda: sim.create_study(doc, kind, args.get("label"), chosen or None))
     except _core().SimulationError as exc:
         raise UserError(str(exc))
     names = ", ".join(b.Label for b in sim.study_bodies(study)) or "no body yet"
     return bridge_core.result(
-        "Done: new Static Stress study %r (id %r) of %s. Next: add_constraint (where it is "
-        "held), add_load (what pushes on it), then solve_study." % (study.Label, study.Name, names)
+        "Done: new %s study %r (id %r) of %s. Next: %s, then solve_study."
+        % (_core().study_type_title(kind), study.Label, study.Name, names, _NEXT[kind])
     )
+
+
+_NEXT = {
+    "static_stress": "add_constraint (where it is held), add_load (what pushes on it)",
+    "modal": "add_constraint (where it is held; nothing: it vibrates free)",
+    "buckling": "add_constraint (where it is held), add_load (what presses on it)",
+    "thermal": "add_load (applied_temperature, convection or radiation, and what heats it)",
+    "thermal_stress": "add_load (applied_temperature, convection or radiation, and what heats "
+    "it), add_constraint (where it is held)",
+}
 
 
 def _made(added):
@@ -261,6 +308,7 @@ def _material_row(name, props, source):
     keys = ("youngs_mpa", "poisson", "density", "yield_mpa", "ultimate_mpa")
     row = {"material": name, "from": "this study" if source == "study" else "the body"}
     row.update({k: props.get(k) for k in keys})
+    row.update({k: props[k] for k in ("conductivity", "expansion") if k in props})
     if props.get("filled"):
         row["filled_in"] = list(props["filled"])
     return row
@@ -294,7 +342,14 @@ def set_study_material(ctx, args):
     row = _material_row(name, props, source)
     row["safety_basis"] = sim.body_basis(study, body)
     return json_result(
-        row, "Done: %s is %s in %s (units MPa, kg/m3)." % (body.Label, name, study.Label)
+        row,
+        "Done: %s is %s in %s (units MPa, kg/m3%s)."
+        % (
+            body.Label,
+            name,
+            study.Label,
+            ", W/(m K), 1e-6/K" if "conductivity" in row else "",
+        ),
     )
 
 
@@ -310,6 +365,9 @@ _SETTING_KEYS = {
     "keep_results": (None, "keep_results"),
     "contact_type": (None, "contacts"),
     "thin_walls": ("mesh", "thin_walls"),
+    "modes": (None, "modes"),
+    "preload": (None, "preload"),
+    "stress_free_temperature": (None, "stress_free"),
 }
 
 
@@ -346,11 +404,47 @@ def _stand_ins(ctx, study, args):
     return out
 
 
+def _settings_fit(study, args):
+    """A setting the study's type does not have is refused, not kept unseen."""
+    rules, kind = _rules(), _type(study)
+    title = _core().study_type_title(kind)
+    for key, kinds in (
+        ("modes", ("modal", "buckling")),
+        ("preload", ("modal",)),
+        ("frequency_range", ("modal",)),
+        ("stress_free_temperature", ("thermal_stress",)),
+    ):
+        if key in args and kind not in kinds:
+            raise UserError(
+                "%s is for %s studies; %s is a %s study."
+                % (
+                    key,
+                    " and ".join(_core().study_type_title(k) for k in kinds),
+                    study.Label,
+                    title,
+                )
+            )
+    if args.get("adaptive_refinement", "none") != "none" and rules.no_adaptive(kind):
+        raise UserError(rules.no_adaptive(kind))
+    if args.get("remove_rigid_body_modes") and rules.no_rigid(kind):
+        raise UserError(rules.no_rigid(kind))
+    if args.get("gravity") and kind == "thermal":
+        raise UserError(rules.NO_FORCES)
+    low, high = args.get("frequency_range") or (0, 0)
+    if high and low >= high:
+        raise UserError("frequency_range is [lowest, highest] Hz with lowest below highest.")
+
+
 @action("study_settings")
 def study_settings(ctx, args):
     sim = _sim()
     study = _study(ctx, args.get("study"))
     change = {}
+    _settings_fit(study, args)
+    if "frequency_range" in args:
+        change["frequency_min"], change["frequency_max"] = (
+            float(v) for v in args["frequency_range"]
+        )
     for key, (group, name) in _SETTING_KEYS.items():
         if key in args:
             value = args[key]
@@ -443,6 +537,15 @@ def study_settings(ctx, args):
         "local_mesh_controls": [i.Label for i in sim.items(study, "mesh")],
         "simplify": sim.simplify.describe(study) or "nothing",
     }
+    rules, kind = _rules(), _type(study)
+    out["type"] = kind
+    if rules.has_modes(kind):
+        out["modes"] = rules.mode_count(kind, s)
+    if kind == "modal":
+        out["preload"] = s["preload"]
+        out["frequency_range"] = [s["frequency_min"], s["frequency_max"]]
+    if kind == "thermal_stress":
+        out["stress_free_temperature"] = s["stress_free"]
     return json_result(out, text)
 
 
@@ -451,6 +554,8 @@ def load_case(ctx, args):
     sim = _sim()
     study = _study(ctx, args.get("study"))
     action_name = args["action"]
+    if action_name in ("new", "clone") and _type(study) != "static_stress":
+        raise UserError(_rules().ONLY_STATIC_CASES)
     if action_name == "list":
         rows = _cases_rows(study)
         return json_result(
@@ -500,6 +605,7 @@ def precheck_study(ctx, args):
     out = {
         "study": study.Label,
         "id": study.Name,
+        "type": _type(study),
         "verdict": verdict,
         "messages": [{"level": level, "text": text} for level, text in checks],
         "constraints": [i.Label for i in sim.items(study, "constraint") if not i.Suppressed],
@@ -717,6 +823,19 @@ def solve_study(ctx, args):
         raise UserError("Not solved (after %s s): %s" % (_seconds(start), job.message))
     summary = job.summary
     stats = summary["stats"]
+    if not _rules().has_safety(_type(study)):
+        _state, head, words = _results_module().verdict(study)
+        text = "Done: %s solved (%d nodes, %d elements; took %s s). %s" % (
+            study.Label,
+            summary["mesh"]["nodes"],
+            summary["mesh"]["elements"],
+            _seconds(start),
+            " ".join([head] + words),
+        )
+        text += " study_results has every number."
+        if summary.get("notes"):
+            text += " Notes: " + " ".join(summary["notes"])
+        return bridge_core.result(text)
     low, body, at, verdict = _verdict(stats, summary.get("bodies"), 2.0)
     verdict = _doubted(summary, verdict)
     vm = stats.get("von_mises", {})
@@ -736,7 +855,7 @@ def solve_study(ctx, args):
         )
     )
     _facts, said = _worth(study, summary, 2.0)
-    text += "".join(" " + sentence for sentence in said)
+    text += "".join(" " + sentence for sentence in said + _results_module().said(study))
     if summary.get("notes"):
         text += " Notes: " + " ".join(summary["notes"])
     return bridge_core.result(text)
@@ -761,13 +880,15 @@ def study_results(ctx, args):
             {"studies": rows}, "The design has %d studies: give study for its results." % len(rows)
         )
     study = _study(ctx, args.get("study"))
-    case = _case(study, args.get("load_case"))
-    summary = sim.summary(study, case)
-    if not summary:
+    if not sim.summary(study):
         raise UserError("%s has not been solved yet: call solve_study first." % study.Label)
-    _case_solved(study, case)
+    kind, rules = _type(study), _rules()
+    case = _shown(study, args)
+    summary = sim.summary(study, case)
+    if not rules.has_modes(kind):
+        _case_solved(study, case)
     target = float(args.get("target", 2.0))
-    wanted = args.get("results") or [k for k, _t, _u in core.RESULTS]
+    wanted = args.get("results") or list(rules.result_keys(kind))
     results = {}
     for key in wanted:
         st = summary["stats"].get(key)
@@ -781,11 +902,14 @@ def study_results(ctx, args):
             "max": st["max"],
             "max_at": st.get("max_at"),
         }
+    if not rules.has_safety(kind):
+        return _type_results(study, case, summary, results)
     low, body, at, verdict = _verdict(summary["stats"], summary.get("bodies"), target)
     verdict = _doubted(summary, verdict)
     out = {
         "study": study.Label,
         "id": study.Name,
+        "type": kind,
         "solved": True,
         "out_of_date": sim.out_of_date(study),
         "verdict": verdict,
@@ -801,6 +925,9 @@ def study_results(ctx, args):
         "notes": summary.get("notes", []),
         "units": "mm, N, MPa",
     }
+    if summary.get("heat"):
+        out["heat"] = _heat(summary["heat"])
+        out["units"] += ", °C, kW/m2, W"
     if summary.get("cases"):
         out["load_case"] = sim.case_label(study, summary.get("case"))
         out["load_cases"] = list(summary["cases"].values())
@@ -825,10 +952,69 @@ def study_results(ctx, args):
         plot = rcore.convergence(adaptive, tolerance)
         if plot is not None:
             out["convergence"] = plot
-    text = verdict
+    text = " ".join([verdict] + _results_module().said(study, case))
     if case == sim.active_case(study) and not out["out_of_date"]:
         out["worth"], said = _worth(study, summary, target)
         text += "".join(" " + sentence for sentence in said)
+    if out["out_of_date"]:
+        text = "OUT OF DATE (the design or the study changed since the solve: solve again). " + text
+    return json_result(out, text)
+
+
+def _heat(heat):
+    from .. import workspaces_core as wc
+
+    return {
+        "into_w": wc.sig(heat["into"]),
+        "out_w": wc.sig(heat["out"]),
+        "adds_up": bool(heat["ok"]),
+        "loads": [
+            {"load": r["label"], "kind": r["kind"], "watts": wc.sig(r["watts"])}
+            for r in heat["rows"]
+        ],
+    }
+
+
+def _type_results(study, case, summary, results):
+    """study_results of a study without a safety factor: modes, load factors or temperatures."""
+    from .. import workspaces_core as wc
+
+    sim, rules, kind = _sim(), _rules(), _type(study)
+    _state, head, words = _results_module().verdict(study, case=case)
+    out = {
+        "study": study.Label,
+        "id": study.Name,
+        "type": kind,
+        "solved": True,
+        "out_of_date": sim.out_of_date(study),
+        "verdict": " ".join([head] + words),
+    }
+    if rules.has_modes(kind):
+        rows = []
+        for r in summary.get("modes") or []:
+            row = {"mode": r["number"]}
+            if kind == "modal":
+                row.update(hz=wc.sig(r["hz"]), moves_as_a_whole=bool(r["rigid"]))
+                if r.get("mass"):
+                    row["mass_share_xyz"] = [round(float(m), 3) + 0.0 for m in r["mass"]]
+            else:
+                row["load_factor"] = wc.sig(r["factor"])
+            rows.append(row)
+        out["modes"] = rows
+        out["mode"] = rules.mode_number(case)
+        out["shape_note"] = "a mode's shape has no size: its largest movement is 1"
+    if summary.get("heat"):
+        out["heat"] = _heat(summary["heat"])
+        out["units"] = "°C, kW/m2, °C/mm, W"
+    out.update(
+        results=results,
+        bodies=summary.get("bodies", {}),
+        mesh=summary.get("mesh", {}),
+        notes=summary.get("notes", []),
+    )
+    if summary.get("seconds") is not None:
+        out["solve_seconds"] = round(float(summary["seconds"]), 1)
+    text = out["verdict"]
     if out["out_of_date"]:
         text = "OUT OF DATE (the design or the study changed since the solve: solve again). " + text
     return json_result(out, text)
@@ -849,6 +1035,12 @@ def delete_study(ctx, args):
 # own code (simulation_results.py, simulation_results_core.py), the setup's from simulation.py,
 # the window's display from simulation_results_ui.py.
 PROBE_DEFAULT = ("safety", "von_mises", "displacement")
+PROBE_TYPES = {  # (of the types without a safety factor)
+    "modal": ("mode",),
+    "buckling": ("mode",),
+    "thermal": ("temperature", "heat_flux"),
+    "thermal_stress": PROBE_DEFAULT + ("temperature",),
+}
 
 
 def _results_module():
@@ -886,21 +1078,22 @@ def _case_solved(study, case):
         )
 
 
-def _result_data(study):
+def _result_data(study, case=None):
     """The RESULTS tab's arrays of the study's last solve (simulation_results.ResultData)."""
     _solved(study)
-    _case_solved(study, _sim().active_case(study))
+    if not _rules().has_modes(_type(study)):
+        _case_solved(study, _sim().active_case(study))
     try:
-        return _results_module().data(study)
+        return _results_module().data(study, case=case)
     except _core().SimulationError as exc:
         raise UserError("Not done: %s" % exc)
     except ImportError:
         raise UserError("Reading results needs numpy, which this FreeCAD does not have.")
 
 
-def _keys(args, default=PROBE_DEFAULT):
-    keys = list(args.get("results") or default)
-    known = _results_core().result_keys()
+def _keys(args, kind):
+    keys = list(args.get("results") or PROBE_TYPES.get(kind, PROBE_DEFAULT))
+    known = _results_core().result_keys(kind)
     bad = [k for k in keys if k not in known]
     if bad:
         raise UserError("No result %s: the results are %s." % (", ".join(bad), ", ".join(known)))
@@ -1056,8 +1249,9 @@ def study_probe(ctx, args):
     from .. import workspaces_core as wc
 
     study = _study(ctx, args.get("study"))
-    data = _result_data(study)
-    values = _values(data, _keys(args))
+    _solved(study)
+    data = _result_data(study, _shown(study, args))
+    values = _values(data, _keys(args, _type(study)))
     if not values:
         raise UserError("None of these results is in %s's last solve." % study.Label)
     out = {
@@ -1189,17 +1383,32 @@ def study_report(ctx, args):
         raise UserError("Not done: %s" % exc)
     return bridge_core.result(
         "Written %s (%d kB): the report of %s%s: setup (materials, constraints, loads, mesh), "
-        "every result's minimum and maximum with where, per body, reaction forces, and the "
-        "verdict against a safety factor target of %s to %s%s."
+        "%s%s."
         % (
             written,
             max(1, os.path.getsize(written) // 1024),
             study.Label,
             (" with %s" % ", ".join(s.Label for s in more)) if more else "",
-            _core().fmt(lower),
-            _core().fmt(upper),
+            _report_holds(study, lower, upper),
             ", with pictures from the window" if pictures else "",
         )
+    )
+
+
+def _report_holds(study, lower, upper):
+    """What the results part of a study's report says, by its type."""
+    kind = _type(study)
+    if kind == "modal":
+        return "the frequencies with the share of the mass in each"
+    if kind == "buckling":
+        return "the load factors, and whether the loads buckle the part"
+    if kind == "thermal":
+        return "the temperatures and the heat flux, per body, and where the heat goes in and out"
+    more = ", the temperatures and the heat flux" if kind == "thermal_stress" else ""
+    return (
+        "every result's minimum and maximum with where, per body, reaction forces%s, and the "
+        "verdict against a safety factor target of %s to %s"
+        % (more, _core().fmt(lower), _core().fmt(upper))
     )
 
 
@@ -1365,6 +1574,7 @@ def study_setup(ctx, args):
     out = {
         "study": study.Label,
         "id": study.Name,
+        "type": _type(study),
         "solved": bool(sim.summary(study)),
         "out_of_date": sim.out_of_date(study),
         "bodies": [b.Label for b in found],
@@ -1484,6 +1694,10 @@ def edit_study_item(ctx, args):
     for key in ("vector", "point"):
         if key in args:
             opts[key] = [float(c) for c in args[key]]
+    if "options" in args:
+        if _core().kind_info(category, kind).get("family") != "thermal":
+            raise UserError("options is for thermal loads: %s is a %s." % (label, kind))
+        opts.update(args["options"])
     if "direction" in args:
         opts["direction"] = args["direction"]
     for axis in ("x", "y", "z"):
@@ -1501,7 +1715,8 @@ def edit_study_item(ctx, args):
                 ", ".join(sorted(known)) or "no options",
             )
         )
-    refs = _refs(ctx, args["on"], bodies_too=category == "mesh") if "on" in args else None
+    whole = category == "mesh" or _core().kind_info(category, kind).get("family") == "thermal"
+    refs = _refs(ctx, args["on"], bodies_too=whole) if "on" in args else None
     if not opts and refs is None and "suppressed" not in args and "label" not in args:
         raise UserError("Give what to change: on, a value, suppressed, label, or delete.")
 
@@ -1559,14 +1774,18 @@ def show_study_results(ctx, args):
         results_ui.finish_compare()
     before = results_ui.current()
     opened = before is None or before.study is not study or not before.active
+    mode = _shown(study, args) if args.get("mode") is not None else None
     session = _show_results(study)
+    if mode is not None:
+        session.set_case(mode)
     if opened or args.get("view"):
         _look(ctx, args.get("view"))  # (the person sees the whole part, as the AI does)
     if "result" in args:
-        if args["result"] not in rcore.result_keys():
+        known = rcore.result_keys(_type(study))
+        if args["result"] not in known:
             raise UserError(
-                "No result %r: the results are %s."
-                % (args["result"], ", ".join(rcore.result_keys()))
+                "No result %r in a %s study: the results are %s."
+                % (args["result"], _core().study_type_title(_type(study)), ", ".join(known))
             )
         session.set_result(args["result"])
     if "deformation" in args:
@@ -1616,6 +1835,11 @@ def show_study_results(ctx, args):
     lo, hi, _reverse = session.scale()
     state = {
         "study": study.Label,
+        **(
+            {"mode": _sim().case_label(study, _sim().shown_case(study))}
+            if _rules().has_modes(_type(study))
+            else {}
+        ),
         "result": session.result,
         "unit": rcore.base_unit(session.result) or "-",
         "legend": [wc.sig(lo), wc.sig(hi)],

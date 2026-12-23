@@ -107,6 +107,27 @@ pressed down in the middle, and the sheet gets its thickness at the end.
 ]
 ```
 
+## 5. A pebble worked with brushes, its wall measured
+
+`brush` is a stroke of the hand over places on the form: `inflate` swells it by up to a tenth of its size, `invert`
+presses in, `smooth` evens out, `flatten` levels, `pinch` sharpens a ridge, `grab` pulls one place exactly `by`. A brush
+narrower than two faces is refused; `refine: true` makes the faces finer there first. `get_form` says the thinnest wall. A
+scan (a mesh body) becomes such a form with `{"do": "wrap_mesh", "mesh": its id, "faces": 200}`.
+
+```json fission180-calls
+[
+  {"tool": "new_design", "args": {"name": "Pebble"}},
+  {"tool": "create_form", "args": {"name": "Pebble", "edits": [
+    {"do": "box", "length": 60, "width": 40, "height": 20, "length_faces": 4, "width_faces": 4},
+    {"do": "brush", "kind": "grab", "path": [[0, 0, 20]], "size": 40, "by": [0, 0, 6]},
+    {"do": "brush", "kind": "inflate", "path": [[-15, 0, 0], [15, 0, 0]], "size": 34, "strength": 100, "invert": true},
+    {"do": "brush", "kind": "smooth", "path": [[-20, 0, 20], [20, 0, 20]], "size": 40, "times": 2}]},
+   "expect": {"contains": ["4 brush"]}},
+  {"tool": "get_form", "args": {}, "expect": {"contains": ["thinnest wall", "tightest bend"]}},
+  {"tool": "check_design", "args": {}, "expect": {"json": {"ok": true}}}
+]
+```
+
 ## When it does not come out
 
 - "cannot be done the same way on every side": the edit breaks the symmetry (a hole of 18 edges filled with
