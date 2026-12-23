@@ -105,6 +105,14 @@ def space():
     h.shot("space")
 
 
+def more_ways():
+    gen().change_settings(
+        study(),
+        {"ways": {"print": {"on": True}, "mill": {"on": True}}, "materials": ["aluminium_6061", "titanium"]},
+    )
+    ui().refresh()
+
+
 def generate():
     run("Fission180_GenGenerate")
 
@@ -126,7 +134,7 @@ def after():
 def compare():
     h.shot("explore pictures")
     dialog = explore().window("explore")
-    dialog.choose([r["name"] for r in dialog.rows[:4]])
+    dialog.choose([r["name"] for r in dialog.rows[1:5]])
     dialog.tabs.setCurrentIndex(1)
 
 
@@ -150,5 +158,5 @@ for command, name in (
     ("Fission180_GenSettings", "settings"),
 ):
     steps += show(command, name)
-steps += [space, generate, go, after, compare, table, chart]
+steps += [space, more_ways, generate, go, after, compare, table, chart]
 h.run("generative_workspace", steps, paced_by="state")

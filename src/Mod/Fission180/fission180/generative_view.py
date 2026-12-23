@@ -384,6 +384,18 @@ def fit_view():
         warn("generative view: %s" % exc)
 
 
+def camera(back=None):
+    """The camera as text; with `back`, put that one back."""
+    try:
+        view = STATE["view"] or Gui.ActiveDocument.ActiveView
+        if back:
+            view.setCamera(back)
+        return view.getCamera()
+    except Exception as exc:
+        warn("generative view: %s" % exc)
+        return None
+
+
 # -- the shape while it is being found --------------------------------------------------------------
 def show_live(doc, picture):
     """picture: (grid, density) of the task that works now, or None. A quick look: the outer faces of the filled cubes."""

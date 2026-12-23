@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The windows of the GENERATIVE DESIGN workspace: Generate (what is missing, the outcomes to work out and how far each one is,
 Cancel for one or all) and Explore (pictures, table and chart of the outcomes, filters, the recommendation, up to four side by
-side in the 3D view, and the chosen one into the design). The numbers and the words are generative_core's."""
+side in the 3D view, and the chosen one into the design). Explore is docked under the 3D view, which stays free. The numbers and the words are generative_core's."""
 
 import math
 
@@ -13,11 +13,13 @@ from . import generative as gen
 from . import generative_core as core
 from . import simulation_setup_core as score
 from .compat import QtCore, QtGui, QtWidgets
-from .simulation_dialogs import ERROR_STYLE, FocusBack, _note, design_units
+from .simulation_dialogs import ERROR_STYLE, FocusBack, _note, design_units, give_back_focus
 
 OPEN = {"generate": None, "explore": None}
+DOCK = [None]
 WAY_COLORS = {core.FREE: "#5aa9e6", core.PRINT: "#f2a541", core.MILL: "#57c084", core.CUT: "#c58af0"}
-THUMB = (200, 146)
+THUMB = (168, 122)
+HINT = "Click an outcome to see it in the 3D view; Ctrl+click up to four to compare them side by side."
 
 
 def _alive(widget):
@@ -155,6 +157,10 @@ class GenerateDialog(FocusBack, QtWidgets.QDialog):
             self.table.setItem(i, 0, QtWidgets.QTableWidgetItem("%s, %s" % (core.way_text(wish["making"]), goal)))
             self.table.setItem(i, 1, QtWidgets.QTableWidgetItem(wish["material"]["name"]))
             bar = QtWidgets.QProgressBar()
+            bar.setStyleSheet(
+                "QProgressBar { background: #2b313b; color: #e8ebf0; border: 1px solid #55606f; text-align: center; } "
+                "QProgressBar::chunk { background: #2f6f9f; }"
+            )
             bar.setRange(0, 1000)
             bar.setFormat("")
             bar.setTextVisible(True)
@@ -438,27 +444,26 @@ class _Number(QtWidgets.QTableWidgetItem):
         return self.number < getattr(other, "number", 0.0)
 
 
-class ExploreDialog(FocusBack, QtWidgets.QDialog):
-    """The study's outcomes. What is selected (up to four) shows in the 3D view, side by side."""
+class ExplorePanel(QtWidgets.QWidget):
+    """The study's outcomes, under the 3D view. What is selected (up to four) shows in the 3D view, side by side."""
 
     COLUMNS = ("Outcome", "Way of Making", "Material", "Mass", "Safety Factor", "Movement", "Makeable", "Check")
 
     def __init__(self, study, chosen=None):
-        super().__init__(Gui.getMainWindow())
+        super().__init__()
         self.study, self.design = study, study.Document.Name
         self.say = Say(study.Document)
         self.chosen, self.rows, self.key = [chosen] if chosen else [], [], None
-        self.busy = False
+        self.busy, self.best = False, None
         self.setObjectName("Fission180GenExplore")
-        self.setWindowTitle("Explore: %s" % study.Label)
         layout = QtWidgets.QVBoxLayout(self)
-        self.advice = QtWidgets.QLabel()
-        self.advice.setObjectName("Fission180GenAdvice")
-        self.advice.setWordWrap(True)
-        self.advice.setStyleSheet("background: #2b313b; border-radius: 4px; padding: 8px;")
-        layout.addWidget(self.advice)
-
+        layout.setContentsMargins(10, 6, 10, 8)
+        layout.setSpacing(6)
         row = QtWidgets.QHBoxLayout()
+        title = QtWidgets.QLabel("EXPLORE: %s" % study.Label)
+        title.setObjectName("Fission180GenExploreTitle")
+        row.addWidget(title)
+        row.addSpacing(18)
         self.way = self._combo(row, "Way of Making", "Way")
         self.material = self._combo(row, "Material", "Material")
         self.meets = QtWidgets.QCheckBox("Only what meets the limits")
@@ -466,8 +471,17 @@ class ExploreDialog(FocusBack, QtWidgets.QDialog):
         self.meets.toggled.connect(lambda *_a: self.fill())
         row.addWidget(self.meets)
         row.addStretch(1)
+        self.make_body = self._button(row, "Make a Body of It", lambda: self._make("solid"), "A solid body in the design; its faces can be changed like any body's")
+        self.make_form = self._button(row, "Make an Editable Form of It", lambda: self._make("form"), "A form you can push and pull (Edit Form)")
+        self.drop = self._button(row, "Delete", self._delete, "Take the selected outcomes out of the study")
+        self.again = self._button(row, "Generate", self._generate, "Work the outcomes out again")
+        self._button(row, "Close", self.reject, "Back to the design (Esc)")
         layout_items.add_layout(layout, row)
-
+        self.advice = QtWidgets.QLabel()
+        self.advice.setObjectName("Fission180GenAdvice")
+        self.advice.setWordWrap(True)
+        self.advice.setStyleSheet("background: #2b313b; border-radius: 4px; padding: 6px;")
+        layout.addWidget(self.advice)
         middle = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
         self.tabs = QtWidgets.QTabWidget()
         self.tabs.setObjectName("Fission180GenTabs")
@@ -516,26 +530,19 @@ class ExploreDialog(FocusBack, QtWidgets.QDialog):
         self.details.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
         self.details.setAlignment(QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
         scroll = QtWidgets.QScrollArea()
+        scroll.setObjectName("Fission180GenDetailsArea")
+        scroll.setStyleSheet(
+            "#Fission180GenDetailsArea, #Fission180GenDetailsArea > QWidget, "
+            "#Fission180GenDetailsArea > QWidget > QWidget { background: transparent; border: none; }"
+        )
         scroll.setWidgetResizable(True)
         scroll.setWidget(self.details)
-        scroll.setMinimumWidth(230)
+        scroll.setMinimumWidth(260)
         middle.addWidget(scroll)
         middle.setStretchFactor(0, 3)
         middle.setStretchFactor(1, 1)
-        middle.setSizes([720, 260])
+        middle.setSizes([1000, 380])
         layout.addWidget(middle, 1)
-
-        row = QtWidgets.QHBoxLayout()
-        self.message = _note("Click an outcome to see it in the 3D view; Ctrl+click up to four to compare them side by side.")
-        self.message.setObjectName("Fission180GenExploreMessage")
-        row.addWidget(self.message, 1)
-        self.make_body = self._button(row, "Make a Body of It", lambda: self._make("solid"), "A solid body in the design; its faces can be changed like any body's")
-        self.make_form = self._button(row, "Make an Editable Form of It", lambda: self._make("form"), "A form you can push and pull (Edit Form)")
-        self.drop = self._button(row, "Delete", self._delete, "Take the selected outcomes out of the study")
-        self.again = self._button(row, "Generate", self._generate)
-        self._button(row, "Close", self.reject)
-        layout_items.add_layout(layout, row)
-        self.resize(1020, 620)
         self.fill()
 
     def _combo(self, row, title, name):
@@ -556,17 +563,13 @@ class ExploreDialog(FocusBack, QtWidgets.QDialog):
             try:
                 fn()
             except core.GenerativeError as exc:
-                self._say(str(exc), True)
+                commands.tell(str(exc))
             except Exception as exc:
                 warn("explore: %s" % exc)
 
         button.clicked.connect(run)
         row.addWidget(button)
         return button
-
-    def _say(self, text, bad=False):
-        self.message.setStyleSheet(ERROR_STYLE if bad else "color: #9aa4b2;")
-        self.message.setText(text)
 
     # -- filling
     def _choices(self, box, rows, every):
@@ -682,7 +685,7 @@ class ExploreDialog(FocusBack, QtWidgets.QDialog):
     def choose(self, names):
         """These outcomes, the last four at most."""
         if len(names) > generative_view.MOST:
-            self._say("Four at a time can be compared: the first one was put back.")
+            commands.tell("Four at a time can be compared: the first one was put back.")
             names = names[-generative_view.MOST :]
         self.chosen = names
         self.busy = True
@@ -701,7 +704,7 @@ class ExploreDialog(FocusBack, QtWidgets.QDialog):
     def _show_chosen(self):
         rows = {r["name"]: r for r in self.rows}
         found = [rows[n] for n in self.chosen if n in rows]
-        self.details.setText("\n\n".join(facts(r, self.say) for r in found) or "Generate makes the outcomes.")
+        self.details.setText("\n\n".join([facts(r, self.say) for r in found] + [HINT]))
         self._chart()
         one = len(found) == 1
         self.make_body.setEnabled(one)
@@ -731,15 +734,40 @@ class ExploreDialog(FocusBack, QtWidgets.QDialog):
         self.reject()
         open_generate(study)
 
-    def done(self, result):
+    def keyPressEvent(self, event):
+        if event.key() == QtCore.Qt.Key_Escape:
+            event.accept()
+            self.reject()
+        else:
+            super().keyPressEvent(event)
+
+    def reject(self):
+        """The design again, seen as before."""
+        if OPEN["explore"] is not self:
+            return
         OPEN["explore"] = None
+        DOCK[0].hide()
         try:
             if _ui().active():
                 generative_view.show_outcomes(App.getDocument(self.design), [])
+                generative_view.camera(self.camera)
                 _ui().redraw(True)
         except Exception as exc:
             warn("explore: %s" % exc)
-        super().done(result)
+        give_back_focus()
+
+
+def _dock():
+    if DOCK[0] is None or not _alive(DOCK[0]):
+        main = Gui.getMainWindow()
+        dock = QtWidgets.QDockWidget("Explore", main)
+        dock.setObjectName("Fission180ExploreDock")
+        dock.setTitleBarWidget(QtWidgets.QWidget())  # (its first row has the title and Close)
+        dock.setFeatures(QtWidgets.QDockWidget.NoDockWidgetFeatures)
+        main.addDockWidget(QtCore.Qt.BottomDockWidgetArea, dock)
+        dock.hide()
+        DOCK[0] = dock
+    return DOCK[0]
 
 
 def open_explore(study, chosen=None):
@@ -753,13 +781,21 @@ def open_explore(study, chosen=None):
         if old.study is study:
             if chosen:
                 old.choose([chosen])
-            old.raise_()
             return old
         old.reject()
-    dialog = ExploreDialog(study, chosen)
-    OPEN["explore"] = dialog
-    dialog.show()
-    return dialog
+    camera = generative_view.camera()
+    panel = ExplorePanel(study, chosen)
+    panel.camera = camera
+    dock = _dock()
+    if dock.widget() is not None:
+        dock.widget().deleteLater()
+    dock.setWidget(panel)
+    OPEN["explore"] = panel
+    dock.show()
+    main = Gui.getMainWindow()
+    main.resizeDocks([dock], [max(300, int(0.42 * main.height()))], QtCore.Qt.Vertical)
+    QtCore.QTimer.singleShot(0, generative_view.fit_view)  # (once the 3D view has its new size)
+    return panel
 
 
 def close_explore():
