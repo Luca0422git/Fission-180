@@ -174,6 +174,17 @@ def reach():
         check(solid.isValid() and solid.common(pocket).Volume < 0.1, "a sound solid, the avoided body free", "rule: %s" % (rule is not None))
     check(min(found[False]) > 0.03, "without the rule the cutter does not reach everything", found[False])
     check(max(found[True]) < 0.005, "with it, it does", found[True])
+    cut, shares = {"way": core.CUT, "along": "z"}, []
+    rough = density.copy()
+    rough[8:12, 5:25, 7:] = 0.0  # (a step the optimizer would not leave: the outline's rule takes it away)
+    for rule in (None, generative_mill.Outline("z")):
+        folder = tempfile.mkdtemp(prefix="Fission180-")
+        try:
+            made = shape_study_make.made(folder, grid, rough, shape, [keep], rule=rule)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+        shares.append(core.makeability(made["points"], made["triangles"], cut, [flat(keep)])["share"])
+    check(shares[0] > 0.01 > 0.002 > shares[1], "one outline all through for a cut part", shares)
     print("generative real done %d" % _count[0], flush=True)
 
 

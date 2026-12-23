@@ -913,7 +913,7 @@ class Run:
                 self.ground = self._cubes()
             grid, design, keep = self.ground
             rule = self._rule(task.wish["making"])
-            if rule is not None:
+            if task.wish["making"]["way"] == core.MILL:
                 key = (tuple(rule.ways), rule.tool)
                 if key not in self.milled:
                     room = rule.free(grid)
@@ -970,7 +970,11 @@ class Run:
                 task.stopped = True
 
     def _rule(self, making):
-        """What has to hold for the final surface too: a round cutter's reach."""
+        """What has to hold for the final surface too: a round cutter's reach, or one outline all through."""
+        if making["way"] == core.CUT:
+            from .generative_mill import Outline
+
+            return Outline(making["along"])
         if making["way"] != core.MILL:
             return None
         from .generative_mill import Rule
