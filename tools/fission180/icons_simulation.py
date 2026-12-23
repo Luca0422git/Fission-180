@@ -260,6 +260,17 @@ def _():
     )
 
 
+@icon("sim_solve_configurations")
+def _():
+    # one part in three sizes, each with its answer: too weak, strong enough, strong enough
+    out = ""
+    for y, high, good in ((8, 4, False), (18, 7, True), (31, 11, True)):
+        middle = y + high / 2.0
+        out += rect(4, y, 25, high, GREY[1], 1) + rect(4, y, 25, high * 0.4, GREY[0], 1)
+        out += _check(38, middle, 5) if good else _cross(38, middle, 5)
+    return out
+
+
 @icon("sim_loadcase")
 def _():
     return (

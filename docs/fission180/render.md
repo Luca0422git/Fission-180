@@ -38,6 +38,23 @@ fine as Draft, 160 as Standard, and at 640, as Final, it is finished.
 - The picture has at most 1.5 million pixels. On a bigger view it is shown enlarged, and the bar says so: use **Render**
   for a picture of any size.
 
+## A picture of every configuration
+
+In a design with a Configuration Table the Render dialog has two lines more:
+
+- **Configurations**: Active Only, All, or **Choose...** (tick the rows). There is one picture for each, named
+  `<your file>-<configuration>.png`, with the same light and from the same side. The design stays on its configuration.
+- **Size in the Pictures**:
+  - **The Same in All** (the normal choice): one camera stands where every row fits in, so a part twice as long is
+    twice as long in its picture. Right for showing sizes next to each other.
+  - **Each Fills Its Picture**: the camera moves for each row; a small one is shown as big as a big one.
+  - **As the 3D View**: the camera stays exactly where the 3D view is; what stands out of it is cut off.
+
+The window at the end has a list to go from one picture to the next. A configuration that cannot be made (a hole that
+does not fit any more, for example) is named there with its reason; the others are made all the same. **Stop** keeps the
+pictures that are finished. All rows are read before the first picture is begun; if you start another command during
+that time the pictures are stopped, later it no longer matters.
+
 ## Scene Settings
 
 | Setting | What it does |
@@ -136,7 +153,8 @@ Another place can be named in the environment variable `FISSION180_RENDERER`.
 - Show sketches, and threads that are not modeled: such a thread is only marked on the body, so it looks smooth (the
   dialog names the body). Tick **Modeled** in its step to see it.
 - Show a body that Opacity Control makes see-through without grain in Draft quality: take Standard or Final for it.
-- More than 6 million triangles: hide some bodies or reduce the mesh bodies; it says so.
+- More than 6 million triangles (12 million for all configurations together): hide some bodies or reduce the mesh
+  bodies, or render fewer configurations at a time; it says so.
 
 How it works inside: [dev/briefs/track-f.md](dev/briefs/track-f.md) and [dev/briefs/track-f2.md](dev/briefs/track-f2.md). What the renderer is made of, and the licenses:
 [third-party.md](third-party.md).

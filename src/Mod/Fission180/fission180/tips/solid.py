@@ -663,9 +663,11 @@ TIPS = {
             "Click OK. A big part takes a while; Esc stops it.",
         ],
         "tips": [
-            "Distribution lets the density change through the body: along a direction, from the skin inward, or "
-            "between faces.",
-            "Walls thinner than your printer's nozzle do not print: 0.8 mm suits most.",
+            "Walls thinner than your printer's nozzle do not print: 0.8 mm suits most. Distribution makes the "
+            "lattice denser where it is needed.",
+            "Blend Distance rounds the corner where the walls meet the skin (such parts crack there); Drain Holes "
+            "let resin or powder out of each empty space.",
+            "A Static Stress study says how far the light part bends (not how strong its walls are).",
         ],
         "picture": "solid_lattice.png",
     },

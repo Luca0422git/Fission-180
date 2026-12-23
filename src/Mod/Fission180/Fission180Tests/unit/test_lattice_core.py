@@ -453,6 +453,24 @@ class TooMuch(unittest.TestCase):
                                          area=core._areas(points, faces).sum())[1]
                     self.assertLess(max(told / len(f), len(f) / told), 1.5, (name, shape, skin, told, len(f)))
 
+    def test_the_count_told_before_a_blend(self):
+        """A blend thins the walls, which needs a finer grid: it was told 2 to 5 times too low."""
+        outer, room = box(24, 20, 16), box(20, 16, 12, (2, 2, 2))
+        hollow = np.concatenate([outer[0], room[0]]), np.concatenate([outer[1], room[1][:, ::-1] + 8])
+        for name, (points, faces) in (("box", outer), ("ball", ball(12.0, 16)), ("hollow", room)):
+            for shape, blend in (("Gyroid", 0.6), ("Gyroid", 1.2), ("Octet", 1.2)):
+                pattern, inner = core.Pattern(shape, (6.0,) * 3), name == "hollow"
+                if inner:
+                    _p, f, _facts = core.fill_hollows(*hollow, pattern, core.Even(0.3), "Low", blend=blend)
+                else:
+                    _p, f, _facts = core.make(points, faces, pattern, core.Even(0.3), 1.2, "Low", blend=blend)
+                skin, sides = 0.0 if inner else 1.2, np.ptp(points, axis=0)
+                body = volume(points, faces), core._areas(points, faces).sum()
+                part = core.part_left(pattern, 0.3, 0.3, skin, blend, *body, points.min(axis=0), sides, inner)
+                told = core.estimate(pattern, "Low", 0.3, 0.3, False, skin, body[0], sides, float(inner), inner,
+                                     body[1], blend=blend, part=part)[1]
+                self.assertLess(max(told / len(f), len(f) / told), 1.5, (name, shape, blend, told, len(f)))
+
     def test_lumps(self):
         a, f = box(5, 5, 5)
         b, g = box(5, 5, 5, (9, 0, 0))

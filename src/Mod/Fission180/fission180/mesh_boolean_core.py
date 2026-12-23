@@ -108,6 +108,14 @@ def boolean(points_a, facets_a, points_b, facets_b, operation, progress=None):
     return _Engine(points_a, facets_a, points_b, facets_b, operation, progress).run()
 
 
+def cut_part(points, facets, points_b, facets_b, winding, progress=None):
+    """Cut where A is only a part of a big closed mesh: the triangles near the tool and all their
+    neighbours, facing out. `winding(points)`: how often the whole of A goes round each of some points on the
+    tool (whole numbers), and for each whether that is sure. (points, facets), open at the same edges as the part
+    was. Raises BooleanError also where the part cuts itself."""
+    return _Engine(points, facets, points_b, facets_b, "Cut", progress, winding).run()
+
+
 def untangle(points, facets, progress=None):
     """A closed mesh that cuts itself (shells that cross or touch, a surface through
     itself) as the one body it encloses: (points, facets) of its outer surface, or None
@@ -165,17 +173,19 @@ _EPS = 2.0**-52
 
 
 class _Engine:
-    def __init__(self, pa, fa, pb, fb, operation, progress):
+    def __init__(self, pa, fa, pb, fb, operation, progress, around=None):
         pa = np.asarray(pa, dtype=float).reshape(-1, 3)
         pb = np.asarray(pb, dtype=float).reshape(-1, 3)
         fa = np.asarray(fa, dtype=np.int64).reshape(-1, 3)
         fb = np.asarray(fb, dtype=np.int64).reshape(-1, 3)
         if not len(fa) or not len(fb):
             raise BooleanError("a body has no faces")
-        if not is_closed(fa) or not is_closed(fb):
+        self.around = around  # (cut_part: A is open, this is the winding number of the whole of it)
+        whole_a = around is None
+        if (whole_a and not is_closed(fa)) or not is_closed(fb):
             raise BooleanError("a body is not closed")
         # outward facing (a body turned inside out would swap inside and outside)
-        if signed_volume(pa, fa) < 0:
+        if whole_a and signed_volume(pa, fa) < 0:
             fa = fa[:, ::-1].copy()
         if signed_volume(pb, fb) < 0:
             fb = fb[:, ::-1].copy()
@@ -201,16 +211,17 @@ class _Engine:
             [t for t, w in zip(self.T[: self.ma], whole[: self.ma]) if w],
             [t for t, w in zip(self.T[self.ma :], whole[self.ma :]) if w],
         ]
-        for part in parts:
-            if not part or not is_closed(np.array(part, dtype=np.int64)):
+        for number, part in enumerate(parts):
+            if not part or (whole_a or number) and not is_closed(np.array(part, dtype=np.int64)):
                 raise BooleanError("a body is not closed")
         # facets of no area (corners in a line): the facet across their longest side is
         # split at the middle corner instead, so they go and the body stays closed
         parts = [self._unflatten(part) for part in parts]
         self.ma = len(parts[0])
         self.T = parts[0] + parts[1]
-        if not is_closed(np.array(self.T, dtype=np.int64)):
+        if whole_a and not is_closed(np.array(self.T, dtype=np.int64)):
             raise BooleanError("a body is not closed")
+        self.border = set() if whole_a else _open_edges(parts[0])
         self.F = np.array(self.T, dtype=np.int64)  # (point numbers from here on)
         self.P = self._floats()
         self._planes = {}
@@ -772,7 +783,7 @@ class _Engine:
                         parent[ra] = rb
         for d in directed:
             for (u, v), c in d.items():
-                if d.get((v, u), 0) != c:
+                if d.get((v, u), 0) != c and (u, v) not in self.border:
                     raise BooleanError("splitting the faces left a gap")
         groups = {}
         for i in range(count):
@@ -795,8 +806,12 @@ class _Engine:
             else:
                 best = list(members)
             candidates[root] = best
-        if use_winding:
+        if self.around is not None and self.crossed[0]:
+            raise BooleanError("the body cuts itself here")
+        if use_winding or self.around is not None:
             self._sides_by_winding(pieces, jumps, candidates, decided)
+        if self.around is not None and len(decided) < len(candidates):
+            raise BooleanError("a piece could not be told inside or outside")
         self._sides_by_rays(pieces, jumps, candidates, decided)
         sides = [None] * count
         for root, members in groups.items():
@@ -833,6 +848,11 @@ class _Engine:
             if not asks[m]:
                 continue
             facets = self.F[: self.ma] if m == 0 else self.F[self.ma :]
+            if m == 0 and self.around is not None:
+                wn, sure = self.around(np.array([a[2] for a in asks[m]]))
+                for (root, i, _q, _x), w, g in zip(asks[m], wn.tolist(), sure.tolist()):
+                    values[(i, m)] = (w, math.inf if g and not jumps[i][m] else 0.0)
+                continue
             wn, gap = _winding(
                 np.array([a[2] for a in asks[m]]), self.P, facets, [a[3] for a in asks[m]]
             )
@@ -928,11 +948,17 @@ class _Engine:
         if not tris:
             return np.zeros((0, 3)), np.zeros((0, 3), dtype=np.int64)
         f = np.array(tris, dtype=np.int64)
-        if not is_closed(f):
+        if not is_closed(f) if self.around is None else _open_edges(tris) != self.border:
             raise BooleanError("the result is not closed")
         used, inverse = np.unique(f.reshape(-1), return_inverse=True)
         points = self._floats()[used]
         return points, inverse.reshape(-1, 3)
+
+
+def _open_edges(tris):
+    """The edges (from, to) of triangles that no other triangle has the other way round."""
+    there = {(t[k], t[(k + 1) % 3]) for t in tris for k in range(3)}
+    return {(u, v) for u, v in there if (v, u) not in there}
 
 
 # ----------------------------------------------------------------------------- pairs

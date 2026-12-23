@@ -432,6 +432,7 @@ def copy_shape(copy):
             shape = part.Shape.copy()
         if shape.isNull():
             continue
+        shape = drawing.drawing_light.light(shape)
         pose = moves.get(part.Name)
         if pose:
             shape = shape.transformed(_placement(pose).toMatrix(), True)

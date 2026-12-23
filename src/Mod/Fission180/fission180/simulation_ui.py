@@ -268,6 +268,7 @@ def _apply(on, tab=None):
             simulation_glyphs.clear()
     except Exception as exc:
         warn("simulation glyphs: %s" % exc)
+    _lattices(_doc() if on else None)
     if on:
         _start_timer()
     else:
@@ -281,6 +282,20 @@ def _apply(on, tab=None):
             "%s workspace%s"
             % ("simulation" if on else "design", (": %s" % doc.Label) if doc is not None else "")
         )
+
+
+def _lattices(doc, changed=True):
+    """A body with a lattice in it shows as the solid it was made of (simulation_lattice_ui), but not
+    under results, which hide the design. doc None: the workspace is left; changed: the design may
+    have changed."""
+    from . import simulation_lattice_ui, simulation_results_ui as results
+
+    if doc is not None and (results.is_shown() or results.compare_on()):
+        return
+    if changed:
+        simulation_lattice_ui.sync(doc, doc is not None)
+    else:
+        simulation_lattice_ui.keep(doc)
 
 
 def _hold_design_keys(on):
@@ -514,6 +529,7 @@ def _tick():
         epoch = doc_epoch.key()
         key = (epoch, study.Name if study is not None else None)
         simulation_glyphs.follow_zoom()
+        _lattices(doc, key != STATE["glyph_key"])
         if key != STATE["glyph_key"]:
             STATE["glyph_key"] = key
             simulation_glyphs.refresh(doc, study)
@@ -731,9 +747,14 @@ def active_kind():
 
 
 def refused(command):
-    """Why a SETUP command is not for the active study's type, "" when it is (or no study)."""
+    """Why a SETUP command is not for the active study's type (or for this design), "" when it
+    is (or no study)."""
     from . import simulation_studies_core as rules
 
+    if command == "Fission180_SimSolveConfigurations" and _doc() is not None:
+        from . import simulation_configurations
+
+        return simulation_configurations.problem(_doc())
     kind = active_kind()
     return rules.refuses(kind, command) if kind else ""
 
@@ -1064,6 +1085,19 @@ class SolveCommand(_SetupCommand):
             simulation_solve_dialog.open_solve()
 
 
+class SolveConfigurationsCommand(_SetupCommand):
+    TEXT = "Solve Configurations"
+    TIP = "Solve the active study for every configuration of the design and compare them in a table"
+    ICON = "sim_solve_configurations"
+
+    def run(self):
+        from . import simulation_configurations_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_configurations_ui.open_dialog(study)
+
+
 class GenerateMeshCommand(_SetupCommand):
     TEXT = "Generate Mesh"
     TIP = "Make the mesh now and show it on the model (it is made at solve time otherwise)"
@@ -1148,6 +1182,7 @@ COMMANDS = {
     "Fission180_SimAttributes": AttributesCommand,
     "Fission180_SimPrecheck": PrecheckCommand,
     "Fission180_SimSolve": SolveCommand,
+    "Fission180_SimSolveConfigurations": SolveConfigurationsCommand,
     "Fission180_SimGenerateMesh": GenerateMeshCommand,
     "Fission180_SimJobStatus": JobStatusCommand,
     "Fission180_SimShowMesh": ShowMeshCommand,

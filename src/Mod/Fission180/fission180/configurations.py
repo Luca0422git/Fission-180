@@ -1510,6 +1510,10 @@ class Variants:
     def use(self, row_id):
         """The copy becomes configuration `row_id`. Raises Error with what fails in it: nobody
         sees the copy, so a file, a part or a view made of it would be wrong without a word."""
+        # (FreeCAD gives the active design an undo step of its own, "-> Activate Configuration",
+        # when another design opens one: the copy is the active one until this one is done)
+        if App.ActiveDocument is not self.doc:
+            App.setActiveDocument(self.doc.Name)
         broken = activate(self.doc, row_id)
         if broken:
             raise Error(broken)

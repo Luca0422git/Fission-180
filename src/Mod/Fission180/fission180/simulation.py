@@ -60,6 +60,7 @@ from . import simulation_core as core
 from . import simulation_extras as extras
 from . import simulation_extras_core as xcore
 from . import simulation_io as sio
+from . import simulation_lattice as lattices
 from . import simulation_print as printing
 from . import simulation_print_core as print_core
 from . import simulation_shake_core as shake_core
@@ -611,19 +612,16 @@ def design_bodies(doc):
             __import__("fission180." + name)
         except Exception:
             pass
-    try:
-        used = bodies.consumed(doc)
-    except Exception:
-        used = set()
+    used = set()  # (solid_bodies has none that a step uses up)
     try:  # (what the active configuration has not: another variant's rib made this one stiff)
         from . import configurations
 
-        used = set(used) | configurations.hidden_by_table(doc)
+        used = configurations.hidden_by_table(doc)
     except Exception as exc:
         warn("simulation: the configuration's bodies: %s" % exc)
     return [
         b
-        for b in bodies.solid_bodies(doc)
+        for b in lattices.solid_bodies(doc)
         if b.Name not in used and not getattr(b, "Fission180RolledHidden", False)
     ]
 
@@ -2347,30 +2345,10 @@ def not_held(study, touching=None, case="active"):
 
 
 # -- pre-check -------------------------------------------------------------------------------------
-LATTICE = (
-    "%s is filled with a lattice, and a study needs the solid part: suppress %s in the timeline, "
-    "solve, and unsuppress it afterwards. The numbers are then those of the solid part: with the "
-    "lattice it is lighter and less stiff."
-)
-
-
 def mesh_kind(obj):
     from . import mesh
 
     return mesh.kind(obj)
-
-
-def step_title(obj):
-    """A step as the timeline names it ("Volumetric Lattice 1")."""
-    try:
-        from . import timeline_ops
-
-        for item in timeline_ops.timeline(obj.Document, deps=False).items:
-            if item.name == obj.Name:
-                return item.display
-    except Exception:
-        pass
-    return obj.Label
 
 
 def _mesh_bodies(doc):
@@ -2456,13 +2434,20 @@ def precheck(study, case="active"):
         summary["loose"] = [b.Label for b in loose_bodies(study, touching, case)]
     checks = core.precheck(summary)
     checks += studies_side.checks(study, case, touching, summary)
+    try:
+        lattice = lattices.checks(study, found)
+    except Exception as exc:
+        lattice = []
+        warn("simulation pre-check (lattices): %s" % exc)
+    checks += lattice
     if not found:
-        meshes = _mesh_bodies(study.Document)
+        named = {step.Name for _b, step in lattices.of_design(study.Document)}
+        meshes = [m for m in _mesh_bodies(study.Document) if m.Name not in named]
         if meshes:
-            lattices = [m for m in meshes if mesh_kind(m) == "Lattice"]
-            others = [m for m in meshes if m not in lattices]
-            for made in lattices:
-                checks.append(("error", LATTICE % (made.Label, step_title(made))))
+            filled = [m for m in meshes if mesh_kind(m) == "Lattice"]
+            others = [m for m in meshes if m not in filled]
+            for made in filled:  # (in a mesh body: the others are in lattices.checks)
+                checks.append(("error", "%s cannot be in a study: %s." % (made.Label, lattices.problem(made))))
             if others:
                 # (an imported STL is a mesh: a beginner sees "no solid body" and his part)
                 checks.append(
@@ -2630,12 +2615,33 @@ def _precheck_every(study):
     return out
 
 
+class Owners(list):
+    """The body of each solid of the model; inside: {number of a solid (from 1): what
+    simulation_lattice.inside makes of the lattice it stands for}."""
+
+    def __init__(self, owners=()):
+        super().__init__(owners)
+        self.inside = {}
+
+
 def _study_solids(study):
-    """[(body, solid in design coordinates)] of every body of the study."""
+    """[(body, solid in design coordinates, None or the lattice this solid stands for)] of every
+    body of the study. A lattice's inside comes after its whole body and lies in it."""
     out = []
     for body in study_bodies(study):
         for solid in simplify.shape_of(study, body).copy().Solids:
-            out.append((body, solid))
+            out.append((body, solid, None))
+        step = lattices.of(body)
+        if step is not None:
+            why = lattices.problem(step)
+            if why:
+                raise SimulationError("%s cannot be in a study: %s." % (step.Label, why))
+            if study_data(study)["type"] != rules.STATIC:
+                raise SimulationError(lattices.STATIC_ONLY % step.Label)
+            if printing.options(study, body):
+                raise SimulationError(lattices.PRINTED % step.Label)
+            facts = lattices.inside(study, body, step)
+            out += [(body, solid.copy(), facts) for solid in lattices.room(study, body, step)]
     return out
 
 
@@ -2650,27 +2656,42 @@ def build_model(study):
     if not pieces:
         raise SimulationError("The study has no solid body to simulate.")
     if len(pieces) == 1:
-        return Part.makeCompound([pieces[0][1]]), [pieces[0][0]]
+        return Part.makeCompound([pieces[0][1]]), Owners([pieces[0][0]])
     tol = float(settings(study)["contact_tolerance"])
+    if len({p[0].Name for p in pieces}) == 1:
+        tol = 0.0  # (one body: a skin thinner than the tolerance stays)
+    for body, _solid, facts in pieces:
+        if facts is not None and 0 < facts["skin"] <= 1.5 * tol:
+            raise SimulationError(
+                "%s: the skin round its lattice is hardly thicker than the study's contact tolerance "
+                "(%s mm), so the two would become one. Make the tolerance smaller in Study Settings."
+                % (body.Label, core.fmt(tol))
+            )
     first, rest = pieces[0][1], [p[1] for p in pieces[1:]]
     try:
         fused, history = first.generalFuse(rest, tol)
     except Exception as exc:
         raise SimulationError("The bodies could not be joined for the mesh: %s" % exc)
     solids = list(fused.Solids)
-    owners = []
-    for solid in solids:
+    owners = Owners()
+    for number, solid in enumerate(solids, 1):
         # the general fuse says which body each piece came from (where two bodies overlap,
         # the first); a piece's centre of mass is no guide: a plate with a hole in its middle
         # has it in the hole, nearer the next plate
         owner = None
-        for (body, _piece), made in zip(pieces, history or []):
+        for (body, _piece, _facts), made in zip(pieces, history or []):
             if any(solid.isSame(m) for m in made):
                 owner = body
                 break
         if owner is None:
             owner = _owner_by_geometry(solid, pieces)
         owners.append(owner)
+        inner = [(p, f) for b, p, f in pieces if f is not None and b.Name == owner.Name]
+        if inner:
+            point = _inside_point(solid)
+            facts = next((f for p, f in inner if p.isInside(point, 1e-7, False)), None)
+            if facts is not None:
+                owners.inside[number] = facts
     return Part.makeCompound(solids), owners
 
 
@@ -2704,7 +2725,7 @@ def _owner_by_geometry(solid, pieces):
     import Part
 
     point = _inside_point(solid)
-    for body, piece in pieces:
+    for body, piece, _facts in pieces:
         try:
             if piece.isInside(point, 1e-6, True):
                 return body
@@ -3137,16 +3158,23 @@ def _thin_sizes(study, model_shape, owners):
     rows, solids_of, volumes = [], {}, []
     for index, body in enumerate(owners, 1):
         solids_of.setdefault(body.Name, (body, []))[1].append(index)
+    lattice = getattr(owners, "inside", {})
     for name, (body, indexes) in solids_of.items():
         try:
             shape = simplify.shape_of(study, body)
             volume, area = shape.Volume, shape.Area
+            soft = any(i in lattice for i in indexes)
+            if soft:
+                indexes[:] = [i for i in indexes if i not in lattice]
         except Exception:
             continue
         if volume <= 0 or area <= 0:
             continue
         got = min(per_part.get(i, size) for i in indexes)
-        rows.append((name, got, 2.0 * volume / area, volume))
+        thick = 2.0 * volume / area
+        if soft:
+            thick = lattices.SKIN_ELEMENTS * lattices.skin_of(lattices.of(body))
+        rows.append((name, got, thick, volume))
         volumes.append((body, volume))
     sizes = core.thin_wall_sizes(rows, opts["order"])
     # (a 3D print's walls and top layers are thin walls too)
@@ -3187,10 +3215,12 @@ def _fem_objects(doc, item, model, subs):
 def _wall_rows(owners, study=None):
     """[(label, wall thickness 2 V / A, [model solid indexes])] per body of the study, for the
     note on walls much thinner than their elements (simulation_io.thin_wall_rows measures the
-    elements)."""
+    elements). Not of a body with a lattice: that holds its skin (lattices.SKIN_ELEMENTS)."""
     per_body = {}
+    soft = {owners[i - 1].Name for i in getattr(owners, "inside", {})}
     for index, body in enumerate(owners, 1):
-        per_body.setdefault(body.Name, (body, []))[1].append(index)
+        if body.Name not in soft:
+            per_body.setdefault(body.Name, (body, []))[1].append(index)
     rows = []
     for body, indexes in per_body.values():
         try:
@@ -3219,10 +3249,13 @@ def _volumes_of_solid(plain, femmesh, model, index):
 def _input_materials(study, owners, model, plain, mesh_obj, prints=None):
     """prints: the job's printed bodies (simulation_print.Prints): a row per mix. [(name, Young's modulus MPa, Poisson's ratio, density kg/m3, volume ids or None)] for
     simulation_io.write_input: one per distinct study material (as _add_materials makes
-    FreeCAD's), None = every element."""
+    FreeCAD's), None = every element; and one per lattice, a softer solid (simulation_io.Soft)."""
     groups, out = {}, []
+    lattice = getattr(owners, "inside", {})
     printed = prints.bodies if prints is not None else {}
     for index, body in enumerate(owners, 1):
+        if index in lattice:
+            continue
         if index in printed:
             alone = len(owners) == 1
             whole = plain.volumes if alone else ()
@@ -3238,7 +3271,7 @@ def _input_materials(study, owners, model, plain, mesh_obj, prints=None):
     for name, props, indexes in groups.values():
         density = props.get("density")
         elements = None
-        if len(groups) > 1 or printed:
+        if len(groups) > 1 or lattice or printed:
             elements = []
             for index in indexes:
                 elements += _volumes_of_solid(plain, mesh_obj.FemMesh, model, index)
@@ -3251,6 +3284,19 @@ def _input_materials(study, owners, model, plain, mesh_obj, prints=None):
                 elements,
             )
         )
+    for index, facts in sorted(lattice.items()):
+        elastic, turned = lattices.cards(facts)
+        soft = sio.Soft(
+            (
+                "%s, its lattice" % owners[index - 1].Label,
+                float(max(facts["E"])),
+                float(facts["nu"][0]),
+                float(facts["density"] or 1000.0),
+                _volumes_of_solid(plain, mesh_obj.FemMesh, model, index),
+            )
+        )
+        soft.elastic, soft.turned = elastic, turned
+        out.append(soft)
     return out
 
 
@@ -4571,6 +4617,7 @@ class Job:
         self._analysis = self._model = self._mesh = None
         self._model_shape = None
         self._owners = []
+        self._materials = []  # what the elements are made of, as the input file was written
         self._subs = {}
         self._input = None
         self._reactions = {}
@@ -4987,6 +5034,8 @@ class Job:
                 # (the numbers of every node with numpy, here: the window's turns only make
                 # FreeCAD's objects from them)
                 self._arrays = sio.result_arrays(data, sets[-1], self._cancelled_check)
+                if any(isinstance(m, sio.Soft) for m in self._materials):
+                    sio.leave_out_inside(self._arrays, self._plain, self._materials)
                 contact = sio.read_contact(frd)
                 if contact and self._plain is not None:
                     contact = sio.contact_corners(contact, self._plain.volumes)
@@ -5215,6 +5264,7 @@ class Job:
         materials = _input_materials(
             self.study, self._owners, self._model_shape, plain, self._mesh, self._prints
         )
+        self._materials = materials
         yield
         pressures = _input_pressures(
             self.study, self._model_shape, self._subs, plain, self._mesh, case
@@ -5634,6 +5684,9 @@ class Job:
         for case in self._cases:
             self.check_held(case, self._case_results[case][2])
         plan = core.adaptive_plan(settings(self.study)["adaptive"])
+        if plan is not None and getattr(self._owners, "inside", None):
+            plan = None  # (it judges the stress everywhere, and a lattice's inside has none)
+            self.notes.append("Adaptive mesh refinement was left out: it cannot judge a lattice.")
         judged = active_case(self.study)
         if judged not in self._case_results:
             judged = self._cases[0]
@@ -5838,6 +5891,14 @@ MESH_ADVICE = (
 )
 
 
+def _largest_known(values):
+    """The largest of an array's numbers, None when it has none (a lattice without a skin)."""
+    import numpy as np
+
+    known = values[~np.isnan(values)]
+    return float(known.max()) if known.size else None
+
+
 def _largest(values):
     """The largest size of the finite numbers of an array (0.0 when there is none)."""
     import numpy as np
@@ -6024,24 +6085,72 @@ def mesh_summary(study):
     of date ("stale")."""
     data = bodies.load_meta(study, MESH_PROP)
     if data:
-        data["stale"] = data.get("signature") != mesh_signature(study)
+        data["stale"] = data.get("signature") not in _mesh_signatures(study)
     return data
 
 
 def mesh_signature(study):
     """A fingerprint of what the mesh depends on: the bodies' shapes and places, the mesh
     settings and the local mesh controls."""
-    h = hashlib.sha1()
-    for body in study_bodies(study):
-        h.update(json.dumps(_shape_key(body)).encode())
-    h.update(json.dumps(_mesh_key(settings(study)["mesh"]), sort_keys=True).encode())
-    h.update(json.dumps(settings(study)["contact_tolerance"]).encode())
+    return _mesh_signatures(study)[0]
+
+
+def _mesh_signatures(study):
+    """[mesh_signature, the same as it was written until 2026-12-23]"""
+    found = study_bodies(study)
+    parts = [_shape_facts(body) for body in found]
+    skins = [lattices.key(body) for body in found]
+    if any(skins):
+        parts.append(json.dumps(skins))
+    parts.append(json.dumps(_mesh_key(settings(study)["mesh"]), sort_keys=True))
+    parts.append(json.dumps(settings(study)["contact_tolerance"]))
     for item in items(study, "mesh") + items(study, "simplify"):
-        h.update(json.dumps(_item_key(item), sort_keys=True).encode())
-    return h.hexdigest()
+        parts.append(json.dumps(_item_key(item), sort_keys=True))
+    return _hashes(parts)
 
 
-def _shape_key(body):
+def _hashes(parts):
+    """The fingerprint of texts and _shape_facts: [now, as it was written until 2026-12-23]."""
+    out = []
+    for before in (False, True):
+        h = hashlib.sha1()
+        for part in parts:
+            text = part if isinstance(part, str) else json.dumps(_shape_key(part, before))
+            h.update(text.encode())
+        out.append(h.hexdigest())
+    return out
+
+
+def _steady(value, digits=4):
+    """`value` rounded for a fingerprint so that the rounding noise of a sketch or of a turned
+    body (1e-15 mm, another one by every way the same size is reached) cannot change it: no
+    "-0.0", and no edge between two roundings where sizes really are (0.79375 mm is 1/32 in: at 4
+    decimals it went up or down by its noise)."""
+    if not abs(value) < 1e15:  # (the box of an empty shape; not a number)
+        return round(value, digits)
+    grid = 10.0**digits
+    return math.floor(value * grid + 0.7887) / grid + 0.0
+
+
+def _shape_key(facts, before=False):
+    """What a fingerprint takes of a body's _shape_facts. before: as it was rounded until
+    2026-12-23 (a "-0.0" was no "0.0"), for results solved by then."""
+    if facts[1] == "?":
+        return list(facts)
+    name, volume, area, faces, box, middle, place = facts
+    if before:
+        steady, size = lambda v, digits=4: round(v, digits) + 0.0, lambda v: round(v, 4)
+    else:
+        steady = size = _steady
+    key = [name, size(volume), size(area), faces] + [size(v) for v in box]
+    if middle is not None:
+        key.append(middle if middle == "?" else [steady(c) for c in middle])
+    if place is not None:
+        key.append([steady(v, 6) for v in place])
+    return key
+
+
+def _shape_facts(body):
     """What of a body the results depend on: its size, its box, where its material lies
     (centre of mass) and how it is turned (its place in the design, its component's too).
     The size and the box alone missed changes that keep them: a hole moved along a plate, a
@@ -6050,20 +6159,11 @@ def _shape_key(body):
     try:
         shape = bodies.global_shape(body, copy=False)
         box = shape.BoundBox
-        key = [
-            body.Name,
-            round(shape.Volume, 4),
-            round(shape.Area, 4),
-            len(shape.Faces),
-            round(box.XMin, 4),
-            round(box.YMin, 4),
-            round(box.ZMin, 4),
-            round(box.XMax, 4),
-            round(box.YMax, 4),
-            round(box.ZMax, 4),
-        ]
+        corners = [box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax]
+        volume, area, faces = shape.Volume, shape.Area, len(shape.Faces)
     except Exception:
         return [body.Name, "?"]
+    middle = None
     try:
         # (a body's shape is often a compound, which has no centre of mass of its own)
         # (each property is worked out again at every read: read each once)
@@ -6075,17 +6175,16 @@ def _shape_key(body):
             parts = [(solid.CenterOfMass, solid.Volume) for solid in solids]
             total = sum(w for _c, w in parts) or 1.0
             middle = [sum(getattr(c, a) * w for c, w in parts) / total for a in "xyz"]
-        if solids:
-            key.append([round(c, 4) + 0.0 for c in middle])
+        if not solids:
+            middle = None
     except Exception:
-        key.append("?")
+        middle = "?"
     try:
         place = body.getGlobalPlacement()
     except Exception:
         place = getattr(body, "Placement", None)
-    if place is not None:
-        key.append([round(v, 6) + 0.0 for v in place.toMatrix().A])
-    return key
+    place = None if place is None else list(place.toMatrix().A)
+    return [body.Name, volume, area, faces, corners, middle, place]
 
 
 # -- results ---------------------------------------------------------------------------------------
@@ -6281,15 +6380,28 @@ def solved_cases(study):
 def signature(study):
     """A fingerprint of everything a solve depends on: the bodies' shapes and places, the
     study's settings and materials, and its items. A study whose fingerprint differs from the
-    one saved at its last solve is out of date."""
-    h = hashlib.sha1()
+    one saved at its last solve is out of date (same_signature compares them)."""
+    return _fingerprint(study)[0]
+
+
+def same_signature(study, saved):
+    """Whether `saved`, the fingerprint kept with a result, is still the study's."""
+    return saved in _fingerprint(study)
+
+
+def _fingerprint(study):
+    """[signature, the same as it was written until 2026-12-23]"""
+    parts = []
     for body in chosen_bodies(study):  # (a body a point mass stands for gives its mass)
-        h.update(json.dumps(_shape_key(body)).encode())
+        parts.append(_shape_facts(body))
         name, props, _source = study_material(study, body)
-        h.update(json.dumps([name, props], sort_keys=True, default=str).encode())
+        parts.append(json.dumps([name, props], sort_keys=True, default=str))
         if core.breaks_first(props) and _judged(study) and body_basis(study, body) == "yield":
             # (solved before the lower strength counted: its safety factor was too high)
-            h.update(b"the lower strength")
+            parts.append("the lower strength")
+        lattice = lattices.key(body)
+        if lattice is not None:
+            parts.append(json.dumps(lattice))
     data = dict(study_data(study))
     # (whether the results are kept in the file changes nothing they say)
     data["settings"] = {k: v for k, v in data["settings"].items() if k != "keep_results"}
@@ -6304,10 +6416,10 @@ def signature(study):
     # (which load case is active, or which mode is shown, only changes what is shown)
     data.pop("active_case", None)
     data.pop("shown_mode", None)
-    h.update(json.dumps(data, sort_keys=True).encode())
+    parts.append(json.dumps(data, sort_keys=True))
     for item in items(study, "all"):
-        h.update(json.dumps(_item_key(item), sort_keys=True).encode())
-    return h.hexdigest()
+        parts.append(json.dumps(_item_key(item), sort_keys=True))
+    return _hashes(parts)
 
 
 def _judged(study):
@@ -6341,7 +6453,7 @@ def _item_key(item):
 
 def out_of_date(study):
     done = summary(study)
-    return bool(done) and done.get("signature") != signature(study)
+    return bool(done) and not same_signature(study, done.get("signature"))
 
 
 def body_key(study, body):
@@ -6510,7 +6622,7 @@ def _finish(
             "material": entry["material"],
             "basis": entry["basis"],
             "strength": entry["strength"],
-            "von_mises_max": float(np.max(vm[idx])),
+            "von_mises_max": _largest_known(vm[idx]),
             "displacement_max": float(np.max(lengths[idx])),
             "safety_min": float(sf.min()) if sf.size else None,
             **({"printed": True} if entry.get("printed") else {}),
@@ -6559,6 +6671,14 @@ def _finish(
         "seconds": round(time.time() - job.started, 2),
         "timings": {k: round(v, 3) for k, v in job.timings.items()},
     }
+    lattice = {}
+    for number, facts in getattr(owners, "inside", {}).items():
+        body = owners[number - 1]
+        lattice.setdefault(
+            keys.get(body.Name, body.Label), dict(facts, said=lattices.said(study.Document.getObject(facts["step"]), facts))
+        )
+    if lattice:
+        out["lattice"] = lattice
     if job.mesh_info:
         out["mesh"].update(
             {

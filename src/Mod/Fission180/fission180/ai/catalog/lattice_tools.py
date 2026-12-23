@@ -29,6 +29,15 @@ def _extra(args, problems):
         problems.append("fill hollow uses the body's own wall: leave skin, skin_on and open_faces out")
     if "cell_size" in args and "cell_sizes" in args:
         problems.append("give cell_size (one for all) or cell_sizes ([x, y, z]), not both")
+    bare = args.get("skin") == 0 or args.get("skin_on") == "none"
+    if bare and args.get("blend"):
+        problems.append("blend rounds the lattice into the skin: give skin more than 0, or leave blend out")
+    drain = args.get("drain")
+    if isinstance(drain, dict):
+        if bare and drain.get("diameter") != 0:
+            problems.append("drain makes holes in the skin; without a skin the lattice is open: leave drain out")
+        if drain.get("diameter") == 0 and len(drain) > 1:
+            problems.append("drain diameter 0 means no holes: leave faces and at out")
     grade = args.get("grade")
     if isinstance(grade, dict):
         kind = grade.get("kind")
@@ -56,8 +65,10 @@ define(
     "centred, octet truss) or x_cell_2_5d (standing walls). solidity (percent of the inside that is "
     "filled, met within 2 %) or thickness (mm of the walls or struts). grade changes the density "
     "through the body: along an axis, from_skin inward, or between_faces; to_solidity / to_thickness is "
-    "where it ends. The result is a MESH body (closed, for export and mesh_modify); the solid body is "
-    "used up, so finish fillets, holes and the like first: solid tools refuse a mesh. lattice: the id "
+    "where it ends. blend rounds the corners where the walls or struts meet the skin (such parts crack "
+    "there). drain makes a hole into every empty space that is closed all round (resin and powder stay in "
+    "otherwise; a gyroid or schwarz has two such spaces, struts one). The result is a MESH body "
+    "(closed, for export and mesh_modify); the solid body is used up, so finish fillets, holes and the like first: solid tools refuse a mesh. lattice: the id "
     "of an existing one changes only what you give. estimate true: only says how many triangles it "
     "would have, changes nothing.",
     schema(
@@ -88,6 +99,18 @@ define(
                            "faces cut the lattice off", default=1.2, minimum=0),
             "open_faces": selector("faces without that wall: the lattice reaches them and is open there "
                                    "(powder and resin can run out)"),
+            "blend": number("the radius with which walls or struts run into the skin (mm); 0: a sharp corner. "
+                            "Up to about an eighth of the cell", default=0, minimum=0),
+            "drain": obj(
+                {
+                    "diameter": number("mm; 0: no drain holes (to take them away again)", default=3, minimum=0),
+                    "faces": selector("the faces the holes go through (default: into the lowest places)"),
+                    "at": array(length(), "a point [x, y, z] the holes should be near to (mm)", 3, 3),
+                },
+                [],
+                "drain holes through the skin; {} for the usual ones. The answer says how many empty spaces there "
+                "are and how many stay closed",
+            ),
             "skin_on": enum(("all_faces", "open_faces", "none"),
                             "only to change a lattice back: which faces have the wall"),
             "move": array(length(), "the cells moved by [x, y, z] (mm)", 3, 3),
@@ -117,6 +140,10 @@ define(
         example(
             {"body": "Body", "solidity": 20, "skin": 2, "open_faces": {"type": "plane", "normal": [0, 0, -1]}},
             "open at the bottom, so that resin or powder runs out",
+        ),
+        example(
+            {"body": "Body", "solidity": 25, "blend": 0.8, "drain": {"diameter": 3}},
+            "rounded where the walls meet the skin, with a drain hole into each empty space",
         ),
         example({"lattice": "VolumetricLattice", "solidity": 35}, "change one that is there"),
     ],

@@ -1607,6 +1607,7 @@ class PublishPanel(AnimPanel):
         self.layout.addRow(self.info)
         self.progress = self.named(QtWidgets.QProgressBar(), "progress")
         self.progress.setVisible(False)
+        self.progress.setTextVisible(False)  # (white on white in the dark theme)
         self.layout.addRow(self.progress)
         self.finish_layout()
         self._size_changed()
