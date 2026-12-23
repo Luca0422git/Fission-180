@@ -407,6 +407,9 @@ class Panels(Case):
 
     def test_every_command(self):
         """Each command starts on an empty sheet and on one with parts, and Esc leaves it."""
+        ask = QtWidgets.QFileDialog.getOpenFileName
+        QtWidgets.QFileDialog.getOpenFileName = staticmethod(lambda *_a, **_k: ("", ""))  # (Run Script asks for a file: Cancel)
+        self.addCleanup(setattr, QtWidgets.QFileDialog, "getOpenFileName", ask)
         self.lamp()
         for chosen in ([], [self.sheet.symbols[1].uid]):
             for name, command in ui.COMMANDS.items():
@@ -614,6 +617,53 @@ class Order(Case):
         entries[-1][1]()
         self.assertTrue(self.canvas.pick(x, y))
         self.assertEqual(self.doc.UndoCount, steps)
+
+
+class Scripts(Case):
+    def write(self, text):
+        import tempfile
+
+        path = os.path.join(tempfile.mkdtemp(), "s.json")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        return path
+
+    def test_a_script_runs_in_one_step(self):
+        steps = self.doc.UndoCount
+        path = self.write('''[{"do": "place", "part": "Resistor 0805", "ref": "R1", "nets": {"1": "+5V", "2": "OUT"}},
+            {"do": "place", "part": "LED 0805", "ref": "D1", "nets": {"A": "OUT", "K": "GND"}}]''')
+        self.assertTrue(self.page.run_script(path), self.page.words.text())
+        self.assertEqual(self.doc.UndoCount, steps + 1)
+        self.assertEqual(self.nets()[("R1", "2")], self.nets()[("D1", "2")])
+
+    def test_what_cannot_be_done_changes_nothing(self):
+        for text, words in (("[1]", "no list"), ("nonsense", "cannot be read"), ('[{"do": "place", "part": "No such part"}]', "Nothing was changed")):
+            self.assertFalse(self.page.run_script(self.write(text)))
+            self.assertIn(words, self.page.words.text())
+        self.assertEqual(self.sheet.symbols, [])
+
+
+class SheetNames(Case):
+    def test_variables_pages_and_the_list(self):
+        with electronics.edit(self.obj, "t") as design:
+            design.schematic.top.title.title = "${TITLE} ${REV}"
+            design.rules.project["text_variables"] = {"TITLE": "Lamp", "REV": "7"}
+            two = sch_ops.add_sheet(design, "A sheet with a really very long name", 60 * G, 20 * G).thing
+            one = sch_ops.add_sheet(design, "Supply", 80 * G, 20 * G).thing
+            root = netlist.uses(design.schematic)[0].path
+            two.pages, one.pages = {root: "3"}, {root: "2"}
+        APP.processEvents()
+        bar = self.page.sheets_bar
+        self.assertEqual([bar.tabs.tabText(n) for n in range(2)], ["Lamp 7", "Supply"])
+        self.assertTrue(bar.tabs.tabText(2).endswith("\u2026"))
+        self.assertIn("Page 3: A sheet with a really very long name", bar.tabs.tabToolTip(2))
+        self.assertEqual([deep for _use, _name, deep in bar.tree()], [0, 1, 1])
+        bar.all_entries()[1][1]()
+        self.assertEqual(self.page.path, root + "/" + one.uid)
+        self.assertEqual(bar.tabs.currentIndex(), 1)
+        self.assertEqual(self.page.said("${SHEETNAME} ${#}/${##}"), "Supply 2/3")
+        box = bar.rename_inline(0)
+        self.assertEqual(box.text(), "${TITLE} ${REV}")
 
 
 class Drawing(Case):

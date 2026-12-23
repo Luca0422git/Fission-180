@@ -783,6 +783,45 @@ class SchematicPage(EditorPage):
         menu.popup(self.canvas.mapToGlobal(QtCore.QPoint(round(at[0]), round(at[1]))))
         return True
 
+    # -- a script
+    def run_script(self, path=None):
+        """Run Script: a JSON file with a list of operations (ecad/script_sch.py: the ones the AI tools work with) in one undo step, all of
+        them or none."""
+        if path is None:
+            path, _kind = QtWidgets.QFileDialog.getOpenFileName(self, "Run Script", "", "Schematic operations (*.json)")
+            if not path:
+                return False
+        from .ecad import script_sch
+
+        try:
+            with open(path, encoding="utf-8") as handle:
+                ops = json.load(handle)
+            if isinstance(ops, dict):
+                ops = ops.get("ops") or ops.get("operations")
+            if not isinstance(ops, list) or not all(isinstance(one, dict) for one in ops):
+                raise ValueError('it is no list of operations such as [{"do": "place", "part": "Resistor 0805"}]')
+        except (OSError, ValueError) as exc:
+            self.tell("The script cannot be read: %s" % exc)
+            return False
+        self.strip.hide()
+        try:
+            with electronics.edit(self.obj, "Run Script") as design:
+                done = script_sch.run(design, ops)
+        except script_sch.Refused as exc:
+            self.refresh()
+            at = getattr(exc, "at", None)
+            self.tell("%s%s. Nothing was changed." % ("Operation %d: " % (at + 1) if isinstance(at, int) else "", str(exc).rstrip(".")))
+            return False
+        except Exception as exc:
+            warn("Run Script: %s" % exc)
+            self.refresh()
+            self.tell("The script did not work: nothing was changed.")
+            return False
+        self.refresh()
+        placed = len(done.report().get("placed", {}))
+        self.tell("Script done: %d operation%s%s." % (len(ops), "" if len(ops) == 1 else "s", ", %d part%s placed" % (placed, "" if placed == 1 else "s") if placed else ""))
+        return True
+
     # -- the wires in order, and what shows
     def optimize(self):
         """Optimize: needless corners go, pieces in one line become one wire, dots stand where three ends meet. No net changes."""
@@ -1556,6 +1595,7 @@ COMMANDS = {
     "Fission180_ElecSchAlign": _command("Align", "Bring parts into line, or onto the grid", "elec_align", "align"),
     "Fission180_ElecSchNetBreakout": _command("Net Breakout", "Short nets with names on the open pins of a part", "elec_net_breakout", "net_breakout"),
     "Fission180_ElecSchBusBreakout": _command("Bus Breakout", "Bring the single nets out of a bus, each with its name", "elec_bus_breakout", "bus_breakout"),
+    "Fission180_ElecSchScript": _command("Run Script", "Runs a file with a list of operations: parts, nets and connections in one step", "elec_script", "run_script"),
     "Fission180_ElecSchOptimize": _command("Optimize", "Puts this sheet's wires in order: needless corners and pieces go, no net changes", "elec_optimize", "optimize"),
     "Fission180_ElecSchLayers": _command("Display Layers", "Which kinds of things show on the sheet", "elec_layers", "display_layers"),
     "Fission180_ElecSchClass": _command("Class", "Puts a net into a net class: its own widths and clearances on the board", "elec_classes", "net_class"),

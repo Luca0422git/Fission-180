@@ -751,7 +751,7 @@ class InspectorPanel(QtWidgets.QScrollArea):
             written = getattr(sheet.title, key)
             self._line(name, written, lambda text, key=key: change(key, text))
             if "${" in written:  # (what it says, under what is written)
-                self.form.addRow("", _label(page.said(written), quiet=True))
+                self.form.addRow("", _label(page.said("${%s}" % {"title": "TITLE", "company": "COMPANY", "date": "ISSUE_DATE", "revision": "REVISION"}[key]), quiet=True))
         design = page.design
         parts_ = len(page.nets.parts)
         self.over.addWidget(_label("%d component%s, %d net%s in %s." % (
@@ -1001,6 +1001,12 @@ class FindPanel(QtWidgets.QWidget):
 
 
 # ------------------------------------------------------------------------------------------------- the sheets
+def by_page(uses):
+    """In the order of their page numbers, where every one has a number of its own; else as they come."""
+    pages = [use.page for use in uses]
+    return sorted(uses, key=lambda use: netlist.natural(use.page)) if all(pages) and len(set(pages)) == len(pages) else list(uses)
+
+
 LONG = 26  # letters of a sheet's name on its tab
 
 
@@ -1048,7 +1054,7 @@ class SheetsBar(QtWidgets.QWidget):
 
     def refresh(self):
         page = self.page
-        uses = netlist.uses(page.design.schematic)
+        uses = by_page(netlist.uses(page.design.schematic))
         names = [self.name(use) for use in uses]
         state = [(use.path, use.name, use.page, name) for use, name in zip(uses, names)]
         if state != self._shown:
@@ -1075,13 +1081,23 @@ class SheetsBar(QtWidgets.QWidget):
 
     def name(self, use):
         """What a sheet is called: its box's name, the first one its title."""
-        words = use.box.name if use.box is not None else use.sheet.title.title
-        words = textvars.expand(words, self.page.design, sheet=textvars.of_sheet(self.page.design, use)).strip()
+        known = textvars.of_sheet(self.page.design, use)
+        words = (known["TITLE"] if use.box is None else textvars.expand(use.box.name, self.page.design, sheet=known)).strip()
         return words or ("Sheet %s" % (use.page or "1"))
 
     def tree(self):
-        """[(the sheet's Use, its name, how deep)] in the order of the hierarchy."""
-        return [(use, self.name(use), use.path.count("/") - 1) for use in netlist.uses(self.page.design.schematic)]
+        """[(the sheet's Use, its name, how deep)]: each sheet under the one its box stands on, side by side in the order of the pages."""
+        uses = netlist.uses(self.page.design.schematic)
+        inside = {}
+        for use in uses[1:]:
+            inside.setdefault(use.parent.path, []).append(use)
+
+        def go(use, deep):
+            yield use, self.name(use), deep
+            for one in by_page(inside.get(use.path, [])):
+                yield from go(one, deep + 1)
+
+        return list(go(uses[0], 0))
 
     def all_entries(self):
         def go(use):

@@ -2836,10 +2836,10 @@ ELEC_SCH_SIMULATE = group(
 ELEC_SCH_AUTOMATE = group(
     "elec_sch_automate",
     "AUTOMATE",
-    [],
+    ["Run Script"],
     [
         item("Run ULP", None),
-        item("Run Script", None),
+        item("Run Script", "Fission180_ElecSchScript", "elec_script"),
     ],
 )
 ELEC_SCH_LIBRARY = group(

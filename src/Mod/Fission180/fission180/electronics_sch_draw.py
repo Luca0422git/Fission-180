@@ -459,20 +459,20 @@ class Sheet:
         x1, y1, x2, y2 = edge, edge, wide - edge, high - edge
         box = lambda a, b, c, d: ("line", [(a, b), (c, b), (c, d), (a, d), (a, b)], FRAME, "frame")  # noqa: E731
         prims = [("line", [(0, 0), (wide, 0), (wide, high), (0, high), (0, 0)], 0, "frame"), box(x1, y1, x2, y2)]
-        title = sheet.title
+        known = self.words
         uses = netlist.uses(self.design.schematic)
         number = next((n for n, use in enumerate(uses, 1) if use.path == self.path), 1)
         use = uses[number - 1] if uses else None
-        name = title.title or (use.box.name if use is not None and use.box is not None else self.design.name)
+        name = known.get("TITLE") or (use.box.name if use is not None and use.box is not None else self.design.name)
         left, top, row = x2 - 100 * MM, y2 - 24 * MM, 8 * MM
         if left < x1:
             return prims
         prims += [box(left, top, x2, y2), ("line", [(left, top + row), (x2, top + row)], FRAME, "frame"), ("line", [(left, top + 2 * row), (x2, top + 2 * row)], FRAME, "frame")]
         cells = [
-            (left, top, name, 2_200_000, "text_dim"), (left, top + row, title.company, 1_700_000, "text_dim"),
-            (left, top + 2 * row, ("Date %s" % title.date) if title.date else "", 1_500_000, "text_dim"),
-            (left + 45 * MM, top + 2 * row, ("Rev %s" % title.revision) if title.revision else "", 1_500_000, "text_dim"),
-            (left + 72 * MM, top + 2 * row, "Sheet %d of %d" % (number, max(1, len(uses))), 1_500_000, "text_dim"),
+            (left, top, name, 2_200_000, "text_dim"), (left, top + row, known.get("COMPANY", ""), 1_700_000, "text_dim"),
+            (left, top + 2 * row, ("Date %s" % known["ISSUE_DATE"]) if known.get("ISSUE_DATE") else "", 1_500_000, "text_dim"),
+            (left + 45 * MM, top + 2 * row, ("Rev %s" % known["REVISION"]) if known.get("REVISION") else "", 1_500_000, "text_dim"),
+            (left + 72 * MM, top + 2 * row, "Sheet %s of %d" % ((use.page if use is not None else "") or number, max(1, len(uses))), 1_500_000, "text_dim"),
         ]
         for x, y, text, size, role in cells:
             if text:
