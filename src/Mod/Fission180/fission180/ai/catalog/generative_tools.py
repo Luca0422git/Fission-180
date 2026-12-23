@@ -161,8 +161,8 @@ define(
     "simulate",
     "GENERATIVE DESIGN > EXPLORE > Make a Body of It",
     "Put an outcome into the design. as solid: a body with flat and round faces where the kept bodies are, to go on with (holes, "
-    "fillets, drawing, export). as form: a smooth form that can be pushed and pulled (edit_form), the kept bodies' faces exact on "
-    "top. The kept and avoided bodies stay as they are. One undo step.",
+    "fillets, drawing, export). as form (to push and pull) is not reliable yet and refused with the reason. "
+    "The kept and avoided bodies stay as they are. One undo step.",
     schema(
         {
             "study": _study(),
@@ -174,5 +174,5 @@ define(
     needs=("design", "solid"),
     id_base="Generated",
     title_fn=lambda a: "AI: Make a body of an outcome",
-    examples=[example({"outcome": "Outcome 2"}, "a solid body"), example({"as": "form"}, "the recommended one as a form")],
+    examples=[example({"outcome": "Outcome 2"}, "a solid body"), example({}, "the recommended one")],
 )

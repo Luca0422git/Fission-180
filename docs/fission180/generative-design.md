@@ -43,8 +43,9 @@ minutes, on your computer only; nothing is sent anywhere. The shape grows in the
 The cross beside a part cancels that one only.
 
 At the end every part is checked with an **ordinary Static Stress study** of the finished body. The safety factor you read in
-Explore is that study's answer, not the search's own guess. When the study says too weak, the part is made again a little
-stronger, twice at most.
+Explore is that study's answer, not the search's own guess. When the study says too weak, the part is made again
+stronger, up to three times; when it says much too strong, lighter. The lightest one that passed stays. When none passes, the
+part says so and is never recommended.
 
 ## Explore
 
@@ -59,8 +60,7 @@ stronger, twice at most.
 
 - **Make a Body of It**: a solid. Its kept bodies are exactly the ones you drew, so your bolts fit. Add holes and fillets, make a
   drawing, export it.
-- **Make an Editable Form of It**: a smooth form. Double-click it in the timeline and push and pull it. The kept bodies stay exact
-  and the free places stay free whatever you do to the form.
+- **Make an Editable Form of It** is grey: a form over a part with holes does not come out as a closed body reliably yet.
 
 Your own bodies are hidden, not changed. One Undo takes it all back.
 
@@ -70,6 +70,8 @@ After you changed the body, check it again: SIMULATION > New Study > Static Stre
 
 - Begin with **Detail: Draft** (Study Settings). It shows within a minute or two whether loads and space are right.
 - More room gives lighter parts.
+- Round holes of the bodies you keep stay open, and so does the room in front of a flat face that is held or pushed: something is
+  screwed on or pushes there.
 - A part that comes out as a solid block: the load is too much for the material and the room.
 - A part with thin threads: type a thinnest wall in Study Settings.
 - The check is a linear one: it says when the material begins to bend for good. It does not know about impacts, wear or millions of

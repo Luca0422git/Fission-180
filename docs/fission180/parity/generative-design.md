@@ -23,7 +23,8 @@ of making, and lets a person compare them. Fission 180 does it on the person's o
 | Pre-check, Generate, status per study | Pre-check and Generate in one window: a bar and a Cancel for each outcome | there |
 | Outcome view: thumbnails, scatter plot, table, filters, compare up to four | Explore, under the 3D view: Pictures, Table, Chart, filters, up to four side by side | there |
 | Recommended outcomes | One, with the reason in words | there |
-| Create design from outcome (editable T-spline), or mesh | A solid with the kept bodies' exact faces, or an editable form | there |
+| Create design from outcome as a solid | A solid with the kept bodies' exact faces | there |
+| Create design from outcome as an editable T-spline | Make an Editable Form of It is grey, with the reason | not yet |
 | Cloud credits, several hundred outcomes | On this computer, one after the other | differs |
 | Fluid paths (flow objective) | Not there | left out |
 | Piece costs (aPriori) | Not there | left out |
@@ -33,6 +34,6 @@ of making, and lets a person compare them. Fission 180 does it on the person's o
 - **Every outcome is checked by an ordinary Static Stress study of the finished body**, and only that study's safety factor is
   shown. An outcome that fails it is kept, marked, and never recommended.
 - **Round holes of the kept bodies stay open** a diameter beyond the body, so a bolt can go in. (Fusion asks for an
-  obstacle body for each bolt.) It can be switched off.
+  obstacle body for each bolt.) It can be switched off. The room in front of a flat face that is held or loaded stays free too.
 - **How well a part can be made is measured on the finished body**, not taken from what the search was told: the share that
   hangs over, the share the tool cannot reach.
