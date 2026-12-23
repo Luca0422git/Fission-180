@@ -72,6 +72,12 @@ def test_nothing_changes_when_nothing_changed(design):
     assert not again, again.texts
 
 
+def test_the_flags_words_stand_beside_its_head(design):
+    flag = ops.net_class(design, wire_at(design, "R1", 1).uid, "Power").added[0]
+    words = flag.fields[0]
+    assert words.y == flag.y - flag.length and words.x > flag.x and words.style.justify == "left"
+
+
 def test_a_bus_has_no_class(design):
     ops.wire(design, [(60 * G, 20 * G), (60 * G, 40 * G)], bus=True)
     bus = next(one for one in ops.sheet_of(design).wires if one.bus)

@@ -623,8 +623,9 @@ def test_an_opening_without_copper_has_to_bare_two_nets():
 
 
 def test_a_dimension_on_the_layer_of_the_edge():
-    made = design(m.Graphic("other", [(nm(10), nm(10))], 0, layer="Edge.Cuts", text="dimension", uid="d"))
-    assert names(drc.check(made, only={"text_on_edge_cuts"})) == [("text_on_edge_cuts", "d")]
+    made = design(m.Graphic("other", [], 0, layer="Edge.Cuts", text="dimension", uid="d", extra=["(dimension (pts (xy 1.5 -2) (xy 3 4)))"]))
+    found = drc.check(made, only={"text_on_edge_cuts"})
+    assert names(found) == [("text_on_edge_cuts", "d")] and found[0].place == (1_500_000, -2_000_000)
 
 
 def test_two_outlines_of_a_courtyard_that_cross_are_one_area():
@@ -638,9 +639,37 @@ def test_two_outlines_of_a_courtyard_that_cross_are_one_area():
     assert names(drc.check(made, only={"malformed_courtyard", "courtyards_overlap"})) == [("courtyards_overlap", "a", "b")]
 
 
+def test_a_rule_by_courtyard_while_the_part_moves():
+    room = m.Graphic("rect", [(nm(-1), nm(-1)), (nm(1), nm(1))], nm(0.05), layer="F.CrtYd", uid="ra")
+    made = design(part("a", 10, 10, room, pad("p", net="A")), track("t", 10.6, 5, 10.6, 15, "B", w=0.1))
+    made.rules.custom = "(version 1) (rule near (constraint clearance (min 0.5mm)) (condition \"A.insideCourtyard('A') && B.insideCourtyard('A')\"))"
+    look = drc.Live(made)
+    seen = lambda: [one.rule for one in look.moved({"a"}) if one.rule == "clearance"]
+    before = seen()
+    made.board.footprints[0].x = nm(30)
+    away = seen()
+    made.board.footprints[0].x = nm(10)
+    assert (before, away, seen()) == (["clearance"], [], ["clearance"])
+
+
 def test_two_holes_made_by_a_laser_may_be_near_each_other():
     vias = [via(uid, x, 10, "N", 0.3, 0.1, kind="micro", layers=["F.Cu", "B.Cu"]) for x, uid in ((10, "a"), (10.2, "b"))]
     made = design(*vias)
     assert not drc.check(made, only={"hole_to_hole"})
     vias[0].kind = "blind"
     assert names(drc.check(made, only={"hole_to_hole"})) == [("hole_to_hole", "a", "b")]
+
+
+def test_the_mask_between_two_pads_without_a_net():
+    made = design(part("p", 50, 50, pad("a", 0, number="1", net=""), pad("b", 1.05, number="2", net="")))
+    made.board.mask_margin = nm(0.05)
+    assert names(drc.check(made, only={"solder_mask_bridge"})) == [("solder_mask_bridge", "a", "b")]
+    made.board.footprints[0].pads[1].number = "1"  # one pad in two pieces
+    assert names(drc.check(made, only={"solder_mask_bridge"})) == []
+
+
+def test_a_pad_that_is_printed_too():
+    printed = pad("a", layers=["*.Cu", "*.Mask", "F.SilkS"])
+    made = design(part("p", 50, 50, printed, line("l", -2, 0, 2, 0)), text("t", "HELLO", 50, 50))
+    found = names(drc.check(made, only={"silk_overlap", "silk_over_copper"}))
+    assert ("silk_overlap", "a", "l") in found and ("silk_overlap", "a", "t") in found and ("silk_over_copper", "a") not in found

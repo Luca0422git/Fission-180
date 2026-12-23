@@ -12,7 +12,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import electronics, electronics_ui, export_ui, theme, warn
+from . import electronics, electronics_ui, export_ui, layout_items, theme, warn
 from . import electronics_draw as draw
 from .compat import QtCore, QtGui, QtWidgets
 from .ecad import bom, fab, fab_view, positions
@@ -140,10 +140,10 @@ class FabricationWindow(QtWidgets.QDialog):
         over = QtWidgets.QVBoxLayout(self)
         middle = QtWidgets.QHBoxLayout()
         middle.setSpacing(12)
-        over.addLayout(middle, 1)
+        layout_items.add_layout(over, middle, 1)
         middle.addWidget(self._left())
-        middle.addLayout(self._right(), 1)
-        over.addLayout(self._below(start_folder))
+        layout_items.add_layout(middle, self._right(), 1)
+        layout_items.add_layout(over, self._below(start_folder))
         self._recall()
         self._ready = True
         self.changed()
@@ -208,8 +208,8 @@ class FabricationWindow(QtWidgets.QDialog):
         self.place = QtWidgets.QLabel("")
         line.addWidget(self.caption, 1)
         line.addWidget(self.place)
-        column.addLayout(line)
-        right.addLayout(column, 1)
+        layout_items.add_layout(column, line)
+        layout_items.add_layout(right, column, 1)
         return right
 
     def _below(self, start_folder):
@@ -230,7 +230,7 @@ class FabricationWindow(QtWidgets.QDialog):
         self.together.addItem("One zip with everything", True)
         self.together.currentIndexChanged.connect(self._folder_words)
         line.addWidget(self.together)
-        rows.addLayout(line)
+        layout_items.add_layout(rows, line)
         line = QtWidgets.QHBoxLayout()
         self.said = QtWidgets.QLabel("")
         self.said.setObjectName("Fission180ElecFabSaid")
@@ -254,7 +254,7 @@ class FabricationWindow(QtWidgets.QDialog):
         self.shut.setAutoDefault(False)
         self.shut.clicked.connect(self.reject)
         line.addWidget(self.shut)
-        rows.addLayout(line)
+        layout_items.add_layout(rows, line)
         return rows
 
     # -- what the person chose last time
@@ -496,7 +496,7 @@ class ListWindow(QtWidgets.QDialog):
             box("smd", "Without through-hole parts", "Most machines place only parts that sit on the surface")
             box("fitted", "Only parts that are fitted", "Leaves out what is marked as not to be fitted (DNP)")
         line.addStretch(1)
-        over.addLayout(line)
+        layout_items.add_layout(over, line)
         self.table = _table("Fission180ElecListTable", [["", ""]])
         over.addWidget(self.table, 1)
         self.note = QtWidgets.QLabel("")
@@ -514,7 +514,7 @@ class ListWindow(QtWidgets.QDialog):
             button.setAutoDefault(False)
             button.clicked.connect(call)
             line.addWidget(button)
-        over.addLayout(line)
+        layout_items.add_layout(over, line)
         self.preset.currentIndexChanged.connect(self.fill)
         self.fill()
         self.resize(860, 480)

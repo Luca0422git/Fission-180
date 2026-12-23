@@ -17,7 +17,7 @@ from . import electronics, electronics_probe, electronics_tabs, electronics_ui, 
 from . import electronics_pcb_dialogs as dialogs
 from . import electronics_pcb_tools as tools
 from .compat import QtCore
-from .ecad import board_ops
+from .ecad import board_ops, drc
 from .electronics_canvas import design_unit
 from .electronics_pcb_editor import SECTIONS, BoardEditor
 
@@ -237,6 +237,18 @@ class PcbPage(BoardEditor):
         uids = self._needs()
         return self.open_window(dialogs.array_form(self, uids)) if uids else None
 
+    def fanout(self, signal=False):
+        if signal:
+            return self.open_window(dialogs.fanout_form(self))
+        uids = [uid for uid in self.chosen_uids() if self.table()[uid][0] == "footprint"]
+        if not uids:
+            return self.say("Choose the parts whose pads get a via first.")
+        return self.open_window(dialogs.fanout_form(self, uids))
+
+    def grid_settings(self):
+        self._grid_entries()
+        self.grid_menu.popup(self.grid_button.mapToGlobal(QtCore.QPoint(0, -self.grid_menu.sizeHint().height())))
+
     def rules(self, tab=0):
         return self.open_window(dialogs.RulesWindow(self, tab))
 
@@ -326,7 +338,7 @@ class PcbPage(BoardEditor):
             return self.autorouter([net], [[pad] for pad in pads.values()])
 
         return self.canvas.start(tools.SpotTool(self, "QuickRoute Signal" if whole else "QuickRoute Airwire",
-                                                "Click an airwire: its whole net is routed" if whole else "Click an airwire: it is routed", put, snap=False))
+                                                "Click an airwire: its whole net is routed" if whole else "Click an airwire: it is routed", put, exact=True))
 
     def outline_from_sketch(self):
         """The board's outline follows a sketch of the design, or is made from it once (electronics_sketch)."""
@@ -377,10 +389,29 @@ class PcbPage(BoardEditor):
 def open_editor(obj):
     """The board of an electronics design, in its tab. The first time the schematic's parts come to it (parity D3)."""
     said = _first_parts(obj)
+    _look_ahead(obj)
     page = electronics_ui.open_tab(obj, KIND, lambda: PcbPage(obj))
     if said and current() is not None:
         current().say(said)
     return page
+
+
+BIG = 1500  # tracks and parts from which the connections take long enough to be worked out beside the window
+
+
+def _look_ahead(obj):
+    """A big board's connections take seconds: worked out while the window stays alive, before the editor is made."""
+    try:
+        design = electronics.read(obj)
+        if electronics_tabs.page_of(obj, KIND) is not None or len(design.board.tracks) + len(design.board.footprints) < BIG:
+            return
+        from . import electronics_files
+
+        unit = "in" if design_unit(obj.Document) == "inch" else "mm"
+        live = electronics_files.beside("Opening the board of %s" % obj.Label, lambda _tell: drc.Live(design, unit), cancel=None)
+        BoardEditor.ahead = design, live
+    except Exception as exc:  # (the editor works it out itself then)
+        warn("electronics board, looking ahead: %s" % exc)
 
 
 def _first_parts(obj):
@@ -464,7 +495,7 @@ COMMANDS = {
     "Fission180_ElecPcbQuickNet": _auto("QuickRoute Signal", "Click an airwire: its whole net is routed", "elec_quick_net", "quick_route", True),
     "Fission180_ElecPcbUpdate": _command("Update from Schematic", "Bring the schematic's new parts, values and nets to the board", "elec_update", "update_from_schematic"),
     "Fission180_ElecPcbShape": _command("Board Shape", "Draw the board's outline or a cutout, or take it from a sketch", "elec_board_shape", "start_outline"),
-    "Fission180_ElecPcbMove": _command("Move", "Move parts; right-click turns, F turns them over, their airwires follow", "move", "start_move"),
+    "Fission180_ElecPcbMove": _command("Move", "Move parts; a right click turns them, the middle button turns them over, their airwires follow", "move", "start_move"),
     "Fission180_ElecPcbHole": _command("Hole", "A hole for a screw, bare or with a copper ring", "elec_hole", "start_hole"),
     "Fission180_ElecPcbLock": _command("Lock", "What is chosen cannot be moved; again: it can", "elec_lock", "lock_chosen_or_not"),
     "Fission180_ElecPcbLockAll": _command("Lock All", "No part can be moved; again: they can", "elec_lock_all", "lock_all"),
@@ -493,6 +524,11 @@ COMMANDS = {
     "Fission180_ElecPcbName": _command("Name", "The name of a part, or the net of a trace", "elec_name", "name_chosen"),
     "Fission180_ElecPcbValue": _command("Value", "The value of a part", "elec_value", "name_chosen", True),
     "Fission180_ElecPcbSplit": _command("Split", "Give a trace a corner", "elec_split", "start_split"),
+    "Fission180_ElecPcbMiter": _command("Miter", "Cut or round the corner of a trace", "elec_miter", "start_miter"),
+    "Fission180_ElecPcbOptimize": _command("Optimize", "Take pieces of a trace that go straight on together", "elec_optimize", "optimize"),
+    "Fission180_ElecPcbFanout": _command("Fanout Device", "A short trace and a via for every surface pad of the chosen parts", "elec_fanout", "fanout"),
+    "Fission180_ElecPcbFanoutNet": _command("Fanout Signal", "A short trace and a via for every surface pad of a signal", "elec_fanout_net", "fanout", True),
+    "Fission180_ElecPcbGrid": _command("Grid Settings", "The grid that things snap to", "elec_grid", "grid_settings"),
     "Fission180_ElecPcbDelete": _command("Delete", "Take away what is chosen", "delete", "delete_chosen"),
     "Fission180_ElecPcbLine": _command("Line", "Lines on the silkscreen or another layer", "sk_line", "start_drawing", "line"),
     "Fission180_ElecPcbArc": _command("Arc", "An arc through three points", "sk_arc", "start_drawing", "arc"),

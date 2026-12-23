@@ -18,7 +18,7 @@ from . import electronics_pcb_draw as picture_
 from . import electronics_pcb_tools as tools
 from . import warn
 from .compat import QtCore, QtWidgets
-from .ecad import board_ops, drc, model, outline, place
+from .ecad import board_ops, drc, model, outline, place, tidy
 from .electronics_canvas import Canvas, EditorPage, length_text
 from .electronics_pcb_draw import title
 from .electronics_pcb_panels import MIXED, Errors, Inspector, Layers, Row
@@ -37,6 +37,8 @@ def many(count, word):
 
 
 class BoardEditor(EditorPage):
+    ahead = None  # (the design, its drc.Live): worked out before the editor is made, beside the window; used once
+
     def __init__(self, hold, look=None, parent=None):
         inch = hold.unit == "inch"
         grids = GRIDS_INCH if inch else GRIDS_MM
@@ -122,7 +124,11 @@ class BoardEditor(EditorPage):
         design = self.design
         self._draft = self._table = None
         self.zero = tuple(design.link.origin or (0, 0))
-        self.live = drc.Live(design, "mm" if self.unit == "mm" else "in")
+        ahead, BoardEditor.ahead = BoardEditor.ahead, None
+        if ahead is not None and ahead[0] is design:
+            self.live = ahead[1]
+        else:
+            self.live = drc.Live(design, "mm" if self.unit == "mm" else "in")
         if self.look.active not in design.board.copper:
             self.look.active = design.board.copper[0]
         self.look.many = len(design.board.copper) > 2
@@ -790,6 +796,36 @@ class BoardEditor(EditorPage):
             return self.say("Click on a trace.")
 
         return self.canvas.start(tools.SpotTool(self, "Split", "Click on a trace where it gets a corner", put))
+
+    def start_miter(self):
+        """Corners of traces are cut off or rounded, one click each."""
+        how = self.corner_kind = getattr(self, "corner_kind", None) or {"size": MM, "rounded": False}
+
+        def put(x, y):
+            if self.edit("Miter", lambda design: tidy.miter(design, x, y, how["size"], how["rounded"], self.canvas.tool.reach * 2)):
+                self.say("Click the next corner.")
+
+        def rows():
+            return [Row("Corner", "choice", how["rounded"], lambda v: how.update(rounded=v), [(False, "Straight"), (True, "Rounded")]),
+                    Row("Size", "length", how["size"], lambda v: how.update(size=v), hint="From the corner to where the cut begins")]
+
+        self.show_panel(self.inspector)
+        return self.canvas.start(tools.SpotTool(self, "Miter", "Click a corner of a trace", put, rows=rows, exact=True))
+
+    def optimize(self):
+        """Pieces of traces that go straight on become one: of the chosen ones, or everywhere."""
+        chosen = [uid for uid in self.chosen_uids() if self.table()[uid][0] == "track"]
+        nets = {self.thing(uid).net for uid in chosen}
+        uids = [one.uid for one in self.board.tracks if one.net in nets] if chosen else None
+        if not self.board.tracks:
+            return self.say("There is nothing routed yet.")
+        trial = self.design.copy()
+        if not tidy.optimize(trial, uids):
+            return self.say("There is no needless joint in %s." % ("these traces" if chosen else "the traces"))
+        told = []
+        self.edit("Optimize", lambda design: told.append(tidy.optimize(design, uids)))
+        if told:
+            self.say("%d piece%s of traces taken together. The copper is as it was." % (told[0], "" if told[0] == 1 else "s"))
 
     def name_chosen(self, value=False):
         """Name (N) and Value (V)."""

@@ -515,6 +515,20 @@ def test_a_library_with_parts_of_its_own_comes_in_as_it_is(design):
     assert len(lib.take_in(design, library, None, "x", "y", True).added) >= 2 and len(design.library.parts) == 2
 
 
+def test_what_things_state_themselves_stays(design):
+    library = m.Library(name="mixed")
+    for name, license in (("A", "MIT"), ("B", "CC0"), ("C", "")):
+        one = m.Symbol(library="mixed", name=name)
+        if license:
+            m.set_field(one, "License", license)
+        library.symbols.append(one)
+    assert lib.said_origin(library) == ("", "") and lib.says_different(library)
+    assert lib.stated(library) == {"": 1, "CC0": 1, "MIT": 1} and lib.stated(m.Library()) == {}
+    lib.take_in(design, library, None, "bought", "a friend")
+    assert [one.origin["license"] for one in design.library.symbols] == ["MIT", "CC0", "bought"]
+    assert {one.origin["source"] for one in design.library.symbols} == {"a friend"}
+
+
 # ------------------------------------------------------------------------- script_part.py: the operations of the AI's tool
 def by_list(design, *ops, models=None):
     return script_part.run(design, list(ops), models).report()
