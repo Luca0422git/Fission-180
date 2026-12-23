@@ -43,7 +43,7 @@ def study_of(ctx, ident=None):
     for study in found:
         if ident in (study.Name, study.Label):
             return study
-    raise UserError("There is no generative study %r: they are %s." % (ident, ", ".join("%s (id %s)" % (s.Label, s.Name) for s in found)))
+    raise UserError("There is no generative study %r: they are %s." % (ident, ", ".join("%s (id '%s')" % (s.Label, s.Name) for s in found)))
 
 
 def _changes(args):
@@ -139,7 +139,7 @@ def generative_study(ctx, args):
     facts = _facts(study)
     todo = [m["text"] for m in facts["missing"] if m["level"] == "error"]
     count = len(facts["outcomes_to_come"])
-    said = "Done: %s (id %s), %d outcome%s to work out. " % (study.Label, study.Name, count, "" if count == 1 else "s")
+    said = "Done: %s (id '%s'), %d outcome%s to work out. " % (study.Label, study.Name, count, "" if count == 1 else "s")
     return json_result(facts, said + ("Still missing: " + " ".join(todo) if todo else "Ready: generate_outcomes."))
 
 
@@ -303,4 +303,4 @@ def make_outcome(ctx, args):
     warn = ""
     if row["state"] != _core().MEETS:
         warn = " It does not meet what was asked: %s" % (row.get("why") or "")
-    return json_result(facts, "Done: %s (id %s) is in the design, made of %s.%s" % (body.Label, body.Name, obj.Label, warn))
+    return json_result(facts, "Done: %s (id '%s') is in the design, made of %s.%s" % (body.Label, body.Name, obj.Label, warn))

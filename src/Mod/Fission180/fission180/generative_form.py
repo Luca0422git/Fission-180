@@ -18,7 +18,7 @@ TYPE = "PartDesign::FeaturePython"
 KIND = "GeneratedKeep"  # Fission180Type of the second step
 CUBES = 45000  # about so many in the outcome's box
 ROOTS = 3  # cubes: how deep the form reaches into the kept bodies
-FACES = 260  # of the cage to begin with
+FACES = (260, 420, 160, 700, 1100)  # of the cage to begin with, the next one where the one before folds
 CRUMB = 30  # cubes: a grown piece smaller than this is left out
 
 
@@ -112,12 +112,28 @@ def grown(points, triangles, keep):
     return p, t
 
 
-def cage_over(points, triangles, faces=FACES):
-    """(Cage, form_wrap.Distance) laid over a mesh, as near as its size asks."""
-    from . import form_wrap
+def cage_over(points, triangles, counts=FACES):
+    """(Cage, form_wrap.Distance) laid over a mesh, as near as its size asks. Over a thin arm the cage's faces can end up
+    folded through each other: then it is laid with another number of faces, the nearest sound one is taken."""
+    from . import form_check, form_wrap
 
     size = float(np.ptp(np.asarray(points), axis=0).max())
-    return form_wrap.wrap(points, triangles, faces=faces, tolerance=size / 150.0)
+    scan, best = form_wrap.Scan(points, triangles), None
+    for count in counts:
+        try:
+            cage, off = form_wrap.wrap(None, None, faces=count, tolerance=size / 150.0, scan=scan)
+        except form_cage.FormError as exc:
+            warn("a form of %d faces: %s" % (count, exc))
+            continue
+        if form_check.note(cage):
+            continue
+        if best is None or off.largest < best[1].largest:
+            best = cage, off
+        if off.largest < size / 50.0:
+            break
+    if best is None:
+        raise form_cage.FormError("its arms are too thin for one.")
+    return best
 
 
 def make(doc, shape, obj, like=None):
