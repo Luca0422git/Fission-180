@@ -694,6 +694,7 @@ class StatusDialog(FocusBack, QtWidgets.QDialog):
         self.bar = QtWidgets.QProgressBar()
         self.bar.setObjectName("Fission180SimJobProgress")
         self.bar.setRange(0, 100)
+        self.bar.setTextVisible(False)  # (white on white in the dark theme)
         layout.addWidget(self.bar)
         self.elapsed = QtWidgets.QLabel("")
         self.elapsed.setObjectName("Fission180SimJobElapsed")

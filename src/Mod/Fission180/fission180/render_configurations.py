@@ -1,0 +1,318 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Render every configuration (track/together, part 3; spec:
+docs/fission180/dev/briefs/track-together.md): one picture for each chosen row of the Configuration
+Table, all with the same light and from the same side. No Qt: RENDER > Render, the AI tool
+render_picture and the tests use this.
+
+    plan(doc, row_ids, path)           [(row id, name, file)]: "<picture>-<configuration>.png"
+    Run(doc, options, row_ids, scale)  the pictures: poll() until it is finished, as render.Job
+
+The rows are made one after the other in a hidden copy of the design (configurations.Variants), so
+the design stays on its configuration. Each is read (its triangles) before the first picture is
+begun: only then is it known how far back the one camera has to stand to show them all."""
+
+import os
+import time
+
+import FreeCAD as App
+
+from . import configurations as conf
+from . import configurations_core, export, log, render, warn
+from . import render_core as core
+
+# How big the configurations are in their pictures: (key, name, tip)
+SAME, EACH, VIEW = "same", "each", "view"
+SCALES = (
+    (SAME, "The Same in All", "One camera for all: a part twice as long is twice as long in its picture"),
+    (EACH, "Each Fills Its Picture", "A camera for each: the small ones are shown as big as the big ones"),
+    (VIEW, "As the 3D View", "What the 3D view shows now, for all: what stands out of it is cut off"),
+)
+MANY = 2 * render.MAX_TRIANGLES  # of all rows together: more would be too much memory at once
+READING = 0.15  # how much of the whole the reading counts for, in the progress
+
+
+def plan(doc, row_ids, path):
+    """[(row id, name, file)] of the pictures Run makes."""
+    table = conf.need(doc)
+    names = [configurations_core.row(table, row_id)["name"] for row_id in row_ids]
+    folder, base = os.path.split(os.path.splitext(path)[0])
+    return list(zip(row_ids, names, export.body_file_names(names, folder, base, ".png")))
+
+
+def replaced(doc, row_ids, path):
+    """The files of `plan` that are there already."""
+    return [file for _id, _name, file in plan(doc, row_ids, path) if os.path.exists(file)]
+
+
+def told(failed):
+    """[(name, why)] of rows that were not made, as one sentence."""
+    return "Not made: " + "; ".join(
+        why if why.startswith(name + " ") else "%s (%s)" % (name, why) for name, why in failed
+    )
+
+
+def _corners(box):
+    low, high = box
+    return [(x, y, z) for x in (low[0], high[0]) for y in (low[1], high[1]) for z in (low[2], high[2])]
+
+
+class _Row:
+    def __init__(self, row_id, name, path):
+        self.id, self.name, self.path = row_id, name, path
+        self.job = None
+
+
+class Run:
+    """The pictures of some configurations. Make it, then poll() (a timer, or wait()) until
+    `finished`: the same as render.Job, whose options it takes ("path": the name the pictures'
+    names begin with; "fit": how many times closer than what fills the picture)."""
+
+    preview = False
+
+    def __init__(self, doc, options, row_ids, scale=SAME):
+        if doc is None:
+            raise core.RenderError("Open a design first.")
+        reason = render.problem()
+        if reason is not None:
+            raise core.RenderError(reason)
+        if scale not in [s[0] for s in SCALES]:
+            raise core.RenderError("There is no scale called %s." % scale)
+        if not row_ids:
+            raise core.RenderError("Choose at least one configuration to render.")
+        if options.get("camera") is None:
+            raise core.RenderError("Say where the picture is taken from.")
+        self.doc, self.doc_name, self.scale = doc, doc.Name, scale
+        self.path = render.checked_path(options.get("path"))
+        self.options = dict(options, scene=core.settings(options.get("scene") or render.scene_settings(doc)))
+        self.zoom = float(self.options.pop("fit", None) or 1.0)
+        self.size = core.picture_size(options.get("width", 1280), options.get("height", 720))
+        self.quality = options.get("quality") or "standard"
+        core.samples(self.quality)
+        self.rows = [_Row(*one) for one in plan(doc, row_ids, self.path)]
+        self.count = len(self.rows)
+        self.camera = None  # the one for all rows (not for EACH)
+        if scale == VIEW:  # (as the design is now: the same for all, whatever their size)
+            box = render.box_of(render.visible(doc))
+            if box is None:
+                raise core.RenderError("There is nothing to render: no body of the design is visible.")
+            scene = self.options["scene"]
+            middle = [(a + b) / 2.0 for a, b in zip(*box)]
+            self.camera = options["camera"].changed(
+                scene["camera"], scene["focal_length"], middle, box, self.size
+            )
+            if self.zoom != 1.0:
+                self.camera = self.camera.zoomed(self.zoom, middle)
+        self.state, self.stage, self.message = "running", "model", "Making a copy of the design"
+        self.started = time.time()
+        self.finished, self.error = False, None
+        self.files, self.failed = [], []  # [(name, file)], [(name, reason)]
+        self.pictures = []  # [(name, a small copy of the picture)]
+        self._read, self._ready = 0, []  # rows looked at; those with a job
+        self._reading = None
+        self._now = None
+        self._variants = None
+        self._cancel = False
+        render._LIVE.append(self)
+
+    # -- from outside
+    def cancel(self):
+        self._cancel = True
+        if self._now is not None:
+            self._now.job.cancel()
+
+    @property
+    def elapsed(self):
+        return time.time() - self.started
+
+    @property
+    def result(self):
+        return self.files[0][1] if self.files else None
+
+    @property
+    def progress(self):
+        if self.finished:
+            return 1.0 if self.state == "done" else 0.0
+        if self.stage == "model":
+            return READING * self._read / float(self.count)
+        done = len(self.files) + len(self.failed) + (self._now.job.progress if self._now else 0.0)
+        return min(1.0, READING + (1.0 - READING) * done / float(self.count))
+
+    def wait(self, timeout=None, tick=None):
+        """poll() until it is finished; returns its state. tick(run): called between."""
+        while not self.poll():
+            if timeout is not None and self.elapsed > timeout:
+                self.cancel()
+            if tick is not None:
+                tick(self)
+            if self.stage != "model":
+                time.sleep(0.03)
+        return self.state
+
+    def poll(self):
+        """One turn of work on the caller's thread; True when all is done."""
+        if self.finished:
+            return True
+        front = App.ActiveDocument.Name if App.ActiveDocument else None
+        try:
+            if self._cancel:
+                return self._end("cancelled", self._stopped("Stopped"))
+            if self.stage == "model":
+                self._read_on()
+            else:
+                self._render_on()
+        except (core.RenderError, configurations_core.ConfigurationError) as exc:
+            return self._end("failed", str(exc))
+        except Exception as exc:
+            warn("render, configurations: %s" % exc)
+            return self._end("failed", "The pictures could not be made (%s)." % exc)
+        finally:
+            self._in_front(front)
+        return self.finished
+
+    def _in_front(self, name):
+        """(The hidden copy must not become the active design between two turns.)"""
+        now = App.ActiveDocument.Name if App.ActiveDocument else None
+        if name and name != now and name in App.listDocuments():
+            App.setActiveDocument(name)
+
+    def _stopped(self, word):
+        n = len(self.files)
+        if not n:
+            return "%s: no picture was saved." % word
+        return "%s: %d of %d pictures %s saved." % (word, n, self.count, "was" if n == 1 else "were")
+
+    # -- the rows, read one after the other
+    def _read_on(self):
+        if self._variants is None:
+            if self.doc_name not in App.listDocuments():
+                raise core.RenderError("The design was closed: no picture was saved.")
+            variants = conf.Variants(doc=self.doc)
+            variants.__enter__()
+            self._variants = variants
+            self._say_reading()
+            return
+        if self._reading is not None:
+            job = self._reading.job
+            if job.waiting and not job.poll():
+                return
+            if job.finished:  # (too many triangles in this one)
+                self._fails(self._reading, job.message)
+            else:
+                self._ready.append(self._reading)
+                if sum(p.triangles for r in self._ready for p in r.job.parts) > MANY:
+                    raise core.RenderError(
+                        "These configurations have more than %d million triangles together: render "
+                        "fewer of them at a time." % (MANY // 1000000)
+                    )
+            self._reading = None
+            self._read += 1
+            self._say_reading()
+            return
+        if self._read < self.count:
+            row = self.rows[self._read]
+            try:
+                self._variants.use(row.id)
+                row.job = self._job(self._variants.doc, row)
+                self._reading = row
+            except (core.RenderError, configurations_core.ConfigurationError) as exc:
+                self._fails(row, str(exc))
+                self._read += 1
+                self._say_reading()
+            return
+        self._close()
+        self._place_cameras()
+        self.stage = "render"
+
+    def _say_reading(self):
+        if self._read < self.count:
+            self.message = "Reading %s" % self.rows[self._read].name
+
+    def _fails(self, row, why):
+        self.failed.append((row.name, why))
+        log("render, configuration %s: %s" % (row.name, why))
+
+    def _job(self, copy, row):
+        # (what the table hides is said by the table: without a window an eye says little)
+        without = conf.hidden_by_table(copy)
+        options = dict(self.options, path=row.path, without=without)
+        if self.scale != VIEW:
+            # (from here the triangles are made as fine as this picture needs them; the camera
+            # finds its last place when every row has been read)
+            box = render.box_of(render.visible(copy, without))
+            if box is not None:
+                options["camera"] = options["camera"].fitted(_corners(box), self.size)
+        return render.Job(copy, options)
+
+    def _place_cameras(self):
+        if self.scale == SAME and self._ready:
+            self.camera = self._fitted(self._ready)
+        for row in self._ready:
+            row.job.camera = self.camera if self.camera is not None else self._fitted([row])
+            row.job.doc_name = self.doc_name  # (the copy it was read from is closed)
+
+    def _fitted(self, rows):
+        """The camera of the first one's kind, moved until it shows what `rows` show together."""
+        import numpy as np
+
+        points = np.concatenate(
+            [p[0][np.unique(p[1])] for row in rows for part in row.job.parts for p in part.pieces]
+        )
+        found = rows[0].job.camera.fitted(points, self.size)
+        return found if self.zoom == 1.0 else found.zoomed(self.zoom, points.mean(axis=0))
+
+    # -- the pictures, one after the other
+    def _render_on(self):
+        if self._now is None:
+            if not self._ready:
+                if self.files:
+                    return self._end("done", self._said())
+                return self._end("failed", told(self.failed))
+            self._now = self._ready.pop(0)
+            self._now.job.started = time.time()  # (its own time: it waited for the others)
+        row, job = self._now, self._now.job
+        done = job.poll()
+        self.message = "%s: %s" % (row.name, job.message[:1].lower() + job.message[1:])
+        if not done:
+            return None
+        self._now = None
+        if job.state == "done":
+            self.files.append((row.name, row.path))
+            self.pictures.append((row.name, render.images.shrunk(job.pixels, 768)))
+        elif job.state == "failed":
+            self._fails(row, job.message)
+        else:  # (stopped, or the design was closed)
+            return self._end("cancelled", self._stopped(job.message.split(":")[0]))
+        row.job = None
+        return None
+
+    def _said(self):
+        text = "Saved %d picture%s" % (len(self.files), "" if len(self.files) == 1 else "s")
+        if self.failed:
+            text += ". " + told(self.failed)
+        return text
+
+    def _close(self):
+        variants, self._variants = self._variants, None
+        if variants is not None:
+            try:
+                variants.__exit__(None, None, None)
+            except Exception as exc:
+                warn("render, configurations: closing the copy: %s" % exc)
+
+    def _end(self, state, message):
+        self.finished = True
+        self.state, self.message = state, message
+        self.error = None if state == "done" else message
+        for row in self.rows:
+            job, row.job = row.job, None
+            if job is not None and not job.finished:
+                job.cancel()
+                job.wait(10.0)
+        self._ready, self._reading, self._now = [], None, None
+        self._close()
+        if self in render._LIVE:
+            render._LIVE.remove(self)
+        (warn if state == "failed" else log)(
+            "render, configurations: %s after %.1f s: %s" % (state, self.elapsed, message)
+        )
+        return True

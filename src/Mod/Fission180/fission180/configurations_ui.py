@@ -645,12 +645,21 @@ class ConfigurationTable(QtWidgets.QDialog):
 
 
 # -- Configure: which aspects differ -----------------------------------------------------------
+def _keys_back():
+    """The main window has the keyboard again (Esc did nothing after a dialog of this closed, where the
+    desktop does not see to it)."""
+    from .simulation_dialogs import give_back_focus
+
+    give_back_focus()
+
+
 class ConfigureDialog(QtWidgets.QDialog):
     """A tick for each aspect that has a column. Opened from the table for the whole design,
     or by right-click > Configure for one step, body or component."""
 
     def __init__(self, doc, only=None):
         super().__init__(Gui.getMainWindow())
+        self.finished.connect(lambda *_a: _keys_back())
         self.doc = doc
         self.setObjectName("Fission180ConfigureDialog")
         self.setWindowTitle("Configure")
@@ -792,6 +801,7 @@ class SelectDialog(QtWidgets.QDialog):
         self.chosen = chosen
         self.many = many
         self.setObjectName("Fission180SelectConfiguration")
+        self.finished.connect(lambda *_a: _keys_back())
         self.setWindowTitle(title)
         self.setWindowIcon(ui_icon("configuration_table"))
         self.setModal(True)

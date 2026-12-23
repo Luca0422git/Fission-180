@@ -2426,4 +2426,19 @@ EXAMPLES += [
         },
         "note": "a first look at the plate, from the front right and above",
     },
+    {
+        "tool": "render_picture",
+        "setup": "configured",
+        "program": "renderer",
+        "volatile": True,
+        "args": {
+            "path": "{tmp}/plate.png",
+            "configurations": ["all"],
+            "view": "iso",
+            "width": 320,
+            "height": 240,
+            "quality": "draft",
+        },
+        "note": "a picture of every configuration, all at one scale",
+    },
 ]

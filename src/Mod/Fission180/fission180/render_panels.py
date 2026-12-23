@@ -9,9 +9,10 @@ import time
 
 import FreeCADGui as Gui
 
-from . import commands, layout_items, log, render, taskui, ui_icon, warn
+from . import commands, layout_items, log, render, render_configurations, taskui, ui_icon, warn
 from . import render_core as core
 from . import render_images as images
+from .bodypick import ERROR_STYLE
 from .compat import QtCore, QtGui, QtWidgets
 from .number_box import NumberBox, WholeBox
 
@@ -38,7 +39,13 @@ SHAPE_NAMES = {"view": "As the 3D View", "1:1": "Square 1:1"}
 PREVIEW_WAIT = 0.35  # seconds without a change before the little picture is made again
 PREVIEW_TRIANGLES = 600000  # more: no little picture (it would take too long each time)
 PREVIEW_SIZE = (300, 200)  # the most it fills, in points
-_LAST = {"size": "Medium", "quality": "standard", "transparent": False}  # this session's choices
+_LAST = {  # this session's choices
+    "size": "Medium",
+    "pixels": None,  # Custom: its width and height
+    "quality": "standard",
+    "transparent": False,
+    "scale": render_configurations.SAME,
+}
 _GOING = {"job": None, "timer": None}  # a picture whose dialog went
 _WINDOW = [None]  # the finished picture's window
 
@@ -125,6 +132,7 @@ class RenderPanel(_Dialog):
         super().__init__(doc, "Render")
         self.job = None
         self._replace = None  # the file that is there already and may be replaced
+        self._first = True
         self.scene = render.scene_settings(doc)
         self.size = self.choice("size", [(n, n, "") for n, _side in LONG_SIDES], _LAST["size"])
         self.size.currentIndexChanged.connect(lambda *_a: self._size_changed())
@@ -145,6 +153,8 @@ class RenderPanel(_Dialog):
         self.transparent.setChecked(_LAST["transparent"])
         self.transparent.setToolTip("The background is left out: the picture can be laid on another one")
         self.layout.addRow("Transparent Background", self.transparent)
+        self.rows = []  # the configurations to render, [] for the design as it is
+        self._add_configurations()
         self.path = self.named(QtWidgets.QLineEdit(render.default_path(doc)), "path")
         browse = self.named(QtWidgets.QPushButton("Browse..."), "browse")
         browse.clicked.connect(lambda *_a: self._safely(self._browse))
@@ -160,6 +170,7 @@ class RenderPanel(_Dialog):
         self.layout.addRow(self.info)
         self.progress = self.named(QtWidgets.QProgressBar(), "progress")
         self.progress.setRange(0, 1000)
+        self.progress.setTextVisible(False)  # (white on white in the dark theme)
         self.stop_button = self.named(QtWidgets.QPushButton("Stop"), "stop")
         self.stop_button.setToolTip("Stop making the picture: nothing is saved")
         self.stop_button.clicked.connect(lambda *_a: self._safely(self.stop))
@@ -171,7 +182,7 @@ class RenderPanel(_Dialog):
         self.layout.addRow(self.working)
         self.working.setVisible(False)
         self.fields = [self.size, self.width, self.height, self.lock, self.quality]
-        self.fields += [self.transparent, self.path, browse]
+        self.fields += [self.transparent, self.path, browse, self.configurations, self.scale]
         self.poller = QtCore.QTimer()
         self.poller.setInterval(POLL_MS)
         self.poller.timeout.connect(lambda: self._safely(self._poll))
@@ -190,6 +201,76 @@ class RenderPanel(_Dialog):
         except Exception as exc:
             warn("Render: %s" % exc)
             return None
+
+    # -- which configurations
+    def _add_configurations(self):
+        """Configurations and their scale: rows of a configured design only."""
+        self.configurations = self.choice("configurations", [], None)
+        self.scale = self.choice("scale", render_configurations.SCALES, _LAST["scale"])
+        self.table = self._table()
+        if self.table is None:
+            return
+        active = [r["name"] for r in self.table["rows"] if r["id"] == self.table["active"]][0]
+        for value, name, tip in (
+            ("active", "Active Only (%s)" % active, "One picture: the design as it is now"),
+            ("all", "All (%d)" % len(self.table["rows"]), "A picture for each row of the table"),
+            ("choose", "Choose...", "Tick the rows a picture is made of"),
+        ):
+            self.configurations.addItem(name, value)
+            self.configurations.setItemData(self.configurations.count() - 1, tip, QtCore.Qt.ToolTipRole)
+        # (activated: choosing "Choose..." again opens the table again)
+        self.configurations.activated.connect(lambda *_a: self._safely(self._chosen))
+        self.layout.addRow("Configurations", self.configurations)
+        self.layout.addRow("Size in the Pictures", self.scale)
+        self.scale.currentIndexChanged.connect(lambda *_a: self._say())
+        self.scale.setEnabled(False)
+
+    def _table(self):
+        from . import configurations as conf
+
+        try:
+            return conf.load(self.doc) if conf.is_configured(self.doc) else None
+        except Exception as exc:
+            warn("Render: the configurations could not be read: %s" % exc)
+            return None
+
+    def _chosen(self):
+        what = self.configurations.currentData()
+        if what == "choose":
+            self._choose()
+        else:
+            self._take([] if what == "active" else [r["id"] for r in self.table["rows"]])
+
+    def _choose(self):
+        """The table with a tick for each row; Cancel leaves what was chosen."""
+        from . import configurations_ui
+
+        dialog = configurations_ui.SelectDialog(
+            self.doc,
+            lambda rows: self._safely(self._take, rows),
+            title="Configurations to Render",
+            many=True,
+        )
+        for row in dialog.rows():
+            if self.rows and row.data(0, configurations_ui.ROW) not in self.rows:
+                row.setCheckState(0, QtCore.Qt.Unchecked)
+        dialog.rejected.connect(lambda: self._safely(self._show_choice))
+        configurations_ui._open["select"] = dialog
+        dialog.open()
+
+    def _take(self, rows):
+        self.rows = list(rows)
+        self._replace = None
+        self._show_choice()
+        self._say()
+
+    def _show_choice(self):
+        """The list says what is chosen: "2 of 5" stands on the entry that chooses."""
+        many, every = len(self.rows), len(self.table["rows"])
+        some = 0 < many < every
+        self.configurations.setItemText(2, "%d of %d..." % (many, every) if some else "Choose...")
+        self.configurations.setCurrentIndex(2 if some else 1 if many else 0)
+        self.scale.setEnabled(bool(many))
 
     def _pixels(self, key):
         box = self.named(WholeBox(), key)
@@ -218,6 +299,9 @@ class RenderPanel(_Dialog):
                 long_side = max(view)
             scale = long_side / float(max(shape))
             self._set_sides(shape[0] * scale, shape[1] * scale)
+        elif self._first and _LAST["pixels"]:  # (else the boxes start at their smallest number)
+            self._set_sides(*_LAST["pixels"])
+        self._first = False
         self._ratio = self.width.value() / float(max(1, self.height.value()))
         self._say()
 
@@ -234,6 +318,20 @@ class RenderPanel(_Dialog):
         self._say()
 
     def _say(self):
+        if self.rows:
+            base = os.path.splitext(os.path.basename(self.path.text().strip()))[0]
+            how = {
+                render_configurations.SAME: "from the side the 3D view shows now; the camera stands where "
+                "all of them fit in, so a longer part is longer in its picture",
+                render_configurations.EACH: "from the side the 3D view shows now; the camera moves until "
+                "each fills its picture",
+                render_configurations.VIEW: "exactly as the 3D view stands now",
+            }[self.scale.currentData()]
+            self.info.setText(
+                "%d picture%s, %s-<configuration>.png: %s. The design stays on its configuration."
+                % (len(self.rows), "" if len(self.rows) == 1 else "s", base, how)
+            )
+            return
         self.info.setText(
             "The picture shows what the 3D view shows now, with the light and background of "
             "Scene Settings (%s)." % ENVIRONMENT_NAMES.get(self.scene["environment"], "")
@@ -274,14 +372,24 @@ class RenderPanel(_Dialog):
         try:
             options = self.options()
             path = render.checked_path(options["path"])
-            if os.path.exists(path) and self._replace != path:
-                self._replace = path
+            if self.rows:
+                there = render_configurations.replaced(self.doc, self.rows, path)
+            else:
+                there = path if os.path.exists(path) else None
+            if there and self._replace != there:
+                self._replace = there
                 self.message.setText(
-                    "⚠ There is a file with this name already. Click OK again to replace it."
+                    "⚠ %d files with these names are there already. Click OK again to replace them."
+                    % len(there)
+                    if self.rows and len(there) > 1
+                    else "⚠ There is a file with this name already. Click OK again to replace it."
                 )
                 return False
-            job = render.Job(self.doc, options)
-        except (render.RenderError, OSError) as exc:
+            if self.rows:
+                job = render_configurations.Run(self.doc, options, self.rows, self.scale.currentData())
+            else:
+                job = render.Job(self.doc, options)
+        except (render.RenderError, OSError, ValueError) as exc:
             self.message.setText("⚠ %s" % exc)
             return False
         except Exception as exc:
@@ -290,8 +398,10 @@ class RenderPanel(_Dialog):
             return False
         _LAST.update(
             size=self.size.currentData(),
+            pixels=(options["width"], options["height"]),
             quality=options["quality"],
             transparent=options["transparent"],
+            scale=self.scale.currentData(),
         )
         self._watch(job)
         return False
@@ -334,12 +444,13 @@ class RenderPanel(_Dialog):
             return
         if job.state == "done":
             super().reject()  # (nothing of the design changed: the undo step is dropped)
-            show_picture(job.path)
+            _show(job)
             return
         self._limit_ok(True)
         self.working.setVisible(False)
         for widget in self.fields:
             widget.setEnabled(True)
+        self.scale.setEnabled(bool(self.rows))
         self._size_changed()
         self.message.setText("⚠ %s" % job.message if job.state == "failed" else job.message)
 
@@ -365,6 +476,13 @@ class RenderPanel(_Dialog):
         self.poller.stop()
         if job is None or job.finished:
             return False
+        if isinstance(job, render_configurations.Run) and job.stage == "model":
+            # (the rows are made beside the design: not while another command changes it)
+            job.cancel()
+            job.wait(10.0)
+            super().reject()
+            commands.tell("The pictures were stopped before the first was made: another command was started.")
+            return True
         while job.stage == "model" and not job.poll():  # (the design is read before it can change)
             pass
         _go_on(job)
@@ -403,46 +521,60 @@ def _going_poll():
         _GOING["job"] = None
         _GOING["timer"].stop()
         if job.state == "done":
-            show_picture(job.path)
+            _show(job)
         elif job.state == "failed":
             commands.tell("The picture was not made: %s" % job.message)
     except Exception as exc:
         warn("Render: %s" % exc)
 
 
+def _show(job):
+    """The window with what a finished job made: one picture, or those of the configurations."""
+    if isinstance(job, render_configurations.Run):
+        show_picture(job.files[0][1], job.files, job.failed)
+    else:
+        show_picture(job.path)
+
+
 # -- the finished picture -------------------------------------------------------------------------
 class PictureWindow(QtWidgets.QDialog):
-    """A finished picture, as big as the screen allows (never bigger than it is)."""
+    """A finished picture, as big as the screen allows (never bigger than it is). files: those of
+    configurations, [(name, path)], to choose from; failed: [(name, why)] of those not made."""
 
-    def __init__(self, path):
+    def __init__(self, path, files=(), failed=()):
         super().__init__(Gui.getMainWindow())
         self.setObjectName("Fission180RenderPicture")
         self.setAttribute(QtCore.Qt.WA_DeleteOnClose)
-        self.setWindowTitle(os.path.basename(path))
         self.setWindowIcon(ui_icon("workspace_render"))
-        self.path = path
+        self.finished.connect(lambda *_a: _keys_back())
         outer = QtWidgets.QVBoxLayout(self)
-        picture = QtGui.QPixmap(path)
+        self.which = None
+        if files:
+            self.which = QtWidgets.QComboBox()
+            self.which.setObjectName(PREFIX + "which")
+            for name, file in files:
+                self.which.addItem(name, file)
+            self.which.currentIndexChanged.connect(lambda *_a: self._other())
+            top = QtWidgets.QHBoxLayout()
+            top.addWidget(QtWidgets.QLabel("Configuration"))
+            top.addWidget(self.which)
+            top.addStretch(1)
+            layout_items.add_layout(outer, top)
         self.picture = QtWidgets.QLabel()
         self.picture.setObjectName(PREFIX + "picture")
         self.picture.setAlignment(QtCore.Qt.AlignCenter)
-        size = (picture.width(), picture.height())
-        if not picture.isNull():
-            screen = self.screen() or QtWidgets.QApplication.primaryScreen()
-            room = screen.availableGeometry().size() * 0.7
-            sharp = self.devicePixelRatioF()
-            fits = picture.size().scaled(room * sharp, QtCore.Qt.KeepAspectRatio)
-            if fits.width() < picture.width():
-                picture = picture.scaled(
-                    fits, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation
-                )
-            picture.setDevicePixelRatio(sharp)
-            self.picture.setPixmap(picture)
         outer.addWidget(self.picture, 1)
-        self.words = QtWidgets.QLabel("%s\n%d x %d pixels" % (path, size[0], size[1]))
+        self.words = QtWidgets.QLabel()
         self.words.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
         self.words.setWordWrap(True)
         outer.addWidget(self.words)
+        if failed:
+            self.failed = QtWidgets.QLabel("⚠ " + render_configurations.told(failed))
+            self.failed.setObjectName(PREFIX + "failed")
+            self.failed.setWordWrap(True)
+            self.failed.setStyleSheet(ERROR_STYLE)
+            outer.addWidget(self.failed)
+        self._load(path)
         row = QtWidgets.QHBoxLayout()
         row.addStretch(1)
         folder = QtWidgets.QPushButton("Show in Folder")
@@ -455,6 +587,30 @@ class PictureWindow(QtWidgets.QDialog):
         row.addWidget(close)
         layout_items.add_layout(outer, row)
 
+    def _other(self):
+        try:
+            self._load(self.which.currentData())
+        except Exception as exc:
+            warn("Render: %s" % exc)
+
+    def _load(self, path):
+        self.path = path
+        self.setWindowTitle(os.path.basename(path))
+        picture = QtGui.QPixmap(path)
+        size = (picture.width(), picture.height())
+        if not picture.isNull():
+            screen = self.screen() or QtWidgets.QApplication.primaryScreen()
+            room = screen.availableGeometry().size() * 0.7
+            sharp = self.devicePixelRatioF()
+            fits = picture.size().scaled(room * sharp, QtCore.Qt.KeepAspectRatio)
+            if fits.width() < picture.width():
+                picture = picture.scaled(
+                    fits, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation
+                )
+            picture.setDevicePixelRatio(sharp)
+        self.picture.setPixmap(picture)
+        self.words.setText("%s\n%d x %d pixels" % (path, size[0], size[1]))
+
     def _folder(self):
         try:
             from . import versions_ui
@@ -464,9 +620,19 @@ class PictureWindow(QtWidgets.QDialog):
             warn("Render: %s" % exc)
 
 
-def show_picture(path):
-    """The window with a finished picture (one: a new picture takes the place of the last)."""
-    log("picture saved: %s" % path)
+def _keys_back():
+    """The main window has the keyboard again. (Without this no window had it where the desktop does
+    not see to it: a typed picture size was not taken, and Esc did nothing: 2026-12-23.)"""
+    from .simulation_dialogs import give_back_focus
+
+    give_back_focus()
+
+
+def show_picture(path, files=(), failed=()):
+    """The window with a finished picture (one: a new picture takes the place of the last), or
+    with those of the configurations (PictureWindow)."""
+    for file in [f for _name, f in files] or [path]:
+        log("picture saved: %s" % file)
     try:
         old, _WINDOW[0] = _WINDOW[0], None
         if old is not None:
@@ -474,9 +640,11 @@ def show_picture(path):
                 old.close()
             except RuntimeError:
                 pass  # (closed by the person)
-        window = PictureWindow(path)
+        window = PictureWindow(path, files, failed)
         _WINDOW[0] = window
         window.show()
+        window.raise_()
+        window.activateWindow()
         return window
     except Exception as exc:
         warn("Render: the picture's window: %s" % exc)

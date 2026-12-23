@@ -18103,11 +18103,91 @@
   },
   "note": "a first look at the plate, from the front right and above",
   "answer": {
-   "text": "Rendered /home/me/fission180/plate.png: 640 x 480 pixels in 74.0 s.\n{\"file\":\"/home/me/fission180/plate.png\",\n\"width\":640,\n\"height\":480,\n\"quality\":\"draft\",\n\"seconds\":74,\n\"bodies\":[\"Body1\"],\n\"triangles\":300,\n\"scene\":{\"environment\":\"studio\",\"rotation\":0,\"brightness\":100,\"background\":\"color\",\"color\":\"#ffffff\",\"ground\":true,\"reflections\":false,\"camera\":\"view\",\"focal_length\":50,\"exposure\":0,\"aspect\":\"view\"}}",
+   "text": "Rendered /home/me/fission180/plate.png: 640 x 480 pixels in 73.7 s.\n{\"file\":\"/home/me/fission180/plate.png\",\n\"width\":640,\n\"height\":480,\n\"quality\":\"draft\",\n\"seconds\":73.7,\n\"bodies\":[\"Body1\"],\n\"triangles\":300,\n\"scene\":{\"environment\":\"studio\",\"rotation\":0,\"brightness\":100,\"background\":\"color\",\"color\":\"#ffffff\",\"ground\":true,\"reflections\":false,\"camera\":\"view\",\"focal_length\":50,\"exposure\":0,\"aspect\":\"view\"}}",
    "is_error": false,
    "image": [
     640,
     480
+   ]
+  }
+ },
+ "render_picture#2": {
+  "setup": "configured",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "create"
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add_columns",
+     "columns": [
+      {
+       "kind": "size",
+       "target": "Extrude1",
+       "size": "Distance"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "edit_configurations",
+    "args": {
+     "action": "add",
+     "name": "Thick"
+    }
+   }
+  ],
+  "args": {
+   "path": "{tmp}/plate.png",
+   "configurations": [
+    "all"
+   ],
+   "view": "iso",
+   "width": 320,
+   "height": 240,
+   "quality": "draft"
+  },
+  "note": "a picture of every configuration, all at one scale",
+  "answer": {
+   "text": "Rendered 2 of 2 configurations, 320 x 240 pixels each, in 37.1 s. The small copy shows them side by side, in the order of files.\n{\"files\":[{\"configuration\":\"Example\",\"file\":\"/home/me/fission180/plate-Example.png\"},{\"configuration\":\"Thick\",\"file\":\"/home/me/fission180/plate-Thick.png\"}],\n\"not_done\":[],\n\"width\":320,\n\"height\":240,\n\"quality\":\"draft\",\n\"scale\":\"same\",\n\"seconds\":37.1,\n\"scene\":{\"environment\":\"studio\",\"rotation\":0,\"brightness\":100,\"background\":\"color\",\"color\":\"#ffffff\",\"ground\":true,\"reflections\":false,\"camera\":\"view\",\"focal_length\":50,\"exposure\":0,\"aspect\":\"view\"}}",
+   "is_error": false,
+   "image": [
+    646,
+    240
    ]
   }
  }
