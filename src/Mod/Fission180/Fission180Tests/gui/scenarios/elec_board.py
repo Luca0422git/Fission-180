@@ -1,0 +1,464 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The 2D PCB editor in the real window, with mouse and keys (electronics_pcb_ui.py).
+
+  A  An electronics design with a schematic (connector, resistor, LED): its 2D PCB opens with its ribbon tab
+  B  Update from Schematic: the window lists the parts; Update brings them, waiting beside the board
+  C  Board Shape: two clicks and typed numbers
+  D  Parts are dragged to their places; M, right click turns
+  E  R: a trace from pad to pad by clicks; Space changes the layer with a via; Ctrl+Z and Ctrl+Y
+  F  U takes a trace back; Del on a part of the schematic says why not
+  G  Copper Pour from Outline; Ctrl+D: the rule check
+  H  F: from below, and back; Design Rules and Layer Stack windows; Dark, Light, Neon Lights
+  I  Ctrl+1: the schematic, where a chosen part is chosen on the board too
+  J  Saved, closed, opened: the same board
+"""
+
+import os
+import tempfile
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtCore, QtWidgets
+from PySide6 import QtTest
+
+from Fission180Tests.gui import harness as h
+
+MM = 1_000_000
+keep = {}
+PLACES = {"J1": (5, 10), "R1": (14, 6), "D1": (23, 10)}
+
+
+def ui():
+    from fission180 import electronics_pcb_ui
+
+    return electronics_pcb_ui
+
+
+def ops():
+    from fission180.ecad import board_ops
+
+    return board_ops
+
+
+def page():
+    return ui().current()
+
+
+def canvas():
+    return page().canvas
+
+
+def board():
+    return page().design.board
+
+
+def part(name):
+    return ops().footprint(page().design, name)
+
+
+def pad(name, number):
+    from fission180.ecad import place
+
+    one = part(name)
+    return place.pad_position(one, next(p for p in one.pads if p.number == number))
+
+
+def pixel(x, y):
+    px, py = canvas().view.to_px(x, y)
+    return QtCore.QPoint(round(px), round(py))
+
+
+def to(x, y):
+    h.pointer_to(canvas(), pixel(x, y))
+    QtTest.QTest.mouseMove(canvas(), pixel(x, y))
+    h.settle()
+
+
+def click(x, y, button=QtCore.Qt.LeftButton, mods=QtCore.Qt.NoModifier):
+    to(x, y)
+    QtTest.QTest.mouseClick(canvas(), button, mods, pixel(x, y))
+    h.settle()
+
+
+def drag(x1, y1, x2, y2):
+    to(x1, y1)
+    QtTest.QTest.mousePress(canvas(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, pixel(x1, y1))
+    for n in range(1, 5):
+        QtTest.QTest.mouseMove(canvas(), pixel(x1 + (x2 - x1) * n / 4, y1 + (y2 - y1) * n / 4))
+        h.settle()
+    keep["wires"] = page().live.wires.airwires()
+    QtTest.QTest.mouseRelease(canvas(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, pixel(x2, y2))
+    h.settle()
+
+
+def key(which, mods=QtCore.Qt.NoModifier):
+    QtTest.QTest.keyClick(QtWidgets.QApplication.focusWidget() or canvas(), which, mods)
+    h.settle()
+
+
+def window(name):
+    return next((one for one in h.top_widgets() if one.objectName() == name and one.isVisible()), None)
+
+
+def ok(name):
+    box = window(name).findChild(QtWidgets.QDialogButtonBox)
+    QtTest.QTest.mouseClick(box.button(QtWidgets.QDialogButtonBox.Ok), QtCore.Qt.LeftButton)
+    h.settle()
+
+
+def run(name):
+    """A command of a ribbon menu."""
+    active = Gui.Command.get(name).isActive()
+    h.check("%s can run" % name, active, active)
+    Gui.runCommand(name)
+    h.settle()
+
+
+# ------------------------------------------------------------------------------------------------- A
+def a_open():
+    from fission180 import electronics, electronics_ui
+    from Fission180Tests import ecad_lamp
+
+    Gui.activateWorkbench("Fission180Workbench")
+    doc = App.newDocument("ElecBoard")
+    obj = electronics.create(doc, "Lamp", design=ecad_lamp.schematic("Lamp"))
+    electronics_ui.open_editor("elec_pcb", obj)
+
+
+a_open.done = lambda: page() is not None and page().isVisible()
+a_open.done_what = "the 2D PCB is in front"
+
+
+def a_checks():
+    from fission180 import electronics_ui
+
+    h.check("A1 the ribbon shows 2D PCB", electronics_ui.STATE["kind"] == "elec_pcb", electronics_ui.STATE["kind"])
+    h.check("A2 the picture is large", canvas().width() > 500 and canvas().height() > 400, canvas().size())
+    active = [name for name in ui().COMMANDS if name in Gui.listCommands() and Gui.Command.get(name).isActive()]
+    h.check("A3 its commands work", len(active) == len(ui().COMMANDS), sorted(set(ui().COMMANDS) - set(active)))
+    h.check("A4 it says what to do first", "Update from Schematic" in page().words.text(), page().words.text())
+    h.shot("empty")
+
+
+# ------------------------------------------------------------------------------------------------- B, C
+def b_update():
+    h.ribbon("Update from Schematic")
+
+
+b_update.done = lambda: window("Fission180ElecUpdate") is not None
+b_update.done_what = "the window with what changes"
+
+
+def b_take():
+    listed = window("Fission180ElecUpdate").list
+    texts = [listed.topLevelItem(n).text(0) for n in range(listed.topLevelItemCount())]
+    h.check("B1 it lists three new parts", any("New parts (3)" in text for text in texts), texts)
+    h.shot("update")
+    ok("Fission180ElecUpdate")
+
+
+b_take.done = lambda: len(board().footprints) == 3
+b_take.done_what = "three parts on the board"
+
+
+def c_shape():
+    h.check("B2 four pads' airwires", page().open_count == 3, page().open_count)
+    canvas().go_to((-30 * MM, -10 * MM, 50 * MM, 40 * MM))
+    h.settle()
+    h.ribbon("Board Shape")
+    h.settle()
+    h.check("C1 the tool", canvas().tool.name == "Board Outline", canvas().tool.name)
+    click(0, 0)
+    to(20 * MM, 15 * MM)
+    key(QtCore.Qt.Key_3)
+    QtTest.QTest.keyClicks(QtWidgets.QApplication.focusWidget(), "0 x 20")
+    key(QtCore.Qt.Key_Return)
+    box = ops().outline_box(page().design)
+    h.check("C2 30 x 20 mm", box and [round(v / MM) for v in box] == [0, 0, 30, 20], box)
+    h.check("C3 the tool is over", canvas().tool is canvas().idle, canvas().tool.name)
+
+
+# ------------------------------------------------------------------------------------------------- D
+def d_place():
+    canvas().go_to((-30 * MM, -5 * MM, 40 * MM, 25 * MM))
+    h.settle()
+    for name, (x, y) in PLACES.items():
+        one = part(name)
+        spot = pad(name, "1")
+        off = spot[0] - one.x, spot[1] - one.y
+        drag(spot[0], spot[1], x * MM + off[0], y * MM + off[1])
+        one = part(name)
+        near = abs(one.x - x * MM) <= MM and abs(one.y - y * MM) <= MM
+        h.check("D1 %s is where it was dropped" % name, near, (one.x / MM, one.y / MM))
+        at = [spot for wire in keep["wires"] for spot in wire[1:3]]
+        h.check("D2 its airwires came along", any(abs(p[0] - one.x) < 4 * MM and abs(p[1] - one.y) < 4 * MM for p in at), at)
+    page().canvas.fit()
+    h.settle()
+    canvas().setFocus()
+    key(QtCore.Qt.Key_Escape)
+    click(*pad("D1", "1"))
+    h.check("D3 a click chooses the part", canvas().selection and page().chosen_uids() == [part("D1").uid], canvas().selection)
+    key(QtCore.Qt.Key_M)
+    h.check("D4 M moves it", canvas().tool.name == "Move", canvas().tool.name)
+    x, y = PLACES["D1"]
+    to(x * MM, y * MM)
+    click(x * MM, y * MM, QtCore.Qt.RightButton)
+    h.shot("on_the_pointer")
+    click(x * MM, y * MM)
+    key(QtCore.Qt.Key_Escape)
+    key(QtCore.Qt.Key_Escape)
+    h.check("D5 a right click turned it", part("D1").angle % 180 == 90, part("D1").angle)
+    h.shot("placed")
+
+
+# ------------------------------------------------------------------------------------------------- E
+def net_pads(net):
+    return [(fp.reference, p.number) for fp in board().footprints for p in fp.pads if p.net == net]
+
+
+def names():
+    return sorted({p.net for fp in board().footprints for p in fp.pads if p.net and p.net != "GND"})
+
+
+def e_route():
+    canvas().setFocus()
+    key(QtCore.Qt.Key_R)
+    h.check("E1 R starts Route Manual", canvas().tool.name == "Route Manual", canvas().tool.name)
+    for net in names():
+        a, b = net_pads(net)
+        click(*pad(*a))
+        x, y = pad(*b)
+        to((pad(*a)[0] + x) // 2, (pad(*a)[1] + y) // 2)
+        if net == names()[0]:
+            h.shot("routing")
+        click(x, y)
+    h.check("E2 only GND is left", page().open_count == 1, page().open_count)
+    a, b = net_pads("GND")
+    start, end = pad(*a), pad(*b)
+    if a[0] != "D1":
+        start, end = end, start
+    click(*start)
+    to(27 * MM, 13 * MM)
+    key(QtCore.Qt.Key_Space)
+    h.check("E3 Space: the other layer", page().look.active == "B.Cu", page().look.active)
+    click(27 * MM, 17 * MM)
+    click(*end)
+    h.check("E4 everything is routed", page().open_count == 0, page().open_count)
+    h.check("E5 a via", len(board().vias) == 1, len(board().vias))
+    key(QtCore.Qt.Key_Escape)
+    keep["tracks"] = len(board().tracks)
+    h.shot("routed")
+
+
+def e_undo():
+    key(QtCore.Qt.Key_Z, QtCore.Qt.ControlModifier)
+
+
+e_undo.done = lambda: not board().vias and page().open_count == 1
+e_undo.done_what = "Ctrl+Z takes the last trace back"
+
+
+def e_redo():
+    key(QtCore.Qt.Key_Y, QtCore.Qt.ControlModifier)
+
+
+e_redo.done = lambda: len(board().vias) == 1 and page().open_count == 0
+e_redo.done_what = "Ctrl+Y brings it again"
+
+
+# ------------------------------------------------------------------------------------------------- F
+def f_ripup():
+    canvas().setFocus()
+    key(QtCore.Qt.Key_Escape)
+    long = max((one for one in board().tracks if one.layer == "F.Cu"), key=ops().track_length)
+    click((long.x1 + long.x2) // 2, (long.y1 + long.y2) // 2)
+    h.check("F1 the trace is chosen", page().chosen_uids() == [long.uid], canvas().selection)
+    key(QtCore.Qt.Key_U)
+    h.check("F2 U takes it back", long.uid not in [one.uid for one in board().tracks] and page().open_count == 1, page().open_count)
+
+
+f_ripup.done = lambda: page().open_count == 1
+f_ripup.done_what = "one connection is open"
+
+
+def f_back():
+    key(QtCore.Qt.Key_Z, QtCore.Qt.ControlModifier)
+
+
+f_back.done = lambda: page().open_count == 0
+f_back.done_what = "Ctrl+Z puts the trace back"
+
+
+def f_delete():
+    click(*pad("R1", "1"))
+    key(QtCore.Qt.Key_Delete)
+    h.check("F3 a part of the schematic stays", len(board().footprints) == 3, len(board().footprints))
+    h.check("F4 and it says why", "in the schematic" in page().words.text(), page().words.text())
+    key(QtCore.Qt.Key_Escape)
+
+
+# ------------------------------------------------------------------------------------------------- G
+def g_pour():
+    run("Fission180_ElecPcbPourOutline")
+
+
+g_pour.done = lambda: window("Fission180ElecPour") is not None
+g_pour.done_what = "the Copper Pour window"
+
+
+def g_take():
+    box = window("Fission180ElecPour").box.box("Signal")
+    h.check("G1 GND is offered first", box.currentText() == "GND", box.currentText())
+    h.shot("pour_window")
+    ok("Fission180ElecPour")
+
+
+g_take.done = lambda: len(board().zones) == 1
+g_take.done_what = "the pour is there"
+
+
+def g_check():
+    from fission180.ecad import drc
+
+    h.check("G2 it is filled", board().zones[0].fresh and board().zones[0].filled.get("F.Cu"), board().zones[0].fresh)
+    canvas().setFocus()
+    key(QtCore.Qt.Key_D, QtCore.Qt.ControlModifier)
+    keep["drc"] = drc
+
+
+g_check.done = lambda: page().found is not None
+g_check.done_what = "the rule check has run"
+
+
+def g_checked():
+    bad = [one.text for one in page().found if one.severity == "error"]
+    h.check("G3 no error on this board", bad == [], bad)
+    h.check("G4 the Errors panel is in front", page().panels.currentWidget() is page().errors, page().panels.currentWidget())
+    h.shot("checked")
+
+
+# ------------------------------------------------------------------------------------------------- H
+def h_below():
+    canvas().setFocus()
+    key(QtCore.Qt.Key_F)
+    h.check("H1 F: from below", canvas().view.flip and page().look.active == "B.Cu", page().look.active)
+    h.shot("below")
+    key(QtCore.Qt.Key_F)
+    h.check("H2 F: from above", not canvas().view.flip, canvas().view.flip)
+
+
+def h_rules():
+    run("Fission180_ElecPcbRules")
+
+
+h_rules.done = lambda: window("Fission180ElecRules") is not None
+h_rules.done_what = "the Design Rules window"
+
+
+def h_classes():
+    h.shot("rules")
+    window("Fission180ElecRules").tabs.setCurrentIndex(1)
+    h.settle()
+    h.shot("classes")
+    window("Fission180ElecRules").reject()
+
+
+h_classes.done = lambda: window("Fission180ElecRules") is None
+h_classes.done_what = "it is closed"
+
+
+def h_stack():
+    run("Fission180_ElecPcbStack")
+
+
+h_stack.done = lambda: window("Fission180ElecStack") is not None
+h_stack.done_what = "the Layer Stack Manager"
+
+
+def h_stacked():
+    h.shot("stack")
+    window("Fission180ElecStack").reject()
+    page().show_panel(page().layers)
+    h.settle()
+    h.shot("layers")
+
+
+h_stacked.done = lambda: window("Fission180ElecStack") is None
+h_stacked.done_what = "it is closed"
+
+
+# ------------------------------------------------------------------------------------------------- I
+def i_schematic():
+    canvas().setFocus()
+    keep["page"] = page()
+    click(*pad("R1", "1"))
+    key(QtCore.Qt.Key_1, QtCore.Qt.ControlModifier)
+
+
+def _sch():
+    from fission180 import electronics_sch_ui
+
+    return electronics_sch_ui.current()
+
+
+i_schematic.done = lambda: _sch() is not None
+i_schematic.done_what = "Ctrl+1: the schematic"
+
+
+def i_probe():
+    design = _sch().design
+    symbol = next(one for one in design.schematic.top.symbols if ops().model.field_text(one, "Reference") == "D1") if hasattr(
+        ops().model, "field_text") else next(one for one in design.schematic.top.symbols if any(f.value == "D1" for f in one.fields))
+    _sch().canvas.choose([symbol.uid])
+    h.settle()
+    there = keep["page"]
+    h.check("I1 the LED is chosen on the board too", there.chosen_uids() == [ops().footprint(design, "D1").uid], there.canvas.selection)
+    key(QtCore.Qt.Key_2, QtCore.Qt.ControlModifier)
+
+
+i_probe.done = lambda: page() is not None
+i_probe.done_what = "Ctrl+2: the board"
+
+
+# ------------------------------------------------------------------------------------------------- J
+def j_save():
+    from fission180.ecad import store
+
+    keep["text"] = store.dump(page().design)
+    keep["path"] = os.path.join(tempfile.mkdtemp(prefix="fission180-elec-board-"), "lamp.FCStd")
+    doc = App.ActiveDocument
+    doc.recompute()
+    doc.saveAs(keep["path"])
+    App.closeDocument(doc.Name)
+
+
+j_save.done = lambda: page() is None
+j_save.done_what = "the tab closed with the design"
+
+
+def j_open():
+    from fission180 import electronics, electronics_ui
+
+    doc = App.openDocument(keep["path"])
+    electronics_ui.open_editor("elec_pcb", electronics.designs(doc)[0])
+
+
+j_open.done = lambda: page() is not None
+j_open.done_what = "the board opens again"
+
+
+def j_same():
+    from fission180.ecad import store
+
+    now = store.dump(page().design)
+    h.check("J1 the same design", now == keep["text"], [name for name in now if now[name] != keep["text"].get(name)])
+    h.check("J2 everything is still routed", page().open_count == 0, page().open_count)
+    h.shot("reopened")
+
+
+h.run(
+    "elec_board",
+    [a_open, a_checks, b_update, b_take, c_shape, d_place, e_route, e_undo, e_redo, f_ripup, f_back, f_delete, g_pour, g_take, g_check,
+     g_checked, h_below, h_rules, h_classes, h_stack, h_stacked, i_schematic, i_probe, j_save, j_open, j_same],
+    paced_by="state",
+)
