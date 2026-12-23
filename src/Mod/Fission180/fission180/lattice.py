@@ -98,8 +98,14 @@ def _source(obj):
 
 
 def skin_mesh(obj):
-    """The body the step fills, as triangles in the design, at the step's refinement."""
-    return _skin(obj)[0]
+    """The body the step fills, as triangles in the design: also one that cannot be filled."""
+    from . import export, mesh
+
+    try:
+        return _skin(obj)[0]
+    except MeshError:
+        shape = bodies.global_shape(_source(obj), copy=False)
+        return mesh.tessellate_shape(shape, *export.REFINEMENT[obj.Refinement])[0]
 
 
 def _skin(obj):
@@ -130,7 +136,7 @@ def _tessellated(shape, level, look_over=True):
     tries = [tuple(part * v for v in export.REFINEMENT[name])
              for name in levels[levels.index(level) :] for part in (1.0, 0.8)]
     for turn, values in enumerate(tries):
-        found, groups = mesh.tessellate_shape(shape, *values)
+        found, groups = _solid_by_solid(shape, values)
         points, faces = mesh._arrays(found)
         loops = mesh_core.boundary_loops(faces)
         if loops:
@@ -157,6 +163,24 @@ def _tessellated(shape, level, look_over=True):
     return best[1:]
 
 
+def _solid_by_solid(shape, values):
+    """The triangles and their faces' numbers. Solids of one body that touch along an edge only would come
+    as one mesh with four triangles on that edge: each has its own points here."""
+    from . import mesh
+
+    if len(shape.Solids) < 2:
+        return mesh.tessellate_shape(shape, *values)
+    known, points, faces, groups, count = shape.Faces, [], [], [], 0
+    for solid in shape.Solids:
+        found, own = mesh.tessellate_shape(solid, *values)
+        number = [next((k for k, f in enumerate(known) if f.isSame(face)), -1) for face in solid.Faces]
+        p, f = mesh._arrays(found)
+        points.append(p), faces.append(f + count)
+        groups += [number[n] for n in own]
+        count += len(p)
+    return mesh.from_topology(np.concatenate(points), np.concatenate(faces)), groups
+
+
 def _on(shape, places, near):
     """Whether all the places lie on the solid's faces (the middles of triangles that close a gap)."""
     import FreeCAD as App
@@ -170,6 +194,8 @@ def _on(shape, places, near):
 
 CROSSED = ("The body's own triangles cross each other somewhere, so the lattice cannot be cut off at its faces. "
            "Choose Skin: All Faces, or repair the body first (a mesh body: MESH > Repair).")
+TOUCHES = ("The body touches itself along an edge (more than two of its faces meet there), so it is not clear what "
+           "is inside. Move the parts that touch a little into each other, or apart.")
 NOT_CLOSED = ("FreeCAD leaves gaps in this body when it makes triangles of it, so it has no inside to fill. That "
               "comes from faces that meet at a very flat angle: change the body a little there. Or go by MESH: "
               "Tessellate, Repair (it closes the gaps flat), then fill the mesh body.")
@@ -443,9 +469,9 @@ def compute(obj):
 def _compute(obj):
     from . import mesh
 
-    skin, groups, solid = _skin(obj)
     if bodies.is_suppressed(obj) or mesh.held(obj):
-        return skin, None, ""
+        return skin_mesh(obj), None, ""
+    skin, groups, solid = _skin(obj)
     from . import mesh_fast_core
 
     container = mesh.container_placement(obj)
@@ -455,6 +481,8 @@ def _compute(obj):
         skin.transform(container.inverse().toMatrix())
     points, faces = mesh._arrays(skin)
     found = mesh_fast_core.check(points, faces)
+    if found["crowded"] and not found["open_edges"]:
+        raise MeshError(TOUCHES)
     if not found["closed"]:
         raise MeshError("The body is not closed (it has gaps), so it has no inside to fill. MESH > Repair "
                         "can close a mesh body.")

@@ -344,7 +344,17 @@ def check_unclean():
         mesh.tessellate_shape = torn
         step.Solidity = 32
         doc.recompute()
-        _print("leaves gaps" in (mesh.problem(step) or ""), "half of it missing: refused: %s" % mesh.problem(step))
+        _print("leaves gaps" in (mesh.problem(step) or "") and step.Mesh.CountFacets > 100,
+               "half of it missing: refused, the body stays: %s" % mesh.problem(step))
+        mesh.tessellate_shape = real
+        step.Solidity = 33
+        doc.recompute()
+        _print(not mesh.problem(step) and clean(step), "clean ones again: %s" % (mesh.problem(step) or step.StepInfo))
+        boxes = [Part.makeBox(12, 12, 12), Part.makeBox(12, 12, 12, V(12, 12, 0))]
+        two = fill(doc, solid(doc, Part.makeCompound(boxes)), CellSize=5, Solidity=30, Skin=1)
+        want = 2 * (12**3 - 0.7 * 10**3)
+        _print(two.Mesh.isSolid() and abs(volume(two) - want) < 0.02 * want,
+               "a body of two solids that touch along an edge: %.1f of %.1f by hand" % (volume(two), want))
     finally:
         mesh.tessellate_shape = real
         App.closeDocument(doc.Name)
