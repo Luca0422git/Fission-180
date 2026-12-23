@@ -582,6 +582,8 @@ class Checker:
         """hole_to_hole, holes_co_located."""
         if a.thing is b.thing or not set(self.hole_layers(a)) & set(self.hole_layers(b)):
             return
+        if getattr(a.thing, "kind", "") == getattr(b.thing, "kind", "") == "micro":
+            return  # made by a laser: no drill that could break through
         if a.shape.points == b.shape.points:
             self.add("holes_co_located", "Two holes in one place: %s and %s." % (self.called(a), self.called(b)),
                      [a.uid, b.uid], a.shape.points[0], "", 0)
@@ -775,7 +777,7 @@ class Checker:
             return
         else:
             # each drawn in by half of what they may share
-            half = max(COURTYARD_SLACK, -want) // 2
+            half = max(COURTYARD_SLACK, -want) // 2 - 5  # (the corners are rounded to whole nanometres)
             inner = [poly.offset([_polygon(one.shape)], -half) for one in (a, b)]
             if not any(geom.touches(geom.area(one), geom.area(two)) for one in inner[0] for two in inner[1]):
                 return
@@ -1081,8 +1083,10 @@ class Checker:
         for side in ("F", "B"):
             silk, bare = self.state.on(side + ".SilkS"), {}
             self.step(None, "the silkscreen")
-            if self.wants("silk_over_copper"):
-                most = max(rules.silk_clearance, self.custom_most("silk_clearance"))
+            if self.wants("silk_over_copper") and self.board.mask_min_width > 0:
+                self._silk_and_real_mask(side, silk)
+            elif self.wants("silk_over_copper"):
+                most = self.custom_most("silk_clearance")
                 for one in silk:
                     seen = set()
                     for mask in self.state.near(side + ".Mask", one.shape.bounds, most + max(0, -self.board.mask_margin)):
@@ -1104,16 +1108,37 @@ class Checker:
                     self.near_edge(one, rules.silk_clearance, "silk_edge_clearance", "silk_clearance",
                                    lambda gap, want, one=one: "%s runs over the board's edge." % _big(self.called(one)))
 
+    def _silk_and_real_mask(self, side, silk):
+        """With a smallest width given for the mask it is taken as it is made: openings with their margin, and what is too
+        narrow between two of them is gone too."""
+        web = self.board.mask_min_width
+        for one in silk:
+            near = self.state.near(side + ".Mask", one.shape.bounds, web)
+            if not near:
+                continue
+            hit = next((mask for mask in near if _overlap(one.shape, mask.shape)), None)
+            if hit is None:
+                close = [mask for mask in near if any(
+                    mask is not other and geom.closer(mask.shape, other.shape, web - EPSILON) is not None for other in near)]
+                if close:
+                    grown = poly.union(*(poly.offset([_polygon(mask.shape)], web // 2) for mask in close))
+                    if any(_overlap(one.shape, geom.area(piece)) for piece in poly.offset(grown, -(web // 2))):
+                        hit = min(close, key=lambda mask: geom.distance(one.shape, mask.shape))
+            found = self.custom_limit("silk_clearance", one, hit, one.layer) if hit is not None else None
+            if hit is not None:
+                self.add("silk_over_copper", "%s runs over the opening of the solder mask at %s, where nothing is printed." % (
+                    _big(self.called(one)), self.called(hit)), [one.uid, hit.uid], geom.nearest(one.shape, hit.shape), one.layer, 0,
+                    0, found and found[0].severity or None)
+
     @staticmethod
     def _bare_pad(mask, side):
-        """The pad itself counts, not the margin that the mask leaves around it (KiCad 10 measures so too; the minimum
-        distance of the silkscreen says how far it stays away)."""
+        """The pad itself counts, not the margin that the mask leaves around it (KiCad 10 measures so too)."""
         pad, owner = mask.thing, mask.owner
         shapes = items.pad_shapes(pad, place.pad_matrix(owner, pad), 0, layer=side + ".Cu")
         return [items.Item(mask.uid, mask.net, "pad", shape, owner, pad, mask.layer) for shape in shapes]
 
     def _silk_on_mask(self, silk, mask):
-        want, level = self.rules.silk_clearance, None
+        want, level = 0, None  # (the smallest distance of the board's rules is between two prints)
         found = self.custom_limit("silk_clearance", silk, mask, silk.layer)
         if found is not None and found[1].min is not None:
             want, level = found[1].min, found[0].severity or None
@@ -1147,13 +1172,43 @@ class Checker:
             self.step(None, "the solder mask")
             openings = self.state.on(side + ".Mask")
             order = {id(one): number for number, one in enumerate(openings)}
+            alone = {id(one) for one in openings if self._only_an_opening(one, side)}
             for number, one in enumerate(openings):
                 for other in self.state.near(side + ".Mask", one.shape.bounds, web):
-                    if order[id(other)] > number:
+                    if order[id(other)] > number and not {id(one), id(other)} & alone:
                         self._mask_pair(one, other, side, web, free, "The solder mask between %s and %s is missing or too thin: solder may join them.")
-                for other in self.state.near(side + ".Cu", one.shape.bounds, reach):
+                under = self.state.near(side + ".Cu", one.shape.bounds, reach)
+                if id(one) in alone:
+                    beside = [other for other in self.state.near(side + ".Mask", one.shape.bounds, web) if id(other) not in alone]
+                    self._mask_over(one, [(other, reach) for other in under] + [(other, web) for other in beside], side, free)
+                    continue
+                for other in under:
                     if other.kind != "pad" or side + ".Mask" not in self.node(other).layers:
                         self._mask_pair(one, other, side, reach, free, "The opening of the solder mask of %s lies over %s: solder may join them.")
+
+    def _only_an_opening(self, item, side):
+        """Is it an opening with no copper of its own (drawn on the mask, or a pad that is on the mask alone)?"""
+        return not item.net and (item.kind == "graphic" and item.thing.layer.endswith(".Mask")
+                                 or item.kind == "pad" and side + ".Cu" not in self.node(item).layers)
+
+    def _mask_over(self, opening, under, side, free):
+        """An opening alone joins nothing: it has to bare copper of two nets, or run into another net's opening."""
+        first = None
+        if opening.owner is not None and (free or any("allow_soldermask_bridges" in one for one in opening.owner.extra)):
+            under = [pair for pair in under if pair[0].owner is not opening.owner]
+        seen = set()
+        for one, reach in under:
+            if one.thing is opening.thing or not one.net or one.net in seen or _bare_hole(one):
+                continue
+            if (geom.closer(opening.shape, one.shape, reach - EPSILON) if reach > EPSILON else 0 if _overlap(opening.shape, one.shape) else None) is None:
+                continue
+            seen.add(one.net)
+            if first is None:
+                first = one
+            elif not self.tied(first, one):
+                self.add("solder_mask_bridge", "The opening of the solder mask of %s bares both %s and %s: solder may join them." % (
+                    self.called(opening), self.called(first), self.called(one)), [opening.uid, first.uid, one.uid],
+                    geom.nearest(opening.shape, one.shape), side + ".Mask", 0, reach)
 
     def _project_mm(self, key):
         found = self.rules.project.get("board", {}).get("design_settings", {}).get("rules", {}).get(key, 0)
@@ -1420,7 +1475,7 @@ class Checker:
         from .model import TextStyle
 
         for one in self.board.graphics:
-            if one.kind == "dimension" and one.layer == "Edge.Cuts":
+            if one.kind == "other" and one.text == "dimension" and one.layer == "Edge.Cuts":
                 self.add("text_on_edge_cuts", "A dimension is on the layer of the board's edge.", [one.uid],
                          one.points[0] if one.points else (0, 0), one.layer)
         for uid, one, text, layer, spot, footprint in self.texts_of():
