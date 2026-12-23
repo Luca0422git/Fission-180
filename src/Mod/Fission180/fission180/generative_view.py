@@ -307,17 +307,17 @@ def shown():
 
 
 def _across(view, box):
-    """Which way side by side goes: the design's axis nearest to the screen's right hand, away from the first one."""
+    """How far the next one stands: along the screen's right hand (so a row of them fills a wide view), a little more than
+    the part is wide that way."""
     try:
         from pivy import coin
 
         right = view.getCameraNode().orientation.getValue().multVec(coin.SbVec3f(1, 0, 0)).getValue()
     except Exception:
         right = (1.0, 0.0, 0.0)
-    axis = max((0, 1), key=lambda i: abs(right[i]))
-    out = [0.0, 0.0, 0.0]
-    out[axis] = (1.0 if right[axis] >= 0 else -1.0) * 1.2 * max(box[axis + 3] - box[axis], 0.35 * max(box[i + 3] - box[i] for i in range(3)))
-    return out
+    sizes = [box[i + 3] - box[i] for i in range(3)]
+    wide = sum(abs(c) * s for c, s in zip(right, sizes))
+    return [1.12 * max(wide, 0.4 * max(sizes)) * float(c) for c in right]
 
 
 def show_outcomes(doc, names, say=None, fit=False):

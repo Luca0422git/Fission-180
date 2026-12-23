@@ -107,6 +107,10 @@ def build():
         from fission180 import simulation
 
         simulation.create_study(doc)
+    if s.get("workspace") == "generative":
+        from fission180 import generative
+
+        generative.create_study(doc, keep=[lid])
     doc.recompute()
     s.update(body=body.Name, sketch=loose.Name, lid=lid.Name, part=part.Name)
     h.fit()

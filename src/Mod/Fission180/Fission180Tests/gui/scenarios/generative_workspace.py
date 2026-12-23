@@ -7,7 +7,7 @@ S  New Study; Keep: two bodies clicked in the 3D view; Avoid: one; Preview Space
    Materials changed in their dialogs; Undo takes each back, Redo gives it back.
 G  Generate: the outcomes to come are listed; each one's bar moves; they are in the browser at the end.
 E  Explore: the pictures, the table and the chart; two outcomes chosen show side by side in the 3D view; Close: the design.
-I  The same windows in an inch design show inches and pounds."""
+M  Make a Body of It: one solid in the design, the kept bodies hidden and unchanged; Design shows it."""
 
 import os
 
@@ -42,7 +42,13 @@ def explore():
     return generative_explore
 
 
-def check_module():
+def view():
+    from fission180 import generative_view
+
+    return generative_view
+
+
+def stand_ins():
     from Fission180Tests.headless import generative_check
 
     return generative_check
@@ -53,110 +59,209 @@ def study():
 
 
 def field(name, kind=QtWidgets.QWidget):
-    return st.task_panel().findChild(kind, "Fission180Gen" + name)
+    return st.panel_field("Fission180Gen" + name, kind)
+
+
+def names(found):
+    return [b.Label for b in found]
+
+
+def top(body):
+    return stand_ins().top(body)[1]
 
 
 # -- the design ------------------------------------------------------------------------------------
 def design():
-    gc = check_module()
+    gc = stand_ins()
     keep["doc"], keep["left"], keep["right"], keep["away"] = gc.design("Bosses")
     gc.stand_in()
     h.fit()
 
 
-def run(name):
-    ui().COMMANDS[name]().Activated()
+# -- S: the study ----------------------------------------------------------------------------------
+def new_study():
+    h.ribbon("New Study")
 
 
-def look_study():
-    gc = check_module()
-    made = gen().create_study(keep["doc"], keep=[keep["left"], keep["right"]], avoid=[keep["away"]])
-    gc.loaded(made, keep["left"], keep["right"])
+new_study.done = lambda: st.task_panel() is not None and field("Pick_keep") is not None
+new_study.done_what = "the Design Space dialog"
+
+
+def keep_two():
+    st.click_face(keep["left"], top(keep["left"]))
+    st.click_face(keep["right"], top(keep["right"]))
+    h.check("two clicks: two bodies to keep", field("Pick_keep").text() == "Left, Right", field("Pick_keep").text())
+    st.click_widget(field("Pick_avoid"))
+    st.click_face(keep["away"], top(keep["away"]))
+    h.check("the next box: one to avoid", field("Pick_avoid").text() == "Tool", field("Pick_avoid").text())
+    h.shot("design space")
+    st.ok()
+    h.check("the study has them", names(gen().kept(study())) == ["Left", "Right"] and names(gen().avoided(study())) == ["Tool"])
+
+
+def loads():
+    """(The constraint and load dialogs are the Simulation's own, with their own scenarios.)"""
+    gc = stand_ins()
+    keep["doc"].openTransaction("Loads")
+    gc.loaded(study(), keep["left"], keep["right"])
+    keep["doc"].commitTransaction()
     ui().refresh()
-    keep["study"] = made
-    h.fit()
+    labels = st.browser_labels()
+    h.check("the browser has the constraint and the load", "Fixed 1" in labels and "Force 1" in labels, labels)
 
 
-def shoot(name):
+def dialog(label, group=None):
     def step():
-        h.shot(name)
+        if group:
+            st.menu_item(group, label)
+        else:
+            h.ribbon(label)
 
-    step.__name__ = "shot_" + name.replace(" ", "_")
+    step.__name__ = "open_" + label.replace(" ", "_")
+    step.done = lambda: st.task_panel() is not None
+    step.done_what = "the %s dialog" % label
     return step
 
 
-def show(command, name):
+def objective():
+    h.shot("objective")
+    box = field("Safety", QtWidgets.QLineEdit) or field("Safety", QtWidgets.QAbstractSpinBox)
+    bl.type_into(box, "3\t")
+    st.ok()
+    h.check("the safety factor is 3", gen().settings(study())["light"]["safety"] == 3.0, gen().settings(study())["light"])
+
+
+def ways():
+    st.click_widget(field("Print", QtWidgets.QCheckBox))
+    st.click_widget(field("Mill", QtWidgets.QCheckBox))
+    h.shot("ways")
+    st.ok()
+    on = [k for k, v in gen().settings(study())["ways"].items() if v["on"]]
+    h.check("three ways of making", sorted(on) == ["free", "mill", "print"], on)
+
+
+def undone():
+    h.shot("undo")
+    st.undo()
+    on = [k for k, v in gen().settings(study())["ways"].items() if v["on"]]
+    h.check("Undo: one way again", on == ["free"], on)
+    st.redo()
+    on = [k for k, v in gen().settings(study())["ways"].items() if v["on"]]
+    h.check("Redo: three", len(on) == 3, on)
+
+
+def materials():
+    table = field("MaterialsTable", QtWidgets.QTableWidget)
+    for row in range(table.rowCount()):
+        if table.item(row, 0).text() in ("Aluminium 6061", "Titanium"):
+            table.item(row, 0).setCheckState(QtCore.Qt.Checked)
+    h.shot("materials")
+    st.ok()
+    h.check("two materials", len(gen().materials(study())) == 2, gen().materials(study()))
+
+
+def look(name):
     def step():
-        run(command)
-
-    step.__name__ = command
-
-    def shot():
         h.shot(name)
-        if st.task_panel() is not None:
-            h.task_button("OK")
+        st.ok()
 
-    shot.__name__ = "shot_" + name.replace(" ", "_")
-    return [step, shot]
+    step.__name__ = "look_" + name
+    return step
 
 
 def space():
-    run("Fission180_GenPreviewSpace")
+    st.menu_item("DESIGN SPACE", "Preview Space")
+    h.check("the space shows", view().space_on() and view().STATE["space_key"] is not None, view().STATE["space_key"])
+
+
+def space_seen():
     h.shot("space")
+    st.menu_item("DESIGN SPACE", "Preview Space")
+    h.check("and goes", not view().space_on())
 
 
-def more_ways():
-    gen().change_settings(
-        study(),
-        {"ways": {"print": {"on": True}, "mill": {"on": True}}, "materials": ["aluminium_6061", "titanium"]},
-    )
-    ui().refresh()
-
-
+# -- G: Generate -----------------------------------------------------------------------------------
 def generate():
-    run("Fission180_GenGenerate")
+    h.ribbon("Generate")
+
+
+generate.done = lambda: explore().window("generate") is not None
+generate.done_what = "the Generate window"
 
 
 def go():
+    window = explore().window("generate")
+    h.check("six outcomes to come", window.table.rowCount() == 6, window.table.rowCount())
     h.shot("generate")
-    explore().window("generate").go.click()
+    st.click_widget(window.go)
 
 
-go.done = lambda: gen().run_of(study()) is None or gen().run_of(study()).state != gen().WORKING
+go.done = lambda: gen().busy() is None and len(gen().outcomes(study())) == 6
 go.done_what = "the outcomes"
 
 
-def after():
+def generated():
     h.shot("generated")
-    explore().window("generate").explore.click()
+    labels = st.browser_labels()
+    h.check("they are in the browser", sum(1 for x in labels if x.startswith("Outcome ")) == 6, labels)
+    st.click_widget(explore().window("generate").explore)
 
 
-def compare():
+generated.done = lambda: explore().window("explore") is not None and explore().window("generate") is None
+generated.done_what = "Explore"
+
+
+# -- E: Explore ------------------------------------------------------------------------------------
+def explored():
+    window = explore().window("explore")
     h.shot("explore pictures")
-    dialog = explore().window("explore")
-    dialog.choose([r["name"] for r in dialog.rows[1:5]])
-    dialog.tabs.setCurrentIndex(1)
+    h.check("the best one shows", view().shown() == [window.best], view().shown())
+    window.tabs.setCurrentIndex(1)
+    window.choose([r["name"] for r in window.rows[1:4]])
 
 
 def table():
+    h.check("three beside each other", len(view().shown()) == 3 and len(view().STATE["places"]) == 3)
     h.shot("explore table")
     explore().window("explore").tabs.setCurrentIndex(2)
 
 
 def chart():
+    window = explore().window("explore")
     h.shot("explore chart")
-    explore().window("explore").reject()
+    bl.choose(window.findChild(QtWidgets.QComboBox, "Fission180GenFilterMaterial"), "Titanium")
+    h.check("the filter leaves three", len(window.rows) == 3, window.rows)
 
 
-steps = [design] + ws.leg("menu", lambda: ws.menu("generative"), "generative") + [look_study, shoot("workspace")]
-for command, name in (
-    ("Fission180_GenKeep", "design space"),
-    ("Fission180_GenSymmetry", "symmetry"),
-    ("Fission180_GenObjective", "objective"),
-    ("Fission180_GenWays", "ways"),
-    ("Fission180_GenMaterials", "materials"),
-    ("Fission180_GenSettings", "settings"),
-):
-    steps += show(command, name)
-steps += [space, more_ways, generate, go, after, compare, table, chart]
+def close():
+    h.shot("explore filtered")
+    st.click_widget(explore().window("explore").findChild(QtWidgets.QPushButton, "Fission180Gen_Close"))
+    h.check("Close: the design again", explore().window("explore") is None and view().shown() == [])
+    h.check("and its bodies show", keep["left"].ViewObject.SwitchNode.whichChild.getValue() != -1)
+
+
+def make():
+    explore().open_explore(study())
+    st.click_widget(explore().window("explore").make_body)
+
+
+make.done = lambda: any(b.Label.startswith("Design from") for b in keep["doc"].findObjects("PartDesign::Body"))
+make.done_what = "the outcome as a body"
+
+
+def made():
+    body = next(b for b in keep["doc"].findObjects("PartDesign::Body") if b.Label.startswith("Design from"))
+    h.check("one solid", len(body.Shape.Solids) == 1 and body.Shape.isValid())
+    h.check("the kept bodies are hidden, not changed", not keep["left"].ViewObject.Visibility and keep["left"].Shape.isValid())
+
+
+def in_design():
+    h.shot("made")
+
+
+steps = [design] + ws.leg("menu", lambda: ws.menu("generative"), "generative") + [new_study, keep_two, loads]
+steps += [dialog("Objective"), objective, dialog("Ways of Making"), ways, undone, dialog("Study Materials"), materials]
+steps += [dialog("Symmetry", "DESIGN SPACE"), look("symmetry"), dialog("Study Settings", "STUDY"), look("settings")]
+steps += [space, space_seen, generate, go, generated, explored, table, chart, close, make, made]
+steps += ws.leg("menu_design", lambda: ws.menu("design"), "design") + [in_design]
 h.run("generative_workspace", steps, paced_by="state")
