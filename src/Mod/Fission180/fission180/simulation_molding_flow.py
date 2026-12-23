@@ -919,12 +919,56 @@ def opening_force(cavity, pressure, direction):
     return float((pressure[cavity.skin].mean(axis=1) * seen).sum())
 
 
+def most_force(cavity, fill, direction):
+    """The largest opening_force while the machine fills the part (what it presses after the switch-over,
+    to pack it, is left out)."""
+    end = fill.switched if fill.switched is not None else fill.seconds_taken
+    return max(
+        opening_force(cavity, pressure, direction)
+        for seconds, pressure in fill.fields
+        if seconds <= end or not seconds
+    )
+
+
 def seen_area(cavity, direction):
     """mm2 of the part that face along a direction."""
     import numpy as np
 
     d = np.asarray(direction, dtype=float)
     return float(np.maximum(cavity.skin_areas @ (d / np.linalg.norm(d)), 0.0).sum())
+
+
+def at_edge(cavity, direction, cells=300):
+    """Per point whether it is at the outline of the part as seen along a direction: where the halves of
+    a mold that opens that way meet."""
+    import numpy as np
+    from scipy import ndimage
+
+    c = cavity
+    d = np.asarray(direction, dtype=float)
+    d = d / np.linalg.norm(d)
+    a = np.cross(d, (1.0, 0, 0) if abs(d[0]) < 0.9 else (0, 1.0, 0))
+    a /= np.linalg.norm(a)
+    flat = c.points @ np.stack([a, np.cross(d, a)], axis=1)
+    low = flat.min(axis=0)
+    size = float((flat.max(axis=0) - low).max()) / cells
+    # the shadow of the part, drawn triangle by triangle with dots closer than its squares
+    corners = flat[c.skin]
+    long = np.linalg.norm(corners - np.roll(corners, 1, axis=1), axis=2).max(axis=1)
+    many = np.ceil(long / size * 1.5).astype(int) + 1
+    spot = lambda p: np.floor((p - low) / size).astype(int) + 2  # noqa: E731
+    dark = np.zeros(tuple(spot(flat.max(axis=0)) + 3), dtype=bool)
+    for n in np.unique(many):
+        u, v = np.meshgrid(np.linspace(0, 1, n + 1), np.linspace(0, 1, n + 1))
+        keep = u + v <= 1.0 + 1e-9
+        u, v = u[keep], v[keep]
+        weights = np.stack([1.0 - u - v, u, v])
+        dots = spot(np.einsum("tik,ip->tpk", corners[many == n], weights).reshape(-1, 2))
+        dark[dots[:, 0], dots[:, 1]] = True
+    parts, _count = ndimage.label(~dark)
+    away = ndimage.distance_transform_edt(parts != parts[0, 0]) * size
+    here = spot(flat)
+    return away[here[:, 0], here[:, 1]] <= np.maximum(0.6 * c.thickness, 2.0 * size) + size
 
 
 def easiest_seconds(cavity, melt, far, fastest_rate, shortest=0.05, longest=60.0):

@@ -375,11 +375,26 @@ def next_steps(fill, length=None):
     welds, traps = fill.get("welds") or [], fill.get("traps") or []
     if welds:
         out.append(
-            "%s where fronts meet, the longest %s: weak, and often visible. Moving the injection location "
-            "moves them." % (_count(len(welds), "weld line", "weld lines"), welds[0]["text"])
+            "%s where fronts meet, the longest %s long near %s: weak, and often visible. Moving the "
+            "injection location moves them."
+            % (
+                _count(len(welds), "weld line", "weld lines"),
+                (length or millimetres)(welds[0]["length"]),
+                place_text(welds[0]["place"], length),
+            )
         )
     if fill.get("last") and state != "short":
-        out.append("It fills last near %s: the mold needs a gap there for the air." % place_text(fill["last"]["place"], length))
+        out.append(
+            "It fills last near %s: %s."
+            % (
+                place_text(fill["last"]["place"], length),
+                (
+                    "at the edge of the mold, where air can get out"
+                    if fill["last"]["edge"]
+                    else "inside the mold, so it needs a gap there for the air"
+                ),
+            )
+        )
     if traps and state != "short":
         out.append(
             "%s where air can be shut in: %s."
@@ -481,7 +496,6 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
     edge = float(np.median(np.linalg.norm(
         cavity.points[cavity.edges[:, 0]] - cavity.points[cavity.edges[:, 1]], axis=1)))
     met = flow.welds(cavity, np.where(got, fill.times, np.inf), max(FAR * thick, 2.5 * edge), WELD)
-    traps, spots, last = _air(cavity, fill, flow)
     until = cavity.to_points(
         flow.cooling(cavity.half, cavity.d, cold.spread, now["melt"], now["mold"], plastic["eject"])
     )
@@ -492,6 +506,7 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
     axes = {"x": (1.0, 0, 0), "y": (0, 1.0, 0), "z": (0, 0, 1.0)}
     if opening == "auto":
         opening = max("zyx", key=lambda k: round(flow.seen_area(cavity, axes[k]), 6))
+    traps, spots, last = _air(cavity, fill, flow, flow.at_edge(cavity, axes[opening]))
     lines = []
     for rows in flow.groups(cavity, met > 0)[:PLACES]:
         spot = cavity.points[rows]
@@ -518,7 +533,7 @@ def estimate(points, tets, places, key, opts, solid=None, cancelled=None, told=N
         "limited": fill.limited,
         "melt": now["melt"],
         "mold": now["mold"],
-        "clamp": flow.opening_force(cavity, fill.pressure, axes[opening]),
+        "clamp": flow.most_force(cavity, fill, axes[opening]),
         "opening": opening,
         "seen": flow.seen_area(cavity, axes[opening]),
         "set": set_share,
@@ -567,8 +582,9 @@ def _top_share(values, weights, share):
     return float(values[order][min(int(np.searchsorted(sums, share * sums[-1])), len(order) - 1)])
 
 
-def _air(cavity, fill, flow):
-    """(the air traps, 1 per point that is in one, the last place to fill)."""
+def _air(cavity, fill, flow, edge):
+    """(the air traps, 1 per point that is in one, the last place to fill). edge: per point whether it
+    is where the halves of the mold meet: air gets out there, so it is no trap."""
     import numpy as np
 
     marks = np.zeros(len(cavity.points))
@@ -578,14 +594,17 @@ def _air(cavity, fill, flow):
     end = float(fill.times[got].max())
     traps, last = [], None
     for k, (point, wait) in enumerate(flow.last_places(cavity, fill.times)):
+        row = {"place": _spot(cavity.points[point]), "seconds": float(fill.times[point])}
+        row["edge"] = bool(edge[point])
+        if k == 0:
+            last = row
+        if row["edge"] or fill.filled < FILLED:  # (a front that has set is full of last places)
+            continue
         least = fill.times[point] - max(min(0.5 * wait, flow.LATER * end), 1e-12)
         late = got & (fill.times >= least)
         for rows in flow.groups(cavity, late):
             if point in rows:
                 marks[rows] = 1.0
-        row = {"place": _spot(cavity.points[point]), "seconds": float(fill.times[point]), "wait": wait}
-        if k == 0:
-            last = row
-        elif len(traps) < PLACES:
+        if k and len(traps) < PLACES:
             traps.append(row)
     return traps, marks, last

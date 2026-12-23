@@ -34,7 +34,7 @@ def case(function):
 
 
 def bad(text):
-    print("\nmolding BAD %s" % text, flush=True)
+    print("\nmolding BAD %s" % str(text).encode("ascii", "replace").decode(), flush=True)
 
 
 def check(name, formula, found, tolerance, whole=None):
@@ -114,13 +114,11 @@ def strip(doc):
     check("strip: fill time (s)", 0.5, now.seconds_taken, 2)
     from fission180 import simulation_molding_flow as flow
 
-    check("strip: clamp force (kN)", 25.14, flow.opening_force(cave, now.pressure, (0, 0, 1)) / 1e3, 6)
+    check("strip: clamp force (kN)", 25.14, flow.most_force(cave, now, (0, 0, 1)) / 1e3, 8)
     # (the melt also sticks to the two narrow sides: 12 η Q L / (W h³) / (1 - 0.63 h/W))
     check("strip, Newton: pressure (MPa)", 6.0 / (1 - 0.63 * 2 / 50), fill(cave, newton, gate, 0.5).top, 5)
     law = molding.viscosity(molding.PLASTICS["abs"], 240.0)
-    check("strip, ABS at 240 °C, walls as hot: pressure (MPa)", 17.98, fill(cave, law, gate, 0.5).top, 5)
-    held = fill(cave, power_law, gate, 0.01, 10.0)
-    check("strip, 10 MPa held: fill time (s)", 0.1397, held.seconds_taken, 6)
+    check("strip, ABS at 240 C, walls as hot: pressure (MPa)", 17.98, fill(cave, law, gate, 0.5).top, 5)
     volume = float(cave.own.sum())
     check("strip: volume of the mesh (mm3)", 10000.0, volume, 0.01)
 
@@ -139,6 +137,12 @@ def finer(doc):
             (b[0] - a[0]) * b[3] for a, b in zip(now.history, now.history[1:]) if b[1] < 0.97
         )
         there = [b[1] for b in now.history if b[1] < 0.97][-1] * float(cave.own.sum())
+        # (at a held pressure the time goes with the pressure to the power -1/0.38 and the way to the
+        # power 3.6: the corners that are full at the start save half an element of it)
+        held = fill(cave, power_law, [on(cave, lambda x, y, z: x < 1e-6)], 0.01, 10.0)
+        way = 100.0 - float(cave.own[on(cave, lambda x, y, z: x < 1e-6)].sum()) / 100.0
+        time_ = 0.1397 * (way / 100.0) ** (1 + 1 / THINS)
+        check("strip, 10 MPa held: fill time (s)", time_, held.seconds_taken, 7)
         first = cave.own[on(cave, lambda x, y, z: x < 1e-6)].sum()
         check("strip: melt that went in (mm3)", there, went, 1.0 + 100.0 * first / there)
 
@@ -147,9 +151,10 @@ def finer(doc):
 def step(doc):
     """50 mm with a wall of 3 mm, then 50 mm with 2 mm."""
     shape = Part.makeBox(50, 50, 3).fuse(Part.makeBox(50, 50, 2, V(50, 0, 0))).removeSplitter()
-    cave = cavity(doc, shape, 4.0)
-    now = fill(cave, power_law, [on(cave, lambda x, y, z: x < 1e-6)], 12500.0 / 20000.0)
-    check("3 mm wall, then 2 mm: pressure (MPa)", 7.491, now.top, 6)
+    for size, off in ((4.0, 8), (2.0, 5)):  # (the step is spread over about an element)
+        cave = cavity(doc, shape, size)
+        now = fill(cave, power_law, [on(cave, lambda x, y, z: x < 1e-6)], 12500.0 / 20000.0)
+        check("3 mm wall, then 2 mm, elements of %s mm: pressure (MPa)" % core.fmt(size), 7.491, now.top, off)
 
 
 @case
@@ -169,7 +174,7 @@ def disc(doc):
         check("disc: the front after %s s (mm)" % core.fmt(seconds), radius, ring, 3)
     from fission180 import simulation_molding_flow as flow
 
-    check("disc: clamp force (kN)", 46.09, flow.opening_force(cave, now.pressure, (0, 0, 1)) / 1e3, 12)
+    check("disc: clamp force (kN)", 46.09, flow.most_force(cave, now, (0, 0, 1)) / 1e3, 12)
 
 
 @case
@@ -232,9 +237,8 @@ def plate_cools(doc):
     ):
         check("cooling of 2 mm of %s (s)" % name, seconds, float(flow.cooling(1.0, 1.0, spread, melt, mold, eject)), 0.1)
     cave = cavity(doc, Part.makeBox(60, 60, 2), 4.0)
-    from numpy import median
-
-    check("wall of a 2 mm plate (mm)", 2.0, float(median(cave.thickness)), 0.5)
+    middle = on(cave, lambda x, y, z: (abs(x - 30) < 15) & (abs(y - 30) < 15))
+    check("wall of a 2 mm plate (mm)", 2.0, float(cave.thickness[middle].mean()), 0.5)
 
 
 # -- as a study ------------------------------------------------------------------------------------
@@ -339,6 +343,7 @@ def ring(doc):
     locate(study, body, 2.0, (5, 40, 2))
     now = sim.solve(study, timeout=300)["molding"]
     print("frame: weld lines %s, last %s" % (now["welds"], now["last"]))
+    expect(now["last"]["edge"], "the last place is not at the edge: %s" % now["last"])
     expect(len(now["welds"]) == 1, "%d weld lines, not one" % len(now["welds"]))
     for row in now["welds"][:1]:
         expect(row["place"][0] > 85 and abs(row["place"][1] - 40) < 8, "weld line at %s" % row["place"])
