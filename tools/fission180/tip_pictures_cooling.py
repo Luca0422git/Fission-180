@@ -10,17 +10,16 @@ import tip_pictures as tp
 import tip_pictures_simulation as base
 import tip_pictures_workspaces as ws
 
+del tp.PICTURES[:]  # (importing `base` lists all of its own pictures: only the ones below are made here)
+
 CELLS = 40000
 
 
 def demo(items=True):
-    from fission180 import cooling, cooling_core, simulation_core
+    from fission180 import cooling, cooling_core
     from fission180 import simulation as sim
     from Fission180Tests.headless import cooling_designs as designs
 
-    simulation_core.STUDY_TYPES = tuple(
-        (k, t, True if k == cooling_core.KIND else ok) for k, t, ok in simulation_core.STUDY_TYPES
-    )
     cooling_core.GRIDS = tuple((key, words, CELLS) for key, words, _n in cooling_core.GRIDS)
     tp.new_design("Case")
     parts = designs.boxed(tp.doc(), vents=True, fan=True)
@@ -43,6 +42,15 @@ def panel_picture(open_it):
         return tp.dialog_picture(ws.trim_panel(tp.grab(panel)))
     finally:
         base.leave()
+
+
+def _solve(study):
+    """Here and now: the study's solver is a thread of this program, and tp.wait_for sleeps with Python's lock
+    held, so behind the Solve dialog it would hardly get a turn."""
+    from fission180 import simulation
+
+    simulation.solve(study, timeout=600)
+    tp.settle()
 
 
 @tp.picture("sim_cooling.png")
@@ -71,7 +79,7 @@ def results():
     parts, study = demo()
     base.enter()
     try:
-        base.solve(study, 900)
+        _solve(study)
         session = base.results(study)
         ws.look((-1, 1, -0.75))
         layer = cooling_view.layer(session)

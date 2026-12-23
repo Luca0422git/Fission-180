@@ -37,9 +37,9 @@ def bench(f):
 
 
 class Rows(list):
-    def add(self, what, ours, published, tolerance, source, read, settled=True):
+    def add(self, what, ours, published, tolerance, source, read, settled="settled"):
         self.append(dict(what=what, ours=float(ours), published=float(published), tolerance=tolerance,
-                         source=source, read=read, settled=bool(settled)))
+                         source=source, read=read, settled=settled))
 
 
 def stretched(n, length, ratio):
@@ -87,7 +87,7 @@ def cavity_lid(rows, fine):
         worst = float(np.abs(ours - np.array(GHIA_U[re])).max())
         rows.add(f"Sliding lid, Re {re}: largest speed difference on the middle line (part of the lid's speed)",
                  worst, 0.0, 0.012 if fine else 0.025, "Ghia, Ghia, Shin, J. Comput. Phys. 48 (1982) 387, table I", "copied",
-                 r.converged)
+                 r.steady)
 
 
 def warm_cavity(ra, e, z, fine):
@@ -112,7 +112,7 @@ def cavity_warm(rows, fine):
         e = stretched(n, 100.0, 1.04 if fine else 1.1)
         r, ours = warm_cavity(ra, e, np.array([0.0, 100.0]), fine)
         rows.add(f"Warm and cold side, square, Ra {ra:.0e}: Nusselt number", ours, nu, 0.01 if fine else 0.025,
-                 "de Vahl Davis, Int. J. Numer. Methods Fluids 3 (1983) 249", "copied", r.converged)
+                 "de Vahl Davis, Int. J. Numer. Methods Fluids 3 (1983) 249", "copied", r.steady)
 
 
 @bench
@@ -124,7 +124,7 @@ def cube_warm(rows, fine):
         r, ours = warm_cavity(ra, e, e, fine)
         rows.add(f"Warm and cold side, cube, Ra {ra:.0e}: Nusselt number", ours, nu, 0.015 if fine else 0.035,
                  "Tric, Labrosse, Betrouni, Int. J. Heat Mass Transfer 43 (2000) 4043 (in arXiv 1903.08882, table 2)",
-                 "copied", r.converged)
+                 "copied", r.steady)
 
 
 def channel(re, n, square, turbulence, ratio=1.0, flux=False, long=60.0, nx=60):
@@ -161,7 +161,7 @@ def channel(re, n, square, turbulence, ratio=1.0, flux=False, long=60.0, nx=60):
     else:
         carried = air.density * speed * air.heat * wet / 4
         nusselt = carried * math.log((26 - bulk[i]) / (26 - bulk[j])) / (c[j] - c[i]) * wet / air.conductivity
-    return f, nusselt, r.converged
+    return f, nusselt, r.steady
 
 
 @bench
@@ -209,7 +209,49 @@ def wall_only(rows, fine):
     r = ah.solve(case, ag.Options(cells=4000, flow=False, check=False))
     area = 0.04 * 0.03
     heat = 60.0 / ((0.01 / 16 + 0.02 / 0.035 + 0.02 / 0.3 + 1 / 12.0) / area)
-    rows.add("Layered wall with an air film: W through it", r.sides["x+"]["heat"], heat, 1e-3, "resistances in a row", "formula", r.converged)
+    rows.add("Layered wall with an air film: W through it", r.sides["x+"]["heat"], heat, 1e-3, "resistances in a row", "formula", r.steady)
+
+
+def squares_see(side, gap):
+    """The part of what one square sends out that reaches an equal one opposite (view factor)."""
+    x = side / gap
+    a = math.sqrt(1 + x * x)
+    return 2 / (math.pi * x * x) * (math.log((1 + x * x) / math.sqrt(1 + 2 * x * x)) + 2 * x * a * math.atan(x / a) - 2 * x * math.atan(x))
+
+
+@bench
+def radiation(rows, fine):
+    """Radiation alone: the air conducts next to nothing and stands still."""
+    book = "Howell, Menguc, Siegel, Thermal Radiation Heat Transfer: "
+    sigma, room = 5.670374e-8, 293.15
+    still = ag.Air(density=1.0, viscosity=1e-5, heat=1000.0, conductivity=1e-9, expansion=0.003)
+    o = dict(flow=False, check=False, turbulence="laminar", tolerance=1e-6)
+
+    def space(*size):
+        case = ag.Case((-100, -100, -100), [100 + s for s in size], ambient=20.0, air=still)
+        case.sides = {k: ag.Side("open") for k in ag.SIDES}
+        return case
+
+    case = space(40, 40, 40)
+    case.solids = [ag.Solid("Cube", boxes=[((0, 0, 0), (40, 40, 40))], conductivity=1e4, power=5.0, emissivity=0.6)]
+    r = ah.solve(case, ag.Options(cells=40000 if fine else 8000, **o))
+    warm = (5.0 / (0.6 * sigma * 6 * 0.04**2) + room**4) ** 0.25 - room
+    rows.add("Cube in a room, radiation alone: degrees above it", r.solid_result("Cube").mean - 20, warm, 0.01,
+             book + "e s A (T^4 - T0^4)", "formula", r.steady)
+
+    side, gap, thick = 0.1, 0.05, 0.001
+    case = space(100, 100, 52)
+    case.solids = [ag.Solid("Warm", boxes=[((0, 0, 0), (100, 100, 1))], conductivity=1e5, power=10.0, emissivity=1.0),
+                   ag.Solid("Other", boxes=[((0, 0, 51), (100, 100, 52))], conductivity=1e5, emissivity=1.0)]
+    r = ah.solve(case, ag.Options(cells=60000 if fine else 15000, **o))
+    seen = side * side * squares_see(side, gap)
+    whole = 2 * side * side + 4 * side * thick
+    # whole * T1^4 - seen * T2^4 = 10 W / sigma, whole * T2^4 = seen * T1^4 (all fourth powers minus the room's)
+    first = 10.0 / sigma / (whole - seen * seen / whole)
+    for name, fourth in (("the heated one", first), ("the other", first * seen / whole)):
+        got = r.solid_result("Warm" if name == "the heated one" else "Other").mean - 20
+        rows.add(f"Two black squares face to face, {name}: degrees above the room", got, (fourth + room**4) ** 0.25 - room, 0.02,
+                 book + "view factor of two equal squares", "formula", r.steady)
 
 
 @bench
@@ -240,7 +282,7 @@ def plate_upright(rows, fine):
         ends = _ends_heat(r, 0)
         ours = (s.to_air - ends) / (high * 1e-3 * 0.01 * rise) * high * 1e-3 / air.conductivity
         rows.add(f"Upright plate 100 mm, {rise:.0f} K warmer, Ra {ra:.1e}: Nusselt number", ours, book, 0.1,
-                 "Churchill, Chu, Int. J. Heat Mass Transfer 18 (1975) 1323", "formula", r.converged)
+                 "Churchill, Chu, Int. J. Heat Mass Transfer 18 (1975) 1323", "formula", r.steady)
 
 
 def _ends_heat(r, solid):
@@ -274,7 +316,7 @@ def gap_narrow(rows, fine):
         speed = 9.80665 / 313.15 * 40.0 * 1e-6 / 12 / nu
         rows.add(f"Gap of 1 mm between warm plates, {n} cells across: speed of the air (mm/s)",
                  float(r.velocity[:, 0, 20, 2].mean()) * 1e3, speed * 1e3, ag.gap_error(n) + 0.005,
-                 "flow between parallel plates, g b dT s^2 / (12 nu); the heat follows it (Nu = Ra'/24)", "formula", r.converged)
+                 "flow between parallel plates, g b dT s^2 / (12 nu); the heat follows it (Nu = Ra'/24)", "formula", r.steady)
 
 
 @bench
@@ -303,7 +345,7 @@ def plates_channel(rows, fine):
         book = (576 / ra**2 + 2.873 / math.sqrt(ra)) ** -0.5
         ours = r.solid_result("Plate").to_air / (0.1 * 0.01 * 40.0) * s / air.conductivity
         rows.add(f"Upright plates {gap:.0f} mm apart, Ra' {ra:.1f}: Nusselt number", ours, book, 0.15,
-                 "Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116", "formula", r.converged)
+                 "Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116", "formula", r.steady)
 
 
 def grown(start, first, ratio, end):
@@ -335,7 +377,7 @@ def plate_blown(rows, fine):
         ours = r.solid_result("Plate").to_air / (10 * 0.05 * 0.01) * 0.05 / air.conductivity
         pr = air.viscosity * air.heat / air.conductivity
         rows.add(f"Air along a plate, Re {re}: Nusselt number", ours, 0.664 * math.sqrt(re) * pr ** (1 / 3), 0.03,
-                 "Pohlhausen's boundary layer, 0.664 Re^1/2 Pr^1/3", "formula", r.converged)
+                 "Pohlhausen's boundary layer, 0.664 Re^1/2 Pr^1/3", "formula", r.steady)
 
 
 @bench
@@ -360,7 +402,7 @@ def step_back(rows, fine):
     source = "Gartling, Int. J. Numer. Methods Fluids 11 (1990) 953 (in arXiv 2511.18820, table 3)"
     for what, ours, theirs in (("eddy behind the step ends", max(low[:3], key=lambda v: -1 if math.isnan(v) else v), 6.10),
                                ("eddy at the top begins", top[0], 4.85), ("eddy at the top ends", top[1], 10.48)):
-        rows.add(f"Step, Re 800: {what}", ours, theirs, 0.05 if fine else 0.15, source, "copied", r.converged)
+        rows.add(f"Step, Re 800: {what}", ours, theirs, 0.05 if fine else 0.15, source, "copied", r.steady)
 
 
 @bench
@@ -384,7 +426,7 @@ def block_in_channel(rows, fine):
         s = r.solid_result("Bar")
         h = s.to_air / ((2 * bar + long) * 10e-6 * (s.mean - 25.0))
         rows.add(f"Heated bar in a channel, Re {re}: Nusselt number", h * high * 1e-3 / air.conductivity, 0.4472 * re**0.5618, 0.25,
-                 "measured: Young, Vafai, J. Heat Transfer 121 (1999) 34, equation 13 (+-4 to 9 %)", "original", r.converged)
+                 "measured: Young, Vafai, J. Heat Transfer 121 (1999) 34, equation 13 (+-4 to 9 %)", "original", r.steady)
 
 
 @bench
@@ -408,11 +450,38 @@ def heat_sink_blown(rows, fine):
         case.fans = [ag.Fan("Fan", (0, 0, 3), (0, 50, 43), flow=3.7 * 0.05 * 0.04)]
         r = ah.solve(case, ag.Options(cells=250000 if fine else 40000, check=False, radiation=False, rounds=800))
         base = r.solid_result("Heater").mean
-        rows.add(f"Heat sink with {fins} fins, air at 3.7 m/s: K/W", (base - 21.5) / 25.0, warm, 0.25, paper, "original", r.converged)
-        rows.add(f"Heat sink with {fins} fins: pressure drop in Pa", r.fan("Fan").pressure, drop, 0.4, paper, "original", r.converged)
+        rows.add(f"Heat sink with {fins} fins, air at 3.7 m/s: K/W", (base - 21.5) / 25.0, warm, 0.25, paper, "original", r.steady)
+        rows.add(f"Heat sink with {fins} fins: pressure drop in Pa", r.fan("Fan").pressure, drop, 0.4, paper, "original", r.steady)
         if fins == 7:
             rows.add("The same with 7 fins: K/W against the measurement", (base - 21.5) / 25.0, 1.04 * 1.08, 0.25,
-                     "measured: 8 % above the finer calculation, arXiv 2612.24937 (with 2 mm of plate and paste more; +-5 to 7 %)", "original", r.converged)
+                     "measured: 8 % above the finer calculation, arXiv 2612.24937 (with 2 mm of plate and paste more; +-5 to 7 %)", "original", r.steady)
+
+
+@bench
+def heat_sink_upright(rows, fine):
+    """An aluminium heat sink with 13 upright fins on a heater plate and a block of aerated concrete, cooled by the
+    air that rises by itself. The paper's calculation has 2.8 million cells, and its concrete block was chosen so that
+    the temperatures match those measured by Yazicioglu; so this is a comparison with a calibrated calculation."""
+    source = "Tari, Mehrtash, Int. J. Heat Mass Transfer 56 (2013) 574, figures {}, read off the chart"
+    cases = [(25, 25.0, 40.6, 18.35, "8")]
+    if fine:
+        cases += [(25, 125.0, 91.0, 97.5, "18"), (5, 25.0, 54.5, 15.55, "8"), (5, 125.0, 152.0, 81.5, "18")]
+    pitch = (180.0 - 3) / 12
+    for high, watt, warm, by_air, figure in cases:
+        # x along the wall, y away from it, z up; the back of the heater plate is y = 0
+        case = ag.Case((-330, -300, -350), (510, 400, 700), ambient=20.0)
+        case.sides = {k: ag.Side("open") for k in ag.SIDES}
+        fins = [((i * pitch, 10, 0), (i * pitch + 3, 10 + high, 250)) for i in range(13)]
+        case.solids = [
+            ag.Solid("Concrete", boxes=[((-80, -100, -100), (260, 0, 350))], conductivity=0.15, emissivity=0.9),
+            ag.Solid("Heater", boxes=[((0, 0, 0), (180, 5, 250))], conductivity=130.0, power=watt, emissivity=0.2),
+            ag.Solid("Sink", boxes=[((0, 5, 0), (180, 10, 250))] + fins, conductivity=130.0, emissivity=0.2),
+        ]
+        r = ah.solve(case, ag.Options(cells=400000 if fine else 40000, check=False))
+        s = r.solid_result("Sink")
+        name = f"Upright heat sink, fins {high} mm, {watt:.0f} W"
+        rows.add(f"{name}: degrees above the room", s.mean - 20.0, warm - 20.0, 0.1 if fine else 0.15, source.format(figure), "original", r.steady)
+        rows.add(f"{name}: W given to the air", s.to_air + r.solid_result("Heater").to_air, by_air, 0.1 if fine else 0.15, source.format(figure), "original", r.steady)
 
 
 @bench
@@ -436,7 +505,7 @@ def closed_cabinet(rows, fine):
                                         power=12.5, emissivity=0.9))
         r = ah.solve(case, ag.Options(cells=300000))
         rows.add(f"Closed cabinet, 100 W, {name}: warmest middle board above the room (K)",
-                 r.solid_result("Board 4").mean - 25.0, rise, 0.25, source, "original", r.converged)
+                 r.solid_result("Board 4").mean - 25.0, rise, 0.25, source, "original", r.steady)
 
 
 @bench
@@ -454,8 +523,16 @@ def fan_and_grille(rows, fine):
     # 30 - 7500 q = (k - pressure that turns into speed and back) q^2; the box has no friction
     q = (-7500 + math.sqrt(7500**2 + 4 * k * 30)) / (2 * k)
     rows.add("Fan against a grille: m3/h", r.fan("Fan").flow * 3600, q * 3600, 0.01,
-             "hand calculation: fan line = grille loss (Idelchik)", "formula", r.converged)
-    rows.add("Fan against a grille: Pa", r.fan("Fan").pressure, k * q * q, 0.01, "the same", "formula", r.converged)
+             "hand calculation: fan line = grille loss (Idelchik)", "formula", r.steady)
+    rows.add("Fan against a grille: Pa", r.fan("Fan").pressure, k * q * q, 0.01, "the same", "formula", r.steady)
+    # slow air, 0.1 m/s, through holes of 2 mm
+    air = ag.air_at(20.0)
+    case.fans = [ag.Fan("Fan", (0, 0, 0), (0, 40, 40), flow=0.1 * 0.0016)]
+    case.vents = [ag.Vent("Grille", (120, 0, 0), (120, 40, 40), free=free, hole=2.0)]
+    r = ah.solve(case, ag.Options(cells=4000 if not fine else 30000, turbulence="laminar", check=False))
+    number = 40 * (0.1 * 0.002 * air.density / air.viscosity * free**2 / (1 - free)) ** -0.63
+    rows.add("Slow air through a grille with 2 mm holes: Pa", r.fan("Fan").pressure, 0.5 * air.density * 0.1**2 * number, 0.01,
+             "Ishizuka's fit to his measurements, 40 (Re b^2 / (1 - b))^-0.63", "original", r.steady)
 
 
 def run(fine=False, only=None, out=print):
@@ -470,11 +547,11 @@ def run(fine=False, only=None, out=print):
         for row in rows[before:]:
             p = row["published"]
             row["off"] = abs(row["ours"] - p) if p == 0 else row["ours"] / p - 1
-            row["good"] = row["settled"] and abs(row["off"]) <= row["tolerance"]
+            row["good"] = row["settled"] != "moving" and abs(row["off"]) <= row["tolerance"]
             row["bench"] = name
             off = f"{row['off']:.4f}" if p == 0 else f"{100 * row['off']:+.1f} %"
             out(f"{'ok  ' if row['good'] else 'MISS'} {row['what']}: {row['ours']:.4g} (published {p:.4g}, {off})"
-                + ("" if row["settled"] else " NOT SETTLED"))
+                + {"settled": "", "swings": " (swings a little)", "moving": " NOT SETTLED"}[row["settled"]])
         out(f"     {name}: {time.time() - t:.1f} s")
     out(f"{sum(r['good'] for r in rows)} of {len(rows)} within their tolerance, {time.time() - began:.0f} s")
     return rows
@@ -484,7 +561,7 @@ def markdown(rows):
     lines = ["| What | Ours | Published | Off | Source | Read |", "|---|---|---|---|---|---|"]
     for r in rows:
         off = f"{r['off']:.4f}" if r["published"] == 0 else f"{100 * r['off']:+.1f} %"
-        note = "" if r["settled"] else " (not settled)"
+        note = {"settled": "", "swings": " (swings a little)", "moving": " (not settled)"}[r["settled"]]
         lines.append(f"| {r['what']} | {r['ours']:.4g}{note} | {r['published']:.4g} | {off} | {r['source']} | {r['read']} |")
     return "\n".join(lines)
 

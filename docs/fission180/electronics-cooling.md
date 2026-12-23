@@ -38,7 +38,7 @@ The other RESULTS tools work as in every study: probes, slice, min / max, report
 |---|---|---|
 | Heat Source | chips, coils, batteries | the watts each one makes; the highest temperature it may have |
 | Fan | the hole, the flat face it sits on, or a fan drawn as a body | its airflow, or from its data sheet the free airflow and the highest pressure |
-| Vent | the holes of a grille, the flat face it is in, or a filter drawn as a body | how much of it is open; what a filter takes |
+| Vent | the holes of a grille, the flat face it is in, or a filter drawn as a body | how much of it is open; the **Hole Size**; what a filter takes |
 | Circuit Board | the board | copper layers, their thickness, how much is copper |
 | Temperature Limit | a battery, a plastic clip | the highest temperature it may have |
 | Surface | a part whose surface you know | how much it radiates: paint and plastic 0.9, bare metal 0.1 |
@@ -62,6 +62,13 @@ through). A real case is in between. Choose **Data sheet** in the Fan's dialog a
 - Parts that touch pass heat perfectly. Real chips sit on solder, paste or a thin gap, which makes them a little hotter.
 - The board is one even plate: no single traces.
 - A fan blows straight. Real ones swirl.
+- A part that stands alone in a fan's air may really be cooler than shown: a measured bar warmed up to about 45 % less.
+- Fine holes (a few mm) hold slow air back much more than their open share says. Without a fan, give a Vent its **Hole Size**, or
+  its parts may really get warmer than shown. Solve and the results remind you. Holes you drew are measured from the drawing.
+- Air behind a fan can keep swinging. When it swings a little, the study gives both numbers ("81.7 °C, up to 82.4 °C") and
+  judges a part by the higher one. When it swings more, the study says it did not settle and calls no part cool enough or too hot.
+- Narrow slots and fins need a fine grid. With a coarse one too much air goes through and parts look cooler than they are. The
+  results say so, and a part near its limit is amber then, not green.
 - Dust, water and phase change are not in it.
 
 A real case differs from the best calculation by several degrees. If a part comes out close to its limit, measure it.

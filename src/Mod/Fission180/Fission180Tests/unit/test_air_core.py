@@ -7,6 +7,7 @@ import math
 import os
 import sys
 import tempfile
+import types
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -56,6 +57,46 @@ class PlainRules(unittest.TestCase):
         self.assertAlmostEqual(ag.gap_error(4), 0.125)
         self.assertLess(ag.gap_error(ag.SURE_GAP), 0.06)
 
+    def test_when_a_part_counts_as_settled(self):
+        """The rule agreed for the study: 0.5 K or 1 % of the rise is still settled, up to 5 % swings a little."""
+        for rise, swing, drift, said in (
+            (100, 0.0, 0.0, "settled"), (100, 1.0, 0.0, "settled"), (100, 1.1, 0.0, "swings"), (100, 5.0, 0.0, "swings"),
+            (100, 5.1, 0.0, "moving"), (10, 0.5, 0.0, "settled"), (10, 0.51, 0.0, "moving"), (20, 0.9, 0.0, "swings"),
+            (100, 0.0, 1.0, "moving"), (100, 0.0, -1.0, "moving"), (100, 0.9, 0.9, "settled"), (0, 0.4, 0.0, "settled"),
+            (100, 0.0, float("nan"), "moving"),
+        ):
+            self.assertEqual(ag.steadiness(rise, swing, drift), said, (rise, swing, drift))
+
+
+@needs_scipy
+class Swinging(unittest.TestCase):
+    """The rule on a made-up series of temperatures, one per round."""
+
+    def parts(self, series, ambient=20.0):
+        run = types.SimpleNamespace(heat=types.SimpleNamespace(ambient=ambient))
+        run.seen = [(np.array([t]), None) for t in series]
+        run.samples = [types.SimpleNamespace(round=n + 1) for n in range(0, len(series), 4)]
+        run.taken = len(run.samples)
+        return ah._per_part(run)[0], ah._parts_rest(run)
+
+    def test_a_swing_is_told_with_its_lowest_and_highest(self):
+        n = np.arange(100)
+        (middle, low, high, drift, steady), rest = self.parts(80 + np.sin(n * 2 * np.pi / 25))
+        self.assertAlmostEqual(middle, 80, places=6)
+        self.assertAlmostEqual(high - low, 2, delta=0.02)
+        self.assertEqual((steady, rest), ("swings", True))
+
+    def test_a_slow_creep_is_no_swing(self):
+        n = np.arange(100)
+        for speed in (0.03, -0.03):  # 3 K over the stretch: its width alone would pass as a small swing
+            (_m, _l, _h, drift, steady), rest = self.parts(80 + speed * n)
+            self.assertAlmostEqual(drift, 50 * speed, places=6)
+            self.assertEqual((steady, rest), ("moving", False))
+
+    def test_too_short_a_stretch_says_nothing(self):
+        (*_x, steady), rest = self.parts(np.full(40, 80.0))
+        self.assertEqual((steady, rest), ("moving", False))
+
 
 @needs_scipy
 class Heat(unittest.TestCase):
@@ -89,7 +130,14 @@ class Air(unittest.TestCase):
     def test_a_fan_cools_and_what_goes_in_comes_out(self):
         still = ah.solve(box(vents=True), ag.Options(cells=6000, check=False))
         blown = ah.solve(box(fan=True), ag.Options(cells=6000, check=False))
-        self.assertTrue(blown.converged, blown.words)
+        self.assertEqual(blown.converged, blown.steady != "moving")
+        self.assertTrue(blown.words.startswith({"settled": "Settled:", "swings": "Swings a little:", "moving": "Not settled:"}[blown.steady]))
+        for s in blown.solids:
+            self.assertLessEqual(s.valley, s.highest)
+            self.assertLessEqual(s.highest, s.peak)
+            self.assertAlmostEqual(s.swing, s.peak - s.valley)
+        self.assertIn("may really be cooler than shown", blown.words)
+        self.assertNotIn("may really be cooler than shown", still.words)
         self.assertLess(blown.solid_result("Chip").highest, still.solid_result("Chip").highest - 5)
         fan, grille = blown.fan("Fan"), blown.vent("Grille")
         self.assertAlmostEqual(fan.flow, grille.flow_out - grille.flow_in, delta=0.01 * fan.flow)
@@ -138,6 +186,19 @@ class Air(unittest.TestCase):
         turns = np.flatnonzero(floor[:-1] * floor[1:] < 0)
         self.assertEqual(len(turns), 1, "one eddy on the floor, not a row of them")
         self.assertAlmostEqual((x[21 + turns[0] + 1] - up) / high, 5.3, delta=0.9)
+
+    def test_small_holes_brake_slow_air_more(self):
+        speeds = np.array([0.01, 0.1, 5.0])
+        loss = ag.grille_loss(0.4, 2.0, speeds)
+        self.assertGreater(loss[0], loss[1])
+        self.assertGreater(loss[1], 1.5 * ag.grille_loss(0.4))
+        self.assertEqual(loss[2], ag.grille_loss(0.4))  # fast air: the handbook's number
+        wide, fine = box(vents=True), box(vents=True)
+        for v in fine.vents:
+            v.hole = 2.0
+        wide, fine = (ah.solve(c, ag.Options(cells=4000, check=False)) for c in (wide, fine))
+        self.assertLess(fine.vent("Low").flow_in, 0.8 * wide.vent("Low").flow_in)
+        self.assertGreaterEqual(fine.solid_result("Chip").highest, wide.solid_result("Chip").highest)
 
     def test_too_few_rounds_are_not_called_settled(self):
         r = ah.solve(box(), ag.Options(cells=4000, check=False, rounds=5))

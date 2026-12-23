@@ -10,10 +10,9 @@ D  Airflow Settings: 30 °C, the fast grid. The pre-check has no error.
 E  Solve: the temperatures show, Cooling Results opens with the chip against its limit, the fan and
    the vent; Air Speed on a cut, arrows and airflow lines are drawn, another cut moves them.
 F  Finish: the air is gone from the view. Undo takes the room temperature back.
-G  A Thermal study greys Cooling.
 
-The solver itself is proven headless (Fission180Tests/headless/cooling_check.py); here a quick
-stand-in answers, so that the scenario is about the window.
+The real solver answers, on a very small grid; its numbers are proven headless
+(Fission180Tests/headless/cooling_check.py).
 """
 
 from PySide import QtWidgets
@@ -31,15 +30,11 @@ def new_case():
     import FreeCAD as App
     import FreeCADGui as Gui
 
-    from Fission180Tests.headless import cooling_designs, cooling_stub
+    from fission180 import cooling_core
+    from Fission180Tests.headless import cooling_designs
 
     Gui.activateWorkbench("Fission180Workbench")
-    from fission180 import simulation_core
-
-    simulation_core.STUDY_TYPES = tuple(
-        (k, t, True if k == "electronics_cooling" else ok) for k, t, ok in simulation_core.STUDY_TYPES
-    )  # (until its card is on for everyone)
-    cooling_stub.install()
+    cooling_core.GRIDS = tuple((key, words, 12000) for key, words, _n in cooling_core.GRIDS)  # (seconds, not minutes)
     doc = App.newDocument("CoolCase")
     turn = App.Placement(App.Vector(120, 80, 0), App.Rotation(App.Vector(0, 0, 1), 180))
     state["bodies"] = cooling_designs.boxed(doc, vents=True, fan=True, turn=turn)
@@ -107,6 +102,7 @@ def b_check():
         opts = s.sim().item_data(found[0])["options"]
         h.check("4 W, at most 85 °C", (opts["power"], opts["limited"], opts["limit"]) == (4.0, True, 85.0), opts)
     h.check("in the browser", "Heat Source 1" in s.browser_labels(), s.browser_labels())
+    h.check("no rows for what it has not", not {"Contacts", "Mesh", "Constraints"} & set(s.browser_labels()), s.browser_labels())
 
 
 def _kind(title):

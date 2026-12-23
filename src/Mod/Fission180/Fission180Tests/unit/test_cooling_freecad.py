@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Electronics Cooling in real FreeCAD: Fission180Tests/headless/cooling_setup_check.py. Skipped when
+"""Electronics Cooling in real FreeCAD: Fission180Tests/headless/cooling_setup_check.py (a quick stand-in for
+the solver) and cooling_check.py (the real one, on a small grid). Skipped when
 FreeCAD is not found (run_tests.sh gives its command in FISSION180_FC_CMD)."""
 
 import re
@@ -14,11 +15,14 @@ class Cooling(unittest.TestCase):
         output = _run(module, **env)
         done = re.search(r"%s done (\d+)" % word, output)
         self.assertIsNotNone(done, output[-3000:])
-        self.assertEqual(re.findall(r"%s BAD (.*)" % word, output), [])
+        self.assertEqual(re.findall(r"\w+ BAD (.*)", output), [])
         self.assertGreaterEqual(int(done.group(1)), least, output[-2000:])
 
     def test_around_the_solver(self):
         self._check("cooling_setup_check", "setup", 9)
+
+    def test_from_a_design_to_its_numbers(self):
+        self._check("cooling_check", "cooling", 5, COOLING_CELLS="12000")
 
 
 if __name__ == "__main__":

@@ -167,7 +167,138 @@ class Window(unittest.TestCase):
         self.assertNotIn("Fan 1 moves", said)
         self.assertNotIn("too hot", said)
         self.assertIn("moving air takes", said)
-        self.assertEqual(cool.sure_words(self.DONE), ["Settled.", cool.LIMITS_SHORT])
+        self.assertNotIn("may be off", said)
+        sure = cool.sure_words(self.DONE)
+        self.assertEqual((sure[0], sure[-1], len(sure)), ("Settled.", cool.LIMITS_SHORT, 3))
+        self.assertIn("off by about 2 °C", sure[1])
+        self.assertIn("3.6 °F", " ".join(cool.sure_words(self.DONE, {"temperature": "°F"})))
+
+    def test_the_grid_in_words_with_what_to_do(self):
+        gaps = "A gap of 8 mm has only %d cells across it (6 are wanted): up to 50 %% too much air can go through it."
+        self.assertEqual(cool.grid_words(gaps % 6, "fast"), "")
+        self.assertIn("up to 22 % too much air", cool.grid_words(gaps % 3, "fast"))
+        self.assertIn("choose Normal or Fine", cool.grid_words(gaps % 1, "fast"))
+        self.assertIn("really be warmer than shown", cool.grid_words(gaps % 2, "normal"))
+        self.assertIn("the finest grid", cool.grid_words(gaps % 2, "fine"))
+        self.assertEqual(cool.grid_words("With about 60000 cells there is room for only 2 across some gaps between parts.", "fast"), "")
+        said = cool.grid_words("Fan 1 is only 2 cells wide: the air through it is a rough guess. Use more cells.", "normal")
+        self.assertEqual(said, "Fan 1 is small for the grid: the air through it is a rough guess. Airflow Settings: choose Fine "
+                               "for a surer result.")
+        self.assertEqual(cool.grid_words("Vent 1 is closed off by a body right behind it.", "fast"),
+                         "Vent 1 is closed off by a body right behind it.")
+
+    def test_coarse_gaps_count_as_doubt(self):
+        self.assertEqual(cool.grid_doubt(["A gap of 8 mm has only 2 cells across it (6 are wanted): up to 50 % too much."]), 0.5)
+        self.assertAlmostEqual(cool.grid_doubt(["Fan 2 is only 3 cells wide: a rough guess.", "Lid is thin."]), 2.0 / 9.0)
+        self.assertEqual(cool.grid_doubt(["A gap of 8 mm has only 6 cells across it"]), 0.0)
+        rough = "Settled: still. Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down."
+        self.assertEqual((cool.turbulent_doubt(rough), cool.turbulent_doubt("Settled: off by about 5 %.")), (0.1, 0.0))
+        try:
+            from fission180 import air_grid_core as ag
+        except ImportError:
+            return
+        self.assertEqual(ag.SURE_GAP, cool.GAP_ENOUGH)
+        for cells in (2, 3, 5):
+            self.assertAlmostEqual(ag.gap_error(cells), cool.grid_doubt(["A gap of 8 mm has only %d cells across it" % cells]))
+        rough = cool.grid_words("A gap of 8 mm has only 2 cells across it", "fast")
+        self.assertIn(rough, cool.sure_words(dict(self.DONE, rough=[rough])))
+        self.assertNotIn(rough, cool.middle_words(dict(self.DONE, rough=[rough])))
+
+    def _cool(self, **other):
+        parts = [dict(self.DONE["parts"][0], highest=60.0, state="ok"), self.DONE["parts"][1]]
+        return dict(self.DONE, parts=parts, **other)
+
+    def test_no_part_is_judged_when_it_did_not_settle(self):
+        for parts in (self._cool(), self.DONE):
+            done = dict(parts, converged=False, words="Not settled: do not rely on them.")
+            self.assertEqual(cool.sentences(done)[0], cool.NOT_SETTLED)
+            said = " ".join(cool.sentences(done))
+            for never in ("cool enough", "too hot", "Under the limit"):
+                self.assertNotIn(never, said)
+            self.assertEqual(cool.judged(done, done["parts"][0]), "unknown")
+            self.assertEqual(cool.table_rows(done)["parts"][0][0], "unknown")
+            self.assertEqual(cool.table_rows(done)["parts"][0][1][-1], cool.STATES["unknown"])
+            self.assertEqual(cool.state_of(done), "below")
+        self.assertEqual(cool.judged(self._cool(), self._cool()["parts"][0]), "ok")
+
+    def test_a_solver_that_calls_it_settled_is_not_believed_alone(self):
+        fine = self._cool(steady="settled", words="Settled: nothing changes.")
+        self.assertTrue(cool.trusted(fine))
+        heat = dict(fine["balance"])
+        for bad in (
+            dict(balance=dict(heat, missing=0.61)),
+            dict(balance=dict(heat, by_air=0.1)),  # (it says 0 missing; its own numbers do not add up)
+            dict(balance=dict(heat, by_air=9.0)),
+            dict(balance=dict(heat, by_air=None)),
+            dict(balance=dict(heat, missing=float("nan"))),
+            dict(words="Not settled: 61 % of the heat is unaccounted for."),
+            dict(steady="moving"),
+        ):
+            done = dict(fine, **bad)
+            self.assertFalse(cool.trusted(done), bad)
+            self.assertEqual(cool.judged(done, done["parts"][0]), "unknown")
+            said = cool.sentences(done)
+            self.assertEqual(said[0], cool.NOT_SETTLED)
+            if "balance" in bad:
+                self.assertEqual(said[1], cool.HEAT_LOST)
+                self.assertNotIn(fine["words"], said)
+
+    def test_air_that_swings_much_is_not_settled(self):
+        done = self._cool(converged=False, steady="moving", words="Not settled: the air keeps swinging.")
+        done["parts"][0]["swing"] = 9.0
+        self.assertFalse(cool.swings(done))
+        self.assertEqual(cool.sentences(done)[0], cool.ONLY_AVERAGES)
+        self.assertEqual((cool.state_of(done), cool.judged(done, done["parts"][0])), ("below", "unknown"))
+        self.assertEqual(cool.short_headline({"cooling": done}), ("below", "Did not settle: only averages"))
+
+    def test_a_little_swing_is_judged_on_its_highest_and_said(self):
+        done = self._cool(steady="swings", words="Swings a little: the air does not come to rest.")
+        done["parts"][0].update(highest=71.7, peak=72.4, swing=1.3)
+        said = cool.sentences(done)
+        self.assertEqual(said[0], "Every part with a limit stays cool enough: Chip gets to 71.7 °C, up to 72.4 °C as the air swings, "
+                                  "and may have 85 °C.")
+        self.assertEqual(cool.table_rows(done)["parts"][0][1][1], "71.7 °C, up to 72.4 °C")
+        self.assertIn("(the air swings)", cool.short_headline({"cooling": done})[1])
+        done["parts"][0].update(highest=84.7, peak=85.6, state=cool.part_state(85.6, 85.0))
+        self.assertTrue(cool.sentences(done)[0].startswith("Chip is too hot: 84.7 °C, up to 85.6 °C as the air swings, 0.6 °C over"))
+        self.assertEqual(cool.state_of(done), "below")
+        plain = self._cool(steady="settled")
+        plain["parts"][0].update(peak=60.0, swing=0.2)
+        self.assertNotIn("up to", " ".join(cool.sentences(plain)[:2]))
+
+    def test_a_grilles_hole_size(self):
+        self.assertEqual(cool.KINDS["vent"]["options"]["hole"], 0.0)
+        self.assertIn("hole", [row[0] for row in cool.shown_values("vent", {"free": 40.0, "filter": 0.0, "hole": 0.0})])
+        self.assertTrue(cool.asks_hole({"free": 40.0, "filter": 0.0, "hole": 0.0}))
+        self.assertTrue(cool.asks_hole({"free": 40.0, "filter": 0.0}))  # (a study from before the value)
+        self.assertFalse(cool.asks_hole({"free": 40.0, "filter": 0.0, "hole": 2.0}))
+        self.assertFalse(cool.asks_hole({"free": 100.0, "filter": 5.0, "hole": 0.0}))
+        self.assertIn("less air", cool.hole_words("Vent 1"))
+        self.assertTrue(cool.problems("vent", {"free": 40.0, "filter": 0.0, "hole": -1.0}))
+        self.assertIn("2 mm holes", cool.describe("vent", {"free": 40.0, "filter": 0.0, "hole": 2.0}))
+        self.assertNotIn("holes", cool.describe("vent", {"free": 40.0, "filter": 0.0, "hole": 0.0}))
+
+    def test_green_needs_room_for_the_known_error(self):
+        self.assertEqual(cool.part_state(70.0, 85.0), "ok")
+        self.assertEqual(cool.part_state(70.0, 85.0, 16.0), "close")
+        self.assertEqual(cool.part_state(76.0, 85.0, 1.0), "close")
+
+    def test_doubt_is_never_left_out(self):
+        unknown = dict(self.DONE, parts=[dict(p, unsure=None) for p in self.DONE["parts"]])
+        self.assertIn(cool.NO_DOUBT_KNOWN, cool.sure_words(unknown))
+        swinging = dict(self.DONE, parts=[dict(p, swing=1.5) for p in self.DONE["parts"]])
+        self.assertIn("move by up to 1.5 °C from lowest to highest", " ".join(cool.sure_words(swinging)))
+        self.assertEqual(cool.solver_words("Settled: still. Finer cells could still change it by 2.0 degrees."), "Settled: still.")
+        rough = "Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down."
+        self.assertEqual(cool.solver_words("Settled: still. Finer cells could still change it by 2.0 degrees. " + rough), "Settled: still. " + cool.FAST_AIR)
+        still = cool.solver_words("Settled: the air still moves a little, but the highest temperatures with it by 0.3 degrees at most. " + rough)
+        self.assertEqual(still, cool.HARDLY_MOVES + " " + cool.FAST_AIR)
+        for start, more in (
+            ("Swings a little: the air never comes to rest, but its average does.", " Chip is at 81.7 degrees on average and goes up to 82.4. "),
+            ("Not settled: the numbers were still moving when the calculation ended. Do not rely on them.",
+             " U 1 went up and down between 80.1 and 95.0 degrees. "),
+        ):
+            self.assertEqual(cool.solver_words(start + more + rough), start + " " + cool.FAST_AIR)
 
     def test_every_kind_has_its_words(self):
         for kind in cool.KINDS:
@@ -189,6 +320,7 @@ class Tools(unittest.TestCase):
                     self.assertIn(option.split("_")[0], tools._LOAD, "%s: %s" % (kind, option))
         self.assertEqual({k: set(v) for k, v in tools.OPTIONS.items()}, {k: set(v["options"]) for k, v in cool.KINDS.items()})
         self.assertEqual(tools.KIND, cool.KIND)
+        self.assertEqual(tools.READY, dict((k, ok) for k, _t, ok in core.STUDY_TYPES)[cool.KIND])
         self.assertEqual((tools.GRIDS, tools.STANDS), (tuple(r[0] for r in cool.GRIDS), tuple(r[0] for r in cool.STANDS)))
         self.assertEqual(set(tools.AIRFLOW_KEYS), set(cool.AIR))
         out = []

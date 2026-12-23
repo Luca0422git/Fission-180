@@ -8,7 +8,7 @@ The rules are cooling_core.py's, the document side cooling.py's, the pictures co
 
 import FreeCADGui as Gui
 
-from . import bodies, commands, cooling, hole_common, log, warn
+from . import bodies, commands, cooling, log, warn
 from . import cooling_core as core
 from . import simulation_core, simulation_panels
 from .compat import QtCore, QtGui, QtWidgets
@@ -337,6 +337,7 @@ LOOK = {
     "close": "#f39b2f",
     "ok": "#3cc46a",
     "none": "#8a929d",
+    "unknown": "#8a929d",
     "below": "#e5534b",
     "meets": "#f39b2f",
     "above": "#3cc46a",
@@ -552,7 +553,10 @@ class CoolingWindow(QtWidgets.QDialog):
         what = layer.what if layer.what != "nothing" else "speed"
         family = "temperature" if what == "temperature" else "air speed"
         self.bar.show_ends(*[score.format_quantity(v, family, 3, units.get(family)) for v in layer.scale(what)])
-        self.bar.setVisible(layer.shows())
+        if self.bar.isHidden() == layer.shows():  # (its line needs room: the window grows by it)
+            self.bar.setVisible(layer.shows())
+            self.layout().activate()
+            self.resize(self.width(), max(self.height(), self.layout().totalHeightForWidth(self.width())))
         cut = layer.what != "nothing"
         for widget in (self.axis, self.at, self.arrows):
             widget.setEnabled(cut)

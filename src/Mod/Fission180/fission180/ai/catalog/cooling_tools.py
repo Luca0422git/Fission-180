@@ -1,22 +1,17 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Electronics Cooling for an AI: what catalog/simulate_tools.py says and checks about this study
-type, its fans, vents and chips, and its airflow settings. Nothing is offered while the study's card
-is grey (simulation_core.STUDY_TYPES). The work is in ../actions/cooling_actions.py. Pure Python."""
+type, its fans, vents and chips, and its airflow settings. Nothing is offered with READY
+False (the study's card grey, simulation_core.STUDY_TYPES). The work is in ../actions/cooling_actions.py. Pure Python."""
 
 from . import brief
 
 KIND = "electronics_cooling"  # (cooling_core.KIND; its tables are checked against cooling_core's by the tests)
-try:  # (the card is grey until the study works: then nothing here is offered)
-    from ... import simulation_core
-
-    READY = dict((row[0], row[2]) for row in simulation_core.STUDY_TYPES)[KIND]
-except ImportError:  # (the Claude extension's server carries no simulation)
-    READY = False
+READY = True  # (as the study's card in simulation_core.STUDY_TYPES, which the Claude extension's server does not carry)
 STUDY_KINDS = (KIND,) if READY else ()
 OPTIONS = {
     "part_heat": ("power", "limited", "limit"),
     "fan": ("given", "flow", "free_flow", "stall", "flip"),
-    "vent": ("free", "filter"),
+    "vent": ("free", "hole", "filter"),
     "circuit_board": ("layers", "copper", "coverage"),
     "temperature_limit": ("limit",),
     "surface_finish": ("emissivity",),
@@ -35,7 +30,7 @@ _LOAD = (
     "electronics_cooling takes only these, all values in options: part_heat (on {body}: power W in it, "
     "limited true with limit °C: the most it may have), fan (on a hole's round wall, a flat face or a fan "
     "{body}: given flow with flow m³/h, or given curve with free_flow m³/h and stall Pa from its data "
-    "sheet; it blows into the case, flip: out), vent (on a grille's face or holes: free % open, filter Pa "
+    "sheet; it blows into the case, flip: out), vent (on a grille's face or holes: free % open, hole mm: one hole's width, filter Pa "
     "at 1 m/s; a plain hole needs none), circuit_board (on {body}: layers, copper µm, coverage %), "
     "temperature_limit (limit °C), surface_finish (emissivity). "
 )

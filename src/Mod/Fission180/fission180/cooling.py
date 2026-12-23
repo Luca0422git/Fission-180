@@ -29,6 +29,10 @@ def _grid():
 
     if air_grid_core.np is None:
         raise SimulationError("Electronics Cooling needs numpy, which this Fission 180 does not have.")
+    try:
+        import scipy.sparse.linalg  # noqa: F401
+    except ImportError:
+        raise SimulationError("Electronics Cooling needs scipy, which this Fission 180 does not have.")
     return air_grid_core
 
 
@@ -38,9 +42,9 @@ def _np():
 
 def solver(case, options, progress):
     """The air and heat solver (tests put a quick stand-in here)."""
-    from . import air_heat_core
+    from . import air_heat_core, own_process
 
-    return air_heat_core.solve(case, options, progress)
+    return own_process.run(air_heat_core.solve, case, options, progress=progress, stopped=_grid().Stopped)
 
 
 # -- the airflow settings ----------------------------------------------------------------------------
@@ -197,6 +201,7 @@ def _face_opening(shape, face):
         if len(holes) > 1:
             field.round = False
         field.holes = sum(_wire_area(w) for w in holes)
+        field.hole = min(4.0 * _wire_area(w) / w.Length for w in holes)  # (a round hole's width, about a slot's)
         return field
     return _flat_opening(point, normal, face.OuterWire.Edges, (0.0, 0.0))
 
@@ -354,6 +359,7 @@ class Plan:
         self.case, self.parts, self.turn = None, [], IDENTITY
         self.openings, self.notes, self.box = {}, [], None
         self.cells = 0
+        self.unsized = []  # grilles whose hole size nobody gave, where only warm air's lift moves the air
 
     def to_frame(self, points):
         np = _np()
@@ -454,7 +460,10 @@ def plan(study, meshes=True):
             if kind == "vent":
                 if opening.body is not None:
                     grilles.add(opening.body.Name)
-                vents.append(ag.Vent(name, box_lo, box_hi, axis=axis, free=opts["free"] / 100.0,
+                hole = opts["hole"] or getattr(opening, "hole", 0.0)  # (given, or as wide as they are drawn)
+                if core.asks_hole(dict(opts, hole=hole)):
+                    out.unsized.append(name)
+                vents.append(ag.Vent(name, box_lo, box_hi, axis=axis, free=opts["free"] / 100.0, hole=hole or None,
                                      resistance=float(opts["filter"]), round=opening.round))
                 continue
             given = {"flow": opts["flow"] * core.FLOW_SI}
@@ -462,6 +471,8 @@ def plan(study, meshes=True):
                 given = {"curve": [(0.0, opts["stall"]), (opts["free_flow"] * core.FLOW_SI, 0.0)]}
             fans.append(ag.Fan(name, box_lo, box_hi, way=-way if opts["flip"] else way, axis=axis,
                                round=opening.round, **given))
+    if fans or not air["natural"]:
+        out.unsized = []  # (a fan's air is fast enough for the handbook's number)
     order = sorted(range(len(out.parts)), key=lambda k: -out.parts[k].shape.Volume)  # (small ones win)
     solids = []
     for k in order:
@@ -580,7 +591,7 @@ def precheck(study, case="active"):
         return list(dict.fromkeys(out))
     try:
         made = plan(study)
-        out += [("warning", note) for note in made.notes]
+        out += [("warning", note) for note in made.notes + [core.hole_words(name) for name in made.unsized]]
         out += _air_checks(made, settings(study))
     except (SimulationError, _grid().BadCase) as exc:
         out.append(("error", str(exc)))
@@ -591,16 +602,18 @@ def precheck(study, case="active"):
     return list(dict.fromkeys(out))
 
 
-CHECK_CELLS = 40000
-
-
 def _air_checks(made, air):
-    """What a coarse look at the air says: closed off places, openings that lead nowhere."""
+    """What the grid says before anything is solved: closed off places, openings that lead nowhere, gaps too
+    narrow for it."""
     ag, np = _grid(), _np()
     case, out = made.case, []
-    grid = ag.make_grid(case, ag.Options(cells=CHECK_CELLS, gap_cells=2))
+    grid = ag.make_grid(case, ag.Options(cells=made.cells))
     label, openings, notes = ag.rasterize(case, grid)
-    warned = [n for n in notes if "one cell thick" not in n]
+    said = [n for n in list(grid.notes) + list(notes) if "one cell thick" not in n]
+    shut = [[case.side(ag.SIDES[2 * n + end]).kind == "wall" for end in (0, 1)] for n in range(3)]
+    said += ["A gap of %.2g mm has only %d cells across it" % (wide, cells) for cells, wide, _n in ag.narrow_gaps(grid, label, shut)[:1]]
+    warned = [core.grid_words(n, air["grid"]) for n in said]
+    warned = [n for n in dict.fromkeys(warned) if n]
     out += [("error" if "closed off" in n else "warning", n) for n in warned]
     if not case.fans and not air["natural"]:
         out.append(("warning", "The air stands still: there is no fan, and warm air does not rise (Airflow Settings). Heat "
@@ -882,10 +895,15 @@ class Job(simulation_own.OwnJob):
         np = _np()
         r = self.result
         by_index = {p.index: p for p in self.plan.parts if p.index is not None}
+        grid, room = settings(self.study)["grid"], self.plan.case.ambient
+        said = [(note, core.grid_words(note, grid)) for note in r.notes]
+        # (coarse gaps let too much air through, turbulent air takes up heat within a band: parts may be warmer)
+        air_doubt = min(1.0, core.grid_doubt(r.notes) + core.turbulent_doubt(r.words))
         parts, rows = [], {}
         for n, solved in enumerate(r.solids):
             part = by_index[n]
             highest = solved.highest if solved.highest == solved.highest else None
+            peak = solved.peak if solved.steady == "swings" else highest  # (a part that swings is judged on its highest)
             unsure = solved.unsure if solved.unsure is not None and solved.unsure == solved.unsure else None
             rows[part.key] = {
                 "name": part.body.Name,
@@ -910,7 +928,10 @@ class Job(simulation_own.OwnJob):
                     "limit": part.limit,
                     "unsure": unsure,
                     "swing": solved.swing,
-                    "state": core.part_state(highest, part.limit, (unsure or 0.0) + solved.swing),
+                    "peak": peak,
+                    "state": core.part_state(
+                        peak, part.limit, (unsure or 0.0) + air_doubt * max(0.0, peak - room)
+                    ),
                 }
             )
         lowest, hottest = int(np.argmin(temperatures)), int(np.argmax(temperatures))
@@ -937,10 +958,13 @@ class Job(simulation_own.OwnJob):
             "safety_basis": None,
             "words": [],
             "reactions": {},
-            "notes": list(dict.fromkeys(self.notes + list(r.notes))),
+            "notes": list(dict.fromkeys(self.notes + [words for _note, words in said if words])),
             "cooling": {
                 "converged": bool(r.converged),
-                "words": str(r.words or ""),
+                "steady": r.steady,
+                "words": core.solver_words(r.words),
+                "rough": list(dict.fromkeys([words for note, words in said if words and words != note]
+                                            + [core.hole_words(name) for name in self.plan.unsized])),
                 "parts": sorted(parts, key=lambda p: -p["highest"]),
                 "fans": [
                     {"label": f.name, "flow": number(f.flow), "pressure": number(f.pressure), "speed": number(f.speed),

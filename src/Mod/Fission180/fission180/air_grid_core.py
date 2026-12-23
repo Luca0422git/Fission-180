@@ -120,6 +120,7 @@ class Vent:
     axis: Optional[int] = None
     free: float = 1.0  # the open part of the area (0.4 = 40 % holes)
     loss: Optional[float] = None  # pressure drop / (rho v^2 / 2), v = flow / whole area; None: from free
+    hole: Optional[float] = None  # mm, width of one hole of a grille: small ones brake slow air more; None: not counted
     resistance: float = 0.0  # Pa per m/s on top (a filter mat, from its data sheet)
     round: bool = False
     temperature: Optional[float] = None  # of the air that comes in from outside; None: ambient
@@ -194,7 +195,7 @@ class Options:
 @dataclass
 class SolidResult:
     name: str
-    highest: float  # degrees C
+    highest: float  # degrees C, its hottest place (while the air swings: the average of that over the last stretch)
     mean: float
     lowest: float
     power: float  # W made in it
@@ -202,7 +203,29 @@ class SolidResult:
     radiated: float  # W sent to the surroundings
     unsure: Optional[float] = None  # K: how far `highest` may be off because of the grid
     cells: int = 0
-    swing: float = 0.0  # K: how far `highest` keeps moving up and down when the air never comes to rest
+    # Its hottest place over the last stretch of rounds, when the air never comes to rest (see `steadiness`):
+    peak: float = math.nan  # degrees C: the highest it got; equal to `highest` when nothing swings
+    valley: float = math.nan  # degrees C: the lowest it got
+    swing: float = 0.0  # K: peak - valley, the full width
+    drift: float = 0.0  # K: the average over the stretch's second half minus that over its first
+    steady: str = "settled"  # "settled", "swings" (a little: judge the peak) or "moving" (judge nothing)
+
+
+STEADY = ("settled", "swings", "moving")  # from good to bad
+STILL = 0.5  # K: smaller moves mean nothing to a person ...
+STILL_PART = 0.01  # ... nor do moves smaller than this part of the rise above the room
+SWING_PART = 0.05  # of the rise: up to here an average and a highest value still tell something
+
+
+def steadiness(rise, swing, drift):
+    """The one rule for one part. rise: its hottest place above the room, on average; swing: highest minus lowest
+    over the last stretch; drift: how far the averages of the stretch's two halves are apart (all K)."""
+    least = max(STILL, STILL_PART * abs(rise))
+    if not abs(drift) < least:  # also when it is nan
+        return "moving"
+    if swing <= least:
+        return "settled"
+    return "swings" if swing <= SWING_PART * abs(rise) else "moving"
 
 
 @dataclass
@@ -251,12 +274,13 @@ class Result:
     vents: List[VentResult]
     sides: dict  # {"x-": {"flow_in", "flow_out", "heat"}}: heat = W that leaves there
     balance: Balance
-    converged: bool  # False: never show the numbers without `words`
+    converged: bool  # `steady` is not "moving" and the heat adds up; False: never show the numbers without `words`
     words: str  # one or two sentences for a person: settled or not, how sure
     notes: List[str]  # what was simplified or looks doubtful, one sentence each
     history: List[dict]  # per round: {"round", "grid", "mass", "motion", "heat", "highest"}
     seconds: float = 0.0
     coarse: Any = None  # the Result on the coarser grid, without its own `coarse`
+    steady: str = "moving"  # the worst `steady` of its solids
 
     def named(self, items, name):
         for item in items:
@@ -425,11 +449,22 @@ def air_at(temperature, pressure=101325.0, given=None):
     )
 
 
-def grille_loss(free):
+def grille_loss(free, hole=None, speed=None, viscosity=1.5e-5):
     """Loss number of a thin plate with sharp-edged holes, from its open part `free` (0..1), for the
-    speed in front of the plate: I. E. Idelchik, Handbook of Hydraulic Resistance, diagram 8-1."""
+    speed in front of the plate: I. E. Idelchik, Handbook of Hydraulic Resistance, diagram 8-1.
+
+    With `hole` (mm) and `speed` (m/s in front of the plate, a number or an array; viscosity in m2/s) slow air is
+    braked more: M. Ishizuka's fit to his measurements on perforated plates in rising warm air,
+    40 (Re free^2 / (1 - free))^-0.63, Re from the hole and the speed in front, measured for Re 2.5 to 82, 10 to 63 %
+    open, plates half as thick as a hole. The larger of the two counts, so the grille is never better than either says."""
     s = min(max(float(free), 0.01), 1.0)
-    return ((0.707 * (1.0 - s) ** 0.375 + 1.0 - s) / s) ** 2
+    fast = ((0.707 * (1.0 - s) ** 0.375 + 1.0 - s) / s) ** 2
+    if not hole or speed is None or s >= 1.0:
+        return fast
+    import numpy as np
+
+    re = np.maximum(np.abs(speed) * float(hole) * 1e-3 / viscosity, 2.5)
+    return np.maximum(fast, 40.0 * (re * s * s / (1.0 - s)) ** -0.63)
 
 
 def gap_error(cells):

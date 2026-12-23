@@ -81,6 +81,7 @@ def openings():
     inner = designs.face_of(shell, lambda f: abs(f.CenterOfMass.x - 118.0) < 1e-6)
     (field,) = cooling.openings_at([(shell, inner)])
     near("the grille from inside, not the open top", field.area, 40.0 * 20.0, 1e-6)
+    near("its holes' width, from the drawing", field.hole, 4 * 160.0 / 88.0, 1e-6)
     near("drawn open", cooling.drawn_share([(shell, inner)]), 60.0, 1e-6)
     (body,) = cooling.openings_at([(parts["chip"], "")])
     near("a drawn fan's area", body.area, 15.0 * 15.0 * 3.14159265 / 4, 1e-3)
@@ -153,6 +154,20 @@ def sentences():
     sim.add_item(closed, "load", "vent", [(parts2["lid"], top)])
     said = [t for _l, t in sim.precheck(closed)]
     expect("a vent in the lid opens it", not any("shut in" in t for t in said), str(said))
+    grille = sim.items(closed, "load")[-1]
+    asked = [t for level, t in sim.precheck(closed) if "how wide are the holes" in t and level == "warning"]
+    expect("a grille's hole size is asked for", len(asked) == 1, str(sim.precheck(closed)))
+    sim.solve(closed, timeout=300)
+    said = " ".join(cooling_core.sure_words(cooling.cooling_of(closed)))
+    expect("and the results say it", asked[0] in said, said)
+    old = sim.item_data(grille)
+    del old["options"]["hole"]
+    sim._save(grille, sim.ITEM_PROP, old)
+    expect("a study from before the value works", any("how wide" in t for _l, t in sim.precheck(closed)) and not errors(closed),
+           str(sim.precheck(closed)))
+    sim.update_item(grille, opts={"free": 50.0, "hole": 2.0})
+    expect("until it is given", not any("how wide" in t for _l, t in sim.precheck(closed)), str(sim.precheck(closed)))
+    expect("and the solver gets it", cooling.plan(closed).case.vents[0].hole == 2.0)
     for kind, opts, words in (
         ("part_heat", {"power": 0.0}, "above 0 W"),
         ("fan", {"flow": -1.0}, "Flip"),
@@ -241,6 +256,30 @@ def not_settled():
         cooling.solver = cooling_stub.solve
     state, head, _words = simulation_results.verdict(study)
     expect("red", state == "below" and head == cooling_core.NOT_SETTLED, "%s %s" % (state, head))
+    from fission180.ai.actions import cooling_actions
+    from fission180.ai.actions import simulate_actions  # noqa: F401 (registers the tools)
+
+    def told():
+        answer = cooling_actions.results(study, sim.summary(study))
+        return answer, {p["body"]: p for p in answer["cooling"]["parts"]}["Chip"]
+
+    answer, chip = told()
+    expect("the AI is told", not answer["settled"] and chip["judged"] == cooling_core.STATES["unknown"], str(answer))
+    for little in (True, False):
+        cooling.solver = lambda *a: cooling_stub.solve(*a, swing=1.0, converged=little)
+        try:
+            sim.solve(study, timeout=300)
+        finally:
+            cooling.solver = cooling_stub.solve
+        state, head, _words = simulation_results.verdict(study)
+        answer, chip = told()
+        if little:
+            expect("a little swing in the headline", "as the air swings" in head and "up to" in head, head)
+            expect("and judged on its top", answer["settled"] and abs(chip["up_to_c"] - chip["hottest_c"] - 0.5) < 0.11, str(chip))
+            expect("and said to the AI", "always say it" in answer["steady"], str(answer))
+        else:
+            expect("much swing is red", state == "below" and head == cooling_core.ONLY_AVERAGES, head)
+            expect("and no part judged", not answer["settled"] and chip["judged"] == cooling_core.STATES["unknown"], str(chip))
     count = len(doc.Objects)
     job = sim.Job(study)
     while job.stage in ("model",) and job.state == "running":
@@ -291,7 +330,8 @@ def with_ai():
 
     designs.by_ai(call)
     told = data(call("precheck_study"))
-    expect("ready", told["verdict"] == "ready", str(told["messages"]))
+    expect("nothing in the way, the narrow slots said", told["verdict"] == "caution" and "narrowest gaps" in str(told["messages"]),
+           str(told))
     call("study_settings", {"airflow": {"room": 30}})
     call("study_settings", {"mesh_size": 5}, fails=True)
     call("add_load", {"kind": "part_heat", "on": [{"body": "Chip"}], "magnitude": 3}, fails=True)
@@ -328,11 +368,6 @@ def inches():
 
 
 def main():
-    from fission180 import simulation_core
-
-    simulation_core.STUDY_TYPES = tuple(
-        (k, t, True if k == cooling_core.KIND else ok) for k, t, ok in simulation_core.STUDY_TYPES
-    )
     cooling_stub.install()
     only = os.environ.get("COOLING_ONLY", "").split()
     done = 0
