@@ -30,6 +30,7 @@ TIGHT = "The form bends more tightly than this wall is thick."
 FLAT = 0.02  # the sine of the angle at a face's corner under which it is none
 ROOM = 4  # how far beside a crease the points still make room, in times it moves along the face
 START = np.array([-25.0, 48.0, -36.0, 16.0, -3.0])  # a cubic's direction at the first of five points of it
+FEW = 3000  # places for a first look at the wall
 MANY = 400  # faces from which on each is halved once less
 DEEP = 3  # how often a face is halved to read how it bends
 
@@ -259,9 +260,9 @@ class Outside:
         return self.base.copy(points)
 
     # ---------------------------------------------------------------- is it right
-    def measured(self, inner, still):
-        """(the thinnest, the thickest) the wall is, from places all over the inside to the outside round about;
-        the faces of an opening do not count. Raises Folded where the inside looks the other way."""
+    def off(self, inner, depth, still, most=0):
+        """How far the wall is from being `depth` thick, at the worst of places all over the inside (most: of
+        about so many). The faces of an opening do not count. Raises Folded where the inside looks the other way."""
         made, points = self.fine, self.fine.places(inner.points)
         quads = made.quads[~still[made.source]]
         a, b = (np.cross(p[quads[:, 2]] - p[quads[:, 0]], p[quads[:, 3]] - p[quads[:, 1]])
@@ -270,16 +271,15 @@ class Outside:
         if turned.any():
             raise Folded(TIGHT)
         used = np.unique(quads)
+        used = used[:: max(1, len(used) // most)] if most else used
         far, at = _nearest(made.points, quads, points[used], used)
         # (under the bottom of a sharp valley the wall is thicker, as in every sharp shell)
-        smooth = ~self.sharp[at]
-        return float(far.min()), float(far[smooth].max(initial=far.min()))
+        smooth = far[~self.sharp[at]]
+        return max(abs(depth) - float(far.min()), float(smooth.max(initial=0.0)) - abs(depth))
 
-    def inside(self, depth, still=None):
-        """(the cage of the inside, the thinnest and the thickest the wall is). Raises Folded."""
-        still = np.zeros(len(self.faces), dtype=bool) if still is None else still
-        inner = self._cage(self._moved(depth, still))
-        return inner, self.measured(inner, still)
+    def inside(self, depth, still):
+        """The cage of the inside. Raises Folded."""
+        return self._cage(self._moved(depth, still))
 
 
 def _pairs(quads):
@@ -364,7 +364,8 @@ class Walls:
         """A quick look: does the inside fold? (How even the wall is stays open.)"""
         try:
             one = self.outside(1)
-            one.inside(depth, np.isin(one.source, list(opening)))
+            still = np.isin(one.source, list(opening))
+            one.off(one.inside(depth, still), depth, still, FEW)
             return True
         except Folded:
             return False
@@ -390,14 +391,18 @@ class Walls:
             if finer and 4 * len(one.faces) > MOST:
                 break
             one = self.outside(finer)
+            still = np.isin(one.source, list(opening))
             try:
-                inner, (thin, thick) = one.inside(depth, np.isin(one.source, list(opening)))
+                inner = one.inside(depth, still)
+                off = one.off(inner, depth, still, FEW)
+                if off <= near:
+                    off = one.off(inner, depth, still)
             except Folded as exc:  # (a coarse inside may wave where a finer one does not)
                 if fold is not None:
                     raise
                 fold = exc
                 continue
-            fold, off = None, max(abs(depth) - thin, thick - abs(depth))
+            fold = None
             if best is None or off < best[0]:
                 best = off, inner, one.source
             if off <= near:

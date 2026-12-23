@@ -41,7 +41,7 @@ import time
 
 from . import edge_faces, edge_kind
 from . import flat_faces
-from . import merge_faces
+from . import merge_faces, shape_checks
 
 NATIVE = "PartDesign::Thickness"
 FP_TYPE = "PartDesign::FeaturePython"
@@ -150,7 +150,7 @@ def _native_breaks(shape, names, options):
         solid = solid_of(shape)
         key = (
             shape_id.of(solid),
-            round(solid.Volume, 9),
+            round(shape_checks.volume(solid), 9),
             tuple(names),
             round(offset, 9),
             opts["shell_type"],
@@ -283,8 +283,8 @@ def _unchanged(solid, result):
     """True when `result` is `solid` as it was (same faces, same volume): no wall made."""
     try:
         return len(result.Faces) == len(solid.Faces) and abs(
-            result.Volume - solid.Volume
-        ) <= 1e-9 * max(1.0, abs(solid.Volume))
+            shape_checks.volume(result) - shape_checks.volume(solid)
+        ) <= 1e-9 * max(1.0, abs(shape_checks.volume(solid)))
     except Exception:
         return False
 
@@ -1744,7 +1744,7 @@ def _skin_made(solid, faces, offset):
         if len(result.Solids) != 1 or not _sound(result, solid, offset):
             return None
         result = result.Solids[0]
-        if _unchanged(solid, result) or solid.Volume <= result.Volume:
+        if _unchanged(solid, result) or shape_checks.volume(solid) <= shape_checks.volume(result):
             return None
         if misplaced(solid, kept, result, offset, False, faces) is not None:
             return None
@@ -2150,7 +2150,7 @@ def _built(shape, names, opts, inside, outside, tags, explain):
             if wound:  # (no other try: each takes as long, and none of them can work)
                 raise ShellError(WOUND)
             raise
-        _SOUND_WALLS.insert(0, (shape, inside, outside, walls.Volume))
+        _SOUND_WALLS.insert(0, (shape, inside, outside, shape_checks.volume(walls)))
         del _SOUND_WALLS[SOUND_KEPT:]
         return walls
     except FormFolds:
@@ -2378,12 +2378,12 @@ def _check(solid, result, inside, outside, kept=None, removed=(), solid_box=None
         raise ShellError(too_thick(what, biggest))
     if not _within(result, solid, outside, solid_box):
         raise ShellError(too_thick(what, biggest))
-    volume = result.Volume
+    volume = shape_checks.volume(result)
     if volume <= TOL:
         raise ShellError(too_thick(what, biggest))
     if not _valid(result):
         raise ShellError(too_thick(what, biggest))
-    if outside <= 0 and volume >= solid.Volume * (1.0 - 1e-9):
+    if outside <= 0 and volume >= shape_checks.volume(solid) * (1.0 - 1e-9):
         # OpenCASCADE gave the solid part back: the walls filled the whole inside.
         raise ShellError(too_thick("inside", inside))
     if kept is not None and thin_spot(solid, kept, removed, result, biggest) is not None:

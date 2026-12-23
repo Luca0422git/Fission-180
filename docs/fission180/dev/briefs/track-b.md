@@ -72,7 +72,7 @@ over, and the inside made finer until it is within a hundredth of the wall (0.01
 would take more than 10,000 faces). A flat face taken away becomes a flat ring. No cut, so nothing can go missing.
 Refused, with the thickest wall that goes: a form that bends more tightly than the wall is thick. Left to OpenCASCADE:
 a curved face taken away, two openings side by side, round corners where they differ from sharp ones, and a form that
-has had a hole or a rounding since.
+has had a hole or a rounding since. The window: `gui/scenarios/form_body_ball.py`.
 
 **Holes left**: Display Mode and Enable Better Performance have no AI tool (they change how the clay is drawn, not what it is).
 
