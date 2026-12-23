@@ -18,7 +18,7 @@ sizes. For everything else a sketch is still easier. Fusion has nothing like it 
 5. MODIFY > Fillet, click the outer edge on top of the plate, 1 mm, OK.
 6. Double-click the first step in the timeline, `cell` back to `10`, OK: other holes, and the fillet is still on the rim.
 7. MODIFY > Change Parameters: `cell`, `wall` and the others are in the list, and take a formula of your own parameters.
-8. Double-click it again and press **Words**: everything a program can say, with a line about each. A click puts it in.
+8. Double-click it again and press **Words**: everything a program can say, with a line about each. A double click puts it in.
 9. File > Export: STEP, STL or 3MF, as with any part.
 
 With Claude connected: "Make a ventilation grille 120 x 80 with slots in a ring, as code, so that I can change the number of slots."
@@ -39,7 +39,7 @@ in an inch design: so a program means the same part everywhere. A new program in
 ## What works, with the proof
 
 "By hand" is a formula worked out without the program. The checks run by themselves with the other tests
-(`test_code_lang`, `test_code_freecad`: 360 checks in real FreeCAD), and in the window with real keys (`code_dialog`, `code_cut`).
+(`test_code_lang`, `test_code_freecad`: more than 360 checks in real FreeCAD), and in the window with real keys (`code_dialog`, `code_cut`).
 
 | What | Proof |
 |---|---|
@@ -91,6 +91,9 @@ No new library, and no change of FreeCAD's own files.
   extension carries two more files), `headless/runner.py`, `theme_identity.json`, the icon and picture scripts.
 - The ribbon's CREATE menu has one more entry: the **look pictures** of the ribbon differ and have to be taken again.
 - `remaining-gaps.md`: row G-98 and a line at the end.
+- **A test that had stopped testing**: `ribbon_sweep` presses every command of the ribbon. Since Create Form is in the SOLID tab, that form
+  stayed open and every command after it was only told "A form is open", which counted as passed. It cancels the form now; all commands
+  of its three tabs open again without an error.
 
 ## Next
 

@@ -662,7 +662,7 @@ TIPS = {
             "Pick the Operation and click OK.",
         ],
         "tips": [
-            "Words lists everything a program may say; a click puts it into the program.",
+            "Words lists everything a program may say; a double click puts it into the program.",
             "A program cannot reach your files or the internet, so one from a stranger is safe to open.",
         ],
         "picture": "solid_code.png",
