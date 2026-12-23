@@ -296,7 +296,7 @@ def next_try(goal, tries, least=0.0, most=float("inf")):
         return any(abs(mass / m - 1.0) < 0.004 for t in mine for m in (t["mass"], t.get("wanted")) if m)
 
     lines.sort(key=lambda line: line[0])
-    best = min((t for t in tries if t["good"]), key=lambda t: t["mass"], default=None)
+    best = min((t for t in tries if t["good"] and t.get("met", True)), key=lambda t: t["mass"], default=None)
     for _wish, shape, mass, there, mine in lines:
         # (with one that holds, only what would be worth it: some lighter)
         if there and not tried(mass, mine) and (best is None or mass < WORTH * best["mass"]):
@@ -563,7 +563,7 @@ def filtered(rows, ways=None, materials=None, meets=False):
 def ranked(rows):
     """The outcomes that may be recommended, best first: the check met its limits and they are not out of date. Easier
     to make comes before lighter (stiffer, for the stiffest part); each as {"row", "why"}."""
-    able = [r for r in rows if r["state"] == MEETS and not r.get("stale") and r["make"]["level"] < 2]
+    able = [r for r in rows if r["state"] == MEETS and not r.get("stale") and r["make"]["level"] < 2 and r.get("met", True)]
 
     def key(row):
         first = row["mass"] if row["goal"]["goal"] == LIGHT else row["movement"]
@@ -589,6 +589,8 @@ def reasons(rows, say_mass=None, say_length=None):
             return None, "There is no outcome yet: Generate makes them."
         if any(r.get("stale") for r in rows):
             return None, "The study was changed since these outcomes were made: Generate again."
+        if any(r["state"] == MEETS and r["make"]["level"] < 2 for r in rows):
+            return None, "None is recommended: what is strong enough here did not keep everything that was asked. Its notes say what."
         if any(r["state"] == MEETS for r in rows):
             return None, "What is strong enough here cannot be made well the way that was asked: allow supports, more tool directions or another way."
         if checked:

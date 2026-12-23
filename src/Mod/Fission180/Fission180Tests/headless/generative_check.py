@@ -132,7 +132,7 @@ class Check:
         self.poll = lambda: "cancelled"
 
 
-STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False}
+STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False, "unsound": 0, "bodies": [], "finer": 1.0, "blind": False, "met": True}
 STATE.update(safety=2.0, first=None, more=1.0, follow=False)  # follow: a heavier body is a stronger one
 
 
@@ -163,7 +163,8 @@ def stand_in():
             elif STATE["follow"]:
                 density[problem.design] = 0.4
             part = 0.3
-            notes = ["A note."]
+            notes = ["A note."] if STATE["met"] else ["12 cubes cannot be made the way asked for."]
+            met = STATE["met"]
 
         return Result()
 
@@ -266,6 +267,15 @@ def the_space():
     round_ = (14 * 14 - (4 - math.pi) * 4) * 20
     near(gen.Space(study).shape.Volume, 90 * 30 * 20 - round_ - 2 * math.pi * 16 * 20 - heads, "with a clearance of 2 mm")
     gen.change_settings(study, {"clearance": 0.0, "detail": "draft"})
+    # an end face round a hole that carries the load itself: the bolt head's room takes nothing of a kept body
+    top = right, face(right, lambda f: f.CenterOfMass.z > 9.99)
+    pushed = sim.add_item(study, "load", "force", [top], {"magnitude": 10.0, "direction": "vector", "vector": [0, 0, -1]})
+    space = gen.Space(study)
+    for shape in space.keep:
+        near(space.shape.common(shape).Volume, shape.Volume, "a kept body stays whole beside its bolt's room")
+    check(not any(s.common(k).Volume > 1e-6 for s in space.taken for k in space.keep if s not in space.holes), "nothing kept is given up")
+    doc.removeObject(pushed.Name)
+    space = gen.Space(study)
     loaded(study, left, right)
     run = gen.generate(study)
     run.wait(60)
@@ -410,7 +420,11 @@ def corrected():
     run, row = go(1.05)
     core.TRIES = tries
     check(row["state"] == core.UNCHECKED and row["why"].startswith("Not checked well enough: safety factor 2.1, wanted 2,") and "no answer" in row["why"] and core.reasons([row])[0] is None, "no second check, no pass", (row["state"], row["why"]))
-    STATE.update(finer=1.0, blind=True)
+    STATE.update(finer=1.0, met=False)
+    run, row = go(1.3)
+    check(row["state"] == core.MEETS and not row["met"] and core.reasons([row])[0] is None, "a search that did not keep what was asked is never recommended", (row["state"], row["met"]))
+    check(any("12 cubes" in n for n in row["notes"]) and "not recommended" in row["why"], "and what it was is said", (row["notes"], row["why"]))
+    STATE.update(met=True, blind=True)
     run, row = go(1.3)
     check(row["state"] == core.MEETS and STATE["options"][-1].goal == "stiff" and "1.2" not in str(row["why"]) + str(row["notes"]), "the search's own guess of the strength stops nothing and is not shown", (row["state"], row["notes"]))
     STATE.update(unsound=2, bodies=[], blind=False)

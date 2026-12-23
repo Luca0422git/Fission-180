@@ -214,6 +214,11 @@ class Recommendation(unittest.TestCase):
         self.assertEqual(best["title"], "A")
         self.assertIn("B is lighter but harder to make", why)
         self.assertIsNone(core.reasons([outcome("B", 0.3, level=2)])[0])
+        best, why = core.reasons([outcome("A", 0.5), outcome("B", 0.3, met=False)])
+        self.assertEqual(best["title"], "A")  # (the search did not keep what was asked of B)
+        best, why = core.reasons([outcome("B", 0.3, met=False)])
+        self.assertIsNone(best)
+        self.assertIn("did not keep everything", why)
 
     def test_never_one_that_failed_or_is_out_of_date(self):
         for state in ("below", "unchecked", "failed", "cancelled"):
