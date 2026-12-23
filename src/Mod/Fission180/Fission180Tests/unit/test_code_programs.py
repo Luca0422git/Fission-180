@@ -48,6 +48,17 @@ class Own(unittest.TestCase):
         with self.assertRaises(code_programs.ProgramError):
             code_programs.save("empty", "  \n")
 
+    def test_what_is_no_file(self):
+        """A device or a pipe never ends; half an emoji cannot be written. Said, and nothing half stays behind."""
+        for path in (self.place.name, os.devnull if os.name != "nt" else self.place.name):
+            with self.assertRaises(code_programs.ProgramError):
+                code_programs.read(path)
+        path = os.path.join(self.place.name, "one.txt")
+        code_programs.write(path, TEXT)
+        with self.assertRaises(code_programs.ProgramError):
+            code_programs.write(path, "x = '\ud83d'\n")
+        self.assertEqual((code_programs.read(path)[0], os.listdir(self.place.name)), (TEXT, ["one.txt"]))
+
     def test_files(self):
         path = os.path.join(self.place.name, "one.txt")
         code_programs.write(path, TEXT)
@@ -89,6 +100,37 @@ class Scad(unittest.TestCase):
                      "a=" + "-" * 9000 + "1;cube(a);"):
             with self.assertRaises(code_scad.ScadError, msg=text[:20]):
                 code_scad.translate(text)
+
+    def test_a_strangers_file(self):
+        """Made to be slow (1,500 modules in a row took minutes, a list of 60,000 10 s): read or refused in time."""
+        row = "".join("module m%d() { m%d(); }\n" % (i, i + 1) for i in range(1500)) + "module m1500() cube(1);\nm0();"
+        ring = "".join("module m%d() { m%d(); }\n" % (i, (i + 1) % 900) for i in range(900)) + "m0();"
+        for what, text in (("a row", row), ("a ring", ring), ("a list", "a = [" + "1," * 60000 + "1]; cube(1);"),
+                           ("one in another", "".join("module a%d() {" % i for i in range(50)) + "}" * 50 + "cube(1);")):
+            started = time.monotonic()
+            try:
+                code_scad.translate(text)
+            except code_scad.ScadError:
+                pass
+            self.assertLess(time.monotonic() - started, code_scad.SECONDS + 5, what)
+
+    def test_too_long_is_ended(self):
+        before = code_scad.SECONDS
+        code_scad.SECONDS = 0.0
+        try:
+            with self.assertRaisesRegex(code_scad.ScadError, "too involved"):
+                code_scad.translate("cube(1);")
+        finally:
+            code_scad.SECONDS = before
+        self.assertIn("box(1, 1, 1)", code_scad.translate("cube(1);").program)
+
+    def test_modules_that_come_back_to_themselves(self):
+        calls = {"a": {"b"}, "b": {"c"}, "c": {"a", "d"}, "d": {"e"}, "e": set(), "f": {"f", "e"}, "g": {"a", "gone"}}
+        self.assertEqual(code_scad._in_circles(calls), {"a", "b", "c", "f"})
+
+    def test_nothing_read_says_why(self):
+        with self.assertRaisesRegex(code_scad.ScadError, "line 2: hull"):
+            code_scad.translate("a = 1;\nhull() cube(a);")
 
     def test_broken_files(self):
         """Files with a piece cut out or doubled: read, or refused in words; never anything else, and never for long."""

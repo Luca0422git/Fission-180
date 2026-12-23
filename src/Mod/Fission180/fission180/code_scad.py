@@ -17,11 +17,21 @@ Pure Python: no FreeCAD, no Qt.
 """
 
 import re
+import time
 
 from . import code_lang, code_words
 
 LONGEST = 200000  # characters of a file
 DEEPEST = 60
+SECONDS = 10.0  # it is read in the window's own process: longer than this and it stands still too long
+_UNTIL = [0.0]
+
+
+def _look():
+    """Ends the reading of a file that takes too long (a stranger's: thousands of modules that call each other)."""
+    if time.monotonic() > _UNTIL[0]:
+        raise ScadError("the file is too involved to be read (over %d seconds)." % SECONDS)
+
 
 TOKEN = re.compile(
     r"(?P<space>[ \t\r\n]+)|(?P<comment>//[^\n]*|/\*.*?(?:\*/|\Z))|(?P<text>\"(?:[^\"\\]|\\.)*\")"
@@ -130,6 +140,7 @@ class Reader:
         return found
 
     def deeper(self):
+        _look()
         self.depth += 1
         if self.depth > DEEPEST:
             raise ScadError("this is nested too deep.", self.line)
@@ -299,7 +310,7 @@ class Reader:
                 items.append(self.element())
             else:
                 items.append(self.expression())
-                if not items[1:] and self.has(":"):
+                if len(items) == 1 and self.has(":"):
                     second = self.expression()
                     third = self.expression() if self.has(":") else None
                     self.take("]")
@@ -461,7 +472,8 @@ class Writer:
         self.count = 0
         made = self.block(self.tree, top, top_level=True)
         if made is None:
-            raise ScadError("nothing in this file could be read as a part."
+            told = "; ".join("line %d: %s" % one for one in sorted(set(self.missing))[:3])
+            raise ScadError("nothing in this file could be read as a part (%s)." % told[:300]
                             if self.missing else "this file makes no part.")
         self.out("")
         self.out("make(%s)" % self.one(made))
@@ -669,6 +681,7 @@ class Writer:
 
     def shape(self, node, scope):
         """Writes what a statement needs before it; gives its shape."""
+        _look()
         mark = getattr(node, "mark", "")
         if "*" in mark or "%" in mark:
             return None  # (switched off, or only shown: not part of the thing)
@@ -1201,6 +1214,7 @@ class Writer:
 
     # -- values --
     def value(self, node, scope):
+        _look()
         return getattr(self, "v_" + node.kind)(node, scope)
 
     def truth(self, node, scope, tight=0):
@@ -1578,10 +1592,45 @@ def _recursive(tree):
                 waiting += list(one)
 
     walk(tree, "")
-    for _ in calls:
-        for name, others in calls.items():
-            calls[name] = others | {far for one in others for far in calls.get(one, ())}
-    return {name for name, others in calls.items() if name in others}
+    return _in_circles(calls)
+
+
+def _in_circles(calls):
+    """The names that come back to themselves: {name: the names it calls}. (Tarjan's way, each call looked at once: every
+    module's calls joined to every other's took minutes for 1,500 modules in a row.)"""
+    number, low, stack, on, found = {}, {}, [], set(), set()
+    for start in calls:
+        if start in number:
+            continue
+        work = [(start, iter(calls[start]))]
+        number[start] = low[start] = len(number)
+        stack.append(start)
+        on.add(start)
+        while work:
+            name, rest = work[-1]
+            for other in rest:
+                if other not in calls:
+                    continue
+                if other not in number:
+                    number[other] = low[other] = len(number)
+                    stack.append(other)
+                    on.add(other)
+                    work.append((other, iter(calls[other])))
+                    break
+                if other in on:
+                    low[name] = min(low[name], number[other])
+            else:
+                work.pop()
+                if work:
+                    low[work[-1][0]] = min(low[work[-1][0]], low[name])
+                if low[name] == number[name]:
+                    group = []
+                    while not group or group[-1] != name:
+                        group.append(stack.pop())
+                    on.difference_update(group)
+                    if len(group) > 1 or name in calls[name]:
+                        found.update(group)
+    return found
 
 
 def translate(text, name=""):
@@ -1589,6 +1638,7 @@ def translate(text, name=""):
     if len(text) > LONGEST:
         raise ScadError("the file is too long (%d characters, at most %d)." % (len(text), LONGEST))
     missing = []
+    _UNTIL[0] = time.monotonic() + SECONDS
     try:
         tree = Reader(text.replace("\ufeff", ""), missing).file()
         writer = Program(tree, missing)
@@ -1612,6 +1662,7 @@ class Program(Writer):
         self.again = _recursive(tree)
 
     def declare(self, body, scope):
+        _look()
         if scope.parent is None:
             self.top = scope
         super().declare(body, scope)

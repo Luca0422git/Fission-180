@@ -13,6 +13,7 @@ from . import code_lang, os_files
 
 SUFFIX = ".f180code"
 NAME_MAX = 60
+LARGEST = 2000000  # bytes of a file
 FOLDER = [None]  # (tests set it)
 
 
@@ -69,12 +70,13 @@ def write(path, text):
         with open(path + ".part", "w", encoding="utf-8", newline="\n") as handle:
             handle.write(_text(text))
         os_files.replace_file(path + ".part", path)
-    except OSError as exc:
+    except (OSError, UnicodeError) as exc:  # (half of an emoji, pasted, is no text a file can hold)
         try:
             os.remove(path + ".part")
         except OSError:
             pass
-        raise ProgramError("The file could not be written: %s" % os_files.problem(exc))
+        raise ProgramError("The file could not be written: %s" % (
+            os_files.problem(exc) if isinstance(exc, OSError) else "there is a letter in the program that is none."))
 
 
 def save(name, text):
@@ -107,10 +109,12 @@ def read(path):
     """(the program, code_scad.Translation or None) of a text file or an OpenSCAD file."""
     scad = path.lower().endswith(".scad")
     try:
-        if os.path.getsize(path) > 2000000:
-            raise ProgramError("This file is too large to be a program.")
+        if os.path.exists(path) and not os.path.isfile(path):  # (a device or a pipe never ends)
+            raise ProgramError("This is no text file.")
         with open(path, "rb") as handle:
-            raw = handle.read()
+            raw = handle.read(LARGEST + 1)
+        if len(raw) > LARGEST:
+            raise ProgramError("This file is too large to be a program.")
     except OSError as exc:
         raise ProgramError("The file could not be read: %s" % os_files.problem(exc))
     try:

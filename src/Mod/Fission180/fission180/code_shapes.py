@@ -61,7 +61,7 @@ class Thing:
         """The shape with the faces a boolean left split merged again."""
         shape = self.shape()
         if not self.clean:
-            self._shape = shape = _refined(shape)
+            self._shape = shape = refined(shape)
             self.clean = True
         return shape
 
@@ -72,12 +72,13 @@ class Thing:
         return [self.shape()]
 
 
-def _refined(shape):
+def refined(shape):
     from . import merge_faces
 
     try:
         found = merge_faces.refined(shape)
-        return found if not found.isNull() else shape
+        # (merging can break a sound shape: a stretched ball joined to a cut plate was refused as damaged)
+        return found if not found.isNull() and (found.isValid() or not shape.isValid()) else shape
     except Exception:
         return shape
 
@@ -117,7 +118,7 @@ def _union(shapes):
         some = [shapes[i] for i in numpy.flatnonzero(group == number)]
         parts.append(some[0].fuse(some[1:]) if len(some) > 1 else some[0])
     while len(parts) > 1:
-        parts = [_refined(parts[i].fuse(parts[i + 1])) if i + 1 < len(parts) else parts[i]
+        parts = [refined(parts[i].fuse(parts[i + 1])) if i + 1 < len(parts) else parts[i]
                  for i in range(0, len(parts), 2)]
     return parts
 
@@ -214,7 +215,7 @@ def _one_by_one(sign, base, others, clean=True):
     made = base
     for other in others:
         made = made.fuse(other) if sign == "+" else made.cut(other)
-        made = _refined(made) if clean else made
+        made = refined(made) if clean else made
     return made
 
 

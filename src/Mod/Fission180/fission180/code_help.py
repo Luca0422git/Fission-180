@@ -7,6 +7,7 @@ A program that is being typed is not whole, so it is not parsed: only cut into n
 Pure Python: no FreeCAD, no Qt.
 """
 
+import json
 import re
 
 from . import code_words as words
@@ -212,7 +213,13 @@ def _in_quotes(place, names):
         options = ("plain", "tech")
     else:
         options = ()
-    return place.start, [Row(one, one.replace("\\", "\\\\").replace('"', '\\"') + close, told) for one in options]
+    return place.start, [Row(" ".join(one.split()), _written(one, place.text[place.start - 1]) + close, told) for one in options]
+
+
+def _written(name, quote):
+    """A name as it stands between these quotes (a body can be called It's, or have a line's end in its name)."""
+    said = json.dumps(name, ensure_ascii=False)[1:-1]
+    return said if quote == '"' else said.replace("'", "\\'")
 
 
 def suggest(text, at, names=None, asked=False):
