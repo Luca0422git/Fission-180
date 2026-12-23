@@ -87,6 +87,24 @@ The silent ones, worst first (each was a wrong part without a word):
 19. **Suppress a Split Body**: a Move, a Press Pull or a construction plane behind it went to another face and stayed there
     after Unsuppress.
 20. **A slot put in right before a bevel**: only one of the two pieces of the edge was bevelled afterwards.
+21. **Pins repeated by a pattern on a plate made thicker.** Bevel the pins' upper rims, then make the plate as much thicker
+    as the pins are high: the bevels sat at the pins' *feet* from then on. Found by the last part of the big search
+    (a gear with six pins); a bevel on a pattern's copy goes up and down with the pins now.
+22. **A slot across an edge with a Variable round**: only one of the two pieces is round. That is still so (it is not clear which
+    radii the pieces should have), but the step is yellow now and says it.
+23. **A side of the part turned round one of its own edges** (Revolve, Join). A block of 40 x 30 x 15 with a groove and
+    a round bar, its front turned a full circle round its bottom edge: the block came back as it was, or with a piece
+    missing (33,829 or 19,990 mm³), and all was called well. It is 97,186 mm³ now. The mistake is OpenCASCADE's (the geometry
+    kernel under FreeCAD). Every Revolve is checked as soon as it is computed, and a wrong one is done again
+    in wedges. Proof: 510 Revolves (Join and Cut) of the sides of three parts, each compared with points thrown at it and
+    with its eighths: OpenCASCADE had 12 of them wrong, now none is. When no way is right the part stays as it was and
+    the step is yellow and says so.
+24. **Undo of an early edit that switched something behind it**: the steps were right again but one: a sketch had lost its
+    face and was yellow. Undo and Redo put back every face and edge a step stood on now, also after several in a row.
+25. **A line of a sketch between two projected corners**, when those corners got a round and lost it again: the line's ends
+    were loose afterwards. They follow their own corners now, there and back. A size from a projected edge that
+    goes with its edge comes back with it too, with its formula (until you close the design: after opening
+    it again you give the size anew, and the sketch says so).
 
 And the loud ones (a step was red or switched off although its face was there):
 
@@ -94,7 +112,11 @@ And the loud ones (a step was red or switched off although its face was there):
   bevelled, a cover made in place, a body from another design (Derive, Insert linked), an extruded
   face. Construction planes standing on a face were not looked after at all.
 - **A Fillet or Chamfer with several sets** went red as a whole when one of its edges was cut off. It goes on with the
-  others now, says which one is gone, and has it back, in its own set, when the edge is back.
+  others now, says which one is gone, and has it back, in its own set, when the edge is back. **Also a Variable or an
+  Asymmetric set**: the other edges keep the radii they had, and the side that Distance 1 was on. Proof: three edges
+  in a row round from 1 to 4 mm, the middle one gone: the same volume (50,748.768 mm³) as the two others rounded by hand
+  with the radii worked out on paper. Opened in its dialog, the step shows the two pieces as two sets with those radii.
+- **A slot across a bevelled edge that is made shorter again**: the edge is whole, but the bevel was red.
 - More than six steps in a row that keep no names (Press Pull, Delete Face, Move, Scale...): the seventh was
   switched off.
 - **Imported bodies (STEP)**: a fillet, sketch, hole, Press Pull, shell or joint on one keeps its place when a
@@ -111,6 +133,9 @@ And the loud ones (a step was red or switched off although its face was there):
   right, so it stays, but the sketch has a yellow note now that says so.
 - **Six rounded corners, the outline drawn with three, then with six again**: the Fillet had three of the six left.
   It has all six again now, by itself.
+- **A step dragged to an earlier place in the timeline** was refused ("Chamfer 1 uses geometry made by a step it would
+  move before") although nothing stood in its way: a keyway of a gear, dragged before the hub. It goes there now, and the
+  part has the volume of the one built in that order (16,280.0785 mm³). Found on the last evening by the full run of the gear.
 - A sketch on a face that a Press Pull had moved: delete the Press Pull and the sketch goes back with the face (it was
   left hanging where the face had been).
 - **A crash** of FreeCAD: a sketch sized from a projected face, when that face got an edge less.
@@ -128,18 +153,21 @@ fault the tests look for.
 
 All of these say so in words; none is silent.
 
+- **A slot across an edge with a Variable round** (silent 22 above): one of the two pieces is round, and the step says so.
+
 - **Two flush faces that had become one** (a plate with a pad exactly as high as the plate: one top). If one
   single edit pulls them apart *and* resizes them, a sketch on that top says it lost its face and asks.
   I decided against a guess: half of the guesses would be wrong ones.
 - **A pattern of several steps, one of which failed**, goes red as a whole. Fusion does the same for a
   pattern of features; it could keep the good ones.
-- **A Variable or Asymmetric fillet set that loses one of several edges** is red as a whole and says so: its radii are
-  counted from its first edge on, so leaving one out would move them.
+- **A Variable or Asymmetric fillet set made by picking a whole face** goes red when one of the face's edges is gone, and
+  says so. Picked edge by edge it goes on with the others.
 - **Faces of a form (sculpt) body** are found again by their place and size only, not by the patch of the cage
   they come from. Enough for the sizes and edits tried here; not for a form that is remodelled.
 - **An imported STEP file cannot be swapped for a newer one.** Fission 180 has no such command (Derive + Update and
   Insert linked + Get Latest do that for designs, and their steps keep their faces). Nothing to repair,
   but something you may expect.
+- **A size that went with a projected edge** comes back with the edge only while the design is open (silent 25 above).
 - **A round that the geometry kernel cannot make** after a change (a 0.33 mm hole next to a bottle's neck round) goes
   red and says so. Edit the Fillet and press OK: that tries it in other ways and often works.
 - **A Revolve whose axis ends up at right angles to its sketch** (the sketch moved to another plane, the axis an
