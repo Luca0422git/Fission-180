@@ -28,6 +28,7 @@ try:
     import numpy as np
     import scipy.sparse as sp
     from scipy.sparse.csgraph import connected_components
+    from scipy.sparse.linalg import splu
 except ImportError:
     np = sp = None
 
@@ -226,11 +227,9 @@ class Multigrid:
                 break
             self.levels.append(nxt)
         last = self.levels[-1]
-        self.bottom = None
-        if last.size <= 3000:
-            full = last.matrix.toarray().astype(float)
-            full[np.diag_indices(last.size)] *= 1.0 + 1e-6  # a closed space: the level is free
-            self.bottom = np.linalg.inv(full).astype(np.float32)
+        full = last.matrix.astype(float).tocsc()
+        # a closed space: the level of the pressure is free, so hold it by a hair
+        self.bottom = splu(full + sp.diags(1e-6 * full.diagonal(), format="csc"))
 
     def coarsen(self, lv):
         groups, widths, ratios = [], [], []
@@ -284,11 +283,9 @@ class Multigrid:
         return Level(shape, diag, ups, downs, widths)
 
     def cycle(self, b, at=0):
-        lv = self.levels[at]
         if at == len(self.levels) - 1:
-            if self.bottom is not None:
-                return np.einsum("ij,j->i", self.bottom, b)
-            return self.smooth(lv, np.zeros_like(b), b, range(len(lv.lines)))
+            return self.bottom.solve(b.astype(float)).astype(np.float32)
+        lv = self.levels[at]
         x = self.damping * lv.line_solve(len(lv.lines) - 1, b)
         x = self.smooth(lv, x, b, range(len(lv.lines) - 2, -1, -1))
         gather, gi = self.up[at]
@@ -431,7 +428,7 @@ class Flow:
         self.rhs = [np.zeros(n) for _ in range(3)]
         self.speedup = [np.zeros(n) for _ in range(3)]  # face speed per pressure step
         self.q = [[np.zeros(n) for _ in range(3)] for _ in range(3)]
-        self.nut = None
+        self.turbulence = None
         self.force = [None] * 3
         self.mg, self.mg_age = None, 0
 
@@ -550,7 +547,6 @@ class Flow:
         sd = s[d]
         _m, up, down, _ = self.matrix[d]
         phi, q = self.u[d], self.q[d]
-        nu = self.nu
         for a in range(self.first, self.last, CHUNK):
             b = min(a + CHUNK, self.last)
             for e in range(3):
@@ -560,7 +556,7 @@ class Flow:
                 if e == d:
                     # in the room behind an opening nothing more happens to the air
                     c *= self.inside[d][a:b]
-                carry(up[e], down[e], q[e], c, self._spread(d, e, a, b, nu), phi, self.g[d][e], a, b, s[e], self.order)
+                carry(up[e], down[e], q[e], c, self.visc[d][e][a:b], phi, self.g[d][e], a, b, s[e], self.order)
         inv, rhs = self.inv[d], self.rhs[d]
         area, p, force, push = self.space.area[d], self.p, self.force[d], self.push[d]
         alpha = self.alpha
@@ -621,12 +617,30 @@ class Flow:
             x += keep
         self.u[d] = x
 
-    def _spread(self, d, e, a, b, nu):
-        g = self.gf[d][e][a:b]
-        w = self.gw[d][e]
-        if self.nut is None:
-            return nu * (g + w[a:b]) if w is not None else nu * g
-        raise NotImplementedError
+    def spread(self):
+        """Viscosity times area over distance (m3/s) for every pair of neighbouring velocities."""
+        s = self.space.s
+        self.visc = [[None] * 3 for _ in range(3)]
+        t = self.turbulence
+        for d in range(3):
+            for e in range(3):
+                g, w = self.gf[d][e], self.gw[d][e]
+                if t is None:
+                    self.visc[d][e] = self.nu * (g + w) if w is not None else self.nu * g
+                elif d == e:
+                    self.visc[d][e] = (self.nu + shifted(t.nut, s[d])) * g
+                else:
+                    corner = t.nut + shifted(t.nut, s[d])
+                    corner += shifted(corner, s[e])
+                    corner *= 0.25
+                    corner += self.nu
+                    corner *= g
+                    part = t.wall[e] + shifted(t.wall[e], s[d])
+                    part += shifted(part, s[e])
+                    part /= self.air_cells[d][e]
+                    part *= self.nu * w
+                    corner += part
+                    self.visc[d][e] = corner
 
     def prepare(self):
         s = self.space.s
@@ -723,6 +737,7 @@ class Flow:
     def round(self, tol=0.05):
         if not hasattr(self, "inside"):
             self.prepare()
+            self.spread()
             self.pmatrix = seven_points(self.space.size, self.space.s)
             self.mg_keep = 5
         self.fluxes()
@@ -735,3 +750,133 @@ class Flow:
         lack = sum(a for a, _ in self.lack) / max(sum(b for _, b in self.lack), 1e-300)
         through = sum(float((self.space.area[d] * np.abs(self.u[d])).sum()) for d in range(3)) / 3
         return {"motion": lack, "mass": mass / max(through, 1e-300)}
+
+    # -- turbulence -----------------------------------------------------------------------------------
+    def wall_distance(self):
+        """(distance to the nearest wall, width of the gap) per cell in m, from one Poisson equation with 0
+        on the walls (D. B. Spalding 1994, as LVEL uses it): exact between two plates."""
+        sp_, s, n = self.space, self.space.s, self.space.size
+        m, up, down, main = seven_points(n, s)
+        link, ends = [], []
+        for d in range(3):
+            w = self.w[d]
+            next_ = shifted(sp_.kind, s[d], SOLID)
+            half0, half1 = 0.5 * w, 0.5 * shifted(w, s[d])
+            both = sp_.air & (next_ == AIR)
+            wall0 = sp_.air & (next_ == SOLID)
+            wall1 = (sp_.kind == SOLID) & (next_ == AIR)
+            way = np.where(both, half0 + half1, np.where(wall0, half0, half1))
+            c = np.where(both | wall0 | wall1, sp_.area[d] / np.where(way > 0, way, 1.0), 0.0)
+            main += np.where(both | wall0, c, 0.0)
+            main[s[d] :] += np.where(both | wall1, c, 0.0)[: -s[d]]
+            link.append(np.where(both, c, 0.0))
+            ends.append(c)
+            up[d][:] = -link[-1][: n - s[d]]
+            down[d][:] = up[d]
+        main[~sp_.air] = 0.0
+        mg = Multigrid(sp_.S, main, link, link, sp_.w1)
+        main[main <= 0] = 1.0
+        b = np.where(sp_.air, sp_.volume, 0.0)
+        x, _left, _n = solve_symmetric(lambda v: m @ v, b, mg, 1e-4, 60, dead=~sp_.air)
+        x = np.maximum(x, 0.0)
+        steep = np.zeros(n)
+        for d in range(3):
+            q = np.where(sp_.area[d] > 0, ends[d] / np.maximum(sp_.area[d], 1e-300), 0.0) * (x - shifted(x, s[d]))
+            steep += (0.5 * (q + shifted(q, -s[d]))) ** 2
+        whole = np.sqrt(steep + 2 * x)
+        return np.where(sp_.air, whole - np.sqrt(steep), 0.0), np.where(sp_.air, 2 * whole, 0.0)
+
+
+# -- turbulence: LVEL ------------------------------------------------------------------------------
+KAPPA, E_WALL, PRANDTL_T = 0.417, 8.6, 0.9
+
+
+class WallLaw:
+    """Spalding's law of the wall as tables over Re = u+ y+ = speed * distance / viscosity."""
+
+    def __init__(self, prandtl):
+        up = np.concatenate([np.linspace(0, 1, 50)[1:], np.linspace(1, 40, 1500)[1:]])
+        k = KAPPA * up
+        # the series keeps its digits where the difference of large numbers would lose them
+        tail = np.exp(k) - 1 - k - k**2 / 2 - k**3 / 6
+        small = k < 0.3
+        tail[small] = k[small] ** 4 / 24 + k[small] ** 5 / 120 + k[small] ** 6 / 720
+        yp = up + (np.where(small, k**5 / 120 + k**6 / 720, tail - k**4 / 24)) / E_WALL
+        more = KAPPA / E_WALL * tail  # turbulent over plain viscosity
+        self.re = up * yp
+        self.more = more
+        self.wall = yp / up
+        slope = (1.0 + more) / (1.0 / prandtl + more / PRANDTL_T)
+        tp = np.concatenate([[prandtl * up[0]], prandtl * up[0] + np.cumsum(0.5 * (slope[1:] + slope[:-1]) * np.diff(up))])
+        self.heat = prandtl * yp / tp
+        self.x = np.log(self.re)
+
+    def __call__(self, re, table):
+        return np.interp(np.log(np.maximum(re, 1e-12)), self.x, table)
+
+
+class Turbulence:
+    """LVEL (Agonafer, Gan-Li, Spalding 1996). With `auto` the turbulent part is faded out where the air
+    is too slow for it: LVEL alone makes every flow turbulent, also the slow air between fins. The measure
+    is the largest speed * wall distance / viscosity within half the gap around a cell; between two plates
+    the fading ends at about Re = 2700 (on the hydraulic diameter) and turbulence is complete at 6700, in a
+    square duct at 1250 and 3100. This fading is Fission 180's own addition to the model."""
+
+    LOW, HIGH = 1000.0, 2500.0
+
+    def __init__(self, flow, prandtl, auto=True):
+        self.flow, self.auto = flow, auto
+        sp_ = flow.space
+        self.law = WallLaw(prandtl)
+        self.far, self.gap = flow.wall_distance()
+        # Towards the middle of a channel the eddies stop growing: LVEL's viscosity there times the factor of
+        # H. Reichardt, Z. angew. Math. Mech. 31 (1951) 208, 1 at the wall and 1/6 in the middle. Without
+        # it the friction in a channel comes out 40 % too high.
+        eta = 1.0 - np.minimum(2.0 * self.far / np.maximum(self.gap, 1e-30), 1.0)
+        self.middle = (1.0 + eta) * (1.0 + 2.0 * eta**2) / 6.0
+        n = sp_.size
+        self.nut = np.zeros(n)
+        self.wall = [np.zeros(n) for _ in range(3)]
+        self.heat = [np.zeros(n) for _ in range(3)]
+        for w in self.wall + self.heat:
+            w[sp_.air] = 1.0
+        self.part = np.zeros(n)
+        small = np.minimum(np.minimum(flow.w[0], flow.w[1]), flow.w[2])
+        cells = np.where(sp_.air, 0.5 * self.gap / np.where(small > 0, small, 1.0), 0.0)
+        self.reach = [3, 7, 15, 31]
+        self.which = np.clip(np.ceil(np.log2(np.maximum(cells, 1.0))).astype(int), 0, 3)
+        air = sp_.air.astype(float)
+        flow.air_cells = [[None] * 3 for _ in range(3)]
+        for d in range(3):
+            for e in range(3):
+                if d != e:
+                    c = air + shifted(air, sp_.s[d])
+                    flow.air_cells[d][e] = np.maximum(c + shifted(c, sp_.s[e]), 1.0)
+
+    def update(self, relax=0.5):
+        from scipy import ndimage
+
+        flow, sp_ = self.flow, self.flow.space
+        u2 = [(0.5 * (flow.u[d] + shifted(flow.u[d], -sp_.s[d]))) ** 2 for d in range(3)]
+        speed = np.sqrt(u2[0] + u2[1] + u2[2]) * sp_.air
+        re = speed * self.far / flow.nu
+        part = 1.0
+        if self.auto:
+            most = np.zeros(sp_.size)
+            r3 = re.reshape(sp_.S)
+            for i, size in enumerate(self.reach):
+                here = self.which == i
+                if here.any():
+                    most[here] = ndimage.maximum_filter(r3, size=size, mode="constant").ravel()[here]
+            x = np.clip((most - self.LOW) / (self.HIGH - self.LOW), 0.0, 1.0)
+            part = x * x * (3 - 2 * x)
+        new = np.where(sp_.air, flow.nu * self.law(re, self.law.more) * self.middle * part, 0.0)
+        self.nut += relax * (new - self.nut)
+        self.part = np.where(sp_.air, part, 0.0)
+        for e in range(3):
+            along = np.sqrt(sum(u2[d] for d in range(3) if d != e))
+            r = along * 0.5 * flow.w[e] / flow.nu
+            for store, table in ((self.wall, self.law.wall), (self.heat, self.law.heat)):
+                f = np.where(sp_.air, 1.0 + part * (self.law(r, table) - 1.0), 0.0)
+                store[e] += relax * (f - store[e])
+        flow.spread()
