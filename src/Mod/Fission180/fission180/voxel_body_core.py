@@ -30,6 +30,8 @@ from . import lattice_core, mesh_boolean_core, mesh_distance_core, mesh_region_c
 from .voxel_core import Grid, Stopped, VoxelError
 
 SMOOTH = 0.5  # of a cube: how far the surface may go from the cubes' own to become smooth
+PAST = 2.0  # cubes: how far the free surface goes on outside the original
+ROOM = 1.5  # cubes: holes less than about 2 (PAST + ROOM) wide are filled out there
 PAD = 4  # empty cubes round the grid, for the material to run past the body
 ROUNDS = 300  # of the smoothing
 THIN = 0.6  # of a rib's half width: how much of it may go at most
@@ -89,6 +91,7 @@ class Work:
         self.notes, self.dropped = [], 0.0
         self.density, self.known = density, known
         self.asked = None
+        self.outside = None  # cubes from each padded cube to where the free surface ends outside the original
 
     def say(self, fraction, words):
         if self.tell is not None and self.tell(fraction, words) is False:
@@ -155,6 +158,13 @@ class Work:
         """The surface where the field is 0, in cubes of the grid: closed, seen from outside counter-clockwise."""
         from scipy import ndimage
 
+        if self.outside is None:
+            there = np.pad(np.maximum(self.filled, self.held) > 0, PAD)
+            deep = ndimage.distance_transform_edt(~there) > PAST + ROOM
+            self.outside = ndimage.distance_transform_edt(~deep) - ROOM if deep.any() else np.full(deep.shape, np.inf)
+        # (past the original it only has to go far enough to be cut well: not across the empty space of an L. Narrow holes
+        # are filled: a hair of a tunnel would be left in them, and it is the original that cuts them out)
+        field = np.minimum(field, self.outside)
         fine = 2 if field.size < 150000 else 1
         f = np.pad(field, 1, mode="edge").astype(np.float32)
         if fine > 1:
