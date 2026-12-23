@@ -197,7 +197,7 @@ def session(youngs):
         _call("edit_study_item", "X 3 mm", item="Push", x=3),
         _call("study_setup", check=_set_up),
         _call("precheck_study"),
-        _call("solve_study", ["step by step", "The largest force it takes"]),
+        _call("solve_study", ["step by step", "The largest force it takes", "told to stay elastic"]),
         _call("study_results", check=_bent(youngs)),
         _call("study_results", check=_half_way, time=0.7, results=["displacement"]),
         _refused("study_results", {"time": 5}, "2 steps"),

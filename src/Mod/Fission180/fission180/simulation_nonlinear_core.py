@@ -541,6 +541,14 @@ def stopped_sentence(kind, reached, end, yielding, contact):
     )
 
 
+def past_yield(done):
+    """Whether a stress goes past a yield strength though nothing yields: a body told to stay elastic."""
+    if done.get("safety_basis") == "ultimate":
+        return False  # (its factor is about breaking)
+    factors = [r["safety"] for r in done.get("moments") or [] if r.get("safety") is not None]
+    return bool(factors) and min(factors) < 0.99
+
+
 def sentences(kind, done, length=None, stress=None):
     """What a solve found, in words. done: its summary ("moments": [{"seconds", "share", "falling",
     "displacement", "von_mises", "plastic"}], "yields_at", "reached", "end", ...). length, stress:
@@ -573,7 +581,13 @@ def sentences(kind, done, length=None, stress=None):
             )
         else:
             high = max(r["von_mises"] for r in rows)
-            out.append("Nothing yields: the highest stress is %s." % stress(high))
+            if past_yield(done):
+                out.append(
+                    "The highest stress is %s: past the yield strength, in a body that was told to stay "
+                    "elastic. A real one would stay bent." % stress(high)
+                )
+            else:
+                out.append("Nothing yields: the highest stress is %s." % stress(high))
     if last.get("off") and reached >= end * (1 - 1e-6):
         if plastic > PERMANENT:
             out.append("With the load off, %s of the movement stays." % length(last["displacement"]))
@@ -600,5 +614,5 @@ def short(kind, done, length=None):
     if plastic > PERMANENT:
         return "meets", "Yields: %s permanent strain" % strain_text(plastic)
     if done.get("can_yield"):
-        return "above", "Nothing yields"
+        return ("meets", "Past the yield strength") if past_yield(done) else ("above", "Nothing yields")
     return "none", "Moves %s" % length(max(r["displacement"] for r in rows))
