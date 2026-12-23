@@ -402,7 +402,7 @@ def convert_mesh(ctx, args):
             " (parametric: an edit of the mesh's steps updates the solid)" if parametric else "",
         )
     )
-    text = text.rstrip() + (" " + note if note else "") + " " + summary(doc)
+    text = text.rstrip() + (" " + note if note else "") + " " + summary(doc, meshes=False)
     text += broke_text(doc, before)
     return bridge_core.result(text + _took(seconds))
 
@@ -551,7 +551,7 @@ def _step_answer(ctx, step, seconds, before_count, more=""):
         text += " (%s.)" % info.rstrip(".")
     if advice:
         text += " " + advice
-    return bridge_core.result(text.replace("..", ".") + " " + summary(doc) + _took(seconds))
+    return bridge_core.result(text.replace("..", ".") + " " + summary(doc, meshes=False) + _took(seconds))
 
 
 @action("mesh_prepare")
@@ -924,7 +924,7 @@ def tessellate(ctx, args):
             _core().advice(info, facts["triangles"], step.Label),
         )
     )
-    return bridge_core.result(text + " " + summary(doc) + _took(seconds))
+    return bridge_core.result(text + " " + summary(doc, meshes=False) + _took(seconds))
 
 
 # -- mesh_section_sketch ----------------------------------------------------------------------
@@ -984,7 +984,7 @@ def mesh_section_sketch(ctx, args):
             _num(box.ZLength),
         )
     )
-    return bridge_core.result(text + " " + summary(doc))
+    return bridge_core.result(text + " " + summary(doc, meshes=False))
 
 
 # -- fit_mesh_section -------------------------------------------------------------------------
@@ -1105,4 +1105,4 @@ def fit_mesh_section(ctx, args):
         )
     if refused:
         text += " Not fitted: %s" % " ".join(refused)
-    return bridge_core.result(text + " " + summary(doc))
+    return bridge_core.result(text + " " + summary(doc, meshes=False))

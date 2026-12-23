@@ -1636,8 +1636,9 @@ def _corner(box):
     return ", ".join("%.4g" % (round(v, 6) + 0.0) for v in (box.XMin, box.YMin, box.ZMin))
 
 
-def summary(doc, tl=None):
-    """What bodies there are now. tl: the timeline just read (the design unchanged since)."""
+def summary(doc, tl=None, meshes=True):
+    """What bodies there are now. tl: the timeline just read (the design unchanged since).
+    meshes: False where the answer has told of its mesh body already (the mesh tools)."""
     from .. import bodies, timeline_ops
 
     if _TELLING.get("quiet"):
@@ -1687,7 +1688,37 @@ def summary(doc, tl=None):
         parts.append("; ".join(inside))
     if same and len(found) > LISTED:
         parts.append("%d other%s as before" % (same, "" if same == 1 else "s"))
-    return ("Bodies now: " + "; ".join(parts) + ".") if parts else "No solid body yet."
+    if parts:
+        return "Bodies now: " + "; ".join(parts) + "."
+    return (meshes and _meshes_only(doc, own)) or "No solid body yet."
+
+
+def _meshes_only(doc, own):
+    """A design whose bodies are all meshes (a lattice, an opened STL): what there is, "" for none."""
+    from .. import mesh
+
+    unit, per = own
+    try:
+        found, parts = mesh.mesh_bodies(doc), []
+        for body in found[:LISTED]:
+            box = body.Mesh.BoundBox  # (its own placement built in)
+            size = [person_units.number(v, own) for v in (box.XLength, box.YLength, box.ZLength)]
+            text = "%s: %s triangles, %s %s" % (
+                body.Label,
+                format(body.Mesh.CountFacets, ","),
+                " x ".join(size),
+                unit,
+            )
+            if body.Mesh.CountFacets < 3e6:  # (a bigger one takes too long for every answer)
+                text += ", %.6g %s3" % (abs(body.Mesh.Volume) / per**3, unit)
+            parts.append(text)
+    except Exception:
+        return ""
+    if not parts:
+        return ""
+    if len(found) > LISTED:
+        parts.append("%d more" % (len(found) - LISTED))
+    return "Mesh bodies now (no solid body): %s." % "; ".join(parts)
 
 
 

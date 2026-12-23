@@ -28,6 +28,7 @@ SESSION = [
     {
         "tool": "primitive",
         "args": {"kind": "box", "length": 34, "width": 34, "height": 34, "name": "Cube"},
+        "save": "lattice_cube",
     },
     {
         "tool": "lattice",
@@ -56,6 +57,11 @@ SESSION = [
         "contains": ["closed (watertight)"],
     },
     {"tool": "lattice", "args": {"lattice": "Light cube", "skin": 17}, "expect": "error"},
+    {  # the lattice follows its body, and the answer names it (not "No solid body yet")
+        "tool": "edit_step",
+        "args": {"step": "$lattice_cube", "set": {"length": 40}},
+        "contains": ["Mesh bodies now", "Light cube", "40 x 34 x 34 mm"],
+    },
 ]
 
 

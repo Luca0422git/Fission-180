@@ -225,7 +225,7 @@ def lattice(ctx, args):
         text += (" %s is used up by it (hidden; undo brings it back). It is a mesh body: export or "
                  "print_part writes it, mesh_modify changes it; fillet, hole and the other solid tools "
                  "cannot." % body.Label)
-    return bridge_core.result(text + " " + summary(doc) + _took(seconds))
+    return bridge_core.result(text + " " + summary(doc, meshes=False) + _took(seconds))
 
 
 def _weight(step):
