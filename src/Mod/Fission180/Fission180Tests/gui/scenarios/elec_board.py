@@ -139,7 +139,18 @@ def a_checks():
     active = [name for name in ui().COMMANDS if name in Gui.listCommands() and Gui.Command.get(name).isActive()]
     grey = set(ui().COMMANDS) - set(active) - (set() if _propose() else {"Fission180_ElecPcb" + one for one in ("Auto", "QuickWire", "QuickNet")})
     h.check("A3 its commands work", not grey, sorted(grey))
-    h.check("A4 it says what to do first", "Update from Schematic" in page().words.text(), page().words.text())
+    h.check("A4 the schematic's parts are there at the first look", len(board().footprints) == 3 and "3 parts" in page().words.text(),
+            page().words.text())
+
+
+a_checks.done = lambda: Gui.Command.get("Std_Undo").getAction()[0].isEnabled()
+a_checks.done_what = "Undo is there to be used"
+
+
+def a_undo():
+    canvas().setFocus()
+    key(QtCore.Qt.Key_Z, QtCore.Qt.ControlModifier)
+    h.check("A5 one Ctrl+Z takes them back", not board().footprints, len(board().footprints))
     h.shot("empty")
 
 
@@ -504,6 +515,47 @@ def k_routed():
     h.check("K3 one Ctrl+Z takes all of it back", not board().tracks, len(board().tracks))
 
 
+def _on_a_wire(net=None):
+    """A click in the middle of an airwire."""
+    wire = next(one for one in page().live.wires.airwires() if net in (None, one[0]))
+    (x1, y1), (x2, y2) = wire[1], wire[2]
+    click((x1 + x2) / 2, (y1 + y2) / 2)
+    return wire[0]
+
+
+def k_wire():
+    canvas().fit()
+    keep["open"] = page().open_count
+    run("Fission180_ElecPcbQuickWire")
+    keep["net"] = _on_a_wire(next(one[0] for one in page().live.wires.airwires() if one[0] != "GND"))
+
+
+k_wire.done = lambda: page().open_count == keep["open"] - 1 and window("Fission180ElecAutorouter") is None
+k_wire.done_what = "QuickRoute Airwire has routed one connection"
+
+
+def k_net():
+    h.check("K4 of the clicked net alone", {one.net for one in board().tracks} == {keep["net"]}, {one.net for one in board().tracks})
+    keep["open"] = page().open_count
+    run("Fission180_ElecPcbQuickNet")
+    keep["net"] = _on_a_wire()
+
+
+k_net.done = lambda: not [1 for one in page().live.wires.airwires() if one[0] == keep["net"]] and window("Fission180ElecAutorouter") is None
+k_net.done_what = "QuickRoute Signal has routed the net"
+
+
+def k_lock():
+    h.check("K5 the whole signal is routed", page().open_count < keep["open"], page().open_count)
+    canvas().tool.key("Esc")
+    run("Fission180_ElecPcbSelect")
+    run("Fission180_ElecPcbLockAll")
+    h.check("K6 all parts are locked", all(one.locked for one in board().footprints), "")
+    h.shot("locked")
+    run("Fission180_ElecPcbLockAll")
+    run("Fission180_ElecPcbRipupAll")
+
+
 # ------------------------------------------------------------------------------------------------- L
 def l_sketch():
     import Part
@@ -568,10 +620,38 @@ def l_looks():
         h.shot("look_" + look)
 
 
+# ------------------------------------------------------------------------------------------------- M
+def m_fan():
+    Gui.runCommand("Fission180_ElecPcbFanoutNet")
+
+
+m_fan.done = lambda: window("Fission180ElecFanout") is not None
+m_fan.done_what = "the Fanout window"
+
+
+def m_take():
+    h.shot("fanout")
+    keep["vias"] = len(board().vias)
+    ok("Fission180ElecFanout")
+
+
+m_take.done = lambda: window("Fission180ElecFanout") is None
+m_take.done_what = "it is closed"
+
+
+def m_corner():
+    h.check("M1 the surface pads of GND have a via", len(board().vias) > keep["vias"] and board().vias[-1].net == "GND", len(board().vias))
+    page().canvas.fit()
+    h.shot("fanned")
+    run("Fission180_ElecPcbMiter")
+    h.check("M2 Miter waits for a corner", page().canvas.tool.name == "Miter", (page().canvas.tool.name, page().words.text()))
+    h.shot("miter")
+
+
 h.run(
     "elec_board",
-    [a_open, a_checks, b_update, b_take, c_shape, d_place, e_route, e_undo, e_redo, f_ripup, f_back, f_delete, g_pour, g_take, g_check,
+    [a_open, a_checks, a_undo, b_update, b_take, c_shape, d_place, e_route, e_undo, e_redo, f_ripup, f_back, f_delete, g_pour, g_take, g_check,
      g_checked, h_below, h_rules, h_classes, h_stack, h_stacked, i_schematic, i_probe, j_save, j_open, j_same,
-     k_unroute, k_route, k_routed, l_sketch, l_take, l_grow, l_looks],
+     k_unroute, k_route, k_routed, k_wire, k_net, k_lock, l_sketch, l_take, l_grow, l_looks, m_fan, m_take, m_corner],
     paced_by="state",
 )

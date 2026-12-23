@@ -5,7 +5,7 @@ gives them what they show; a change goes back through a Row's `apply` or the edi
 
 from dataclasses import dataclass, field
 
-from . import warn
+from . import layout_items, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .electronics_canvas import length_text, read_length
 from .electronics_pcb_draw import title
@@ -320,7 +320,7 @@ class Layers(QtWidgets.QScrollArea):
                     label = QtWidgets.QLabel(title(editor.design.board, name))
                     label.setToolTip(name)
                 line.addWidget(label, 1)
-                over.addLayout(line)
+                layout_items.add_layout(over, line)
                 self.rows[name] = (see, swatch, label)
         head = QtWidgets.QLabel("Show")
         head.setStyleSheet("font-weight: bold; margin-top: 6px;")
@@ -420,7 +420,7 @@ class Errors(QtWidgets.QWidget):
         self.run.clicked.connect(lambda: editor.check())
         line.addWidget(self.run)
         line.addStretch(1)
-        over.addLayout(line)
+        layout_items.add_layout(over, line)
         self.count = QtWidgets.QLabel("Not checked yet.")
         self.count.setObjectName("Fission180PcbErrorCount")
         self.count.setWordWrap(True)

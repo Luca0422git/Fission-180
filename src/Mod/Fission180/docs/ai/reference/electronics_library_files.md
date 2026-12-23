@@ -33,6 +33,33 @@ A plain sentence. The example below shows a real one.
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
 
+## Example 1: a library that KiCad opens too; look and import take one in
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "electronics_design", "args": {"action": "new", "name": "Lamp"}}
+]
+```
+
+The call:
+
+```json
+{"tool": "electronics_library_files", "args": {"action": "export", "path": "/home/me/fission180/parts", "names": ["LED 0805"], "name": "mine"}}
+```
+
+The answer:
+
+```text
+3 files are in /home/me/fission180/parts:
+mine.kicad_sym
+mine.3dshapes/LED_0805.step
+mine.pretty/LED_0805.kicad_mod
+The 3D models are STEP files in mine.3dshapes (without colours); the footprints name them with their full path.
+```
+
 ## More argument examples
 
 - what a library has:

@@ -463,6 +463,34 @@ class Board(unittest.TestCase):
         self.canvas.key("Esc")
         self.assertEqual(self.page.net, "")
 
+    def test_a_locked_part_shows_it(self):
+        uid = self.hold.now.board.footprints[0].uid
+
+        def shown():
+            return [prim for item in self.page.picture.items_of("footprint", self.hold.now.board.footprints[0]) if item.layer == "parts" for prim in item.prims]
+
+        self.assertFalse(shown())
+        self.canvas.choose([uid])
+        self.page.lock_chosen(True)
+        self.assertTrue(shown())
+        self.page.lock_chosen(False)
+        self.assertFalse(shown())
+
+    def test_corners_joints_and_fanout(self):
+        design = self.hold.now
+        board_ops.add_track(design, [(3 * MM, 3 * MM), (6 * MM, 3 * MM), (9 * MM, 3 * MM), (9 * MM, 8 * MM)], "F.Cu", net="GND")
+        self.page.read()
+        self.page.optimize()
+        self.assertEqual(len(self.hold.now.board.tracks), 2)
+        self.page.optimize()
+        self.assertEqual(self.hold.names, ["Optimize"])
+        self.page.start_miter()
+        self.assertEqual([row.label for row in self.canvas.tool.options()], ["Corner", "Size"])
+        self.canvas.click(9.1 * MM, 2.9 * MM)
+        self.assertEqual(self.hold.names, ["Optimize", "Miter"])
+        self.assertIn((8 * MM, 3 * MM, 9 * MM, 4 * MM), [(t.x1, t.y1, t.x2, t.y2) for t in self.hold.now.board.tracks])
+        self.canvas.key("Esc")
+
     def test_push_and_shove(self):
         design = self.hold.now
         board_ops.add_track(design, [(14 * MM, 18 * MM), (14 * MM, 28 * MM)], "F.Cu", net="VCC")

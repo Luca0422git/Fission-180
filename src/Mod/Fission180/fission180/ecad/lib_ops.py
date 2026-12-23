@@ -1430,6 +1430,12 @@ def said_origin(library):
     return tuple(out)
 
 
+def stated(library):
+    """{license: how many symbols and footprints state it} ("": none), {} when no one states any."""
+    many = [m.field_value(one, "License") for one in list(library.symbols) + list(library.footprints)]
+    return {one: many.count(one) for one in sorted(set(many))} if any(many) else {}
+
+
 def says_different(library):
     """Whether its symbols and footprints state different licenses or sources: each keeps what it states."""
     return any(len(_states(library, field)) > 1 for field in ("License", "Source"))

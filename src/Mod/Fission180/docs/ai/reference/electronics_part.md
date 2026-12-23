@@ -17,7 +17,7 @@ Change the electronic parts of a design's own, by a list of operations: one undo
 
 ## Answer
 
-A plain sentence. The example below shows a real one.
+A plain sentence, then JSON with: `parts`. The example below shows a real one.
 
 ## Errors
 
@@ -25,6 +25,30 @@ A plain sentence. The example below shows a real one.
 - Called without arguments, the arguments are refused before anything runs: `Not done: ops is missing.`
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
+
+## Example 1: a copy of one of Fission 180's own parts, with a maker's number; then electronics_schematic places it by this name
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "electronics_design", "args": {"action": "new", "name": "Lamp"}}
+]
+```
+
+The call:
+
+```json
+{"tool": "electronics_part", "args": {"ops": [{"do": "copy", "part": "LED 0805", "name": "Status LED"}, {"do": "set", "part": "Status LED", "value": "Green", "fields": {"Manufacturer": "Example", "MPN": "EX-0805-G"}}]}}
+```
+
+The answer:
+
+```text
+Lamp: its library is changed (one undo step).
+{"parts":[{"part":"Status LED","pins":2,"pads":2,"model":true,"license":"LGPL-2.1-or-later","source":"copy of Fission 180's own LED 0805","can_be_placed":true}]}
+```
 
 ## More argument examples
 

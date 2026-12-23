@@ -320,6 +320,8 @@ def models():
     fp = packages.make("R_1206")
     fp.models = [model.Model3D("${KICAD9_3DMODEL_DIR}/Nowhere.3dshapes/R_1206.wrl")]
     fp.name = "Sensor_of_ours"  # (a name that says nothing)
+    drawn = fp.copy()
+    fp.graphics = [one for one in fp.graphics if one.layer == "F.CrtYd"]
     board_ops.place_footprint(design, fp, 20 * MM, 20 * MM, reference="R1")
     obj = electronics.create(doc, "Models", design=design)
     report = b3d.update(obj)
@@ -327,6 +329,12 @@ def models():
     x1, y1, x2, y2 = b3d.courtyard(electronics.read(obj).board.footprints[0])
     b = box(shape_of(part(obj, "R1")))
     say(close(b.XLength, x2 - x1) and close(b.YLength, y2 - y1) and close(b.ZMin, 1.6), "... and a box of its courtyard stands there", b)
+    with electronics.edit(obj, "Place") as d:
+        board_ops.place_footprint(d, drawn, 20 * MM, 10 * MM, reference="U1")
+    b = box(shape_of(part(obj, "U1")))
+    say(close(b.XLength, 3.2) and close(b.YLength, 1.6) and "1 shows a plain body of the size it is drawn" in b3d.notes(obj)[0], "one with a drawing is as large as it is drawn", (b, b3d.notes(obj)))
+    with electronics.edit(obj, "Delete") as d:
+        board_ops.delete(d, [board_ops.footprint(d, "U1").uid])
 
     import Import
     import Part
