@@ -6,7 +6,7 @@ Fusion: SOLID > MODIFY > Appearance (A) / Texture Map Controls. Category: Modify
 
 ## What it does
 
-Fusion's Appearance: colour a body, or some faces of it, without changing its material. body: a step of it (default: the current body); faces: a selector (only these faces); look: a library key (list_materials) or color [r, g, b] (0..1) with shininess (0..1) and transparency (0..1). When the body has faces with looks of their own, keep_face_looks must be given: true keeps them over the new look, false gives the whole body the new look (Fusion asks Keep / Remove). texture_map (Texture Map Controls, alone or with a look): how a textured look's pattern lies on the body: projection automatic | box | planar | cylindrical | spherical, axis x | y | z, offset_u / offset_v (mm), rotation (degrees), scale (%); reset: true puts it back.
+Fusion's Appearance: colour a body, or some faces of it, without changing its material. body: a step of it, or a mesh body (a lattice shows the look of its solid until it gets its own; one look, no faces); default: the current body; faces: a selector (only these faces); look: a library key (list_materials) or color [r, g, b] (0..1) with shininess (0..1) and transparency (0..1). When the body has faces with looks of their own, keep_face_looks must be given: true keeps them over the new look, false gives the whole body the new look (Fusion asks Keep / Remove). texture_map (Texture Map Controls, alone or with a look): how a textured look's pattern lies on the body: projection automatic | box | planar | cylindrical | spherical, axis x | y | z, offset_u / offset_v (mm), rotation (degrees), scale (%); reset: true puts it back.
 
 ## Arguments
 

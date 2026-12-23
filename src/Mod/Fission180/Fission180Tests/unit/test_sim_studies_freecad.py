@@ -52,7 +52,7 @@ class SimStudies(unittest.TestCase):
         self._check("sim_heat_check", "heat", 15)
 
     def test_what_people_do_wrong(self):
-        self._check("sim_mistakes_check", "mistakes", 11)
+        self._check("sim_mistakes_check", "mistakes", 12)
 
     def test_published_benchmarks(self):
         # (each on its finer mesh; by hand on both: the error against the mesh size)

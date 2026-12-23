@@ -20,6 +20,7 @@ PLACES = 8  # Gauss points in a stretch
 SUMS = 14  # volume, area, 3 for the middle, 6 for the moments, 3 for the direction
 OPEN = 1e-5  # of the area: directions that add up to more than this are not those of a closed solid (a
 # piece cut off a form is 2e-6 off: OpenCASCADE draws the line of the cut to a ten-thousandth of a mm)
+FINER = 4  # pieces of a stretch of a rational surface
 STEPS = 16  # an outline's curve in so many stretches, at least
 OTHERS = ("Cylinder", "Cone", "Sphere", "Toroid", "SurfaceOfExtrusion", "SurfaceOfRevolution", "BezierSurface")
 WAYS = ((0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2))  # derived so often along u and v
@@ -122,6 +123,10 @@ def _share(face, origin):
     if outline is None:
         return None
     u, v, dv = outline
+    steps = np.abs(dv) > 1e-14 * (patch.ends[3] - patch.ends[2])
+    u, v, dv = u[steps], v[steps], dv[steps]
+    # (where v stays the same nothing is added, and the two long sides of a lofted wall of 96 points were
+    # 1,500 such places, each with the whole wall summed up to it: 25 s for a lamp shade by code, 2026-12-23)
     around = float(u @ dv)
     if around == 0.0:
         return np.zeros(SUMS)
@@ -220,6 +225,9 @@ class _Patch:
             self.knots.append((every, int(degree), np.array(inside, dtype=float)))
         self.poles = np.array([[tuple(p) for p in row] for row in surface.getPoles()]) - origin
         if surface.isURational() or surface.isVRational():
+            # (a quotient of polynomials: PLACES points are not exact for it, and a coil's wall goes
+            # right round in one stretch: 2e-5 of its volume was missing)
+            self.knots = [(every, degree, _finer(inside)) for every, degree, inside in self.knots]
             self.weights = np.array(surface.getWeights())
             self.poles = self.poles * self.weights[:, :, None]
         self.ends = tuple(surface.bounds())
@@ -300,6 +308,12 @@ class _Patch:
         rest = self._sums(*on(self.poles, self._ways()), w=self._weights(on))
         rest = np.einsum("pgk,g,p->pk", rest, _W, half)
         return whole[k, np.arange(len(v))] + rest
+
+
+def _finer(breaks):
+    """The stretches of a rational direction cut into equal pieces, fewer where there are many."""
+    pieces = FINER if len(breaks) <= 9 else 2
+    return np.unique(np.concatenate([np.linspace(a, b, pieces + 1) for a, b in zip(breaks, breaks[1:])]))
 
 
 def basis(knots, degree, x):

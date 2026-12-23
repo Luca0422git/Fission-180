@@ -1098,7 +1098,7 @@ class Context:
         tl = _timeline(doc)  # (one read for both questions; this is before the commit and the
         if not _marker_at_end(doc, tl):  # recompute after it, so not shared with build's)
             return False
-        if broke_text(doc, before, tl):
+        if breaks(doc, before, tl):
             return False
         return _volumes(shape_signature(doc)) == _volumes(shapes_before)
 
@@ -1118,7 +1118,7 @@ class Context:
             for step in [_prepared(doc, builder, s) for s in steps]:
                 builder.run(step)
             ok = (
-                not broke_text(doc, before)
+                not breaks(doc, before)
                 and not self._changed_nothing(doc, before, shapes_before)
                 and _solids_valid(doc, shapes_before)
             )
@@ -1872,14 +1872,25 @@ def _broken(doc, tl=None):
             tl = timeline_ops.timeline(doc)
         # (and a joint that lost its face: a new size left the part where it was, and only
         # check_design said so)
-        return {
-            i.name: i.message
-            for i in tl.items
-            if i.status == "error"
-            or (i.status == "warning" and (_lost_joint(doc, i.name) or _mesh_failed(doc, i.name)))
-        }
+        found = _Broken(
+            {
+                i.name: i.message
+                for i in tl.items
+                if i.status == "error"
+                or (i.status == "warning" and (_lost_joint(doc, i.name) or _mesh_failed(doc, i.name)))
+            }
+        )
+        found.steps = {i.name for i in tl.items}
+        found.warned = {i.name: i.message for i in tl.items if i.status == "warning" and i.name not in found}
+        return found
     except Exception:
         return {}
+
+
+class _Broken(dict):
+    """{step: why it fails}, with every step there is and what the others warn of."""
+
+    steps, warned = (), {}
 
 
 def _lost_joint(doc, name):
@@ -1898,18 +1909,31 @@ def _mesh_failed(doc, name):
     return mesh.is_step(obj) and bool(mesh.problem(obj))
 
 
+def breaks(doc, before, tl=None):
+    """Whether a step fails that did not before."""
+    return any(k not in (before or {}) for k in _broken(doc, tl))
+
+
 def broke_text(doc, before, tl=None, words="These steps now fail"):
     """ " These steps now fail: ..." for steps that broke with this change. tl: the timeline
     just read (the design unchanged since)."""
     now = _broken(doc, tl)
     new = {k: v for k, v in now.items() if k not in (before or {})}
+    warned = ""
+    if isinstance(now, _Broken) and isinstance(before, _Broken):
+        # (a step made by this very call says so itself; one from before that cuts nothing any more, or
+        # whose snap hooks find no wall now, was silent until check_design)
+        fresh = ["%s (%s)" % (getattr(doc.getObject(k), "Label", k), v) for k, v in now.warned.items()
+                 if k in before.steps and before.warned.get(k) != v]  # fmt: skip
+        if fresh:
+            warned = " Look at: %s." % "; ".join(w.rstrip(".") for w in fresh)
     if not new:
-        return ""
+        return warned
     names = []
     for name, why in new.items():
         obj = doc.getObject(name)
         names.append("%s (%s)" % (obj.Label if obj is not None else name, why))
-    return " %s: %s." % (words, "; ".join(names))
+    return " %s: %s.%s" % (words, "; ".join(names), warned)
 
 
 # -- JSON helpers -----------------------------------------------------------------------------

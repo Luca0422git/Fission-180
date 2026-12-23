@@ -3496,21 +3496,26 @@ def _constraint_rows(item, model, mesh, subs):
     return rows, nodes
 
 
-def _remote_equations(item, model, mesh, subs, blocked):
-    """([equations as term lists], {(node, dof) they work out}) of a Remote constraint."""
+def _remote_equations(item, model, mesh, subs, blocked, first):
+    """([equations as term lists], {(node, dof) they work out}, extra nodes [(number from `first`
+    on, place)]) of a Remote constraint."""
     opts = core.options("constraint", "remote", item_data(item)["options"])
     weights, _owner = _weights_on(mesh, model, [s for s in subs if s.startswith("Face")])
     nodes = sorted(weights)
+    points, shares = [mesh.point(n) for n in nodes], [weights[n] for n in nodes]
+    at = [float(c) for c in opts["point"]]
+    moves = [k for k in range(3) if opts.get("xyz"[k])]
+    turns = [k for k in range(3) if opts.get("r" + "xyz"[k])]
     try:
-        return xcore.held_as_a_whole(
-            nodes,
-            [mesh.point(n) for n in nodes],
-            [weights[n] for n in nodes],
-            [float(c) for c in opts["point"]],
-            [k for k in range(3) if opts.get("xyz"[k])],
-            [k for k in range(3) if opts.get("r" + "xyz"[k])],
-            blocked,
-        )
+        if first and len(nodes) > xcore.MANY_TIED:
+            along, about = xcore.average_terms(nodes, points, shares, at)
+            rows = [along[k] for k in moves] + [about[k] for k in turns]
+            split = xcore.small_sums(nodes, points, rows, blocked, first)
+            if split is not None:
+                extra, found, used = split
+                return found, used, extra
+        found, used = xcore.held_as_a_whole(nodes, points, shares, at, moves, turns, blocked)
+        return found, used, []
     except SimulationError as exc:
         raise SimulationError("%s: %s" % (item.Label, exc))
 
@@ -3794,13 +3799,21 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
     model_lines += core.inp_equations(merged["equations"])
     blocked = {(n, dof + 1) for n, values in merged["spc"].items() for dof in values}
     blocked |= {(n, dof) for n, _terms in merged["equations"] for dof in (1, 2, 3)}
+    first = max(mesh.plain.nodes) + 1 if mesh.plain is not None else 0
+    sums = []  # (the extra nodes of Remotes on finely meshed faces)
     for item in remotes:
-        found, used = _remote_equations(item, model, mesh, subs[item.Name], blocked | tied)
+        at = first + len(sums)
+        found, used, extra = _remote_equations(
+            item, model, mesh, subs[item.Name], blocked | tied, at
+        )
         tied |= used
+        sums += extra
+        if extra:
+            model_lines += ["*NODE"] + ["%d,%.13g,%.13g,%.13g" % ((n,) + p) for n, p in extra]
         for terms in found:
             model_lines += xcore.equation(terms)
     connectors = extras.connector_cards(
-        study, model, mesh, subs, case, directions, merged["spc"]
+        study, model, mesh, subs, case, directions, merged["spc"], len(sums)
     )
     if connectors is not None:
         model_lines += connectors.model_lines()
@@ -3848,6 +3861,7 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         "points": {n: mesh.point(n) for n in directions},
         "notes": notes,
         "tied": tied,
+        "sums": sums,
         "equations": len(merged["equations"]),
     }
 

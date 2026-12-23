@@ -583,8 +583,9 @@ def _wrong(
     `skip(record)`: left alone; `strict`: only an element that is where it was, or that moved
     with all the others like it; `near`: a lost one also where only one like it is near.
     `gone`: a list that takes the picks that are another element now while their own is nowhere
-    [(entry, place in it, linked object, name)]: never kept in silence (_put_right). `strays`:
-    FreeCAD followed the names: only picks between other faces than before (refind.strayed)."""
+    [(entry, place in it, linked object, name)]: never kept in silence (_put_right); with `strict`
+    only those that surely are (refind.surely_another). `strays`: FreeCAD followed the names: only
+    picks between other faces than before (refind.strayed)."""
     from . import refind as finder
 
     entries = _entries(obj, prop)
@@ -604,10 +605,12 @@ def _wrong(
             if not sub.startswith("?"):
                 taken.setdefault(linked.Name, set()).add(short)
             continue
-        lost = sub.startswith("?") or not curves._exists(linked, short)
+        there = curves._exists(linked, short)
+        # (in a shape without names a number past the last one went to another element, as the rest)
+        lost = sub.startswith("?") or (not there and (gone is None or strays))
         another = finder.strayed if strays else finder.another_now
         if (lost and not strays) or (
-            not lost and another(finder.pool_of(linked.Shape, linked), short, rec)
+            not lost and (not there or another(finder.pool_of(linked.Shape, linked), short, rec))
         ):
             wrong.append((e, k, linked, short, rec, lost))
         else:
@@ -618,9 +621,16 @@ def _wrong(
         # (a lost one whose own step went stays lost, whatever is near: the timeline says so)
         sure = result.why in finder.SURE + (finder.TOGETHER,)
         if result.name is None or ((strict or (lost and not near)) and not sure):
-            if gone is not None and not lost and not strict and result.name is None:
-                finder.tell(obj, linked, short, result)
-                gone.append((e, k, linked, short))
+            if gone is not None and not lost:
+                there = curves._exists(linked, short)
+                pool = finder.pool_of(linked.Shape, linked)
+                if (
+                    not there
+                    or (result.name is None and not strict)
+                    or finder.surely_another(pool, short, rec)
+                ):
+                    finder.tell(obj, linked, short, finder.Found(None, result.why))
+                    gone.append((e, k, linked, short))
             continue
         if result.name == short and not lost:
             used.add(short)
@@ -631,11 +641,12 @@ def _wrong(
     return found
 
 
-def _put_right(obj, prop, records, **how):
+def _put_right(obj, prop, records, say=True, **how):
     """The picks of `prop` that are lost, or are another element than the one they were when the
-    operation began (_wrong), pointed at that one. True when one changed."""
+    operation began (_wrong), pointed at that one; one whose own is nowhere is lost from now on (not
+    without `say`: the step is off). True when one changed."""
     during = _DURING.get(obj.Document.Name)
-    gone = None if during is not None and (obj.Name, prop) in during[2] else []
+    gone = [] if say and not (during is not None and (obj.Name, prop) in during[2]) else None
     found = _wrong(obj, prop, records, gone=gone, **how)
     if not found and not gone:
         return False
@@ -759,7 +770,7 @@ def _renumbered(obj, before, skip=None, below=None, renamed=()):
                 records = _in_order(user, prop, memory) or records
             try:
                 if prop != "ExternalGeometry":
-                    changed = _put_right(user, prop, records, **how) or changed
+                    changed = _put_right(user, prop, records, say=not off, **how) or changed
                 elif curves.is_sketch(user):
                     _projected_again(user, obj, _wrong(user, prop, records, **how))
             except Exception as exc:

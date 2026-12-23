@@ -67,6 +67,7 @@ def check_lattice_off():
     must("new_design", name="Block")
     must("set_parameter", parameters={"long": 40})
     must("primitive", kind="box", size=["long", 20, 10], name="Block")
+    must("appearance", body="Block", color=[0.7, 0.1, 0.1])
     must("lattice", cell_size=8, solidity=20, refinement="low", name="Light")
     doc = App.ActiveDocument
     step = next(o for o in doc.Objects if getattr(o, "Fission180Type", "") == "Lattice")
@@ -79,6 +80,13 @@ def check_lattice_off():
     _print(not ok and "lattice" in text and "Convert Mesh" not in text, "no STEP of it, and why: %s" % text)
     text = must("inspect_design")
     _print('"mesh_bodies"' in text and "1 mesh body" in text, "inspect_design tells of it: %s" % text[:80])
+    from fission180 import render
+
+    must("appearance", body="Light", look="chrome")
+    own = render.looks_of(step, None, 0)[0]["label"]
+    must("undo")
+    _print(own == "Chrome" and render.looks_of(step, None, 0)[0]["color"][0] > 0.6,
+           "a look of its own, and without it the solid's: %s" % own)
     must("suppress_step", step=step.Name)
     _print(there() == ["Block"], "off: the solid is exported: %s" % there())
     _print(not mesh.mesh_bodies(doc), "off: no mesh body is left in the list")
@@ -91,6 +99,9 @@ def check_lattice_off():
     _print(there() == ["Block"], "redo: %s" % there())
     must("suppress_step", step=step.Name, suppress=False)
     _print(there() == ["Light"], "on again: %s" % there())
+    must("edit_step", step=step.Name, set={"Solidity": 30})
+    _print(step.Solidity == 30, "edit_step changes it, by the names get_step shows")
+    must("undo")
 
     # a table: two lengths with the lattice, one row of the solid part
     must("edit_configurations", action="create", name="40",
@@ -174,6 +185,10 @@ def check_fins():
         low, high = temperatures()
         _print(low < hottest(n) and abs(high - hottest(n)) < 0.05 * (hottest(n) - 20),
                "%d fins: %.2f to %.2f degrees, by hand %.2f" % (n, low, high, hottest(n)))
+    must("edit_step", step="Code1", set={"fins": 4})
+    _print(near(App.ActiveDocument.getObject("Body").Shape.Volume, 60 * 50 * 5 + 4 * 1.5 * 50 * 25),
+           "edit_step changes a program's value")
+    must("undo")
     # the faces picked one by one: those that come later are not in it, and it says so
     must("edit_configurations", action="activate", configuration="9")
     must("create_study", type="thermal")
@@ -190,7 +205,63 @@ def check_fins():
     App.closeDocument(App.ActiveDocument.Name)
 
 
-CASES = {"lattice_off": check_lattice_off, "fins": check_fins}
+def check_wavy():
+    """A part by code with a rim of 8 waves and a round hole: TechDraw shows the rim as a circle; the sheet must not
+    call it one, and must still give the hole."""
+    must("new_design", name="Knob")
+    must("code_part", name="Knob", code="""rim = polygon([((20 + cos(8 * a)) * cos(a), (20 + cos(8 * a)) * sin(a))
+               for a in [i * 3.75 for i in range(96)]], smooth=True)
+make(rim.extrude(10) - cylinder(8, 10))""")
+    text = must("create_drawing", automatic=True, dimensions=True, sheet="A4")
+    _print("\u23008" in text, "the hole's size is there: %s" % text[-420:-200])
+    _print("\u230042" not in text and "R42" not in text and "R21" not in text, "the wavy rim gets no diameter")
+    text = must("get_drawing")
+    _print("the part's outline is wavy" in text, "and it says that the view shows it wrong")
+    App.closeDocument(App.ActiveDocument.Name)
+
+
+def check_snaps():
+    """An enclosure of 100 x 60 x 30 mm with a lid on snap hooks and vents by code: a hook that only touches the wall is
+    told of; hooks placed by a formula follow the box; those placed by numbers say when they lose it."""
+    vents = "make(slot(30, 2.5).turn(90).extrude(4).move(x=-20, z=27).repeat(9, x=5))"
+    must("run_steps", steps=[
+        {"tool": "new_design", "args": {"name": "Case"}},
+        {"tool": "set_parameter", "args": {"parameters": {"wide": 60, "wall": 2}}},
+        {"tool": "create_sketch", "args": {"plane": "XY", "geometry": [{"center_rect": [0, 0, 100, "wide"]}]}},
+        {"tool": "extrude", "args": {"profile": "$3", "distance": 28, "operation": "new_body", "name": "Box"}},
+        {"tool": "shell", "args": {"faces": {"normal": [0, 0, 1], "count": 1}, "thickness": "wall", "body": "Box"}},
+        {"tool": "create_sketch", "args": {"plane": "XY", "offset": 28,
+                                           "geometry": [{"center_rect": [0, 0, 100, "wide"]}]}},
+        {"tool": "extrude", "args": {"profile": "$6", "distance": 2, "operation": "new_body", "name": "Lid"}},
+        {"tool": "code_part", "args": {"name": "Vents", "operation": "cut", "body": "Lid", "code": vents}}])
+    doc = App.ActiveDocument
+
+    def volume(label):
+        return next(b for b in doc.Objects if b.TypeId == "PartDesign::Body" and b.Label == label).Shape.Volume
+
+    empty = 100 * 60 * 28 - 96 * 56 * 26
+    slots = 9 * 2 * (27.5 * 2.5 + math.pi * 1.25 ** 2)
+    _print(near(volume("Box"), empty) and near(volume("Lid"), 12000 - slots), "box and vented lid by hand")
+    snap = dict(offset=28, hook_body="Lid", groove_body="Box", rotation="independent", angles=[90, -90], name="Snaps")
+    text = must("snap_fit", points=[[0, 27], [0, -27]], **snap)
+    _print("does not hold" in text and "0.9 mm toward the wall" in text, "a catch that only touches: %s" % text[-190:])
+    must("undo")
+    text = must("snap_fit", points=[[0, "wide/2 - wall - 0.1"], [0, "-(wide/2 - wall - 0.1)"]], **snap)
+    grooves = empty - volume("Box")
+    _print("does not hold" not in text and grooves > 40, "at the wall it holds: grooves of %.1f mm3" % grooves)
+    text = must("set_parameter", name="wide", value=70)
+    wider = 100 * 70 * 28 - 96 * 66 * 26
+    _print(near(wider - volume("Box"), grooves, 1e-4) and "Look at" not in text, "a wider box: the hooks went along")
+    must("set_parameter", name="wide", value=60)
+    must("delete_step", steps=["SnapFit1"])
+    must("snap_fit", points=[[0, 27.9], [0, -27.9]], **snap)
+    text = must("set_parameter", name="wide", value=70)
+    _print("Look at" in text and "found nothing of this body" in text, "hooks by numbers: the answer says it: %s" % (
+        text[text.index("Look at"):][:110] if "Look at" in text else text))
+    App.closeDocument(doc.Name)
+
+
+CASES = {"snaps": check_snaps, "wavy": check_wavy, "lattice_off": check_lattice_off, "fins": check_fins}
 
 
 def main(names=None):

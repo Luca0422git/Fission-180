@@ -53,9 +53,14 @@ class CodeStepError(primitives.PrimitiveError):
 
 # -- the values ------------------------------------------------------------------------------------------
 def params_of(step):
-    """What the program asked for in its last run: [{"name", "kind", "unit", "start", "prop", ...}]."""
-    return [one for one in primitives.load_meta(step, META).get("params", []) if one.get("prop") in
-            step.PropertiesList]
+    """What the program asked for in its last run: [{"name", "kind", "unit", "start", "prop", ...}]. A record that is
+    not whole (a file somebody changed) is passed over: a wrong "prop" could take another property away."""
+    from . import code_run
+
+    found = primitives.load_meta(step, META).get("params")
+    return [one for one in found if code_run.param_fits(one) and str(one.get("prop")).startswith(PREFIX)
+            and one["prop"] in step.PropertiesList and step.getTypeIdOfProperty(one["prop"]) == PROPERTY[one["kind"]]
+            ] if isinstance(found, list) else []
 
 
 def value_of(step, record):
@@ -117,18 +122,18 @@ def _keep_params(step, records, values, formulas=None):
     from . import preview
 
     meta = primitives.load_meta(step, META)
-    old = {one["name"]: one for one in meta.get("params", [])}
+    old = {one["name"]: one for one in params_of(step)}
     taken, kept = set(), []
     for record in records:
         before = old.get(record["name"])
-        if before is not None and before["kind"] == record["kind"] and before["prop"] in step.PropertiesList:
+        if before is not None and before["kind"] == record["kind"]:
             prop = before["prop"]
             taken.add(prop)
         else:
             prop = None
         kept.append(dict(record, prop=prop))
     for one in old.values():
-        if one["prop"] not in taken and one["prop"] in step.PropertiesList:
+        if one["prop"] not in taken:
             step.setExpression(one["prop"], None)
             step.removeProperty(one["prop"])
     for one in kept:

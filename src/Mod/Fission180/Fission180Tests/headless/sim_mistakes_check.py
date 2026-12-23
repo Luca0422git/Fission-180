@@ -26,6 +26,7 @@ from Fission180Tests.headless.sim_published_check import (
     move,
     on,
     push,
+    round_faces,
     slide,
     study_of,
 )
@@ -192,6 +193,74 @@ def warm_bolt(doc):
     close("a warm bolt's pull (N)", list(done["bolts"].values())[0]["axial"], cold, 1.0)
     if not any("taken at 120 °C" in n for n in done["notes"]):
         bad("warm bolt: %s" % done["notes"])
+
+
+@case
+def remote_on_a_fine_face(doc):
+    """A Remote on a face of some hundred nodes: many short equations in place of six long ones
+    say the same to the last digit, and take seconds (3 mm elements: they took minutes)."""
+    from fission180 import simulation_extras_core as xcore
+
+    many = xcore.MANY_TIED
+
+    def told(kind, size):
+        part = body(doc, Part.makeCylinder(20, 20).cut(Part.makeCylinder(12, 20)))
+        study = study_of(doc, kind, [part], size)
+        hold(study, round_faces(part, 12), "remote", point=[0, 0, 0])
+        if kind == "modal":
+            load(study, "point_mass", on(part, "z", 20), mass=0.5, point=[5, 0, 40])
+        elif kind == "thermal_stress":
+            load(study, "applied_temperature", round_faces(part, 12), temperature=100.0)
+            load(study, "applied_temperature", round_faces(part, 20), temperature=20.0)
+        else:
+            push(study, on(part, "z", 20), 1000.0, (0.3, 0, -1))
+        done = solve(study)
+        if done.get("modes"):
+            return [r.get("hz", r.get("factor")) for r in done["modes"]][:2]
+        found = done["stats"]
+        out = [found["displacement"]["max"], found["von_mises"]["max"]]
+        if kind == "static_stress":
+            out += [done["balance"]["reactions"][0], done["balance"]["reactions"][2]]
+        return out
+
+    try:
+        for kind in ("static_stress", "modal", "buckling", "thermal_stress"):
+            xcore.MANY_TIED = 20
+            short = told(kind, 7.0)
+            xcore.MANY_TIED = 10**9
+            for a, b in zip(short, told(kind, 7.0)):
+                close("Remote, %s" % kind, a, b, 0.001)
+    finally:
+        xcore.MANY_TIED = many
+    start = time.time()
+    told("static_stress", 3.0)
+    if time.time() - start > 60.0:
+        bad("Remote on a fine face: %.0f s" % (time.time() - start))
+    # a beam held only by a Remote on its finely meshed end: F L3 / (3 E I) at its tip, and more
+    # sideways for a force beside its axis, which twists it
+    beam = body(doc, Part.makeBox(300, 20, 20, V(0, -10, -10)))
+    study = study_of(doc, "static_stress", [beam], 10.0)
+    hold(study, on(beam, "x", 0), "remote", point=[0, 0, 0])
+    sim.add_item(study, "mesh", "local", on(beam, "x", 0), {"size": 1.5})
+    options = {"magnitude": 100.0, "vector": [0.0, 0.0, -1.0], "point": [300.0, 40.0, 0.0]}
+    sim.add_item(study, "load", "remote_force", on(beam, "x", 300), options)
+    solve(study)
+    res = sim.results(study)
+    tip = [(p, v) for p, v in zip(res.points, res.values("dz")) if abs(p.x - 300) < 1e-6]
+    middle = [v for p, v in tip if abs(p.y) < 1e-6 and abs(p.z) < 1e-6]
+    middle = middle or [sum(v for _p, v in tip) / len(tip)]
+    inertia, shear = 20.0**4 / 12, 2e5 / 2.6
+    close("its tip", -middle[0], 100 * 300**3 / (3 * 2e5 * inertia) + 1.2 * 3e4 / shear / 400, 1.0)
+
+    def turned(x):
+        """How far the section at x has turned about the beam (rad), from its two upright sides."""
+        near_by = [(p, v) for p, v in zip(res.points, res.values("dz")) if abs(p.x - x) < 6]
+        out = [v for p, v in near_by if abs(p.y + 10) < 1e-6]
+        away = [v for p, v in near_by if abs(p.y - 10) < 1e-6]
+        return (sum(out) / len(out) - sum(away) / len(away)) / 20.0
+
+    found = (turned(250) - turned(50)) / 200.0
+    close("its twist per mm", found, 100 * 40 / (shear * 0.1406 * 20**4), 3.0)
 
 
 @case

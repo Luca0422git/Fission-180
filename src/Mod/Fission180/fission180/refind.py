@@ -322,6 +322,17 @@ class Pool:
             found = close or found
         return found
 
+    def _walled(self, origin):
+        """True when the shape has both sides of a Shell's wall at the face `origin`: one of the two is
+        called as that face was, and they face opposite ways."""
+        from . import lineage
+
+        bare = lineage.without_side([origin])
+        if bare != (origin,):
+            return True
+        ones = {self.origin(i) for i in range(1, self.count("Face") + 1)}
+        return any(one != origin and lineage.without_side([one]) == bare for one in ones if one)
+
     def _end_turned(self, kind, index, rec):
         """True for the start or the end of an extrude, or an edge of it, that faces the other way because the
         extrude was turned round: it is that end still. (A rack's top turned round: the round on its edge
@@ -335,7 +346,10 @@ class Pool:
             return False
         if kind == "Face":
             here = self.shape_rec(kind, index)
-            return here.get("t") == rec.get("t") == PLANE and opposite(here.get("d"), rec.get("d"))
+            turned = here.get("t") == rec.get("t") == PLANE and opposite(
+                here.get("d"), rec.get("d")
+            )
+            return turned and not self._walled(self.origin(index))
         faces, was = self.beside(index), rec.get("n") or []
         ends = [f for f in faces if lineage.an_end(self.origin(f))]
         if kind != "Edge" or len(faces) != 2 or len(was) != 2 or len(ends) != 1:
@@ -348,7 +362,7 @@ class Pool:
                 if other[0] == side.get("t") and (
                     not flat or _same_way(other[1], side.get("d"), True)
                 ):
-                    return True
+                    return not self._walled(self.origin(ends[0]))
         return False
 
     def _on_its_side(self, kind, index, rec):
@@ -772,6 +786,25 @@ def another_now(pool, name, rec):
     return any(_same_place(rec, pool.place_rec(kind, i), scale) for i in alike)
 
 
+def surely_another(pool, name, rec):
+    """True when the element called `name` cannot be the one `rec` remembers, whatever its size and place: another kind
+    of surface or curve, one that faces or runs another way, or an edge between other faces."""
+    kind = kind_of(name)
+    if kind not in ("Face", "Edge") or rec.get("k") != kind or "t" not in rec:
+        return False
+    index = int(name[len(kind) :])
+    then, now = (
+        {k: v for k, v in one.items() if k != "r"} for one in (rec, pool.shape_rec(kind, index))
+    )
+    if not _shape_alike(then, now):
+        return True
+    return (
+        kind == "Edge"
+        and rec.get("n") is not None
+        and not _neighbours_alike(rec["n"], pool.neighbours(kind, index))
+    )
+
+
 def _moved_together(pool, kind, rec, lost_others, alike, scale, taken):
     """The name of the element the remembered one is when it and every other lost one like it
     moved the same way to the new ones (a plate made thicker lifts the mouth and the bottom
@@ -878,7 +911,10 @@ def _was_another(pool, kind, name, rec):
     if lineage.other_end(was, are):
         return True
     had = {lineage.root(one) for made in was for one in lineage.either(made)}
-    new = {lineage.root(one) for made in are for one in lineage.either(made)} - had
+    new = {lineage.root(one) for made in are for one in lineage.either(made)}
+    if kind != "Face" and had & new:
+        return False  # (between one of its walls and another one: a new corner, at an end of that wall)
+    new -= had
     return bool(new) and all(lineage.was_there(one, rec.get("mi") or {}) for one in new)
 
 

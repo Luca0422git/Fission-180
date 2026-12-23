@@ -184,6 +184,7 @@ def bind_steps(doc, objects, left):
 
     _bind_moves(objects, left)
     _bind_copies(objects, left)
+    _bind_points(objects, left)
     if "distance" in left:
         _bind_thread(objects, left)
     if "start_offset" in left:
@@ -235,6 +236,49 @@ def bind_steps(doc, objects, left):
             taken.add((row["object"], row["path"]))
             left.pop(path)
             break
+
+
+_POINT = re.compile(r"^points\[(\d+)\]\[([01])\]$")
+
+
+def _bind_points(objects, left):
+    """The points of a Snap Fit or a Boss ("wide / 2 - wall"): their sketch gets a dimension for every
+    coordinate, and those given as a formula follow it. (An enclosure made wider left its hooks where they were.)"""
+    import Part
+    import Sketcher
+
+    from .. import parameters
+
+    paths = {}
+    for path in left:
+        found = _POINT.match(path)
+        if found:
+            paths[int(found.group(1)), int(found.group(2))] = path
+    if not paths:
+        return
+    sketch = next(
+        (
+            o
+            for o in objects
+            if o.isDerivedFrom("Sketcher::SketchObject")
+            and o.GeometryCount
+            and all(isinstance(g, Part.Point) for g in o.Geometry)
+        ),
+        None,
+    )
+    if sketch is None:
+        return
+    names = parameters.user_names(sketch.Document)
+    for number, point in enumerate(sketch.Geometry):
+        for axis, (kind, value) in enumerate((("DistanceX", point.X), ("DistanceY", point.Y))):
+            ends = (-1, 1, number, 1) if value >= 0 else (number, 1, -1, 1)
+            index = sketch.addConstraint(Sketcher.Constraint(kind, *ends, abs(value)))
+            path = paths.get((number, axis))
+            if path is not None:
+                text = left.pop(path)[0]
+                parameters._set(
+                    sketch, ".Constraints[%d]" % index, text if value >= 0 else "-(%s)" % text, names
+                )
 
 
 def _bind_start(objects, left):
