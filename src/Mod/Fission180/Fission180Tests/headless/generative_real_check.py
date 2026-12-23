@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Generative Design from the study to the body in the design with the real optimizer, mesher and Static Stress study (no
 stand-ins), in real FreeCAD, no window. Prints "generative real BAD <what>" for every failed check and "generative real
-done <n>" at the end. Takes minutes; run by Fission180Tests/unit/test_generative_real_freecad.py.
+done <n>" at the end. One outcome a run, about three minutes on a coarse grid; run by
+Fission180Tests/unit/test_generative_real_freecad.py:
+
+    freecadcmd -c "from Fission180Tests.headless import generative_real_check as c; c.one('free')"
 
 Two bosses 60 mm apart with a tool's room between them (generative_check.design): one bolted, the other pushed down and aside,
 in aluminium, freely shaped, for a 3D print and for milling."""
@@ -94,25 +97,38 @@ def put_into_the_design(doc, obj, kind, keep, away):
     return doc.getObject(name)
 
 
-def main(ways=None, goals=None, forms=True):
-    ways = ways or {"free": {"on": True}}
-    doc, study, left, right, away = studied(ways=ways, **(goals or {}))
+OUTCOMES = {
+    # name: (ways of making, objectives, what is made of it)
+    "free": ({"free": {"on": True}}, {}, ("solid",)),
+    "stiff": ({"free": {"on": True}}, {"light": {"on": False}, "stiff": {"on": True}}, ("form",)),
+    "print": ({"print": {"on": True, "up": ["+z"]}}, {}, ("solid",)),
+    "mill": ({"mill": {"on": True, "ways": ["+z", "-z"], "tool": 6}}, {}, ("solid",)),
+    "cut": ({"cut": {"on": True, "along": ["z"]}}, {}, ("solid",)),
+}
+COARSE = 6000  # cubes in the space
+
+
+def one(name, cubes=COARSE, **settings):
+    ways, goals, kinds = OUTCOMES[name]
+    core.DETAILS["draft"] = cubes
+    doc, study, left, right, away = studied(name, ways=dict({"free": {"on": False}}, **ways), **dict(goals, **settings))
     run = worked(study)
     rows = gen.rows(study)
-    check(len(rows) == len(run.tasks), "every outcome is there", "%d of %d" % (len(rows), len(run.tasks)))
+    check(len(rows) == len(run.tasks) == 1, "the outcome is there", "%d of %d" % (len(rows), len(run.tasks)))
     for row in rows:
         obj = looked_at(study, row, away, [left, right])
-    if rows:
-        obj = doc.getObject(rows[0]["name"])
-        put_into_the_design(doc, obj, "solid", [left, right], away)
-        if forms:
-            put_into_the_design(doc, obj, "form", [left, right], away)
+        check(row["state"] == core.MEETS, "it holds what was asked", "%s: %s" % (row["state"], row["why"]))
+        if name in ("print", "mill", "cut"):
+            check(row["make"]["level"] < 2, "it can be made so", row["make"]["words"])
+        for kind in kinds:
+            put_into_the_design(doc, obj, kind, [left, right], away)
         path = os.path.join(tempfile.mkdtemp(), "generative.FCStd")
         doc.saveAs(path)
         App.closeDocument(doc.Name)
         doc = App.openDocument(path)
-        again = gen.rows(gen.studies(doc)[0])
-        check([(r["title"], r["mass"], r["stale"]) for r in again] == [(r["title"], r["mass"], False) for r in rows], "saved and opened again", "%.2f MB" % (os.path.getsize(path) / 1e6))
+        (again,) = gen.rows(gen.studies(doc)[0])
+        same = (again["title"], again["mass"], again["stale"]) == (row["title"], row["mass"], False)
+        check(same, "saved and opened again", "%.2f MB" % (os.path.getsize(path) / 1e6))
         keep = os.environ.get("FISSION180_GENERATIVE_KEEP")
         if keep:
             import shutil
@@ -120,3 +136,7 @@ def main(ways=None, goals=None, forms=True):
             shutil.copy(path, keep)
         os.remove(path)
     print("generative real done %d" % _count[0], flush=True)
+
+
+def main():
+    one(os.environ.get("FISSION180_GENERATIVE_OUTCOME") or "free")

@@ -903,7 +903,7 @@ class Run:
                 if share is not None:  # (None: the share the bar has)
                     part = 0.02 + 0.58 * float(share)
                     task.share = part if number == 1 else first + (0.95 - first) * 0.6 * float(share)
-                task.words = words or "Finding the shape"
+                task.words = core.short_words(words) or "Finding the shape"
                 if number > 1:
                     task.words = "Try %d: %s" % (number, task.words[:1].lower() + task.words[1:])
                 if density is not None:
@@ -997,7 +997,7 @@ class Run:
         if state == core.UNCHECKED:
             why = "The Static Stress check could not be done: %s" % best.get("why", "")
         elif state == core.BELOW:
-            why = _below(wish["goal"], found)
+            why = " ".join(x for x in (_below(wish["goal"], found), self._weakest(found)) if x)
         row = {
             "key": wish["key"],
             "number": task.number,
@@ -1025,6 +1025,19 @@ class Run:
         }
         self._ready = (task, row, box["text"], best["made"].shape)
         self._write()
+
+    def _weakest(self, found):
+        """Where the stress is highest, when that is at a body the search may not change."""
+        import Part
+
+        at = found.get("at")
+        if not at or found.get("safety") is None:
+            return ""
+        place = Part.Vertex(App.Vector(*at))
+        for label, shape in zip(self.space.kept_names, self.space.keep):
+            if shape.isInside(place.Point, 1e-3, True) or shape.distToShape(place)[0] < 0.02 * self.step:
+                return "The highest stress is at %s, a body you keep: made thicker or bigger it carries more." % label
+        return ""
 
     def _write(self):
         """The outcome into the design, once no command's undo step is open (it would be taken back with it)."""

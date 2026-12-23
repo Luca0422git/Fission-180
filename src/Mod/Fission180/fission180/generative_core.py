@@ -28,7 +28,7 @@ WAYS = (FREE, PRINT, MILL, CUT)
 WAY_TITLES = {FREE: "Unrestricted", PRINT: "3D print", MILL: "Milling", CUT: "Cutting"}
 SIDES = ("+x", "-x", "+y", "-y", "+z", "-z")
 AXES = ("x", "y", "z")
-DETAILS = {"draft": 30000, "standard": 90000, "fine": 250000}  # about so many cubes in the space
+DETAILS = {"draft": 15000, "standard": 60000, "fine": 200000}  # about so many cubes in the space
 DETAIL_TITLES = {"draft": "Draft", "standard": "Standard", "fine": "Fine"}
 FORMAT = 1
 
@@ -251,6 +251,13 @@ def next_safety(goal, tries):
         ratio *= 1.05
     ratio = min(max(ratio, 0.4), 2.5)
     return last["asked"] * ratio
+
+
+def short_words(words):
+    """The optimizer's progress for one line of a list: "Try 1, 31.0 % of the material: Round 53: 31.0 % of ..." says how
+    much twice."""
+    head, mark, tail = (words or "").partition(": Round ")
+    return "%s, round %s" % (head, tail.partition(":")[0]) if mark else words
 
 
 def good(goal, found):

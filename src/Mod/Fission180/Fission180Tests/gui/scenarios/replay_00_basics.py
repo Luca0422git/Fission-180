@@ -494,11 +494,10 @@ def e_workspaces():
     h.choose_from(button.click, [], "the workspace menu", report=False, read=read)
     texts = found.get("texts", [])
     # Fusion's order (Autodesk help "Workspaces"): Design, Generative Design, Render,
-    # Animation, Simulation, Manufacture, Drawing. Render and Generative Design are out of
-    # scope (the brief).
-    want = ["Design", "Animation", "Simulation", "Manufacture", "Drawing"]
+    # Animation, Simulation, Manufacture, Drawing.
+    want = ["Design", "Generative Design", "Render", "Animation", "Simulation", "Manufacture", "Drawing"]
     known = [x for x in texts if x in want]
-    h.check("E it lists Design, Animation, Simulation, Manufacture, Drawing", known == want, texts)
+    h.check("E it lists Fusion's workspaces in Fusion's order", known == want, texts)
 
 
 def e_groups():
