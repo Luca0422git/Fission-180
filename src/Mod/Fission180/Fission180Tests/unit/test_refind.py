@@ -281,6 +281,9 @@ class MadePool(FakePool):
     def newest_curves(self, origins):
         return {"s1": self.newest}
 
+    def extruded_way(self, origins):
+        return 0
+
 
 class AnotherLine(unittest.TestCase):
     """A bracket's shelf (made by line 3 of its sketch) whose line is deleted: the only flat face like it now is

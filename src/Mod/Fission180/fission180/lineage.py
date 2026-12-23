@@ -359,10 +359,13 @@ def an_end(origin):
     return "|" not in origin and origin.partition("/")[2].startswith(_START[1:])
 
 
-def one_sided(doc, origin):
-    """True when the extrudes of the sketch an origin began in go to one side."""
+def extruded_way(doc, origin):
+    """1 or -1 when the extrudes of the sketch an origin began in go to one side, all the same way; else 0."""
     made = _extruded(doc.getObject(sketch(origin)))
-    return bool(made) and all(getattr(one, "SideType", "") == "One side" for one in made)
+    if not made or any(getattr(one, "SideType", "") != "One side" for one in made):
+        return 0
+    ways = {-1 if one.Reversed else 1 for one in made}
+    return ways.pop() if len(ways) == 1 else 0
 
 
 def other_end(was, are):

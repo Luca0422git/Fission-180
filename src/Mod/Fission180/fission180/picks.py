@@ -136,6 +136,31 @@ def _stands_outside(obj):
     return type(getattr(obj, "Proxy", None)).__module__ in OUTSIDE
 
 
+def half_built(obj):
+    """True for a body, or a step of one, while the history marker is dragged back in it: what stands on the
+    finished part from outside is not looked for on the unfinished one, and nothing it finds there is remembered.
+    (A bevel put in earlier: the milling lost its edges, and a joint on the front was on the underside.)"""
+    from . import timeline_ops
+
+    try:
+        body = obj if obj.TypeId == "PartDesign::Body" else obj.getParentGeoFeatureGroup()
+        if body is None or body.TypeId != "PartDesign::Body" or body.Tip is None:
+            return False
+        group = list(body.Group)
+        later = group[group.index(body.Tip) + 1 :]
+        return any(timeline_ops._is_solid_step(o) and not timeline_ops.is_suppressed(o) for o in later)
+    except Exception:
+        return False
+
+
+def _waits(obj):
+    """True for what stands on a body from outside while that is half built."""
+    if not _stands_outside(obj):
+        return False
+    on = {linked.Name: linked for p in _link_props(obj) for linked, _sub in _picks(obj, p)}
+    return any(half_built(linked) for linked in on.values())
+
+
 def _is_binder(obj):
     return obj.TypeId == BINDER
 
@@ -270,6 +295,11 @@ def remember(obj):
 
 def _remember_picks(obj):
     if not watched(obj):
+        return
+    if _waits(obj):  # (only what its picks are called meanwhile)
+        for prop in _link_props(obj):
+            if _picks(obj, prop) and PICKS in obj.PropertiesList and not _lost(_picks(obj, prop)):
+                _call_as_now(obj, prop)
         return
     state = list(getattr(obj, "State", []))
     if "Invalid" in state or "Error" in state:
@@ -834,7 +864,7 @@ def refind(obj, props=None, exact=False):
     at the very same place (put_back)."""
     if _PAUSED[0] > 0 and not exact:
         return False
-    if not watched(obj) or PICKS not in obj.PropertiesList:
+    if not watched(obj) or PICKS not in obj.PropertiesList or _waits(obj):
         return False
     props = props or _link_props(obj)
     lost = [p for p in props if _lost(_picks(obj, p))]
@@ -1289,7 +1319,9 @@ class Keeper:
         if _busy(obj.Document):
             return
         for user in {user.Name: user for user in obj.InList}.values():
-            if "Invalid" not in user.State or PICKS not in user.PropertiesList:
+            if PICKS not in user.PropertiesList:
+                continue
+            if "Invalid" not in user.State and not _stands_outside(user):
                 continue
             for prop in _link_props(user):
                 if any(linked is obj and sub.startswith("?") for linked, sub in _picks(user, prop)):
