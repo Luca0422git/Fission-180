@@ -905,7 +905,7 @@ def analysis_lines(info):
     )
     say("degenerate", "%d face of no area", "%d faces of no area")
     say("duplicated", "%d doubled face", "%d doubled faces")
-    shells = int(info.get("shells") or 0)
+    shells = int(info.get("shells") or 0) - int(info.get("hollows") or 0)
     if shells > 1:
         lines.append("%d separate shells" % shells)
     if info.get("inside_out"):

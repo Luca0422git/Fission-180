@@ -1472,6 +1472,8 @@ def resolve(doc, ident, what="step, body or component"):
     if obj is not None:
         return _in_design(obj)
     found = [o for o in doc.Objects if o.Label == ident]
+    if len(found) > 1:  # (Tessellate and Volumetric Lattice give their mesh body the name of the solid)
+        found = [o for o in found if not _gone(o)] or found
     if len(found) == 1:
         return _in_design(found[0])
     # A body by its name with its component, "Body1 (Bracket)": bodies are numbered per
@@ -1526,6 +1528,13 @@ def _lister(what):
     if "drawing" in words or words[-1] in ("dimension", "table", "dimensions", "tables"):
         return "get_drawing"
     return "get_design"
+
+
+def _gone(obj):
+    """Whether this is a body that a step used up."""
+    from .. import bodies
+
+    return bodies.is_body(obj) and bodies.used_up_by(obj) is not None
 
 
 def _in_design(obj):

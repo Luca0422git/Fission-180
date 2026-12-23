@@ -207,6 +207,7 @@ def lattice(ctx, args):
         ) if not lattices.by_thickness(step) else (
             " %s %% of its inside is filled; it weighs %s %% of a solid body."
             % (_num(100.0 * made["share"], 3), _num(100.0 * made["volume"] / made["whole"], 3)))
+        text += _weight(step)
         thick = lattices.size_words(made, doc)
         text += " %s%s." % (thick[0].upper(), thick[1:])
         if made["pieces"] > 1:
@@ -222,9 +223,21 @@ def lattice(ctx, args):
             "%s = %s" % (p, f) for p, (f, _v) in ctx.formulas.items() if p not in ctx.untied)
     if old is None:
         text += (" %s is used up by it (hidden; undo brings it back). It is a mesh body: export or "
-                 "print_3d writes it, mesh_modify changes it; fillet, hole and the other solid tools "
+                 "print_part writes it, mesh_modify changes it; fillet, hole and the other solid tools "
                  "cannot." % body.Label)
     return bridge_core.result(text + " " + summary(doc) + _took(seconds))
+
+
+def _weight(step):
+    """What it weighs, when it has a material (of its own, or the solid's it was made of)."""
+    from ... import material, mesh
+
+    key = material.key_of(step)
+    density = material.density_of(key) if key else None
+    if density is None:
+        return ""
+    return " That is %s g of %s." % (
+        _num(1000.0 * density * mesh.signed_volume(step.Mesh)), material.entry(key)["label"])
 
 
 def _estimate(doc, make, body):

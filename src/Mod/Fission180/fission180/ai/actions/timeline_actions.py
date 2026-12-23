@@ -810,6 +810,12 @@ def _edit_plan(ctx, args, obj):
     kind = step_kind(obj)
     changes = dict(args.get("set") or {})
     if kind is None:
+        from ... import mesh
+
+        if mesh.kind(obj) == "Lattice":
+            raise UserError(
+                "The lattice tool changes this step: lattice with lattice: %r and the new values "
+                "(set_model_parameter ties one of its numbers to a formula)." % obj.Name)
         raise UserError("Fission 180 cannot edit a %s step here." % obj.TypeId.split("::")[-1])
     if kind == "sketch":
         raise UserError(

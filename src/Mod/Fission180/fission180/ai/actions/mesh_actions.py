@@ -198,6 +198,7 @@ def inspect_mesh(ctx, args):
         "non_manifold",
         "flipped",
         "shells",
+        "hollows",
         "duplicated",
         "degenerate",
         "inside_out",
@@ -224,6 +225,13 @@ def inspect_mesh(ctx, args):
     if rough >= 0.25:
         data["estimates"]["noisy"] = True
     data["advice"] = core.advice(info, count, body.Label, rough)
+    lattices = [o.Name for o in steps if mesh.kind(o) == "Lattice"]
+    if lattices and data["closed"]:
+        data["advice"] = (
+            "%s holds a lattice (step %s; the lattice tool changes it) and is closed and clean: export or "
+            "print_part writes it. convert_mesh would make a solid of thousands of small faces of it (about "
+            "%s): change the solid before the lattice instead."
+            % (body.Label, lattices[-1], core.seconds_words(core.estimate_seconds(count, "prismatic", rough))))
     if args.get("detail") == "groups" and points is not None:
         data["groups"] = _group_rows(points, facets, groups)
     words = "%s. %s %s" % (

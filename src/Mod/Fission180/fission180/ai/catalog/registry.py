@@ -51,7 +51,8 @@ NEEDS = {
 # (added to "solid" when the design does have mesh bodies)
 ONLY_MESHES = (
     " Its mesh bodies take the mesh tools (inspect_mesh, mesh_modify); convert_mesh makes a solid of "
-    "one, but not of a lattice: undo or suppress_step the lattice, change the solid, then bring it back."
+    "one. Not for a lattice, whose solid has thousands of small faces: suppress_step the lattice, change "
+    "the solid, then bring it back."
 )
 
 

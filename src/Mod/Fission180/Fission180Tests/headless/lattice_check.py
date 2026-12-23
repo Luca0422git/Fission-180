@@ -581,8 +581,26 @@ def check_ai():
         _print(not ok and "no closed hollow" in text and step.Fill == lattice.WHOLE, text)
         ok, text = call("lattice", body="Nobody")
         _print(not ok, text)
+        # the name it shares with the solid it was made of means the lattice, which is in the design
+        ok, text = call("lattice", lattice=step.Name, name="Handle", solidity=30)
+        folder = tempfile.mkdtemp()
+        try:
+            ok, text = call("print_part", bodies=["Handle"], path=os.path.join(folder, "handle.3mf"))
+            parts, _unit = files.read(os.path.join(folder, "handle.3mf")) if ok else ([], None)
+            _print(ok and abs(files.volume(parts[0][1]) - volume(step)) < 0.01, "print_part: %s" % text[:200])
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+        ok, text = call("export", path="/tmp/never-written.step")
+        _print(not ok and "solid bodies only" in text, text)
+        ok, text = call("inspect_mesh", body="Handle")
+        _print(ok and "holds a lattice" in text and "separate shells" not in text, text[:500])
+        ok, text = call("mesh_modify", kind="separate", body="Handle")
+        _print(not ok and "one piece" in text, text)
+        ok, text = call("edit_step", step=step.Name, set={"solidity": 40})
+        _print(not ok and "The lattice tool changes this step" in text, text)
         # a shelled body, filled
         ok, text = call("primitive", kind="box", length=30, width=26, height=20, name="Case")
+        call("physical_material", body="Case", material="PLA")
         ok, text = call("shell", body=True, thickness=2)
         _print(ok, "shelled with no face open: %s" % text)
         ok, text = call("lattice", body="Case", fill="hollow", solidity=20, refinement="low")
@@ -590,6 +608,8 @@ def check_ai():
         filled_ = [b for b in mesh.mesh_bodies(doc) if b is not step]
         _print(ok and filled_ and abs(volume(filled_[0]) - by_hand) < 0.02 * by_hand,
                "%s (by hand %.1f)" % (text, by_hand))
+        grams = float(text.split(" That is ")[1].split(" g of PLA")[0]) if " g of PLA" in text else 0.0
+        _print(filled_ and abs(grams - 1.24e-3 * volume(filled_[0])) < 0.01, "PLA of 1.24 g/cm3: %s g" % grams)
         ok, text = call("lattice", body="Case", fill="hollow", skin=1)
         _print(not ok and "own wall" in text, text)
     finally:
@@ -655,6 +675,14 @@ def check_after():
             if [b.Name for b in left] != [base.Name] or abs(volume(base) - whole) > 1e-6:
                 _print(False, "%s: not undone" % what)
 
+        # INSPECT > Section Analysis: its cut faces against the area counted from the triangles
+        from fission180 import section_mesh
+
+        for normal, at in ((V(0, 0, 1), V(0, 0, 8)), (V(1, 0, 0), V(12, 0, 0))):
+            caps = section_mesh.of(base).caps(App.Placement(at, App.Rotation(V(0, 0, 1), normal)))
+            area, want = sum(f.Area for f in caps), filled(base.Mesh, tuple(at), tuple(normal))
+            _print(all(f.isValid() for f in caps) and abs(area - want) < 1e-3 * want,
+                   "Section Analysis shows the walls: %.2f of %.2f mm2" % (area, want))
         made, text = after("plane cut", "mesh_modify", kind="plane_cut", plane="YZ", distance=12, fill="minimal")
         if made:
             size = made.Mesh.BoundBox

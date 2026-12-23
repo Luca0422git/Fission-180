@@ -301,6 +301,8 @@ def _inside_out(mesh, info):
         info["flat"] = info["flat"] and all(volume(p) <= 1e-9 * size**3 for p in parts)
         info["inside_out"] = turn == len(parts)
         info["inside_out_parts"] = 0 if info["inside_out"] else turn
+        if not turn:  # (the shells of the empty spaces inside it are no parts of their own)
+            info["hollows"] = sum(1 for p in parts if signed_volume(p) < 0)
 
 
 def _analyze_big(mesh, info):
@@ -788,6 +790,22 @@ def outward(mesh):
     except Exception as exc:
         log("mesh: the faces could not be turned outward (%s)" % exc)
         return mesh
+
+
+def _apart(mesh):
+    """The separate pieces of a mesh, each with the hollows inside it (a shelled box, a lattice): a
+    hollow by itself would be a body that is inside out. An open mesh: shell by shell."""
+    parts = list(mesh.getSeparateComponents())
+    if len(parts) < 2 or not is_closed(mesh) or _inside_out_parts(parts):
+        return parts
+    if all(signed_volume(p) >= 0 for p in parts):
+        return parts
+    pieces = []
+    for outside, hollows in lumps(mesh):
+        for hollow in hollows:
+            outside.addMesh(hollow)
+        pieces.append(outside)
+    return pieces
 
 
 def lumps(mesh):
@@ -2053,7 +2071,7 @@ def _region_face(polys):
 def separate_mesh(mesh, separate_type="Mesh Shells", groups=None, selected=None):
     """Separate: one mesh per shell, per face group, or one per chosen group plus the rest."""
     if separate_type == "Mesh Shells":
-        parts = list(mesh.getSeparateComponents())
+        parts = _apart(mesh)
         parts.sort(
             key=lambda m: (
                 -m.CountFacets,
@@ -2062,6 +2080,11 @@ def separate_mesh(mesh, separate_type="Mesh Shells", groups=None, selected=None)
                 round(m.BoundBox.ZMin, 6),
             )
         )
+        if len(parts) < 2 and mesh.countComponents() > 1:
+            raise MeshError(
+                "The body is one piece: its other shells are the walls of the empty spaces inside "
+                "it. There is nothing to separate."
+            )
         if len(parts) < 2:
             raise MeshError(
                 "The body is one shell: there is nothing to separate. (Separate by face groups "
