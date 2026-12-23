@@ -14,7 +14,7 @@ from PySide6 import QtTest
 
 from Fission180Tests.gui import blend_steps as b
 from Fission180Tests.gui import harness as h
-from fission180 import bodies, code_ui, mass_exact, parameters
+from fission180 import bodies, code_ui, mass_exact, parameters, taskui
 
 s = {}
 HOLE = 45 * math.pi
@@ -143,7 +143,7 @@ def later():
     s["doc"].recompute()
     s["fillet"] = fillet
     h.check("a fillet goes on from it", len(edges) == 4 and "Invalid" not in fillet.State, edges)
-    code_ui.edit(step)
+    taskui.edit_object(step)
 
 
 later.done = lambda: quiet()
@@ -153,7 +153,9 @@ def formula():
     h.check("it opens with its program and its value",
             panel().editor.toPlainText().endswith("make(part)") and panel().values == {"wide": 80.0}, panel().values)
     h.shot("e-edit")
-    b.type_into(panel().rows["wide"][1].widget, "2 * board")
+    box = panel().rows["wide"][1].widget
+    b.type_into(box, "2 * board")
+    QtTest.QTest.keyClick(box, QtCore.Qt.Key_Tab)
 
 
 formula.done = lambda: quiet() and near(volume(), 20000 - 3 * HOLE)
@@ -184,7 +186,7 @@ def undone():
 
 
 def windows():
-    code_ui.edit(s["step"])
+    taskui.edit_object(s["step"])
 
 
 windows.done = quiet

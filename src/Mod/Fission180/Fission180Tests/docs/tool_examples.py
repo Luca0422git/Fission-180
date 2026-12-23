@@ -2302,6 +2302,19 @@ EXAMPLES += [
         "note": "the plate as a mesh body, one face group per face",
     },
     {
+        "tool": "code_part",
+        "setup": "empty",
+        "args": {
+            "code": 'w = param("width", 60, "mm")\nn = param("holes", 4, min=1, max=20)\n'
+            "part = rectangle(w, 40, round=5).extrude(6)\n"
+            "part -= cylinder(4, 6).move(x=-w / 2 + 6).repeat(n, x=(w - 12) / max(n - 1, 1))\n"
+            'make(part.fillet(1, "top"))',
+            "values": {"width": 80},
+            "name": "Hole strip",
+        },
+        "note": "a rounded strip with a row of holes, its width changed from 60 to 80",
+    },
+    {
         "tool": "mesh_section_sketch",
         "setup": "mesh_plate",
         "args": {"plane": "XY", "distance": 5},

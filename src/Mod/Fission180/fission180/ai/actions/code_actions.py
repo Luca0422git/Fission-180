@@ -65,7 +65,8 @@ def _facts(shape):
 
     box = shape.optimalBoundingBox(False, False)
     pieces = len(shape.Solids)
-    return ("%d separate pieces, " % pieces if pieces > 1 else "") + "%.6g mm3, %.4g x %.4g x %.4g mm, %d faces, its lowest corner at (%s)" % (
+    text = "%d separate pieces, " % pieces if pieces > 1 else ""
+    return text + "%.6g mm3, %.4g x %.4g x %.4g mm, %d faces, its lowest corner at (%s)" % (
         mass_exact.volume(shape), box.XLength, box.YLength, box.ZLength, len(shape.Faces),
         ", ".join("%.4g" % (round(v, 4) + 0.0) for v in (box.XMin, box.YMin, box.ZMin)))
 
@@ -145,8 +146,8 @@ def code_part(ctx, args):
         return made
 
     made = ctx.change(work)
-    text = "Done: %s. Step %r in %s. The program's part: %s." % (
-        ctx.title, made.Name, code_step.owner_body(made).Label, _facts(result.shape))
+    text = "Done: %s, a step in %s. Its id is '%s'. The program's part: %s." % (
+        ctx.title, code_step.owner_body(made).Label, made.Name, _facts(result.shape))
     text += _values(result.params, formulas) + _printed(result)
     if unasked:
         text += " With these values the program did not ask for %s." % ", ".join(unasked)
