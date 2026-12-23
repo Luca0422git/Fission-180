@@ -47,6 +47,7 @@ DEFAULTS = {
     "mirror": [False, False, False],
     "planes": [None, None, None],  # mm; None = through the middle
     "margin": None,  # mm round the kept bodies without a starting shape; None = MARGIN of the box
+    "holes": True,  # the round holes of the kept bodies stay open (a bolt's or a pin's place)
     "clearance": 0.0,  # mm that also stays free round the avoided bodies
     "thinnest": None,  # mm
     "detail": "standard",
@@ -119,6 +120,7 @@ def settings(saved=None, changes=None):
     if ways[MILL]["depth"] is not None:
         ways[MILL]["depth"] = _number(ways[MILL]["depth"], "The tool's reach", over=0.0)
     ways[CUT]["along"] = _choices(ways[CUT]["along"], AXES, "The cutting direction")
+    out["holes"] = bool(out["holes"])
     out["materials"] = list(dict.fromkeys(str(m) for m in out["materials"] or []))
     out["mirror"] = [bool(m) for m in (list(out["mirror"] or []) + [False] * 3)[:3]]
     out["planes"] = [
