@@ -222,6 +222,9 @@ def _with_the_parent(folder, parent):
 
     while crashlog_core.pid_alive(parent) and os.path.isdir(folder):
         time.sleep(ALONE_S)  # on purpose: the pace of looking
+    nothing = os.open(os.devnull, os.O_WRONLY)  # (Windows deletes no file that is still open: worker.log)
+    os.dup2(nothing, 1)
+    os.dup2(nothing, 2)
     os_files.drop_folder(folder)
     os._exit(3)
 
@@ -269,6 +272,7 @@ def _teller(folder):
 
 
 def _work(folder):
+    os.chdir(_ROOT)  # (Windows deletes no folder a program stands in)
     # (this file's own folder is on the path: its modules would hide others of the same name)
     here = os.path.dirname(os.path.abspath(__file__))
     sys.path[:] = [_ROOT] + [p for p in sys.path if os.path.abspath(p or ".") not in (here, _ROOT)]

@@ -7,7 +7,7 @@ B  Cooling: Heat Source; the lid is hidden and the chip clicked (a whole body); 
 C  Cooling: Circuit Board, the board clicked. Cooling: Fan, the inside of the round hole clicked: the
    dialog says how it blows, the arrow is drawn; 1 m³/h. Cooling: Vent, the slotted wall clicked.
 D  Airflow Settings: 30 °C, the fast grid. The pre-check has no error.
-E  Solve: the temperatures show, Cooling Results opens with the chip against its limit, the fan and
+E  Solve: the window answers all the while (a FreeCAD of its own works the airflow out); the temperatures show, Cooling Results opens with the chip against its limit, the fan and
    the vent; Air Speed on a cut, arrows and airflow lines are drawn, another cut moves them.
 F  Finish: the air is gone from the view. Undo takes the room temperature back.
 
@@ -15,7 +15,9 @@ The real solver answers, on a very small grid; its numbers are proven headless
 (Fission180Tests/headless/cooling_check.py).
 """
 
-from PySide import QtWidgets
+import time
+
+from PySide import QtCore, QtWidgets
 
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import simres_steps as r
@@ -196,9 +198,51 @@ def solve():
 
 
 def go():
+    from fission180 import own_process
+
     dialog = s.solve_dialog()
     if h.check("the Solve dialog opened", dialog is not None):
+        state["runs"] = dict(own_process.STATE)
+        state["beat"] = Beat()
         s.click_widget(dialog.go)
+
+
+class Beat(QtCore.QTimer):
+    """A timer of the window: how long it had to wait for its turn while the airflow was worked out."""
+
+    def __init__(self):
+        super().__init__()
+        self.last, self.waits, self.begun, self.ended = None, [], None, None
+        self.timeout.connect(self.tick)
+        self.start(20)
+
+    def tick(self):
+        from fission180 import simulation_solve_dialog
+
+        now, job = time.monotonic(), simulation_solve_dialog.RUN["job"]
+        if job is not None and job.state == "running" and job.stage == "air":
+            self.begun = self.begun or now
+            if self.last is not None:
+                self.waits.append(now - self.last)
+            self.last = self.ended = now
+        else:
+            self.last = None
+
+
+def solved():
+    from fission180 import cooling, own_process
+
+    beat = state["beat"]
+    beat.stop()
+    now = {k: own_process.STATE[k] - state["runs"][k] for k in ("runs", "here", "crashed")}
+    h.check("the airflow in a program of its own", now == {"runs": 1, "here": 0, "crashed": 0}, now)
+    if h.check("the window had its turns", len(beat.waits) > 20, len(beat.waits)):
+        slowest = sorted(beat.waits)[-3:]
+        h.check("no wait over 0.3 s while it solved", slowest[-1] < 0.3, ["%.3f" % x for x in slowest])
+        took, own = beat.ended - beat.begun, cooling.air_result(s.active_study()).seconds
+        h.note("solve time", "the airflow took %.1f s in the window, the solver itself %.1f s, %d turns, longest waits %s" % (
+            took, own, len(beat.waits), ["%.3f" % x for x in slowest]))
+        h.check("the window holds it up by no more than its start", took < own + 6.0, (took, own))
 
 
 def close_status():
@@ -277,7 +321,7 @@ STEPS = [
     cooling, _kind("Fan"), c_fan, c_fan_ok,
     cooling, _kind("Vent"), c_vent, c_vent_ok, c_check,
     d_air, d_values, d_ok, d_check,
-    solve, go, s.wait_solved("cooling_solved"), close_status,
+    solve, go, s.wait_solved("cooling_solved"), solved, close_status,
     e_results, e_air, e_air_check, e_moved,
     f_setup, f_check, f_undone,
 ]
