@@ -200,6 +200,52 @@ _tool("bevel_edge", lambda: _with(_mod().bevel_edge, *(lambda c: (c, _middle_edg
 _tool("slide_edge", lambda: _with(_mod().slide_edge, *(lambda c: (c, _middle_edges(c)))(block((2, 4, 2)))))
 
 
+def _scan():
+    """A lumpy stone as a mesh of triangles."""
+    import numpy as np
+
+    from fission180 import form_brush, form_create, form_subdiv
+
+    cage = form_create.quadball(60, 5)
+    for place, size, by in (([0, 0, 30], 40, [4, 0, 10]), ([30, 0, 0], 40, [8, 4, 0]), ([0, -30, 5], 34, [0, 6, 2])):
+        cage = form_brush.run(cage, "grab", [place], size, by=by)[0]
+    fine = form_subdiv.Refined(cage, 1)
+    rough = fine.points * (1 + 0.012 * np.random.default_rng(3).standard_normal(len(fine.points)))[:, None]
+    q = fine.quads
+    return rough, np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
+
+
+@tp.picture("form_wrap_mesh.png")
+def wrap_mesh():
+    from fission180 import form_cage, form_wrap
+
+    points, sides = _scan()
+    before, after = form_cage.Cage(points, sides.tolist()), form_wrap.wrap(points, sides, faces=110)[0]
+    fit_on(after)
+    return tp.before_after(shot(before, mode="Box"), shot(after))
+
+
+@tp.picture("form_analysis.png")
+def analysis():
+    from fission180 import form_analysis_ui, form_brush, form_create, form_modify_edges
+
+    sheet = form_create.plane(60, 44, (9, 7))
+    cage = form_modify_edges.thicken(sheet, 5.0)
+    cage = cage[0] if isinstance(cage, tuple) else cage
+    top = float(cage.points[:, 2].max())
+    cage = form_brush.run(cage, "inflate", [[-14, -6, top], [12, 8, top]], 26, 100, turned=True)[0]
+    s = session()
+    fit_on(cage)
+    before = shot(cage)
+    s.analysis = form_analysis_ui.Watch(s, "Thickness", 3.0)
+    try:
+        after = shot(cage)
+    finally:
+        s.analysis.stop()
+        s.analysis = None
+    return tp.before_after(before, after)
+
+
 def _sculpt():
     from fission180 import form_brush
 

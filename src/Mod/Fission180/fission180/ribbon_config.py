@@ -877,6 +877,9 @@ FORM_CREATE = group(
              note="Clay from a sketch curve along a path."),
         item("Loft", "Fission180_FormLoft", "form_loft",
              note="Clay through two or more sketch curves."),
+        SEP,
+        item("Wrap Mesh", "Fission180_FormWrapMesh", "form_wrap_mesh",
+             note="Clay laid around a scan and pulled onto it."),
     ],
 )
 FORM_MODIFY = group(
@@ -968,7 +971,7 @@ FORM_SYMMETRY = group(
 FORM_UTILITIES = group(
     "form_utilities",
     "UTILITIES",
-    ["Repair Body", "Convert"],
+    ["Clay Analysis", "Repair Body", "Convert"],
     [
         sub(
             "Display Mode",
@@ -983,6 +986,8 @@ FORM_UTILITIES = group(
             "form_display_mode",
         ),
         SEP,
+        item("Clay Analysis", "Fission180_FormAnalysis", "form_analysis",
+             note="Thin walls, tight bends or the distance from a mesh in colours, while you shape."),
         item("Repair Body", "Fission180_FormRepairBody", "form_repair_body",
              note="Star points, T points and crossings found and put right."),
         item("Make Uniform", "Fission180_FormMakeUniform", "form_make_uniform",

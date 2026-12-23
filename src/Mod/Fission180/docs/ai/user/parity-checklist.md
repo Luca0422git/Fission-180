@@ -234,7 +234,7 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:sketch`: Spun Profile, Isoparametric Curve, Fit Curves to Mesh Section, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Toggle Construction
 - `tab:drawing`: Title Block Layout, Document Settings, Bend Note, Revision Marker, Revision Cloud, Bend Table, Revision Table, Print
 - `tab:mesh_direct`: Grow, Shrink, Invert, Expand To Face Group, Expand To Connected, Clear Selection, Finish Direct Editing
-- `tab:form`: Sculpt, Cylindrify, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Cancel Form
+- `tab:form`: Wrap Mesh, Sculpt, Cylindrify, Clay Analysis, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Cancel Form
 - `tab:flat_pattern`: Edit Flat Pattern, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Export STEP
 - `tab:sim_setup`: Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints

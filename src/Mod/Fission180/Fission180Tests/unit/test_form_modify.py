@@ -797,7 +797,7 @@ class Entries(Case):
     def test_all_are_there(self):
         from fission180 import form_tools as ft
 
-        keys = [key for key, group, *_rest in ft.ENTRIES if group == "MODIFY" and key != "EditForm"]
+        keys = [key for key, group, *_rest in ft.ENTRIES if group == "MODIFY" and key not in ft.OWN]
         self.assertEqual([k for k in keys if k not in ft.TOOLS], [])
         self.assertTrue(all(ft.TOOLS[k].run.__module__ == "fission180.form_modify" for k in keys))
 

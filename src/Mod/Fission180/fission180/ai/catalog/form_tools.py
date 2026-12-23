@@ -33,7 +33,7 @@ EDITS_HELP = (
     "brush (kind: grab | inflate | smooth | flatten | pinch along path: places on the form; size mm across, strength %, "
     "by [x, y, z] for grab, invert, times, refine: true for finer faces where it needs them). Tools: insert_edge, subdivide, bridge, fill_hole, thicken, "
     "crease, uncrease, bevel_edge, slide_edge, weld_vertices, smooth, flatten, delete, match... "
-    "mirror_internal, mirror_duplicate, circular_duplicate, clear_symmetry, repair_body, make_uniform, "
+    "wrap_mesh (clay round a scan: mesh: its id; start, faces, fit + tolerance), mirror_internal, mirror_duplicate, circular_duplicate, clear_symmetry, repair_body, make_uniform, "
     "convert. get_form with about: a tool's name lists its rows. "
 )
 PICKS_HELP = (
@@ -104,6 +104,8 @@ define(
     examples=[
         example({"edits": [{"do": "reach", "through": [[[0, 0, 20], [0, 0, 26]]]}]},
                 "the top raised to exactly 26 mm"),  # fmt: skip
+        example({"edits": [{"do": "brush", "kind": "inflate", "path": [[-10, 0, 20], [10, 0, 20]], "size": 60}]},
+                "a stroke of the Inflate brush over the top"),  # fmt: skip
     ],
 )
 define(
@@ -111,7 +113,7 @@ define(
     "Look at a form",
     "form",
     "(the FORM workspace's view)",
-    "What a form is like in numbers: size, volume, faces, open rims, symmetry, what is wrong with it; "
+    "What a form is like in numbers: size, volume, faces, thinnest wall, tightest bend, open rims, symmetry, what is wrong with it; "
     "with list, where its faces, edges or points lie on the smooth surface and which way they look (where: "
     "a rule as in a pick). about: a tool's name lists what an edit with it takes, without a form.",
     schema(

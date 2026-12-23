@@ -155,6 +155,17 @@ def _():
     return out + path("M8 38 Q24 46 40 38", ORANGE, 2.6) + path("M14 10 Q24 15 34 10", ORANGE, 2.6)
 
 
+@icon("form_wrap_mesh")
+def _():
+    # a rough mesh (triangles) inside, the calm clay round one half of it
+    out = path("M9 30 L13 16 L24 9 L35 15 L39 29 L31 39 L17 39 Z", _fmEDGE, 1.2, GREY[1])
+    for a, b in (((13, 16), (24, 24)), ((24, 9), (24, 24)), ((9, 30), (24, 24)), ((17, 39), (24, 24)), ((24, 24), (35, 15)),
+                 ((24, 24), (39, 29)), ((24, 24), (31, 39)), ((9, 30), (17, 39)), ((13, 16), (24, 9))):  # fmt: skip
+        out += line(*a, *b, _fmEDGE, 1.0)
+    out += path("M24 5 Q43 6 44 25 Q43 43 24 44 Z", _fmEDGE, 1.2, BLUE[1])
+    return out + path("M24 18 Q34 18 43 20", _fmEDGE, 1.0) + path("M24 32 Q34 32 42 33", _fmEDGE, 1.0) + path("M34 7 Q38 24 34 42", _fmEDGE, 1.0)
+
+
 @icon("form_edit_form")
 def _():
     out = _fm_clay(up=_fm_hill(9), hot=[(1, 1)], oy=19)
@@ -427,6 +438,15 @@ def _():
 @icon("form_display_smooth")
 def _():
     return circle(24, 24, 17, BLUE[1], _fmEDGE, 1.2) + path("M7.5 20 Q24 31 40.5 20", _fmEDGE, 1.2) + path("M20 7.5 Q31 24 24 41", _fmEDGE, 1.2)
+
+
+@icon("form_analysis")
+def _():
+    # a wall cut open, thin and red on one side
+    out = path("M5 36 Q6 8 24 8 Q42 8 43 36 H33 Q32 14 25 13 Q11 13 9 36 Z", _fmEDGE, 1.3, GREY[0])
+    out += path("M5 36 Q6 14 16 10 L17.5 15 Q10 20 9 36 Z", _fmEDGE, 0.8, RED)
+    out += path("M36 13 Q42 20 43 36 H33 Q32.6 26 30.5 20 Z", _fmEDGE, 0.8, GREEN)
+    return out + line(4, 41, 10, 41, ORANGE, 2.4) + line(4, 38.5, 4, 43.5, ORANGE, 1.6) + line(10, 38.5, 10, 43.5, ORANGE, 1.6)
 
 
 @icon("form_repair_body")

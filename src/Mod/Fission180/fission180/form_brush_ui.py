@@ -83,6 +83,8 @@ class SculptPanel(taskui.Panel):
         session.panel = self
         session.base.pick({})
         session.base.hover(None)
+        if session.analysis is not None:  # (the clay is in colours: the numbers are said here)
+            session.analysis.told = self._told
         self._say("")
         session.redraw()
 
@@ -152,6 +154,11 @@ class SculptPanel(taskui.Panel):
         self.message.setStyleSheet("color: #ff8a80;" if text.startswith("⚠") else "color: %s;" % theme.TEXT_DIM)
         if self.message.text() != text:
             self.message.setText(text)
+
+    def _told(self, text):
+        """What Clay Analysis measured after a stroke."""
+        if not self._closed and self.stroke is None:
+            self._say(text)
 
     def _offer(self, spot):
         """Refine Here is there while the last place was too coarse."""
@@ -431,6 +438,8 @@ class SculptPanel(taskui.Panel):
         self._check.stop()
         self.ring.remove()
         session = self.session
+        if session.analysis is not None:
+            session.analysis.told = None
         if session.panel is self:
             session.panel = None
             if session.view is not None and form_draft.of(self.doc) is not None:

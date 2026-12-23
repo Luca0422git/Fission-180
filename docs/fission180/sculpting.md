@@ -33,6 +33,8 @@ Form, everything after it (the shell, holes, roundings) is worked out again.
 |---|---|
 | start with a shape | CREATE: Box, Plane, Cylinder, Sphere, Torus, Quadball, Pipe, Face; or from sketch lines: Extrude, Revolve, Sweep, Loft |
 | push, pull, turn, make bigger | **Edit Form**. Hold **Alt** while you pull a face: new faces grow out of it, like a spout |
+| make clay of a scan | **Wrap Mesh**, see below |
+| see where a wall gets too thin | **Clay Analysis**, see below |
 | shape it by hand, as with real clay | **Sculpt**: five brushes, see below |
 | more places to pull at | **Insert Edge** (a new line beside the picked one), **Subdivide**, **Insert Point** |
 | a sharp edge | **Crease**; back to round: **UnCrease** |
@@ -70,6 +72,28 @@ Press on the clay and drag. The ring under the mouse shows how wide the brush is
 - **A red ring** means that the faces there are too wide for so small a brush. Take a larger one, or click **Refine
   Here**: more faces, the same shape. Refine late: with few faces the clay stays calm.
 - Both sides of a symmetry follow, sharp edges stay sharp, and what is frozen (MODIFY > Freeze) does not move.
+
+## Clay around a scan: CREATE > Wrap Mesh
+
+Bring the scan in (**INSERT > Insert Mesh**), then **Create Form**, **CREATE > Wrap Mesh**, and click the scan.
+
+- **Faces over the Mesh** follows holes through the scan, like a mug's handle. **Box** and **Ball** close them.
+- **Faces** is about how many the clay gets. 100 to 300 is right for most scans, and evens out their noise.
+- The colours show how far the clay lies from the scan, and the dialog says it in mm: on average, and at most, with the place.
+- **Refine Where Far** makes the faces smaller where it is further off than the **Tolerance**. This can take half a
+  minute; Cancel in the small window stops it.
+- After **OK** the scan is out of sight (it lies in the very same place): its eye in the browser brings it back.
+- Sharp edges of the scan come out rounded. Pick the lines there and **Crease** them, or refine.
+
+## See thin walls while you shape: UTILITIES > Clay Analysis
+
+- **Thickness**: a wall thinner than your number is red, up to twice as thick orange to green. For a 0.4 mm nozzle `1.2` is a
+  good number. The dialog says the thinnest wall in mm and where it is.
+- **Curvature**: bends tighter than your radius are red where the clay bulges, blue in a hollow. A Shell cannot be thicker
+  than the tightest bulge.
+- **Distance to Mesh**: how far the clay is from the scan.
+- Click **OK** and the colours stay on while you use Sculpt, Edit Form and all other tools; Sculpt says the thinnest wall
+  after every stroke. Set it to *Nothing* to turn it off.
 
 ## When it says something
 

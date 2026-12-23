@@ -905,6 +905,19 @@ test there only checks that the border is asked for.
 - **Measure "before" and "after" with the same script on the same busy machine**: `git archive <commit>` into the
   scratch folder and run both in turn. Two of my numbers were the machine's load, not the code.
 
+- **The inside of a wall after later steps is the form's own inside less what is nearer than the wall to a new face**
+  (`form_shell_after.py`): grow the step's own tool and cut, round the inside's edges by r - t (outside) or r + t (inside).
+  Nothing smooth is offset.
+- **A body's Shape and its step's are not `isSame`**: compare corners and area (`form_shell_after._is`).
+- **`merge_faces.refined` can break a sound shell of a smooth ring**: look at `isValid()` after it and keep the unmerged one.
+- **Exact Subdivide of many faces takes a minute** (`form_knots`); where the shape is fitted again anyway take Simple, or
+  halve the whole form (`form_subdiv.refine`: exact, 20 ms).
+- **A mesh in the very same place as the clay hides it**, colours and all: no check of numbers shows that, only the picture.
+- **A step of a GUI scenario must not wait for work that draws a progress window**: the window's own event loop runs the
+  step, which then holds up the work. Start the work inside the step (`form_scan.laid_now`).
+- **Work out a brush stroke from the whole line and the surface at its start**, not dab by dab: the same result however fast
+  the mouse went, and it can be tested with numbers.
+
 ## Building for the Quest (Android) (2026-12-14)
 
 The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and

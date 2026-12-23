@@ -18,7 +18,7 @@ import re
 
 import numpy as np
 
-from . import form_cage as fc, form_create as create, form_edit
+from . import form_analysis, form_cage as fc, form_create as create, form_edit
 from . import form_pick, form_subdiv as fs, form_symmetry as symmetry
 from . import form_tools as ft
 
@@ -634,6 +634,13 @@ def facts(cage):
         out["volume"] = round((4.0 * made.volume() - rough) / 3.0, 1)
     else:
         out["open rims"] = _rims(Places(cage))
+    measured = form_analysis.look(cage)
+    if measured["thinnest"]:
+        far, place = measured["thinnest"]
+        out["thinnest wall"] = {"mm": round(far, 3), "at": _round(place)}
+    if measured["tightest"]:
+        radius, place, way = measured["tightest"]
+        out["tightest bend"] = {"radius": round(radius, 3), "at": _round(place), "way": way}
     if cage.creases:
         out["creases"] = len(cage.creases)
     if cage.tees:
