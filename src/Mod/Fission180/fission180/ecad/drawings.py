@@ -149,6 +149,22 @@ def style_of(node):
     return style
 
 
+def _old_dimension(node):
+    """KiCad 5 and older: every line of a dimension stands in the file."""
+    out = Drawn(layer=sexpr.value(node, "layer", ""))
+    width = sexpr.nm(sexpr.value(node, "width", "0.15"))
+    for name in ("feature1", "feature2", "crossbar", "arrow1a", "arrow1b", "arrow2a", "arrow2b"):
+        line = sexpr.child(node, name)
+        points = [sexpr.point(p) for p in sexpr.children(sexpr.child(line, "pts"), "xy")] if line is not None else []
+        if len(points) == 2:
+            out.lines.append((width, points))
+    label = sexpr.child(node, "gr_text")
+    if label is not None and str(label[1]):
+        at = sexpr.child(label, "at")
+        out.texts.append((str(label[1]), style_of(label), *sexpr.point(at), float(at[3]) if len(at) > 3 else 0))
+    return out
+
+
 def dimension(text):
     """What a "(dimension ...)" of a KiCad board draws, or None when it is of a kind that we do not know."""
     node = sexpr.parse(text) if isinstance(text, str) else text
@@ -159,6 +175,8 @@ def dimension(text):
         found = sexpr.child(of, key) if of is not None else None
         return found[1] if found is not None and len(found) > 1 else otherwise
 
+    if sexpr.child(node, "crossbar") is not None:
+        return _old_dimension(node)
     points = [(sexpr.nm(p[1]), sexpr.nm(p[2])) for p in sexpr.children(sexpr.child(node, "pts") or ["pts"], "xy")]
     if len(points) < 2:
         return None

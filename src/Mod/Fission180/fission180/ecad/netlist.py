@@ -779,7 +779,7 @@ def _parts(result, schematic):
             in_positions=all(one[1].in_positions for one in many),
         )
         for _use, one, _unit, _drawn in many:
-            part.value = part.value or textvars.expand(m.field_value(one, "Value"), None, one)
+            part.value = part.value or textvars.expand(m.field_value(one, "Value"), None, one).strip()
             part.footprint = part.footprint or m.field_value(one, "Footprint")
             part.datasheet = part.datasheet or m.field_value(one, "Datasheet")
             part.description = part.description or m.field_value(one, "Description")
