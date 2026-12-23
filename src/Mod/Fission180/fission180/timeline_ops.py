@@ -2670,8 +2670,10 @@ def suppress(doc, names):
     names = [n for n in names if not is_suppressed(doc.getObject(n))]
     if not names:
         return []
+    from . import bodies as body_tools
     from . import picks
 
+    used_up = set(body_tools.consumers(doc))
     links = _link_snapshot(doc)
     were_on = {obj.Name: picks.places(obj) for obj, _body in steps(doc) if not is_suppressed(obj)}
     broken_before = _errors(doc) | _cut_nothing(doc)
@@ -2718,6 +2720,7 @@ def suppress(doc, names):
             _note_suppressed(obj, info)
         for n in group & set(were_on) & set(links):  # (its picks were lost: those of before)
             _keep_own_picks(doc.getObject(n), links[n], were_on[n])
+        body_tools.follow_used_up(doc, used_up)
     except Exception:
         end_transaction(doc, abort=True)
         recompute(doc)
@@ -2905,8 +2908,10 @@ def unsuppress(doc, names, hold=False):
         group += [o.Name for o in along if o is not None and not _suppress_info(o)]
         for k, props in info.get("links", {}).items():
             links.setdefault(k, {}).update({p: tuple(v) for p, v in props.items()})
+    from . import bodies as body_tools
     from . import picks
 
+    used_up = set(body_tools.consumers(doc))
     # (what stays off under a step that only comes back along: that one may have to stay off too)
     others = set(_under(doc, names)) - set(_under(doc, names, alone=True))
     own = {n: _own_picks(doc.getObject(n)) for n in group}
@@ -2960,6 +2965,7 @@ def unsuppress(doc, names, hold=False):
             obj = doc.getObject(n)
             if not is_suppressed(obj) and not picks.lost(obj):
                 _keep_own_picks(obj, None)
+        body_tools.follow_used_up(doc, used_up)
     except Exception:
         end_transaction(doc, abort=True)
         recompute(doc)
