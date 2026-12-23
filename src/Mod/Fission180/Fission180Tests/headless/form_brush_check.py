@@ -85,7 +85,7 @@ def main():
                 kept(doc, step, cage, what)
             else:
                 App.closeDocument(doc.Name)
-    check("few cross themselves", crossed <= SEEDS, crossed)
+    check("few cross themselves", crossed <= 2, crossed)
     print("form brush done %d" % DONE[0], flush=True)
 
 

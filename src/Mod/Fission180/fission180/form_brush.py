@@ -26,6 +26,7 @@ STRENGTH = {GRAB: 100.0, INFLATE: 50.0, SMOOTH: 50.0, FLATTEN: 50.0, PINCH: 50.0
 TURNS = (INFLATE, PINCH)  # those that can be turned round (press in, spread)
 HEIGHT = 0.1  # Inflate at 100 %: this much of the ring's width
 DRAW = 0.5  # Pinch at 100 %: this much of the way to the line (more would fold)
+SIDE = 0.2, 0.7  # Flatten: how far a place has to look the plane's way to move at all, and in full (cosines)
 CLOSE = 0.2  # of the ring's radius: from where on Pinch draws less
 STEP = 0.25  # of the ring's radius: how far apart the places of a line are at most
 ROUNDS = 14  # of solve
@@ -221,6 +222,11 @@ class Clay:
         return most, total / np.maximum(over, 1e-300)[:, None]
 
 
+def _facing(cosine):
+    """The share of a place by how far it looks the plane's way (Flatten)."""
+    return 1.0 - falloff((cosine - SIDE[0]) / (SIDE[1] - SIDE[0]))
+
+
 def _alike(one, two):
     def bare(some):
         return [{k: v for k, v in s.items() if k not in ("on", "isolated")} for s in some]
@@ -361,6 +367,8 @@ class Stroke:
             wish = share[:, None] * clay.normals * (self.side * self.strength * HEIGHT * 2 * self.radius)
         elif self.kind == FLATTEN:
             middle, up = self.plane
+            # (only what looks the plane's way: a wide ring would lay the sides and the back onto it too)
+            share = share * _facing(clay.normals @ up)
             wish = -self.strength * (share * ((clay.spots - middle) @ up))[:, None] * up
         else:
             way = np.where(share[:, None] > 0, self.nearest - clay.spots, 0.0)
@@ -384,11 +392,16 @@ class Stroke:
         share = falloff(np.minimum(self.far / self.radius, 1.0))
         if not share.any():
             share[clay.corner[clay.first[self.held[3]]:clay.first[self.held[3] + 1]]] = 1.0
-        up = (share[:, None] * clay.normals).sum(0)
-        size = np.linalg.norm(up)
-        if size < SMALL:
-            raise fc.FormError("There is no side to flatten here: the clay looks every way under this ring.")
-        self.plane = (share[:, None] * clay.spots).sum(0) / share.sum(), up / size
+        a, b, c = clay.surface[self.held[1]]
+        up = np.cross(b - a, c - a)
+        for _ in range(3):  # (of what looks the same way as the place under the mouse, not of the sides and the back)
+            size = np.linalg.norm(up)
+            if size < SMALL:
+                raise fc.FormError("There is no side to flatten here: the clay looks every way under this ring.")
+            some = share * _facing(clay.normals @ (up / size))
+            up = (some[:, None] * clay.normals).sum(0) if some.any() else up
+        some = some if some.any() else share
+        self.plane = (some[:, None] * clay.spots).sum(0) / some.sum(), up / max(np.linalg.norm(up), SMALL)
 
     def _ready_to_grab(self):
         """What a pull of 1 mm along X, Y and Z does; the place taken hold of goes exactly along."""

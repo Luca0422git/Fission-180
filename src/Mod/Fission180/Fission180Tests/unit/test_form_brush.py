@@ -99,6 +99,13 @@ class OnABall(unittest.TestCase):
         self.assertLess(max(heights), R - 0.3)
         self.assertGreater(np.ptp([height(self.ball, x, 0) for x in (0, 2.5)]), 0.14)
 
+    def test_flatten_wider_than_the_ball_levels_its_top_only(self):
+        out = br.run(self.ball, "flatten", [[0, 0, R]], 90, 100)[0]
+        self.assertEqual(form_check.note(out), "")
+        below = self.clay.spots[:, 2] < 0
+        np.testing.assert_array_equal(out.points[below], self.ball.points[below])
+        self.assertLess(height(out, 0, 0), R - 1)
+
     def test_pinch_draws_to_the_line_and_never_folds(self):
         out = br.run(self.ball, "pinch", [[-6, 0, 19], [6, 0, 19]], 16, 100, times=5)[0]
         self.assertEqual(form_check.note(out), "")

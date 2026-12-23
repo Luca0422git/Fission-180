@@ -11,7 +11,8 @@ tests. No new library, nothing of FreeCAD's own files changed. **My advice: take
    - Grab takes the place under the mouse exactly along; Inflate at 100 % swells a ball by a tenth of the brush (1.60 mm of
      1.6); a ball inflated all over has the volume of the larger ball.
    - Both sides of a mirror agree to a millionth of a mm. Frozen points and the back of a thin wall do not move.
-   - 25 forms of 6 random strokes each: all sound solids of the right volume, but for the few that crossed themselves and say so.
+   - 25 forms of 6 random strokes each: sound solids of the right volume. A brush wider than the whole body can still
+     push it through itself (2 of 60 tries); the dialog says so at once.
    - **Speed on 2,040 faces: 5 to 8 thousandths of a second for a mouse move**, 7 to 14 for the press, 15 for letting go; you
      asked for 50. That is our own work in the window; the drawing is your graphics card's and was not measured.
    - A red ring means that the faces are too wide for the brush. **Refine Here** makes them finer and keeps the shape.
