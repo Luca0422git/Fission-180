@@ -22,6 +22,7 @@ from .compat import QtCore
 
 ICONS = {
     "Form": "form_create",
+    "FormCut": "combine",
     "Combine": "combine",
     "SplitBody": "split_body",
     "MoveCopy": "move",

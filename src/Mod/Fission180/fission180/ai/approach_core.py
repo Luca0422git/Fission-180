@@ -1479,11 +1479,13 @@ _STUDIED = ("simulat*", "stud(?:y|ies)", "analys*", "analyz*", "what", "which", 
 def study_type(text):
     """The simulation study a request asks for, "" when it names none of its own: a vibration
     damper or a temperature sensor's holder is a part to make, "how does it vibrate" is not."""
+    from .catalog import cooling_tools
+
     asked = has(text, *_STUDIED)
-    if has(text, "electronics cooling", "air ?flow", "cfd") or (
+    if cooling_tools.READY and (has(text, "electronics cooling", "air ?flow", "cfd") or (
         has(text, "fans?", "vents?", "vented", "ventilat*", "grilles?") and (_HEAT.search(text) or has(text, "temperatures?"))
         and (asked or _HEAT_ASKED.search(text) or has(text, "enough", "cool"))
-    ):
+    )):
         return "electronics_cooling"
     heat = has(text, "thermal (?:study|analysis|simulation|behaviou?r|stress)", "heat transfer") or (
         asked and has(text, "thermal*", "temperatures?")

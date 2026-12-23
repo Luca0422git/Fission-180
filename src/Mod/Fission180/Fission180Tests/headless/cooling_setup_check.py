@@ -81,6 +81,7 @@ def openings():
     inner = designs.face_of(shell, lambda f: abs(f.CenterOfMass.x - 118.0) < 1e-6)
     (field,) = cooling.openings_at([(shell, inner)])
     near("the grille from inside, not the open top", field.area, 40.0 * 20.0, 1e-6)
+    near("its holes' width, from the drawing", field.hole, 4 * 160.0 / 88.0, 1e-6)
     near("drawn open", cooling.drawn_share([(shell, inner)]), 60.0, 1e-6)
     (body,) = cooling.openings_at([(parts["chip"], "")])
     near("a drawn fan's area", body.area, 15.0 * 15.0 * 3.14159265 / 4, 1e-3)
@@ -153,6 +154,20 @@ def sentences():
     sim.add_item(closed, "load", "vent", [(parts2["lid"], top)])
     said = [t for _l, t in sim.precheck(closed)]
     expect("a vent in the lid opens it", not any("shut in" in t for t in said), str(said))
+    grille = sim.items(closed, "load")[-1]
+    asked = [t for level, t in sim.precheck(closed) if "how wide are the holes" in t and level == "warning"]
+    expect("a grille's hole size is asked for", len(asked) == 1, str(sim.precheck(closed)))
+    sim.solve(closed, timeout=300)
+    said = " ".join(cooling_core.sure_words(cooling.cooling_of(closed)))
+    expect("and the results say it", asked[0] in said, said)
+    old = sim.item_data(grille)
+    del old["options"]["hole"]
+    sim._save(grille, sim.ITEM_PROP, old)
+    expect("a study from before the value works", any("how wide" in t for _l, t in sim.precheck(closed)) and not errors(closed),
+           str(sim.precheck(closed)))
+    sim.update_item(grille, opts={"free": 50.0, "hole": 2.0})
+    expect("until it is given", not any("how wide" in t for _l, t in sim.precheck(closed)), str(sim.precheck(closed)))
+    expect("and the solver gets it", cooling.plan(closed).case.vents[0].hole == 2.0)
     for kind, opts, words in (
         ("part_heat", {"power": 0.0}, "above 0 W"),
         ("fan", {"flow": -1.0}, "Flip"),
@@ -353,6 +368,7 @@ def inches():
 
 
 def main():
+    designs.switch_on()
     cooling_stub.install()
     only = os.environ.get("COOLING_ONLY", "").split()
     done = 0

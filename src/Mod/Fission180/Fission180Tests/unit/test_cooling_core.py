@@ -221,6 +221,28 @@ class Window(unittest.TestCase):
             self.assertEqual(cool.state_of(done), "below")
         self.assertEqual(cool.judged(self._cool(), self._cool()["parts"][0]), "ok")
 
+    def test_a_solver_that_calls_it_settled_is_not_believed_alone(self):
+        fine = self._cool(steady="settled", words="Settled: nothing changes.")
+        self.assertTrue(cool.trusted(fine))
+        heat = dict(fine["balance"])
+        for bad in (
+            dict(balance=dict(heat, missing=0.61)),
+            dict(balance=dict(heat, by_air=0.1)),  # (it says 0 missing; its own numbers do not add up)
+            dict(balance=dict(heat, by_air=9.0)),
+            dict(balance=dict(heat, by_air=None)),
+            dict(balance=dict(heat, missing=float("nan"))),
+            dict(words="Not settled: 61 % of the heat is unaccounted for."),
+            dict(steady="moving"),
+        ):
+            done = dict(fine, **bad)
+            self.assertFalse(cool.trusted(done), bad)
+            self.assertEqual(cool.judged(done, done["parts"][0]), "unknown")
+            said = cool.sentences(done)
+            self.assertEqual(said[0], cool.NOT_SETTLED)
+            if "balance" in bad:
+                self.assertEqual(said[1], cool.HEAT_LOST)
+                self.assertNotIn(fine["words"], said)
+
     def test_air_that_swings_much_is_not_settled(self):
         done = self._cool(converged=False, steady="moving", words="Not settled: the air keeps swinging.")
         done["parts"][0]["swing"] = 9.0
@@ -243,6 +265,18 @@ class Window(unittest.TestCase):
         plain = self._cool(steady="settled")
         plain["parts"][0].update(peak=60.0, swing=0.2)
         self.assertNotIn("up to", " ".join(cool.sentences(plain)[:2]))
+
+    def test_a_grilles_hole_size(self):
+        self.assertEqual(cool.KINDS["vent"]["options"]["hole"], 0.0)
+        self.assertIn("hole", [row[0] for row in cool.shown_values("vent", {"free": 40.0, "filter": 0.0, "hole": 0.0})])
+        self.assertTrue(cool.asks_hole({"free": 40.0, "filter": 0.0, "hole": 0.0}))
+        self.assertTrue(cool.asks_hole({"free": 40.0, "filter": 0.0}))  # (a study from before the value)
+        self.assertFalse(cool.asks_hole({"free": 40.0, "filter": 0.0, "hole": 2.0}))
+        self.assertFalse(cool.asks_hole({"free": 100.0, "filter": 5.0, "hole": 0.0}))
+        self.assertIn("less air", cool.hole_words("Vent 1"))
+        self.assertTrue(cool.problems("vent", {"free": 40.0, "filter": 0.0, "hole": -1.0}))
+        self.assertIn("2 mm holes", cool.describe("vent", {"free": 40.0, "filter": 0.0, "hole": 2.0}))
+        self.assertNotIn("holes", cool.describe("vent", {"free": 40.0, "filter": 0.0, "hole": 0.0}))
 
     def test_green_needs_room_for_the_known_error(self):
         self.assertEqual(cool.part_state(70.0, 85.0), "ok")

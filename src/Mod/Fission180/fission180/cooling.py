@@ -42,9 +42,9 @@ def _np():
 
 def solver(case, options, progress):
     """The air and heat solver (tests put a quick stand-in here)."""
-    from . import air_heat_core
+    from . import air_heat_core, own_process
 
-    return air_heat_core.solve(case, options, progress)
+    return own_process.run(air_heat_core.solve, case, options, progress=progress, stopped=_grid().Stopped)
 
 
 # -- the airflow settings ----------------------------------------------------------------------------
@@ -201,6 +201,7 @@ def _face_opening(shape, face):
         if len(holes) > 1:
             field.round = False
         field.holes = sum(_wire_area(w) for w in holes)
+        field.hole = min(4.0 * _wire_area(w) / w.Length for w in holes)  # (a round hole's width, about a slot's)
         return field
     return _flat_opening(point, normal, face.OuterWire.Edges, (0.0, 0.0))
 
@@ -358,6 +359,7 @@ class Plan:
         self.case, self.parts, self.turn = None, [], IDENTITY
         self.openings, self.notes, self.box = {}, [], None
         self.cells = 0
+        self.unsized = []  # grilles whose hole size nobody gave, where only warm air's lift moves the air
 
     def to_frame(self, points):
         np = _np()
@@ -458,7 +460,10 @@ def plan(study, meshes=True):
             if kind == "vent":
                 if opening.body is not None:
                     grilles.add(opening.body.Name)
-                vents.append(ag.Vent(name, box_lo, box_hi, axis=axis, free=opts["free"] / 100.0,
+                hole = opts["hole"] or getattr(opening, "hole", 0.0)  # (given, or as wide as they are drawn)
+                if core.asks_hole(dict(opts, hole=hole)):
+                    out.unsized.append(name)
+                vents.append(ag.Vent(name, box_lo, box_hi, axis=axis, free=opts["free"] / 100.0, hole=hole or None,
                                      resistance=float(opts["filter"]), round=opening.round))
                 continue
             given = {"flow": opts["flow"] * core.FLOW_SI}
@@ -466,6 +471,8 @@ def plan(study, meshes=True):
                 given = {"curve": [(0.0, opts["stall"]), (opts["free_flow"] * core.FLOW_SI, 0.0)]}
             fans.append(ag.Fan(name, box_lo, box_hi, way=-way if opts["flip"] else way, axis=axis,
                                round=opening.round, **given))
+    if fans or not air["natural"]:
+        out.unsized = []  # (a fan's air is fast enough for the handbook's number)
     order = sorted(range(len(out.parts)), key=lambda k: -out.parts[k].shape.Volume)  # (small ones win)
     solids = []
     for k in order:
@@ -584,7 +591,7 @@ def precheck(study, case="active"):
         return list(dict.fromkeys(out))
     try:
         made = plan(study)
-        out += [("warning", note) for note in made.notes]
+        out += [("warning", note) for note in made.notes + [core.hole_words(name) for name in made.unsized]]
         out += _air_checks(made, settings(study))
     except (SimulationError, _grid().BadCase) as exc:
         out.append(("error", str(exc)))
@@ -956,7 +963,8 @@ class Job(simulation_own.OwnJob):
                 "converged": bool(r.converged),
                 "steady": r.steady,
                 "words": core.solver_words(r.words),
-                "rough": list(dict.fromkeys(words for note, words in said if words and words != note)),
+                "rough": list(dict.fromkeys([words for note, words in said if words and words != note]
+                                            + [core.hole_words(name) for name in self.plan.unsized])),
                 "parts": sorted(parts, key=lambda p: -p["highest"]),
                 "fans": [
                     {"label": f.name, "flow": number(f.flow), "pressure": number(f.pressure), "speed": number(f.speed),

@@ -6,7 +6,7 @@ Fusion: SIMULATION > SETUP > LOADS > Structural Loads / Thermal Loads. Category:
 
 ## What it does
 
-Push on part of the model in a study (Fusion's structural loads). kind: force (N; direction normal pushes into each picked face, Fusion's default; vector gives [x, y, z]; several picks share the force by area unless per_entity gives each one the whole force), pressure (MPa, always into the faces; negative pulls), moment (N mm about the first face's normal or about vector, spread over the faces as a twist that keeps them deformable; per_entity: each face gets the whole moment), bearing (N, round faces: a pin or shaft pressing along vector, most in the middle of the loaded half and never pulling), remote_force (N along vector acting from point [x, y, z] mm, carried to the faces with its lever arm), remote_moment (N mm about vector, carried to the faces), hydrostatic (a fluid against the faces: magnitude is its density in kg/m3, water 1000; point is any point of its surface, vector the way down; the pressure grows with depth and is nothing above the surface). limit (mm): a force along vector only on the circle of that radius about point on one face (Fusion's Limit Target: a foot, a washer). flip reverses it. on: where it acts, a list of picks: {"face": selector}, {"edge": selector} or {"vertex": {"at": ...}} on a body, with "of": the body (or a step in it; default the active body). Every face / edge / corner a selector picks is used (give count). study: the study's id or name (create_study answers it; default the newest study). Gravity is in study_settings. By mass, needing densities: linear_global (magnitude mm/s2 along vector, on every body), angular_global (options velocity rad/s, acceleration rad/s2; axis through point along vector, or on = a round face), point_mass (options mass kg, at point, carried by on), point_mass_auto (on: the {body} it replaces and the faces that carry it). Thermal and Thermal Stress studies: applied_temperature (options temperature °C; faces, edges, corners or a {body}), heat_source (magnitude W, below 0 takes heat away; or options spread area with flux W/m2), convection (options film W/(m2 K): still air 5 to 25, a fan 25 to 250, water 100 to 10000; ambient °C; faces, or a {body}: its whole outside but for the faces with a heat load of their own, also when it gets more faces later), radiation (options emissivity 0 to 1, ambient °C; faces or a {body}), internal_heat (magnitude W made inside a {body}). Thermal takes only these. electronics_cooling takes only these, all values in options: part_heat (on {body}: power W in it, limited true with limit °C: the most it may have), fan (on a hole's round wall, a flat face or a fan {body}: given flow with flow m³/h, or given curve with free_flow m³/h and stall Pa from its data sheet; it blows into the case, flip: out), vent (on a grille's face or holes: free % open, filter Pa at 1 m/s; a plain hole needs none), circuit_board (on {body}: layers, copper µm, coverage %), temperature_limit (limit °C), surface_finish (emissivity).
+Push on part of the model in a study (Fusion's structural loads). kind: force (N; direction normal pushes into each picked face, Fusion's default; vector gives [x, y, z]; several picks share the force by area unless per_entity gives each one the whole force), pressure (MPa, always into the faces; negative pulls), moment (N mm about the first face's normal or about vector, spread over the faces as a twist that keeps them deformable; per_entity: each face gets the whole moment), bearing (N, round faces: a pin or shaft pressing along vector, most in the middle of the loaded half and never pulling), remote_force (N along vector acting from point [x, y, z] mm, carried to the faces with its lever arm), remote_moment (N mm about vector, carried to the faces), hydrostatic (a fluid against the faces: magnitude is its density in kg/m3, water 1000; point is any point of its surface, vector the way down; the pressure grows with depth and is nothing above the surface). limit (mm): a force along vector only on the circle of that radius about point on one face (Fusion's Limit Target: a foot, a washer). flip reverses it. on: where it acts, a list of picks: {"face": selector}, {"edge": selector} or {"vertex": {"at": ...}} on a body, with "of": the body (or a step in it; default the active body). Every face / edge / corner a selector picks is used (give count). study: the study's id or name (create_study answers it; default the newest study). Gravity is in study_settings. By mass, needing densities: linear_global (magnitude mm/s2 along vector, on every body), angular_global (options velocity rad/s, acceleration rad/s2; axis through point along vector, or on = a round face), point_mass (options mass kg, at point, carried by on), point_mass_auto (on: the {body} it replaces and the faces that carry it). Thermal and Thermal Stress studies: applied_temperature (options temperature °C; faces, edges, corners or a {body}), heat_source (magnitude W, below 0 takes heat away; or options spread area with flux W/m2), convection (options film W/(m2 K): still air 5 to 25, a fan 25 to 250, water 100 to 10000; ambient °C; faces, or a {body}: its whole outside but for the faces with a heat load of their own, also when it gets more faces later), radiation (options emissivity 0 to 1, ambient °C; faces or a {body}), internal_heat (magnitude W made inside a {body}). Thermal takes only these.
 
 ## Arguments
 
@@ -16,7 +16,7 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 |---|---|---|---|---|---|
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
 | `load_case` | string |  |  |  | its load case (name; default: the active one) |
-| `kind` (required) | `force` \| `pressure` \| `moment` \| `bearing` \| `remote_force` \| `remote_moment` \| `hydrostatic` \| `linear_global` \| `angular_global` \| `point_mass` \| `point_mass_auto` \| `applied_temperature` \| `heat_source` \| `convection` \| `radiation` \| `internal_heat` \| `part_heat` \| `fan` \| `vent` \| `circuit_board` \| `temperature_limit` \| `surface_finish` |  |  |  | the kind of load |
+| `kind` (required) | `force` \| `pressure` \| `moment` \| `bearing` \| `remote_force` \| `remote_moment` \| `hydrostatic` \| `linear_global` \| `angular_global` \| `point_mass` \| `point_mass_auto` \| `applied_temperature` \| `heat_source` \| `convection` \| `radiation` \| `internal_heat` |  |  |  | the kind of load |
 | `on` | array of objects |  |  | at least 1 item(s) | where it pushes |
 | `magnitude` | number or string |  |  |  | N (force, bearing, remote_force), MPa (pressure), N mm (moment, remote_moment), kg/m3 (hydrostatic) or W (heat_source, internal_heat) |
 | `direction` | `normal` \| `vector` |  | `"normal"` |  | force / moment: along the face's normal or along vector |
@@ -91,33 +91,6 @@ The answer:
 Done: Convection 25 W/(m² K), 20 °C 'Convection 1' (id 'SimItem001') in Study 1 - Thermal, on Body.Face6.
 ```
 
-## Example 3: a chip that makes 1 W and may get 85 °C hot (an Electronics Cooling study)
-
-Starting from this design (made by these calls):
-
-```json
-[
-  {"tool": "new_design", "args": {"name": "Example"}},
-  {"tool": "primitive", "args": {"kind": "box", "plane": "XY", "length": 80, "width": 50, "height": 1.6, "name": "Board"}},
-  {"tool": "primitive", "args": {"kind": "box", "plane": "XY", "x": 32, "y": 17, "offset": 1.6, "length": 16, "width": 16, "height": 2, "operation": "new_body", "name": "Chip"}},
-  {"tool": "physical_material", "args": {"body": "Board", "material": "fibreglass"}},
-  {"tool": "physical_material", "args": {"body": "Chip", "material": "aluminium_6061"}},
-  {"tool": "create_study", "args": {"type": "electronics_cooling"}}
-]
-```
-
-The call:
-
-```json
-{"tool": "add_load", "args": {"kind": "part_heat", "on": [{"body": "Chip"}], "options": {"power": 1, "limited": true, "limit": 85}}}
-```
-
-The answer:
-
-```text
-Done: Heat Source 1 W, at most 85 °C 'Heat Source 1' (id 'SimItem') in Study 1 - Electronics Cooling, on Body001.
-```
-
 ## More argument examples
 
 - 200 N pressing down on the top face:
@@ -139,7 +112,6 @@ Done: Heat Source 1 W, at most 85 °C 'Heat Source 1' (id 'SimItem') in Study 1 
 
 ## See also
 
-- Recipe: [does the fan keep the chip cool enough? (Electronics Cooling)](fission180://docs/recipes/electronics-cooling.md)
 - Recipe: [how hot does it get, and at what speed does it hum? (Thermal, Modal, Thermal Stress, Buckling)](fission180://docs/recipes/heat-and-vibration.md)
 - Recipe: [is this bracket strong enough? (Static Stress)](fission180://docs/recipes/static-stress.md)
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

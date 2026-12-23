@@ -104,6 +104,7 @@ KINDS = {
     "base": ("Base Feature", "base_feature"),
     "form": ("Form", "form_create"),
     "shape_optimized": ("Shape Optimization", "sim_shape"),
+    "form_cut": ("Cut to the Original", "combine"),
     "remove": ("Remove", "remove"),
     "align": ("Align", "align"),
     "silhouette_split": ("Silhouette Split", "silhouette_split"),
@@ -231,6 +232,7 @@ KIND_BY_FISSION180_TYPE = {
     "BaseFeature": "base",
     "Form": "form",
     "ShapeOptimized": "shape_optimized",
+    "FormCut": "form_cut",  # voxel_form.py
     "Remove": "remove",
     "Align": "align",
     "SilhouetteSplit": "silhouette_split",

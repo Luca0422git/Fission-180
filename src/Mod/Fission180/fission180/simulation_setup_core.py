@@ -74,7 +74,7 @@ def study_rows():
     for key, title, available in core.STUDY_TYPES:
         text = STUDY_TEXT.get(key, "")
         if not available:
-            text = (text + " " if text else "") + "Not in Fission 180 yet."
+            text = (text + " " if text else "") + core.not_available_text(key)
         rows.append((key, title, available, text))
     return rows
 
