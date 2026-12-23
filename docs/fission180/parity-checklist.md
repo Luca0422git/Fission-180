@@ -9,9 +9,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 699 / 718 (97.4%)**
+**Fusion commands present: 700 / 718 (97.5%)**
 
-In the areas Fission 180 builds (without the 17 entries left out on purpose, see the end): **699 / 701 (99.7%)**.
+In the areas Fission 180 builds (without the 17 entries left out on purpose, see the end): **700 / 701 (99.9%)**.
 
 What the number means:
 
@@ -98,13 +98,13 @@ What the number means:
 | | TABLES | 6 | 6 | 100.0% |
 | | EXPORT | 4 | 4 | 100.0% |
 | | SHEET BAR | 3 | 3 | 100.0% |
-| **SIMULATION SETUP** | all | **27** | **26** | **96.3%** |
+| **SIMULATION SETUP** | all | **27** | **27** | **100.0%** |
 | | STUDY | 1 | 1 | 100.0% |
 | | SIMPLIFY | 2 | 2 | 100.0% |
 | | MATERIALS | 2 | 2 | 100.0% |
 | | CONSTRAINTS | 3 | 3 | 100.0% |
 | | LOADS | 7 | 7 | 100.0% |
-| | RIGID BODIES | 1 | 0 | 0.0% |
+| | RIGID BODIES | 1 | 1 | 100.0% |
 | | CONTACTS | 3 | 3 | 100.0% |
 | | DISPLAY | 1 | 1 | 100.0% |
 | | SOLVE | 4 | 4 | 100.0% |
@@ -178,10 +178,6 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 
 - MODIFY > Convert Face Groups (not sure)
 
-### SIMULATION SETUP (1)
-
-- RIGID BODIES > Rigid Bodies
-
 ## Present in another place
 
 Counted as present: Fission 180 has the command, in another place than Fusion's.
@@ -198,6 +194,7 @@ Counted as present: Fission 180 has the command, in another place than Fusion's.
 - SHEET METAL > FLAT PATTERN > Export DXF: FLAT PATTERN > EXPORT > Export DXF
 - SHEET METAL > FLAT PATTERN > Finish Flat Pattern: FLAT PATTERN > FINISH FLAT PATTERN > Finish Flat Pattern
 - PLASTIC > MODIFY > Plastic Rules: PLASTIC > SETUP > Manage Plastic Rules
+- SIMULATION SETUP > RIGID BODIES > Rigid Bodies: SETUP > CONSTRAINTS > Rigid Bodies
 
 ## One Fission 180 entry for several Fusion entries
 
@@ -234,7 +231,7 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:mesh_direct`: Grow, Shrink, Invert, Expand To Face Group, Expand To Connected, Clear Selection, Finish Direct Editing
 - `tab:form`: Wrap Mesh, Sculpt, Cylindrify, Clay Analysis, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Cancel Form
 - `tab:flat_pattern`: Edit Flat Pattern, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Export STEP
-- `tab:sim_setup`: Rigid Bodies, Prescribed Translation, Prescribed Rotation, Initial Linear Velocity, Initial Angular Velocity, Solve Configurations, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
+- `tab:sim_setup`: Prescribed Translation, Prescribed Rotation, Initial Linear Velocity, Initial Angular Velocity, Solve Configurations, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints, Heat Curve, Shake Curve, Step Curve
 - `tab:cam_milling`: NC Program, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:rnd_render`: Scene Settings, Lamps, Texture Map Controls, In-canvas Render, Render, Turntable
