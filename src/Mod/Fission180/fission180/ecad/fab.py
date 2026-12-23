@@ -47,6 +47,7 @@ class Options:
     name: str = ""  # the files' first part; "": the design's name
     fill: bool = True  # areas that are not up to date are filled anew for the files (the design is not changed)
     check: bool = True
+    facts: bool = True  # the summary
     check_seconds: float = 60  # the rule check of a very big board is stopped then, and that is said; 0: never
     date: str = ""  # as in gerber.Options
 
@@ -227,7 +228,7 @@ def make_all(design, options=None, progress=None, cancel=None):
     house = HOUSES[options.house]
     report = Report()
     design = filled(design, report, options.fill)
-    state = items.Items(design.board)
+    state = items.Items(design.board) if options.check or options.facts else None
     if options.check:
         look_over(design, report, state, options.check_seconds, progress, cancel)
     name = options.name or design.name
@@ -254,7 +255,8 @@ def make_all(design, options=None, progress=None, cancel=None):
         opts = options.positions or positions.Options(preset=house.positions)
         made.update(positions.files(design, opts, name))
         _tell_preset(report, positions.PRESETS[opts.preset], "position file")
-    report.summary = summary(design, state)
+    if options.facts:
+        report.summary = summary(design, state)
     report.upload = upload
     return made, report
 

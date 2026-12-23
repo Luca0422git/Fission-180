@@ -3020,11 +3020,13 @@ ELEC_PCB_MANUFACTURING = group(
     "MANUFACTURING",
     ["Export Gerber, NC Drill, Assembly and Drawing Outputs"],
     [
-        item("CAM Preview", None),
+        item("CAM Preview", "Fission180_ElecCamPreview", "elec_cam_preview"),
         item("CAM Processor", None),
-        item("Export Gerber, NC Drill, Assembly and Drawing Outputs", None, "elec_gerber"),
+        item("Export Gerber, NC Drill, Assembly and Drawing Outputs", "Fission180_ElecFabrication", "elec_gerber"),
         item("Export ODB++", None),
-        item("Bill of Materials", None),
+        SEP,
+        item("Bill of Materials", "Fission180_ElecBom", "elec_bom"),
+        item("Pick-and-Place List", "Fission180_ElecPositions", "elec_positions"),
     ],
 )
 ELEC_PCB_LIBRARY = group(
@@ -3109,7 +3111,7 @@ TABS.append(
         "id": "elec_pcb3d",
         "title": "3D PCB",
         "contextual": True,
-        "groups": [ELEC_3D_PCB, ELEC_3D_CREATE, ELEC_3D_MODIFY, INSPECT, SELECT],
+        "groups": [ELEC_3D_PCB, ELEC_3D_CREATE, ELEC_3D_MODIFY, ELEC_PCB_MANUFACTURING, INSPECT, SELECT],
     }
 )
 ELEC_LIB_CREATE = group(

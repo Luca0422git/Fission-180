@@ -757,23 +757,34 @@ def _for_a_case(design, board):
 # -------------------------------------------------------------------------------------------------------- the files
 @action("electronics_export")
 def electronics_export(ctx, args):
-    from ...ecad import fab
+    from ...ecad import fab, fab_view
 
     obj = the_design(ctx, args.get("design"))
     design = _elec().read(obj)
     folder = ctx.full_path(args["folder"])
     if os.path.exists(folder) and not os.path.isdir(folder):
         raise UserError("%s is a file, not a folder." % folder)
-    what = args.get("what") or ["gerber", "bom", "positions"]
+    what = args.get("what") or ["gerber", "bom", "positions", "drawing"]
     out = {"folder": folder, "files": []}
-    makers = tuple(k for k in what if k != "kicad")
+    makers = [k for k in what if k != "kicad"]
+    house = "" if args.get("maker") in (None, "any") else args["maker"]
     try:
         if makers:
-            wanted = makers + (("drill",) if "gerber" in makers else ()) + (("zip",) if args.get("zip") else ())
-            made, _report = fab.make_all(design, fab.Options(parts=wanted))
+            order = fab_view.Order(design, obj.Label)
+            made, report = order.files(house, makers + (["drill"] if "gerber" in makers else []))
+            if "drawing" in makers:
+                from ...electronics_fab_drawing import drawing_pdf
+
+                pdf = drawing_pdf(fab_view.read(order.files(house, ("gerber", "drill"))[0]), order.name)
+                if pdf:
+                    made["%s-drawing.pdf" % fab.gerber.safe_name(order.name)] = pdf
             _check_overwrite(ctx, [os.path.join(folder, name) for name in made])
-            report = fab.write_all(design, folder, fab.Options(parts=wanted))
-            out["files"] += list(report.files) + ([report.zip] if report.zip and report.zip not in report.files else [])
+            order.look_over(seconds=60)
+            report.problems, report.notes = order.problems, order.notes + [n for n in report.notes if n not in order.notes]
+            if "drawing" in makers and not pdf:
+                report.notes.append("No drawing: it needs a closed outline of the board.")
+            fab.save(made, report, folder, order.name, upload=bool(args.get("zip")))
+            out["files"] += report.files
             for key in ("problems", "notes"):
                 if getattr(report, key):
                     out[key] = getattr(report, key)

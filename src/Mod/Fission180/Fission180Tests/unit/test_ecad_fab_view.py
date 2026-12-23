@@ -46,7 +46,7 @@ def test_the_board_as_made():
     sheets = fab_view.read(made()[0])
     seen = {name: (colour, prims) for name, colour, prims in fab_view.as_made(sheets, "top", "#112233")}
     assert list(seen) == ["base", "copper", "mask", "silk", "holes"]
-    assert seen["mask"][0] == "#112233d9" and seen["copper"][1] and seen["silk"][1] and seen["holes"][1]
+    assert seen["mask"][0] == "#112233bc" and seen["copper"][1] and seen["silk"][1] and seen["holes"][1]
     whole, mask = area(seen["base"][1]), area(seen["mask"][1])
     assert 590 < whole < 600 and mask < whole - 5  # 30 x 20 mm with round corners; the pads are open
 
@@ -96,3 +96,29 @@ def test_older_files_in_the_folder_are_told(tmp_path):
     told = [one for one in report.notes if "earlier export" in one]
     assert len(told) == 1 and "Lamp-In1_Cu.g1" in told[0] and "notes" not in told[0]
     assert (tmp_path / "Lamp-In1_Cu.g1").exists()
+
+
+def test_an_order_makes_the_same_as_write_all_and_changes_nothing():
+    design = ecad_lamp.lamp()
+    before = design.to_dict()
+    order = fab_view.Order(design)
+    order.look_over()
+    texts, report = order.files()
+    whole, told = made(design)
+    drop = lambda texts: {k: [l for l in v.splitlines() if "CreationDate" not in l] for k, v in texts.items()}  # noqa: E731, E741
+    assert drop(texts) == drop(whole) and set(report.upload) == set(told.upload) and report.summary == told.summary
+    assert report.problems == told.problems and design.to_dict() == before
+    only, report = order.files("jlcpcb", ("positions",))
+    assert list(only) == ["Lamp-all-pos.csv"] and only["Lamp-all-pos.csv"].startswith("Designator,Mid X") and not report.upload
+
+
+def test_an_order_says_what_is_wrong_every_time():
+    design = ecad_lamp.lamp()
+    design.board.tracks = []
+    order = fab_view.Order(design)
+    order.look_over()
+    assert any("still open" in one for one in order.files()[1].problems)
+    assert any("still open" in one for one in order.files("jlcpcb", ("bom",))[1].problems)
+    stopped = fab_view.Order(design)
+    stopped.look_over(cancel=lambda: True)
+    assert stopped.check_stopped and any("stopped" in one for one in stopped.files()[1].notes)

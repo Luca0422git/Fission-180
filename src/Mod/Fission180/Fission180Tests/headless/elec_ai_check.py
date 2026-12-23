@@ -142,6 +142,10 @@ def path(c, folder):
     zips = [n for n in names_ if n.endswith(".zip")]
     c.ok(len(zips) == 1 and len(zipfile.ZipFile(os.path.join(folder, "maker", zips[0])).namelist()) >= 8, "the zip: %s" % zips)
     c.refused("already exist|overwrite", "electronics_export", folder=os.path.join(folder, "maker"))
+    _text, data = c.call("electronics_export", folder=os.path.join(folder, "jlc"), what=["positions", "drawing"], maker="jlcpcb")
+    c.ok(sorted(n.rpartition(".")[2] for n in data["files"]) == ["csv", "pdf"], "two kinds for one maker: %s" % data)
+    with open(os.path.join(folder, "jlc", next(n for n in data["files"] if n.endswith("csv")))) as made:
+        c.ok(made.readline().startswith("Designator,Mid X"), "the maker's own columns")
     if "kicad" in _kinds("electronics_export"):
         _text, data = c.call("electronics_export", folder=os.path.join(folder, "kicad"), what=["kicad"])
         c.ok(sum(n.endswith((".kicad_pro", ".kicad_sch", ".kicad_pcb")) for n in data["files"]) == 3, "a KiCad project: %s" % data)

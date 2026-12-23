@@ -7,11 +7,15 @@ writer), so what is seen is what the board house gets, not what the design says.
     sheets[0].prims()                       primitives as electronics_draw.py paints them, y down
     as_made(sheets, "top", mask="#...")     [(name, colour, primitives)]: the board as it comes back from the maker
     look(design)                            the colours of its mask and silkscreen
+
+    order = Order(design)                   what a window needs that shows the files before they are written
+    order.look_over(progress, cancel)       the checks; order.problems, order.notes, order.summary
+    made, report = order.files("jlcpcb", ("gerber", "drill", "bom"))
 """
 
 from dataclasses import dataclass, field
 
-from . import gerber_read, items, poly
+from . import fab, gerber_read, items, poly
 from .index import Grid
 
 ERROR = 5_000  # nm a round edge may be off in the picture
@@ -29,7 +33,7 @@ MASKS = {
     "purple": "#5a2a86",
 }  # fmt: skip
 SILKS = {"white": "#f4f4ee", "black": "#1b1c1e", "yellow": "#e8d24a"}
-COPPER, BASE = "#d9a441", "#b59b62"  # bare copper, and the board without copper and mask
+COPPER, BASE = "#d9a441", "#6e6340"  # bare copper, and the board without copper and mask
 
 
 @dataclass
@@ -184,7 +188,7 @@ def as_made(sheets, side="top", mask="", silk=""):
     masks = of("mask")
     if masks:
         cut = [[_down(ring) for ring in polygon] for one in masks for item in one.layer.items for polygon in item.polygons(ERROR)]
-        out.append(("mask", (mask or MASKS["green"]) + "d9", [("area", covered(board, cut), None)]))
+        out.append(("mask", (mask or MASKS["green"]) + "bc", [("area", covered(board, cut), None)]))
     out.append(("silk", silk or SILKS["white"], [prim for one in of("silk") for prim in one.prims()]))
     # (blind and buried holes that do not come out on this side are left out)
     last = max((one.number for one in sheets if one.kind == "copper"), default=0)
@@ -203,3 +207,51 @@ def look(design):
                 colour = one.color.strip().lower()
                 found[kind] = known.get(colour) or (colour[:7] if colour.startswith("#") and len(colour) >= 7 else found[kind])
     return found["mask"], found["silk"]
+
+
+class Order:
+    """One board on its way to its maker: filled and checked once, its files made for the maker and the kinds asked for. What
+    was made is kept, so that a click in the window does not make everything again. The design itself is not changed."""
+
+    KINDS = ("gerber", "drill", "bom", "positions")
+
+    def __init__(self, design, name=""):
+        self.name = name or design.name
+        self._base = fab.Report()
+        self.design = fab.filled(design, self._base)
+        self._state = items.Items(self.design.board)
+        self.summary = fab.summary(self.design, self._state)
+        self._made = {}
+
+    @property
+    def problems(self):
+        return self._base.problems
+
+    @property
+    def notes(self):
+        return self._base.notes
+
+    @property
+    def check_stopped(self):
+        return self._base.check_stopped
+
+    def look_over(self, progress=None, cancel=None, seconds=0):
+        fab.look_over(self.design, self._base, self._state, seconds, progress, cancel)
+
+    def files(self, house="", kinds=KINDS):
+        """({name: content}, fab.Report) of these kinds, in the order of KINDS; what the checks said is in the report."""
+        report = fab.Report(problems=list(self.problems), notes=list(self.notes), summary=self.summary)
+        report.open_connections, report.rule_errors = self._base.open_connections, self._base.rule_errors
+        report.check_stopped = self.check_stopped
+        out = {}
+        for kind in self.KINDS:
+            if kind not in kinds:
+                continue
+            if (house, kind) not in self._made:
+                how = fab.Options(house=house, parts=(kind,), name=self.name, check=False, facts=False)
+                self._made[house, kind] = fab.make_all(self.design, how)
+            made, told = self._made[house, kind]
+            out.update(made)
+            report.notes += [one for one in told.notes if one not in report.notes]
+            report.upload += told.upload
+        return out, report

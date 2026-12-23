@@ -561,12 +561,14 @@ def define_export(kinds):
         "gerber": "gerber (the copper, mask, silkscreen and outline layers with the drill files: what a board maker needs; zip true packs them into the one file most makers take)",
         "bom": "bom (the parts list, CSV)",
         "positions": "positions (where a machine puts the parts, CSV)",
+        "drawing": "drawing (both sides in real size, PDF, to print and lay the parts on)",
         "kicad": "kicad (the whole project as KiCad files)",
     }
     usual = [k for k in kinds if k != "kicad"]
     examples = []
     if "gerber" in kinds:
         examples.append(example({"folder": "~/boards/lamp", "zip": True}, "everything to order the board and its parts"))
+        examples.append(example({"folder": "~/boards/lamp", "maker": "jlcpcb", "zip": True}, "the same for one maker's order page"))
     if "kicad" in kinds:
         examples.append(example({"folder": "~/boards/lamp/kicad", "what": ["kicad"]}, "as a KiCad project"))
     define(
@@ -582,6 +584,7 @@ def define_export(kinds):
             {
                 "folder": string("where (a full path; made when it is not there)"),
                 "what": array(enum(tuple(kinds)), "the files", 1, len(kinds)),
+                "maker": enum(("any", "jlcpcb", "pcbway", "seeed"), "whose columns the two lists get", default="any"),
                 "zip": boolean("also one .zip for the board maker", default=False),
                 "design": _which(),
             },
@@ -676,4 +679,4 @@ if _there("electronics_pcb_draw.py") and _there("electronics_sch_draw.py"):
     define_picture()
 if _there("electronics_board3d.py"):
     define_3d()
-define_export(["gerber", "bom", "positions"] + (["kicad"] if _there("ecad", "kicad", "project.py") else []))
+define_export(["gerber", "bom", "positions", "drawing"] + (["kicad"] if _there("ecad", "kicad", "project.py") else []))

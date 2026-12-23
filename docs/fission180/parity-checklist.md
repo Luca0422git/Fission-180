@@ -9,9 +9,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 779 / 857 (90.9%)**
+**Fusion commands present: 788 / 857 (91.9%)**
 
-In the areas Fission 180 builds (without the 16 entries left out on purpose, see the end): **778 / 841 (92.5%)**.
+In the areas Fission 180 builds (without the 16 entries left out on purpose, see the end): **787 / 841 (93.6%)**.
 
 What the number means:
 
@@ -168,18 +168,18 @@ What the number means:
 | | VIEW | 1 | 1 | 100.0% |
 | | PUBLISH | 1 | 1 | 100.0% |
 | **ELECTRONICS DESIGN** | all | **4** | **2** | **50.0%** |
-| **ELECTRONICS SCHEMATIC** | all | **49** | **34** | **69.4%** |
+| **ELECTRONICS SCHEMATIC** | all | **49** | **40** | **81.6%** |
 | | SWITCH | 1 | 1 | 100.0% |
 | | PLACE | 3 | 2 | 66.7% |
 | | CONNECT | 9 | 9 | 100.0% |
 | | MODIFY | 13 | 9 | 69.2% |
 | | DOCUMENT | 6 | 6 | 100.0% |
-| | VALIDATE | 3 | 2 | 66.7% |
-| | SIMULATE | 5 | 0 | 0.0% |
+| | VALIDATE | 3 | 3 | 100.0% |
+| | SIMULATE | 5 | 5 | 100.0% |
 | | AUTOMATE | 2 | 0 | 0.0% |
 | | LIBRARY | 2 | 1 | 50.0% |
 | | SELECT | 5 | 4 | 80.0% |
-| **ELECTRONICS 2D PCB** | all | **60** | **35** | **58.3%** |
+| **ELECTRONICS 2D PCB** | all | **60** | **38** | **63.3%** |
 | | SWITCH | 3 | 2 | 66.7% |
 | | PLACE | 5 | 5 | 100.0% |
 | | ROUTE | 9 | 4 | 44.4% |
@@ -189,7 +189,7 @@ What the number means:
 | | MODIFY | 12 | 6 | 50.0% |
 | | DOCUMENT | 7 | 6 | 85.7% |
 | | RULES | 6 | 5 | 83.3% |
-| | MANUFACTURING | 5 | 0 | 0.0% |
+| | MANUFACTURING | 5 | 3 | 60.0% |
 | **ELECTRONICS 3D PCB** | all | **7** | **6** | **85.7%** |
 | | PCB | 4 | 3 | 75.0% |
 | | CREATE | 1 | 1 | 100.0% |
@@ -215,25 +215,19 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 - CREATE > Reference a Schematic (greyed)
 - CREATE > Reference a PCB (greyed)
 
-### ELECTRONICS SCHEMATIC (15)
+### ELECTRONICS SCHEMATIC (9)
 
 - PLACE > Insert Electronic Design (greyed, not sure)
 - MODIFY > Pin Swap (greyed)
 - MODIFY > Miter (greyed)
 - MODIFY > Split (greyed)
 - MODIFY > Optimize (greyed)
-- VALIDATE > Class (greyed)
-- SIMULATE > Add Model (greyed)
-- SIMULATE > Voltage Probe (greyed)
-- SIMULATE > Phase Probe (greyed)
-- SIMULATE > Source Setup (greyed, not sure)
-- SIMULATE > Simulate (greyed)
 - AUTOMATE > Run ULP (greyed)
 - AUTOMATE > Run Script (greyed)
 - LIBRARY > Update Design from All Libraries (greyed)
 - SELECT > Display Layers (greyed, not sure)
 
-### ELECTRONICS 2D PCB (25)
+### ELECTRONICS 2D PCB (22)
 
 - SWITCH > Push to 3D PCB with Options (greyed)
 - ROUTE > Route Differential Pair (greyed)
@@ -255,11 +249,8 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 - MODIFY > Slice (greyed)
 - DOCUMENT > Dimension (greyed)
 - RULES > Design Preferences (greyed, not sure)
-- MANUFACTURING > CAM Preview (greyed)
 - MANUFACTURING > CAM Processor (greyed)
-- MANUFACTURING > Export Gerber, NC Drill, Assembly and Drawing Outputs (greyed)
 - MANUFACTURING > Export ODB++ (greyed)
-- MANUFACTURING > Bill of Materials (greyed, not sure)
 
 ### ELECTRONICS 3D PCB (1)
 
@@ -347,8 +338,8 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:cam_milling`: NC Program, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:rnd_render`: Scene Settings, Lamps, Texture Map Controls, In-canvas Render, Render, Turntable
 - `tab:elec_schematic`: 3D PCB, No Connect
-- `tab:elec_pcb`: Update from Schematic, Align Left, Align Right, Align Top, Align Bottom, Align in a Column, Align in a Row, Distribute Across, Distribute Down, Array, View from Below
-- `tab:elec_pcb3d`: Schematic, 2D PCB, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
+- `tab:elec_pcb`: Update from Schematic, Align Left, Align Right, Align Top, Align Bottom, Align in a Column, Align in a Row, Distribute Across, Distribute Down, Array, Pick-and-Place List, View from Below
+- `tab:elec_pcb3d`: Schematic, 2D PCB, Pick-and-Place List, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `file`: Home, Version History, Export Everything, Print, Insert Mesh, Insert STEP, Insert SVG, Insert DXF, Canvas, Insert Design, Project and Recovery Settings, Connect a Cloud or NAS, AI Panel, Add an AI App, AI Activity, AI Chat, FreeCAD Tools
 - `quick`: Menu, New, Open
 - `nav`: Theme, River Rubicon, Cool Light, Rim Highlights, Ground Plane, Show All, Two Views Horizontal, Two Views Vertical
