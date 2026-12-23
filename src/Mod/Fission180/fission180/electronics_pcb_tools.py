@@ -24,6 +24,9 @@ from .electronics_pcb_draw import _shape_prims, title
 MM = 1_000_000
 
 
+HEAVY = 150  # things
+
+
 class Draft:
     """`uids` as copies in a board that shares everything else with the real one. The editor's shapes, airwires and live
     check look at it until commit() or drop()."""
@@ -48,7 +51,8 @@ class Draft:
         self.uids = set(uids) | {one.uid for one in things}
         self.new = {one.uid for one in things}
         self.start = {one.uid for one in board.tracks}
-        self.touched = set(self.uids)
+        self.follow = board_ops.followers(design, uids) if uids else []  # (these ends of traces come along the whole way)
+        self.touched = set(self.uids) | {uid for uid, _end in self.follow}
         editor.look_at(design)
         if things:
             editor.live.update(self.new)
@@ -57,15 +61,27 @@ class Draft:
         """change(design) -> uids; the airwires follow."""
         self.touched |= set(change(self.design))
         self.touched |= self.start - {one.uid for one in self.design.board.tracks}
-        self.editor.live.update(self.touched)
+        if self.heavy:  # (the airwires follow when it rests)
+            state = self.editor.live.state
+            for kind, one in self.things():
+                state.update(one)
+        else:
+            self.editor.live.update(self.touched)
+
+    @property
+    def heavy(self):
+        """So much on the pointer that what hangs on it is worked out when it rests."""
+        return len(self.touched) > HEAVY
+
+    def things(self):
+        return [(kind, one) for kind, one in board_ops.everything(self.design.board) if one.uid in self.touched]
 
     def items(self):
         """What is painted on the pointer."""
         picture = self.editor.picture
         out = []
-        for kind, one in board_ops.everything(self.design.board):
-            if one.uid in self.touched:
-                out += picture.items_of(kind, one)
+        for kind, one in self.things():
+            out += picture.items_of(kind, one)
         return out
 
     def commit(self, name):
@@ -74,8 +90,11 @@ class Draft:
 
         def put(design):
             board = design.board
-            for group in ("footprints", "tracks", "vias", "zones", "graphics", "nets"):
-                setattr(board, group, getattr(made, group))
+            board_ops.drop_points(made)
+            for group in ("footprints", "tracks", "vias", "zones", "graphics"):  # (what was not touched stays the same thing)
+                was = {one.uid: one for one in getattr(board, group) if one.uid not in touched}
+                setattr(board, group, [was.get(one.uid, one) for one in getattr(made, group)])
+            board.nets = made.nets
             board_ops.stale(design)
             return touched
 
@@ -205,7 +224,7 @@ class MoveTool(BoardTool):
             self.draft.apply(lambda design: board_ops.move_field(design, uid, name, *goal))
         else:
             mine = list(self.draft.uids)
-            self.draft.apply(lambda design: board_ops.move(design, mine, dx, dy))
+            self.draft.apply(lambda design: board_ops.move(design, mine, dx, dy, self.draft.follow))
         self.last, self.moved, self._drawn = goal, True, None
         self.canvas.lift(self.editor.keys_of(self.draft.touched))
         self.editor.moving(self.draft)
@@ -266,7 +285,7 @@ class MoveTool(BoardTool):
             return bool(self.draft)
         design, uids = self.draft.design, list(self.draft.uids)
         about = self.last if len(uids) == 1 else board_ops.centre(design, uids)
-        self._do(lambda d: board_ops.turn(d, uids, degrees, about))
+        self._do(lambda d: board_ops.turn(d, uids, degrees, about, self.draft.follow))
         return True
 
     def _over(self):
@@ -277,6 +296,7 @@ class MoveTool(BoardTool):
         if not parts:
             self.editor.say("Only a part can be turned over.")
             return True
+        self.draft.follow = []  # (its traces are on the other side now)
         self._do(lambda d: board_ops.flip(d, uids))
         return True
 
@@ -312,7 +332,7 @@ class MoveTool(BoardTool):
         self.offset = (self.offset[0] + step[0] * grid, self.offset[1] + step[1] * grid)
         uids = list(self.draft.uids)
         self.last = (self.last[0] + step[0] * grid, self.last[1] + step[1] * grid)
-        self._do(lambda design: board_ops.move(design, uids, step[0] * grid, step[1] * grid))
+        self._do(lambda design: board_ops.move(design, uids, step[0] * grid, step[1] * grid, self.draft.follow))
         return True
 
     def cancel(self):
@@ -411,6 +431,17 @@ class RouteTool(BoardTool):
         self._again.setSingleShot(True)
         self._again.setInterval(self.SETTLE_MS)
         self._again.timeout.connect(self.settle)
+
+    @property
+    def aside(self):
+        """{uid: a trace or via that is pushed aside, None: gone}"""
+        return dict(self.router.moved, **self.router.proposal.moves) if self.busy else {}
+
+    def _lift(self):
+        """What is pushed aside is not in the picture where it was."""
+        aside = self.aside
+        if aside or self.canvas.lifted:
+            self.canvas.lift(self.editor.keys_of(aside) if aside else ())
 
     # -- what the person chose, kept from trace to trace
     def _new(self):
@@ -518,6 +549,7 @@ class RouteTool(BoardTool):
             warn("electronics, routing: %s" % exc)
 
     def _say(self):
+        self._lift()
         router = self.router
         made = router.proposal
         words = "%s   %s wide   %s long on %s" % (router.net or "no net", self.length(router.width), self.length(router.length),
@@ -546,6 +578,7 @@ class RouteTool(BoardTool):
         """What is fixed goes into the design; the tool waits for the next one."""
         router, self.router = self.router, None
         self._again.stop()
+        self.canvas.lift(())
         if router is not None and router.pieces:
             words = "Route %s" % router.net if router.net else "Route"
 
@@ -684,6 +717,7 @@ class RouteTool(BoardTool):
     def redraw(self):
         if self.router is not None and not self.editor.own_change:
             self.router = None
+            self.canvas.lift(())
             self.editor.light_net("")
 
     def paint(self, painter, view, palette):
@@ -696,7 +730,10 @@ class RouteTool(BoardTool):
             painter.setPen(QtCore.Qt.NoPen)
             draw.paint_items(painter, [draw.Item(None, "x", _shape_prims(shape))], palette, view.scale, "error", 2.0, 0.7)
         items = []
-        for kind, one in [("via" if isinstance(p, model.Via) else "track", p) for p in router.pieces + made.tracks]:
+        aside = [copy.copy(one) for one in self.aside.values() if one is not None]
+        for one in aside:
+            one.uid = ""  # (the shapes that are known by its uid are where it was)
+        for kind, one in [("via" if isinstance(p, model.Via) else "track", p) for p in aside + router.pieces + made.tracks]:
             items += picture.items_of(kind, one)
         colours = {layer.name: layer.colour for layer in picture.scene.layers}
         gap = router.world.rules.net_class(router.net).clearance
@@ -722,10 +759,7 @@ class RouteTool(BoardTool):
         rules = editor.nets
         net = self.router.net if self.busy else ""
         size, drill = rules.via(net)
-        modes = [("walk", "Walkaround"), ("stop", "Stop at Obstacle"), ("ignore", "Ignore Obstacle")]
-        for mode in routing.Router.MODES:
-            if mode not in dict(modes):
-                modes.append((mode, {"push": "Push"}.get(mode, mode.capitalize())))
+        modes = [("walk", "Walkaround"), ("push", "Push"), ("stop", "Stop at Obstacle"), ("ignore", "Ignore Obstacle")]
         return [
             Row("Signal", "info", net or "none yet"),
             Row("Layer", "choice", editor.look.active, self.change_layer, [(n, title(editor.design.board, n)) for n in editor.design.board.copper]),

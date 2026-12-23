@@ -95,7 +95,8 @@ class _Stand:
         body = (min(xs), min(ys), max(xs), max(ys))
         self.body = body
         self.hard, self.soft = [body], []
-        self.hard.append(text_box(body, self.pins.values(), block.text))
+        self.text = text_box(body, self.pins.values(), block.text)
+        self.hard.append(self.text)
         for number, (x, y, dx, dy) in self.pins.items():
             self.hard.append(_span(x, y, body[0] if dx < 0 else body[2] if dx > 0 else x,
                                    body[1] if dy < 0 else body[3] if dy > 0 else y))  # fmt: skip
@@ -239,19 +240,24 @@ class _Layout:
                     return False
         return True
 
-    def net_cost(self, net):
-        """How badly the wires of a net would run: length, corners, starting the wrong way, over a symbol."""
+    def net_cost(self, net, spans=None):
+        """How badly the wires of a net would run: length, corners, starting the wrong way, over a symbol. `spans`: a list
+        that gets where they would run."""
         pins = [self.pin(k, n) for k, n in self.signals[net] if k in self.stands]
         if len(pins) < 2:
             return 0.0
         total, joined, rest = 0.0, [pins[0]], pins[1:]
         while rest:
-            best = min(((self._edge(a, b), i) for a in joined for i, b in enumerate(rest)), key=lambda c: c)
+            best = min(((self._edge(a, b), i, a) for a in joined for i, b in enumerate(rest)), key=lambda c: c)
             total += best[0]
+            if spans is not None:
+                keep = []
+                self._edge(best[2], rest[best[1]], keep)
+                spans += min(keep)[2]
             joined.append(rest.pop(best[1]))
         return total
 
-    def _edge(self, a, b):
+    def _edge(self, a, b, keep=None):
         ax, ay = a[0] + 2 * G * a[2], a[1] + 2 * G * a[3]
         bx, by = b[0] + 2 * G * b[2], b[1] + 2 * G * b[3]
         dx, dy = bx - ax, by - ay
@@ -268,11 +274,13 @@ class _Layout:
             return cost
         ways = [((ax, ay, bx, ay), (bx, ay, bx, by)), ((ax, ay, ax, by), (ax, by, bx, by))]
         hits = []
-        for way in ways if dx and dy else ways[:1]:
+        for n, way in enumerate(ways if dx and dy else ways[:1]):
             spans = [_span(*leg) for leg in way]
             hits.append(sum(
                 1 for x, y, stand in self.stands.values()
                 if any(_meet(span, _moved(stand.body, x, y)) for span in spans)))  # fmt: skip
+            if keep is not None:
+                keep.append((hits[-1], n, spans))
         return cost + 8 * min(hits)
 
     def way_cost(self, key, stand):
@@ -291,11 +299,22 @@ class _Layout:
             cost += 0.5 if stand.angle in (90, 270) else 0.3
         return cost
 
-    def cost(self, key, x, y, stand):
+    def others(self, key):
+        """Where the wires of the nets that do not reach this block would run."""
+        spans = []
+        for net in self.signals:
+            if net not in self.of[key]:
+                self.net_cost(net, spans)
+        return spans
+
+    def cost(self, key, x, y, stand, spans=()):
         before = self.stands.get(key)
         self.stands[key] = (x, y, stand)
         try:
             total = self.way_cost(key, stand) + sum(self.net_cost(net) for net in self.of[key])
+            for box in (stand.body, stand.text) if spans else ():
+                box = _moved(box, x, y)
+                total += 8 * sum(1 for span in spans if _meet(span, box))
         finally:
             if before is None:
                 del self.stands[key]
@@ -323,7 +342,7 @@ class _Layout:
 
     def settle(self, key):
         """Puts a block at its best free place."""
-        rows = []
+        rows, spans = [], self.others(key)
         self.rough = True
         for angle, mirror in _ways(self.blocks[key]):
             stand = self.stand(key, angle, mirror)
@@ -339,7 +358,7 @@ class _Layout:
             _least, far, x, y, angle, mirror = row
             stand = self.stand(key, angle, mirror)
             if self.free(key, x, y, stand):
-                cost = (round(self.cost(key, x, y, stand), 6), far, x, y, angle, mirror)
+                cost = (round(self.cost(key, x, y, stand, spans), 6), far, x, y, angle, mirror)
                 best = cost if best is None or cost < best else best
         if best is not None:
             _cost, _far, x, y, angle, mirror = best
@@ -403,11 +422,12 @@ def arrange(blocks, nets, labels=()):
             if key in loose or not layout.of[key]:
                 continue
             x, y, stand = layout.stands[key]
-            now = layout.cost(key, x, y, stand)
+            spans = layout.others(key)
+            now = layout.cost(key, x, y, stand, spans)
             if not layout.settle(key):
                 continue
             nx, ny, there = layout.stands[key]
-            if layout.cost(key, nx, ny, there) > now - 0.01:
+            if layout.cost(key, nx, ny, there, spans) > now - 0.01:
                 layout.stands[key] = (x, y, stand)
             else:
                 moved = True
@@ -447,7 +467,7 @@ def _row(layout, keys):
         if x > x1 and x + wide - x1 > width:
             x, top, deep = x1, top + deep + 4 * G, 0
         layout.stands[key] = (_up(x - stand.outer[0]), _up(top - stand.outer[1]), stand)
-        x += wide + 3 * G
+        x += wide + 5 * G
         deep = max(deep, high)
 
 
@@ -476,17 +496,28 @@ def paper_for(width, height):
 # ------------------------------------------------------------------------------------------------------- the wires
 class Router:
     """Wires at right angles on a sheet. `boxes`: what no wire may cross. `pins`: {(x, y): (dx, dy, group)}: the ends of
-    the pins. `wires`: [((x1, y1), (x2, y2), group)]. A group is what hangs together (any value)."""
+    the pins. `wires`: [((x1, y1), (x2, y2), group)]. `walls`: as boxes, but a wire may go close by (the pins' lines). A group is what hangs together (any value)."""
 
-    BEND, CROSS, NEAR = 4, 6, 2
+    BEND, CROSS, NEAR = 4, 6, 5
 
-    def __init__(self, boxes=(), pins=None, wires=(), soft=()):
-        self.boxes, self.soft = list(boxes), list(soft)
+    def __init__(self, boxes=(), pins=None, wires=(), soft=(), walls=()):
+        self.boxes, self.soft, self.walls = list(boxes), list(soft), list(walls)
         self.pins = dict(pins or {})
         self.wires = list(wires)
 
     def add(self, points, group):
         self.wires += [(a, b, group) for a, b in zip(points, points[1:])]
+
+    def crossed(self, points, groups):
+        """How many wires of other groups a way crosses."""
+        count = 0
+        for (ax, ay), (bx, by) in zip(points, points[1:]):
+            for (cx, cy), (dx, dy), group in self.wires:
+                if group in groups or (ay == by) == (cy == dy):
+                    continue
+                x, y, u, v = (cx, ay, (ax, bx), (cy, dy)) if ay == by else (ax, cy, (cx, dx), (ay, by))
+                count += min(u) < x < max(u) and min(v) < y < max(v)
+        return count
 
     def rename(self, old, new):
         """Two groups are one now."""
@@ -560,21 +591,30 @@ class Router:
             return hit
 
         rim = G * 9 // 10  # (no wire along a body's edge)
-        boxes = [(a - rim, b - rim, c + rim, d + rim) for a, b, c, d in self.boxes]
+        boxes = [(a - rim, b - rim, c + rim, d + rim) for a, b, c, d in self.boxes] + self.walls
         rough = [p for p in targets] + ends
 
         def guess(x, y):
             return min(abs(x - tx) + abs(y - ty) for tx, ty in rough) / G if not own else 0
 
-        blocked = {}
+        columns, texts = {}, {}  # x -> [(from, to)]: what lies over or under each other there
 
         def inside(x, y):
-            key = (x, y)
-            if key not in blocked:
-                blocked[key] = any(a < x < c and b < y < d for a, b, c, d in boxes)
-            return blocked[key]
+            if x not in columns:
+                columns[x] = [(b, d) for a, b, c, d in boxes if a < x < c]
+            for b, d in columns[x]:
+                if b < y < d:
+                    return True
+            return False
 
-        near = self.soft
+        def near(x, y):
+            if x not in texts:
+                texts[x] = [(b, d) for a, b, c, d in self.soft if a < x < c]
+            for b, d in texts[x]:
+                if b < y < d:
+                    return True
+            return False
+
         leave = pins.get(start)
         queue = [(guess(*start), 0, start[0], start[1], 0, 0, None)]
         best, came, count = {}, {}, 0
@@ -620,7 +660,7 @@ class Router:
                 way = targets.get((qx, qy))
                 if way is not None and (nx, ny) != (-way[0], -way[1]):
                     more += self.BEND - 1  # (into the pin's end from the side)
-                if near and any(a < qx < c and b < qy < d for a, b, c, d in near):
+                if near(qx, qy):
                     more += self.NEAR
                 state = (qx, qy, nx, ny)
                 total = cost + more

@@ -427,3 +427,15 @@ def test_a_tables_cells_can_be_drawn():
     sheet = sch.read({"t": text}, "t").top
     (found,) = pieces.table_cells(sheet.graphics[0])
     assert (found.kind, found.text, found.points, found.margins) == ("textbox", "a", [(MM, 2 * MM), (6 * MM, 5 * MM)], [MM] * 4)
+
+
+@pytest.mark.parametrize("version, hidden, value", [(20230121, "hide", "GND"), (20230221, "hide", "ground"), (20230121, "", "ground")])
+def test_an_old_power_symbol_stays_on_its_pins_net(version, hidden, value):
+    text = """(kicad_sch (version %d) (uuid "t") (paper "A4") (lib_symbols (symbol "power:GND" (power)
+      (property "Reference" "#PWR" (at 0 0 0)) (property "Value" "GND" (at 0 0 0)) (symbol "GND_1_1"
+      (pin power_in line (at 0 0 270) (length 0) %s (name "GND") (number "1")))))
+      (symbol (lib_id "power:GND") (at 1 1 0) (unit 1) (uuid "a") (property "Value" "ground" (at 0 0 0))))""" % (version, hidden)
+    notes = []
+    schematic = sch.read({"t": text}, "t", notes=notes)
+    assert model.field_value(schematic.top.symbols[0], "Value") == value
+    assert ("ground" in "".join(notes)) == (value == "GND")

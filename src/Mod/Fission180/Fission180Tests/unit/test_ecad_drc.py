@@ -297,6 +297,11 @@ def test_islands_and_thermal_pads():
     assert check("starved_thermal", p, poured("n")) == [("p", "z")]
     assert check("starved_thermal", p, poured("n", "s")) == [] == check("starved_thermal", p, poured("n", "s", "e", "w"))
     assert check("starved_thermal", p, poured("n"), rules=m.Rules(spokes=1)) == []
+    # a track into the pour and a via in both hold the pad like a spoke; a track that ends in the gap does not
+    assert check("starved_thermal", p, poured("n"), track("t", 10, 10, 13, 10, "GND")) == []
+    assert check("starved_thermal", p, poured("n"), track("t", 10, 10, 10.8, 10, "GND", w=0.1)) == [("p", "z")]
+    assert check("starved_thermal", p, poured("n"), track("t", 10, 10, 13, 10, "GND", layer="B.Cu")) == [("p", "z")]
+    assert check("starved_thermal", p, poured("n"), via("v", 10, 9.6, "GND")) == []
     solid = poured("n")
     solid.connect = "solid"
     assert check("starved_thermal", p, solid) == []
@@ -462,12 +467,12 @@ def test_board_and_schematic():
     made.schematic.top.symbols.append(m.SheetSymbol(uid="s1"))
     said = lambda name, path, **more: netlist.PartInfo(name, footprint="R:R_0603", path=path, paths=[path], **more)
     nets = netlist.Netlist(
-        parts={"R1": said("R1", "/s1", value="10k"), "R2": said("R2", "/s2", fitted=False), "R3": said("R3", "/box/s3", value="1k")},
+        parts={"R1": said("R1", "/s1", value="10k", fields={"MPN": "RC0603"}), "R2": said("R2", "/s2", fitted=False), "R3": said("R3", "/box/s3", value="1k")},
         pads={("R1", "1"): "VCC", ("R1", "2"): "GND", ("R2", "1"): "GND", ("R2", "2"): "GND"})
     found = drc.check(made, only=rules, nets=nets)
     assert names(found) == [
         ("duplicate_footprints", "r2", "twin"), ("extra_footprint", "lost"), ("footprint_symbol_field_mismatch", "r1"),
-        ("footprint_symbol_mismatch", "r2"), ("missing_footprint", "s3"), ("net_conflict", "b"), ("net_conflict", "r2")]
+        ("footprint_symbol_mismatch", "r1"), ("footprint_symbol_mismatch", "r2"), ("missing_footprint", "s3"), ("net_conflict", "b"), ("net_conflict", "r2")]
     assert "Pad 2 of R1 is on X; the schematic says GND." in [one.text for one in found]
 
 
@@ -478,3 +483,164 @@ def test_a_filled_shape_without_a_line_and_a_hole_without_copper():
     assert names(drc.check(made, only={"silk_edge_clearance", "solder_mask_bridge"})) == []
     hole.width = hole.height = nm(4.1)  # now there is a ring of copper that solder may join to the pour
     assert names(drc.check(made, only={"solder_mask_bridge"})) == [("solder_mask_bridge", "h", "z")]
+
+
+# ------------------------------------------------------------------- lengths and pairs (numbers of kicad-cli 10.0.9)
+def custom(text, condition="A.NetClass == 'HS'"):
+    return '(version 1)\n(rule r (condition "%s") %s)' % (condition, text)
+
+
+@pytest.mark.parametrize("text, found", [
+    ("(constraint length (min 21mm) (max 24mm))", [("length_out_of_range", "p10", "q10", 20.0), ("length_out_of_range", "p20", "q20", 20.3961),
+                                                     ("length_out_of_range", "p30", "q30", 25.16)]),
+    ("(constraint length (min 20mm) (max 25.16mm))", []),
+    ("(constraint skew (max 0.1mm))", [("skew_out_of_range", "d1", 5.16), ("skew_out_of_range", "d2a", 4.7639)]),
+    ("(constraint via_count (max 1))", [("too_many_vias", "d3a", 2e-6)]),
+    ("(constraint via_count (max 2))", []),
+    ("(constraint track_segment_length (max 12mm))", [("track_segment_length", "d1", 20.0)]),
+])
+def test_lengths(text, found):
+    parts = [part("%s%d" % (k, y), x, y, pad("%s%d" % (k, y), net="D%d" % (y // 10))) for y in (10, 20, 30) for k, x in (("p", 10), ("q", 30))]
+    made = design(*parts, track("d1", 10, 10, 30, 10, "D1"), track("d2a", 10, 20, 20, 22, "D2"), track("d2b", 20, 22, 30, 20, "D2"),
+                  track("d3a", 10, 30, 20, 30, "D3"), via("v3", 20, 30, "D3"), track("d3b", 20, 30, 25, 30, "D3", layer="B.Cu"),
+                  via("v4", 25, 30, "D3"), track("d3c", 25, 30, 30, 30, "D3"), track("stub", 20, 30, 20, 32, "D3", layer="B.Cu"))
+    made.rules.classes.append(m.NetClass(name="HS"))
+    made.rules.patterns = [["D*", "HS"]]
+    made.rules.custom = custom(text)
+    rules = {"length_out_of_range", "skew_out_of_range", "too_many_vias", "track_segment_length"}
+    said = sorted((one.rule, *one.items, round(one.value / 1e6, 4) if one.value > 9 else one.value / 1e6) for one in drc.check(made, only=rules))
+    assert said == found
+
+
+@pytest.mark.parametrize("text, found", [
+    ("(constraint diff_pair_gap (min 0.25mm))", [("diff_pair_gap_out_of_range", 0.2)]),
+    ("(constraint diff_pair_gap (min 0.1mm) (max 0.15mm))", [("diff_pair_gap_out_of_range", 0.2)]),
+    ("(constraint diff_pair_gap (min 0.1mm) (max 0.3mm))", []),
+    ("(constraint diff_pair_uncoupled (max 3mm))", [("diff_pair_uncoupled_length_too_long", 10.018)]),
+])
+def test_pairs(text, found):
+    made = design(track("p1", 10, 10, 30, 10, "X_P"), track("n1", 10, 10.4, 30, 10.4, "X_N"),
+                  track("p2", 30, 10, 40, 10, "X_P"), track("n2", 30, 10.4, 40, 11, "X_N"))
+    made.rules.custom = custom(text, "A.inDiffPair('*')")
+    assert [(one.rule, round(one.value / 1e6, 4)) for one in drc.check(made, only={one[0] for one in found} or {"diff_pair_gap_out_of_range"})] == found
+
+
+def test_physical_clearances():
+    made = design(track("t1", 10, 10, 20, 10, "A"), track("t2", 10, 11, 20, 11, "B"), track("t3", 10, 12.2, 20, 12.2, "A"),
+                  track("back", 10, 12.5, 20, 12.5, "C", layer="B.Cu"), via("va", 30, 10, "A"), track("t5", 30.8, 10, 35, 10, "B"))
+    made.rules.custom = custom("(constraint physical_clearance (min 1.5mm))", "A.NetName == 'A'")
+    assert names(drc.check(made, only={"clearance"})) == [("clearance", "t1", "t2"), ("clearance", "t2", "t3"), ("clearance", "t5", "va")]
+    made.rules.custom = custom("(constraint physical_hole_clearance (min 0.7mm))", "A.NetName == 'A'")
+    assert names(drc.check(made, only={"hole_clearance"})) == [("hole_clearance", "t5", "va")]
+
+
+def test_the_two_nets_of_a_pair_may_be_as_close_as_the_pairs_gap():
+    made = design(track("p", 10, 10, 20, 10, "X_P"), track("n", 10, 10.32, 20, 10.32, "X_N"),
+                  track("a", 10, 20, 20, 20, "QA1"), track("b", 10, 20.32, 20, 20.32, "QA2"))
+    made.rules.classes[0].clearance, made.rules.classes[0].pair_gap = nm(0.2), nm(0.1)
+    rules = {"clearance", "diff_pair_gap_out_of_range"}
+    made.rules.clearance = 0
+    assert names(drc.check(made, only=rules)) == [("clearance", "a", "b")]
+    made.rules.clearance = nm(0.13)  # the board's least is a pair's least too
+    assert names(drc.check(made, only=rules)) == [("clearance", "a", "b"), ("clearance", "n", "p"), ("diff_pair_gap_out_of_range", "n", "p")]
+    made.rules.clearance, made.rules.classes[0].pair_gap = 0, nm(0.3)  # a wider gap does not ask for more
+    made.rules.classes[0].clearance = nm(0.12)
+    assert not drc.check(made, only=rules)
+
+
+def test_a_track_that_runs_back_over_its_neighbour_is_loose():
+    made = design(track("long", 10, 10, 20, 10, "N", 0.3), track("back", 20, 10, 19.95, 10, "N", 0.3),
+                  track("short", 40, 10, 40.0003, 10, "M", 0.3), track("one", 30, 10, 40, 10, "M", 0.3), track("two", 40.0003, 10, 50, 10, "M", 0.3))
+    assert {one.items[0] for one in drc.check(made, only={"track_dangling"})} == {"long", "back", "one", "two"}
+
+
+def test_a_net_ties_copper_and_the_tracks_that_come_to_it():
+    tie = part("tie", 10, 10, pad("one", -1, w=0.5, net="A"), pad("two", 1, w=0.5, net="B", number="2"),
+               line("bridge", -1, 0, 1, 0, "F.Cu", 0.5), net_ties=["1, 2"])
+    made = design(tie, track("a", 9.5, 10, 0.5, 10, "A"), track("c", 10, 10.4, 10, 20, "C"))
+    assert names(drc.check(made, only=set(drc.COPPER_RULES))) == [("clearance", "bridge", "c")]
+
+
+def test_a_text_cut_out_of_a_box_covers_the_box():
+    word = text("word", "O", 50, 50, h=2)
+    made = design(word, line("line", 49.95, 50, 50.05, 50, w=0.1))  # in the middle of the O
+    assert not drc.check(made, only={"silk_overlap"})
+    word.knockout = True
+    assert names(drc.check(made, only={"silk_overlap"})) == [("silk_overlap", "line", "word")]
+
+
+def test_courtyards_that_share_a_hair_and_pads_in_pieces():
+    def pair(shared):
+        return design(part("a", 10, 10, rect("ya", -1, -1, 1, 1)), part("b", 12 - shared, 10, rect("yb", -1, -1, 1, 1)))
+
+    assert not drc.check(pair(0.0098), only={"courtyards_overlap"})
+    assert names(drc.check(pair(0.0102), only={"courtyards_overlap"})) == [("courtyards_overlap", "a", "b")]
+    square = m.Graphic("poly", ring(0.1, -0.3, 0.7, 0.3), 0, fill="solid")
+    made = design(part("u", 10, 10, pad("odd", w=0.1, shape="custom", primitives=[square])))
+    assert names(drc.check(made, only={"padstack_invalid"})) == [("padstack_invalid", "odd")]
+    made.board.footprints[0].pads[0].width = made.board.footprints[0].pads[0].height = nm(0.3)
+    assert not drc.check(made, only={"padstack_invalid"})
+
+
+def test_custom_rules_by_component_class_that_let_things_pass():
+    made = design(part("a", 10, 10, pad("p1")), part("b", 30, 10, pad("p2")))
+    made.board.footprints[0].extra = ['(component_classes (class "HOLDER"))']
+    made.rules.custom = """(version 1)
+        (rule none (constraint disallow pad) (condition "A.hasComponentClass('hold*')"))"""
+    assert names(drc.check(made, only={"items_not_allowed"})) == [("items_not_allowed", "p1")]
+    made.rules.custom = made.rules.custom.replace("(constraint", "(severity exclusion) (constraint")
+    found = drc.check(made, only={"items_not_allowed"})
+    assert not found and names(found.accepted) == [("items_not_allowed", "p1")]
+
+
+def test_the_edge_on_the_layer_margin_counts_from_its_side():
+    there = design(track("t", 50, 50, 60, 50, "N", w=0.2), line("m", 50, 50.64, 60, 50.64, layer="Margin", w=0.1))
+    assert names(drc.check(there, only={"copper_edge_clearance"})) == [("copper_edge_clearance", "m", "t")]
+    next(one for one in there.board.graphics if one.uid == "m").width = nm(0.06)
+    assert not drc.check(there, only={"copper_edge_clearance"})
+
+
+def test_a_bare_holes_own_clearance():
+    hole = pad("h", w=1, h=1, kind="npth", shape="circle", drill=1)
+    made = design(part("a", 10, 10, hole), track("t", 5, 10.9, 15, 10.9, "N", w=0.2))  # 0.3 mm from the hole
+    assert not drc.check(made, only={"hole_clearance"})
+    made.board.footprints[0].clearance = nm(0.31)
+    assert names(drc.check(made, only={"hole_clearance"})) == [("hole_clearance", "h", "t")]
+    made.board.footprints[0].clearance, made.rules.custom = 0, "(version 1) (rule r (constraint hole_clearance (min 0.4mm)))"
+    assert names(drc.check(made, only={"hole_clearance"})) == [("hole_clearance", "h", "t")]
+    made.board.footprints[0].clearance = nm(0.1)
+    assert not drc.check(made, only={"hole_clearance"})
+
+
+def test_an_opening_without_copper_has_to_bare_two_nets():
+    opening = pad("o", 0, 0, 2, 2, number="", layers=["F.Mask"])
+    made = design(part("p", 50, 50, opening), track("a", 45, 49.5, 55, 49.5, "A", w=0.2))
+    assert names(drc.check(made, only={"solder_mask_bridge"})) == []  # one net: nothing to join
+    made.board.tracks.append(track("b", 45, 50.5, 55, 50.5, "B", w=0.2))
+    assert names(drc.check(made, only={"solder_mask_bridge"})) == [("solder_mask_bridge", "a", "b", "o")]
+    made.board.tracks[-1].net = "A"
+    assert names(drc.check(made, only={"solder_mask_bridge"})) == []
+
+
+def test_a_dimension_on_the_layer_of_the_edge():
+    made = design(m.Graphic("other", [(nm(10), nm(10))], 0, layer="Edge.Cuts", text="dimension", uid="d"))
+    assert names(drc.check(made, only={"text_on_edge_cuts"})) == [("text_on_edge_cuts", "d")]
+
+
+def test_two_outlines_of_a_courtyard_that_cross_are_one_area():
+    room = lambda uid: m.Graphic("rect", [(nm(-1), nm(-1)), (nm(1), nm(1))], nm(0.05), layer="F.CrtYd", uid=uid)
+    one, other = part("a", 10, 10, room("ra")), part("b", 13, 10, room("rb"))
+    one.graphics.append(m.Graphic("circle", [(nm(1), nm(1)), (nm(1.3), nm(1))], nm(0.05), layer="F.CrtYd", uid="mark"))
+    made = design(one, other)
+    assert not drc.check(made, only={"malformed_courtyard", "courtyards_overlap"})
+    other.x = nm(12.2)  # the mark reaches 0.1 mm into the neighbour, the rest does not
+    other.y = nm(10.5)
+    assert names(drc.check(made, only={"malformed_courtyard", "courtyards_overlap"})) == [("courtyards_overlap", "a", "b")]
+
+
+def test_two_holes_made_by_a_laser_may_be_near_each_other():
+    vias = [via(uid, x, 10, "N", 0.3, 0.1, kind="micro", layers=["F.Cu", "B.Cu"]) for x, uid in ((10, "a"), (10.2, "b"))]
+    made = design(*vias)
+    assert not drc.check(made, only={"hole_to_hole"})
+    vias[0].kind = "blind"
+    assert names(drc.check(made, only={"hole_to_hole"})) == [("hole_to_hole", "a", "b")]

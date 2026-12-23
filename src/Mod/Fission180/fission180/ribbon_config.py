@@ -2745,6 +2745,8 @@ ELEC_SCH_SWITCH = group(
         item("3D PCB", "Fission180_Elec3DPCB", "elec_pcb3d", note="The board with its parts, in the design's 3D view"),
         SEP,
         item("New Electronics Design", "Fission180_NewElectronicsDesign", "elec_new"),
+        item("Import Electronics", "Fission180_ElecImport", "elec_import"),
+        item("Export KiCad Project", "Fission180_ElecExportKiCad", "elec_export_kicad"),
         item("Reference a Schematic", None),
     ],
 )
@@ -2793,7 +2795,7 @@ ELEC_SCH_MODIFY = group(
         SEP,
         item("Miter", None),
         item("Split", None),
-        item("Optimize", None),
+        item("Optimize", "Fission180_ElecSchOptimize", "elec_optimize"),
         item("Renumber Designators", "Fission180_ElecSchRenumber", "elec_renumber"),
         item("Delete", "Fission180_ElecSchDelete", "delete", "Del"),
     ],
@@ -2836,10 +2838,10 @@ ELEC_SCH_SIMULATE = group(
 ELEC_SCH_AUTOMATE = group(
     "elec_sch_automate",
     "AUTOMATE",
-    [],
+    ["Run Script"],
     [
         item("Run ULP", None),
-        item("Run Script", None),
+        item("Run Script", "Fission180_ElecSchScript", "elec_script"),
     ],
 )
 ELEC_SCH_LIBRARY = group(
@@ -2860,7 +2862,7 @@ ELEC_SCH_SELECT = group(
         item("Info", "Fission180_ElecSchInfo", "elec_info"),
         item("Show", "Fission180_ElecSchFind", "elec_find"),
         item("Grid Settings", "Fission180_ElecSchGrid", "elec_grid"),
-        item("Display Layers", None),
+        item("Display Layers", "Fission180_ElecSchLayers", "elec_layers"),
     ],
 )
 TABS.append(
@@ -2893,6 +2895,8 @@ ELEC_PCB_SWITCH = group(
         SEP,
         item("Update from Schematic", "Fission180_ElecPcbUpdate", "elec_update"),
         item("New Electronics Design", "Fission180_NewElectronicsDesign", "elec_new"),
+        item("Import Electronics", "Fission180_ElecImport", "elec_import"),
+        item("Export KiCad Project", "Fission180_ElecExportKiCad", "elec_export_kicad"),
         item("Reference a PCB", None),
     ],
 )
@@ -2930,13 +2934,13 @@ ELEC_PCB_QUICK = group(
     "QUICK ROUTE",
     ["Autorouter"],
     [
-        item("QuickRoute Airwire", None),
-        item("QuickRoute Signal", None),
+        item("QuickRoute Airwire", "Fission180_ElecPcbQuickWire", "elec_quick_wire"),
+        item("QuickRoute Signal", "Fission180_ElecPcbQuickNet", "elec_quick_net"),
         item("QuickRoute Multiple", None),
         item("QuickRoute Guided", None),
         item("QuickRoute Smooth", None),
         SEP,
-        item("Autorouter", None, "elec_autorouter"),
+        item("Autorouter", "Fission180_ElecPcbAuto", "elec_autorouter"),
     ],
 )
 ELEC_PCB_UNROUTE = group(
@@ -3020,11 +3024,13 @@ ELEC_PCB_MANUFACTURING = group(
     "MANUFACTURING",
     ["Export Gerber, NC Drill, Assembly and Drawing Outputs"],
     [
-        item("CAM Preview", None),
+        item("CAM Preview", "Fission180_ElecCamPreview", "elec_cam_preview"),
         item("CAM Processor", None),
-        item("Export Gerber, NC Drill, Assembly and Drawing Outputs", None, "elec_gerber"),
+        item("Export Gerber, NC Drill, Assembly and Drawing Outputs", "Fission180_ElecFabrication", "elec_gerber"),
         item("Export ODB++", None),
-        item("Bill of Materials", None),
+        SEP,
+        item("Bill of Materials", "Fission180_ElecBom", "elec_bom"),
+        item("Pick-and-Place List", "Fission180_ElecPositions", "elec_positions"),
     ],
 )
 ELEC_PCB_LIBRARY = group(
@@ -3077,6 +3083,8 @@ ELEC_3D_PCB = group(
     ["New Electronics Design", "Schematic", "2D PCB"],
     [
         item("New Electronics Design", "Fission180_NewElectronicsDesign", "elec_new"),
+        item("Import Electronics", "Fission180_ElecImport", "elec_import"),
+        item("Export KiCad Project", "Fission180_ElecExportKiCad", "elec_export_kicad"),
         item("Schematic", "Fission180_ElecSwitchSchematic", "elec_schematic", "Ctrl+1"),
         item("2D PCB", "Fission180_ElecSwitchPCB", "elec_pcb", "Ctrl+2"),
         SEP,
@@ -3109,7 +3117,7 @@ TABS.append(
         "id": "elec_pcb3d",
         "title": "3D PCB",
         "contextual": True,
-        "groups": [ELEC_3D_PCB, ELEC_3D_CREATE, ELEC_3D_MODIFY, INSPECT, SELECT],
+        "groups": [ELEC_3D_PCB, ELEC_3D_CREATE, ELEC_3D_MODIFY, ELEC_PCB_MANUFACTURING, INSPECT, SELECT],
     }
 )
 ELEC_LIB_CREATE = group(
@@ -3229,6 +3237,7 @@ FILE_MENU = [
     item("Export", ("Fission180_Export", "Std_Export"), "export"),
     item("3D Print", "Fission180_3DPrint", "print_3d"),
     item("Export Everything", "Fission180_ExportEverything", "export_all"),
+    item("Export KiCad Project", "Fission180_ElecExportKiCad", "elec_export_kicad", note="The electronics design for KiCad 9 or 10"),
     item("Print", "Fission180_DrawingPrint", "dw_print", "Ctrl+P", note="A drawing's sheets"),
     item("Capture Image", ("Fission180_CaptureImage", "Std_ViewScreenShot"), "canvas"),
     SEP,
@@ -3238,6 +3247,7 @@ FILE_MENU = [
     item("Insert DXF", "Fission180_InsertDXF", "insert_dxf"),
     item("Canvas", "Fission180_InsertCanvas", "canvas"),
     item("Insert Design", "Fission180_InsertDesign", "insert_component"),
+    item("Import Electronics", "Fission180_ElecImport", "elec_import", note="A KiCad or EAGLE design or library into this design"),
     SEP,
     item("Project and Recovery Settings", "Fission180_FilesSettings", "folder"),
     item(

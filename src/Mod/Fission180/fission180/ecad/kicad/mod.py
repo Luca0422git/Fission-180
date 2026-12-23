@@ -1159,7 +1159,7 @@ _INTO = {
 _NEW_IN_10 = {
     "duplicate_pad_numbers_are_jumpers": ("no",), "units": None, "point": (), "jumper_pad_groups": (), "barcode": (),
     "covering": ("no", "none"), "plugging": ("no", "none"), "filling": ("no", "none"), "capping": ("no", "none"),
-    "backdrill": (), "tertiary_drill": (), "knockout": ("no",),
+    "backdrill": (), "tertiary_drill": (), "knockout": ("no",), "tenting": ("none",),
 }
 
 
@@ -1234,8 +1234,22 @@ def put(wr, node, extra):
             if into is not None:
                 _join(wr, into, found)
                 continue
-        node.append(text)
+        node.append(lines(text))
     return node
+
+
+def lines(text):
+    """A long kept piece (embedded files are megabytes) on lines of some 80 characters: KiCad 9 does not open a file with a
+    line of a million."""
+    if len(text) < 5_000:
+        return text
+    out, width = [], 0
+    for token in re.findall(r'"(?:[^"\\]|\\.)*"|[^\s"]+|\s+', text):
+        if width > 70 and token.isspace():
+            token, width = "\n", 0
+        out.append(token)
+        width += len(token)
+    return "".join(out)
 
 
 def _join(wr, into, found):
@@ -1679,7 +1693,7 @@ def zone_node(wr, zone):
                 ring = rings[0] if len(rings) == 1 else _one_ring(rings)
                 piece = ["filled_polygon", ["layer", Quoted(layer)]]
                 if index in marks:
-                    piece.append(["island", "yes"])
+                    piece.append(["island", "yes"] if wr.version >= 20250501 else ["island"])  # (KiCad 9 refuses the "yes")
                 piece.append(points_text([board(*p) for p in ring] if board else ring, 3))
                 node.append(piece)
     rest = [x for x in zone.extra if not x.startswith("(polygon ")]

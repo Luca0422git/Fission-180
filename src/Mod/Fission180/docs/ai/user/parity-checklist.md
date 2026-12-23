@@ -11,9 +11,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 706 / 857 (82.4%)**
+**Fusion commands present: 794 / 857 (92.6%)**
 
-In the areas Fission 180 builds (without the 16 entries left out on purpose, see the end): **705 / 841 (83.8%)**.
+In the areas Fission 180 builds (without the 16 entries left out on purpose, see the end): **793 / 841 (94.3%)**.
 
 What the number means:
 
@@ -49,8 +49,8 @@ What the number means:
 | **WORKSPACES** | all | **8** | **7** | **87.5%** |
 | | (top level) | 6 | 5 | 83.3% |
 | | Drawing | 2 | 2 | 100.0% |
-| **SOLID** | all | **137** | **132** | **96.4%** |
-| | CREATE | 28 | 26 | 92.9% |
+| **SOLID** | all | **137** | **134** | **97.8%** |
+| | CREATE | 28 | 28 | 100.0% |
 | | FINISH BASE FEATURE | 1 | 1 | 100.0% |
 | | MODIFY | 22 | 22 | 100.0% |
 | | CONFIGURE | 2 | 2 | 100.0% |
@@ -170,32 +170,32 @@ What the number means:
 | | VIEW | 1 | 1 | 100.0% |
 | | PUBLISH | 1 | 1 | 100.0% |
 | **ELECTRONICS DESIGN** | all | **4** | **2** | **50.0%** |
-| **ELECTRONICS SCHEMATIC** | all | **49** | **2** | **4.1%** |
+| **ELECTRONICS SCHEMATIC** | all | **49** | **43** | **87.8%** |
 | | SWITCH | 1 | 1 | 100.0% |
-| | PLACE | 3 | 0 | 0.0% |
-| | CONNECT | 9 | 0 | 0.0% |
-| | MODIFY | 13 | 0 | 0.0% |
-| | DOCUMENT | 6 | 0 | 0.0% |
-| | VALIDATE | 3 | 0 | 0.0% |
-| | SIMULATE | 5 | 0 | 0.0% |
-| | AUTOMATE | 2 | 0 | 0.0% |
+| | PLACE | 3 | 2 | 66.7% |
+| | CONNECT | 9 | 9 | 100.0% |
+| | MODIFY | 13 | 10 | 76.9% |
+| | DOCUMENT | 6 | 6 | 100.0% |
+| | VALIDATE | 3 | 3 | 100.0% |
+| | SIMULATE | 5 | 5 | 100.0% |
+| | AUTOMATE | 2 | 1 | 50.0% |
 | | LIBRARY | 2 | 1 | 50.0% |
-| | SELECT | 5 | 0 | 0.0% |
-| **ELECTRONICS 2D PCB** | all | **60** | **2** | **3.3%** |
+| | SELECT | 5 | 5 | 100.0% |
+| **ELECTRONICS 2D PCB** | all | **60** | **41** | **68.3%** |
 | | SWITCH | 3 | 2 | 66.7% |
-| | PLACE | 5 | 0 | 0.0% |
-| | ROUTE | 9 | 0 | 0.0% |
-| | QUICK ROUTE | 6 | 0 | 0.0% |
-| | UNROUTE | 4 | 0 | 0.0% |
-| | COPPER POUR | 3 | 0 | 0.0% |
-| | MODIFY | 12 | 0 | 0.0% |
-| | DOCUMENT | 7 | 0 | 0.0% |
-| | RULES | 6 | 0 | 0.0% |
-| | MANUFACTURING | 5 | 0 | 0.0% |
-| **ELECTRONICS 3D PCB** | all | **7** | **0** | **0.0%** |
-| | PCB | 4 | 0 | 0.0% |
-| | CREATE | 1 | 0 | 0.0% |
-| | MODIFY | 2 | 0 | 0.0% |
+| | PLACE | 5 | 5 | 100.0% |
+| | ROUTE | 9 | 4 | 44.4% |
+| | QUICK ROUTE | 6 | 3 | 50.0% |
+| | UNROUTE | 4 | 4 | 100.0% |
+| | COPPER POUR | 3 | 3 | 100.0% |
+| | MODIFY | 12 | 6 | 50.0% |
+| | DOCUMENT | 7 | 6 | 85.7% |
+| | RULES | 6 | 5 | 83.3% |
+| | MANUFACTURING | 5 | 3 | 60.0% |
+| **ELECTRONICS 3D PCB** | all | **7** | **6** | **85.7%** |
+| | PCB | 4 | 3 | 75.0% |
+| | CREATE | 1 | 1 | 100.0% |
+| | MODIFY | 2 | 2 | 100.0% |
 | **ELECTRONICS LIBRARY** | all | **19** | **0** | **0.0%** |
 | | CREATE | 5 | 0 | 0.0% |
 | | SYMBOL | 2 | 0 | 0.0% |
@@ -208,11 +208,6 @@ What the number means:
 Fusion commands Fission 180 does not have (the entries left out on purpose are at the end).
 "greyed": Fission180's menu already shows the entry, greyed out.
 
-### SOLID (2)
-
-- CREATE > Create PCB > Create Associative PCB (greyed)
-- CREATE > Create PCB > Create Independent PCB (greyed)
-
 ### MESH (1)
 
 - MODIFY > Convert Face Groups (not sure)
@@ -222,126 +217,40 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 - CREATE > Reference a Schematic (greyed)
 - CREATE > Reference a PCB (greyed)
 
-### ELECTRONICS SCHEMATIC (47)
+### ELECTRONICS SCHEMATIC (6)
 
-- PLACE > Place Component (greyed)
-- PLACE > Move (greyed)
 - PLACE > Insert Electronic Design (greyed, not sure)
-- CONNECT > Net (greyed)
-- CONNECT > Name (greyed)
-- CONNECT > Label (greyed)
-- CONNECT > Junction (greyed)
-- CONNECT > Net Breakout (greyed)
-- CONNECT > Bus (greyed)
-- CONNECT > Bus Breakout (greyed)
-- CONNECT > Module (greyed, not sure)
-- CONNECT > Port (greyed)
-- MODIFY > Rotate (greyed)
-- MODIFY > Mirror (greyed)
-- MODIFY > Align (greyed)
-- MODIFY > Value (greyed)
-- MODIFY > Attribute (greyed, not sure)
-- MODIFY > Replace (greyed)
 - MODIFY > Pin Swap (greyed)
-- MODIFY > Gate Swap (greyed)
 - MODIFY > Miter (greyed)
 - MODIFY > Split (greyed)
-- MODIFY > Optimize (greyed)
-- MODIFY > Renumber Designators (greyed, not sure)
-- MODIFY > Delete (greyed)
-- DOCUMENT > Line (greyed)
-- DOCUMENT > Text (greyed)
-- DOCUMENT > Arc (greyed)
-- DOCUMENT > Circle (greyed)
-- DOCUMENT > Rectangle (greyed)
-- DOCUMENT > Polygon Shape (greyed)
-- VALIDATE > ERC (greyed)
-- VALIDATE > Errors (greyed)
-- VALIDATE > Class (greyed)
-- SIMULATE > Add Model (greyed)
-- SIMULATE > Voltage Probe (greyed)
-- SIMULATE > Phase Probe (greyed)
-- SIMULATE > Source Setup (greyed, not sure)
-- SIMULATE > Simulate (greyed)
 - AUTOMATE > Run ULP (greyed)
-- AUTOMATE > Run Script (greyed)
 - LIBRARY > Update Design from All Libraries (greyed)
-- SELECT > Select (greyed)
-- SELECT > Info (greyed)
-- SELECT > Show (greyed)
-- SELECT > Grid Settings (greyed)
-- SELECT > Display Layers (greyed, not sure)
 
-### ELECTRONICS 2D PCB (58)
+### ELECTRONICS 2D PCB (19)
 
 - SWITCH > Push to 3D PCB with Options (greyed)
-- PLACE > Board Shape (greyed)
-- PLACE > Move (greyed)
-- PLACE > Hole (greyed)
-- PLACE > Lock (greyed)
-- PLACE > Lock All (greyed)
-- ROUTE > Route Manual (greyed)
 - ROUTE > Route Differential Pair (greyed)
 - ROUTE > Route Multiple (greyed)
-- ROUTE > Via (greyed)
-- ROUTE > Via Stitching (greyed, not sure)
 - ROUTE > Fanout Device (greyed)
 - ROUTE > Fanout Signal (greyed)
 - ROUTE > Meander (greyed)
-- ROUTE > Ratsnest (greyed)
-- QUICK ROUTE > QuickRoute Airwire (greyed)
-- QUICK ROUTE > QuickRoute Signal (greyed)
 - QUICK ROUTE > QuickRoute Multiple (greyed)
 - QUICK ROUTE > QuickRoute Guided (greyed)
 - QUICK ROUTE > QuickRoute Smooth (greyed)
-- QUICK ROUTE > Autorouter (greyed)
-- UNROUTE > Ripup (greyed)
-- UNROUTE > Ripup Connected (greyed)
-- UNROUTE > Ripup Part to Part (greyed)
-- UNROUTE > Ripup All (greyed)
-- COPPER POUR > Copper Pour (greyed)
-- COPPER POUR > Copper Pour from Outline (greyed)
-- COPPER POUR > Copper Pour Cutout (greyed)
-- MODIFY > Rotate (greyed)
-- MODIFY > Flip (greyed)
-- MODIFY > Align (greyed)
-- MODIFY > Distribute (greyed)
-- MODIFY > Name (greyed)
-- MODIFY > Value (greyed)
+- MODIFY > Align
+- MODIFY > Distribute
 - MODIFY > Replace (greyed)
 - MODIFY > Miter (greyed)
-- MODIFY > Split (greyed)
 - MODIFY > Optimize (greyed)
 - MODIFY > Slice (greyed)
-- MODIFY > Delete (greyed)
-- DOCUMENT > Line (greyed)
-- DOCUMENT > Text (greyed)
-- DOCUMENT > Arc (greyed)
-- DOCUMENT > Circle (greyed)
-- DOCUMENT > Rectangle (greyed)
-- DOCUMENT > Polygon Shape (greyed)
 - DOCUMENT > Dimension (greyed)
-- RULES > Design Rules (greyed)
-- RULES > DRC (greyed)
-- RULES > Errors (greyed)
-- RULES > Net Classes (greyed)
-- RULES > Layer Stack Manager (greyed)
 - RULES > Design Preferences (greyed, not sure)
-- MANUFACTURING > CAM Preview (greyed)
 - MANUFACTURING > CAM Processor (greyed)
-- MANUFACTURING > Export Gerber, NC Drill, Assembly and Drawing Outputs (greyed)
 - MANUFACTURING > Export ODB++ (greyed)
-- MANUFACTURING > Bill of Materials (greyed, not sure)
 
-### ELECTRONICS 3D PCB (7)
+### ELECTRONICS 3D PCB (1)
 
-- PCB > Push to 2D PCB (greyed)
-- PCB > Link to 2D PCB (greyed)
-- PCB > 3D PCB Settings (greyed)
 - PCB > Re-associate Derived Outline (greyed, not sure)
-- CREATE > PCB Hole (greyed)
-- MODIFY > Move Component (greyed)
-- MODIFY > Flip Component (greyed)
 
 ### ELECTRONICS LIBRARY (19)
 
@@ -424,8 +333,9 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints, Heat Curve, Shake Curve
 - `tab:cam_milling`: NC Program, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:rnd_render`: Scene Settings, Lamps, Texture Map Controls, In-canvas Render, Render, Turntable
-- `tab:elec_schematic`: 3D PCB
-- `tab:elec_pcb3d`: Schematic, 2D PCB, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
+- `tab:elec_schematic`: 3D PCB, No Connect
+- `tab:elec_pcb`: Update from Schematic, Align Left, Align Right, Align Top, Align Bottom, Align in a Column, Align in a Row, Distribute Across, Distribute Down, Array, Pick-and-Place List, View from Below
+- `tab:elec_pcb3d`: Schematic, 2D PCB, Pick-and-Place List, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `file`: Home, Version History, Export Everything, Print, Insert Mesh, Insert STEP, Insert SVG, Insert DXF, Canvas, Insert Design, Project and Recovery Settings, Connect a Cloud or NAS, AI Panel, Add an AI App, AI Activity, AI Chat, FreeCAD Tools
 - `quick`: Menu, New, Open
 - `nav`: Theme, River Rubicon, Cool Light, Rim Highlights, Ground Plane, Show All, Two Views Horizontal, Two Views Vertical

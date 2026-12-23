@@ -64,7 +64,39 @@ every change of the board.
 ]
 ```
 
-## 3. A blinker with a voltage regulator
+## 3. A case that keeps to the board
+
+One pair of parameters, `length` and `depth`, gives both the board's edge and the case's. `outline` hangs the board on the sketch;
+the case's sketch leaves a gap of 0.5 mm all round. The board lies 4 mm above the case's floor. Turn a number, and
+both follow. `for_a_case` in the answer has the boxes of the connectors: that is where the case needs its openings.
+
+```json fission180-calls
+[
+  {"tool": "new_design", "args": {"name": "Lamp in a case"}},
+  {"tool": "set_parameter", "args": {"parameters": {"length": 30, "depth": 20, "gap": 0.5, "wall": 1.6}}},
+  {"tool": "electronics_design", "args": {"action": "new", "name": "Lamp"}},
+  {"tool": "electronics_schematic", "args": {"ops": [
+    {"do": "place", "part": "Pin header 1x02", "ref": "J1", "nets": {"1": "+5V", "2": "GND"}},
+    {"do": "place", "part": "Resistor 0805", "ref": "R1", "value": "330", "nets": {"1": "+5V", "2": "LED_A"}},
+    {"do": "place", "part": "LED 0805", "ref": "D1", "nets": {"A": "LED_A", "K": "GND"}}]}},
+  {"tool": "create_sketch", "args": {"plane": "XY", "name": "Board edge", "geometry": [
+    {"rect": [0, 0, "length", "depth"]}]}},
+  {"tool": "electronics_to_design", "args": {"outline": "Board edge"}, "expect": {"json": {"parts": 3}}},
+  {"tool": "electronics_board", "args": {"ops": [{"do": "arrange"}, {"do": "autoroute"}]},
+   "expect": {"json": {"board.size": [30, 20]}, "contains": ["nothing"]}},
+  {"tool": "new_body", "args": {"label": "Case"}},
+  {"tool": "create_sketch", "args": {"plane": "XY", "offset": -5.6, "name": "Case outline", "geometry": [
+    {"rect": ["-gap - wall", "-gap - wall", "length + gap + wall", "depth + gap + wall"]}]}},
+  {"tool": "extrude", "args": {"profile": "Case outline", "distance": 20}, "expect": {"contains": ["34.2 x 24.2 x 20 mm"]}},
+  {"tool": "shell", "args": {"faces": {"normal": [0, 0, 1], "at": {"axis": "z", "value": "max"}, "count": 1}, "thickness": "wall"}},
+  {"tool": "check_design", "args": {}, "expect": {"json": {"ok": true}}},
+  {"tool": "set_parameter", "args": {"parameters": {"length": 36}}},
+  {"tool": "electronics_info", "args": {}, "expect": {"json": {"board.outline.size": [36, 20]}}},
+  {"tool": "check_design", "args": {}, "expect": {"json": {"ok": true}}}
+]
+```
+
+## 4. A blinker with a voltage regulator
 
 Twelve parts: an NE555 that switches an LED about once a second, fed from 7 to 12 V through an LM7805. The pins are those
 `electronics_library` shows. Each chip has its own 100 nF capacitor beside it. The net class makes the supply tracks
@@ -102,9 +134,10 @@ wider.
 ]
 ```
 
-## 4. A microcontroller on four layers
+## 5. A microcontroller on four layers
 
-Two copper layers inside, one for ground and one for the supply, make room outside: `layers` before the pours. The
+Two copper layers inside, one for ground and one for the supply, make room outside: `layers` before the pours. The USB
+data pins stay open on purpose, and `no_connect` says so: the check then knows it was not forgotten. The
 answer of `autoroute` names what found no way; then move a part or give the board more room, and route again.
 
 ```json fission180-calls
@@ -123,6 +156,7 @@ answer of `autoroute` names what found no way; then move a part or give the boar
     {"do": "place", "part": "Resistor 0603", "ref": "R5", "value": "10k", "nets": {"1": "+5V", "2": "BTN"}},
     {"do": "place", "part": "Pin header 2x03", "ref": "J2", "nets": {"1": "MISO", "2": "+5V", "3": "SCK", "4": "MOSI", "5": "RESET", "6": "GND"}},
     {"do": "place", "part": "Pin header 1x02", "ref": "J3", "nets": {"1": "BTN", "2": "GND"}},
+    {"do": "no_connect", "pins": ["J1.A6", "J1.A7", "J1.B6", "J1.B7", "J1.A8", "J1.B8"]},
     {"do": "place", "part": "PWR_FLAG", "nets": {"1": "+5V"}},
     {"do": "place", "part": "PWR_FLAG", "nets": {"1": "GND"}}]}},
   {"tool": "electronics_board", "args": {"ops": [
@@ -131,7 +165,7 @@ answer of `autoroute` names what found no way; then move a part or give the boar
     {"do": "pour", "net": "+5V", "layers": ["In2.Cu"]},
     {"do": "autoroute"}]},
    "expect": {"contains": ["nothing"]}},
-  {"tool": "electronics_check", "args": {"which": "drc"}, "expect": {"contains": ["Nothing to complain about"]}},
+  {"tool": "electronics_check", "args": {}, "expect": {"contains": ["Nothing to complain about"]}},
   {"tool": "electronics_info", "args": {"show": ["board"]}, "expect": {"contains": ["In1.Cu"]}}
 ]
 ```

@@ -30,6 +30,8 @@ components"; the guesses are marked in the parity doc):
 
 import re
 
+from .ecad import files as electronics_files
+
 ASSEMBLY = "assembly"
 PART = "part"
 
@@ -85,11 +87,13 @@ def file_kind(path):
         return "mesh"
     if ext == DESIGN_EXTENSION:
         return "design"
+    if electronics_files.is_ours(path):  # (KiCad's and EAGLE's; what is in the file decides: ecad/files.py)
+        return "electronics"
     if ext in NOT_READ:
         raise ExchangeError(NOT_READ[ext])
     raise ExchangeError(
         "Fission 180 opens designs (.FCStd), STEP (.step, .stp), IGES (.iges, .igs), SAT (.sat) and "
-        "mesh (.stl, .obj, .3mf, .ply, .fbx, .usdz, .usda) files%s." % ((", not %s" % ext) if ext else "")
+        "mesh (.stl, .obj, .3mf, .ply, .fbx, .usdz, .usda) files and KiCad projects (.kicad_pro)%s." % ((", not %s" % ext) if ext else "")
     )
 
 

@@ -2568,6 +2568,9 @@ _LAMP_BOARD = [
 ]
 SETUPS["lamp_empty"] = EMPTY + [call("electronics_design", action="new", name="Lamp")]
 SETUPS["lamp_circuit"] = SETUPS["lamp_empty"] + [call("electronics_schematic", ops=_LAMP_CIRCUIT)]
+SETUPS["lamp_sketch"] = SETUPS["lamp_circuit"] + [
+    call("create_sketch", plane="XY", name="Board outline", geometry=[{"rect": [0, 0, 40, 25]}])
+]
 SETUPS["lamp_board"] = SETUPS["lamp_circuit"] + [call("electronics_board", ops=_LAMP_BOARD)]
 EXAMPLES += [
     {
@@ -2672,6 +2675,12 @@ EXAMPLES += [
         "setup": "lamp_board",
         "args": {},
         "note": "the board with its parts as a component, to build a case round it",
+    },
+    {
+        "tool": "electronics_to_design",
+        "setup": "lamp_sketch",
+        "args": {"outline": "Board outline"},
+        "note": "the board's edge from a sketch, and following it from now on",
     },
     {
         "tool": "electronics_export",

@@ -146,8 +146,8 @@ time you start it, but treat that as a safety net, not a plan.
   the Form workspace (sculpting: [sculpting.md](sculpting.md));
   the Simulation workspace's linear studies (Static Stress, Modal Frequencies, Structural Buckling,
   Thermal, Thermal Stress); Render ([render.md](render.md): its renderer comes with the next full build);
-  Animation; and Manufacture's milling. It does **not** have
-  the other simulation studies (nonlinear, event, shape optimization), turning, multi-axis or additive CAM, electronics, Generative
+  Animation; Manufacture's milling; and Electronics ([electronics.md](electronics.md)). It does **not** have
+  the other simulation studies (nonlinear, event, shape optimization), turning, multi-axis or additive CAM, Generative
   Design, or cloud collaboration. Some options inside the tools that do exist are shown greyed
   out with the reason. For example, the Fillet options Setback corners and Curvature (G2)
   continuity, and the Chamfer corner types Miter and Blend, need work

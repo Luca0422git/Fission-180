@@ -24,13 +24,15 @@ def engine(name):
         return None
 
 
-def spot(at):
-    """(x, y) in nm on the board of a place as a person says it."""
-    return nm(at[0]), -nm(at[1])
+def spot(design, at):
+    """(x, y) in nm on the board of a place as a person says it: from the board's zero (the 3D board's origin), y up."""
+    ox, oy = design.link.origin
+    return ox + nm(at[0]), oy - nm(at[1])
 
 
-def told(x, y):
-    return [mm(x), mm(-y) + 0]
+def told(design, x, y):
+    ox, oy = design.link.origin
+    return [mm(x - ox), mm(oy - y) + 0]
 
 
 def net_named(board, name, most=None):
@@ -86,15 +88,15 @@ class Script:
         if "diameter" in op:
             if "radius" in op:
                 raise Refused("radius rounds the corners of size; a round board has only diameter")
-            return board_ops.circle(*spot(at), nm(op["diameter"]) // 2)
+            return board_ops.circle(*spot(self.design, at), nm(op["diameter"]) // 2)
         if "points" in op:
             if "at" in op or "radius" in op:
                 raise Refused("points are the corners themselves: leave at and radius away")
-            return board_ops.polygon([spot(p) for p in op["points"]])
+            return board_ops.polygon([spot(self.design, p) for p in op["points"]])
         wide, high = op["size"]
         if wide <= 0 or high <= 0:
             raise Refused("size is [width, height], both more than 0")
-        x1, y1 = spot(at)
+        x1, y1 = spot(self.design, at)
         return board_ops.rectangle(x1, y1 - nm(high), x1 + nm(wide), y1, nm(op.get("radius", 0)))
 
     def do_outline(self, op):
@@ -108,7 +110,7 @@ class Script:
         if ("net" in op) and "pad" not in op:
             raise Refused("a bare hole has no net: give pad, the diameter of its copper ring")
         net = net_named(self.board, op["net"]) if "net" in op else ""
-        self.changed += board_ops.add_mounting_hole(self.design, *spot(op["at"]), nm(op["diameter"]), nm(op.get("pad", 0)), net) or []
+        self.changed += board_ops.add_mounting_hole(self.design, *spot(self.design, op["at"]), nm(op["diameter"]), nm(op.get("pad", 0)), net) or []
 
     def do_layers(self, op):
         if "count" in op:
@@ -138,7 +140,7 @@ class Script:
         dx = dy = 0
         if found.outline and not loops:  # (its lower left corner is the board's zero)
             left, _top, _right, bottom = found.outline
-            dx, dy = -left, -bottom
+            dx, dy = self.design.link.origin[0] - left, self.design.link.origin[1] - bottom
         if dx or dy:
             fixed = [fp for fp in board.footprints if fp.uid not in moved]
             if fixed:
@@ -165,7 +167,7 @@ class Script:
             fp = footprint(design, name)
             self.named.add(fp.uid)
             if "at" in op:
-                self.changed += board_ops.move_to(design, fp.uid, *spot(op["at"]))
+                self.changed += board_ops.move_to(design, fp.uid, *spot(self.design, op["at"]))
             if "by" in op:
                 self.changed += board_ops.move(design, [fp.uid], nm(op["by"][0]), -nm(op["by"][1]))
             if "side" in op and op["side"] != fp.side:
@@ -207,14 +209,14 @@ class Script:
             if end in op:
                 fp, pad = pads_named(design, op[end])[0]
                 x, y = place.pad_position(fp, pad)
-                points.insert(where, [mm(x), mm(-y)])
+                points.insert(where, told(design, x, y))
                 net = net or pad.net or None
         layer = layer or self._layer_at(points[0]) or copper[0]
         if len(points) < 2:
             raise Refused("a track needs two points")
-        run = [spot(points[0])]
+        run = [spot(self.design, points[0])]
         for point in points[1:]:
-            here = spot(point)
+            here = spot(self.design, point)
             run.append(here)
             if len(point) == 3 and point[2] != layer:
                 board_ops.need_layer(self.board, point[2], copper=True)
@@ -226,7 +228,7 @@ class Script:
             self.changed += board_ops.add_track(design, run, layer, width, net)
 
     def _layer_at(self, point):
-        x, y = spot(point)
+        x, y = spot(self.design, point)
         return next((one for one in self.board.copper if board_ops.net_at(self.design, x, y, one)), None)
 
     def _router(self):
@@ -248,7 +250,7 @@ class Script:
     def do_via(self, op):
         size, drill = (nm(op[key]) if key in op else None for key in ("diameter", "drill"))
         net = net_named(self.board, op["net"]) if "net" in op else None
-        self.changed += board_ops.add_via(self.design, *spot(op["at"]), net, size, drill)
+        self.changed += board_ops.add_via(self.design, *spot(self.design, op["at"]), net, size, drill)
 
     def do_pour(self, op):
         net = net_named(self.board, op["net"])
@@ -264,12 +266,12 @@ class Script:
                 board_ops.set_zone(self.design, old[0], **settings)
                 self.changed.append(old[0].uid)
             elif "points" in op:
-                self.changed += board_ops.add_zone(self.design, [spot(p) for p in op["points"]], [layer], net, **settings)
+                self.changed += board_ops.add_zone(self.design, [spot(self.design, p) for p in op["points"]], [layer], net, **settings)
             else:
                 self.changed += board_ops.pour_from_outline(self.design, [layer], net, **settings)
 
     def do_keepout(self, op):
-        self.changed += board_ops.add_keepout(self.design, [spot(p) for p in op["points"]], op.get("layers") or list(self.board.copper))
+        self.changed += board_ops.add_keepout(self.design, [spot(self.design, p) for p in op["points"]], op.get("layers") or list(self.board.copper))
 
     def do_unroute(self, op):
         if op.get("everything"):
@@ -302,12 +304,12 @@ class Script:
     # -- the rest
     def do_text(self, op):
         layer = op.get("layer", "F.SilkS")
-        self.changed += board_ops.add_text(self.design, op["text"], *spot(op["at"]), layer, nm(op.get("height", 1)), angle=op.get("angle", 0)) or []
+        self.changed += board_ops.add_text(self.design, op["text"], *spot(self.design, op["at"]), layer, nm(op.get("height", 1)), angle=op.get("angle", 0)) or []
 
     def do_delete(self, op):
         uids = self._uids(op.get("refs", ()))
         if "at" in op:
-            uids.append(self._thing_at(*spot(op["at"])))
+            uids.append(self._thing_at(*spot(self.design, op["at"])))
         board_ops.delete(self.design, uids)
 
     def _thing_at(self, x, y):
@@ -326,7 +328,7 @@ class Script:
                 rank = {"via": 0, "graphic": 2, "footprint": 3, "zone": 4}[kind]
                 best.append((rank + (box[2] - box[0]) * (box[3] - box[1]) / 1e18, thing.uid))
         if not best:
-            raise Refused("there is nothing at %s, %s" % tuple(told(x, y)))
+            raise Refused("there is nothing at %s, %s" % tuple(told(self.design, x, y)))
         return min(best)[1]
 
     # -- the end
@@ -340,7 +342,7 @@ class Script:
 
     def report(self):
         out, changed = {}, set(self.changed)
-        parts = {fp.reference or fp.name: told(fp.x, fp.y) + [fp.angle] + (["back"] if fp.side == "back" else [])
+        parts = {fp.reference or fp.name: told(self.design, fp.x, fp.y) + [fp.angle] + (["back"] if fp.side == "back" else [])
                  for fp in self.board.footprints if fp.uid in changed}
         if parts:
             out["parts"] = parts
@@ -368,7 +370,7 @@ def size(design):
         return "no outline yet"
     x1, y1 = min(p[0] for p in points), min(p[1] for p in points)
     x2, y2 = max(p[0] for p in points), max(p[1] for p in points)
-    return {"size": [mm(x2 - x1), mm(y2 - y1)], "lower_left": told(x1, y2)}
+    return {"size": [mm(x2 - x1), mm(y2 - y1)], "lower_left": told(design, x1, y2)}
 
 
 def outside_board(design):
@@ -390,7 +392,7 @@ def open_connections(design, most=40):
             names[pad.uid or "%s/%d" % (fp.uid, n)] = "%s.%s" % (fp.reference, pad.number)
     out = []
     for net, one, two, uid1, uid2 in connect.Connections(design.board).airwires():
-        ends = [names.get(uid) or "copper at %s, %s" % tuple(told(*at)) for uid, at in ((uid1, one), (uid2, two))]
+        ends = [names.get(uid) or "copper at %s, %s" % tuple(told(design, *at)) for uid, at in ((uid1, one), (uid2, two))]
         out.append("%s: %s - %s" % (shown(net), ends[0], ends[1]))
     return out[:most] + (["and %d more" % (len(out) - most)] if len(out) > most else [])
 
