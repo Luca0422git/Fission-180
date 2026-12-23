@@ -405,7 +405,7 @@ def lost_part_words(labels):
 
 def thick_part_words(label, finer):
     """A slanted or curved sheet that the grid makes thicker, so that no air passes through it."""
-    return "Thin slanted or curved walls of %s are calculated thicker than drawn: they spread more heat than the real ones.%s" % (
+    return "Thin slanted or curved walls of %s are calculated in steps, thicker than drawn: how much heat they spread, and how hot the parts on them get, is a rough guess, too high or too low.%s" % (
         label, finer)
 
 

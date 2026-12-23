@@ -197,7 +197,7 @@ class Window(unittest.TestCase):
         self.assertEqual(cool.grid_words("The walls of Case are lost on this grid: air would pass where the drawing is closed. "
                                          "Use more cells.", "fast"), cool.lost_wall_words(["Case"], True))
         partly = cool.grid_words("Parts of Air Duct are thinner than the cells; there they were made one cell thick.", "fast")
-        self.assertIn("walls of Air Duct are calculated thicker", partly)
+        self.assertIn("walls of Air Duct are calculated in steps", partly)
         self.assertIn("choose Normal or Fine", partly)
         many = "The many small faces need 104490 cells, more than the 60000 asked for."
         self.assertIn("104490 cells", cool.grid_words(many, "fast"))
