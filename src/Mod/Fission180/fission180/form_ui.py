@@ -10,8 +10,10 @@ Spec and sources: docs/fission180/parity/form-window.md."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
+import numpy as np
 
-from . import commands, form, form_draft, form_look, form_mouse, form_pick, hole_common, log, taskui, warn
+from . import form_analysis
+from . import bodies, commands, form, form_draft, form_look, form_mouse, form_pick, hole_common, log, taskui, warn
 from . import form_cage as fc
 from . import form_tools as ft
 from .compat import QtCore, QtWidgets
@@ -51,6 +53,7 @@ class Session:
         self.view3d = Gui.getDocument(self.name).ActiveView
         self.view = self.ghost = None
         self.mouse, self.kept = None, {}
+        self.analysis = None  # (form_analysis_ui.Watch, while the clay is coloured)
         from . import form_view
 
         self.view = form_view.FormView(self.view3d, self.placement)
@@ -67,6 +70,9 @@ class Session:
         return self.visit.cage
 
     def close(self):
+        if self.analysis is not None:
+            self.analysis.stop()
+            self.analysis = None
         for part in (self.mouse, self.view, self.ghost):
             if part is not None:
                 part.remove()
@@ -92,6 +98,10 @@ class Session:
         else:
             self.view.pick(picks)
             self.ghost.pick({})
+        if self.analysis is not None:
+            self.analysis.again()
+        elif self.view.painted:
+            self.view.colour_by(None)
         self.redraw()
 
     def redraw(self):
@@ -516,7 +526,7 @@ class ToolPanel(taskui.Panel):
         self.touched.add(name)
         self.values[name] = self.rows[name][3]()
         self._show_rows()
-        self.schedule()
+        self.schedule(settle=True) if self.tool.slow else self.schedule()
 
     def set_value(self, name, value):
         """A handle sets a value: its row shows it, the preview follows."""
@@ -564,6 +574,8 @@ class ToolPanel(taskui.Panel):
 
         self.message.setStyleSheet("color: #ff8a80;" if text.startswith("⚠") else "color: %s;" % theme.TEXT_DIM)
         self.message.setText(text)
+        wide = self.message.width()  # (else a longer sentence than the last one is cut off)
+        self.message.setMinimumHeight(self.message.heightForWidth(wide) if text and wide > 50 else 0)
 
     def need(self):
         return next((n for n in self.tool.needs if n.name == self.active), None)
@@ -632,13 +644,16 @@ class ToolPanel(taskui.Panel):
         if self._closed:
             return
         self.result = None
+        self._cover(())
         if self.tool.waiting(self.boxes) is not None:
             self._say("")
             self.session.show()
             self._place_arrows()
             return
+        context, window = self.session.context(), self._bar()
+        context.tick = window
         try:
-            cage, after = self.tool(self.session.cage, self.boxes, self.values, self.session.context())
+            cage, after = self.tool(self.session.cage, self.boxes, self.values, context)
             wrong = cage.problems()
             if wrong:
                 raise fc.FormError(wrong[0])
@@ -646,16 +661,64 @@ class ToolPanel(taskui.Panel):
             self._say("⚠ %s" % exc)
             self.session.show()
         except Exception as exc:
-            warn("Form, %s: %s" % (self.title, exc))
-            self._say("⚠ %s did not work here (%s)." % (self.title, exc))
+            from .mesh_boolean_core import Cancelled
+
+            if isinstance(exc, Cancelled):
+                self._say("⚠ Stopped. Change a value to begin again.")
+            else:
+                warn("Form, %s: %s" % (self.title, exc))
+                self._say("⚠ %s did not work here (%s)." % (self.title, exc))
             self.session.show()
         else:
             self.result = (cage, after)
             self._say(after.get("note", ""))
             self.session.show(self.session.visit.with_cage(cage), after)
+            if after.get("paint"):
+                self._paint(*after["paint"])
+            self._cover(after.get("covers", ()))
+        finally:
+            if window is not None:
+                window.close()
         self._place_arrows()
         if self.handles is not None:
             self.handles.update()
+
+    def _cover(self, names):
+        """These bodies are not drawn (nothing in the design changes): the clay lies in their very place."""
+        for node, child in getattr(self, "_covered", ()):
+            try:
+                node.whichChild.setValue(child)
+            except Exception as exc:
+                log("Form: a body stays out of sight: %s" % exc)
+        self._covered = []
+        for name in names:
+            obj = self.doc.getObject(name)
+            node = getattr(getattr(obj, "ViewObject", None), "SwitchNode", None)
+            if node is not None and node.whichChild.getValue() != -1:
+                self._covered.append((node, node.whichChild.getValue()))
+                node.whichChild.setValue(-1)
+
+    def _paint(self, colours_of, faces):
+        """The preview in the tool's own colours (Wrap Mesh: how far it is from the mesh)."""
+        look = self.session.view.look
+        if look is None or look.fine is None:
+            return
+        rows = np.tile(np.array(form_analysis.GREY), (len(look.fine.points), 1))
+        mine = np.unique(look.fine.quads[np.isin(look.fine.source, faces)])
+        rows[mine] = colours_of(look.fine.points[mine])
+        self.session.view.pick({})  # (what is picked would lie over the colours)
+        self.session.view.colour_by(rows)
+        self.session.redraw()
+
+    def _bar(self):
+        """How far a slow tool is (Tool.slow): a small window with Cancel after a second, or None."""
+        if not self.tool.slow:
+            return None
+        from .mesh_progress import _Run
+
+        bar = _Run()
+        bar.title = self.tool.slow
+        return bar
 
     # -- its arrows (Option.handle) -------------------------------------------------------------------
     def _place_arrows(self):
@@ -742,12 +805,18 @@ class ToolPanel(taskui.Panel):
         cage, after = self.result
         if self.outside is not None:  # (a body made only to show the origin's planes on)
             self.outside.release()
+        self._cover(())
         if self.tool.changes and cage is not self.session.cage:
             self.session.keep(cage, after)
+            for name in after.get("covers", ()):  # (in the same undo step)
+                obj = self.doc.getObject(name)
+                if obj is not None:
+                    bodies.set_shown(obj, False)
         return super().accept()
 
     def cleanup(self):
         super().cleanup()
+        self._cover(())
         for part in (self.handles, self.outside):
             if part is not None:
                 part.remove()
@@ -852,6 +921,18 @@ def _edit_form():
     form_edit_ui.start(current())
 
 
+def _analysis():
+    from . import form_analysis_ui
+
+    form_analysis_ui.start(current())
+
+
+def _sculpt():
+    from . import form_brush_ui
+
+    form_brush_ui.start(current())
+
+
 COMMANDS = {
     "Fission180_CreateForm": _command(
         "Create", "Create Form", "Push and pull a body like clay: the FORM workspace",
@@ -868,9 +949,13 @@ COMMANDS = {
     "Fission180_FormRevolve": _tool("Revolve"),
     "Fission180_FormSweep": _tool("Sweep"),
     "Fission180_FormLoft": _tool("Loft"),
+    "Fission180_FormWrapMesh": _tool("WrapMesh"),
     "Fission180_FormEditForm": _command(
         "EditForm", "Edit Form", "Push, pull, turn and scale faces, edges and points",
         _edit_form, is_open),
+    "Fission180_FormSculpt": _command(
+        "Sculpt", "Sculpt", "Brushes for the clay: grab, inflate, smooth, flatten, pinch",
+        _sculpt, is_open),
     "Fission180_FormInsertEdge": _tool("InsertEdge"),
     "Fission180_FormSubdivide": _tool("Subdivide"),
     "Fission180_FormInsertPoint": _tool("InsertPoint"),
@@ -910,6 +995,9 @@ COMMANDS = {
     "Fission180_FormDisplaySmooth": _command(
         "DisplaySmooth", "Smooth", "The smooth body (Alt+3)",
         lambda: current().set_mode(form_look.SMOOTH), is_open),
+    "Fission180_FormAnalysis": _command(
+        "Analysis", "Clay Analysis", "Colours for thin walls, tight bends or the distance from a mesh, while you shape",
+        _analysis, is_open),
     "Fission180_FormRepairBody": _tool("RepairBody"),
     "Fission180_FormMakeUniform": _tool("MakeUniform"),
     "Fission180_FormConvert": _tool("Convert"),

@@ -380,7 +380,7 @@ Fission 180 offers 252 tools to AI apps (through MCP, the built-in chat panel an
 
 - [`create_form`](fission180://docs/reference/create_form.md): Make a free, smooth shape (Create Form, a T-spline-like body): a mouse, a handle, a bottle, a seat, anything that is pushed and pulled rather than drawn.
 - [`edit_form`](fission180://docs/reference/edit_form.md): Change a form that create_form or a person made (the FORM workspace), by more edits on it; the steps after it follow.
-- [`get_form`](fission180://docs/reference/get_form.md): What a form is like in numbers: size, volume, faces, open rims, symmetry, what is wrong with it; with list, where its faces, edges or points lie on the smooth surface and which way they look (where: a rule as in a pick).
+- [`get_form`](fission180://docs/reference/get_form.md): What a form is like in numbers: size, volume, faces, thinnest wall, tightest bend, open rims, symmetry, what is wrong with it; with list, where its faces, edges or points lie on the smooth surface and which way they look (where: a rule as in a pick).
 
 ## Sheet metal
 

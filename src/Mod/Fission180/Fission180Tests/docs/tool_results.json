@@ -17798,7 +17798,7 @@
   },
   "note": "a rounded box of 60 x 40 x 20, its top raised to exactly 24 mm",
   "answer": {
-   "text": "Done: AI: Create Form. 1 box: +24 faces; picked now: 24 faces from (-28.77, -19.18, 0.41) to (28.77, 19.18, 19.59). 2 reach: picked now: the point at (5, 0, 24). Pebble (body 'Body', step 'Form'): 24 faces, 60 x 40 x 24 mm, from (-30, -20, 0) to (30, 20, 24). Bodies now: Pebble: 41481.7 mm3, 60 x 40 x 24 mm from (-30, -20, 0).",
+   "text": "Done: AI: Create Form. 1 box: +24 faces; picked now: 24 faces from (-28.77, -19.18, 0.41) to (28.77, 19.18, 19.59). 2 reach: picked now: the point at (5, 0, 24). Pebble (body 'Body', step 'Form'): 24 faces, 60 x 40 x 24 mm, from (-30, -20, 0) to (30, 20, 24). Bodies now: Pebble: 41482.4 mm3, 60 x 40 x 24 mm from (-30, -20, 0).",
    "is_error": false
   }
  },
@@ -17846,7 +17846,7 @@
   },
   "note": "a new limb of 10 mm drawn out of one face",
   "answer": {
-   "text": "Done: AI: Edit Form. 1 pull_out: +4 faces; picked now: the face at (38.03, 12.01, 19.01). Pebble (body 'Body', step 'Form'): 28 faces, 68.03 x 40 x 21.11 mm, from (-30, -20, 0) to (38.03, 20, 21.11). Bodies now: Pebble: 39566.9 mm3, 68.03 x 40 x 21.12 mm from (-30, -20, 0).",
+   "text": "Done: AI: Edit Form. 1 pull_out: +4 faces; picked now: the face at (38.03, 12.01, 19.01). Pebble (body 'Body', step 'Form'): 28 faces, 68.03 x 40 x 21.11 mm, from (-30, -20, 0) to (38.03, 20, 21.11). Bodies now: Pebble: 39573.1 mm3, 68.03 x 40 x 21.12 mm from (-30, -20, 0).",
    "is_error": false
   }
  },
@@ -17887,7 +17887,7 @@
   },
   "note": "its size, and where the faces that look up lie",
   "answer": {
-   "text": "{\"body\":\"Body\",\n\"name\":\"Pebble\",\n\"step\":\"Form\",\n\"faces\":24,\n\"points\":26,\n\"closed\":true,\n\"from\":[-30,-20,0],\n\"to\":[30,20,20],\n\"size\":[60,40,20],\n\"volume\":37629.4,\n\"star points\":8,\n\"faces (number, place, looks to)\":[[20,[-14.29,-9.53,19.59],[-0.06,-0.09,0.99]],[21,[-14.29,9.53,19.59],[-0.06,0.09,0.99]],[22,[14.29,-9.53,19.59],[0.06,-0.09,0.99]],[23,[14.29,9.53,19.59],[0.06,0.09,0.99]]]}",
+   "text": "{\"body\":\"Body\",\n\"name\":\"Pebble\",\n\"step\":\"Form\",\n\"faces\":24,\n\"points\":26,\n\"closed\":true,\n\"from\":[-30,-20,0],\n\"to\":[30,20,20],\n\"size\":[60,40,20],\n\"volume\":37767.7,\n\"thinnest wall\":{\"mm\":18.47,\"at\":[-22.25,-11.3,1.44]},\n\"tightest bend\":{\"radius\":4.76,\"at\":[-21.86,-16.69,3.52],\"way\":\"out\"},\n\"star points\":8,\n\"faces (number, place, looks to)\":[[20,[-14.29,-9.53,19.59],[-0.06,-0.09,0.99]],[21,[-14.29,9.53,19.59],[-0.06,0.09,0.99]],[22,[14.29,-9.53,19.59],[0.06,-0.09,0.99]],[23,[14.29,9.53,19.59],[0.06,0.09,0.99]]]}",
    "is_error": false
   }
  },

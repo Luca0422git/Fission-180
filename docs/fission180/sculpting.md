@@ -33,6 +33,9 @@ Form, everything after it (the shell, holes, roundings) is worked out again.
 |---|---|
 | start with a shape | CREATE: Box, Plane, Cylinder, Sphere, Torus, Quadball, Pipe, Face; or from sketch lines: Extrude, Revolve, Sweep, Loft |
 | push, pull, turn, make bigger | **Edit Form**. Hold **Alt** while you pull a face: new faces grow out of it, like a spout |
+| make clay of a scan | **Wrap Mesh**, see below |
+| see where a wall gets too thin | **Clay Analysis**, see below |
+| shape it by hand, as with real clay | **Sculpt**: five brushes, see below |
 | more places to pull at | **Insert Edge** (a new line beside the picked one), **Subdivide**, **Insert Point** |
 | a sharp edge | **Crease**; back to round: **UnCrease** |
 | a tight rounding instead of a sharp edge | **Bevel Edge**, or **Slide Edge** to bring two lines closer together |
@@ -52,6 +55,46 @@ Form, everything after it (the shell, holes, roundings) is worked out again.
 Start with **few faces**. A mouse needs about 40. With few faces every pull gives a calm, even surface; with hundreds it gets
 bumpy, and each bump has to be smoothed by hand.
 
+## Brushes: MODIFY > Sculpt
+
+Press on the clay and drag. The ring under the mouse shows how wide the brush is.
+
+| Brush | |
+|---|---|
+| **Grab** | takes hold of the clay and pulls it along |
+| **Inflate** | makes it swell, by up to a tenth of the brush's size a stroke; with `Ctrl` it goes in |
+| **Smooth** | evens out bumps; a ball stays a ball. `Shift` with any other brush does the same |
+| **Flatten** | brings the clay to the level where you began |
+| **Pinch** | draws the clay to the line you follow, for a crisper ridge; with `Ctrl` it spreads |
+
+- **Size** is in mm, across. `[` and `]` make it smaller and larger. **Strength** is how much of it happens.
+- `Ctrl` + `Z` takes the last stroke back. After **OK** each stroke is an undo step of its own.
+- **A red ring** means that the faces there are too wide for so small a brush. Take a larger one, or click **Refine
+  Here**: more faces, the same shape. Refine late: with few faces the clay stays calm.
+- Both sides of a symmetry follow, sharp edges stay sharp, and what is frozen (MODIFY > Freeze) does not move.
+
+## Clay around a scan: CREATE > Wrap Mesh
+
+Bring the scan in (**INSERT > Insert Mesh**), then **Create Form**, **CREATE > Wrap Mesh**, and click the scan.
+
+- **Faces over the Mesh** follows holes through the scan, like a mug's handle. **Box** and **Ball** close them.
+- **Faces** is about how many the clay gets. 100 to 300 is right for most scans, and evens out their noise.
+- The colours show how far the clay lies from the scan, and the dialog says it in mm: on average, and at most, with the place.
+- **Refine Where Far** makes the faces smaller where it is further off than the **Tolerance**. This can take half a
+  minute; Cancel in the small window stops it.
+- After **OK** the scan is out of sight (it lies in the very same place): its eye in the browser brings it back.
+- Sharp edges of the scan come out rounded. Pick the lines there and **Crease** them, or refine.
+
+## See thin walls while you shape: UTILITIES > Clay Analysis
+
+- **Thickness**: a wall thinner than your number is red, up to twice as thick orange to green. For a 0.4 mm nozzle `1.2` is a
+  good number. The dialog says the thinnest wall in mm and where it is.
+- **Curvature**: bends tighter than your radius are red where the clay bulges, blue in a hollow. A Shell cannot be thicker
+  than the tightest bulge.
+- **Distance to Mesh**: how far the clay is from the scan.
+- Click **OK** and the colours stay on while you use Sculpt, Edit Form and all other tools; Sculpt says the thinnest wall
+  after every stroke. Set it to *Nothing* to turn it off.
+
 ## When it says something
 
 - **It says the form is open** when you finish it: there is a hole in the clay, and it becomes a surface body, not a solid. Fill Hole closes it; or
@@ -62,8 +105,9 @@ bumpy, and each bump has to be smoothed by hand.
 - **"Reduced Star does not come out the same on every side"** (Fill Hole on a round form with circular symmetry):
   choose *Fill Star* or *Collapse*.
 - **Shell says the wall does not go here, and names the thickest that does**: somewhere the form bends more tightly than the
-  wall is thick. Take a thinner wall, or make that bend wider. Do the Shell **before** small roundings and
-  holes; that way round it nearly always works.
+  wall is thick. Take a thinner wall, or make that bend wider. Holes, pockets and roundings made since the form are fine:
+  the wall goes round them with the same thickness, also where it is thicker than the rounding. If Shell names a step it
+  cannot follow (one that adds material, a rounding round the face you take away), drag the Shell in front of it.
 
 ## With an AI app
 

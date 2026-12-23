@@ -26,7 +26,9 @@ run(cage, picks, values, context) -> Cage, or (Cage, after)
     values   {option's name: value}: lengths in mm, angles in degrees, counts as int.
     context  a Context.
     after    {"points", "edges", "faces"}: what is picked afterwards, numbers of the NEW cage;
-             "note": a sentence for the dialog (how many were made, what was left out).
+             "note": a sentence for the dialog (how many were made, what was left out); "paint": (places
+             -> colours, the faces they are for): colours for the preview; "covers": names of bodies
+             that would hide the result: out of sight meanwhile, and after OK.
     What cannot be done raises form_cage.FormError with a sentence a person understands: the dialog
     shows it and keeps the last good picture. run is called on every change of a value or a pick,
     always with the cage from before the dialog, so it has to be quick and must not remember."""
@@ -151,12 +153,16 @@ class Tool:
     uneven(values) -> what to try instead when the result would not be alike on every side of a form with
         a symmetry ("" for the usual sentence).
     settle(cage before, cage after, values, context) -> cage: a last touch to the result, once, also
-        with a symmetry (form_snap.settle)."""
+        with a symmetry (form_snap.settle).
+    slow: what a tool that takes seconds is doing, in words: a small window says it, with a bar and Cancel
+        (context.tick(0..1), which the tool calls now and then; what it raises ends the work). It has to remember
+        its answer in context.kept: OK asks once more."""
 
     def __init__(self, title, needs, options, run, begin=None, handles=None, needs_cage=True,
-                 changes=True, symmetric=None, vectors=(), places=(), matrices=(), settle=None, uneven=None):  # fmt: skip
+                 changes=True, symmetric=None, vectors=(), places=(), matrices=(), settle=None, uneven=None,
+                 slow=""):  # fmt: skip
         self.title, self.run, self.begin, self.handles = title, run, begin, handles
-        self.settle, self.uneven = settle, uneven
+        self.settle, self.uneven, self.slow = settle, uneven, slow
         self.needs = [n if isinstance(n, Need) else Need(n) for n in needs]
         names = [n.name for n in self.needs]
         if len(set(names)) != len(names):
@@ -235,6 +241,7 @@ class Context:
     def __init__(self, doc=None, names=(), view=None, placement=None, kind="surface", kept=None):
         self.kind, self.kept = kind, {} if kept is None else kept
         self.doc, self.names, self.view, self.placement = doc, list(names), view, placement
+        self.tick = None  # how far a slow tool is (Tool.slow)
 
 
 class Outside:
@@ -337,7 +344,9 @@ ENTRIES = (
     ("Revolve", "CREATE", "Revolve", "Clay from a sketch curve turned about an axis"),
     ("Sweep", "CREATE", "Sweep", "Clay from a sketch curve along a path"),
     ("Loft", "CREATE", "Loft", "Clay through two or more sketch curves"),
+    ("WrapMesh", "CREATE", "Wrap Mesh", "Clay laid around a scan and pulled onto it"),
     ("EditForm", "MODIFY", "Edit Form", "Push, pull, turn and scale faces, edges and points"),
+    ("Sculpt", "MODIFY", "Sculpt", "Brushes for the clay: grab, inflate, smooth, flatten, pinch"),
     ("InsertEdge", "MODIFY", "Insert Edge", "A new edge beside the picked ones"),
     ("Subdivide", "MODIFY", "Subdivide", "The picked faces cut into smaller ones"),
     ("InsertPoint", "MODIFY", "Insert Point", "New points on edges, joined across the faces"),
@@ -369,6 +378,7 @@ ENTRIES = (
     ("ClearSymmetry", "SYMMETRY", "Clear Symmetry", "The sides move on their own again"),
     ("IsolateSymmetry", "SYMMETRY", "Isolate Symmetry", "The picked faces leave the symmetry"),
     ("DisplayMode", "UTILITIES", "Display Mode", "Box, Control Frame or Smooth (Alt+1, 2, 3)"),
+    ("Analysis", "UTILITIES", "Clay Analysis", "Thin walls, tight bends or the distance from a mesh in colours"),
     ("RepairBody", "UTILITIES", "Repair Body", "Star points, T points and crossings found and put right"),
     ("MakeUniform", "UTILITIES", "Make Uniform", "Every face the same share of the surface"),
     ("Convert", "UTILITIES", "Convert", "Faces or meshes into clay, clay into a body"),
@@ -376,7 +386,7 @@ ENTRIES = (
 )  # fmt: skip
 TITLES = {key: title for key, _group, title, _tip in ENTRIES}
 # (these are the workspace's own work, not tools of the registry)
-OWN = ("EditForm", "DisplayMode", "BetterPerformance")
+OWN = ("EditForm", "Sculpt", "Analysis", "DisplayMode", "BetterPerformance")
 
 
 def missing():
@@ -386,7 +396,7 @@ def missing():
 
 _LOADED = {"done": False}
 NOT_TOOLS = ("_ui.py", "_view.py", "_pick.py", "_edit.py", "_mouse.py", "_look.py", "_visit.py", "_draft.py",
-             "_outside.py", "_tools.py", "_shell.py")  # fmt: skip
+             "_outside.py", "_tools.py", "_shell.py", "_shell_after.py")  # fmt: skip
 
 
 def load(warn=None):
