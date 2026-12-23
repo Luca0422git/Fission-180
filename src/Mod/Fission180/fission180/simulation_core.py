@@ -661,7 +661,7 @@ def check(category, kind, opts, picks, roles=None):
     if info.get("roles"):
         problems += _check_roles(info, picks, roles)
     elif not picks and not info.get("optional"):
-        problems.append("Click where the %s goes first: %s." % (title, _places(info["targets"])))
+        problems.append("Click %s for the %s first." % (_places(info["targets"]), title))
     for element, surface in picks:
         if element not in info["targets"]:
             problems.append(

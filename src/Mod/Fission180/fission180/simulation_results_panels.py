@@ -6,6 +6,7 @@ Solve command is not there. The controller
 is simulation_results_ui.py; the rules simulation_results_core.py.
 """
 
+import math
 import os
 import tempfile
 
@@ -1335,7 +1336,9 @@ def _fit_rows(table, most):
     rows = min(table.rowCount(), most)
     height = header.sizeHint().height() + 2 * table.frameWidth() + 2
     height += sum(table.rowHeight(r) for r in range(rows)) if rows else 24
-    if table.horizontalScrollBar().isVisible():
+    wide = sum(table.columnWidth(c) for c in range(table.columnCount()))
+    # (before the window shows no bar is visible yet: it then lay over the last row)
+    if table.horizontalScrollBar().isVisible() or wide > 690 and not table.isVisible():
         height += table.horizontalScrollBar().sizeHint().height()
     table.setFixedHeight(height)
 
@@ -1439,13 +1442,15 @@ class DetailsDialog(QtWidgets.QDialog):
         limits.setWordWrap(True)
         box.addWidget(limits)
         bottom = QtWidgets.QHBoxLayout()
-        bottom.addWidget(QtWidgets.QLabel("Deformation scale"))
+        deformation = QtWidgets.QLabel("Deformation scale")
+        bottom.addWidget(deformation)
         self.deformation = QtWidgets.QComboBox()
         self.deformation.setObjectName("Fission180SimDetailsDeformation")
         for key, name in core.deformations():
             if not core.no_deformation(kind, key):
                 self.deformation.addItem(name, key)
-        self.deformation.setEnabled(self.deformation.count() > 0)
+        for widget in (deformation, self.deformation):  # (nothing moves in a Thermal study)
+            widget.setVisible(self.deformation.count() > 0)
         self.deformation.setToolTip(core.no_deformation(kind))
         self.deformation.setCurrentIndex(max(0, self.deformation.findData(session.deformation)))
         self.deformation.currentIndexChanged.connect(self._deformation_changed)
@@ -1458,6 +1463,19 @@ class DetailsDialog(QtWidgets.QDialog):
         bottom.addWidget(close)
         layout_items.add_layout(box, bottom)
         self.fill()
+        self._roomy()
+
+    def _roomy(self):
+        """High enough for all its rows: Qt takes the height of the wrapped texts at another width,
+        and "Per body" stood over the last mode."""
+        box = self.layout()
+        box.activate()
+        width = max(self.width(), 720)
+        room = self.screen().availableGeometry().height() - 60 if self.screen() else 700
+        need = box.totalHeightForWidth(width) if box.hasHeightForWidth() else box.totalSizeHint().height()
+        if self.modes is not None:  # (all modes where there is room)
+            need += max(0, self.modes.maximumHeight() - self.modes.sizeHint().height())
+        self.resize(width, min(need, room))
 
     @staticmethod
     def _table(name):
@@ -1483,6 +1501,14 @@ class DetailsDialog(QtWidgets.QDialog):
         done = simulation.summary(study)
         rows = rules.mode_rows(self.session.kind, done.get("modes") or [])
         self._fill_table(self.modes, rows[0], rows[1:], 10)
+        for c, text in enumerate(rows[0]):
+            if text.startswith("Mass in "):
+                self.modes.horizontalHeaderItem(c).setToolTip(
+                    "How much of the part's mass swings along %s in this mode: shaking it that way "
+                    "wakes a mode with much of it." % text[-1]
+                )
+        # (on a low screen it gets shorter and scrolls, it does not run over the rows below)
+        self.modes.setMinimumHeight(min(self.modes.maximumHeight(), 130))
         shown = simulation.shown_case(study)
         for r, row in enumerate(done.get("modes") or []):
             if rules.mode_id(row["number"]) == shown:
@@ -1551,13 +1577,27 @@ class DetailsDialog(QtWidgets.QDialog):
         stats = simulation.summary(study).get("stats") or {}
         keys = [k for k in core.result_keys(session.kind) if k in stats]
         self.results.setRowCount(len(keys))
+        largest = {}  # the largest number of each kind (all stresses, all heat fluxes ...)
+        for key in keys:
+            for end in (stats[key].get("min"), stats[key].get("max")):
+                if isinstance(end, (int, float)) and math.isfinite(end):
+                    kind = core.result_name(key).split(":")[0]
+                    largest[kind] = max(largest.get(kind, 0.0), abs(end))
+
+        def shown(key, value):
+            """The solver's rounding (-1.6e-12 beside 20 kW/m²) is a zero for whoever reads it."""
+            if isinstance(value, (int, float)):
+                if abs(value) < 1e-9 * largest.get(core.result_name(key).split(":")[0], 0.0):
+                    value = 0.0
+            return core.fmt(core.convert(value, session.unit(key)))
+
         for r, key in enumerate(keys):
             unit = session.unit(key)
             st = stats[key]
             cells = (
                 core.result_name(key),
-                core.fmt(core.convert(st.get("min"), unit)),
-                core.fmt(core.convert(st.get("max"), unit)),
+                shown(key, st.get("min")),
+                shown(key, st.get("max")),
                 unit or "-",
             )
             for c, text in enumerate(cells):

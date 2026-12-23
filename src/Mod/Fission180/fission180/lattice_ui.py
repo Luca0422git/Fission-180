@@ -42,6 +42,18 @@ NOTE_LINES, INFO_LINES = 4, 5
 PLACE = tuple(key for key, _p, _l, _u in VALUES if key[:4] in ("move", "turn"))
 
 
+TIPS = (
+    ("shape", "Gyroid and the Schwarz cells are curved walls and print well without supports; the others "
+              "are struts"),
+    ("sizing", "Uniform: cells as wide as they are high. Non Uniform: a size for each direction"),
+    ("density", "Solidity: how much of the inside is material. Thickness: how thick the walls or struts are"),
+    ("grading", "Even, or denser at one end, at the skin or at the faces you click"),
+    ("skin_on", "All Faces: closed all round. With Open Faces: you can look in where you click. "
+                "None: the bare lattice"),
+    ("refinement", "How fine the curves are. High makes a bigger file and takes longer"),
+)
+
+
 class LatticePanel(mesh_ui.MeshPanel):
     """Fusion's Volumetric Lattice: the body, the cell's shape, size and place, how solid it is (the
     same everywhere or changing), and our own skin round it."""
@@ -65,11 +77,11 @@ class LatticePanel(mesh_ui.MeshPanel):
         self.links = {"start": [], "end": [], "open": []}
         self.fill = self.combo("Fill", lattice.FILLS, lattice.WHOLE, self.changed)
         self.shape = self.combo("Cell Shape", SHAPES, start["CellShape"], self.changed)
-        self.sizing = self.combo("Cell Size", lattice.SIZINGS, lattice.SIZINGS[0], self.changed)
+        self.sizing = self.combo("Cell Size Type", lattice.SIZINGS, lattice.SIZINGS[0], self.changed)
         self._values(start, "size", "size_x", "size_y", "size_z")
         self.density = self.combo(
             "Density by", lattice.DENSITIES, lattice.DENSITIES[0], self.changed)
-        self.grading = self.combo("Density", lattice.GRADINGS, lattice.EVEN, self.changed)
+        self.grading = self.combo("Distribution", lattice.GRADINGS, lattice.EVEN, self.changed)
         self._values(start, "solidity", "thickness", "end_solidity", "end_thickness")
         self.direction = self.combo("Direction", lattice.DIRECTIONS, "Z", self.changed)
         self.add_field("start", "Start Faces", "Select faces")
@@ -82,6 +94,8 @@ class LatticePanel(mesh_ui.MeshPanel):
         self._values(start, *PLACE)
         self.refinement = self.combo(
             "Refinement", lattice.REFINEMENTS, start["Refinement"], self.changed)
+        for box, tip in TIPS:
+            getattr(self, box).setToolTip(tip)
         self.formula_label = QtWidgets.QLabel("")
         self.formula_label.setWordWrap(True)
         self.layout.addRow(self.formula_label)
