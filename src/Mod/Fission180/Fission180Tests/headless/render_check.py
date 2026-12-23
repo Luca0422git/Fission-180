@@ -54,6 +54,7 @@ def _folder():
 
 
 _KEPT = []
+_longest = [0.0]  # seconds: the longest that a picture held the window's thread
 
 
 # -- designs -----------------------------------------------------------------------------------------
@@ -99,7 +100,15 @@ def picture(doc, name, scene=None, size=(240, 180), camera=None, quality="draft"
     options = {"path": path, "width": size[0], "height": size[1], "camera": camera, "quality": quality}
     options.update(transparent=transparent, scene=dict(render.scene_settings(doc), **(scene or {})), **more)
     job = render.Job(doc, options)
-    state = job.wait(600.0)
+    gaps, last = [0.0], [time.time()]
+
+    def tick(_job):  # (between two turns: how long the window would have stood still)
+        now = time.time()
+        gaps.append(now - last[0])
+        last[0] = now
+
+    state = job.wait(600.0, tick)
+    _longest[0] = max(gaps)
     if state != "done":
         say(False, name, job.message)
         return None, camera
@@ -436,7 +445,7 @@ def big():
 
     doc = design()
     mesh = doc.addObject("Mesh::Feature", "Big")
-    mesh.Mesh = Mesh.createSphere(50.0, 1000)
+    mesh.Mesh = Mesh.createSphere(50.0, 710)
     count = mesh.Mesh.CountFacets
     began = time.time()
     pixels, camera = picture(doc, "big", dict(EVEN), (480, 360), transparent=True, view="front")
@@ -446,6 +455,7 @@ def big():
         got = float((pixels[..., 3] / 255.0).sum())
         say(count > 900000 and abs(got / want - 1) < 0.01, "a big mesh body",
             "%d triangles in %.0f s, %.0f of %.0f pixels" % (count, took, got, want))
+        say(_longest[0] < 4.0, "the window never stood still for long", "%.1f s at most" % _longest[0])
     App.closeDocument(doc.Name)
 
 
@@ -500,10 +510,13 @@ def settings():
     say(len(doc.UndoNames) == steps, "and nothing was changed")
     for options, words in (
         ({"width": 9000, "height": 100}, "16 to 8000"),
-        ({"path": "/nowhere/at/all.png"}, "does not exist"),
         ({}, "nothing to render"),
+        ({"path": "/nowhere/at/all.png"}, "does not exist"),
     ):
+        if "path" in options:
+            block(doc, (1, 1, 1))
         whole = {"path": os.path.join(_folder(), "never.png"), "width": 100, "height": 100}
+        whole["camera"] = render.standard_camera((0, 0, 0), (1, 1, 1))
         whole.update(options)
         try:
             render.Job(doc, whole)

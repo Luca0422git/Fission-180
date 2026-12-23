@@ -335,13 +335,23 @@ def focal_length(angle):
 
 
 # -- the scene file -------------------------------------------------------------------------------
+BLOCK = 30000  # numbers written at a time: Python lets the window work between two blocks
+
+
 def _floats(values):
-    flat = np.asarray(values, dtype=np.float64).ravel().tolist()
-    return ("%.7g " * len(flat)) % tuple(flat)
+    flat = np.asarray(values, dtype=np.float64).ravel()
+    out = []
+    for start in range(0, len(flat), BLOCK):
+        part = flat[start : start + BLOCK].tolist()
+        out.append(("%.7g " * len(part)) % tuple(part))
+    return "".join(out)
 
 
 def _ints(values):
-    return " ".join(map(str, np.asarray(values).ravel().tolist()))
+    flat = np.asarray(values).ravel()
+    return " ".join(
+        " ".join(map(str, flat[start : start + BLOCK].tolist())) for start in range(0, len(flat), BLOCK)
+    )
 
 
 def _num(value):

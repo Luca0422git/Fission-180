@@ -151,6 +151,17 @@ def program():
     return core.find_program(places(), os.name == "nt")
 
 
+def _runnable(path):
+    """The renderer may be started (Linux: a folder that was unzipped by a program that knows
+    nothing of that right has lost it)."""
+    if os.name == "nt" or os.access(path, os.X_OK):
+        return
+    try:
+        os.chmod(path, os.stat(path).st_mode | 0o111)
+    except OSError as exc:
+        raise RenderError("The renderer %s may not be started: %s" % (path, os_files.problem(exc)))
+
+
 def problem():
     """Why no picture can be rendered here (None: it can)."""
     try:
@@ -457,6 +468,7 @@ class Part_:
     def __init__(self, body, tolerance):
         self.label = body.Label
         self.pieces = []
+        self.smooth = True
         self.opacity = _opacity(body)
         if _is_mesh(body):
             self._mesh(body)
@@ -471,10 +483,19 @@ class Part_:
 
         whole, _faces = looks_of(body, None, 0)
         points, facets = mesh._arrays(mesh.global_mesh(body))
-        points, facets, normals = core.corner_normals(
-            np.asarray(points, dtype=np.float64), np.asarray(facets, dtype=np.int64)
-        )
-        self.pieces.append((points, facets, normals, whole, None))
+        points, facets = np.asarray(points, dtype=np.float64), np.asarray(facets, dtype=np.int64)
+        self.pieces.append((points, facets, None, whole, None))
+        self.smooth = False  # (its normals are worked out by smoothed(), off the window's thread)
+
+    def smoothed(self):
+        """The pieces, a mesh body's with its normals (they need the most time)."""
+        if not self.smooth:
+            self.pieces = [
+                core.corner_normals(points, facets) + (look, uvs)
+                for points, facets, _none, look, uvs in self.pieces
+            ]
+            self.smooth = True
+        return self.pieces
 
     def _brep(self, body, tolerance):
         import numpy as np
@@ -576,6 +597,7 @@ class Job:
             raise RenderError(reason)
         self.doc_name = doc.Name
         self.program = program()
+        _runnable(self.program)
         self.preview = bool(options.get("preview"))
         self.path = None if self.preview else checked_path(options.get("path"))
         self.pixels = None
@@ -729,7 +751,7 @@ class Job:
     def _write_scene(self):
         names = {}
         for part in self.parts:
-            for points, triangles, normals, look, uvs in part.pieces:
+            for points, triangles, normals, look, uvs in part.smoothed():
                 key = json.dumps([look, part.opacity], sort_keys=True)
                 if key not in names:
                     names[key] = "look%d" % len(names)

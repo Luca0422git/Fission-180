@@ -169,11 +169,28 @@ class SceneFile(unittest.TestCase):
         scene = self.scene()
         root = tree.fromstring(scene.text(self.camera(scene), (320, 200), core.settings()))
         self.assertEqual(root.find("transform/camera").get("width"), "320")
-        self.assertEqual(len(root.findall("state")), 2)  # (the ground and the cube)
-        cube = root.findall("state")[1]
+        ground, cube = [s for s in root.findall("state") if s.find("mesh") is not None]
+        self.assertEqual(ground.get("object"), "ground")
         self.assertEqual(cube.get("shader"), "red")
         self.assertEqual(len(cube.find("mesh").get("verts").split()), 36)
         self.assertEqual(root.find("background").get("transparent"), "true")
+
+    def test_the_light_is_looked_for(self):
+        """Without this lamp, with this shader, a sun gives specks and no shadow (measured with the
+        real renderer; its flat camera is called orthograph: another word is a perspective)."""
+        scene = self.scene()
+        root = tree.fromstring(scene.text(self.camera(scene), (99, 99), core.settings()))
+        lamp = [s for s in root.findall("state") if s.find("light") is not None][0]
+        self.assertEqual(lamp.get("shader"), "default_background")
+        self.assertEqual(lamp.find("light").get("light_type"), "background")
+        self.assertEqual(lamp.find("light").get("use_mis"), "true")
+        self.assertEqual(root.find("transform/camera").get("camera_type"), "orthograph")
+
+    def test_many_numbers_are_all_there(self):
+        """(They are written in blocks, so that the window keeps moving.)"""
+        values = np.arange(2 * core.BLOCK + 7)
+        self.assertEqual([int(v) for v in core._ints(values).split()], values.tolist())
+        self.assertEqual([float(v) for v in core._floats(values).split()], values.tolist())
 
     def test_far_away_and_tiny_is_the_same_scene(self):
         """No 32 bit trouble: a 0.1 mm cube a kilometre from the origin is the cube at 0."""
@@ -181,7 +198,7 @@ class SceneFile(unittest.TestCase):
         away = self.scene((1e6, 1e6, 1e6), (1e6 + 0.1, 1e6 + 0.1, 1e6 + 0.1))
         points = [
             [float(v) for v in tree.fromstring(s.text(self.camera(s), (99, 99), core.settings()))
-             .findall("state")[1].find("mesh").get("P").split()] for s in (here, away)
+             .findall("state/mesh")[1].get("P").split()] for s in (here, away)
         ]
         np.testing.assert_allclose(points[0], points[1], atol=1e-6)
 
