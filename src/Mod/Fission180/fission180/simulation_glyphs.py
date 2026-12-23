@@ -506,6 +506,10 @@ def glyphs_for(
         return sep, 1
     if core.kind_info(category, kind).get("family") == "thermal":
         return _thermal(sep, kind, opts, refs, spacing, LOST if lost else color, transparency)
+    if core.kind_info(category, kind).get("family") == "cooling":
+        from . import cooling_view
+
+        return cooling_view.glyphs(sep, doc, kind, opts, refs, LOST if lost else color, transparency)
     if core.kind_info(category, kind).get("family"):
         look = LOST if lost else (color or (JOIN if category == "constraint" else PUSH))
         sep.addChild(_material(look, transparency))

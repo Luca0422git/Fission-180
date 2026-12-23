@@ -403,6 +403,7 @@ def said(study, case=None):
         words.append(sim.BREAKS_FIRST % (", ".join(first), "The safety factor"))
     if done.get("shake"):
         return shake_core.sentences(done["shake"], *_shake_units(study)) + words
+    words += simulation.own_solver.ask(study, "said", case, default=[])
     if done.get("moments"):
         words += time_core.sentences(done, heat_unit(study.Document))
     elif done.get("heat"):
@@ -827,7 +828,7 @@ def report_data(
         ("Average element size", "%s %% of the model size" % core.fmt(mesh["size_pct"])),
         ("Element order", "Parabolic" if mesh["order"] == "parabolic" else "Linear"),
         ("Curved elements", "Yes" if mesh["curved"] else "No"),
-        *([] if kind == "thermal" else [("Gravity", weighs)]),
+        *([] if kind in rules.HEAT_ONLY else [("Gravity", weighs)]),
         *([("Safety factor based on", sim.basis_title(basis, breaking))] if rules.has_safety(kind) else []),
         *rules.setting_rows(kind, settings, core.convert, heat),
         *(
@@ -845,6 +846,7 @@ def report_data(
             ),
         ),
     ]
+    rows = simulation.own_solver.ask(study, "report_rows", default=rows)
     simplified = simplify.describe(study)
     if simplified:
         rows.append(("Simplify", simplified))
@@ -855,7 +857,7 @@ def report_data(
         except Exception:
             continue
         label = simulation.material_label(name) + (" (study only)" if source == "study" else "")
-        if kind == "thermal":
+        if kind in rules.HEAT_ONLY:
             materials.append((body.Label, label, core.fmt_plain(props.get("conductivity"))))
             continue
         materials.append(
@@ -946,13 +948,17 @@ def report_data(
     notes = []
     if done.get("solved"):
         notes.append(
-            "Solved on this computer by CalculiX (mesh by Gmsh) on %s in %s s."
-            % (done["solved"], core.fmt(done.get("seconds")))
+            "Solved on this computer by %s on %s in %s s."
+            % (
+                "Fission 180's own solver" if rules.own_solver(kind) else "CalculiX (mesh by Gmsh)",
+                done["solved"],
+                core.fmt(done.get("seconds")),
+            )
         )
     notes += [str(n) for n in done.get("notes") or [] if n]  # (what the solve said)
     extra = {"thermal": ["Conductivity (W/(m K))"]}
     material_columns = list(core.MATERIAL_COLUMNS)
-    if kind == "thermal":
+    if kind in rules.HEAT_ONLY:
         material_columns = material_columns[:2] + extra["thermal"]
     elif kind == "thermal_stress":
         material_columns += extra["thermal"] + ["Expansion (um/(m K))"]

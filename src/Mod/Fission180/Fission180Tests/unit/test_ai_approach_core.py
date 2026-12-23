@@ -533,14 +533,21 @@ class Workspaces(unittest.TestCase):
         self.assertIn("minutes", r["cost"]["say_first"])
 
     def test_the_study_a_question_needs(self):
+        from fission180.ai.catalog import cooling_tools
+
         for text, kind in (
             ("simulate the thermal behaviour", "thermal"),
             ("will it stay under 70 degrees with a 10 W chip on it?", "thermal"),
             ("what is the stress when it heats up to 120 degrees?", "thermal_stress"),
+            ("does the fan keep the chip cool enough?", "electronics_cooling"),
+            ("is the airflow through my case good enough?", "electronics_cooling"),
+            ("how hot does the 5 W chip get, the case has vents", "electronics_cooling"),
             ("at which frequencies does it vibrate?", "modal"),
             ("find its natural frequencies", "modal"),
             ("will it buckle under 5 kN?", "buckling"),
         ):
+            if kind == cooling_tools.KIND and not cooling_tools.READY:
+                continue  # (its card is grey)
             with self.subTest(text=text):
                 r = plan(text, PLATE_FACTS)
                 self.assertEqual(goals(r), ["strength"])
@@ -550,6 +557,8 @@ class Workspaces(unittest.TestCase):
         for text in (
             "make a holder for a temperature sensor, 40 x 20 mm",
             "design a vibration damper mount",
+            "make a fan grille 80 x 80 mm",
+            "make a case with vents for a raspberry pi",
             "make a buckle for a 25 mm strap",
         ):
             with self.subTest(text=text):

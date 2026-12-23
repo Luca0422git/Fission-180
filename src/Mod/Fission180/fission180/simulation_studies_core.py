@@ -19,6 +19,7 @@ fmt = core.fmt
 STATIC = "static_stress"
 MODE_STUDIES = ("modal", "buckling")
 HEAT_STUDIES = ("thermal", "thermal_stress")
+HEAT_ONLY = ("thermal", "electronics_cooling")  # (temperatures alone: no stress, no weight)
 
 KELVIN = 273.15  # what 0 °C is; the solver works in kelvin
 
@@ -383,6 +384,7 @@ LIMITS_OF = {
         "(for a print tick 3D-printed in Study Materials). Results are a guide, not a guarantee."
     ),
 }
+LIMITS_OF["electronics_cooling"] = core.cooling_core.LIMITS
 USUAL_MARGIN = 3.0  # load factor: a usual margin against buckling
 
 
@@ -1002,3 +1004,8 @@ from . import simulation_own  # noqa: E402
 
 for _name in simulation_own.ANSWERS:
     globals()[_name] = simulation_own.answers(globals()[_name])
+
+
+def own_solver(kind):
+    """Whether a study type is solved by Fission 180 itself, on a grid of its own (no mesh, no contacts)."""
+    return kind in simulation_own.MODULES

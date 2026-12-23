@@ -1,0 +1,84 @@
+# Generative Design: light parts between the places that matter
+
+You say what the part must have, what it must stay clear of, what pushes on it and how you can make it. Fission 180 works
+out several parts, checks each of them, and shows them side by side. You choose one and it becomes a body in your design.
+
+## Before you start
+
+In the DESIGN workspace, make a body for each place the part must have. A ring round each bolt hole is enough. Then
+make a body for all that must stay free: another part, a cable, the room your screwdriver needs. Every one a body of its
+own (Extrude > Operation > New Body).
+
+## Make a study
+
+Open the workspace menu (DESIGN, top left) > **Generative Design**.
+
+1. **STUDY > New Study.**
+2. **DESIGN SPACE > Keep**, and click the bodies the part must have. They turn green.
+3. **Avoid**, and click the bodies it must stay clear of. They turn red.
+4. **CONDITIONS > Structural Constraints**: click the bolt holes and choose Fixed. **Structural Loads**: click what is pushed
+   or pulled and type how hard. Loads that do not come at the same time go into load cases of their own (**New Load Case**):
+   the part has to stand each of them.
+5. **CRITERIA > Objective**: "The lightest part that is strong enough" with a safety factor of 2 is a good beginning.
+6. **CRITERIA > Ways of Making**: tick what you have. Each way gives parts of its own.
+7. **MATERIALS > Study Materials**: tick the ones you want to compare, or leave the bodies' own.
+8. **DESIGN SPACE > Preview Space** shows in blue where material may be. Wrong size? **STUDY > Study Settings** has the room
+   round the kept bodies.
+
+**GENERATE > Pre-check** says what is missing.
+
+## The ways of making
+
+| Way | What it means for the shape |
+|---|---|
+| **Unrestricted** | Any shape. The lightest, and often the hardest to make. |
+| **3D print** | No overhang flatter than the angle you type (45° suits most printers), so it needs no supports inside. Tick several build directions to compare them. |
+| **Milling** | The tool reaches every place from the sides you tick, and nothing is narrower than the tool. |
+| **Cutting** | The same outline all the way through, for a laser or a waterjet. |
+
+## Generate
+
+**GENERATE > Generate** lists the parts to come, one for each way of making, objective and material. Click Generate. It takes
+minutes, on your computer only; nothing is sent anywhere. The shape grows in the 3D view. You can go on working or close the window.
+The cross beside a part cancels that one only.
+
+At the end every part is checked with an **ordinary Static Stress study** of the finished body. The safety factor you read in
+Explore is that study's answer, not the search's own guess. When the study says too weak, its ribs get a little
+thicker, or another shape is searched, and it is checked again, five times at most; when it says much too strong, lighter. The
+lightest one that passed stays. When none passes, the
+part says so and is never recommended.
+
+## Explore
+
+**EXPLORE > Explore** opens under the 3D view: pictures, a table, and a chart of weight against strength.
+
+- The line at the top recommends one and says why.
+- Click a part to see it in the 3D view. Ctrl+click up to four to see them side by side.
+- A part that did not reach what you asked stays in the list and says so. It is never recommended.
+- "Out of date" means that you changed the study or a body since. Generate again.
+
+## Into your design
+
+- **Make a Body of It**: a solid. Its kept bodies are exactly the ones you drew, so your bolts fit. Add holes and fillets, make a
+  drawing, export it.
+- **Make an Editable Form of It** is grey: a form over a part with holes does not come out as a closed body reliably yet.
+
+Your own bodies are hidden, not changed. One Undo takes it all back.
+
+After you changed the body, check it again: SIMULATION > New Study > Static Stress.
+
+## Good to know
+
+- Begin with **Detail: Draft** (Study Settings). It shows within a minute or two whether loads and space are right.
+- More room gives lighter parts.
+- Round holes of the bodies you keep stay open, and so does the room in front of a flat face that is held or pushed: something is
+  screwed on or pushes there.
+- A part that comes out as a solid block: the load is too much for the material and the room.
+- A part with thin threads: type a thinnest wall in Study Settings.
+- The check is a linear one: it says when the material begins to bend for good. It does not know about impacts, wear or millions of
+  load changes. For a part that people depend on, ask an engineer.
+
+## With Claude connected
+
+"Join these three bosses with the lightest bracket that holds 500 N, for my 3D printer, and stay clear of the red block."
+Claude sets the study up, generates, and tells you which part it would take and why.

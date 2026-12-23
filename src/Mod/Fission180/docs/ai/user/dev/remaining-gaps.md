@@ -221,6 +221,9 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
 - **simulation** (2026-12-23, track/e-simulation): the larger part of G-95: Modal Frequencies, Structural
   Buckling, Thermal and Thermal Stress studies solve on this computer (`simulation_studies`), with LOADS >
   Thermal Loads; proven against formulas (`sim_modes_check`, `sim_heat_check`).
+- **simulation** (2026-12-23, next/gen-e): Electronics Cooling, a study with its own air and heat solver (`air_*_core`,
+  `cooling*`); left out of it: warming up over time, contact resistance, traces one by one, a fan's swirl
+  (`parity/electronics-cooling.md`).
 - **implicit** (2026-12-23, track/c-lattices): the larger part of G-96: SOLID > MODIFY > Volumetric Lattice
   (Fusion's six cell shapes and Octet, solidity in percent or wall thickness, graded, with a skin, with open
   faces, without a skin, or in the closed hollow of a shelled body); proven against formulas (`lattice_check`).

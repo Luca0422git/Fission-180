@@ -1195,6 +1195,9 @@ COMMANDS = {
     "Fission180_SimJobStatus": JobStatusCommand,
     "Fission180_SimShowMesh": ShowMeshCommand,
 }
+from . import cooling_core  # noqa: E402
+
+COMMANDS.update(cooling_core.setup_commands(_SetupCommand))
 from . import shape_study_ui  # noqa: E402  (Shape Optimization's; it uses _SetupCommand above)
 
 COMMANDS.update(getattr(shape_study_ui, "COMMANDS", {}))  # (loaded first, it is not done yet: it adds them itself)

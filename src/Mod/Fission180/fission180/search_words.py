@@ -191,6 +191,8 @@ WORDS = {
     "frequency, resonance, buckling, heat, temperature",
     "SimLoads": "force, pressure, weight, push",
     "SimThermalLoads": "heat, temperature, hot, cold, cooling, convection, radiation, watt",
+    "SimCooling": "electronics, chip, fan, vent, grille, airflow, heat sink, overheating, pcb, circuit board, enclosure",
+    "SimAirflow": "room temperature, natural convection, gravity, altitude, radiation",
     "SimConstraints": "fixed, held, support",
     "SimShapeCriteria": "topology optimization, lighter, light weight, generative, target mass, remove material",
     "SimPreserveRegion": "keep, topology optimization, shape optimization",

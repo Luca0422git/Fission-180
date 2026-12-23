@@ -1974,6 +1974,20 @@ SIM_LOADS = group(
         item("Point Mass (Manual)", "Fission180_SimPointMassManual", "sim_point_mass_manual"),
     ],
 )
+SIM_COOLING = group(
+    "sim_cooling",
+    "COOLING",
+    ["Cooling"],
+    [
+        item(
+            "Cooling",
+            "Fission180_SimCooling",
+            "sim_cooling",
+            note="Electronics Cooling: heat sources, fans, vents, circuit boards (cooling_ui.py)",
+        ),
+        item("Airflow Settings", "Fission180_SimAirflow", "sim_airflow"),
+    ],
+)
 # (this group and SIMR_SHAPE show only in a study of their type: simulation_own.show_groups)
 SIM_SHAPE = group(
     "sim_shape",
@@ -2221,6 +2235,19 @@ SIMR_DISPLAY = group(
         ),  # owner: sim-results
     ],
 )
+SIMR_COOLING = group(
+    "simr_cooling",
+    "COOLING",
+    ["Cooling Results"],
+    [
+        item(
+            "Cooling Results",
+            "Fission180_SimResultsCooling",
+            "simr_cooling",
+            note="Electronics Cooling: every part against its limit, fans, vents, the air on a cut (cooling_ui.py)",
+        ),
+    ],
+)
 SIMR_INSPECT = group(
     "simr_inspect",
     "INSPECT",
@@ -2424,6 +2451,7 @@ TABS = [
             SIM_MATERIALS,
             SIM_CONSTRAINTS,
             SIM_LOADS,
+            SIM_COOLING,
             SIM_SHAPE,
             SIM_CONTACTS,
             SIM_DISPLAY,
@@ -2443,6 +2471,7 @@ TABS = [
             SIMR_DEFORMATION,
             SIMR_DISPLAY,
             SIM_MANAGE,
+            SIMR_COOLING,
             SIMR_INSPECT,
             SELECT,
             SIMR_FINISH,
@@ -2745,6 +2774,107 @@ RENDER_MARKING_LIST = [
     SEP,
     item("Set Orbit Center", "Fission180_SetOrbitCenter", "orbit_center"),
     item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),
+]
+
+# -- GENERATIVE DESIGN workspace (docs/fission180/generative-design.md) ------------------------------
+# owner: generative_ui.py. The constraints and loads are the Simulation's own dialogs.
+GEN_STUDY = group(
+    "gen_study",
+    "STUDY",
+    ["New Study"],
+    [
+        item("New Study", "Fission180_GenNewStudy", "gen_new_study"),
+        item("Study Settings", "Fission180_GenSettings", "sim_settings"),
+    ],
+)
+GEN_SPACE = group(
+    "gen_space",
+    "DESIGN SPACE",
+    ["Keep", "Avoid"],
+    [
+        item("Keep", "Fission180_GenKeep", "gen_keep"),
+        item("Avoid", "Fission180_GenAvoid", "gen_avoid"),
+        item("Starting Shape", "Fission180_GenStart", "gen_start"),
+        item("Symmetry", "Fission180_GenSymmetry", "gen_symmetry"),
+        SEP,
+        item("Preview Space", "Fission180_GenPreviewSpace", "gen_space", toggle="generative_ui:space_on"),
+    ],
+)
+GEN_CONDITIONS = group(
+    "gen_conditions",
+    "CONDITIONS",
+    ["Structural Constraints", "Structural Loads"],
+    [
+        item("Structural Constraints", "Fission180_GenConstraints", "sim_constraints"),
+        item("Structural Loads", "Fission180_GenLoads", "sim_loads"),
+        item("New Load Case", "Fission180_GenLoadCase", "sim_loadcase"),
+        item("Gravity", "Fission180_GenGravity", "sim_gravity"),
+    ],
+)
+GEN_CRITERIA = group(
+    "gen_criteria",
+    "CRITERIA",
+    ["Objective", "Ways of Making"],
+    [
+        item("Objective", "Fission180_GenObjective", "gen_objective"),
+        item("Ways of Making", "Fission180_GenWays", "gen_ways"),
+    ],
+)
+GEN_MATERIALS = group(
+    "gen_materials",
+    "MATERIALS",
+    ["Study Materials"],
+    [
+        item("Study Materials", "Fission180_GenMaterials", "sim_materials"),
+        item("Manage Physical Materials", ("Fission180_ManageMaterials", "Material_Edit"), "material"),
+    ],
+)
+GEN_GENERATE = group(
+    "gen_generate",
+    "GENERATE",
+    ["Pre-check", "Generate"],
+    [
+        item("Pre-check", "Fission180_GenPrecheck", "sim_precheck"),
+        item("Generate", "Fission180_GenGenerate", "gen_generate"),
+    ],
+)
+GEN_GENERATE["one"] = "Generate"  # (the icon that stays on a narrow window)
+GEN_EXPLORE = group(
+    "gen_explore",
+    "EXPLORE",
+    ["Explore"],
+    [item("Explore", "Fission180_GenExplore", "gen_explore")],
+)
+TABS.append(
+    {
+        "id": "gen_design",
+        "title": "GENERATIVE DESIGN",
+        "contextual": True,
+        "groups": [
+            GEN_STUDY, GEN_SPACE, GEN_CONDITIONS, GEN_CRITERIA, GEN_MATERIALS, GEN_GENERATE, GEN_EXPLORE, INSPECT, SELECT,
+        ],
+    }
+)  # fmt: skip
+GEN_MARKING_MENU = [  # (generative_ui.open_marking_menu)
+    item("Repeat", "__repeat__", "compute"),
+    item("Generate", "Fission180_GenGenerate", "gen_generate"),
+    item("Structural Loads", "Fission180_GenLoads", "sim_loads"),
+    item("Undo", "Std_Undo", "qa_undo", "Ctrl+Z"),
+    item("Structural Constraints", "Fission180_GenConstraints", "sim_constraints"),
+    item("Keep", "Fission180_GenKeep", "gen_keep"),
+    item("Avoid", "Fission180_GenAvoid", "gen_avoid"),
+    item("Explore", "Fission180_GenExplore", "gen_explore"),
+]
+GEN_MARKING_LIST = [
+    item("Redo", "Std_Redo", "qa_redo", "Ctrl+Y"),
+    item("Objective", "Fission180_GenObjective", "gen_objective"),
+    item("Ways of Making", "Fission180_GenWays", "gen_ways"),
+    item("Study Materials", "Fission180_GenMaterials", "sim_materials"),
+    item("Preview Space", "Fission180_GenPreviewSpace", "gen_space"),
+    item("Pre-check", "Fission180_GenPrecheck", "sim_precheck"),
+    SEP,
+    item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
+    item("Look At", ("Fission180_LookAt", "Std_AlignToSelection"), "nav_lookat"),
 ]
 
 # Fusion's File menu (the application menu), in its order; cloud-only entries (upload,

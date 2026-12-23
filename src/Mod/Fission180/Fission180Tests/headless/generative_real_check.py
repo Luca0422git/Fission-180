@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Generative Design from the study to the body in the design with the real optimizer, mesher and Static Stress study (no
+stand-ins), in real FreeCAD, no window. Prints "generative real BAD <what>" for every failed check and "generative real
+done <n>" at the end. One outcome a run, about three minutes on a coarse grid; run by
+Fission180Tests/unit/test_generative_real_freecad.py:
+
+    freecadcmd -c "from Fission180Tests.headless import generative_real_check as c; c.one('free')"
+
+Two bosses 60 mm apart with a tool's room between them (generative_check.design): one bolted, the other pushed down and aside,
+in aluminium, freely shaped, for a 3D print and for milling."""
+
+import os
+import sys
+import tempfile
+import time
+
+import FreeCAD as App
+import Part
+
+from fission180 import bodies, generative as gen, generative_core as core
+from fission180 import simulation as sim
+from Fission180Tests.headless import generative_check as gc
+
+V = App.Vector
+_count = [0]
+
+
+def check(ok, what, detail=""):
+    _count[0] += 1
+    print("generative real %s %s %s" % ("ok" if ok else "BAD", what, detail), flush=True)
+
+
+def studied(name="Real", **settings):
+    doc, left, right, away = gc.design(name)
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    gc.loaded(study, left, right)
+    case = sim.add_load_case(study, "Aside")
+    sim.add_item(study, "constraint", "fixed", [gc.hole(left)], None, None, case)
+    sim.add_item(study, "load", "force", [gc.hole(right)], {"magnitude": 300.0, "direction": "vector", "vector": [0, 1, 0]}, None, case)
+    gen.change_settings(study, dict({"detail": "draft", "materials": ["aluminium_6061"]}, **settings))
+    return doc, study, left, right, away
+
+
+def worked(study, limit=900):
+    start = time.time()
+    run = gen.generate(study)
+    said = [""]
+
+    def tell():
+        now = run.now.words if run.now is not None else ""
+        if now != said[0]:
+            said[0] = now
+            print("  %5.1f s  %s" % (time.time() - start, now), flush=True)
+
+    run.wait(limit, tell)
+    for task in run.tasks:
+        print("generative real task", core.way_text(task.wish["making"]), task.wish["goal"], task.state, task.words, "%.0f s" % (time.time() - start), flush=True)
+    return run
+
+
+def looked_at(study, row, away, keep):
+    obj = study.Document.getObject(row["name"])
+    shape = gen.solid_of(obj)
+    print("generative real", {k: row.get(k) for k in ("title", "mass", "safety", "movement", "stress", "state", "why", "make")}, flush=True)
+    check(shape.isValid() and len(shape.Solids) == 1 and shape.isClosed(), "%s: one valid closed solid" % row["title"], "%d faces" % len(shape.Faces))
+    space = gen.Space(study)
+    inside = sum(s.common(shape).Volume for s in space.taken)
+    check(inside < 1e-3, "%s: the avoided body and the holes are free" % row["title"], "%.2g mm3 inside" % inside)
+    lacking = sum(s.cut(shape).Volume for s in space.keep)
+    check(lacking < 1e-3 * sum(s.Volume for s in space.keep), "%s: the kept bodies are in it" % row["title"], "%.3g mm3 missing" % lacking)
+    return obj
+
+
+def put_into_the_design(doc, obj, kind, keep, away):
+    before = [(b.Name, b.Shape.Volume, len(b.Shape.Faces)) for b in keep + [away]]
+    start = time.time()
+    try:
+        body = gen.create(obj, kind)
+    except gen.GenerativeError as exc:
+        check(False, "a %s of %s" % (kind, obj.Label), str(exc))
+        return None
+    took = time.time() - start
+    solid = bodies.global_shape(body)
+    check(solid.isValid() and len(solid.Solids) == 1, "a %s of %s in the design" % (kind, obj.Label),
+          "%.1f s, %.0f mm3 (the outcome: %.0f)" % (took, solid.Volume, gen.solid_of(obj).Volume))  # fmt: skip
+    check(before == [(b.Name, b.Shape.Volume, len(b.Shape.Faces)) for b in keep + [away]], "the kept and avoided bodies are as they were")
+    space = gen.Space(gen.studies(doc)[0])
+    inside = sum(s.common(solid).Volume for s in space.taken)
+    lacking = sum(s.cut(solid).Volume for s in space.keep)
+    check(inside < 1e-2 and lacking < 1e-2, "in the %s too the holes are free and the kept bodies whole" % kind, "%.3g %.3g" % (inside, lacking))
+    check(abs(solid.Volume / gen.solid_of(obj).Volume - 1) < (0.001 if kind == "solid" else 0.08), "it weighs what the outcome does")
+    name = body.Name
+    doc.undo()
+    check(doc.getObject(name) is None, "one Undo takes it away")
+    doc.redo()
+    check(doc.getObject(name) is not None and doc.getObject(name).Shape.isValid(), "Redo brings it back")
+    return doc.getObject(name)
+
+
+OUTCOMES = {
+    # name: (ways of making, objectives, what is made of it)
+    "free": ({"free": {"on": True}}, {}, ("solid",)),
+    "stiff": ({"free": {"on": True}}, {"light": {"on": False}, "stiff": {"on": True}}, ("solid",)),
+    "print": ({"print": {"on": True, "up": ["+z"]}}, {}, ("solid",)),
+    "mill": ({"mill": {"on": True, "ways": ["+z", "-z"], "tool": 6}}, {}, ("solid",)),
+    "cut": ({"cut": {"on": True, "along": ["z"]}}, {}, ("solid",)),
+    "pair": ({"free": {"on": True}, "print": {"on": True, "up": ["+z"]}}, {"light": {"on": False}, "stiff": {"on": True}}, ()),
+}
+COARSE = 3500  # cubes: a try takes about a minute, and there are at most TRIES
+TRIES = 5
+
+
+def one(name, cubes=COARSE, **settings):
+    ways, goals, kinds = OUTCOMES[name]
+    core.DETAILS["draft"], core.TRIES = cubes, TRIES
+    doc, study, left, right, away = studied(name, ways=dict({"free": {"on": False}}, **ways), **dict(goals, **settings))
+    run = worked(study)
+    rows = gen.rows(study)
+    check(len(rows) == len(run.tasks) == (2 if name == "pair" else 1), "every outcome is there", "%d of %d" % (len(rows), len(run.tasks)))
+    if len(rows) > 1:
+        best, why = core.reasons(rows)
+        check(best is not None and why, "one of them is recommended", "%s: %s" % (best, why))
+    for row in rows:
+        obj = looked_at(study, row, away, [left, right])
+        check(row["state"] == core.MEETS, "it holds what was asked", "%s: %s" % (row["state"], row["why"]))
+        if row["making"]["way"] != core.FREE:
+            check(row["make"]["level"] < 2, "it can be made so", row["make"]["words"])
+        for kind in kinds:
+            put_into_the_design(doc, obj, kind, [left, right], away)
+    path = os.path.join(tempfile.mkdtemp(), "generative.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    facts = [[(r["title"], r["mass"], r["stale"]) for r in some] for some in (rows, gen.rows(gen.studies(doc)[0]))]
+    check(facts[0] == facts[1] and not any(f[2] for f in facts[1]), "saved and opened again", "%.2f MB" % (os.path.getsize(path) / 1e6))
+    keep = os.environ.get("FISSION180_GENERATIVE_KEEP")
+    if keep:
+        import shutil
+
+        shutil.copy(path, keep)
+    os.remove(path)
+    print("generative real done %d" % _count[0], flush=True)
+
+
+def main():
+    one(os.environ.get("FISSION180_GENERATIVE_OUTCOME") or "free")

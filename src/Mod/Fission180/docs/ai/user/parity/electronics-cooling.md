@@ -1,0 +1,77 @@
+<!-- A copy of docs/fission180/parity/electronics-cooling.md for AI models, made by tools/fission180/make_ai_docs.py: edit the original, then run the script. -->
+
+# Parity spec: Electronics Cooling (outline 7.18)
+
+Fusion's Electronics Cooling study: how hot the parts of an enclosure get with heat sources, fans and the air around them.
+How to use it: [electronics-cooling.md](../electronics-cooling.md). Plan: `docs/fission180/dev/briefs/next-cooling.md`. Fusion
+solves it in Autodesk's cloud; Fission 180 on this computer, with a solver of its own.
+
+Sources: A = Autodesk's public help and Learn pages, read through a web search's extracts (the pages themselves could not be
+opened from where this was written), G = Fission 180's own choice.
+
+## Behaviour
+
+| # | Fusion | Fission 180 | Src |
+|---|---|---|---|
+| C1 | A study type of its own in New Study | Same card, Electronics Cooling | A |
+| C2 | Heat inside a component (watts) | COOLING > Cooling, Type **Heat Source**: whole bodies, W or BTU/h, every picked body makes that much | A |
+| C3 | A temperature threshold per component; the results say which are over it | The Heat Source's Limit, or a **Temperature Limit** for parts without heat; Cooling Results says "Too hot", "Close to its limit" (less than 10 °C, or than the result's own doubt), "Stays cool enough", in words and colour | A; the middle state G |
+| C4 | Fan: a fan body with a fixed airflow, Flip | Type **Fan**: a hole's round wall, a flat face, or a body; airflow, or free airflow and highest pressure from a data sheet (a straight line between them); blows into the case, Flip turns it, an arrow shows it | A; hole, face and curve G |
+| C5 | The air is made by itself from the design | Same: the space the bodies leave free, plus the air around the case (one case length to every side, two above). A box closed all round is found and said | A |
+| C6 | Natural convection with gravity | Same: Airflow Settings, on by default, which way is down | A |
+| C7 | Ambient temperature 25 °C | Same, Airflow Settings | A |
+| C8 | - | **Vent**: a face or holes that are a grille (open share) or a filter (Pa at 1 m/s). Hole Size: fine holes brake slow air more; not given and no fan, the pre-check and the results say so. On a wall without a hole: the wall itself, not the side walls behind its edges nor where another body lies against it; the same for a plain filter plate over a hole. Holes drawn one by one need no Vent; picked anyway, share and size are measured from them | G |
+| C9 | - | **Circuit Board**: conducts along itself and through itself differently, from copper layers, thickness and coverage (layers side by side along, one after the other through; FR-4 0.8 and 0.3 W/(m K)) | G |
+| C10 | - | **Surface**: emissivity. Without it the material decides: metals 0.1, anodised 0.8, everything else 0.9. Radiation can be switched off | G |
+| C11 | - | On a table (no air under the case) or free in the air; height above the sea (thinner air) | G |
+| C12 | Results: temperature colours, airflow | The RESULTS tab as in every study, plus **Cooling Results**: parts against their limits, fans and vents, where the heat goes, how sure the numbers are; the air's speed or temperature on a movable cut, arrows, lines | A; the window G |
+| C13 | Pre-check | Plain sentences: heat with no way out, no heat source, a fan blowing at a wall, a fan or vent on nothing, a part in a room without an opening, a part too small for the grid, bodies without a conductivity | G |
+| C14 | - | Not settled is said first, in red, and no part is called fine then | G |
+| C15 | Units | m³/h, l/s or CFM; Pa or inH2O; W or BTU/h; °C or °F: any may be typed, the design's are shown | G |
+
+## Left out
+
+Warming up over time; water; heat paste and gaps between parts that touch; single traces and vias; a fan's swirl; several load
+cases in one study (Clone Study does it); Fusion's idealised heat sink (a sink is solved as it is drawn); Solve
+Configurations.
+
+## Where it is
+
+`cooling_core.py` (rules, no FreeCAD), `cooling.py` (the design as the solver's case, pre-check, job, results), `cooling_ui.py`
+(dialogs, Cooling Results), `cooling_view.py` (the air drawn), `ai/catalog/cooling_tools.py` and `ai/actions/cooling_actions.py` (what
+the simulate_* tools say and do for this type), `simulation_own.py` (the hook for study types with their own solver). The solver:
+`air_grid_core.py`, `air_core.py`, `air_heat_core.py`.
+
+## Tests
+
+- `unit/test_cooling_core.py`: options, units, sentences, a board's conductivity, the verdicts.
+- `headless/cooling_setup_check.py` (a quick stand-in for the solver): what a click on a hole, face or body means, a turned
+  design, the pre-check's sentences, results kept, copied, undone, out of date, saved and reopened, Cancel, inches.
+- `headless/cooling_check.py` (the real solver, from a design): the table below.
+- `gui/scenarios/sim_cooling.py`: the study from the ribbon to its results with real clicks and the real solver.
+- `docs/ai/recipes/electronics-cooling.md`: a vented case with a fan, drawn, solved and read with the AI tools alone.
+
+## From a design to its numbers
+
+`cooling_check.py`: drawn bodies, the study's own items, the real solver. A case of 120 x 80 x 40 mm in 2 mm ABS, a board of
+80 x 50 x 1.6 mm, a chip of 15 x 15 x 2 mm that makes 2 W, a room of 25 °C. Grids of about 12,000 cells, a test's size and not a
+study's: 7 to 13 s each.
+
+| Case | Found | To compare with | Heat missing |
+|---|---|---|---|
+| Closed case | chip 109.3 °C, walls 10.7 K over the room | walls 7.6 K by hand (5 W/(m² K) of still air, radiation at 0.9, all walls even) | 0.002 % |
+| Slots in both ends | chip 106.3 °C | must be cooler than closed | 0.003 % |
+| Fan, 3 m³/h | chip 77.9 °C; the air leaves at 26.5 °C | 26.7 °C by P / (rho c Q) | 0.03 % |
+| The same fan on the Normal grid, 194,000 cells, 164 s | chip 69.2 °C, may be off by 4.3 °C for the grid; the air leaves at 26.4 °C | 26.7 °C by P / (rho c Q) | 0.04 % |
+| Two warm plates, 8 mm apart, 80 mm high | 6.26 W/(m² K) | 5.97, Bar-Cohen and Rohsenow 1984 (their formula, worked out here): +5 % | 0.0003 % |
+| A fan's case drawn, solved and read with the AI tools | chip 75.8 °C | within 12 K of the one above (a little smaller case) | |
+
+All five settled. The rule, per part, for the hottest place over the last rounds: it settled when the average no longer drifts and
+the swing (highest minus lowest) is at most 0.5 °C or 1 % of the rise over the room, whichever is larger. Up to 5 % of the rise the
+part is judged on the highest value and the swing is said. Above that, or while the average drifts, no part is judged.
+
+The small grid shows the chip with the fan 9 °C hotter than the Normal one does: look at these rows for whether the study hangs
+together, and use Normal for numbers.
+
+What the results count as doubt when a part is held against its limit: how much the second grid changed, how much the air
+swings, 2 / n² of the rise over the room where only n < 6 cells fit across a gap, and 10 % of the rise in turbulent air.

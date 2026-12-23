@@ -6,7 +6,7 @@ undo step per call; a solve is none (its results are not part of the design's hi
 
 from .. import bridge_core
 from ..executor import UserError, json_result
-from . import action, shape_actions
+from . import action, cooling_actions, shape_actions
 
 
 def _sim():
@@ -31,11 +31,20 @@ def _type(study):
     return _sim().study_data(study)["type"]
 
 
-def _study(ctx, ident=None):
-    """The study an id or name names; without one the newest study."""
+def _study(ctx, ident=None, generative=False):
+    """The study an id or name names; without one the newest study. generative: a generative study will do too (what
+    holds and loads it is set with the same tools); named without that, it is refused in words."""
     sim = _sim()
     doc = ctx.need_doc()
     found = sim.studies(doc)
+    others = [s for s in sim.studies(doc, every=True) if s not in found]
+    if generative and (ident or not found):
+        found = others + found if ident else others
+    elif ident in [w for s in others for w in (s.Name, s.Label)]:
+        raise UserError(
+            "%s is a generative study: generative_study, generate_outcomes and list_outcomes work on it, "
+            "add_constraint, add_load, load_case, study_setup and edit_study_item too." % ident
+        )
     if not found:
         raise UserError("The design has no simulation study yet: call create_study first.")
     if not ident:
@@ -200,7 +209,7 @@ def _cases_rows(study):
 
 def _add(ctx, args, category, kind, opts, bodies_too=False):
     sim = _sim()
-    study = _study(ctx, args.get("study"))
+    study = _study(ctx, args.get("study"), category != "mesh")
     refs = _refs(ctx, args.get("on"), bodies_too)
     roles = [w for pick, n in zip(args.get("on") or [], refs.counts) for w in [_role(pick)] * n]
     case = _case(study, args.get("load_case")) if category != "mesh" else None
@@ -267,6 +276,8 @@ _NEXT = {
     "thermal": "add_load (applied_temperature, convection or radiation, and what heats it)",
     "thermal_stress": "add_load (applied_temperature, convection or radiation, and what heats "
     "it), add_constraint (where it is held)",
+    cooling_actions.KIND: "add_load (part_heat on every chip, fan and vent where the case has them, circuit_board), "
+    "study_settings airflow (the room)",
     shape_actions.KIND: "add_constraint (where it is held), add_load (what pushes on it), study_settings shape (the "
     "weight wanted), preserve_region",
 }
@@ -484,6 +495,7 @@ def _settings_fit(study, args):
         ("stress_free_temperature", ("thermal_stress",)),
         ("heat_over_time", ("thermal",)),
         ("shake", ("modal",)),
+        ("airflow", (cooling_actions.KIND,)),
         ("shape", (shape_actions.KIND,)),
     ):
         if key in args and kind not in kinds:
@@ -516,6 +528,8 @@ def study_settings(ctx, args):
     study = _study(ctx, args.get("study"))
     change = {}
     _settings_fit(study, args)
+    if _type(study) == cooling_actions.KIND:
+        return cooling_actions.settings(ctx, study, args)
     if _type(study) == shape_actions.KIND:
         return shape_actions.settings(ctx, study, args)
     if "frequency_range" in args:
@@ -645,7 +659,7 @@ def study_settings(ctx, args):
 @action("load_case")
 def load_case(ctx, args):
     sim = _sim()
-    study = _study(ctx, args.get("study"))
+    study = _study(ctx, args.get("study"), True)
     action_name = args["action"]
     if action_name == "list":
         rows = _cases_rows(study)
@@ -705,6 +719,8 @@ def precheck_study(ctx, args):
         "bodies": [b.Label for b in sim.study_bodies(study)],
         "contacts": [[a.Label, b.Label, kind] for a, b, kind in sim.contacts(study)],
     }
+    if out["type"] == cooling_actions.KIND:
+        cooling_actions.checked(study, out)
     words = {
         "ready": "ready to solve",
         "caution": "it can solve, but read the warnings",
@@ -903,6 +919,24 @@ def _wait(job, timeout, what):
             job.poll()
         except Exception:
             pass
+        raise
+
+
+def _wait_turns(run, timeout, words):
+    """Turns of a generative run until it ends or `timeout` seconds are over; then it goes on by itself."""
+    import time
+
+    from .. import workspaces_core as wc
+
+    alive = None if wc.has_progress() else _window_alive()
+    end = time.time() + timeout
+    try:
+        while run.poll() == "working" and time.time() < end:
+            if not wc.safe_point(words()) and alive:
+                alive()
+            time.sleep(0.03)
+    except BaseException:  # (Stopped by the person)
+        run.cancel()
         raise
 
 
@@ -1211,6 +1245,8 @@ def _type_results(study, case, summary, results, args):
     if summary.get("heat"):
         out["heat"] = _heat(summary["heat"])
         out["units"] = "°C, kW/m2, °C/mm, W"
+    if summary.get("cooling"):
+        out.update(cooling_actions.results(study, summary))
     if summary.get("moments"):
         out["time_s"] = summary["moments"][summary["moment"]]["seconds"]
         out["moments"] = [
@@ -1271,8 +1307,13 @@ def _reached(study, case, asked):
 @action("delete_study")
 def delete_study(ctx, args):
     sim = _sim()
-    study = _study(ctx, args["study"])
+    study = _study(ctx, args["study"], True)
     label = study.Label
+    from ... import generative
+
+    if generative.is_study(study):
+        ctx.change(lambda: generative.delete_study(study))
+        return bridge_core.result("Done: %s deleted with its constraints, loads and outcomes." % label)
     ctx.change(lambda: sim.delete_study(study))
     return bridge_core.result("Done: %s deleted with its constraints, loads and results." % label)
 
@@ -1288,6 +1329,7 @@ PROBE_TYPES = {  # (of the types without a safety factor)
     "modal": ("mode",),
     "buckling": ("mode",),
     "thermal": ("temperature", "heat_flux"),
+    cooling_actions.KIND: ("temperature",),
     "thermal_stress": PROBE_DEFAULT + ("temperature",),
 }
 
@@ -1537,6 +1579,7 @@ def study_probe(ctx, args):
     said = []
     if args.get("points"):
         rows = [_probe_point(data, values, p) for p in args["points"]]
+        in_air = cooling_actions.in_air(study, rows)
         out["points"] = rows
         if _rules().is_moment(data.case or _sim().shown_case(study)):
             out["times_s"] = _over_time(study, data, rows, args.get("reaches"))
@@ -1553,6 +1596,8 @@ def study_probe(ctx, args):
         said.append(
             "%d of %d point%s on the part" % (inside, len(rows), "" if len(rows) == 1 else "s")
         )
+        if in_air:
+            said.append("%d in the air" % in_air)
     if args.get("on"):
         groups = []
         for body, sub in _refs(ctx, args["on"], bodies_too=True):
@@ -1820,7 +1865,7 @@ def _item_row(item):
 def study_setup(ctx, args):
     sim = _sim()
     core = _core()
-    study = _study(ctx, args.get("study"))
+    study = _study(ctx, args.get("study"), True)
     lost = {i.Name for i in sim.lost_items(study)}
     rows = []
     for item in sim.items(study):
@@ -1883,6 +1928,8 @@ def study_setup(ctx, args):
         "free_motions": motions,
         "mesh": _mesh_info(sim.mesh_summary(study)),
     }
+    if out["type"] == cooling_actions.KIND:
+        return cooling_actions.setup(study, out)
     if out["type"] == shape_actions.KIND:
         out["shape"] = shape_actions.criteria(study)
     held = (
@@ -1929,7 +1976,7 @@ def _item(ctx, study_ident, ident):
     sim = _sim()
     doc = ctx.need_doc()
     found = []
-    for study in sim.studies(doc):
+    for study in sim.studies(doc, every=True):
         if study_ident and study_ident not in (study.Name, study.Label):
             continue
         found += sim.items(study)
@@ -1947,6 +1994,9 @@ def _item(ctx, study_ident, ident):
             ),
         )
     )
+
+
+_IN_OPTIONS = ("thermal", cooling_actions.FAMILY)  # (loads whose values come in options, on whole bodies)
 
 
 @action("edit_study_item")
@@ -1971,8 +2021,8 @@ def edit_study_item(ctx, args):
         if key in args:
             opts[key] = [float(c) for c in args[key]]
     if "options" in args:
-        if _core().kind_info(category, kind).get("family") != "thermal":
-            raise UserError("options is for thermal loads: %s is a %s." % (label, kind))
+        if _core().kind_info(category, kind).get("family") not in _IN_OPTIONS:
+            raise UserError("options is for thermal and cooling loads: %s is a %s." % (label, kind))
         opts.update(args["options"])
     if "direction" in args:
         opts["direction"] = args["direction"]
@@ -1991,7 +2041,7 @@ def edit_study_item(ctx, args):
                 ", ".join(sorted(known)) or "no options",
             )
         )
-    whole = category == "mesh" or _core().kind_info(category, kind).get("family") == "thermal"
+    whole = category == "mesh" or _core().kind_info(category, kind).get("family") in _IN_OPTIONS
     refs = _refs(ctx, args["on"], bodies_too=whole) if "on" in args else None
     if not opts and refs is None and "suppressed" not in args and "label" not in args:
         raise UserError("Give what to change: on, a value, suppressed, label, or delete.")
@@ -2098,6 +2148,8 @@ def show_study_results(ctx, args):
                 spec["offset"] = (low + high) / 2.0
             spec["style"] = spec.get("style", "clip")
             session.set_slice(spec)
+    if "air" in args:
+        cooling_actions.show_air(session, args["air"])
     if "iso_surface" in args:
         level = args["iso_surface"]
         if level is None or level is False:
@@ -2136,6 +2188,7 @@ def show_study_results(ctx, args):
         "min_max": session.minmax,
         "slice": session.slice,
         "iso_surface": wc.sig(session.iso_level()) if session.iso_on else None,
+        **cooling_actions.shown_air(session),
         "animate": bool(session.anim["shown"]),
     }
     return json_result(

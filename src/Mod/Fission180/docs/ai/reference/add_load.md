@@ -24,7 +24,7 @@ A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the desi
 | `point` | array of 3 numbers | mm |  |  | remote_force: where it acts from; hydrostatic: a point of the fluid's surface; with limit: the middle of the circle (mm) |
 | `limit` | number or string |  |  | > 0 | force: only within this radius of point (mm) |
 | `per_entity` | boolean |  | `false` |  | force / moment: every pick gets the whole value |
-| `options` | object |  |  |  | mass and thermal loads: their options |
+| `options` | object |  |  |  | mass, thermal and cooling loads: their options |
 | `flip` | boolean |  | `false` |  | reverse the direction |
 | `label` | string |  |  |  | its name (default: Force 1) |
 

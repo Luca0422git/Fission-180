@@ -1,0 +1,492 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Generative Design (fission180/generative.py) in real FreeCAD, no window; run by
+Fission180Tests/unit/test_generative_freecad.py. Prints "generative BAD <what>" for every failed check and "generative done <n>"
+at the end. Here the optimizer, the mesher and the Static Stress check are stand-ins (quick, and the test knows their
+answers): what is proven is everything round them. generative_real_check.py has the real ones.
+
+The design: two bosses 20 x 20 x 10 mm with an 8 mm hole, 60 mm apart, and a block to avoid between them."""
+
+import math
+import os
+import tempfile
+import time
+
+import FreeCAD as App
+import Part
+
+from fission180 import bodies, generative as gen, generative_core as core
+from fission180 import simulation as sim
+from Fission180Tests.headless.sim_benchmarks import material as give_material
+
+V = App.Vector
+_count = [0]
+
+
+def check(ok, what, detail=""):
+    _count[0] += 1
+    print("generative %s %s %s" % ("ok" if ok else "BAD", what, "" if ok else detail), flush=True)
+
+
+def near(got, wanted, what, off=1e-6):
+    check(got is not None and abs(got - wanted) <= off * max(1.0, abs(wanted)), what, "%r, not %r" % (got, wanted))
+
+
+def refused(fn, words, what):
+    try:
+        fn()
+    except (gen.GenerativeError, sim.SimulationError) as exc:
+        check(words.lower() in str(exc).lower(), what, "said: %s" % exc)
+        return
+    check(False, what, "not refused")
+
+
+def body(doc, name, shape):
+    made = doc.addObject("PartDesign::Body", "Body")
+    made.Label = name
+    step = made.newObject("PartDesign::Feature", "Step")
+    step.Shape = shape
+    made.Tip = step
+    doc.recompute()
+    return made
+
+
+def boss(x):
+    return Part.makeBox(20, 20, 10, V(x - 10, -10, 0)).cut(Part.makeCylinder(4, 10, V(x, 0, 0)))
+
+
+def design(name="Bosses"):
+    doc = App.newDocument(name)
+    doc.UndoMode = 1
+    left, right = body(doc, "Left", boss(0)), body(doc, "Right", boss(60))
+    away = body(doc, "Tool", Part.makeBox(10, 10, 60, V(25, -5, -30)))
+    return doc, left, right, away
+
+
+def face(thing, test):
+    shape = bodies.global_shape(thing)
+    return next("Face%d" % (i + 1) for i, f in enumerate(shape.Faces) if test(f))
+
+
+def hole(thing):
+    return thing, face(thing, lambda f: isinstance(f.Surface, Part.Cylinder))
+
+
+def top(thing):
+    return thing, face(thing, lambda f: isinstance(f.Surface, Part.Plane) and f.normalAt(0, 0).z > 0.9)
+
+
+def loaded(study, left, right):
+    sim.add_item(study, "constraint", "fixed", [hole(left)])
+    sim.add_item(study, "load", "force", [hole(right)], {"magnitude": 500.0, "direction": "vector", "vector": [0, 0, -1]})
+
+
+# -- stand-ins -------------------------------------------------------------------------------------
+class Made:
+    def __init__(self, shape):
+        import numpy as np
+
+        self.shape = shape
+        p, t = shape.tessellate(0.1)
+        self.points = np.array([tuple(q) for q in p], float)
+        self.triangles = np.array(t)
+
+
+class Setup:
+    refused = []
+
+    def __init__(self, props):
+        self.material = props
+
+
+class Check:
+    """The "study": the first body gets `ratio` times the safety factor asked, a heavier one more (its mass to the fourth)."""
+
+    ratio, seen = 1.1, []
+
+    def __init__(self, shape, setup):
+        self.shape, self.setup, self.turns = shape, setup, 0
+        Check.seen.append(self)
+        self.message = "no answer"
+
+    def poll(self):
+        self.turns += 1
+        if self.turns < 3:
+            return "running"
+        if Check.ratio is None:
+            return "failed"
+        volume = STATE["volume"] if STATE["follow"] else self.shape.Volume
+        mass = volume * self.setup.material["density"] * 1e-9
+        self.result = {
+            "safety": Check.ratio * STATE["safety"] * STATE["more"] ** 4,
+            "movement": 0.2,
+            "stress": 100.0,
+            "mass": mass,
+            "volume": self.shape.Volume,
+            "cases": [{"id": "1", "label": "Load Case 1", "safety": 2.0, "movement": 0.2, "stress": 100.0}],
+            "notes": [],
+        }
+        return "done"
+
+    def cancel(self):
+        self.turns = -(10**9)
+        self.poll = lambda: "cancelled"
+
+
+STATE = {"asked": [], "problems": [], "slow": 0.0, "options": [], "refuse": False}
+STATE.update(safety=2.0, first=None, more=1.0, follow=False)  # follow: a heavier body is a stronger one
+
+
+def stand_in():
+    def optimize(problem, options, progress, *_tuning):
+        STATE["problems"].append(problem)
+        STATE["options"].append(options)
+        STATE["asked"].append(options.safety)
+        STATE["safety"] = options.safety if options.goal == "light" else STATE["safety"] if STATE["follow"] else 2.0
+        if STATE["refuse"] and len(STATE["asked"]) > 1:
+            from fission180.voxel_core import VoxelError
+
+            raise VoxelError("Even the whole part is too weak.")
+        for i in range(5):
+            if not progress(i / 5.0, "round %d" % i, None):
+                raise type("Stopped", (Exception,), {})()
+            time.sleep(STATE["slow"])
+
+        class Result:
+            density = problem.solid.astype(float)
+            if options.goal == "stiff" and options.mass and STATE["follow"]:
+                cells = options.mass / (problem.density * problem.grid.cell_volume) - problem.keep.sum()
+                density[problem.design] = cells / problem.design.sum()
+            elif STATE["follow"]:
+                density[problem.design] = 0.4
+            part = 0.3
+            notes = ["A note."]
+
+        return Result()
+
+    def solid(grid, density, shape, keep, volume, known, progress, *_rule):
+        STATE["first"], STATE["volume"] = STATE["first"] or volume, volume
+        STATE["more"] = volume / STATE["first"] if STATE["follow"] else 1.0
+        slab = Part.makeBox(80, 14 if len(STATE["asked"]) % 2 else 18, 6, V(-10, -7, 2))
+        read = []
+        for text in [shape] + keep:  # (texts: a thread does not touch the design's shapes)
+            read.append(Part.Shape())
+            read[-1].importBrepFromString(text)
+        return Made(read[0].common(slab).fuse(read[1:]))
+
+    gen.ENGINE.update(
+        optimize=optimize,
+        solid=solid,
+        setup=lambda study, keep, row, step: Setup(row),
+        cases=lambda setup, grid, solid_: ["case"],
+        check=Check,
+    )
+    gen._PROBLEM["text"] = None
+
+
+# -- the checks ------------------------------------------------------------------------------------
+def studies_apart():
+    doc, left, right, away = design("Apart")
+    static = sim.create_study(doc)
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    check(sim.studies(doc) == [static], "a simulation list has no generative study", sim.studies(doc))
+    check(gen.studies(doc) == [study], "the generative list has it alone")
+    check(study.Label == "Generative Study 1", "its name", study.Label)
+    check([b.Label for b in gen.kept(study)] == ["Left", "Right"], "what it keeps")
+    gen.set_space(study, avoid=[right])
+    check([b.Label for b in gen.kept(study)] == ["Left"], "avoiding a kept body takes it out of the kept ones")
+    gen.set_space(study, keep=[left, right], avoid=[away])
+    refused(lambda: gen.set_space(study, keep=[left], avoid=[left]), "at once", "kept and avoided at once")
+    gen.set_space(study, start=left)
+    check(gen.starting(study) is left and gen.kept(study) == [right], "a starting body is not kept as well")
+    App.closeDocument(doc.Name)
+
+
+def checks_before():
+    doc, left, right, away = design("Before")
+    study = gen.create_study(doc)
+    check(any("bodies to keep" in t for _l, t in gen.precheck(study)), "nothing kept is said")
+    check(gen.kept(study) == [], "none chosen means none, not every body")
+    gen.set_space(study, keep=[left, right], avoid=[away])
+    texts = " ".join(t for level, t in gen.precheck(study) if level == "error")
+    check("Nothing holds" in texts and "Nothing loads" in texts, "no constraint, no load", texts)
+    loaded(study, left, right)
+    check(gen.precheck(study) == [], "ready", gen.precheck(study))
+    gen.set_space(study, keep=[left])
+    check(any("not kept" in t for _l, t in gen.precheck(study)), "a load on a body that is not kept")
+    gen.set_space(study, keep=[left, right], avoid=[away])
+    wall = body(doc, "Wall", Part.makeBox(2, 400, 400, V(30, -200, -200)))
+    gen.set_space(study, avoid=[wall])
+    check(any("cut the kept ones off" in t for _l, t in gen.precheck(study)), "a wall between the kept bodies", gen.precheck(study))
+    inside = body(doc, "Inside", Part.makeBox(5, 5, 5, V(5, 5, 0)))
+    gen.set_space(study, avoid=[inside])
+    check(any("overlap" in t for _l, t in gen.precheck(study)), "an avoided body inside a kept one")
+    small = body(doc, "Small", Part.makeBox(10, 10, 5, V(-5, -5, 10)))
+    gen.set_space(study, avoid=[], start=small)
+    check(any("does not touch Right" in t for _l, t in gen.precheck(study)), "a starting shape that misses one", gen.precheck(study))
+    gen.set_space(study, start=None)
+    refused(lambda: gen.change_settings(study, {"materials": ["unobtainium"]}), "no material", "a material that is not there")
+    refused(lambda: gen.change_settings(study, {"light": {"safety": -2}}), "safety", "a negative safety factor")
+    gen.change_settings(study, {"light": {"on": False}})
+    refused(lambda: gen.generate(study), "objective", "no objective")
+    gen.change_settings(study, {"light": {"on": True}, "mirror": [True, False, False]})
+    check(gen.precheck(study) == [], "mirrored about the middle", gen.precheck(study))
+    gen.change_settings(study, {"planes": [10.0, None, None]})
+    check(any("not the same on both sides" in t for _l, t in gen.precheck(study)), "a mirror beside the middle")
+    gen.change_settings(study, {"planes": [900.0, None, None]})
+    check(any("outside the space" in t for _l, t in gen.precheck(study)), "a mirror outside the space")
+    App.closeDocument(doc.Name)
+
+
+def the_space():
+    doc, left, right, away = design("Space")
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    gen.change_settings(study, {"margin": 5.0})
+    space = gen.Space(study)
+    near(space.box[0], -15.0, "the box reaches the margin past the kept bodies")
+    near(space.box[5], 15.0, "above too")
+    # by hand: the box 90 x 30 x 20 less the tool 10 x 10 x 20, less two holes d 8 that stand 16 mm out on both sides (20 deep)
+    near(space.shape.Volume, 90 * 30 * 20 - 10 * 10 * 20 - 2 * math.pi * 16 * 20, "the space's volume")
+    gen.change_settings(study, {"holes": False})
+    filled = 90 * 30 * 20 - 10 * 10 * 20  # (the holes are free to grow into)
+    near(gen.Space(study).shape.Volume, filled, "with the holes given up")
+    gen.change_settings(study, {"holes": True, "clearance": 2.0})
+    # (14 x 14, its corners rounded by the 2 mm)
+    round_ = (14 * 14 - (4 - math.pi) * 4) * 20
+    near(gen.Space(study).shape.Volume, 90 * 30 * 20 - round_ - 2 * math.pi * 16 * 20, "with a clearance of 2 mm")
+    gen.change_settings(study, {"clearance": 0.0, "detail": "draft"})
+    loaded(study, left, right)
+    run = gen.generate(study)
+    run.wait(60)
+    grid, room, keep = run.ground
+    near(keep.sum() * grid.cell_volume, 2 * (4000 - math.pi * 160), "the kept cubes", 0.13)
+    near((room | keep).sum() * grid.cell_volume, space.shape.Volume, "all cubes", 0.12)  # (whole cubes: up to one more each way)
+    centres = grid.centers()[room]
+    inside = (abs(centres[:, 0] - 30) < 5) & (abs(centres[:, 1]) < 5)
+    check(not inside.any(), "no cube where the avoided body is")
+    App.closeDocument(doc.Name)
+
+
+def outcomes_made():
+    doc, left, right, away = design("Made")
+    before = [bodies.global_shape(b).Volume for b in (left, right)]
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    loaded(study, left, right)
+    gen.change_settings(
+        study,
+        {"detail": "draft", "ways": {"print": {"on": True, "up": ["+z", "+y"]}, "mill": {"on": True}}, "materials": ["steel", "aluminium"]},
+    )
+    doc.clearUndos()
+    Check.ratio, STATE["asked"] = 1.1, []
+    run = gen.generate(study)
+    check(len(run.tasks) == 8, "four ways, two materials", len(run.tasks))
+    refused(lambda: gen.generate(study), "still being worked out", "a second one meanwhile")
+    check(run.wait(120) == "done", "all worked out", [(t.state, t.words) for t in run.tasks])
+    check(doc.UndoCount == 0, "outcomes are no undo steps", doc.UndoNames)
+    found = gen.rows(study)
+    check(len(found) == 8 and all(r["state"] == core.MEETS for r in found), "all meet the limits", [(r["state"], r["why"]) for r in found])
+    near(found[0]["safety"], 2.2, "the safety factor is the check's")
+    check(not any(r["stale"] for r in found), "none out of date")
+    names = {r["material"] for r in found}
+    check(len(names) == 2, "two materials", names)
+    heavy = [r for r in found if r["material"] == found[0]["material"]]
+    near(heavy[0]["mass"], gen.solid_of(doc.getObject(heavy[0]["name"])).Volume * 7.9e-6 if heavy[0]["material"] == "Steel" else heavy[0]["mass"], "its mass", 0.02)
+    points, triangles = gen.mesh_of(doc.getObject(found[0]["name"]))
+    near(core.volume(points, triangles), found[0]["volume"], "the kept surface is the solid's", 0.01)
+    best, why = core.reasons(found)
+    check(best is not None and best["material"] == "Aluminium", "the lightest is recommended", why)
+    check([bodies.global_shape(b).Volume for b in (left, right)] == before, "the kept bodies are as they were")
+    check(len(bodies.solid_bodies(doc)) == 3, "outcomes are no bodies")
+    check(any("A note." in r["notes"] for r in found), "what the optimizer said is kept")
+    again(doc, study, left, right)
+
+
+def again(doc, study, left, right):
+    """Generate again, change, save, open."""
+    first = {r["key"]: r["name"] for r in gen.rows(study)}
+    keys = list(first)[:2]
+    run = gen.generate(study, only=keys)
+    run.wait(60)
+    check(len(run.tasks) == 2, "only the ones chosen", len(run.tasks))
+    now = {r["key"]: r["name"] for r in gen.rows(study)}
+    check(now == first, "the new outcome takes the old one's place")
+    path = os.path.join(tempfile.mkdtemp(prefix="fission180-gen-"), "gen.FCStd")
+    doc.saveAs(path)
+    size = os.path.getsize(path)
+    check(size < 2_000_000, "eight outcomes in the file", size)
+    before = gen.rows(study)
+    name = doc.Name
+    App.closeDocument(name)
+    doc = App.openDocument(path)
+    study = gen.studies(doc)[0]
+    check(gen.rows(study) == before, "read back the same")
+    check([b.Label for b in gen.kept(study)] == ["Left", "Right"] and len(gen.avoided(study)) == 1, "and what it keeps and avoids")
+    obj = gen.outcomes(study)[0]
+    check(gen.solid_of(obj) is not None and gen.solid_of(obj).isValid(), "the solid too")
+    check(sim.studies(doc) == [], "still no simulation study")
+    left = gen.kept(study)[0]
+    left.Tip.Shape = Part.makeBox(20, 20, 12, V(-10, -10, 0)).cut(Part.makeCylinder(4, 12))
+    doc.recompute()
+    check(all(r["stale"] for r in gen.rows(study)), "a changed kept body makes them out of date")
+    check(core.reasons(gen.rows(study))[0] is None, "and none is recommended")
+    left.Tip.Shape = boss(0)
+    doc.recompute()
+    check(not any(r["stale"] for r in gen.rows(study)), "changed back: they hold again")
+    gen.change_settings(study, {"materials": ["steel"]})
+    check(not any(r["stale"] for r in gen.rows(study)), "another list of materials does not touch them")
+    item = sim.items(study, "load")[0]
+    sim.update_item(item, opts=dict(sim.item_data(item)["options"], magnitude=900.0))
+    check(all(r["stale"] for r in gen.rows(study)), "another force does")
+    copy = gen.clone_study(study)
+    check(copy.Label == "Generative Study 2" and gen.outcomes(copy) == [], "a copy asks the same and has no outcome", copy.Label)
+    check(gen.settings(copy) == gen.settings(study) and len(sim.items(copy)) == 2, "its settings, constraints and loads")
+    count = len(doc.Objects)
+    gen.delete_study(study)
+    check(len(doc.Objects) == count - 1 - 2 - 8, "deleted with its outcomes", count - len(doc.Objects))
+    App.closeDocument(doc.Name)
+
+
+def corrected():
+    """The lightest part: the real study decides, and the optimizer is asked again."""
+    doc, left, right, away = design("Corrected")
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    loaded(study, left, right)
+    gen.change_settings(study, {"detail": "draft"})
+    STATE["follow"] = True
+
+    def go(ratio, refuse=False):
+        Check.ratio = ratio
+        STATE.update(asked=[], first=None, refuse=refuse)
+        run = gen.generate(study)
+        run.wait(60)
+        return run, gen.rows(study)[0]
+
+    run, row = go(0.95)
+    check(len(STATE["asked"]) == 1 and row["tries"] == 2, "a little too weak: the same shape again, a little thicker", (STATE["asked"], row["tries"]))
+    more = (1 / 0.95 / core.AIM) ** (1 / core.STEEP)
+    near(STATE["more"], more, "as much as the study's answer says")
+    near(row["safety"], 0.95 * 2.0 * more**4, "then it holds", 0.001)
+    check(row["state"] == core.MEETS and row["tries"] == 2, "and the second one is the outcome", row)
+    run, row = go(0.3)
+    check(len(STATE["asked"]) > 1 and STATE["options"][-1].goal == "stiff" and STATE["options"][-1].mass, "much too weak: another shape of a mass", STATE["asked"])
+    check(row["state"] == core.MEETS and 2.0 <= row["safety"] < 2.3, "near what was asked at the end", row["safety"])
+    run, row = go(2.0)
+    check(STATE["more"] < 1 and row["state"] == core.MEETS and 2.0 <= row["safety"] < 2.3, "much too strong: lighter", (STATE["more"], row["safety"]))
+    run, row = go(1e-4)
+    check(row["state"] == core.BELOW and len(STATE["asked"]) <= core.SEARCHES, "never strong enough is said", (row["state"], STATE["asked"]))
+    check("was found where 2 was asked" in row["why"], "with the numbers", row["why"])
+    check(core.reasons(gen.rows(study))[0] is None, "and not recommended")
+    run, row = go(0.3, refuse=True)
+    check(run.tasks[0].state == gen.DONE and row["state"] == core.BELOW and row["tries"] == 1, "no stronger one possible: the first stays, marked", row)
+    check(any("Even the whole part" in n for n in row["notes"]), "with the reason", row["notes"])
+    STATE.update(refuse=False, follow=False)
+    Check.ratio = None
+    gen.generate(study).wait(60)
+    row = gen.rows(study)[0]
+    check(row["state"] == core.UNCHECKED and row["safety"] is None, "a check that failed shows no strength", row)
+    Check.ratio = 1.1
+    App.closeDocument(doc.Name)
+
+
+def cancelled():
+    doc, left, right, away = design("Cancel")
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    loaded(study, left, right)
+    gen.change_settings(study, {"detail": "draft", "ways": {"print": {"on": True}, "mill": {"on": True}}})
+    STATE["slow"] = 0.02
+    run = gen.generate(study)
+    while run.tasks[0].state == gen.WAITING:
+        run.poll()
+    run.cancel(run.tasks[0])
+    run.cancel(run.tasks[1])
+    run.wait(60)
+    check([t.state for t in run.tasks] == ["cancelled", "cancelled", "done"], "two of three cancelled", [t.state for t in run.tasks])
+    check(len(gen.outcomes(study)) == 1, "one outcome")
+    run = gen.generate(study)
+    run.cancel()
+    check(run.wait(60) == "cancelled" and len(gen.outcomes(study)) == 1, "cancelled at once: the old outcome stays", run.state)
+    # a command's undo step is open: the outcome waits for it
+    run = gen.generate(study, only=[run.tasks[0].wish["key"]])
+    doc.openTransaction("Somebody's command")
+    left.Label = "Left side"
+    end = time.time() + 5
+    while time.time() < end and run._ready is None:
+        run.poll()
+        time.sleep(0.005)
+    for _ in range(5):
+        run.poll()
+    check(run.state == gen.WORKING and len(gen.outcomes(study)) == 1, "it waits while a command is open", run.tasks[0].words)
+    doc.abortTransaction()
+    App.closeActiveTransaction(True)
+    run.wait(20)
+    check(len(gen.outcomes(study)) == 2 and left.Label == "Left", "and is kept after the command was cancelled")
+    run = gen.generate(study)
+    while run.tasks[0].state == gen.WAITING:
+        run.poll()
+    App.closeDocument(doc.Name)
+    run.wait(20)
+    check(run.state == "cancelled" and gen.busy() is None, "a closed design ends it")
+    STATE["slow"] = 0.0
+
+
+def undone():
+    doc, left, right, away = design("Undone")
+    doc.openTransaction("New Generative Study")
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    doc.commitTransaction()
+    doc.openTransaction("Settings")
+    gen.change_settings(study, {"light": {"safety": 3.0}})
+    doc.commitTransaction()
+    doc.undo()
+    near(gen.settings(study)["light"]["safety"], 2.0, "a setting undone")
+    doc.redo()
+    near(gen.settings(study)["light"]["safety"], 3.0, "and redone")
+    doc.undo()
+    doc.undo()
+    check(gen.studies(doc) == [], "the study undone")
+    doc.redo()
+    check(len(gen.studies(doc)) == 1 and len(gen.kept(gen.studies(doc)[0])) == 2, "and back")
+    App.closeDocument(doc.Name)
+
+
+def the_real_study():
+    """The loads on the cubes and the Static Stress study are the real ones here; only the shape is a stand-in."""
+    doc, left, right, away = design("Real")
+    study = gen.create_study(doc, keep=[left, right], avoid=[away])
+    loaded(study, left, right)
+    gen.change_settings(study, {"detail": "draft", "materials": ["aluminium"], "light": {"safety": 1.5}})
+    mine = {k: gen.ENGINE[k] for k in ("setup", "cases", "check")}
+    gen.ENGINE.update(setup=gen._setup, cases=gen._cases, check=gen._check)
+    STATE["problems"].clear()
+    try:
+        run = gen.generate(study)
+        run.wait(120)
+    finally:
+        gen.ENGINE.update(mine)
+    row = gen.rows(study)[0] if gen.rows(study) else {}
+    check(row.get("safety") and row.get("movement"), "a real study checked it", [t.words for t in run.tasks])
+    case = STATE["problems"][0].cases[0]
+    pushed = [round(float(f), 6) for f in case.forces.sum(axis=0)]
+    print("generative real", row.get("safety"), row.get("movement"), row.get("mass"), pushed, flush=True)
+    check(max(abs(f) for f in pushed) > 1 and len(case.held) > 0, "the load and the support are on the cubes", pushed)
+    check(len(App.listDocuments()) == 1, "no scratch design is left", list(App.listDocuments()))
+    App.closeDocument(doc.Name)
+
+
+def main():
+    import inspect
+    import traceback
+
+    try:
+        inspect.signature(gen.ENGINE["optimize"]).bind("problem", "options", "progress", "tuning")
+        check(True, "the real optimizer takes what a second try gives it")
+    except TypeError as exc:
+        check(False, "the real optimizer takes what a second try gives it", exc)
+    stand_in()
+
+    for one in (studies_apart, checks_before, the_space, outcomes_made, corrected, cancelled, the_real_study, undone):
+        try:
+            one()
+        except Exception:
+            traceback.print_exc()
+            check(False, one.__name__, "stopped: %s" % traceback.format_exc().replace("\n", " | "))
+    print("generative done %d" % _count[0], flush=True)

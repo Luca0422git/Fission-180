@@ -36,6 +36,15 @@ STUDY_TYPES = (
     ("injection_molding", "Injection Molding", False),
 )
 NOT_AVAILABLE = "Fission 180 does not solve studies of this type yet."
+# A type that is built but still being checked says so instead.
+NOT_AVAILABLE_BY_TYPE = {
+    "electronics_cooling": "Not available yet: Fission 180's air flow results are still being checked "
+    "against published measurements.",
+}
+
+
+def not_available_text(key):
+    return NOT_AVAILABLE_BY_TYPE.get(key, NOT_AVAILABLE)
 
 
 def study_type_title(key):
@@ -570,6 +579,10 @@ SIMPLIFY = {
     },
 }
 
+from . import cooling_core  # noqa: E402  (Electronics Cooling: its fans, vents, chips)
+
+LOADS.update(cooling_core.KINDS)
+
 # Shape Optimization's Preserve Region (shape_study_core.py): the picked faces, `depth` deep (0: two
 # cubes), or a box, cylinder or sphere about the first pick (0: a size that fits it)
 PRESERVE = {
@@ -732,6 +745,8 @@ def check(category, kind, opts, picks, roles=None):
         return problems + _shape_rules().region_problems(opts, picks)
     if info.get("family") == "thermal":
         return problems + _check_thermal(title, kind, opts, picks)
+    if info.get("family") == cooling_core.FAMILY:
+        return problems + cooling_core.problems(kind, opts, picks)
     if category == "load":
         magnitude = opts.get("magnitude")
         if "magnitude" not in info["options"]:
@@ -974,6 +989,8 @@ def describe(category, kind, opts):
     info = kind_info(category, kind)
     opts = options(category, kind, opts)
     title = info["title"]
+    if info.get("family") == cooling_core.FAMILY:
+        return cooling_core.describe(kind, opts)
     if category == "constraint":
         if kind == "fixed":
             axes = [a.upper() for a in ("x", "y", "z") if opts.get(a)]
