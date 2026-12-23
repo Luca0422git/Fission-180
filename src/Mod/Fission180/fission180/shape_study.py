@@ -424,7 +424,7 @@ class ShapeJob(own.OwnJob):
         if self.answer is not None and self.answer["safety"] is not None:
             self.answer = score.lower_of(first, self.answer)
         elif not self._cancel:
-            self.answer = dict(first, notes=[score.ONCE] + list(first["notes"]))
+            self.answer = dict(first, once=self.unchecked)  # (no green without the second answer: score.verdict)
         self.unchecked = ""
 
     def _checked(self, shape, words, start, share, element_size=0.0):

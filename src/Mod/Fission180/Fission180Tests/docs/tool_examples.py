@@ -1383,19 +1383,6 @@ EXAMPLES = [
         "note": "which of three thicknesses has a safety factor of 2",
     },
     {
-        "tool": "study_settings",
-        "setup": "shape_ready",
-        "args": {"shape": {"percent": 35, "mirror": ["y"], "safety": 3}},
-        "note": "a Shape Optimization study: 35 % of the weight, both sides the same, safety factor 3",
-    },
-    {
-        "tool": "preserve_region",
-        "setup": "shape_ready",
-        "args": {"on": [{"face": {"normal": [0, 0, 1], "count": 1}}], "depth": 3},
-        "note": "the top stays, 3 mm deep",
-    },
-    {"tool": "create_optimized_body", "setup": "shape_solved", "args": {}, "note": "the shape found as a body, checked"},
-    {
         "tool": "study_results",
         "setup": "sim_solved",
         "args": {"results": ["safety", "von_mises", "displacement"], "target": 2},

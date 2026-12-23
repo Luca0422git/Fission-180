@@ -353,6 +353,33 @@ def the_study():
         check("Clone Study takes the criteria and regions", shape_study.criteria(two) == shape_study.criteria(study)
               and len(shape_study.regions(two)) == 1 and not sim.summary(two))
         check("a solve is no undo step", doc.UndoCount == 0, doc.UndoNames)
+    # a narrow pass (1.82 of 1.5) whose second check, on a finer mesh, gives no answer: no green
+    from fission180 import shape_study_check
+
+    real, old = shape_study_check.Check, shape_study.criteria(study)
+
+    class NoFiner(real):
+        def poll(self):
+            if self.element_size and self.state == "running":
+                self._end("failed", "The mesher refused.")
+            return super().poll()
+
+    shape_study.set_criteria(study, {"goal": "stiff", "percent": 60.0, "safety": 1.5})
+    shape_study_check.Check = NoFiner
+    try:
+        with StandIns():
+            sim.solve(study)
+    finally:
+        shape_study_check.Check = real
+    done = shape_study.found(study)
+    check("no green without the second answer, with the first number and the reason", done["state"] == "unknown"
+          and "safety factor 1.82, wanted 1.5" in done["text"] and done["text"].endswith("The mesher refused."), done["text"])
+    with StandIns():
+        sim.solve(study)
+    done = shape_study.found(study)
+    check("with it, green, and both are said", done["state"] == "good"
+          and any("made twice" in n for n in sim.summary(study)["notes"]), (done["text"], sim.summary(study)["notes"]))
+    shape_study.set_criteria(study, old)
     with StandIns(movement=0.1):
         old = shape_study.criteria(study)
         shape_study.set_criteria(study, {"goal": "stiff", "percent": 60.0, "safety": 1.5, "detail": "coarse"})
@@ -705,7 +732,7 @@ def the_ways():
 
 
 CUBE = 2.5  # mm: about 7000 cubes for the bracket
-MORE = 1.6  # times the load of the_bracket: with 35 % of the weight it then holds, but not as safely as wanted
+MORE = 2.4  # times the load of the_bracket: with 35 % of the weight it then holds, but not as safely as wanted
 
 
 def the_bracket():
@@ -792,10 +819,17 @@ PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study"
          "limit": the_limit, "thin": the_thin, "light": the_light, "ways": the_ways}
 
 
-def main(*names):
-    from fission180 import simulation_core as core
+def switch_on():
+    """The study's card and its AI tools on in this program, whichever way they stand for people. Call it before the AI tools are
+    first loaded."""
+    from fission180 import shape_study_core, simulation_core
 
-    core.study_type_available = lambda _key: True  # (its card may still be grey)
+    os.environ["FISSION180_TRY_SHAPE"] = "1"
+    simulation_core.STUDY_TYPES = tuple((k, title, on or k == shape_study_core.KIND) for k, title, on in simulation_core.STUDY_TYPES)
+
+
+def main(*names):
+    switch_on()
     only = list(names) or [w for w in os.environ.get("FISSION180_SHAPE_ONLY", "").split(",") if w]
     unknown = set(only) - set(PARTS)
     check("the parts asked for are there", not unknown, sorted(unknown)) if unknown else None
