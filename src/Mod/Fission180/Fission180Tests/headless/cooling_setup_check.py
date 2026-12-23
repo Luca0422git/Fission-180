@@ -368,6 +368,7 @@ def inches():
 
 
 def main():
+    designs.switch_on()
     cooling_stub.install()
     only = os.environ.get("COOLING_ONLY", "").split()
     done = 0

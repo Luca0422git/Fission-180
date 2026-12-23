@@ -211,6 +211,7 @@ def by_ai():
 
 
 def main():
+    designs.switch_on()
     only = os.environ.get("COOLING_ONLY", "").split()
     done = 0
     for function in CASES:

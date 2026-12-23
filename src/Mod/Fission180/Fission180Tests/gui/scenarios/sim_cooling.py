@@ -35,6 +35,7 @@ def new_case():
     from fission180 import cooling_core
     from Fission180Tests.headless import cooling_designs
 
+    cooling_designs.switch_on()
     Gui.activateWorkbench("Fission180Workbench")
     cooling_core.GRIDS = tuple((key, words, 12000) for key, words, _n in cooling_core.GRIDS)  # (seconds, not minutes)
     doc = App.newDocument("CoolCase")
