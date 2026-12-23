@@ -316,7 +316,11 @@ define(
         example({}, "a study of every body"),
         example({"label": "Bracket load", "bodies": ["Body"]}, "a study of one body"),
         example({"type": "modal"}, "at which frequencies it vibrates"),
-        example({"type": "injection_molding", "bodies": ["Body"]}, "how a mold for it would fill"),
+        *(  # (offered once it can be solved)
+            [example({"type": "injection_molding", "bodies": ["Body"]}, "how a mold for it would fill")]
+            if study_kinds.available("injection_molding")
+            else []
+        ),
         example({"copy_of": "Study 1 - Static Stress", "label": "In steel"}, "a copy to change"),
     ],
 )
