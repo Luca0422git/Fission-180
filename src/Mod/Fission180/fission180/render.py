@@ -133,12 +133,16 @@ def read_picture(path, folder):
         else:
             pixels = _ordinary(path)
         around, show = light.surroundings(pixels, ordinary=kind not in (".hdr", ".pic", ".exr"))
+    except RenderError:
+        raise
     except images.PictureError as exc:
         raise RenderError(str(exc))
     except OSError as exc:
         raise RenderError(os_files.problem(exc))
     except MemoryError:
         raise RenderError("The picture is too big for this computer's memory.")
+    except Exception as exc:  # (damaged in a way nobody thought of: said, not lost in the report)
+        raise RenderError("This picture cannot be read (%s)." % exc)
     out = os.path.join(folder, "surroundings%d.exr" % (time.time_ns() % 10**12))
     images.write_exr(out, around)
     return out, {"name": os.path.basename(path), "show": show}
@@ -148,6 +152,7 @@ def _ordinary(path):
     """An ordinary picture's light (what its screen colors stand for), by Qt."""
     import numpy as np
 
+    from . import render_light as light
     from .compat import QtCore, QtGui
 
     reader = QtGui.QImageReader(path)
@@ -155,8 +160,8 @@ def _ordinary(path):
     if hasattr(reader, "setAllocationLimit"):
         reader.setAllocationLimit(2048)
     size = reader.size()
-    if size.isValid() and max(size.width(), size.height()) > 8192:
-        reader.setScaledSize(size.scaled(8192, 8192, QtCore.Qt.KeepAspectRatio))
+    if size.isValid() and max(size.width(), size.height()) > light.READ_WIDTH:
+        reader.setScaledSize(size.scaled(light.READ_WIDTH, light.READ_WIDTH, QtCore.Qt.KeepAspectRatio))
     image = reader.read()
     if image.isNull():
         raise images.PictureError("This picture cannot be read: %s." % (reader.errorString() or "unknown kind"))
@@ -169,8 +174,13 @@ def _ordinary(path):
 def _exr_of_any_kind(path, folder):
     """An OpenEXR picture; what our own reader does not know (another packing, tiles) the renderer
     turns into one it does: it looks at nothing but the picture, all round."""
+    from . import render_light as light
+
+    with open(path, "rb") as handle:
+        if handle.read(4) != images.EXR_MAGIC:
+            raise images.PictureError("The picture is not an OpenEXR (.exr) file.")
     try:
-        return images.read_exr(path)[..., :3]
+        return images.read_exr(path, light.READ_WIDTH)
     except images.PictureError as exc:
         if program() is None:
             raise images.PictureError(str(exc).replace("The renderer's picture", "The picture"))
@@ -184,9 +194,12 @@ def _exr_of_any_kind(path, folder):
         subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, env=os_files.program_environment(os.environ),
                        creationflags=flags, timeout=120)  # fmt: skip
-        return images.read_exr(made)[..., :3]
+        seen = images.read_exr(made)[..., :3]
+        if abs(seen - (1.0, 0.0, 1.0)).max() < 1e-3:  # (pink: how the renderer shows a picture it cannot read)
+            raise images.PictureError("pink")
+        return seen
     except (subprocess.TimeoutExpired, OSError, images.PictureError):
-        raise images.PictureError("This OpenEXR picture cannot be read: save it as .hdr.")
+        raise images.PictureError("This OpenEXR picture is damaged, or of a kind that is not read here: save it as .hdr.")
     finally:
         for name in (source, scene, made):
             if os.path.isfile(name):
