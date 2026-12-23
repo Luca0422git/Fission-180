@@ -7,13 +7,16 @@ Generative Design uses body_from too). No Qt.
 
 The original body is hidden, never changed. With a solid comes the Static Stress study that checked it, to open and look at."""
 
-from . import bodies, components, insert, log, transactions
+from . import bodies, components, insert, log, transactions, warn
 from . import shape_setup, shape_study, shape_study_check
+from . import shape_study_core as score
+from . import simulation as sim
 from . import simulation_core as core
 
 SimulationError = core.SimulationError
 TYPE = "ShapeOptimized"  # Fission180Type of the step
 KINDS = ("solid", "mesh")
+NOT_FINISHED = {score.WEAK: " (too weak)", score.UNKNOWN: " (not checked)"}
 STUDY_LINK = "Fission180ShapeStudy"  # on the step: the study it came from
 
 
@@ -105,14 +108,24 @@ def put(study, kind="solid", check=True):
     doc = study.Document
     original = doc.getObject(shape_study.found(study).get("body") or "")
     original = original if original is not None and bodies.is_body(original) else None
-    name = "%s, optimized" % (original.Label if original is not None else study.Label)
+    # (a body stays in the design long after the result card is gone: its name says when the check did not find it good)
+    state = shape_study.found(study).get("state")
+    name = "%s, optimized%s" % (original.Label if original is not None else study.Label, NOT_FINISHED.get(state, ""))
 
     mesh = shape_study.mesh_of(study) if kind == "mesh" else None
     body = body_from(doc, solid, name, original, kind, study, mesh=mesh)
     checked = None
     if kind == "solid" and check and original is not None:
         setup = shape_setup.setup_of(study, [original])
-        checked, _notes = shape_study_check.make_study(doc, body, setup, "Check of %s" % body.Label)
+        there = {s.Name for s in sim.studies(doc)}
+        try:
+            checked, _notes = shape_study_check.make_study(doc, body, setup, "Check of %s" % body.Label)
+        except SimulationError as exc:
+            if state != score.UNKNOWN:
+                raise
+            for half in [s for s in sim.studies(doc) if s.Name not in there]:
+                sim.delete_study(half)
+            warn("%s has no check: %s" % (body.Label, exc))  # (the name and the study say so already)
     if original is not None:
         from . import body_visibility
 

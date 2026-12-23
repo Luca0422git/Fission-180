@@ -24,6 +24,7 @@ dialogs and commands `shape_study_ui.py`; the 3D view and the card `shape_study_
 | S10 | Load Path Criticality, 0 to 1, with a slider that takes elements away; the mass ratio | **No slider**: nearly every cube ends as material or none, there is no honest scale between. Another weight is another solve. The colours are the stress estimated on the cubes, said so | |
 | S11 | Promote: a rough mesh to draw a new part over | A closed smooth solid with the original's own flat and round faces, as one step of the timeline; or the fine surface as a mesh body | |
 | S12 | The help says the result carries no stresses and needs a stress study of its own | That study is run by the solve itself (Gmsh, CalculiX, the same loads found on the new body by where they are, never by face name) and given to the person with Create Body | |
+| S12b | - | A mesher that refuses the new body gets two other element sizes; then "not checked", without a number. A highest stress at a sharp inside corner of the original is named as one, with the advice to round it. A body made from a result that is not good carries that in its name | |
 | S13 | Results out of date after a change | Same; Create Body then asks for a new solve; a body made before stays | |
 | S14 | (Generative Design: how it is made) | Made: any way, 3D printed without supports, milled, cut through | |
 

@@ -22,6 +22,20 @@ def check(name, ok, detail=""):
     print("%s %s %s" % ("ok  " if ok else "FAIL", name, detail), flush=True)
 
 
+def solve(study):
+    """Solves it for real and says what came out: shape_study.found()."""
+    from fission180 import shape_study, simulation as sim
+
+    job = sim.Job(study)
+    job.wait(1500)
+    done = shape_study.found(study) if job.state == "done" else {}
+    words = {k: done.get(k) for k in ("text", "doubt", "efficiency", "estimate", "advice", "facts", "cube", "cubes")}
+    print("   solved: %s %s %s %s" % (job.state, job.message, job.timings, words), flush=True)
+    print("   notes: %s" % sim.summary(study).get("notes"), flush=True)
+    check("solved, and checked by CalculiX", bool(done) and "cases" in done["new"], done.get("text") or job.message)
+    return done
+
+
 def near(name, value, wanted, tol):
     """tol: relative."""
     off = abs(value - wanted) / max(abs(wanted), 1e-12)
@@ -182,6 +196,48 @@ def the_check():
     one = shape_study_check.Check(setup.shape, setup)
     one.poll(), one.poll(), one.cancel()
     check("cancelled: nothing left", one.state == "cancelled" and len(App.listDocuments()) == 1, one.message)
+
+    # the mesher refuses a free-formed body (2026-12-23, a bracket): other element sizes are tried, and it is said
+    real, asked = sim.Job, []
+
+    def refusing(times):
+        class Refusing(real):
+            def poll(self):
+                if len(asked) < times and not getattr(self, "said", False):
+                    self.said = True
+                    asked.append(sim.settings(self.study)["mesh"]["size_mm"])
+                    self.message = "Gmsh could not mesh some faces of Body."
+                return "failed" if getattr(self, "said", False) else super().poll()
+
+        del asked[:]
+        return Refusing
+
+    try:
+        sim.Job = refusing(1)
+        other = shape_study_check.check_part(setup.shape, setup)
+        check("refused once: done with smaller elements, and said", asked == [0.0] and other["nodes"] > found["nodes"]
+              and any("could not be meshed with elements of" in n for n in other["notes"]), (asked, other["notes"], other["nodes"]))
+        near("... with the same answer", other["movement"], found["movement"], 0.01)
+        sim.Job = refusing(3)
+        try:
+            shape_study_check.check_part(setup.shape, setup)
+            check("refused three times: no number", False)
+        except sim.SimulationError as exc:
+            check("refused three times: no number, three sizes named", len(asked) == 3 and asked[1] < asked[2]
+                  and "bad spot" in str(exc) and "Gmsh" not in str(exc), (asked, exc))
+    finally:
+        sim.Job = real
+    check("nothing is left behind by the tries", len(App.listDocuments()) == 1, App.listDocuments().keys())
+
+    # sharp inside corners
+    sharp, _study, _loads = l_bracket(doc, 800.0, 280.0, sharp=True)
+    smooth, _study, _loads = l_bracket(doc, 800.0, 280.0)
+    corner = shape_study_check.inside_corner
+    check("the L's inside edge is one, its ends too", corner(sharp.Shape, [20, 10.98, 20]) and corner(sharp.Shape, [20, 0, 20]))
+    for words, shape, at in (("a flat face", sharp.Shape, [40, 20, 20]), ("an outside edge", sharp.Shape, [80, 20, 20]),
+                             ("a bolt hole's rim", sharp.Shape, [20, 10, 31.5]), ("a fillet", smooth.Shape, [28, 20, 20]),
+                             ("nowhere", sharp.Shape, None)):
+        check("%s is not" % words, not corner(shape, at), at)
     App.closeDocument(doc.Name)
 
 
@@ -189,10 +245,10 @@ def the_check():
 class StandIns:
     """A shape worked out in no time: a slot through the bar's middle, `width` mm high (a list: one for each try)."""
 
-    def __init__(self, widths=(6.0,), length=60.0, safety=None):
+    def __init__(self, widths=(6.0,), length=60.0, movement=0.0):
         from fission180 import shape_study, shape_study_make
 
-        self.safety = safety  # what it estimates (None: nothing, so the check has nothing to disagree with)
+        self.movement = movement  # what it estimates, mm (0: nothing, so the check has nothing to disagree with)
         self.widths, self.length, self.asked = list(widths), length, []
         self.places = [(shape_study, "optimize", self.optimize), (shape_study_make, "made", self.made)]
         self.now = None
@@ -221,7 +277,7 @@ class StandIns:
         for i in range(5):
             if progress(i / 5.0, "Round %d" % i, density) is False:
                 raise voxel_core.Stopped("stopped")
-        return voxel_core.Result(density, part=float(density.sum() / solid.sum()), stress=density * 10.0, safety=self.safety)
+        return voxel_core.Result(density, part=float(density.sum() / solid.sum()), stress=density * 10.0, movement=self.movement)
 
     def made(self, folder, grid, density, shape, keep=(), volume=None, known=None, tell=None, **_more):
         import FreeCAD as App
@@ -297,13 +353,13 @@ def the_study():
         check("Clone Study takes the criteria and regions", shape_study.criteria(two) == shape_study.criteria(study)
               and len(shape_study.regions(two)) == 1 and not sim.summary(two))
         check("a solve is no undo step", doc.UndoCount == 0, doc.UndoNames)
-    with StandIns(safety=9.0):
+    with StandIns(movement=0.1):
         old = shape_study.criteria(study)
         shape_study.set_criteria(study, {"goal": "stiff", "percent": 60.0, "safety": 1.5, "detail": "coarse"})
         sim.solve(study)
         off = shape_study.found(study)
         check("an estimate far from the check: not said to be strong, with the reason, a finer detail offered",
-              off["state"] == "unknown" and "9" in off["doubt"] and off["advice"]["detail"] == "medium", (off["text"], off["doubt"]))
+              off["state"] == "unknown" and "estimated 0.1 mm" in off["doubt"] and off["advice"]["detail"] == "medium", (off["text"], off["doubt"]))
         shape_study.set_criteria(study, {"percent": 5.0})
         job = sim.Job(study)
         job.wait(100)
@@ -342,7 +398,7 @@ def the_body():
     import FreeCAD as App
     import Part
 
-    from fission180 import bodies, shape_study, shape_study_body, simulation as sim
+    from fission180 import bodies, shape_study, shape_study_body, shape_study_check, simulation as sim, simulation_core as core
 
     doc = new_doc("ShapeBody")
     doc.UndoMode = 1
@@ -377,6 +433,24 @@ def the_body():
     check("Undo takes all of it back", not left and bodies.alive(body) and len(sim.studies(doc)) == 1, left)
     doc.redo()
     check("Redo brings it again", len(sim.studies(doc)) == 2 and any(o.Label == "Bar, optimized" for o in doc.Objects), doc.RedoNames)
+    old, text = shape_study_check.make_study, shape_study.found(study)
+
+    def no_study(d, new, *_args, **_more):
+        sim.create_study(d, "static_stress", "Half", [new])
+        raise core.SimulationError("The face of Force 1 is gone.")
+
+    # the check could not run: the person can still take the body, it is called what it is
+    was = sim.summary(study)
+    sim._save(study, sim.RESULT_PROP, dict(was, shape=dict(text, state="unknown", new={"mass": 0.1, "volume": 12800.0})))
+    shape_study_check.make_study = no_study
+    try:
+        unsure, none = shape_study_body.create(study)
+    finally:
+        shape_study_check.make_study = old
+        sim._save(study, sim.RESULT_PROP, was)
+    check("a body without a check is called so, with no half study", none is None and unsure.Label == "Bar, optimized (not checked)"
+          and len(sim.studies(doc)) == 2, (unsure.Label, [s.Label for s in sim.studies(doc)]))
+    doc.undo()
     mesh, none = shape_study_body.create(study, "mesh")
     check("a mesh body, closed", none is None and any(o.isDerivedFrom("Mesh::Feature") for o in doc.Objects), mesh.Label)
     path = os.path.join(tempfile.mkdtemp(), "made.FCStd")
@@ -389,9 +463,23 @@ def the_body():
     near("saved, opened and worked out again: the same body", made.Shape.Volume, volume, 1e-9)
     check("still a step of its own, valid", getattr(made.Tip, "Fission180Type", "") == shape_study_body.TYPE and made.isValid(), made.Tip.Label)
     check("its check is still there", len(sim.studies(doc)) == 2 and any(sim.study_bodies(s) == [made] for s in sim.studies(doc)))
-    back = os.path.join(tempfile.mkdtemp(), "made.step")
-    made.Shape.exportStep(back)
+    # out to files, by the program's own export
+    import Mesh
+
+    from fission180 import export
+
+    folder = tempfile.mkdtemp()
+    back = os.path.join(folder, "made.step")
+    export.export_step([made], back)
     near("its STEP is the body", Part.read(back).Volume, volume, 1e-6)
+    printed = next(o for o in doc.Objects if o.isDerivedFrom("Mesh::Feature"))
+    for words, thing in (("the body", made), ("the mesh body", printed)):
+        for fmt in [f[0] for f in export.FORMATS if f[1] in (".stl", ".3mf")]:
+            path = os.path.join(folder, "%s %s%s" % (thing.Name, len(os.listdir(folder)), export.extension_of(fmt)))
+            export.export_mesh_files(doc, [thing], fmt, path)
+            mesh = Mesh.Mesh(path)
+            check("%s as %s: closed" % (words, fmt), mesh.isSolid() and mesh.countComponents() == 1, mesh.CountFacets)
+            near("%s as %s: as big" % (words, fmt), mesh.Volume, volume, 1e-4)
     App.closeDocument(doc.Name)
 
 
@@ -496,7 +584,7 @@ def the_whole():
     App.closeDocument(doc.Name)
 
 
-def l_bracket(doc, down, sideways):
+def l_bracket(doc, down, sideways, sharp=False):
     """A steel L of 80 x 40 x 80 mm, 20 mm thick, on four bolts; a hole at its end is pushed down, and in a second load case
     sideways: (body, study, bolt holes, load hole)."""
     import FreeCAD as App
@@ -505,6 +593,8 @@ def l_bracket(doc, down, sideways):
     from fission180 import material, simulation as sim
 
     shape = Part.makeBox(80, 40, 20).fuse(Part.makeBox(20, 40, 80)).removeSplitter()
+    inside = [e for e in shape.Edges if (e.CenterOfMass - App.Vector(20, 20, 20)).Length < 1e-6]
+    shape = shape if sharp else shape.makeFillet(8, inside)  # (a sharp inside corner has no true highest stress: every mesh finds another)
     for y, z in ((10, 35), (30, 35), (10, 68), (30, 68)):
         shape = shape.cut(Part.makeCylinder(3.5, 20, App.Vector(0, y, z), App.Vector(1, 0, 0)))
     shape = shape.cut(Part.makeCylinder(6, 20, App.Vector(65, 20, 0)))
@@ -528,20 +618,24 @@ def the_thin():
     check found 0.23 and 1.25 mm where today it finds 1.2 and 0.10 mm), and what is too weak is said to be."""
     import FreeCAD as App
 
-    from fission180 import shape_study, shape_study_core as score, simulation as sim
+    from fission180 import shape_study, shape_study_core as score
 
     doc = new_doc("ShapeThin")
     body, study = cantilever(doc, (100.0, 20.0, 40.0), 500.0, "shape_optimization")
     shape_study.set_criteria(study, {"percent": 12.0, "detail": "coarse", "mirror": [False, True, True], "depth": 2.0})
-    sim.solve(study, timeout=1500)
-    done = shape_study.found(study)
+    done = solve(study)
     new, guess = done["new"], done["estimate"]
-    print("   timings", sim.summary(study).get("timings"), done["facts"], sim.summary(study).get("notes"), flush=True)
     near("the weight asked for", done["part"], 0.12, 0.02)
     apart = max(new["movement"] / guess["movement"], guess["movement"] / new["movement"])
     check("movement: the check and the estimate", apart < score.MOVEMENT_APART, "%.4g and %.4g mm" % (new["movement"], guess["movement"]))
     apart = max(new["safety"] / guess["safety"], guess["safety"] / new["safety"])
     check("safety: the check and the estimate", apart < score.SAFETY_APART, "%.3g and %.3g" % (new["safety"], guess["safety"]))
+    # a shape the optimizer stopped at too early agrees with its check as well (2026-12-23: 1.02 mm): so against a plain solid bar
+    # of that weight, 12 % as wide
+    e = 210000.0
+    plain = 500 * 100.0**3 / (3 * e * 0.12 * 20 * 40**3 / 12.0) + 500 * 100.0 / (5 / 6.0 * e / 2.6 * 0.12 * 800)
+    check("as stiff as its weight allows, about", done["efficiency"] > 0.5, done["efficiency"])
+    check("not much softer than a plain bar of that weight", new["movement"] < 2.0 * plain, "%.4f, plain bar %.4f mm" % (new["movement"], plain))
     check("the verdict is the check's", (done["state"] == "good") == (new["safety"] >= 2.0), done["text"])
     solid = shape_study.solid_of(study)
     check("one closed body", solid.isValid() and len(solid.Solids) == 1 and solid.isClosed(), len(solid.Faces))
@@ -552,14 +646,12 @@ def the_light():
     """"Lightest with a safety factor": CalculiX has the last word, and it is lighter than the stiffest at 35 %."""
     import FreeCAD as App
 
-    from fission180 import shape_study, simulation as sim
+    from fission180 import shape_study
 
     doc = new_doc("ShapeLight")
     body, study = cantilever(doc, (100.0, 20.0, 40.0), 1000.0, "shape_optimization")
     shape_study.set_criteria(study, {"goal": "light", "safety": 2.0, "cube": 2.5, "mirror": [False, True, True], "depth": 2.0})
-    sim.solve(study, timeout=1500)
-    done = shape_study.found(study)
-    print("   timings", sim.summary(study).get("timings"), done["estimate"], done["new"], sim.summary(study).get("notes"), flush=True)
+    done = solve(study)
     check("strong enough by CalculiX", done["state"] == "good" and done["new"]["safety"] >= 2.0, (done["text"], done["tries"]))
     check("and not much more than asked for", done["new"]["safety"] < 3.5, done["new"]["safety"])
     check("lighter than the 35 % of the_whole", done["part"] < 0.35, done["part"])
@@ -614,16 +706,15 @@ def the_bracket():
     """The real thing on a harder part: bolt holes, two load cases; the check again on a much finer mesh."""
     import FreeCAD as App
 
-    from fission180 import shape_setup, shape_study, shape_study_check, simulation as sim
+    from fission180 import shape_setup, shape_study, shape_study_check
 
     doc = new_doc("ShapeBracket")
-    body, study, loads = l_bracket(doc, 2000.0, 700.0)
+    body, study, loads = l_bracket(doc, 800.0, 280.0)
     shape_study.set_criteria(study, {"percent": 35.0, "cube": CUBE, "mirror": [False, True, False]})
-    sim.solve(study, timeout=1500)
-    first = shape_study.found(study)
-    print("   timings", sim.summary(study).get("timings"), "cube %.3g mm, %d" % (first["cube"], first["cubes"]), first["facts"], flush=True)
+    first = solve(study)
     near("the weight asked for", first["part"], 0.35, 0.02)
     check("both load cases are checked", len(first["new"]["cases"]) == 2, first["new"]["cases"])
+    check("as stiff as its weight allows, about", first["efficiency"] > 0.8, first["efficiency"])
     near("movement: the check and the estimate", first["new"]["movement"], first["estimate"]["movement"], 0.15)
     near("safety: the check and the estimate", first["new"]["safety"], first["estimate"]["safety"], 0.35)
     solid = shape_study.solid_of(study)
@@ -640,32 +731,55 @@ def the_bracket():
     App.closeDocument(doc.Name)
 
 
+def the_sharp():
+    """The same bracket with a sharp inside corner, as people draw them: no fault of the body, and the person is told what to do."""
+    import FreeCAD as App
+
+    from fission180 import shape_study, shape_study_check
+
+    doc = new_doc("ShapeSharp")
+    body, study, loads = l_bracket(doc, 800.0, 280.0, sharp=True)
+    shape_study.set_criteria(study, {"percent": 35.0, "cube": CUBE, "mirror": [False, True, False]})
+    done = solve(study)
+    near("movement: the check and the estimate", done["new"]["movement"], done["estimate"]["movement"], 0.15)
+    inside = shape_study_check.inside_corner(body.Shape, done["new"]["at"])
+    said = [n for n in sim_notes(study) if "sharp inside corner of the original" in n]
+    check("the highest stress is at the corner, and that is said once", inside and len(said) == 1 and "fillet" in said[0], (done["new"]["at"], said))
+    check("the body is not blamed", "cut through" not in done["doubt"] and "do not rely" not in done["text"], (done["text"], done["doubt"]))
+    App.closeDocument(doc.Name)
+
+
+def sim_notes(study):
+    from fission180 import simulation as sim
+
+    return sim.summary(study)["notes"]
+
+
 def the_limit():
     """The same bracket under a load it cannot take at that weight: said, a heavier part offered, and that one holds. There the
     check counts most, so it is made again on a much finer mesh."""
     import FreeCAD as App
 
-    from fission180 import shape_study, simulation as sim
+    from fission180 import shape_study
 
     doc = new_doc("ShapeLimit")
-    body, study, loads = l_bracket(doc, 2000.0 * MORE, 700.0 * MORE)
+    body, study, loads = l_bracket(doc, 800.0 * MORE, 280.0 * MORE)
     shape_study.set_criteria(study, {"percent": 35.0, "cube": CUBE, "mirror": [False, True, False]})
-    sim.solve(study, timeout=1500)
-    weak = shape_study.found(study)
+    weak = solve(study)
     check("near its limit", 1.0 < weak["new"]["safety"] < 2.0, (weak["new"], weak["estimate"]))
     near("near its limit: movement, the check and the estimate", weak["new"]["movement"], weak["estimate"]["movement"], 0.15)
     check("said to be too weak", weak["state"] == "weak" and "Weaker" in weak["text"], weak["text"])
     percent = (weak["advice"] or {}).get("percent")
     check("a heavier part is offered", bool(percent) and 35 < percent < 100, weak["advice"])
     shape_study.set_criteria(study, {"percent": float(percent or 60)})
-    sim.solve(study, timeout=1500)
-    done = shape_study.found(study)
+    done = solve(study)
     check("and that one is strong enough", done["state"] == "good", "%s %% : %s" % (percent, done["text"]))
     App.closeDocument(doc.Name)
 
 
 PARTS = {"cubes": forces_on_cubes, "frames": frames, "check": the_check, "study": the_study, "body": the_body, "tools": the_tools,
-         "whole": the_whole, "bracket": the_bracket, "limit": the_limit, "thin": the_thin, "light": the_light, "ways": the_ways}
+         "whole": the_whole, "bracket": the_bracket, "sharp": the_sharp,
+         "limit": the_limit, "thin": the_thin, "light": the_light, "ways": the_ways}
 
 
 def main(*names):

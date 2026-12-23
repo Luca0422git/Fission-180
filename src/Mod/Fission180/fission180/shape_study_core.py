@@ -29,7 +29,8 @@ SIDES = ("+x", "-x", "+y", "-y", "+z", "-z")
 DETAILS = {"coarse": 15000, "medium": 60000, "fine": 200000}  # about so many cubes of material
 DETAIL_WORDS = {"coarse": "Coarse", "medium": "Medium", "fine": "Fine"}
 MOST_CUBES = 1200000  # (of the box round the part: more does not fit a small computer)
-LEAST_ACROSS = 3  # cubes: a rib is never thinner
+LEAST_ACROSS = 3  # cubes: a rib is about this thick at least when no thickness is asked for
+THIN_CUBES = 2  # cubes: the engine goes down to this when so little may stay that thicker ribs cannot carry it (and says so)
 KEEP_CUBES = 2.0  # how deep a held or loaded face stays when nothing is said
 DEFAULTS = {
     "goal": "stiff",
@@ -208,9 +209,9 @@ def too_coarse(volume, area, h):
     )
 
 
-def least_share(problem):
-    """The share (0..1) under which cubes this big cannot carry anything: what stays anyway, and one rib of LEAST_ACROSS cubes
-    square from what holds to the furthest load, the shortest way through the part. A real shape needs more: this is what is
+def least_share(problem, thinnest=0.0):
+    """The share (0..1) under which cubes this big cannot carry anything: what stays anyway, and one rib of `thinnest` mm
+    (0: THIN_CUBES cubes) square from what holds to the furthest load, the shortest way through the part. A real shape needs more: this is what is
     surely too little. (voxel_core.Problem; NumPy, SciPy)"""
     import numpy as np
     from scipy import ndimage
@@ -246,15 +247,16 @@ def least_share(problem):
                 break  # (a load on a piece of its own: the engine says so)
             reached, steps = wider, steps + 1
         longest = max(longest, steps)
-    return min((int((problem.keep & solid).sum()) + LEAST_ACROSS**2 * longest) / count, 1.0)
+    across = max(thinnest / grid.step, THIN_CUBES)
+    return min((int((problem.keep & solid).sum()) + across**2 * longest) / count, 1.0)
 
 
-def too_little(asked, least, h, finer_=None):
+def too_little(asked, least, h, finer_=None, thinnest=0.0):
     """The sentence for a target under least_share()."""
     return (
-        "%s %% of the weight is too little for cubes of %s mm: what has to stay and one rib of %d cubes to the loads take at "
+        "%s %% of the weight is too little for cubes of %s mm: what has to stay and one rib of %s mm to the loads take at "
         "least %d %%. Let more stay%s." % (
-            fmt(asked * 100.0, 3), fmt(h, 2), LEAST_ACROSS, math.ceil(least * 100.0),
+            fmt(asked * 100.0, 3), fmt(h, 2), fmt(max(thinnest, THIN_CUBES * h), 2), math.ceil(least * 100.0),
             ", keep less, or choose Detail: %s" % finer_.capitalize() if finer_ else " or keep less"))
 
 
@@ -464,20 +466,46 @@ def verdict(found, wanted, movement=0.0):
     return GOOD, "Strong enough: safety factor %s, wanted %s." % (fmt(safety, 3), fmt(wanted, 3))
 
 
-def disagree(found, estimate):
-    """A sentence when the check of the body and the estimate on the cubes do not tell the same story (movement more than
-    MOVEMENT_APART times apart, safety factor more than SAFETY_APART), "" when they do. The estimate is about the shape as it was
-    worked out, the check about the body that was made of it: far apart, one of them is wrong."""
-    said = []
-    for key, most, words in (("movement", MOVEMENT_APART, "movement %s mm, estimated %s mm"),
-                             ("safety", SAFETY_APART, "safety factor %s, estimated %s")):
-        new, old = (found or {}).get(key), (estimate or {}).get(key)
-        if new and old and new > 0 and old > 0 and max(new / old, old / new) > most:
-            said.append(words % (fmt(new, 3), fmt(old, 3)))
-    if not said:
+def _apart(found, estimate, key, most):
+    new, old = (found or {}).get(key), (estimate or {}).get(key)
+    return bool(new and old and new > 0 and old > 0 and max(new / old, old / new) > most)
+
+
+def damaged(found, estimate):
+    """True when the body moves very differently from the shape it was made of: then it is not that shape."""
+    return _apart(found, estimate, "movement", MOVEMENT_APART)
+
+
+def _place(at):
+    return " (at %s)" % ", ".join(fmt(v, 3) for v in at) if at else ""
+
+
+FILLET = "the number there depends on the mesh. A fillet there makes the part stronger and the number reliable."
+
+
+def at_corner(at):
+    return "The highest stress is at a sharp inside corner of the original%s: %s" % (_place(at), FILLET)
+
+
+def disagree(found, estimate, corner=False):
+    """A sentence when the check of the body and the estimate on the cubes do not tell the same story ("" when they do). The
+    movement comes from the whole body: more than MOVEMENT_APART times apart, the body is not the shape that was worked out.
+    The safety factor comes from one place: more than SAFETY_APART times apart with the same movement, that place is a sharp
+    corner or a narrow spot the cubes are too big to see (corner: it is a sharp inside corner of the original)."""
+    if damaged(found, estimate):
+        return ("The check does not agree with the estimate the shape was worked out by (movement %s mm, estimated %s mm). Do not "
+                "rely on this body: a rib may be nearly cut through." % (fmt(found["movement"], 3), fmt(estimate["movement"], 3)))
+    if not _apart(found, estimate, "safety", SAFETY_APART):
         return ""
-    return ("The check does not agree with the estimate the shape was worked out by (%s). Do not rely on this body: a rib may "
-            "be nearly cut through." % "; ".join(said))
+    at = found.get("at")
+    if found["safety"] > estimate["safety"]:
+        return "The check finds the body stronger than estimated: safety factor %s, estimated %s." % (
+            fmt(found["safety"], 3), fmt(estimate["safety"], 3))
+    apart = "(safety factor %s, estimated %s)" % (fmt(found["safety"], 3), fmt(estimate["safety"], 3))
+    if corner:
+        return "The body as a whole is as stiff as worked out. The highest stress %s is at a sharp inside corner of the original%s: %s" % (
+            apart, _place(at), FILLET)
+    return "The body as a whole is as stiff as worked out, but one small place%s works much harder than estimated %s." % (_place(at), apart)
 
 
 def too_thin(thinnest, at, wanted):
@@ -520,8 +548,11 @@ def advice(part, found, original, wanted, goal="stiff", detail=None):
     if detail:
         return {"percent": None, "detail": detail, "text": "Try again with Detail: %s." % detail.capitalize()}
     percent = heavier(part, safety, wanted)
+    if percent >= 100 and whole and safety and whole > wanted > safety:
+        # (the rule of thumb runs past the whole part, but the whole part is stronger than wanted: the way between the two known)
+        percent = 5 * math.ceil((part + (1.0 - part) * (wanted - safety) / (whole - safety)) * 20.0 - 1e-6)
     if percent >= 100:
-        return {"percent": None, "text": "There is nothing to take away here: the part needs all its material."}
+        return {"percent": None, "text": "There is next to nothing to take away here: the part needs almost all its material."}
     text = "Try again with %d %% of the weight." if goal == "stiff" else "Try the stiffest part at %d %% of the weight instead."
     return {"percent": percent, "text": text % percent}
 

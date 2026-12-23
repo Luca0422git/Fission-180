@@ -566,3 +566,6 @@ COMMANDS = {
     "Fission180_SimShapeCreate": CreateCommand,
     "Fission180_SimShapeCreateMesh": CreateMeshCommand,
 }
+for _name, _command in COMMANDS.items():
+    _command.NAME = _name
+simulation_ui.COMMANDS.update(COMMANDS)
