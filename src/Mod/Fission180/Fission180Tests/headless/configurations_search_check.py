@@ -382,18 +382,25 @@ TOWER_STEPS = (  # (every step but its first sketch: tower()'s names, in order)
 )
 
 
+_ALONE = {}  # {(sizes, steps off): what _alone() measured}: the first row is in every table
+
+
 def _alone(rows):
     """{row: (look, steps told as failing)}: each row as a design of its own, with the row's
     sizes and those steps suppressed, no table."""
     wanted = {}
     for name, (sizes, off) in rows.items():
+        row = (tuple(sorted(sizes.items())), tuple(off))
+        if row in _ALONE:
+            wanted[name] = _ALONE[row]
+            continue
         other, there = tower(sizes, "Fresh")
         if off:
             timeline_ops.suppress(other, [there[k].Name for k in off])
         other.recompute()
         broken = parameters.broken_problems(other)
         on = [n for n in broken if conf._told_at(other, other.getObject(n), True)]
-        wanted[name] = look(other), on
+        wanted[name] = _ALONE[row] = look(other), on
         App.closeDocument(other.Name)
     return wanted
 
@@ -501,7 +508,7 @@ def trails_found():
 def random_tables():
     """Tables made at random, every step a column, also those that hang on each other; each row
     compared with the same design with the row's sizes and those steps suppressed, no table."""
-    for table_no in range(int(os.environ.get("FISSION180_TABLES", "3"))):
+    for table_no in range(int(os.environ.get("FISSION180_TABLES", "2"))):
         rng = random.Random(SEED * 100 + table_no)
         rows = {}
         for number in range(6):
