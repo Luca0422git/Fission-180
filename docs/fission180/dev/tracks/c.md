@@ -35,8 +35,8 @@ With Claude connected: "Make this bracket 40 % lighter with a gyroid inside, den
 
 ## What works, with the proof
 
-"By hand" is a formula from a textbook, worked out without the program. About 110 of these checks run by themselves with
-the other tests (`lattice_check`, `test_lattice_core`), and 103 more with real clicks in the window (`lattice_dialog`).
+"By hand" is a formula from a textbook, worked out without the program. About 160 of these checks run by themselves with
+the other tests (`lattice_check`, `test_lattice_core`), and 121 more with real clicks in the window (`lattice_dialog`).
 
 | What | Proof |
 |---|---|
@@ -53,6 +53,9 @@ the other tests (`lattice_check`, `test_lattice_core`), and 103 more with real c
 | **The skin holds** with both of them, on a big flat plate with holes | 400 x 300 x 20 mm, 1.2 mm asked: thinnest place 1.09 to 1.13 mm at Low, by the formulas of the plate's planes and cylinders. On plates of 90 to 160 mm: 0.93 to 0.99 of what was asked. (Until the check of 2026-12-23 it was 0.10 to 0.18 there: see `track/c-check`) |
 | **3MF and STL** | Read back by a second reader: same triangles, volume and size |
 | **Watertight, and nothing crosses itself** | Looked for by separate code, exact to the last digit: 463 random simple shapes and 212 random CAD bodies (boxes, balls, rings, cones and wedges joined, cut and filleted). 2 of the 212 were refused in words, all others came out closed; in 1 some triangles cross, and they do so already in what FreeCAD makes of the body itself |
+| **Linked copies** of a component have them too | Three copies: the same volume, nothing dry in any, two round holes of 2.5 mm in the picked side of each: 9.82 mm2, by hand 9.82. The original deleted: the copy that takes over keeps them |
+| **Faces picked in a component that was moved** (open faces, drain faces, dense from face to face) | The same as at the origin. Until 2026-12-23 they were not found there, or looked for in the wrong place: an error of the first round |
+| **The count told before OK** | Within 1.5 times what it comes to, in 79 of 81 lattices with a blend (the two others 1.6 and 1.7 times). It was up to 5 times too low with a big blend |
 | Undo, redo, save and open, suppress, the body changed, a moved and turned component, inches, two bodies, a parameter as cell size | `lattice_check` |
 | After it: the MESH tools (Plane Cut, Combine, Reduce, Repair, Move), Section Analysis, its weight | `lattice_check`, part `after` |
 | The AI connector: a new tool `lattice` | Called in the headless run, with an example in the AI docs |
@@ -90,7 +93,8 @@ says what to change. For most parts a cell of 8 mm or more is kinder to your sli
   lattice's own corners, nor the skin's inner edges.
 - **One drain hole for each empty space, not two**: air has to come in where the resin goes out. Leave a face open for a part full of resin.
 - **The 2.5D X-Cell** has a separate pipe for every opening, dozens of them. Those too slim for the hole stay closed at the
-  sides; the dialog says how many (in a 40 x 30 x 20 mm box 17 of 75, with holes of 3 mm).
+  sides; the dialog says how many (in a 40 x 30 x 20 mm box 17 of 75, with holes of 3 mm). A hole never takes from the skin beside
+  it, so close to a side there may be none.
 - **A blend costs triangles**: the round needs a finer grid, up to four times the triangles (the 400 x 300 mm plate: 4.6 million for 1.5) and
   three times the time. The dialog says how many it will be; Refinement Low or a bigger cell brings it down.
 - **Tiny closed pockets are not counted**: less than a fiftieth of a cell, with a blend a tenth. In a box they are filled in; in a hollow a few

@@ -519,21 +519,61 @@ def _size(obj, refinement=None):
         points, triangles = core.estimate(
             pattern_of(obj), refinement or refinement_of(obj), low, high, by_thickness(obj),
             wall_of(obj), volume, sides, bare, fills_hollow(obj), area,
-            first if obj.Grading == INWARD else None, blend_of(obj))
+            first if obj.Grading == INWARD else None, blend_of(obj),
+            _part_left(obj, low, high, volume, area, bare, box, sides, (refinement or refinement_of(obj)) == "Draft"))
         said = core.too_big(points, triangles, pattern_of(obj), bool(bare))
         if (refinement or refinement_of(obj)) == "Draft" and core.LOOK < triangles and not said:
             return core.LOOK, 1.5, ""  # (only a slice of it is made)
         draft = (refinement or refinement_of(obj)) == "Draft"
         inside = points * volume / max(sides[0] * sides[1] * sides[2], 1e-9)  # (the grid's points in the body)
         each = SECONDS_A_TRIANGLE[0 if not bare else 1 if draft else 2]
-        return triangles, 0.4 + SECONDS_A_POINT[0] * points + SECONDS_A_POINT[1] * inside + each * triangles, said
+        took = 0.4 + SECONDS_A_POINT[0] * points + SECONDS_A_POINT[1] * inside + each * triangles
+        if blend_of(obj) and not by_thickness(obj):
+            step = core.first_step(pattern_of(obj), blend_of(obj), sides)
+            took += SECONDS_A_GUESS * float(np.prod(sides)) / step**3
+        return triangles, took, said
     except Exception:
         return None
+
+
+def _asked(obj):
+    """What decides how much of its solidity a blend leaves the lattice: the same again, the same part."""
+    names = ["CellShape", "Fill", "SkinOn", "Skin", "Blend", "DensityBy", "Grading", "GradeDirection", "GradeLength",
+             "Solidity", "EndSolidity"] + [w + axis for w in ("Move", "Turn") for axis in "XYZ"]
+    faces = tuple((o.Name, tuple(subs)) for prop in ("StartFaces", "EndFaces", "OpenFaces")
+                  for o, subs in getattr(obj, prop) or [])
+    return (tuple(cell_size(obj)), faces, source_stamp(obj)) + tuple(
+        getattr(v, "Value", v) for v in (getattr(obj, name) for name in names))
+
+
+def _part_left(obj, low, high, volume, area, bare, box, sides, look):
+    """How much of its solidity the blend leaves the lattice: what the last computing (the quick look too) found,
+    else about, from a small block (lattice_core.part_left). `look`: before a quick look, which is to stay quick."""
+    from . import mesh
+
+    blend = blend_of(obj)
+    if not blend or by_thickness(obj):
+        return 1.0
+    asked, facts = _asked(obj), facts_of(obj)
+    if facts and facts.get("for") == asked:
+        return facts["part"]
+    if look:
+        return 1.0
+    known = mesh._cache(obj).get("lattice_part")
+    if known is None or known[0] != asked:
+        hollow = fills_hollow(obj)  # (`bare`: how much of the surface has no skin; all of a hollow's has one)
+        middle = np.array([box.XMin + box.XMax, box.YMin + box.YMax, box.ZMin + box.ZMax]) / 2.0
+        known = asked, core.part_left(pattern_of(obj), low, high, wall_of(obj), blend, volume,
+                                      area * (1.0 if hollow else 1.0 - bare), middle - np.asarray(sides) / 2.0,
+                                      sides, hollow)
+        mesh._cache(obj)["lattice_part"] = known
+    return known[1]
 
 
 # Measured 2026-12-23 on 119 lattices, one at a time on one core. Right within a factor of 2: where the faces cut
 # the lattice off it is worked out one to three times, until the solidity is right and no triangle is too thin.
 SECONDS_A_POINT = (0.25e-6, 2e-6)  # of the grid, and once more for those in the body
+SECONDS_A_GUESS = 6e-6  # of the first look at how much of the solidity the blend takes
 SECONDS_A_TRIANGLE = (0.8e-6, 3e-6, 9e-6)  # with a skin all round; cut off by the faces: a quick look, the result
 
 
@@ -632,6 +672,7 @@ def _compute(obj):
         pattern, density, thickness, facts["step"], facts["part"]), pattern.walls
     facts["holes_at"] = [_at(container, q) for q in facts.get("holes_at", ())]
     facts["drain"] = None if drain is None else (2.0 * drain.radius, drain.faces is not None)
+    facts["for"] = _asked(obj)
     mesh._cache(obj)["lattice"] = facts
     return result, None, words(facts, refinement == "Draft", obj.Document)
 

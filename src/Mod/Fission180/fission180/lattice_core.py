@@ -804,11 +804,14 @@ def thick(pattern, density, thickness, step, part=1.0):
 
 
 def estimate(pattern, refinement, low, high, thickness, skin, volume, sides, open_=0.0, hollow=False,
-             area=None, outside=None, blend=0.0):
+             area=None, outside=None, blend=0.0, part=1.0):
     """About how many (grid points, triangles) a lattice in a body of this volume and these sides
     comes to, before it is made; `low`, `high`: its density; `open_`: the part of the body's surface
     that has no skin. `hollow`: it goes into a closed hollow (fill_hollows). `area`: the body's surface
-    (None: as if it were about a box); `outside`: the density at the faces (the middle one)."""
+    (None: as if it were about a box); `outside`: the density at the faces (the middle one). `part`: how much of
+    its solidity the `blend` leaves the lattice (part_left)."""
+    if not thickness:
+        low, high, outside = part * low, part * high, None if outside is None else part * outside
     step = grid_step(pattern, refinement, _thinnest(pattern, low, thickness), skin, blend)
     levels = Levels(pattern, step)
     at = 0.25 * (low + high) if thickness else float(levels.level_of(0.5 * (low + high)))
@@ -864,7 +867,7 @@ def make(points, faces, pattern, density, skin, refinement="Medium", thickness=F
                           np.ptp(p, axis=0), _part_open(p, f, skinned), area=_areas(p, f).sum(), blend=blend)
     _check_size(grid, many, pattern, through)
     own = Own(p, f, pattern, density, skin, thickness, blend, skinned if skin > 0 else None)
-    step = _step_of(own, grid, many, pattern, density, refinement, thickness, through)
+    step, many = _step_of(own, grid, many, pattern, density, refinement, thickness, through)
     if look and many > LOOK:
         found = slice_of(p, f, pattern, density, skin, thickness, skinned if skin > 0 else None, many, progress,
                          blend, own.part)
@@ -967,13 +970,14 @@ def _check_size(points, triangles, pattern, cut):
 
 
 def _step_of(own, points, triangles, pattern, density, refinement, thickness, cut):
-    """The grid's step for walls or struts as thin as the blend leaves them. `points`, `triangles`: the estimate for
-    what they would be without; a finer grid has more of both, and that may be too many."""
+    """The grid's step for walls or struts as thin as the blend leaves them, and the triangles that makes. `points`,
+    `triangles`: the estimate for what they would be without; a finer grid has more, and that may be too many."""
     plain, step = (grid_step(pattern, refinement, _thinnest(pattern, part * density.low, thickness), own.skin, own.blend)
                    for part in (1.0, own.part))
     if step < plain:
-        _check_size(points * (plain / step) ** 3, triangles * (plain / step) ** 2, pattern, cut)
-    return step
+        triangles *= (plain / step) ** 2
+        _check_size(points * (plain / step) ** 3, triangles, pattern, cut)
+    return step, triangles
 
 
 def hollows(points, faces):
@@ -1021,10 +1025,10 @@ def fill_hollows(points, faces, pattern, density, refinement="Medium", thickness
     blend = _check_blend(blend)
     volume = _volume(p, f)
     grid, many = estimate(pattern, refinement, density.low, density.high, thickness, 0.0, volume,
-                          np.ptp(p, axis=0), 1.0, True, _areas(p, f).sum(), blend)
+                          np.ptp(p, axis=0), 1.0, True, _areas(p, f).sum(), blend=blend)
     _check_size(grid, many, pattern, True)
     own = Own(p, f, pattern, density, 0.0, thickness, blend, None, True)
-    step = _step_of(own, grid, many, pattern, density, refinement, thickness, True)
+    step, many = _step_of(own, grid, many, pattern, density, refinement, thickness, True)
     if look and many > LOOK:
         shown = slice_of(p, f, pattern, density, 0.0, thickness, None, many, progress, blend, own.part)
         if shown is not None:
@@ -1322,7 +1326,8 @@ class Own:
 
     LEAST = 0.35  # less than this part of the solidity asked is too little to make walls of
 
-    def __init__(self, p, f, pattern, density, skin, thickness, blend, skinned=None, hollow=False):
+    def __init__(self, p, f, pattern, density, skin, thickness, blend, skinned=None, hollow=False, more=None):
+        """`more`: this block stands for a body with so many times its skin for its room (part_left)."""
         self.skin, self.blend = skin, blend
         self.part, self.shift, self.guess = 1.0, 0.0, False
         self.tries = 3
@@ -1331,8 +1336,7 @@ class Own:
         self.tries = 5
         self.slope = 0.5 * (density.low + density.high)
         lo, hi = p.min(axis=0), p.max(axis=0)
-        step = min(min(pattern.size) / 7.0, max(0.75 * blend, min(pattern.size) / 12.0))
-        step = max(step, float((np.prod(hi - lo) / MOST_GUESSED) ** (1.0 / 3.0)))
+        step = first_step(pattern, blend, hi - lo)
         start = pattern.origin + (np.floor((lo - pattern.origin) / step) - 2 + np.array(PHASE)) * step
         grid = Grid(start, step, np.ceil((hi - start) / step).astype(np.int64) + 3)
         depth = Depth(p, f, grid, skin, Blend.reach_of(blend, step) + 0.8 * step, skinned)
@@ -1345,6 +1349,13 @@ class Own:
             return _fields(pattern, density, levels, depth, grid, depth.inside, self, None, rim)[1]["guess"]
 
         want = share(1.0, 0.0)
+        if more is not None:
+            filled = share
+
+            def share(part, radius):
+                bare = filled(part, 0.0)
+                return bare + more * (filled(part, radius) - bare)
+
         got = share(1.0, blend)
         parts, shares = [1.0], [got]
         for _ in range(3):
@@ -1357,7 +1368,7 @@ class Own:
             self.slope = min(max(slope, 0.3 * self.slope), 3.0 * self.slope)
         self.part = parts[-1] + (want - shares[-1]) / self.slope
         self.guess, self.blend = False, blend
-        if self.part < self.LEAST:
+        if self.part < self.LEAST and more is None:
             alone = max(0.0, shares[-1] - self.slope * parts[-1])
             raise LatticeError(BLEND_TOO_BIG % (100.0 * alone, 100.0 * self.slope_asked(density)))
 
@@ -1381,6 +1392,36 @@ class Own:
                 self.slope = slope
         self.last = self.part, off
         self.part = max(self.part + off / self.slope, 0.5 * self.LEAST)
+
+
+def first_step(pattern, blend, sides):
+    """The distance of the points of the first, coarse look at a blend (Own)."""
+    step = min(min(pattern.size) / 7.0, max(0.75 * blend, min(pattern.size) / 12.0))
+    return max(step, float((np.prod(sides) / MOST_GUESSED) ** (1.0 / 3.0)))
+
+
+def part_left(pattern, low, high, skin, blend, volume, area, at, sides, hollow=False):
+    """About what part of its solidity a blend leaves the lattice (Own.part), from a small block instead of the
+    body: a block that cuts the cells where the body's box (a corner `at`, `sides`) does, two or three cells
+    long; how much more or less skin the body has for its room counts. `hollow`: as in estimate."""
+    sides, size = np.asarray(sides, dtype=float), np.asarray(pattern.size)
+    if not (blend > 0 and volume > 0 and np.all(sides > 2.0 * skin)):
+        return 1.0
+    small = sides - size * np.maximum(np.floor(sides / size) - 2.0, 0.0)
+    if np.any(small <= 2.0 * skin):
+        small = np.maximum(small, 2.0 * skin + 0.5 * size)
+
+    def skin_a_room(volume, area):
+        part = max(1.0 - area * skin / (3.0 * volume), 0.05)
+        return area / (part * volume)
+
+    a, b, c = small
+    more = skin_a_room(volume, area) / skin_a_room(a * b * c, 2.0 * (a * b + b * c + c * a))
+    corners = np.array([(x, y, z) for x in (0.0, 1.0) for y in (0.0, 1.0) for z in (0.0, 1.0)]) * small + np.asarray(at)
+    faces = np.array([(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1),
+                      (2, 3, 7), (2, 7, 6), (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)])
+    left = Own(corners, faces, pattern, Even(0.5 * (low + high)), skin, False, blend, None, hollow, more).part
+    return float(np.clip(left, Own.LEAST, 1.0))
 
 
 MOST_GUESSED = 1.5e6  # grid points of the first look (Own)

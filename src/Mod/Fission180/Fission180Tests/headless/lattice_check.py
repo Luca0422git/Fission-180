@@ -857,6 +857,17 @@ def fillet(rod, r):
     return 2 * math.pi * (rod + r * (10 - 3 * math.pi) / (12 - 3 * math.pi)) * corner
 
 
+def told_right(step, what):
+    """The count told before OK: from the quick look (or the last computing), and with nothing computed yet."""
+    count, told = step.Mesh.CountFacets, []
+    for known in (True, False):
+        if not known:
+            mesh._cache(step).pop("lattice", None)
+        told.append(lattice.estimate(step, step.Refinement)[0])
+    _print(all(count / 1.5 < t < 1.5 * count for t in told),
+           "%s: %d triangles; told before %d, and %d without a look" % (what, count, *told))
+
+
 def check_blend():
     """Blend Distance. A cube of 34 mm with a skin of 1 mm has room for 4 x 4 x 4 cells of 8 mm: of the Cross 96
     struts end square on the skin, so what the blend adds, and how thick a strut is just above the skin, are known
@@ -908,6 +919,7 @@ def check_blend():
             _print(clean(step) and abs(volume(step) - by_hand) < 0.01 * by_hand and after < before - 0.02,
                    "%s of 30 %% with a blend: volume %.1f, by hand %.1f; %.2f mm thick for %.2f" % (
                        shape, volume(step), by_hand, after, before))
+            told_right(step, "%s with a blend" % shape)
         blended = volume(step)
         _print([r["label"] for r in parameters._object_rows(step, {})]
                == ["Cell Size", "Solidity", "Skin Thickness", "Blend Distance"], "Change Parameters lists it")
@@ -1064,6 +1076,7 @@ def check_drain():
             step.CellShape, step.Blend = shape, 0.6
             doc.recompute()
             _print(clean(step) and shut(step) == 0, "%s with a blend: %s" % (shape, step.StepInfo))
+            told_right(step, "%s blended and drained" % shape)
         step.CellShape, step.Blend = "Gyroid", 0.0
         step.SkinOn, step.OpenFaces = lattice.OPEN, [(block, ["Face%d" % (side + 1)])]
         doc.recompute()
@@ -1083,6 +1096,7 @@ def check_drain():
         inner.Drain = True
         doc.recompute()
         _print(clean(inner) and shut(inner) == 0 and "2 drain holes" in inner.StepInfo, "drained: %s" % inner.StepInfo)
+        told_right(inner, "a hollow blended and drained")
         domed = fill(doc, solid(doc, dome(), "Dome"), CellShape="Schwarz P", Drain=True)
         _print(clean(domed) and shut(domed) == 0, "a dome: %s" % domed.StepInfo)
     finally:
