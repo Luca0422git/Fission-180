@@ -163,7 +163,7 @@ def stand_in():
 
         return Result()
 
-    def solid(grid, density, shape, keep, volume, known, progress):
+    def solid(grid, density, shape, keep, volume, known, progress, *_rule):
         STATE["first"], STATE["volume"] = STATE["first"] or volume, volume
         STATE["more"] = volume / STATE["first"] if STATE["follow"] else 1.0
         slab = Part.makeBox(80, 14 if len(STATE["asked"]) % 2 else 18, 6, V(-10, -7, 2))

@@ -8,6 +8,7 @@ Optimization and Generative Design use it.
 
 import json
 import os
+import pickle
 import subprocess
 import time
 
@@ -28,7 +29,7 @@ def _command():
     return simulation._freecad_cmd()
 
 
-def made(folder, grid, density, shape, keep=(), volume=None, known=None, tell=None, command=None, **more):
+def made(folder, grid, density, shape, keep=(), volume=None, known=None, tell=None, command=None, rule=None, **more):
     """See above. shape, keep: Part shapes in the grid's axes, or the text of their BREP (a thread must not touch the
     design's own). tell(share, words) gives back False to stop."""
     import numpy as np
@@ -40,6 +41,9 @@ def made(folder, grid, density, shape, keep=(), volume=None, known=None, tell=No
     _write(folder, "shape.brep", text)
     for i, one in enumerate(keep):
         _write(folder, "keep%d.brep" % i, one if isinstance(one, str) else one.exportBrepToString())
+    if rule is not None:  # (voxel_body_core.body's: a way of making that holds for the final surface)
+        with open(os.path.join(folder, "rule.pkl"), "wb") as handle:
+            pickle.dump(rule, handle)
     _write(folder, "in.json", json.dumps({"keep": len(keep), "volume": volume, "more": more}))
     command = command or _command()
     if command is None:  # (no command-line FreeCAD beside this one: here, the window waits)
@@ -131,8 +135,12 @@ def work(folder, tell=None):
         shape = Part.Shape()
         shape.importBrep(os.path.join(folder, "shape.brep"))
         keep = [read_solid(os.path.join(folder, "keep%d.brep" % i)) for i in range(asked["keep"])]
+        rule = None
+        if os.path.exists(os.path.join(folder, "rule.pkl")):
+            with open(os.path.join(folder, "rule.pkl"), "rb") as handle:
+                rule = pickle.load(handle)
         found = voxel_solid.solid(grid, density, shape, keep=keep, volume=asked["volume"],
-                                  known=known if known.size else None, progress=progress, **asked["more"])
+                                  known=known if known.size else None, progress=progress, rule=rule, **asked["more"])
         found.shape.exportBrep(os.path.join(folder, "solid.brep"))
         np.savez(os.path.join(folder, "out.npz"), points=np.asarray(found.points, float),
                  triangles=np.asarray(found.triangles, np.int64))

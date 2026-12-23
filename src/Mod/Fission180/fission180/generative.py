@@ -636,14 +636,14 @@ class _Made:
             shutil.rmtree(self.folder, ignore_errors=True)
 
 
-def _solid(grid, density, shape, keep, volume, known, progress):
+def _solid(grid, density, shape, keep, volume, known, progress, rule=None):
     """shape, keep: BREP texts. Runs in the run's thread; the cutting is done in a FreeCAD beside this one."""
     from . import shape_study_make
 
     folder = tempfile.mkdtemp(prefix="fission180_generative_")
     try:
         row = shape_study_make.made(
-            folder, grid, density, shape, keep, volume, known, tell=lambda share=None, words=None: progress(None, words)
+            folder, grid, density, shape, keep, volume, known, tell=lambda share=None, words=None: progress(None, words), rule=rule
         )
         return _Made(folder, row)
     except BaseException:
@@ -781,7 +781,8 @@ class Run:
         self.rims = _held_rims(study)
         self.whole_volume = max(self.space.shape.Volume, self.kept_volume)
         self.texts = (self.space.shape.exportBrepToString(), [s.exportBrepToString() for s in self.space.keep])
-        self.ground = None  # (grid, design, keep) once made: the same for every outcome
+        self.ground = None  # (grid, design, keep) once made: the same for every outcome ...
+        self.milled = {}  # ... but for milling, where the avoided bodies need a round cutter's room: making's key -> design
         self.now = None  # the task being worked on
         self._thread = None
         self._box = {}
@@ -911,6 +912,13 @@ class Run:
                 task.words = "Filling the space with cubes"
                 self.ground = self._cubes()
             grid, design, keep = self.ground
+            rule = self._rule(task.wish["making"])
+            if rule is not None:
+                key = (tuple(rule.ways), rule.tool)
+                if key not in self.milled:
+                    room = rule.free(grid)
+                    self.milled[key] = design if room is None else design & ~(room > 0)
+                design = self.milled[key]
             material = task.wish["material"]
             problem_ = voxel_core.Problem(
                 grid,
@@ -953,13 +961,22 @@ class Run:
                 volume = mass / (problem_.density * 1e3)
             box["result"] = result
             box["made"] = ENGINE["solid"](
-                grid, result.density, self.texts[0], self.texts[1], volume, problem_.solid, progress
+                grid, result.density, self.texts[0], self.texts[1], volume, problem_.solid, progress, *([rule] if rule else [])
             )
         except BaseException as exc:
             if type(exc).__name__ != "Stopped":
                 box["error"] = exc
             else:
                 task.stopped = True
+
+    def _rule(self, making):
+        """What has to hold for the final surface too: a round cutter's reach."""
+        if making["way"] != core.MILL:
+            return None
+        from .generative_mill import Rule
+
+        # (the kept bodies' holes are drilled: they stay as they are)
+        return Rule(making["ways"], making["tool"], making.get("depth"), self.meshes["avoid"][len(self.space.holes) :])
 
     def _cubes(self):
         """(grid, design, keep) of the space."""
@@ -1033,7 +1050,7 @@ class Run:
     def _measure(self, task, best, box):
         try:
             made = best["made"]
-            box["make"] = core.makeability(made.points, made.triangles, task.wish["making"])
+            box["make"] = core.makeability(made.points, made.triangles, task.wish["making"], self.meshes["keep"])
             box["text"] = core.pack(made.points, made.triangles)
             box["volume"] = core.volume(made.points, made.triangles)
         except BaseException as exc:

@@ -156,6 +156,18 @@ class Measures(unittest.TestCase):
         self.assertLess(core.mill_misses(p, t, ["+z"], 10)[0], 0.01)
 
     @unittest.skipIf(scipy is None, "SciPy needed")
+    def test_what_the_kept_bodies_have_is_counted_apart(self):
+        p, t = refine(*prism([(30, 0), (50, 0), (50, 30), (80, 30), (80, 40), (0, 40), (0, 30), (30, 30)], 60), 4)
+        making = {"way": "mill", "ways": ["+z"], "tool": 8}
+        alone = core.makeability(p, t, making)
+        self.assertEqual((alone["level"], alone["kept"]), (2, 0.0))
+        self.assertIn("cannot be reached by a 8 mm cutter", alone["words"])
+        half = core.makeability(p, t, making, [box(30, 0, -5, 50, 60, 30)])  # (the web is kept: its two sides are the person's)
+        self.assertAlmostEqual(half["share"], alone["share"] / 2, delta=0.02)
+        self.assertAlmostEqual(half["kept"] + half["share"], alone["share"], places=6)
+        self.assertIn("The bodies you keep:", half["words"])
+
+    @unittest.skipIf(scipy is None, "SciPy needed")
     def test_an_undercut_cannot(self):
         # a T: from above the two undersides (each 30 x 60) and the web's two sides (each 30 x 60) are out of reach
         p, t = refine(*prism([(30, 0), (50, 0), (50, 30), (80, 30), (80, 40), (0, 40), (0, 30), (30, 30)], 60), 4)

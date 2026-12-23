@@ -329,14 +329,34 @@ def volume(points, triangles):
     return float(np.einsum("ij,ij->i", p[:, 0], np.cross(p[:, 1], p[:, 2])).sum() / 6.0)
 
 
+def _kept(points, triangles, bad, kept):
+    """bool for each triangle: a bad one that lies on a body that is kept. kept: [(points, triangles)]."""
+    out = np.zeros(len(bad), bool)
+    rows = np.nonzero(bad)[0]
+    if not kept or not len(rows):
+        return out
+    from . import mesh_distance_core
+
+    middle = _sides(points, np.asarray(triangles, np.int64)[rows])[2]
+    faces = np.concatenate([np.asarray(p, float)[np.asarray(t, np.int64)] for p, t in kept])
+    near = 2e-3 * float(np.ptp(np.asarray(points, float), axis=0).max())  # (a round face's own flat pieces)
+    out[rows] = mesh_distance_core.Surface(faces, near)._closest_of(middle)[1]
+    return out
+
+
 def overhang(points, triangles, up, angle, flat=None):
     """The share of the surface (0..1) whose underside lies flatter than `angle` degrees above the plate, so that a
     printer has to support it, and its area in mm2. What stands on the plate itself needs none."""
+    bad, area = _hanging(points, triangles, up, angle, flat)
+    return float(area[bad].sum() / max(float(area.sum()), 1e-300)), float(area[bad].sum())
+
+
+def _hanging(points, triangles, up, angle, flat=None):
     up = np.asarray(SIDE_VECTORS.get(up, up), float)
     up = up / np.linalg.norm(up)
     area, normal, middle = _sides(points, triangles)
     if not area.sum() > 0:
-        return 0.0, 0.0
+        return np.zeros(len(area), bool), area
     height = np.asarray(points, float) @ up
     low = height.min()
     flat = flat if flat is not None else 1e-3 * max(height.max() - low, 1e-9) + 1e-6
@@ -344,8 +364,7 @@ def overhang(points, triangles, up, angle, flat=None):
     on_plate = (on_plate < flat).all(axis=1)
     # half a degree of grace: a wall drawn at exactly the angle stands
     steep = -(normal @ up) > math.cos(math.radians(max(angle - 0.5, 0.0)))
-    bad = steep & ~on_plate if angle > 0 else np.zeros(len(area), bool)
-    return float(area[bad].sum() / area.sum()), float(area[bad].sum())
+    return steep & ~on_plate if angle > 0 else np.zeros(len(area), bool), area
 
 
 def _height_field(points, triangles, axis, sign, origin, step, count):
@@ -432,42 +451,51 @@ def mill_unreached(points, triangles, ways, tool, depth=None, step=None):
 
 def cut_misses(points, triangles, along, grace=3.0):
     """The share of the surface that is neither a side wall along the cut nor one of its two flat ends, and its area."""
+    bad, area = _not_along(points, triangles, along, grace)
+    return float(area[bad].sum() / max(float(area.sum()), 1e-300)), float(area[bad].sum())
+
+
+def _not_along(points, triangles, along, grace=3.0):
     axis = AXES.index(along) if along in AXES else int(np.argmax(np.abs(np.asarray(along, float))))
     area, normal, _middle = _sides(points, triangles)
-    if not area.sum() > 0:
-        return 0.0, 0.0
     lean = np.degrees(np.arccos(np.clip(np.abs(normal[:, axis]), 0.0, 1.0)))
-    bad = (lean > grace) & (lean < 90.0 - grace)
-    return float(area[bad].sum() / area.sum()), float(area[bad].sum())
+    return (lean > grace) & (lean < 90.0 - grace), area
 
 
-EASY = 0.03  # up to this share of the surface nobody minds
+EASY = 0.03  # printing: up to this share of the surface nobody minds
 HARD = 0.12  # more than this: not a part for this way of making without help
+REACHED = 0.01  # milling and cutting: no supports help there, so more than what the measuring misses is a fault
 
 
-def makeability(points, triangles, making):
-    """{"share", "area", "level" 0 good / 1 with some help / 2 hard, "words"} measured on the finished body."""
+def makeability(points, triangles, making, kept=()):
+    """{"share", "area", "level" 0 good / 1 with some help / 2 not this way, "words", "kept"} measured on the finished body.
+    kept: [(points, triangles)] of the kept bodies: what is wrong there the person drew so; it is counted apart ("kept": its share)."""
     way = making["way"]
     if way == FREE:
-        return {"share": 0.0, "area": 0.0, "level": 0, "words": "Any shape was allowed: check yourself how to make it."}
+        return {"share": 0.0, "area": 0.0, "level": 0, "kept": 0.0, "words": "Any shape was allowed: check yourself how to make it."}
     if way == PRINT:
-        share, area = overhang(points, triangles, making["up"], making["angle"])
+        bad, area = _hanging(points, triangles, making["up"], making["angle"])
         what = "of its surface hangs over flatter than %s degrees and needs supports" % fmt(making["angle"])
         none = "It prints without supports."
     elif way == MILL:
-        share, area = mill_misses(points, triangles, making["ways"], making["tool"], making.get("depth"))
+        bad, area = mill_unreached(points, triangles, making["ways"], making["tool"], making.get("depth"))
         what = "of its surface cannot be reached by a %s mm cutter from %s" % (
             fmt(making["tool"]),
             ", ".join(SIDE_WORDS[w] for w in making["ways"]),
         )
         none = "The cutter reaches everything."
     else:
-        share, area = cut_misses(points, triangles, making["along"])
+        bad, area = _not_along(points, triangles, making["along"])
         what = "of its surface does not follow the cut along %s" % making["along"].upper()
         none = "One outline all through."
-    level = 0 if share <= EASY else 1 if share <= HARD else 2
+    yours = _kept(points, triangles, bad, kept)
+    total = max(float(area.sum()), 1e-300)
+    share, own = float(area[bad & ~yours].sum() / total), float(area[yours].sum() / total)
+    level = (0 if share <= EASY else 1 if share <= HARD else 2) if way == PRINT else 0 if share <= REACHED else 2
     words = none if share < 0.002 else "%s %% %s." % (fmt(100.0 * share, 2), what)
-    return {"share": share, "area": area, "level": level, "words": words}
+    if own >= 0.002:
+        words += " The bodies you keep: %s %% more." % fmt(100.0 * own, 2)
+    return {"share": share, "area": float(area[bad & ~yours].sum()), "level": level, "kept": own, "words": words}
 
 
 # -- an outcome's state, and which one to take -----------------------------------------------------
