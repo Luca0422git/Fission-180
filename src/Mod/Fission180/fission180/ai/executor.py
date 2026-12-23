@@ -97,12 +97,32 @@ class Host:
             working = None
         return working if working is not None else bodies.find_body(doc)
 
-    def ensure_body(self, doc):
-        from .. import bodies
+    def solid_body(self, doc):
+        """The body for a sketch or a solid step. As in the window (commands.find_body) a surface body takes
+        none: an extrude became its next step, and an open form was gone without a word."""
+        from .. import components, surface
 
         body = self.find_body(doc)
+        if body is not None and surface.is_surface_body(body):
+            there = components.bodies_in(doc, components.container_of(body))
+            body = next((b for b in reversed(there) if not surface.is_surface_body(b)), None)
+            body = body or self._new_body(doc)
+            self.set_active_body(body)
+        return body
+
+    def _new_body(self, doc):
+        """An empty one, in the component of the body that was worked in last."""
+        from .. import bodies, components
+
+        last = doc.getObject(self._active.get(doc.Name) or "")
+        if last is None or not bodies.alive(last):
+            return bodies.new_body(doc)
+        return components.new_body_in(doc, components.container_of(last))
+
+    def ensure_body(self, doc):
+        body = self.find_body(doc)
         if body is None:
-            body = bodies.new_body(doc)
+            body = self._new_body(doc)
         self.set_active_body(body)
         return body
 
@@ -713,7 +733,9 @@ class Context:
         from .ops import core
 
         doc = doc or self.need_doc()
-        body = self.host.find_body(doc) or self.host.ensure_body(doc)
+        solid = (catalog.tool(self.tool) or {}).get("category") in ("sketch", "create")
+        find = getattr(self.host, "solid_body", self.host.find_body) if solid else self.host.find_body
+        body = find(doc) or self.host.ensure_body(doc)
         builder = _BUILDERS.get(doc.Name)
         if builder is None or builder.doc is not doc or not _alive(builder.body):
             builder = _BUILDERS[doc.Name] = core.Builder.attach(doc, body)

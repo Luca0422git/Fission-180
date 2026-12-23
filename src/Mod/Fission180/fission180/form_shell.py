@@ -186,6 +186,15 @@ class Plan:
                         "Try a much thinner one, or smooth the form where it bends most (Edit Form)."))  # fmt: skip
         return ""
 
+    def uneven(self):
+        """What a person should know about walls that are not everywhere as thick as asked for, or ''."""
+        for depth in (self.inside, -self.outside):
+            found = self.own.inner.uneven(depth, self.opening) if depth else None
+            if found:
+                return ("The wall is not quite even: %.2f to %.2f mm thick in a few places, %g mm everywhere "
+                        "else." % (*found, abs(depth)))  # fmt: skip
+        return ""
+
     def _most(self, what, depth):
         low, high = 0.0, depth
         for _ in range(TRIES):

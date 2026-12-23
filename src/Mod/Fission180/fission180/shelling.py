@@ -2120,14 +2120,16 @@ def build(shape, names, options, tags=None, explain=True):
     key = (shape_id.of(shape), shape.Tag, tuple(names), tuple(sorted(opts.items())), tagged)
     if key == _BUILT.get("key"):
         return _BUILT["walls"]
+    _SAID["note"] = ""
     walls = _built(shape, names, opts, inside, outside, tags, explain)
-    _BUILT.update(key=key, walls=walls)
+    _BUILT.update(key=key, walls=walls, note=_SAID["note"])
     return walls
 
 
 # The shell built last: the try before the step is changed, the step's own computing and the
 # recompute after it asked for the same walls three times (2026-12-22).
 _BUILT = {}
+_SAID = {"note": ""}  # what a person should know about the walls being made (form_shell: not quite even)
 
 
 def _built(shape, names, opts, inside, outside, tags, explain):
@@ -2283,6 +2285,7 @@ def _walls(shape, solid, faces, names, opts, join, tags, explain=True):
         made = plan.make(tags)
     except Exception as exc:
         raise FormFolds("The walls of this form could not be made: %s" % exc)
+    _SAID["note"] = plan.uneven()
     _check(solid, made, inside, outside)
     return made
 
@@ -2629,12 +2632,15 @@ class ShellFeature:
             pass
 
     def execute(self, obj):
+        from . import form
+
         base = obj.BaseFeature
         if base is None or base.Shape.isNull() or not base.Shape.Solids:
             raise ShellError("Shell needs a solid before it in the timeline.")
         link = obj.Faces
         names = [s.lstrip("?") for s in (link[1] if link else []) if s]
         result = build(base.Shape, names, _fp_options(obj), tags=wall_tags(obj))
+        form._note(obj, _BUILT.get("note", ""))
         if obj.Refine:
             try:
                 result = merge_faces.refined(result)

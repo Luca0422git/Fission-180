@@ -252,6 +252,47 @@ def _rim(places, place, name):
     return sorted(out)
 
 
+# -------------------------------------------------------------------- lengths given as a text
+_PLAIN = ("turn", "scale", "facing", "within", "count", "normal", "direction", "do")  # (no lengths)
+
+
+def lengths_read(edits, read):
+    """The edits with every length given as a text ("2 in", "1 1/2 in", "38 mm") made mm by `read`, as in
+    the other tools of the connector: rows in mm, moves and places. What is no length stays."""
+    there = names()
+
+    def walk(value, name, path):
+        if isinstance(value, str):
+            if not re.match(r"\s*[-+]?\s*\.?\d", value):
+                return value  # (a word: XY, last, a sketch's name)
+            try:
+                return float(read(value))
+            except Exception as exc:
+                raise FormError("%s: %r is not a length (%s)." % (path, value, exc)) from exc
+        if isinstance(value, dict):
+            return {k: item if k in _PLAIN else walk(item, k, "%s.%s" % (path, k)) for k, item in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [walk(item, name, path) for item in value]
+        return value
+
+    out = []
+    for number, edit in enumerate(edits, 1):
+        if not isinstance(edit, dict):
+            out.append(edit)
+            continue
+        tool = ft.TOOLS.get(there.get(snake(edit.get("do", "")), ""))
+        rows = dict(rows_of(tool)) if tool is not None else {}
+        new = {}
+        for key, item in edit.items():
+            row = rows.get(snake(key))
+            if key in _PLAIN or row is not None and row.unit != "mm":
+                new[key] = item
+            else:
+                new[key] = walk(item, key, "Edit %d (%s): %s" % (number, snake(edit.get("do", "")), key))
+        out.append(new)
+    return out
+
+
 # -------------------------------------------------------------------- one edit
 def rows_of(tool):
     """[(name in an edit, the row)] of a tool's dialog."""
