@@ -1051,10 +1051,18 @@ def problem(obj, broken_before=None):
         except Exception:
             frozen = []
         if frozen:
-            what = "An edge it projected is" if len(frozen) == 1 else "%d edges it projected are" % len(frozen)
+            many = len(frozen) > 1
+            steps = {name.partition(" of ")[2] for name in frozen} - {""}  # ("Edge15 of Pad")
+            what = "%s of %s" % (
+                "%d edges" % len(frozen) if many else "An edge",
+                " and ".join(sorted(steps)) or "the part",
+            )
+            words = ("is", "curve stays", "it was", "that curve")
+            if many:
+                words = ("are", "curves stay", "they were", "those curves")
             return "warning", (
-                "%s gone: the projected curve stays where it was. "
-                "Edit the sketch, delete that curve and project the edge again." % what
+                "%s that it projected %s gone: the projected %s where %s. "
+                "Edit the sketch, delete %s and project the edge again." % ((what,) + words)
             )
         try:
             from . import sketch_auto_project

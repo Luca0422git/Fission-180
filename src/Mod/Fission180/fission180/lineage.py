@@ -81,9 +81,10 @@ def history(shape, name, tails=None):
     `tails`: Tails, to read what several names share once."""
     hasher = shape.Hasher
     text = shape.getElementMappedName(name)
-    if hasher is None or not isinstance(text, str):
+    if not isinstance(text, str):
         return [], ""
-    known = tails.of(hasher) if tails is not None else {}
+    # (no hasher: a fillet on a shape without names calls its faces "Face2;:M;FLT;:H41f:7,F")
+    known = tails.of(hasher) if tails is not None and hasher is not None else {}
     steps, seen = [], {}  # seen: code -> (steps, reads) before it
     for reads in range(LONGEST):
         code = _CODE.match(text)
@@ -97,6 +98,8 @@ def history(shape, name, tails=None):
                 steps += tail[0]
                 _keep(known, seen, steps, tail[1], reads + tail[2])
                 return steps, tail[1]
+            if hasher is None:
+                return [], ""
             seen[text] = (len(steps), reads)
             data, text = _read(hasher, int(code.group(1), 16), int(code.group(2) or "0", 16))
             if data is None:
@@ -159,6 +162,8 @@ def origin(owner, name, sketches):
         tails = _tails[doc.Name] = Tails()
     steps, began = history(owner.Shape, name, tails)
     if not began:
+        if owner.Shape.getElementMappedName(name) not in ("", name, None):
+            return ""  # (it has a name, and that name cannot be read)
         steps, began = [], name  # (a shape without names: its own numbers)
     if _ANEW.match(began):
         from . import carried

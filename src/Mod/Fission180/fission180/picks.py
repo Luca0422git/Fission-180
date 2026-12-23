@@ -47,6 +47,8 @@ constructions: curves.MEMORY) find what is lost there; what was numbered anew, h
 code: the golden-model builder installs the watcher too.
 """
 
+import re
+
 import FreeCAD as App
 
 from . import curves, lineage, log, params_recompute, pattern_copies, projected_curves
@@ -90,6 +92,22 @@ def _in_body(obj):
     except Exception:
         return False
     return parent is not None and parent.TypeId == "PartDesign::Body"
+
+
+# What stands on faces and edges of a body without being a step of one (the modules of their
+# proxies): a milling setup and its operations, analyses, patterns of components, tangent
+# relationships, selection sets. (Joints and a simulation's loads look after their own.)
+OUTSIDE = tuple(
+    "fission180." + name
+    for name in (
+        "manufacture", "section", "surface_analysis", "plastic_advice", "component_pattern", "tangent",
+        "selection_sets",
+    )
+)  # fmt: skip
+
+
+def _stands_outside(obj):
+    return type(getattr(obj, "Proxy", None)).__module__ in OUTSIDE
 
 
 def _is_binder(obj):
@@ -200,6 +218,8 @@ def watched(obj, also_off=False):
     """True for a step, a sketch or a hidden helper of a body whose picks this module keeps
     (`also_off`: a suppressed one too)."""
     try:
+        if _stands_outside(obj):
+            return also_off or not _off(obj)
         if not _in_body(obj) or curves.MEMORY in obj.PropertiesList:
             return False
         if _off(obj) and not also_off:
@@ -357,6 +377,7 @@ def lost_projected(sketch):
 # during a timeline operation: what each step had picked when it began. What a step rests on half
 # way through is not remembered as picked (remember); recompute_kept settles it first.
 _DURING = {}
+_NUMBERED = re.compile(r"Face\d+;:H[0-9a-f]*,F$")  # (a name FreeCAD made up from the number)
 
 
 def operation_begins(doc):
@@ -394,7 +415,9 @@ def operation_ends(doc_name):
 
 
 def _steps_of_bodies(doc):
-    return [o for b in doc.Objects if b.TypeId == "PartDesign::Body" for o in b.Group]
+    """...and what stands on the bodies (_stands_outside), after them."""
+    steps = [o for b in doc.Objects if b.TypeId == "PartDesign::Body" for o in b.Group]
+    return steps + [o for o in doc.Objects if _stands_outside(o)]
 
 
 def _records(obj, memory=PICKS, each=False):
@@ -478,7 +501,7 @@ def _wrong(
                 finder.tell(obj, linked, short, result)
                 gone.append((e, k, linked, short))
             continue
-        if result.name == short:
+        if result.name == short and not lost:
             used.add(short)
             continue
         finder.tell(obj, linked, short, result)
@@ -522,9 +545,16 @@ def _numbering(shape):
     """(has element names, faces, edges) of a shape, None for no shape."""
     if shape is None or shape.isNull():
         return None
-    named = shape.ElementMapSize > 0 and bool(shape.getElementMappedName("Face1"))
-    # (a shape whose names were taken off, sheetmetal_relief.unnamed, has a map of empty names)
-    return (named, shape.countElement("Face"), shape.countElement("Edge"))
+    faces = shape.countElement("Face")
+    named = shape.ElementMapSize > 0
+    for i in range(1, min(faces, 40) + 1) if named else ():
+        # (a shape whose names were taken off, sheetmetal_relief.unnamed, has a map of empty names;
+        # a Press Pull names the faces it pushed and numbers the others: "Face7;:H,F")
+        name = shape.getElementMappedName("Face%d" % i)
+        if not name or _NUMBERED.match(name):
+            named = False
+            break
+    return (named, faces, shape.countElement("Edge"))
 
 
 def _renumbered(obj, before, skip=None, below=None, renamed=()):
@@ -1098,7 +1128,8 @@ class Keeper:
             return None
         found, seen = None, 0
         while obj is not None and seen < 10000:
-            obj, seen = getattr(obj, "BaseFeature", None), seen + 1
+            below = "Tip" if obj.TypeId == "PartDesign::Body" else "BaseFeature"
+            obj, seen = getattr(obj, below, None), seen + 1
             if obj is not None:
                 same = self._numbered.get((obj.Document.Name, obj.Name))
                 if same is not None:

@@ -38,6 +38,8 @@ def origin(owner, name, steps, began, sketches):
         if maker is not None and maker.TypeId in SOURCES:
             return _of_source(maker, began[4:]) if began[4:].isdigit() else ""
     step, seen = owner, 0
+    if owner.TypeId == "PartDesign::Body" and owner.Tip is not None:
+        step = owner.Tip  # (the body has the shape of its last step, face by face)
     while step is not None and seen < 10000:
         seen += 1
         here = _step(step)

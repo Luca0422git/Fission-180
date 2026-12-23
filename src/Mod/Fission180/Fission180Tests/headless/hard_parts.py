@@ -1295,7 +1295,7 @@ MACHINED = Part(
     [
         ("tall", {"tall": 25}), ("low", {"tall": 4}), ("post_away", {"post": 47}),
         ("post_far", {"post": 54, "saw": 71}), ("saw_less", {"saw": 72}), ("saw_more", {"saw": 68}),
-        ("thin", {"t": 1.2}), ("thick", {"t": 2.1}), ("no_post", {"off": ("cb",)}),
+        ("thin", {"t": 1.2}), ("thick", {"t": 2.04}), ("no_post", {"off": ("cb",)}),
         ("no_saw", {"off": ("sp",)}), ("no_shell", {"off": ("sh",)}),
         ("all", {"tall": 14, "post": 50, "saw": 69, "t": 1.5}),
         ("saw_early", {"moved": (("s9", "before", "s0"), ("sp", "after", "s9"))}),
