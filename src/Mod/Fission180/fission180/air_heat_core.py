@@ -392,6 +392,7 @@ class _Run:
         self.flow = ac.Flow(self.space, air, threads=threads) if options.flow else None
         self.heat = Heat(self.space, air)
         self.history = []
+        self.number = 0  # which of the grids: 0 the first, rough one
         self.warm = any(s.power or s.held is not None for s in case.solids) or any(
             case.side(k).held is not None or case.side(k).flux for k in ag.SIDES
         )
@@ -577,6 +578,8 @@ def solve(case, options=None, progress=None):
             import dataclasses
 
             small = ag.make_grid(case, dataclasses.replace(options, cells=max(grid.cells // 8, min(grid.cells // 3, 5000)), gap_cells=max(options.gap_cells // 2, 1)))
+            if small.cells >= 0.5 * grid.cells:  # already as few as the parts allow: take every second plane away
+                small = ag.coarser(grid)
         if small.cells < 0.5 * grid.cells:
             grids.insert(0, small)
     air = _air_for(case, None)
@@ -584,6 +587,7 @@ def solve(case, options=None, progress=None):
     work = [g.cells ** 1.05 for g in grids]
     for n, g in enumerate(grids):
         run = _Run(case, g, options, air, names)
+        run.number = n
         if before is not None:
             run.start_from(before)
         part = (sum(work[:n]) / sum(work), work[n] / sum(work))
@@ -593,7 +597,7 @@ def solve(case, options=None, progress=None):
             air = new_air
             again = _Run(case, g, options, air, names)
             again.start_from(run)
-            again.history, run = run.history, again
+            again.history, again.number, run = run.history, n, again
             settled = _iterate(run, options, tell, part, n, len(grids))
         before = run
         one = _mean(run.samples) if len(run.samples) > 5 else _result(run, settled)
@@ -904,12 +908,25 @@ def _result(run, settled):
         balance=balance,
         converged=bool(settled),
         words="",
-        notes=list(run.grid.notes) + list(run.notes),
+        notes=list(run.grid.notes) + list(run.notes) + (_gap_notes(run.case, run.grid, run.label) if run.moving else []),
         history=[
-            {"round": i + 1, "grid": 0, **{k: float(h.get(k, 0.0)) for k in ("mass", "motion", "heat", "highest")}}
+            {"round": i + 1, "grid": run.number, **{k: float(h.get(k, 0.0)) for k in ("mass", "motion", "heat", "highest")}}
             for i, h in enumerate(run.history)
         ],
     )
+
+
+def _gap_notes(case, grid, label):
+    """One sentence on the air gaps that are too narrow for the grid."""
+    shut = [[case.side(ag.SIDES[2 * n + e]).kind == "wall" for e in (0, 1)] for n in range(3)]
+    thin = ag.narrow_gaps(grid, label, shut)
+    if not thin:
+        return []
+    cells, wide, _axis = thin[0]
+    return [
+        f"A gap of {wide:.2g} mm has only {cells} cell{'s' if cells > 1 else ''} across it ({ag.SURE_GAP} are wanted): up to "
+        f"{100 * ag.gap_error(cells):.0f} % too much air can go through it, so the parts beside it may really be warmer."
+    ]
 
 
 def _judge(out, options):
@@ -933,6 +950,8 @@ def _judge(out, options):
         words = "Settled: the temperatures no longer change from round to round."
     else:
         words = "Not settled: the numbers were still moving when the calculation ended. Do not rely on them."
+    if out.turbulence is not None and float(np.max(out.turbulence)) > 1.0:
+        words += " Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down."
     if rough is not None and out.solids:
         words += f" Finer cells could still change the highest temperatures by about {unsure:.1f} degrees."
     out.words = words

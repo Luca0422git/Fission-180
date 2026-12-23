@@ -1,0 +1,161 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The air and heat solver of Electronics Cooling (fission180/air_grid_core.py, air_core.py, air_heat_core.py):
+small cases with a known answer, and what a person must be told. The published benchmarks are in
+Fission180Tests/headless/air_benchmarks.py."""
+
+import math
+import os
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, ROOT)
+
+from fission180 import air_grid_core as ag  # noqa: E402
+
+try:
+    import numpy as np
+    import scipy.sparse  # noqa: F401
+
+    from fission180 import air_heat_core as ah
+except ImportError:
+    np = None
+
+needs_scipy = unittest.skipUnless(np is not None, "NumPy or SciPy not installed")
+
+
+def box(fan=False, vents=False, power=2.0):
+    """A closed plastic box with a board and a warm chip, in still air."""
+    case = ag.Case((0, 0, 0), (100, 60, 30), ambient=25.0)
+    case.sides = {k: ag.Side(film=10.0) for k in ag.SIDES}
+    case.solids = [
+        ag.Solid("Case", boxes=[((0, 0, 0), (100, 60, 2)), ((0, 0, 28), (100, 60, 30)), ((0, 0, 0), (2, 60, 30)),
+                                ((98, 0, 0), (100, 60, 30)), ((0, 0, 0), (100, 2, 30)), ((0, 58, 0), (100, 60, 30))],
+                 conductivity=0.2, emissivity=0.9),
+        ag.Solid("Board", boxes=[((10, 8, 8), (90, 52, 9.6))], conductivity=(20, 20, 0.3), emissivity=0.9),
+        ag.Solid("Chip", boxes=[((40, 22, 9.6), (55, 37, 11.6))], conductivity=20.0, power=power, emissivity=0.9),
+    ]
+    if fan:
+        case.fans = [ag.Fan("Fan", (0, 15, 5), (2, 45, 25), curve=[(0.0, 20.0), (0.004, 0.0)])]
+    if fan or vents:
+        case.vents = [ag.Vent("Grille", (98, 15, 5), (100, 45, 25), free=0.5)]
+    if vents and not fan:
+        case.vents.append(ag.Vent("Low", (0, 15, 5), (2, 45, 25), free=0.5))
+    return case
+
+
+class PlainRules(unittest.TestCase):
+    """What needs no SciPy."""
+
+    def test_an_open_grille_brakes_nothing_and_a_dense_one_much(self):
+        self.assertAlmostEqual(ag.grille_loss(1.0), 0.0)
+        self.assertGreater(ag.grille_loss(0.2), ag.grille_loss(0.5))
+
+    def test_few_cells_in_a_gap_let_too_much_air_through(self):
+        self.assertAlmostEqual(ag.gap_error(4), 0.125)
+        self.assertLess(ag.gap_error(ag.SURE_GAP), 0.06)
+
+
+@needs_scipy
+class Heat(unittest.TestCase):
+    def test_heat_through_a_layered_wall_is_exact(self):
+        case = ag.Case((0, 0, 0), (30, 20, 20), ambient=20.0)
+        case.sides = {"x-": ag.Side(held=80.0), "x+": ag.Side(film=12.0)}
+        case.solids = [ag.Solid("Steel", boxes=[((0, 0, 0), (10, 20, 20))], conductivity=16.0),
+                       ag.Solid("Foam", boxes=[((10, 0, 0), (30, 20, 20))], conductivity=0.035)]
+        r = ah.solve(case, ag.Options(cells=1500, flow=False, check=False))
+        self.assertTrue(r.converged, r.words)
+        self.assertAlmostEqual(r.sides["x+"]["heat"], 60 * 4e-4 / (0.01 / 16 + 0.02 / 0.035 + 1 / 12.0), places=5)
+
+    def test_a_closed_box_gives_away_the_heat_its_chip_makes(self):
+        r = ah.solve(box(), ag.Options(cells=6000))
+        self.assertTrue(r.converged, r.words)
+        self.assertLess(r.balance.missing, 0.01)
+        self.assertAlmostEqual(r.balance.made, 2.0, places=6)
+        chip = r.solid_result("Chip")
+        self.assertGreater(chip.highest, r.solid_result("Board").lowest)
+        self.assertGreater(chip.unsure, 0.0)
+        self.assertIsNotNone(r.coarse)
+        self.assertEqual({h["grid"] for h in r.history}, {1})
+
+    def test_twice_the_heat_is_warmer(self):
+        a, b = (ah.solve(box(power=p), ag.Options(cells=4000, check=False)) for p in (1.0, 2.0))
+        self.assertGreater(b.solid_result("Chip").highest, a.solid_result("Chip").highest + 5)
+
+
+@needs_scipy
+class Air(unittest.TestCase):
+    def test_a_fan_cools_and_what_goes_in_comes_out(self):
+        still = ah.solve(box(vents=True), ag.Options(cells=6000, check=False))
+        blown = ah.solve(box(fan=True), ag.Options(cells=6000, check=False))
+        self.assertTrue(blown.converged, blown.words)
+        self.assertLess(blown.solid_result("Chip").highest, still.solid_result("Chip").highest - 5)
+        fan, grille = blown.fan("Fan"), blown.vent("Grille")
+        self.assertAlmostEqual(fan.flow, grille.flow_out - grille.flow_in, delta=0.01 * fan.flow)
+        # the working point lies on the line of the data sheet
+        self.assertAlmostEqual(fan.pressure, 20.0 * (1 - fan.flow / 0.004), delta=0.2)
+
+    def test_warm_air_rises(self):
+        r = ah.solve(box(), ag.Options(cells=6000, check=False))
+        self.assertGreater(float(r.velocity_at([(47.0, 29.0, 20.0)])[0][2]), 0.0)
+
+    def test_a_creeping_flow_is_not_called_settled(self):
+        """A lid-driven cavity at Re 100: it creeps to its answer, and was once taken for a swinging flow."""
+        e = np.linspace(0, 1000.0, 34)
+        case = ag.Case((0, 0, 0), (1000, 1000, 100), gravity=(0, 0, 0), air=ag.Air(1.0, 0.01, 1.0, 1.0, 1.0))
+        case.sides = {"y+": ag.Side(velocity=(1, 0, 0)), "z-": ag.Side("slip"), "z+": ag.Side("slip")}
+        r = ah.solve(case, ag.Options(edges=(e, e, [0, 100]), check=False, turbulence="laminar", tolerance=1e-4, rounds=1000))
+        self.assertTrue(r.converged, r.words)
+        self.assertAlmostEqual(float(r.velocity[16, 16, 0, 0]), -0.20581, delta=0.006)  # Ghia 1982, y = 0.5
+
+    def test_too_few_rounds_are_not_called_settled(self):
+        r = ah.solve(box(), ag.Options(cells=4000, check=False, rounds=5))
+        self.assertFalse(r.converged)
+        self.assertIn("Do not rely", r.words)
+
+    def test_a_narrow_gap_is_said(self):
+        case = box()
+        r = ah.solve(case, ag.Options(cells=4000, check=False))
+        self.assertTrue(any("across it" in n and "warmer" in n for n in r.notes), r.notes)
+
+
+@needs_scipy
+class Person(unittest.TestCase):
+    def test_cancel_stops(self):
+        with self.assertRaises(ag.Stopped):
+            ah.solve(box(), ag.Options(cells=4000), lambda *_: False)
+
+    def test_what_cannot_be_solved_is_refused_with_a_reason(self):
+        case = box()
+        case.solids[2].conductivity = 0.0
+        with self.assertRaises(ag.BadCase):
+            ah.solve(case, ag.Options(cells=4000))
+        case = box()
+        case.solids[2].boxes = [((400, 0, 0), (410, 10, 10))]  # outside, but it makes heat
+        with self.assertRaises(ag.BadCase):
+            ah.solve(case, ag.Options(cells=4000))
+
+    def test_a_result_is_the_same_after_saving(self):
+        r = ah.solve(box(fan=True), ag.Options(cells=4000, check=False))
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "air.npz")
+            r.save(path)
+            again = ag.load_result(path)
+        np.testing.assert_allclose(again.temperature, r.temperature, rtol=1e-4)
+        self.assertEqual((again.words, again.notes, again.converged), (r.words, r.notes, r.converged))
+        self.assertAlmostEqual(again.solid_result("Chip").highest, r.solid_result("Chip").highest)
+        self.assertAlmostEqual(again.fan("Fan").flow, r.fan("Fan").flow)
+
+    def test_colours_and_airflow_lines(self):
+        r = ah.solve(box(fan=True), ag.Options(cells=4000, check=False))
+        t = r.temperature_at([(47.0, 29.0, 11.6), (47.0, 29.0, 9.6)], solid=2)
+        self.assertTrue(np.isfinite(t).all())
+        self.assertLessEqual(float(t.max()), r.solid_result("Chip").highest + 1e-6)
+        points, speeds = r.airflow_lines([(10.0, 30.0, 20.0)])[0]
+        self.assertGreater(len(points), 5)
+        self.assertEqual(len(points), len(speeds))
+
+
+if __name__ == "__main__":
+    unittest.main()

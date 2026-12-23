@@ -261,6 +261,23 @@ def _ends_heat(r, solid):
 
 
 @bench
+def gap_narrow(rows, fine):
+    """Slow air rising by itself through a long narrow gap between two warm plates: exact by formula. With few
+    cells too much air goes through, by 2 / cells^2 (air_grid_core.gap_error)."""
+    air = ag.air_at(40.0)
+    nu = air.viscosity / air.density
+    for n in (4, 6, 8, 12) if not fine else (4, 6, 8, 12, 24):
+        case = ag.Case((0, 0, 0), (1, 10, 100), ambient=20.0, air=air)
+        case.sides = {"x-": ag.Side(held=60.0), "x+": ag.Side(held=60.0), "y-": ag.Side("slip"), "y+": ag.Side("slip"),
+                      "z-": ag.Side("open"), "z+": ag.Side("open")}
+        r = ah.solve(case, options((np.linspace(0, 1, n + 1), [0, 10], np.linspace(0, 100, 41))))
+        speed = 9.80665 / 313.15 * 40.0 * 1e-6 / 12 / nu
+        rows.add(f"Gap of 1 mm between warm plates, {n} cells across: speed of the air (mm/s)",
+                 float(r.velocity[:, 0, 20, 2].mean()) * 1e3, speed * 1e3, ag.gap_error(n) + 0.005,
+                 "flow between parallel plates, g b dT s^2 / (12 nu); the heat follows it (Nu = Ra'/24)", "formula", r.converged)
+
+
+@bench
 def plates_channel(rows, fine):
     """Warm upright plates side by side with open ends: air rises between them by itself."""
     high = 100.0
@@ -287,6 +304,40 @@ def plates_channel(rows, fine):
         ours = r.solid_result("Plate").to_air / (0.1 * 0.01 * 40.0) * s / air.conductivity
         rows.add(f"Upright plates {gap:.0f} mm apart, Ra' {ra:.1f}: Nusselt number", ours, book, 0.15,
                  "Bar-Cohen, Rohsenow, J. Heat Transfer 106 (1984) 116", "formula", r.converged)
+
+
+def grown(start, first, ratio, end):
+    """Planes from `start` to `end`, the first cell `first` wide, each `ratio` times the one before."""
+    way = 1 if end > start else -1
+    x, h = [start], first
+    while abs(end - x[-1]) > 1.5 * h:
+        x.append(x[-1] + way * h)
+        h *= ratio
+    return np.sort(np.append(x, end))
+
+
+@bench
+def block_in_channel(rows, fine):
+    """A heated aluminium bar across the floor of a channel with a fan's air over it, as measured."""
+    long, bar, high, wide = 28.6, 25.4, 1.57 * 28.6, 305.0
+    air = ag.air_at(25.0)
+    n = 24 if fine else 12
+    before, after = 1700.0, 500.0
+    x = np.concatenate([grown(before, long / n / 2, 1.2, 0.0), before + stretched(n, long, 1.15)[1:],
+                        grown(before + long, long / n / 2, 1.15, before + long + after)[1:]])
+    y = np.concatenate([stretched(n, bar, 1.1), bar + stretched(n, high - bar, 1.1)[1:]])
+    for re in (800, 3000, 10000) if not fine else (800, 1500, 3000, 6000, 13000):
+        speed = re * air.viscosity / air.density / (2 * wide * high / (wide + high) * 1e-3)
+        case = ag.Case((0, 0, 0), (x[-1], high, 10), ambient=25.0, gravity=(0, -9.80665, 0))
+        case.sides = {"x+": ag.Side("open"), "z-": ag.Side("slip"), "z+": ag.Side("slip")}
+        case.solids = [ag.Solid("Bar", boxes=[((before, 0, 0), (before + long, bar, 10))], conductivity=165.0,
+                                power=0.93 * 54.6 * 10 / wide, emissivity=0.0)]
+        case.fans = [ag.Fan("Fan", (0, 0, 0), (0, high, 10), flow=speed * high * 10e-6)]
+        r = ah.solve(case, options((x, y, [0, 10]), turbulence="auto", tolerance=1e-4))
+        s = r.solid_result("Bar")
+        h = s.to_air / ((2 * bar + long) * 10e-6 * (s.mean - 25.0))
+        rows.add(f"Heated bar in a channel, Re {re}: Nusselt number", h * high * 1e-3 / air.conductivity, 0.4472 * re**0.5618, 0.25,
+                 "measured: Young, Vafai, J. Heat Transfer 121 (1999) 34, equation 13 (+-4 to 9 %)", "original", r.converged)
 
 
 @bench
