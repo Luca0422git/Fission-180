@@ -78,7 +78,7 @@ class Heat:
         self.matrix = ac.seven_points(n, space.s)
         self.q = [np.zeros(n) for _ in range(3)]
         self.order = 1.0
-        self.calm = 0.0
+        self.calm = 1.0
         self.alpha = 1.0
         self.first, self.last = space.s[0], n - 2 * space.s[0]
         self.mg = None
@@ -428,6 +428,7 @@ class _Run:
                 self.heat.conductances(self.turbulence)
         if self.moving:
             self.flow.force = buoyancy(self.space, self.heat, case.gravity, self.air.expansion)
+            self.flow.time_step = self.fall_time()
             out.update(self.flow.round())
             self.flow.fluxes()
         if self.heat.rays is not None and (len(self.history) % 10 == 0 or len(self.history) < 5):
@@ -438,6 +439,16 @@ class _Run:
         self.history.append(out)
         self.seen.append(self.watch())
         return out
+
+    def fall_time(self):
+        """Seconds the warm air needs to rise through the space: no round should do more than that, or still
+        air is thrown about in the first rounds."""
+        warm = float(np.abs(self.heat.t[self.space.air] - self.heat.ambient).max())
+        pull = self.air.expansion * warm * max(abs(g) for g in self.case.gravity)
+        if pull <= 0:
+            return None
+        height = max(abs(g) * (h - l) for g, l, h in zip(self.case.gravity, self.case.lo, self.case.hi)) * 1e-3
+        return STEP * math.sqrt(height / max(abs(g) for g in self.case.gravity) / pull)
 
     def highest(self):
         some = np.concatenate(self.bodies) if self.bodies and sum(map(len, self.bodies)) else np.flatnonzero(self.space.air)
@@ -452,6 +463,17 @@ class _Run:
                 q.append(ac.dot(self.flow.u[o.axis][at], size))
             q.append(math.sqrt(sum(ac.dot(u, u) for u in self.flow.u)))
         return np.array(t), np.array(q)
+
+    def swinging(self, window=30):
+        """True when the numbers move about as much now as some time ago."""
+        for which in (0, 1):
+            a = np.array([s[which] for s in self.seen[-2 * window :]])
+            if len(a) < 2 * window or not a.shape[1]:
+                continue
+            late, early = np.ptp(a[window:], axis=0), np.ptp(a[:window], axis=0)
+            if (late > 0.4 * np.maximum(early, 1e-12 * np.abs(a[-1]).max())).any():
+                return True
+        return False
 
     def left_to_go(self, window=12):
         """How far the numbers may still move, as a part of their size: from how much they moved over the last
@@ -551,7 +573,7 @@ def solve(case, options=None, progress=None):
         else:
             import dataclasses
 
-            small = ag.make_grid(case, dataclasses.replace(options, cells=max(grid.cells // 8, 500), gap_cells=max(options.gap_cells // 2, 1)))
+            small = ag.make_grid(case, dataclasses.replace(options, cells=max(grid.cells // 8, min(grid.cells // 3, 5000)), gap_cells=max(options.gap_cells // 2, 1)))
         if small.cells < 0.5 * grid.cells:
             grids.insert(0, small)
     air = _air_for(case, None)
@@ -571,7 +593,10 @@ def solve(case, options=None, progress=None):
             again.history, run = run.history, again
             settled = _iterate(run, options, tell, part, n, len(grids))
         before = run
-        results.append(_result(run, settled))
+        one = _mean(run.samples) if len(run.samples) > 5 else _result(run, settled)
+        one.converged = bool(settled)
+        run.samples = []
+        results.append(one)
     out = results[-1]
     if len(results) > 1:
         out.coarse = results[0]
@@ -596,25 +621,96 @@ class _Teller:
 
 
 def _iterate(run, options, tell, part, number, many):
-    most = options.rounds if number == many - 1 else 2 * options.rounds
+    """Rounds until the numbers stand still. Air often keeps swinging (behind a chip, in a plume): then the
+    mean over many rounds is taken, as soon as that stands still."""
+    most = max(options.rounds, 1)
     settled = False
-    most = max(most, 1)
     left = 1.0
+    run.samples = []
+    trend = []
     for n in range(most):
         live = run.round()
         if not math.isfinite(live["highest"]) or not math.isfinite(live["mass"]):
             raise ag.BadCase("The calculation ran away; try more cells or the laminar setting.")
         left = run.left_to_go()
+        trend.append(left)
         if left < options.tolerance:
             settled = True
-        done = max(n / most, min(1.0, math.log(max(left, 1e-9)) / math.log(options.tolerance)))
+            run.samples = []
+        elif not run.samples and n >= SWING_FROM and run.swinging():
+            run.samples = [_result(run, False)]
+        elif run.samples and n % 4 == 0:
+            run.samples.append(_result(run, False))
+            left = _drift(run)
+            settled = left < max(5 * options.tolerance, 5e-3)
+        done = 0.0 if n < 5 else max(n / most, min(1.0, math.log(max(left, 1e-9)) / math.log(options.tolerance)))
         words = "Working out the airflow and the heat" + (" (first, rough grid)" if number < many - 1 else "")
         live = dict(live, round=n + 1, grid=number, cells=run.grid.cells, left=left, history=run.history)
         tell(part[0] + part[1] * min(done, 1.0), words, live)
         if settled:
             break
-    run.left = left
     return settled
+
+
+STEP = 3.0  # of these times per round at most
+SWING_FROM = 100  # rounds before a flow may be called swinging
+
+
+def _drift(run):
+    """How much the mean over the first half of the samples differs from that over the second."""
+    k = len(run.samples)
+    if k < 24:
+        return 1.0
+    rise = max(max((abs(s.highest - run.heat.ambient) for s in run.samples[-1].solids if s.cells), default=0.0), 1e-6)
+    worst = 0.0
+
+    def compare(values, scale):
+        v = np.array(values)
+        a, b = v[: k // 2].mean(axis=0), v[k // 2 :].mean(axis=0)
+        return float((np.abs(a - b) / scale).max()) if v.size else 0.0
+
+    worst = compare([[s.highest for s in r.solids if s.cells] for r in run.samples], rise)
+    flows = np.array([[f.flow for f in r.fans] + [v.flow_in + v.flow_out for v in r.vents] for r in run.samples])
+    if flows.size and flows.max() > 0:
+        worst = max(worst, compare(flows, max(np.abs(flows).max(), 1e-30)))
+    speeds = [[float(np.sqrt((r.velocity**2).sum(-1).mean()))] for r in run.samples]
+    if max(speeds)[0] > 0:
+        worst = max(worst, 0.5 * compare(speeds, max(speeds)[0]))
+    # the mean is as sure as half the difference of its halves
+    return 0.5 * worst
+
+
+def _mean(samples):
+    """One Result that is the mean of many; its solids know how far they swing."""
+    import dataclasses
+
+    out = samples[-1]
+    for name in ("temperature", "velocity", "pressure", "turbulence"):
+        setattr(out, name, np.mean([getattr(r, name) for r in samples], axis=0))
+
+    def mean(items):
+        first = items[0]
+        for f in dataclasses.fields(first):
+            values = [getattr(i, f.name) for i in items]
+            if isinstance(values[0], float):
+                good = [v for v in values if math.isfinite(v)]
+                setattr(first, f.name, float(np.mean(good)) if good else math.nan)
+        return first
+
+    swings = [np.ptp([r.solids[i].highest for r in samples]) / 2 for i in range(len(out.solids))]
+    out.solids = [mean([r.solids[i] for r in samples]) for i in range(len(out.solids))]
+    for s, w in zip(out.solids, swings):
+        s.swing = float(w)
+    out.fans = [mean([r.fans[i] for r in samples]) for i in range(len(out.fans))]
+    out.vents = [mean([r.vents[i] for r in samples]) for i in range(len(out.vents))]
+    out.balance = mean([r.balance for r in samples])
+    for side in out.sides:
+        for key in out.sides[side]:
+            out.sides[side][key] = float(np.mean([r.sides[side][key] for r in samples]))
+    b = out.balance
+    gross = max(b.made, sum(max(s.power, 0.0) for s in out.solids), abs(b.by_air), 1e-12)
+    b.missing = abs(b.made - b.by_air - b.by_sides - b.by_radiation) / gross
+    return out
 
 
 def _air_for(case, run):
@@ -816,7 +912,13 @@ def _judge(out, options):
     b = out.balance
     if b.missing > 0.02:
         out.converged = False
-    if out.converged:
+    swing = max((s.swing for s in out.solids), default=0.0)
+    if out.converged and swing > 0:
+        words = (
+            f"Settled around a mean: the air keeps swinging, and the highest temperatures with it by about "
+            f"{swing:.1f} degrees up and down. The numbers are the mean."
+        )
+    elif out.converged:
         words = "Settled: the temperatures no longer change from round to round."
     else:
         words = "Not settled: the numbers were still moving when the calculation ended. Do not rely on them."
