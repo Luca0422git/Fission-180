@@ -411,7 +411,8 @@ BRIEF = {
     "export_drawing": "Export a drawing: pdf, dxf, dwg or csv (a table).",
     # -- simulate -----------------------------------------------------------------------------
     "create_study": "Make a study: static_stress, modal (frequencies), buckling, thermal or "
-    "thermal_stress; then add_constraint (where it is held), add_load, solve_study, study_results.",
+    "thermal_stress; then add_constraint (where it is held), add_load, solve_study, study_results. "
+    "A lattice is solved as a softer solid: pick the faces of the solid it was made in.",
     "add_constraint": "Hold part of the model in a study: fixed, pin (round faces), "
     "frictionless, displacement, remote. The part must not be free to move or spin.",
     "add_load": "Push on part of the model: force (N), pressure (MPa), moment (N mm), bearing "
@@ -428,6 +429,9 @@ BRIEF = {
     "to fix.",
     "solve_study": "Solve a study on this computer: seconds for a simple part, minutes for "
     "thousands of faces (study_mesh tells the size first).",
+    "solve_configurations": "Solve a study for every configuration: one table of mass, safety factor, "
+    "stress and movement (or frequency, load factor, temperature), the worst, and the lightest "
+    "that is strong enough.",
     "study_results": "A solved study's numbers: lowest safety factor, largest stress and "
     "displacement with where, reactions; frequencies, load factors or temperatures; the verdict.",
     "delete_study": "Delete a study with everything in it.",

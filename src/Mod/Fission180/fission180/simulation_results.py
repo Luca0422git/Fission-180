@@ -344,6 +344,7 @@ def verdict(study, lower=None, upper=None, case=None, rows=None):
             weakest_body(study, rows, case),
             doubt(study, case),
             breaks(study, case),
+            lattice_words(study, case),
         )
         return state, head, advice + said(study, case)
     done = dict(simulation.summary(study, case), words=said(study, case))
@@ -371,7 +372,10 @@ def short_verdict(study, lower, upper, case=None):
 def _short_verdict(study, lower, upper, case=None):
     kind = kind_of(study)
     if rules.has_safety(kind):
-        return core.short_verdict(min_safety(study, case), lower, upper, doubt(study, case), breaks(study, case))
+        return core.short_verdict(
+            min_safety(study, case), lower, upper, doubt(study, case), breaks(study, case),
+            lattice_words(study, case),
+        )
     done = simulation.summary(study, case)
     if done.get("shake"):
         units = _shake_units(study)[:2]
@@ -691,6 +695,12 @@ def doubt(study, case=None):
     said = simulation_balance.sentence(found, *force_unit(study.Document)) if found else ""
     done = simulation.summary(study, case)
     return said or done.get("moves_far") or sim.linear_doubt(done.get("mesh"))
+
+
+def lattice_words(study, case=None):
+    """What these results do not say of the lattices in the study ("" when there is none)."""
+    rows = simulation.summary(study, case).get("lattice") or {}
+    return " ".join(str(row.get("said") or "") for row in rows.values())
 
 
 def reaction_moments(study, case=None):

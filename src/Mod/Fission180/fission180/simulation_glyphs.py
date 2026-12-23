@@ -155,7 +155,9 @@ def _model_centre(doc):
 def _measure_centre(doc):
     try:
         box = None
-        for body in bodies.solid_bodies(doc, visible_only=True):
+        from . import simulation_lattice
+
+        for body in simulation_lattice.solid_bodies(doc, shown=True):
             b = bodies.global_shape(body, copy=False).BoundBox
             if box is None:
                 box = b
