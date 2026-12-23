@@ -346,7 +346,8 @@ def _refuse(ctx, command):
     try:
         from . import commands
 
-        commands.say_why_not(command.resolved, command.label, command.entry.get("note", ""))
+        name = command.resolved[0] if command.resolved else None  # (resolved: name, its entry)
+        commands.say_why_not(name, command.label, command.entry.get("note", ""))
     except Exception as exc:
         warn("VR menus: why %s is greyed: %s" % (command.label, exc))
 
