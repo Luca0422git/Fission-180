@@ -223,6 +223,8 @@ def record(options, befores, existing=None, move_id=None, name="Move"):
     wanted = list(options.get("components") or [])
     if not wanted:
         raise ComponentMoveError("Select the components to move.")
+    # (a part of a circuit board stands where the electronics design has it: electronics_board3d takes the move over)
+    wanted = [part for part in wanted if not getattr(part, "ElecPart", "")]
     existing = [s for s in (existing or []) if bodies.alive(s)]
     move_id = move_id or (getattr(existing[0], "MoveId", "") if existing else "") or move.new_id()
     have = {}

@@ -8,6 +8,7 @@ File names are written with "/", from the folder of the root's file. What a shee
 for stays in an `extra`. Written is KiCad 9's notation; a file that came from a newer KiCad keeps its version."""
 
 import posixpath
+import re
 
 from .. import model
 from ..units import mm_text
@@ -55,8 +56,14 @@ def clean(name):
     return posixpath.normpath(str(name).replace("\\", "/")) if name else ""
 
 
+_HERE = re.compile(r"\$[{(]KIPRJMOD[})][/\\]+")  # the project's folder
+
+
 def file_key(owner, name):
     """The key of the sheet file `name` as it stands in the file `owner` (KiCad: from that file's folder)."""
+    here = _HERE.match(str(name or ""))
+    if here:
+        return clean(name[here.end() :])
     return clean(posixpath.join(posixpath.dirname(owner), str(name).replace("\\", "/"))) if name else ""
 
 
