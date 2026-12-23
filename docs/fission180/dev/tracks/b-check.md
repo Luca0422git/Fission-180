@@ -43,6 +43,7 @@ solid without a word. What was wrong lay mostly just behind it, in the steps peo
   clicks: the same eight (four by the track's own tests, four by mine), shorter: no boss, and no cut by a plane.
 - **Other programs read the files:** lib3mf finds every 3MF closed; CGAL, which calculates exactly, finds no crossing in any;
   another build of the STEP reader finds every solid sound.
+- **Joined with `track/all`** (23 Dec): 276 checks of later steps, 23 of Shell, 22 window tests, 4 brushed shapes: all pass.
 - **Volumes** of the eight against the smooth surface: at most 2 millionths off. Gaps in a finished form: 0.0000001 mm.
 - **14 long sessions** of 8 to 25 tools with symmetry, creases, stars and holes: every state back by Undo and again by Redo, the
   same after saving in the middle, after Finish and its Undo, and after Cancel.
@@ -57,5 +58,5 @@ solid without a word. What was wrong lay mostly just behind it, in the steps peo
 
 ## Decided without asking
 
-- Other workspaces wait for Finish Form. A bridge between two faces that look the same way bends. Fusion's help says neither.
-- A wall up to 6 hundredths off somewhere is made and said; before, more than 2 was refused.
+- Other workspaces wait for Finish Form. A bridge between two faces that look the same way bends. Fusion's help says neither. A wall up to 6 hundredths off
+  somewhere is made and said; before, more than 2 was refused.
