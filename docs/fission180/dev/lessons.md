@@ -1143,3 +1143,8 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   Switch it off only where the list is empty, and test with two designs open.
 - **A test job near its time limit cuts off what comes last without saying so**: the job is "cancelled", not red. Look at the minutes of
   every part when many tests were added. Side by side, give CalculiX one processor each (`OMP_NUM_THREADS=1`).
+- **";:D1f2" in a FreeCAD element name is a random number** (`ElementMap.cpp`, `renameDuplicateElement`): two runs of the same design
+  give other names. Never compare it (`lineage._TWIN`). A test that fails one time in ten: run it 40 times, eight at once, and write
+  down what it saw in every run; the difference between a good and a bad one says it.
+- **Luca's server runs twelve test files at a time**: a limit in seconds is read with `work_clock`, and what needs the machine to itself says
+  `ALONE = True`.

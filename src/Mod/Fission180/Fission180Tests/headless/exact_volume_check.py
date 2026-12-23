@@ -13,6 +13,8 @@ import FreeCAD as App
 import numpy as np
 import Part
 
+from Fission180Tests.headless import work_clock
+
 DONE = [0]
 
 
@@ -109,7 +111,6 @@ def _walls(measure):
 def _by_code(measure):
     """Shapes a Code step makes (2026-12-23): a coil, whose wall goes right round in one rational stretch,
     and a lofted wall through 96 points, that took 25 s."""
-    import time
 
     from fission180 import code_run
 
@@ -121,9 +122,9 @@ def _by_code(measure):
     return polygon([((d / 2 + 2 * cos(8 * a)) * cos(a), (d / 2 + 2 * cos(8 * a)) * sin(a))
                     for a in [i * 3.75 for i in range(96)]], smooth=True).move(z=z)
 make(loft([ring(90, 0), ring(85, 40), ring(60, 80)]))""").shape
-    began = time.perf_counter()
+    began = work_clock.start()
     got = measure(shade).volume
-    took = time.perf_counter() - began
+    took = work_clock.since(began)
     # (across: pi (r2 + 2) for r + 2 cos 8a; r along the height is the parabola through 45, 42.5 and 30)
     r = np.polyfit([0, 40, 80], [45, 42.5, 30], 2)
     squares = np.polyval(np.polyint(np.polymul(r, r)), 80)

@@ -3,7 +3,8 @@
 Fission180Tests/headless/sim_modes_check.py (vibration, buckling), sim_heat_check.py (heat and
 the stress it causes), sim_published_check.py (published benchmarks) and sim_mistakes_check.py (what
 people do wrong) without a window. Skipped when FreeCAD is not found (run_tests.sh gives
-its command in FISSION180_FC_CMD)."""
+its command in FISSION180_FC_CMD). The other half: test_sim_studies2_freecad.py and test_sim_studies3_freecad.py
+(in one file they took 22 minutes on GitHub, over 30 on a server with twelve files at a time)."""
 
 import os
 import re
@@ -36,8 +37,9 @@ def _run(name, **env):
     return (run.stdout + run.stderr).replace("\r", "\n")
 
 
-@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
-class SimStudies(unittest.TestCase):
+class Runs:
+    """One check of Fission180Tests/headless in a FreeCAD of its own."""
+
     def _check(self, module, word, least, **env):
         output = _run(module, **env)
         done = re.search(r"%s done (\d+)" % word, output)
@@ -45,6 +47,9 @@ class SimStudies(unittest.TestCase):
         self.assertEqual(re.findall(r"%s BAD (.*)" % word, output), [])
         self.assertGreaterEqual(int(done.group(1)), least, output[-2000:])
 
+
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class SimStudies(Runs, unittest.TestCase):
     def test_vibration_and_buckling(self):
         self._check("sim_modes_check", "modes", 14)
 
@@ -53,25 +58,6 @@ class SimStudies(unittest.TestCase):
 
     def test_load_cases_and_refinement(self):
         self._check("sim_cases_check", "cases", 8)
-
-    def test_shaking_and_a_tightened_wire(self):
-        self._check("sim_shake_check", "shake", 5)
-
-    def test_printed_bodies(self):
-        self._check("sim_print_check", "print", 6)
-
-    def test_heat_over_time(self):
-        self._check("sim_time_check", "time", 7)
-
-    def test_the_second_round(self):
-        self._check("sim_second_check", "second", 14)
-
-    def test_what_people_do_wrong(self):
-        self._check("sim_mistakes_check", "mistakes", 14)
-
-    def test_published_benchmarks(self):
-        # (each on its finer mesh; by hand on both: the error against the mesh size)
-        self._check("sim_published_check", "published", 31, PUBLISHED_MESHES="1")
 
 
 if __name__ == "__main__":

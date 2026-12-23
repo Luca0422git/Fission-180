@@ -47,8 +47,8 @@ _DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 # The title block's "drawn by" is the login name of the computer that ran the example
 _DRAWN_BY = re.compile(r'("DrawnBy":\s*)"[^"]*"')
 # (wave 8, ai-workspaces) How long a solve, a mesh, a simulation or an export took is no part
-# of what a page shows ("took 2.3 s", "seconds": 2.3, "solve_seconds": 2.3)
-_TOOK = re.compile(r'(took |"seconds":\s*|"solve_seconds":\s*)\d+(?:\.\d+)?')
+# of what a page shows ("took 2.3 s", "solved 3 of 3 configurations in 2.3 s", "seconds": 2.3, "solve_seconds": 2.3)
+_TOOK = re.compile(r'(took |(?:configurations?|steps?) in |"seconds":\s*|"solve_seconds":\s*)\d+(?:\.\d+)?')
 # ... nor the random id a new library tool gets (cam_tool_library: a UUID, as FreeCAD's tool
 # bits have)
 # (what a tool adds where this computer has no renderer: true there, not on the reference page)

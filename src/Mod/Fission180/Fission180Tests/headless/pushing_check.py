@@ -14,6 +14,7 @@ import traceback
 import FreeCAD as App
 import Part
 
+from Fission180Tests.headless import work_clock
 from Fission180Tests.headless.mechanism_check import Drag, solid, turned
 
 V = App.Vector
@@ -196,7 +197,7 @@ def geneva_turns():
     joints.drive(turn, angle=5.0)
     sign = 1.0 if turned(crank) > 0 else -1.0
     joints.drive(turn, angle=0.0)
-    began, worst, wrong = time.time(), 0.0, []
+    began, worst, wrong = work_clock.start(), 0.0, []
     r, c = 50 * math.sin(math.pi / 4), 50.0
     for angle in range(5, 361, 5):
         path.go(sign * angle, None)
@@ -211,7 +212,7 @@ def geneva_turns():
             wrong.append((angle, now, pin - 45))
         if angle >= 230 and abs(now + 90) > 0.6:
             wrong.append((angle, now, -90))
-    took = time.time() - began
+    took = work_clock.since(began)
     check("geneva: a turn of the crank turns the wheel a quarter", not wrong, wrong[:6])
     check("geneva: the pin never runs into the wheel", worst < 1e-4, worst)
     check("geneva: the crank came round", abs(joints.value(turn)[0] - sign * 360) < 1e-3)
@@ -303,7 +304,7 @@ def study_of_a_geneva():
     sign = 1.0 if turned(_crank) > 0 else -1.0
     joints.drive(turn, angle=0.0)
     data = {"joints": [turn.Name], "keys": {turn.Name: [[0, 0.0], [100, sign * 720.0]]}}
-    began = time.time()
+    began = work_clock.start()
     run = contact.StudyRun(doc, data, joints.placements(doc))
     seen = []
     for step in (100, 50, 25, 100, 10.5):
@@ -312,7 +313,7 @@ def study_of_a_geneva():
     want = [180, 270, 315, 180, 0]  # (at step 25 the crank is half way through: 45 degrees)
     good = all(min(abs(a - b), 360 - abs(a - b)) < 0.7 for a, b in zip(seen, want))
     check("study: the wheel goes on with each turn, in any order", good, (seen, want))
-    took = time.time() - began
+    took = work_clock.since(began)
     check("study: two turns in less than 6 s", took < 6.0, took)
 
 

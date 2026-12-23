@@ -20,6 +20,7 @@ import traceback
 import FreeCAD as App
 import Part
 
+from Fission180Tests.headless import work_clock
 from Fission180Tests.headless.mechanism_check import Drag
 
 V = App.Vector
@@ -265,11 +266,11 @@ class Mechanism:
         path = joints.loop_path(joint)
         wrong, slowest = [], 0.0
         for value in values:
-            began = time.time()
+            began = work_clock.start()
             got = joints.drive_until_contact(
                 joint, **({"slide": value} if slide else {"angle": value}), path=path
             )
-            slowest = max(slowest, time.time() - began)
+            slowest = max(slowest, work_clock.since(began))
             reads = got[1] if slide else got[0]
             if abs(reads - value) > 1e-3:
                 wrong.append((value, reads))
