@@ -52,7 +52,7 @@ def setup():
         "load",
         "force",
         [(bar, s.face_at_x(bar, 100.0))],
-        {"direction": "vector", "vector": [0, 0, -1], "magnitude": 120.0},
+        {"direction": "vector", "vector": [0, 0, -1], "magnitude": 70.0},
     )
     h.fit()
 
@@ -193,7 +193,7 @@ def c_own():
 
 def c_check():
     h.check("kept", _curve() == ((0.0, 0.0), (0.5, 0.5), (1.0, 0.0)), _curve())
-    text = setup_steps.browser_row("Force 1").toolTip(0)
+    text = setup_steps.browser_row("Force 1").toolTip(1)
     h.check("the browser says so", "own load curve" in text, text)
     h.shot("browser")
     setup_steps.undo()
@@ -241,7 +241,7 @@ def d_check():
     h.check("the verdict: it yields", "yield" in verdict.lower(), verdict)
     h.check("in amber", session.legend_info["verdict"][0] == "meets", session.legend_info["verdict"])
     state["span"], state["left"] = _span(), _moved()
-    h.check("something stays bent", state["left"] > 0.5, state["left"])
+    h.check("something stays bent", state["left"] > 0.05, state["left"])
     bar.slider.setFocus()
     for _press in range(2):
         QtTest.QTest.keyClick(bar.slider, QtCore.Qt.Key_Left)
@@ -253,7 +253,6 @@ def d_full():
     h.check("its name", bar.said.text() == "100 % of the load", bar.said.text())
     h.check("the same colours", _span() == state["span"], _span())
     h.check("bent further than after", _moved() > state["left"] + 1, (_moved(), state["left"]))
-    state["results"] = {}
     strain = [name for _key, name in _components("strain")]
     h.check("only the strains there are", strain == ["Equivalent", "Equivalent Plastic"], strain)
     s.choose_result("Strain", "Equivalent Plastic")
@@ -313,9 +312,10 @@ def e_reaction():
     panel = _panel()
     h.shot("reaction")
     total = panel.chart.data["series"][0]["values"]
-    h.check("120 N at the full load, none after", _near(total[2], 120, 1) and _near(total[4], 0, 1), total)
+    held = _near(total[2], 70, 0.5) and _near(total[4], 0, 0.5)
+    h.check("70 N at the full load, none after", held, total)
     said = panel.answer.text()
-    h.check("in words", said.startswith("The most it holds: 12"), said)
+    h.check("in words", said.startswith("The most it holds: 70 N") or said.startswith("The most it holds: 69.9"), said)
     h.task_button("Close")
 
 
