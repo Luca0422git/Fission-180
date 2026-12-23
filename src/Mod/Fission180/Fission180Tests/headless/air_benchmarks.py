@@ -347,7 +347,8 @@ def step_back(rows, fine):
     case = ag.Case((0, 0, 0), (x[-1], high, 10), gravity=(0, 0, 0), air=ag.Air(1.0, 0.1 / 800, 1.0, 1.0, 1.0))
     case.sides = {"x+": ag.Side("open"), "z-": ag.Side("slip"), "z+": ag.Side("slip")}
     case.solids = [ag.Solid("Step", boxes=[((0, 0, 0), (up, high / 2, 10))])]
-    case.fans = [ag.Fan("Fan", (0, high / 2, 0), (0, high, 10), flow=1e-3)]
+    # Re 800 is made with the mean speed in the inlet, which has half the height
+    case.fans = [ag.Fan("Fan", (0, high / 2, 0), (0, high, 10), flow=0.5e-3)]
     r = ah.solve(case, options((x, y, [0, 10]), tolerance=1e-4))
     middle = 0.5 * (x[1:] + x[:-1])
 
