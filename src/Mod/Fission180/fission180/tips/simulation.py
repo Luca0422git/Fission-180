@@ -812,6 +812,7 @@ TIPS = {
         "tips": [
             "Points inside the part made with Point Probes are drawn too.",
         ],
+        "picture": "simr_heat_curve.png",
     },
     "Fission180_SimResultsSolverData": {
         "summary": "See how the study was solved: time taken, mesh size and quality, messages.",
