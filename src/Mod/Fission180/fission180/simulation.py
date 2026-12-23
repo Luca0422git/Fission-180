@@ -214,7 +214,7 @@ def items(study, category=None, case=None):
                 continue
             if category not in (None, "all") and data.get("category") != category:
                 continue
-            if case is not None and data.get("category") != "mesh":
+            if case is not None and data.get("category") not in core.STUDY_WIDE:
                 if str(data.get("case") or FIRST_CASE) != case:
                     continue
             found.append(o)
@@ -383,7 +383,7 @@ def add_load_case(study, label=None, copy_from=None):
     if copy_from is not None:
         doc = study.Document
         for item in items(study, case=str(copy_from)):
-            if item_data(item).get("category") == "mesh":
+            if item_data(item).get("category") in core.STUDY_WIDE:
                 continue
             d = dict(item_data(item))
             d["case"] = new_id
@@ -428,7 +428,7 @@ def delete_load_case(study, case):
     if len(cases) == 1:
         raise SimulationError("A study keeps at least one load case.")
     for item in items(study, case=case):
-        if item_data(item).get("category") != "mesh":
+        if item_data(item).get("category") not in core.STUDY_WIDE:
             delete_item(item)
     data = study_data(study)
     data["cases"] = [c for c in cases if c["id"] != case]
@@ -900,7 +900,7 @@ def add_item(study, category, kind, refs, opts=None, label=None, case=None, role
         data["faces"] = _face_counts(refs)
     if info.get("roles"):
         data["roles"] = roles
-    if category not in ("mesh", "simplify"):
+    if category not in core.STUDY_WIDE:
         if case is None:
             case = active_case(study)
         if str(case) not in [c["id"] for c in load_cases(study)]:

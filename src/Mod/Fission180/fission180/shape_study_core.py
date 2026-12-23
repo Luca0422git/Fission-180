@@ -129,16 +129,7 @@ def words(opts, weight=None):
 
 # -- preserve regions ----------------------------------------------------------------------------------
 SHAPES = ("faces", "box", "cylinder", "sphere")
-REGION = {  # (simulation_core.TABLES["preserve"]: a study item like a load)
-    "region": {
-        "title": "Preserve Region",
-        "targets": ("faces", "edges", "vertices"),
-        # faces: the picked faces, `depth` deep (0: two cubes). box / cylinder / sphere: about the middle of the first
-        # pick (a round face or edge: its axis), 0 = a size that fits the pick
-        "options": {"shape": "faces", "depth": 0.0, "radius": 0.0, "length": 0.0, "sizes": [0.0, 0.0, 0.0]},
-        "built": True,
-    },
-}
+# (their options are simulation_core.PRESERVE's)
 
 
 def region_problems(opts, picks):
