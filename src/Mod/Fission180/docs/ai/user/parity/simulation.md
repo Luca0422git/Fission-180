@@ -589,6 +589,42 @@ Proof (`headless/sim_shake_check.py`, `study_calls.py`):
 
 Known gaps: one damping for all vibrations; no start or end of a shaking (only the steady swing), no random shaking, no fatigue life.
 
+## A study solved for every configuration
+
+(track/together, 2026-12-23; spec `docs/fission180/dev/briefs/track-together.md`, part 1. Fusion has no such command:
+**(Fission 180)** throughout.) SOLVE > Solve Configurations, the AI tool `solve_configurations`;
+`simulation_configurations_core.py` (which is the worst, the answer in words, the CSV), `simulation_configurations.py`
+(the solves), `simulation_configurations_ui.py` (the window).
+
+- Every ticked configuration is made in a **hidden copy** of the design (`configurations.Variants`) and solved there by
+  the ordinary `simulation.Job`, one after the other. The design keeps its active configuration, whatever happens, and
+  has nothing to undo. Progress over all of them; Cancel and Esc stop at any moment; what is finished is kept.
+- One table: mass, and by the study's type safety factor, largest stress and movement (Thermal Stress: the hottest
+  too); lowest frequency; load factor; hottest and coldest. With load cases: the worst of them, named.
+- **What is asked** of the part (safety factor or load factor 3 at first, a frequency, a highest temperature) is kept
+  with the study. The answer names those that reach it, and the lightest of those. A result that is not to be
+  trusted (forces that do not balance, a part that moves far) never counts as good enough.
+- A configuration that cannot be built or solved keeps its row and says why.
+- The table is saved in the design (`Fission180SimConfigurations` on the study). **Out of date is found out, not
+  guessed**: the copy is switched to the row again and the study's fingerprint compared; nothing is solved for that.
+- Greyed, with the reason, in a design without configurations.
+
+| Case (a row each, the study's default mesh) | Formula | Fission 180 | Off |
+|---|---|---|---|
+| Cantilever 100 x 10 mm, 100 N, 10, 20 and 5 mm deep: movement (mm, Timoshenko) | 0.2016, 0.02578, 1.603 | 0.1994, 0.0257, 1.585 | -1.1, -0.3, -1.2 % |
+| its largest stress (MPa, 6 F L / b h2) | 60, 15, 240 | 58.7, 15.0, 226.9 | -2.2, +0.1, -5.4 % |
+| Clamped bar 200 x 20 mm, 10, 5 and 40 mm deep: lowest frequency (Hz) | 203.2, 101.6, 406.4 | 204.5, 102.3, 408.8 | +0.6, +0.7, +0.6 % |
+| Euler's column 200 x 10 mm, 5, 8 and 10 mm deep, 1000 N: load factor | 1.285, 5.264, 10.28 | 1.290, 5.281, 10.31 | +0.4, +0.3, +0.3 % |
+| 5 W along a bar of 50, 100 and 200 mm: the hot end (°C) | 70, 120, 220 | 70, 120, 220 | 0.0 % |
+| A free bar, 80 °C warmer, 100 mm, 200 mm, 100 mm of aluminium (mm) | 0.0970, 0.1925, 0.1866 | 0.0970, 0.1925, 0.1866 | 0.0 % |
+
+Each row of the first one is also the same, to 0.05 %, as a design built afresh with that row's value and solved by
+itself. Checks: `Fission180Tests/headless/sim_configurations_check.py` (run by `unit/test_sim_configurations_freecad.py`),
+window: `sim_configurations.py`.
+
+**Left out**: pictures of the results per row (Show makes a row the active one and solves it as usual), several studies at
+once, two rows at a time, working on the design while it solves (the window is in front).
+
 ## Benchmarks
 
 (builder sim-core.) `Fission180Tests/headless/sim_benchmarks.py`, run by
@@ -870,3 +906,29 @@ The published test's number of walls is not known here (2 were taken). Elements 
 smear them inwards, so a thin-walled print bends too much, at most (37 bars without walls, against a sandwich beam)
 16 % with elements 1.6 times the skin, 34 % at 2.5, 46 % at 4, 68 % at 8 and 82 % at 12 times: automatic sizes follow the walls up to 40,000 elements,
 and a note says how far off it can be. The colours of the safety factor are grainy by about 10 % for the same reason.
+
+## A lattice in a study
+
+(track/together, 2026-12-23; spec `docs/fission180/dev/briefs/track-together.md`, part 4. Fusion's Volumetric Lattice has
+to become a mesh or a solid with every wall before it can be simulated: **(Fission 180)** throughout.) No command of its own:
+a Static Stress study takes a body with a lattice like any other; `simulation_lattice.py` (what the study takes, the skin
+and the inside), `simulation_lattice_ui.py` (what SIMULATION draws), `lattice_stiffness.py` with its table
+`lattice_stiffness_data.py` (made by `tools/fission180/make_lattice_stiffness.py`).
+
+- The study works with the **solid the lattice was made in**: its faces are there to be picked, and SIMULATION draws it in
+  the lattice's place (the design is not changed: no eye is switched, nothing to undo).
+- The **skin** is the study's material. The **inside** is one block of a softer, lighter material with the stiffness of
+  the cells along their own axes (CalculiX's `*ELASTIC, TYPE=ENGINEERING CONSTANTS` and `*ORIENTATION`; a turned lattice is
+  turned there too). How much is filled is measured on the lattice's triangles, so the weight is that of the file you print.
+- **The stress in the lattice's walls is not worked out.** The inside has no stress and no safety factor: grey in the
+  results and in a slice, no number at a probe. The pre-check, Results Details and the report say so; the verdict is that
+  of the solid part only, and never "strong enough" for the whole.
+- **Taken**: the whole body, a skin on All Faces of a tenth of a cell or more, Even density of 10 % or more, Uniform cells.
+  **Refused, with the reason**: no skin, open faces, graded, long cells, a closed hollow, a lattice in a mesh body, every
+  other study type. Adaptive Mesh Refinement is left out with a note.
+- A changed solidity, cell, skin or angle makes the results out of date; Solve Configurations solves each row's lattice.
+- **How right it is**: 27 blocks of real lattices (all 7 shapes, 12 to 55 % filled, 1 to 4 cells across, pressed and
+  pushed aside: 54 numbers) with every wall there: 45 within 6 %, all within 12.1 %, and the real one is the stiffer one there. We say
+  "about 15 %". With no skin it was up to 40 % off: refused. (`tools/fission180/measure_real_lattice.py` makes the
+  numbers again; `dev/tracks/together.md` says how they were checked.)
+- Not in it: buckling of the thin walls, and what a printer makes of them.

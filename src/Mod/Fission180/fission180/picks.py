@@ -1101,6 +1101,30 @@ def reattach(doc):
     return changed
 
 
+def _projections(sketch):
+    """[(object, element as the link has it, "?Edge3" for a lost one)] of what a sketch has projected."""
+    return [(o.Name, s) for o, subs in curves._items(sketch.ExternalGeometry) for s in subs if o is not None]
+
+
+def _note_new_order(sketch, before, names):
+    """Edges were projected again: they stand last in the sketch's list now, or two of them changed
+    places. What is remembered of each is put in that order (`before`: _projections() then, `names`: {(object,
+    element as it was called): its name now}); else the next look takes each for the one beside it, and a sketch
+    on a folded wall lost two of its edges when the sheet got thicker."""
+    import json
+
+    data = json.loads(getattr(sketch, PICKS, "") or "{}")
+    rows = data.get("ExternalGeometry") or []
+    if len(rows) != len(before):
+        return
+    known = {(one[0], names.get(one, one[1])): row[2] for one, row in zip(before, rows)}
+    after = _projections(sketch)
+    if len(known) != len(rows) or set(after) != set(known):
+        return
+    data["ExternalGeometry"] = [[o, curves._element(sub), known[(o, sub)]] for o, sub in after]
+    setattr(sketch, PICKS, json.dumps(data, sort_keys=True))
+
+
 def _projected_again(sketch, linked, wrong):
     """The curves of `sketch` projected from elements of `linked` that are other elements now
     (`wrong`: _wrong's): the right elements projected, the constraints on each curve moved to
@@ -1112,6 +1136,7 @@ def _projected_again(sketch, linked, wrong):
     names = {short: name for _e, _k, _linked, short, name in wrong}
     if not names:
         return
+    before = _projections(sketch)
     refs = json.loads(getattr(sketch, PROJECTED, "") or "{}")
     types = list(getattr(sketch, "ExternalTypes", []) or [])
     rows = [s for o, subs in curves._items(sketch.ExternalGeometry) for s in subs if o is linked]
@@ -1163,6 +1188,10 @@ def _projected_again(sketch, linked, wrong):
             gone = ids(short)
             if gone:
                 sketch.delExternal(max(gone))  # (FreeCAD deletes every curve of the link)
+    _note_new_order(sketch, before, {
+        (o, sub): names[curves._element(sub)] for o, sub in before
+        if o == linked.Name and curves._element(sub) in names
+    })  # fmt: skip
 
 
 def _dropped(sketch, memory, refs, geos, lost):
@@ -1204,7 +1233,7 @@ def _refind_projected(sketch, exact=False):
         entries = curves._items(sketch.ExternalGeometry)
     except Exception:
         return False
-    done = False
+    done, before, names = False, _projections(sketch), {}
     lost = []  # (part, element, record, cut by the sketch's plane rather than projected)
     k = -1
     for linked, subs in entries:
@@ -1249,11 +1278,14 @@ def _refind_projected(sketch, exact=False):
                     continue
                 geos = list(sketch.ExternalGeo)
                 done = True
+                names[(linked.Name, "?" + short)] = result.name
             except Exception as exc:
                 log(
                     "%s: %s of %s not projected again: %s"
                     % (sketch.Label, short, linked.Label, exc)
                 )
+    if done:
+        _note_new_order(sketch, before, names)
     return done
 
 

@@ -272,11 +272,11 @@ def arc_fresh():
 def corner_fresh():
     now = drawn_now()
     h.check("three lines", [list(p)[0] for p in now] == ["line"] * 3, now)
-    # (the round where the new line meets the left side is given up, and the Fillet says so: that line and the
-    # top it stands for are 32 degrees apart)
+    # (the corner on the left stands where it stood and keeps its round; the one on the right is gone, and the
+    # Fillet says so)
     said = S["after"]["steps"]["Fillet 1"]["said"]
-    h.check("corner: the Fillet says what it lost", "no longer there" in said, said)
-    build(now, [(0, 0), (80, 0)])
+    h.check("corner: the Fillet says what it lost", "last at (80, 50, 10)" in said, said)
+    build(now, [(0, 0), (80, 0), (0, 50)])
 
 
 # -- count

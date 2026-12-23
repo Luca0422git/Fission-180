@@ -173,7 +173,15 @@ def render_picture(ctx, args):
         raise UserError(
             "The folder %s does not exist: make it first, or give another path." % os.path.dirname(path)
         )
-    _check_overwrite(ctx, path)
+    rows = _rows(doc, args) if "configurations" in args else None
+    if rows:
+        from ... import render_configurations
+
+        old = render_configurations.replaced(doc, rows, path)
+        if old:
+            _check_overwrite(ctx, old)
+    else:
+        _check_overwrite(ctx, path)
     found = render.visible(doc)
     if not found or render.box_of(found) is None:
         raise UserError("Not done: there is nothing to render: no body of the design is visible.")
@@ -188,19 +196,19 @@ def render_picture(ctx, args):
             pass
     height = int(args.get("height") or render.core.height_for(width, settings["shape"], seen))
     camera, fit = _camera(ctx, doc, args, found, (width, height))
+    options = {
+        "path": path,
+        "width": width,
+        "height": height,
+        "quality": args.get("quality", "standard"),
+        "transparent": args.get("transparent", False),
+        "camera": camera,
+        "fit": fit,
+    }
+    if rows:
+        return _each_configuration(doc, args, rows, options, settings)
     try:
-        job = render.Job(
-            doc,
-            {
-                "path": path,
-                "width": width,
-                "height": height,
-                "quality": args.get("quality", "standard"),
-                "transparent": args.get("transparent", False),
-                "camera": camera,
-                "fit": fit,
-            },
-        )
+        job = render.Job(doc, options)
     except render.RenderError as exc:
         raise UserError("Not done: %s" % exc)
     state = _wait(job, float(args.get("timeout", 900)))
@@ -226,17 +234,59 @@ def render_picture(ctx, args):
     )
 
 
+def _rows(doc, args):
+    """The ids of the configurations asked for, by name or id; all of them for ["all"]."""
+    from ... import configurations as conf
+    from .configuration_actions import _row
+
+    try:
+        table = conf.need(doc)
+    except conf.Error as exc:
+        raise UserError("Not done: %s" % exc)
+    names = args["configurations"]
+    if [str(n).lower() for n in names] == ["all"] and "all" not in [r["name"].lower() for r in table["rows"]]:
+        return [r["id"] for r in table["rows"]]
+    found = [_row(doc, name) for name in names]
+    return list(dict.fromkeys(found))  # (one named twice: one picture)
+
+
+def _each_configuration(doc, args, rows, options, settings):
+    render = _render()
+    from ... import render_configurations as each
+
+    scale = args.get("scale", each.SAME)
+    if scale != each.VIEW:  # (the window's view is moved too: its zoom would be lost)
+        options["fit"] = float(args.get("zoom", 1.0))
+    try:
+        run = each.Run(doc, options, rows, scale)
+    except (render.RenderError, ValueError) as exc:
+        raise UserError("Not done: %s" % exc)
+    state = _wait(run, float(args.get("timeout", 900)))
+    if state != "done":
+        raise UserError("Not done (after %d s): %s" % (run.elapsed, run.message))
+    data = {
+        "files": [{"configuration": name, "file": path} for name, path in run.files],
+        "not_done": [{"configuration": name, "reason": why} for name, why in run.failed],
+        "width": run.size[0],
+        "height": run.size[1],
+        "quality": run.quality,
+        "scale": scale,
+        "seconds": round(run.elapsed, 1),
+        "scene": _said(settings),
+    }
+    small = render.images.side_by_side([picture for _name, picture in run.pictures], LOOK_AT)
+    return bridge_core.result(
+        "Rendered %d of %d configurations, %d x %d pixels each, in %.1f s. The small copy shows "
+        "them side by side, in the order of files.\n%s"
+        % (len(run.files), run.count, run.size[0], run.size[1], run.elapsed, bridge_core.compact_json(data)),
+        _small_copy(small),
+    )
+
+
 def _small_copy(pixels):
     """The picture no bigger than LOOK_AT, as base64 PNG, for the AI to look at."""
-    render = _render()
-    import numpy as np
-
-    step = max(1, -(-max(pixels.shape[:2]) // LOOK_AT))
-    if step > 1:  # (the mean of each step x step pixels)
-        h, w = pixels.shape[0] // step * step, pixels.shape[1] // step * step
-        cells = pixels[:h, :w].reshape(h // step, step, w // step, step, -1).astype(np.float32)
-        pixels = (cells.mean(axis=(1, 3)) + 0.5).astype(np.uint8)
-    return base64.b64encode(render.images.png_bytes(pixels)).decode("ascii")
+    images = _render().images
+    return base64.b64encode(images.png_bytes(images.shrunk(pixels, LOOK_AT))).decode("ascii")
 
 
 @action("render_turntable")

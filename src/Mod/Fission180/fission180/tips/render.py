@@ -19,6 +19,8 @@ TIPS = {
         "tips": [
             "Start with Draft: it shows light and view in seconds.",
             "Transparent Background leaves everything but the design out of the picture.",
+            "In a configured design, Configurations makes a picture of each row you choose, all at "
+            "one scale.",
         ],
         "picture": "render_picture.png",
     },

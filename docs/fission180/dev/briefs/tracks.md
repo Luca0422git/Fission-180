@@ -13,7 +13,9 @@ Scope: `docs/fission180/feature-outline.md` 0, 7.18, 7.23 to 7.27 and 8.
 3. Every feature has: AI connector (MCP) tools, docs, undo, save and reopen, headless tests. No GUI test driven by
    timed clicks (a window check, where one is needed at all, is `paced_by="state"`).
 4. Never fake a feature. What does not work is greyed out with the reason, or not there.
-5. Checkpoints often. Nothing goes to `develop` or `Release`: Luca reviews each branch first.
+5. Checkpoints often. (Until 2026-12-23, 15:10 UTC: nothing to `develop`, Luca reviews each branch first. Since then, in Luca's
+   words: "Just put the form release with everything else. Nothing needs my approval. Once it's done, release it." The
+   coordinator joins the branches and releases them together as 0.1.0-beta.6.0; helpers still push to their own branch only.)
 
 ## How to work
 

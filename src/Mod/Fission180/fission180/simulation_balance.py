@@ -329,8 +329,8 @@ def _on_mass(study, label, kind, field, shapes):
         shape = shape if shape is not None else simulation._global_once(body, shapes)
         found = shapes.get("densities", {}).get(body.Name)
         props = props if found is None else dict(props, density=found)
-        for solid in shape.Solids:
-            density, c = _tonnes(props), list(solid.CenterOfMass)
+        for solid, part in simulation.lattices.weighed(study, body, shape):
+            density, c = _tonnes(props) * part, list(solid.CenterOfMass)
             mass = density * solid.Volume
             own = solid.MatrixOfInertia  # (about its middle, for a density of 1)
             own = [

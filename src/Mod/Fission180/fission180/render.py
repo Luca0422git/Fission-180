@@ -349,8 +349,9 @@ def standard_camera(low, high, view="iso", kind="orthographic", shape=(4, 3)):
 
 
 # -- the design's bodies ----------------------------------------------------------------------------
-def visible(doc):
-    """What the picture shows: every body on the screen (solids, surfaces, mesh bodies)."""
+def visible(doc, without=()):
+    """What the picture shows: every body on the screen (solids, surfaces, mesh bodies), but those
+    named in `without`."""
     from . import mesh
 
     found = []
@@ -364,7 +365,7 @@ def visible(doc):
         found += mesh.exportable(doc)
     except Exception as exc:
         warn("render: mesh bodies left out (%s)" % exc)
-    return found
+    return [body for body in found if body.Name not in without]
 
 
 def shown_decals(doc):
@@ -1003,7 +1004,7 @@ class Job:
     times closer).
     A preview (the Scene Settings dialog's little picture): "preview" True, no path; its pixels
     are in `pixels` when it is done. "parts": the bodies as an earlier job read them (its
-    `parts`), so that they are read once."""
+    `parts`), so that they are read once. "without": names of bodies that are left out."""
 
     def __init__(self, doc, options):
         if doc is None:
@@ -1030,12 +1031,13 @@ class Job:
             raise RenderError("A JPEG picture cannot have a transparent background: end the name in .png.")
         self.denoise = bool(options.get("denoise", True))
         self.scene = core.settings(options.get("scene") or scene_settings(doc))
+        without = options.get("without") or ()
         self.surroundings = options.get("picture") or picture_file(doc)
-        self.waiting = visible(doc)
+        self.waiting = visible(doc, without)
         box = box_of(self.waiting)
         if box is None:
             raise RenderError("There is nothing to render: no body of the design is visible.")
-        self.waiting += shown_decals(doc)
+        self.waiting += [d for d in shown_decals(doc) if d.Body.Name not in without]
         self.cuts = shown_cuts(doc)
         self.made = core.Scene(*box)
         view = options.get("camera")

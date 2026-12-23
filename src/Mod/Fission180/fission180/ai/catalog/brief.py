@@ -411,7 +411,8 @@ BRIEF = {
     "export_drawing": "Export a drawing: pdf, dxf, dwg or csv (a table).",
     # -- simulate -----------------------------------------------------------------------------
     "create_study": "Make a study: static_stress, modal (frequencies), buckling, thermal or "
-    "thermal_stress; then add_constraint (where it is held), add_load, solve_study, study_results.",
+    "thermal_stress; then add_constraint (where it is held), add_load, solve_study, study_results. "
+    "A lattice is solved as a softer solid: pick the faces of the solid it was made in.",
     "add_constraint": "Hold part of the model in a study: fixed, pin (round faces), "
     "frictionless, displacement, remote. The part must not be free to move or spin.",
     "add_load": "Push on part of the model: force (N), pressure (MPa), moment (N mm), bearing "
@@ -428,6 +429,9 @@ BRIEF = {
     "to fix.",
     "solve_study": "Solve a study on this computer: seconds for a simple part, minutes for "
     "thousands of faces (study_mesh tells the size first).",
+    "solve_configurations": "Solve a study for every configuration: one table of mass, safety factor, "
+    "stress and movement (or frequency, load factor, temperature), the worst, and the lightest "
+    "that is strong enough.",
     "study_results": "A solved study's numbers: lowest safety factor, largest stress and "
     "displacement with where, reactions; frequencies, load factors or temperatures; the verdict.",
     "delete_study": "Delete a study with everything in it.",
@@ -565,8 +569,8 @@ BRIEF = {
     "smooth, combine, separate, reverse_normal, erase_and_fill, delete_faces, direct_edit.",
     "tessellate": "Make a mesh body from a solid (the solid is used up). To write an STL use "
     "export.",
-    "lattice": "Fill a body with a lattice inside a solid skin (Volumetric Lattice): light parts for 3D "
-    "printing. The result is a mesh body, so make fillets and holes first.",
+    "lattice": "Fill a body with a lattice inside a solid skin: light parts for 3D printing. "
+    "It becomes a mesh body: make fillets and holes first.",
     "mesh_section_sketch": "A sketch of where a plane cuts a mesh body, to trace. Redraw it "
     "with a few clean curves before you extrude.",
 }
@@ -578,12 +582,12 @@ _REFS = (
     '{"axis": "X"}, {"origin": true}, {"construct": id}, {"sketch": id, "curve": i | "at": [x, y]}'
 )
 ARGS = {
-    "lattice.body": "the body to fill (default: the only one)",
+    "lattice.body": "(default: the only one)",
     "lattice.lattice": "change this one (its id)",
     "lattice.fill": "hollow: the closed hollow of a shelled body",
     "lattice.cell_sizes": "along x, y and z",
     "lattice.solidity": "percent filled",
-    "lattice.thickness": "instead: the walls' or struts' thickness",
+    "lattice.thickness": "instead: of walls or struts",
     "lattice.blend": "radius where walls meet the skin (mm)",
     "lattice.drain": "a hole into each closed empty space (lets resin out); {}: 3 mm",
     "lattice.diameter": "0: no holes",

@@ -73,6 +73,23 @@ def _run(doc):
             warn("after opening %s: %s" % (getattr(doc, "Label", "?"), exc))
 
 
+def _run_untracked(doc):
+    """_run on a design at the end of its opening: none of it is a step to undo. (It joined the undo step that was
+    open: a source read in the background for Update Derive was given its root Origin, and closing that copy ended
+    the step of the design in front: nothing could be undone, 2026-12-23.) A design just read has an empty undo list,
+    so switching it off and on loses nothing."""
+    try:
+        undo = doc.UndoMode
+        doc.UndoMode = 0
+    except Exception:
+        undo = None
+    try:
+        _run(doc)
+    finally:
+        if undo is not None and _doc(doc.Name) is not None:
+            doc.UndoMode = undo
+
+
 def _doc(name):
     try:
         import FreeCAD as App
@@ -147,7 +164,8 @@ class _Watch:
             if not self.episode.activated(doc.Name, _restoring(doc)):
                 return
             name = doc.Name
-            _run(doc)
+            _run_untracked(doc)
+
             def again():
                 found = _doc(name)
                 if found is not None and not _restoring(found):

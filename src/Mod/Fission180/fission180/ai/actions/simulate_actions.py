@@ -49,13 +49,26 @@ def _study(ctx, ident=None):
     )
 
 
+def _body_of(ctx, ident):
+    """ctx.body_of, and of a lattice (its id, or the used-up body's) the solid body it was put in:
+    that is what a study holds, loads and gives a material."""
+    lattices = _sim().lattices
+    for body, step in lattices.of_design(ctx.need_doc()):
+        if ident in (body.Name, step.Name, step.Label):
+            return body
+    return ctx.body_of(ident)
+
+
 def _body(ctx, ident):
     from ... import bodies
 
     if ident:
-        return ctx.body_of(ident)
+        return _body_of(ctx, ident)
     body = ctx.host.find_body(ctx.need_doc())
     if body is None or not bodies.has_solid(body):
+        there = _sim().lattices.solid_bodies(ctx.need_doc())
+        if len(there) == 1:
+            return there[0]
         raise UserError('There is no active body with a solid: give the pick an "of".')
     return body
 
@@ -71,7 +84,7 @@ def _refs(ctx, picks, bodies_too=False):
         if "body" in pick:
             if not bodies_too:
                 raise UserError("%s: pick faces, edges or corners, not a whole body." % where)
-            refs.append((ctx.body_of(pick["body"]), ""))
+            refs.append((_body_of(ctx, pick["body"]), ""))
             counts.append(1)
             continue
         body = _body(ctx, pick.get("of"))
@@ -214,7 +227,7 @@ def _add(ctx, args, category, kind, opts, bodies_too=False):
 def create_study(ctx, args):
     sim = _sim()
     doc = ctx.need_doc()
-    chosen = [ctx.body_of(b) for b in args.get("bodies") or []]
+    chosen = [_body_of(ctx, b) for b in args.get("bodies") or []]
     if args.get("copy_of"):  # (wave 8, ai-workspaces: the browser's Clone Study)
         if chosen:
             raise UserError("copy_of takes the study's bodies: give bodies or copy_of, not both.")
@@ -357,7 +370,7 @@ def _material_row(name, props, source):
 def set_study_material(ctx, args):
     sim = _sim()
     study = _study(ctx, args.get("study"))
-    body = ctx.body_of(args["body"])
+    body = _body_of(ctx, args["body"])
     if body not in sim.study_bodies(study):
         raise UserError("%s is not in %s." % (body.Label, study.Label))
     key, printed = args.get("material"), args.get("printed")
@@ -443,7 +456,7 @@ def _stand_ins(ctx, study, args):
     known = {b.Name for b in _sim().chosen_bodies(study)}
     out, used = [], set()
     for row in args["replace_with_primitives"] or []:
-        found = [ctx.body_of(n) for n in row.get("bodies") or []]
+        found = [_body_of(ctx, n) for n in row.get("bodies") or []]
         if not found:
             raise UserError("replace_with_primitives: name the bodies to replace.")
         for body in found:
@@ -542,7 +555,7 @@ def study_settings(ctx, args):
         names = list(row.get("bodies") or [])
         if len(names) != 2:
             raise UserError("A contact names two bodies: %r." % (names,))
-        a, b = (ctx.body_of(n) for n in names)
+        a, b = (_body_of(ctx, n) for n in names)
         kind = row.get("type")
         if kind == "automatic":
             kind = None
@@ -701,6 +714,9 @@ def _doubted(summary, verdict):
 
     doubt = simulation_balance.sentence(summary.get("balance")) or summary.get("moves_far")
     doubt = doubt or _core().linear_doubt(summary.get("mesh"))
+    lattice = " ".join(str(r.get("said") or "") for r in (summary.get("lattice") or {}).values())
+    if lattice:
+        verdict = "NOT OF THE LATTICE, only of the solid around it: %s %s" % (verdict, lattice)
     return "NOT TO BE TRUSTED YET: %s As it was solved: %s" % (doubt, verdict) if doubt else verdict
 
 
@@ -936,6 +952,93 @@ def solve_study(ctx, args):
     if summary.get("notes"):
         text += " Notes: " + " ".join(summary["notes"])
     return bridge_core.result(text)
+
+
+@action("solve_configurations")
+def solve_configurations(ctx, args):
+    """The study solved for every configuration (simulation_configurations): one table."""
+    import os
+    import time
+
+    from ... import configurations, configurations_core
+    from ... import simulation_configurations as sizes
+    from ... import simulation_configurations_core as sizes_core
+    from .document_actions import _check_overwrite
+
+    study = _study(ctx, args.get("study"))
+    doc = study.Document
+    why = sizes.problem(doc)
+    if why:
+        raise UserError(why)
+    kind, start = _type(study), time.time()
+    path = None
+    if args.get("csv"):
+        path = ctx.full_path(args["csv"])
+        if not path.lower().endswith(".csv"):
+            path += ".csv"
+        folder = os.path.dirname(path)
+        if not os.path.isdir(folder):
+            raise UserError("The folder %s does not exist: make it first, or give another path." % folder)
+        _check_overwrite(ctx, path)  # (before the long part)
+    try:
+        table = configurations.need(doc)
+        chosen = [
+            configurations_core.row_named(table, name)["id"] for name in args.get("configurations") or []
+        ]
+        if "target" in args:
+            sizes.set_target(study, args["target"])
+        asked = sizes.target(study)
+    except (configurations_core.ConfigurationError, ValueError) as exc:
+        raise UserError(str(exc))
+    said = ""
+    if args.get("solve", True):
+        run = sizes.Run(study, chosen or None)
+        state = _wait(run, float(args.get("timeout", 1800)), "solving %s" % study.Label)
+        done = len(run.solved) + len(run.failed)
+        if state == "failed" or not done:
+            raise UserError("Not solved (after %s s): %s" % (_seconds(start), run.message))
+        said = "%s: solved %d of %d configurations in %s s." % (
+            study.Label, len(run.solved), run.count, _seconds(start),
+        )
+        if state == "cancelled":
+            said += " " + run.message
+        rows = sizes.rows(study)
+    else:
+        if not any(r.get("state") for r in sizes.rows(study)):
+            raise UserError(
+                "%s has not been solved for its configurations yet: leave solve out." % study.Label
+            )
+        rows = sizes.check(study)
+        said = "%s, as it was solved for its configurations." % study.Label
+    said = " ".join([said] + sizes.answer(study, rows, asked))
+    if path:
+        try:
+            sizes.write_csv(study, path, rows)
+        except _core().SimulationError as exc:
+            raise UserError(str(exc))
+        said += " Written: %s." % path
+    worst = sizes_core.worst(kind, rows)[None]
+    names = {"stress": "max_stress_mpa", "movement": "max_movement_mm", "safety": "safety_factor",
+             "hz": "lowest_frequency_hz", "factor": "load_factor", "hot": "hottest_c", "cold": "coldest_c"}
+    out = []
+    for row in rows:
+        entry = {"configuration": row["name"], "status": sizes_core.status(row)}
+        if row.get("state") == "done":
+            entry["mass_kg"] = _rounded(row.get("mass"))
+            for key in sizes_core.keys(kind):
+                entry[names[key]] = _rounded((row.get("numbers") or {}).get(key))
+            reached = sizes_core.reaches(kind, row, asked)
+            if reached is not None:
+                entry["good_enough"] = reached
+            entry["worst"] = row["id"] in worst
+        if row.get("state"):
+            entry["out_of_date"] = row.get("fresh") is False
+        out.append(entry)
+    return json_result({"study": study.Label, "type": kind, "target": asked, "configurations": out}, said)
+
+
+def _rounded(value):
+    return None if value is None else float("%.5g" % value)
 
 
 @action("study_results")
@@ -1281,6 +1384,8 @@ def _probe_point(data, values, at):
         row["inside"] = True
         row["values"] = {k: wc.sig(data.at(where, k)) for k in values}
         row["moved_mm"] = wc.point(data.moved(where))
+        if None in row["values"].values() and _sim().summary(data.study).get("lattice"):
+            row["note"] = "in a lattice: only the displacement is known there, no stress"
         return row
     node, gap = _nearest_surface(data, at)
     if node is not None and gap <= max(1.0, 0.01 * data.diagonal):

@@ -668,6 +668,7 @@ TIPS = {
             "Walls thinner than your printer's nozzle do not print: 0.8 mm suits most.",
             "Blend Distance rounds the corner where the walls meet the skin; such parts crack there.",
             "For resin or powder tick Drain Holes: each empty space gets a hole to run out of.",
+            "A Static Stress study says how far the light part bends (not how strong its walls are).",
         ],
         "picture": "solid_lattice.png",
     },
