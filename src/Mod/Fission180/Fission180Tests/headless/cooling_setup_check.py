@@ -112,17 +112,25 @@ def grille_not_drawn():
         sim.add_item(study, "load", "vent", [(body, face)], {"free": 40.0, "hole": 2.0})
     made = cooling.plan(study)
     ag = cooling._grid()
-    grid = ag.make_grid(made.case, ag.Options(cells=60000))
-    label, openings, _notes = ag.rasterize(made.case, grid)
     names = [s.name for s in made.case.solids]
-    points = {"side wall": (60, 1, 20), "floor": (60, 40, 1), "the lid's rim": (60, 1, 39)}
-    for name, at in points.items():
-        i = tuple(int(v) for v in np.ravel(grid.find(np.array([at], float))))
-        expect("still there: %s" % name, label[i] == names.index("Lid" if "rim" in name else "Case"), "%s %s" % (i, label[i]))
-    # with both vents stopped up no air gets from the inside to the room
-    region = cooling.regions(label < 0, openings)
-    inside, room = (region[tuple(int(v) for v in np.ravel(grid.find(np.array([at], float))))] for at in ((20, 40, 30), (-50, 40, 100)))
-    expect("no way past the grilles", inside >= 0 and inside != room, "%s %s" % (inside, room))
+    # (the walls at the vents' edges, near them and far behind)
+    whole = {"Case": [(1, 1, 20), (60, 1, 20), (60, 79, 20), (1, 40, 1), (60, 40, 1), (119, 40, 20)],
+             "Lid": [(60, 1, 39), (60, 79, 39), (1, 40, 39), (119, 40, 39)]}
+    for key in ("fast", "normal"):
+        grid = ag.make_grid(made.case, ag.Options(cells=cooling_core.cells_of(key)))
+        label, openings, _notes = ag.rasterize(made.case, grid)
+
+        def at(field, point):
+            return field[tuple(int(v) for v in np.ravel(grid.find(np.array([point], float))))]
+
+        for body, points in whole.items():
+            for point in points:
+                expect("%s grid, still there: %s at %s" % (key, body, point), at(label, point) == names.index(body))
+        expect("%s grid, the grilles are open" % key, at(label, (1, 40, 20)) < 0 and at(label, (60, 40, 39)) < 0)
+        # with both vents stopped up no air gets from the inside to the room
+        region = cooling.regions(label < 0, openings)
+        inside, room = at(region, (20, 40, 30)), at(region, (-50, 40, 100))
+        expect("%s grid, no way past the grilles" % key, inside >= 0 and inside != room, "%s %s" % (inside, room))
 
 
 @case
