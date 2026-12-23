@@ -142,6 +142,19 @@ OWN_SOURCE = {  # copyleft libraries, shipped unchanged as files of their own: w
 }
 
 
+README = """The renderer of Fission 180's RENDER workspace: the program Cycles %(version)s (Apache-2.0) and the
+libraries it needs. Fission 180 starts it by itself; there is nothing to install or to start here.
+
+A build of Fission 180 that has no renderer of its own finds this folder when it is here:
+
+  Windows  %%APPDATA%%\\Fission180\\Fission180\\fission180-renderer
+  Linux    ~/.local/share/Fission180/Fission180/fission180-renderer
+
+licenses\\       the license text of every part, and what Fission 180 changed in Cycles
+renderer.json   every file with its version, its license and where its source is
+"""
+
+
 def say(text):
     print("[Fission 180] renderer: %s" % text, flush=True)
 
@@ -529,6 +542,8 @@ class Build:
                 bad.append("%s: no license text found" % package)
         if bad:
             stop("these may not be shipped:\n  " + "\n  ".join(bad))
+        with open(os.path.join(self.folder, "README.txt"), "w", encoding="utf-8") as handle:
+            handle.write(README % {"version": SOURCES["cycles"][1][1:]})
         with open(os.path.join(self.folder, "renderer.json"), "w", encoding="utf-8") as handle:
             json.dump(
                 {
