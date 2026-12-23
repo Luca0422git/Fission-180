@@ -106,10 +106,35 @@ def _walls(measure):
     _near("a shelled form: the areas of its walls, summed", measure(wall.Solids[0]).volume, weights @ areas, 1e-5)
 
 
+def _by_code(measure):
+    """Shapes a Code step makes (2026-12-23): a coil, whose wall goes right round in one rational stretch,
+    and a lofted wall through 96 points, that took 25 s."""
+    import time
+
+    from fission180 import code_run
+
+    coil = code_run.run_here("make(circle(2).sweep(helix(20, 5, 30)))").shape
+    _near("a coil", measure(coil).volume, math.pi * 6 * math.hypot(20 * math.pi, 5), 1e-7)
+    ball = Part.makeSphere(10).toNurbs().Solids[0]
+    _near("a ball as one rational patch", measure(ball).volume, 4000 * math.pi / 3, 1e-9)
+    shade = code_run.run_here("""def ring(d, z):
+    return polygon([((d / 2 + 2 * cos(8 * a)) * cos(a), (d / 2 + 2 * cos(8 * a)) * sin(a))
+                    for a in [i * 3.75 for i in range(96)]], smooth=True).move(z=z)
+make(loft([ring(90, 0), ring(85, 40), ring(60, 80)]))""").shape
+    began = time.perf_counter()
+    got = measure(shade).volume
+    took = time.perf_counter() - began
+    # (across: pi (r2 + 2) for r + 2 cos 8a; r along the height is the parabola through 45, 42.5 and 30)
+    r = np.polyfit([0, 40, 80], [45, 42.5, 30], 2)
+    squares = np.polyval(np.polyint(np.polymul(r, r)), 80)
+    _near("a wall lofted through 96 points", got, math.pi * (squares + 2 * 80), 2e-4)
+    check("it is read in a moment", took < 5.0, "%.2f s" % took)
+
+
 def main():
     from fission180 import volume_exact
 
-    for part in (_formulas, _forms, _beside_a_big_tool, _walls):
+    for part in (_formulas, _forms, _by_code, _beside_a_big_tool, _walls):
         try:
             part(volume_exact.measure)
         except Exception as exc:
