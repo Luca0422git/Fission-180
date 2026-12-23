@@ -12,7 +12,7 @@ picture is saved and shown.
 - **Scene Settings**: Environment (one of ours), Brightness, Rotation, Background (environment or a colour),
   Ground Plane (catches the shadow) with Reflections, Camera (as the view / orthographic / perspective),
   Focal Length, Exposure, picture shape. Kept in the design: one undo step per OK, saved with the file.
-- **Render**: Size (presets and own numbers, 108 to 8000 pixels), Quality (Draft, Standard, Final), transparent
+- **Render**: Size (presets and own numbers, 16 to 8000 pixels), Quality (Draft, Standard, Final), transparent
   background, file.
 - An AI does the same: `render_picture`, `scene_settings`.
 
@@ -23,7 +23,7 @@ glass that lets light through. The same scene twice gives the same picture.
 
 ## How it works inside
 
-Cycles 5.3.0 (Apache-2.0), unchanged, as a **program of its own** (as CalculiX is): Fission 180 writes a scene
+Cycles 5.3.0 (Apache-2.0), with one line of ours (its lights light the shadow catcher), as a **program of its own** (as CalculiX is): Fission 180 writes a scene
 file into a temporary folder, starts `cycles` with it, reads its progress and the picture.
 
 - A pure part (no FreeCAD): materials, environments, camera, scene text, reading

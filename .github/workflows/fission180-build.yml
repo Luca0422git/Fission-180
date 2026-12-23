@@ -560,6 +560,32 @@ jobs:
           TARGET_PLATFORM: ${{ matrix.target }}
         run: bash tools/fission180/pivy/build_pc_pivy.sh --env package/rattler-build/.pixi/envs/default --target "$TARGET_PLATFORM"
 
+      # The renderer of the RENDER workspace (Cycles, Apache-2.0): a program of its own in a folder
+      # of its own, built from its source (about 10 minutes) and kept in the cache until its build
+      # script changes (tools/fission180/render/build_renderer.py: what, why, how; it refuses a file
+      # whose license may not be shipped, and a picture that is not what physics says). It may fail
+      # without failing the build: the workspace's commands are then greyed with the reason, and
+      # the job's last step turns the run red (docs/fission180/core-patches.md #37).
+      - name: The renderer, from the cache
+        id: renderer_cache
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: package/rattler-build/renderer
+          key: fission180-renderer-${{ matrix.target }}-${{ hashFiles('tools/fission180/render/build_renderer.py', 'tools/fission180/render/*.patch') }}
+      - name: The renderer
+        id: renderer
+        if: steps.renderer_cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        timeout-minutes: 90
+        shell: bash
+        run: |
+          python="$(command -v python3 || command -v python || echo package/rattler-build/.pixi/envs/default/bin/python)"
+          "$python" tools/fission180/render/build_renderer.py \
+            --work "$RUNNER_TEMP/r" --out package/rattler-build/renderer
+          rm -rf "$RUNNER_TEMP/r"
+
       # Windows: the portable .7z and then the NSIS installer from the same folder
       # (package/rattler-build/windows/create_bundle.sh, package/WindowsInstaller).
       - name: Package
@@ -673,6 +699,19 @@ jobs:
           fi
           echo "[Fission 180] pivy step: ${PIVY_STEP}; checking the pivy of ${py}"
           "$py" -I tools/fission180/pivy/check_pivy.py --installed
+
+      # What was packed has the renderer, and it makes the two pictures physics knows.
+      - name: The packed renderer renders
+        if: always() && steps.package.outcome == 'success'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            home="$(ls -d package/rattler-build/windows/Fission180_*/ | head -1)"
+          else
+            home="package/rattler-build/linux/AppDir/usr/"
+          fi
+          py="$(ls "${home}bin/python.exe" "${home}bin/python" 2>/dev/null | head -1)"
+          "$py" -I tools/fission180/render/test_scene.py "${home}fission180-renderer"
 
   # The GUI scenarios on the built Linux AppImage, in 11 parts side by side (as fission180-tests.yml). They test the
   # C++ fixes through the interface; the uploads above do not wait for them. The same machine

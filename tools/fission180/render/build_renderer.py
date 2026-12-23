@@ -5,6 +5,8 @@
     python3 tools/fission180/render/build_renderer.py --work FOLDER --out FOLDER [--jobs N]
                                                       [--micromamba PROGRAM] [--step NAME ...]
 
+About 10 minutes on a machine of GitHub's, 3 GB of disk while it runs (FOLDER may go afterwards).
+
 What comes out (OUT/fission180-renderer): the program `cycles` (`cycles.exe`), the libraries it needs
 and nothing else, the license text of each of them, and `renderer.json` (versions, every file
 with its size, its package and its license). It is a program of its own: Fission 180 starts it with
@@ -12,27 +14,29 @@ a scene file and reads the picture it writes, as it does with CalculiX.
 
 How (docs/fission180/dev/briefs/track-f.md):
 
-1. A conda-forge environment with a compiler and the libraries (micromamba; FreeCAD's own
-   packages come from the same place). No FFmpeg, libheif, x264 or x265 in it: conda-forge's
-   OpenImageIO brings those in a GPL build, so
+1. A conda-forge environment with a compiler and the libraries (micromamba, fetched when there is
+   none; FreeCAD's own packages come from the same place; Windows: Visual Studio 2022 compiles).
+   No FFmpeg, libheif, x264 or x265 in it: conda-forge's OpenImageIO brings those in a GPL build, so
 2. OpenImageIO (Apache-2.0) is built here from its source with the few picture formats a
    render needs (PNG, OpenEXR, TIFF, JPEG and the plain ones) and nothing else;
 3. Cycles (Apache-2.0) is built here from its source, for the processor only, with one line of
    ours (PATCHES: a scene file's lights also light the shadow catcher);
 4. what `cycles` really loads is collected, stripped, and every file's license is checked: a
    GPL, AGPL or unknown license stops the build;
-5. the folder renders a white ball under an even white light, alone (no environment of the
-   build around it), and the picture's brightness is what physics says.
+5. the folder renders two scenes alone (no environment of the build around it), and the pictures'
+   brightness is what physics says (test_scene.py). Only then it is put into OUT.
 """
 
 import argparse
 import hashlib
+import io
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -52,6 +56,18 @@ SOURCES = {
         "https://github.com/AcademySoftwareFoundation/OpenImageIO.git",
         "v3.2.3.0",
         "3b65ccf4fcc1290e0c7d4088a1999491f2408fa5",
+    ),
+}
+MICROMAMBA = {  # the program that makes the environment, when --micromamba names none
+    "win-64": (
+        "https://conda.anaconda.org/conda-forge/win-64/micromamba-2.10.0-1.tar.bz2",
+        "5f16d17c6f363188752199f35792427e5cd3fb273490858213468969091064c9",
+        "Library/bin/micromamba.exe",
+    ),
+    "linux-64": (
+        "https://conda.anaconda.org/conda-forge/linux-64/micromamba-2.10.0-1.tar.bz2",
+        "ac4e93e4e20c41525042e7c789efc6a3a615a954dfed52afebe83ddafe4199ad",
+        "bin/micromamba",
     ),
 }
 PATCHES = {"cycles": ["cycles-lights-on-shadow-catchers.patch"]}
@@ -172,9 +188,9 @@ class Build:
         self.root = os.path.join(self.work, "root")
         self.oiio = os.path.join(self.work, "oiio-inst")
         self.inst = os.path.join(self.work, "cycles-inst")
-        self.mamba = options.micromamba or shutil.which("micromamba") or ""
-        self.folder = os.path.join(self.out, FOLDER)
+        self.folder = os.path.join(self.work, FOLDER)  # (what is checked goes to `out` at the end)
         os.makedirs(self.work, exist_ok=True)
+        self.mamba = options.micromamba or self.fetch_micromamba()
 
     # -- running things ---------------------------------------------------------------------
     def environ(self):
@@ -203,9 +219,25 @@ class Build:
             stop("%s failed (exit code %d)" % (log, code))
 
     # -- the steps --------------------------------------------------------------------------
+    def fetch_micromamba(self):
+        address, digest, name = MICROMAMBA["win-64" if WINDOWS else "linux-64"]
+        folder = os.path.join(self.work, "micromamba")
+        program = os.path.join(folder, *name.split("/"))
+        if not os.path.isfile(program):
+            say("fetching %s" % address)
+            with urllib.request.urlopen(address, timeout=300) as answer:
+                data = answer.read()
+            if hashlib.sha256(data).hexdigest() != digest:
+                stop("%s is not the file it was (its sha256 differs)" % address)
+            with tarfile.open(fileobj=io.BytesIO(data), mode="r:bz2") as packed:
+                inside = packed.extractfile(name)
+                os.makedirs(os.path.dirname(program), exist_ok=True)
+                with open(program, "wb") as handle:
+                    handle.write(inside.read())
+            os.chmod(program, 0o755)
+        return program
+
     def step_env(self):
-        if not self.mamba:
-            stop("micromamba is needed (--micromamba PROGRAM)")
         if os.path.isdir(os.path.join(self.env, "conda-meta")):
             say("the environment is there already")
             return
@@ -511,6 +543,11 @@ class Build:
         )
         if code:
             stop("the test picture is wrong (exit code %d)" % code)
+        whole = os.path.join(self.out, FOLDER)
+        shutil.rmtree(whole, ignore_errors=True)
+        os.makedirs(self.out, exist_ok=True)
+        shutil.copytree(self.folder, whole)
+        say("checked, and put into %s" % whole)
 
 
 STEPS = ("env", "sources", "oiio", "cycles", "collect", "test")
@@ -521,14 +558,14 @@ def main(argv=None):
     parser.add_argument("--work", required=True, help="a folder for the sources and the build")
     parser.add_argument("--out", required=True, help="the folder that gets fission180-renderer")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
-    parser.add_argument("--micromamba", help="the micromamba program (default: on the PATH)")
+    parser.add_argument("--micromamba", help="the micromamba program (default: fetched)")
     parser.add_argument("--step", action="append", choices=STEPS, help="only these steps")
     options = parser.parse_args(argv)
     build = Build(options)
     for name in options.step or STEPS:
         say("-- %s" % name)
         getattr(build, "step_" + name)()
-    say("done: %s" % build.folder)
+    say("done")
     return 0
 
 

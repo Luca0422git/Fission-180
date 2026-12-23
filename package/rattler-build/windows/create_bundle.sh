@@ -37,6 +37,15 @@ cp -a ${conda_env}/Library/Mod ${copy_dir}/Mod
 mkdir -p ${copy_dir}/doc
 cp -a ${conda_env}/Library/doc/{ThirdPartyLibraries.html,LICENSE.html} ${copy_dir}/doc
 
+# FISSION180: the renderer of the RENDER workspace, a program of its own with its own libraries in a
+# folder of its own (tools/fission180/render/build_renderer.py; docs/fission180/core-patches.md #37).
+# Without it the bundle is whole and the workspace's commands are greyed.
+if [ -f ../renderer/fission180-renderer/cycles.exe ]; then
+    cp -a ../renderer/fission180-renderer ${copy_dir}/fission180-renderer
+else
+    echo "No renderer was built: this bundle has none."
+fi
+
 # delete unnecessary stuff
 find ${copy_dir} -name \*.a -delete
 find ${copy_dir} -name \*.lib -delete

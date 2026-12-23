@@ -4,8 +4,8 @@
 # whose brightness physics knows), kept as an artifact. tools/fission180/render/build_renderer.py
 # does the work, here as on anybody's computer. docs/fission180/render.md says what to do with it.
 #
-# Nothing is published. It starts by itself only when the build script changes (a renderer is built
-# once and then used for months), or by hand.
+# Nothing is published. It starts by itself only when the build script changes, or by hand. The full
+# build (fission180-build.yml) makes its own with the same script and keeps it in its cache.
 name: Fission 180 renderer
 
 on:
@@ -14,6 +14,7 @@ on:
     branches: [develop, "track/f-render"]
     paths:
       - tools/fission180/render/build_renderer.py
+      - tools/fission180/render/*.patch
       - .github/workflows/fission180-renderer.yml
 
 permissions:
@@ -34,14 +35,8 @@ jobs:
         include:
           - name: windows-x64
             os: windows-2022
-            micromamba: win-64/micromamba-2.10.0-1.tar.bz2
-            sha256: 5f16d17c6f363188752199f35792427e5cd3fb273490858213468969091064c9
-            program: Library/bin/micromamba.exe
           - name: linux-x64
             os: ubuntu-22.04
-            micromamba: linux-64/micromamba-2.10.0-1.tar.bz2
-            sha256: ac4e93e4e20c41525042e7c789efc6a3a615a954dfed52afebe83ddafe4199ad
-            program: bin/micromamba
     defaults:
       run:
         shell: bash
@@ -53,21 +48,11 @@ jobs:
             tools/fission180
             src/Mod/Fission180/fission180
 
-      - name: Fetch micromamba
-        run: |
-          mkdir -p "$RUNNER_TEMP/mm"
-          curl -fsSL --retry 5 -o "$RUNNER_TEMP/mm.tar.bz2" \
-            "https://conda.anaconda.org/conda-forge/${{ matrix.micromamba }}"
-          echo "${{ matrix.sha256 }} *$RUNNER_TEMP/mm.tar.bz2" | sha256sum -c -
-          python -c "import sys, tarfile; tarfile.open(sys.argv[1]).extractall(sys.argv[2])" \
-            "$RUNNER_TEMP/mm.tar.bz2" "$RUNNER_TEMP/mm"
-
       # (a short folder: Windows stops at paths of 260 letters)
       - name: Build, check, render the test scene
         run: |
           python tools/fission180/render/build_renderer.py \
-            --work "$RUNNER_TEMP/w" --out "$RUNNER_TEMP/out" \
-            --micromamba "$RUNNER_TEMP/mm/${{ matrix.program }}"
+            --work "$RUNNER_TEMP/w" --out "$RUNNER_TEMP/out"
 
       - name: Keep the renderer
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
