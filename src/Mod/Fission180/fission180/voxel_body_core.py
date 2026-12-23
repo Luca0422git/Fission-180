@@ -173,8 +173,8 @@ class Work:
         return p.astype(float) / fine - 1.0 - PAD + 0.5, t.astype(np.int64)
 
     def around(self):
-        """The original's triangles, in cubes of the grid."""
-        return ((self.inside[0] - self.grid.origin) / self.step)[self.inside[1]]
+        """The triangles of the original and of the kept volumes, in cubes of the grid."""
+        return np.vstack([((p - self.grid.origin) / self.step)[t] for p, t in [self.inside, *self.volumes]])
 
     def in_mm(self, p):
         return np.round((self.grid.origin + self.step * p) / FINE) * FINE
@@ -519,6 +519,88 @@ def clear_of(p, f, tri, distance):
     return p
 
 
+def clear_of_edges(p, f, tri, distance):
+    """Where an edge of the original (between two of its faces `tri`) runs through the free surface it should not pass
+    just beside a side of a triangle there: that side would leave an edge a thousandth of a mm long. Such a side is slid
+    along until it is `distance` away."""
+    a, b = _edges_of(tri)
+    if not len(a) or not len(f):
+        return p
+    p = p.copy()
+    for _ in range(4):
+        which, at = _pierced(p, f, a, b)
+        moved, touched = p.copy(), np.zeros(len(p), dtype=bool)
+        for face, place in zip(which.tolist(), at):
+            own = f[face]
+            corners = p[own]
+            normal = np.cross(corners[1] - corners[0], corners[2] - corners[0])
+            size = np.linalg.norm(normal)
+            if size < 1e-12:
+                continue
+            best = None
+            for k in range(3):
+                side = corners[(k + 1) % 3] - corners[k]
+                inward = np.cross(normal / size, side) / max(np.linalg.norm(side), 1e-300)
+                far = float((place - corners[k]) @ inward)
+                if far < distance and (best is None or far < best[0]):
+                    best = far, inward, own[k], own[(k + 1) % 3]
+            if best is None or touched[[best[2], best[3]]].any():
+                continue
+            moved[[best[2], best[3]]] -= (distance * 1.05 - best[0]) * best[1]
+            touched[[best[2], best[3]]] = True
+        if not touched.any():
+            break
+        before, after = (np.cross(q[f[:, 1]] - q[f[:, 0]], q[f[:, 2]] - q[f[:, 0]]) for q in (p, moved))
+        held = np.unique(f[_dot(before, after) < 0.3 * _dot(before, before)])
+        moved[held] = p[held]
+        p = moved
+    return p
+
+
+def _edges_of(tri, least=0.94):
+    """(ends a, ends b) of the edges between triangles that are more than about 20 degrees off one plane."""
+    q, name = np.unique(np.round(tri.reshape(-1, 3), 9), axis=0, return_inverse=True)
+    t = name.reshape(-1, 3)
+    n = np.cross(q[t[:, 1]] - q[t[:, 0]], q[t[:, 2]] - q[t[:, 0]])
+    n /= np.maximum(np.linalg.norm(n, axis=1), 1e-300)[:, None]
+    a, b = t.reshape(-1), np.roll(t, -1, axis=1).reshape(-1)
+    key = np.minimum(a, b) * len(q) + np.maximum(a, b)
+    order = np.argsort(key, kind="stable")
+    pair = np.flatnonzero(key[order][1:] == key[order][:-1])
+    one, other = order[pair], order[pair + 1]
+    one = one[_dot(n[one // 3], n[other // 3]) < least]
+    return q[a[one]], q[b[one]]
+
+
+def _pierced(p, f, a, b):
+    """(triangle, place) wherever one of the lines a-b goes through a triangle."""
+    from scipy.spatial import cKDTree
+
+    corners = p[f]
+    middle = corners.mean(axis=1)
+    reach = float(np.linalg.norm(corners - middle[:, None], axis=2).max())
+    many = np.maximum(1, np.ceil(np.linalg.norm(b - a, axis=1) / reach)).astype(np.int64)
+    line, turn = lattice_core._spread(many)
+    way = (b - a)[line] / many[line][:, None]
+    start = a[line] + turn[:, None] * way
+    near = cKDTree(middle).query_ball_point(start + 0.5 * way, 1.5 * reach + 1e-9)
+    piece = np.repeat(np.arange(len(start)), [len(k) for k in near])
+    if not len(piece):
+        return np.zeros(0, dtype=np.int64), np.zeros((0, 3))
+    face = np.concatenate([np.asarray(k, dtype=np.int64) for k in near])
+    o, d = start[piece], way[piece]
+    c0, u, v = corners[face, 0], corners[face, 1] - corners[face, 0], corners[face, 2] - corners[face, 0]
+    h = np.cross(d, v)
+    det = _dot(u, h)
+    ok = np.abs(det) > 1e-12
+    o, d, c0, u, v, h, det, face = (x[ok] for x in (o, d, c0, u, v, h, det, face))
+    s = o - c0
+    x, k = _dot(s, h) / det, np.cross(s, u)
+    y, far = _dot(d, k) / det, _dot(v, k) / det
+    hit = (x >= 0) & (y >= 0) & (x + y <= 1) & (far >= 0) & (far < 1)
+    return face[hit], (o + far[:, None] * d)[hit]
+
+
 def shells(p, t):
     """(which shell each triangle belongs to, the volume in each: less than 0 for a hollow)."""
     from scipy.sparse import coo_matrix
@@ -555,15 +637,115 @@ def _dot(a, b):
 
 
 def tidy(p, t, step):
-    """Without the needles that the cutting leaves (edges down to ten-thousandths of a mm, which vanish in the single
-    precision of an STL file): short edges are merged where that moves the surface by less than a fiftieth of
-    what a kept face may be off (0.02 mm)."""
-    before = _volume(p, t)
-    region = mesh_region_core.Region(p, t, np.ones(len(t), dtype=bool))
-    mesh_region_core.merge_edges(region, tolerance=min(4e-4, 1e-3 * step), shorter=0.1 * step, longest=1e9)
-    q, f = region.result()[:2]
-    same = mesh_boolean_core.is_closed(f) and abs(_volume(q, f) - before) < 1e-4 * abs(before)
-    return (q, f) if same else (p, t)
+    """Without the needles that the cutting leaves (edges and heights down to a millionth of a mm, which vanish in the
+    single precision of an STL file and leave triangles lying across one another there). Nothing moves by more than a
+    thousandth of a mm, a twentieth of what a kept face may be off (0.02 mm)."""
+    before, small = _volume(p, t), min(1e-3, 1e-3 * step)
+
+    def right(f):
+        return len(f) and mesh_boolean_core.is_closed(f)
+
+    q, f = _welded(p, t, 0.5 * small)
+    if not right(f):
+        q, f = p, t
+    for _ in range(3):
+        many = len(f)
+        region = mesh_region_core.Region(q, f, np.ones(len(f), dtype=bool))
+        mesh_region_core.merge_edges(region, tolerance=0.4 * small, shorter=0.1 * step, longest=1e9)
+        new = region.result()[:2]
+        new = _without_needles(*new, small)
+        if not right(new[1]) or abs(_volume(*new) - before) > 1e-4 * abs(before):
+            break
+        q, f = new
+        if len(f) > 0.99 * many:
+            break
+    return (q, f) if abs(_volume(q, f) - before) < 1e-4 * abs(before) else (p, t)
+
+
+def _welded(p, t, near):
+    """Corners closer than `near` as one, and without the faces that then have no area or lie back to back."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from scipy.spatial import cKDTree
+
+    pairs = cKDTree(p).query_pairs(near, output_type="ndarray")
+    if len(pairs):
+        many, group = connected_components(coo_matrix((np.ones(len(pairs)), pairs.T), (len(p), len(p))), False)
+        first = np.full(many, len(p), dtype=np.int64)
+        np.minimum.at(first, group, np.arange(len(p)))
+        t = first[group][t]
+    return _used(p, _without_flat(t))
+
+
+def _without_flat(t):
+    """Without faces that have a corner twice, and without pairs on the same three corners that look opposite ways."""
+    t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 2] != t[:, 0])]
+    if not len(t):
+        return t
+    turned = np.take_along_axis(t, (t.argmin(axis=1)[:, None] + np.arange(3)) % 3, axis=1)
+    even = turned[:, 1] < turned[:, 2]
+    corners = np.sort(t, axis=1)
+    _same, group = np.unique(corners, axis=0, return_inverse=True)
+    group = group.reshape(-1)
+    total = np.bincount(group, np.where(even, 1.0, -1.0))
+    # (of each kind as many stay as there are more of it than of the other)
+    order = np.lexsort((even, group))
+    out = np.zeros(len(t), dtype=bool)
+    for side in (True, False):
+        some = order[even[order] == side]
+        g = group[some]
+        start = np.r_[True, g[1:] != g[:-1]] if len(g) else np.zeros(0, dtype=bool)
+        turn = np.arange(len(g)) - np.maximum.accumulate(np.where(start, np.arange(len(g)), 0)) if len(g) else g
+        out[some] = turn < (total[g] if side else -total[g])
+    return t[out]
+
+
+def _without_needles(p, t, small, rounds=12):
+    """Faces less than `small` high turned away: the edge along their longest side goes to the corner over it."""
+    n = len(p)
+    for _ in range(rounds):
+        side = np.stack([np.linalg.norm(p[t[:, (k + 1) % 3]] - p[t[:, k]], axis=1) for k in range(3)], axis=1)
+        k = side.argmax(axis=1)
+        row = np.arange(len(t))
+        area = np.linalg.norm(np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]), axis=1)
+        high = area / np.maximum(side[row, k], 1e-300)
+        at = np.flatnonzero(high < small)
+        if not len(at):
+            break
+        keys = t.reshape(-1) * n + np.roll(t, -1, axis=1).reshape(-1)  # (each side, the way its face goes)
+        order = np.argsort(keys, kind="stable")
+        ordered = keys[order]
+        u, v, c = (t[at, (k[at] + j) % 3] for j in range(3))
+        place = np.minimum(np.searchsorted(ordered, v * n + u), len(ordered) - 1)
+        twice = np.searchsorted(ordered, v * n + u, side="right") - np.searchsorted(ordered, v * n + u)
+        other = order[place]
+        g, j = other // 3, other % 3
+        d = t[g, (j + 2) % 3]
+
+        def there(x, y):
+            spot = np.minimum(np.searchsorted(ordered, x * n + y), len(ordered) - 1)
+            return ordered[spot] == x * n + y
+
+        ok = (twice == 1) & (c != d) & ~there(c, d) & ~there(d, c)
+        # (the new faces must not turn over, but for the ones that are needles themselves)
+        old = np.cross(p[u] - p[v], p[d] - p[v])
+        m1, m2 = np.cross(p[d] - p[u], p[c] - p[u]), np.cross(p[v] - p[d], p[c] - p[d])
+        for m in (m1, m2):
+            ok &= (_dot(m, old) > 0) | (np.linalg.norm(m, axis=1) < small * np.linalg.norm(p[c] - p[d], axis=1))
+        at, g, u, v, c, d = (x[ok] for x in (at, g, u, v, c, d))
+        if not len(at):
+            break
+        # of flips that share a corner only the flattest one's
+        rank = np.empty(len(at), dtype=np.int64)
+        rank[np.argsort(high[at], kind="stable")] = np.arange(len(at))
+        least = np.full(n, len(at), dtype=np.int64)
+        quad = np.column_stack([u, v, c, d])
+        np.minimum.at(least, quad.reshape(-1), np.repeat(rank, 4))
+        win = (least[quad] == rank[:, None]).all(axis=1)
+        t = t.copy()
+        t[at[win]] = np.column_stack([u, d, c])[win]
+        t[g[win]] = np.column_stack([d, v, c])[win]
+    return p, t
 
 
 def measure(p, t, step):
@@ -598,6 +780,7 @@ def thinnest(p, t, step):
     r = np.full(len(q), 0.5 * THICK * step)
     lean = np.zeros(len(q))  # the tangent of half the angle between the two walls
     facing = np.ones(len(q))  # the cosine between the two places the ball touches, seen from its middle
+    against = np.ones(len(q))  # and the one between the two walls themselves
     left = np.arange(len(q))
     for _ in range(40):
         middle = q[left] - r[left][:, None] * n[left]
@@ -615,9 +798,12 @@ def thinnest(p, t, step):
             break
         r[left], facing[left] = new[walls], cosine[walls]
         same = np.clip(_dot(n[left], normal[other[walls]]), -1.0, 1.0)
+        against[left] = same
         lean[left] = np.sqrt((1.0 + same) / np.maximum(1.0 - same, 1e-9))
     # (towards a sharp edge walls that are not parallel run together to nothing: that is the edge, not a thin wall)
-    wide = facing < OPPOSITE
+    # (a small ball touches between the samples, so the way to the nearest one can be 20 degrees and more off: the two
+    # walls have to be opposite too)
+    wide = (facing < OPPOSITE) & (against < OPPOSITE)
     for most, rule in ((60.0, lambda r, far, lean: r > 1.7 * far * lean + 1e-3 * step),
                        (110.0, lambda r, far, lean: (far > apart) | (r > apart))):
         edge = _sharp(p, t, normal, who, apart, most)

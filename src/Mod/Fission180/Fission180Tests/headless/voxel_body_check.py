@@ -44,7 +44,8 @@ def near(what, elsewhere, found, percent):
 
 # ------------------------------------------------------------------ what every body must be
 def tetrahedra(shape, size):
-    """(how many, their volume, the worst one's radius ratio 0..1) of Gmsh's mesh of a shape."""
+    """(how many, their volume, each one's quality 0..1, what Gmsh said) of Gmsh's mesh of a shape. Quality: volume
+    against that of an even one with the same longest side."""
     folder = tempfile.mkdtemp(prefix="fission180-voxel-")
     try:
         shape.exportBrep(os.path.join(folder, "part.brep"))
@@ -54,7 +55,7 @@ def tetrahedra(shape, size):
         run = subprocess.run([sim._binary("gmsh"), "-", "part.geo"], cwd=folder, capture_output=True, text=True, timeout=600)
         path = os.path.join(folder, "part.msh")
         if not os.path.exists(path):
-            return 0, 0.0, 0.0, run.stdout[-800:] + run.stderr[-400:]
+            return 0, 0.0, np.zeros(0), run.stdout[-800:] + run.stderr[-400:]
         with open(path, encoding="ascii") as handle:
             lines = handle.read().split("\n")
     finally:
@@ -65,11 +66,11 @@ def tetrahedra(shape, size):
     rows = [r.split() for r in lines[at + 2 : at + 2 + int(lines[at + 1])]]
     corners = np.array([[points[int(n)] for n in r[3 + int(r[2]) :]] for r in rows if r[1] == "4"])
     if not len(corners):
-        return 0, 0.0, 0.0, run.stdout[-800:]
+        return 0, 0.0, np.zeros(0), run.stdout[-800:]
     a, b, c = (corners[:, k] - corners[:, 0] for k in (1, 2, 3))
     volume = np.abs(np.einsum("ij,ij->i", a, np.cross(b, c))) / 6.0
     longest = np.max([np.linalg.norm(corners[:, i] - corners[:, j], axis=1) for i in range(4) for j in range(i)], axis=0)
-    return len(corners), float(volume.sum()), float((volume * 6 * math.sqrt(2) / longest**3).min()), ""
+    return len(corners), float(volume.sum()), volume * 6 * math.sqrt(2) / longest**3, ""
 
 
 def sound(name, points, triangles, asked, inside=None, pieces=1):
@@ -102,18 +103,26 @@ def sound(name, points, triangles, asked, inside=None, pieces=1):
         _print(off < 0.02, "%s: nothing sticks out of the original (%.4f mm)" % (name, off))
 
 
-def solid_too(name, made, original, size, percent=1.0):
+def solid_too(name, made, original, size, step, percent=1.0):
     """The solid, by OpenCASCADE and Gmsh."""
     s = made.shape
     _print(s.isValid() and len(s.Solids) == 1 and s.Solids[0].isClosed(), "%s: one valid solid, %d faces" % (name, len(s.Faces)))
     near("%s: the solid's volume" % name, made.facts["asked"], s.Volume, percent)
     out = s.cut(original).Volume
     _print(out < 1e-4 * s.Volume, "%s: the solid lies in the original (%.4g mm3 outside)" % (name, out))
-    many, volume, worst, said = tetrahedra(s, size)
+    many, volume, quality, said = tetrahedra(s, size)
     _print(many > 0, "%s: Gmsh meshes it, %d tetrahedra %s" % (name, many, said))
     if many:
         near("%s: Gmsh's volume" % name, s.Volume, volume, 1.0)
-        _print(worst > 0.02, "%s: its worst tetrahedron %.3f (1: even)" % (name, worst))
+        # (needles in the solid gave 0.0004 and less. How many are only rather flat depends on the element size asked for
+        # here against the size of the facets, so that is told, not judged)
+        _print(quality.min() > 0.005, "%s: the worst tetrahedron %.3f (1: even), %.2f %% under 0.05" % (
+            name, quality.min(), 100 * (quality < 0.05).mean()))
+    # needles, on the solid itself: next to the cubes no edge and no flat facet is tiny
+    edge = min(e.Length for e in s.Edges)
+    low = min(2 * f.Area / max(e.Length for e in f.Edges) for f in s.Faces)
+    _print(edge > 0.03 * step and low > 0.03 * step, "%s: shortest edge %.3f mm, lowest face %.3f mm (cubes %g mm)" % (
+        name, edge, low, step))
     print("\nvoxel info %s: solid %.2f mm at most from the mesh" % (name, made.facts["solid_deviation"]), flush=True)
 
 
@@ -169,7 +178,7 @@ def in_box(name, far, size, want, element, **more):
     density = (far(grid.centers()) < 0).astype(float)
     made = voxel_solid.solid(grid, density, original, volume=want, **more)
     sound(name, made.points, made.triangles, made.facts["asked"], original)
-    solid_too(name, made, original, element)
+    solid_too(name, made, original, element, 1.0)
     picture(name, made)
     return made
 
@@ -241,7 +250,7 @@ def check_bracket():
     grid, density, _inside, _holes, known = bracket(2.0)
     made = voxel_solid.solid(grid, density, original, round_faces(original), known=known)
     sound("bracket", made.points, made.triangles, made.facts["asked"], original)
-    solid_too("bracket", made, original, 4.0)
+    solid_too("bracket", made, original, 4.0, 2.0)
     holes_kept("bracket", made, original)
     picture("bracket", made)
 
@@ -254,14 +263,44 @@ def check_bush():
     grid, filled = voxelize_core.voxelize(*voxel_solid.mesh_of(original, 1.0), 1.0)
     q = grid.centers()
     density = ((np.hypot(q[..., 1] - 15, q[..., 2] - 5) < 3.4) & (q[..., 0] < 44) & (filled >= 0.5)).astype(float)
-    made = voxel_solid.solid(grid, density, original, [bush])
+    # (by hand: an arm of 3.4 round from the wall to the bush, and the bush; its cubes hold 12 % less than the round arm)
+    want = bush.Volume + math.pi * 3.4**2 * (45 - math.sqrt(64 - 3.4**2 / 2))
+    made = voxel_solid.solid(grid, density, original, [bush], volume=want)
     sound("bush", made.points, made.triangles, made.facts["asked"], original)
-    solid_too("bush", made, original, 2.0)
+    solid_too("bush", made, original, 2.0, 1.0)
     left = bush.cut(made.shape).Volume
     _print(left < 1e-6 * bush.Volume, "bush: all of it is in the solid (%.3g mm3 missing)" % left)
-    # (an arm of 3.4 round, from the wall to the bush, and the bush: by hand)
-    near("bush: arm and bush by hand", bush.Volume + math.pi * 3.4**2 * (45 - math.sqrt(64 - 3.4**2 / 2)), made.shape.Volume, 3.0)
+    # (the volume was asked for; that the arm got it, evenly, was not)
+    for x in (10.0, 20.0, 30.0):
+        cut = Part.Face(made.shape.slice(V(1, 0, 0), x))
+        near("bush: the arm's section at x = %g" % x, math.pi * 3.4**2, cut.Area, 4.0)
     picture("bush", made)
+
+
+def check_bosses():
+    """Generative Design's case: a free space round a tool, two bosses to keep whose holes are also the space's holes."""
+    ends = (V(0, 0, 0), V(60, 0, 0))
+    hole = [Part.makeCylinder(4, 30, at - V(0, 0, 10)) for at in ends]
+    bosses = [Part.makeCylinder(8, 10, at).cut(h) for at, h in zip(ends, hole)]
+    tool = Part.makeCylinder(6, 40, V(30, 0, -10))
+    space = Part.makeBox(88, 28, 18, V(-14, -14, -4)).cut(hole[0].fuse([hole[1], tool]))
+    h = 1.6
+    grid = Grid((-15, -16, -5), h, (57, 20, 13))
+    q = grid.centers()
+    bent = 9 * np.sin(np.pi * np.clip(q[..., 0] / 60, 0, 1))
+    far = np.hypot(np.abs(q[..., 1]) - bent, q[..., 2] - 5) - 3.5
+    density = np.clip(0.5 - far / 2, 0, 1) * ((q[..., 0] > -8) & (q[..., 0] < 68))
+    known = voxelize_core.fill(grid, *map(np.array, voxel_solid.mesh_of(space, h))) >= 0.5
+    made = voxel_solid.solid(grid, np.where(known, density, 0.0), space, bosses, known=known)
+    sound("bosses", made.points, made.triangles, made.facts["asked"], space)
+    solid_too("bosses", made, space, 3.0, h)
+    left = sum(b.cut(made.shape).Volume for b in bosses)
+    _print(left < 1e-6 * bosses[0].Volume, "bosses: both are whole (%.3g mm3 missing)" % left)
+    _print(made.shape.common(tool).Volume < 1e-6, "bosses: nothing in the tool's way")
+    s = made.shape
+    holes = [f for f in round_faces(s) if abs(f.Surface.Radius - 4) < 1e-9]
+    _print(len(holes) == 2 and all(abs(f.Area - 80 * math.pi) < 0.01 for f in holes), "bosses: both holes, round, %d faces" % len(holes))
+    picture("bosses", made)
 
 
 # ------------------------------------------------------------------ what the optimizer gives
@@ -284,7 +323,7 @@ def check_beam():
     want = 0.3 * 48 * 12 * 24
     made = voxel_solid.solid(grid, result.density, original, volume=want, known=problem.solid)
     sound("beam", made.points, made.triangles, want, original)
-    solid_too("beam", made, original, 3.0)
+    solid_too("beam", made, original, 3.0, 1.0)
     middle = made.shape.CenterOfMass
     _print(abs(middle.y - 6) < 0.05, "beam: as mirrored as asked for (middle %.3f mm off)" % abs(middle.y - 6))
     picture("beam", made)
@@ -312,7 +351,7 @@ def check_wall():
     result = optimized(Problem(grid, solid, keep, cases=[case]), part=0.35, mirror=(False, True, False))
     made = voxel_solid.solid(grid, result.density, original, holes, known=solid)
     sound("wall", made.points, made.triangles, made.facts["asked"], original)
-    solid_too("wall", made, original, 4.0)
+    solid_too("wall", made, original, 4.0, 2.0)
     holes_kept("wall", made, original)
     near("wall: the share asked for", 0.35 * original.Volume, made.shape.Volume, 3.0)
     picture("wall", made)
@@ -336,7 +375,7 @@ def check_break():
     plate = Part.makeBox(30, 20, 1)
     made = voxel_solid.solid(grid, hole.astype(float), plate, volume=600 - 25 * math.pi)
     sound("plate", made.points, made.triangles, 600 - 25 * math.pi, plate)
-    solid_too("plate", made, plate, 2.0)
+    solid_too("plate", made, plate, 2.0, 1.0)
     # a tiny face to keep, off in a corner where the density says nothing: it stays, and it is told
     grid = Grid((0, 0, 0), 1.0, (20, 20, 20))
     density = np.zeros(grid.shape)
@@ -353,14 +392,14 @@ def check_break():
     c = grid.centers() - np.array([far.x, far.y + 1000, far.z + 1000])
     made = voxel_solid.solid(grid, (np.hypot(c[..., 1], c[..., 2]) < 700).astype(float), big, volume=math.pi * 700**2 * 5000)
     sound("big", made.points, made.triangles, math.pi * 700**2 * 5000, big)
-    solid_too("big", made, big, 300.0)
+    solid_too("big", made, big, 300.0, 125.0)
     # small: a part of 2 mm
     small = Part.makeBox(2, 1, 1)
     grid = Grid((0, 0, 0), 0.05, (40, 20, 20))
     c = grid.centers()
     made = voxel_solid.solid(grid, (np.hypot(c[..., 1] - 0.5, c[..., 2] - 0.5) < 0.35).astype(float), small, volume=math.pi * 0.35**2 * 2)
     sound("small", made.points, made.triangles, math.pi * 0.35**2 * 2, small)
-    solid_too("small", made, small, 0.15)
+    solid_too("small", made, small, 0.15, 0.05)
 
 
 def check_unit():
@@ -379,7 +418,7 @@ def check_unit():
 
 CASES = {
     "ball": check_ball, "ring": check_ring, "gyroid": check_gyroid, "bracket": check_bracket, "bush": check_bush,
-    "beam": check_beam, "wall": check_wall, "break": check_break, "unit": check_unit,
+    "bosses": check_bosses, "beam": check_beam, "wall": check_wall, "break": check_break, "unit": check_unit,
 }
 
 
