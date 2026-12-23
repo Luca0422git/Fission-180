@@ -42,9 +42,9 @@ def _np():
 
 def solver(case, options, progress):
     """The air and heat solver (tests put a quick stand-in here)."""
-    from . import air_heat_core
+    from . import air_heat_core, own_process
 
-    return air_heat_core.solve(case, options, progress)
+    return own_process.run(air_heat_core.solve, case, options, progress=progress, stopped=_grid().Stopped)
 
 
 # -- the airflow settings ----------------------------------------------------------------------------
