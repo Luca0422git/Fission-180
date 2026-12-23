@@ -12,7 +12,7 @@ repairs what did not. No new library, no change to FreeCAD's own files.
 |---|---|---|
 | Box, Plane, Cylinder, Sphere | yes | finished, measured and compared with the size typed or a school formula |
 | Edit Form, Insert Edge, Crease, Bridge, Symmetry | yes | each one used as its dialog uses it, undone, redone, saved in the middle, opened again, finished |
-| Convert to a valid solid | yes | 29 difficult forms in every test run, and hundreds more made at random during this track: every one a sound, closed solid of the right volume |
+| Convert to a valid solid | yes | 250 forms changed at random, with the finished code: 190 sound, closed solids of the right volume, 60 that went through themselves and were told so, none wrong. 29 difficult ones are in every test run |
 | The AI app (MCP) | yes | `create_form`, `edit_form`, `get_form` make the same shapes |
 | Undo, save and open | yes | for every tool in the table, also in the middle of the clay |
 
@@ -36,9 +36,9 @@ pictures a second leave 33. Drawing them on a real graphics card cannot be measu
 
 ## What was wrong and is repaired
 
-- **Shell** gave up on most rough forms, on some only after a minute: one sharp line that runs out into a smooth face was enough.
-  Now the wall is made from the clay itself, as thick as you typed (see "Decided without asking" for how exactly). Where the form bends
-  more tightly than the wall is thick there is still none, but you are told so in seconds, with the thickest that goes.
+- **Shell** refused every thickness on a form with one sharp line that runs out into a smooth face, and gave a wrong reason.
+  Now the wall is made from the clay itself. Of 61 random rough forms the old way alone makes 26 hollow, now it is 32. The other
+  29 bend more tightly than the wall is thick: no wall goes there, and you are told so in seconds, mostly with the thickest that does.
 - **Shell on a bottle** with a handle and a rounded bottom took 10 seconds, now 3.
 - **Cutting a form in half** along its middle, **Press Pull** and **Delete Face** on a flat end between smooth sides: the
   program hung for good. Now they take seconds. Delete Face may say after a minute that it cannot; Cancel works.

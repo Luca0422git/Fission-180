@@ -3,8 +3,8 @@
 
 Shell moves every face of a part in by the wall's thickness and looks for where the moved faces meet.
 OpenCASCADE does that face by face and gives up where a crease runs out into a smooth face, or where many
-smooth faces meet at a star point: of the first random forms (form_solid_search) it hollowed none
-(2026-12-23). A form knows more than its faces: the points of its cage. Here a second cage of the same
+smooth faces meet at a star point: of 61 random forms (form_solid_search) it hollowed 26, and this 6 more
+(2026-12-23; the others bend more tightly than the wall is thick). A form knows more than its faces: the points of its cage. Here a second cage of the same
 make is looked for whose surface lies `depth` under the first one's. Each of its points on the surface is
 known: `depth` along the normal; under a crease the place that is `depth` from the faces on both sides of it,
 and the points round about make room for it (`_moved`). The cage's points follow from those places by one
