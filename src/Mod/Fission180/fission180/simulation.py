@@ -2436,6 +2436,8 @@ def precheck(study, case="active"):
             touching, overlapping, slight_found = _contact_data(study)
             touching = [(a, b, contact_options(study, a, b)["type"]) for a, b, _k in touching]
             touching += _glued_across(study)
+            if motion_core.moving(study_data(study)["type"]):
+                touching = contacts(study)  # (every two bodies can meet there)
             summary["overlaps"] = [(a.Label, b.Label, v) for a, b, v in overlapping]
             slight = slight_found
         except Exception as exc:

@@ -252,7 +252,7 @@ def ball_gives_way(doc):
     whole = Part.makeSphere(b).cut(Part.makeSphere(a)).common(Part.makeBox(b, b, b))
     body = make_body(doc, whole, "Ball")
     materials.assign(body, "steel")
-    study = study_of(doc, [body], 2.5, steps=10)
+    study = study_of(doc, [body], 4.0, steps=10)
     props = material(study, body)
     e, nu = props["youngs_mpa"], props["poisson"]
     steps.set_choice(study, body, {"model": "plastic", "numbers": {"yield": sy, "tangent": 0.0}})
