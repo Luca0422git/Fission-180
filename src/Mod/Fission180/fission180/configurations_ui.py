@@ -19,6 +19,7 @@ from . import parameters_complete, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtWidgets
 from .parameters_ui import ERROR_STYLE
 from .number_box import WholeBox
+from .progress_window import ProgressWindow
 
 ROW = QtCore.Qt.UserRole  # the row's id
 COLUMN = QtCore.Qt.UserRole + 1  # the column's id ("" for the name)
@@ -115,6 +116,7 @@ class Grid(QtWidgets.QTableWidget):
         self.cellClicked.connect(self._clicked)
         self._loading = False
         self.columns = []
+        self.row_name = ""
 
     # the first column of the top table is the mark of the active configuration
     @property
@@ -147,6 +149,7 @@ class Grid(QtWidgets.QTableWidget):
 
     def _fill_row(self, table, holder, r, item):
         used = core.shown_by(table, item["id"], self.columns[0]) if self.columns else False
+        self.row_name = item["name"]
         if self.theme_id is None:
             used = item["id"] == table["active"]
             mark = self._cell(r, 0, ACTIVE_MARK if used else "", item["id"], None, edit=False)
@@ -177,9 +180,9 @@ class Grid(QtWidgets.QTableWidget):
                 cell.setData(PLAIN, True)
             if choices:
                 cell.setData(CHOICES, choices)
-                cell.setToolTip("Double-click to pick another one")
+                cell.setToolTip("%s\nDouble-click to pick another one" % item["name"])
             if switch:
-                cell.setToolTip("Click to change it")
+                cell.setToolTip("%s\nClick to change it" % item["name"])
 
     def _cell(self, r, c, text, row_id, column_id, edit=True):
         cell = QtWidgets.QTableWidgetItem(str(text))
@@ -189,6 +192,8 @@ class Grid(QtWidgets.QTableWidget):
             cell.setFlags(cell.flags() & ~QtCore.Qt.ItemIsDragEnabled)
         if not edit:
             cell.setFlags(cell.flags() & ~QtCore.Qt.ItemIsEditable)
+        if column_id:  # (which row this is, once the names are scrolled away)
+            cell.setToolTip(self.row_name)
         self.setItem(r, c, cell)
         return cell
 
@@ -605,7 +610,12 @@ class ConfigurationTable(QtWidgets.QDialog):
             if not _finish_open_command():
                 self.say("Finish the open command first (OK or Cancel in its panel).")
             else:
-                result = change()
+                # (a design of 40 steps takes seconds to become another configuration)
+                QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
+                try:
+                    result = change()
+                finally:
+                    QtWidgets.QApplication.restoreOverrideCursor()
                 self.say("")
         except core.ConfigurationError as exc:
             self.say(str(exc))
@@ -968,21 +978,40 @@ class ExportConfigurationsDialog(SelectDialog):
         from . import export_ui
 
         self.message.setText("")
-        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
+        picked = self.picked()
+        window = ProgressWindow(
+            "Making the configurations...", name="Fission180ExportConfigurationsProgress", after_ms=500
+        )
+
+        def progress(at, count, name):
+            window.tell("%s (%d of %d)" % (name, at + 1, count))
+            window.set(at / count)
+            window.pump()
+            return not window.cancelled()
+
         try:
             done = ce.export_configurations(
                 self.doc,
-                self.picked(),
+                picked,
                 self.folder.text().strip(),
                 self.type.currentText(),
                 level=self.level.currentText(),
                 unit=self.unit.currentText(),
+                progress=progress,
             )
         except Exception as exc:
             self.message.setText("⚠ %s" % exc)
             return
         finally:
-            QtWidgets.QApplication.restoreOverrideCursor()
+            stopped = window.cancelled()
+            window.close()
+        if stopped:
+            self._state()
+            self.message.setText(
+                "⚠ Stopped. Files written before that, in %s: %d."
+                % (self.folder.text(), len(done["files"]))
+            )
+            return
         if done["failed"]:
             self.message.setText(
                 "⚠ Not exported: %s"
