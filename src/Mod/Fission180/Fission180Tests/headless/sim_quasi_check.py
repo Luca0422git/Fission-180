@@ -7,6 +7,7 @@ unit/test_sim_studies_freecad.py.
 Prints the same rows as sim_nonlinear_check; "quasi done <n>" at the end. QUASI_ONLY="friction" runs only
 those."""
 
+import math
 import os
 import shutil
 import tempfile
@@ -156,6 +157,42 @@ def pressed(doc):
     check("Two halves: contact pressure on both, MPa", stress, sum(felt) / len(felt), 3.0)
     if min(felt) < 0.8 * stress:
         bad("a node between the two shows only %.1f of %.1f MPa" % (min(felt), stress))
+
+
+@case
+def ring(doc):
+    """A shaft with a chamfer pushed into a ring too small for it by 0.1 mm (Lame). A quarter of both: the
+    push grows evenly to mu p pi d L; the ring's inside is pulled round by p (D2 + d2) / (D2 - d2)."""
+    d, outer, length, over, mu = 20.0, 40.0, 20.0, 0.1, 0.15
+    size = float(os.environ.get("QUASI_RING_MM", "3.0"))
+    r, r2 = d / 2.0, d / 2.0 + over / 2.0
+    hub = Part.makeCylinder(outer / 2.0, length, V(0, 0, 0), V(0, 0, 1), 90)
+    hub = hub.cut(Part.makeCylinder(r, length, V(0, 0, 0), V(0, 0, 1), 90)).Solids[0]
+    hub = make_body(doc, hub, "Hub")
+    # (from below; its tip, 0.15 mm thinner than the hole, starts 1 mm in front of it)
+    outline = [V(0, 0, -31), V(r2, 0, -31), V(r2, 0, -3), V(r2 - 0.2, 0, -1), V(0, 0, -1), V(0, 0, -31)]
+    shaft = Part.Face(Part.makePolygon(outline)).revolve(V(0, 0, 0), V(0, 0, 1), 90)
+    shaft = make_body(doc, shaft.Solids[0] if shaft.Solids else shaft, "Shaft")
+    study = study_of(doc, [hub, shaft], size, friction=mu, step_intervals=8)
+    for body in (hub, shaft):
+        materials.assign(body, "steel")
+        steps.set_choice(study, body, {"model": "elastic"})
+        hold(study, [flat(body, 0, 0.0)], "frictionless")
+        hold(study, [flat(body, 1, 0.0)], "frictionless")
+    hold(study, [flat(hub, 2, length)], x=False, y=False, z=True)
+    travel = 24.0
+    push = sim.add_item(
+        study, "constraint", "prescribed_translation", [flat(shaft, 2, -31.0)], {"x": None, "y": None, "z": travel}
+    )
+    rows = solve(study)["moments"]
+    young = base.material(study, hub)["youngs_mpa"]
+    squeeze = over / d * young * (outer**2 - d**2) / (2.0 * outer**2)
+    whole = mu * squeeze * math.pi * d * length
+    for row in rows[1:]:
+        way = travel * row["seconds"]
+        inside = min(max(way - 3.0, 0.0), length)
+        print("  way %.2f in %.2f: push %.0f N, formula %.0f" % (way, inside, 4 * abs(row["reactions"][push.Label][2]), whole * inside / length), flush=True)
+    check("Shaft pushed in: the force, N", whole, 4.0 * abs(rows[-1]["reactions"][push.Label][2]), 5.0)
 
 
 @case
