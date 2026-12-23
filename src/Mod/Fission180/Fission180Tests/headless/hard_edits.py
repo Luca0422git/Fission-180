@@ -246,8 +246,11 @@ def look(b):
             "volume": shape.Volume if solid else None,
             "plane": None if off else _plane_of(obj),
             "drawn": None if off else _drawn_in(obj),
-            "on": [k for k, o in b.objects.items() if _alive(o) and o in obj.OutList
-                   and o is not getattr(obj, "BaseFeature", None)],
+            "on": [
+                k
+                for k, o in b.objects.items()
+                if _alive(o) and o in obj.OutList and o is not getattr(obj, "BaseFeature", None)
+            ],
         }
     bodies = {}
     for body in all_bodies.present_bodies(b.doc):
@@ -291,7 +294,9 @@ def _other_picks(got, want):
 
 def _not_plain(said):
     """FreeCAD's own words, or a number only the kernel knows: no help to the person reading."""
-    return re.search(r"^\W*(Error|Invalid)?\W*$|\b(Face|Edge|Vertex)\d|BRep|TopoShape|xception|Standard_", said)
+    return re.search(
+        r"^\W*(Error|Invalid)?\W*$|\b(Face|Edge|Vertex)\d|BRep|TopoShape|xception|Standard_", said
+    )
 
 
 def compare(got, want, off=()):
@@ -325,7 +330,13 @@ def compare(got, want, off=()):
                 "; ".join(_pick_text(p) for p in more[:3]) or "nothing",
                 "; ".join(_pick_text(p) for p in missing[:3]) or "nothing",
             )
-            bad.append(("LOST" if said else "WRONG", key, text + (" (says: %s)" % now["said"][:120] if said else "")))
+            bad.append(
+                (
+                    "LOST" if said else "WRONG",
+                    key,
+                    text + (" (says: %s)" % now["said"][:120] if said else ""),
+                )
+            )
         elif said:
             warned = True
         elif now["drawn"] is not None and _elsewhere(now["drawn"], fresh["drawn"]):
@@ -367,7 +378,12 @@ def _bodies(got, want):
         left.remove(fit)
         size = max(1.0, abs(fit[1]) ** 0.5)
         if abs(one[0] - fit[0]) > 2e-5 * max(1.0, fit[0]) or abs(one[1] - fit[1]) > 2e-5 * fit[1]:
-            return "volume %.3f, fresh %.3f; area %.3f, fresh %.3f" % (one[0], fit[0], one[1], fit[1])
+            return "volume %.3f, fresh %.3f; area %.3f, fresh %.3f" % (
+                one[0],
+                fit[0],
+                one[1],
+                fit[1],
+            )
         off = App.Vector(*fit[2]).distanceToPoint(App.Vector(*one[2]))
         if off > 1e-4 * size:
             return "its middle is %.4f mm off" % off
@@ -447,15 +463,18 @@ class Bench:
         return compare(got, want, gone)
 
     def undo(self, redo=False):
-        """As the window does it (timeline_ui.after_undo)."""
-        from fission180 import picks, timeline_ops, undo_fast
+        undo(self.b.doc, redo)
 
-        doc = self.b.doc
-        (doc.redo if redo else doc.undo)()
-        stale = bool(undo_fast.touched(doc))
-        if (stale and not undo_fast.settle_without_rebuild(doc)) or picks.waiting(doc):
-            timeline_ops.recompute_kept(doc)
-        timeline_ops.remember_references(doc)
+
+def undo(doc, redo=False):
+    """As the window does it (timeline_ui.after_undo)."""
+    from fission180 import picks, timeline_ops, undo_fast
+
+    (doc.redo if redo else doc.undo)()
+    stale = bool(undo_fast.touched(doc))
+    if (stale and not undo_fast.settle_without_rebuild(doc)) or picks.waiting(doc):
+        timeline_ops.recompute_kept(doc)
+    timeline_ops.remember_references(doc)
 
 
 class Count:
@@ -479,7 +498,9 @@ def _say(count, part, edit, moment, bad, since):
     count.add((part, edit), bad)
     if bad:
         for kind, step, text in bad:
-            print("\nhard BAD %s/%s %s %s %s: %s" % (part, edit, moment, kind, step, text), flush=True)
+            print(
+                "\nhard BAD %s/%s %s %s %s: %s" % (part, edit, moment, kind, step, text), flush=True
+            )
     elif SAY[0]:
         print("\nhard ok %s/%s %s %.1f s" % (part, edit, moment, time.time() - since), flush=True)
 
@@ -645,17 +666,25 @@ def _hole_for(b, rnd):
 
 def between(part, count, seed, places=4):
     """The history marker dragged back, a small hole put in there right through the part, and the
-    marker back to the end: it is the part built with that hole in its place."""
+    marker back to the end: it is the part built with that hole in its place. And undone again."""
+    from fission180 import timeline_ops
     from Fission180Tests.headless.edits_kept_check import disc, extrude, sketch
 
     rnd = random.Random("%s %s" % (part.name, seed))
     base = dict(part.values)
     steps, _gone = standing(part, base)
-    solid = [i for i, s in enumerate(steps) if s["op"] not in ("sketch", "sf_curves", "note", "use_body")]
-    if any(s["op"] == "use_body" or s.get("operation") == "new_body" for s in steps[solid[0] + 1 :]):
+    solid = [
+        i for i, s in enumerate(steps) if s["op"] not in ("sketch", "sf_curves", "note", "use_body")
+    ]
+    if any(
+        s["op"] == "use_body" or s.get("operation") == "new_body" for s in steps[solid[0] + 1 :]
+    ):
         return  # (more bodies: which one the hole is for is another matter)
     count.parts += 1
     print("\nhard part %s" % part.name, flush=True)
+    b = build("Before", steps)
+    before = look(b)
+    shut(b)
     for at in sorted(rnd.sample(solid[:-1], min(places, len(solid) - 1))):
         since, after = time.time(), steps[at]["id"]
         b = build("Early", steps[: at + 1])
@@ -664,7 +693,10 @@ def between(part, count, seed, places=4):
         if hole is None:
             continue
         x, y, r, low, high = hole
-        more = [sketch("hs", "XY", [disc("hh", x, y, r)], low), extrude("he", "hs", high - low, "cut")]
+        more = [
+            sketch("hs", "XY", [disc("hh", x, y, r)], low),
+            extrude("he", "hs", high - low, "cut"),
+        ]
         try:
             b = build("Fresh", steps[: at + 1] + more + steps[at + 1 :])
         except Exception:
@@ -672,17 +704,25 @@ def between(part, count, seed, places=4):
         want = look(b)
         shut(b)
         count.edits += 1
-        b = build("Edited", steps)
+        b, way = build("Edited", steps), "edited"
         try:
+            names, done = {k: o.Name for k, o in b.objects.items() if _alive(o)}, b.doc.UndoCount
             b.run({"op": "roll", "after": after})
             for one in more:
-                b.run(one)
+                with timeline_ops.joined(b.doc, one["op"]):  # (each its own undo step)
+                    b.run(one)
             b.run({"op": "roll", "end": True})
             bad = compare(look(b), want)
+            _say(count, part.name, "a hole after " + after, way, bad, since)
+            since, way = time.time(), "undone"
+            for _one in range(b.doc.UndoCount - done):
+                undo(b.doc)
+            b.objects = {k: b.doc.getObject(n) for k, n in names.items()}
+            bad = compare(look(b), before)
         except Exception as exc:
             traceback.print_exc()
             bad = [("LOST", "", "%s: %s" % (type(exc).__name__, exc))]
-        _say(count, part.name, "a hole after " + after, "edited", bad, since)
+        _say(count, part.name, "a hole after " + after, way, bad, since)
         shut(b)
 
 
@@ -756,9 +796,7 @@ def main():
     names, edits = _list("FISSION180_HARD"), _list("FISSION180_HARD_EDITS")
     walks = os.environ.get("FISSION180_HARD_WALK", "")
     part, parts = (int(x) for x in os.environ.get("FISSION180_HARD_PART", "1/1").split("/"))
-    chosen = [
-        q for q in hard_parts.PARTS + hard_parts_more.PARTS if not names or q.name in names
-    ]
+    chosen = [q for q in hard_parts.PARTS + hard_parts_more.PARTS if not names or q.name in names]
     for one in itertools.islice(chosen, part - 1, None, parts):
         began = time.time()
         if os.environ.get("FISSION180_HARD_QUICK"):
@@ -786,4 +824,7 @@ def main():
         count.parts, count.edits, count.looks,
         " ".join("%s %d" % (k.lower(), count.of(k)) for k in KINDS), time.time() - since),
         flush=True)  # fmt: skip
-    print("\nhard undone without building %(skipped)d, built again %(rebuilt)d" % undo_fast.stats, flush=True)
+    print(
+        "\nhard undone without building %(skipped)d, built again %(rebuilt)d" % undo_fast.stats,
+        flush=True,
+    )
