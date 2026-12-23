@@ -89,13 +89,15 @@ CYCLES_OFF = (
 LINUX_SYSTEM = re.compile(
     r"^(ld-linux.*|libc|libm|libpthread|libdl|librt|libutil|libresolv)\.so(\.\d+)*$"
 )
+# where CMake must not look: what a computer happens to have there is not ours to ship
+ELSEWHERE = "C:/Strawberry;C:/Strawberry/c;C:/vcpkg" if WINDOWS else "/usr;/usr/local"
 # found by name while running, so no import list names them
 LOADED_LATER = ("OpenImageDenoise_device_cpu",)
 
 GOOD = (
     "Apache-2.0|MIT|MIT-0|BSD-2-Clause|BSD-3-Clause|Zlib|BSL-1.0|IJG|libtiff|HPND|0BSD|ISC|"
     "PSF-2.0|MPL-2.0|LGPL-2.1-only|LGPL-2.1-or-later|LGPL-3.0-only|LGPL-3.0-or-later|"
-    "libpng-2.0|CC0-1.0|Unlicense|LicenseRef-MicrosoftVisualCpp2015-2022Runtime|"
+    "libpng-2.0|zlib-acknowledgement|bzip2-1.0.6|CC0-1.0|Unlicense|LicenseRef-MicrosoftVisualCpp2015-2022Runtime|"
     "LicenseRef-MicrosoftWindowsSDK10|LicenseRef-Public-Domain|LLVM-exception|GCC-exception-3.1"
 ).split("|")
 
@@ -241,7 +243,7 @@ class Build:
         self.run(
             ["cmake", "-S", source, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release"]
             + ["-DCMAKE_PREFIX_PATH=" + prefixes, "-DCMAKE_INSTALL_PREFIX=" + prefix]
-            + ["-DCMAKE_IGNORE_PREFIX_PATH=/usr;/usr/local"]
+            + ["-DCMAKE_IGNORE_PREFIX_PATH=" + ELSEWHERE]
             + options,
             log + "-configure",
         )
@@ -370,8 +372,10 @@ class Build:
                     data = json.load(handle)
                 self._packages[data["name"]] = data
                 for path in data.get("files") or []:
-                    whole = os.path.realpath(os.path.join(self.env, path))
-                    self._owners[os.path.normcase(whole)] = data["name"]
+                    whole = os.path.join(self.env, path)
+                    if not os.path.islink(whole):  # (a link belongs to a -devel package)
+                        whole = os.path.realpath(whole)
+                        self._owners[os.path.normcase(whole)] = data["name"]
         return self._packages
 
     def package_of(self, path):
@@ -457,6 +461,9 @@ class Build:
                 if base and os.path.isdir(place):
                     found = [os.path.join(d, n) for d, _s, names in os.walk(place) for n in names]
                     break
+            else:  # (GCC's own libraries carry theirs among their files)
+                own = [f for f in data.get("files") or [] if re.search(r"(^|/)licenses/", f)]
+                found = [os.path.join(self.env, f) for f in own]
         for path in found:
             if os.path.isfile(path):
                 os.makedirs(folder, exist_ok=True)
@@ -467,10 +474,14 @@ class Build:
     def step_test(self):
         """A white ball (reflecting 80 %) under an even white light of 1 is 0.8 bright all
         over, whatever the angle. In an environment of its own: nothing of the build's."""
-        sys.path.insert(0, HERE)
-        import test_scene
-
-        test_scene.main(self.folder, os.path.join(self.work, "test"))
+        python = os.path.join(self.env, "python.exe" if WINDOWS else "bin/python")
+        code = subprocess.call(
+            [self.mamba, "run", "-p", self.env, python, os.path.join(HERE, "test_scene.py")]
+            + [self.folder, os.path.join(self.work, "test")],
+            env=self.environ(),
+        )
+        if code:
+            stop("the test picture is wrong (exit code %d)" % code)
 
 
 STEPS = ("env", "sources", "oiio", "cycles", "collect", "test")

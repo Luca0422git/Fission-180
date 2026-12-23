@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The renderer of the RENDER workspace (Cycles, Apache-2.0) as a folder of its own, for Windows and
+# Linux: built from its source with the same libraries, checked (every file's license, a picture
+# whose brightness physics knows), kept as an artifact. tools/fission180/render/build_renderer.py
+# does the work, here as on anybody's computer. docs/fission180/render.md says what to do with it.
+#
+# Nothing is published. It starts by itself only when the build script changes (a renderer is built
+# once and then used for months), or by hand.
+name: Fission 180 renderer
+
+on:
+  workflow_dispatch: ~
+  push:
+    branches: [develop, "track/f-render"]
+    paths:
+      - tools/fission180/render/build_renderer.py
+      - .github/workflows/fission180-renderer.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fission180-renderer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  renderer:
+    name: renderer (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-2022
+            micromamba: win-64/micromamba-2.10.0-1.tar.bz2
+            sha256: 5f16d17c6f363188752199f35792427e5cd3fb273490858213468969091064c9
+            program: Library/bin/micromamba.exe
+          - name: linux-x64
+            os: ubuntu-22.04
+            micromamba: linux-64/micromamba-2.10.0-1.tar.bz2
+            sha256: ac4e93e4e20c41525042e7c789efc6a3a615a954dfed52afebe83ddafe4199ad
+            program: bin/micromamba
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout (the build script and the code that writes a scene)
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          sparse-checkout: |
+            tools/fission180
+            src/Mod/Fission180/fission180
+
+      - name: Fetch micromamba
+        run: |
+          mkdir -p "$RUNNER_TEMP/mm"
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/mm.tar.bz2" \
+            "https://conda.anaconda.org/conda-forge/${{ matrix.micromamba }}"
+          echo "${{ matrix.sha256 }} *$RUNNER_TEMP/mm.tar.bz2" | sha256sum -c -
+          python -c "import sys, tarfile; tarfile.open(sys.argv[1]).extractall(sys.argv[2])" \
+            "$RUNNER_TEMP/mm.tar.bz2" "$RUNNER_TEMP/mm"
+
+      # (a short folder: Windows stops at paths of 260 letters)
+      - name: Build, check, render the test scene
+        run: |
+          python tools/fission180/render/build_renderer.py \
+            --work "$RUNNER_TEMP/w" --out "$RUNNER_TEMP/out" \
+            --micromamba "$RUNNER_TEMP/mm/${{ matrix.program }}"
+
+      - name: Keep the renderer
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: fission180-renderer-${{ matrix.name }}
+          path: ${{ runner.temp }}/out
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Keep the logs when it failed
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: logs-${{ matrix.name }}
+          path: ${{ runner.temp }}/w/*.log
+          retention-days: 7
+          if-no-files-found: ignore
