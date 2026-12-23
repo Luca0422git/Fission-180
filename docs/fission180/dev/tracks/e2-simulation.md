@@ -34,9 +34,9 @@ With Claude connected: "How long until the far end of this bar is at 40 °C?" or
 - **3D print**: a published test of PLA at 25 % infill measured 0.47 of the full print's stiffness, Fission 180 says 0.51; its weight
   0.60 measured, 0.61 here. Along, across and slanted to the layers the solver gives back exactly what was put in.
 
-Also run: Static Stress as before (256 and 228 checks, 0 failed), the other studies (12 tests in real
-FreeCAD), 18 window tests of the Simulation workspace, the AI's calls (59) and help pages. After them only the
-Study Materials window changed; its three tests ran again. Not run: the program's whole test suite, and nothing on Windows.
+Run after joining `track/all`: Static Stress (256 and 228 checks), connectors, the 31 published benchmarks, the mistakes, load cases,
+heat over time, shaking and prints; all 58 window tests with a simulation in them; the AI's 59 calls. None fails. Not run: the
+program's whole test suite, and nothing on Windows.
 
 ## Still wrong or missing
 
@@ -46,6 +46,8 @@ Study Materials window changed; its three tests ran again. Not run: the program'
   look grainy. The infill's pattern is not known to the program; slanted printing only through the AI.
 - A printed body gets a fine mesh: 20 to 60 seconds instead of a few.
 - Structural Buckling has load cases now, but no refinement. Loads stay the same over time; no stress over time.
+- **Creating a study in a design with 18 inserted parts freezes the window for over 3 minutes** (`journey_vex_sim`): it measures
+  which parts touch. This code is older than the track and unchanged by it; it needs a repair of its own.
 - One damping value for all vibrations: 2 % is a rough guess, near a resonance the answer depends on it.
 
 ## What I decided
