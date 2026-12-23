@@ -343,6 +343,15 @@ def test_signals(tmp_path):
     assert report.counts["not routed"] == 1 and any("octagonal" in one for one in report.notes) and any("pour them" in one for one in report.notes)
 
 
+@pytest.mark.parametrize("line, joined", (("0.2", -1), ("2.5", 2)))
+def test_a_pad_thinner_than_the_line_of_its_pour(tmp_path, line, joined):
+    pour = '<polygon width="%s" layer="1"><vertex x="1" y="1"/><vertex x="29" y="1"/><vertex x="29" y="19"/><vertex x="1" y="19"/></polygon>' % line
+    design, report = eagle.read_design(None, saved(tmp_path, "a.brd", board(element("R1", 5, 10), signal("GND", [("R1", 1)], pour), EDGE)))
+    pads = {pad.number: pad.zone_connect for pad in design.board.footprints[0].pads}
+    assert pads == {"1": joined, "2": -1}
+    assert any("joined to it whole" in one for one in report.notes) == (joined == 2)
+
+
 def test_blind_vias_and_inner_layers(tmp_path):
     rules = RULES.replace("(1*16)", "[2:1+(2*15)+16]")
     copper = '<via x="1" y="1" extent="1-2" drill="0.4"/><via x="2" y="1" extent="2-15" drill="0.4"/><wire x1="1" y1="1" x2="9" y2="1" width="0.25" layer="15"/>'
