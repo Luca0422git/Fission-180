@@ -41,6 +41,7 @@ def shape():
             "thinnest": number("no rib or wall thinner than this, mm (0: as thin as the cubes allow)", minimum=0),
             "mirror": array({"type": "string", "enum": ["x", "y", "z"]}, "same on both sides of the middle, across these axes", 0, 3),
             "detail": enum(DETAILS, "how fine it is worked out (medium); finer is slower"),
+            "cube": number("instead of detail: the size of the cubes it is worked out on, mm (0: from detail)", minimum=0),
             "make": enum(MAKES, "how it will be made: any (default), print (no supports), mill (the cutter reaches all of "
                          "it from `ways`), cut (the same all through, along `along`)"),
             "up": enum(SIDES, "print: which side is up (+z)"),

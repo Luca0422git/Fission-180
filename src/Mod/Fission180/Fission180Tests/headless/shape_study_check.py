@@ -319,7 +319,10 @@ def the_study():
 
 def the_body():
     """Create Body: a step in the design, the original kept, the check beside it, one Undo; later steps go on it; mesh."""
+    import tempfile
+
     import FreeCAD as App
+    import Part
 
     from fission180 import bodies, shape_study, shape_study_body, simulation as sim
 
@@ -332,6 +335,7 @@ def the_body():
     done = shape_study.found(study)
     names = {o.Name for o in doc.Objects}
     made, checked = shape_study_body.create(study)
+    made_name, volume = made.Name, made.Shape.Volume
     near("the body is the shape found", made.Shape.Volume, done["new"]["volume"], 1e-6)
     check("one undo step", doc.UndoNames[:1] == ["Create Optimized Body"], doc.UndoNames)
     check("its own step in the timeline", getattr(made.Tip, "Fission180Type", "") == shape_study_body.TYPE, made.Tip.Label)
@@ -350,13 +354,26 @@ def the_body():
     check("later steps go on it", made.Shape.isValid() and made.Shape.Volume < done["new"]["volume"] - 10, made.Shape.Volume)
     while doc.UndoCount:
         doc.undo()
-    # (what CalculiX gave the check's study, "Sim...", is not in the undo history: the next solve sweeps it out)
-    left = {o.Name for o in doc.Objects if not o.Name.startswith("Sim")} - names
+    # (what a solve wrote is not in the undo history, of any study: the next solve sweeps it out, as sim._orphans finds it)
+    left = {o.Name for o in doc.Objects} - names - {o.Name for o in sim._orphans(doc)}
     check("Undo takes all of it back", not left and bodies.alive(body) and len(sim.studies(doc)) == 1, left)
     doc.redo()
     check("Redo brings it again", len(sim.studies(doc)) == 2 and any(o.Label == "Bar, optimized" for o in doc.Objects), doc.RedoNames)
     mesh, none = shape_study_body.create(study, "mesh")
     check("a mesh body, closed", none is None and any(o.isDerivedFrom("Mesh::Feature") for o in doc.Objects), mesh.Label)
+    path = os.path.join(tempfile.mkdtemp(), "made.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    made = doc.getObject(made_name)
+    made.Tip.touch()
+    doc.recompute()
+    near("saved, opened and worked out again: the same body", made.Shape.Volume, volume, 1e-9)
+    check("still a step of its own, valid", getattr(made.Tip, "Fission180Type", "") == shape_study_body.TYPE and made.isValid(), made.Tip.Label)
+    check("its check is still there", len(sim.studies(doc)) == 2 and any(sim.study_bodies(s) == [made] for s in sim.studies(doc)))
+    back = os.path.join(tempfile.mkdtemp(), "made.step")
+    made.Shape.exportStep(back)
+    near("its STEP is the body", Part.read(back).Volume, volume, 1e-6)
     App.closeDocument(doc.Name)
 
 

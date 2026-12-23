@@ -34,7 +34,8 @@ def criteria(study):
     """The criteria as study_settings' `shape` writes them."""
     out = dict(_own().criteria(study))
     out["mirror"] = [a for a, on in zip("xyz", out["mirror"]) if on]
-    out.pop("cube", None)
+    if not out["cube"]:
+        out.pop("cube")
     if out.pop("target") == "mass":
         out["mass_g"] = out.pop("mass") * 1000.0
         out.pop("percent")
@@ -59,6 +60,8 @@ def settings(ctx, study, args):
     new = dict(args.get("shape") or {})
     if "mirror" in new:
         new["mirror"] = [a in new["mirror"] for a in "xyz"]
+    if "detail" in new:
+        new.setdefault("cube", 0.0)
     if "mass_g" in new and "percent" in new:
         raise UserError("shape: give percent or mass_g, not both.")
     if "mass_g" in new:

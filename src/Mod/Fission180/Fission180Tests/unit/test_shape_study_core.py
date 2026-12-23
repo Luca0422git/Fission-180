@@ -140,9 +140,8 @@ class Tools(unittest.TestCase):
 
         self.assertEqual((tools.KIND, tools.GOALS, tools.MAKES, tools.SIDES, tools.DETAILS),
                          (score.KIND, score.GOALS, score.MAKES, score.SIDES, tuple(score.DETAILS)))
-        self.assertEqual(set(tools.shape()["properties"]) - {"mass_g"}, set(score.DEFAULTS) - {"mass", "target", "cube"})
+        self.assertEqual(set(tools.shape()["properties"]) - {"mass_g"}, set(score.DEFAULTS) - {"mass", "target"})
         self.assertIn(tools.KIND, [row[0] for row in simulation_core.STUDY_TYPES])
-
 
 
 if __name__ == "__main__":
