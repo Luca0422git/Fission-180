@@ -372,6 +372,11 @@ def _height_field(points, triangles, axis, sign, origin, step, count):
 
 
 def mill_misses(points, triangles, ways, tool, depth=None, step=None):
+    bad, area = mill_unreached(points, triangles, ways, tool, depth, step)
+    return float(area[bad].sum() / max(float(area.sum()), 1e-300)), float(area[bad].sum())
+
+
+def mill_unreached(points, triangles, ways, tool, depth=None, step=None):
     """The share of the surface (0..1) that a round flat-ended cutter of diameter `tool` cannot reach coming from any of
     the `ways` ("+z" = it stands above and goes down), and its area in mm2. depth: how far the cutter reaches into the
     part, or None. A height field per direction: what is left standing is its closing with the cutter's disc."""
@@ -381,7 +386,7 @@ def mill_misses(points, triangles, ways, tool, depth=None, step=None):
     area, normal, middle = _sides(points, triangles)
     total = float(area.sum())
     if not total > 0:
-        return 0.0, 0.0
+        return np.zeros(len(area), bool), area
     low, high = points.min(axis=0), points.max(axis=0)
     size = high - low
     step = step or max(float(size.max()) / 220.0, 1e-6)
@@ -422,8 +427,7 @@ def mill_misses(points, triangles, ways, tool, depth=None, step=None):
     for axis in range(3):
         for end, out in ((low[axis], -1.0), (high[axis], 1.0)):
             reached |= (np.abs(middle[:, axis] - end) < 1e-3 * max(size.max(), 1e-9)) & (normal[:, axis] * out > 0.999)
-    bad = ~reached
-    return float(area[bad].sum() / total), float(area[bad].sum())
+    return ~reached, area
 
 
 def cut_misses(points, triangles, along, grace=3.0):
