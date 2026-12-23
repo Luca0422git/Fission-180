@@ -100,7 +100,8 @@ says what to change. For most parts a cell of 8 mm or more is kinder to your sli
 - **The 2.5D X-Cell** has a separate pipe for every opening, dozens of them. Those too slim for the hole stay closed at the
   sides; the dialog says how many (in a 40 x 30 x 20 mm box 17 of 75, with holes of 3 mm). A hole never takes from the skin beside
   it, so close to a side there may be none. In crowded plates (more than 130 holes, two random ones) some holes left a wall as thin as
-  paper to a pipe that stays closed; in ordinary boxes it is 0.5 mm or more.
+  paper to a pipe that stays closed; in ordinary boxes it is 0.5 mm or more. In one of them (holes of 5.5 mm in cells of 6.1) the skin
+  beside a slanting hole is 0.84 mm where 1.09 was asked.
 - **A blend costs triangles**: the round needs a finer grid, up to four times the triangles (the 400 x 300 mm plate: 4.6 million for 1.5) and
   three times the time. The dialog says how many it will be; Refinement Low or a bigger cell brings it down.
 - **Tiny closed pockets are not counted**: less than a fiftieth of a cell, with a blend a tenth. In a box they are filled in; in a hollow a few
