@@ -871,6 +871,8 @@ COVERAGE = {
             "Thicken": "surface (thicken)",
             "Boundary Fill": "surface (boundary_fill)",
             "Create Form": "create_form, edit_form, get_form",
+            "Create Associative PCB": "electronics_design (a circuit and its board in this design)",
+            "Create Independent PCB": "electronics_design (a circuit and its board in this design)",
             "Create Base Feature": "base_feature (start)",
             "Finish Base Feature": "base_feature (finish)",
             "Joint Origin": "joint_origin",
