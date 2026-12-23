@@ -11,6 +11,7 @@ from . import pieces, sexpr
 from .pieces import keep, kept, kept_one, on, q
 from .sexpr import nm, word
 
+EMPTY = 20250318  # in files older than this "~" is the name of a pin that has none, since then it is a name
 OFFSET = 508_000  # KiCad's own distance of a pin's name
 MOST = 1000  # units of one symbol: a number above that is a broken file
 
@@ -32,6 +33,9 @@ def read(text, name=""):
                 pass  # who wrote it: the writer says its own name
             else:
                 keep(library.extra, node)
+    if library.version < EMPTY:
+        for one in library.symbols:
+            no_tilde(one)
     return library
 
 
@@ -141,6 +145,13 @@ def _read_unit(node, one):
     return unit, body
 
 
+def no_tilde(symbol):
+    """The pins of a symbol from an older file (see EMPTY): "~" is no name."""
+    for pin in symbol.pins:
+        pin.name = "" if pin.name == "~" else pin.name
+    return symbol
+
+
 def read_pin(node, unit=0, body=0):
     pin = model.Pin(kind=word(node), shape=word(node, 2), unit=unit, body=body, length=0)
     for part in node[3:]:
@@ -239,18 +250,19 @@ def _unit_node(one, base, unit, body, how):
     if title:
         out.append(["unit_name", q(title)])
     out += [pieces.graphic(g, how, symbol=True) for g in one.graphics if (g.unit, g.body) == (unit, body)]
-    out += [pin_node(pin) for pin in one.pins if (pin.unit, pin.body) == (unit, body)]
+    out += [pin_node(pin, how) for pin in one.pins if (pin.unit, pin.body) == (unit, body)]
     return out + kept(one.unit_extra.get("%d_%d" % (unit, body), ()))
 
 
-def pin_node(pin):
+def pin_node(pin, how):
     out = ["pin", pin.kind, pin.shape, pieces.at(pin.x, pin.y, pin.angle), ["length", mm_text(pin.length)]]
     if pin.hidden:
         out.append(["hide", "yes"])
     for tag in ("name", "number"):
         size = mm_text(getattr(pin, tag + "_size"))
         looks = [more for node in kept_one(pin.extra, tag) for more in node[1:]]
-        out.append([tag, q(getattr(pin, tag))] + (looks or [["effects", ["font", ["size", size, size]]]]))
+        text = getattr(pin, tag) or ("~" if tag == "name" and not how.ten else "")
+        out.append([tag, q(text)] + (looks or [["effects", ["font", ["size", size, size]]]]))
     out += [["alternate", q(name), kind, shape] for name, kind, shape in pin.alternates]
     return out + kept(pin.extra, without=("name", "number"))
 
