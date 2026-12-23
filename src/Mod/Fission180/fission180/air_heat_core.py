@@ -614,15 +614,26 @@ def solve(case, options=None, progress=None):
             again.history, again.number, run = run.history, n, again
             settled = _iterate(run, options, tell, part, n, len(grids))
         before = run
-        swings = len(run.samples) > 5
-        one = _mean(run.samples) if swings else _result(run, settled)
-        one.converged = bool(settled)
+        swings = len(run.samples) >= STRETCH
+        one = _mean(run) if swings else _result(run, settled)
+        one.steady = "settled" if settled else "moving"
+        for s in one.solids:
+            if not swings:
+                s.peak = s.valley = s.highest
+                s.steady = one.steady
+        if swings and one.solids:
+            one.steady = max((s.steady for s in one.solids), key=ag.STEADY.index)
+            if not settled and one.steady != "moving":
+                one.notes.append("The airflow itself was still changing a little when the calculation ended.")
+        elif swings and settled:
+            one.steady = "swings"
+        one.converged = one.steady != "moving"
         run.samples = []
         results.append(one)
     out = results[-1]
     if len(results) > 1:
         out.coarse = results[0]
-    _judge(out, options, swings, bool(case.fans))
+    _judge(out, options, bool(case.fans))
     out.seconds = time.time() - began
     tell(1.0, "Done", {}, force=True)
     return out
@@ -660,11 +671,13 @@ def _iterate(run, options, tell, part, number, many):
             settled = True
             run.samples = []
         elif not run.samples and n >= SWING_FROM and run.swinging():
-            run.samples = [_result(run, False)]
+            run.samples, run.taken = [_sample(run)], 1
         elif run.samples and n % 4 == 0:
-            run.samples.append(_result(run, False))
-            left = _drift(run)
-            settled = left < max(5 * options.tolerance, 5e-3)
+            run.samples.append(_sample(run))
+            run.taken += 1
+            if len(run.samples) > max(STRETCH, run.taken // 2):
+                run.samples.pop(0)  # the last stretch is the later half of the swinging: how it began is forgotten
+            settled = _air_drift(run) < 1.0 and _parts_rest(run)
             if settled and not run.swinging():  # it has calmed down, or creeps: no mean, more rounds
                 settled = False
                 run.samples = []
@@ -677,38 +690,75 @@ def _iterate(run, options, tell, part, number, many):
     return settled
 
 
+STRETCH = 24  # samples, one every 4 rounds: the shortest stretch over which an average is taken
 STEP = 3.0  # of these times per round at most
 SWING_FROM = 100  # rounds before a flow may be called swinging
 
 
-def _drift(run):
-    """How much the mean over the first half of the samples differs from that over the second."""
+def _sample(run):
+    """The state right now, small enough to keep many of them."""
+    out = _result(run, False)
+    for name in ("temperature", "velocity", "pressure", "turbulence"):
+        setattr(out, name, getattr(out, name).astype(np.float32))
+    out.round = len(run.seen)
+    return out
+
+
+def _last_stretch(run):
+    """Every body's hottest place, round by round, over the rounds that the samples span."""
+    return np.array([seen[0] for seen in run.seen[run.samples[0].round - 1 :]])
+
+
+def _per_part(run):
+    """(average, lowest, highest, drift, steady) of every body's hottest place over the last stretch."""
+    a = _last_stretch(run)
+    k = len(a) // 2
+    mean, low, high = a.mean(axis=0), a.min(axis=0), a.max(axis=0)
+    drift = a[k:].mean(axis=0) - a[:k].mean(axis=0) if len(run.samples) >= STRETCH else np.full(a.shape[1], math.nan)
+    rise = mean - run.heat.ambient
+    return [
+        (float(m), float(l), float(h), float(d), ag.steadiness(r, h - l, d)) for m, l, h, d, r in zip(mean, low, high, drift, rise)
+    ]
+
+
+def _parts_rest(run):
+    """True when more rounds would tell nothing new: no body's average drifts any more, and none swings too widely.
+    One that does gets a second stretch, without the rounds in which the swinging began, before that is believed."""
+    if len(run.samples) < STRETCH:
+        return False
+    parts = _per_part(run)
+    if any(ag.steadiness(m - run.heat.ambient, 0.0, d) == "moving" for m, _l, _h, d, _s in parts):
+        return False
+    return run.taken >= 2 * STRETCH or all(steady != "moving" for *_x, steady in parts)
+
+
+def _air_drift(run):
+    """How much the flow through the openings (allowed: 1 %) and the mean speed (2 %) differ between the two halves
+    of the last stretch, as a part of what is allowed."""
     k = len(run.samples)
-    if k < 24:
-        return 1.0
-    rise = max(max((abs(s.highest - run.heat.ambient) for s in run.samples[-1].solids if s.cells), default=0.0), 1e-6)
-    worst = 0.0
+    if k < STRETCH:
+        return math.inf
 
     def compare(values, scale):
         v = np.array(values)
         a, b = v[: k // 2].mean(axis=0), v[k // 2 :].mean(axis=0)
         return float((np.abs(a - b) / scale).max()) if v.size else 0.0
 
-    worst = compare([[s.highest for s in r.solids if s.cells] for r in run.samples], rise)
+    worst = 0.0
     flows = np.array([[f.flow for f in r.fans] + [v.flow_in + v.flow_out for v in r.vents] for r in run.samples])
     if flows.size and flows.max() > 0:
-        worst = max(worst, compare(flows, max(np.abs(flows).max(), 1e-30)))
-    speeds = [[float(np.sqrt((r.velocity**2).sum(-1).mean()))] for r in run.samples]
+        worst = compare(flows, max(np.abs(flows).max(), 1e-30)) / 0.01
+    speeds = [[float(np.sqrt((r.velocity.astype(float) ** 2).sum(-1).mean()))] for r in run.samples]
     if max(speeds)[0] > 0:
-        worst = max(worst, 0.5 * compare(speeds, max(speeds)[0]))
-    # the mean is as sure as half the difference of its halves
-    return 0.5 * worst
+        worst = max(worst, compare(speeds, max(speeds)[0]) / 0.02)
+    return worst
 
 
-def _mean(samples):
+def _mean(run):
     """One Result that is the mean of many; its solids know how far they swing."""
     import dataclasses
 
+    samples = run.samples
     out = samples[-1]
     for name in ("temperature", "velocity", "pressure", "turbulence"):
         setattr(out, name, np.mean([getattr(r, name) for r in samples], axis=0))
@@ -722,10 +772,10 @@ def _mean(samples):
                 setattr(first, f.name, float(np.mean(good)) if good else math.nan)
         return first
 
-    swings = [np.ptp([r.solids[i].highest for r in samples]) / 2 for i in range(len(out.solids))]
     out.solids = [mean([r.solids[i] for r in samples]) for i in range(len(out.solids))]
-    for s, w in zip(out.solids, swings):
-        s.swing = float(w)
+    for s, (middle, low, high, drift, steady) in zip(out.solids, _per_part(run)):
+        if s.cells:
+            s.highest, s.valley, s.peak, s.swing, s.drift, s.steady = middle, low, high, high - low, drift, steady
     out.fans = [mean([r.fans[i] for r in samples]) for i in range(len(out.fans))]
     out.vents = [mean([r.vents[i] for r in samples]) for i in range(len(out.vents))]
     out.balance = mean([r.balance for r in samples])
@@ -944,9 +994,9 @@ def _gap_notes(case, grid, label):
     ]
 
 
-def _judge(out, options, swings=False, blown=False):
+def _judge(out, options, blown=False):
     """Says in words whether the numbers can be trusted, and by how much the grid may still move them.
-    swings: the numbers are a mean, the air never came to rest; blown: a fan moves the air."""
+    blown: a fan moves the air."""
     rough = out.coarse
     unsure = 0.0
     for i, s in enumerate(out.solids):
@@ -954,20 +1004,21 @@ def _judge(out, options, swings=False, blown=False):
             s.unsure = 0.7 * abs(s.highest - rough.solids[i].highest)
             unsure = max(unsure, s.unsure)
     b = out.balance
-    if b.missing > 0.02:
-        out.converged = False
-    swing = max((s.swing for s in out.solids), default=0.0)
-    if swings:
-        # a mean of a flow that never rests is no steady state, however steady the mean is
-        out.converged = False
-        words = (
-            f"Not settled: the air keeps swinging, and the highest temperatures with it by about {swing:.1f} "
-            f"degrees up and down. The numbers are only the mean of that."
-        )
-    elif out.converged:
+    adds_up = b.missing <= 0.02
+    out.converged = out.steady != "moving" and adds_up
+    wide = max((s for s in out.solids if s.steady == out.steady), key=lambda s: s.swing, default=None)
+    if not adds_up:
+        words = f"Not settled: {100 * b.missing:.0f} % of the heat is unaccounted for. Do not rely on the numbers."
+    elif out.steady == "settled":
         words = "Settled: the temperatures no longer change from round to round."
+    elif out.steady == "swings":
+        words = "Swings a little: the air never comes to rest, but its average does."
+        if wide is not None:
+            words += f" {wide.name} is at {wide.highest:.1f} degrees on average and goes up to {wide.peak:.1f}."
     else:
         words = "Not settled: the numbers were still moving when the calculation ended. Do not rely on them."
+        if wide is not None and wide.swing > 0:
+            words += f" {wide.name} went up and down between {wide.valley:.1f} and {wide.peak:.1f} degrees."
     if out.turbulence is not None and float(np.max(out.turbulence)) > 1.0:
         words += " Part of the air is turbulent; how it takes up heat there is known to about 20 %, up or down."
     if blown and out.solids:
