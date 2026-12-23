@@ -47,6 +47,7 @@ CHAIN_PROPS = {"BaseFeature", "_Body", "Origin", "Tip", "Group"}
 RANK = "Fission180Rank"  # creation-order key after a move between bodies
 SUPPRESSED = "Fission180Suppressed"  # sketches/datums: FreeCAD cannot suppress them
 SUPPRESS_INFO = "Fission180SuppressInfo"
+SUPPRESS_LINKS = "Fission180SuppressLinks"  # what a step picked, kept while it is off
 WARNING = "Fission180Warning"
 ROLE = "Fission180Role"  # set on helpers made for a step (extrude.py, revolve.py, hole.py)
 GROUP = "Fission180Group"  # timeline group id of a step
@@ -355,15 +356,25 @@ def _pass_through_failures(doc):
     """Fusion: a step in error adds nothing, and the steps after it still build on
     what came before it. FreeCAD keeps a failed step's old shape (the 3D view would
     still show it) and skips everything after it. So a failed step passes its base
-    shape through, and the steps after it are computed again on that."""
+    shape through, and the steps after it are computed again on that. A Hole whose hidden
+    sketch lost its face does the same without being in error itself: it stays where it was
+    (and says so), and what came after it was left as it was, a suppressed cut still there
+    (a configuration without the boss the hole starts on, 2026-12-23)."""
     import Part
 
     for body in bodies(doc):
         failed = False
         for obj in body.Group:
-            if not _is_solid_step(obj) or is_suppressed(obj):
+            if not _is_solid_step(obj):
                 continue
             state = list(obj.State)
+            if not failed and "Touched" in state and "Invalid" not in state:
+                failed = bool(_helper_failure(obj))
+            if is_suppressed(obj):
+                failed = failed or "Invalid" in state or "Error" in state
+                if failed:  # (it shows what came before it)
+                    _compute_on_its_base(obj)
+                continue
             if "Invalid" in state or "Error" in state:
                 base = getattr(obj, "BaseFeature", None)
                 try:
@@ -375,18 +386,7 @@ def _pass_through_failures(doc):
                     pass
                 failed = True
             elif failed:  # FreeCAD skipped it: build it again on the passed-through shape
-                try:
-                    obj.touch()
-                    obj.recompute()
-                except Exception:
-                    pass
-                if "Invalid" in list(obj.State):
-                    base = getattr(obj, "BaseFeature", None)
-                    try:
-                        passed = _shape_at(base.Shape, obj.Placement) if base else Part.Shape()
-                        obj.Shape = passed
-                    except Exception:
-                        pass
+                _compute_on_its_base(obj)
         if failed:
             try:
                 body.recompute()
@@ -395,6 +395,24 @@ def _pass_through_failures(doc):
             from . import flatpattern
 
             flatpattern.follow(body)  # (FreeCAD leaves it as it was before the failure)
+
+
+def _compute_on_its_base(obj):
+    """`obj` computed by itself; it passes on what came before it when it fails."""
+    import Part
+
+    try:
+        obj.touch()
+        obj.recompute()
+    except Exception:
+        pass
+    if "Invalid" in list(obj.State):
+        base = getattr(obj, "BaseFeature", None)
+        empty = base is None or base.Shape.isNull()
+        try:
+            obj.Shape = Part.Shape() if empty else _shape_at(base.Shape, obj.Placement)
+        except Exception:
+            pass
 
 
 def _clear_empty_bodies(doc):
@@ -1298,7 +1316,11 @@ def _friendly_words(obj, text):
         return "There is no solid before it to build on."
     if "multiple solids" in low:
         return "The result would be separate pieces; a body must stay one solid."
-    if not text or text in ("Valid", "Touched"):
+    if not text or text in ("Valid", "Touched", "Error"):
+        for name in sorted(uses(obj)):
+            before = obj.Document.getObject(name)
+            if before is not None and any(s in before.State for s in ("Invalid", "Error")):
+                return "What it is built on (%s) could not be computed." % shown_label(before)
         return "This step could not be computed."
     kernel = core.kernel_reason(text, getattr(obj, "TypeId", ""), getattr(obj, "Label", ""))
     if kernel:
@@ -2125,15 +2147,12 @@ def _show_only_tip(body, tip):
     the wrong step, and a click on the part could land on a face of a rolled-back feature
     (a sketch attached there then failed). Show exactly the new Tip, like FreeCAD's own
     "Set tip" command does."""
+    from . import body_visibility
+
     try:
-        if not App.GuiUp:
-            return
         for obj in body.Group:
-            if not obj.isDerivedFrom("PartDesign::Feature") or obj.ViewObject is None:
-                continue
-            want = obj is tip
-            if obj.ViewObject.Visibility != want:
-                obj.ViewObject.Visibility = want
+            if obj.isDerivedFrom("PartDesign::Feature"):
+                body_visibility._set(obj, obj is tip)  # (without a window too: it is saved)
     except Exception:
         pass
 
@@ -2150,6 +2169,22 @@ def _errors(doc):
         for obj, _body in steps(doc)
         if "Invalid" in list(getattr(obj, "State", [])) or "Error" in list(obj.State)
     }
+
+
+CUTS = ("PartDesign::Pocket", "PartDesign::Hole", "PartDesign::Groove", "PartDesign::Subtractive")
+
+
+def _cut_nothing(doc):
+    """Steps that take material away with no solid before them: FreeCAD shows what they would
+    cut as a solid (the plate suppressed, its slot stood there as a block)."""
+    found = set()
+    for obj, _body in steps(doc):
+        if not obj.TypeId.startswith(CUTS) or is_suppressed(obj):
+            continue
+        base = getattr(obj, "BaseFeature", None)
+        if base is None or base.Shape.isNull():
+            found.add(obj.Name)
+    return found
 
 
 def _label(doc, name):
@@ -2501,12 +2536,15 @@ def _entries(value):
     return [e for e in entries if e[1]]
 
 
-def _restore_links(doc, snap):
-    """Put back references that went missing ('?Edge2'); True if any was restored."""
+def _restore_links(doc, snap, coming=()):
+    """Put back references that went missing ('?Edge2') of the steps that are on, or `coming` on;
+    True if any was restored. The names are those of the part as it was then: a step before them
+    that is off now, or on again, numbers its edges anew, so where each one was decides
+    after that (picks.expect)."""
     restored = False
     for obj_name, props in snap.items():
         obj = doc.getObject(obj_name)
-        if obj is None:
+        if obj is None or (obj_name not in coming and is_suppressed(obj)):
             continue
         for prop, (kind, entries) in props.items():
             try:
@@ -2632,8 +2670,11 @@ def suppress(doc, names):
     names = [n for n in names if not is_suppressed(doc.getObject(n))]
     if not names:
         return []
+    from . import picks
+
     links = _link_snapshot(doc)
-    broken_before = _errors(doc)
+    were_on = {obj.Name: picks.places(obj) for obj, _body in steps(doc) if not is_suppressed(obj)}
+    broken_before = _errors(doc) | _cut_nothing(doc)
     title = ", ".join(_label(doc, n) for n in names[:3])
     _transaction(doc, "Suppress %s" % title)
     try:
@@ -2655,7 +2696,7 @@ def suppress(doc, names):
         recompute_kept(doc)
         # Steps that only break now (their edges were made by it) go off too.
         for _round in range(6):
-            newly = (_errors(doc) - broken_before) - group
+            newly = ((_errors(doc) | _cut_nothing(doc)) - broken_before) - group
             newly |= _lost_their_face(doc, stay)
             newly = {n for n in newly if not is_suppressed(doc.getObject(n))}
             if not newly:
@@ -2675,6 +2716,8 @@ def suppress(doc, names):
         for n in names:
             obj = doc.getObject(n)
             _note_suppressed(obj, info)
+        for n in group & set(were_on) & set(links):  # (its picks were lost: those of before)
+            _keep_own_picks(doc.getObject(n), links[n], were_on[n])
     except Exception:
         end_transaction(doc, abort=True)
         recompute(doc)
@@ -2683,23 +2726,191 @@ def suppress(doc, names):
     return sorted(group - set(names))
 
 
+def _suppress_info(obj):
+    """What suppress() wrote down at a step: {"with": [names], "links": ..., "pressed": ...}."""
+    try:
+        return json.loads(getattr(obj, SUPPRESS_INFO, "") or "{}")
+    except ValueError:
+        return {}
+
+
+def _in_the_way(doc, group, named):
+    """The steps suppressed on their own that keep a step of `group` (just turned on) from
+    being built: one it is made from, or, when it fails, those before it in its body. Not for
+    the steps `named`: the person asked for them, and their failure says what they miss."""
+    off = {obj.Name for obj, _body in steps(doc) if is_suppressed(obj)}
+    if not off:
+        return []
+    along = suppressed_along(doc)
+    soft = _soft_links(doc)
+    parts = {n: _inside_components(doc, [n]) for n in off if is_component(doc.getObject(n))}
+    broken = _errors(doc) | _cut_nothing(doc)
+    needed = set()
+    for name in group:
+        obj = doc.getObject(name)
+        if name in named or name in off:
+            continue
+        faces = _entries(getattr(obj, "AttachmentSupport", None))
+        if name in broken or any(sub.startswith("?") for _n, subs in faces for sub in subs):
+            base = getattr(obj, "BaseFeature", None)
+            while base is not None:
+                needed |= {base.Name} & off
+                base = getattr(base, "BaseFeature", None)
+            needed |= uses(obj) & off
+            continue
+        # (a face of a step that is off may be there without it, or not: suppress() knows)
+        needed |= {n for n in uses(obj) & off if (name, n) not in soft}
+        needed |= {part for part, inside in parts.items() if name in inside}
+    roots = needed - set(along)
+    for name in needed & set(along):
+        roots |= along[name]
+    return sorted(roots)
+
+
+def _under(doc, names, alone=False):
+    """The steps suppressed on their own that a step of `names`, or (not `alone`) one that comes
+    back with it, is built on: directly, by the steps between, or as an earlier step of its body."""
+    along = suppressed_along(doc)
+    off = {obj.Name for obj, _body in steps(doc) if is_suppressed(obj)} - set(along) - set(names)
+    if not off:
+        return []
+    back = {n for n, roots in along.items() if roots & set(names)}
+    group = set(names) | (set() if alone else back)
+    parts = [n for n in off if is_component(doc.getObject(n))]
+    needed = {n for n in parts if _inside_components(doc, [n]) & group}
+    seen, queue = set(group), [doc.getObject(n) for n in group]
+    while queue:
+        step = queue.pop()
+        base = getattr(step, "BaseFeature", None)
+        for below in uses(step) | ({base.Name} if base is not None else set()):
+            if below not in seen and doc.getObject(below) is not None:
+                seen.add(below)
+                queue.append(doc.getObject(below))
+    return sorted(needed | seen & off)
+
+
+def _on_the_whole_part(doc, names, under):
+    """Steps `names` of a configuration come back on, while the ones `under` them stay off: all of
+    them on, then those off again, as in a design that never had another configuration. Put
+    straight onto the part without them, a bevel stood on it that goes off with them when they are
+    switched off: one configuration was two parts, by the one before it, and a round came back on
+    a corner of the plate, not on the boss (2026-12-23)."""
+    from . import picks
+
+    _transaction(doc, "Unsuppress %s" % ", ".join(_label(doc, n) for n in names[:3]))
+    try:
+        with inside(doc):
+            links = {}
+            for obj in doc.Objects:
+                if is_suppressed(obj):
+                    for name, props in _suppress_info(obj).get("links", {}).items():
+                        links.setdefault(name, {}).update({p: tuple(v) for p, v in props.items()})
+            back = unsuppress(doc, names + under)
+            picks.operation_begins(doc)
+            suppress(doc, under)
+            if _restore_links(doc, links):  # (all on, one of them could not be built)
+                recompute_kept(doc)
+    except Exception:
+        end_transaction(doc, abort=True)
+        recompute(doc)
+        raise
+    end_transaction(doc)
+    return [n for n in back if n not in under and not is_suppressed(doc.getObject(n))]
+
+
+def _own_picks(obj):
+    """What a step picked as it went off: ({property: (kind, entries)}, where that was)."""
+    try:
+        own = json.loads(getattr(obj, SUPPRESS_LINKS, "") or "{}")
+    except ValueError:
+        own = {}
+    return {p: tuple(value) for p, value in own.get("links", {}).items()}, own.get("places", "")
+
+
+def _keep_own_picks(obj, links, places=""):
+    """The step itself remembers what it picked while it is off (`links`; none: forget it), and
+    where on the part that was (`places`: picks.places). The steps it went off with come back one
+    by one: part of the way it stands on a part that was never whole, whose "Edge3" is another
+    edge (a round came back on a corner of the plate, not on the boss, 2026-12-23)."""
+    text = json.dumps({"links": links, "places": places}) if links else ""
+    if text == getattr(obj, SUPPRESS_LINKS, ""):
+        return
+    fresh = not any(state in obj.State for state in ("Touched", "Invalid", "Error"))
+    _add_prop(obj, "App::PropertyString", SUPPRESS_LINKS, "What it picked, while suppressed")
+    setattr(obj, SUPPRESS_LINKS, text)
+    if fresh:
+        obj.purgeTouched()
+
+
+def _expect(doc, own):
+    """The steps back on that are called back to what they picked (`own`: {step: _own_picks()})
+    look for it where it was, by picks.put_back. Not one that FreeCAD kept on its edges by
+    another name, or that got others while it was off."""
+    from . import picks
+
+    for name, (links, places) in own.items():
+        obj = doc.getObject(name)
+        same = [_entries(getattr(obj, p, None)) == entries for p, (_kind, entries) in links.items()]
+        if same and all(same):
+            picks.expect(obj, places, whole=not _under(doc, [name]))
+
+
+def suppressed_along(doc):
+    """{step that is off only because another one is: {the steps it went off with}}."""
+    found = {}
+    for obj in doc.Objects:
+        if getattr(obj, SUPPRESS_INFO, "") and is_suppressed(obj):
+            for name in _suppress_info(obj).get("with", []):
+                step = doc.getObject(name)
+                if step is not None and is_suppressed(step) and not _suppress_info(step):
+                    found.setdefault(name, set()).add(obj.Name)
+    return found
+
+
+def suppress_on_their_own(doc, names):
+    """Steps that are off only because one they need is: off on their own from now on (a
+    configuration's cell says Suppressed), so that they do not come back with it."""
+    names = {n for n in _names(names) if is_suppressed(doc.getObject(n))}
+    for root in [obj for obj in doc.Objects if getattr(obj, SUPPRESS_INFO, "")]:
+        note = _suppress_info(root)
+        mine = names & set(note.get("with", []))
+        if not mine or not is_suppressed(root):
+            continue
+        note["with"] = [n for n in note["with"] if n not in mine]
+        _note_suppressed(root, json.dumps(note))
+        for name in mine:
+            links = {name: note["links"][name]} if name in note.get("links", {}) else {}
+            own = _suppress_info(doc.getObject(name)) or {"with": [], "links": links, "pressed": {}}
+            _note_suppressed(doc.getObject(name), json.dumps(own))
+
+
 @_picks_paused
-def unsuppress(doc, names):
-    """Turn suppressed steps back on, with the steps that went off with them."""
+def unsuppress(doc, names, hold=False):
+    """Turn suppressed steps back on, with the steps that went off with them. Of those, one that
+    needs another step that stays off stays off too, and comes back with that one; with `hold`
+    that goes for `names` as well (a configuration: its cells say what each step is by itself)."""
     names = [n for n in _names(names) if doc.getObject(n) is not None]
     names = [n for n in names if is_suppressed(doc.getObject(n))]
     if not names:
         return []
+    under = _under(doc, names) if hold else []
+    if under:
+        return _on_the_whole_part(doc, names, under)
     group, links, pressed = list(names), {}, {}
     for n in names:
-        try:
-            info = json.loads(getattr(doc.getObject(n), SUPPRESS_INFO, "") or "{}")
-        except ValueError:
-            info = {}
+        info = _suppress_info(doc.getObject(n))
         pressed.update(info.get("pressed", {}))
-        group += [m for m in info.get("with", []) if m not in group and doc.getObject(m)]
+        # (one that was off on its own before it went along stays off)
+        along = [doc.getObject(m) for m in info.get("with", []) if m not in group]
+        group += [o.Name for o in along if o is not None and not _suppress_info(o)]
         for k, props in info.get("links", {}).items():
             links.setdefault(k, {}).update({p: tuple(v) for p, v in props.items()})
+    from . import picks
+
+    # (what stays off under a step that only comes back along: that one may have to stay off too)
+    others = set(_under(doc, names)) - set(_under(doc, names, alone=True))
+    own = {n: _own_picks(doc.getObject(n)) for n in group}
+    links.update({n: kept for n, (kept, _places) in own.items() if kept})
     title = ", ".join(_label(doc, n) for n in names[:3])
     _transaction(doc, "Unsuppress %s" % title)
     try:
@@ -2711,13 +2922,22 @@ def unsuppress(doc, names):
                 if "Suppressed" in obj.PropertiesList:
                     _set_suppressed(obj, False)
         recompute(doc)
-        if _put_on(doc, pressed, back=True) | _restore_links(doc, links):
+        restored = _put_on(doc, pressed, back=True) | _restore_links(doc, links, group)
+        _expect(doc, own)
+        for _round in range(4):  # (a face named while the step under it still misses its own)
+            if not restored:
+                break
             recompute(doc)
+            restored = _restore_links(doc, links, group)
+            _expect(doc, own)
         with quiet():
             for obj in objs:
                 if "Suppressed" not in obj.PropertiesList:
                     _set_suppressed(obj, False)
         recompute_kept(doc)
+        if _restore_links(doc, links, group):
+            _expect(doc, own)
+            recompute_kept(doc)
         if any(rolls_back(obj) for obj in objs):
             _follow_root_steps(doc)  # a move of a component counts again
             recompute(doc)
@@ -2727,6 +2947,19 @@ def unsuppress(doc, names):
             obj = doc.getObject(n)
             if SUPPRESS_INFO in obj.PropertiesList:
                 _note_suppressed(obj, "")
+        roots = sorted(others | set(_in_the_way(doc, group, () if hold else names)))
+        if roots:
+            # (all on, then those off again: so what goes along with them is what always does)
+            with inside(doc):
+                unsuppress(doc, roots)
+                picks.operation_begins(doc)
+                suppress(doc, roots)
+                if _restore_links(doc, links):  # (all on, one of them could not be built)
+                    recompute_kept(doc)
+        for n in group:
+            obj = doc.getObject(n)
+            if not is_suppressed(obj) and not picks.lost(obj):
+                _keep_own_picks(obj, None)
     except Exception:
         end_transaction(doc, abort=True)
         recompute(doc)
@@ -2861,6 +3094,7 @@ def delete(doc, names):
         recompute_kept(doc)
         if not at_end:
             show_marker_state(doc)  # (the sketch of a deleted, rolled-back step stays hidden)
+        _columns_go(doc)
     except Exception:
         end_transaction(doc, abort=True)
         recompute(doc)
@@ -2915,12 +3149,20 @@ def _delete_hardware(doc, names):
                 hardware.remove(feature, own_step=False)
         _follow_root_steps(doc)
         recompute(doc)
+        _columns_go(doc)
     except Exception:
         end_transaction(doc, abort=True)
         recompute(doc)
         raise
     end_transaction(doc)
     return True
+
+
+def _columns_go(doc):
+    """What was deleted leaves the configuration table in the same undo step."""
+    from . import configurations
+
+    configurations.forget_deleted(doc)
 
 
 def delete_bodies(doc, names, transaction=True):
@@ -2980,6 +3222,7 @@ def delete_bodies(doc, names, transaction=True):
 
             components.keep_root_origin(doc)  # (the root's last body was deleted)
             recompute(doc)
+            _columns_go(doc)
     except Exception:
         if transaction:
             end_transaction(doc, abort=True)

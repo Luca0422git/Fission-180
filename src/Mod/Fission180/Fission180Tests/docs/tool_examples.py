@@ -1852,6 +1852,12 @@ EXAMPLES += [
         "note": "the design becomes a configuration",
     },
     {
+        "tool": "edit_theme_tables",
+        "setup": "configured",
+        "args": {"action": "make", "columns": ["c2"], "name": "Thickness"},
+        "note": "the column moves into a theme table; every configuration keeps its value",
+    },
+    {
         "tool": "export_configurations",
         "setup": "configured",
         "args": {"folder": "{tmp}/plates"},

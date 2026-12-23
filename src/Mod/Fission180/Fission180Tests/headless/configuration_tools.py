@@ -31,6 +31,21 @@ def _edit(action, **args):
     return {"tool": "edit_configurations", "args": dict(args, action=action)}
 
 
+def _themes(action, **args):
+    return {"tool": "edit_theme_tables", "args": dict(args, action=action)}
+
+
+def _theme_table(wanted):
+    """`wanted`: {theme: (its values, the configurations that use it)}."""
+
+    def check(answer, run):
+        (holder,) = json.loads(answer["text"])["theme_tables"]
+        got = {t["name"]: (list(t["values"].values()), t["used_by"]) for t in holder["themes"]}
+        return None if got == wanted else "themes %s" % got
+
+    return check
+
+
 SESSION = [
     {"tool": "new_design", "args": {"name": "Variants"}},
     {"tool": "list_configurations", "contains": ['"configured": false']},
@@ -54,6 +69,34 @@ SESSION = [
     dict(_edit("activate", configuration="Thick"), contains=["36000 mm3"]),
     {"tool": "list_configurations", "check": _names(["Variants", "Thick"], "Thick")},
     dict(_edit("delete", configuration="Variants"), expect="error", contains=["original"]),
+    dict(_themes("make", columns=["d1"], name="Size"), contains=["'Size'", "as before"]),
+    dict(_themes("rename_theme", theme_table="Size", theme="Theme 1", name="Flat")),
+    dict(
+        _themes("add_theme", theme_table="Size", name="Tall", values={"d1": 20}),
+        contains=["'Tall'", "as before"],
+    ),
+    dict(
+        _themes("use", theme_table="Size", theme="Tall", configuration="Thick"),
+        contains=["48000 mm3"],
+    ),
+    dict(_themes("set_theme", theme_table="Size", theme="Tall", values={"d1": 15}),
+         contains=["36000 mm3"]),
+    dict(
+        _themes("delete_theme", theme_table="Size", theme="Tall"),
+        expect="error",
+        contains=["used by Thick"],
+    ),
+    {
+        "tool": "list_configurations",
+        "check": _theme_table(
+            {
+                "Flat": (["10 mm"], ["Variants"]),
+                "Theme 2": (["15 mm"], []),
+                "Tall": (["15 mm"], ["Thick"]),
+            }
+        ),
+    },
+    dict(_themes("move_out", column="d1"), contains=["as before"]),
     {
         "tool": "export_configurations",
         "args": {"folder": "{tmp}/variants"},

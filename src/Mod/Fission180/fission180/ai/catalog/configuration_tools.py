@@ -7,8 +7,12 @@ from .kit import array, enum, free_object, integer, obj, schema, string
 from .registry import define, example
 
 ACTIONS = (
-    "create", "add_columns", "remove_column", "add", "duplicate", "set", "activate", "rename",
-    "move", "delete", "switch",
+    "create", "add_columns", "remove_column", "move_column", "add", "duplicate", "set",
+    "activate", "rename", "move", "delete", "switch",
+)  # fmt: skip
+THEME_ACTIONS = (
+    "make", "move_in", "move_out", "rename", "remove", "add_theme", "set_theme", "rename_theme",
+    "delete_theme", "use",
 )  # fmt: skip
 KINDS = (
     "parameter", "size", "suppress", "visibility", "material", "appearance", "insert",
@@ -19,6 +23,7 @@ NO_TARGET = ("part_number", "description", "plastic_rule")
 NEEDS = {
     "add_columns": ("columns",),
     "remove_column": ("column",),
+    "move_column": ("column", "position"),
     "duplicate": ("configuration",),
     "set": ("configuration", "values"),
     "activate": ("configuration",),
@@ -27,6 +32,26 @@ NEEDS = {
     "delete": ("configuration",),
     "switch": ("component", "configuration"),
 }
+
+
+THEME_NEEDS = {
+    "make": ("columns",),
+    "move_in": ("column", "theme_table"),
+    "move_out": ("column",),
+    "rename": ("theme_table", "name"),
+    "remove": ("theme_table",),
+    "add_theme": ("theme_table",),
+    "set_theme": ("theme_table", "theme", "values"),
+    "rename_theme": ("theme_table", "theme", "name"),
+    "delete_theme": ("theme_table", "theme"),
+    "use": ("theme_table", "theme", "configuration"),
+}
+
+
+def _extra_themes(args, problems):
+    for key in THEME_NEEDS.get(args.get("action"), ()):
+        if key not in args:
+            problems.append("action %s needs %s" % (args["action"], key))
 
 
 def _extra_edit(args, problems):
@@ -49,7 +74,9 @@ define(
     "SOLID > CONFIGURE > Configuration Table",
     "The variants (configurations) of the design: each one's name, whether it is the active one "
     "(the one the design shows now) and its values by column; the columns with their id, kind "
-    "and name; and the components here that show a configuration of another design. A design "
+    "and name; the theme tables (columns that change together) with their themes, each one's "
+    "values and the configurations that use it; and the components here that show a "
+    "configuration of another design. A design "
     "without a table answers configured: false (edit_configurations, action create, makes it).",
     schema({}),
     changes=False,
@@ -71,17 +98,20 @@ define(
     "component), material or appearance (a body), insert (a component inserted from a design with "
     "configurations: which of them each row has), part_number or description (of the "
     "configuration itself, no target), sheet_metal_rule (a body), plastic_rule (a component, or "
-    "no target: the design)) | remove_column | add (a new configuration "
+    "no target: the design)) | remove_column | move_column (to position, 1 is the first of its "
+    "table) | add (a new configuration "
     "called name, a copy of the active one, with values) | duplicate | set (values of one "
     "configuration) | activate (the design becomes it) | rename | move (to position, 1 is the "
     "top one below the original) | delete | switch (a component that shows a configuration of "
     "another design shows another one). values: {column: value}, the column by its id or "
-    "name; a size is a number in mm / degrees or text (a formula or a value with its unit), "
+    "name; a size is a number in mm / degrees or text (a formula or a value with its unit), a "
+    "parameter that holds a text takes that text, "
     "suppress and visibility take true / false (suppressed, shown), material, appearance and the "
     "rules a name of the libraries, insert a configuration's name of the inserted design. Only the active configuration changes the design; a size that "
     "would break it is refused with the reason. Values changed with other tools belong to "
     "the active configuration. The first configuration cannot be moved or deleted. One undo "
-    "step a call. To insert one into another design: import_file with configuration.",
+    "step a call. Columns that change together: edit_theme_tables. To insert one into another "
+    "design: import_file with configuration.",
     schema(
         {
             "action": enum(ACTIONS, "what to do"),
@@ -100,8 +130,11 @@ define(
                 "add_columns: what differs",
                 min_items=1,
             ),
-            "column": string("remove_column: the column's id or name"),
-            "position": integer("move: 1 is right below the original one", minimum=1),
+            "column": string("remove_column, move_column: the column's id or name"),
+            "position": integer(
+                "move: 1 is right below the original one; move_column: 1 is the first column",
+                minimum=1,
+            ),
             "component": string("switch: the component's id"),
         },
         ["action"],
@@ -125,6 +158,67 @@ define(
             {"action": "add", "name": "Long", "values": {"width": 60}}, "a 60 mm wide variant"
         ),
         example({"action": "activate", "configuration": "Long"}, "show it"),
+    ],
+)
+
+
+define(
+    "edit_theme_tables",
+    "Edit theme tables",
+    "parameters",
+    "SOLID > CONFIGURE > Configuration Table > right-click > Create Theme Table, Move to",
+    "A theme table holds columns of the configuration table that change together (a finish: "
+    "colour and roughness; a size class: width, height and screw): its rows are themes, and "
+    "each configuration names the theme it uses instead of every value. action: make (a theme "
+    "table called name from columns; configurations with the same values share a theme) | "
+    "move_in (a column into a theme table) | move_out (a column back to the main table; every "
+    "configuration keeps its value) | rename | remove (the theme table and its columns) | "
+    "add_theme (a theme called name, a copy of the theme like, else of the active "
+    "configuration's, with values) | set_theme (values of a theme: every configuration that "
+    "uses it follows) | rename_theme | delete_theme (one that no configuration uses) | use "
+    "(configuration takes theme). Materials and appearances have a theme table of their own "
+    "from the start. values as in edit_configurations; list_configurations shows the theme "
+    "tables. One undo step a call.",
+    schema(
+        {
+            "action": enum(THEME_ACTIONS, "what to do"),
+            "theme_table": string("the theme table's name (or id)"),
+            "theme": string("the theme's name"),
+            "name": string("make, rename: the table's name; add_theme, rename_theme: the theme's"),
+            "columns": array(string("a column's id or name"), "make: the columns", min_items=1),
+            "column": string("move_in, move_out: the column's id or name"),
+            "configuration": string("use: the configuration's name"),
+            "like": string("add_theme: the theme to copy"),
+            "values": free_object("{column id or name: value}, columns of this theme table"),
+        },
+        ["action"],
+    ),
+    extra=_extra_themes,
+    needs=("design",),
+    title_fn=lambda a: "AI: Theme Tables (%s)" % str(a.get("action", "")).replace("_", " "),
+    examples=[
+        example(
+            {"action": "make", "columns": ["width", "height"], "name": "Size class"},
+            "width and height are chosen together",
+        ),
+        example(
+            {
+                "action": "add_theme",
+                "theme_table": "Size class",
+                "name": "Large",
+                "values": {"width": 80, "height": 30},
+            },
+            "one more size class",
+        ),
+        example(
+            {
+                "action": "use",
+                "configuration": "Long",
+                "theme_table": "Size class",
+                "theme": "Large",
+            },
+            "the configuration Long takes it",
+        ),
     ],
 )
 

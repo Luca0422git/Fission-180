@@ -248,6 +248,8 @@ BRIEF = {
     "list_configurations": "The design's variants (configurations): names, the active one, values.",
     "edit_configurations": "Make and change the design's variants (configurations), a table: "
     "create, add_columns (what differs), add, set, activate... (rules: get_help).",
+    "edit_theme_tables": "Columns of the configuration table that change together, as named "
+    "themes: make, add_theme, use...",
     "export_configurations": "Write each configuration to its own file.",
     "run_steps": "Several tools in one call and one Undo step: the way to build a planned part. "
     'An earlier step: its name, its id or "$2". A failing step stops the run (what came before '

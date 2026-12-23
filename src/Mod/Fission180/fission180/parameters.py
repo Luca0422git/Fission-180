@@ -595,6 +595,9 @@ def remove_user(doc, name):
             "'%s' is used by: %s. Change those first." % (name, ", ".join(users))
         )
     _forget(doc, name)
+    from . import configurations
+
+    configurations.forget_deleted(doc)  # (its column of the configuration table)
 
 
 def rename_user(doc, name, new):

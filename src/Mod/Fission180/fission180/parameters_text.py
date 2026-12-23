@@ -13,6 +13,23 @@ TEXT_GROUP = "Texts"
 PROPERTY = "App::PropertyString"
 
 
+def replace_names(cell, fn, words=False):
+    """fn(name) for each parameter's name in a value as it was typed: a size (there ' and " are
+    feet and inches: 5' + width), or, with `words`, a text ('Rev ' + Version)."""
+    if words and text_core.is_expression(cell):
+        for name in text_core.names_in(cell):
+            if fn(name) != name:
+                cell = text_core.rename(cell, name, fn(name))
+        return cell
+    marks = {"'": "\x01", '"': "\x02"}
+    for mark, stand_in in marks.items():
+        cell = cell.replace(mark, stand_in)
+    cell = core._replace(cell, fn)
+    for mark, stand_in in marks.items():
+        cell = cell.replace(stand_in, mark)
+    return cell
+
+
 def _container(doc):
     from . import parameters
 
