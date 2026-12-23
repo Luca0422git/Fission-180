@@ -57,4 +57,4 @@ All there, all 269 stored settings the same. No setting, file name or AI tool of
   `sketch_trim_union`, `sm_flat_rip_points`, `sm_flat_rip_tube`). Not looked into: it is no difference between the two.
 - In beta.5.0 a base changed under a form or code part leaves that step's old shape standing. beta.6.0 puts it right.
 
-Tests: `headless/older_version_check.py` (with files the real beta.5.0 saved), `unit/test_update_to_a_full_release.py`.
+Tests: `headless/older_version_check.py`, `unit/test_update_to_a_full_release.py`. Complete unit suite with FreeCAD: 681 of 690 files pass; the 9 others fail the same way without this work (on `5e35a73b`): `test_configurations_freecad` (the judge asks for 60 checks and has 51), `test_exact_volume_freecad`, `test_form_ai_freecad`, `test_form_entries`, `test_form_shell_freecad`, `test_lattice_freecad`, `test_same_answers_quicker`, `test_screens`, `test_sim_studies_freecad`. They were not repaired here.
