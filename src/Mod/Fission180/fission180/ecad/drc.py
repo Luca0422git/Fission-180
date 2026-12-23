@@ -28,6 +28,7 @@ from .model import field_value
 from .netrules import NetRules, own_clearance, pair_base, pair_partner
 
 EPSILON = 500  # nm
+ARC_ERROR = 200  # nm: how far the straight pieces that stand for an arc may be off (two arcs side by side: twice)
 
 # how bad each finding is where the person has not said otherwise: as in a new KiCad 10 project
 SEVERITIES = {
@@ -254,7 +255,7 @@ class Checker:
         self.copper = self.board.copper
         self.nets = NetRules(self.rules)
         self.custom = read_custom(self.rules.custom)
-        self.state = state if state is not None else items.Items(self.board, texts=texts)
+        self.state = state if state is not None else items.Items(self.board, ARC_ERROR, texts=texts)
         self.texts = texts
         self._wires = wires
         self.env = _Env(self)
@@ -447,10 +448,10 @@ class Checker:
         if a.net == b.net and (a.net or a.thing is b.thing):
             return
         gap = geom.closer(a.shape, b.shape, most)
-        if gap is None and not geom.touches(a.shape, b.shape):
+        if gap is None and (most > 0 or not geom.touches(a.shape, b.shape)):
             return
         if not a.net and not b.net:
-            if a.owner is None and b.owner is None and a.kind in ("graphic", "text") and b.kind in ("graphic", "text"):
+            if a.kind in ("graphic", "text") and b.kind in ("graphic", "text"):
                 return  # a drawing on copper made of several lines
             if a.owner is not None and a.owner is b.owner and (
                     getattr(a.thing, "number", 1) == getattr(b.thing, "number", 2)
@@ -950,6 +951,7 @@ class Checker:
         for zone in zones:
             if not zone.net:
                 continue
+            held = {}  # (pad, layer) -> [its Item, the zone's, spokes]: over all the pieces that the pour is made of
             for item in self.state.of(zone.uid):
                 self.step(None, "thermal pads")
                 fill = item.shape
@@ -958,16 +960,18 @@ class Checker:
                         continue
                     if not geom.touches(pad.shape, fill):
                         continue
-                    gap = pad.thing.thermal_gap or zone.thermal_gap
-                    count = spokes(pad.shape, fill, gap)
-                    want, level = self.rules.spokes, None
-                    found = self.custom_limit("min_resolved_spokes", pad, item, item.layer)
-                    if found is not None and found[1].min is not None:
-                        want, level = found[1].min, found[0].severity or None
-                    if count is not None and 0 < count < want:
-                        self.add("starved_thermal", "%s is held by %d thermal spoke%s on %s; %d are needed." % (
-                            _big(self.called(pad)), count, "" if count == 1 else "s", item.layer, want),
-                            [zone.uid, pad.uid], place.pad_position(pad.owner, pad.thing), item.layer, count, want, level)
+                    count = spokes(pad.shape, fill, pad.thing.thermal_gap or zone.thermal_gap)
+                    old = held.setdefault((id(pad.thing), item.layer), [pad, item, 0])
+                    old[2] += 99 if count is None else count
+            for pad, item, count in held.values():
+                want, level = self.rules.spokes, None
+                found = self.custom_limit("min_resolved_spokes", pad, item, item.layer)
+                if found is not None and found[1].min is not None:
+                    want, level = found[1].min, found[0].severity or None
+                if 0 < count < want:
+                    self.add("starved_thermal", "%s is held by %d thermal spoke%s on %s; %d are needed." % (
+                        _big(self.called(pad)), count, "" if count == 1 else "s", item.layer, want),
+                        [zone.uid, pad.uid], place.pad_position(pad.owner, pad.thing), item.layer, count, want, level)
 
     @staticmethod
     def thermal(zone, pad):
@@ -1227,10 +1231,12 @@ def necks(shape, limit):
         return []
     pieces = [geom.area(one) for one in pieces]
     back = [poly.offset([_polygon(one)], half + 2 * EPSILON) for one in pieces]
+    rest = poly.difference([whole], poly.union(*back))
+    back = [[geom.area(polygon) for polygon in one] for one in back]
     out = []
-    for region in poly.difference([whole], poly.union(*back)):
+    for region in rest:
         narrow = geom.area(region)
-        held = [n for n, one in enumerate(back) if any(geom.touches(narrow, geom.area(polygon)) for polygon in one)]
+        held = [n for n, one in enumerate(back) if any(geom.touches(narrow, area) for area in one)]
         if len(held) < 2:
             continue
         x1, y1, x2, y2 = narrow.bounds
@@ -1313,7 +1319,7 @@ class Live:
 
     def __init__(self, design, unit="mm"):
         self.design, self.unit = design, unit
-        self.state = items.Items(design.board)
+        self.state = items.Items(design.board, ARC_ERROR)
         self.wires = connect.Connections(design.board, self.state)
         self._base = Checker(design, unit, self.state, self.wires, texts=False)
         self._most = self._base.most_clearance()
