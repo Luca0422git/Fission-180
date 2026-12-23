@@ -133,6 +133,9 @@ And the loud ones (a step was red or switched off although its face was there):
   right, so it stays, but the sketch has a yellow note now that says so.
 - **Six rounded corners, the outline drawn with three, then with six again**: the Fillet had three of the six left.
   It has all six again now, by itself.
+- **A step dragged to an earlier place in the timeline** was refused ("Chamfer 1 uses geometry made by a step it would
+  move before") although nothing stood in its way: a keyway of a gear, dragged before the hub. It goes there now, and the
+  part has the volume of the one built in that order (16,280.0785 mm³). Found on the last evening by the full run of the gear.
 - A sketch on a face that a Press Pull had moved: delete the Press Pull and the sketch goes back with the face (it was
   left hanging where the face had been).
 - **A crash** of FreeCAD: a sketch sized from a projected face, when that face got an edge less.

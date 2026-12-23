@@ -289,8 +289,9 @@ def _lies_there(lay, geos, number):
 
 
 def _path(origin):
-    """What made an edge without which copy or which piece it is: ["s1.g1", "GXTR", ...]"""
-    return [part for part in origin.split("/") if not re.match(r"(copy|K)\d+$", part)]
+    """What made an edge without which copy or which piece it is: ["s1.g1", "GXTR", ...]
+    (/SHL and /D338: noted until 2026-12-23, as in refind.origins_of)"""
+    return [p for p in origin.split("/") if not re.match(r"(copy\d+|K\d+|D\d*|SHL)$", p)]
 
 
 def _grew(made, now):

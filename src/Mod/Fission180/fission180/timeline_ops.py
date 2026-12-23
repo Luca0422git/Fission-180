@@ -4111,6 +4111,11 @@ def _rebase(doc, order, geometry, tl):
             if names is None and prop not in MOVE_PROPS and not _is_sheet_step(obj):
                 if step_makers.stands(obj, prop, base):
                     continue  # (the face an Extrude goes up to, on a step still before it)
+            if names is None and picks.put_back(doc):
+                # (a sketch before it stood on another face since the move: the pins drawn on it lay
+                # on their side, and the bevel on their rims was refused, 2026-12-23)
+                recompute(doc)
+                names = _names_on(base, elements, slack, one_each=_one_each(obj, prop))
             if names is None:
                 raise TimelineError("%s uses geometry made by a step it would move before." % title)
             # Always set it again: the same "Edge2" may hide a stale internal name.

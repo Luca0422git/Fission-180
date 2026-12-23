@@ -49,6 +49,7 @@ def main():
         case_a_thicker_plate_keeps_the_bevel_at_the_holes_mouth,
         case_steps_switched_off_and_on_under_a_bevel,
         case_a_hole_before_a_shell_deleted,
+        case_a_keyway_moved_before_the_hub,
     ]
     only = os.environ.get("FISSION180_CASES")  # (names, with commas)
     cases = [case for case in cases if not only or case.__name__ in only.split(",")]
@@ -578,6 +579,69 @@ def case_steps_switched_off_and_on_under_a_bevel():
         )
         ops.unsuppress(doc, [name])
         _print(_summary(doc) == plain, "%s on: the tray as before: %s" % (name, bevelled()))
+
+
+def case_a_keyway_moved_before_the_hub():
+    """A gear with a hub and a coil on it, two pins on its side, a keyway through it, the pins' rims
+    bevelled. The keyway dragged before the hub: the pins' sketch stood on the keyway's side for a
+    moment (a coil keeps no names of faces), so the bevel did not find the rims and the move was refused.
+    The part is the one that is built in that order, and one Undo puts the keyway back."""
+    from Fission180Tests.golden.builder import Builder
+    from Fission180Tests.headless import hard_parts as h
+    from fission180.ai import ops  # noqa: F401  (every step kind registered)
+
+    side, top = h.face(h.UP, z=8), h.face(h.UP, z=22)
+    gear = {"op": "sf_gear", "id": "g1", "plane": "XY", "type": "spur", "module": 2, "teeth": 12}
+    coil = {
+        "op": "sf_coil",
+        "id": "co",
+        "plane": {"face": top},
+        "diameter": 8,
+        "type": "rev_height",
+    }
+    hub = [h.disc("hub", 0, 0, 5), h.disc("bore", 0, 0, 2.5)]
+    pins = [h.disc("right", 7.5, 0, 1), h.disc("left", -7.5, 0, 1)]
+    first = [gear | {"pressure_angle": 20, "fillet": 0.5, "thickness": 8, "hole": 5}]
+    keyway = [
+        h.sketch("s3", "XY", [h.rect("key", 2, -0.5, 3.5, 0.5)], 0, h.face(h.DOWN, z=0)),
+        h.extrude("e3", "s3", 60, "cut"),
+    ]
+    between = [
+        h.sketch("s1", "XY", hub, 8, side),
+        h.extrude("e1", "s1", 14),
+        h.fillet("f1", h.circle(5, z=8), 0.5),
+        coil | {"revolutions": 1, "height": 3, "section_size": 1, "operation": "join"},
+        h.sketch("s2", "XY", pins, 8, side),
+        h.extrude("e2", "s2", 3),
+    ]
+    last = [h.chamfer("c1", h.circle(1, 2, z=11), 0.2)]
+
+    def built(name, steps):
+        builder = Builder(App.newDocument(name))
+        for step in steps:
+            builder.run(dict(step))
+        builder.doc.recompute()
+        return builder
+
+    def size(builder):
+        shape = builder.objects["c1"].Shape
+        return round(shape.Volume, 4), round(shape.Area, 4)
+
+    fresh = built("Fresh", first + keyway + between + last)
+    moved = built("Moved", first + between + keyway + last)
+    before, said = size(moved), ""
+    try:
+        moved.run({"op": "move", "target": "s3", "before": "s1"})
+        moved.run({"op": "move", "target": "e3", "after": "s3"})
+    except Exception as exc:
+        said = str(exc)
+    _print(
+        not said and size(moved) == size(fresh),
+        "a keyway moved before the hub: %s, built so %s %s" % (size(moved), size(fresh), said),
+    )
+    moved.doc.undo()
+    moved.doc.recompute()
+    _print(size(moved) == before, "...and back with one Undo: %s, was %s" % (size(moved), before))
 
 
 def case_a_hole_before_a_shell_deleted():
