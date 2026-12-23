@@ -18,8 +18,8 @@ made is what people trip over most. Designs without a 3D board pay nothing.
 
 A part's 3D model is footprint.models: "fission:..." (ecad.parts.packages3d) or a STEP file (KiCad's
 ${KICAD9_3DMODEL_DIR} is the folder in the settings, model_folder()). For a file that is not here Fission 180's own shape of
-that package stands on the footprint's pads when its name says what it is (ecad.parts.known3d); what is left becomes a plain
-box of the courtyard. Both are counted in report.words and in the component's property ElecNotes."""
+that package stands on the footprint's pads when its name says what it is (ecad.parts.known3d); what is left becomes
+a plain body of the outline it is drawn with (ecad.parts.drawn3d), or a box of the courtyard. All are counted in report.words and in the component's property ElecNotes."""
 
 import contextlib
 import hashlib
@@ -33,7 +33,7 @@ import FreeCAD as App
 
 from . import bodies, components, doc_epoch, electronics, log, timeline_ops, warn
 from .ecad import board_ops, model, outline, place
-from .ecad.parts import known3d
+from .ecad.parts import drawn3d, known3d
 
 MM = 1e6
 UID = "ElecPart"  # on a part's component: the footprint's uid
@@ -51,7 +51,6 @@ FOLDER = "ElecModelFolder"
 
 MASKS = {"green": "#1d6b3c", "red": "#9a1f24", "blue": "#1c3f8f", "black": "#1c1c1e", "white": "#e8e8e4", "yellow": "#c9a51c", "purple": "#4b2470"}
 BASE, PLATED = "#c4b06a", "#d2a74a"  # the board's own material at its edge; a plated hole
-BOX = "#7d8794"  # a part without a 3D model
 SMALL_VIA = 500_000  # nm: vias with a smaller hole are not cut out of the body (option "vias": all are)
 
 
@@ -448,7 +447,7 @@ def wanted(fp):
     return bool(fp.fitted and (any(not m.hidden for m in fp.models) or fp.path or (fp.in_bom and not fp.board_only and fp.pads)))
 
 
-OURS, BOXED = "ours", "box"  # WORDS of a part whose own 3D model is not here (else a sentence)
+OURS, DRAWN, BOXED = "ours", "drawn", "box"  # WORDS of a part whose own 3D model is not here (else a sentence)
 
 
 def _models(fp, files):
@@ -474,13 +473,13 @@ def package_key(fp, files):
         if path:
             parts.append([path + stands_in] + [round(float(v), 6) for v in list(one.offset) + list(one.scale) + list(one.rotate)] + [one.opacity])
     if not parts:
-        box = courtyard(fp)
-        parts = ["box"] + [round(v, 3) for v in box or ()]
+        drawn = None if known3d.bare(fp.name) else drawn3d.solids(fp)
+        parts = ["drawn", repr(drawn)] if drawn else ["box", drawn3d.kind(fp.name, fp.reference)[1]] + [round(v, 3) for v in courtyard(fp) or ()]
     return hashlib.sha1(json.dumps(parts).encode()).hexdigest()[:16]
 
 
 def package_shape(fp, files):
-    """(shape, colours, words: OURS, BOXED or a sentence)."""
+    """(shape, colours, words: OURS, DRAWN, BOXED or a sentence)."""
     import Part
 
     from .ecad.parts import packages3d
@@ -507,13 +506,23 @@ def package_shape(fp, files):
     if not solids:
         if known3d.bare(fp.name):
             return None, [], ""  # (a test point, a hole: there is nothing on the board)
+        try:
+            for record in drawn3d.solids(fp) or ():
+                made = _solid(record)
+                solids.append(made)
+                colors += [(record.color, record.opacity)] * len(made.Faces)
+        except Exception as exc:  # (an outline that crosses itself)
+            log("no body from the drawing of %s: %s" % (fp.name, exc))
+            solids, colors = [], []
+        if solids:
+            return Part.Compound(solids), colors, "; ".join([one for one in words if one != BOXED] + ["a plain body shows it"]) if set(words) - {BOXED} else DRAWN
         box = courtyard(fp)
         if box is None:
             return None, [], "; ".join(one for one in words if one != BOXED)
         x1, y1, x2, y2 = box
         high = max(0.5, min(3.0, 0.4 * min(x2 - x1, y2 - y1)))
         solids = [Part.makeBox(max(x2 - x1, 0.1), max(y2 - y1, 0.1), high, App.Vector(x1, y1, 0))]
-        colors = [(BOX, 1.0)] * 6
+        colors = [(drawn3d.kind(fp.name, fp.reference)[1], 1.0)] * 6
         return Part.Compound(solids), colors, "; ".join([one for one in words if one != BOXED] + ["a plain box shows its room"]) if set(words) - {BOXED} else BOXED
     return Part.Compound(solids), colors, stands_in or "; ".join("one of its 3D models is not on this computer" if one == BOXED else one for one in words)
 
@@ -809,11 +818,12 @@ def _said(words):
     groups = {}
     for name, text in words.values():
         groups.setdefault(text, []).append(name)
-    ours, boxes = groups.pop(OURS, []), groups.pop(BOXED, [])
+    ours, drawn, boxes = (groups.pop(one, []) for one in (OURS, DRAWN, BOXED))
     out = []
-    if ours or boxes:
-        many = len(ours) + len(boxes)
+    if ours or drawn or boxes:
+        many = len(ours) + len(drawn) + len(boxes)
         stands = ["%d %s Fission 180's own shape" % (len(ours), "shows" if len(ours) == 1 else "show")] if ours else []
+        stands += ["%d %s a plain body of the size it is drawn" % (len(drawn), "shows" if len(drawn) == 1 else "show")] if drawn else []
         stands += ["%d %s (%s)" % (len(boxes), "is a plain box" if len(boxes) == 1 else "are plain boxes", _names(boxes))] if boxes else []
         out.append("The 3D models of %d part%s are not on this computer: %s." % (many, "" if many == 1 else "s", ", ".join(stands)))
     return out + ["%s: %s." % (_names(names), text) for text, names in groups.items()]

@@ -36,18 +36,16 @@ _ALL = []  # every canvas there is (weak: _alive)
 
 
 def _alive(widget):
+    from . import layout_items
+
     try:
-        from shiboken6 import isValid
+        return widget is not None and layout_items._shiboken().isValid(widget)
     except ImportError:
         try:
-            from PySide.shiboken import isValid
-        except ImportError:
-            try:
-                widget.objectName()
-                return True
-            except RuntimeError:
-                return False
-    return widget is not None and isValid(widget)
+            widget.objectName()
+            return True
+        except RuntimeError:
+            return False
 
 
 def canvases():

@@ -277,6 +277,7 @@ def f_checks():
     QtTest.QTest.mouseClick(sheet, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, spot)
     key(QtCore.Qt.Key_Escape)
     h.check("F1 it is placed", sorted(sch().nets.parts) == ["U1"], sorted(sch().nets.parts))
+    h.check("F2 Place Component lists it too", sch().place_panel.choose("REG1"), "")
     h.shot("placed")
 
 
@@ -306,6 +307,29 @@ def g_checks():
     h.check("G2 its 3D model is there", page().models.box is not None and not page().model_said, page().model_said)
 
 
+def g_file():
+    """File > Import Electronics (and a drop) of a library: this tab asks what of it, under which license, from where."""
+    from fission180 import electronics, electronics_files
+
+    path = os.path.join(tempfile.mkdtemp(), "Bought.kicad_sym")
+    with open(path, "w", encoding="utf-8") as file:
+        file.write('(kicad_symbol_lib (version 20241209) (generator "x") (symbol "Thing" (property "Reference" "U" (at 0 0 0)) (symbol "Thing_1_1" (pin input line (at 0 0 0) (length 2.54) (name "A") (number "1")))))')
+    electronics_files.import_into(App.ActiveDocument, path)
+    h.settle()
+    window = page().dialog
+    window.license.setText("CC0")
+    h.shot("import")
+    said = ok(window)
+    part = ops().find(page().design, "Thing")
+    h.check("G3 File > Import asks and keeps the license", not said and part.origin.get("license") == "CC0", (said, part.origin))
+    h.check("G4 with the file as its source", part.origin.get("source") == "Bought.kicad_sym", part.origin)
+    if page().dialog is not None:
+        page().dialog.reject()
+    App.ActiveDocument.undo()
+    h.check("G5 Undo takes it out", all(one.name != "Thing" for one in electronics.read(page().obj).library.parts))
+    page().show_part("REG1")
+
+
 def h_looks():
     from fission180 import theme
 
@@ -319,6 +343,6 @@ def h_looks():
 
 h.run(
     "elec_library",
-    [a_new, a_open, a_checks, b_new, b_pins, c_generator, c_footprint, c_pad, d_model, e_copy, e_checks, f_place, f_checks, g_save, g_checks, h_looks],
+    [a_new, a_open, a_checks, b_new, b_pins, c_generator, c_footprint, c_pad, d_model, e_copy, e_checks, f_place, f_checks, g_save, g_checks, g_file, h_looks],
     paced_by="state",
 )

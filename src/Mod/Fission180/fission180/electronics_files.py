@@ -9,7 +9,7 @@ electronics_files_ui.py.
     library_of(path)             (ecad Library, report) of a .kicad_sym, .kicad_mod, .pretty: for the Library editor
     add_library_file(obj, path)  the same into the design's own library: Place Component offers it at once
 
-Reading and writing is plain Python and takes seconds for a big board: it runs beside the window (_beside), which
+Reading and writing is plain Python and takes seconds for a big board: it runs beside the window (beside), which
 stays alive and has Cancel. The document itself is only touched afterwards, on the window's own thread.
 """
 
@@ -58,15 +58,15 @@ class _Work(threading.Thread):
             ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(self.ident), ctypes.py_object(Stopped))
 
 
-def _beside(text, work, anywhere=True):
-    """work(tell) on a thread of its own while the window stays alive; its result. Raises Stopped after Cancel.
+def beside(text, work, anywhere=True, cancel="Cancel"):
+    """work(tell), plain Python, on a thread of its own while the window stays alive; its result. Raises Stopped after Cancel.
     `anywhere`: may be stopped at any point (reading); else only where it calls tell() (writing files)."""
     if not App.GuiUp:
         return work(lambda _fraction, _text="": None)
     from .progress_window import ProgressWindow
 
     thread = _Work(work)
-    window = ProgressWindow(text, name=PROGRESS, after_ms=300, width=360)
+    window = ProgressWindow(text, cancel=cancel, name=PROGRESS, after_ms=300, width=360)
     collects = gc.isenabled()
     gc.disable()  # (a collection on the other thread could take Qt's objects down there: Qt does not survive that)
     started = last = time.perf_counter()
@@ -104,7 +104,7 @@ def _read(path):
         tell(0.95, "Putting it together")
         return design, report, store.dump(design)
 
-    return _beside("Opening %s" % os.path.basename(path), work)
+    return beside("Opening %s" % os.path.basename(path), work)
 
 
 # ------------------------------------------------------------------------------------------------------- what is said
@@ -187,7 +187,7 @@ def import_into(doc, path):
         found = active(doc)
         if found is None:
             raise FileError(NO_PLACE % os.path.basename(path))
-        add_library_file(found, path)
+        _library_into(found, path)
         return found
     started = time.perf_counter()
     try:
@@ -217,7 +217,7 @@ def active(doc=None):
 
 def library_of(path):
     """(ecad.model.Library, report) of a library's file, read beside the window. Raises FileError, or Stopped."""
-    return _beside("Reading %s" % os.path.basename(path), lambda _tell: files.read_library(path))
+    return beside("Reading %s" % os.path.basename(path), lambda _tell: files.read_library(path))
 
 
 def add_library_file(obj, path):
@@ -239,8 +239,21 @@ def _open_library(path):
     obj = active() if App.ActiveDocument is not None else None
     if obj is None:
         raise FileError(NO_PLACE % os.path.basename(path))
-    add_library_file(obj, path)
+    _library_into(obj, path)
     return obj.Document
+
+
+def _library_into(obj, path):
+    """With a window the Library tab asks what of it, its license and its source; without one all of it goes in."""
+    if not App.GuiUp:
+        add_library_file(obj, path)
+        return
+    from . import electronics_library_ui
+
+    try:
+        electronics_library_ui.open_editor(obj).import_library(path=path)
+    except ValueError as exc:
+        raise FileError(str(exc)) from None
 
 
 # ------------------------------------------------------------------------------------------------------------- export
@@ -264,11 +277,11 @@ def export_kicad(obj, folder, may_replace):
     design = electronics.read(obj)
     name = project.safe_name(design.name or obj.Label)
     try:
-        there = _beside("Looking at %s" % folder, lambda tell: project.save_project(design, folder, name, look=True, tell=tell))
+        there = beside("Looking at %s" % folder, lambda tell: project.save_project(design, folder, name, look=True, tell=tell))
         if there.files and not may_replace(there.files, folder):
             commands.tell("Nothing was written.")
             return None
-        report = _beside("Exporting %s" % name, lambda tell: project.save_project(design, folder, name, tell=tell), anywhere=False)
+        report = beside("Exporting %s" % name, lambda tell: project.save_project(design, folder, name, tell=tell), anywhere=False)
     except Stopped:
         commands.tell("Stopped: nothing was written.")
         return None
