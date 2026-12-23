@@ -169,7 +169,16 @@ class Tools(unittest.TestCase):
         self.assertEqual((tools.KIND, tools.GOALS, tools.MAKES, tools.SIDES, tools.DETAILS),
                          (score.KIND, score.GOALS, score.MAKES, score.SIDES, tuple(score.DETAILS)))
         self.assertEqual(set(tools.shape()["properties"]) - {"mass_g"}, set(score.DEFAULTS) - {"mass", "target"})
+        for key in tools.shape()["properties"]:
+            self.assertIn(key, tools.SHORT)
         self.assertIn(tools.KIND, [row[0] for row in simulation_core.STUDY_TYPES])
+
+    def test_a_wrong_criterion_is_refused(self):
+        from fission180.ai import catalog
+
+        self.assertEqual(catalog.validate("study_settings", {"shape": {"percent": 35, "mirror": ["y"], "cube": 2.5}}), [])
+        for wrong in ({"percent": 400}, {"weight": 3}, {"make": "cast"}, {"mirror": ["up"]}, {"safety": "high"}):
+            self.assertTrue(catalog.validate("study_settings", {"shape": wrong}), wrong)
 
 
 if __name__ == "__main__":

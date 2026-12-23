@@ -768,6 +768,7 @@ define(
             },
         }
     ),
+    extra=shape_tools.check_shape,
     id_base="StudySettings",
     title_fn=lambda a: "AI: Study settings",
     examples=[
