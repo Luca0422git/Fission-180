@@ -459,6 +459,14 @@ def settings(study):
     return out
 
 
+def removes_rigid(study):
+    """Whether Remove rigid body modes holds the model in this study. A free part of a Modal
+    Frequencies study is not held by it, whatever the setting says (it may come from a study of
+    another type): three corners held would give other frequencies."""
+    data = study_data(study)
+    return bool(data["settings"]["remove_rigid"]) and not rules.no_rigid(data["type"])
+
+
 def set_settings(study, new):
     """Change a study's settings (a partial dict is merged into the current settings)."""
     new = dict(new or {})
@@ -2180,7 +2188,7 @@ def precheck(study, case="active"):
         "safety_basis": opts["safety_basis"],
         "bases": {b.Label: body_basis(study, b, data) for b in found},
         "lost": [i.Label for i in lost_items(study)],
-        "remove_rigid": bool(opts["remove_rigid"]),
+        "remove_rigid": removes_rigid(study),
         "twice": _twice(study, case),
         "order": opts["mesh"]["order"],
         "held_loads": _held_loads(study, case),
@@ -2278,7 +2286,7 @@ def precheck(study, case="active"):
                     ),
                 )
             )
-    freely = summary["free"] or bool(opts["remove_rigid"])
+    freely = summary["free"] or summary["remove_rigid"]
     try:
         held_badly = (
             [] if summary["free"] else not_held(study, touching if len(found) > 1 else [], case)
@@ -3742,7 +3750,7 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         ordered = sorted(nodes)
         for i in range(0, len(ordered), 16):
             model_lines.append(",".join(str(n) for n in ordered[i : i + 16]))
-    if settings(study)["remove_rigid"]:
+    if removes_rigid(study):
         rows += _rigid_rows(
             study, model, mesh, held, extras.joined_solids(study, case, owners or [])
         )
@@ -3762,7 +3770,9 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         tied |= used
         for terms in found:
             model_lines += xcore.equation(terms)
-    connectors = extras.connector_cards(study, model, mesh, subs, case, directions)
+    connectors = extras.connector_cards(
+        study, model, mesh, subs, case, directions, merged["spc"]
+    )
     if connectors is not None:
         model_lines += connectors.model_lines()
         print_lines += connectors.print_lines()
@@ -3783,6 +3793,8 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
             acc = loads.setdefault(node, [0.0, 0.0, 0.0])
             for i in range(3):
                 acc[i] += f[i]
+    if connectors is not None:
+        extras.moved_bolts(connectors, loads)
     for name in reactions:
         print_lines.append("*NODE PRINT, NSET=%s, TOTALS=ONLY" % name)
         print_lines.append("RF")
@@ -4400,11 +4412,21 @@ class Job:
                 getattr(self, "_stage_" + self.stage)()
             self._turn(time.perf_counter() - started)
         except SimulationError as exc:
-            return self._stop("failed", str(exc))
+            return self._stop("failed", self._disk_full() or str(exc))
         except Exception as exc:
             warn("simulation: %s" % exc)
-            return self._stop("failed", "The solve failed: %s" % exc)
+            return self._stop("failed", self._disk_full() or "The solve failed: %s" % exc)
         return self.state
+
+    def _disk_full(self):
+        """The sentence for a disk without room for the solve's files, "" while there is some."""
+        try:
+            free = shutil.disk_usage(self.work).free
+        except Exception:
+            return ""
+        if free >= core.DISK_LEFT:
+            return ""
+        return core.DISK_FULL % (os.path.splitdrive(self.work)[0] or os.path.dirname(self.work))
 
     def wait(self, timeout=None, idle=None):
         """Run to the end on this thread (scripts, tests, the AI). idle(): called between the
@@ -4622,6 +4644,9 @@ class Job:
         self._background([cmd, script], "mesh")
 
     def _after_background(self):
+        full = self._disk_full()
+        if full:  # (Gmsh and CalculiX say nothing of it: their files just end somewhere)
+            raise SimulationError(full)
         if self._run_error:
             raise SimulationError(self._run_error)
         if self.stage == "mesh":
@@ -5283,7 +5308,7 @@ class Job:
         when either is not known."""
         asked = self._meant.get(case)
         took = {k: v for k, v in reactions.items() if "origin" in v}
-        remove = settings(self.study)["remove_rigid"]
+        remove = removes_rigid(self.study)
         if asked is None or len(took) != len(reactions) or not (took or remove):
             return None
         if self._glue_at_supports:

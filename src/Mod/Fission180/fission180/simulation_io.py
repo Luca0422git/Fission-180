@@ -415,7 +415,7 @@ def write_input(path, mesh, materials, pressures, gravity, extra, cancelled=None
             if extra.get("material"):
                 f.write(extra["material"](row))
                 continue
-            f.write("*ELASTIC\n%r,%r\n" % (youngs, poisson))
+            f.write("*ELASTIC\n%.13g,%.13g\n" % (youngs, poisson))
             if gravity is not None or extra.get("density"):
                 # kg/m3 -> t/mm3
                 f.write("*DENSITY\n%.13e\n" % (float(density) * 1e-12))
@@ -488,10 +488,12 @@ def _step_loads(f, pressures, gravity):
             continue
         f.write("** %s\n*DLOAD\n" % label)
         for volume, number in faces:
-            f.write("%d,P%d,%r\n" % (volume, number, value))
+            # (never %r: CalculiX reads the first 20 characters of a number, so of
+            # "7.682101638860643e-06" it took 7.682101638860643e-0, a million times as much)
+            f.write("%d,P%d,%.13g\n" % (volume, number, value))
     if gravity is not None:
         g, (dx, dy, dz) = gravity
-        f.write("*DLOAD\nEall,GRAV,%r,%r,%r,%r\n" % (float(g), dx, dy, dz))
+        f.write("*DLOAD\nEall,GRAV,%.13g,%.13g,%.13g,%.13g\n" % (float(g), dx, dy, dz))
 
 
 # -- contacts other than Bonded -----------------------------------------------------------------

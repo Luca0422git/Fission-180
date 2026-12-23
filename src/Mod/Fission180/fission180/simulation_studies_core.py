@@ -537,6 +537,10 @@ def in_range(row, low, high):
     return row["hz"] >= (low or 0.0) and (not high or row["hz"] <= high)
 
 
+BELOW = 30.0  # the first factor is looked for once more in loads this much smaller
+MOST_TRIES = 3
+
+
 def agrees(first, second):
     return abs(first - second) <= AGREE * max(abs(first), abs(second))
 
@@ -568,8 +572,13 @@ ROUND_PRESSURE = (
     "then gives way at down to three quarters of the factor shown."
 )
 DISAGREE = (
-    "CalculiX gave two different first load factors (%s and %s): the smaller one is shown, treat "
-    "it with care. A finer mesh usually settles it."
+    "TAKE CARE: CalculiX gave two different first load factors (%s and %s): count on the smaller "
+    "one. A finer mesh usually settles it."
+)
+HALF_MODEL = (
+    "%s keeps a flat face in its plane, as where a symmetric part is cut in half. Then only the modes "
+    "that are the same on both sides are found: a part that %s across that plane is not seen, and the "
+    "lowest %s can be several times too high. Use the whole part to be sure."
 )
 RANGE_BACKWARDS = (
     "The frequency range ends at %s, not above its start at %s: change Highest Frequency (0: any) "
@@ -608,8 +617,12 @@ TEMPERATURES_AGREE = (
     "%s and %s ask for different temperatures at the same corner or edge: %s wins there."
 )
 HEAT_UNEVEN = (
-    "TAKE CARE: %s W go in and %s W go out. They should be the same, so the temperatures are not "
+    "TAKE CARE: %s go in and %s go out. They should be the same, so the temperatures are not "
     "exact: solve again with a smaller Average Element Size."
+)
+WARM_BOLT = (
+    "%s is taken at %s, the middle between the faces it presses on, and grows as its material does "
+    "(%s µm/m·K). No heat flows through it."
 )
 TOO_COLD = (
     "More heat is taken away than can flow in: some of the model would be colder than absolute zero "
@@ -624,6 +637,12 @@ TOO_HOT = (
 )
 HOTTEST = 3422.0  # °C, where tungsten melts
 HEAT_AGREES = 0.02  # heat in and out of a solve this close (share of the larger) are the same
+
+
+def cannot_settle(output):
+    """Whether CalculiX gave up on the temperatures because they do not settle."""
+    text = (output or "").lower()
+    return "too many cutbacks" in text or "divergence" in text
 
 
 def heat_balance(rows):
@@ -644,8 +663,14 @@ def degrees(value, unit="°C"):
     return "%s %s" % ("0" if text in ("-0", "") else text, unit)
 
 
-def watts(value):
-    """A heat flow as a text: "12.5 W", "340 mW", "2.1 kW"."""
+BTU_H = 0.29307107  # W
+
+
+def watts(value, unit="°C"):
+    """A heat flow (W) as a text: "12.5 W", "340 mW", "2.1 kW"; "42.7 BTU/h" in a design whose
+    temperatures are in °F."""
+    if unit == "°F":
+        return "%s BTU/h" % fmt(value / BTU_H, 3)
     size = abs(value)
     if 0 < size < 0.1:
         return "%s mW" % fmt(value * 1000.0, 3)
@@ -671,25 +696,25 @@ def heat_sentences(done, unit="°C"):
     heat = done.get("heat") or {}
     if heat.get("rows"):
         if not heat["ok"]:
-            out.append(HEAT_UNEVEN % (fmt(heat["into"], 3), fmt(heat["out"], 3)))
+            out.append(HEAT_UNEVEN % (watts(heat["into"], unit), watts(heat["out"], unit)))
         elif max(heat["into"], heat["out"]) > 1e-6:
             through = [r for r in heat["rows"] if r["watts"] < -0.005 * heat["out"]]
             through.sort(key=lambda r: r["watts"])
             out.append(
                 "%s go in and out again, through %s."
                 % (
-                    watts(heat["into"]),
+                    watts(heat["into"], unit),
                     ", ".join(
                         (
                             r["label"]
                             if len(through) == 1
-                            else "%s (%s)" % (r["label"], watts(-r["watts"]))
+                            else "%s (%s)" % (r["label"], watts(-r["watts"], unit))
                         )
                         for r in through[:4]
                     ),
                 )
                 if through
-                else "%s go in." % watts(heat["into"])
+                else "%s go in." % watts(heat["into"], unit)
             )
         else:
             out.append("No heat flows.")
@@ -701,8 +726,9 @@ def heat_sentences(done, unit="°C"):
     return out
 
 
-def heat_rows(heat):
-    """[[text]] of what each thermal load gives or takes; header first."""
+def heat_rows(heat, unit="°C"):
+    """[[text]] of what each thermal load gives or takes, for a design whose temperatures are in
+    `unit`; header first."""
     out = [["Load", "Heat", "Meaning"]]
     for r in (heat or {}).get("rows") or []:
         value = r["watts"]
@@ -710,7 +736,7 @@ def heat_rows(heat):
         out.append(
             [
                 r["label"],
-                "0 W" if nothing else watts(abs(value)),
+                watts(0.0 if nothing else abs(value), unit),
                 (
                     "nothing"
                     if nothing

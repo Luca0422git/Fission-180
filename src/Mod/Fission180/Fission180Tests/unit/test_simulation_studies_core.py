@@ -223,6 +223,7 @@ class Words(unittest.TestCase):
         self.assertIn("nothing is solid", rules.heat_sentences(done)[1])
         self.assertEqual(rules.watts(0.05), "50 mW")
         self.assertEqual(rules.watts(21000.0), "21 kW")
+        self.assertEqual(rules.watts(9.05, "°F"), "30.9 BTU/h")
 
     def test_more_modes_are_asked_for(self):
         rigid = [{"rigid": True, "hz": 0.0}] * 6

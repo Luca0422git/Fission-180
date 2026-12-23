@@ -96,6 +96,11 @@ test there only checks that the border is asked for.
 
 ## Tests
 
+- **CalculiX reads 20 characters of a number** (2026-12-23): `%r` of a small float is 21 or more, and the exponent's
+  last digit is lost: 7.682101638860643e-06 MPa came in as 7.68 MPa, a million times as much, without a word. Write
+  `%.13g`. And in a linear solve it gets **springs wrong whose equations hold a corner that is moved some way**
+  (*BOUNDARY with a value not 0): a bolted pair moved as a whole got -12 kN in its bolt. Give such a movement as
+  forces (`simulation_extras.bolt_offset`). `sim_mistakes_check.py` holds both.
 - **No fixed waits** in GUI tests (`tools/fission180/check_waits.py`: 0 allowed). Behaviour that
   depends on time must read a clock the test can drive (in VR: the frame's time), never the
   wall clock: then the test moves the clock instead of sleeping.

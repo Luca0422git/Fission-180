@@ -130,6 +130,29 @@ class WriteInput(unittest.TestCase):
             end_nodes.update(self.mesh.faces[element])
         self.assertEqual(set(sio.faces_on_nodes(self.mesh, end_nodes)), self.inp["dload"])
 
+    def test_no_number_is_longer_than_calculix_reads(self):
+        # (it reads 20 characters: 7.682101638860643e-06 became 7.682101638860643e-0)
+        small = 7.682101638860643e-06
+        with tempfile.TemporaryDirectory() as work:
+            path = os.path.join(work, "x.inp")
+            sio.write_input(
+                path,
+                self.mesh,
+                [("Steel", 200000.0 / 3, 0.1 + 0.2, 7900.0, None)],
+                [("Pressure 1", -small, sio.element_faces(self.mesh, self._end_face()))],
+                (small, (-1 / 3e4, 2 / 3, -2 / 3)),
+                {"spc": {1: {0: -small}}, "loads": {2: [-small, 0.0, 0.0]}},
+            )
+            text = open(path).read()
+        for line in text.splitlines():
+            if line[:1] not in "*" and "Eall" not in line:
+                self.assertLessEqual(max(len(w.strip()) for w in line.split(",")), 20, line)
+        push = next(x for x in text.splitlines() if ",P" in x).split(",")[2]
+        self.assertAlmostEqual(float(push[:20]) / -small, 1.0, places=9)
+        pull = next(x for x in text.splitlines() if "GRAV" in x).split(",")[2:]
+        self.assertAlmostEqual(float(pull[0][:20]) / small, 1.0, places=9)
+        self.assertAlmostEqual(float(pull[1][:20]) * -3e4, 1.0, places=9)
+
     def test_round_trip(self):
         with tempfile.TemporaryDirectory() as work:
             path = os.path.join(work, "x.inp")
@@ -148,9 +171,9 @@ class WriteInput(unittest.TestCase):
         for node, p in self.inp["nodes"].items():
             for a, b in zip(written["nodes"][node], p):
                 self.assertAlmostEqual(a, b, places=9)
-        self.assertIn("*ELASTIC\n200000.0,0.3", text)
+        self.assertIn("*ELASTIC\n200000,0.3", text)
         self.assertIn("*DENSITY\n7.9", text)  # kg/m3 -> t/mm3 (7.9e-09)
-        self.assertIn("Eall,GRAV,9806.65,0.0,0.0,-1.0", text)
+        self.assertIn("Eall,GRAV,9806.65,0,0,-1", text)
         # Fission 180's cards: the sets before the step, the boundaries inside it
         self.assertLess(text.index("*NSET,NSET=SFR1"), text.index("*STEP"))
         self.assertLess(text.index("*STEP"), text.index("*BOUNDARY"))
