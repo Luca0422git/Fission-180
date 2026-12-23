@@ -1,7 +1,8 @@
 # Track C checked: lattices, as a hostile user would try them
 
 **Third round (2026-12-23, evening): Blend Distance and Drain Holes, checked with cases of my own. All of it is finished.**
-- Checked: 128 lattices (ball, torus, cone, tilted cylinder, bent pipe, blade, text plate, hollow bodies, 3 mm to 200 mm). All closed, nothing crosses.
+- Checked: 125 lattices (ball, torus, cone, tilted cylinder, bent pipe, blade, text plate, hollow bodies, 3 mm to 200 mm). In 41 of them every
+  triangle was checked: all closed, nothing crosses. In the other 84 the closed spaces, the walls and the skin beside each hole were measured.
 - Drained: the closed spaces counted in the finished mesh are always as many as the text says. No hole broke out at its side.
 - Blend: 1.5 mm asked on 2 mm struts; the median radius is within 0.02 mm of the formula, 0.08 at the very foot of the round. A blend too big is refused.
 - Also held: undo, save/reopen, an older file, suppress, longer body, copies, 3MF/STL, the AI tool, the dialog. 100 x 100 x 60 mm: 11 to 50 s, Esc works.
@@ -13,7 +14,8 @@
 - Decided: a wide hole in a gyroid may still cut into the wall between its two spaces (both are drained); the dialog says so. Else such parts got none.
 - Changed on purpose: one check of track C expected the holes to move when a part is turned over; it asks for them again now.
 - Left: thin parts have many small closed spaces with no room for a hole (blade 22 of 24, pipe 23 of 27 stay shut). The text says so.
-- Left: nothing printed; the whole test set not run (green: all lattice and copy checks, `lattice_dialog` with 121).
+- Left: 190 to 250 drain holes in one plate take 50 to 90 s. Nothing printed. The whole test set was not run. Green on the last
+  repair: all lattice and copy checks, 52 unit tests, `lattice_dialog` with 121.
 
 Branch `track/c-check` (on top of `track/c-lattices`), 2026-12-23. What the lattice is: [c.md](c.md).
 
