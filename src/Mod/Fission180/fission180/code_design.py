@@ -323,7 +323,9 @@ def area(regions):
         if len(faces) == 1:
             found += faces
             continue
-        found += faces[0].fuse(faces[1:]).removeSplitter().Faces
+        from . import merge_faces
+
+        found += merge_faces.refined(faces[0].fuse(faces[1:])).Faces
     return found
 
 
