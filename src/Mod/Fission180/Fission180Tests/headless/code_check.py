@@ -178,7 +178,16 @@ def parts():
         code_run.HERE[0] = False
 
 
-def examples():
+def _gear_wheel():
+    """The gear's own area (Gear's numbers), a hub on it, a shaft's hole with a flat side at 0.4 of its diameter."""
+    from fission180 import gear_core
+
+    area = gear_core.area({"type": "spur", "teeth": 24, "module": 1.5, "hole": 0, "fillet": 0.375, "backlash": 0.1})
+    side = 2.5**2 * math.acos(0.8) - 2 * math.sqrt(2.5**2 - 4)
+    return area * 8 + pi * 5.5**2 * 6 - (pi * 2.5**2 - side) * 14
+
+
+def examples(some=slice(0, 10)):
     """Each example at its own values and at the ends of each value; the plain ones by hand."""
     hexagon = math.sqrt(3) / 2 * 100
     by_hand = {
@@ -187,9 +196,10 @@ def examples():
         "Shelf bracket": 23250 + 51**2 / 2 * 5 - 8 * (
             pi / 4 * 4.5**2 * 5 + pi * 2.25 / 12 * (20.25 + 40.5 + 81) - pi / 4 * 20.25 * 2.25),
         "Honeycomb plate": (6000 - (4 - pi) * 16) * 3 - 26 * hexagon * 3,
+        "Gear wheel": _gear_wheel(),
         "Jar with a lid": pi / 4 * (58**2 * 50 + 54**2 * 10 - 50**2 * 58) - CUT * 2 * pi * (29 - OFF),
     }
-    for title, _what, text in code_examples.EXAMPLES:
+    for title, _what, text in code_examples.EXAMPLES[some]:
         first = code_run.run(text)
         if not ok(first.shape is not None and len(first.shape.Solids) == 1, title, first.message):
             continue
@@ -655,7 +665,7 @@ def main(only=""):
     folder = tempfile.mkdtemp(prefix="fission180-code-")
     picks.install()
     try:
-        report([("parts", parts), ("examples", examples), ("files", lambda: files(folder)),
+        report([("parts", parts), ("examples", examples), ("bolts", lambda: examples(slice(10, None))), ("files", lambda: files(folder)),
                 ("ordinary", same_as_ordinary_tools), ("later", later_steps), ("rim", rim),
                 ("life", lambda: life(folder)), ("operations", operations), ("copies", copies), ("running", running)],
                only)

@@ -13,8 +13,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
 # (the module, which of its checks, how many there are at least): each in a FreeCAD of its own, three at a time
 CHECKS = (
-    ("code_check", "parts", 160), ("code_check", "examples", 75), ("code_check", "files,ordinary", 60),
+    ("code_check", "parts", 160), ("code_check", "examples", 75), ("code_check", "bolts", 15), ("code_check", "files,ordinary", 60),
     ("code_check", "later,rim", 20), ("code_check", "life,operations,copies,running", 40), ("code_design_check", "", 65),
+    ("code_parts_check", "threads", 45), ("code_parts_check", "facts,refusals", 40), ("code_parts_check", "holes,gears,snaps", 85),
 )
 
 

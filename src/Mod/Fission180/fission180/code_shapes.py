@@ -15,6 +15,7 @@ import math
 
 from . import code_words as words
 from .code_lang import Arc, CodeError
+from .code_parts import Parts
 
 TOL = 1e-6  # mm: two points nearer than this are one
 AT = 1e-5  # mm: "on top", "z=10"
@@ -134,7 +135,7 @@ def _boolean(sign, base, others, kind):
     return made
 
 
-class Shapes:
+class Shapes(Parts):
     """The words that make and change shapes, for one run of a program."""
 
     def __init__(self):

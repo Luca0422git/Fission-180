@@ -741,6 +741,20 @@ Fission 180's documentation for AI models is searchable: docs_search finds the s
 
 
 
+## Threads, screws, nuts, gears, snaps
+
+- `thread(size, length, inside=False, room=0, left=False)`: A threaded rod on z = 0, real threads: thread("M6", 12). Sizes: "M6", "M6x0.75", "1/4-20". inside=True: what is cut away for a tapped hole. room: each face of the thread that much smaller (inside: larger), for printing; 0.1 mm on both parts is a good start
+
+- `screw_hole(size, depth, head="", fit="normal")`: To cut away: the hole a screw goes through, from z = 0 up to the depth, its head sunk in at the top. Heads: "flat", "socket", "button", "hex", "pan", "low", "cheese", "flange", or none. fit: "close", "normal", "loose"
+
+- `nut_pocket(size, depth=None, room=None)`: To cut away: the place of a hexagon nut, standing on z = 0, a corner on the x axis. depth: as deep as the nut is high; room: 0.1 mm wider all round
+
+- `gear(teeth, module, inside=False, room=0, angle=20)`: The outline of a gear, flat: .extrude(8), or .extrude(8, twist=15) for slanted teeth. module: the size of a tooth, in mm always; the diameter is teeth x module, and two gears stand (teeth + teeth) x module / 2 apart. inside=True: what is cut out of a ring for teeth inside. room: how much thinner each tooth is
+
+- `snap(length, width, thick=None, catch=None, inside=False, room=None)`: A springy arm on z = 0 with a hook at its top that reaches out along x (the arm lies behind x = 0). thick: a sixth of the length; catch, how far the hook reaches: half of thick. inside=True: the pocket it snaps into, room (0.1 mm) wider
+
+
+
 ## Flat shapes (they lie on z = 0)
 
 - `rectangle(width, depth, round=0)`: Centred; round: radius of its corners
