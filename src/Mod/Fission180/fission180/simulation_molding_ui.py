@@ -424,12 +424,11 @@ class ProcessPanel(dialogs._SimPanel):
             ("Packing", "Fission180SimPacking"),
             ("Warping", "Fission180SimWarping"),
         ):
-            grey = QtWidgets.QComboBox()
+            title, grey = dialogs._note(words), dialogs._note("Not estimated")
             grey.setObjectName(name)
-            grey.addItem("Not estimated")
-            grey.setEnabled(False)
-            grey.setToolTip(molding.NO_WARP)
-            self.layout.addRow(words, grey)
+            for label in (title, grey):
+                label.setToolTip(molding.NO_WARP)
+            self.layout.addRow(title, grey)
         self.reset = QtWidgets.QPushButton("Reset to Default")
         self.reset.setObjectName("Fission180SimProcessReset")
         self.reset.clicked.connect(self._reset)
