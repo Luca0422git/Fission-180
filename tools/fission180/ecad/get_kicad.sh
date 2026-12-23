@@ -4,7 +4,7 @@
 # user namespaces to run what it unpacked (kicad_run.py does that part).
 #
 #   tools/fission180/ecad/get_kicad.sh [9|10] [target_dir]
-#                              (default: 10, .fission180-cache/kicad/<full version>)
+#                              (default: 10, the main checkout's .fission180-cache/kicad/<full version>)
 #
 # FISSION180_KICAD_DIR  an unpacked KiCad, or a folder with several (9.0.9/, 10.0.9/), that is
 #                       used instead: all worktrees can share one. Nothing is written into it.
@@ -22,7 +22,10 @@ case "${1:-10}" in
     *.*.*) VERSION="$1" ;;
     *) echo "[Fission 180] usage: get_kicad.sh [9|10] [target_dir]" >&2; exit 2 ;;
 esac
-TARGET="${2:-${REPO}/.fission180-cache/kicad/${VERSION}}"
+# One copy for all worktrees, in the main checkout.
+MAIN="$(git -C "${REPO}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+case "${MAIN}" in */.git) MAIN="$(dirname "${MAIN}")" ;; *) MAIN="${REPO}" ;; esac
+TARGET="${2:-${MAIN}/.fission180-cache/kicad/${VERSION}}"
 
 if [ $# -lt 2 ] && FOUND="$(python3 "${HERE}/kicad_run.py" --where "${VERSION%%.*}" 2>/dev/null)"; then
     TARGET="${FOUND}"

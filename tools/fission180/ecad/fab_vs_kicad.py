@@ -69,11 +69,18 @@ def _near(ours, theirs, reach=1):
     return first, second
 
 
+def _pair_name(name, text):
+    """KiCad calls the file of a blind or buried pair "-front-in1", we call it "-L1-L2": the pair in the file decides."""
+    pair = re.search(r"TF\.FileFunction,Plated,(\d+),(\d+),(?:Blind|Buried)", text)
+    return "-L%s-L%s.drl" % pair.groups() if pair else name
+
+
 def compare_drill(design, path, version):
     mine = {name.replace(design.name, "", 1): text for name, text in drill.files(design).items() if name.endswith(".drl")}
     with tempfile.TemporaryDirectory() as folder:
         made = kicad.drill(path, folder, version)
         theirs = {one.name.replace(path.stem, "", 1): one.read_text() for one in made}
+        theirs = {_pair_name(name, text): text for name, text in theirs.items()}
     out, count = [], 0
     for name in sorted(set(mine) | set(theirs)):
         a, b = excellon(mine.get(name, "")), excellon(theirs.get(name, ""))

@@ -443,6 +443,7 @@ def save_project(design, folder, name="", version=0, look=False):
     if design.rules.custom:
         texts[name + ".kicad_dru"] = design.rules.custom
     _library_texts(design, kicad, version, texts, report)
+    _leave_unchanged(design, folder, texts)
     _missing_models(design, folder, report)
     for place, library in sorted((kicad.get("asides") or {}).items()):
         if not (folder / place).exists():
@@ -532,6 +533,45 @@ def _library_texts(design, kicad, version, texts, report):
             text = _longer_table(text, tag, new[kind])
         if text:
             texts[file] = text
+
+
+def _leave_unchanged(design, folder, texts):
+    """Library files that are there and say the same as the design are not written anew in our words: saving a project
+    does not touch the libraries nobody has changed (they may be shared, or of an older KiCad)."""
+    from . import mod
+
+    symbols, footprints = {}, {}
+    for one in design.library.symbols:
+        symbols.setdefault(one.library, []).append(one)
+    for one in design.library.footprints:
+        footprints[one.library, safe_name(one.name.replace("/", "_"))] = one
+    local = (design.extra.get("kicad") or {}).get("local") or {}
+    files = Folder(folder)
+    for name, known in (local.get("symbols") or {}).items():
+        file = safe_name(known["file"], ".kicad_sym")
+        if file in texts and _says(files, file, lambda text, name=name: sym.read(text, name).symbols, symbols.get(name)):
+            del texts[file]
+    for name, known in (local.get("footprints") or {}).items():
+        place = safe_name(known["file"]) + "/"
+        for file in [one for one in texts if one.startswith(place) and one.endswith(".kicad_mod")]:
+            stem = file[len(place) : -len(".kicad_mod")]
+
+            def read(text, stem=stem, name=name):
+                found = mod.read(text)
+                found.name, found.library = stem, name
+                return found
+
+            if _says(files, file, read, footprints.get((name, stem))):
+                del texts[file]
+
+
+def _says(files, file, read, wanted):
+    """Is the file there, and does it say what is wanted?"""
+    try:
+        text = files.get(file) if (files.folder / file).is_file() else None
+        return text is not None and read(text) == wanted
+    except (ValueError, OSError):
+        return False
 
 
 def _longer_table(text, tag, rows):

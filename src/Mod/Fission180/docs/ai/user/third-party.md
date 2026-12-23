@@ -70,3 +70,14 @@ built without them. Blender's Python package `bpy` is GPL-3 and is not used. CUD
 kits whose terms were not checked: not built.
 
 The lights and skies (environments) are computed by `fission180/render_images.py`: nobody else's picture is in them.
+
+### KiCad, for our checks only (electronics)
+
+Not in Fission 180, and nothing of it is copied: tests of the Electronics workspace on a developer's machine
+compare our design rule check, netlist and Gerber files with KiCad's. `tools/fission180/ecad/get_kicad.sh` fetches
+KiCad's official container image (`kicad/kicad` on Docker Hub) into the ignored cache folder and
+`kicad_run.py` starts its `kicad-cli` as a separate program, talking through files.
+
+| Software | Version | License | What for |
+|---|---|---|---|
+| [KiCad](https://gitlab.com/kicad/code/kicad/-/blob/master/LICENSE.README) | 9.0.9, 10.0.9 | GPL-3.0-or-later (its libraries: CC-BY-SA-4.0 with an exception for designs) | the second opinion in our checks; never shipped |

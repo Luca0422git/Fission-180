@@ -188,6 +188,18 @@ def test_a_locked_drawing_names_its_points_first():
     assert pcb.read(pcb.write(board)).graphics[0].locked
 
 
+def test_what_kicad_9_does_not_know_is_told():
+    """KiCad 9 refuses a whole file for one word it does not know."""
+    board = model.Board(layers=model.default_layers(2))
+    box = model.Graphic("textbox", [(0, 0), (nm(9), nm(2))], text="x", layer="F.SilkS", knockout=True, uid="b")
+    hidden = model.Graphic("text", [(0, 0)], text="y", layer="F.SilkS", hidden=True, uid="h")
+    board.graphics = [box, hidden]
+    text, notes = pcb.save(board)
+    assert "knockout" not in text and '"y"' not in text and len(notes) == 2
+    board.source = {"version": 20260206}
+    assert pcb.read(pcb.write(board)).graphics[0].knockout
+
+
 def test_pieces_stored_on_the_board_move_with_the_footprint():
     text = FOOTPRINT[:-1] + '(dimension (type aligned) (layer "F.Fab") (uuid "dd") (pts (xy 10 20) (xy 10 18)) (height 1)' \
         ' (gr_text "2" (at 11 19 90) (layer "F.Fab"))))'
@@ -285,6 +297,29 @@ def test_damaged_files_are_refused_with_a_sentence(case):
     with pytest.raises(ValueError, match=re.escape(says)) as caught:
         pcb.read(text)
     assert type(caught.value) is not ValueError and len(str(caught.value)) < 400
+
+
+def test_scrambled_files_never_fail_in_another_way():
+    """Pieces lost, doubled and swapped (seeded): read, or refused with a sentence; what was read can be written."""
+    import random
+
+    rng = random.Random(180)
+    whole = [board_file(FOOTPRINT + COPPER), FIVE]
+    for _ in range(300):
+        pieces = re.findall(r'"(?:[^"\\]|\\.)*"|[()]|[^\s()"]+|\s+', rng.choice(whole))
+        for _ in range(rng.choice([1, 1, 3])):
+            spot = rng.randrange(len(pieces))
+            what = rng.randrange(3)
+            if what == 0:
+                pieces[spot] = rng.choice(["", "()", "((a))", "nan", "1e99", "-1", '"x"', "(at)", "yes", "(x (y))"])
+            elif what == 1:
+                pieces[spot] = rng.choice(pieces)
+            else:
+                del pieces[spot : spot + rng.randrange(1, 20)]
+        try:
+            pcb.write(pcb.read("".join(pieces)))
+        except (mod.BoardFileError, sexpr.SexprError):
+            pass
 
 
 def test_every_cut_file_is_refused():

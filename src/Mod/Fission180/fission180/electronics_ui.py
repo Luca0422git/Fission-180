@@ -343,6 +343,11 @@ def leave_workspace():
         return False
 
 
+def flat_in_front():
+    """True while a schematic, a board or the library is looked at: what is only for the 3D view can wait."""
+    return STATE["kind"] not in (None, THREE_D)
+
+
 def show_board3d(obj=None):
     """The 3D view with the board made or brought up to date."""
     obj = obj or active_design()
@@ -356,6 +361,16 @@ def show_board3d(obj=None):
     _show_3d(doc)
     sync()
     return True
+
+
+def _repaint_board():
+    """What the 3D board's print waited for while a flat editor was in front."""
+    import sys
+
+    board3d = sys.modules.get(__package__ + ".electronics_board3d")
+    doc = _doc()
+    if board3d is not None and doc is not None:
+        board3d._late_paint(doc)
 
 
 def _apply(kind):
@@ -374,6 +389,8 @@ def _apply(kind):
     workspace_switch.hold_timeline(NAME, flat)
     workspace_switch.hold_design_keys(NAME, flat)
     navbar_ui.hold(NAME, flat)  # (orbit and look-at are not for a flat sheet)
+    if was not in (None, THREE_D) and not flat:
+        _repaint_board()
     if kind is not None:
         _start_timer()
     elif STATE["timer"] is not None:
