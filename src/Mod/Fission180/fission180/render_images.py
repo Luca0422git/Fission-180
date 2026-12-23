@@ -168,20 +168,56 @@ def _unmixed(packed):
     return out.tobytes()
 
 
-def read_exr(path):
+class Shrunk:
+    """A picture taken in strip by strip and kept no bigger than `most` pixels wide and high: each
+    pixel kept is the mean of those it covers, so no light is lost. (20000 x 10000 pixels at once
+    were more memory than most computers have, and Fission 180 ended.)"""
+
+    STRIP = 64  # rows kept at a time
+
+    def __init__(self, height, width, most):
+        self.rows_each = max(1, -(-height // most))  # rows that become one
+        self.width = min(width, most)
+        self.kept, self.waiting, self.count = [], [], 0
+
+    def add(self, rows):
+        """Rows from the top down: n x width x 3."""
+        self.waiting.append(np.asarray(rows, dtype=np.float32))
+        self.count += len(rows)
+        if self.count >= self.STRIP * self.rows_each:
+            strip = np.concatenate(self.waiting)
+            whole = self.STRIP * self.rows_each * (len(strip) // (self.STRIP * self.rows_each))
+            for first in range(0, whole, self.STRIP * self.rows_each):
+                self._keep(strip[first : first + self.STRIP * self.rows_each])
+            self.waiting, self.count = [strip[whole:]], len(strip) - whole
+
+    def _keep(self, strip):
+        from .render_light import resized
+
+        self.kept.append(resized(strip, -(-len(strip) // self.rows_each), self.width))
+
+    def picture(self):
+        if self.count:
+            self._keep(np.concatenate(self.waiting))
+        self.waiting, self.count = [], 0
+        return np.concatenate(self.kept)
+
+
+def read_exr(path, most=None):
     """The renderer's picture: h x w x 4 floats (red, green, blue, alpha; alpha 1 when the file
-    has none). Reads what the renderer writes: whole lines, not packed or packed with zip."""
+    has none). Reads what the renderer writes: whole lines, not packed or packed with zip.
+    most: a person's picture, as big as it likes: red, green, blue, at most so many pixels wide."""
     with open(path, "rb") as handle:
         data = handle.read()
     try:
-        return _read_exr(data)
+        return _read_exr(data, most)
     except (struct.error, IndexError, KeyError, ValueError, zlib.error) as exc:
         if isinstance(exc, PictureError):
             raise
         raise PictureError("The renderer's picture cannot be read (%s)." % exc)
 
 
-def _read_exr(data):
+def _read_exr(data, most=None):
     if data[:4] != EXR_MAGIC:
         raise PictureError("The renderer's picture is not an OpenEXR file.")
     if struct.unpack_from("<i", data, 4)[0] & 0x1A00:
@@ -209,7 +245,8 @@ def _read_exr(data):
         channels.append((listed[pos:end].decode("ascii"), {HALF: "<f2", FLOAT: "<f4"}[kind]))
         pos = end + 17
     sizes = [np.dtype(kind).itemsize * w for _name, kind in channels]
-    out = np.ones((h, w, 4), dtype=np.float32)
+    shrunk = Shrunk(h, w, most) if most else None
+    out = np.ones((h if shrunk is None else lines, w, 4), dtype=np.float32)
     count = (h + lines - 1) // lines
     for offset in struct.unpack_from("<%dQ" % count, data, at):
         top, size = struct.unpack_from("<ii", data, offset)
@@ -220,15 +257,17 @@ def _read_exr(data):
             block = _unmixed(zlib.decompress(block))
         if len(block) != whole:
             raise PictureError("The renderer's picture is cut off.")
-        pos = 0
+        pos, at_row = 0, top - y0 if shrunk is None else 0
         for row in range(rows):
             for (name, kind), size in zip(channels, sizes):
                 if name in "RGBA":
-                    out[top - y0 + row, :, "RGBA".index(name)] = np.frombuffer(
+                    out[at_row + row, :, "RGBA".index(name)] = np.frombuffer(
                         block, dtype=kind, count=w, offset=pos
                     )
                 pos += size
-    return out
+        if shrunk is not None:
+            shrunk.add(np.nan_to_num(out[:rows, :, :3], nan=0.0, posinf=65000.0, neginf=0.0).copy())
+    return out if shrunk is None else shrunk.picture()
 
 
 # -- environments --------------------------------------------------------------------------------

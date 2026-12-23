@@ -133,12 +133,16 @@ def read_picture(path, folder):
         else:
             pixels = _ordinary(path)
         around, show = light.surroundings(pixels, ordinary=kind not in (".hdr", ".pic", ".exr"))
+    except RenderError:
+        raise
     except images.PictureError as exc:
         raise RenderError(str(exc))
     except OSError as exc:
         raise RenderError(os_files.problem(exc))
     except MemoryError:
         raise RenderError("The picture is too big for this computer's memory.")
+    except Exception as exc:  # (damaged in a way nobody thought of: said, not lost in the report)
+        raise RenderError("This picture cannot be read (%s)." % exc)
     out = os.path.join(folder, "surroundings%d.exr" % (time.time_ns() % 10**12))
     images.write_exr(out, around)
     return out, {"name": os.path.basename(path), "show": show}
@@ -148,6 +152,7 @@ def _ordinary(path):
     """An ordinary picture's light (what its screen colors stand for), by Qt."""
     import numpy as np
 
+    from . import render_light as light
     from .compat import QtCore, QtGui
 
     reader = QtGui.QImageReader(path)
@@ -155,8 +160,8 @@ def _ordinary(path):
     if hasattr(reader, "setAllocationLimit"):
         reader.setAllocationLimit(2048)
     size = reader.size()
-    if size.isValid() and max(size.width(), size.height()) > 8192:
-        reader.setScaledSize(size.scaled(8192, 8192, QtCore.Qt.KeepAspectRatio))
+    if size.isValid() and max(size.width(), size.height()) > light.READ_WIDTH:
+        reader.setScaledSize(size.scaled(light.READ_WIDTH, light.READ_WIDTH, QtCore.Qt.KeepAspectRatio))
     image = reader.read()
     if image.isNull():
         raise images.PictureError("This picture cannot be read: %s." % (reader.errorString() or "unknown kind"))
@@ -169,8 +174,13 @@ def _ordinary(path):
 def _exr_of_any_kind(path, folder):
     """An OpenEXR picture; what our own reader does not know (another packing, tiles) the renderer
     turns into one it does: it looks at nothing but the picture, all round."""
+    from . import render_light as light
+
+    with open(path, "rb") as handle:
+        if handle.read(4) != images.EXR_MAGIC:
+            raise images.PictureError("The picture is not an OpenEXR (.exr) file.")
     try:
-        return images.read_exr(path)[..., :3]
+        return images.read_exr(path, light.READ_WIDTH)
     except images.PictureError as exc:
         if program() is None:
             raise images.PictureError(str(exc).replace("The renderer's picture", "The picture"))
@@ -184,9 +194,12 @@ def _exr_of_any_kind(path, folder):
         subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, env=os_files.program_environment(os.environ),
                        creationflags=flags, timeout=120)  # fmt: skip
-        return images.read_exr(made)[..., :3]
+        seen = images.read_exr(made)[..., :3]
+        if abs(seen - (1.0, 0.0, 1.0)).max() < 1e-3:  # (pink: how the renderer shows a picture it cannot read)
+            raise images.PictureError("pink")
+        return seen
     except (subprocess.TimeoutExpired, OSError, images.PictureError):
-        raise images.PictureError("This OpenEXR picture cannot be read: save it as .hdr.")
+        raise images.PictureError("This OpenEXR picture is damaged, or of a kind that is not read here: save it as .hdr.")
     finally:
         for name in (source, scene, made):
             if os.path.isfile(name):
@@ -443,7 +456,28 @@ def _opacity(body):
 
 
 # -- triangles ------------------------------------------------------------------------------------------
+_MADE = []  # [(shape, tolerance, angle, its triangles)], the last used at the end
+MOST_MADE = 2000000  # triangles kept in all
+
+
 def tessellated(shape, tolerance, angle=10.0):
+    """_tessellated, kept for the next time the same shape is asked for (another color, the next
+    picture): a bolt with a modeled thread takes seconds, in which the window stands still."""
+    tolerance = float(tolerance)
+    for number, (had, fine, turn, made) in enumerate(_MADE):
+        if turn == angle and 0.4 * tolerance <= fine <= 1.001 * tolerance and had.isEqual(shape):
+            _MADE.append(_MADE.pop(number))
+            return made
+    made = _tessellated(shape, tolerance, angle)
+    _MADE.append((shape, tolerance, angle, made))
+    while len(_MADE) > 1 and sum(len(face[1]) for row in _MADE for face in row[3]) > MOST_MADE:
+        _MADE.pop(0)
+    while len(_MADE) > 600:
+        _MADE.pop(0)
+    return made
+
+
+def _tessellated(shape, tolerance, angle):
     """[(points, triangles, normals)] per face of a shape, as numpy arrays in the shape's own
     coordinates: the triangles no further than `tolerance` (mm) from the surface and turning
     at most `angle` degrees from one to the next, wound to look outward; the normals are the
@@ -524,17 +558,23 @@ def _normals(face, points):
             return unit * math.cos(angle) - axis * math.sin(angle)
         if len(points) > SLOW_NORMALS:
             return None
+        # (asked of the surface: the face answers the same 50 times slower)
+        nodes = face.getUVNodes()
         known = {}
-        for u, v in face.getUVNodes():
-            at = face.valueAt(u, v)
-            known[(round(at.x, 5), round(at.y, 5), round(at.z, 5))] = (u, v)
+        at = np.array([tuple(surface.value(u, v)) for u, v in nodes], dtype=np.float64)
+        for index, key in enumerate(map(tuple, np.round(at, 5).tolist())):
+            known[key] = index
+        found = np.array([known.get(key, -1) for key in map(tuple, np.round(points, 5).tolist())])
+        for index in np.flatnonzero(found < 0):
+            # a point of an edge lies on the edge's own curve, a hair beside the surface: the nearest
+            # (to look for its place on the surface took 5 thousandths of a second for each)
+            apart = ((at - points[index]) ** 2).sum(axis=1)
+            nearest = int(apart.argmin())
+            found[index] = nearest if apart[nearest] < 1e-6 else -1
         out = np.empty_like(points)
-        for index, (x, y, z) in enumerate(points):
-            uv = known.get((round(x, 5), round(y, 5), round(z, 5)))
-            if uv is None:
-                uv = surface.parameter(App.Vector(x, y, z))
-            n = surface.normal(*uv)
-            out[index] = (n.x, n.y, n.z)
+        for index, node in enumerate(found.tolist()):
+            uv = nodes[node] if node >= 0 else surface.parameter(App.Vector(*points[index]))
+            out[index] = tuple(surface.normal(*uv))
         return out
     except Exception:
         return None  # (a pole, a surface that cannot say: the triangles' mean)

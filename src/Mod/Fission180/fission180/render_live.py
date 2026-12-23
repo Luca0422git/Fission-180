@@ -62,6 +62,15 @@ def fingerprint(body):
     return json.dumps([shape.hashCode(), list(place), look], sort_keys=True, default=str)
 
 
+def _held(body):
+    """The shape a body was read from, kept while its triangles are: its number (hashCode) is its place in
+    the memory, and a shape made after this one was let go could get the same."""
+    if render._is_mesh(body):
+        return None
+    step = render._step_of(body)
+    return step.Shape if step is not None else getattr(body, "Shape", None)
+
+
 class _Work(render.Job):
     """One turn of the renderer (or of writing the bodies) in the picture's folder: a Job's way to
     write bodies and to run the program, without its stages."""
@@ -343,7 +352,7 @@ class Live:
 
             if bodies.alive(body):
                 kind = render.Decal_ if decal.is_decal(body) else render.Part_
-                self._parts[body.Name] = (mark, tolerance, kind(body, tolerance, self._cuts))
+                self._parts[body.Name] = (mark, tolerance, kind(body, tolerance, self._cuts), _held(body))
                 self.reads += 1
         if not self._waiting:
             self._waiting = None
