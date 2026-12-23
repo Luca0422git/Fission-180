@@ -120,6 +120,7 @@ class Vent:
     axis: Optional[int] = None
     free: float = 1.0  # the open part of the area (0.4 = 40 % holes)
     loss: Optional[float] = None  # pressure drop / (rho v^2 / 2), v = flow / whole area; None: from free
+    hole: Optional[float] = None  # mm, width of one hole of a grille: small ones brake slow air more; None: not counted
     resistance: float = 0.0  # Pa per m/s on top (a filter mat, from its data sheet)
     round: bool = False
     temperature: Optional[float] = None  # of the air that comes in from outside; None: ambient
@@ -448,11 +449,22 @@ def air_at(temperature, pressure=101325.0, given=None):
     )
 
 
-def grille_loss(free):
+def grille_loss(free, hole=None, speed=None, viscosity=1.5e-5):
     """Loss number of a thin plate with sharp-edged holes, from its open part `free` (0..1), for the
-    speed in front of the plate: I. E. Idelchik, Handbook of Hydraulic Resistance, diagram 8-1."""
+    speed in front of the plate: I. E. Idelchik, Handbook of Hydraulic Resistance, diagram 8-1.
+
+    With `hole` (mm) and `speed` (m/s in front of the plate, a number or an array; viscosity in m2/s) slow air is
+    braked more: M. Ishizuka's fit to his measurements on perforated plates in rising warm air,
+    40 (Re free^2 / (1 - free))^-0.63, Re from the hole and the speed in front, measured for Re 2.5 to 82, 10 to 63 %
+    open, plates half as thick as a hole. The larger of the two counts, so the grille is never better than either says."""
     s = min(max(float(free), 0.01), 1.0)
-    return ((0.707 * (1.0 - s) ** 0.375 + 1.0 - s) / s) ** 2
+    fast = ((0.707 * (1.0 - s) ** 0.375 + 1.0 - s) / s) ** 2
+    if not hole or speed is None or s >= 1.0:
+        return fast
+    import numpy as np
+
+    re = np.maximum(np.abs(speed) * float(hole) * 1e-3 / viscosity, 2.5)
+    return np.maximum(fast, 40.0 * (re * s * s / (1.0 - s)) ** -0.63)
 
 
 def gap_error(cells):

@@ -478,7 +478,8 @@ class Flow:
                 v = o.what
                 number = float(v.loss if v.loss is not None else ag.grille_loss(v.free)) * stretch**2
                 drag = float(v.resistance) * stretch / self.density
-                self.loss[o.axis].append((at, size, number, drag, o.outside))
+                fine = (v.free, v.hole, stretch) if v.loss is None and v.hole else None
+                self.loss[o.axis].append((at, size, number, drag, o.outside, fine))
         for a in range(3):
             for end in (0, 1):
                 if sp_.case.side(ag.SIDES[2 * a + end]).kind != "open":
@@ -489,7 +490,7 @@ class Flow:
                 at[tuple(spot)] = True
                 at = np.flatnonzero(at.ravel() & self.unknown[a] & ~taken[a])
                 if len(at):
-                    self.loss[a].append((at, sp_.area[a][at], 0.0, 0.0, -1 if end == 0 else 1))
+                    self.loss[a].append((at, sp_.area[a][at], 0.0, 0.0, -1 if end == 0 else 1, None))
 
     def fan_flow(self, fan):
         """m3/s through a fan, in its direction."""
@@ -599,8 +600,10 @@ class Flow:
                 r += slow * phi[a:b]
             inv[a:b] = dia
             rhs[a:b] = r
-        for at, size, number, drag, outside in self.loss[d]:
+        for at, size, number, drag, outside, fine in self.loss[d]:
             v = phi[at]
+            if fine:
+                number = ag.grille_loss(fine[0], fine[1], v * fine[2], self.nu) * fine[2] ** 2
             # air at rest outside is sped up on its way in: its pressure drops by rho v^2 / 2
             whole = number + (v * outside < 0) if outside else number
             fast = np.abs(v) * size

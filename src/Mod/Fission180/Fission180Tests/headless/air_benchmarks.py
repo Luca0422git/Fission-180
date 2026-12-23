@@ -525,6 +525,14 @@ def fan_and_grille(rows, fine):
     rows.add("Fan against a grille: m3/h", r.fan("Fan").flow * 3600, q * 3600, 0.01,
              "hand calculation: fan line = grille loss (Idelchik)", "formula", r.steady)
     rows.add("Fan against a grille: Pa", r.fan("Fan").pressure, k * q * q, 0.01, "the same", "formula", r.steady)
+    # slow air, 0.1 m/s, through holes of 2 mm
+    air = ag.air_at(20.0)
+    case.fans = [ag.Fan("Fan", (0, 0, 0), (0, 40, 40), flow=0.1 * 0.0016)]
+    case.vents = [ag.Vent("Grille", (120, 0, 0), (120, 40, 40), free=free, hole=2.0)]
+    r = ah.solve(case, ag.Options(cells=4000 if not fine else 30000, turbulence="laminar", check=False))
+    number = 40 * (0.1 * 0.002 * air.density / air.viscosity * free**2 / (1 - free)) ** -0.63
+    rows.add("Slow air through a grille with 2 mm holes: Pa", r.fan("Fan").pressure, 0.5 * air.density * 0.1**2 * number, 0.01,
+             "Ishizuka's fit to his measurements, 40 (Re b^2 / (1 - b))^-0.63", "original", r.steady)
 
 
 def run(fine=False, only=None, out=print):

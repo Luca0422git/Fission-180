@@ -187,6 +187,19 @@ class Air(unittest.TestCase):
         self.assertEqual(len(turns), 1, "one eddy on the floor, not a row of them")
         self.assertAlmostEqual((x[21 + turns[0] + 1] - up) / high, 5.3, delta=0.9)
 
+    def test_small_holes_brake_slow_air_more(self):
+        speeds = np.array([0.01, 0.1, 5.0])
+        loss = ag.grille_loss(0.4, 2.0, speeds)
+        self.assertGreater(loss[0], loss[1])
+        self.assertGreater(loss[1], 1.5 * ag.grille_loss(0.4))
+        self.assertEqual(loss[2], ag.grille_loss(0.4))  # fast air: the handbook's number
+        wide, fine = box(vents=True), box(vents=True)
+        for v in fine.vents:
+            v.hole = 2.0
+        wide, fine = (ah.solve(c, ag.Options(cells=4000, check=False)) for c in (wide, fine))
+        self.assertLess(fine.vent("Low").flow_in, 0.8 * wide.vent("Low").flow_in)
+        self.assertGreaterEqual(fine.solid_result("Chip").highest, wide.solid_result("Chip").highest)
+
     def test_too_few_rounds_are_not_called_settled(self):
         r = ah.solve(box(), ag.Options(cells=4000, check=False, rounds=5))
         self.assertFalse(r.converged)

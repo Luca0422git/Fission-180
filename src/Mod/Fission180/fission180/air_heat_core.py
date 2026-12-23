@@ -562,6 +562,8 @@ def check_case(case, options):
         elif f.flow < 0:
             raise ag.BadCase(f"The flow of {f.name} must not be below zero; turn the fan round instead.")
     for v in case.vents:
+        if v.hole is not None and not v.hole > 0:
+            raise ag.BadCase(f"The holes of {v.name} must be wider than 0.")
         if not 0 < v.free <= 1:
             raise ag.BadCase(f"The open part of {v.name} must lie between 0 and 1.")
     for k in case.sides:
@@ -904,7 +906,7 @@ def _result(run, settled):
                 go_in = np.where(q * sign > 0, np.abs(q), 0.0)
                 go_out = np.abs(q) - go_in
                 mean = total / max(o.area * 1e-6, 1e-30)
-                number = o.what.loss if o.what.loss is not None else ag.grille_loss(o.what.free)
+                number = o.what.loss if o.what.loss is not None else ag.grille_loss(o.what.free, o.what.hole, mean, flow.nu)
                 hot = float((carried * go_out).sum() / go_out.sum()) if go_out.sum() > 0 else math.nan
                 vents.append(
                     ag.VentResult(o.what.name, float(go_in.sum()), float(go_out.sum()), hot,
