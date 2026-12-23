@@ -1,0 +1,837 @@
+[
+ {
+  "id": "neapolitan",
+  "repo": "https://github.com/greatscottgadgets/hackrf",
+  "commit": "6166455ade2685559d2472e8ec8e178f5279bd14",
+  "license": "GPL-2.0",
+  "license_files": [
+   "COPYING"
+  ],
+  "folders": [
+   "hardware/neapolitan",
+   "hardware/kicad"
+  ],
+  "board": "hardware/neapolitan/neapolitan.kicad_pcb",
+  "schematic": "hardware/neapolitan/neapolitan.sch",
+  "about": "a radio, KiCad 4's file format",
+  "counts": {
+   "kicad": 4,
+   "format": 4,
+   "layers": 4,
+   "parts": 290,
+   "back": 0,
+   "tracks": 1961,
+   "arcs": 0,
+   "vias": 272,
+   "zones": 10,
+   "pairs": 5,
+   "custom": 0,
+   "sheets": 4,
+   "kB": 986
+  }
+ },
+ {
+  "id": "solo",
+  "repo": "https://github.com/solokeys/solo-hw",
+  "commit": "fb5f6b4b8dd7732dcec339ded0cc36fe3dec9654",
+  "license": "CERN-OHL-1.2 OR CC-BY-SA-4.0",
+  "license_files": [
+   "LICENSE-CERN",
+   "LICENSE-CC-BY-SA"
+  ],
+  "folders": [
+   "kicad"
+  ],
+  "board": "kicad/solo-A.kicad_pcb",
+  "schematic": "kicad/solo-A.sch",
+  "about": "a security key: small, custom pads, old schematic with sub-sheets",
+  "counts": {
+   "kicad": 5,
+   "format": 20171130,
+   "layers": 4,
+   "parts": 48,
+   "back": 2,
+   "tracks": 806,
+   "arcs": 0,
+   "vias": 74,
+   "zones": 4,
+   "pairs": 5,
+   "custom": 18,
+   "sheets": 3,
+   "kB": 209
+  }
+ },
+ {
+  "id": "fomu",
+  "repo": "https://github.com/im-tomu/fomu-hardware",
+  "commit": "9fdebede731c1d963335d65d25c7663cb934f925",
+  "license": "CC-BY-SA-4.0 (LICENSE.TAPR: TAPR-OHL-1.0 too)",
+  "license_files": [
+   "LICENSE",
+   "LICENSE.TAPR"
+  ],
+  "folders": [
+   "archive/pvt/pcb"
+  ],
+  "board": "archive/pvt/pcb/tomu-fpga.kicad_pcb",
+  "schematic": "archive/pvt/pcb/tomu-fpga.sch",
+  "about": "an FPGA board inside a USB plug: very dense, parts on the back",
+  "counts": {
+   "kicad": 5,
+   "format": 20171130,
+   "layers": 4,
+   "parts": 55,
+   "back": 50,
+   "tracks": 579,
+   "arcs": 0,
+   "vias": 249,
+   "zones": 24,
+   "pairs": 1,
+   "custom": 36,
+   "sheets": 1,
+   "kB": 267
+  }
+ },
+ {
+  "id": "splitflap",
+  "repo": "https://github.com/scottbez1/splitflap",
+  "commit": "87b17c531ca57b0bf10e86754e9d6b404b11a131",
+  "license": "Apache-2.0",
+  "license_files": [
+   "LICENSE.txt"
+  ],
+  "folders": [
+   "electronics/chainlinkDriver"
+  ],
+  "board": "electronics/chainlinkDriver/chainlinkDriver.kicad_pcb",
+  "schematic": "electronics/chainlinkDriver/chainlinkDriver.sch",
+  "about": "a motor driver: 2 layers, plain, one sheet",
+  "counts": {
+   "kicad": 5,
+   "format": 20171130,
+   "layers": 2,
+   "parts": 65,
+   "back": 0,
+   "tracks": 687,
+   "arcs": 0,
+   "vias": 111,
+   "zones": 9,
+   "pairs": 0,
+   "custom": 0,
+   "sheets": 1,
+   "kB": 345
+  }
+ },
+ {
+  "id": "orangecrab",
+  "repo": "https://github.com/orangecrab-fpga/orangecrab-hardware",
+  "commit": "c511d569fe2af39467041f888bc231020f40c6ac",
+  "license": "CERN-OHL-1.2",
+  "license_files": [
+   "LICENCE-CERN-OHL"
+  ],
+  "folders": [
+   "hardware/orangecrab_r0.2.1",
+   "lib"
+  ],
+  "board": "hardware/orangecrab_r0.2.1/OrangeCrab.kicad_pcb",
+  "schematic": "hardware/orangecrab_r0.2.1/OrangeCrab.sch",
+  "about": "an FPGA board with DDR3 memory: length-matched tracks, 8 sheets",
+  "counts": {
+   "kicad": 5,
+   "format": 20171130,
+   "layers": 6,
+   "parts": 163,
+   "back": 75,
+   "tracks": 7280,
+   "arcs": 0,
+   "vias": 441,
+   "zones": 40,
+   "pairs": 7,
+   "custom": 36,
+   "sheets": 7,
+   "kB": 2605
+  }
+ },
+ {
+  "id": "smartknob",
+  "repo": "https://github.com/scottbez1/smartknob",
+  "commit": "4eb988399c3fda6ffd3006772856093dfe9adb86",
+  "license": "Apache-2.0",
+  "license_files": [
+   "LICENSE.txt"
+  ],
+  "folders": [
+   "electronics/view_base",
+   "electronics/lib"
+  ],
+  "board": "electronics/view_base/view_base.kicad_pcb",
+  "schematic": "electronics/view_base/view_base.kicad_sch",
+  "about": "round board, strain-sensing pads",
+  "counts": {
+   "kicad": 6,
+   "format": 20211014,
+   "layers": 2,
+   "parts": 107,
+   "back": 26,
+   "tracks": 834,
+   "arcs": 0,
+   "vias": 174,
+   "zones": 10,
+   "pairs": 2,
+   "custom": 16,
+   "sheets": 1,
+   "kB": 963
+  }
+ },
+ {
+  "id": "hackrf-one",
+  "repo": "https://github.com/greatscottgadgets/hackrf",
+  "commit": "6166455ade2685559d2472e8ec8e178f5279bd14",
+  "license": "CERN-OHL-P-2.0",
+  "license_files": [
+   "hardware/hackrf-one/LICENSE"
+  ],
+  "folders": [
+   "hardware/hackrf-one",
+   "hardware/kicad"
+  ],
+  "board": "hardware/hackrf-one/hackrf-one.kicad_pcb",
+  "schematic": "hardware/hackrf-one/hackrf-one.kicad_sch",
+  "about": "a radio with more than 400 parts",
+  "counts": {
+   "kicad": 6,
+   "format": 20211014,
+   "layers": 4,
+   "parts": 437,
+   "back": 0,
+   "tracks": 3817,
+   "arcs": 0,
+   "vias": 498,
+   "zones": 9,
+   "pairs": 10,
+   "custom": 0,
+   "sheets": 4,
+   "kB": 4612
+  }
+ },
+ {
+  "id": "kopflos",
+  "repo": "https://github.com/Machdyne/kopflos",
+  "commit": "1f2e3a38fbca61aabd9253242ae81b8f0c6cc4b6",
+  "license": "Lone Dynamics Open License (as BSD-1-Clause, for hardware too)",
+  "license_files": [
+   "LICENSE.md"
+  ],
+  "folders": [
+   "pcb"
+  ],
+  "board": "pcb/kopflos_v0/kopflos.kicad_pcb",
+  "schematic": "pcb/kopflos_v0/kopflos.kicad_sch",
+  "about": "an FPGA computer: more than 1000 round track pieces",
+  "counts": {
+   "kicad": 6,
+   "format": 20211014,
+   "layers": 6,
+   "parts": 153,
+   "back": 2,
+   "tracks": 3330,
+   "arcs": 1192,
+   "vias": 310,
+   "zones": 20,
+   "pairs": 5,
+   "custom": 0,
+   "sheets": 1,
+   "kB": 3150
+  }
+ },
+ {
+  "id": "esp32-c3",
+  "repo": "https://github.com/OLIMEX/ESP32-C3-DevKit-Lipo",
+  "commit": "5d93e79d46cf3b05782d9fe0f95a8a2e1ca6abbe",
+  "license": "Apache-2.0",
+  "license_files": [
+   "LICENSE"
+  ],
+  "folders": [
+   "HARDWARE/ESP32-C3-DevKit-Lipo_Rev_D"
+  ],
+  "board": "HARDWARE/ESP32-C3-DevKit-Lipo_Rev_D/ESP32-C3-DevKit-Lipo_Rev_D.kicad_pcb",
+  "schematic": "HARDWARE/ESP32-C3-DevKit-Lipo_Rev_D/ESP32-C3-DevKit-Lipo_Rev_D.kicad_sch",
+  "about": "a small 2-layer computer board with many zones",
+  "counts": {
+   "kicad": 7,
+   "format": 20221018,
+   "layers": 2,
+   "parts": 61,
+   "back": 38,
+   "tracks": 799,
+   "arcs": 0,
+   "vias": 88,
+   "zones": 157,
+   "pairs": 0,
+   "custom": 0,
+   "sheets": 1,
+   "kB": 862
+  }
+ },
+ {
+  "id": "cynthion",
+  "repo": "https://github.com/greatscottgadgets/cynthion-hardware",
+  "commit": "40cbd9df5fc5237e8046e6e7c6f387bdbd8d226e",
+  "license": "CERN-OHL-P-2.0",
+  "license_files": [
+   "LICENSE"
+  ],
+  "folders": [
+   "."
+  ],
+  "board": "cynthion.kicad_pcb",
+  "schematic": "cynthion.kicad_sch",
+  "about": "a USB test instrument: 17 sheets",
+  "counts": {
+   "kicad": 7,
+   "format": 20221018,
+   "layers": 6,
+   "parts": 348,
+   "back": 253,
+   "tracks": 3484,
+   "arcs": 138,
+   "vias": 651,
+   "zones": 66,
+   "pairs": 14,
+   "custom": 6,
+   "sheets": 17,
+   "kB": 6257
+  }
+ },
+ {
+  "id": "launch",
+  "repo": "https://github.com/system76/launch",
+  "commit": "04dc963adad49b6c8c81e77382fb644e48d4f98b",
+  "license": "GPL-3.0 (the board)",
+  "license_files": [
+   "LICENSE.md"
+  ],
+  "folders": [
+   "pcb",
+   "pcb-common"
+  ],
+  "board": "pcb/launch.kicad_pcb",
+  "schematic": "pcb/launch.kicad_sch",
+  "about": "a keyboard: large board, sockets on the back, hundreds of zones",
+  "counts": {
+   "kicad": 7,
+   "format": 20221018,
+   "layers": 4,
+   "parts": 385,
+   "back": 235,
+   "tracks": 3494,
+   "arcs": 0,
+   "vias": 959,
+   "zones": 370,
+   "pairs": 42,
+   "custom": 0,
+   "sheets": 3,
+   "kB": 8713
+  }
+ },
+ {
+  "id": "xy-limit",
+  "repo": "https://github.com/opulo-inc/lumenpnp",
+  "commit": "64cf68d5b7980f095ef11913065e7f45a1e3e447",
+  "license": "CERN-OHL-W-2.0",
+  "license_files": [
+   "LICENSE"
+  ],
+  "folders": [
+   "src/PCB/xy-limit"
+  ],
+  "board": "src/PCB/xy-limit/xy-limit.kicad_pcb",
+  "schematic": "src/PCB/xy-limit/xy-limit.kicad_sch",
+  "about": "a switch on a tiny board: the smallest real one",
+  "counts": {
+   "kicad": 8,
+   "format": 20240108,
+   "layers": 2,
+   "parts": 5,
+   "back": 3,
+   "tracks": 42,
+   "arcs": 0,
+   "vias": 11,
+   "zones": 3,
+   "pairs": 0,
+   "custom": 0,
+   "sheets": 1,
+   "kB": 186
+  }
+ },
+ {
+  "id": "pico-ice",
+  "repo": "https://github.com/tinyvision-ai-inc/pico-ice",
+  "commit": "00e13360969d01fbb9663e4ea17f723c1a8e8400",
+  "license": "MIT",
+  "license_files": [
+   "LICENSE"
+  ],
+  "folders": [
+   "Board/Rev3"
+  ],
+  "board": "Board/Rev3/pico-ice.kicad_pcb",
+  "schematic": "Board/Rev3/pico-ice.kicad_sch",
+  "about": "an FPGA beside a microcontroller",
+  "counts": {
+   "kicad": 8,
+   "format": 20240108,
+   "layers": 4,
+   "parts": 101,
+   "back": 32,
+   "tracks": 1689,
+   "arcs": 0,
+   "vias": 189,
+   "zones": 9,
+   "pairs": 2,
+   "custom": 18,
+   "sheets": 1,
+   "kB": 2337
+  }
+ },
+ {
+  "id": "castor",
+  "repo": "https://github.com/wntrblm/Castor_and_Pollux",
+  "commit": "652b28c950ed04ca41f0d8aa98d9b1be2f310f76",
+  "license": "CERN-OHL-P-2.0",
+  "license_files": [
+   "hardware/mainboard/LICENSE",
+   "LICENSE.md"
+  ],
+  "folders": [
+   "hardware/mainboard"
+  ],
+  "board": "hardware/mainboard/mainboard.kicad_pcb",
+  "schematic": "hardware/mainboard/mainboard.kicad_sch",
+  "about": "a synthesizer: rounded tracks, 8 sheets",
+  "counts": {
+   "kicad": 9,
+   "format": 20241229,
+   "layers": 4,
+   "parts": 235,
+   "back": 183,
+   "tracks": 992,
+   "arcs": 828,
+   "vias": 358,
+   "zones": 11,
+   "pairs": 2,
+   "custom": 0,
+   "sheets": 8,
+   "kB": 4325
+  }
+ },
+ {
+  "id": "bitaxe",
+  "repo": "https://github.com/bitaxeorg/bitaxeGamma",
+  "commit": "f04c421e28d2c7b5b8db8a6ac4ae3801cae59384",
+  "license": "CERN-OHL-S-2.0",
+  "license_files": [
+   "LICENSE"
+  ],
+  "folders": [
+   "."
+  ],
+  "board": "bitaxeGamma.kicad_pcb",
+  "schematic": "bitaxeGamma.kicad_sch",
+  "about": "high currents: wide zones",
+  "counts": {
+   "kicad": 9,
+   "format": 20241229,
+   "layers": 4,
+   "parts": 147,
+   "back": 17,
+   "tracks": 825,
+   "arcs": 0,
+   "vias": 200,
+   "zones": 18,
+   "pairs": 2,
+   "custom": 0,
+   "sheets": 5,
+   "kB": 1221
+  }
+ },
+ {
+  "id": "feeder",
+  "repo": "https://github.com/opulo-inc/feeder",
+  "commit": "a343f997e6e4b293793fa61dee4c48958126c93d",
+  "license": "CERN-OHL-W-2.0",
+  "license_files": [
+   "LICENSE"
+  ],
+  "folders": [
+   "src/PCB/feeder-mobo-ott"
+  ],
+  "board": "src/PCB/feeder-mobo-ott/feeder-mobo-ott.kicad_pcb",
+  "schematic": "src/PCB/feeder-mobo-ott/feeder-mobo-ott.kicad_sch",
+  "about": "a motor controller: 2 layers, one sheet",
+  "counts": {
+   "kicad": 9,
+   "format": 20241229,
+   "layers": 2,
+   "parts": 86,
+   "back": 3,
+   "tracks": 579,
+   "arcs": 0,
+   "vias": 279,
+   "zones": 10,
+   "pairs": 1,
+   "custom": 0,
+   "sheets": 1,
+   "kB": 1129
+  }
+ },
+ {
+  "id": "macropad",
+  "repo": "https://github.com/hackclub/hackpad",
+  "commit": "6226561d156b6e80f7fbf388893d29b1c618d273",
+  "license": "MIT",
+  "license_files": [
+   "LICENSE"
+  ],
+  "folders": [
+   "extras/example_macropad/pcb"
+  ],
+  "board": "extras/example_macropad/pcb/pcb.kicad_pcb",
+  "schematic": "extras/example_macropad/pcb/pcb.kicad_sch",
+  "about": "a beginner's first board",
+  "counts": {
+   "kicad": 10,
+   "format": 20260206,
+   "layers": 2,
+   "parts": 4,
+   "back": 1,
+   "tracks": 12,
+   "arcs": 0,
+   "vias": 0,
+   "zones": 0,
+   "pairs": 0,
+   "custom": 0,
+   "sheets": 1,
+   "kB": 84
+  }
+ },
+ {
+  "id": "tt-demo",
+  "repo": "https://github.com/TinyTapeout/tt-demo-pcb",
+  "commit": "babd08059a396bb3377964a8e3c0ede340119516",
+  "license": "Apache-2.0",
+  "license_files": [
+   "LICENSE"
+  ],
+  "folders": [
+   "."
+  ],
+  "board": "tinytapeout-demo.kicad_pcb",
+  "schematic": "tinytapeout-demo.kicad_sch",
+  "about": "a chip's demo board with more than 300 parts",
+  "counts": {
+   "kicad": 10,
+   "format": 20260206,
+   "layers": 4,
+   "parts": 331,
+   "back": 10,
+   "tracks": 2809,
+   "arcs": 0,
+   "vias": 400,
+   "zones": 11,
+   "pairs": 2,
+   "custom": 0,
+   "sheets": 2,
+   "kB": 8415
+  }
+ },
+ {
+  "id": "glasgow",
+  "repo": "https://github.com/GlasgowEmbedded/glasgow",
+  "commit": "dea426cd629db21d567ed5848f4a2f2320ba2c26",
+  "license": "0BSD OR Apache-2.0",
+  "license_files": [
+   "LICENSE-0BSD.txt",
+   "LICENSE-Apache-2.0.txt"
+  ],
+  "folders": [
+   "hardware/boards/glasgow/revD1",
+   "hardware/symbols",
+   "hardware/footprints"
+  ],
+  "board": "hardware/boards/glasgow/revD1/glasgow.kicad_pcb",
+  "schematic": "hardware/boards/glasgow/revD1/glasgow.kicad_sch",
+  "about": "a measuring instrument with almost 800 parts, most on the back",
+  "counts": {
+   "kicad": 10,
+   "format": 20260206,
+   "layers": 6,
+   "parts": 782,
+   "back": 626,
+   "tracks": 7211,
+   "arcs": 4,
+   "vias": 1532,
+   "zones": 8,
+   "pairs": 29,
+   "custom": 13,
+   "sheets": 8,
+   "kB": 10550
+  }
+ },
+ {
+  "id": "demo-ecc83",
+  "demo": 10,
+  "license": "CC-BY-SA-4.0",
+  "board": "ecc83/ecc83-pp.kicad_pcb",
+  "schematic": "ecc83/ecc83-pp.kicad_sch",
+  "about": "a valve amplifier: tiny",
+  "counts": {
+   "kicad": 9,
+   "format": 20241229,
+   "layers": 2,
+   "parts": 15,
+   "back": 0,
+   "tracks": 59,
+   "arcs": 0,
+   "vias": 0,
+   "zones": 1,
+   "pairs": 0,
+   "custom": 0,
+   "sheets": 1,
+   "kB": 158
+  }
+ },
+ {
+  "id": "demo-pic-programmer",
+  "demo": 10,
+  "license": "CC-BY-SA-4.0",
+  "board": "pic_programmer/pic_programmer.kicad_pcb",
+  "schematic": "pic_programmer/pic_programmer.kicad_sch",
+  "about": "through-hole parts, two sheets",
+  "counts": {
+   "kicad": 10,
+   "format": 20260206,
+   "layers": 2,
+   "parts": 63,
+   "back": 1,
+   "tracks": 370,
+   "arcs": 0,
+   "vias": 6,
+   "zones": 1,
+   "pairs": 0,
+   "custom": 2,
+   "sheets": 2,
+   "kB": 643
+  }
+ },
+ {
+  "id": "demo-complex-hierarchy",
+  "demo": 10,
+  "license": "CC-BY-SA-4.0",
+  "board": "complex_hierarchy/complex_hierarchy.kicad_pcb",
+  "schematic": "complex_hierarchy/complex_hierarchy.kicad_sch",
+  "about": "one sheet used twice",
+  "counts": {
+   "kicad": 10,
+   "format": 20260206,
+   "layers": 2,
+   "parts": 68,
+   "back": 0,
+   "tracks": 365,
+   "arcs": 0,
+   "vias": 0,
+   "zones": 168,
+   "pairs": 1,
+   "custom": 0,
+   "sheets": 2,
+   "kB": 898
+  }
+ },
+ {
+  "id": "demo-video",
+  "demo": 10,
+  "license": "CC-BY-SA-4.0",
+  "board": "video/video.kicad_pcb",
+  "schematic": "video/video.kicad_sch",
+  "about": "an old PCI card: many long tracks",
+  "counts": {
+   "kicad": 10,
+   "format": 20260206,
+   "layers": 4,
+   "parts": 189,
+   "back": 103,
+   "tracks": 7932,
+   "arcs": 0,
+   "vias": 808,
+   "zones": 2,
+   "pairs": 0,
+   "custom": 0,
+   "sheets": 8,
+   "kB": 5818
+  }
+ },
+ {
+  "id": "demo-mixer",
+  "demo": 10,
+  "license": "CC-BY-SA-4.0",
+  "board": "multichannel/multichannel_mixer.kicad_pcb",
+  "schematic": "multichannel/multichannel_mixer.kicad_sch",
+  "about": "the same sheet many times",
+  "counts": {
+   "kicad": 9,
+   "format": 20241229,
+   "layers": 2,
+   "parts": 114,
+   "back": 81,
+   "tracks": 576,
+   "arcs": 0,
+   "vias": 29,
+   "zones": 6,
+   "pairs": 0,
+   "custom": 0,
+   "sheets": 2,
+   "kB": 1999
+  }
+ },
+ {
+  "id": "demo-coldfire",
+  "demo": 10,
+  "license": "CC-BY-SA-4.0",
+  "board": "kit-dev-coldfire-xilinx_5213/kit-dev-coldfire-xilinx_5213.kicad_pcb",
+  "schematic": "kit-dev-coldfire-xilinx_5213/kit-dev-coldfire-xilinx_5213.kicad_sch",
+  "about": "a development board: 4 layers, several sheets",
+  "counts": {
+   "kicad": 10,
+   "format": 20260206,
+   "layers": 4,
+   "parts": 160,
+   "back": 14,
+   "tracks": 2934,
+   "arcs": 0,
+   "vias": 253,
+   "zones": 3,
+   "pairs": 9,
+   "custom": 0,
+   "sheets": 3,
+   "kB": 2731
+  }
+ },
+ {
+  "id": "demo-royalblue",
+  "demo": 10,
+  "license": "CERN-OHL-P-2.0",
+  "board": "royalblue54L_feather/RoyalBlue54L-Feather.kicad_pcb",
+  "schematic": "royalblue54L_feather/RoyalBlue54L-Feather.kicad_sch",
+  "about": "8 layers, custom pads",
+  "counts": {
+   "kicad": 9,
+   "format": 20241229,
+   "layers": 8,
+   "parts": 71,
+   "back": 15,
+   "tracks": 943,
+   "arcs": 15,
+   "vias": 183,
+   "zones": 269,
+   "pairs": 1,
+   "custom": 39,
+   "sheets": 5,
+   "kB": 3549
+  }
+ },
+ {
+  "id": "demo-cm5",
+  "demo": 10,
+  "license": "CERN-OHL-S-2.0",
+  "board": "cm5_minima/CM5_MINIMA_3.kicad_pcb",
+  "schematic": "cm5_minima/CM5_MINIMA_3.kicad_sch",
+  "about": "a carrier board: 6 layers, round tracks",
+  "counts": {
+   "kicad": 10,
+   "format": 20250513,
+   "layers": 6,
+   "parts": 112,
+   "back": 25,
+   "tracks": 1884,
+   "arcs": 200,
+   "vias": 444,
+   "zones": 14,
+   "pairs": 35,
+   "custom": 0,
+   "sheets": 8,
+   "kB": 3382
+  }
+ },
+ {
+  "id": "demo-custom-pads",
+  "demo": 9,
+  "license": "CC-BY-SA-4.0",
+  "board": "custom_pads_test/custom_pads_test.kicad_pcb",
+  "schematic": "custom_pads_test/custom_pads_test.kicad_sch",
+  "about": "KiCad's own test of custom pads",
+  "counts": {
+   "kicad": 9,
+   "format": 20241229,
+   "layers": 2,
+   "parts": 5,
+   "back": 0,
+   "tracks": 19,
+   "arcs": 0,
+   "vias": 0,
+   "zones": 7,
+   "pairs": 0,
+   "custom": 5,
+   "sheets": 1,
+   "kB": 124
+  }
+ },
+ {
+  "id": "demo-pads-inside-pads",
+  "demo": 9,
+  "license": "CC-BY-SA-4.0",
+  "board": "test_pads_inside_pads/test_pads_inside_pads.kicad_pcb",
+  "schematic": null,
+  "about": "KiCad's own test of overlapping pads",
+  "counts": {
+   "kicad": 9,
+   "format": 20241229,
+   "layers": 2,
+   "parts": 4,
+   "back": 0,
+   "tracks": 4,
+   "arcs": 0,
+   "vias": 0,
+   "zones": 0,
+   "pairs": 0,
+   "custom": 0,
+   "sheets": 0,
+   "kB": 13
+  }
+ },
+ {
+  "id": "demo-vme-wren",
+  "demo": 10,
+  "license": "CC-BY-SA-4.0",
+  "board": "vme-wren/vme-wren.kicad_pcb",
+  "schematic": "vme-wren/vme-wren.kicad_sch",
+  "about": "12 layers, 1500 parts, 70 MB: only when asked for by name",
+  "huge": true,
+  "counts": {
+   "kicad": 9,
+   "format": 20241229,
+   "layers": 12,
+   "parts": 1508,
+   "back": 357,
+   "tracks": 24858,
+   "arcs": 1792,
+   "vias": 4374,
+   "zones": 128,
+   "pairs": 43,
+   "custom": 2,
+   "sheets": 36,
+   "kB": 69635
+  }
+ }
+]

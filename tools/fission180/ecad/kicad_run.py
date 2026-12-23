@@ -384,6 +384,25 @@ def netlist(schematic, version=DEFAULT, root=None):
     return {"parts": dict(sorted(parts.items())), "nets": dict(sorted(nets.items()))}
 
 
+def net_difference(ours, theirs):
+    """What differs between two netlist() answers, whatever the nets are called.
+
+    {"parts": refs that only one has or that differ, "nets": sets of pins only one has,
+     "names": {ours: theirs} of nets with the same pins and another name}
+    """
+    parts = sorted(
+        ref
+        for ref in set(ours["parts"]) | set(theirs["parts"])
+        if ours["parts"].get(ref) != theirs["parts"].get(ref)
+    )
+    mine = {tuple(map(tuple, pins)): name for name, pins in ours["nets"].items()}
+    other = {tuple(map(tuple, pins)): name for name, pins in theirs["nets"].items()}
+    names = {mine[p]: other[p] for p in mine if p in other and mine[p] != other[p]}
+    only = [("ours", mine[p], p) for p in mine if p not in other]
+    only += [("theirs", other[p], p) for p in other if p not in mine]
+    return {"parts": parts, "nets": sorted(only), "names": names}
+
+
 def gerbers(board, outdir, version=DEFAULT, layers=None, root=None, args=()):
     """Plots the layers (all by default) as Gerber X2 into outdir; the paths of the files."""
     line = ["pcb", "export", "gerbers", "-o", "OUT", *args]
@@ -480,16 +499,18 @@ def upgrade(source, target, version=DEFAULT, force=True):
 def upgrade_project(folder, target, boards=(), schematics=(), version=DEFAULT):
     """Copies a design's folder to `target` and lets KiCad bring the named files up to date.
 
-    boards, schematics: names relative to `folder`; name every sheet, not only the first.
-    KiCad 5's schematics (.sch) come out as .kicad_sch beside the old file, where kicad-cli
-    can read them. Returns {name: "" or what KiCad said}.
+    boards, schematics: names relative to `folder`; name every sheet, KiCad saves only the one
+    it is given. KiCad 5's schematics (.sch) cannot be upgraded without its window. Nets can
+    get another name (KiCad 7 began to name power nets after the symbol's value, not its
+    pin): see net_difference. Returns {name: "" or what KiCad said}.
     """
     folder, target = Path(folder).resolve(), Path(target)
-    shutil.copytree(folder, target, dirs_exist_ok=True)
+    if target.resolve() != folder:
+        shutil.copytree(folder, target, dirs_exist_ok=True)
     said = {}
     for name in [*boards, *schematics]:
         line = _upgrade_line(version, name)
-        result = run(version, copied_in=[folder], outdir=target, **line)
+        result = run(version, copied_in=[target], outdir=target, **line)
         said[name] = "" if result.code == 0 else result.text[-600:]
     return said
 
