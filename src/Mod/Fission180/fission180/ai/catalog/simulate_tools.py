@@ -551,6 +551,7 @@ define(
     ],
 )
 
+
 def _extra_material(args, problems):
     asked = args.get("behaviour")
     if not isinstance(asked, dict):

@@ -2634,6 +2634,8 @@ def _checked_once(route):
         if row is not None:
             out.append(dict(row, step=len(out) + 1))
     return out
+
+
 _SAID_BY_A_WISH = ("fix", "edit", "new_part", "plastic", "assembly", "strength", "print")
 
 
