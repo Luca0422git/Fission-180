@@ -480,7 +480,13 @@ class Board(unittest.TestCase):
         self.assertFalse(self.canvas.tool.aside or self.canvas.lifted)
         self.canvas.move(14 * MM, 23 * MM)
         self.canvas.tool.settle()
-        self.page.grab()
+        self.page.look.names = False
+        self.canvas.go_to((12 * MM, 21 * MM, 16 * MM, 25 * MM), 0.9)
+        shown = self.canvas.render_image()
+        x, y = self.canvas.view.to_px(14.45 * MM, 23 * MM)  # it is painted where it goes, and not where it was
+        self.assertGreater(shown.pixelColor(round(x), round(y)).red(), 150)
+        x, y = self.canvas.view.to_px(14.2 * MM, 23 * MM)
+        self.assertLess(shown.pixelColor(round(x), round(y)).red(), 150)
         self.canvas.click(14 * MM, 23 * MM)
         self.canvas.key("Esc")
         self.assertFalse(self.canvas.lifted)

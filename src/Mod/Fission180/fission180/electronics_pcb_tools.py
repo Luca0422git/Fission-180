@@ -730,7 +730,9 @@ class RouteTool(BoardTool):
             painter.setPen(QtCore.Qt.NoPen)
             draw.paint_items(painter, [draw.Item(None, "x", _shape_prims(shape))], palette, view.scale, "error", 2.0, 0.7)
         items = []
-        aside = [one for one in self.aside.values() if one is not None]
+        aside = [copy.copy(one) for one in self.aside.values() if one is not None]
+        for one in aside:
+            one.uid = ""  # (the shapes that are known by its uid are where it was)
         for kind, one in [("via" if isinstance(p, model.Via) else "track", p) for p in aside + router.pieces + made.tracks]:
             items += picture.items_of(kind, one)
         colours = {layer.name: layer.colour for layer in picture.scene.layers}
