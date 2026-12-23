@@ -14,12 +14,15 @@ longer type or date was cut ("Zip...ive", "15 Dec...:20:16"; a phone-size test p
 take the width of what they show, and Name the rest (file_columns).
 """
 
-import FreeCADGui as Gui
-
-from . import log, warn
+from . import log, screens, warn
 from .compat import QtCore, QtGui, QtWidgets
 
-_state = {"on": False, "seen": {}}
+_state = {"on": False}
+# On the dialog itself, while it is shown: looked at. (Its Python object's id() was used before:
+# for a dialog Qt made, such as a file window, that object lives only while somebody holds it, so
+# a new window could have the id of one that was gone and was never made to fit, and one that a
+# person had moved was moved back at the next change of window.)
+LOOKED = "fission180LookedAt"
 
 
 def fitted(geometry, limit):
@@ -36,8 +39,7 @@ def fitted(geometry, limit):
 def _limit(widget):
     """The screen the dialog is on (what a person can reach), without the task bar."""
     try:
-        screen = widget.screen() or Gui.getMainWindow().screen()
-        area = screen.availableGeometry()
+        area = screens.of(widget).availableGeometry()
         return area.x(), area.y(), area.width(), area.height()
     except Exception:
         return None
@@ -83,21 +85,22 @@ def file_columns(dialog):
 
 def _check():
     try:
-        seen = _state["seen"]
-        alive = {}
         for widget in QtWidgets.QApplication.topLevelWidgets():
-            if not isinstance(widget, QtWidgets.QDialog) or not widget.isVisible():
+            if not isinstance(widget, QtWidgets.QDialog):
                 continue
-            key = id(widget)
-            alive[key] = True
-            if key in seen:
+            looked = bool(widget.property(LOOKED))
+            if not widget.isVisible():
+                if looked:
+                    widget.setProperty(LOOKED, False)  # (shown again: looked at again)
+                continue
+            if looked:
                 continue  # looked at when it came up: where a person drags it then is theirs
+            widget.setProperty(LOOKED, True)
             fit(widget)
             try:
                 file_columns(widget)
             except Exception as exc:
                 warn("file dialog columns: %s" % exc)
-        _state["seen"] = alive
     except Exception as exc:
         warn("dialog fit: %s" % exc)
 

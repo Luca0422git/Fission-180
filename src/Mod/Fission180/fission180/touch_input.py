@@ -27,7 +27,7 @@ No-op (install returns False) when this Qt has no touch support. Never lets an e
 of a timer or event handler: one report line, Fission goes on.
 """
 
-from . import layout_items, log, warn
+from . import layout_items, log, screens, warn
 from . import touch_input_core as core
 from .compat import QtCore, QtGui, QtWidgets
 
@@ -360,14 +360,10 @@ def _unscroll_all():
 
 # -- on and off ------------------------------------------------------------------------------
 def _screen_of(window):
-    screen = None
     try:
-        screen = window.screen() if window is not None else None
+        return screens.of(window)
     except Exception:
-        screen = None
-    if screen is None:
-        screen = QtGui.QGuiApplication.primaryScreen()
-    return screen
+        return QtGui.QGuiApplication.primaryScreen()
 
 
 def _step(what, fn, *args):
