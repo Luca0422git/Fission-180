@@ -381,8 +381,18 @@ def test_bom_from_the_board_alone():
 
 def test_ranges_and_safe_cells():
     assert bom.ranges(["R1", "R2", "R3", "R5", "R6", "C1"]) == "R1-R3,R5,R6,C1"
-    assert [bom.safe_cell(t) for t in ("-5", "+3V3", "-12 V", "=1+1", "@x", "+SUM(A1)", "")] == [
-        "-5", "+3V3", "-12 V", "'=1+1", "'@x", "'+SUM(A1)", ""]  # fmt: skip
+    assert [bom.safe_cell(t) for t in ("-5", "+3V3", "-12 V", "=1+1", "@x", "+SUM(A1)", "", "-1+cmd|'/C'!A0")] == [
+        "-5", "+3V3", "-12 V", "'=1+1", "'@x", "'+SUM(A1)", "", "'-1+cmd|'/C'!A0"]  # fmt: skip
+
+
+def test_a_field_dnp_counts_as_not_fitted():
+    design = board()
+    for name, field in (("R1", "DNP"), ("R2", "0"), ("R3", "")):
+        set_field(part(design, name, 5, 5, [pad()], value="1k"), "DNP", field)
+    assert [(row.references, row.fitted) for row in bom.rows(design)] == [(["R1"], False), (["R2", "R3"], True)]
+    assert "R1" not in positions.text(design, positions.Options(preset="jlcpcb"))
+    _made, report = fab.make_all(design, fab.Options(check=False))
+    assert [one for one in report.notes if "not fitted" in one and one.endswith(": R1.")]
 
 
 def test_positions():
@@ -431,12 +441,26 @@ def test_what_is_wrong_is_said(tmp_path):
         fab.make_all(design, fab.Options(house="nobody"))
 
 
+def test_the_check_before_the_files():
+    design = board()
+    for n, x in enumerate((5, 7.05, 20)):
+        part(design, "R%d" % n, x, 5, [pad(net="A" if n != 1 else "B")])
+    zone = Zone(net="A", layers=["B.Cu"], outline=[[[(MM, MM), (29 * MM, MM), (29 * MM, 19 * MM), (MM, 19 * MM)]]],
+                islands="keep")
+    design.board.zones.append(zone)
+    made, report = fab.make_all(design)
+    assert report.open_connections == 1 and report.rule_errors >= 1
+    assert "1 connection is" in report.problems[0] and "0.05 mm apart" in report.problems[-1]
+    assert dict(report.summary)["Smallest gap"] == "0.05 mm"
+    assert not zone.filled and "G36*" in made["Blinker-B_Cu.gbl"]  # (filled for the files only)
+    assert any("filled anew" in one for one in report.notes)
+
+
 def test_text_variables():
     design = board()
     design.board.title.title = "Lamp"
     one = part(design, "R1", 1, 1, [pad()], value="1k")
     assert textvars.expand("${TITLE} ${VALUE} ${NOPE} ${R1:Value}", design, one) == "Lamp 1k ${NOPE} 1k"
-
 
 
 

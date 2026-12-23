@@ -54,6 +54,15 @@ def courtyard(footprint):
             max(b[2] for b in boxes) + more, max(b[3] for b in boxes) + more)  # fmt: skip
 
 
+def _with_print(footprint, box):
+    """The courtyard, and what is printed outside it (the mark of pin 1): that must not lie on a neighbour's pads."""
+    side = "F.SilkS" if getattr(footprint, "side", "front") == "front" else "B.SilkS"
+    boxes = [_box(g) for g in footprint.graphics if g.layer == side and g.points and g.kind not in ("text", "textbox")]
+    for a, b, c, d in boxes:
+        box = min(box[0], a + GAP // 2), min(box[1], b + GAP // 2), max(box[2], c - GAP // 2), max(box[3], d - GAP // 2)
+    return box
+
+
 def _box(graphic):
     points = graphic.points
     if graphic.kind == "circle" and len(points) > 1:
@@ -71,7 +80,7 @@ class _Part:
         self.reference = footprint.reference
         self.through = any(p.kind in ("thru", "npth") for p in footprint.pads)
         self.side = footprint.side
-        self.box = courtyard(footprint)
+        self.box = _with_print(footprint, courtyard(footprint))
         self.pads = [(p.x, p.y, p.net) for p in footprint.pads if p.net]
         self.edge = bool(CONNECTOR.match(self.reference)) and not fixed
         self.hole = bool(HOLE.match(self.reference)) and not self.pads
@@ -135,32 +144,33 @@ class _Board:
         for number, part in enumerate(self.nets[net]):
             for x, y in part.frame(part.angle)[1].get(net, ()):
                 spots.append((x + part.x, y + part.y, number))
-        first, rest = spots[0], spots[1:]
-        near = [(self._far(first, s), first) for s in rest]
-        out = []
+        out, here = [], spots[0]
+        rest = [[1 << 62, here, spot] for spot in spots[1:]]  # [how far, from which, the spot]
         while rest:
-            i = min(range(len(rest)), key=lambda k: near[k][0])
-            far, start = near.pop(i)
-            spot = rest.pop(i)
-            if far:
-                out.append((start[0], start[1], spot[0], spot[1]))
-            for k, other in enumerate(rest):
-                d = self._far(spot, other)
-                if d < near[k][0]:
-                    near[k] = (d, spot)
+            hx, hy, who = here
+            best = None
+            for one in rest:
+                x, y, part = one[2]
+                far = 0 if part == who else (x - hx if x > hx else hx - x) + (y - hy if y > hy else hy - y)
+                if far < one[0]:
+                    one[0], one[1] = far, here
+                if best is None or one[0] < best[0]:
+                    best = one
+            rest.remove(best)
+            here = best[2]
+            if best[0]:
+                out.append((best[1][0], best[1][1], here[0], here[1]))
         return out
-
-    @staticmethod
-    def _far(a, b):
-        return 0 if a[2] == b[2] else abs(a[0] - b[0]) + abs(a[1] - b[1])
 
     def length(self, nets):
         return sum(self.sums[n] for n in nets)
 
     def crossings(self, nets):
-        mine = [(e, n) for n in nets for e in self.edges[n]]
+        mine = [(e, n) for n in nets if self.weight[n] >= 1 for e in self.edges[n]]
         count = 0
-        for other, edges in self.edges.items():
+        for other, edges in self.edges.items():  # (supplies mostly become areas of copper: what they cross counts little)
+            if self.weight[other] < 1:
+                continue
             for e, n in mine:
                 if other == n or (other in nets and other < n):
                     continue
@@ -283,6 +293,8 @@ def propose(board, uids=None, rings=None, corner=(100 * MM, 100 * MM), work=1.0)
     _start(field_, free, rng)
     _anneal(field_, free, rng, work)
     crowded = [p.uid for p in free if not _settle(field_, p)]
+    if not own and not crowded and all(p.hole for p in parts if p not in free):
+        _amid(field_, free)
     for part in free:
         _level(part)
     result = Proposal({p.uid: (p.x, p.y, p.angle) for p in parts if p.uid in chosen}, None, 0, crowded)
@@ -318,7 +330,7 @@ def _start(field_, free, rng):
 
 
 def _anneal(field_, free, rng, work):
-    rounds = int(min(24_000, 1_200 * len(free) + 1_500) * work)
+    rounds = int(min(12_000, 500 * len(free) + 1_500) * work)
     size = max(field_.x2 - field_.x1, field_.y2 - field_.y1)
     hot, cold = 25.0, 0.05
     for turn in range(rounds):
@@ -404,6 +416,29 @@ def _settle(field_, part):
     _cost, part.x, part.y, part.angle = best
     field_.redo(part)
     return True
+
+
+def _amid(field_, free):
+    """The parts as one group to the middle of a board that has room to spare; connectors stay at their edges."""
+    boxes = [p.here() for p in free]
+    box = min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)
+    dx, dy = (field_.x1 + field_.x2 - box[0] - box[2]) // 2, (field_.y1 + field_.y2 - box[1] - box[3]) // 2
+    for part, b in zip(free, boxes):
+        if part.edge:
+            sides = (b[0] - field_.x1, field_.x2 - b[2], b[1] - field_.y1, field_.y2 - b[3])
+            near = min(sides)
+            if near < 3 * MM:
+                dx, dy = (0, dy) if near in sides[:2] else (dx, 0)
+    for share in (1, 0.5):
+        shift = _snap(dx * share), _snap(dy * share)
+        for part in free:
+            part.x, part.y = part.x + shift[0], part.y + shift[1]
+        if not any(field_.clash(part) for part in free):
+            break
+        for part in free:
+            part.x, part.y = part.x - shift[0], part.y - shift[1]
+    for part in free:
+        field_.redo(part)
 
 
 def _level(part):

@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""What usually helps against a finding of the rule checks (erc.py, drc.py): one sentence for each rule, for people and for
+the AI tools. words(rule) -> "" for a rule that needs no more than its own text."""
+
+ADVICE = {
+    # -- the schematic
+    "pin_not_connected": "Connect the pin, or mark it as left open on purpose (No Connect).",
+    "pin_not_driven": "An input needs something that drives it: an output, a pull-up or pull-down resistor, or a supply.",
+    "power_pin_not_driven": "Nothing feeds this supply net: connect a regulator's output or a battery, or place a PWR_FLAG on it "
+                            "when the supply comes in through a connector.",
+    "pin_to_pin": "Two outputs on one net fight each other: check the wire, or put a resistor or a diode between.",
+    "label_dangling": "The label is on no wire or pin: move it onto one, or delete it.",
+    "isolated_pin_label": "Only one pin has this net name: is the name spelled the same at the other end?",
+    "wire_dangling": "The wire joins nothing: lead it to a pin or delete it.",
+    "unconnected_wire_endpoint": "One end of the wire is loose: lead it to a pin or shorten it.",
+    "endpoint_off_grid": "Pins and wires only meet on the grid: move the symbol onto it.",
+    "multiple_net_names": "One net has several names: keep one.",
+    "similar_labels": "Two names differ only in small and capital letters: are they meant to be one net?",
+    "similar_power": "Two supplies differ only in small and capital letters: are they meant to be one?",
+    "same_local_global_label": "A local and a global label have the same name but are two nets: use one kind.",
+    "unannotated": "The part has no number yet: number the parts.",
+    "duplicate_reference": "Two parts have one name: number the parts again.",
+    "missing_unit": "Place the part's other gates too, also those that are not used.",
+    "missing_power_pin": "Place the part's supply gate and connect it.",
+    "missing_input_pin": "Place the unused gate and tie its inputs to a supply or ground.",
+    "footprint_link_issues": "The package is not in the library: choose another one for the part.",
+    "hier_label_mismatch": "The pin on the sheet's box and the label on the sheet need the same name.",
+    "no_connect_connected": "The pin is marked as open but has a wire: take one of the two away.",
+    "no_connect_dangling": "The mark is on no pin: delete it.",
+    "line_on_pin": "A drawn line connects nothing: draw a wire (Net) in its place.",
+    "pin_on_wire": "The pin lies on a wire without joining it: end the wire there, or move the part.",
+    # -- the board
+    "unconnected_items": "Route a track between the two, or pour copper of this net over both.",
+    "clearance": "Move the track or part, or make the net class's clearance smaller if the board maker allows it.",
+    "shorting_items": "Copper of two nets touches: delete or reroute one of the tracks.",
+    "tracks_crossing": "Take one of the tracks to another layer with a via.",
+    "copper_edge_clearance": "Move the copper away from the board's edge.",
+    "hole_clearance": "Move the track or the hole.",
+    "hole_to_hole": "Move the two holes apart: the drill would break through.",
+    "holes_co_located": "Two holes are in the same place: delete one.",
+    "courtyards_overlap": "The two parts are too near to each other to be soldered: move one.",
+    "track_width": "Make the track wider, or the rule smaller if the board maker allows it.",
+    "annular_width": "Make the pad or via larger, or its hole smaller.",
+    "via_diameter": "Make the via larger, or the rule smaller if the board maker allows it.",
+    "drill_out_of_range": "Make the hole larger, or the rule smaller if the board maker allows it.",
+    "invalid_outline": "The board's outline has to be one closed line: draw it anew, or close the gap.",
+    "track_dangling": "The track's end leads nowhere: finish it or delete it.",
+    "via_dangling": "The via joins only one layer: delete it, or connect it on the other one.",
+    "isolated_copper": "A piece of the pour touches no pad: a via to the same net joins it, else the pour can leave it out.",
+    "starved_thermal": "The pad has too few spokes to the pour: move what is near it, or join the pad solidly.",
+    "connection_width": "The copper gets very thin there: make the track or the gap in the pour wider.",
+    "silk_over_copper": "Print on a pad is left out by the maker: move the text beside the part.",
+    "silk_overlap": "Two prints lie on each other: move one text.",
+    "silk_edge_clearance": "The print is cut off at the edge: move the text inwards.",
+    "solder_mask_bridge": "Two nets share one opening in the mask, solder can join them: move them apart, or make the mask's margin smaller.",
+    "text_height": "Such small print is not readable: make the text larger.",
+    "text_thickness": "Such thin print breaks up: make the letters' lines thicker.",
+    "missing_footprint": "The schematic has a part that is not on the board: update the board from the schematic.",
+    "extra_footprint": "The board has a part that is not in the schematic: delete it, or add it there.",
+    "net_conflict": "Board and schematic differ in this pad's net: update the board from the schematic.",
+    "duplicate_footprints": "A part is on the board twice: delete one.",
+    "items_not_allowed": "It is in a keep-out area: move it, or change the area.",
+    "zones_intersect": "Two pours of different nets lie on each other: give one the higher rank.",
+    "npth_inside_courtyard": "A hole lies under the part: move one of them.",
+    "pth_inside_courtyard": "Pins of another part come through under this one: move one of them.",
+}
+
+
+def words(rule):
+    return ADVICE.get(rule, "")
