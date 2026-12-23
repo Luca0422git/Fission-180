@@ -177,15 +177,21 @@ class Chain:
     def __init__(self, design, keep, mirrors, blur, make):
         self.design, self.keep, self.mirrors, self.blur, self.make = design, keep, mirrors, blur, make
 
+    def even(self, x):
+        """The same on both sides of the planes, and all along the way a part is cut through."""
+        x = self.mirrors.even(x)
+        return self.make.even(x) if hasattr(self.make, "even") else x
+
     def blurred(self, x):
-        return self.blur.forward(np.where(self.keep, 1.0, self.mirrors.even(x)))
+        return self.blur.forward(np.where(self.keep, 1.0, self.even(x)))
 
     def part(self, blurred, at=0.5, sharp=1.0):
         return Part(self, blurred, at, sharp)
 
     def back(self, g):
         """From d/d blurred to d/d numbers."""
-        return self.mirrors.even(np.where(self.design, self.blur.back(g), 0.0))
+        g = np.where(self.design, self.blur.back(g), 0.0)
+        return self.mirrors.even(self.make.even(g) if hasattr(self.make, "even") else g)
 
 
 # ------------------------------------------------------------------ the load cases
@@ -632,7 +638,7 @@ def _rounds(problem, options, tuning, loads, progress):
             noise = scipy.ndimage.gaussian_filter(noise, 2 * radius)
             noise /= max(noise[design].std(), 1e-12)
             x = np.where(design, np.clip(even * (1 + 0.35 * noise), 0.01, 1), 0.0)
-    x = mirrors.even(x)
+    x = chain.even(x)
 
     stages = list(tuning.refine if history else tuning.sharp)
     each = tuning.stage
@@ -661,7 +667,7 @@ def _rounds(problem, options, tuning, loads, progress):
             cost = chain.back(part.back(np.ones_like(x)))
             scale = scale or abs(value) or 1.0
             new = better(x, slope / scale, cost, target, share, tuning.move, chain.design)
-            new = mirrors.even(np.where(chain.design, new, 0.0))
+            new = chain.even(np.where(chain.design, new, 0.0))
             change = float(np.abs(new - x).max())
             still = turn and abs(value - history[-1][1]) < tuning.settled * abs(value) and abs(share - target) < 0.01 * target
             calm = calm + 1 if still else 0
